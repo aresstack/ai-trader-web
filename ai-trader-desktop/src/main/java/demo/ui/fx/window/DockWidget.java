@@ -62,7 +62,7 @@ public class DockWidget extends Region {
     /** The panel's own buttons before the window buttons; only used together with a node in the bar's middle. */
     private final HBox panelControlsBox;
 
-    private final Label titleLabel;
+    private final demo.ui.fx.ui.WindowTitle titleLabel;
     private final Label statusTextLabel;
     private final HBox statusBar;
 
@@ -87,11 +87,13 @@ public class DockWidget extends Region {
 
     private Runnable onClose;
     private Runnable onRefresh;
+    private Runnable onOptions;
 
     // undock state
     private boolean undocked = false;
     private Stage undockedStage;
     private Runnable onWindowFocusChanged;
+    private Runnable onWorkedIn;
     private DockPane dockedParent;
     private double dockedX, dockedY, dockedW, dockedH;
 
@@ -114,9 +116,7 @@ public class DockWidget extends Region {
 
         // ── Action bar ───────────────────────────────────────────
         // Title label (left)
-        titleLabel = new Label(title);
-        titleLabel.getStyleClass().add("title");
-        titleLabel.setMinWidth(Region.USE_PREF_SIZE);
+        titleLabel = new demo.ui.fx.ui.WindowTitle(title);
 
         // Left: widget actions
         actionsBox = new HBox(6);
@@ -146,7 +146,10 @@ public class DockWidget extends Region {
         optionsLabel = icon(demo.ui.fx.toolwindow.Icons.MORE, "Optionen");
         maximizeLabel = icon(demo.ui.fx.toolwindow.Icons.EXPAND, "Maximieren");
         maximizeLabel.setOnAction(e -> toggleMaximized());
-        optionsLabel.setOnAction(e -> optionsMenu.show(optionsLabel, Side.BOTTOM, 0, 0));
+        optionsLabel.setOnAction(e -> {
+            if (onOptions != null) onOptions.run();
+            optionsMenu.show(optionsLabel, Side.BOTTOM, 0, 0);
+        });
         minimizeLabel = icon(demo.ui.fx.toolwindow.Icons.MINIMIZE, "Minimieren (in die Statusleiste)");
         minimizeLabel.setId("window-minimize");
         minimizeLabel.setOnAction(e -> {
@@ -185,6 +188,8 @@ public class DockWidget extends Region {
 
         setupDrag();
         setupResize();
+        // A filter: the widget's own handlers and those of its content may consume the press.
+        addEventFilter(MouseEvent.MOUSE_PRESSED, event -> workedIn());
     }
 
     private static demo.ui.fx.ui.IconButton icon(String path, String tooltip) {
@@ -408,6 +413,11 @@ public class DockWidget extends Region {
         return optionsMenu;
     }
 
+    /** Called before the options menu opens, so that its entries match what the window shows by then. */
+    public void setOnOptions(Runnable handler) {
+        onOptions = handler;
+    }
+
     public void setOnClose(Runnable onClose) {
         this.onClose = onClose;
     }
@@ -416,12 +426,22 @@ public class DockWidget extends Region {
         this.onRefresh = onRefresh;
     }
 
+    /**
+     * The whole title as one text. The bar shows it as it is, unless something stands before the window's name
+     * there, see {@link #setTitleLead}; the window of its own the widget can live in always has this text.
+     */
     public void setTitle(String newTitle) {
         this.title = newTitle;
-        titleLabel.setText(newTitle);
+        if (titleLabel.lead() == null) titleLabel.name().setText(newTitle);
         if (undockedStage != null) {
             undockedStage.setTitle(newTitle);
         }
+    }
+
+    /** In a window that shows an instrument: what stands before its name in the bar, and that name. */
+    public void setTitleLead(Node lead, String name) {
+        titleLabel.setLead(lead);
+        titleLabel.name().setText(name);
     }
 
     public void setStatusText(String text) {
@@ -446,6 +466,15 @@ public class DockWidget extends Region {
     /** True while this widget lives in its own stage and that stage has the focus. */
     public boolean isWindowFocused() {
         return undocked && undockedStage != null && undockedStage.isFocused();
+    }
+
+    /** Called when the user presses the mouse anywhere in the window, in the centre as well as in its own stage. */
+    public void setOnWorkedIn(Runnable handler) {
+        onWorkedIn = handler;
+    }
+
+    private void workedIn() {
+        if (onWorkedIn != null) onWorkedIn.run();
     }
 
     /** Called when the focus of the undocked stage changes; the task bar follows the state. */
@@ -864,6 +893,7 @@ public class DockWidget extends Region {
         BorderPane root = new BorderPane();
         root.setTop(topBar);
         root.setCenter(content);
+        root.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> workedIn());
 
         undockedStage = new Stage();
         undockedStage.initStyle(StageStyle.UNDECORATED);

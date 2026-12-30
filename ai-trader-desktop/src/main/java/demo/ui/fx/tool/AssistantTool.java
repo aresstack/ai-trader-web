@@ -838,7 +838,7 @@ public final class AssistantTool implements AutoCloseable {
     /** An attachment as a tag: its name, in its tooltip what the advisor gets; with a cross where it can be removed. */
     private static Node attachmentTag(AdvisorAttachment attachment, Runnable remove) {
         Label name = new Label(attachment.title());
-        name.setGraphic(Icons.of(Icons.LINK, 11));
+        name.setGraphic(Icons.of(Icons.CLIP, 11));
         // A long name is cut with an ellipsis; the tooltip has it in full.
         name.setMinWidth(0);
         name.setMaxWidth(190);

@@ -124,12 +124,15 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
     private static SelectionReference readReference(JsonNode value) {
         if (!value.path("instrumentId").isTextual() || value.path("instrumentId").asText().isBlank()) return null;
         return new SelectionReference(value.path("instrumentId").asText(),
-                value.path("instrumentName").asText(null), value.path("listingId").asText(null));
+                value.path("instrumentName").asText(null), value.path("listingId").asText(null),
+                value.path("symbol").asText(""), value.path("wkn").asText(""));
     }
 
     private static void writeReference(ObjectNode written, SelectionReference reference) {
         written.put("instrumentId", reference.instrumentId()).put("instrumentName", reference.instrumentName());
         if (reference.listingId() != null) written.put("listingId", reference.listingId());
+        if (!reference.symbol().isEmpty()) written.put("symbol", reference.symbol());
+        if (!reference.wkn().isEmpty()) written.put("wkn", reference.wkn());
     }
 
     private static ToolArrangement readTools(JsonNode node) {

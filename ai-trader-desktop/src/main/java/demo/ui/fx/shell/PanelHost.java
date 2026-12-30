@@ -9,9 +9,7 @@ import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceEvent;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import demo.ui.fx.panel.WorkspacePanel;
-import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.toolwindow.ToolRail;
-import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.window.DockPane;
 import demo.ui.fx.window.DockWidget;
 import demo.ui.fx.workspace.FxWorkspace;
@@ -19,13 +17,9 @@ import javafx.collections.FXCollections;
 import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import javafx.scene.Node;
-import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
-import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.SeparatorMenuItem;
-import javafx.scene.control.ToggleGroup;
-import javafx.scene.input.MouseEvent;
 import javafx.scene.input.TransferMode;
 
 import java.util.ArrayList;
@@ -59,7 +53,7 @@ public final class PanelHost extends DockPane {
     private final ObservableList<TaskbarWindow> taskbarView = FXCollections.unmodifiableObservableList(taskbar);
     private DockTargets dockTargets;
 
-    private record Entry(DockWidget widget, WorkspacePanel panel, IconButton link) { }
+    private record Entry(DockWidget widget, WorkspacePanel panel) { }
 
     /** A window parked in the status bar; the title names the instrument so charts stay apart. */
     public record MinimizedWindow(String panelId, PanelKind kind, String title) { }
@@ -222,7 +216,9 @@ public final class PanelHost extends DockPane {
             case WorkspaceEvent.PanelConfigured configured -> applyState(configured.panel());
             case WorkspaceEvent.PanelFocused focused -> {
                 Entry entry = entries.get(focused.panelId());
-                if (entry != null) entry.widget().bringToFront();
+                // A window of its own that the user already works in is in front; asking again could take the focus
+                // back from the one they have turned to in the meantime.
+                if (entry != null && !entry.widget().isWindowFocused()) entry.widget().bringToFront();
             }
             default -> { }
         }
@@ -250,6 +246,7 @@ public final class PanelHost extends DockPane {
             widget.setTitle(value);
             refreshTaskbar();
         });
+        if (panel.titleLead() != null) widget.setTitleLead(panel.titleLead(), state.kind().label());
         if (panel.headerCentre() != null) widget.setHeaderCentre(panel.headerCentre(), panel.titleControls(), panel.headerControls());
         else widget.getActionsBox().getChildren().addAll(panel.headerControls());
         widget.setOnRefresh(panel::refresh);
@@ -275,16 +272,9 @@ public final class PanelHost extends DockPane {
             if (applying || registry.state(state.panelId()).maximized() == maximized) return;
             userChange(pendingMaximize, state.panelId(), new WorkspaceCommand.MaximizePanel(state.panelId(), maximized));
         });
-        // The widget owns setOnMousePressed for resizing; observe through a filter instead.
-        widget.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> workspace.execute(new WorkspaceCommand.FocusPanel(state.panelId())));
-        IconButton link = new IconButton(Icons.LINK, "Verknüpfung");
-        link.setOnAction(event -> {
-            ContextMenu menu = new ContextMenu();
-            menu.getItems().addAll(groupMenu(state.panelId()).getItems());
-            menu.show(link, javafx.geometry.Side.BOTTOM, 0, 0);
-        });
-        widget.getControlsBox().getChildren().add(0, link);
-        entries.put(state.panelId(), new Entry(widget, panel, link));
+        widget.setOnWorkedIn(() -> workspace.execute(new WorkspaceCommand.FocusPanel(state.panelId())));
+        widget.setOnOptions(() -> rebuildOptions(state.panelId()));
+        entries.put(state.panelId(), new Entry(widget, panel));
         state.boundsIfPlaced().ifPresentOrElse(bounds -> {
             widget.setPrefSize(bounds.width(), bounds.height());
             addWidget(widget);
@@ -325,9 +315,6 @@ public final class PanelHost extends DockPane {
 
     private void apply(Entry entry, PanelState state) {
         DockWidget widget = entry.widget();
-        entry.link().setIcon(state.linked() ? Icons.LINK : Icons.LINK_OFF);
-        entry.link().setTooltipText(state.linked() ? "Verknüpft mit Gruppe " + state.group()
-                : "Eigenes Instrument – nicht verknüpft");
         if (state.minimized()) {
             // Parked: the frame leaves the pane, the panel instance and its frame stay alive.
             if (widget.isUndocked()) widget.redockNow();
@@ -400,31 +387,7 @@ public final class PanelHost extends DockPane {
         menu.getItems().clear();
         menu.getItems().addAll(entry.panel().options());
         menu.getItems().add(new SeparatorMenuItem());
-        menu.getItems().add(groupMenu(panelId));
         menu.getItems().add(dockMenu(panelId));
-    }
-
-    /**
-     * Let the user link the panel explicitly to group A, B or C, or keep its own instrument.
-     * Linking is never presupposed: a new window starts with its own instrument.
-     */
-    private Menu groupMenu(String panelId) {
-        Menu groups = new Menu("Verknüpfung");
-        ToggleGroup toggle = new ToggleGroup();
-        PanelState state = registry.state(panelId);
-        for (String group : List.of(WorkspaceState.DEFAULT_GROUP, "B", "C")) {
-            RadioMenuItem item = new RadioMenuItem("Gruppe " + group);
-            item.setToggleGroup(toggle);
-            item.setSelected(group.equals(state.group()));
-            item.setOnAction(event -> workspace.execute(new WorkspaceCommand.LinkPanel(panelId, group)));
-            groups.getItems().add(item);
-        }
-        RadioMenuItem none = new RadioMenuItem("Eigenes Instrument (unverknüpft)");
-        none.setToggleGroup(toggle);
-        none.setSelected(!state.linked());
-        none.setOnAction(event -> workspace.execute(new WorkspaceCommand.LinkPanel(panelId, null)));
-        groups.getItems().add(none);
-        return groups;
     }
 
     /** Move the same panel into one of the four tool slots. */

@@ -12,7 +12,17 @@ import java.util.List;
 public interface WorkspacePanel extends AutoCloseable {
     Node node();
 
+    /** The window's whole title as one text, for its bar, the task bar and a window of its own. */
     ObservableValue<String> title();
+
+    /**
+     * What stands before the window's name in its title bar, in the centre and in a side window alike; null for a
+     * bar that shows {@link #title()} as it is. Every window that shows an instrument has the chain and the
+     * instrument's code there; {@link InstrumentPanelFrame} brings them.
+     */
+    default Node titleLead() {
+        return null;
+    }
 
     default List<MenuItem> options() {
         return List.of();

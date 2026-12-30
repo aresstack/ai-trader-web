@@ -8,7 +8,9 @@ import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceEvent;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import demo.ui.fx.panel.PanelFactory;
+import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.toolwindow.ToolHeader;
 import demo.ui.fx.toolwindow.ToolLayoutState;
 import demo.ui.fx.toolwindow.ToolPlacement;
 import demo.ui.fx.toolwindow.ToolWindow;
@@ -16,6 +18,7 @@ import demo.ui.fx.toolwindow.ToolWindowLayout;
 import demo.ui.fx.toolwindow.ToolWindowModel;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
+import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.scene.layout.StackPane;
 
 import java.util.List;
@@ -44,6 +47,8 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
         syncTools(workspace.state());
         layout = new ToolWindowLayout(model, panels);
         layout.setOnFloat(id -> workspace.execute(new WorkspaceCommand.MoveTool(id, ToolArrangement.CENTER, 0)));
+        // A side window has the focus like one in the centre: the linked windows can follow it too.
+        layout.setOnWorkedIn(id -> workspace.execute(new WorkspaceCommand.FocusPanel(id)));
         // Central windows and minimized ones dock through the same command as a rail drag.
         layout.setOnExternalDrop((id, placement, index) ->
                 workspace.execute(new WorkspaceCommand.MoveTool(id, placement.name(), index)));
@@ -111,17 +116,23 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
                             return node;
                         },
                         () -> registry.panel(registry.state(panel.panelId())).options(),
-                        () -> {
-                            var shown = registry.panel(registry.state(panel.panelId()));
-                            return shown.headerCentre() == null ? null
-                                    : new demo.ui.fx.toolwindow.ToolHeader(shown.title(), shown.titleControls(), shown.headerCentre(), shown.headerControls());
-                        }));
+                        () -> header(registry.panel(registry.state(panel.panelId())), panel.kind())));
             }
             ToolLayoutState target = ToolArrangementBridge.toLayout(state.tools());
             if (!target.equals(model.capture())) model.apply(target);
         } finally {
             applying = false;
         }
+    }
+
+    /** What a panel puts into the bar of its side window; null for the plain name. */
+    private static ToolHeader header(WorkspacePanel panel, PanelKind kind) {
+        if (panel.titleLead() != null && panel.headerCentre() == null) {
+            // The panel's buttons are only in the menu here; a side window is too narrow for them.
+            return new ToolHeader(new ReadOnlyStringWrapper(kind.label()), panel.titleLead(), List.of(), null, List.of());
+        }
+        return panel.headerCentre() == null ? null
+                : new ToolHeader(panel.title(), panel.titleLead(), panel.titleControls(), panel.headerCentre(), panel.headerControls());
     }
 
     public static String icon(PanelKind kind) {
