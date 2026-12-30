@@ -34,16 +34,19 @@ public record OrderConditions(OrderDraft.Side side, OrderDraft.Type type, BigDec
     }
 
     /**
-     * The highest price an open purchase has to reckon with, so its money can be set aside;
-     * {@code null} for a sale, for a market order and for a trailing stop without a first price.
+     * The highest price an open purchase has to reckon with, so its money can be set aside.
+     *
+     * @param market the present price; {@code null} when none is known
+     * @return {@code null} for a sale, and while no price can be told
      */
-    public BigDecimal purchasePrice() {
+    public BigDecimal purchasePrice(BigDecimal market) {
         if (side == OrderDraft.Side.SELL) return null;
         return switch (type) {
-            case MARKET -> null;
+            case MARKET -> market;
             case LIMIT, STOP_LIMIT -> limit;
             case STOP, OCO -> stop;
-            case TRAILING_STOP -> trailingStop;
+            // Before its first price it is about to start from the present one.
+            case TRAILING_STOP -> trailingStop != null || market == null ? trailingStop : trailingOffset.initialStop(side, market);
         };
     }
 }

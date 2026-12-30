@@ -242,6 +242,64 @@ class AlertSourcesTest {
         assertFalse(read.get(1).about(SHARE), "a headline that names nobody is about nobody");
     }
 
+    private static List<Alert> listed(int count, AlertCondition condition) {
+        List<Alert> alerts = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            Instrument share = new Instrument("demo-" + i, "Demowert" + i + " AG", "Demo", "USD", "", "", BigDecimal.ONE, List.of());
+            Alert alert = alert(share, condition);
+            alerts.add(new Alert("a" + i, share, null, condition, "", "", "list:mine:" + share.id(), true, null, true, false, alert.created(), null, null, null, null));
+        }
+        return alerts;
+    }
+
+    @Test
+    void aLongListReadsTheNewsAboutAnythingInsteadOfAskingForEachOfThem() {
+        List<String> asked = new ArrayList<>();
+        Headlines headlines = new Headlines((since, about) -> {
+            asked.add(about == null ? "alles" : about.name());
+            return List.of(new NewsHeadline("1", NOW.minusSeconds(60), "Demowert7 hebt die Prognose an", "Demo"),
+                    new NewsHeadline("2", NOW.minusSeconds(120), "Ausblick auf die Woche", "Demo", List.of("demo-3")));
+        }, AlertSourcesTest::subject, Clock.fixed(NOW, BERLIN));
+        List<Alert> many = listed(30, new NewsCondition(List.of()));
+        List<Happening> read = headlines.read(many);
+        assertEquals(List.of("alles"), asked);
+        assertEquals(List.of("a3"), many.stream().filter(alert -> read.getFirst().about(alert.instrument())).map(Alert::id).toList());
+        assertEquals(List.of("a7"), many.stream().filter(alert -> read.getLast().about(alert.instrument())).map(Alert::id).toList());
+        asked.clear();
+        many.add(alert(SHARE, new NewsCondition(List.of())));
+        headlines.read(many);
+        assertEquals(List.of("Demo Industrie AG", "alles"), asked, "who has an alarm of its own is asked for by itself");
+        asked.clear();
+        headlines.read(many.subList(0, 5));
+        assertEquals(5, asked.size(), "a short one can ask for each");
+    }
+
+    @Test
+    void theInsiderRegisterIsAskedForAFewCompaniesAtATime() {
+        List<String> asked = new ArrayList<>();
+        InsiderTradesPort port = new InsiderTradesPort() {
+            @Override public String provider() { return "demo"; }
+            @Override public String label() { return "Demo"; }
+            @Override public List<InsiderTransaction> load(String symbol, Set<String> known) {
+                asked.add(symbol);
+                return List.of();
+            }
+        };
+        InsiderTrades trades = new InsiderTrades(port, InsiderStore.inMemory(), instrument -> new SymbolMatch(instrument.id().equals("demo-0") ? "" : instrument.id(), true, ""),
+                Clock.fixed(NOW, BERLIN), Duration.ZERO);
+        InsiderReports reports = new InsiderReports(() -> Optional.of(trades), AlertSourcesTest::subject);
+        List<Alert> many = listed(30, new InsiderCondition(InsiderCondition.Trade.ANY));
+        reports.read(many);
+        assertEquals(12, asked.size());
+        assertEquals("keine Insidermeldungen für diesen Wert", reports.missing(many.getFirst()));
+        assertEquals("", reports.missing(many.get(1)));
+        assertEquals("Insidermeldungen werden gelesen", reports.missing(many.getLast()));
+        reports.read(many);
+        reports.read(many);
+        assertEquals(29, Set.copyOf(asked).size(), "every one has its turn");
+        assertTrue(many.stream().skip(1).allMatch(alert -> reports.missing(alert).isEmpty()));
+    }
+
     @Test
     void aCompanyIsRecognisedByItsNameAsAWord() {
         assertTrue(Headlines.names("Demo-Aktie springt an", "Demo"));

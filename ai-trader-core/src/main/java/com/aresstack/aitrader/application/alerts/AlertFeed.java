@@ -5,6 +5,7 @@ import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.Candle;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
+import com.aresstack.aitrader.domain.alerts.Alert;
 import com.aresstack.aitrader.domain.alerts.Spot;
 import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
 
@@ -115,6 +116,11 @@ final class AlertFeed {
     void loadFailed(Instant now) {
         loadFailures = Math.min(loadFailures + 1, 6);
         loadRetry = now.plusSeconds(10L << loadFailures);
+    }
+
+    /** Whether the candles this alarm looks at are there. */
+    boolean has(Alert alert) {
+        return bars.keySet().containsAll(AlertHistory.periods(alert).keySet());
     }
 
     /** Whether it is time to load so many of these candles, for the first time or again. */

@@ -29,7 +29,7 @@ und fragen nichts nach außen.
 | Marketaux | kostenlos 25 Abfragen am Tag mit je 3 Artikeln, danach 29 $ im Monat (24 $ bei Jahreszahlung) | KeePass-Eintrag „Marketaux“ | Finanznachrichten mit Auszug und gemessener Stimmung je Unternehmen | im kostenlosen Zugang sehr wenig; das Programm fragt die allgemeine Liste höchstens alle drei, ein Unternehmen alle sechs Stunden und zählt die Abfragen des Tages mit |
 | Finnhub | kostenloser Zugang für private Nutzung, laut Anbieter 60 Abfragen je Minute | KeePass-Eintrag „Finnhub“ | Nachrichten zu nordamerikanischen Unternehmen mit Kurzfassung, dazu Ergebnisse gegen Schätzungen, Empfehlungen, Zahlentermine | welche Teile der kostenlose Zugang einschließt, zeigt erst ein echter Schlüssel; ein gesperrter Teil fällt allein aus |
 | SEC EDGAR | kostenlos | keiner, aber Kontaktangabe | Pflichtmeldungen im Original mit Text | Meldungstexte und Insidergeschäfte gibt die SEC nur mit Kontaktangabe heraus (Seite „Zugänge“); Geschäftszahlen und das Verzeichnis der Meldungen kommen auch ohne |
-| US-Finanzministerium | kostenlos | keiner | tägliche Renditekurve | - |
+| US-Finanzministerium | kostenlos | keiner | tägliche Renditekurve | eine Seite je Monat; an den ersten Tagen eines Monats oder Jahres gibt es die neue noch nicht, dann gilt die davor |
 | Federal Reserve Bank of New York | kostenlos | keiner | effektiver Leitzins, SOFR | die Bank verlangt einen Hinweis bei jeder Wiedergabe; das Werkzeug gibt ihn mit |
 | Argos | eigener Dienst | KeePass-Eintrag „Argos“, falls Argos eine Anmeldung verlangt | Text eines einzelnen Artikels | nur frei lesbare Seiten, siehe unten |
 

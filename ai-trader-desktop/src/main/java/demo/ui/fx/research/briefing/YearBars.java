@@ -27,7 +27,7 @@ public final class YearBars extends Region {
     }
 
     void show(BusinessTrend.Row row) {
-        show(row.bars().stream().map(bar -> bar.value().doubleValue()).toList(), row.bars().stream().map(bar -> bar.year() + ": " + row.text(bar.value())).toList());
+        show(row.bars().stream().map(bar -> bar.value().doubleValue()).toList(), row.bars().stream().map(bar -> bar.time() + ": " + row.text(bar.value())).toList());
     }
 
     /**

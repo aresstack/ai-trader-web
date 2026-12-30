@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.alerts;
 import com.aresstack.aitrader.domain.alerts.AlertCondition;
 import com.aresstack.aitrader.domain.alerts.AlertField;
 import com.aresstack.aitrader.domain.alerts.AlertKind;
+import com.aresstack.aitrader.domain.alerts.conditions.ListCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.UnknownCondition;
 
 import java.util.HashMap;
@@ -60,9 +61,19 @@ public final class AlertKinds {
     /** Makes a condition from what is stored; what cannot be read is kept as it is and never goes off. */
     AlertCondition restore(String kind, Map<String, String> settings) {
         try {
+            if (kind.equals(ListCondition.KIND)) return ListCondition.read(settings, this::restore);
             return find(kind).map(known -> known.read(exact(known, settings))).orElseGet(() -> new UnknownCondition(kind, settings, "Diese Alarmart kennt das Programm nicht."));
         } catch (RuntimeException unreadable) {
             return new UnknownCondition(kind, settings, unreadable.getMessage());
         }
+    }
+
+    /** The same condition, or the real one for what could not be read so far: its kind may have come since, e.g. from a feature that was installed later. */
+    AlertCondition renewed(AlertCondition condition) {
+        if (condition instanceof ListCondition whole) {
+            AlertCondition each = renewed(whole.each());
+            return each == whole.each() ? whole : new ListCondition(whole.list(), whole.name(), each);
+        }
+        return condition instanceof UnknownCondition unknown && find(unknown.kind()).isPresent() ? restore(unknown.kind(), unknown.settings()) : condition;
     }
 }
