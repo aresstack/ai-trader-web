@@ -84,6 +84,8 @@ public enum PanelKind {
     IDEAS("Handelsideen", false, PanelGroup.TRADING),
     /** Every trade with its reason and its outcome, and what can be learned from them. */
     JOURNAL("Handelstagebuch", false, PanelGroup.TRADING),
+    /** How often each pattern and signal was right in the past, and which shares show it now. */
+    HIT_RATES("Trefferquoten", false, PanelGroup.ANALYSIS),
     /** The research advisor's workbench: calculations on the program's data and their results. */
     LAB("Forschungslabor", false, PanelGroup.ANALYSIS),
     /** Lessons shown in the running program, the glossary and the help. */

@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * All measured signals side by side, in one situation and after one number of trading days: first those after which the
@@ -67,10 +69,23 @@ public record EvidenceRanking(Situation situation, int days, List<Row> rows) {
 
     /** @param families the kinds of signal that are wanted; none means all */
     public static EvidenceRanking of(Evidence evidence, Situation situation, int days, Set<EvidenceFamily> families) {
+        return of(evidence, situation, days, families, subject -> true, subject -> evidence.report(subject.id(), situation));
+    }
+
+    /**
+     * Only these signals, e.g. what one share shows at the moment, each measured in the situation or, where it has too few
+     * cases there, in the next wider one that has enough. The report of a row says which one that is.
+     */
+    public static EvidenceRanking given(Evidence evidence, Set<String> given, Situation situation, int days, Set<EvidenceFamily> families) {
+        return of(evidence, situation, days, families, subject -> given.contains(subject.id()), subject -> evidence.closest(subject.id(), situation));
+    }
+
+    private static EvidenceRanking of(Evidence evidence, Situation situation, int days, Set<EvidenceFamily> families, Predicate<EvidenceSubject> wanted,
+                                      Function<EvidenceSubject, Optional<EvidenceReport>> record) {
         List<Row> rows = new ArrayList<>();
         for (EvidenceSubject subject : evidence.subjects()) {
-            if (!families.isEmpty() && !families.contains(subject.family())) continue;
-            Optional<EvidenceReport> report = evidence.report(subject.id(), situation);
+            if (!families.isEmpty() && !families.contains(subject.family()) || !wanted.test(subject)) continue;
+            Optional<EvidenceReport> report = record.apply(subject);
             rows.add(new Row(subject, report, report.flatMap(found -> found.after(days))));
         }
         // The sort is stable: what is equal keeps the order of the catalogue.

@@ -1,4 +1,4 @@
-/* "Trefferquote": the small card with the measured track record of a signal; the card loads this file itself. */
+/* Measured hit rates: the small card "Trefferquote", what the chart shows of it, and the window "Trefferquoten". */
 .evidence-card.search-popup { -fx-padding: 12 14 12 14; }
 .evidence-card .info-sign .icon { -fx-stroke: -at-text-muted; }
 .evidence-card .info-sign:hover .icon { -fx-stroke: -at-accent; }
@@ -30,3 +30,13 @@
     -fx-background-color: -at-text-muted; -fx-shape: "M 0 0 L 7 0 L 3.5 4 Z";
     -fx-min-width: 7; -fx-pref-width: 7; -fx-max-width: 7; -fx-min-height: 4; -fx-pref-height: 4; -fx-max-height: 4;
 }
+
+/* The window "Trefferquoten" */
+.hit-rates { -fx-background-color: -at-bg; }
+.hit-rates .split-pane { -fx-background-color: transparent; -fx-padding: 0; -fx-border-width: 0; }
+.hit-rates .hit-rates-detail { -fx-background-color: -at-surface; -fx-background: -at-surface; -fx-padding: 0; -fx-border-width: 0; }
+.hit-rates .hit-rates-detail > .viewport { -fx-background-color: transparent; }
+.two-texts .below { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
+/* No measurable difference: nothing to look at first. */
+.two-texts:quiet .above { -fx-text-fill: -at-text-muted; }
+.signal-shares .heading { -fx-font-weight: bold; }

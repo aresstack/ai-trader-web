@@ -75,6 +75,8 @@ public record PanelAbout(String sentence, List<String> words) {
                     "Dip", "Kursrutsch", "Einbruch", "Gelegenheit");
             case IDEAS -> about("Was sich gerade kaufen oder verkaufen ließe, jede Idee mit ihren Gründen.", "Vorschläge", "Chancen", "Tipps");
             case JOURNAL -> about("Jedes Geschäft mit seinem Grund und seinem Ergebnis, damit du daraus lernst.", "Tagebuch", "Notizen", "Fehler");
+            case HIT_RATES -> about("Welche Muster und Signale früher recht hatten, wie oft, und welche Aktien sie gerade zeigen.",
+                    "Trefferquote", "Muster", "Signale", "Wahrscheinlichkeit", "Erfolgsquote", "Statistik", "Kerzenmuster", "Chartmuster", "Indikatoren");
             case LAB -> about("Was der Forschungsberater gerechnet hat, mit den Ergebnissen.", "Python", "Berechnung", "Forschung");
             case SCHOOL -> about("Lektionen, Begriffe und Hilfe zu jedem Fenster.", "Hilfe", "Lernen", "Lexikon", "Glossar", "Anleitung");
         };
