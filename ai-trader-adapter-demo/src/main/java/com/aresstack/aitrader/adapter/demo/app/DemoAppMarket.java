@@ -208,7 +208,8 @@ public final class DemoAppMarket implements InstrumentSearchPort, ListingPort, M
      */
     private HistoryRequest inDemoTime(HistoryRequest request) {
         long ahead = java.time.temporal.ChronoUnit.DAYS.between(clock.instant().atZone(ZONE).toLocalDate(), LocalDate.now(ZONE));
-        return ahead <= 0 ? request : new HistoryRequest(request.startDate().minusDays(ahead), request.period());
+        return ahead <= 0 ? request : new HistoryRequest(request.startDate().minusDays(ahead), request.period(),
+                request.start() == null ? null : request.start().minus(ahead, java.time.temporal.ChronoUnit.DAYS));
     }
 
     @Override public Subscription subscribe(Listing listing, HistoryRequest request, Consumer<HistoricalDataSnapshot> onSnapshot,

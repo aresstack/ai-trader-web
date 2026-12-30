@@ -548,6 +548,8 @@
 .panel-header .title-quote .title-price { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: -at-chrome-text; }
 .panel-header .title-quote .change-box .label { -fx-font-size: 12px; -fx-font-weight: bold; }
 .panel-header .title-quote .change-box.flat .label { -fx-text-fill: -at-chrome-text; }
+.title-day { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
+.panel-header .title-quote .title-day { -fx-text-fill: -at-chrome-text; -fx-opacity: 0.75; }
 
 /* Snap zones shown while a window is dragged with the second mouse button held. */
 .snap-overlay { -fx-background-color: transparent; }

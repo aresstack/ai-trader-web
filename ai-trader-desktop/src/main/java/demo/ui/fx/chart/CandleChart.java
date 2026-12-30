@@ -383,6 +383,7 @@ public final class CandleChart extends Region {
 
     private List<SignalMark> signalMarks = List.of();
     private final PatternLayer patternLayer = new PatternLayer();
+    private final HoursLayer hoursLayer = new HoursLayer();
     private int patternResets;
 
     /** Counts how often another series removed the patterns; whoever computes them sees that its last result is gone. */
@@ -474,6 +475,30 @@ public final class CandleChart extends Region {
     private PatternLayer.View patternView() {
         Frame current = frame;
         return new PatternLayer.View(current.first - current.lead, current.count + current.lead, LEFT, current.step, TOP, current.priceBottom, current::y);
+    }
+
+    private boolean dark;
+
+    private ChartColours colours() {
+        return new ChartColours(dark, background, TEXT, AXIS, GRID, UP, DOWN, LINE, TOOLTIP);
+    }
+
+    /** Geometry of the picture for the layers; only valid while {@link #frame} is. */
+    private ChartPlot plot() {
+        Frame current = frame;
+        return new ChartPlot(candles, period, current.first, current.count, current.origin, current.step, LEFT, current.plotRight, TOP,
+                current.priceBottom, current.volumeBottom, canvas.getHeight(), current.minimum, current.maximum, current.priceFormat, colours());
+    }
+
+    /** When the listing trades: candles before the open and after the close of the home exchange get a faint band. */
+    public void setHours(com.aresstack.aitrader.application.chart.VenueHours value) {
+        if (hoursLayer.setHours(value)) draw();
+    }
+
+    /** First and last candle of every band behind the visible candles, for tests. */
+    List<HoursLayer.Band> hourBands() {
+        current();
+        return frame == null ? List.of() : hoursLayer.bands(plot());
     }
 
     public void setSignalMarks(List<SignalMark> values) {
@@ -571,6 +596,7 @@ public final class CandleChart extends Region {
 
     /** Switch between the light and dark canvas palette. */
     public void setDark(boolean dark) {
+        this.dark = dark;
         background = dark ? Color.web("#252930") : Color.WHITE;
         GRID = dark ? Color.web("#30353d") : Color.web("#eceef1");
         AXIS = dark ? Color.web("#6c7480") : Color.web("#a0a4ab");
@@ -758,6 +784,7 @@ public final class CandleChart extends Region {
         copy.printing = true;
         // The printout shows what the screen shows: own trades and the user's drawings included.
         copy.tradeMarkers = tradeMarkers;
+        copy.hoursLayer.setHours(hoursLayer.hours());
         copy.patternLayer.setFilter(patternLayer.filter());
         copy.patternLayer.setRestLines(patternLayer.restLines());
         copy.patternLayer.setMatches(patternLayer.matches(), candles.size());
@@ -787,6 +814,27 @@ public final class CandleChart extends Region {
     public void resetView() {
         viewport.showLatest();
         draw();
+    }
+
+    /** Fewest pixels a candle of a whole day takes; below that candles run into each other. */
+    private static final double DAY_STEP = 1.5;
+
+    /**
+     * Show this many of the latest candles, also after a double click from now on, until another
+     * series is loaded: a finished day is looked at as a whole, not by its last hundred minutes.
+     * No more than can be told apart in the present width.
+     */
+    public void showLatest(int count) {
+        double plotWidth = getWidth() - LEFT - RIGHT;
+        int fitting = plotWidth > 100 ? (int) (plotWidth / DAY_STEP) : count;
+        viewport.setUsual(Math.max(ChartViewport.DEFAULT_VISIBLE, Math.min(count, fitting)));
+        viewport.showLatest();
+        draw();
+    }
+
+    /** Number of candle slots the window shows. */
+    public int visibleSlots() {
+        return viewport.slots();
     }
 
     @Override protected void layoutChildren() {
@@ -1134,6 +1182,7 @@ public final class CandleChart extends Region {
         }
         boolean volumeArea = showVolume && hasVolume && !lowerCollapsed;
         frame = Frame.of(candles, viewport, width, height, volumeArea, TOP, lowerCollapsed ? overlaysOnly() : indicators, LEFT);
+        hoursLayer.draw(graphics, plot());
         drawSelection(graphics);
         drawGrid(graphics);
         patternLayer.drawBehind(graphics, patternView(), candles);
@@ -1478,6 +1527,8 @@ public final class CandleChart extends Region {
                 extra += String.format(java.util.Locale.GERMANY, "   %+.2f %%", change.doubleValue());
             }
         }
+        String phase = hoursLayer.label(candle.time(), period != AggregationPeriod.ONE_DAY);
+        if (!phase.isEmpty()) extra += "   " + phase;
         return new Readout(text, extra);
     }
 
