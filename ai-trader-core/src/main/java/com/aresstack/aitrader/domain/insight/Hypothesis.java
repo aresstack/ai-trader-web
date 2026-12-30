@@ -97,6 +97,11 @@ public record Hypothesis(String id, int version, String title, String statement,
                 refutation, state, origin, changedAt);
     }
 
+    /** The same hypothesis with another state, as the draft of a new version. */
+    public Hypothesis in(State next, Instant now) {
+        return new Hypothesis(id, 0, title, statement, direction, countries, sectors, instruments, horizon, refutation, next, origin, now);
+    }
+
     public String subject() {
         return "hypothesis:" + id;
     }

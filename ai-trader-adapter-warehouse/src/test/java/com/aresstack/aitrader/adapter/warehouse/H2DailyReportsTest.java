@@ -70,6 +70,23 @@ class H2DailyReportsTest {
         }
     }
 
+    /** A report gives up on a slow source by interrupting it, and that source may be reading here. */
+    @Test void aReaderThatIsCalledOffLeavesTheArchiveUsable() {
+        try (H2DailyReports store = H2DailyReports.open(folder)) {
+            for (int i = 0; i < 60; i++) store.save(report("r" + i, DailyKind.MORNING, DAY.plusDays(i), "Bericht " + i + ". " + "Die Börsen starten ruhig. ".repeat(200)));
+        }
+        try (H2DailyReports store = H2DailyReports.open(folder)) {
+            Thread.currentThread().interrupt();
+            try {
+                assertEquals(60, store.list(Query.newest(100)).size());
+            } finally {
+                assertTrue(Thread.interrupted(), "whoever called the reader off is still heard");
+            }
+            store.save(report("next", DailyKind.EVENING, DAY.plusDays(60), "Und weiter geht es."));
+            assertEquals("next", store.list(Query.newest(1)).get(0).id());
+        }
+    }
+
     @Test void aCopyIsMadeWhileItIsOpen() throws Exception {
         try (H2DailyReports store = H2DailyReports.open(folder.resolve("it's open"))) {
             String empty = store.fingerprint();
