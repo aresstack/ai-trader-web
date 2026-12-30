@@ -34,9 +34,29 @@ ist, steht oben.
   nach vorn, sonst öffnet sich ein neues (`HintOpening`). Ein Hinweis zu einer Handelsidee holt das Ideenfenster nach vorn
   und wählt dort genau diese Idee.
 - **Entfernen, Liste löschen:** geht über `WorkspaceCommand`, damit bringt `Strg+Z` alles zurück, auch in sein Fenster.
+- **Leere Zeile am Ende:** hineinklicken, tippen, Enter, siehe [Einen Wert eintippen](#einen-wert-eintippen).
 - Ansicht, Reihenfolge, Spalten, Breiten, eingeklappte Gruppen und die gezeigte Liste gehören zum Fenster und werden mit
   der Perspektive gespeichert (`PanelSettings.WatchlistSettings`). Zwei Watchlist-Fenster können verschiedene Listen
   verschieden zeigen. Werte und Gruppen gehören zur Liste und stehen in `watchlists.xml`.
+
+## Einen Wert eintippen
+
+Am Ende jeder eigenen Liste steht eine leere Zeile (`WatchAdder`). Ein Klick macht sie zum Suchfeld für Name, Kürzel, WKN und
+ISIN, Enter nimmt den ersten Treffer, und das Feld ist gleich bereit für den nächsten Wert.
+
+- **Immer zu sehen:** Sie steht direkt unter der letzten Zeile. Hat die Liste mehr Zeilen als Platz, bleibt sie am unteren Rand
+  stehen, auch beim Sortieren und Suchen. In einer leeren Liste ist sie die einzige Zeile, und eine neu angelegte Liste wartet
+  schon mit dem Schreibzeichen darin.
+- **Wohin:** in genau diese Liste, ans Ende und ohne Gruppe, auf den bevorzugten Handelsplatz. Über den Rechtsklick auf den Titel
+  einer Gruppe, „Wert hinzufügen …“, geht er gleich in diese Gruppe; ihr Name steht dann vor dem Feld.
+- **Danach** ist die neue Zeile markiert und zu sehen. Steht der Wert woanders als am Ende, etwa oben bei „Heute wichtig“, sagt die
+  Fußzeile, wo. War er schon da, sagt sie das und zeigt ihn. Eine Suche in der Liste, die ihn verbergen würde, endet.
+- **Tasten:** `Einfg` öffnet die Zeile von überall in der Liste, der Pfeil nach unten von der letzten Zeile aus. `Esc` und der Pfeil
+  nach oben führen zurück.
+- **Ziehen:** Was auf ihr losgelassen wird, kommt ans Ende, auch wenn das Ende der Liste gerade nicht zu sehen ist.
+- Listen, die sich selbst füllen oder einem Index folgen, haben keine leere Zeile.
+
+Wie ein Wert auf die Liste kommt, ob getippt oder gezogen, und was danach zu sehen ist, steht einmal in `WatchArrivals`.
 
 ## Mit der Maus ordnen
 
@@ -182,6 +202,7 @@ Werte sind `null` und sortieren immer zuletzt. Eine Spalte, deren Inhalt ein and
 | `WatchLines`, `WatchTable`, `WatchCells` | die beiden Ansichten, die Zellen der Tabelle |
 | `RowMark`, `HintBox`, `RowStar` | was am Anfang einer Zeile zum Anklicken steht: das Kästchen mit den Gründen und der Stern |
 | `WatchPreview`, `WatchFooter`, `WatchBar`, `WatchMenus` | Vorschau, Fußzeile, Leiste, Menüs |
+| `WatchAdder`, `WatchArrivals` | die leere Zeile am Ende; was mit Werten geschieht, die auf die Liste kommen |
 | `WatchDrop`, `WatchLanding`, `WatchMarks`, `WatchFlow` | Ziehen mit der Maus: das Ablegen, was wo geschieht (ohne Oberfläche getestet), Linie und Rahmen, die Zeilen auf dem Bildschirm |
 | `WatchDesk`, `SmartDesk` | was sich alle Watchlist-Fenster teilen; die Listen, die sich selbst füllen |
 | `ListChoice` | ein Eintrag der Listenauswahl |

@@ -321,16 +321,18 @@ class WatchlistQuoteTableTest {
         return item.getValue() == null ? null : item.getValue().toString();
     }
 
+    /** The window may be building its rows at any moment, so whoever looks at them does so on its thread. */
     private static void awaitTrue(Callable<Boolean> condition) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
         while (System.nanoTime() < deadline) {
-            if (Boolean.TRUE.equals(condition.call())) return;
+            if (Boolean.TRUE.equals(onFx(condition))) return;
             Thread.sleep(25);
         }
-        assertTrue(condition.call(), "condition not met in time");
+        assertTrue(onFx(condition), "condition not met in time");
     }
 
     private static <T> T onFx(Callable<T> operation) throws Exception {
+        if (Platform.isFxApplicationThread()) return operation.call();
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
         // The first picture of a table takes its time on a machine that runs other tests as well.

@@ -8,6 +8,7 @@ import demo.ui.fx.workspace.FxWorkspace;
 import javafx.collections.ListChangeListener;
 import javafx.geometry.Orientation;
 import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
@@ -27,6 +28,7 @@ import java.util.Set;
 /** The watchlist for the side column: two lines per value, groups that fold. */
 final class WatchLines implements WatchView {
     private final ListView<WatchRow> list = new ListView<>();
+    private final WatchFlow flow = new WatchFlow(list);
     private final WatchLayout layout;
     private final WatchActions actions;
     /** The folded groups as they are drawn; a head is only drawn again when it folds or its number changes. */
@@ -52,7 +54,7 @@ final class WatchLines implements WatchView {
         InstrumentDrag.source(list, event -> WatchFlow.pressed(event).flatMap(actions::taken));
     }
 
-    @Override public Node node() {
+    @Override public Parent node() {
         return list;
     }
 
@@ -106,6 +108,10 @@ final class WatchLines implements WatchView {
         if (!list.getItems().isEmpty()) list.scrollTo(0);
     }
 
+    @Override public boolean atEnd() {
+        return list.getFocusModel().getFocusedIndex() >= list.getItems().size() - 1;
+    }
+
     @Override public void mark(Collection<WatchRow> rows, boolean intoView) {
         following = true;
         try {
@@ -117,28 +123,15 @@ final class WatchLines implements WatchView {
                 list.getSelectionModel().select(index);
                 if (first < 0) first = index;
             }
-            if (intoView) see(first);
+            if (intoView && first >= 0) flow.reveal(first);
         } finally {
             following = false;
         }
     }
 
     @Override public void see(WatchRow row) {
-        see(list.getItems().indexOf(row));
-    }
-
-    private void see(int index) {
-        if (index >= 0 && !onScreen(index)) list.scrollTo(Math.max(0, index - 1));
-    }
-
-    private boolean onScreen(int index) {
-        for (Node node : list.lookupAll(".list-cell")) {
-            if (node instanceof ListCell<?> cell && !cell.isEmpty() && cell.getIndex() == index) {
-                var place = list.sceneToLocal(cell.localToScene(cell.getBoundsInLocal()));
-                return place.getMinY() >= -1 && place.getMaxY() <= list.getHeight() + 1;
-            }
-        }
-        return false;
+        int index = list.getItems().indexOf(row);
+        if (index >= 0) flow.reveal(index);
     }
 
     @Override public boolean showsLines() {

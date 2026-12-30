@@ -1,10 +1,14 @@
 package demo.ui.fx.research.pullback;
 
 import com.aresstack.aitrader.application.news.NewsInGerman;
+import com.aresstack.aitrader.domain.pullback.CauseFinding;
 import com.aresstack.aitrader.domain.pullback.CauseKind;
+import com.aresstack.aitrader.domain.pullback.CauseReport;
 import com.aresstack.aitrader.domain.pullback.PriceAdjustment;
 import com.aresstack.aitrader.domain.pullback.Pullback;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static demo.ui.fx.research.pullback.Falls.because;
 import static demo.ui.fx.research.pullback.Falls.fall;
@@ -40,7 +44,7 @@ class ReasonWordsTest {
     }
 
     @Test void aDividendIsNoLoss() {
-        Pullback row = fall("Cedar Foods", -1.1, com.aresstack.aitrader.domain.pullback.CauseFinding.OPEN,
+        Pullback row = fall("Cedar Foods", -1.1, CauseFinding.OPEN,
                 new PriceAdjustment(PriceAdjustment.Kind.DIVIDEND, Falls.MONDAY, -1.0, "0,48 $ je Aktie", true), null);
         reads("Dividendenabschlag", "0,48 $ je Aktie, kein echter Verlust", row);
         assertTrue(ReasonWords.told(row));
@@ -50,10 +54,14 @@ class ReasonWordsTest {
         Pullback unknown = fall("Halden Micro", -8, Falls.nothing());
         reads("kein Grund gefunden", "", unknown);
         assertFalse(ReasonWords.told(unknown));
+        CauseReport first = report("Halden Micro stellt auf einer Messe aus", "2026-03-16T07:30:00Z"), second = report("Halden Micro wird 40 Jahre alt", "2026-03-16T09:30:00Z");
+        reads("kein Grund gefunden", "1 Meldung aus dieser Zeit", fall("Halden Micro", -8, CauseFinding.of(List.of(), List.of(first), List.of(), Falls.EVENING)));
+        reads("kein Grund gefunden", "2 Meldungen aus dieser Zeit", fall("Halden Micro", -8, CauseFinding.of(List.of(), List.of(first, second), List.of(), Falls.EVENING)));
+        reads("übliche Schwankung", "", fall("Brook Utilities", -0.6, CauseFinding.of(List.of(), List.of(first), List.of(), Falls.EVENING)));
         Pullback slight = fall("Brook Utilities", -0.6);
         reads("übliche Schwankung", "", slight);
         assertFalse(ReasonWords.told(slight));
-        reads("wird gesucht …", "", fall("Halden Micro", -8, com.aresstack.aitrader.domain.pullback.CauseFinding.OPEN.searching()));
+        reads("wird gesucht …", "", fall("Halden Micro", -8, CauseFinding.OPEN.searching()));
     }
 
     @Test void onlyWholeWordsAreLeftOut() {

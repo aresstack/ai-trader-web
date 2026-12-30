@@ -73,6 +73,17 @@
 .watchlist .quote-group .watch-title { -fx-text-fill: -at-text-muted; }
 .watchlist .urgent-group .watch-title { -fx-text-fill: -at-text; }
 
+/* ── The empty row at the end ── */
+.watchlist .watch-adder { -fx-background-color: -at-surface; -fx-border-color: transparent transparent -at-table-stripe transparent; -fx-border-width: 0 0 1 0; -fx-padding: 0 4 0 9; -fx-spacing: 4; -fx-cursor: text; }
+.watchlist .watch-adder:edge { -fx-border-color: -at-border transparent transparent transparent; -fx-border-width: 1 0 0 0; }
+.watchlist .watch-adder:hover { -fx-background-color: -at-hover; }
+.watchlist .watch-adder:focus-within { -fx-background-color: -at-field; -fx-border-color: -at-accent; -fx-border-width: 1; -fx-padding: 0 3 0 8; }
+.watchlist .watch-adder .icon { -fx-stroke: -at-text-faint; }
+.watchlist .watch-adder:hover .icon, .watchlist .watch-adder:focus-within .icon { -fx-stroke: -at-accent; }
+.watchlist .watch-adder .text-field { -fx-background-color: transparent; -fx-border-width: 0; -fx-padding: 0 2; -fx-prompt-text-fill: -at-text-faint; }
+.watchlist .watch-adder:hover .text-field { -fx-prompt-text-fill: -at-text-muted; }
+.watchlist .watch-adder .adder-group { -fx-background-color: -at-active; -fx-background-radius: 3; -fx-text-fill: -at-text-muted; -fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 1 6; }
+
 /* ── Where something that is dragged would go ── */
 .watchlist .watch-marks .into-group { -fx-background-color: -at-accent-soft; -fx-background-radius: 3; -fx-border-color: -at-accent; -fx-border-radius: 3; }
 .watchlist .watch-marks .place-line { -fx-background-color: -at-accent; -fx-background-radius: 2; }

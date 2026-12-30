@@ -165,7 +165,7 @@ class CompanyWindowTest {
         assertEquals(List.of("RIGHT_BOTTOM open BALANCE", "RIGHT_BOTTOM ANALYSTS"), restored(first, second));
     }
 
-    @Test void aTemplateWithAnEntryOpensTheWindowOnItsTab() {
+    @Test void aTemplateThatNamesTheAnalystsOpensTheWindowOnTheirTab() {
         PanelConfiguration window = PerspectiveTemplates.panels(Set.of(PanelKind.ANALYSTS), List.of()).stream()
                 .filter(panel -> panel.kind() == PanelKind.COMPANY).findFirst().orElseThrow();
         assertTrue(window.open());
