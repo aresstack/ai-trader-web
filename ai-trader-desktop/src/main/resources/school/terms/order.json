@@ -187,7 +187,6 @@
     "short": "Der Kurs, den der Rest deiner Position noch braucht, damit der ganze Handel ohne Verlust endet.",
     "example": "100 Stück zu 10 € gekauft, 50 davon zu 12 € verkauft: Der Rest muss nur noch 8 € je Stück bringen.",
     "watch": "Ein Teilverkauf mit Gewinn macht den Rest ruhiger. Verschenken solltest du ihn trotzdem nicht.",
-    "show": {"window": "positions", "target": "Rest-Gewinnschwelle"},
     "related": ["Gewinnschwelle", "Teilverkauf", "Realisierter Gewinn"],
     "lesson": "order/gebuehren-und-gewinnschwelle"
   },
@@ -214,10 +213,10 @@
   {
     "term": "Position",
     "also": ["Bestand", "Positionen", "Frei"],
-    "short": "Was du von einem Wert gerade besitzt. „Frei“ ist der Teil, für den noch keine Verkaufsorder liegt.",
+    "short": "Was du von einem Wert gerade besitzt. Frei ist davon nur, was nicht schon in einer wartenden Verkaufsorder steckt.",
     "example": "Bestand 100, frei 40: Für 60 Stück gibt es schon einen Auftrag zum Verkaufen.",
     "watch": "Mehrere Scheine auf dieselbe Aktie sind im Grunde eine einzige Position. Zähl sie zusammen.",
-    "show": {"window": "positions", "target": "Bestand"},
+    "show": {"window": "portfolio", "target": "Menge"},
     "related": ["Positionsgröße", "Positionswert", "Klumpenrisiko"],
     "lesson": "risiko/stueckzahl-berechnen"
   },
@@ -246,7 +245,7 @@
     "short": "Was du durch einen Verkauf wirklich verdient oder verloren hast.",
     "example": "50 von 100 Stück mit 5 € Gewinn je Stück verkauft: 250 € sind sicher, der Rest schwankt weiter.",
     "watch": "Erst hier fällt Steuer an, und erst hier zählt ein Verlust für den Verlusttopf.",
-    "show": {"window": "positions", "target": "Realisiert"},
+    "show": {"window": "journal", "target": "Ergebnis"},
     "related": ["Gewinn und Verlust", "Verlusttopf", "Abgeltungsteuer"],
     "lesson": "steuern/was-die-bank-einbehaelt"
   },
