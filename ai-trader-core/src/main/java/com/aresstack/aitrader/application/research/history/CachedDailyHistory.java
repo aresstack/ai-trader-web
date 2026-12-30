@@ -141,6 +141,10 @@ public final class CachedDailyHistory implements DailyHistory {
         return store.load(market.id(), isin);
     }
 
+    @Override public Optional<DailySeries> stored(String isin, HomeMarket market, int newest) {
+        return store.load(market.id(), isin, newest);
+    }
+
     /** The head of what is stored: how far back it was read, when it was checked, and the newest bar. */
     Optional<DailySeries> head(String isin, HomeMarket market) {
         return store.load(market.id(), isin, 1);

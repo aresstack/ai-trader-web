@@ -1,1 +1,48 @@
-/* Styles of the package demo.ui.fx.research.alerts only; every rule starts below .alerts. */
+/* Styles of the packages demo.ui.fx.notify (.notice-…) and demo.ui.fx.research.alerts (below .alerts) only. */
+
+/* ── Notices: cards at the lower right, the bell and its history ── */
+.notice-card {
+    -fx-background-color: -at-border-strong, -at-text-faint, -at-surface;
+    -fx-background-insets: 0, 1, 1 1 1 4;
+    -fx-background-radius: 5, 4, 3;
+    -fx-padding: 9 8 10 13;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.32), 14, 0.05, 0, 3);
+}
+.notice-card.notice-alarm, .notice-card.notice-problem { -fx-background-color: -at-border-strong, -at-warn, -at-surface; }
+.notice-card.notice-order, .notice-card.notice-report, .notice-card.notice-news { -fx-background-color: -at-border-strong, -at-accent, -at-surface; }
+.notice-card.opens:hover { -fx-background-color: -at-border-strong, -at-accent, -at-surface-raised; }
+.notice-title { -fx-font-size: 12px; -fx-font-weight: bold; }
+.notice-text { -fx-text-fill: -at-text-muted; -fx-font-size: 12px; }
+.notice-time { -fx-text-fill: -at-text-faint; -fx-font-size: 11px; -fx-padding: 1 0 0 0; }
+.notice-alarm .notice-symbol .icon, .notice-problem .notice-symbol .icon { -fx-stroke: -at-warn; }
+.notice-card .notice-close { -fx-min-width: 18; -fx-pref-width: 18; -fx-max-width: 18; -fx-min-height: 18; -fx-pref-height: 18; -fx-max-height: 18; }
+.notice-actions { -fx-padding: 5 0 0 0; }
+.button.notice-action, .menu-button.notice-action {
+    -fx-background-color: transparent; -fx-border-color: -at-border; -fx-border-radius: 3; -fx-background-radius: 3;
+    -fx-font-size: 11px; -fx-text-fill: -at-text; -fx-cursor: hand;
+    -fx-min-height: 22; -fx-pref-height: 22; -fx-max-height: 22;
+}
+.button.notice-action { -fx-padding: 0 9; }
+.menu-button.notice-action { -fx-padding: 0; }
+.menu-button.notice-action > .label { -fx-padding: 0 3 0 9; }
+.menu-button.notice-action > .arrow-button { -fx-padding: 0 7 0 2; }
+.button.notice-action:hover, .menu-button.notice-action:hover { -fx-background-color: -at-hover; -fx-border-color: -at-border-strong; }
+.button.notice-more {
+    -fx-background-color: -at-surface; -fx-border-color: -at-border-strong; -fx-border-radius: 10; -fx-background-radius: 10;
+    -fx-font-size: 11px; -fx-padding: 2 10; -fx-text-fill: -at-text-muted; -fx-cursor: hand;
+}
+.notice-dot { -fx-fill: -at-warn; -fx-stroke: -at-surface-raised; -fx-stroke-width: 1; }
+
+.notice-history {
+    -fx-background-color: -at-surface; -fx-border-color: -at-border-strong; -fx-border-width: 1;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.32), 14, 0.05, 0, 3);
+}
+.notice-head { -fx-padding: 5 5 5 12; -fx-background-color: -at-chrome; -fx-border-color: transparent transparent -at-chrome-border transparent; }
+.notice-day { -fx-padding: 8 12 3 12; -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
+.notice-row { -fx-padding: 6 12 7 10; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
+.notice-row .notice-title { -fx-font-weight: normal; }
+.notice-row.new { -fx-background-color: -at-accent-soft; }
+.notice-row.new .notice-title { -fx-font-weight: bold; }
+.notice-row.opens:hover { -fx-background-color: -at-hover; }
+.notice-older { -fx-alignment: center; -fx-padding: 8; -fx-text-fill: -at-text-muted; }
+.notice-older:hover { -fx-text-fill: -at-text; }

@@ -1,6 +1,8 @@
 package demo.ui.fx;
 
+import com.aresstack.aitrader.application.InstrumentMasterData;
 import com.aresstack.aitrader.application.search.InstrumentSearchFilter;
+import com.aresstack.aitrader.application.search.SearchText;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.InstrumentSearchResult;
 import com.aresstack.aitrader.domain.Listing;
@@ -24,10 +26,23 @@ public final class InstrumentText {
         add(lines, "Typ", instrument.type());
         add(lines, "Symbol", instrument.symbol());
         add(lines, "WKN", instrument.wkn());
-        add(lines, "ISIN", instrument.isin());
-        add(lines, "Kennung", instrument.id());
+        String isin = InstrumentMasterData.withIsinFromId(instrument).isin();
+        add(lines, "ISIN", isin);
+        if (!instrument.id().equalsIgnoreCase(isin)) add(lines, "Kennung", instrument.id());
         add(lines, "Handelsplätze", String.join(", ", instrument.exchangeIds()));
         return String.join("\n", lines);
+    }
+
+    /**
+     * What tells a search hit from others, below its name: what it is, its WKN, and what the broker calls it where
+     * that is another name. "DAX" is "GERMANY DAX(TR)" there and stands under that name in the chart.
+     */
+    public static String hit(Instrument instrument, String shownName) {
+        List<String> parts = new ArrayList<>();
+        String number = instrument.wkn().isBlank() ? InstrumentMasterData.withIsinFromId(instrument).isin() : instrument.wkn();
+        for (String part : List.of(instrument.type(), number)) if (!part.isBlank()) parts.add(part);
+        if (!SearchText.sameName(instrument.name(), shownName)) parts.add(instrument.name());
+        return String.join(" · ", parts);
     }
 
     public static String listing(Listing listing) {
@@ -41,29 +56,36 @@ public final class InstrumentText {
         return listing.currency().isBlank() || listing.currency().equals("EUR") ? listing.venue() : listing.venue() + " · " + listing.currency();
     }
 
-    public static String incompleteHint(InstrumentSearchResult result) {
-        List<String> notes = new ArrayList<>();
-        if (!result.unresolvedIds().isEmpty()) {
-            notes.add(result.unresolvedIds().size() + " Treffer ohne verfügbare Instrumentdetails");
-        }
-        if (result.omittedHits() > 0) {
-            notes.add(result.omittedHits() + " weitere Treffer nicht geladen – Suchbegriff eingrenzen");
-        }
-        return String.join(" · ", notes);
+    /** How many instruments a search found; only a list that was cut off says more. */
+    public static String hitCount(InstrumentSearchResult result) {
+        int count = result.instruments().size();
+        if (count == 0) return result.unresolvedIds().isEmpty() ? "Keine Treffer" : result.unresolvedIds().size() + " Treffer ohne Angaben vom Broker";
+        return result.omittedHits() == 0 ? count + " Treffer"
+                : count + " von " + result.totalHits() + " Treffern · Suchbegriff genauer eingeben";
     }
 
-    /** Status line of a search: counts, filter scope and hits the filter could not check. */
-    public static String searchStatus(InstrumentSearchFilter.Outcome outcome) {
-        InstrumentSearchResult source = outcome.source();
-        if (!outcome.filter().isActive()) {
-            int count = outcome.instruments().size();
-            String text = count + (count == 1 ? " Ergebnis" : " Ergebnisse");
-            String incomplete = incompleteHint(source);
-            return incomplete.isEmpty() ? text : text + " · " + incomplete;
-        }
-        String text = outcome.instruments().size() + " von " + outcome.checked() + " geladenen Treffern · lokal gefiltert";
-        int unchecked = outcome.unchecked();
-        return unchecked == 0 ? text : text + " · " + unchecked + " weitere Treffer nicht geprüft – Suchbegriff eingrenzen";
+    /** The same after a filter took some of them away; it cannot say anything about hits that were cut off. */
+    public static String hitCount(InstrumentSearchFilter.Outcome outcome) {
+        if (!outcome.filter().isActive()) return hitCount(outcome.source());
+        int omitted = outcome.source().omittedHits();
+        return outcome.instruments().size() + " von " + outcome.checked() + " Treffern"
+                + (omitted == 0 ? "" : " · " + omitted + " weitere nicht geladen");
+    }
+
+    /** What a list of hits that shows their number itself has to say besides: that it is empty or not complete. */
+    public static String hitNote(InstrumentSearchResult result) {
+        if (result.instruments().isEmpty() || result.omittedHits() > 0) return hitCount(result);
+        int missing = result.unresolvedIds().size();
+        return missing == 0 ? "" : missing + (missing == 1 ? " weiterer" : " weitere") + " Treffer ohne Angaben vom Broker";
+    }
+
+    /** Which hits are missing because the broker says nothing about them, for a tooltip; empty when none is. */
+    public static String missingHits(InstrumentSearchResult result) {
+        List<String> ids = result.unresolvedIds();
+        if (ids.isEmpty()) return "";
+        String more = result.instruments().isEmpty() ? "" : ids.size() == 1 ? "weiterer " : "weitere ";
+        return (ids.size() == 1 ? "Ein " + more + "Treffer fehlt" : ids.size() + " " + more + "Treffer fehlen")
+                + ", weil der Broker keine Angaben dazu liefert:\n" + String.join(", ", ids);
     }
 
     /** Short description of the active filter restrictions, e.g. "Typ Aktie, Handelsplatz FRA". */

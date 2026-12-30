@@ -1,0 +1,8 @@
+/* Setting up, backups and restoring (demo.ui.fx.setup). Only the arrangement stands here; every colour comes from the theme. */
+.restore-parts { -fx-hgap: 14; -fx-vgap: 7; }
+.dialog-pane .restore-heading { -fx-font-size: 12px; -fx-text-fill: -at-text-muted; }
+.dialog-pane .restore-quiet { -fx-text-fill: -at-text-muted; }
+/* Stands under the names of the kinds, not under their boxes. */
+.dialog-pane .restore-keys { -fx-padding: 0 0 0 24; }
+.dialog-pane .restore-message { -fx-padding: 8 0 0 0; -fx-border-color: -at-border transparent transparent transparent; -fx-border-width: 1 0 0 0; }
+.dialog-pane .restore-problem { -fx-text-fill: -at-down; }

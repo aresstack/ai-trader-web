@@ -40,6 +40,11 @@ import java.util.TreeMap;
  * always yields the same observations with the same ids, whatever is appended later.
  */
 final class Run {
+    /** Key in a spec that asks a chart rule for its counter signals instead of its buys, see {@link StrategyScan#sells}. */
+    static final String COUNTER = "counter";
+    /** Once an adjustable parameter of the chart rules; specs stored with it stay readable, and it no longer changes anything. */
+    static final String DIRECTION = "direction";
+
     final StrategySpec spec;
     final StrategyDefinition definition;
     final StrategyContext context;
@@ -176,6 +181,10 @@ final class Run {
         return number(key) >= 0.5;
     }
 
+    boolean counterSide() {
+        return spec.parameters().containsKey(COUNTER);
+    }
+
     // ── Indicators ──────────────────────────────────────────────
 
     double[] indicator(IndicatorType type, String line, List<Candle> candles, Map<String, Double> parameters) {
@@ -244,13 +253,13 @@ final class Run {
         return true;
     }
 
-    /** Long entries only: report a short thesis as not supported. */
+    /** Every strategy buys and only buys: report a plan that expects falling prices as not supported. */
     boolean longOnly() {
         boolean isShort = context.plan().flatMap(plan -> plan.versionAt(context.asOf()))
                 .map(version -> version.thesis().direction() == Direction.SHORT).orElse(false);
         if (isShort) {
             findings.add(Finding.blocking(StrategyCodes.DIRECTION_UNSUPPORTED,
-                    definition.name() + " ist nur für Long-Thesen definiert."));
+                    "„" + definition.name() + "“ kauft nur, der Plan setzt aber auf fallende Kurse."));
         }
         return !isShort;
     }

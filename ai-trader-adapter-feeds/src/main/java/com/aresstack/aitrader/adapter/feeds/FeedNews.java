@@ -1,18 +1,21 @@
 package com.aresstack.aitrader.adapter.feeds;
 
 import com.aresstack.aitrader.application.news.ExternalNewsPort;
+import com.aresstack.aitrader.application.sources.Unreached;
 import com.aresstack.aitrader.domain.news.ExternalNewsItem;
 
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -30,15 +33,30 @@ public final class FeedNews implements ExternalNewsPort {
     public record Response(int status, String body) {
     }
 
+    /**
+     * How the reading of one feed went.
+     *
+     * @param failure why it gave nothing; empty when it could be read
+     */
+    public record Outcome(FeedSource feed, int items, String failure, Duration took) {
+    }
+
     private final Supplier<List<FeedSource>> sources;
     private final Transport transport;
     private final Map<String, String> failures = new ConcurrentHashMap<>();
+    private final Consumer<List<Outcome>> told;
     private volatile int lastRead;
 
     /** @param sources the feeds to read, asked again for every load so a changed selection applies at once */
     public FeedNews(Supplier<List<FeedSource>> sources, Transport transport) {
+        this(sources, transport, null);
+    }
+
+    /** @param told hears after each load how every feed went; one failing feed otherwise only shows in the note */
+    public FeedNews(Supplier<List<FeedSource>> sources, Transport transport, Consumer<List<Outcome>> told) {
         this.sources = sources;
         this.transport = transport;
+        this.told = told == null ? outcomes -> { } : told;
     }
 
     @Override public String provider() {
@@ -76,22 +94,28 @@ public final class FeedNews implements ExternalNewsPort {
         }
         List<ExternalNewsItem> items = new ArrayList<>();
         List<String> failed = new ArrayList<>();
+        List<Outcome> outcomes = new ArrayList<>();
         int read = 0;
         for (FeedSource source : wanted) {
             String key = source.id() + "|" + (symbol == null ? "" : symbol);
+            long start = System.nanoTime();
             try {
                 String address = symbol == null ? source.marketUrl()
                         : source.companyUrl().replace(FeedSource.SYMBOL, URLEncoder.encode(symbol, StandardCharsets.UTF_8));
-                items.addAll(FeedReader.read(get(URI.create(address)), address, PROVIDER, source, symbol, now));
+                List<ExternalNewsItem> found = FeedReader.read(get(URI.create(address)), address, PROVIDER, source, symbol, now);
+                items.addAll(found);
                 failures.remove(key);
                 read++;
+                outcomes.add(new Outcome(source, found.size(), "", Duration.ofNanos(System.nanoTime() - start)));
             } catch (RuntimeException problem) {
                 String reason = problem.getMessage() == null ? "nicht lesbar" : problem.getMessage();
                 failures.put(key, source.label() + " (" + reason + ")");
                 failed.add(source.label() + ": " + reason);
+                outcomes.add(new Outcome(source, 0, reason, Duration.ofNanos(System.nanoTime() - start)));
             }
         }
         lastRead = read;
+        told.accept(List.copyOf(outcomes));
         if (read == 0) throw new IllegalStateException(String.join("; ", failed));
         return items;
     }
@@ -101,7 +125,8 @@ public final class FeedNews implements ExternalNewsPort {
         try {
             response = transport.get(address);
         } catch (IOException failure) {
-            throw new IllegalStateException("nicht erreichbar");
+            String cause = Unreached.cause(failure);
+            throw new IllegalStateException(cause.isEmpty() ? "nicht erreichbar" : cause);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Abruf abgebrochen");

@@ -37,7 +37,8 @@ ein Werkzeug mit Liste nimmt deshalb beides.
 
 ## Server
 
-- Lauscht nur auf `127.0.0.1`, Vorgabe Port 47821 (`-Daitrader.mcp.port=<n>`).
+- Lauscht nur auf `127.0.0.1`, Vorgabe Port 47821 (`-Daitrader.mcp.port=<n>`). Ist der Port belegt, zum Beispiel durch
+  ein zweites Programm, läuft die Anwendung ohne den Server; im Protokoll steht „MCP-Server nicht gestartet“.
 - Die Adresse endet auf ein Token, das einmal erzeugt und im Datenverzeichnis abgelegt wird
   (`~/.ai-trader/mcp-token.txt`). Die vollständige Adresse steht in `~/.ai-trader/mcp-endpoint.txt`
   und bleibt über Neustarts gleich.

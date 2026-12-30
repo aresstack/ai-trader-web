@@ -27,7 +27,7 @@ class MarketIntelSubscriptionsTest {
             assertEquals("abo-4", kept.id());
             assertEquals("Berater Politik", kept.createdBy());
             assertEquals("Chipwerte im Depot", kept.purpose());
-            assertTrue(intel.context().sources().stream().anyMatch(source -> source.id().equals("abo")));
+            assertTrue(intel.context().sources().ids().contains("abo"));
             assertEquals("Abos", intel.news().labelOf("abo"));
         } finally {
             intel.uninstall();

@@ -1,6 +1,7 @@
 # P4 · Strategien, Handelspläne und Positionsüberwachung
 
-Stand: 2026-12-22. Vertragsversion 1.0.0, Regelversion aller Strategien 1.
+Stand: 2026-12-30. Vertragsversion 1.0.0, Regelversion aller Strategien 1. Was das Fenster daraus macht, steht in
+[strategien-und-handelsplan.md](../strategien-und-handelsplan.md).
 
 ## Was es gibt
 
@@ -120,7 +121,7 @@ Gegensignal derselben Regel schließt. Beide lesen dieselben Parameter. Einstieg
 frei kombinierbar, auch mit S1 bis S4 und E1 bis E6; ein Lauf im Backtest nennt eine
 Einstiegsstrategie und beliebig viele Ausstiege.
 
-| Kennung | Long-Signal (Short spiegelbildlich) | Standardwerte |
+| Kennung | Kaufsignal (Verkaufssignal spiegelbildlich) | Standardwerte |
 |---|---|---|
 | `k01-bar-up-down` | Kerze schließt über ihrer Eröffnung und eröffnet über dem Vorschluss | keine |
 | `k03-bollinger-directed` | Schluss unter dem unteren Band, danach wieder darüber | 20 Kerzen, 2 Abweichungen |
@@ -146,9 +147,9 @@ Gemeinsame Regeln:
 - Entschieden wird am Schluss einer Kerze. Wo die bekannte Beschreibung einer Strategie mit einer
   Stopp-Order innerhalb der nächsten Kerze einsteigt (Pivot Reversal, Volatility Expansion, Price
   Channel, Keltner), wartet die Regel hier auf den Schluss jenseits des Niveaus.
-- Parameter `direction`: 1 nur Long (Standard), -1 nur Short, 0 beide. Short-Signale dienen dem
-  Vergleich; Backtest und Positionsüberwachung führen nur Long-Einstiege aus und zählen
-  Short-Signale als übersprungen. Mit Handelsplan gibt die These die Richtung vor.
+- Gekauft wird nur auf steigende Kurse. Das Gegensignal derselben Regel ist ein Ausstieg, nie ein
+  Einstieg auf fallende Kurse. Den früheren Parameter `direction` gibt es nicht mehr; steht er noch in
+  einem gespeicherten Plan, wird er überlesen.
 - Die Standardwerte sind die üblichen veröffentlichten Einstellungen und Testparameter, keine
   Empfehlung. Persönliche Vorlieben gehören in die gespeicherte Konfiguration (`StrategySpec`)
   eines Plans oder Laufs, nicht in die Regel.
@@ -160,7 +161,7 @@ Gemeinsame Regeln:
 
 Nachweis: `CatalogRulesTest` prüft je Strategie das Signal an der erwarteten Kerze, kein Signal
 eine Minute vor deren Schluss, keinen Verfall der Entscheidung durch spätere Kerzen, die
-Short-Seite auf dem gespiegelten Verlauf, den Ausstieg und die Meldung bei zu wenig Historie.
+Verkaufsseite auf dem gespiegelten Verlauf, den Ausstieg und die Meldung bei zu wenig Historie.
 
 ## Tests
 
@@ -205,7 +206,7 @@ AITRADER_FX_TEST=1 xvfb-run -a --server-args="-screen 0 1920x1080x24" ./gradlew 
   `EventWatch`, arbeitet die Überwachung ohne Terminhinweise.
 - Ohne ISIN des Basiswerts kann kein Termin zugeordnet werden; die Position zeigt das als Hinweis.
 - Die K-Strategien entscheiden am Kerzenschluss; Stopp-Orders innerhalb einer Kerze bilden sie
-  nicht nach. Short-Signale werden nur gezählt, nicht ausgeführt.
+  nicht nach.
 - Greedy, Rob Booker – ADX Breakout und Technical Ratings sind nicht umgesetzt.
 - S2 mehrtägig, die Gültigkeit eines Signals in Kerzen und die Regel „eine Beobachtung je
   Sitzung“ sind eigene Festlegungen, wo die Vorgabe keine Zahl nennt.

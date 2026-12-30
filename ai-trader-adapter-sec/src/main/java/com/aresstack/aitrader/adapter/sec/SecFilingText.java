@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.adapter.sec;
 
 import com.aresstack.aitrader.application.context.ArticleReader;
+import com.aresstack.aitrader.application.sources.NotCovered;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -40,7 +41,7 @@ public final class SecFilingText implements ArticleReader {
 
     @Override public Article read(String url) {
         Matcher address = DOCUMENT.matcher(url == null ? "" : url.strip());
-        if (!address.matches()) throw new IllegalStateException("Das ist keine Adresse eines bei der SEC eingereichten Dokuments");
+        if (!address.matches()) throw new NotCovered("Das ist keine Adresse eines bei der SEC eingereichten Dokuments");
         String folder = "https://www.sec.gov/Archives/edgar/data/" + address.group(1) + "/" + address.group(2) + "/";
         StringBuilder text = new StringBuilder(cut(plain(SecReports.get(transport, URI.create(url.strip())).body())));
         List<String> notes = new ArrayList<>();

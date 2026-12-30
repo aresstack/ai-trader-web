@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.school.GlossaryTerm;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import demo.ui.fx.research.ResearchSetup;
+import demo.ui.fx.research.school.replay.ReplayFeature;
 import demo.ui.fx.shell.PerspectiveHost;
 import demo.ui.fx.shortcut.FxShortcuts;
 import demo.ui.fx.ui.Terms;
@@ -31,6 +32,7 @@ public final class SchoolFeature {
     }
 
     public static void install(ResearchSetup setup) {
+        ReplayFeature.install(setup);
         SchoolStore store = new SchoolStore(setup.folder("school"));
         // About two hundred small files: read beside the start of the program, not in its way.
         CompletableFuture<Schooling> loading = CompletableFuture.supplyAsync(() -> read(setup, store), setup.environment().worker());
