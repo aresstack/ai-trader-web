@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.adapter.comdirect.informer;
 
+import com.aresstack.aitrader.application.company.AnalystLists;
 import com.aresstack.aitrader.domain.AnalystConsensus;
 import com.aresstack.aitrader.domain.AnalystRating;
 import com.aresstack.aitrader.domain.InfoSection;
@@ -10,17 +11,21 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 /**
- * Walks through the analysis pages comdirect shows its customers only. Nobody could look at them
- * without a login, so the walk takes nothing for granted: it starts at the share's own page,
- * follows the links about analysis that the page itself offers, tries the address known from
- * elsewhere as well, and keeps what it does not recognise word for word.
+ * Reads the analysts' ratings comdirect shows its customers only. One page tells everything: the
+ * provider's count and a list of headlines, one per call. When that page has moved or changed, the
+ * walk starts at the share's own page, follows the links about analysis it offers, and keeps what
+ * it does not recognise word for word.
  *
  * <p>Of every page it leaves a line of what was there: the place, the headings, the tables with
  * their columns and what was recognised. Such a line is made for the log. It carries no address
@@ -43,11 +48,15 @@ final class InformerAnalysis {
     private final List<String> report = new ArrayList<>();
     private final List<AnalystRating> ratings = new ArrayList<>();
     private final List<InfoSection> sections = new ArrayList<>();
+    private final Map<String, String> addresses = new HashMap<>();
+    private InfoSection list;
     private AnalystConsensus consensus;
     private String name = "";
     private String url;
     private int read;
     private int refused;
+    private boolean index;
+    private boolean nobody;
 
     InformerAnalysis(BrowserBridge browser, String isin) {
         this.browser = browser;
@@ -56,32 +65,37 @@ final class InformerAnalysis {
     }
 
     InformerAnalysis walk() {
+        visit(new InformerPage.Link("Analystenbewertungen", url));
+        // Every other page only helps when this one has moved or changed; behind a login they are all closed.
+        if (index || nobody || refused > 0 || consensus != null || !ratings.isEmpty()) return this;
+        follow();
+        return this;
+    }
+
+    private void follow() {
         InformerPage start = open(InformerSecurityInfo.BASE + "/inf/aktien/" + isin);
-        if (!start.login()) {
-            var document = org.jsoup.Jsoup.parse(browser.content(), browser.currentUrl());
-            for (var option : document.select("select[name=ID_NOTATION] option[value]")) notations.add(option.attr("value").strip());
-            String notation = InformerSecurityInfo.overview(document).notationId();
-            if (!notation.isEmpty()) notations.add(notation);
-            name = title(start.heading());
-            collect(start);
-            report.add("Übersicht " + start.place() + ": " + (open.isEmpty() ? "keine Verweise auf Analyseseiten"
-                    : open.size() + " Verweise auf Analyseseiten: " + links(open)));
-            // The address known from elsewhere is the last resort when the page itself offers no way there.
-            if (open.stream().noneMatch(link -> rank(link) == 0)) {
-                open.add(new InformerPage.Link("Analystenbewertungen", InformerSecurityInfo.BASE + KNOWN + "?"
-                        + (notation.isEmpty() ? "ISIN=" + isin : "ID_NOTATION=" + notation)));
-            }
-        } else {
+        if (start.login()) {
             report.add("Übersicht " + start.place() + ": Anmeldeseite");
-            open.add(new InformerPage.Link("Analystenbewertungen", url));
+            return;
         }
+        var document = org.jsoup.Jsoup.parse(browser.content(), browser.currentUrl());
+        for (var option : document.select("select[name=ID_NOTATION] option[value]")) notations.add(option.attr("value").strip());
+        String notation = InformerSecurityInfo.overview(document).notationId();
+        if (!notation.isEmpty()) notations.add(notation);
+        if (name.isEmpty()) name = title(start.heading());
+        if (start.index()) {
+            index = true;
+            return;
+        }
+        collect(start);
+        report.add("Übersicht " + start.place() + ": " + (open.isEmpty() ? "keine Verweise auf Analyseseiten"
+                : open.size() + " Verweise auf Analyseseiten: " + links(open)));
         while (!open.isEmpty() && read + refused < PAGES) {
             open.sort(Comparator.comparingInt(InformerAnalysis::rank));
             InformerPage.Link next = open.remove(0);
             visit(next);
         }
         if (!open.isEmpty()) report.add("Nicht mehr gelesen: " + links(open));
-        return this;
     }
 
     private void visit(InformerPage.Link link) {
@@ -99,27 +113,123 @@ final class InformerAnalysis {
         List<InfoSection> texts = page.texts();
         List<String> outcome = new ArrayList<>();
         int before = ratings.size();
-        for (InfoSection table : tables) add(AnalystReading.ratings(table));
+        boolean listed = false;
         AnalystConsensus found = AnalystReading.consensus(tables, texts);
         if (found != null) {
             if (consensus == null) consensus = found;
             outcome.add("Urteil des Anbieters");
         }
+        for (InfoSection table : tables) {
+            List<AnalystRating> read = AnalystReading.ratings(table);
+            if (read.isEmpty()) {
+                read = headlines(page, table);
+                listed |= !read.isEmpty();
+            }
+            add(read);
+        }
         if (ratings.size() > before) outcome.add((ratings.size() - before) + " einzelne Bewertungen");
         boolean recognised = !outcome.isEmpty();
+        if (!recognised && page.index()) {
+            read++;
+            index = true;
+            if (name.isEmpty()) name = title(page.heading());
+            report.add(page.place() + ": Seite eines Index, für den comdirect keine Analysen führt");
+            return;
+        }
         if (!recognised && page.customersOnly()) {
             refused++;
             report.add(page.place() + ": nur der Hinweis, dass dieser Teil Kunden vorbehalten ist");
             return;
         }
         read++;
-        if (recognised || rank(link) == 0) url = page.url();
-        if (name.isEmpty()) name = title(page.heading());
+        if (recognised || rank(link) == 0) url = InformerHtml.shareable(page.url());
+        // A page that is gone has a heading as well.
+        if (name.isEmpty() && (recognised || page.heading().endsWith(" Aktie"))) name = title(page.heading());
+        if (!recognised && AnalystReading.nobody(tables)) {
+            nobody = true;
+            report.add(page.place() + ": alle Zählungen leer, niemand bewertet diese Aktie");
+            return;
+        }
         String from = rank(link) == 0 || link.text().isBlank() ? "" : link.text() + " · ";
-        for (InfoSection table : tables) sections.add(new InfoSection(from + table.title(), table.columns(), table.rows()));
-        for (InfoSection text : about(texts)) sections.add(new InfoSection(from + text.title(), text.columns(), text.rows()));
+        for (InfoSection table : tables) if (!told(table)) sections.add(new InfoSection(from + table.title(), table.columns(), table.rows()));
+        // Next to the list the page only says how to use it.
+        if (!listed) for (InfoSection text : about(texts)) sections.add(new InfoSection(from + text.title(), text.columns(), text.rows()));
         collect(page);
         report.add(describe(page, recognised ? "erkannt " + String.join(" und ", outcome) : "keine Bewertung erkannt"));
+        if (list != null && !page.signs().isEmpty()) {
+            report.add("Trend-Symbole: " + String.join("; ", page.signs()) + (consensus == null ? "" : ". Zählung des Anbieters: " + consensus.buy() + " kaufen, "
+                    + consensus.hold() + " halten, " + consensus.sell() + " verkaufen"));
+        }
+    }
+
+    // ── Headlines ──────────────────────────────────────────────
+
+    /** The ratings of a list of headlines, each with the address of its report. */
+    private List<AnalystRating> headlines(InformerPage page, InfoSection table) {
+        // One address for every row, in the order of the ratings made of them.
+        List<String> found = new ArrayList<>();
+        List<AnalystRating> read = AnalystLists.ratings(table, (headline, when) -> {
+            found.add(report(page, headline, row -> !when.isBlank() && row.contains(when)));
+            return InformerHtml.shareable(found.getLast());
+        }, consensus);
+        if (read.isEmpty()) return read;
+        if (list == null) list = table;
+        for (int i = 0; i < read.size(); i++) if (!found.get(i).isEmpty()) addresses.put(InformerReports.call(read.get(i)), found.get(i));
+        long targets = read.stream().filter(rating -> rating.targetPrice() != null).count();
+        long advices = read.stream().filter(rating -> rating.recommendation() != AnalystRating.Recommendation.OTHER).count();
+        long linked = read.stream().filter(rating -> !rating.link().isEmpty()).count();
+        long different = read.stream().map(AnalystRating::link).filter(link -> !link.isEmpty()).distinct().count();
+        report.add("Liste der Schlagzeilen: " + read.size() + " Zeilen, " + advices + " Urteile, " + targets + " Kursziele, " + linked + " mit Verweis"
+                + (different < linked ? " (nur " + different + " verschiedene)" : "")
+                + found.stream().filter(address -> !address.isEmpty()).findFirst().map(address -> " auf " + InformerHtml.place(address) + " (" + InformerHtml.asked(address) + ")").orElse(""));
+        if (linked < read.size()) {
+            report.add("Titel ohne Verweis stehen so auf der Seite: " + read.stream().filter(rating -> rating.link().isEmpty()).limit(1)
+                    .map(rating -> built(page, rating.note())).findFirst().orElse(""));
+        }
+        List<String> open = read.stream().filter(rating -> rating.recommendation() == AnalystRating.Recommendation.OTHER || rating.targetPrice() == null)
+                .map(rating -> "„" + mask(rating.note()) + "“").limit(6).toList();
+        if (!open.isEmpty()) report.add("Ohne Urteil oder Kursziel im Titel: " + String.join(", ", open));
+        return read;
+    }
+
+    /**
+     * Where a headline of the list leads.
+     *
+     * @param row tells its row from another one, because the same headline may stand there once more for another day
+     */
+    static String report(InformerPage page, String headline, Predicate<String> row) {
+        List<InformerPage.Link> links = page.links().stream().filter(link -> link.text().endsWith(headline) || link.text().length() > 20 && headline.contains(link.text()))
+                .filter(link -> message(link.url(), page.url())).toList();
+        return links.stream().filter(link -> row.test(link.row())).findFirst()
+                .or(() -> links.stream().map(InformerPage.Link::url).distinct().count() == 1 ? links.stream().findFirst() : Optional.empty())
+                .map(InformerPage.Link::url).orElse("");
+    }
+
+    /**
+     * A page of its own on the broker's site. The report behind a call may share the path of the list and differ only
+     * in what the address asks for; a link that opens something within the list leads nowhere.
+     */
+    static boolean message(String address, String page) {
+        return InformerHtml.place(address).matches("(?:[a-z0-9-]+\\.)*comdirect\\.de/inf/.*")
+                && !address.replaceAll("#.*$", "").equals(page.replaceAll("#.*$", ""));
+    }
+
+    /** The elements around a headline and what they are equipped with, names only: how a page opens its report without a link. */
+    private static String built(InformerPage page, String headline) {
+        for (var element : page.document().getAllElements()) {
+            if (!element.ownText().replace('\u00a0', ' ').replaceAll("\\s+", " ").strip().contains(headline)) continue;
+            List<String> parts = new ArrayList<>();
+            for (var part = element; part != null && parts.size() < 3 && !part.tagName().equals("tr"); part = part.parent()) {
+                parts.add(part.tagName() + "[" + part.attributes().asList().stream().map(org.jsoup.nodes.Attribute::getKey).collect(java.util.stream.Collectors.joining(" ")) + "]");
+            }
+            return String.join(" in ", parts);
+        }
+        return "nicht gefunden";
+    }
+
+    /** What the snapshot says in fields of its own is not kept a second time. */
+    private boolean told(InfoSection table) {
+        return table == list || AnalystReading.counts(table);
     }
 
     /** The texts that speak about analysis; prices, conditions of use and the like stay out. */
@@ -136,6 +246,7 @@ final class InformerAnalysis {
         line.append(". Texte: ").append(texts.isEmpty() ? "keine" : texts.stream().map(InformerAnalysis::textShape)
                 .collect(java.util.stream.Collectors.joining("; ")) + " (davon zu Analysen " + about(texts).size() + ")");
         if (!page.frames().isEmpty()) line.append(". Eingebettet: ").append(String.join(", ", page.frames()));
+        if (page.framed() > 0) line.append(". ").append(page.framed()).append(" Teile um den Inhalt herum ausgelassen (Indizes, Kurs, Werbung)");
         if (page.personal() > 0) line.append(". ").append(page.personal()).append(" Zeilen mit persönlichen Angaben ausgelassen");
         return line.append('.').toString();
     }
@@ -229,7 +340,7 @@ final class InformerAnalysis {
     }
 
     private static String title(String heading) {
-        return heading.replaceAll("\\s+Aktie$", "");
+        return heading.replaceAll("\\s+(?:Aktie|Index)$", "");
     }
 
     private static String links(List<InformerPage.Link> links) {
@@ -276,8 +387,14 @@ final class InformerAnalysis {
         return consensus;
     }
 
+    /** What was not understood, word for word. */
     List<InfoSection> sections() {
         return List.copyOf(sections);
+    }
+
+    /** For every call, as {@link InformerReports#call} names it, the address of its report as this very login may open it. */
+    Map<String, String> addresses() {
+        return Map.copyOf(addresses);
     }
 
     String name() {
@@ -287,6 +404,16 @@ final class InformerAnalysis {
     /** The page the ratings came from. */
     String url() {
         return url;
+    }
+
+    /** True when what was asked for is an index: there are no analysts for it, and nothing is missing. */
+    boolean index() {
+        return index;
+    }
+
+    /** True when the page counts nobody who rates this share. */
+    boolean nobody() {
+        return nobody;
     }
 
     /** True when at least one page behind the login could be read. */

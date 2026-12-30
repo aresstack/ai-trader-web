@@ -31,7 +31,7 @@ class AnalystListsTest {
     }
 
     @Test void everyRowBecomesOneRating() {
-        List<AnalystRating> ratings = AnalystLists.ratings(list("", "", "", ""), headline -> "https://example.test/" + headline.substring(0, 3), null);
+        List<AnalystRating> ratings = AnalystLists.ratings(list("", "", "", ""), (headline, when) -> "https://example.test/" + headline.substring(0, 3), null);
         assertEquals(4, ratings.size());
         AnalystRating first = ratings.get(0);
         assertEquals("UBS", first.house());
@@ -40,14 +40,14 @@ class AnalystListsTest {
         assertEquals(Recommendation.HOLD, first.recommendation());
         assertEquals(Trend.DOWN, first.ratingTrend());
         assertEquals("https://example.test/UBS", first.link());
-        assertEquals("UBS senkt Beispiel auf 'Neutral' - Ziel 19 Euro", AnalystLists.titles(list("", "", "", "")).get(0));
+        assertEquals("UBS senkt Beispiel auf 'Neutral' - Ziel 19 Euro", first.note());
         assertNull(ratings.get(2).time());
         assertEquals("JPMorgan", ratings.get(2).house());
         assertEquals(Recommendation.OTHER, ratings.get(2).recommendation(), "without a sign the headline says no advice");
     }
 
     @Test void aSignStandsForTheAdviceWhenItAddsUp() {
-        List<AnalystRating> ratings = AnalystLists.ratings(list("►", "▲", "▲", "▼"), headline -> "", COUNT);
+        List<AnalystRating> ratings = AnalystLists.ratings(list("►", "▲", "▲", "▼"), (headline, when) -> "", COUNT);
         assertEquals(Recommendation.BUY, ratings.get(2).recommendation());
         assertEquals("Kaufen", ratings.get(2).rawRecommendation());
         assertEquals("Neutral", ratings.get(0).rawRecommendation(), "the headline's own word stays");
@@ -55,7 +55,7 @@ class AnalystListsTest {
     }
 
     @Test void aSignOfTheChangeIsNoAdvice() {
-        List<AnalystRating> ratings = AnalystLists.ratings(list("▼", "►", "►", "▲"), headline -> "", COUNT);
+        List<AnalystRating> ratings = AnalystLists.ratings(list("▼", "►", "►", "▲"), (headline, when) -> "", COUNT);
         assertEquals(Recommendation.OTHER, ratings.get(2).recommendation(), "lowered is not selling");
         assertEquals(Recommendation.OTHER, AnalystLists.ratings(list("▼", "▼", "▼", "▼")).get(2).recommendation(), "the headlines say otherwise");
     }

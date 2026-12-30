@@ -11,11 +11,7 @@ import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trading.Money;
 import demo.ui.fx.ui.TableColumns;
 import javafx.beans.property.ReadOnlyObjectProperty;
-import javafx.beans.property.SimpleStringProperty;
 import javafx.scene.control.TableColumn;
-import javafx.scene.control.TableRow;
-import javafx.scene.control.TableView;
-import javafx.scene.control.Tooltip;
 import javafx.scene.input.ContextMenuEvent;
 
 import java.math.BigDecimal;
@@ -25,16 +21,13 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BiConsumer;
-import java.util.function.Function;
 
 /**
  * What an idea can be followed with, the product the user usually trades first: what one piece costs, what it makes
  * at the target and at the stop, and how many pieces the risk per trade allows. The chosen line is the one the
  * buttons above act on.
  */
-final class ProductTable extends TableView<ProductTable.Way> {
-    private static final double ROW = 24, HEADER = 26;
-
+final class ProductTable extends ShortTable<ProductTable.Way> {
     private boolean filling;
     /** Whether the user chose the line; then the same kind stays chosen for the next idea. */
     private boolean meant;
@@ -67,8 +60,7 @@ final class ProductTable extends TableView<ProductTable.Way> {
     }
 
     ProductTable() {
-        setId("idea-products");
-        setAccessibleText("Womit");
+        super("idea-products", "Womit", 24, Way::basis);
         TableColumn<Way, String> name = column("Womit", 210, Way::name);
         TableColumn<Way, String> price = column("Preis", 66, way -> IdeaText.price(way.price(), way.currency()));
         TableColumn<Way, String> target = column("Am Ziel", 64, way -> IdeaText.whole(way.chance()));
@@ -84,14 +76,6 @@ final class ProductTable extends TableView<ProductTable.Way> {
                 .explain(pieces, "So viele Stück, dass am Stopp nicht mehr verloren geht, als du in „Mein Handel“ für einen Handel erlaubst.")
                 .explain(loss, "Was am Stopp verloren geht, wenn du so viele Stück kaufst.")
                 .install();
-        setRowFactory(table -> new TableRow<>() {
-            @Override protected void updateItem(Way way, boolean empty) {
-                super.updateItem(way, empty);
-                setTooltip(empty || way == null || way.basis().isEmpty() ? null : IdeaList.tip(way.basis()));
-            }
-        });
-        setFixedCellSize(ROW);
-        setMinWidth(0);
         getSelectionModel().selectedItemProperty().addListener((observable, before, now) -> {
             if (!filling) meant = now != null;
         });
@@ -105,14 +89,6 @@ final class ProductTable extends TableView<ProductTable.Way> {
     /** What a right-click on a product that can be bought opens. */
     void setOnMenu(BiConsumer<Way, ContextMenuEvent> handler) {
         onMenu = handler;
-    }
-
-    private static TableColumn<Way, String> column(String title, double width, Function<Way, String> text) {
-        TableColumn<Way, String> column = new TableColumn<>(title);
-        column.setCellValueFactory(cell -> new SimpleStringProperty(text.apply(cell.getValue())));
-        column.setPrefWidth(width);
-        column.setSortable(false);
-        return column;
     }
 
     private static String euros(Money amount) {
@@ -149,11 +125,7 @@ final class ProductTable extends TableView<ProductTable.Way> {
         TraderProfile.Product kept = meant ? kind(getSelectionModel().getSelectedItem()) : null;
         filling = true;
         try {
-            getItems().setAll(ways);
-            double height = HEADER + ROW * ways.size() + 2;
-            setMinHeight(height);
-            setPrefHeight(height);
-            setMaxHeight(height);
+            fill(ways);
             // The first one that can really be bought: the buttons above are about it.
             getSelectionModel().select(ways.stream().filter(way -> way.kind() == kept).findFirst()
                     .or(() -> ways.stream().filter(Way::real).findFirst()).orElse(ways.isEmpty() ? null : ways.getFirst()));
