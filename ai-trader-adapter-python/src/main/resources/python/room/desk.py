@@ -99,7 +99,8 @@ def prices(name, days=365, period="1d", start=None):
     """Candles of one instrument by name, ISIN, WKN or US symbol: open, high, low, close, volume by time.
 
     period: 1m (today), 5m (3 days back), 15m or 30m (7 days), 1h (14 days), 1d (10 years). Prices are adjusted for
-    splits, not for dividends. attrs: name, isin, venue, currency, last_finished (False while the last candle moves).
+    splits, not for dividends. attrs: name, isin, venue, currency (empty for an index, which is quoted in points), index
+    (the one to compare a share with), last_finished (False while the last candle moves).
     """
     return _frame(_ask("prices", name=str(name), days=int(days), period=str(period), start=_day(start)), "time")
 
