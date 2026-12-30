@@ -10,7 +10,11 @@ import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.input.InputEvent;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.stage.Window;
@@ -23,18 +27,25 @@ import java.util.function.Supplier;
 /**
  * The frame an advisor draws around what it is talking about, the same in every window: one at a time, it
  * follows its target while the window scrolls or moves, and it goes when the advisor points at something else
- * or the user presses a mouse button anywhere in that window. While another window lies over the target, the frame
- * is not to be seen either. While a tour runs, the frame stays when the user clicks: they may be doing what the
- * tour asked for.
+ * or the user presses a mouse button anywhere in that window. What is scrolled out comes into sight for it, until the
+ * user scrolls. While another window lies over the target, the frame is not to be seen either. While a tour runs, the
+ * frame stays when the user clicks: they may be doing what the tour asked for.
  */
 public final class Spotlight {
     private static final Spotlight INSTANCE = new Spotlight();
+    /** So often a window is scrolled for one frame at most, in case it scrolls back by itself every time. */
+    private static final int PATIENCE = 12;
 
     private final Region frame = new Region();
     private final Timeline pulse;
     /** After every layout of the window: the target is where it will be drawn, so the frame never trails it. */
     private final Runnable follow = this::place;
-    private final EventHandler<MouseEvent> userClicked = event -> dismiss();
+    private final EventHandler<MouseEvent> userClicked = event -> {
+        scrolls = 0;
+        dismiss();
+    };
+    /** Whoever scrolls or types wants to see something else now, so the window stays where they put it. */
+    private final EventHandler<InputEvent> userMoved = event -> scrolls = 0;
     /** A window that is gone lays out nothing any more, so it says itself that there is nothing left to point at. */
     private final EventHandler<WindowEvent> windowGone = event -> clear();
     private Node target;
@@ -44,6 +55,9 @@ public final class Spotlight {
     private Window window;
     private Runnable onEnd;
     private boolean held;
+    /** How often the window may still be scrolled to where the target is; it can move while its window is still being filled. */
+    private int scrolls;
+    private double rolled;
 
     private Spotlight() {
         frame.setManaged(false);
@@ -90,9 +104,13 @@ public final class Spotlight {
         this.onEnd = onEnd;
         layer = top;
         scene = node.getScene();
+        scrolls = PATIENCE;
+        rolled = 0;
         frame.setVisible(false);
         layer.getChildren().add(frame);
         scene.addEventFilter(MouseEvent.MOUSE_PRESSED, userClicked);
+        scene.addEventFilter(ScrollEvent.SCROLL, userMoved);
+        scene.addEventFilter(KeyEvent.KEY_PRESSED, userMoved);
         scene.addPostLayoutPulseListener(follow);
         window = scene.getWindow();
         if (window != null) window.addEventHandler(WindowEvent.WINDOW_HIDDEN, windowGone);
@@ -120,6 +138,11 @@ public final class Spotlight {
         return target == null || !frame.isVisible() ? null : frame.localToScene(frame.getLayoutBounds());
     }
 
+    /** How far the window was scrolled down to what is framed, in pixels; negative for up, 0 when it was in sight. */
+    double rolled() {
+        return target == null ? 0 : rolled;
+    }
+
     /** What is pointed at, and where in its scene it lies whether or not it can be seen there; null without a target. */
     public Node target() {
         return target;
@@ -138,6 +161,8 @@ public final class Spotlight {
         frame.setOpacity(1);
         layer.getChildren().remove(frame);
         scene.removeEventFilter(MouseEvent.MOUSE_PRESSED, userClicked);
+        scene.removeEventFilter(ScrollEvent.SCROLL, userMoved);
+        scene.removeEventFilter(KeyEvent.KEY_PRESSED, userMoved);
         if (window != null) window.removeEventHandler(WindowEvent.WINDOW_HIDDEN, windowGone);
         window = null;
         Runnable end = onEnd;
@@ -162,14 +187,22 @@ public final class Spotlight {
             frame.setVisible(false);
             return;
         }
+        if (scrolls > 0) {
+            double before = target.localToScene(local).getMinY();
+            if (InView.bring(target, local)) {
+                scrolls--;
+                rolled += before - target.localToScene(local).getMinY();
+            }
+        }
         // Only what is on screen is framed: a table wider than its window ends where the window does, and what lies
         // behind another window has no frame until it is in front again.
         Bounds seen = target.localToScene(local);
         for (Parent parent = target.getParent(); parent != null && parent != layer; parent = parent.getParent()) {
             if (!(parent instanceof Region region) || scrolls(region)) continue;
             Bounds box = region.localToScene(region.getLayoutBounds());
+            double end = box.getMaxY() - (region instanceof ScrollPane pane ? InView.covered(pane) : 0);
             seen = part(Math.max(seen.getMinX(), box.getMinX()), Math.max(seen.getMinY(), box.getMinY()),
-                    Math.min(seen.getMaxX(), box.getMaxX()), Math.min(seen.getMaxY(), box.getMaxY()));
+                    Math.min(seen.getMaxX(), box.getMaxX()), Math.min(seen.getMaxY(), end));
             if (seen != null && region instanceof DockWidget window) seen = uncovered(seen, window);
             if (seen == null) {
                 frame.setVisible(false);
