@@ -28,14 +28,4 @@ interface ChartRule {
     default Optional<Candidate> waiting(Course course, IdeaSecurity security, LocalDate today) {
         return Optional.empty();
     }
-
-    /** Whether the rule may carry an idea without a proven advantage, as long as other reasons support it. */
-    default boolean standsAlone() {
-        return true;
-    }
-
-    /** Whether the rule may at least support another reason while its advantage is not proven. */
-    default boolean supportsUnproven() {
-        return standsAlone();
-    }
 }
