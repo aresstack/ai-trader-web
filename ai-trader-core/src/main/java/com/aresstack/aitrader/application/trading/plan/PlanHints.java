@@ -66,6 +66,10 @@ public final class PlanHints {
         coming.stream().filter(event -> event.type() == UpcomingEvent.Type.REPORT && !event.day().isAfter(until) && !over(event)).findFirst().ifPresent(event ->
                 found.add(new Hint((event.estimated() ? "Voraussichtlich am " + day(event.day()) + " kommen Quartalszahlen." : "Am " + day(event.day()) + " kommen Quartalszahlen."),
                         (event.sentence().isBlank() ? "" : event.sentence() + " ") + "Der Kurs kann dann springen, auch über den Stopp hinweg.", false)));
+        // After a split or new shares the price stands on another level, and so would every price of this plan.
+        coming.stream().filter(event -> event.type() == UpcomingEvent.Type.CAPITAL && !event.day().isAfter(until)).findFirst().ifPresent(event ->
+                found.add(new Hint((event.estimated() ? "Voraussichtlich am " : "Am ") + day(event.day()) + ": " + event.title() + ".",
+                        (event.sentence().isBlank() ? "" : event.sentence() + " ") + "Plane Einstieg, Stopp und Ziel danach neu.", false)));
         outlook.ifPresent(result -> deal(found, result));
         near(found, prices.get(), editor, share);
         outlook.ifPresent(result -> fees(found, result));

@@ -10,7 +10,7 @@ nie unwissend am Abend vor den Zahlen kaufen. Woher die Termine kommen und wie Q
 | --- | --- |
 | Leiste | eine Woche zurück, „Heute“, eine Woche weiter, Zeitraum, Auswahl, Ansicht, Stand der Daten, Menü „…“ |
 | Woche | die Tage nebeneinander, darin vor der Eröffnung, während des Handels, nach Schluss; im schmalen Fenster untereinander, heute zuerst |
-| Liste | jede Zeile ein Termin mit Uhrzeit, Erwartung, Ergebnis, üblicher Bewegung und Quelle; Spalten zum Einschalten |
+| Liste | jede Zeile ein Termin mit Uhrzeit, Erwartung, Ergebnis, üblicher Bewegung und Quelle; Spalten zum Einschalten, eine Spalte ohne jeden Wert verschwindet |
 | Monat | ein Blatt mit den wichtigsten Namen je Tag; ein Klick auf den Tag öffnet seine Woche |
 | Rechts | „Diese Woche zählt“, bis ein Termin gewählt ist, dann seine Einzelheiten; unter 560 Pixeln Breite an der Stelle der Termine |
 
@@ -25,6 +25,12 @@ nie unwissend am Abend vor den Zahlen kaufen. Woher die Termine kommen und wie Q
   („London, Tokio und 2 weitere geschlossen“) und im Tooltip des Tages.
 - **Größe:** Große Firmen und große Termine stehen größer, eigene Werte tragen eine Markierung. Passt ein Tag nicht aufs
   Blatt, führt „weitere“ in die Liste.
+- **Namen**, wie man sie kennt: „IBM“ statt „International Business Machines Corp“ (`CompanyNames`). Rechtsformen fallen von
+  selbst weg, besondere Namen und Schreibweisen stehen in `company-names.txt`, eine Zeile je Firma.
+- **Dividenden:** Der Zahltag erscheint nur bei Aktien im Depot, denn für alle anderen zählt der Ex-Tag. Ausschüttungen von Fonds
+  und Vorzugsaktien erscheinen nur, wenn man sie besitzt oder beobachtet.
+- **Geschätzte Tage** heißen auch so: „Tag geschätzt“. Ist die Uhrzeit offen, steht daneben, wann die Firma sonst berichtet
+  („bisher meist nach Börsenschluss“), wenn ihre letzten Berichte eindeutig sind.
 - **Ein Eintrag je Termin.** Zwölf Zeilen eines Arbeitsmarktberichts sind ein Termin, ebenso Bericht und Telefonkonferenz.
   Nennen zwei Quellen für denselben Bericht verschiedene Tage, steht er einmal da, am bestätigten Tag, mit dem Hinweis „Die
   Quellen sind sich nicht einig“. Gleichnamige Firmen hält ihre Rechtsform auseinander.
@@ -37,14 +43,16 @@ nie unwissend am Abend vor den Zahlen kaufen. Woher die Termine kommen und wie Q
 Erwartung, Ergebnis und Überraschung, nach dem Bericht ein Satz, was war. Darunter die letzten acht Berichte als Balken:
 die Bewegung danach, dazu der Satz „bewegt sich nach Zahlen meist um 6 %, zuletzt um −9 %“. „Meist“ ist der Median, damit
 ein einzelner Sprung nicht die Regel macht. Gerechnet wird vom letzten Schlusskurs vor dem Bericht zum ersten danach
-(`MarketReactions`). Ist nicht bekannt, ob vor oder nach dem Handel berichtet wurde, zählen zwei Handelstage, und das
-steht auch dort.
+(`ReportReactions`). Ist nicht bekannt, ob vor oder nach dem Handel berichtet wurde, zählen zwei Handelstage, und das
+steht auch dort. Ohne eigene Tageskurse gilt bei den neuesten Berichten die Bewegung, die Finviz dazu nennt. So steht sie bei
+jeder Firma, auch wenn nie jemand ihren Chart geöffnet hat.
 
 ### Einzelheiten eines Konjunkturtermins
 
 Was gemessen wird, warum es zählt, letzter Wert, Erwartung, Ergebnis, und was Dow, Dax und Dollar am Tag der letzten
-Veröffentlichung gemacht haben. Die Texte stehen in `EconomicTopics`; ein unbekannter Termin behält seinen Originaltitel und
-bekommt keine erfundene Erklärung.
+Veröffentlichung gemacht haben. Die Texte stehen in `EconomicTopics` (`economic-topics.txt`); ein unbekannter Termin behält seinen
+Originaltitel und bekommt keine erfundene Erklärung. Auf der Kachel steht nur ein Wert der Zeile, um die es geht: Beim
+Außenhandel sprechen die Ausfuhren allein nicht für den Saldo.
 
 ### Einzelheiten der übrigen Firmentermine
 
@@ -69,7 +77,8 @@ alle gezeigten Termine. Doppelklick öffnet den Chart.
 ## Warnen, bevor es weh tut
 
 Im Orderfenster steht direkt über den Knöpfen, was in die geplante Haltedauer fällt (`DatesAhead`). Ohne Termin nimmt die Zeile
-keinen Platz weg, beim Verkaufen erscheint sie nicht. Ein Klick öffnet den Termin im Kalender.
+keinen Platz weg, beim Verkaufen erscheint sie nicht. Ein Klick öffnet den Termin im Kalender. Handelsplan und Handelsidee
+nennen dieselben Termine mit denselben Worten.
 
 | Wertpapier | Gewarnt wird vor |
 | --- | --- |
