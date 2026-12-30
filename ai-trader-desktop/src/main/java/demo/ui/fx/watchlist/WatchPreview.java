@@ -39,7 +39,6 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -151,6 +150,7 @@ final class WatchPreview {
         Bounds frame = window.localToScreen(window.getLayoutBounds());
         if (place == null || frame == null) return;
         fill(row);
+        desk.wishGerman(row.entry());
         popup.show(at, frame.getMaxX() + GAP, place.getMinY());
         // Only now does the card know its size.
         Rectangle2D screen = Screen.getScreensForRectangle(place.getMinX(), place.getMinY(), 1, 1).stream().findFirst()
@@ -320,10 +320,13 @@ final class WatchPreview {
     }
 
     private void headline(GridPane facts, Watched value, List<WatchHint> said) {
-        NewsRanking.Ranked latest = desk.news().flatMap(news -> news.latest(value.entry())).orElse(null);
-        if (latest == null || said.stream().anyMatch(hint -> hint.detail().startsWith(latest.headline()))) return;
-        ZonedDateTime now = value.now();
-        fact(facts, "Meldung", words(capital(WatchNews.ago(latest.time(), now)) + ": " + latest.headline()));
+        WatchNews news = desk.news().orElse(null);
+        NewsRanking.Ranked latest = news == null ? null : news.latest(value.entry()).orElse(null);
+        if (latest == null) return;
+        String headline = news.words(latest);
+        if (said.stream().noneMatch(hint -> hint.detail().contains(headline))) {
+            fact(facts, "Meldung", words(capital(WatchNews.ago(latest.time(), value.now())) + ": " + headline));
+        }
     }
 
     private static void since(GridPane facts, Watched value) {

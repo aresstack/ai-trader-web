@@ -174,6 +174,8 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
     }
 
     private static PanelSettings.WatchlistSettings readWatchlistSettings(JsonNode node) {
+        // A stored layout always names its columns; without them it is from before there was one.
+        if (!node.path("columns").isArray()) return PanelSettings.WatchlistSettings.defaults().withWatchlist(node.path("watchlistId").asText(null));
         List<PanelSettings.ColumnLayout> columns = new ArrayList<>();
         for (JsonNode column : node.path("columns")) {
             if (!column.path("id").isTextual()) continue;

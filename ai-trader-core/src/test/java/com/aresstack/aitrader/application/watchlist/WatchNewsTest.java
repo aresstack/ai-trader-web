@@ -54,6 +54,17 @@ class WatchNewsTest {
         assertFalse(hints().getFirst().attention());
     }
 
+    @Test void aForeignHeadlineIsSaidInTheUsersLanguageAsSoonAsItIsKnown() {
+        feed = List.of(headline("1", 20, "Demo Corp cuts its forecast after a weak quarter", "DEMO"));
+        news.follow(List.of(ENTRY));
+        AtomicInteger told = new AtomicInteger();
+        news.onChange(told::incrementAndGet);
+        news.language(original -> original.startsWith("Demo Corp cuts") ? "Demo Corp senkt die Prognose" : original);
+        assertEquals(1, told.get(), "the list draws itself again");
+        assertEquals("Demo Corp senkt die Prognose", news.words(news.latest(ENTRY).orElseThrow()));
+        assertEquals("Demo Corp senkt die Prognose (Agentur)", hints().getFirst().detail());
+    }
+
     @Test void whatSaysNothingIsNoHint() {
         feed = List.of(headline("1", 5, "10 Aktien, die Sie jetzt kaufen sollten", "DEMO"),
                 headline("2", 5, "DAX: Börsentag auf einen Blick", "DEMO"));

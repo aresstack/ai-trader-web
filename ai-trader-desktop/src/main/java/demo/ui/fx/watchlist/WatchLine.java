@@ -36,6 +36,8 @@ final class WatchLine extends Region {
     private final ChangeListener<Number> ticked = (observable, before, tick) -> light(tick.intValue());
     private WatchRow row;
     private String wholeName = "";
+    /** Whether there is a course to draw; without one the name has the place to itself. */
+    private boolean course;
 
     WatchLine(WatchActions actions) {
         getStyleClass().add("watch-line");
@@ -85,9 +87,11 @@ final class WatchLine extends Region {
         requestLayout();
     }
 
-    private void draw(WatchRow.Course course) {
-        if (course == null) line.clear();
-        else line.show(course.places(), course.prices(), course.reference());
+    private void draw(WatchRow.Course shown) {
+        if (shown == null) line.clear();
+        else line.show(shown.places(), shown.prices(), shown.reference());
+        course = shown != null;
+        requestLayout();
     }
 
     private void light(int tick) {
@@ -116,7 +120,7 @@ final class WatchLine extends Region {
         boolean alone = !hint.isVisible();
         double first = alone ? Math.floor((height - TEXT) / 2) : top;
         double whole = Math.max(0, edge - GAP - SIDE);
-        boolean drawn = width >= LINE_FROM;
+        boolean drawn = course && width >= LINE_FROM;
         boolean high = width >= HIGH_FROM;
         double lineWidth = drawn ? Math.min(WIDEST_LINE, LINE_WIDTH + Math.max(0, width - 260) * 0.4) : 0;
         double beside = drawn ? Math.max(0, whole - lineWidth - GAP) : whole;

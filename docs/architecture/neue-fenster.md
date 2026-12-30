@@ -86,6 +86,9 @@ Alle sind Dienste in `context.research()`, außer `Terms`, das direkt aufgerufen
 - **`application.news.NewsInGerman`**: fremde Überschriften auf Deutsch. `shown(headline)` zeigt die gespeicherte
   Übersetzung oder das Original, `wish(…)` bittet um die sichtbaren, `onChange(…)` meldet sie
   ([Nachrichten auf Deutsch](nachrichten-auf-deutsch.md)). Kein Fenster übersetzt selbst.
+- **`application.watchlist.WatchHints`**: der eine Grund, warum ein Wert der Watchlist heute einen Blick verdient. Wer
+  etwas weiß (Alarm, Termin, Idee, Verfall), meldet eine `Source` an; die Liste zeigt je Wert den dringendsten Hinweis,
+  und ein Klick darauf führt in das Fenster dazu ([Watchlist](../oberflaeche/watchlist.md)).
 - **`application.evidence.Evidence`**: wie oft ein Muster, ein Signal oder ein Rücksetzer in der Vergangenheit recht hatte, mit
   Fallzahl und Vergleich. Kein Fenster nennt eine eigene Quote oder gibt die Lesart aus dem Lehrbuch als Tatsache aus. Die
   fertige Karte öffnet `EvidenceCard.menuItem(context.research(), owner, subjectId, isin)`, alles Weitere steht unter

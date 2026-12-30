@@ -71,7 +71,7 @@ public final class PriceHints implements WatchHints.Source {
             NewsRanking.Ranked headline = headline(value).orElse(null);
             if (headline != null) {
                 text = verb + " stark" + (headline.topic() == null || headline.topic() == NewsRanking.Topic.MOVE ? " nach Meldung" : ": " + headline.topic().label());
-                reason = " Dazu passt die Meldung: „" + headline.headline() + "“";
+                reason = " Dazu passt die Meldung: „" + news.words(headline) + "“";
             }
         }
         String when = value.today() ? "heute" : BriefingText.session(value.session(), value.now().toLocalDate());

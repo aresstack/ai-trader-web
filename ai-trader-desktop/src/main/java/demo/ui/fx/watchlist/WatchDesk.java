@@ -4,9 +4,11 @@ import com.aresstack.aitrader.adapter.local.watchlist.JsonFiguresStore;
 import com.aresstack.aitrader.application.LiveNews;
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
+import com.aresstack.aitrader.application.briefing.NewsRanking;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.events.EventQuery;
 import com.aresstack.aitrader.application.evidence.Evidence;
+import com.aresstack.aitrader.application.news.NewsInGerman;
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.application.watchlist.AlarmHints;
 import com.aresstack.aitrader.application.watchlist.DayLines;
@@ -46,6 +48,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Executor;
+import java.util.stream.Stream;
 
 /**
  * What all watchlist windows share: the daily figures and the small lines of the values, their dates and news, and the hints
@@ -119,6 +122,9 @@ public final class WatchDesk {
         LiveNews feed = context.news();
         if (feed != null) {
             news = new WatchNews(feed::load, clock, context.worker(), NEWS_EVERY);
+            NewsInGerman german = german();
+            news.language(german::shown);
+            german.onChange(() -> news.language(german::shown));
             hints.register(news);
         }
         hints.register(new PriceHints(dates, news, context.research().find(Evidence.class).orElse(null)));
@@ -201,6 +207,20 @@ public final class WatchDesk {
     /** The headlines about the values; empty without a feed. */
     Optional<WatchNews> news() {
         return Optional.ofNullable(news);
+    }
+
+    /**
+     * The headlines about a value in German; nobody is asked about one that nobody reads, so only a card that shows them
+     * wishes for them.
+     */
+    void wishGerman(WatchlistEntry entry) {
+        if (news == null) return;
+        // The heaviest one stands in a hint, the newest one below.
+        german().wish(Stream.concat(news.about(entry).stream().limit(1), news.latest(entry).stream()).map(NewsRanking.Ranked::headline).distinct().toList());
+    }
+
+    private NewsInGerman german() {
+        return context.research().findOr(NewsInGerman.class, NewsInGerman.none());
     }
 
     ZonedDateTime now() {

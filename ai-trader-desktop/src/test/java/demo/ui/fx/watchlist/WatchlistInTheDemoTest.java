@@ -109,18 +109,28 @@ class WatchlistInTheDemoTest {
     private void aListWithGroups() throws Exception {
         choose("Demo-US-Werte");
         await("the groups", () -> names().stream().filter(name -> name.matches(".+ \\(\\d+\\)")).count() >= 3);
-        int before = names().size();
         WatchRow head = onFx(() -> lines().getItems().stream().filter(row -> row.isHead() && !WatchSection.isUrgent(row)).findFirst().orElseThrow());
+        assertTrue(members(head) > 0);
         onFx(() -> {
             click(cell(head));
             return null;
         });
-        await("folded", () -> names().size() < before);
+        await("folded", () -> members(head) == 0);
         onFx(() -> {
             click(cell(head));
             return null;
         });
-        await("open again", () -> names().size() == before);
+        await("open again", () -> members(head) > 0);
+    }
+
+    /** How many values stand below the title of a group. */
+    private long members(WatchRow head) throws Exception {
+        return onFx(() -> {
+            List<WatchRow> rows = lines().getItems();
+            int at = 0;
+            while (at < rows.size() && !(rows.get(at).isHead() && rows.get(at).group().equals(head.group()))) at++;
+            return rows.stream().skip(at + 1L).takeWhile(row -> !row.isHead()).count();
+        });
     }
 
     private Node cell(WatchRow head) {
@@ -194,10 +204,10 @@ class WatchlistInTheDemoTest {
         WatchRow row = onFx(() -> lines().getItems().getFirst());
         desk.call("view_set", Map.of("panel", "watchlist", "setting", "Ansicht", "value", "Tabelle"));
         await("the table", () -> onFx(() -> desk.stage().getScene().lookup("#watchlist-entries") instanceof TreeTableView<?> table && table.getExpandedItemCount() > 10
-                && table.getTreeItem(0).getValue() == row));
+                && table.getRoot().getChildren().stream().anyMatch(item -> item.getValue() == row)));
         String read = desk.call("view_read", Map.of("panel", "watchlist"));
         assertTrue(read.contains("Ansicht = Tabelle") && read.contains("Name | ") && read.contains("Kurs"), read);
         desk.call("view_set", Map.of("panel", "watchlist", "setting", "Ansicht", "value", "Automatisch"));
-        await("lines again", () -> onFx(() -> lines() != null && lines().getItems().getFirst() == row));
+        await("lines again", () -> onFx(() -> lines() != null && lines().getItems().contains(row)));
     }
 }

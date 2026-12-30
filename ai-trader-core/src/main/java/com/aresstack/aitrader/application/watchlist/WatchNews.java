@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
+import java.util.function.UnaryOperator;
 
 /**
  * News about watched values. The broker's list names the securities each headline is about, so one look at it serves every
@@ -47,6 +48,7 @@ public final class WatchNews implements WatchHints.Source {
     private volatile Map<String, List<NewsRanking.Ranked>> known = Map.of();
     private volatile List<WatchlistEntry> followed = List.of();
     private volatile boolean online = true;
+    private volatile UnaryOperator<String> language = UnaryOperator.identity();
     private Instant asked;
     private boolean asking;
 
@@ -73,6 +75,17 @@ public final class WatchNews implements WatchHints.Source {
     public void online(boolean connected) {
         online = connected;
         if (connected) lookIfDue();
+    }
+
+    /** How a headline reads in the user's language, as far as somebody knows it; said again whenever more is known. */
+    public void language(UnaryOperator<String> shown) {
+        language = shown;
+        listeners.forEach(Runnable::run);
+    }
+
+    /** The headline as the user reads it. */
+    public String words(NewsRanking.Ranked headline) {
+        return language.apply(headline.headline());
     }
 
     private void lookIfDue() {
@@ -136,7 +149,7 @@ public final class WatchNews implements WatchHints.Source {
         int rank = now ? heavy ? WatchHint.TODAY + 5 : WatchHint.LOOK + 6 : heavy ? WatchHint.LOOK + 4 : WatchHint.SOON + 2;
         String what = shown.topic() == null ? "Meldung" : shown.topic().label();
         String text = what + " " + ago(shown.time(), value.now());
-        String detail = shown.headline() + (shown.source().isBlank() ? "" : " (" + shown.source() + ")");
+        String detail = words(shown) + (shown.source().isBlank() ? "" : " (" + shown.source() + ")");
         return List.of(new WatchHint(rank, WatchHint.Symbol.NEWS, text, detail, new WorkspaceCommand.OpenNewsArticle(shown.id())));
     }
 
