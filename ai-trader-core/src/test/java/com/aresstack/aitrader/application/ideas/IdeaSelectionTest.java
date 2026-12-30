@@ -12,6 +12,7 @@ import com.aresstack.aitrader.domain.ideas.IdeaReason;
 import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
 import com.aresstack.aitrader.domain.ideas.PriceLevels;
 import com.aresstack.aitrader.domain.ideas.ReasonOrigin;
+import com.aresstack.aitrader.domain.ideas.RefusedIdea;
 import com.aresstack.aitrader.domain.ideas.ScoreLine;
 import com.aresstack.aitrader.domain.ideas.TrackRecord;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
@@ -297,8 +298,40 @@ class IdeaSelectionTest {
             contenders.add(new IdeaSelection.Contender(IdeaEntry.open(idea), 90 - i, true));
         }
 
-        List<String> chosen = IdeaSelection.choose(contenders).stream().map(one -> one.entry().idea().id()).toList();
+        List<IdeaSelection.Contender> chosen = IdeaSelection.choose(contenders);
 
-        assertEquals(List.of("i0", "i1", "i3", "i4", "i5"), chosen, "the third chemical share gives way to another branch");
+        assertEquals(List.of("i0", "i1", "i3", "i4", "i5"), ids(chosen), "the third chemical share gives way to another branch");
+        assertEquals(List.of("i2", "i6"), ids(IdeaSelection.outdone(contenders, chosen)), "nothing that was good enough is lost");
+    }
+
+    private static List<String> ids(List<IdeaSelection.Contender> contenders) {
+        return contenders.stream().map(one -> one.entry().idea().id()).toList();
+    }
+
+    @Test void aGoodIdeaWithoutAPlaceLearnsWhatTookIt() {
+        List<IdeaSelection.Contender> contenders = new ArrayList<>();
+        String[] sectors = {"Chemie", "Chemie", "Software", "Handel", "Bau"};
+        for (int i = 0; i < sectors.length; i++) contenders.add(IdeaSelection.Contender.standing(ranked(String.valueOf((char) ('A' + i)), sectors[i], 80 - i), true));
+        List<IdeaSelection.Contender> chosen = IdeaSelection.choose(contenders);
+
+        assertEquals("75 Punkte, die fünf unter „Kaufen“ haben mindestens 76", outdone(ranked("F", "Bau", 75), chosen).reason());
+        assertEquals("79 Punkte, eine von denen unter „Kaufen“ weicht aber nur einer deutlich besseren", outdone(ranked("F", "Bau", 79), chosen).reason());
+        assertEquals("95 Punkte, aus der Branche Chemie stehen aber schon zwei unter „Kaufen“", outdone(ranked("F", "Chemie", 95), chosen).reason());
+        assertEquals("70 Punkte, aus der Branche Chemie stehen aber schon zwei unter „Kaufen“", outdone(ranked("F", "Chemie", 70), chosen.subList(0, 2)).reason(),
+                "there is a place left, though not for a third of this branch");
+
+        assertEquals("", outdone(ranked("F", "Bau", 75), chosen).idea(), "it was never written down");
+        IdeaEntry older = ranked("F", "Bau", 75);
+        assertEquals(older.idea().id(), IdeaSelection.outdone(IdeaSelection.Contender.standing(older, false), chosen).idea());
+    }
+
+    private static RefusedIdea outdone(IdeaEntry entry, List<IdeaSelection.Contender> chosen) {
+        return IdeaSelection.outdone(IdeaSelection.Contender.fresh(entry.idea()), chosen);
+    }
+
+    private static IdeaEntry ranked(String letter, String sector, int points) {
+        TradeIdea idea = IdeaFixtures.idea("idea-" + letter, share(letter, sector), EVENING, TODAY, Horizon.WEEKS);
+        return IdeaEntry.open(new TradeIdea(idea.id(), idea.security(), idea.horizon(), idea.createdAt(), idea.session(), idea.close(), idea.levels(), idea.summary(), idea.reasons(),
+                idea.objections(), idea.lapses(), idea.dates(), idea.record(), idea.sources(), idea.author(), List.of(new ScoreLine("Chart", points)), idea.checks()));
     }
 }

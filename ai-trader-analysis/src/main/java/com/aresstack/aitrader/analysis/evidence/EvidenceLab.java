@@ -188,9 +188,11 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
     private boolean closed;
     private boolean idle;
 
-    /** The outcomes no longer fit the signals; written by the director's thread only, like the two below. */
+    /** The outcomes no longer fit the signals; written by the director's thread only, like the three below. */
     private volatile boolean outdated;
     private long outdatedSince;
+    /** The outcomes are being put together: that takes its time as well. */
+    private volatile boolean counting;
     private Pass pass;
 
     /**
@@ -306,6 +308,7 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
                     // The next change of prices gives it another try.
                     LOG.log(Level.WARNING, "Die Messung der Muster und Signale ist gescheitert.", failure);
                     outdated = false;
+                    counting = false;
                     trouble = "Die Messung ist gescheitert. Mit den nächsten Kursen wird sie wiederholt.";
                     report(0, 0);
                     tell();
@@ -449,6 +452,7 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
     /** Puts the outcomes of all shares together. */
     private void measure() throws InterruptedException {
         outdated = false;
+        counting = true;
         report(0, 0);
         List<ShareSignals> shares = new ArrayList<>();
         SignalCatalog wanted = catalog;
@@ -457,6 +461,7 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
             if (share.size() > 0) shares.add(share);
         });
         if (shares.isEmpty()) {
+            counting = false;
             report(0, 0);
             tell();
             return;
@@ -475,6 +480,7 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
         if (catalog != wanted) {
             // The shares come first again, by the new rules.
             outdated();
+            counting = false;
             return;
         }
         Map<Situation.Market, Situation.Phase> phases = new EnumMap<>(Situation.Market.class);
@@ -485,6 +491,7 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
         answers = Answers.of(results);
         superseded = catalog != wanted;
         trouble = "";
+        counting = false;
         report(0, 0);
         tell();
         store.publish(results);
@@ -655,7 +662,7 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
         } else {
             // Answers by other rules are not the last word, not even while nobody has begun with the new ones.
             boolean renewed = superseded && current.measuredAt() != null;
-            if (renewed || total > 0 || outdated && !recent.isEmpty()) state = EvidenceStatus.State.MEASURING;
+            if (renewed || total > 0 || counting || outdated && !recent.isEmpty()) state = EvidenceStatus.State.MEASURING;
             else state = current.measuredAt() == null ? EvidenceStatus.State.WAITING : EvidenceStatus.State.READY;
             if (renewed) message = RENEWED;
         }

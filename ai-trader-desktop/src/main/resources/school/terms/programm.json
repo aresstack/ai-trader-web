@@ -337,7 +337,7 @@
     "short": "Hier stehen alle Handelsideen des Programms mit dem, was später wirklich daraus wurde. Auch die schlechten.",
     "example": "50 Ideen, 24 am Ziel, 26 nicht: 48 %. Entscheidend ist, was ein Kauf an irgendeinem Tag gebracht hätte.",
     "watch": "Erst ab etwa 30 Fällen sagt eine Quote überhaupt etwas.",
-    "show": {"window": "ideas", "target": "Was das Fenster zeigt"},
+    "show": {"window": "ideas", "set": {"setting": "Was das Fenster zeigt", "value": "Bilanz"}, "target": "Was das Fenster zeigt"},
     "related": ["Handelsidee", "Trefferquote", "Fallzahl"],
     "lesson": "pruefen/handelsideen"
   },

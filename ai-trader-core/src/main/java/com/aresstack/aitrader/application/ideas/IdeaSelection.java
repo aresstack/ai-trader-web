@@ -24,6 +24,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -60,6 +61,8 @@ public final class IdeaSelection {
     public static final double RATIO = 2;
     /** Points an idea needs; below that nothing suggests itself. */
     public static final int ENOUGH_POINTS = 40;
+    /** The rule by which a good idea finds no place among the few. */
+    public static final String OUTDONE = "Für andere spricht mehr";
     /** Traded per day in the home currency; below that one does not get out again easily. */
     static final double LEAST_TURNOVER = 2_000_000;
     static final double WIDEST_SPREAD = 0.6;
@@ -509,5 +512,24 @@ public final class IdeaSelection {
             chosen.add(one);
         }
         return chosen;
+    }
+
+    /** The ones {@link #choose} had no place for although nothing speaks against them, the best first. */
+    static List<Contender> outdone(Collection<Contender> contenders, List<Contender> chosen) {
+        Set<String> there = new HashSet<>(chosen.stream().map(one -> one.entry().idea().security().key()).toList());
+        return contenders.stream().filter(one -> !there.contains(one.entry().idea().security().key()))
+                .sorted(Comparator.comparingInt(Contender::points).reversed()).toList();
+    }
+
+    /** What the places went to instead: two of its own branch, or five with more points. */
+    static RefusedIdea outdone(Contender one, List<Contender> chosen) {
+        TradeIdea idea = one.entry().idea();
+        String sector = idea.security().sector(), points = idea.points() + " Punkte";
+        boolean full = chosen.size() == MOST && one.points() <= chosen.getLast().points();
+        int least = chosen.stream().mapToInt(other -> other.entry().idea().points()).min().orElse(0);
+        String reason = !full ? points + ", aus der Branche " + sector + " stehen aber schon zwei unter „Kaufen“"
+                : least > idea.points() ? points + ", die fünf unter „Kaufen“ haben mindestens " + least
+                : points + ", eine von denen unter „Kaufen“ weicht aber nur einer deutlich besseren";
+        return new RefusedIdea(idea.security(), OUTDONE, reason, idea.sources(), one.fresh() ? "" : idea.id());
     }
 }

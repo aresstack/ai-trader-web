@@ -89,8 +89,11 @@ class EvidenceLabTest {
         volatile java.util.function.LongSupplier slowness = () -> 0;
         /** Writers that were interrupted in the middle of it: many a database closes its file then. */
         final AtomicInteger disturbed = new AtomicInteger();
+        /** What happens when the stored signals are read, which is where the outcomes begin to be put together. */
+        volatile Runnable reading = () -> { };
 
         @Override public void read(String rules, java.util.function.Consumer<ShareSignals> reader) {
+            reading.run();
             if (damaged.getAndUpdate(left -> Math.max(0, left - 1)) > 0) throw new IllegalStateException("damaged");
             super.read(rules, reader);
         }
@@ -315,6 +318,20 @@ class EvidenceLabTest {
         assertEquals(EvidenceStatus.State.READY, lab.status().state());
         assertEquals(8, lab.status().securities());
         assertEquals("", lab.status().message());
+    }
+
+    @Test void whileTheOutcomesArePutTogetherItIsNotThroughYet() throws InterruptedException {
+        Archive archive = new Archive(8, DAYS);
+        EvidenceLab lab = lab(archive);
+        assertTrue(lab.settled(LONG));
+        List<String> during = new CopyOnWriteArrayList<>();
+        store.reading = () -> during.add(lab.status().state() + " with results of " + lab.status().securities());
+        archive.add(8, DAYS);
+        lab.changed();
+        assertTrue(lab.settled(LONG));
+        assertEquals(List.of("MEASURING with results of 8"), during);
+        assertEquals(EvidenceStatus.State.READY, lab.status().state());
+        assertEquals(9, lab.status().securities());
     }
 
     @Test void aShareCountsOnceEvenWhenItsHomeChanges() throws InterruptedException {

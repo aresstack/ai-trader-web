@@ -126,6 +126,8 @@ public final class TradeIdeas {
     private volatile Progress progress = Progress.IDLE;
     /** What the last run found, so that an advisor's proposal meets what the rules know about the same security; {@code null} before the first one. */
     private volatile Map<String, List<Candidate>> found;
+    /** What the last run would have proposed if there were more places; none of it is written down. */
+    private volatile List<TradeIdea> outdone = List.of();
 
     public TradeIdeas(Parts parts) {
         this.parts = Objects.requireNonNull(parts, "parts");
@@ -168,6 +170,21 @@ public final class TradeIdeas {
         String missed = IdeaFollower.missed(entry.idea(), entry.outcome(), IdeaSelection.RATIO);
         if (!missed.isEmpty()) return missed;
         return now.refused().stream().filter(one -> one.idea().equals(id)).map(RefusedIdea::reason).findFirst().orElse("Für andere spricht im Moment mehr");
+    }
+
+    /** The complete idea the last run had for a share without finding a place for it among the best. */
+    public Optional<TradeIdea> outdone(IdeaSecurity security) {
+        return outdone.stream().filter(idea -> idea.security().same(security)).findFirst();
+    }
+
+    /** What a rule saw in a share that has neither an idea nor a refusal; empty when no rule saw anything. */
+    public Optional<Candidate> noticed(IdeaSecurity security) {
+        Map<String, List<Candidate>> known = found;
+        if (known == null) return Optional.empty();
+        Function<String, SourceWeight> weights = weights();
+        return known.getOrDefault(security.key(), List.of()).stream()
+                .filter(candidate -> candidate.role() != Candidate.Role.SUPPORT && !candidate.reasons().isEmpty() && !weights.apply(candidate.source()).off())
+                .max(Comparator.comparingInt(Candidate::points));
     }
 
     /** What the ideas achieved so far, by source and by author. */
@@ -347,7 +364,9 @@ public final class TradeIdeas {
         }
         refused.addAll(unwanted);
         List<IdeaEntry> buy = new ArrayList<>();
-        List<IdeaSelection.Contender> best = IdeaSelection.choose(contenders);
+        List<IdeaSelection.Contender> best = IdeaSelection.choose(contenders), others = IdeaSelection.outdone(contenders, best);
+        refused.addAll(0, others.stream().map(one -> IdeaSelection.outdone(one, best)).toList());
+        outdone = others.stream().filter(IdeaSelection.Contender::fresh).map(one -> one.entry().idea()).toList();
         Map<String, TradeIdea> complete = withProducts(best.stream().filter(IdeaSelection.Contender::fresh).map(chosen -> chosen.entry().idea()).toList(),
                 stocks, preferences);
         // The search for products takes a while; what the user put aside meanwhile stays away.

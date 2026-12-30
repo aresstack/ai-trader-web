@@ -249,13 +249,14 @@ public final class IdeaTools {
             Optional<WatchIdea> watched = board.watch().stream().filter(watch -> watch.security().same(security)).findFirst();
             // That it is not ready yet says the condition better.
             board.refused().stream().filter(one -> one.security().same(security)).filter(one -> watched.isEmpty() || IdeaReport.told(one)).findFirst()
-                    .map(report::full).ifPresent(parts::add);
+                    .map(refused -> ideas.outdone(security).filter(idea -> refused.rule().equals(IdeaSelection.OUTDONE)).map(idea -> report.full(idea, refused))
+                            .orElseGet(() -> report.full(refused))).ifPresent(parts::add);
             watched.map(report::full).ifPresent(parts::add);
         }
         if (parts.isEmpty()) {
-            parts.add(IdeaReport.title(security) + ": Dazu gibt es gerade keine Idee. " + (ideas.covers(security)
+            parts.add(ideas.noticed(security).map(report::full).orElseGet(() -> IdeaReport.title(security) + ": Dazu gibt es gerade keine Idee. " + (ideas.covers(security)
                     ? "Die Aktie wird bei jeder Rechnung angesehen, zuletzt fiel aber keiner Regel etwas auf."
-                    : "Sie gehört nicht zu den Aktien, die angesehen werden. Steht sie auf einer Watchlist, kommt sie dazu."));
+                    : "Sie gehört nicht zu den Aktien, die angesehen werden. Steht sie auf einer Watchlist, kommt sie dazu.")));
         }
         List<IdeaEntry> earlier = written.stream().filter(entry -> !entry.open()).limit(EARLIER).toList();
         if (!earlier.isEmpty()) parts.add("Frühere Ideen dazu:\n" + String.join("\n", earlier.stream().map(entry -> "- " + report.line(entry)).toList()));

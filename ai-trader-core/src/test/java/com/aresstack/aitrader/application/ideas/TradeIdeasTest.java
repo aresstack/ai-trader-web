@@ -136,7 +136,21 @@ class TradeIdeasTest {
         TradeIdeas ideas = run(1859, List.of(chart("P", 31), chart("Q", 38), chart("R", 35)), branch("P"), branch("Q"), branch("R"));
         assertEquals(List.of("Demo Q AG", "Demo R AG"), names(ideas));
         IdeaEntry first = ideas.book().open(share("P", "Software")).orElseThrow();
-        assertEquals("Für andere spricht im Moment mehr", ideas.absence(first));
+        assertEquals("50 Punkte, aus der Branche Software stehen aber schon zwei unter „Kaufen“", ideas.absence(first));
+        assertEquals(List.of("Demo P AG: " + IdeaSelection.OUTDONE), ideas.board().refused().stream().map(one -> one.security().name() + ": " + one.rule()).toList());
+        assertTrue(ideas.outdone(first.idea().security()).isEmpty(), "it is in the book already");
+    }
+
+    @Test void whatFoundNoPlaceMovesUpAsSoonAsOneIsFree() {
+        TradeIdeas ideas = run(1859, List.of(chart("P", 40), chart("Q", 38), chart("R", 36)), branch("P"), branch("Q"), branch("R"));
+        assertEquals(List.of("Demo P AG", "Demo Q AG"), names(ideas));
+        TradeIdea third = ideas.outdone(share("R", "Software")).orElseThrow();
+        assertEquals("Grund aus kurs", third.summary());
+        assertTrue(ideas.book().entry(third.id()).isEmpty(), "nobody has seen it yet");
+
+        ideas.putAside(ideas.board().buy().getFirst().idea().id(), Dislike.NOT_NOW);
+        assertEquals(List.of("Demo Q AG", "Demo R AG"), names(ideas.refresh()));
+        assertTrue(ideas.outdone(share("R", "Software")).isEmpty());
     }
 
     @Test void whatWasFoundOnLittleAndIsNotFoundAgainLeavesTheList() {

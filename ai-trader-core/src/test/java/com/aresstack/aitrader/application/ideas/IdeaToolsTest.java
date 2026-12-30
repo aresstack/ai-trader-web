@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static com.aresstack.aitrader.application.ideas.IdeaFixtures.EVENING;
 import static com.aresstack.aitrader.application.ideas.IdeaFixtures.TODAY;
@@ -51,6 +52,7 @@ class IdeaToolsTest {
     private final List<String> opened = new ArrayList<>();
     private String viewed = "", pending = "";
     private IdeaFacts facts = IdeaFacts.none();
+    private IdeaPreferences preferences = IdeaPreferences.of(List.of("demo"));
     private IdeaProducts products = IdeaProducts.none();
     private IdeaDebates debates;
     private TradeIdeas ideas;
@@ -59,6 +61,7 @@ class IdeaToolsTest {
         @Override public IdeaSecurity share(String words) {
             if (words.equals("DEMO01")) return D;
             for (IdeaSecurity one : List.of(A, B, C, D)) if (one.named(words)) return one;
+            for (IdeaSecurity one : markets.securities(preferences)) if (one.named(words)) return one;
             throw new IllegalArgumentException("„" + words + "“: Dazu finde ich kein Wertpapier.");
         }
 
@@ -93,7 +96,7 @@ class IdeaToolsTest {
     private DeskToolbox toolbox(List<Candidate> found) {
         ideas = new TradeIdeas(new TradeIdeas.Parts(at(EVENING), store, markets, facts, IdeaPlanner.none(), IdeaFixtures.PATIENT,
                 List.of(source("kurs", IdeaSource.Stage.WIDE, found), source("branche", IdeaSource.Stage.NARROW, List.of(support("branche", A, ReasonOrigin.SECTOR, 12)))),
-                products, () -> IdeaPreferences.of(List.of("demo")), () -> held, id -> id.substring(0, 1).toUpperCase(Locale.GERMAN) + id.substring(1)));
+                products, () -> preferences, () -> held, id -> id.substring(0, 1).toUpperCase(Locale.GERMAN) + id.substring(1)));
         DeskToolbox toolbox = new DeskToolbox();
         debates = new IdeaDebates(ideas, store, (brief, material) -> "DAFÜR\nDer Trend hält.\nDAGEGEN\nUnter 95 € war die Idee falsch.", at(EVENING), ZoneId.of("Europe/Berlin"));
         IdeaTools.register(toolbox, ideas, debates, new Desk(), at(EVENING), ZoneId.of("Europe/Berlin"));
@@ -199,6 +202,35 @@ class IdeaToolsTest {
 
         assertTrue(assertThrows(IllegalArgumentException.class, () -> call(toolbox, "ideas_explain", Map.of("idea", "demo"))).getMessage().startsWith("Das können mehrere sein"));
         assertTrue(assertThrows(IllegalArgumentException.class, () -> call(toolbox, "ideas_explain", Map.of("idea", "Unbekannt"))).getMessage().contains("finde ich kein Wertpapier"));
+    }
+
+    /** More good shares than places, and more shares that caught an eye than are looked at closely. */
+    @Test void whatFoundNoPlaceIsExplainedAsWell() throws Exception {
+        List<Candidate> found = new ArrayList<>();
+        for (int i = 10; i < 45; i++) {
+            IdeaSecurity one = share(String.valueOf(i), "");
+            markets.with(one, flat(TODAY, 80, 100));
+            found.add(Candidate.lead("kurs", one, IdeaDirection.RISING, Horizon.WEEKS).levels(PriceLevels.of(100, 95, 110))
+                    .because(new IdeaReason("kurs", ReasonOrigin.CHART, "Rücksetzer Nummer " + i, "Tageskurse bis 10.03.", 100 - i))
+                    .because(new IdeaReason("kurs", ReasonOrigin.COMPANY, "Der Gewinn wächst", "Geschäftszahlen", 5)).build());
+        }
+        DeskToolbox toolbox = toolbox(found);
+        ideas.refresh();
+
+        says(call(toolbox, "ideas_today", Map.of()), "38 Aktien angesehen, 35 davon fielen einer Regel auf", "5. Demo 14 AG",
+                "GUT GENUG, ABER FÜR ANDERE SPRICHT MEHR: Demo 15 AG (95 Punkte, die fünf unter „Kaufen“ haben mindestens 96); Demo 16 AG", "; dazu 17 weitere.");
+        says(call(toolbox, "ideas_explain", Map.of("idea", "Demo 15 AG")), "Kern: Rücksetzer Nummer 15.", "Einstieg 100,00 €, Stopp 95,00 €, Ziel 110,00 €",
+                "Stand: Wird nicht vorgeschlagen und steht nicht im Ideenbuch. Für andere spricht mehr: 95 Punkte, die fünf unter „Kaufen“ haben mindestens 96.");
+        says(call(toolbox, "ideas_explain", Map.of("idea", "DEM40")), "Dazu gibt es gerade keine Idee. Aufgefallen ist: Rücksetzer Nummer 40. Auf den ersten Blick sprach aber für andere Aktien mehr");
+        assertEquals(5, ideas.book().entries().size(), "only what is shown is written down");
+    }
+
+    @Test void whatCarriesOnlyALongerIdeaSaysSo() throws Exception {
+        preferences = new IdeaPreferences(List.of("demo"), true, Set.of(Horizon.DAYS), null, false);
+        DeskToolbox toolbox = toolbox();
+
+        says(call(toolbox, "ideas_explain", Map.of("idea", "DEMA")), "Aufgefallen ist: Rücksetzer im Aufwärtstrend auf den 50-Tage-Durchschnitt. Das trägt aber nur eine Idee für einige Wochen, "
+                + "und in „Mein Handel“ ist eine andere Haltedauer gewählt.");
     }
 
     @Test void whoeverNamesOnePaperHearsOfThatOne() throws Exception {
