@@ -77,19 +77,21 @@ class WalkthroughPlayerTest {
                 Step.of("Öffne die Nachrichten.").until(Until.opened("news")),
                 Step.of("Fertig.").until(Until.click())));
         assertEquals(List.of(), tour.problems());
+        // The desk comes with a chart of its own; the steps mean the one they opened.
+        String chart = hands.window("chart").orElseThrow();
         hands.close("news");
-        hands.set("chart", "Zeitraum", "3 Monate");
+        hands.set(chart, "Zeitraum", "3 Monate");
 
         WalkthroughPlayer player = new WalkthroughPlayer(tour, said)
                 .onChange(now -> states.add(now.step() + " " + now.state() + (now.waited().isZero() ? "" : " …")));
         player.start();
         await("the third step waits", () -> states.contains("3 WAITING"));
-        assertEquals(Optional.of("6 Monate"), hands.value("chart", "Zeitraum"));
+        assertEquals(Optional.of("6 Monate"), hands.value(chart, "Zeitraum"));
         assertTrue(Stagehand.menuOpen(), "the way to the setting is shown in the open menu");
         assertEquals(Optional.of(player), WalkthroughPlayer.running());
         await("it says how long it has been waiting", () -> states.contains("3 WAITING …"));
 
-        hands.set("chart", "Zeitraum", "1 Jahr");
+        hands.set(chart, "Zeitraum", "1 Jahr");
         await("what the user did is seen", () -> states.contains("3 MET"));
         await("the fourth step waits", () -> states.contains("4 WAITING"));
         hands.open("news", "");

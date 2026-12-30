@@ -1,0 +1,268 @@
+package demo.ui.fx;
+
+import com.aresstack.aitrader.application.workspace.ColourGroup;
+import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.PanelState;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.application.workspace.WorkspaceState;
+import com.aresstack.aitrader.domain.Instrument;
+import demo.ui.fx.present.Spotlight;
+import demo.ui.fx.present.Stagehand;
+import javafx.geometry.Bounds;
+import javafx.scene.Node;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseButton;
+import javafx.scene.robot.Robot;
+import javafx.stage.Window;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.io.CleanupMode;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static demo.ui.fx.DemoDesk.await;
+import static demo.ui.fx.DemoDesk.onFx;
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Chain and code in the title of the windows, used with the real mouse and keys, by an advisor, and over a restart. */
+@EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
+class LinkedWindowsTest {
+    private static final String BANK = "Demo Bank AG", INDUSTRY = "Demo Industrie AG", CHEMISTRY = "Demo Chemie AG";
+    /** Not deleted: a program just closed may still write its caches for a moment. */
+    @TempDir(cleanup = CleanupMode.NEVER) Path home;
+    private DemoDesk desk;
+    private Robot robot;
+
+    @AfterEach void stop() throws Exception {
+        if (desk != null) desk.close();
+    }
+
+    @Test void theUserChoosesInTheTitleWithMouseAndKeys() throws Exception {
+        start();
+        String first = of(PanelKind.CHART), analysts = open(PanelKind.ANALYSTS);
+        assertTrue(chain(first).startsWith("Verknüpft"), "the chart the program starts with is linked like the rest");
+        pick(BANK);
+        await("the linked chart and the side window show what was picked in a list", () -> BANK.equals(shown(first)) && BANK.equals(shown(analysts)));
+
+        String chart = Stagehand.get().open("chart", INDUSTRY);
+        assertTrue(chain(chart).startsWith("Unverknüpft"), "a chart opened for an instrument keeps it");
+        await("the linked windows follow it", () -> INDUSTRY.equals(shown(first)) && INDUSTRY.equals(shown(analysts)));
+
+        // The code turns into the search field and comes back: with Escape, and with a click on something else.
+        click(code(chart));
+        assertTrue(visible(field(chart)) && !visible(code(chart)));
+        type("demo ch");
+        press(KeyCode.ESCAPE);
+        await("the code is back", () -> visible(code(chart)) && !visible(field(chart)));
+        click(code(chart));
+        type("demo ch");
+        click("#global-search");
+        await("the code is back", () -> visible(code(chart)) && !visible(field(chart)));
+        assertEquals(INDUSTRY, shown(chart), "only a choice changes the window");
+
+        // In the side window the same; it is unlinked by the choice and as the one with the focus leads the others.
+        click(code(analysts));
+        type("demo chemie");
+        await("the hits are there", () -> onFx(() -> Window.getWindows().stream().filter(Window::isShowing).count() > 1));
+        press(KeyCode.ENTER);
+        await("the best hit is chosen", () -> CHEMISTRY.equals(shown(analysts)));
+        assertTrue(chain(analysts).startsWith("Unverknüpft"));
+        assertEquals(INDUSTRY, shown(chart));
+        await("the linked chart follows the side window", () -> CHEMISTRY.equals(shown(first)));
+
+        // With the keys alone: Enter on the chain opens its menu, the arrows and Enter choose in it.
+        focus("#window-link-" + analysts);
+        press(KeyCode.ENTER);
+        await("the menu of the chain is open", () -> onFx(() -> menu() != null));
+        List<String> ways = onFx(() -> menu().getItems().stream().map(item -> item.getText() == null ? "" : item.getText()).filter(text -> !text.isEmpty()).toList());
+        assertEquals("Verknüpft mit dem aktiven Fenster", ways.getFirst());
+        assertEquals("Unverknüpft – " + CHEMISTRY, ways.getLast(), "the crossed-out chain names the instrument");
+        assertEquals(ColourGroup.values().length + 2, ways.size());
+        press(KeyCode.DOWN);
+        press(KeyCode.ENTER);
+        await("the entry below the first, which is marked when a menu opens for the first time", () -> chain(analysts).startsWith("Gruppe Gelb"));
+        press(KeyCode.ENTER);
+        await("the menu opens again", () -> onFx(() -> menu() != null));
+        press(KeyCode.DOWN);
+        press(KeyCode.ENTER);
+        await("the first entry is the plain chain", () -> chain(analysts).startsWith("Verknüpft"));
+        focus(code(chart));
+        onFx(() -> {
+            robot.keyPress(KeyCode.CONTROL);
+            robot.keyType(KeyCode.C);
+            robot.keyRelease(KeyCode.CONTROL);
+            return null;
+        });
+        String isin = instrument(chart).isin();
+        assertEquals(12, isin.length());
+        await("the full ISIN is copied", () -> isin.equals(onFx(() -> Clipboard.getSystemClipboard().getString())));
+        press(KeyCode.ENTER);
+        await("Enter opens the search", () -> visible(field(chart)));
+    }
+
+    @Test void anAdvisorReadsAndSetsChainAndInstrument() throws Exception {
+        start();
+        String linked = of(PanelKind.CHART), chart = Stagehand.get().open("chart", BANK);
+        String list = desk.call("view_list", Map.of());
+        assertTrue(list.contains(chart + " · chart · Chart · " + BANK + " · unverknüpft"), list);
+        assertTrue(list.contains(linked + " · chart · Chart · " + BANK + " · verknüpft mit dem aktiven Fenster"), list);
+        String read = desk.call("view_read", Map.of("panel", chart));
+        assertTrue(read.contains("Verknüpfung = Unverknüpft – " + BANK) && read.contains("Instrument = " + BANK), read);
+
+        assertTrue(desk.call("view_set", Map.of("panel", chart, "setting", "Verknüpfung", "value", "Gelb")).contains("Gruppe Gelb"));
+        await("yellow", () -> chain(chart).startsWith("Gruppe Gelb"));
+        desk.call("view_set", Map.of("panel", linked, "setting", "Verknüpfung", "value", "Gelb"));
+        String answer = desk.call("view_set", Map.of("panel", linked, "setting", "Instrument", "value", CHEMISTRY));
+        assertTrue(answer.contains(CHEMISTRY), answer);
+        await("the whole colour changes", () -> CHEMISTRY.equals(shown(chart)) && CHEMISTRY.equals(shown(linked)));
+        assertTrue(desk.call("desk_state", Map.of()).contains("\"link\" : \"Gruppe Gelb\""));
+        assertThrows(IllegalArgumentException.class, () -> desk.call("view_set", Map.of("panel", chart, "setting", "Instrument", "value", "gibt es nicht")));
+
+        // What a lesson shows: the chain, a colour in its menu, and the code.
+        assertTrue(desk.call("view_point", Map.of("panel", chart, "target", "Verknüpfung")).contains("Gruppe Gelb"));
+        assertTrue(desk.call("view_point", Map.of("panel", chart, "target", "Verknüpfung > Gruppe Rot")).contains("Gruppe Rot"));
+        assertTrue(Stagehand.get().missing(chart, "Instrument").isEmpty());
+        assertTrue(desk.call("view_point", Map.of("panel", chart, "target", "Instrument")).contains(CHEMISTRY));
+        assertTrue(onFx(() -> Spotlight.get().showing()));
+        assertEquals("Gruppe Gelb", desk.call("view_list", Map.of()).lines().filter(line -> line.contains(chart + " · ")).findFirst().orElseThrow().split(" · ")[4]);
+    }
+
+    @Test void twoChartsOfOneInstrumentKeepTheirSpansOverARestart() throws Exception {
+        start();
+        Stagehand hands = Stagehand.get();
+        String linked = of(PanelKind.CHART), chart = hands.open("chart", BANK);
+        hands.set(chart, "Zeitraum", "1 Jahr");
+        hands.set(linked, "Zeitraum", "30 Tage");
+        await("both show the same instrument", () -> BANK.equals(shown(linked)));
+        hands.set(chart, "Instrument", INDUSTRY);
+        await("the linked chart follows", () -> INDUSTRY.equals(shown(linked)));
+        assertEquals(Optional.of("30 Tage"), hands.value(linked, "Zeitraum"), "only the instrument is linked");
+        String venue = venue(chart);
+
+        desk.close();
+        desk = DemoDesk.open(home, "2026-03-02T13:00:00Z");
+        List<PanelState> charts = onFx(() -> state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART).toList());
+        assertEquals(2, charts.size());
+        String again = charts.stream().filter(panel -> !panel.linked()).findFirst().orElseThrow().panelId();
+        String follower = charts.stream().filter(PanelState::followsFocus).findFirst().orElseThrow().panelId();
+        await("both have their instrument", () -> INDUSTRY.equals(shown(again)) && INDUSTRY.equals(shown(follower)));
+        assertEquals(Optional.of("1 Jahr"), Stagehand.get().value(again, "Zeitraum"));
+        assertEquals(Optional.of("30 Tage"), Stagehand.get().value(follower, "Zeitraum"));
+        assertEquals(venue, venue(again));
+    }
+
+    // ── The desk ───────────────────────────────────────────────
+
+    private void start() throws Exception {
+        desk = DemoDesk.open(home);
+        robot = onFx(() -> {
+            desk.stage().setX(0);
+            desk.stage().setY(0);
+            desk.stage().toFront();
+            desk.stage().requestFocus();
+            return new Robot();
+        });
+        Thread.sleep(800);
+    }
+
+    /** As a click on a line of a list. */
+    private void pick(String name) throws Exception {
+        Instrument instrument = desk.context().overview().findInstruments(name).instruments().getFirst();
+        onFx(() -> desk.application().workspaces().active().execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument)));
+    }
+
+    private String open(PanelKind kind) {
+        return Stagehand.get().open(kind.id(), "");
+    }
+
+    private WorkspaceState state() {
+        return desk.application().workspaces().active().state();
+    }
+
+    private String of(PanelKind kind) throws Exception {
+        return onFx(() -> state().panelOfKind(kind).orElseThrow().panelId());
+    }
+
+    private Instrument instrument(String panelId) throws Exception {
+        return onFx(() -> state().selectionOf(panelId).orElseThrow().instrument());
+    }
+
+    private String shown(String panelId) throws Exception {
+        return onFx(() -> state().selectionOf(panelId).map(selection -> selection.instrument().name()).orElse(""));
+    }
+
+    private String venue(String panelId) throws Exception {
+        return onFx(() -> state().selectionOf(panelId).orElseThrow().listing().exchangeId());
+    }
+
+    // ── What is on screen ──────────────────────────────────────
+
+    private static String code(String panelId) {
+        return "#instrument-code-" + panelId;
+    }
+
+    private static String field(String panelId) {
+        return "#instrument-search-" + panelId;
+    }
+
+    private Node node(String selector) {
+        return desk.stage().getScene().getRoot().lookup(selector);
+    }
+
+    private boolean visible(String selector) throws Exception {
+        return onFx(() -> node(selector) != null && node(selector).isVisible());
+    }
+
+    private String chain(String panelId) throws Exception {
+        return onFx(() -> node("#window-link-" + panelId).getAccessibleHelp());
+    }
+
+    private static ContextMenu menu() {
+        return Window.getWindows().stream().filter(window -> window instanceof ContextMenu && window.isShowing())
+                .map(ContextMenu.class::cast).findFirst().orElse(null);
+    }
+
+    private void click(String selector) throws Exception {
+        onFx(() -> {
+            Node node = node(selector);
+            assertNotNull(node, selector);
+            Bounds bounds = node.localToScreen(node.getBoundsInLocal());
+            robot.mouseMove(bounds.getCenterX(), bounds.getCenterY());
+            return null;
+        });
+        Thread.sleep(150);
+        onFx(() -> {
+            robot.mousePress(MouseButton.PRIMARY);
+            robot.mouseRelease(MouseButton.PRIMARY);
+            return null;
+        });
+        Thread.sleep(300);
+    }
+
+    private void focus(String selector) throws Exception {
+        onFx(() -> {
+            node(selector).requestFocus();
+            return null;
+        });
+        Thread.sleep(100);
+    }
+
+    private void type(String text) throws Exception {
+        for (char letter : text.toCharArray()) press(letter == ' ' ? KeyCode.SPACE : KeyCode.getKeyCode(String.valueOf(Character.toUpperCase(letter))));
+    }
+
+    private void press(KeyCode key) throws Exception {
+        onFx(() -> {
+            robot.keyType(key);
+            return null;
+        });
+        Thread.sleep(40);
+    }
+}

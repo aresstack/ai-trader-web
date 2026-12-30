@@ -1,10 +1,13 @@
 package demo.ui.fx.panel;
 
+import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.workspace.ColourGroup;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
+import demo.ui.fx.present.AdvisorMay;
+import demo.ui.fx.present.Setting;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.InstrumentCodeLink;
@@ -55,7 +58,7 @@ final class InstrumentTitle extends HBox {
 
     private final FxWorkspace workspace;
     private final IconButton chain = new IconButton(Icons.LINK, FOLLOW);
-    private final InstrumentCodeLink code = new InstrumentCodeLink(this::choose);
+    private final InstrumentCodeLink code;
     private final CompactInstrumentSearch search;
     /** The instrument by the name people know it by. */
     private final UnaryOperator<Instrument> known;
@@ -73,11 +76,15 @@ final class InstrumentTitle extends HBox {
         if (!within(owner)) leave();
     };
 
-    /** @param search what the user looks for another instrument with; {@code onChosen} gets the one chosen */
+    /**
+     * @param search what the user looks for another instrument with; {@code onChosen} gets the one chosen
+     * @param links  knows what a warrant or a certificate refers to
+     */
     InstrumentTitle(PanelState state, FxWorkspace workspace, CompactInstrumentSearch search, UnaryOperator<Instrument> known,
-                    Consumer<Instrument> onChosen) {
+                    ProductLinks links, Consumer<Instrument> onChosen) {
         super(2);
         this.workspace = workspace;
+        this.code = new InstrumentCodeLink(this::choose, links);
         this.search = search.inTitle();
         this.known = known;
         getStyleClass().add("instrument-title");
@@ -85,7 +92,8 @@ final class InstrumentTitle extends HBox {
         chain.setId("window-link-" + state.panelId());
         chain.getStyleClass().add("window-link");
         chain.setFocusTraversable(true);
-        chain.setOnAction(event -> openMenu());
+        chain.setAccessibleText("Verknüpfung");
+        AdvisorMay.choose(chain, this::menuItems).setOnAction(event -> openMenu());
         chain.addEventHandler(KeyEvent.KEY_PRESSED, event -> {
             if (event.getCode() != KeyCode.ENTER && event.getCode() != KeyCode.DOWN) return;
             openMenu();
@@ -94,6 +102,7 @@ final class InstrumentTitle extends HBox {
         // Which window leads changes without this one: ask when the tooltip opens.
         chain.getTooltip().setOnShowing(event -> chain.setTooltipText(explanation()));
         code.setId("instrument-code-" + state.panelId());
+        search.field().setAccessibleText(Setting.INSTRUMENT);
         search.setOnChosen(instrument -> {
             leave();
             onChosen.accept(instrument);
@@ -166,7 +175,7 @@ final class InstrumentTitle extends HBox {
         chain.getStyleClass().removeIf(style -> style.equals(IN_GROUP) || style.startsWith("link-"));
         state.colour().ifPresent(colour -> chain.getStyleClass().addAll(IN_GROUP, colourStyle(colour)));
         chain.setTooltipText(explanation());
-        chain.setAccessibleText(explanation());
+        chain.setAccessibleHelp(explanation());
     }
 
     /** The instrument the window shows or waits for; null for none. */

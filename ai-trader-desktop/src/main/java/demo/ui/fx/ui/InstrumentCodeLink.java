@@ -1,5 +1,6 @@
 package demo.ui.fx.ui;
 
+import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.InstrumentCode;
 import javafx.geometry.Pos;
@@ -35,13 +36,14 @@ public final class InstrumentCodeLink extends Label {
     private final InstrumentCard card;
     private Instrument instrument;
 
-    public InstrumentCodeLink(Runnable onChoose) {
+    /** @param links knows what a warrant or a certificate refers to, for the card */
+    public InstrumentCodeLink(Runnable onChoose, ProductLinks links) {
         getStyleClass().add("instrument-code");
         setStyle("-fx-font-family: \"" + FAMILY + "\";");
         setAlignment(Pos.CENTER_RIGHT);
         setAccessibleRole(AccessibleRole.HYPERLINK);
         setFocusTraversable(true);
-        card = InstrumentCard.install(this, () -> instrument);
+        card = InstrumentCard.install(this, () -> instrument, links);
         addEventHandler(MouseEvent.MOUSE_CLICKED, event -> {
             // Also the second click of a double one: on the link it must not maximize the window.
             event.consume();

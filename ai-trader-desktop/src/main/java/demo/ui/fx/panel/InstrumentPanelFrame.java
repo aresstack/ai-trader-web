@@ -1,6 +1,7 @@
 package demo.ui.fx.panel;
 
 import com.aresstack.aitrader.application.MarketOverview;
+import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
@@ -76,7 +77,8 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         CompactInstrumentSearch search = new CompactInstrumentSearch(context.overview(), context.worker(), "instrument-search-" + state.panelId());
         search.field().setTooltip(new Tooltip(SEARCH_HINT));
         overview = context.overview();
-        lead = new InstrumentTitle(state, workspace, search, overview::asKnown, instrument -> assign(InstrumentTransfer.of(instrument)));
+        lead = new InstrumentTitle(state, workspace, search, overview::asKnown, context.research().findOr(ProductLinks.class, ProductLinks.none()),
+                instrument -> assign(InstrumentTransfer.of(instrument)));
 
         star = new WatchlistStar(context, workspace, state.panelId(), () -> this.state.selectionGroup());
         if (state.kind() == PanelKind.CHART) {

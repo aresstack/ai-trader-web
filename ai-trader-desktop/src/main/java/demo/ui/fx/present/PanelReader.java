@@ -1,5 +1,6 @@
 package demo.ui.fx.present;
 
+import demo.ui.fx.ui.InstrumentCodeLink;
 import demo.ui.fx.ui.ToggleSwitch;
 import demo.ui.fx.ui.ValueChip;
 import javafx.scene.Node;
@@ -224,7 +225,8 @@ public final class PanelReader {
         } else if (node instanceof ValueChip chip) {
             if (!Setting.choices(chip.items()).isEmpty()) setting(chip);
             else press(chip);
-        } else if (node instanceof ToggleButton || node instanceof CheckBox) {
+        } else if (node instanceof ToggleButton || node instanceof CheckBox || node instanceof InstrumentCodeLink
+                || AdvisorMay.choice(node) != null) {
             setting(node);
         } else if (node instanceof ButtonBase button) {
             press(button);
@@ -328,6 +330,7 @@ public final class PanelReader {
                 : node instanceof ToggleButton || node instanceof CheckBox || node instanceof TitledPane
                 ? spoken(((Labeled) node).getText()) : null;
         if (own != null && !own.isBlank()) return own;
+        if (node instanceof InstrumentCodeLink) return Setting.INSTRUMENT;
         if (node.getAccessibleText() != null && !node.getAccessibleText().isBlank()) return node.getAccessibleText();
         // A chip shows its value and says in its tooltip what it chooses; the words before it are about something else.
         if (node instanceof ValueChip && tip(node) != null) return tip(node);

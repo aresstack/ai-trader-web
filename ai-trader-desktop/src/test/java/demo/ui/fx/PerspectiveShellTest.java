@@ -842,7 +842,7 @@ class PerspectiveShellTest {
 
     /** What the chain in a window's title says about it. */
     private static String chainOf(Stage stage, PanelState panel) {
-        return ((javafx.scene.control.Button) stage.getScene().lookup("#window-link-" + panel.panelId())).getAccessibleText();
+        return ((javafx.scene.control.Button) stage.getScene().lookup("#window-link-" + panel.panelId())).getAccessibleHelp();
     }
 
     private static <T> T onFx(Callable<T> operation) throws Exception {
