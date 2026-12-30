@@ -9,11 +9,14 @@ import com.aresstack.aitrader.domain.pullback.PullbackUniverse;
 import com.aresstack.aitrader.domain.pullback.PullbackVerdict;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 
 import static demo.ui.fx.research.pullback.Falls.fall;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Which falls stand in the list, in which order, and which one is looked at first. */
 class PullbackRowsTest {
@@ -47,6 +50,15 @@ class PullbackRowsTest {
         List<Pullback> held = PullbackRows.held(List.of(halden, cedar, brook), List.of(other, deeper, halden));
         assertEquals(List.of("Halden Micro", "Cedar Foods", "Delta Air Demo"), names(held), "the order stays, what is gone goes, what is new comes last");
         assertEquals(-9.5, held.get(1).drop().percent(), "with the present figures");
+    }
+
+    @Test void onlyRowsOfTheSameChoiceStayWhereTheyAre() {
+        Duration longAgo = Duration.ofMinutes(1);
+        assertTrue(PullbackRows.stay(longAgo, true, false), "the mouse is at work among them");
+        assertTrue(PullbackRows.stay(Duration.ZERO, false, true), "the menu of one of them is open");
+        assertFalse(PullbackRows.stay(longAgo, false, false), "nobody points at them");
+        assertFalse(PullbackRows.stay(Duration.ofMillis(500), true, false), "the list is still filling");
+        assertFalse(PullbackRows.stay(null, true, true), "the falls of a week do not stand in the order of today");
     }
 
     @Test void theStockOfTheOtherWindowsComesFirstWhenItHasReallyFallen() {

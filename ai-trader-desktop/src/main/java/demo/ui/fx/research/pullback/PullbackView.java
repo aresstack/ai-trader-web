@@ -53,7 +53,6 @@ import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.ToggleGroup;
-import javafx.scene.input.InputEvent;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.BorderPane;
@@ -92,8 +91,6 @@ final class PullbackView extends BorderPane implements AutoCloseable {
     private static final Duration UNDO = Duration.seconds(8), MINUTE = Duration.seconds(60);
     /** So long after its last movement the mouse still points at a row; then the largest fall may move to the top again. */
     private static final Duration POINTING = Duration.seconds(4);
-    /** A list that has just been chosen is put in order while it fills, wherever the mouse is. */
-    private static final long YOUNG = java.time.Duration.ofSeconds(3).toNanos();
     private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
 
     /** The fall the detail shows. */
@@ -150,7 +147,8 @@ final class PullbackView extends BorderPane implements AutoCloseable {
     /** Trading day the reviews were read for. */
     private LocalDate reviewedFor;
     private boolean filling, closed;
-    private long chosenAt;
+    /** When the first rows of the present choice came; null while there are none. */
+    private Long filledAt;
     private ContextMenu menu;
 
     PullbackView(PullbackDesk desk, DesktopContext context, FxWorkspace workspace, String panel) {
@@ -225,9 +223,10 @@ final class PullbackView extends BorderPane implements AutoCloseable {
         table.view().hoverProperty().addListener((observable, before, over) -> {
             if (!over) refill();
         });
-        table.view().addEventFilter(InputEvent.ANY, event -> {
-            if (event instanceof MouseEvent || event instanceof ScrollEvent) pointing.playFromStart();
-        });
+        // Only what the hand does counts: rows that change under a resting mouse make it enter and leave them as well.
+        for (var moved : List.of(MouseEvent.MOUSE_MOVED, MouseEvent.MOUSE_DRAGGED, MouseEvent.MOUSE_PRESSED, ScrollEvent.SCROLL)) {
+            table.view().addEventFilter(moved, event -> pointing.playFromStart());
+        }
         pointing.setOnFinished(event -> refill());
         table.onVisible(rows -> {
             if (!rows.isEmpty()) radar.wish(universe, span, rows.stream().map(Pullback::isin).toList());
@@ -350,7 +349,7 @@ final class PullbackView extends BorderPane implements AutoCloseable {
         universes.setAvailable(AUTOMATIC, true, "Automatisch: " + desk.open().label(), "");
         title.set(PanelKind.PULLBACKS.label() + " – " + wanted.label());
         latest = null;
-        chosenAt = System.nanoTime();
+        filledAt = null;
         if (following != null) following.close();
         PullbackUi.show(busy, !reviewing.isSelected());
         PullbackUi.tip(busy, "Kurse werden gelesen");
@@ -380,8 +379,9 @@ final class PullbackView extends BorderPane implements AutoCloseable {
     private void refill() {
         if (latest == null || closed) return;
         List<Pullback> rows = PullbackRows.wanted(latest.rows(), desk.files().choices().smallest(), desk.files().choices().dismissed());
-        boolean pointed = table.view().isHover() && pointing.getStatus() == Animation.Status.RUNNING && System.nanoTime() - chosenAt > YOUNG;
-        boolean hold = pointed || menu != null && menu.isShowing();
+        boolean pointed = table.view().isHover() && pointing.getStatus() == Animation.Status.RUNNING;
+        boolean hold = PullbackRows.stay(filledAt == null ? null : java.time.Duration.ofNanos(System.nanoTime() - filledAt), pointed, menu != null && menu.isShowing());
+        if (filledAt == null && !rows.isEmpty()) filledAt = System.nanoTime();
         filling = true;
         try {
             table.show(rows, hold);
