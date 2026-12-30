@@ -208,10 +208,7 @@ public final class EarningsHistory {
             // Today's report before its result is one ahead, not one of the past.
             if (release.date().equals(today) && !result(numbers) && release.link().isEmpty()) continue;
             ReportReactions.Reaction reaction = reactions.reactions().stream().filter(item -> item.release().equals(release)).findFirst().orElse(null);
-            reports.add(new PastReport(release.date(), release.phase(), release.period(), numbers,
-                    numbers == null ? release.surprise() : ReportReactions.surprise(numbers),
-                    reaction == null ? PastReport.told(numbers) : OptionalDouble.of(reaction.percent()), reaction == null ? null : reaction.session(),
-                    reaction != null && reaction.twoDays(), release.link()));
+            reports.add(PastReport.of(release, numbers, reaction));
         }
         EarningsRecord record = new EarningsRecord(subject, reports, gap(reports, bars), clock.instant());
         keep(record, started);
@@ -220,7 +217,7 @@ public final class EarningsHistory {
 
     /** Whether the figures of a report are out. */
     static boolean result(EventDetails details) {
-        return details instanceof EventDetails.Earnings earnings && (earnings.epsActual() != null || earnings.revenueActual() != null);
+        return details instanceof EventDetails.Earnings earnings && earnings.published();
     }
 
     private static boolean german(EventSubject subject, List<CalendarEntry> entries) {

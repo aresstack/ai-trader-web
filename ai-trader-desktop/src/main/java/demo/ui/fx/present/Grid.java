@@ -39,6 +39,8 @@ import java.util.function.Supplier;
  */
 public final class Grid {
     private static final String NO_HEADING = "Zeichen";
+    /** Said behind a heading while the window is too narrow for its column. */
+    static final String NO_ROOM = " (gerade kein Platz)";
     /** Before what a click does, in the tooltip of a sign that first says how things are. */
     private static final String CLICK = "\nKlick: ";
     private final Control control;
@@ -80,7 +82,7 @@ public final class Grid {
         boolean empty = rows() == 0;
         for (TableColumnBase<?, ?> column : leaves()) {
             if (action(column).isEmpty() && !(empty && header(column).equals(NO_HEADING))) {
-                names.add(header(column) + (shows(column) ? "" : " (gerade kein Platz)"));
+                names.add(header(column) + (shows(column) ? "" : NO_ROOM));
             }
         }
         return names;
