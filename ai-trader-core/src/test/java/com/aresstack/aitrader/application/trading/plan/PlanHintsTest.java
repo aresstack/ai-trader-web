@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.trading.plan;
 
 import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
 import com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket;
+import com.aresstack.aitrader.application.events.UpcomingEvent;
 import com.aresstack.aitrader.application.trading.data.TradingData;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.application.trading.desk.TypicalCosts;
@@ -21,6 +22,8 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.OptionalDouble;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -64,6 +67,19 @@ class PlanHintsTest {
         editor.begin(basis(TODAY, "100"), USER);
         editor.offer(share("1"));
         assertEquals(List.of(), said(editor));
+    }
+
+    @Test void aSplitInsideTheHoldingTimeIsWorthAWord() {
+        PlanEditor editor = editor(TradingFixtures.NOW);
+        editor.begin(basis(TODAY, "100"), USER);
+        editor.offer(share("1"));
+        UpcomingEvent split = new UpcomingEvent(UpcomingEvent.Type.CAPITAL, TODAY.plusDays(4), Optional.empty(), false, "Aktiensplit 5:1",
+                "Aktiensplit 5:1 am Freitag, 6. März.", OptionalDouble.empty(), Optional.empty());
+        PlanHints.Hint hint = PlanHints.of(editor, List.of(split)).getFirst();
+        assertEquals("Am 6. März: Aktiensplit 5:1.", hint.text());
+        assertEquals("Aktiensplit 5:1 am Freitag, 6. März. Plane Einstieg, Stopp und Ziel danach neu.", hint.why());
+        UpcomingEvent later = new UpcomingEvent(UpcomingEvent.Type.CAPITAL, editor.until().plusDays(1), Optional.empty(), false, "Aktiensplit 5:1", "", OptionalDouble.empty(), Optional.empty());
+        assertEquals(List.of(), PlanHints.of(editor, List.of(later)));
     }
 
     @Test void aPlanWhoseTimeIsUpSaysSoFirst() {

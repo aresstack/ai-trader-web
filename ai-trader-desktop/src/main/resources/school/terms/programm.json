@@ -95,13 +95,6 @@
     "lesson": "programm/fenster-anordnen"
   },
   {
-    "term": "Kennzahlenzeile",
-    "short": "Die Zeile im Chart mit den wichtigsten Zahlen zum Wertpapier.",
-    "example": "Dort steht zum Beispiel: Kurs 41,20 €, heute minus 2,1 %, seit Jahresanfang plus 8 %.",
-    "watch": "Sie gilt für den Zeitraum, der gerade eingestellt ist. Stell ihn um, und einige Zahlen ändern sich.",
-    "related": ["Chart", "Zeitraum"]
-  },
-  {
     "term": "Demo-Daten",
     "also": ["Demo", "Demomodus", "Demo-Modus"],
     "short": "Erfundene Firmen und Kurse zum Ausprobieren, ganz ohne Bankkonto.",

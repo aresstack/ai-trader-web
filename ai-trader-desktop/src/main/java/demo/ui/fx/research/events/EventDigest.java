@@ -3,6 +3,7 @@ package demo.ui.fx.research.events;
 import com.aresstack.aitrader.application.briefing.BriefingText;
 import com.aresstack.aitrader.application.events.CalendarItem;
 import com.aresstack.aitrader.application.events.CalendarItems;
+import com.aresstack.aitrader.application.events.CalendarSelection;
 import com.aresstack.aitrader.application.events.EventPhrases;
 import com.aresstack.aitrader.application.events.ItemBrief;
 import javafx.geometry.Pos;
@@ -29,7 +30,7 @@ import java.util.function.Function;
  * market waits for. Shown while no date is chosen; a click on a line opens its details.
  */
 final class EventDigest extends VBox {
-    private static final int OWN = 7, OTHERS = 7;
+    private static final int OWN = 7, OTHERS = 7, OTHERS_OF_WEEKS = 10;
 
     private final Label heading = new Label();
     private final VBox body = new VBox(12);
@@ -57,14 +58,15 @@ final class EventDigest extends VBox {
 
     /** The dates of the own values that are shown, in the order of time. */
     static List<CalendarItem> own(EventPage page) {
-        List<CalendarItem> own = page.all().stream().filter(CalendarItem::mine).filter(item -> upcoming(item, page)).toList();
+        List<CalendarItem> own = page.all().stream().filter(CalendarSelection.MINE::shows).filter(item -> upcoming(item, page)).toList();
         return own.stream().sorted(CalendarItems.BY_IMPORTANCE).limit(OWN).sorted(CalendarItems.BY_TIME).toList();
     }
 
     /** What moves the whole market or everybody talks about, in the order of time. */
     static List<CalendarItem> others(EventPage page) {
         return page.all().stream().filter(item -> !item.mine() && item.size() == CalendarItem.Size.LARGE).filter(item -> upcoming(item, page))
-                .sorted(CalendarItems.BY_IMPORTANCE).limit(OTHERS).sorted(CalendarItems.BY_TIME).toList();
+                .sorted(CalendarItems.BY_IMPORTANCE).limit(page.layout() == EventChoices.Layout.WEEK ? OTHERS : OTHERS_OF_WEEKS)
+                .sorted(CalendarItems.BY_TIME).toList();
     }
 
     /** In a longer span only what is still ahead counts; within a week also what has just been. */
