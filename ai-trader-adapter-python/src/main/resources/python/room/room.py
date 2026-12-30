@@ -206,8 +206,9 @@ def _style(look):
     blue, orange = look["series"][0], look["series"][1]
     _scale("desk", [_mix(surface, blue, 0.12), blue, _mix(blue, ink, 0.6)])
     _scale("desk_diverging", [blue, _mix(surface, muted, 0.3), orange])
+    width = look["width"] / 100
     matplotlib.rcParams.update({
-        "figure.figsize": (9.6, 5.0), "figure.dpi": 100, "figure.constrained_layout.use": True,
+        "figure.figsize": (width, min(max(width * 0.54, 3.4), 5.0)), "figure.dpi": 100, "figure.constrained_layout.use": True,
         "figure.max_open_warning": 0,
         "figure.facecolor": surface, "axes.facecolor": surface, "savefig.facecolor": surface,
         "axes.edgecolor": grid, "axes.linewidth": 0.8, "axes.labelcolor": muted, "axes.titlecolor": ink,
@@ -278,8 +279,10 @@ def _picture(figure):
     for axes in figure.axes:
         _quiet(axes)
     width, height = figure.get_size_inches()
-    width, height = min(max(width, 3), 20), min(max(height, 2), 24)
-    figure.set_size_inches(width, height)
+    # A chart wider than its page is scaled down there, its letters too: so it is drawn closer to the page's width.
+    fits = min(max(width, 3), max(page.look["width"] / 100 * 1.25, min(width, 20) * 0.6))
+    height = min(max(height * max(fits / width, 0.75), 2), 24)
+    figure.set_size_inches(fits, height)
     store = io.BytesIO()
     figure.savefig(store, format="png", dpi=200, facecolor=figure.get_facecolor())
     title = figure.get_suptitle() or next((_title(a) for a in figure.axes if _title(a)), "")

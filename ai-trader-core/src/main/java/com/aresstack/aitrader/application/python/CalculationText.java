@@ -88,12 +88,7 @@ public final class CalculationText {
     }
 
     private static String cell(Object value, int digits) {
-        return switch (value) {
-            case null -> "–";
-            case Double number -> String.format(Locale.GERMANY, "%." + digits + "f", number);
-            case Boolean flag -> flag ? "ja" : "nein";
-            default -> shorten(value.toString().replace('\n', ' '), CELL);
-        };
+        return shorten(CellText.of(value, digits, false).replace('\n', ' '), CELL);
     }
 
     private static String seconds(PythonReport report) {

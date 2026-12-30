@@ -134,7 +134,7 @@ final class Interpreter implements AutoCloseable {
 
     private static Map<String, Object> settings(PythonScript script) {
         return Map.of("now", script.now().toString(), "look", Map.of("surface", script.look().surface(), "ink", script.look().ink(),
-                "muted", script.look().muted(), "grid", script.look().grid(), "series", script.look().series()));
+                "muted", script.look().muted(), "grid", script.look().grid(), "series", script.look().series(), "width", script.look().width()));
     }
 
     /** Every request of the page and of its worker. */

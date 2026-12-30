@@ -119,6 +119,8 @@ tasks.withType(Test).configureEach {
     jvmArgs previewFlags
     // No test speaks through the loudspeakers, opens the microphone or fetches a voice.
     systemProperty 'aitrader.speech', 'off'
+    // A machine without Edge and Chrome can name another Chromium for the tests that calculate in Python.
+    if (System.getenv('AITRADER_BROWSER_PATH')) systemProperty 'aitrader.browser.path', System.getenv('AITRADER_BROWSER_PATH')
     if (System.getenv('AITRADER_FX_TEST') == '1') {
         forkEvery = 1
         maxParallelForks = 1
