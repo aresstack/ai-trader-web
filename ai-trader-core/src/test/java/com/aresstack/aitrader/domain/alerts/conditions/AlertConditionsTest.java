@@ -126,6 +126,17 @@ class AlertConditionsTest {
     }
 
     @Test
+    void aShareThatSwingsAroundItsMarkAllDayHasToldEverythingOnce() {
+        Watched watched = new Watched(new ChangeCondition(ChangeCondition.Since.TODAY, ChangeCondition.Direction.DOWN, of(8)), DEMO, 100);
+        assertFalse(watched.price("2027-03-10T10:00", 99, 100d));
+        assertTrue(watched.price("2027-03-10T10:01", 91.5, 100d));
+        assertFalse(watched.price("2027-03-10T10:02", 93.5, 100d));
+        assertFalse(watched.price("2027-03-10T10:03", 91.5, 100d), "it has not recovered by a quarter of the fall");
+        assertFalse(watched.price("2027-03-10T10:04", 94, 100d));
+        assertTrue(watched.price("2027-03-10T10:05", 91.9, 100d));
+    }
+
+    @Test
     void theLastCloseComesFromTheCandlesWhereTheVenueNamesNone() {
         Watched watched = new Watched(new ChangeCondition(ChangeCondition.Since.TODAY, ChangeCondition.Direction.UP, of(5)), DEMO, 100);
         watched.days = List.of(day("2027-03-09", 100, 10), day("2027-03-10", 101, 10));

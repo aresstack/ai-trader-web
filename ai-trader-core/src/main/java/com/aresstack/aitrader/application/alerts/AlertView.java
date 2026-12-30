@@ -8,18 +8,38 @@ import com.aresstack.aitrader.domain.alerts.Spot;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Comparator;
+import java.util.List;
 
 /**
  * An alarm with how it stands right now.
  *
- * @param waiting  why it cannot watch at the moment, for the user; empty while it can
+ * @param waiting  why it cannot watch at the moment, for the user; empty while it can. For a whole list that is being
+ *                 watched, which of its securities are not and why
  * @param spot     the price it follows, or null
  * @param mark     where that price has to go, or null when it waits for something else
  * @param distance how far it still is, or null
  * @param beyond   the price has passed the mark already and has to come back first
  * @param follows  the venue that price comes from, or null; for a knock-out product the underlying's
+ * @param parts    how it stands for each security, the nearest first, when the alarm is for a whole list; else empty
  */
-public record AlertView(Alert alert, State state, String waiting, Spot spot, BigDecimal mark, Distance distance, boolean beyond, Listing follows) {
+public record AlertView(Alert alert, State state, String waiting, Spot spot, BigDecimal mark, Distance distance, boolean beyond, Listing follows,
+                        List<AlertView> parts) {
+    /** What it waits for in its first moments, when it looks at candles. */
+    static final String LOADING = "Kursverlauf wird geladen";
+
+    public AlertView {
+        parts = List.copyOf(parts);
+    }
+
+    public AlertView(Alert alert, State state, String waiting, Spot spot, BigDecimal mark, Distance distance, boolean beyond, Listing follows) {
+        this(alert, state, waiting, spot, mark, distance, beyond, follows, List.of());
+    }
+
+    /** Its first look has yet to come: neither the price nor the candles have. */
+    public boolean beginning() {
+        return alert.on() && !alert.proposed() && (follows != null && spot == null || waiting.equals(LOADING));
+    }
+
     public enum State {
         /** Has gone off, and the user has not confirmed it yet. */
         FRESH("ausgelöst"),
