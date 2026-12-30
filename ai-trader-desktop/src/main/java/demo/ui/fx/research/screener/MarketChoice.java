@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.briefing.BriefingText;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.research.history.HistoryKeeper;
 import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.connection.Offline;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.EmptyState;
@@ -245,9 +246,9 @@ public final class MarketChoice implements AutoCloseable {
     public boolean waiting(EmptyState empty) {
         MarketFacts facts = facts().orElse(null);
         if (facts != null && !facts.stocks().isEmpty()) return false;
-        boolean online = context == null || context.connection() == null || context.connection().state() == ConnectionController.State.CONNECTED;
-        if (online) empty.loading(label().isEmpty() ? "Die Märkte werden geladen …" : "Die Tageskurse werden gelesen: " + label()).action(null, null);
-        else empty.show(Icons.PLUG, "Nach der Anmeldung bei comdirect füllt sich das Fenster von selbst.").action("Anmelden", () -> context.connection().connect());
+        ConnectionController connection = context == null ? null : context.connection();
+        if (Offline.is(connection)) Offline.say(empty, connection, "Nach der Anmeldung bei comdirect füllt sich das Fenster von selbst.");
+        else empty.loading(label().isEmpty() ? "Die Märkte werden geladen …" : "Die Tageskurse werden gelesen: " + label()).action(null, null);
         return true;
     }
 

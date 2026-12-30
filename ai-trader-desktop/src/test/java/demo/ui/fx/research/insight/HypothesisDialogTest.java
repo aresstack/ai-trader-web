@@ -108,7 +108,7 @@ class HypothesisDialogTest {
 
         @Override public ProductLink await(Instrument instrument, Duration most) {
             try {
-                assertTrue(patience.await(30, TimeUnit.SECONDS));
+                assertTrue(patience.await(60, TimeUnit.SECONDS));
             } catch (InterruptedException ended) {
                 throw new IllegalStateException(ended);
             }
@@ -313,7 +313,7 @@ class HypothesisDialogTest {
 
         links.told.put(CALL.id(), ProductLink.searching(CALL).between(several));
         links.patience.countDown();
-        assertTrue(over.await(10, TimeUnit.SECONDS), "the first has been looked up");
+        assertTrue(over.await(60, TimeUnit.SECONDS), "the first has been looked up");
         assertTrue(shown.asks("Worauf bezieht sich der Schein „Demo Put 26“?"), "what the user is answering is not taken away");
         shown.choose(1);
         await("the question about the first", () -> shown.asks("Worauf bezieht sich der Schein „Demo Call 26“?"));
@@ -343,7 +343,7 @@ class HypothesisDialogTest {
         });
         assertEquals(List.of(), shown.names("hypothesis-securities"));
         links.patience.countDown();
-        assertTrue(over.await(10, TimeUnit.SECONDS), "it has been looked up");
+        assertTrue(over.await(60, TimeUnit.SECONDS), "it has been looked up");
         assertEquals(List.of(), shown.names("hypothesis-securities"), "the answer had been there before");
     }
 

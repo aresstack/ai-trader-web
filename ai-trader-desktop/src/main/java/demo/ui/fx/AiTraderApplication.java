@@ -441,7 +441,7 @@ public final class AiTraderApplication extends Application {
     private void startDemo(Stage stage, com.aresstack.aitrader.adapter.demo.app.DemoBroker broker) {
         stage.setTitle(stage.getTitle() + " · Demo-Modus (erfundene Daten, keine Anmeldung)");
         if (DemoMode.clockRuns()) broker.start(java.time.Duration.ofSeconds(2));
-        Platform.runLater(connection::connect);
+        if (DemoMode.connects()) Platform.runLater(connection::connect);
     }
 
     /**

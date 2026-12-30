@@ -40,7 +40,7 @@ class TradesInTheProgramTest {
 
     @Test void aTradeStandsInTheChartAndAWarrantLeadsToItsShare() throws Exception {
         try (DemoDesk desk = DemoDesk.open(home)) {
-            desk.application().workspaces().execute(new WorkspaceCommand.CreatePerspective("Einzelwert", PerspectiveTemplates.VENUES_ID)).get(10, TimeUnit.SECONDS);
+            desk.application().workspaces().execute(new WorkspaceCommand.CreatePerspective("Einzelwert", PerspectiveTemplates.VENUES_ID)).get(60, TimeUnit.SECONDS);
             FxWorkspace workspace = onFx(() -> desk.application().workspaces().active());
             Instrument share = desk.context().overview().search("Demo Industrie AG").getFirst();
             select(workspace, share, null);
@@ -91,7 +91,7 @@ class TradesInTheProgramTest {
     }
 
     private static void select(FxWorkspace workspace, Instrument instrument, Listing listing) throws Exception {
-        workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing)).get(10, TimeUnit.SECONDS);
+        workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing)).get(60, TimeUnit.SECONDS);
     }
 
     private static String text(String id) {

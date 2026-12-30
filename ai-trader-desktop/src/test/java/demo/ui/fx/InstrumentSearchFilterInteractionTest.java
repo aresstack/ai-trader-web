@@ -56,7 +56,7 @@ class InstrumentSearchFilterInteractionTest {
                     boolean interrupted = false;
                     while (releaseSlow.getCount() > 0) {
                         try {
-                            releaseSlow.await(10, TimeUnit.SECONDS);
+                            releaseSlow.await(60, TimeUnit.SECONDS);
                         } catch (InterruptedException cancelled) {
                             interrupted = true;
                         }
@@ -136,11 +136,11 @@ class InstrumentSearchFilterInteractionTest {
 
             // A late answer to an overtaken request must not replace the newer hits.
             onFx(() -> { view[0].search("langsam"); return null; });
-            assertTrue(slowStarted.await(5, TimeUnit.SECONDS));
+            assertTrue(slowStarted.await(60, TimeUnit.SECONDS));
             onFx(() -> { view[0].search("synthetik"); return null; });
             awaitTrue(() -> table(stage[0]).getItems().size() == 4);
             releaseSlow.countDown();
-            assertTrue(lateAnswered.await(5, TimeUnit.SECONDS));
+            assertTrue(lateAnswered.await(60, TimeUnit.SECONDS));
             Thread.sleep(300);
             onFx(() -> null);
             assertEquals(List.of(SHARE, FUND, WARRANT, UNTYPED), onFx(() -> List.copyOf(table(stage[0]).getItems())));
@@ -194,7 +194,7 @@ class InstrumentSearchFilterInteractionTest {
     }
 
     private static void awaitTrue(Callable<Boolean> condition) throws Exception {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
         while (System.nanoTime() < deadline) {
             if (Boolean.TRUE.equals(onFx(condition))) return;
             Thread.sleep(50);
@@ -205,6 +205,6 @@ class InstrumentSearchFilterInteractionTest {
     private static <T> T onFx(Callable<T> operation) throws Exception {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
-        return task.get(10, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }

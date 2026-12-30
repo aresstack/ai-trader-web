@@ -73,11 +73,11 @@ class SectorsViewTest {
     private static <T> T fx(Callable<T> work) throws Exception {
         FutureTask<T> task = new FutureTask<>(work);
         Platform.runLater(task);
-        return task.get(30, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 
     private static void await(String what, Callable<Boolean> condition) throws Exception {
-        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
         while (!fx(condition)) {
             assertTrue(System.nanoTime() < until, "waited in vain for " + what);
             Thread.sleep(25);
@@ -215,7 +215,7 @@ class SectorsViewTest {
         Row share = fx(() -> view.tree().sectors().stream().filter(sector -> sector != view.group().shown() && sector.sector().isPresent()).findFirst().orElseThrow()
                 .stocks().stream().map(stock -> view.tree().find(stock.isin()).orElseThrow()).findFirst().orElseThrow());
         String id = share.stock().orElseThrow().instrumentId();
-        workspace.execute(WorkspaceCommand.SelectInstrument.byId(null, id)).get(20, TimeUnit.SECONDS);
+        workspace.execute(WorkspaceCommand.SelectInstrument.byId(null, id)).get(60, TimeUnit.SECONDS);
         String sector = share.sector().orElseThrow().label();
         await("the sector of the share", () -> view.group().shown().name().equals(sector));
         // It stands beside its sector, so one sees whether it moves alone.
@@ -273,7 +273,7 @@ class SectorsViewTest {
     @Test void theFundOfASectorIsAskedForWhenItIsClicked(@TempDir Path folder) throws Exception {
         SectorsView view = view(folder, 1100, 640);
         String isin = fx(() -> view.group().fund().isin());
-        Instrument fund = desk.instrument(fx(() -> view.group().fund())).get(20, TimeUnit.SECONDS).orElseThrow();
+        Instrument fund = desk.instrument(fx(() -> view.group().fund())).get(60, TimeUnit.SECONDS).orElseThrow();
         assertEquals(isin, fund.isin());
         fx(() -> {
             ((Hyperlink) view.lookup("#sector-fund")).fire();

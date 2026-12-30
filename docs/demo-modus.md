@@ -14,13 +14,14 @@ java -jar AiTrader.jar --demo
 ```
 
 Gleichwertig ist die VM-Option `-Daitrader.demo=true`. Das Fenster trägt im Titel den Zusatz
-„Demo-Modus (erfundene Daten, keine Anmeldung)“. Die Verbindung steht sofort; „Trennen“ und
-„Verbinden“ funktionieren wie sonst, nur ohne Login und photoTAN.
+„Demo-Modus (erfundene Daten, keine Anmeldung)“. Die Verbindung steht sofort; „Verbindung trennen“ und
+„Anmelden“ funktionieren wie sonst, nur ohne Login und photoTAN.
 
 | Schalter | Wirkung |
 |---|---|
 | `--demo` oder `-Daitrader.demo=true` | Demo-Modus für alles |
 | `-Daitrader.demo.time=2026-03-02T09:30:00Z` | Uhr anhalten: alle Zahlen sind dann bei jedem Lauf gleich (für Oberflächentests) |
+| `-Daitrader.demo.login=later` | Die Demo wartet auf „Anmelden“: So sehen die Fenster im echten Programm zwischen Start und Anmeldung aus |
 | `-Daitrader.home=<Ordner>` | eigenes Datenverzeichnis; ohne Angabe nutzt der Demo-Modus `~/.ai-trader/demo` |
 
 Mit angehaltener Uhr zählen Chart, Time & Sales und der Nachrichtenabruf ihre Zeiträume vom

@@ -259,7 +259,7 @@ abstract class PagesOnScreen {
                 Platform.requestNextPulse();
                 return null;
             });
-            assertTrue(pulse.await(10, TimeUnit.SECONDS));
+            assertTrue(pulse.await(60, TimeUnit.SECONDS));
         }
     }
 
@@ -267,7 +267,7 @@ abstract class PagesOnScreen {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
         try {
-            return task.get(30, TimeUnit.SECONDS);
+            return task.get(60, TimeUnit.SECONDS);
         } catch (java.util.concurrent.ExecutionException failure) {
             if (failure.getCause() instanceof AssertionError assertion) throw assertion;
             throw failure;

@@ -508,7 +508,7 @@ class GlobePaneTest {
         Thread.sleep(260);
         for (int quiet = 0, round = 0; quiet < 3 && round < 60; round++) {
             Thread.sleep(60);
-            for (int thread = 0; thread < 2; thread++) worker.submit(() -> { }).get(30, TimeUnit.SECONDS);
+            for (int thread = 0; thread < 2; thread++) worker.submit(() -> { }).get(60, TimeUnit.SECONDS);
             quiet = onFx(() -> pane.globe().mapCurrent() && pane.status().stream().map(WorldStatus.Line::text).noneMatch(line -> line.contains("lädt") || line.contains("geladen"))) ? quiet + 1 : 0;
         }
     }

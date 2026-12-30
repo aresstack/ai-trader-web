@@ -19,6 +19,7 @@ final class HitRatePanel implements WorkspacePanel {
 
     HitRatePanel(PanelState state, DesktopContext context, FxWorkspace workspace) {
         view = new HitRateView(context.research(), context.worker(), workspace, state.panelId());
+        view.login(context.connection());
     }
 
     @Override public Node node() {

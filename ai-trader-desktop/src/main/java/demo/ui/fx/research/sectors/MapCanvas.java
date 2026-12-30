@@ -139,9 +139,11 @@ final class MapCanvas extends Pane {
 
     private void draw() {
         GraphicsContext g = canvas.getGraphicsContext2D();
+        // Without a map the ground of the window shows through, whatever the theme is.
+        g.clearRect(0, 0, canvas.getWidth(), canvas.getHeight());
+        if (layout == null || scale == null) return;
         g.setFill(dress.ground());
         g.fillRect(0, 0, canvas.getWidth(), canvas.getHeight());
-        if (layout == null || scale == null) return;
         for (Box box : layout.boxes()) {
             if (box.frame()) caption(g, box);
             else tile(g, box);

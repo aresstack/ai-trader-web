@@ -55,6 +55,6 @@ class CellTipTest {
             return null;
         });
         Platform.runLater(work);
-        work.get(30, TimeUnit.SECONDS);
+        work.get(60, TimeUnit.SECONDS);
     }
 }

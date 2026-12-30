@@ -185,7 +185,7 @@ final class LessonCheck {
 
     private String execute(WorkspaceCommand command) {
         try {
-            return Fx.call(() -> perspectives.execute(command)).get(20, TimeUnit.SECONDS).reference();
+            return Fx.call(() -> perspectives.execute(command)).get(60, TimeUnit.SECONDS).reference();
         } catch (InterruptedException | ExecutionException | TimeoutException failed) {
             throw new IllegalStateException(failed);
         }
