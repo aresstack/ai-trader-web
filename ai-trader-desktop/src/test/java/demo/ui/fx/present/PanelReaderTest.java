@@ -1,16 +1,13 @@
 package demo.ui.fx.present;
 
-<<<<<<< HEAD
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
-=======
 import demo.ui.fx.window.DockPane;
 import demo.ui.fx.window.DockWidget;
->>>>>>> origin/main
 import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Bounds;
