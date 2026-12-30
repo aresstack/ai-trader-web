@@ -1,0 +1,70 @@
+# Kursalarme
+
+Das Programm beobachtet für den Benutzer Kurse und Ereignisse und sagt Bescheid. Es gibt genau einen Ort
+dafür: `AlertDesk` (Kern, `application.alerts`). Wer einen Alarm setzen, zeigen oder ändern will, fragt ihn;
+niemand baut eine eigene Überwachung.
+
+## Einen Alarm setzen
+
+```java
+AlertDesk alarme = context.research().find(AlertDesk.class).orElse(null);   // leer: Eintrag ausgrauen
+
+alarme.add(AlertRequest.below(wert, handelsplatz, new BigDecimal("48.20")).note("Dann nachkaufen."));
+alarme.addAll(List.of(                                                       // ein Schritt, eine Meldung
+        AlertRequest.below(wert, null, stopp).by("Handelsideen"),
+        AlertRequest.above(wert, null, ziel).by("Handelsideen").atClose()));
+alarme.add(AlertRequest.at(zeitpunkt).title("Demo US legt Zahlen vor").key("event:4711").until(termin));
+```
+
+- `handelsplatz` darf `null` sein. Dann gilt der, den das Programm für den Wert öffnen würde.
+- `note` steht in der Meldung, `by` sagt, wer den Alarm wollte. Leer heißt: der Benutzer selbst.
+- `key` ist ein eigener Name, unter dem man den Alarm wiederfindet (`find`, `remove`). Ein zweiter Alarm mit
+  demselben Schlüssel ersetzt den ersten.
+- `propose` statt `add`: ein Vorschlag, der erst nach dem Klick des Benutzers zählt. Berater nehmen diesen Weg.
+- Kein Aufruf blockiert, alle dürfen aus dem Oberflächen-Thread kommen.
+
+`alerts(wert)` liefert die offenen Alarme eines Werts, `views()` alle mit Stand, Kurs und Abstand, der nächste
+zuerst. `onChange` meldet jede Änderung, `onHit` jeden ausgelösten Alarm, `onAdded` jeden neuen.
+
+## Arten
+
+Jede Art ist eine kleine Klasse in `domain.alerts.conditions`, die `AlertCondition` erfüllt, und ihr `Kind`,
+das sagt, wie sie heißt und welche Angaben sie braucht. Eingabe, Fenster, Speicher und Werkzeuge der Berater
+lesen nur das `Kind`. Eine neue Art braucht deshalb nur eine Zeile: `desk.kinds().register(new …Kind())`.
+
+Eine Bedingung hält nur ihre Einstellungen. Was sie sich zwischen zwei Blicken merken muss (auf welcher Seite
+der Kurs war, das Hoch seit dem Setzen), gibt sie als `AlertMemory` zurück. So übersteht es den Neustart.
+
+| Art | wartet auf |
+| --- | --- |
+| `price` | Kurs über, unter, erreicht; sofort oder zum Tagesschluss |
+| `change` | Prozent heute oder seit dem Setzen |
+| `trailing` | Rückgang vom Hoch, das mitläuft |
+| `entry` | Abstand zum Einstandskurs |
+| `extreme` | neues 52-Wochen-Hoch oder -Tief |
+| `volume` | ein Vielfaches des üblichen Handels |
+| `knock_out` | Abstand des Basiswerts zur Schwelle eines Knock-out-Produkts |
+| `order_near`, `order_done` | Kurs nahe an einer offenen Order, Order ausgeführt |
+| `news`, `insider`, `analysts`, `screener` | etwas, das einmal geschieht, siehe `AlertSource` |
+| `date`, `time` | ein Termin rückt näher, eine Uhrzeit ist da |
+
+## Regeln der Überwachung
+
+- **Nur der Wechsel zählt.** Ein Alarm löst aus, wenn der Kurs die Marke von der anderen Seite erreicht oder
+  überspringt. Steht er beim Setzen schon jenseits, muss er erst zurück.
+- **Jedes Mal** heißt: nach dem Auslösen muss der Kurs die Marke um 0,2 % verlassen, ehe sie wieder zählt.
+- **Ein Abo je Handelsplatz**, egal wie viele Alarme darauf liegen (`AlertFeed`).
+- **Nichts geht verloren.** Jeder Alarm weiß, bis wann er beobachtet wurde. Fehlen mehr als zwei Minuten
+  (Programm aus, Rechner im Ruhezustand, Verbindung weg), geht `AlertReplay` die Zeit mit Kerzen durch und
+  meldet, was dabei ausgelöst hätte, mit `missed()` und dem Zeitpunkt von damals. Innerhalb einer Kerze gilt
+  die Reihenfolge Anfang, Ausschlag gegen die Richtung, Ausschlag in die Richtung, Ende. Gibt es keine Kerzen,
+  zählt der nächste Kurs, ebenfalls als verpasst.
+- **Nie still tot.** `AlertView.waiting()` sagt, warum gerade nicht beobachtet werden kann: Verbindung
+  getrennt, Handelsplatz geschlossen, kein Kurs. Steht ein offener Handelsplatz zwei Minuten still, fragt der
+  Dienst die letzten Umsätze, weil der Anbieter manchmal mit alten Kursen antwortet.
+- **Der Tag gehört dem Kurs, nicht der Uhr.** Morgens vor Handelsbeginn nennen Handelsplätze noch den Kurs von
+  gestern; der löst keinen Alarm „heute −5 %“ aus.
+- Gespeichert wird unter `alerts/`. Eine Art, die das Programm nicht kennt, bleibt unverändert erhalten.
+
+Geprüft wird das ohne Oberfläche mit gestellter Uhr und gestellten Kursen: `AlertDeskTest`, `AlertReplayTest`,
+`AlertConditionsTest`.

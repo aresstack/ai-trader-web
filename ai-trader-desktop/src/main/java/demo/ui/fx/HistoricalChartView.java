@@ -189,6 +189,17 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private long rememberedAtNanos;
     static final String WAITING = "Wird geladen, sobald die Verbindung steht.";
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
+    /** Trading hours of the listing on screen: which day "Heute" means and which prices lie outside the session. */
+    private com.aresstack.aitrader.application.chart.VenueHours hours =
+            com.aresstack.aitrader.application.chart.VenueHours.unknown(ZONE);
+    /** What the range "Heute" asked for; null for every other range. */
+    private com.aresstack.aitrader.application.chart.DayWindow dayWindow;
+    /** An answer with only a few candles, held back while more days are asked for. */
+    private HistoricalDataSnapshot heldBack;
+    /** The trading day on screen as text beside the price; empty while another range is chosen. */
+    private final javafx.beans.property.StringProperty dayText = new javafx.beans.property.SimpleStringProperty("");
+    private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter WEEKDAY = DateTimeFormatter.ofPattern("EE dd.MM.", java.util.Locale.GERMAN);
     /** The period the provider's candles really have; differs from the selected one when it answers coarser. */
     private AggregationPeriod deliveredPeriod;
     /** Second candles ask anew regularly, so their range never outgrows what the provider delivers. */
@@ -719,9 +730,71 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             if (getScene() != null) dialog.initOwner(getScene().getWindow());
             return dialog.showAndWait();
         });
-        chart.setOnDrawingMenu((x, y) -> drawingMenu.drawingMenu().show(chart, x, y));
-        chart.setOnPatternMenu((matches, x, y) -> patternMenu(matches).show(chart, x, y));
-        chart.setOnGlowMenu((found, at) -> glowMenu(found).show(chart, at.getX(), at.getY()));
+        chart.setOnDrawingMenu((x, y) -> withActions(drawingMenu.drawingMenu()).show(chart, x, y));
+        chart.setOnPatternMenu((matches, x, y) -> withActions(patternMenu(matches)).show(chart, x, y));
+        chart.setOnGlowMenu((found, at) -> withActions(glowMenu(found)).show(chart, at.getX(), at.getY()));
+        chart.setOnSpotMenu(spot -> spotMenu(spot).show(chart, spot.screenX(), spot.screenY()));
+    }
+
+    // ── Right click and price lines ────────────────────────────
+
+    private java.util.function.Function<java.math.BigDecimal, List<MenuItem>> spotActions = price -> List.of();
+
+    /**
+     * What the program offers for the charted security at a price: the common entries every window with
+     * securities has. The price is the one under the mouse, or null below the price area.
+     */
+    public void setSpotActions(java.util.function.Function<java.math.BigDecimal, List<MenuItem>> actions) {
+        spotActions = actions == null ? price -> List.of() : actions;
+    }
+
+    /** The menu of a place where the picture has none of its own: the common entries, then what the chart itself can do there. */
+    javafx.scene.control.ContextMenu spotMenu(CandleChart.Spot spot) {
+        javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
+        menu.getItems().addAll(spotActions.apply(spot.price()));
+        if (!menu.getItems().isEmpty()) menu.getItems().add(new SeparatorMenuItem());
+        menu.getItems().add(drawingMenu.here(spot));
+        return menu;
+    }
+
+    /** Below the entries of a drawing or a pattern the common ones for the price there; none appears twice. */
+    private javafx.scene.control.ContextMenu withActions(javafx.scene.control.ContextMenu menu) {
+        java.util.Set<String> there = new java.util.HashSet<>();
+        for (MenuItem item : menu.getItems()) if (item.getText() != null) there.add(item.getText());
+        List<MenuItem> actions = spotActions.apply(chart.spot().price()).stream()
+                .filter(item -> item.getText() == null || !there.contains(item.getText())).toList();
+        if (actions.stream().allMatch(SeparatorMenuItem.class::isInstance)) return menu;
+        menu.getItems().add(new SeparatorMenuItem());
+        menu.getItems().addAll(actions);
+        return menu;
+    }
+
+    private com.aresstack.aitrader.application.chart.PriceLines priceLines;
+    private Subscription priceLineEvents = () -> { };
+
+    /**
+     * Horizontal price lines other parts of the program have for the charted security. They are asked again
+     * whenever one of them says its lines changed; a line the user moved goes back to the part it came from.
+     */
+    public void setPriceLines(com.aresstack.aitrader.application.chart.PriceLines lines) {
+        priceLineEvents.close();
+        priceLines = lines;
+        priceLineEvents = lines == null ? () -> { } : lines.listen(() -> {
+            if (Platform.isFxApplicationThread()) showPriceLines();
+            else Platform.runLater(this::showPriceLines);
+        });
+        chart.setOnPriceLineMoved((shown, price) -> {
+            shown.source().moved(shown.line(), picker.instrument(), picker.listing(), price);
+            // The line stands where its owner has it now, also when it did not follow.
+            showPriceLines();
+        });
+        showPriceLines();
+    }
+
+    private void showPriceLines() {
+        if (closed) return;
+        chart.setPriceLines(priceLines == null || picker.instrument() == null ? List.of()
+                : priceLines.lines(picker.instrument(), picker.listing()));
     }
 
     private java.util.function.Consumer<com.aresstack.aitrader.analysis.pattern.PatternMatch> onAskAdvisor;
@@ -959,9 +1032,10 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
      * The price row. Top left, where the eye goes first, sit the indicators as small coloured boxes:
      * the legend of what the chart draws. Then the price with its change, unless the window shows
      * them in its title bar, and in the right corner the tools that put something into the chart
-     * (drawings, patterns, indicators) with the tools used last beside them. In a narrow window
-     * whole parts leave the row instead of being squeezed: the quick access first, then the search,
-     * the change and the instrument name; the indicator boxes leave last, one by one.
+     * (drawings, patterns, indicators) with the tools used last beside them and, for "Heute", the
+     * trading day it shows. In a narrow window whole parts leave the row instead of being squeezed:
+     * the quick access first, then the search, the change, the instrument name and the day; the
+     * indicator boxes leave last, one by one.
      */
     private javafx.scene.layout.HBox header() {
         price.getStyleClass().add("value-large");
@@ -988,13 +1062,14 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         javafx.scene.Node searchSlot = header.givesWay(search, 8);
         javafx.scene.Node changeSlot = header.givesWay(changeBox, 8);
         javafx.scene.Node instrumentSlot = header.givesWay(instrumentChip, 8);
+        javafx.scene.Node daySlot = header.givesWay(dayLabel(), 8);
         javafx.scene.layout.HBox quote = new javafx.scene.layout.HBox(8, price, changeSlot);
         quote.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         quote.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         rowQuote = quote;
         header.shrinks(diagnostics);
         header.shrinksLast(quick);
-        header.getChildren().addAll(quick, quote, diagnostics, grow, searchSlot, instrumentSlot, recentSlot, tools);
+        header.getChildren().addAll(quick, quote, diagnostics, grow, searchSlot, instrumentSlot, daySlot, recentSlot, tools);
         header.setId("chart-header");
         header.getStyleClass().add("chart-header");
         demo.ui.fx.ui.Ui.clipToBounds(header);
@@ -1048,6 +1123,38 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         showRowQuote(box.getScene() == null);
         titleQuote = box;
         return box;
+    }
+
+    /** The trading day "Heute" stands for, with the hours in its tooltip; gone while another range is on screen. */
+    private Label dayLabel() {
+        Label label = new Label();
+        label.setId("chart-day");
+        label.getStyleClass().add("caption");
+        label.textProperty().bind(dayText);
+        label.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        label.visibleProperty().bind(dayText.isNotEmpty());
+        label.managedProperty().bind(label.visibleProperty());
+        Tooltip hint = new Tooltip();
+        hint.setOnShowing(event -> hint.setText(dayHint()));
+        label.setTooltip(hint);
+        return label;
+    }
+
+    /** Until when the day runs, or when trading goes on; nothing but the date is known for a venue without known hours. */
+    private String dayHint() {
+        java.time.Instant now = java.time.Instant.now();
+        if (hours.running(now) && hours.known()) return "Handel bis " + HOUR.format(hours.endOf(hours.dayAt(now)).atZone(ZONE)) + " Uhr";
+        return hours.nextOpening(now).map(next -> {
+            java.time.ZonedDateTime opening = next.atZone(ZONE);
+            boolean today = opening.toLocalDate().equals(java.time.LocalDate.now(ZONE));
+            return "Letzter Handelstag. Weiter " + (today ? "heute" : "am " + WEEKDAY.format(opening)) + " um " + HOUR.format(opening) + " Uhr";
+        }).orElse("Tag der letzten Kerze");
+    }
+
+    /** The trading day at the venue the last candle belongs to; a day in New York ends after midnight here. */
+    private void showDay() {
+        dayText.set(ranges.getValue() != ChartRange.TODAY || candles.isEmpty() ? ""
+                : WEEKDAY.format(candles.getLast().time().atZone(hours.zone())));
     }
 
     private void showRowQuote(boolean shown) {
@@ -2040,6 +2147,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
 
     /** Rebuilt on every candle, listing, period, activity or switch change, so markers never go stale. */
     private void updateTrades() {
+        showPriceLines();
         var activity = tradeActivity == null ? null : tradeActivity.getValue();
         chart.setTradeMarkers(tradeMarkers.markers(picker.listing(), activity, tradeLayers(), candles,
                 candlePeriod()));
@@ -2206,6 +2314,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             retireHistory();
             version++;
             candles = List.of();
+            showDay();
             live.reset();
             demo.ui.fx.sound.MarketMusic.get().restart(this);
             chart.setCandles(Collections.emptyList());
@@ -2238,8 +2347,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         lastSnapshot = null;
         deliveredPeriod = remembered.delivered();
         chart.setPeriod(candlePeriod());
+        setHours(null, remembered.listing());
         candles = remembered.candles();
         chart.setCandles(candles);
+        if (ranges.getValue() == ChartRange.TODAY) chart.showLatest(candles.size());
+        showDay();
         rememberedOnScreen = true;
         lastUpdateAt = remembered.savedAt();
         if (!remembered.title().isBlank()) title.set(remembered.title());
@@ -2275,6 +2387,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     }
 
     private void selectListing(Listing listing) {
+        setHours(picker.instrument(), listing);
         if (listing != null && rememberedOnScreen && listing.id().value().equals(waitingListing) && !candles.isEmpty()) {
             // The instrument of the remembered candles is known again: they stay until the answer replaces them.
             waitingListing = null;
@@ -2294,6 +2407,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         retireHistory();
         long request = ++version;
         candles = List.of();
+        showDay();
         serverCandles = List.of();
         live.reset();
         demo.ui.fx.sound.MarketMusic.get().restart(this);
@@ -2323,10 +2437,58 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         chart.setPeriod(selectedPeriod);
         chart.setPlaceholder("Lädt …");
         status.setText("");
-        HistoryRequest range = selectedRange.request(java.time.Instant.now(), ZONE, selectedPeriod);
+        HistoryRequest range = requestNow(selectedRange, selectedPeriod);
         contributionRequest = range;
         executor.submit(() -> subscribe(request, listing, range));
         if (selectedPeriod == AggregationPeriod.ONE_SECOND) secondsRenewal.playFromStart();
+    }
+
+    /** What to ask for as of now. "Heute" is the running trading day of the venue, outside its hours the last one. */
+    private HistoryRequest requestNow(ChartRange range, AggregationPeriod period) {
+        heldBack = null;
+        dayWindow = range == ChartRange.TODAY
+                ? com.aresstack.aitrader.application.chart.DayWindow.of(hours, java.time.Instant.now(), period) : null;
+        return dayWindow == null ? range.request(java.time.Instant.now(), ZONE, period) : dayWindow.request();
+    }
+
+    /**
+     * An answer with hardly any candles (the first minutes of a day, a share nobody traded today) is
+     * held back while the day before is asked for as well; it is shown after all when that fails.
+     *
+     * @return whether more was asked for
+     */
+    private boolean askWider(HistoricalDataSnapshot thin) {
+        Listing listing = picker.listing();
+        if (dayWindow == null || listing == null) return false;
+        var wider = dayWindow.widened(thin.candles()).orElse(null);
+        if (wider == null) return false;
+        dayWindow = wider;
+        heldBack = thin;
+        retireHistory();
+        long request = ++version;
+        HistoryRequest range = wider.request();
+        contributionRequest = range;
+        executor.submit(() -> subscribe(request, listing, range));
+        return true;
+    }
+
+    /** Of the widest window only the latest day with prices is shown. */
+    private HistoricalDataSnapshot cut(HistoricalDataSnapshot snapshot) {
+        if (dayWindow == null) return snapshot;
+        List<com.aresstack.aitrader.domain.Candle> kept = dayWindow.cut(snapshot.candles());
+        return kept.size() == snapshot.candles().size() ? snapshot : new HistoricalDataSnapshot(snapshot.listing(), snapshot.period(),
+                kept, snapshot.expectedClosingTime(), snapshot.lastAggregateEndTime());
+    }
+
+    /** The calendar the candles are filled by: an evening in New York goes on after midnight here, a night does not. */
+    private java.time.ZoneId gridZone() {
+        return candlePeriod() == AggregationPeriod.ONE_DAY ? ZONE : hours.zone();
+    }
+
+    private void setHours(Instrument instrument, Listing listing) {
+        hours = listing == null ? com.aresstack.aitrader.application.chart.VenueHours.unknown(ZONE)
+                : com.aresstack.aitrader.application.chart.VenueHours.of(instrument, listing);
+        chart.setHours(hours);
     }
 
     /** The same chart with a fresh range: the candles stay until the new list arrives, nothing else is reset. */
@@ -2346,7 +2508,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         if (closed || listing == null || selectedRange == null || selectedPeriod == null) return;
         retireHistory();
         long request = ++version;
-        HistoryRequest range = selectedRange.request(java.time.Instant.now(), ZONE, selectedPeriod);
+        HistoryRequest range = requestNow(selectedRange, selectedPeriod);
         // The index contributions load their members over the same moving range.
         contributionRequest = range;
         executor.submit(() -> subscribe(request, listing, range));
@@ -2388,7 +2550,14 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         title.set(name.isBlank() ? "Chart" : key.isBlank() ? name : name + "  " + key);
     }
 
-    private void showHistory(HistoricalDataSnapshot snapshot) {
+    private void showHistory(HistoricalDataSnapshot answer) {
+        if (askWider(answer)) return;
+        heldBack = null;
+        showCandles(cut(answer));
+    }
+
+    private void showCandles(HistoricalDataSnapshot snapshot) {
+        boolean fresh = candles.isEmpty();
         chart.setPlaceholder("Keine Daten für Zeitraum und Intervall");
         rememberedOnScreen = false;
         lastSnapshot = snapshot;
@@ -2400,8 +2569,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         AggregationPeriod before = candlePeriod();
         deliveredPeriod = snapshot.period() == periods.getValue() ? null : snapshot.period();
         if (candlePeriod() != before) chart.setPeriod(candlePeriod());
-        candles = live.server(serverCandles, candlePeriod(), ZONE);
+        candles = live.server(serverCandles, candlePeriod(), gridZone());
         chart.setCandles(candles);
+        // A finished day is looked at as a whole, a running one by its latest candles.
+        if (fresh && dayWindow != null && dayWindow.finished(candles)) chart.showLatest(candles.size());
+        showDay();
         feedMusic();
         lastUpdateAt = java.time.Instant.now();
         if (System.nanoTime() - rememberedAtNanos > java.util.concurrent.TimeUnit.SECONDS.toNanos(30)) remember();
@@ -2433,7 +2605,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 DATA_LOG.log(System.Logger.Level.INFO, "Quotes {0} {1}: {2} updates, last trade {3} x {4} at {5}, quality {6}",
                         listing.venue(), listing.id().value(), quoteUpdates, trade.price(), trade.size(), trade.time(), snapshot.quality());
             }
-            List<com.aresstack.aitrader.domain.Candle> merged = live.trade(trade, candlePeriod(), ZONE);
+            List<com.aresstack.aitrader.domain.Candle> merged = live.trade(trade, candlePeriod(), gridZone());
             if (trade.price() != null) demo.ui.fx.sound.MarketMusic.get().price(this, trade.price().doubleValue());
             if (merged != candles) {
                 boolean opened = merged.size() != candles.size();
@@ -2444,6 +2616,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 reloadContributions(false);
                 // An execution that waited for its candle gets its marker as soon as a trade opens it.
                 if (opened) updateTrades();
+                if (opened) showDay();
+                // Left open for days: the range asks anew before it outgrows what the provider serves in this interval.
+                if (opened && dayWindow != null && dayWindow.outgrown(java.time.Instant.now())) resumeHistory(listing);
             }
         });
         refreshDiagnostics();
@@ -2638,6 +2813,12 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     }
 
     private void showError(Throwable failure) {
+        HistoricalDataSnapshot thin = heldBack;
+        heldBack = null;
+        if (thin != null && !thin.candles().isEmpty()) {
+            showCandles(thin);
+            return;
+        }
         String message = InstrumentText.failure(failure);
         chart.setPlaceholder(message);
         status.setText(message);
@@ -2663,6 +2844,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         soundSubscription.run();
         indicatorPopup.close();
         fundamentalEvents.close();
+        priceLineEvents.close();
         patternPopup.hide();
         patternExecutor.shutdownNow();
         OPEN.remove(this);

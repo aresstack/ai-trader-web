@@ -3,11 +3,13 @@ package demo.ui.fx.settings;
 import com.aresstack.aitrader.adapter.comdirect.LoginLocatorSettings;
 import com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings;
 import com.aresstack.aitrader.adapter.keepass.KeePassLoginVault;
+import com.aresstack.aitrader.adapter.local.trader.JsonTraderProfileStore;
 import com.aresstack.aitrader.application.defaults.Defaults;
 import com.aresstack.aitrader.application.defaults.SelectionPolicy;
 import com.aresstack.aitrader.application.profiles.IndicatorProfiles;
 import com.aresstack.aitrader.application.shortcut.DeskShortcuts;
 import com.aresstack.aitrader.application.shortcut.Shortcuts;
+import com.aresstack.aitrader.application.trader.TraderProfiles;
 import demo.ui.fx.informer.FinderDefaults;
 import demo.ui.fx.timeframe.TimeframeSettings;
 import demo.ui.fx.window.SnapSettings;
@@ -27,6 +29,7 @@ final class SettingsFixture {
     final Defaults defaults;
     final IndicatorProfiles profiles;
     final Shortcuts shortcuts;
+    final TraderProfiles trader;
     private final KeePassLoginVault vault;
 
     SettingsFixture(Path directory) {
@@ -37,9 +40,10 @@ final class SettingsFixture {
         defaults = new Defaults(new JsonSelectionPolicyStore(directory.resolve("defaults.json")), SelectionPolicy.defaults("FRA"));
         profiles = new IndicatorProfiles(new JsonIndicatorProfileStore(directory.resolve("indicator-profiles.json")));
         shortcuts = new Shortcuts(DeskShortcuts.catalog(), new JsonShortcutStore(directory.resolve("shortcuts.json")));
+        trader = new TraderProfiles(new JsonTraderProfileStore(directory.resolve("trader.json")), Runnable::run);
     }
 
     SettingsPages pages() {
-        return new SettingsPages(login, vault, locators).defaults(defaults).indicatorProfiles(profiles).shortcuts(shortcuts);
+        return new SettingsPages(login, vault, locators).defaults(defaults).indicatorProfiles(profiles).shortcuts(shortcuts).trader(trader);
     }
 }

@@ -15,6 +15,8 @@ final class ChartViewport {
     /** Index of the candle in the leftmost slot; negative while empty slots lie before the first candle. */
     private int start;
     private int slots = DEFAULT_VISIBLE;
+    /** Slots a window that starts anew shows; more than usual for a finished day that is looked at as a whole. */
+    private int usual = DEFAULT_VISIBLE;
     private boolean manualPrice;
     /** The range was only held while the window moved; it still gives way to the latest price. */
     private boolean heldPrice;
@@ -29,12 +31,16 @@ final class ChartViewport {
         int oldSize = size;
         size = Math.max(0, newSize);
         if (oldSize == 0) {
-            slots = Math.max(1, Math.min(DEFAULT_VISIBLE, size));
+            slots = Math.max(1, Math.min(usual, size));
             start = size - slots;
             manualPrice = false;
-        heldPrice = false;
+            heldPrice = false;
             return;
         }
+        // A young series that is shown as a whole grows into the window until that has its usual width.
+        if (start == 0 && slots == oldSize && size > oldSize && slots < usual) slots = Math.min(usual, size);
+        // A much shorter series, e.g. the next day instead of the last one, still fills the window it filled before.
+        if (start >= 0 && size > 0 && size < oldSize) slots = Math.min(slots, size);
         if (start + slots >= oldSize) {
             int gap = start + slots - oldSize;
             if (size > oldSize) gap = Math.max(0, gap - (size - oldSize));
@@ -51,6 +57,7 @@ final class ChartViewport {
         size = other.size;
         start = other.start;
         slots = other.slots;
+        usual = other.usual;
         manualPrice = other.manualPrice;
         heldPrice = other.heldPrice;
         priceMinimum = other.priceMinimum;
@@ -61,6 +68,7 @@ final class ChartViewport {
         size = 0;
         start = 0;
         slots = DEFAULT_VISIBLE;
+        usual = DEFAULT_VISIBLE;
         manualPrice = false;
         heldPrice = false;
     }
@@ -133,8 +141,13 @@ final class ChartViewport {
         start = inView(Math.max(lowest, Math.min(start + offset, highest)));
     }
 
+    /** How many slots {@link #showLatest} shows from now on, until {@link #clear}. */
+    void setUsual(int count) {
+        usual = Math.max(MINIMUM_VISIBLE, count);
+    }
+
     void showLatest() {
-        slots = Math.max(1, Math.min(DEFAULT_VISIBLE, size));
+        slots = Math.max(1, Math.min(usual, size));
         start = size - slots;
         manualPrice = false;
         heldPrice = false;

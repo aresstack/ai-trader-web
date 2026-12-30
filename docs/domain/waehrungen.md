@@ -1,0 +1,43 @@
+# Wechselkurse
+
+Alle Umrechnungen laufen über einen Dienst: `CurrencyRates` (`ai-trader-core`, Paket `application/currency`). Wer einen Betrag umrechnen will, holt ihn sich mit `context.research().find(CurrencyRates.class)`.
+
+## Woher ein Kurs kommt
+
+1. **Laufender Kurs der Verbindung.** Der Dienst fragt von sich aus nur Euro gegen Dollar, weil die Brokersuche dieses Paar über seine Wertpapierkennnummer findet. Die Antwort gilt eine Minute.
+2. **Referenzkurs der Europäischen Zentralbank.** 29 laufende Währungen, jeder Bankarbeitstag seit dem 4. Januar 1999. Er gilt, wenn die Verbindung kein Paar liefert, und für jeden Tag in der Vergangenheit.
+
+Es gilt immer der neuere von beiden. Andere Währungspaare werden über den Euro gerechnet, mit den Kursen ein und desselben Tages.
+
+Andere Paare (zum Beispiel Euro gegen Pfund) sucht das Programm nur dann beim Broker, wenn eine Berechnung ausdrücklich den laufenden Kurs braucht (`TradingData.fxRate`). Eine Suche nach „EUR/GBP“ bringt sonst rund hundert Zertifikate mit. Ohne Treffer gilt auch dort der Referenzkurs.
+
+## Regeln
+
+- Der Dienst wartet nie. Was fehlt, wird im Hintergrund geholt, `onChange` meldet es.
+- Ein Kurs wird nie geraten. Ohne Kurs nennt `missing(…)` den Grund als Satz.
+- Wochenenden und Feiertage nehmen den Kurs vom Bankarbeitstag davor. Vor 1999, für unbekannte Währungen und für Währungen, die es nicht mehr gibt, gibt es keinen Kurs.
+- Ein laufender Kurs, der mehr als 10 % neben dem Referenzkurs liegt, gehört zu etwas anderem (zum Beispiel einem Zertifikat auf das Paar). Er wird nicht verwendet und steht einmal im Protokoll.
+- Preise in Pence („GBX“, „GBp“), südafrikanischen Cent und israelischen Agorot werden als Hundertstel gelesen.
+- `convertOn` rechnet mit dem Kurs des Tages, `convert` mit dem heutigen.
+
+## Kursgewinn und Währungsbewegung
+
+`CurrencyEffect` teilt ein Ergebnis in zwei Teile, die zusammen genau das ganze Ergebnis ergeben:
+
+- **Währung:** eingesetzter Betrag mal Änderung des Wechselkurses seit dem Kauf.
+- **Kurs:** der Rest.
+
+Beispiel mit erfundenen Zahlen: 900 € kaufen eine Aktie für 1.000 $ (1 $ = 0,90 €). Sie steigt auf 1.100 $, der Dollar fällt auf 0,81 €. Aus 900 € werden 891 €. Der Kurs brachte 81 €, der Dollar kostete 90 €.
+
+Das gilt auch für eine US-Aktie, die in Euro an einer deutschen Börse gekauft wurde: Ihr Eurokurs trägt den Dollar mit.
+
+## Ablage und Quelle
+
+- Datei `exchange-rates.json` im Ordner `trading` der Programmdaten, etwa 2,5 MB. Beim ersten Start wird die ganze Reihe geladen (1,5 MB, rund fünf Sekunden im Hintergrund), danach nur noch die letzten Tage, und nur wenn ein neuer Bankarbeitstag veröffentlicht ist (gegen 16 Uhr).
+- Adresse: `https://data-api.ecb.europa.eu/service/data/EXR/D..EUR.SP00.A`. Die EZB erlaubt die freie Nutzung ihrer Statistiken mit Quellenangabe; jeder Kurs trägt den Namen „Referenzkurs der EZB“ und seinen Tag.
+- Die Demo rechnet mit einem erfundenen Verlauf und fragt niemanden.
+
+## Geprüft
+
+- Gegen den echten Dienst der EZB am 30.12.2026: 44 Währungen (davon 15 inzwischen eingestellt), 7.229 Tage. Stichproben stimmen mit der veröffentlichten Datei überein.
+- Euro gegen Dollar aus einer echten comdirect-Sitzung am 29.12.2026 (Titelleiste). Andere Paare hat noch niemand in einer echten Sitzung gesehen.

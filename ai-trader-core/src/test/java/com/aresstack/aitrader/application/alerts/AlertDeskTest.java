@@ -1,0 +1,459 @@
+package com.aresstack.aitrader.application.alerts;
+
+import com.aresstack.aitrader.domain.AggregationPeriod;
+import com.aresstack.aitrader.domain.MarketDataSnapshot;
+import com.aresstack.aitrader.domain.alerts.Alert;
+import com.aresstack.aitrader.domain.alerts.Happening;
+import com.aresstack.aitrader.domain.alerts.conditions.ChangeCondition;
+import com.aresstack.aitrader.domain.alerts.conditions.ExtremeCondition;
+import com.aresstack.aitrader.domain.alerts.conditions.NewsCondition;
+import com.aresstack.aitrader.domain.alerts.conditions.PriceCondition;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static com.aresstack.aitrader.application.alerts.Bench.DEMO;
+import static com.aresstack.aitrader.application.alerts.Bench.OTHER;
+import static com.aresstack.aitrader.application.alerts.Bench.OTHER_VENUE;
+import static com.aresstack.aitrader.application.alerts.Bench.VENUE;
+import static com.aresstack.aitrader.application.alerts.Bench.of;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class AlertDeskTest {
+    private final Bench bench = new Bench();
+
+    @Test
+    void goesOffOnceWhenThePriceFallsBelowTheMark() {
+        AlertDesk desk = bench.start();
+        Alert alert = desk.add(AlertRequest.below(DEMO, VENUE, of(200)));
+        bench.price(203);
+        bench.price(200.5);
+        assertTrue(bench.hits.isEmpty());
+        bench.price(199.8);
+        assertEquals(List.of("Demo Industrie AG unter 200,00 €"), bench.told());
+        Alert told = bench.hits.getFirst().getFirst();
+        assertEquals(alert.id(), told.id());
+        assertEquals("ist unter 200,00 € gefallen", told.last().sentence());
+        assertEquals(0, of(199.8).compareTo(told.last().price()));
+        assertFalse(told.last().missed());
+        bench.price(203);
+        bench.price(198);
+        assertEquals(1, bench.hits.size(), "an alarm for once is done with that");
+        assertEquals(AlertView.State.FRESH, desk.views().getFirst().state());
+        desk.seen(alert.id());
+        assertEquals(AlertView.State.DONE, desk.views().getFirst().state());
+    }
+
+    @Test
+    void aPriceThatJumpsOverTheMarkGoesOffToo() {
+        AlertDesk desk = bench.start();
+        desk.add(AlertRequest.of(DEMO, VENUE, new PriceCondition(PriceCondition.Side.REACHED, of(200), false)));
+        bench.price(210);
+        bench.price(190);
+        assertEquals(List.of("Demo Industrie AG unter 200,00 €"), bench.told());
+    }
+
+    @Test
+    void aPriceAlreadyBeyondTheMarkHasToComeBackFirst() {
+        AlertDesk desk = bench.start();
+        desk.add(AlertRequest.below(DEMO, VENUE, of(200)));
+        bench.price(195);
+        bench.price(194);
+        assertTrue(bench.hits.isEmpty());
+        bench.price(201);
+        bench.price(199);
+        assertEquals(1, bench.hits.size());
+    }
+
+    @Test
+    void anAlarmForEveryTimeWaitsUntilThePriceHasLeftTheMark() {
+        AlertDesk desk = bench.start();
+        desk.add(AlertRequest.above(DEMO, VENUE, of(200)).repeating());
+        bench.price(199);
+        bench.price(200.1);
+        bench.price(199.9);
+        bench.price(200.1);
+        assertEquals(1, bench.hits.size(), "a price that swings around its mark reports itself once");
+        bench.price(199);
+        bench.price(201);
+        assertEquals(2, bench.hits.size());
+        assertTrue(desk.all().getFirst().on());
+    }
+
+    @Test
+    void alarmsOnOneVenueShareOneSubscription() {
+        AlertDesk desk = bench.start();
+        List<Alert> both = desk.addAll(List.of(AlertRequest.below(DEMO, VENUE, of(190)), AlertRequest.above(DEMO, VENUE, of(210))));
+        desk.add(AlertRequest.above(DEMO, null, of(220)));
+        assertEquals(1, bench.market.subscriptions);
+        assertEquals(1, bench.market.open.size());
+        assertEquals(2, bench.added.getFirst().size(), "several at once are one step");
+        desk.add(AlertRequest.above(OTHER, null, of(10)));
+        assertEquals(Set.of(VENUE.id().value(), OTHER_VENUE.id().value()), bench.market.open.keySet());
+        desk.remove(both.get(0).id());
+        desk.remove(both.get(1).id());
+        assertEquals(2, bench.market.open.size());
+        desk.alerts(DEMO).forEach(alert -> desk.disarm(alert.id()));
+        assertEquals(Set.of(OTHER_VENUE.id().value()), bench.market.open.keySet(), "nobody needs its price any more");
+    }
+
+    @Test
+    void whatHappenedWhileTheProgramWasOffIsMadeUpFor() {
+        AlertDesk desk = bench.start();
+        desk.add(AlertRequest.below(DEMO, VENUE, of(200)).note("Dann nachkaufen."));
+        desk.add(AlertRequest.above(DEMO, VENUE, of(230)));
+        bench.price(205);
+        bench.pass(Duration.ofMinutes(1));
+        desk.close();
+        bench.market.candles(AggregationPeriod.ONE_MINUTE, "2027-03-10T10:01", new double[]{205, 206, 204, 205}, new double[]{205, 205, 203, 203},
+                new double[]{203, 203, 198, 201}, new double[]{201, 207, 201, 206});
+        bench.clock.set("2027-03-10T11:00");
+        bench.restart().start();
+        assertEquals(1, bench.hits.size());
+        Alert told = bench.hits.getFirst().getFirst();
+        assertEquals(1, bench.hits.getFirst().size(), "the other mark was not reached");
+        assertTrue(told.last().missed());
+        assertEquals("unter 200,00 €", told.last().headline());
+        assertEquals(0, of(200).compareTo(told.last().price()), "the candle went through the mark, so that is the price it went off at");
+        assertEquals("2027-03-10T10:03", told.last().time().atZone(Bench.BERLIN).toLocalDateTime().toString().substring(0, 16));
+        assertEquals("Dann nachkaufen.", told.note());
+        bench.price(206);
+        bench.price(229);
+        assertEquals(1, bench.hits.size());
+        bench.price(231);
+        assertEquals(2, bench.hits.size(), "the other one is watched as before");
+    }
+
+    @Test
+    void whatWasMissedOnSeveralVenuesComesInOnePiece() {
+        AlertDesk desk = bench.start();
+        desk.add(AlertRequest.below(DEMO, VENUE, of(200)));
+        desk.add(AlertRequest.below(OTHER, OTHER_VENUE, of(200)));
+        bench.price(205);
+        bench.market.quote(OTHER_VENUE, 204, bench.clock.instant());
+        bench.pass(Duration.ofMinutes(1));
+        desk.close();
+        bench.market.candles(AggregationPeriod.ONE_MINUTE, "2027-03-10T10:05", new double[]{203, 203, 198, 199});
+        bench.clock.set("2027-03-10T12:00");
+        bench.restart().start();
+        assertEquals(1, bench.hits.size());
+        assertEquals(2, bench.hits.getFirst().size());
+    }
+
+    @Test
+    void aPriceOutsideTheMissedTimeDoesNotCount() {
+        AlertDesk desk = bench.start();
+        bench.market.candles(AggregationPeriod.ONE_MINUTE, "2027-03-10T09:50", new double[]{205, 206, 195, 205});
+        desk.add(AlertRequest.below(DEMO, VENUE, of(200)));
+        bench.price(205);
+        bench.pass(Duration.ofMinutes(1));
+        desk.close();
+        bench.market.candles(AggregationPeriod.ONE_MINUTE, "2027-03-10T10:30", new double[]{205, 206, 204, 205});
+        bench.clock.set("2027-03-10T11:00");
+        bench.restart().start();
+        assertTrue(bench.hits.isEmpty(), bench.told().toString());
+        bench.price(199);
+        assertEquals(1, bench.hits.size());
+        assertFalse(bench.hits.getFirst().getFirst().last().missed());
+    }
+
+    @Test
+    void withoutCandlesTheNextPriceTellsWhatWasMissed() {
+        AlertDesk desk = bench.start();
+        desk.add(AlertRequest.below(DEMO, VENUE, of(200)));
+        bench.price(205);
+        bench.pass(Duration.ofMinutes(1));
+        desk.close();
+        bench.market.historyDead = true;
+        bench.clock.set("2027-03-10T12:00");
+        bench.restart().start();
+        bench.price(190);
+        assertTrue(bench.hits.isEmpty(), "the candles are asked for again first");
+        bench.pass(Duration.ofMinutes(3));
+        bench.price(189);
+        assertEquals(1, bench.hits.size());
+        assertTrue(bench.hits.getFirst().getFirst().last().missed());
+    }
+
+    @Test
+    void aLostConnectionIsShownAndMadeUpFor() {
+        AlertDesk desk = bench.start();
+        desk.add(AlertRequest.below(DEMO, VENUE, of(200)));
+        bench.price(205);
+        assertEquals(AlertView.State.ARMED, desk.views().getFirst().state());
+        desk.connected(false);
+        AlertView view = desk.views().getFirst();
+        assertEquals(AlertView.State.WAITING, view.state());
+        assertEquals("Verbindung getrennt", view.waiting());
+        bench.pass(Duration.ofMinutes(10));
+        bench.market.candles(AggregationPeriod.ONE_MINUTE, "2027-03-10T10:04", new double[]{205, 205, 199, 204});
+        int before = bench.market.subscriptions;
+        desk.connected(true);
+        assertEquals(before + 1, bench.market.subscriptions, "a new connection needs a new subscription");
+        assertEquals(1, bench.hits.size());
+        assertTrue(bench.hits.getFirst().getFirst().last().missed());
+    }
+
+    @Test
+    void aShortInterruptionIsNone() {
+        AlertDesk desk = bench.start();
+        desk.add(AlertRequest.below(DEMO, VENUE, of(200)));
+        bench.price(205);
+        desk.connected(false);
+        bench.pass(Duration.ofMinutes(1));
+        desk.connected(true);
+        assertTrue(bench.market.requests.isEmpty());
+        bench.price(199);
+        assertFalse(bench.hits.getFirst().getFirst().last().missed());
+    }
+
+    @Test
+    void aClosedVenueIsSaidSoAndDoesNotEndTheAlarm() {
+        AlertDesk desk = bench.start();
+        desk.add(AlertRequest.below(DEMO, VENUE, of(200)));
+        bench.clock.set("2027-03-10T17:29");
+        desk.tick();
+        bench.price(205);
+        bench.pass(Duration.ofMinutes(30));
+        assertEquals("Handelsplatz geschlossen", desk.views().getFirst().waiting());
+        bench.pass(Duration.ofHours(15));
+        bench.price(199);
+        assertEquals("", desk.view(desk.all().getFirst().id()).orElseThrow().waiting());
+        assertEquals(1, bench.hits.size());
+    }
+
+    @Test
+    void aVenueWithoutPricesIsAskedAgain() {
+        bench.market.dead = true;
+        AlertDesk desk = bench.start();
+        desk.add(AlertRequest.below(DEMO, VENUE, of(200)));
+        desk.tick();
+        assertEquals("kein Kurs von Demo", desk.views().getFirst().waiting());
+        bench.market.dead = false;
+        bench.pass(Duration.ofMinutes(1));
+        bench.price(205);
+        assertEquals("", desk.views().getFirst().waiting());
+        bench.price(199);
+        assertEquals(1, bench.hits.size());
+    }
+
+    @Test
+    void anOpenVenueThatStandsStillIsAskedAnotherWay() {
+        AlertDesk desk = bench.start();
+        desk.add(AlertRequest.below(DEMO, VENUE, of(200)));
+        bench.price(205);
+        bench.pass(Duration.ofMinutes(2));
+        bench.market.newest = new MarketDataSnapshot.Quote(of(198), BigDecimal.ONE, bench.clock.instant());
+        bench.pass(Duration.ofMinutes(2));
+        assertEquals(List.of("Demo Industrie AG unter 200,00 €"), bench.told());
+    }
+
+    @Test
+    void anEndEndsItAlsoWhileTheProgramWasOff() {
+        AlertDesk desk = bench.start();
+        Instant end = bench.clock.instant().plus(Duration.ofHours(1));
+        desk.add(AlertRequest.below(DEMO, VENUE, of(200)).until(end));
+        desk.add(AlertRequest.below(DEMO, VENUE, of(190)).until(end));
+        bench.price(205);
+        bench.pass(Duration.ofMinutes(1));
+        desk.close();
+        bench.market.candles(AggregationPeriod.ONE_MINUTE, "2027-03-10T10:30", new double[]{205, 205, 199, 199});
+        bench.market.candles(AggregationPeriod.ONE_MINUTE, "2027-03-10T11:30", new double[]{199, 199, 185, 186});
+        bench.clock.set("2027-03-10T12:00");
+        bench.restart().start();
+        bench.pass(Duration.ofMinutes(1));
+        assertEquals(List.of("Demo Industrie AG unter 200,00 €"), bench.told(), "the second mark was reached only after the end");
+        assertEquals(Set.of(AlertView.State.FRESH, AlertView.State.EXPIRED),
+                Set.copyOf(bench.desk.views().stream().map(AlertView::state).toList()));
+        assertTrue(bench.market.open.isEmpty());
+    }
+
+    @Test
+    void movingTheLineTurnsTheAlarmWhenItCrossesThePrice() {
+        AlertDesk desk = bench.start();
+        Alert alert = desk.add(AlertRequest.below(DEMO, VENUE, of(200)));
+        bench.price(205);
+        assertEquals("unter 195,00 €", desk.move(alert.id(), of(195)).orElseThrow().text());
+        bench.price(199);
+        assertTrue(bench.hits.isEmpty());
+        assertEquals("über 202,00 €", desk.move(alert.id(), of(202)).orElseThrow().text());
+        bench.price(203);
+        assertEquals(List.of("Demo Industrie AG über 202,00 €"), bench.told());
+    }
+
+    @Test
+    void aProposalWatchesOnlyAfterTheUserAgreed() {
+        AlertDesk desk = bench.start();
+        Alert proposed = desk.propose(AlertRequest.below(DEMO, VENUE, of(200)).by("Handelsberater"));
+        bench.price(205);
+        bench.price(199);
+        assertTrue(bench.hits.isEmpty());
+        assertEquals(AlertView.State.PROPOSED, desk.views().getFirst().state());
+        desk.arm(proposed.id());
+        bench.price(205);
+        bench.price(199);
+        assertEquals(1, bench.hits.size());
+        assertEquals("Handelsberater", bench.hits.getFirst().getFirst().by());
+    }
+
+    @Test
+    void aDeletedAlarmComesBackAsItWas() {
+        AlertDesk desk = bench.start();
+        Alert alert = desk.add(AlertRequest.below(DEMO, VENUE, of(200)));
+        bench.price(205);
+        Alert removed = desk.remove(alert.id()).orElseThrow();
+        assertTrue(desk.all().isEmpty());
+        assertTrue(bench.store.kept.isEmpty());
+        desk.restore(removed);
+        bench.price(199);
+        assertEquals(1, bench.hits.size());
+    }
+
+    @Test
+    void aReminderComesAtItsTimeAndIsFoundByItsKey() {
+        AlertDesk desk = bench.start();
+        Instant when = bench.clock.instant().plus(Duration.ofMinutes(30));
+        desk.add(AlertRequest.at(when).title("Demo US legt heute Zahlen vor").by("Ereigniskalender").key("event:1"));
+        desk.add(AlertRequest.at(when.plus(Duration.ofMinutes(10))).title("Demo US legt heute Zahlen vor").key("event:1"));
+        assertEquals(1, desk.all().size(), "the same key replaces the earlier one");
+        bench.pass(Duration.ofMinutes(35));
+        assertTrue(bench.hits.isEmpty());
+        bench.pass(Duration.ofMinutes(6));
+        Alert told = bench.hits.getFirst().getFirst();
+        assertEquals("Demo US legt heute Zahlen vor", told.last().headline());
+        assertFalse(told.last().missed());
+        assertTrue(desk.find("event:1").isPresent());
+        desk.remove("event:1");
+        assertTrue(desk.all().isEmpty());
+    }
+
+    @Test
+    void aReminderForAPastDateIsNotToldAfterwards() {
+        AlertDesk desk = bench.start();
+        Instant when = bench.clock.instant().plus(Duration.ofMinutes(30));
+        desk.add(AlertRequest.at(when).title("Vorbei").until(when.plus(Duration.ofHours(1))));
+        desk.add(AlertRequest.at(when).title("Steht noch bevor").until(when.plus(Duration.ofHours(9))));
+        desk.close();
+        bench.clock.set("2027-03-10T13:00");
+        bench.restart().start();
+        assertEquals(1, bench.hits.size());
+        assertEquals("Steht noch bevor", bench.hits.getFirst().getFirst().last().headline());
+        assertTrue(bench.hits.getFirst().getFirst().last().missed());
+    }
+
+    @Test
+    void headlinesFromBeforeTheAlarmAreNoNews() {
+        List<Happening> published = new ArrayList<>();
+        Instant now = bench.clock.instant();
+        published.add(headline("1", now.minusSeconds(600), "Demo Industrie AG baut ein Werk"));
+        List<Integer> asked = new ArrayList<>();
+        bench.desk.source(new AlertSource() {
+            @Override public String name() {
+                return Happening.NEWS;
+            }
+
+            @Override public Duration every() {
+                return Duration.ofMinutes(5);
+            }
+
+            @Override public List<Happening> read(List<Alert> waiting) {
+                asked.add(waiting.size());
+                return List.copyOf(published);
+            }
+        });
+        AlertDesk desk = bench.start();
+        assertTrue(asked.isEmpty(), "no alarm waits for headlines");
+        desk.add(AlertRequest.of(DEMO, null, new NewsCondition(List.of())).repeating());
+        desk.tick();
+        assertEquals(List.of(1), asked);
+        assertTrue(bench.hits.isEmpty());
+        published.add(headline("2", now.plusSeconds(60), "Demo Industrie AG hebt die Prognose an"));
+        bench.pass(Duration.ofMinutes(6));
+        assertEquals(1, bench.hits.size());
+        assertEquals("ist in den Nachrichten: Demo Industrie AG hebt die Prognose an", bench.hits.getFirst().getFirst().last().sentence());
+        bench.pass(Duration.ofMinutes(6));
+        assertEquals(1, bench.hits.size(), "no headline is told twice");
+        assertEquals(3, asked.size());
+    }
+
+    private static Happening headline(String id, Instant time, String title) {
+        return new Happening(Happening.NEWS, id, time, title, "", Set.of(DEMO.isin()));
+    }
+
+    @Test
+    void everythingSurvivesARestart() {
+        AlertDesk desk = bench.start();
+        desk.add(AlertRequest.below(DEMO, VENUE, of(200)).note("Notiz").by("Handelsideen").repeating());
+        desk.add(AlertRequest.of(DEMO, VENUE, new ChangeCondition(ChangeCondition.Since.SET, ChangeCondition.Direction.DOWN, of(5))));
+        bench.price(210);
+        List<Alert> before = desk.all();
+        desk.close();
+        AlertDesk again = bench.restart();
+        again.start();
+        assertEquals(before.stream().map(Alert::line).toList(), again.all().stream().map(Alert::line).toList());
+        assertEquals("−5 % seit 210,00 €", again.all().get(1).text());
+        assertEquals("Notiz", again.all().getFirst().note());
+        assertTrue(again.all().getFirst().repeating());
+    }
+
+    @Test
+    void aKindThisVersionDoesNotKnowIsKept() {
+        AlertStore.Stored odd = new AlertStore.Stored("odd1", DEMO, VENUE, "moon_phase", Map.of("phase", "full"), "", "", "", false, null, true, false,
+                bench.clock.instant(), null, Map.of(), bench.clock.instant(), null);
+        bench.store.kept = List.of(odd);
+        AlertDesk desk = bench.start();
+        assertEquals("Diese Alarmart kennt das Programm nicht.", desk.views().getFirst().waiting());
+        desk.add(AlertRequest.below(DEMO, VENUE, of(200)));
+        assertEquals("moon_phase", bench.store.kept.getFirst().kind());
+        assertEquals(Map.of("phase", "full"), bench.store.kept.getFirst().settings());
+    }
+
+    @Test
+    void alarmsSetBeforeTheKeptOnesAreReadDoNotOverwriteThem() {
+        bench.start().add(AlertRequest.below(DEMO, VENUE, of(200)));
+        AlertDesk again = bench.restart();
+        again.add(AlertRequest.above(DEMO, VENUE, of(300)));
+        assertEquals(1, bench.store.kept.size());
+        again.start();
+        assertEquals(2, again.all().size());
+        assertEquals(2, bench.store.kept.size());
+    }
+
+    @Test
+    void theNearestAlarmComesFirstAfterTheOnesThatWentOff() {
+        AlertDesk desk = bench.start();
+        desk.add(AlertRequest.below(DEMO, VENUE, of(150)));
+        desk.add(AlertRequest.above(DEMO, VENUE, of(210)));
+        desk.add(AlertRequest.above(DEMO, VENUE, of(201)));
+        bench.price(200);
+        assertEquals(List.of("über 201,00 €", "über 210,00 €", "unter 150,00 €"), desk.views().stream().map(view -> view.alert().text()).toList());
+        assertEquals("noch 0,5 %", desk.views().getFirst().distance().text());
+        bench.price(211);
+        assertEquals(AlertView.State.FRESH, desk.views().get(0).state());
+        assertEquals(AlertView.State.FRESH, desk.views().get(1).state());
+        assertEquals("unter 150,00 €", desk.views().get(2).alert().text());
+    }
+
+    @Test
+    void anAlarmThatNeedsMoreCandlesThanAreThereGetsThem() {
+        AlertDesk desk = bench.start();
+        desk.add(AlertRequest.of(DEMO, VENUE, new ChangeCondition(ChangeCondition.Since.TODAY, ChangeCondition.Direction.DOWN, of(5))));
+        bench.price(200);
+        int before = bench.market.requests.size();
+        desk.add(AlertRequest.of(DEMO, VENUE, new ExtremeCondition(true)));
+        assertEquals(before + 1, bench.market.requests.size());
+        assertTrue(bench.market.requests.getLast().startDate().isBefore(LocalDate.of(2026, 3, 10)));
+        desk.tick();
+        bench.price(201);
+        assertEquals(before + 1, bench.market.requests.size(), "once is enough");
+    }
+}

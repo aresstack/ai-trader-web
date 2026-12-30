@@ -55,13 +55,13 @@ final class ChartTools {
     private static final List<DateTimeFormatter> DAYS = List.of(DAY, DateTimeFormatter.ofPattern("dd.MM.yyyy"));
     private static final int MOST_CANDLES = 300;
 
-    private final ViewTools windows;
+    private final Stagehand windows;
 
-    private ChartTools(ViewTools windows) {
+    private ChartTools(Stagehand windows) {
         this.windows = windows;
     }
 
-    static void register(DeskToolbox toolbox, ViewTools windows) {
+    static void register(DeskToolbox toolbox, Stagehand windows) {
         ChartTools tools = new ChartTools(windows);
         DeskTool.Parameter panel = new DeskTool.Parameter("panel", "Id of the chart window as view_list and view_open give "
                 + "it, e.g. chart-3; chart is enough while only one chart is open.", DeskTool.Kind.TEXT, true);
@@ -143,7 +143,7 @@ final class ChartTools {
     private String read(String panelText, int listed) throws Exception {
         String id = windows.panelId(panelText);
         windows.settle(id);
-        return ViewTools.onFx(() -> {
+        return Stagehand.onFx(() -> {
             HistoricalChartView view = chart(id);
             List<Candle> candles = view.chart().candles();
             DateTimeFormatter time = format(view);
@@ -230,7 +230,7 @@ final class ChartTools {
         String id = windows.panelId(panelText);
         windows.toFront(id);
         windows.settle(id);
-        return ViewTools.onFx(() -> {
+        return Stagehand.onFx(() -> {
             HistoricalChartView view = chart(id);
             List<Candle> candles = view.chart().candles();
             if (candles.isEmpty()) throw new IllegalArgumentException("Der Chart hat noch keine Kerzen; darin lässt sich nichts verankern.");
@@ -358,7 +358,7 @@ final class ChartTools {
         if (wanted.isEmpty()) throw new IllegalArgumentException("Welche Zeichnungen? drawings fehlt: Ids, 'eigene' oder 'alle'.");
         record Chosen(List<Drawing> own, List<Drawing> users, List<String> unknown, String name) {
         }
-        Chosen chosen = ViewTools.onFx(() -> {
+        Chosen chosen = Stagehand.onFx(() -> {
             HistoricalChartView view = chart(id);
             List<Drawing> all = view.drawings().drawings();
             List<Drawing> picked = new ArrayList<>();
@@ -382,7 +382,7 @@ final class ChartTools {
         if (!chosen.users().isEmpty()) {
             int count = chosen.users().size();
             AdvisorRights.Level level = AdvisorRights.eraseUserDrawings();
-            String names = ViewTools.onFx(() -> {
+            String names = Stagehand.onFx(() -> {
                 HistoricalChartView view = chart(id);
                 return String.join(", ", chosen.users().stream().limit(6).map(drawing -> view.drawings().tools().find(drawing.tool())
                         .map(DrawingTool::label).orElse(drawing.tool())).toList()) + (count > 6 ? ", …" : "");
@@ -400,7 +400,7 @@ final class ChartTools {
         }
         Set<String> ids = new LinkedHashSet<>(remove.stream().map(Drawing::id).toList());
         int removed = ids.size();
-        ViewTools.onFx(() -> {
+        Stagehand.onFx(() -> {
             HistoricalChartView view = chart(id);
             if (!ids.isEmpty() && view.drawings().remove(ids)) view.chart().refresh();
             return null;
@@ -419,7 +419,7 @@ final class ChartTools {
     private String indicator(String panelText, String name, boolean show, String parameters) throws Exception {
         String id = windows.panelId(panelText);
         if (show) windows.toFront(id);
-        return ViewTools.onFx(() -> {
+        return Stagehand.onFx(() -> {
             HistoricalChartView view = chart(id);
             String wanted = name.strip();
             IndicatorType type = java.util.Arrays.stream(IndicatorType.values()).filter(candidate -> candidate.id().equalsIgnoreCase(wanted)
@@ -481,7 +481,7 @@ final class ChartTools {
         if (wanted.isEmpty()) throw new IllegalArgumentException("Welches Muster? pattern fehlt, z. B. Kopf-Schulter.");
         windows.toFront(id);
         windows.settle(id);
-        var searching = ViewTools.onFx(() -> {
+        var searching = Stagehand.onFx(() -> {
             HistoricalChartView view = chart(id);
             if (view.chart().candles().isEmpty()) throw new IllegalArgumentException("Der Chart hat noch keine Kerzen.");
             // The id of one pattern from view_read is kind:first:last candle.
@@ -494,7 +494,7 @@ final class ChartTools {
             return view.highlight(label, new LinkedHashSet<>(kinds), null, colour);
         });
         HistoricalChartView.Highlighted done = searching.get(20, TimeUnit.SECONDS);
-        return ViewTools.onFx(() -> {
+        return Stagehand.onFx(() -> {
             HistoricalChartView view = chart(id);
             GlowLayer.Highlight highlight = done.highlight();
             List<PatternMatch> matches = done.matches();
@@ -539,7 +539,7 @@ final class ChartTools {
 
     private String highlightEnd(String panelText, String which) throws Exception {
         String id = windows.panelId(panelText);
-        return ViewTools.onFx(() -> {
+        return Stagehand.onFx(() -> {
             HistoricalChartView view = chart(id);
             String wanted = which.strip();
             if (wanted.isEmpty() || wanted.equalsIgnoreCase("alle") || wanted.equalsIgnoreCase("all")) {
