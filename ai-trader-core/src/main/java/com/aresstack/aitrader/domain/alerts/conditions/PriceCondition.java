@@ -109,7 +109,7 @@ public record PriceCondition(Side side, BigDecimal price, boolean atClose) imple
     @Override public Map<String, String> settings() {
         Map<String, String> settings = new LinkedHashMap<>();
         settings.put("side", side.value);
-        settings.put("price", price.toPlainString());
+        settings.put("price", AlertText.plain(price));
         if (atClose) settings.put("when", "close");
         return settings;
     }

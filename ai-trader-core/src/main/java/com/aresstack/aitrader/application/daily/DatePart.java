@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.daily;
 
 import com.aresstack.aitrader.application.events.CalendarItem;
 import com.aresstack.aitrader.application.events.CalendarText;
+import com.aresstack.aitrader.application.events.CapitalStep;
 import com.aresstack.aitrader.application.events.EconomicFigures;
 import com.aresstack.aitrader.application.events.GermanMoment;
 import com.aresstack.aitrader.domain.briefing.daily.DailyFact;
@@ -124,8 +125,8 @@ final class DatePart {
         boolean large = item.size() == CalendarItem.Size.LARGE;
         return new Due(appointment, own, switch (item.group()) {
             case REPORT -> own != null ? 11 : !large ? 0 : item.score() >= GIANT ? 6 : 4;
-            case EX_DIVIDEND -> own != null ? HEAVY : 0;
-            case MEETING -> own != null ? 4 : 0;
+            case EX_DIVIDEND, SPLIT, CAPITAL -> own != null ? HEAVY : 0;
+            case MEETING, LISTING -> own != null ? 4 : 0;
             case CENTRAL_BANK, ECONOMY -> large ? 10 : small ? 0 : 6;
             case POLITICS -> small ? 0 : HEAVY;
             case EXPIRY -> 6;
@@ -258,6 +259,8 @@ final class DatePart {
             case EX_DIVIDEND -> name + " wird " + DailyText.coming(due.day(), in.today()) + " ohne Dividende gehandelt"
                     + (item.entry().details() instanceof EventDetails.Dividend dividend && dividend.amount() != null
                     ? ", der Kurs fällt dabei rechnerisch um " + DailyText.price(dividend.amount(), dividend.currency()) + "." : ".");
+            case SPLIT, CAPITAL -> when + " " + CapitalStep.of(item.entry()).announced(name) + ".";
+            case LISTING -> when + " geht " + name + " an die Börse.";
             default -> when + " hält " + name + " die Hauptversammlung ab.";
         };
     }

@@ -69,7 +69,7 @@ public record ChangeCondition(Since since, Direction direction, BigDecimal perce
 
     @Override public Map<String, String> settings() {
         Map<String, String> settings = new LinkedHashMap<>();
-        settings.put("percent", percent.toPlainString());
+        settings.put("percent", AlertText.plain(percent));
         settings.put("direction", direction.value);
         settings.put("since", since.value);
         return settings;

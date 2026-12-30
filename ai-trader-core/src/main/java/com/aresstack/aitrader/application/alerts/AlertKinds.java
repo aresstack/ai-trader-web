@@ -1,9 +1,11 @@
 package com.aresstack.aitrader.application.alerts;
 
 import com.aresstack.aitrader.domain.alerts.AlertCondition;
+import com.aresstack.aitrader.domain.alerts.AlertField;
 import com.aresstack.aitrader.domain.alerts.AlertKind;
 import com.aresstack.aitrader.domain.alerts.conditions.UnknownCondition;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -45,10 +47,20 @@ public final class AlertKinds {
         return find(kind).orElseThrow(() -> new IllegalArgumentException("Diese Alarmart gibt es nicht: " + kind)).read(settings);
     }
 
+    /** What earlier versions stored: they wrote 1.234 for a price of one euro and a bit, which reads as a thousand. */
+    private static Map<String, String> exact(AlertKind kind, Map<String, String> stored) {
+        Map<String, String> settings = new HashMap<>(stored);
+        for (AlertField field : kind.fields()) {
+            if (field.type() != AlertField.Type.PRICE && field.type() != AlertField.Type.NUMBER) continue;
+            settings.computeIfPresent(field.name(), (name, value) -> value.matches("\\d{1,3}\\.\\d{3}") ? value + "0" : value);
+        }
+        return settings;
+    }
+
     /** Makes a condition from what is stored; what cannot be read is kept as it is and never goes off. */
     AlertCondition restore(String kind, Map<String, String> settings) {
         try {
-            return find(kind).map(known -> known.read(settings)).orElseGet(() -> new UnknownCondition(kind, settings, "Diese Alarmart kennt das Programm nicht."));
+            return find(kind).map(known -> known.read(exact(known, settings))).orElseGet(() -> new UnknownCondition(kind, settings, "Diese Alarmart kennt das Programm nicht."));
         } catch (RuntimeException unreadable) {
             return new UnknownCondition(kind, settings, unreadable.getMessage());
         }

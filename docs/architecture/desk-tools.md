@@ -85,9 +85,9 @@ Neben der Anmeldung steht, worum es geht:
 
 ```java
 toolbox.topic(ToolTopic.of("alarm",
-        "price alarms: which are set, set a new one",              // danach wählt das Modell das Thema, englisch, ein Satz
-        "Mit alarm_set legst du … an; sag dem Nutzer, wann …",      // Anleitung an den Berater, deutsch; leer, wenn die Werkzeuge genügen
-        "alarm", "sag mir bescheid", "benachrichtig", "wenn der kurs")); // Worte des Nutzers, die es öffnen
+        "alarms and reminders: tell the user when a price …",       // danach wählt das Modell das Thema, englisch, ein Satz
+        "Will der Nutzer Bescheid bekommen, setzt du den Alarm …",  // Anleitung an den Berater, deutsch; leer, wenn die Werkzeuge genügen
+        "alarm", "bescheid", "erinner", "benachrichtig"));          // Worte des Nutzers, die es öffnen
 toolbox.register(new DeskTool("alarm_list", …));
 ```
 

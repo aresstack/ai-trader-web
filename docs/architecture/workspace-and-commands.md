@@ -507,8 +507,9 @@ Außerhalb der Ziele bleibt das freie Verschieben mit Einrasten unverändert.
 Kopfzeile je Fenster: Kette und Kürzel (nur bei Fenstern mit Instrument, siehe
 [Verknüpfung der Fenster](#verknüpfung-der-fenster)), Name der Fensterart, panel-eigene Bedienelemente, dann Optionen (mit
 „Anheften“ in einen Slot), Aktualisieren, Minimieren, Maximieren, Abdocken, Schließen – alle als Icons mit Tooltip.
-Slot-Kopfzeilen beginnen ebenso mit Kette und Kürzel und zeigen Optionen (nur wenn vorhanden), „Als Fenster in die Mitte“ und
-Ausblenden.
+Slot-Kopfzeilen beginnen ebenso mit Kette und Kürzel und zeigen die panel-eigenen Bedienelemente, Optionen (nur wenn
+vorhanden), „Als Fenster in die Mitte“ und Ausblenden. Was in einem schmalen Fenster keinen Platz hat, steht im Menü „⋯“,
+siehe [Titelleiste eines Fensters](../oberflaeche/bausteine.md#titelleiste-eines-fensters-panelheader).
 
 ### Theme-System
 
@@ -898,7 +899,7 @@ JavaFX-CSS keine numerischen Variablen kennt. Komponenten: `IconButton`,
 `ToggleIconButton` (Tooltip mit Tastenkürzel), `CompactComboBox` (nie abgeschnittener Wert),
 `Toolbar` (feste Höhe, vertikal zentriert, `grow`/`spacer`/`separator`), `ToolbarSeparator`,
 `ValueChip` (anklickbarer Zustand mit Popup-Menü), `Dialogs.decorate` (eigene Titelleiste),
-`PanelHeader` (Tool Windows und Panel-Fenster teilen Höhe, Abstand und Schrift),
+`PanelHeader` (die eine Titelleiste aller Fenster, auch der abgedockten),
 `SearchField` (Icon, Feld, Leeren). Die Navigationsleiste ist `toolwindow.ToolRail`.
 Icons statt Beschriftungen für Aktualisieren, Suche, Filter, Optionen, Abdocken,
 Maximieren, Schließen, Chartstil (Menü mit Stil-Icons), Volumen, Verknüpfung; Text bleibt
