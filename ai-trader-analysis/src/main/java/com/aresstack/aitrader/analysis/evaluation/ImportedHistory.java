@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.analysis.evaluation;
 
 import com.aresstack.aitrader.application.currency.CurrencyRates;
+import com.aresstack.aitrader.application.currency.CurrencySplit;
 import com.aresstack.aitrader.application.trading.history.TradeExportReader;
 import com.aresstack.aitrader.application.trading.history.TradeHistory;
 import com.aresstack.aitrader.application.trading.history.TradeHistoryStore;
@@ -164,12 +165,12 @@ final class ImportedHistory implements TradeHistory {
     private Optional<Books.Split> split(PositionGroup group) {
         String foreign = foreign(group);
         if (foreign.isEmpty() || !group.closed() || !group.realised().currency().equals(ACCOUNT) || incomplete(group)) return Optional.empty();
-        List<Books.Deal> bought = new ArrayList<>();
-        List<Books.Deal> sold = new ArrayList<>();
+        List<CurrencySplit.Purchase> bought = new ArrayList<>();
+        List<CurrencySplit.Sale> sold = new ArrayList<>();
         for (PositionGroup.Leg leg : group.legs()) {
             ImportedTrade trade = leg.trade();
-            if (trade.side() == OrderDraft.Side.SELL) sold.add(new Books.Deal(PositionGrouping.date(trade), trade.quantity(), null));
-            else bought.add(new Books.Deal(PositionGrouping.date(trade), trade.quantity(),
+            if (trade.side() == OrderDraft.Side.SELL) sold.add(new CurrencySplit.Sale(PositionGrouping.date(trade), trade.quantity()));
+            else bought.add(new CurrencySplit.Purchase(PositionGrouping.date(trade), trade.quantity(),
                     PositionGrouping.amount(trade).orElse(BigDecimal.ZERO).add(PositionGrouping.statedCosts(trade))));
         }
         return Books.split(rates, foreign, ACCOUNT, group.realised().amount(), bought, sold);

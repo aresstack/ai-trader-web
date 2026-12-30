@@ -3,7 +3,6 @@ package com.aresstack.aitrader.adapter.demo.app;
 import com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket;
 
 import java.time.Clock;
-import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -207,9 +206,7 @@ public final class DemoSetbacks {
     // ── The German share that falls today ───────────────────────
 
     private static Optional<Story> german(Instant now) {
-        LocalDate day = now.atZone(GERMANY).toLocalDate();
-        while (day.getDayOfWeek() == DayOfWeek.SATURDAY || day.getDayOfWeek() == DayOfWeek.SUNDAY) day = day.minusDays(1);
-        LocalDate fell = day;
+        LocalDate fell = DemoMarket.lastSession(now);
         return DemoCompanies.byInstrumentId(DemoPullback.INSTRUMENT_ID).map(company -> german(company, fell));
     }
 

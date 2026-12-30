@@ -105,6 +105,7 @@ public final class CandleChart extends Region {
     private String lowerFoldLook = "";
     private boolean lowerCollapsed;
     private java.util.function.Consumer<Readout> onReadout;
+    private boolean namesOutside;
     private boolean readoutOutside;
     private Readout lastReadout;
     /** Whether any candle carries a turnover; an index has none and its volume area takes no room. */
@@ -146,6 +147,7 @@ public final class CandleChart extends Region {
     }
     private final PriceLineLayer priceLines = new PriceLineLayer();
     private java.util.function.BiConsumer<com.aresstack.aitrader.application.chart.PriceLines.Shown, BigDecimal> onPriceLineMoved = (line, price) -> { };
+    private java.util.function.BiConsumer<com.aresstack.aitrader.application.chart.PriceLines.Shown, BigDecimal> onPriceLineMoving = (line, price) -> { };
     private java.util.function.Consumer<Spot> onSpotMenu = clicked -> { };
     private Spot spot = new Spot(null, -1, null, 0, 0);
 
@@ -593,6 +595,14 @@ public final class CandleChart extends Region {
         onPriceLineMoved = handler == null ? (line, price) -> { } : handler;
     }
 
+    /**
+     * Hears of a line while the user drags it, with the price it stands at right now, for whoever says at once what
+     * that price would mean. Nothing has changed yet: Escape puts the line back, and its old price is told once more.
+     */
+    public void setOnPriceLineMoving(java.util.function.BiConsumer<com.aresstack.aitrader.application.chart.PriceLines.Shown, BigDecimal> handler) {
+        onPriceLineMoving = handler == null ? (line, price) -> { } : handler;
+    }
+
     /** The tag of a price line in the chart's own coordinates, null while the picture does not show it. */
     public javafx.geometry.Bounds priceLineTag(String id) {
         current();
@@ -704,6 +714,12 @@ public final class CandleChart extends Region {
 
     public void setPlaceholder(String value) {
         placeholder = value == null ? "" : value;
+        draw();
+    }
+
+    /** Whether somebody else names the lines on the price scale, e.g. beside a small chart with always the same ones. */
+    public void setNamesOutside(boolean value) {
+        namesOutside = value;
         draw();
     }
 
@@ -1162,6 +1178,7 @@ public final class CandleChart extends Region {
             mouseX = event.getX();
             mouseY = event.getY();
             drawHover();
+            priceLines.held().ifPresent(line -> onPriceLineMoving.accept(line.shown(), line.price()));
             return;
         }
         if (dragMode == DragMode.DRAWING) {
@@ -1251,9 +1268,11 @@ public final class CandleChart extends Region {
             case PLUS, ADD, UP -> zoomTimeAt(true, Double.MAX_VALUE);
             case MINUS, SUBTRACT, DOWN -> zoomTimeAt(false, Double.MAX_VALUE);
             case ESCAPE -> {
+                var held = priceLines.held();
                 if (priceLines.cancel()) {
                     // The button is still down; what it does from here on is nothing.
                     dragMode = DragMode.NONE;
+                    held.ifPresent(line -> onPriceLineMoving.accept(line.shown(), line.shown().line().price()));
                     break;
                 }
                 if (drawingLayer.cancel()) break;
@@ -1831,7 +1850,7 @@ public final class CandleChart extends Region {
     private void drawOverlayLegend(GraphicsContext graphics) {
         List<IndicatorResult> overlays = overlayIndicators();
         legendHeight = 0;
-        if (overlays.isEmpty() && comparisonLayer.empty()) return;
+        if (namesOutside || overlays.isEmpty() && comparisonLayer.empty()) return;
         boolean hovering = mouseX >= LEFT && mouseX < frame.plotRight && mouseY >= TOP && mouseY <= frame.volumeBottom;
         int index = hovering ? frame.first + hoveredIndex() : candles.size() - 1;
         double x = LEFT + 4;

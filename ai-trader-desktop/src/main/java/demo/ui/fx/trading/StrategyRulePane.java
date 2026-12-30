@@ -5,6 +5,7 @@ import com.aresstack.aitrader.domain.trading.strategy.StrategyDefinition;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyParameter;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
 import demo.ui.fx.present.AdvisorMay;
+import demo.ui.fx.ui.CompactComboBox;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -21,8 +22,9 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
- * How one strategy works, exactly, and the numbers in it that can be tried out. A changed number
- * is an assumption to check, no recommendation; the check follows by itself.
+ * How one strategy works, exactly, and what can be tried out in it: numbers, and a list where only
+ * a few named values make sense. A changed number is an assumption to check, no recommendation; the
+ * check follows by itself.
  */
 final class StrategyRulePane extends VBox {
     private final Function<StrategySpec, List<Finding>> validate;
@@ -70,7 +72,10 @@ final class StrategyRulePane extends VBox {
             text("Verkauf", definition.exitRule().isBlank() ? sellRule : definition.exitRule());
             text("Braucht", String.join(", ", definition.requiredData()));
             text("Auch bekannt als", definition.code());
-            if (spec != null) definition.parameters().forEach(this::field);
+            if (spec != null) definition.parameters().forEach(parameter -> {
+                if (parameter.choices().isEmpty()) field(parameter);
+                else choice(parameter);
+            });
             reset.setVisible(spec != null && !spec.parameters().equals(defaults == null ? spec.parameters() : defaults.parameters()));
             reset.setManaged(reset.isVisible());
         } finally {
@@ -102,6 +107,18 @@ final class StrategyRulePane extends VBox {
         TradingUi.row(parameters, parameter.label(), line);
     }
 
+    private void choice(StrategyParameter parameter) {
+        CompactComboBox<StrategyParameter.Choice> box = new CompactComboBox<>(StrategyParameter.Choice::label);
+        box.setId("strategy-parameter-" + parameter.key());
+        box.getItems().setAll(parameter.choices());
+        box.setVisibleRowCount(16);
+        box.setValue(parameter.choice(spec.parameters().getOrDefault(parameter.key(), parameter.defaultValue())).orElse(null));
+        box.valueProperty().addListener((observable, before, chosen) -> {
+            if (!loading && spec != null && chosen != null) use(spec.with(parameter.key(), chosen.value()));
+        });
+        TradingUi.row(parameters, parameter.label(), box);
+    }
+
     private void changed(StrategyParameter parameter, TextField field) {
         if (loading || spec == null) return;
         Optional<BigDecimal> value = TradingText.parse(field.getText());
@@ -109,7 +126,10 @@ final class StrategyRulePane extends VBox {
             TradingUi.show(validation, List.of(Finding.blocking("PARAMETER", parameter.label() + ": bitte eine Zahl eingeben.")));
             return;
         }
-        StrategySpec next = spec.with(parameter.key(), value.get());
+        use(spec.with(parameter.key(), value.get()));
+    }
+
+    private void use(StrategySpec next) {
         List<Finding> invalid = validate.apply(next);
         TradingUi.show(validation, invalid);
         if (Finding.anyBlocks(invalid)) return;

@@ -2,6 +2,7 @@ package demo.ui.fx.practice;
 
 import com.aresstack.aitrader.application.chart.PriceLines;
 import com.aresstack.aitrader.application.chart.TradeLayers;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.notify.Notifications;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.practice.PracticeBroker;
@@ -18,6 +19,7 @@ import javafx.stage.Window;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -43,15 +45,15 @@ public final class PracticeFeature implements AutoCloseable {
         PracticeDesk desk = new PracticeDesk(broker, context.accountOverview(), workspace);
         services.provide(PracticeDesk.class, desk);
         services.provide(PracticeFeature.class, feature);
-        services.find(InstrumentActions.class).ifPresent(actions -> PracticeActions.register(desk, actions));
+        Consumer<String> problem = text -> {
+            FxWorkspace current = workspace.get();
+            if (current != null) current.reportFailure(text);
+        };
+        services.find(InstrumentActions.class).ifPresent(actions -> PracticeActions.register(desk, actions, context, problem));
         services.find(Notifications.class).ifPresent(notifications ->
                 feature.subscriptions.add(PracticeNotices.follow(desk, notifications, clock)));
         services.find(PriceLines.class).ifPresent(lines -> feature.subscriptions.add(new PracticeLines(desk, context.accountOverview(), layers, lines,
-                () -> new OrderFlow(orders, OrderFlow.dialogs(PracticeFeature::window), context.worker(), Platform::runLater, text -> { }),
-                problem -> {
-                    FxWorkspace current = workspace.get();
-                    if (current != null) current.reportFailure(problem);
-                })::close));
+                services.findOr(CurrencyRates.class, CurrencyRates.none()), () -> new OrderFlow(orders, OrderFlow.dialogs(PracticeFeature::window), context.worker(), Platform::runLater, text -> { }), problem)::close));
         services.find(DeskToolbox.class).ifPresent(toolbox ->
                 PracticeTools.register(toolbox, desk, context.overview(), context.listingPreference()));
     }

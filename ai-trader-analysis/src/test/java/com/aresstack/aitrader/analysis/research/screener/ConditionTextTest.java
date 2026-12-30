@@ -48,9 +48,12 @@ class ConditionTextTest {
 
     @Test void theUserReadsWordsNotCodes() {
         assertEquals("Veränderung am Tag höchstens −4 %", describe("change <= -4"));
-        assertEquals("Kurs über SMA 200", describe("price >= sma(200)"));
-        assertEquals("SMA 50 kreuzt SMA 200 nach oben (letzte 3 Tage)", describe("sma(50) crosses above sma(200) within 3"));
-        assertEquals("SMA 200 steigt (gegenüber vor 20 Tagen)", describe("sma(200) rises 20"));
+        assertEquals("Kurs über der 200-Tage-Linie", describe("price >= sma(200)"));
+        assertEquals("Kurs unter dem unteren Band (Bollinger 20/2)", describe("price <= bollinger(20,2).lower"));
+        assertEquals("MACD kreuzt die Signallinie nach oben (letzte 3 Tage)", describe("macd(12,26,9) crosses above macd(12,26,9).signal within 3"));
+        assertEquals("+DI (ADX 14) über -DI", describe("adx(14).plusDi >= adx(14).minusdi"));
+        assertEquals("50-Tage-Linie kreuzt die 200-Tage-Linie nach oben (letzte 3 Tage)", describe("sma(50) crosses above sma(200) within 3"));
+        assertEquals("200-Tage-Linie steigt über 20 Tage", describe("sma(200) rises 20"));
         assertEquals("Dividendenrendite zwischen 3 % und 8 %", describe("dividend_yield between 3 and 8"));
         assertEquals("Umsatz gegenüber üblich mindestens 2,5-mal", describe("volume_ratio >= 2.5"));
         assertEquals("Börsenwert mindestens 1,5 Bio.", describe("market_cap >= 1500"));

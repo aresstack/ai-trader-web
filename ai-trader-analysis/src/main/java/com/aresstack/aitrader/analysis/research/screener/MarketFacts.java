@@ -3,6 +3,7 @@ package com.aresstack.aitrader.analysis.research.screener;
 import com.aresstack.aitrader.domain.research.screener.StockFigures;
 import com.aresstack.aitrader.domain.research.sectors.Sector;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -123,6 +124,18 @@ public final class MarketFacts {
 
     public LocalDate today() {
         return today;
+    }
+
+    /** Whether the market's day was over when most of its shares were read; before that their last prices are no closes. */
+    public boolean dayOver() {
+        long open = stocks.values().stream().filter(stock -> current(stock) && ahead(stock) == 0 && !stock.dayOver()).count();
+        return open * 2 < stocks.values().stream().filter(this::current).count();
+    }
+
+    /** When the prices of the market's day were read, in the middle of its shares; empty while no share is known. */
+    public Optional<Instant> readAt() {
+        List<Instant> times = stocks.values().stream().filter(this::current).map(StockFacts::readAt).sorted().toList();
+        return times.isEmpty() ? Optional.empty() : Optional.of(times.get(times.size() / 2));
     }
 
     /** Whether the share has the market's day; others are neither searched nor averaged. */

@@ -5,7 +5,7 @@ import javafx.scene.layout.Pane;
 
 import java.util.List;
 
-/** Tiles of one size, as many beside each other as there is room for; a row is as high as its highest tile. */
+/** Tiles of one size, as many beside each other as there is room for; a row is as high as its highest tile. A single column takes the whole width. */
 class ReplayGrid extends Pane {
     private final double least, most, gap;
 
@@ -21,13 +21,18 @@ class ReplayGrid extends Pane {
         return getManagedChildren();
     }
 
+    /** The narrowest a tile may be. */
+    double least() {
+        return least;
+    }
+
     private int across(double width) {
-        return (int) Math.max(1, Math.min(Math.max(1, tiles().size()), Math.floor((width + gap) / (least + gap))));
+        return (int) Math.max(1, Math.min(Math.max(1, tiles().size()), Math.floor((width + gap) / (least() + gap))));
     }
 
     private double tile(double width) {
         int across = across(width);
-        return Math.floor(Math.min(most, (width - gap * (across - 1)) / across));
+        return Math.floor(across == 1 ? width : Math.min(most, (width - gap * (across - 1)) / across));
     }
 
     private double height(double tile) {

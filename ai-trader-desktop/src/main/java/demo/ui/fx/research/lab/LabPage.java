@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.python.PythonReport;
 import demo.ui.fx.present.Presentable;
 import javafx.beans.binding.Bindings;
 import javafx.geometry.Bounds;
+import javafx.geometry.Orientation;
 import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
@@ -16,6 +17,7 @@ import javafx.scene.image.ImageView;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
+import javafx.scene.text.Text;
 
 import java.io.ByteArrayInputStream;
 import java.time.ZoneId;
@@ -27,18 +29,23 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.IntConsumer;
+import java.util.regex.Pattern;
 
 /** A result as the user reads it: texts, tables and charts below each other, in the order in which the script showed them. */
 final class LabPage extends ScrollPane implements Presentable {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm");
     /** Charts are drawn with two dots per unit of the screen, so that they stay sharp on a fine one. */
     private static final double DOTS = 2;
-    /** So much larger than drawn a chart may become in a wide window. */
-    private static final double LARGEST = 1.5;
+    /** So much larger than drawn a chart may become when its window gets wider, and up to this width. */
+    private static final double LARGEST = 1.5, WIDE = 900;
     private static final int ORIGINS = 4;
+    /** Lines whose words stand apart to be below those of the next line, or that rule off a table. */
+    private static final Pattern COLUMNS = Pattern.compile("(?m)^\\s*\\S+( \\S+)* {3,}\\S.*\\R.*\\S {3,}\\S|^[=\\-]{20,}$");
+    private static final double LETTERS = 12, SMALLEST_LETTERS = 9.5;
 
     /** Its fixed letter width keeps printed columns below each other. */
-    static final String MONO = "-fx-font-family: \"" + (Font.font("Consolas").getFamily().equals("Consolas") ? "Consolas" : "Monospaced") + "\";";
+    private static final String FIXED = Font.font("Consolas").getFamily().equals("Consolas") ? "Consolas" : "Monospaced";
+    static final String MONO = "-fx-font-family: \"" + FIXED + "\";";
 
     private record Shown(Item item, Node node) {
     }
@@ -101,20 +108,60 @@ final class LabPage extends ScrollPane implements Presentable {
             VBox.setVgrow(view, Priority.ALWAYS);
         }
         add("Tabelle" + (table.title().isEmpty() ? "" : " „" + table.title() + "“"),
-                String.join(", ", table.columns().stream().map(PythonReport.Column::name).filter(name -> !name.isEmpty()).toList()), view);
+                String.join(", ", table.columns().stream().map(column -> LabWords.heading(column.name())).filter(name -> !name.isEmpty()).toList()), view);
         List<String> more = new ArrayList<>();
         if (table.moreRows() > 0) more.add(String.format(Locale.GERMANY, "%,d weitere Zeilen", table.moreRows()));
         if (table.moreColumns() > 0) more.add(String.format(Locale.GERMANY, "%,d weitere Spalten", table.moreColumns()));
         if (!more.isEmpty()) page.getChildren().add(line("Nicht gezeigt: " + String.join(" und ", more), "lab-note"));
     }
 
-    private static Node text(String text) {
+    private Node text(String text) {
         Label label = line(text.stripTrailing(), "lab-text");
         label.setStyle(MONO);
         MenuItem copy = new MenuItem("Text kopieren");
         copy.setOnAction(event -> LabFiles.copy(text));
         label.setContextMenu(new ContextMenu(copy));
-        return label;
+        return COLUMNS.matcher(text).find() ? columns(label) : label;
+    }
+
+    /** Text laid out in columns is unreadable once its lines break: it gets smaller letters, and what is still too wide is scrolled to. */
+    private Node columns(Label label) {
+        Text ruler = new Text(label.getText());
+        ruler.setFont(Font.font(FIXED, LETTERS));
+        double needed = ruler.getLayoutBounds().getWidth() + 2;
+        label.setWrapText(false);
+        label.setMinWidth(USE_PREF_SIZE);
+        label.styleProperty().bind(Bindings.createStringBinding(() -> MONO + "-fx-font-size: "
+                + Math.max(SMALLEST_LETTERS, Math.min(LETTERS, Math.floor(LETTERS * room() / needed * 4) / 4)) + "px;", page.widthProperty(), page.insetsProperty()));
+        return new Sideways(label);
+    }
+
+    /** As high as its text, and the bar at the bottom where the width asks for one. */
+    private static final class Sideways extends ScrollPane {
+        private static final double BAR = 9;
+        private final Label text;
+
+        Sideways(Label text) {
+            super(text);
+            this.text = text;
+            getStyleClass().add("lab-scroll");
+            setVbarPolicy(ScrollBarPolicy.NEVER);
+            setFocusTraversable(false);
+            setMinWidth(0);
+        }
+
+        @Override public Orientation getContentBias() {
+            return Orientation.HORIZONTAL;
+        }
+
+        @Override protected double computePrefHeight(double width) {
+            double room = width - snappedLeftInset() - snappedRightInset();
+            return snappedTopInset() + Math.ceil(text.prefHeight(-1)) + snappedBottomInset() + (width >= 0 && text.prefWidth(-1) > room ? BAR : 0);
+        }
+
+        @Override protected double computeMinHeight(double width) {
+            return computePrefHeight(width);
+        }
     }
 
     private Node picture(PythonReport.Picture picture, Image image) {
@@ -123,7 +170,8 @@ final class LabPage extends ScrollPane implements Presentable {
         view.setPreserveRatio(true);
         view.setSmooth(true);
         view.setAccessibleText(picture.title());
-        double most = image == null ? 0 : image.getWidth() / DOTS * LARGEST;
+        double drawn = image == null ? 0 : image.getWidth() / DOTS;
+        double most = Math.max(drawn, Math.min(WIDE, drawn * LARGEST));
         view.fitWidthProperty().bind(Bindings.createDoubleBinding(() -> Math.max(80, Math.min(most, room())),
                 page.widthProperty(), page.insetsProperty()));
         MenuItem copy = new MenuItem("Diagramm kopieren");

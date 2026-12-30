@@ -33,7 +33,7 @@ Rollbereich und Meldungen kommen aus der Elternklasse. Jedes Bedienelement bekom
 | `SettingsSection` | eine Karte mit den erlaubten Zeilenarten: `row`, `check`, `choice`, `line`, `buttons`, `wide` |
 | `InfoSign` | das kleine i: Tooltip beim Zeigen, sofort beim Klick |
 | `SettingsNav` | die Reiter links |
-| `SettingsWindow` | das Fenster; `show(owner, "access")` öffnet eine bestimmte Seite; eine Seite selbst schickt mit `turnTo("access")` zu einer anderen |
+| `SettingsWindow` | das Fenster; `show(owner, "access")` öffnet eine bestimmte Seite, `show(owner, "access/access-finnhub")` rollt dort zu einem Bedienelement; eine Seite selbst schickt mit `turnTo("access")` zu einer anderen |
 | `SettingsPages` | Reihenfolge der Seiten und die Speicher, aus denen sie lesen |
 | `settings.css` | nur die Anordnung; alle Farben kommen aus dem Thema |
 
@@ -62,7 +62,7 @@ Rollbereich und Meldungen kommen aus der Elternklasse. Jedes Bedienelement bekom
 | Mein Handel | Märkte, Haltedauer, Produkte, Bevorzugtes, höchster Verlust und Einsatz je Handel, Erfahrung | `research/trader/profile.json` |
 | Informer und Finder | Alter der Fundamentaldaten, Standardkriterien der Derivate-Finder | Preferences, `finder-defaults.json` |
 | Ton | Ausgabegerät | Preferences |
-| Meldungen | Ton und Ansage der Alarme, Klingeln bis zur Bestätigung, Windows-Benachrichtigung, Ruhezeit | `research/alerts/notice-settings.json` |
+| Meldungen | Ton und Ansage der Alarme, Klingeln bis zur Bestätigung, Windows-Benachrichtigung, Ruhezeit; wann sich Scheine melden | `research/alerts/notice-settings.json`, `research/product/settings.json` |
 | Berater | Rechte im Chart | Preferences |
 | Tastenkombinationen | Belegung aller Befehle | `shortcuts.json` |
 | Zugänge | KeePass koppeln, Schlüssel und Adressen aller Anbieter, Zustand und Prüfung ([mehr](../zugangsdaten.md)); gilt sofort | KeePass, die Speicher der Anbieter |

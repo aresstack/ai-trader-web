@@ -99,9 +99,11 @@ public record KnockOutCondition(BigDecimal percent, Barriers barriers) implement
     }
 
     @Override public Optional<Distance> distance(Situation now) {
-        return barrier(now.alert()).flatMap(barrier -> now.price().map(spot -> {
+        return barrier(now.alert()).flatMap(barrier -> now.price().flatMap(spot -> {
             double way = way(barrier, spot.price());
-            return new Distance(Math.max(0, way - percent.doubleValue()), way <= 0 ? "Knock-out erreicht" : AlertText.percent(way) + " bis Knock-out");
+            // Until the alarm, like with every other mark; once it is as close as that, only the knock-out counts.
+            if (way > percent.doubleValue()) return Distance.of(spot.price(), markOf(barrier));
+            return Optional.of(new Distance(0, way <= 0 ? "Knock-out erreicht" : AlertText.percent(way) + " bis Knock-out"));
         }));
     }
 

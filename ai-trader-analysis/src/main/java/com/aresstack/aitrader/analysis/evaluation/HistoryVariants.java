@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.analysis.evaluation;
 
+import com.aresstack.aitrader.application.currency.CurrencySplit;
 import com.aresstack.aitrader.application.trading.derivative.DerivativeAnalysis;
 import com.aresstack.aitrader.application.trading.strategy.StrategyAnalysis;
 import com.aresstack.aitrader.domain.AggregationPeriod;
@@ -230,8 +231,8 @@ final class HistoryVariants {
         if (decided) {
             String foreign = ReplayMarket.foreign(terms, group.instrument().isin(), currency, currency);
             Optional<Books.Split> split = foreign.isEmpty() ? Optional.empty() : Books.split(market.rates(), foreign, currency, result.get(),
-                    buys.stream().map(buy -> new Books.Deal(PositionGrouping.date(buy.trade()), buy.quantity(), buy.cost())).toList(),
-                    exits.stream().map(fill -> new Books.Deal(Books.day(fill.time()), fill.quantity(), null)).toList());
+                    buys.stream().map(buy -> new CurrencySplit.Purchase(PositionGrouping.date(buy.trade()), buy.quantity(), buy.cost())).toList(),
+                    exits.stream().map(fill -> new CurrencySplit.Sale(Books.day(fill.time()), fill.quantity())).toList());
             split.ifPresent(parts -> findings.add(CurrencyNotes.effect(new Money(parts.price(), currency), new Money(parts.exchange(), currency), foreign)));
             if (effects == null) effects = new SplitSum(currency);
             effects.add(result.get(), foreign, split);

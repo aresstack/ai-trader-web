@@ -8,6 +8,8 @@ import com.aresstack.aitrader.analysis.contribution.MemberPricePort;
 import com.aresstack.aitrader.analysis.contribution.MemberSeries;
 import com.aresstack.aitrader.analysis.contribution.Memberships;
 import com.aresstack.aitrader.application.IndexPreset;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
+import com.aresstack.aitrader.application.currency.OneCurrency;
 import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.application.research.screener.IndexUniverses;
 import com.aresstack.aitrader.application.research.sectors.IndexSectorSource;
@@ -21,11 +23,14 @@ import com.aresstack.aitrader.domain.IndexComposition;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketIndex;
+import com.aresstack.aitrader.domain.currency.CurrencyUnit;
+import com.aresstack.aitrader.domain.trading.Money;
 import demo.ui.fx.research.sectors.StoredMasterData;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -44,8 +49,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * capitalisations. One instance per application, so all chart windows share the kept series.
  *
  * <p>comdirect delivers neither index weights nor their history. The estimate is therefore
- * labelled as one, is only used when every member has a capitalisation in one currency, and
- * without it the view shows percentages only.
+ * labelled as one. Capitalisations and prices in different currencies are converted into one;
+ * without a weight the view shows percentages only.
  */
 public final class DesktopIndexContributions implements IndexContributionSupport, AutoCloseable {
     private static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
@@ -54,6 +59,8 @@ public final class DesktopIndexContributions implements IndexContributionSupport
     private static final double MIN_CAP_SHARE = 0.8;
     private static final long TOP_UP_PAUSE_MILLIS = 3_000;
     private static final long CATALOG_FRESH_MILLIS = 300_000;
+    /** What the ISO list of currencies names an amount without one. */
+    private static final String NO_CURRENCY = "XXX";
     /** Price-weighted indexes, by ISIN: the weight is the share of the price sum. */
     private static final Set<String> PRICE_WEIGHTED = Set.of("US2605661048", "JP9010C00002");
     static final String ESTIMATE = "Marktkapitalisierung aus den comdirect-Stammdaten (ohne Streubesitz und Kappung), "
@@ -73,6 +80,8 @@ public final class DesktopIndexContributions implements IndexContributionSupport
     private final Map<String, HomeMarket> homes = new ConcurrentHashMap<>();
     /** Reads the missing company data of index members, slowly and by itself; null without that service. */
     private final demo.ui.fx.research.sectors.MasterDataTopUp topUp;
+    /** The last look at the weights lacked an exchange rate, which may arrive any moment. */
+    private volatile boolean rateMissing;
     private volatile IndexCatalog catalog;
     private volatile long catalogAt;
 
@@ -218,23 +227,30 @@ public final class DesktopIndexContributions implements IndexContributionSupport
 
     // ── Weights ────────────────────────────────────────────────
 
-    private Optional<IndexWeights> weights(String indexIsin, List<MemberSeries> members) {
+    Optional<IndexWeights> weights(String indexIsin, List<MemberSeries> members) {
         Optional<IndexWeights> found = findWeights(indexIsin, members);
         if (found.isPresent()) weightNotes.remove(indexIsin);
         return found;
     }
 
     private Optional<IndexWeights> findWeights(String indexIsin, List<MemberSeries> members) {
+        rateMissing = false;
         Optional<IndexWeights> provided = context.research().find(IndexWeightPort.class)
                 .flatMap(port -> port.weights(indexIsin, members));
         if (provided.isPresent()) return provided;
         List<MemberSeries> current = members.stream().filter(member -> member.validTo() == null).toList();
         if (PRICE_WEIGHTED.contains(indexIsin)) {
-            IndexWeights byPrice = IndexWeights.byPrice(current, -1, "Preisgewichtung aus den Schlusskursen (Anteil an der Kurssumme)");
+            Map<String, Money> prices = new LinkedHashMap<>();
+            for (MemberSeries member : current) {
+                double close = member.closes().length == 0 ? Double.NaN : member.closes()[member.closes().length - 1];
+                if (close > 0) prices.put(member.id(), new Money(BigDecimal.valueOf(close), priceCurrency(member.id())));
+            }
             // A member without a price would shift every other weight.
-            if (byPrice.weights().size() == current.size()) return Optional.of(byPrice);
-            weightNotes.put(indexIsin, (current.size() - byPrice.weights().size()) + " Titel ohne Kurs");
-            return Optional.empty();
+            if (prices.size() < current.size()) {
+                weightNotes.put(indexIsin, (current.size() - prices.size()) + " Titel ohne Kurs");
+                return Optional.empty();
+            }
+            return inOneCurrency(indexIsin, "Kurse", prices).map(values -> IndexWeights.byPrice(values, "Preisgewichtung aus den Schlusskursen (Anteil an der Kurssumme)"));
         }
         // Capitalisations nobody has collected yet are read in the background; the chart asks again by itself.
         List<MemberSeries> missing = current.stream()
@@ -253,24 +269,42 @@ public final class DesktopIndexContributions implements IndexContributionSupport
             if (!enough) return Optional.empty();
         }
         Set<String> without = missing.stream().map(MemberSeries::id).collect(java.util.stream.Collectors.toSet());
-        Map<String, Double> capitalisations = new LinkedHashMap<>();
-        String currency = null;
+        Map<String, Money> capitalisations = new LinkedHashMap<>();
         for (MemberSeries member : current) {
             if (without.contains(member.id())) continue;
             IndexSectorSource.Profile profile = masterData.of(member.id()).orElseThrow();
-            String own = profile.currency() == null ? "" : profile.currency();
-            if (currency != null && !currency.equals(own)) {
-                weightNotes.put(indexIsin, "Marktkapitalisierungen in verschiedenen Währungen (" + (currency.isEmpty() ? "ohne Angabe" : currency)
-                        + " und " + (own.isEmpty() ? "ohne Angabe" : own) + " bei " + member.name() + ")");
-                return Optional.empty();
-            }
-            currency = own;
-            capitalisations.put(member.id(), profile.marketCap().doubleValue());
+            capitalisations.put(member.id(), new Money(profile.marketCap(), named(profile.currency())));
         }
         if (capitalisations.isEmpty()) return Optional.empty();
         String source = missing.isEmpty() ? ESTIMATE
                 : ESTIMATE + "; " + missing.size() + " von " + current.size() + " Titeln ohne Kapitalisierung und damit ohne Gewicht, die übrigen sind dadurch etwas zu hoch";
-        return Optional.of(IndexWeights.byCapitalisation(capitalisations, IndexWeights.Quality.ESTIMATED, source, null));
+        return inOneCurrency(indexIsin, "Marktkapitalisierungen", capitalisations)
+                .map(values -> IndexWeights.byCapitalisation(values, IndexWeights.Quality.ESTIMATED, source, null));
+    }
+
+    /** The amounts of the members in one currency; without a rate that is needed the note says so and the chart asks again. */
+    private Optional<Map<String, Double>> inOneCurrency(String indexIsin, String what, Map<String, Money> amounts) {
+        OneCurrency<String> common = OneCurrency.of(amounts, context.research().find(CurrencyRates.class).orElse(CurrencyRates.none()));
+        rateMissing = !common.complete();
+        if (rateMissing) {
+            weightNotes.put(indexIsin, what + " in verschiedenen Währungen. " + common.missing());
+            return Optional.empty();
+        }
+        Map<String, Double> values = new LinkedHashMap<>();
+        common.amounts().forEach((member, amount) -> values.put(member, amount.doubleValue()));
+        return Optional.of(values);
+    }
+
+    /** The currency a member's prices are in; the one of its home market when the listing does not say. */
+    private String priceCurrency(String isin) {
+        String listed = resolved.getOrDefault(isin, Optional.empty()).map(found -> found.listing().currency()).orElse("");
+        HomeMarket market = homeOf(isin);
+        return named(listed.isBlank() && market != null ? market.currency() : listed);
+    }
+
+    /** Amounts without a currency belong together as long as all of them lack one. */
+    private static String named(String currency) {
+        return currency == null || currency.isBlank() ? NO_CURRENCY : CurrencyUnit.of(currency).map(CurrencyUnit::code).orElse(currency);
     }
 
     @Override public String weightsNote(String indexIsin) {
@@ -278,7 +312,7 @@ public final class DesktopIndexContributions implements IndexContributionSupport
     }
 
     @Override public boolean weightsPending() {
-        return topUp != null && topUp.working();
+        return rateMissing || topUp != null && topUp.working();
     }
 
     // ── Member chart ───────────────────────────────────────────
