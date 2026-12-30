@@ -25,7 +25,7 @@ import java.util.function.Supplier;
  * With {@link #read} a label that has room for a short form only tells the whole of it, and {@link #name} says what a
  * row of buttons chooses.</p>
  *
- * <p>With {@link #pick} a list says what one click on a row does besides selecting it.</p>
+ * <p>With {@link #pick} a list says what picking a row does, which takes the user a double click.</p>
  */
 public final class AdvisorMay {
     private static final String PRESS = "aitrader.advisor.may-press";
@@ -88,8 +88,8 @@ public final class AdvisorMay {
     }
 
     /**
-     * What one click on a row of this list does when the selection alone does not bring it about, e.g. handing the
-     * security to the linked windows. It is done after an advisor or a lesson has selected a row.
+     * What picking a row of this list does, for the user a double click or Enter: handing the security to the linked
+     * windows. It is done after an advisor or a lesson has selected a row.
      */
     public static void pick(Control list, Runnable does) {
         list.getProperties().put(PICK, does);

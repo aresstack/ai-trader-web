@@ -106,7 +106,7 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
     private final IndexAutoUpdate updates;
     private MarketMap market = MarketMap.empty();
     private MarketMap.Filter filter = MarketMap.Filter.ALL;
-    /** What the windows linked with this one are narrowed to, as far as this one has heard. */
+    /** What the windows linked with this one are narrowed to, as far as this one has heard or was told by the user. */
     private MarketScope scope = MarketScope.ALL;
     private final ObservableMap<MarketScope.Part, String> gaps = FXCollections.observableMap(new EnumMap<>(MarketScope.Part.class));
     private Mode mode = Mode.INDEXES;
@@ -538,9 +538,15 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
         MarketScope before = OverviewScope.of(filter);
         MarketScope chosen = OverviewScope.of(next);
         setFilter(next);
-        if (workspace == null) return;
-        if (!Objects.equals(before.place(), chosen.place())) workspace.showPlace(chosen.place());
-        if (!Objects.equals(before.branch(), chosen.branch())) workspace.showBranch(chosen.branch());
+        // Kept here at once: new data can arrive before the workspace answers, and are shown for what was chosen last.
+        if (!Objects.equals(before.place(), chosen.place())) {
+            scope = scope.withPlace(chosen.place());
+            if (workspace != null) workspace.showPlace(chosen.place());
+        }
+        if (!Objects.equals(before.branch(), chosen.branch())) {
+            scope = scope.withBranch(chosen.branch());
+            if (workspace != null) workspace.showBranch(chosen.branch());
+        }
     }
 
     /** An index the user picked: its companies are meant. */
