@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalDouble;
 
 /**
  * What one product means for an {@link Expectation}, in money for a purchase of a certain size.
@@ -22,6 +23,8 @@ import java.util.Optional;
  * @param unchanged        outcome when the underlying stands where it stands today on that day
  * @param against5         outcome when it goes 5 % the wrong way until that day
  * @param against10        outcome when it goes 10 % the wrong way until that day
+ * @param atStop           outcome of a sale at the stop of the expectation, at once or on that day, whichever costs more;
+ *                         empty for an expectation without a stop
  * @param breakEven        price of the underlying on that day from which the purchase pays; empty when there is none
  * @param lossPerDay       what a day costs while nothing happens; zero or negative when time works for the holder
  * @param barrierDistance  how far the underlying is from the barrier, as a fraction of its price; empty without one
@@ -29,6 +32,8 @@ import java.util.Optional;
  * @param fees             fees of purchase and sale; empty when the tariff is unknown
  * @param largestLoss      the most this purchase can lose, fees included
  * @param leverage         percent the product moves when the underlying moves by one percent; negative against it
+ * @param delta            which part of a move of the underlying the product follows, from 0 to 1 for a warrant as lists
+ *                         show it; negative against it, empty for a product without a ratio
  * @param impliedVolatility annual volatility the price contains; empty for a product without
  * @param volatilityCalculated whether that volatility was calculated from the price because the source lists none
  * @param greeks           sensitivities calculated by the model
@@ -37,9 +42,9 @@ import java.util.Optional;
  *                         usual fluctuation on the way in one number; only the comparison between products has a meaning
  */
 public record ProductAnswer(DerivativeTerms terms, BigDecimal bid, BigDecimal ask, BigDecimal quantity, Money invested,
-                            Outcome atTarget, Outcome unchanged, Outcome against5, Outcome against10,
+                            Outcome atTarget, Outcome unchanged, Outcome against5, Outcome against10, Optional<Outcome> atStop,
                             Optional<BigDecimal> breakEven, Money lossPerDay, Optional<BigDecimal> barrierDistance,
-                            Money spreadCost, Optional<Money> fees, Money largestLoss, BigDecimal leverage,
+                            Money spreadCost, Optional<Money> fees, Money largestLoss, BigDecimal leverage, Optional<BigDecimal> delta,
                             Optional<BigDecimal> impliedVolatility, boolean volatilityCalculated,
                             Optional<Valuation.Greeks> greeks, Fit fit, double score, List<Finding> findings) {
     /**
@@ -80,6 +85,8 @@ public record ProductAnswer(DerivativeTerms terms, BigDecimal bid, BigDecimal as
     public ProductAnswer {
         Objects.requireNonNull(terms, "terms");
         Objects.requireNonNull(atTarget, "atTarget");
+        atStop = atStop == null ? Optional.empty() : atStop;
+        delta = delta == null ? Optional.empty() : delta;
         breakEven = breakEven == null ? Optional.empty() : breakEven;
         barrierDistance = barrierDistance == null ? Optional.empty() : barrierDistance;
         fees = fees == null ? Optional.empty() : fees;
@@ -92,8 +99,24 @@ public record ProductAnswer(DerivativeTerms terms, BigDecimal bid, BigDecimal as
         return fit == Fit.SUITABLE;
     }
 
+    /** The case the size is made for: the sale at the stop, or without one the price 10 % the wrong way. */
+    public Outcome badCase() {
+        return atStop.orElse(against10);
+    }
+
     /** What the bad case costs, as a positive amount; zero when even that case gains. */
     public Money badCaseLoss() {
-        return against10.gain() ? Money.zero(invested.currency()) : against10.result().negate();
+        return badCase().gain() ? Money.zero(invested.currency()) : badCase().result().negate();
+    }
+
+    /** Price of the underlying the answers start from. */
+    public BigDecimal underlyingPrice() {
+        return unchanged.underlying();
+    }
+
+    /** What the purchase gains at the target for every euro the bad case costs; empty when the bad case costs nothing. */
+    public OptionalDouble gainPerRisk() {
+        Money loss = badCaseLoss();
+        return loss.signum() <= 0 ? OptionalDouble.empty() : OptionalDouble.of(atTarget.result().amount().doubleValue() / loss.amount().doubleValue());
     }
 }
