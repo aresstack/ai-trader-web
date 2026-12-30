@@ -18,6 +18,9 @@ import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.alerts.Alert;
+import com.aresstack.aitrader.domain.alerts.Happening;
+import com.aresstack.aitrader.domain.alerts.conditions.DateCondition;
+import com.aresstack.aitrader.domain.alerts.conditions.OrderCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.PriceCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.TimeCondition;
 import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
@@ -29,6 +32,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -36,6 +40,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 
@@ -94,6 +99,7 @@ class AlertNoticesTest {
     private final List<Notice> mentioned = new ArrayList<>();
     private final List<String> settled = new ArrayList<>();
     private final List<String> opened = new ArrayList<>();
+    private final List<DateCondition.Due> dates = new ArrayList<>();
     private List<AlertStore.Stored> kept = List.of();
     private AlertReason reason = AlertReason.NONE;
     /** What is found out about an alarm once its card is up, and who does it. */
@@ -134,7 +140,8 @@ class AlertNoticesTest {
             notices.close();
             desk.close();
         }
-        desk = new AlertDesk(new AlertKinds().register(new PriceCondition.Kind()).register(new TimeCondition.Kind(clock)), new AlertStore() {
+        desk = new AlertDesk(new AlertKinds().register(new PriceCondition.Kind()).register(new TimeCondition.Kind(clock)).register(new OrderCondition.Kind())
+                .register(new DateCondition.Kind(instrument -> dates)), new AlertStore() {
             @Override public List<Stored> load() {
                 return kept;
             }
@@ -346,7 +353,7 @@ class AlertNoticesTest {
         assertEquals(1, told.size(), told.stream().map(Notice::title).toList().toString());
         Notice notice = told.getFirst();
         assertEquals("2 Alarme, während du weg warst", notice.title());
-        assertEquals("Demo Industrie AG unter 98,50 €, 10:30 Uhr\nDemo Handel AG unter 50,00 €, 10:30 Uhr", notice.text());
+        assertEquals("Demo Industrie AG unter 98,50 €, 10:30 Uhr\n\nDemo Handel AG unter 50,00 €, 10:30 Uhr", notice.text());
         notice.open().run();
         assertEquals(List.of("Liste"), opened);
         assertTrue(mentioned.isEmpty(), "nothing was set now");
@@ -371,5 +378,20 @@ class AlertNoticesTest {
         assertEquals("Demo Industrie AG unter 98,50 €", notice.title());
         assertEquals("10:30 Uhr, während du weg warst", notice.text());
         assertEquals("Während du weg warst: Demo Industrie ist unter 98,50 Euro gefallen.", notice.spoken());
+    }
+
+    @Test void anOrderAndADateOfTheAbsenceAreNamed() {
+        dates.add(new DateCondition.Due(DateCondition.EARNINGS, LocalDate.of(2027, 3, 12), "Quartalszahlen", "vor Börsenbeginn"));
+        desk.add(AlertRequest.of(DEMO, null, desk.kinds().create(DateCondition.KIND, Map.of("days", "0"))));
+        desk.add(AlertRequest.of(null, null, desk.kinds().create(OrderCondition.KIND, Map.of())));
+        clock.now = LocalDateTime.parse("2027-03-15T10:00").atZone(BERLIN).toInstant();
+        start();
+        assertEquals("Demo Industrie AG: Quartalszahlen", told.getLast().title());
+        assertEquals("Freitag, während du weg warst\nFreitag, 12. März, vor Börsenbeginn", told.getLast().text());
+
+        Instant executed = LocalDateTime.parse("2027-03-11T15:30").atZone(BERLIN).toInstant();
+        desk.answered(Happening.ORDERS, List.of(new Happening(Happening.ORDERS, "17:10", executed, "Kauf 10 Stück Demo Industrie AG zu 98,00 €", "", Set.of(DEMO.id()))));
+        assertEquals("2 Alarme, während du weg warst", told.getLast().title());
+        assertEquals("Demo Industrie AG: Quartalszahlen, Freitag\n\nKauf 10 Stück Demo Industrie AG zu 98,00 €, Donnerstag 15:30", told.getLast().text());
     }
 }

@@ -99,7 +99,7 @@ final class AlertWords {
         AlertHit hit = alert.last();
         if (hit != null) {
             parts.add("ausgelöst " + hit(view, now, zone) + (hit.missed() ? " in der Abwesenheit des Nutzers" : "")
-                    + (hit.headline().isEmpty() || hit.headline().equals(alert.text()) ? "" : ": " + hit.headline()) + (hit.detail().isEmpty() ? "" : ", " + hit.detail()));
+                    + (hit.headline().isEmpty() || hit.headline().equals(alert.text()) ? "" : ": " + hit.headline()) + (hit.detail().isEmpty() ? "" : ", " + hit.detail().replace("\n", "; ")));
         }
         if (view.spot() != null && view.follows() != null) {
             boolean other = alert.instrument() != null && !view.follows().instrumentId().equals(alert.instrument().id());

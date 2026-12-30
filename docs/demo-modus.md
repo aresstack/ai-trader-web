@@ -52,7 +52,7 @@ plant.
 | Optionsscheine, Zertifikate | je Demo-Aktie rund 2.000 Produkte aller Arten von drei erfundenen Emittenten, dazu Produkte auf die beiden Indizes und drei Baskets; Finder mit denselben Kriterien wie das Original; Treffer lassen sich in Produktvergleich und Handelsplan übernehmen |
 | Marktübersicht, Index-Watchlists | „Demo-Index 12“ und „Demo-US-Index“ (60 Firmen, 11 Branchen) mit je einem Branchenindex; die mitgelieferte echte Indexsammlung wird im Demo-Modus nicht geladen |
 | Handelssystem | wie bisher mit `-Daitrader.trading=demo` (siehe [Demo-Klickpfad](trading-system/packages/p6-oberflaeche.md)) |
-| Insidergeschäfte | erfundene Käufe, Verkäufe und Zuteilungen der letzten drei Monate je Demo-Aktie; die SEC wird im Demo-Modus nicht abgefragt |
+| Insidergeschäfte | erfundene Käufe, Verkäufe und Zuteilungen je Demo-Aktie; die US-Aktien melden wie echte, mit Teilkäufen, eingelösten Optionen, Steuern und angekündigten Verkäufen aus einem Jahr. Die SEC wird im Demo-Modus nicht abgefragt |
 | Screener | das Rücksetzer-Profil startet mit einer erfundenen Trefferliste aus drei Demo-Aktien; das selbst berechnete Profil „Demo-Index · Rücksetzer“ findet die Demo-Aktie DEMO-C aus ihrem Kursverlauf |
 | Rücksetzer | an jedem Tag gefallene US-Werte mit wechselnden Gründen (Gewinnwarnung, Herabstufung, Klage, Zölle, neue Aktien, geplatzte Übernahme, Chefwechsel, Insiderverkäufe, Zahlen), dazu Dividendenabschläge und Fälle, zu denen sich kein Grund findet; zehn Jahre Kurse für die Vergleichsfälle (`DemoSetbacks`, `DemoCases`) |
 | ETF-Screener | fünf erfundene Fonds (vier auf den Weltindex, einer auf einen Euro-Index) mit Stammdaten, laufenden Kosten und zwei Handelsplätzen; es wird keine Fondsseite gelesen |

@@ -8,12 +8,15 @@ import com.aresstack.aitrader.application.workspace.PanelKind;
 import demo.ui.fx.DemoMode;
 import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.research.company.CompanyWindow;
+import demo.ui.fx.research.company.InsiderSettings;
+import demo.ui.fx.research.company.InsiderWindow;
 import demo.ui.fx.research.company.RatingSettings;
 
 /**
  * Entry point of the one-page view of a security: name, price and small chart, below it a card for every question a
  * private investor asks. Without it the stacked sections of the other packages are shown in its place. Whoever wants to
- * know more about the company finds all of it in the window "Unternehmen", which lives on the same knowledge.
+ * know more about the company finds all of it in the window "Unternehmen", and what its insiders do in the window
+ * "Insidergeschäfte". Both live on the same knowledge.
  *
  * <p>Offers {@link SecurityNotes} to every window: what the user and the advisors wrote about a security, and
  * {@link RatingWeight}: from when on a rating of an analyst says little.
@@ -33,5 +36,7 @@ public final class BriefingFeature {
         setup.services().provide(RatingWeight.class, ratings.weight());
         setup.views().panel(PanelKind.STOCK_BRIEFING, (state, context, workspace) -> new BriefingPanel(desk, state, workspace));
         setup.views().panel(PanelKind.COMPANY, (state, context, workspace) -> new CompanyWindow(desk, state, workspace, ratings));
+        InsiderSettings insiders = new InsiderSettings(setup.folder("briefing"), setup.context().worker());
+        setup.views().panel(PanelKind.INSIDER_TRADES, (state, context, workspace) -> new InsiderWindow(desk, state, insiders));
     }
 }

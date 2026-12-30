@@ -26,6 +26,8 @@ import java.util.Set;
 public record VolumeCondition(BigDecimal times) implements AlertCondition {
     public static final String KIND = "volume";
     private static final int DAYS = 20;
+    /** Fewer days say nothing about what is usual. */
+    private static final int ENOUGH = 5;
 
     public VolumeCondition {
         if (times == null || times.compareTo(BigDecimal.ONE) <= 0) {
@@ -49,23 +51,31 @@ public record VolumeCondition(BigDecimal times) implements AlertCondition {
         return Set.of(AlertNeed.PRICE, AlertNeed.bars(AggregationPeriod.ONE_DAY, DAYS + 1));
     }
 
+    /** Trading of the last days that are over, the newest first; days without any are none. */
+    private static List<BigDecimal> usual(Situation now) {
+        List<Candle> days = now.bars(AggregationPeriod.ONE_DAY);
+        int end = days.size() - (now.running(AggregationPeriod.ONE_DAY) ? 1 : 0);
+        return days.subList(0, end).reversed().stream().map(Candle::volume).filter(volume -> volume != null && volume.signum() > 0).limit(DAYS).toList();
+    }
+
+    private static BigDecimal today(Situation now) {
+        BigDecimal named = now.price().map(Spot::dayVolume).orElse(null);
+        return named != null || !now.running(AggregationPeriod.ONE_DAY) ? named : now.bars(AggregationPeriod.ONE_DAY).getLast().volume();
+    }
+
     /** Today's trading as a multiple of the usual day; empty without both numbers. */
     private OptionalDouble share(Situation now) {
+        List<BigDecimal> usual = usual(now);
+        BigDecimal today = today(now);
+        if (usual.size() < ENOUGH || today == null) return OptionalDouble.empty();
+        return OptionalDouble.of(today.doubleValue() / usual.stream().mapToDouble(BigDecimal::doubleValue).average().orElseThrow());
+    }
+
+    /** Some venues name prices without saying how much was traded; there it would wait for ever. */
+    @Override public String missing(Situation now) {
         List<Candle> days = now.bars(AggregationPeriod.ONE_DAY);
-        boolean running = now.running(AggregationPeriod.ONE_DAY);
-        int end = days.size() - (running ? 1 : 0);
-        double sum = 0;
-        int counted = 0;
-        for (int i = end - 1; i >= 0 && counted < DAYS; i--) {
-            BigDecimal volume = days.get(i).volume();
-            if (volume == null || volume.signum() <= 0) continue;
-            sum += volume.doubleValue();
-            counted++;
-        }
-        BigDecimal today = now.price().map(Spot::dayVolume).orElse(null);
-        if (today == null && running) today = days.get(end).volume();
-        if (counted < 5 || today == null) return OptionalDouble.empty();
-        return OptionalDouble.of(today.doubleValue() / (sum / counted));
+        if (days.isEmpty() || usual(now).size() >= ENOUGH) return "";
+        return days.stream().allMatch(day -> day.volume() == null || day.volume().signum() == 0) ? "kein Volumen von diesem Handelsplatz" : "Kursverlauf zu kurz";
     }
 
     @Override public Optional<Distance> distance(Situation now) {

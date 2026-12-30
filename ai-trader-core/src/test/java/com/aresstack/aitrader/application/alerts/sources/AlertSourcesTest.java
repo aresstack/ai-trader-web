@@ -2,11 +2,14 @@ package com.aresstack.aitrader.application.alerts.sources;
 
 import com.aresstack.aitrader.application.OwnOrderBook;
 import com.aresstack.aitrader.application.OwnOrderFeed;
+import com.aresstack.aitrader.application.SecurityInformation;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.insider.InsiderStore;
 import com.aresstack.aitrader.application.insider.InsiderTrades;
 import com.aresstack.aitrader.application.insider.InsiderTradesPort;
 import com.aresstack.aitrader.application.news.SymbolMatch;
+import com.aresstack.aitrader.application.port.SecurityInfoPort;
+import com.aresstack.aitrader.application.port.SecurityInfoStore;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.domain.AccountId;
@@ -23,6 +26,7 @@ import com.aresstack.aitrader.domain.OrderActionState;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.OrderExecution;
 import com.aresstack.aitrader.domain.OrderLifecycleStatus;
+import com.aresstack.aitrader.domain.SecurityFundamentals;
 import com.aresstack.aitrader.domain.alerts.Alert;
 import com.aresstack.aitrader.domain.alerts.AlertCondition;
 import com.aresstack.aitrader.domain.alerts.AlertMemory;
@@ -53,10 +57,13 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -121,6 +128,16 @@ class AlertSourcesTest {
         assertTrue(new ComingDates(Optional::empty, ProductLinks::none, BERLIN).dates(SHARE).isEmpty(), "without a calendar nothing is known");
     }
 
+    @Test
+    void aDateThatHasPassedStaysKnownUnlessItWasOnlyGuessed() {
+        EventCalendar calendar = new EventCalendar(Clock.fixed(NOW, BERLIN));
+        calendar.record(List.of(event(EventKind.EARNINGS_RELEASE, EventTiming.on(LocalDate.parse("2027-03-08"), MarketPhase.UNKNOWN, BERLIN), EventStatus.CONFIRMED),
+                event(EventKind.GENERAL_MEETING, EventTiming.on(LocalDate.parse("2027-03-09"), MarketPhase.UNKNOWN, BERLIN), EventStatus.ESTIMATED),
+                event(EventKind.EX_DIVIDEND, EventTiming.on(LocalDate.parse("2027-03-10"), MarketPhase.UNKNOWN, BERLIN), EventStatus.ESTIMATED)));
+        assertEquals(List.of("dividend", "earnings"), new ComingDates(() -> Optional.of(calendar), ProductLinks::none, BERLIN).dates(SHARE).stream()
+                .map(DateCondition.Due::what).sorted().toList());
+    }
+
     private static MarketEvent event(EventKind kind, EventTiming timing, EventStatus status) {
         return MarketEvent.of(kind, EventSubject.ofIsin(SHARE.isin()), timing, status, EventSource.of("Demo", NOW));
     }
@@ -160,8 +177,40 @@ class AlertSourcesTest {
 
     private static List<String> executed(OwnOrderBook book, BrokerOrder order) {
         List<OwnOrderBook.Change> changes = book.replace(List.of(order));
-        return OwnOrders.executed(new OwnOrderFeed.State(new AccountId("DEMO"), OwnOrderFeed.Status.LIVE, book.orders(), changes, null),
-                id -> id.equals(SHARE.id()) ? SHARE.name() : "", "EUR", NOW).stream().map(Happening::title).toList();
+        return OwnOrders.executed(state(book.orders(), changes)).stream().map(AlertSourcesTest::told).toList();
+    }
+
+    private static OwnOrderFeed.State state(List<BrokerOrder> orders, List<OwnOrderBook.Change> changes) {
+        return new OwnOrderFeed.State(new AccountId("DEMO"), OwnOrderFeed.Status.LIVE, orders, changes, null);
+    }
+
+    private static String told(BrokerOrder order) {
+        return OwnOrders.happening(order, NOW, id -> id.equals(SHARE.id()) ? SHARE.name() : "", "EUR").title();
+    }
+
+    @Test
+    void whatWasExecutedWhileNobodyWatchedIsFoundInAFreshList() {
+        Instant evening = NOW.minus(Duration.ofHours(15));
+        BrokerOrder part = executedAt("1", OrderLifecycleStatus.CANCELED, evening.plusSeconds(60), "30");
+        BrokerOrder all = executedAt("2", OrderLifecycleStatus.FILLED, evening.plusSeconds(3600), "40", "60.00");
+        BrokerOrder before = executedAt("3", OrderLifecycleStatus.FILLED, evening.minusSeconds(60), "100");
+        BrokerOrder open = order("4", OrderDraft.Side.BUY, "40", null, OrderLifecycleStatus.ACTIVE);
+        OwnOrderFeed.State loaded = state(List.of(open, all, part, before), List.of());
+        assertEquals(List.of("1", "2"), OwnOrders.executedSince(evening, loaded).stream().map(BrokerOrder::id).toList(), "the oldest first");
+        assertEquals(evening.plusSeconds(3600), OwnOrders.executedAt(all));
+        assertEquals(List.of(), OwnOrders.executed(loaded), "a fresh list has no changes to go by");
+
+        // The same execution keeps its id, however it became known and however the broker writes the pieces.
+        BrokerOrder live = executedAt("2", OrderLifecycleStatus.FILLED, NOW, "100");
+        assertEquals(OwnOrders.happening(live, NOW, id -> "", "EUR").id(), OwnOrders.happening(all, NOW, id -> "", "EUR").id());
+    }
+
+    private static BrokerOrder executedAt(String id, OrderLifecycleStatus status, Instant time, String... pieces) {
+        List<OrderExecution> executions = new ArrayList<>();
+        for (String some : pieces) executions.add(new OrderExecution(new BigDecimal(some), new BigDecimal("48.20"), time, ExecutionBookingStatus.BOOKED));
+        // Changed by somebody later on: that is not the time of the execution.
+        return new BrokerOrder(id, SHARE.id(), "X", OrderDraft.Side.BUY, "LIMIT", new BigDecimal("100"), new BigDecimal("48.20"), null, "", status,
+                OrderActionState.NONE, null, executions, time.minusSeconds(600), NOW);
     }
 
     // ---- news, insiders, analysts ---------------------------------------------------------------
@@ -219,19 +268,148 @@ class AlertSourcesTest {
         assertTrue(reports.getFirst().about(TURBO));
     }
 
+    @Test
+    void theInsiderReportsSayWhyTheyHaveNothing() {
+        boolean[] known = {false}, answers = {false};
+        InsiderTradesPort port = new InsiderTradesPort() {
+            @Override public String provider() { return "demo"; }
+            @Override public String label() { return "Demo"; }
+            @Override public List<InsiderTransaction> load(String symbol, Set<String> before) {
+                if (!answers[0]) throw new IllegalStateException("nicht erreichbar");
+                return List.of();
+            }
+        };
+        InsiderTrades trades = new InsiderTrades(port, InsiderStore.inMemory(), instrument -> new SymbolMatch(known[0] ? "DEMO" : "", known[0], ""),
+                Clock.fixed(NOW, BERLIN), null);
+        InsiderReports reports = new InsiderReports(() -> Optional.of(trades), AlertSourcesTest::subject);
+        Alert alert = alert(TURBO, new InsiderCondition(InsiderCondition.Trade.ANY));
+        assertEquals("", reports.missing(alert), "nobody has asked yet");
+        reports.read(List.of(alert));
+        assertEquals("keine Insidermeldungen für diesen Wert", reports.missing(alert));
+        known[0] = true;
+        reports.read(List.of(alert));
+        assertEquals("Quelle antwortet nicht", reports.missing(alert));
+        answers[0] = true;
+        trades.load(SHARE, true);
+        reports.read(List.of(alert));
+        assertEquals("", reports.missing(alert), "nothing reported is an answer");
+    }
+
     private static InsiderTransaction line(String report, int number, InsiderTransactionType type, String value, boolean derivative) {
         return new InsiderTransaction(report, number, "DEMO", "Erika Demo", "", "Vorstand", type, "P", null, null,
                 value == null ? null : new BigDecimal(value), "USD", null, null, NOW, "", false, null, derivative);
     }
 
+    /** The company data of the program with a page of ratings the test writes. */
+    private static final class Ratings implements SecurityInfoPort, SecurityInfoStore {
+        final List<String> asked = new ArrayList<>();
+        final Map<String, AnalystOpinions> kept = new HashMap<>();
+        final SecurityInformation information = new SecurityInformation(this, this, () -> null);
+        List<AnalystRating> calls = List.of();
+        boolean login = true, answers = true;
+        Instant now = NOW;
+
+        final AnalystRatings source = new AnalystRatings(() -> information, AlertSourcesTest::subject, new Clock() {
+            @Override public ZoneId getZone() { return BERLIN; }
+            @Override public Clock withZone(ZoneId zone) { return this; }
+            @Override public Instant instant() { return now; }
+        });
+
+        /** What the source says at a time in Berlin. */
+        List<Happening> at(String berlin, Alert... waiting) {
+            now = LocalDateTime.parse(berlin).atZone(BERLIN).toInstant();
+            return source.read(List.of(waiting));
+        }
+
+        @Override public boolean authenticated() { return login; }
+
+        @Override public AnalystOpinions collectAnalysts(String isin) {
+            asked.add(isin);
+            return new AnalystOpinions(isin, "", now, "Demo", "", answers ? DataAvailability.AVAILABLE : DataAvailability.ERROR, login, null, calls, null);
+        }
+
+        @Override public Optional<AnalystOpinions> latestAnalysts(String isin) { return Optional.ofNullable(kept.get(isin)); }
+        @Override public List<AnalystOpinions> analystHistory(String isin) { return latestAnalysts(isin).stream().toList(); }
+        @Override public void appendAnalysts(AnalystOpinions snapshot) { kept.put(snapshot.isin(), snapshot); }
+        @Override public SecurityFundamentals collectFundamentals(String isin) { throw new UnsupportedOperationException(); }
+        @Override public Optional<SecurityFundamentals> latestFundamentals(String isin) { return Optional.empty(); }
+        @Override public List<SecurityFundamentals> fundamentalsHistory(String isin) { return List.of(); }
+        @Override public void appendFundamentals(SecurityFundamentals snapshot) { }
+    }
+
+    private static AnalystRating call(String house, String day) {
+        return new AnalystRating(house, LocalDate.parse(day), null, "Overweight", null, new BigDecimal("120.00"), "EUR", "");
+    }
+
     @Test
     void anAnalystsCallKeepsItsIdentityFromOneLookToTheNext() {
-        AnalystRating call = new AnalystRating("Demo Bank", LocalDate.parse("2027-03-09"), null, "Overweight", null, new BigDecimal("120.00"), "EUR", "");
-        AnalystRatings ratings = new AnalystRatings(isin -> Optional.of(new AnalystOpinions(isin, "", NOW, "Demo", "", DataAvailability.AVAILABLE, true, null,
-                List.of(call), "")), AlertSourcesTest::subject);
-        List<Happening> first = ratings.read(List.of(alert(TURBO, new AnalystCondition())));
+        Ratings ratings = new Ratings();
+        ratings.calls = List.of(call("Demo Bank", "2027-03-09"));
+        List<Happening> first = ratings.at("2027-03-10T10:00", alert(TURBO, new AnalystCondition()));
         assertEquals("Demo Bank: Kaufen, Kursziel 120,00 €", first.getFirst().title());
         assertTrue(first.getFirst().about(TURBO));
-        assertEquals(first.getFirst().id(), ratings.read(List.of(alert(SHARE, new AnalystCondition()))).getFirst().id());
+        assertEquals(Optional.of(LocalDate.parse("2027-03-09")), first.getFirst().day());
+        assertEquals(first.getFirst().id(), ratings.at("2027-03-10T12:00", alert(SHARE, new AnalystCondition())).getFirst().id());
+    }
+
+    @Test
+    void ratingsAreReadEveryHourOfTheWorkingDay() {
+        Ratings ratings = new Ratings();
+        Alert alert = alert(SHARE, new AnalystCondition());
+        ratings.at("2027-03-10T10:00", alert);
+        ratings.at("2027-03-10T10:30", alert);
+        assertEquals(1, ratings.asked.size());
+        ratings.calls = List.of(call("Demo Bank", "2027-03-10"));
+        assertEquals(1, ratings.at("2027-03-10T11:00", alert).size(), "whatever the windows are content with");
+        ratings.at("2027-03-10T20:30", alert);
+        assertEquals(3, ratings.asked.size());
+        ratings.at("2027-03-10T23:00", alert);
+        ratings.at("2027-03-11T06:30", alert);
+        assertEquals(3, ratings.asked.size(), "nobody publishes any at night");
+        ratings.at("2027-03-11T07:00", alert);
+        assertEquals(4, ratings.asked.size());
+        ratings.at("2027-03-12T20:45", alert);
+        ratings.at("2027-03-13T12:00", alert);
+        assertEquals(5, ratings.asked.size(), "nor on a Saturday");
+        ratings.at("2027-03-13T20:00", alert);
+        assertEquals(6, ratings.asked.size(), "but once a day it is asked all the same");
+    }
+
+    @Test
+    void ofManySharesTheLongestUnreadComeFirst() {
+        Ratings ratings = new Ratings();
+        List<Alert> alerts = new ArrayList<>();
+        for (int i = 1; i <= 8; i++) {
+            Instrument share = new Instrument("demo-" + i, "Demo " + i, "Demo", "EUR", "DEMO0000010" + i, "", BigDecimal.ONE, List.of());
+            Alert alert = alert(share, new AnalystCondition());
+            alerts.add(new Alert("a" + i, share, null, alert.condition(), "", "", "", true, null, true, false, NOW, null, AlertMemory.EMPTY, NOW, null));
+        }
+        ratings.at("2027-03-10T10:00", alerts.toArray(Alert[]::new));
+        assertEquals(6, ratings.asked.size(), "each takes the computer some seconds");
+        List<Alert> unread = alerts.stream().filter(alert -> !ratings.source.missing(alert).isEmpty()).toList();
+        assertEquals(List.of("Bewertungen werden gelesen", "Bewertungen werden gelesen"), unread.stream().map(ratings.source::missing).toList());
+        ratings.at("2027-03-10T10:30", alerts.toArray(Alert[]::new));
+        assertEquals(unread.stream().map(alert -> alert.instrument().isin()).sorted().toList(), ratings.asked.subList(6, 8).stream().sorted().toList());
+        assertTrue(alerts.stream().allMatch(alert -> ratings.source.missing(alert).isEmpty()));
+    }
+
+    @Test
+    void theRatingsSayWhyThereAreNone() {
+        Ratings ratings = new Ratings();
+        Alert alert = alert(SHARE, new AnalystCondition());
+        ratings.login = false;
+        ratings.at("2027-03-10T10:00", alert);
+        assertEquals("Bewertungen erst nach der Anmeldung", ratings.source.missing(alert));
+        assertTrue(ratings.asked.isEmpty());
+        ratings.login = true;
+        ratings.answers = false;
+        ratings.at("2027-03-10T10:01", alert);
+        assertEquals("Quelle antwortet nicht", ratings.source.missing(alert));
+        ratings.answers = true;
+        ratings.at("2027-03-10T10:31", alert);
+        assertEquals("", ratings.source.missing(alert), "a share nobody has rated so far may be rated tomorrow");
+        ratings.answers = false;
+        ratings.at("2027-03-10T12:00", alert);
+        assertEquals("Quelle antwortet nicht", ratings.source.missing(alert), "also when an earlier reading is kept");
     }
 }
