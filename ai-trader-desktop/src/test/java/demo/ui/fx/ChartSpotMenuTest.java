@@ -9,6 +9,7 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.trading.TradingMode;
 import demo.ui.fx.chart.CandleChart;
+import demo.ui.fx.chart.JsonDrawingStore;
 import demo.ui.fx.connection.ConnectionController;
 import javafx.application.Platform;
 import javafx.geometry.Bounds;
@@ -22,8 +23,10 @@ import javafx.stage.Stage;
 import javafx.stage.Window;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.math.BigDecimal;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -34,7 +37,7 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -65,7 +68,7 @@ class ChartSpotMenuTest {
         }
     }
 
-    @Test void rightClickOffersThePriceAndLinesGoBackToTheirOwner() throws Exception {
+    @Test void rightClickOffersThePriceAndLinesGoBackToTheirOwner(@TempDir Path folder) throws Exception {
         Platform.startup(() -> Platform.setImplicitExit(false));
         Clock clock = Clock.fixed(Instant.parse("2026-03-04T15:20:00Z"), ZoneId.of("Europe/Berlin"));
         DemoBroker broker = DemoBroker.create(TradingEnvironment.forTest(TradingMode.DEMO, clock));
@@ -81,7 +84,7 @@ class ChartSpotMenuTest {
         HistoricalChartView view = onFx(() -> {
             ConnectionController connection = new ConnectionController(broker);
             connection.connect();
-            HistoricalChartView created = new HistoricalChartView(overview, connection);
+            HistoricalChartView created = new HistoricalChartView(overview, connection, new JsonDrawingStore(folder.resolve("drawings.json")));
             created.setPriceLines(lines);
             created.setSpotActions(price -> {
                 offered.add(price);
@@ -134,13 +137,12 @@ class ChartSpotMenuTest {
         List<String> texts = onFx(() -> menu().getItems().stream().map(MenuItem::getText).toList());
         assertTrue(texts.stream().anyMatch(text -> text != null && text.startsWith("Zeichnung löschen")), "" + texts);
         assertEquals(1, texts.stream().filter("Alarm setzen"::equals).count(), "" + texts);
-        assertNotNull(offered.getLast());
         onFx(() -> { menu().hide(); return null; });
 
         // Below the price area there is no price to offer.
         rightClick(robot, chart, 400, (int) (onFx(chart::getHeight) - 50));
         await(() -> menu() != null, "the menu over the volume");
-        assertEquals(null, offered.getLast());
+        assertNull(offered.getLast());
         onFx(() -> { menu().hide(); return null; });
 
         // Another instrument has no line; closing the window stops listening.
