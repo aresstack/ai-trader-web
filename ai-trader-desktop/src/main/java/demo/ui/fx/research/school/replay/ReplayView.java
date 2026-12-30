@@ -13,6 +13,7 @@ import com.aresstack.aitrader.domain.replay.ReplaySnapshot;
 import demo.ui.fx.chart.IndicatorPopup;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.present.Presentable;
+import demo.ui.fx.research.school.SchoolDesk;
 import demo.ui.fx.research.school.SchoolReplay;
 import demo.ui.fx.research.trader.TraderProfilePane;
 import demo.ui.fx.theme.ThemeManager;
@@ -128,8 +129,17 @@ final class ReplayView implements SchoolReplay.View {
         unroll = new Playback(this::unrollDay).pace(UNROLL, UNROLL);
         playback.modeProperty().addListener((observable, before, now) -> showSide());
 
-        start = new ReplayStart(this::begin);
-        round = new ReplayRound(record -> album.containsKey(record.key()), record -> lookAt(album.get(record.key())), this::nextRound, () -> desk.open(null));
+        ReplayFigures.Remedies remedies = new ReplayFigures.Remedies() {
+            @Override public void practise(ReplayExercise exercise) {
+                begin(exercise);
+            }
+
+            @Override public Runnable lesson(ReplayExercise exercise) {
+                return ReplayView.this.lesson(exercise);
+            }
+        };
+        start = new ReplayStart(this::begin, remedies);
+        round = new ReplayRound(record -> album.containsKey(record.key()), record -> lookAt(album.get(record.key())), this::nextRound, () -> desk.open(null), remedies);
         chart.setOnMoved(desk::stop, desk::target);
         chart.setOnMoving((stop, target) -> {
             if (again == null && current != null) side.moving(current, stop, target);
@@ -217,12 +227,29 @@ final class ReplayView implements SchoolReplay.View {
 
     private List<MenuItem> entries() {
         List<MenuItem> entries = new ArrayList<>();
+        ReplayExercise played = desk.table().exercise();
+        // Within a lesson there is no other one to go to.
+        Runnable teach = played == null || cases > 0 ? null : lesson(played);
+        if (teach != null) {
+            MenuItem lesson = new MenuItem("Passende Lektion");
+            lesson.setOnAction(event -> teach.run());
+            entries.add(lesson);
+        }
         if (context != null) entries.add(TraderProfilePane.menuItem(context.research(), more));
         MenuItem forget = new MenuItem("Ergebnisse löschen …");
         forget.setDisable(desk.records().isEmpty());
         forget.setOnAction(event -> forget());
         entries.add(forget);
         return entries;
+    }
+
+    /** Begins the lesson on what this exercise is about; null while there is no school to give it. */
+    private Runnable lesson(ReplayExercise exercise) {
+        SchoolDesk school = context == null ? null : context.research().find(SchoolDesk.class).orElse(null);
+        return school == null ? null : () -> {
+            playback.stop();
+            school.start(exercise.lesson());
+        };
     }
 
     private void forget() {

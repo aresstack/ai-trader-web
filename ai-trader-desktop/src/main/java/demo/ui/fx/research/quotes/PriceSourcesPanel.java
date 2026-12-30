@@ -3,6 +3,7 @@ package demo.ui.fx.research.quotes;
 import com.aresstack.aitrader.adapter.comdirect.quotes.MorganStanleyIndicationSource;
 import com.aresstack.aitrader.adapter.demo.trading.marketdata.DemoPriceSources;
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.sources.Watched;
 import com.aresstack.aitrader.application.trading.desk.TradingDesk;
 import com.aresstack.aitrader.application.trading.marketdata.MarketDataAggregation;
 import com.aresstack.aitrader.application.trading.marketdata.MarketDataModule;
@@ -20,6 +21,8 @@ import com.aresstack.aitrader.domain.trading.marketdata.ConsolidatedPrice;
 import com.aresstack.aitrader.domain.trading.marketdata.PriceGrade;
 import com.aresstack.aitrader.domain.trading.marketdata.ProviderAccess;
 import demo.ui.fx.panel.WorkspacePanel;
+import demo.ui.fx.research.news.MarketIntel;
+import demo.ui.fx.research.sources.SourceCatalog;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
@@ -72,7 +75,8 @@ public final class PriceSourcesPanel implements WorkspacePanel {
         List<PriceSource> extra = desk.mode() == TradingMode.DEMO
                 ? List.of(new DemoPriceSources(desk.data(), desk.environment().clock()))
                 : MorganStanleyIndicationSource.enabled()
-                ? List.of(new MorganStanleyIndicationSource(desk.data(), desk.environment().clock())) : List.of();
+                ? List.of(new MorganStanleyIndicationSource(desk.data(), desk.environment().clock(), Watched.requests(MarketIntel.get().sources(),
+                        SourceCatalog.MORGAN_STANLEY.id(), Watched.UNDERLYINGS))) : List.of();
         return new PriceSourcesPanel(desk, MarketDataModule.create(desk.environment(), desk.data(), extra, Map.of()), context.worker());
     }
 

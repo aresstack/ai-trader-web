@@ -51,9 +51,9 @@ class EvidenceTextTest {
 
     @Test
     void atTheMouseOneShortLineIsEnough() {
-        assertEquals("Trefferquote 54 % (sonst 52 %)",
+        assertEquals("Trefferquote 54% (sonst 52%)",
                 EvidenceText.hitRate(report(Expectation.HIGHER, 0.7, outcome(10, 214, 1.1, 54.2, 0.6, 51.9, Verdict.NO_DIFFERENCE))));
-        assertEquals("Trefferquote 46 % (sonst 48 %)",
+        assertEquals("Trefferquote 46% (sonst 48%)",
                 EvidenceText.hitRate(report(Expectation.LOWER, 0.7, outcome(10, 214, 0.9, 54.2, 0.6, 51.9, Verdict.NO_DIFFERENCE))), "a warning is right when the price falls");
         assertEquals("", EvidenceText.hitRate(report(Expectation.HIGHER, 0.7, outcome(10, 12, 4.8, 83, 0.6, 52, Verdict.TOO_FEW))));
         assertEquals("", EvidenceText.hitRate(report(Expectation.OPEN, 0.7, outcome(10, 214, 1.1, 54.2, 0.6, 51.9, Verdict.NO_DIFFERENCE))), "it foretells nothing");

@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.events.UpcomingEvent;
 import com.aresstack.aitrader.application.trading.data.TradingData;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.application.trading.desk.TypicalCosts;
+import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.Candle;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
@@ -17,6 +18,8 @@ import com.aresstack.aitrader.domain.trading.plan.Thesis;
 import com.aresstack.aitrader.domain.trading.plan.ThesisState;
 import com.aresstack.aitrader.domain.trading.plan.PlanChange;
 import com.aresstack.aitrader.domain.trading.plan.TradePlan;
+import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
+import com.aresstack.aitrader.domain.trading.strategy.TypicalTrade;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -26,9 +29,11 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -197,14 +202,47 @@ class PlanEditorTest {
         assertTrue(editor.changed());
     }
 
+    @Test void aStrategyBringsStopTargetAndHoldingTimeAndItsWayOut() {
+        StrategySpec buys = new StrategySpec("k09-macd", 1, Map.of(), AggregationPeriod.ONE_DAY, null), sells = new StrategySpec("e-k09-macd", 1, Map.of(), AggregationPeriod.ONE_DAY, null);
+        PlanIdea idea = new PlanIdea(PlanIdea.Kind.STRATEGY, "Schwung dreht nach oben", "Strategie", null, null, buys, List.of(sells), new TypicalTrade(9, 14, 0.11, 0.07));
+        editor.begin(basis("100"), USER);
+        editor.take(idea);
+        assertEquals(List.of(of("92.00"), of("111.00")), List.of(editor.stop(), editor.target()));
+        assertFalse(editor.ownStop() || editor.ownTarget(), "they are proposals and move with the price");
+        assertEquals(20, editor.holdingDays(), "fourteen days are closest to some weeks");
+        assertEquals(buys, editor.entryRule().orElseThrow());
+        assertEquals(List.of(sells), editor.exitRules());
+
+        // Another day it is still a plan after this strategy.
+        PlanEditor.Entries kept = editor.entries().orElseThrow();
+        PlanEditor later = new PlanEditor(plans, Clock.fixed(TradingFixtures.NOW, TradingFixtures.ZONE));
+        later.begin(basis("100"), USER);
+        assertTrue(later.enter(kept));
+        assertEquals(of("92.00"), later.stop());
+
+        // The user's own words and prices stay when a strategy joins them.
+        editor.begin(basis("100"), USER);
+        editor.idea("Erholt sich nach dem Rutsch");
+        editor.stop(of("95"));
+        editor.holdingDays(5);
+        editor.follow(idea);
+        assertEquals("Erholt sich nach dem Rutsch", editor.idea());
+        assertEquals(of("95"), editor.stop());
+        assertEquals(5, editor.holdingDays() );
+        assertEquals(of("111.00"), editor.target());
+        // Without the strategy its habits have no say any more.
+        editor.entryRule(null);
+        assertNotEquals(of("111.00"), editor.target());
+    }
+
     @Test void aTradeIdeaBringsItsPrices() {
         editor.begin(basis("100"), USER);
         editor.take(new PlanIdea(PlanIdea.Kind.TRADE_IDEA, "Dreht am Jahrestief", "Handelsidee", TradingFixtures.NOW,
-                new PlanIdea.Prices(of("101"), of("97"), of("111"), "EUR"), null, List.of()));
+                new PlanIdea.Prices(of("101"), of("97"), of("111"), "EUR")));
         assertEquals("Dreht am Jahrestief", editor.idea());
         assertEquals(List.of(of("101"), of("97"), of("111")), List.of(editor.entry(), editor.stop(), editor.target()));
         editor.begin(basis("100"), USER);
-        editor.take(new PlanIdea(PlanIdea.Kind.TRADE_IDEA, "Dreht am Jahrestief", "", null, new PlanIdea.Prices(of("101"), of("97"), of("111"), "USD"), null, List.of()));
+        editor.take(new PlanIdea(PlanIdea.Kind.TRADE_IDEA, "Dreht am Jahrestief", "", null, new PlanIdea.Prices(of("101"), of("97"), of("111"), "USD")));
         assertFalse(editor.ownEntry(), "prices in another currency say nothing here");
     }
 

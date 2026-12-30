@@ -5,20 +5,25 @@ import javafx.beans.property.StringProperty;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
 import javafx.beans.value.WeakChangeListener;
-import javafx.geometry.Pos;
+import javafx.geometry.HPos;
+import javafx.geometry.VPos;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
-import javafx.scene.layout.HBox;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.stage.Popup;
+
+import java.util.function.Supplier;
 
 /**
  * The title in a window's bar: the window's name and, in a window that shows an instrument, what says which one
  * before it, e.g. {@code SAP – Chart}. When the window gets narrow the name is cut; what stands before it, and
  * lets the user change the instrument, always stays whole. With a warrant in front the window may show the share
- * behind it; then that share follows the name, e.g. {@code DEMO01 – Nachrichten: Demo AG}.
+ * behind it; then that share follows the name, e.g. {@code DEMO01 – Nachrichten: Demo AG}, and is cut first.
  */
-public final class WindowTitle extends HBox {
+public final class WindowTitle extends Region {
     /** What stands before the name and also knows what the window shows, where that is something else than it names. */
     public interface Lead {
         /** What the window shows, for a place behind its name; empty when it is what the lead names. */
@@ -31,8 +36,9 @@ public final class WindowTitle extends HBox {
     /** Between the instrument and the name, also where a title is one text. */
     public static final String DASH = "–";
 
-    /** Room for a letter and the dots; with less the name says nothing. */
-    private static final double LEAST_NAME = 20;
+    private static final double GAP = 4;
+    /** Room for enough letters to know the name by; with less it says nothing and goes with its dash. */
+    private static final double LEAST_NAME = 40;
 
     private final Label dash = new Label(DASH);
     private final Label name = new Label();
@@ -42,11 +48,11 @@ public final class WindowTitle extends HBox {
     /** What stands in front outlives this bar when its window moves to another place. */
     private final WeakChangeListener<String> hearing = new WeakChangeListener<>(said);
     private Node lead;
+    private Supplier<? extends Node> card = () -> null;
+    private HoverIntent resting;
 
     public WindowTitle(String text) {
-        super(4);
         getStyleClass().add("window-title");
-        setAlignment(Pos.CENTER_LEFT);
         plain.addListener(said);
         plain.set(text);
         name.getStyleClass().add("title");
@@ -83,21 +89,102 @@ public final class WindowTitle extends HBox {
     }
 
     private void write() {
-        name.setText(about(plain.get(), lead instanceof Lead known ? known.subject().getValue() : ""));
+        name.setText(about(plain.get(), subject()));
         String why = lead instanceof Lead known ? known.explanation().getValue() : "";
         explanation.setText(why);
         name.setTooltip(why == null || why.isEmpty() ? null : explanation);
+    }
+
+    private String subject() {
+        return lead instanceof Lead known ? known.subject().getValue() : "";
     }
 
     public Node lead() {
         return lead;
     }
 
+    /**
+     * What opens below the window's name while the mouse rests on it, for what one wants to know now and then and
+     * need not see all the time. It stays while the mouse is on it.
+     *
+     * @param content asked each time it opens; null for nothing to show
+     */
+    public void setCard(Supplier<? extends Node> content) {
+        card = content;
+        if (resting != null) return;
+        Popup popup = new Popup();
+        popup.setAutoHide(true);
+        // The press that closes the card still does what it was meant for.
+        popup.setConsumeAutoHidingEvents(false);
+        StackPane frame = new StackPane();
+        frame.getStyleClass().add("instrument-card");
+        popup.getContent().add(frame);
+        resting = new HoverIntent(() -> {
+            Node shown = card.get();
+            if (shown == null || name.getScene() == null || name.getScene().getWindow() == null) return;
+            frame.getChildren().setAll(shown);
+            CardPlace.show(popup, name);
+        }, popup::hide).opens(name).keeps(frame);
+        // A press moves the window or brings it to the front; the card would lie over it.
+        name.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> resting.shut());
+        popup.setOnHidden(event -> resting.shut());
+    }
+
+    /** The room for what stands before the name, and how little it can do with: a search field there gets narrower. */
+    double leadWidth() {
+        return lead == null ? 0 : snapSizeX(lead.prefWidth(-1));
+    }
+
+    double leastLeadWidth() {
+        return lead == null ? 0 : snapSizeX(lead.minWidth(-1));
+    }
+
+    /** The room for the name with all that follows it, and with the dash before it. */
+    double nameWidth() {
+        return beforeName() + snapSizeX(name.prefWidth(-1));
+    }
+
+    /** The room for the window's name alone, where what it shows behind the name is cut to its dots. */
+    double plainNameWidth() {
+        String subject = subject();
+        if (subject == null || subject.isBlank()) return nameWidth();
+        return Math.min(nameWidth(), beforeName() + snapSizeX(TextWidths.of(about(plain.get(), "..."), name.getFont())) + 1);
+    }
+
+    /** With less room than this the name says nothing. */
+    double leastNameWidth() {
+        return beforeName() + Math.min(LEAST_NAME, snapSizeX(name.prefWidth(-1)));
+    }
+
+    private double beforeName() {
+        return lead == null ? 0 : GAP + snapSizeX(dash.prefWidth(-1)) + GAP;
+    }
+
+    @Override protected double computePrefWidth(double height) {
+        return leadWidth() + nameWidth();
+    }
+
+    @Override protected double computeMinWidth(double height) {
+        return 0;
+    }
+
+    @Override protected double computePrefHeight(double width) {
+        return Math.max(name.prefHeight(-1), lead == null ? 0 : lead.prefHeight(-1));
+    }
+
     @Override protected void layoutChildren() {
-        super.layoutChildren();
-        boolean readable = lead == null || name.getWidth() >= Math.min(LEAST_NAME, name.prefWidth(-1));
+        double height = getHeight(), x = 0;
+        if (lead != null) {
+            x = Math.min(leadWidth(), getWidth());
+            layoutInArea(lead, 0, 0, x, height, 0, HPos.LEFT, VPos.CENTER);
+        }
+        double before = beforeName(), room = getWidth() - x - before, wanted = snapSizeX(name.prefWidth(-1));
+        boolean readable = lead == null || room + 0.5 >= Math.min(LEAST_NAME, wanted);
         dash.setVisible(readable);
         name.setVisible(readable);
+        if (!readable) return;
+        if (lead != null) layoutInArea(dash, x + GAP, 0, before - 2 * GAP, height, 0, HPos.LEFT, VPos.CENTER);
+        layoutInArea(name, x + before, 0, Math.max(0, Math.min(room, wanted)), height, 0, HPos.LEFT, VPos.CENTER);
     }
 
     /** The name of a window together with what it shows, e.g. {@code Nachrichten: Demo AG}. */

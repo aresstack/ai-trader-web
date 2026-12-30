@@ -145,7 +145,7 @@ final class Judge {
         points.add(switch (trend.turn()) {
             case TURNED -> PullbackPoint.pro(3, "Hat gedreht: Schluss über dem Hoch des Vortags, Tief am " + PullbackText.day(trend.lowDay()), PRICES);
             case STEADYING -> PullbackPoint.pro(2, trend.sessionsSince() == 0 ? "Hat sich vom Tief des Tages deutlich erholt" : since + " kein neues Tief", PRICES);
-            case FALLING -> PullbackPoint.contra(3, "Fallendes Messer: macht noch neue Tiefs", PRICES);
+            case FALLING -> PullbackPoint.contra(3, facts.span().notable(facts.drop().percent()) ? "Fallendes Messer: macht noch neue Tiefs" : "Fällt noch: macht neue Tiefs", PRICES);
         });
         Double distance = facts.distance();
         if (distance != null) {
@@ -183,7 +183,7 @@ final class Judge {
     private static void cases(Facts facts, List<PullbackPoint> points) {
         Outcome later = facts.later();
         if (later == null || Math.abs(later.edge()) < EDGE) return;
-        String text = facts.cases().count() + " ähnliche Fälle: nach 20 Tagen " + PullbackText.outcome(later);
+        String text = facts.cases().count() + " ähnliche Fälle: nach 20 Tagen im Mittel " + PullbackText.percent(later.mean()) + " (sonst " + PullbackText.percent(later.usualMean()) + ")";
         points.add(later.edge() > 0 ? PullbackPoint.pro(2, text, "Kursdatenbank") : PullbackPoint.contra(later.edge() <= CLEARLY_WORSE ? 3 : 2, text, "Kursdatenbank"));
     }
 

@@ -173,6 +173,17 @@ final class CalendarBench implements AutoCloseable {
 
     // --- What is known -------------------------------------------------------------------------
 
+    /** A day on which the exchanges of a country stay closed. */
+    static MarketEvent closed(String country, LocalDate day, String holiday) {
+        return dated(EventKind.EXCHANGE_HOLIDAY, EventSubject.country(country), day, holiday).withDetails(new EventDetails.Economic("Börse geschlossen", null, null, null));
+    }
+
+    /** @param words what the source calls it, empty when it says no more than the kind */
+    static MarketEvent dated(EventKind kind, EventSubject subject, LocalDate day, String words) {
+        return MarketEvent.of(kind, subject, EventTiming.on(day, MarketPhase.UNKNOWN, MarketSession.BERLIN).withRawText(words), EventStatus.CONFIRMED,
+                EventSource.of("comdirect", Instant.EPOCH));
+    }
+
     /** Puts the own company on a watchlist. */
     void watch() throws Exception {
         onFx(() -> watchlists.add(watchlists.create("Beobachtet").id(),

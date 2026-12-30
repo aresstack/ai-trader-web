@@ -1,11 +1,11 @@
 package com.aresstack.aitrader.application.workspace;
 
+import com.aresstack.aitrader.application.timesales.TradeFilter;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.ChartRange;
 import com.aresstack.aitrader.domain.ChartStyle;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
-import com.aresstack.aitrader.domain.NewsPeriod;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.TimeAndSalesWindow;
 
@@ -267,21 +267,16 @@ public sealed interface WorkspaceCommand {
         }
     }
 
-    /** Change filters of one news panel; null values keep the current setting. */
-    record ConfigureNews(String panelId, Boolean onlySelectedInstrument, NewsPeriod period, Set<String> sources,
-                         Set<String> countries) implements WorkspaceCommand {
+    /** Change what one news window shows. */
+    record ConfigureNews(String panelId, PanelSettings.NewsSettings settings) implements WorkspaceCommand {
         public ConfigureNews {
-            sources = sources == null ? null : Set.copyOf(sources);
-            countries = countries == null ? null : Set.copyOf(countries);
-        }
-
-        public ConfigureNews(String panelId, boolean onlySelectedInstrument) {
-            this(panelId, onlySelectedInstrument, null, null, null);
+            Objects.requireNonNull(panelId, "panelId");
+            Objects.requireNonNull(settings, "settings");
         }
     }
 
-    /** Change window and/or minimum size of a Time-&amp;-Sales panel; null keeps the current value. */
-    record ConfigureTimeAndSales(String panelId, TimeAndSalesWindow window, BigDecimal minimumSize)
+    /** Change the time a Time-&amp;-Sales panel looks back on and/or which trades it shows; null keeps the current value. */
+    record ConfigureTimeAndSales(String panelId, TimeAndSalesWindow window, TradeFilter filter)
             implements WorkspaceCommand {
         public ConfigureTimeAndSales {
             Objects.requireNonNull(panelId, "panelId");
@@ -401,6 +396,7 @@ public sealed interface WorkspaceCommand {
         }
     }
 
+    /** Shows a report for reading in the news window, which is opened or brought to the front for it. */
     record OpenNewsArticle(String articleId) implements WorkspaceCommand { }
 
     record Connect() implements WorkspaceCommand { }

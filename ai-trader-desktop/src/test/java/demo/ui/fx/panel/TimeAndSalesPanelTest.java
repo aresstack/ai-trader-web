@@ -1,245 +1,263 @@
 package demo.ui.fx.panel;
 
-import com.aresstack.aitrader.application.LiveNews;
-import com.aresstack.aitrader.application.MarketOverview;
-import com.aresstack.aitrader.application.ReadNewsArticle;
-import com.aresstack.aitrader.application.Watchlists;
-import com.aresstack.aitrader.application.port.AccountDataPort;
-import com.aresstack.aitrader.application.port.BrokerSessionPort;
-import com.aresstack.aitrader.application.port.HistoricalDataPort;
-import com.aresstack.aitrader.application.port.MarketDataPort;
-import com.aresstack.aitrader.application.port.TickHistoryPort;
-import com.aresstack.aitrader.application.timesales.TimeAndSales;
-import com.aresstack.aitrader.application.timesales.TimeAndSalesView;
-import com.aresstack.aitrader.application.workspace.ListingPreference;
+import com.aresstack.aitrader.application.chart.PriceLines;
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.product.ProductLinks;
+import com.aresstack.aitrader.application.timesales.TimeAndSalesView.Row;
 import com.aresstack.aitrader.application.workspace.PanelKind;
-import com.aresstack.aitrader.application.workspace.PanelSettings;
-import com.aresstack.aitrader.application.workspace.PanelState;
-import com.aresstack.aitrader.application.workspace.Perspectives;
 import com.aresstack.aitrader.application.workspace.Selection;
-import com.aresstack.aitrader.application.workspace.WorkspaceCommandBus;
-import com.aresstack.aitrader.domain.AccountId;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.TickHistoryRequest;
 import com.aresstack.aitrader.domain.TickHistorySnapshot;
-import com.aresstack.aitrader.domain.TimeAndSalesWindow;
 import com.aresstack.aitrader.domain.TradeTick;
-import demo.ui.fx.Theme;
-import demo.ui.fx.UiPreview;
-import demo.ui.fx.account.AccountOverviewController;
-import demo.ui.fx.connection.ConnectionController;
-import demo.ui.fx.watchlist.LocalWatchlistStore;
-import demo.ui.fx.workspace.DesktopContext;
-import demo.ui.fx.workspace.FxPerspectives;
-import demo.ui.fx.workspace.JsonWorkspaceStore;
-import javafx.application.Platform;
-import javafx.scene.Scene;
-import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.HBox;
-import javafx.stage.Stage;
+import com.aresstack.aitrader.domain.product.ProductLink;
+import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
+import demo.ui.fx.ui.EmptyState;
+import javafx.scene.control.Button;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.TableView;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.junit.jupiter.api.io.TempDir;
 
 import java.math.BigDecimal;
-import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.FutureTask;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.Map;
+import java.util.Optional;
 import java.util.function.Consumer;
 
+import static demo.ui.fx.panel.QuoteBench.ABROAD;
+import static demo.ui.fx.panel.QuoteBench.LOCAL;
+import static demo.ui.fx.panel.QuoteBench.MORNING;
+import static demo.ui.fx.panel.QuoteBench.SHARE;
+import static demo.ui.fx.panel.QuoteBench.XETRA;
+import static demo.ui.fx.panel.QuoteBench.await;
+import static demo.ui.fx.panel.QuoteBench.onFx;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** The real panel with a synthetic tick stream: live rows, filter, late answers and listing change. */
+/** Single trades on an invented market: who buys, what is large, what stays when the line breaks, and what a warrant shows instead. */
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
 class TimeAndSalesPanelTest {
-    @TempDir Path home;
+    private static final Instrument WARRANT = new Instrument("DEMO-W", "Demo Schein Call", "", "EUR", "DE000DEMOW01", "DEMOW1", BigDecimal.ONE, List.of(), "", "Optionsschein",
+            "Demo Bank");
+    private static final Listing ISSUER = new Listing(new ListingId("DEMO-W.LT"), "DEMO-W", "LT", "Demo Bank Direkthandel", "EUR", BigDecimal.ONE);
 
-    /** One fake server stream per subscription; the test pushes complete lists into it. */
-    private static final class Stream {
-        final Listing listing;
-        final TickHistoryRequest request;
-        final Consumer<TickHistorySnapshot> onSnapshot;
-        final Consumer<Throwable> onError;
-        volatile boolean closed;
+    private final PriceLines lines = new PriceLines();
+    private QuoteBench bench;
 
-        Stream(Listing listing, TickHistoryRequest request, Consumer<TickHistorySnapshot> onSnapshot,
-               Consumer<Throwable> onError) {
-            this.listing = listing;
-            this.request = request;
-            this.onSnapshot = onSnapshot;
-            this.onError = onError;
-        }
-
-        void push(TradeTick... ticks) {
-            onSnapshot.accept(new TickHistorySnapshot(listing, request, List.of(ticks), 0, Instant.now()));
-        }
+    @BeforeEach void open() throws Exception {
+        bench = QuoteBench.open(QuoteBench.fees(Map.of()));
+        bench.services.provide(PriceLines.class, lines);
+        bench.services.provide(ProductLinks.class, links());
+        bench.show(PanelKind.TIME_AND_SALES, state -> new TimeAndSalesPanel(state, bench.context, bench.workspace), 440, 420);
     }
 
-    @Test void showsLiveTradesFollowsSettingsAndDropsTheFormerListing() throws Exception {
-        Platform.startup(() -> Platform.setImplicitExit(false));
-        Instrument instrument = new Instrument("SYN", "Synthetic AG", "", "EUR");
-        Listing xetra = new Listing(new ListingId("SYN.XETRA"), "SYN", "XETRA", "Xetra", "EUR", null);
-        Listing tradegate = new Listing(new ListingId("SYN.TGT"), "SYN", "TGT", "Tradegate", "EUR", null);
-        List<Stream> streams = Collections.synchronizedList(new ArrayList<>());
-        TickHistoryPort port = (listing, request, onSnapshot, onError) -> {
-            Stream stream = new Stream(listing, request, onSnapshot, onError);
-            streams.add(stream);
-            return () -> stream.closed = true;
+    @AfterEach void close() throws Exception {
+        bench.close();
+    }
+
+    /** Thirty small trades since ten minutes to eleven in Germany, and a large one a minute ago. */
+    private static List<String> morning() {
+        List<String> trades = new ArrayList<>();
+        for (int k = 0; k < 30; k++) trades.add("09:" + (50 + k / 4) + ":" + (10 + k % 4 * 12) + " " + (k % 3 == 0 ? "25.13" : "25.15") + " " + (40 + k % 5 * 5));
+        trades.add("09:59:02 25.17 2000");
+        return trades;
+    }
+
+    @Test void buyersAndSellersTheLargeOnesAndTheLastMinutes() throws Exception {
+        assertEquals("Noch kein Wert gewählt.", onFx(() -> bench.empty().text()));
+        select(SHARE, XETRA);
+        assertTrue(onFx(() -> bench.empty().text()).startsWith("Die Umsätze"), () -> bench.empty().text());
+        assertTrue(bench.trades.isEmpty(), "nobody is asked without a connection");
+        bench.connect();
+        assertEquals("Umsätze werden geladen …", onFx(() -> bench.empty().text()));
+        assertEquals(TickHistoryRequest.DEFAULT_LIMIT, bench.trades.get("ETR").request().limit());
+        assertEquals(Instant.parse("2026-01-13T23:00:00Z"), bench.trades.get("ETR").request().start(), "midnight in Germany");
+        bench.quote(XETRA, "25.14", "25.18");
+        bench.trades(XETRA, morning());
+        await("the trades", () -> rows().size() == 31);
+        assertEquals(PanelKind.TIME_AND_SALES.label(), onFx(() -> bench.panel.title().getValue()), "the frame around the window names the security");
+        assertEquals("▲ 25,17", cell("price", 0));
+        assertEquals("2.000", cell("size", 0));
+        assertEquals("Kauf", cell("side", 0));
+        assertEquals("50.340 €", cell("value", 0));
+        assertEquals("+0,02", cell("change", 0));
+        assertEquals(1, onFx(() -> bench.panel.node().lookupAll(".trade-large").size()), "only the large one stands out");
+        assertEquals("Letzte 5 Minuten", onFx(() -> bench.text("#flow-span")));
+        assertEquals("2.500 Stück", onFx(() -> bench.text("#flow-pieces")));
+        assertEquals("Käufer 94 %", onFx(() -> bench.texts(".balance-bar .label").getFirst()));
+        assertEquals("31 Umsätze, 3.500 Stück", onFx(() -> bench.text("#trades-count")));
+        assertEquals("", onFx(() -> bench.text("#quote-bid")), "the list shows the price of a share itself");
+        bench.shot("trades-440.png");
+
+        bench.choose("#trades-filter", "Nur große");
+        await("the large one alone", () -> rows().size() == 1);
+        assertEquals("1 von 31 Umsätzen", onFx(() -> bench.text("#trades-count")));
+        assertEquals("2.500 Stück", onFx(() -> bench.text("#flow-pieces")), "the sum is about all of them");
+        bench.choose("#trades-filter", "Ab 5.000 Stück");
+        await("none", () -> rows().isEmpty());
+        assertEquals("Keine Umsätze ab 5.000 Stück.", onFx(() -> ((EmptyState) table().getPlaceholder()).text()));
+        onFx(() -> { ((Button) table().getPlaceholder().lookup(".empty-action")).fire(); return null; });
+        await("all again", () -> rows().size() == 31);
+
+        // Another time asks again; until the answer is there the old list stays, greyed.
+        bench.choose("#trades-period", "10 Minuten");
+        assertEquals(Instant.parse("2026-01-14T09:50:00Z"), bench.trades.get("ETR").request().start());
+        assertEquals(31, onFx(() -> rows().size()));
+        assertTrue(onFx(bench::greyed));
+        bench.trades(XETRA, morning());
+        await("the answer", () -> !bench.greyed());
+        assertEquals("2.500 Stück", onFx(() -> bench.text("#flow-pieces")));
+        // The clock goes on without a new trade: what is older than ten minutes leaves the list.
+        bench.time(MORNING.plusSeconds(300));
+        await("the oldest have left", () -> rows().size() < 31);
+        assertEquals(11, onFx(() -> rows().size()));
+    }
+
+    @Test void aMarkedTradeStandsInTheChart() throws Exception {
+        bench.connect();
+        select(SHARE, XETRA);
+        bench.trades(XETRA, morning());
+        await("the trades", () -> rows().size() == 31);
+        onFx(() -> { table().getSelectionModel().select(0); return null; });
+        PriceLines.Line line = lines.lines(SHARE, XETRA).getFirst().line();
+        assertEquals(new BigDecimal("25.17"), line.price());
+        assertTrue(line.label().matches("Umsatz \\d\\d:59 · 2\\.000 Stück"), line.label());
+        assertEquals(1, lines.lines(SHARE, LOCAL).size(), "another venue has about the same price");
+        assertEquals(List.of(), lines.lines(SHARE, ABROAD), "a price in dollars is another number");
+        assertEquals(List.of(), lines.lines(WARRANT, ISSUER));
+
+        // New trades push it down, and it stays marked.
+        List<String> more = morning();
+        more.add("09:59:58 25.15 40");
+        bench.trades(XETRA, more);
+        await("one more", () -> rows().size() == 32);
+        assertEquals(1, onFx(() -> table().getSelectionModel().getSelectedIndex()));
+        assertEquals(1, lines.lines(SHARE, XETRA).size());
+        select(SHARE, LOCAL);
+        assertEquals(List.of(), lines.lines(SHARE, XETRA));
+    }
+
+    @Test void theLastListStaysWhenTheLineBreaksAndLeavesWithTheVenue() throws Exception {
+        bench.connect();
+        select(SHARE, XETRA);
+        QuoteBench.Asked first = bench.trades.get("ETR");
+        bench.trades(XETRA, morning());
+        await("the trades", () -> rows().size() == 31);
+        assertFalse(onFx(bench::greyed));
+        first.broke().accept(new IllegalStateException("Feed verloren"));
+        await("greyed", bench::greyed);
+        assertEquals(31, onFx(() -> rows().size()), "what was there last is still there");
+        assertTrue(onFx(() -> bench.text("#trades-status")).startsWith("Gerade kommen keine neuen Umsätze an · Stand "), () -> bench.text("#trades-status"));
+        onFx(() -> { bench.panel.refresh(); return null; });
+        bench.trades(XETRA, List.of("09:59:02 25.17 2000"));
+        await("new trades", () -> rows().size() == 1 && !bench.greyed());
+        assertEquals("", onFx(() -> bench.text("#trades-status")));
+
+        QuoteBench.Asked before = bench.trades.get("ETR");
+        select(SHARE, LOCAL);
+        assertEquals(List.of(), onFx(this::rows), "nothing of the other venue may stand there");
+        assertFalse(bench.trades.containsKey("ETR"));
+        before.answer().accept(new TickHistorySnapshot(XETRA, before.request(), List.of(), 0, MORNING));
+        bench.trades(LOCAL, List.of("09:30:00 25.20 15", "09:40:00 25.10 20"));
+        await("those of the new one", () -> rows().size() == 2);
+        assertEquals("Verkauf", cell("side", 0));
+        onFx(() -> { bench.connection.disconnect(); return null; });
+        await("disconnected", bench::greyed);
+        assertEquals(2, onFx(() -> rows().size()));
+        assertTrue(onFx(() -> bench.text("#trades-status")).startsWith("Nicht verbunden · Stand "), () -> bench.text("#trades-status"));
+    }
+
+    @Test void beforeTheOpeningTodayIsTheLastTradingDay() throws Exception {
+        bench.time(Instant.parse("2026-01-14T06:00:00Z"));
+        bench.connect();
+        select(SHARE, XETRA);
+        assertEquals(Instant.parse("2026-01-12T23:00:00Z"), bench.trades.get("ETR").request().start());
+        QuoteBench.Asked asked = bench.trades.get("ETR");
+        asked.answer().accept(new TickHistorySnapshot(XETRA, asked.request(),
+                List.of(new TradeTick(Instant.parse("2026-01-13T16:30:00Z"), new BigDecimal("25.10"), new BigDecimal(90))), 0, MORNING));
+        await("the last trade", () -> rows().size() == 1);
+        assertEquals("Gestern", onFx(() -> bench.find("#trades-period", MenuButton.class).getText()));
+        assertEquals("Gestern", onFx(() -> bench.text("#flow-span")));
+        assertTrue(cell("time", 0).startsWith("13.01. "), cell("time", 0));
+        assertTrue(onFx(() -> bench.text("#trades-status")).startsWith("Geschlossen, öffnet "), () -> bench.text("#trades-status"));
+
+        // The exchange opens while the window stands there: now "today" is today, and nobody has traded yet.
+        bench.time(Instant.parse("2026-01-14T08:00:30Z"));
+        await("asked for the new day", () -> bench.trades.get("ETR").request().start().equals(Instant.parse("2026-01-13T23:00:00Z")));
+        assertEquals("Heute", onFx(() -> bench.find("#trades-period", MenuButton.class).getText()));
+        assertEquals(1, onFx(() -> rows().size()), "the old list stays until there is a new one");
+    }
+
+    @Test void aWarrantShowsThePriceOfItsIssuerAndTheWayToTheShare() throws Exception {
+        bench.connect();
+        select(WARRANT, ISSUER);
+        bench.quote(ISSUER, "1.24", "1.27");
+        await("the price", () -> bench.text("#quote-spread").equals("3 Cent"));
+        // Nothing today, nothing in the days before: it is asked four times, always further back.
+        for (int k = 0; k < 4; k++) bench.trades(ISSUER, List.of());
+        await("why there is no list", () -> bench.empty().text().equals("Was der Emittent verkauft, veröffentlicht er nicht."));
+        assertTrue(onFx(() -> bench.text("#trades-words")).startsWith("Der Emittent stellt gerade Kurse"), () -> bench.text("#trades-words"));
+        assertEquals("", onFx(() -> bench.text("#underlying-time_and_sales")), "one way is enough");
+        assertFalse(onFx(() -> QuoteBench.shown(table()) || QuoteBench.shown(bench.find("#trades-period", MenuButton.class))), "no empty table, and nothing to choose");
+        bench.shot("trades-warrant.png");
+        Button way = onFx(() -> (Button) bench.empty().lookup(".empty-action"));
+        assertEquals("Umsätze von Demo Beispiel zeigen", way.getText());
+        onFx(() -> { way.fire(); return null; });
+        WorkspaceCommand.OpenInstrumentPanel opened = (WorkspaceCommand.OpenInstrumentPanel) bench.commands.getLast();
+        assertEquals(PanelKind.TIME_AND_SALES, opened.kind());
+        assertEquals(SHARE, opened.instrument());
+        assertEquals(XETRA, opened.listing());
+
+        // At an exchange somebody does trade it now and then.
+        bench.trades(ISSUER, List.of("09:30:00 1.25 500"));
+        await("a trade", () -> rows().size() == 1);
+        assertEquals("1,24", onFx(() -> bench.text("#quote-bid")), "the price of the issuer counts, not the last trade");
+        assertEquals("Umsätze von Demo Beispiel zeigen", onFx(() -> bench.text("#underlying-time_and_sales")));
+        bench.shot("trades-warrant-traded.png");
+
+        Instrument index = new Instrument("DEMO-X", "Demo Index", "", "EUR", "", "", BigDecimal.ONE, List.of(), "IND", "Index");
+        select(index, null);
+        assertEquals("Einen Index handelt niemand direkt.", onFx(() -> bench.empty().text()));
+        assertEquals("", onFx(() -> bench.text("#quote-bid")));
+    }
+
+    private void select(Instrument instrument, Listing listing) throws Exception {
+        onFx(() -> {
+            bench.panel.selectionChanged(new Selection(instrument, listing));
+            return null;
+        });
+    }
+
+    @SuppressWarnings("unchecked") private TableView<Row> table() {
+        return (TableView<Row>) bench.panel.node().lookup("#trades");
+    }
+
+    private List<Row> rows() {
+        return List.copyOf(table().getItems());
+    }
+
+    private String cell(String column, int row) throws Exception {
+        return onFx(() -> (String) table().getColumns().stream().filter(found -> column.equals(found.getId())).findFirst().orElseThrow().getCellData(row));
+    }
+
+    /** The warrant follows the share; everything else is about itself. */
+    private static ProductLinks links() {
+        return new ProductLinks() {
+            @Override public ProductLink find(Instrument instrument) {
+                return !instrument.id().equals(WARRANT.id()) ? ProductLink.itself(instrument) : new ProductLink(instrument, ProductLink.State.KNOWN, Optional.of(SHARE), Optional.of(XETRA),
+                        List.of(), Optional.empty(), Optional.empty(), false, Optional.empty());
+            }
+            @Override public List<ProductLink> on(Instrument underlying) { return List.of(); }
+            @Override public Subscription onChange(Consumer<ProductLink> listener) { return () -> { }; }
+            @Override public void learn(Instrument product, Instrument underlying, DerivativeTerms terms) { }
+            @Override public void choose(Instrument product, Instrument underlying) { }
         };
-        HistoricalDataPort history = (listing, request) -> { throw new UnsupportedOperationException(); };
-        MarketDataPort marketData = listing -> { throw new UnsupportedOperationException(); };
-        MarketOverview overview = new MarketOverview(query -> List.of(instrument),
-                value -> List.of(xetra, tradegate), history, marketData, List::of);
-        AtomicBoolean connected = new AtomicBoolean();
-        BrokerSessionPort broker = new BrokerSessionPort() {
-            @Override public void connect() { connected.set(true); }
-            @Override public boolean isConnected() { return connected.get(); }
-            @Override public void close() { connected.set(false); }
-        };
-        AccountDataPort accounts = new AccountDataPort() {
-            @Override public List<AccountId> accounts() { return List.of(); }
-            @Override public com.aresstack.aitrader.domain.AccountPortfolio portfolio(AccountId account) { return null; }
-            @Override public List<com.aresstack.aitrader.domain.AccountCash> cash(AccountId account) { return List.of(); }
-        };
-        ExecutorService worker = Executors.newCachedThreadPool();
-        Watchlists watchlists = new Watchlists(new LocalWatchlistStore(home.resolve("watchlists.xml")));
-        Perspectives perspectives = new Perspectives(new JsonWorkspaceStore(home.resolve("perspectives.json")));
-        perspectives.load();
-        TimeAndSalesPanel[] panel = new TimeAndSalesPanel[1];
-        Stage[] stage = new Stage[1];
-        ConnectionController[] connection = new ConnectionController[1];
-        try {
-            onFx(() -> {
-                connection[0] = new ConnectionController(broker);
-                var bus = new WorkspaceCommandBus(perspectives, overview, ListingPreference.first(), watchlists, null, worker);
-                var fx = new FxPerspectives(perspectives, bus);
-                var context = new DesktopContext(overview, new LiveNews(List::of), new ReadNewsArticle(id -> ""),
-                        watchlists, new AccountOverviewController(accounts, connection[0]), connection[0],
-                        ListingPreference.first(), worker, null, null, null, null, null, null, new TimeAndSales(port));
-                // Unlinked: the panel keeps its venue locally and never moves another group.
-                PanelState state = new PanelState("ts-1", PanelKind.TIME_AND_SALES, null, null, 0, 0, false);
-                panel[0] = new TimeAndSalesPanel(state, context, fx.active());
-                BorderPane frame = new BorderPane(panel[0].node());
-                frame.setTop(new HBox(6, panel[0].headerControls().toArray(new javafx.scene.Node[0])));
-                stage[0] = new Stage();
-                stage[0].setScene(new Scene(frame, 520, 420));
-                Theme.METAL.apply(stage[0].getScene());
-                stage[0].show();
-                panel[0].selectionChanged(new Selection(instrument, xetra));
-                return null;
-            });
-            assertTrue(onFx(() -> panel[0].placeholderText()).startsWith("Umsätze gibt es, sobald du mit dem Broker verbunden bist"));
-            assertTrue(streams.isEmpty(), "no subscription without connection");
-
-            onFx(() -> { connection[0].connect(); return null; });
-            awaitTrue(() -> streams.size() == 1);
-            Stream first = streams.get(0);
-            assertEquals(xetra, first.listing);
-            assertEquals(TickHistoryRequest.DEFAULT_LIMIT, first.request.limit());
-            awaitTrue(() -> panel[0].headerControls().get(2) instanceof javafx.scene.control.ComboBox<?> venues
-                    && venues.getItems().size() == 2 && !venues.isDisable());
-
-            first.push();
-            awaitTrue(() -> panel[0].currentView() != null);
-            assertTrue(onFx(() -> panel[0].placeholderText()).startsWith("Keine Umsätze im Zeitraum"));
-
-            Instant t = Instant.now().minusSeconds(60);
-            first.push(trade(t, "100", "10"), trade(t.plusSeconds(1), "101.5", "300"));
-            awaitTrue(() -> panel[0].table().getItems().size() == 2);
-            // A new, identical trade arrives with the next complete list and is not merged away.
-            first.push(trade(t, "100", "10"), trade(t.plusSeconds(1), "101.5", "300"), trade(t.plusSeconds(1), "101.5", "300"));
-            awaitTrue(() -> panel[0].table().getItems().size() == 3);
-            TimeAndSalesView.Row newest = onFx(() -> panel[0].table().getItems().get(0));
-            assertEquals(TimeAndSalesView.Direction.UNCHANGED, newest.direction());
-            assertTrue(onFx(() -> panel[0].statusText()).startsWith("3 Umsätze"));
-
-            // Minimum size re-projects the last list without a new subscription.
-            onFx(() -> {
-                panel[0].apply(new PanelState("ts-1", PanelKind.TIME_AND_SALES, null,
-                        new PanelSettings.TimeAndSalesSettings(TimeAndSalesWindow.TODAY, new BigDecimal("100")), 0, 0, false));
-                return null;
-            });
-            awaitTrue(() -> panel[0].table().getItems().size() == 2);
-            assertEquals(1, streams.size());
-            onFx(() -> {
-                stage[0].getScene().getRoot().applyCss();
-                stage[0].getScene().getRoot().layout();
-                UiPreview.write(stage[0].getScene().getRoot(), "time-and-sales.png");
-                return null;
-            });
-
-            // Changing the window ends the old stream and requests the new range.
-            onFx(() -> {
-                panel[0].apply(new PanelState("ts-1", PanelKind.TIME_AND_SALES, null,
-                        new PanelSettings.TimeAndSalesSettings(TimeAndSalesWindow.TEN_MINUTES, new BigDecimal("100")), 0, 0, false));
-                return null;
-            });
-            awaitTrue(() -> streams.size() == 2 && first.closed);
-            Stream second = streams.get(1);
-            assertTrue(second.request.start().isAfter(first.request.start()));
-
-            // Listing change: the former stream is closed and its late answer is ignored.
-            onFx(() -> { panel[0].selectionChanged(new Selection(instrument, tradegate)); return null; });
-            awaitTrue(() -> streams.size() == 3 && second.closed);
-            second.push(trade(t, "1", "1000"));
-            Stream third = streams.get(2);
-            assertEquals(tradegate, third.listing);
-            third.push(trade(t, "99", "200"));
-            awaitTrue(() -> panel[0].currentView() != null && panel[0].currentView().listing().equals(tradegate));
-            Thread.sleep(200);
-            assertEquals(0, new BigDecimal("99").compareTo(onFx(() -> panel[0].table().getItems().get(0).price())));
-
-            // A failure keeps the last list but marks it as outdated.
-            third.onError.accept(new IllegalStateException("Verbindung verloren"));
-            awaitTrue(() -> panel[0].noticeText().contains("veraltet"));
-            assertEquals(1, onFx(() -> panel[0].table().getItems().size()));
-            // Filtering the outdated list keeps the warning; a disconnect keeps the list as well.
-            onFx(() -> {
-                panel[0].apply(new PanelState("ts-1", PanelKind.TIME_AND_SALES, null,
-                        new PanelSettings.TimeAndSalesSettings(TimeAndSalesWindow.TEN_MINUTES, BigDecimal.ZERO), 0, 0, false));
-                return null;
-            });
-            assertTrue(onFx(() -> panel[0].noticeText()).contains("veraltet"));
-            onFx(() -> { connection[0].disconnect(); return null; });
-            awaitTrue(() -> connection[0].state() == ConnectionController.State.DISCONNECTED);
-            assertEquals(1, onFx(() -> panel[0].table().getItems().size()));
-            assertTrue(onFx(() -> panel[0].noticeText()).contains("veraltet"));
-            assertEquals(3, streams.size(), "no new subscription while disconnected");
-
-            onFx(() -> { panel[0].close(); return null; });
-            awaitTrue(() -> third.closed);
-        } finally {
-            onFx(() -> { if (stage[0] != null) stage[0].close(); return null; });
-            worker.shutdownNow();
-        }
-    }
-
-    private static TradeTick trade(Instant time, String price, String size) {
-        return new TradeTick(time, new BigDecimal(price), new BigDecimal(size));
-    }
-
-    private static void awaitTrue(Callable<Boolean> condition) throws Exception {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
-        while (System.nanoTime() < deadline) {
-            if (Boolean.TRUE.equals(onFx(condition))) return;
-            Thread.sleep(50);
-        }
-        fail("Condition not met within timeout.");
-    }
-
-    private static <T> T onFx(Callable<T> operation) throws Exception {
-        FutureTask<T> task = new FutureTask<>(operation);
-        Platform.runLater(task);
-        return task.get(10, TimeUnit.SECONDS);
     }
 }

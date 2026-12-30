@@ -115,6 +115,7 @@
 .replay-mark.hint .icon { -fx-stroke: -at-accent; }
 .replay-company { -fx-font-weight: bold; -fx-font-size: 13px; }
 .replay-words { -fx-line-spacing: 2; }
+.replay-links .hyperlink { -fx-padding: 2 0 2 0; -fx-border-width: 0; }
 .replay-warrant { -fx-padding: 6 0 6 0; -fx-border-color: -at-border transparent -at-border transparent; }
 .replay-bars .zero { -fx-background-color: -at-border-strong; }
 .replay-bars .bar.own { -fx-background-color: -at-accent; }
