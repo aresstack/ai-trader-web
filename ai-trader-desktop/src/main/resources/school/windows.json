@@ -2,7 +2,7 @@
   {
     "window": "chart",
     "purpose": "Zeigt, wie sich ein Kurs bewegt hat, mit Linien, Mustern und deinen eigenen Zeichnungen.",
-    "howto": ["zeitraum-aendern", "indikator-einblenden", "linie-zeichnen", "chance-und-risiko", "muster-anzeigen", "muster-trefferquote", "was-ist-das-im-chart", "eigene-kaeufe-im-chart", "plan-im-chart", "ereignisse-im-chart", "kurse-vergleichen", "index-treiber", "schein-im-chart", "schein-marken", "chart-darstellung", "chart-zoomen", "indikator-ton", "kurs-als-musik"],
+    "howto": ["zeitraum-aendern", "trend-in-worten", "indikator-einblenden", "linie-zeichnen", "chance-und-risiko", "muster-anzeigen", "muster-trefferquote", "was-ist-das-im-chart", "eigene-kaeufe-im-chart", "plan-im-chart", "ereignisse-im-chart", "kurse-vergleichen", "index-treiber", "schein-im-chart", "schein-marken", "chart-darstellung", "chart-zoomen", "indikator-ton", "kurs-als-musik"],
     "lesson": "chart/kerzen",
     "terms": ["Kerze", "Volumen", "Unterstützung", "Trend", "Indikator"]
   },

@@ -68,7 +68,7 @@
   {
     "id": "verkaufen",
     "question": "Wie verkaufe ich eine Aktie?",
-    "also": ["Verkauf vorbereiten", "Position schließen", "alles verkaufen", "aussteigen", "Gewinn mitnehmen"],
+    "also": ["Verkauf vorbereiten", "Position schließen", "alles verkaufen", "aussteigen", "Gewinn mitnehmen", "Schein verkaufen"],
     "window": "portfolio",
     "answer": "Klick die Position im Depot mit rechts an und wähl den Verkauf. Die Ordermaske ist dann schon ausgefüllt.\nDu bekommst den Geldkurs. Mit einem Limit legst du fest, was du mindestens haben willst.",
     "steps": [
@@ -199,7 +199,7 @@
   {
     "id": "order-kosten",
     "question": "Was kostet mich eine Order?",
-    "also": ["Gebühren", "Orderprovision", "Kosten vorher sehen", "ab wann bin ich im Plus", "Gewinnschwelle"],
+    "also": ["Gebühren", "Orderprovision", "Kosten vorher sehen"],
     "window": "order",
     "answer": "Die Ordermaske zeigt Kurswert, Gebühr und Summe, bevor du etwas abschickst. Dazu kommt die Spanne zwischen Geld und Brief.\nBeides zahlst du zweimal, beim Kauf und beim Verkauf.",
     "steps": [
@@ -324,7 +324,7 @@
   {
     "id": "position-ueberwachen",
     "question": "Muss ich bei einer meiner Positionen etwas tun?",
-    "also": ["Position überwachen", "wann soll ich raus", "Signal zum Verkaufen", "offene Positionen", "wie läuft mein Schein", "soll ich jetzt verkaufen"],
+    "also": ["Position überwachen", "wann soll ich raus", "Signal zum Verkaufen", "offene Positionen", "wie läuft es mit meinen Käufen", "was ist dringend"],
     "window": "positions",
     "answer": "Das sagt dir die „Positionsüberwachung“. Sie zeigt alles, was du im Depot und im Übungskonto hältst, das Dringende zuerst, mit einem Satz dazu und dem Knopf, der hilft. Steht oben „Alles ruhig“, musst du nichts tun.\nEin Klick auf eine Karte zeigt mehr: was am Stopp und am Ziel unterm Strich bleibt, den Kursverlauf und was gerade dafür und dagegen spricht.",
     "steps": [
@@ -357,7 +357,7 @@
   {
     "id": "gewinnschwelle",
     "question": "Ab welchem Kurs bin ich im Plus?",
-    "also": ["Break-even", "Gewinnschwelle", "Kosten wieder drin", "Nullpunkt"],
+    "also": ["Break-even", "Gewinnschwelle", "Kosten wieder drin", "Nullpunkt", "ab wann bin ich im Plus"],
     "window": "school",
     "answer": "Zähl zum Kaufkurs beide Gebühren dazu, geteilt durch die Stückzahl. Bei fünfzig Stück und zusammen fünfundzwanzig Euro Gebühr sind das fünfzig Cent mehr. In der Trading-Schule rechnet „Ab wann im Plus?“ das für dich aus.\nPlanst du den Kauf noch, steht die „Gewinnschwelle“ schon im Handelsplan. Und bei Scheinen sagt dir das Depot, wo die Aktie am letzten Tag stehen muss.",
     "steps": [

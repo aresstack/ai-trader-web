@@ -68,6 +68,17 @@
     "lesson": "chart/indikatoren"
   },
   {
+    "id": "trend-in-worten",
+    "question": "Wie sehe ich, in welche Richtung eine Aktie läuft?",
+    "also": ["Trend erkennen", "ist die Aktie im Aufwärtstrend", "wohin läuft der Kurs", "Trend in Worten", "Trend ausblenden"],
+    "window": "chart",
+    "answer": "Oben im Chart steht es in Worten, einmal auf kurze, einmal auf mittlere und einmal auf lange Sicht. „Aufwärts“ heißt: Der Kurs liegt über seinem Durchschnitt, und der steigt auch.\nFahr mit der Maus darüber, dann siehst du, seit wann das so ist und wie oft es danach weiter nach oben ging. In einem schmalen Chart steht alles in den „Chart-Einstellungen“ unter „Trend in Worten“.",
+    "steps": [
+      {"say": "Hier steht, wohin die Aktie auf lange Sicht läuft. Daneben stehen die mittlere und die kurze.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}, {"point": {"window": "chart", "target": "trend:long"}}]}
+    ],
+    "lesson": "chart/trend"
+  },
+  {
     "id": "linie-zeichnen",
     "question": "Wie zeichne ich eine Linie in den Chart?",
     "also": ["Unterstützung einzeichnen", "Trendlinie ziehen", "Notiz in den Chart", "Zeichnung löschen", "Kursmarke setzen"],
