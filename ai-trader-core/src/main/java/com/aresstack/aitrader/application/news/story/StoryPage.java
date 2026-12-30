@@ -16,8 +16,9 @@ import java.util.Set;
 
 /**
  * What a news window shows, in the order it is read: stories in sections, each with a caption. "Wichtiges" begins with
- * what came in since the user last looked. "Alles" and "Meine Werte" go by day. "Dieser Wert" shows the stories on the
- * security and below them what else matters, so the window of a security nobody writes about still tells something.
+ * what came in since the user last looked. "Alles" and "Meine Werte" go by day. "Dieser Wert" shows what is about the
+ * security itself, then what only mentions it, and below that what else matters, so the window of a security nobody
+ * writes about still tells something.
  */
 public record StoryPage(List<Section> sections) {
     /** What else matters stays a glance beside the security the window is about. */
@@ -27,10 +28,15 @@ public record StoryPage(List<Section> sections) {
      * @param caption empty where the section needs none
      * @param fresh   true for what came in since the user last looked
      * @param dated   true when the caption tells the day, so a row needs the time of day only
+     * @param aside   true for what does not answer what the window was asked for and only stands below it
      */
-    public record Section(String caption, boolean fresh, boolean dated, List<NewsStory> stories) {
+    public record Section(String caption, boolean fresh, boolean dated, boolean aside, List<NewsStory> stories) {
         public Section {
             stories = List.copyOf(stories);
+        }
+
+        Section(String caption, boolean fresh, boolean dated, List<NewsStory> stories) {
+            this(caption, fresh, dated, false, stories);
         }
     }
 
@@ -51,9 +57,13 @@ public record StoryPage(List<Section> sections) {
         Set<NewsStory> shown = Set.copyOf(own);
         List<NewsStory> others = filter.with(Scope.IMPORTANT).apply(stories, focus, german, now, zone).stream()
                 .filter(story -> !shown.contains(story)).limit(BESIDES).toList();
-        String name = focus.label().isEmpty() ? "diesem Wert" : focus.label();
-        return new StoryPage(List.of(new Section("Meldungen zu " + name, false, false, own),
-                new Section(own.isEmpty() ? "Keine Meldung zu " + name + ". Sonst wichtig" : "Außerdem wichtig", false, false, others)));
+        String name = focus.label();
+        String to = name.isEmpty() ? "diesem Wert" : name;
+        // The news of an index are those of its market; they do not mention it.
+        String besides = !focus.country().isEmpty() ? "Aus diesem Markt" : "Erwähnt " + (name.isEmpty() ? "diesen Wert" : name);
+        return new StoryPage(List.of(new Section("Direkt zu " + to, false, false, own.stream().filter(focus::isAbout).toList()),
+                new Section(besides, false, false, own.stream().filter(story -> !focus.isAbout(story)).toList()),
+                new Section(own.isEmpty() ? "Keine Meldung zu " + to + ". Sonst wichtig" : "Außerdem wichtig", false, false, true, others)));
     }
 
     private static List<Section> byLook(List<NewsStory> found, NewsLook look, Instant now, ZoneId zone) {
@@ -74,6 +84,11 @@ public record StoryPage(List<Section> sections) {
     /** Every story in the order of the page. */
     public List<NewsStory> stories() {
         return sections.stream().flatMap(section -> section.stories().stream()).toList();
+    }
+
+    /** The stories the window was asked for, without what stands aside. */
+    public List<NewsStory> found() {
+        return sections.stream().filter(section -> !section.aside()).flatMap(section -> section.stories().stream()).toList();
     }
 
     public boolean empty() {

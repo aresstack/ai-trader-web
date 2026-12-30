@@ -481,6 +481,11 @@ public final class Watched {
                 return pulse.ask(() -> port.loadNews(since), List::size);
             }
 
+            // An extra beside the general list: whether it answers says nothing about the news as a whole.
+            @Override public List<NewsHeadline> about(String instrumentId) {
+                return port.about(instrumentId);
+            }
+
             @Override public NewsHistoryMode historyMode() {
                 return port.historyMode();
             }

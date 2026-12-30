@@ -24,11 +24,17 @@ class StoryPageTest {
     private static final Instant NOW = Instant.parse("2026-12-30T07:00:00Z");
     private static final Focus SHARE = new Focus("DEMO1", "", "", "", Set.of("DEMO1"), "Mustermotoren");
 
+    /** A story about these companies. */
     private static NewsStory story(String id, Duration ago, int weight, String... companies) {
+        return story(id, ago, weight, Set.of(companies), companies);
+    }
+
+    /** @param subjects those of the companies it is about; the others it only mentions */
+    private static NewsStory story(String id, Duration ago, int weight, Set<String> subjects, String... companies) {
         Instant time = NOW.minus(ago);
         NewsReport report = new NewsReport(id, "Meldung " + id, "", "de", time, NewsTimePrecision.EXACT, time, NewsKind.NEWS,
                 List.of(new NewsReport.Carrier("comdirect", id, "Agentur", "")), List.of(companies), List.of(), List.of());
-        return new NewsStory(id, List.of(report), report, time, "", false, Set.of(), Set.of(), List.of(companies), Set.of(companies), weight, List.of());
+        return new NewsStory(id, List.of(report), report, time, "", false, Set.of(), Set.of(), List.of(companies), subjects, Set.of(companies), weight, List.of());
     }
 
     private final List<NewsStory> stories = List.of(
@@ -78,13 +84,23 @@ class StoryPageTest {
 
     @Test void theWindowOfASecurityAlsoShowsWhatElseMatters() {
         StoryPage page = page(Scope.THIS, SHARE, look());
-        assertEquals(List.of("Mustermotoren", "Außerdem wichtig"), captions(page));
+        assertEquals(List.of("Direkt zu Mustermotoren", "Außerdem wichtig"), captions(page));
         assertEquals(List.of("fresh-own", "seen-own"), ids(page.sections().get(0)), "the newest first, also the unimportant");
         assertEquals(List.of("seen-big", "fresh-big"), ids(page.sections().get(1)), "nothing twice");
+        assertEquals(List.of("fresh-own", "seen-own"), page.found().stream().map(NewsStory::id).toList(), "what else matters was not asked for");
 
         StoryPage quiet = page(Scope.THIS, new Focus("DEMO9", "", "", "", Set.of(), "Musterbau"), look());
         assertEquals(List.of("Keine Meldung zu Musterbau. Sonst wichtig"), captions(quiet));
         assertEquals(List.of("Neu seit gestern, 22:00", "Davor"), captions(page(Scope.THIS, Focus.none(), look())), "without a security: what matters");
+    }
+
+    @Test void whatIsAboutTheSecurityStandsBeforeWhatOnlyMentionsIt() {
+        List<NewsStory> many = new java.util.ArrayList<>(stories);
+        many.add(story("round-up", Duration.ofMinutes(20), 3, Set.of(), "DEMO1", "DEMO2", "DEMO3"));
+        StoryPage page = StoryPage.of(many, StoryFilter.of(Scope.THIS), SHARE, look(), NewsInGerman.none(), NOW, BERLIN);
+        assertEquals(List.of("Direkt zu Mustermotoren", "Erwähnt Mustermotoren", "Außerdem wichtig"), captions(page));
+        assertEquals(List.of("round-up"), ids(page.sections().get(1)), "left out is nothing");
+        assertEquals(3, page.found().size());
     }
 
     @Test void everythingGoesByDay() {
