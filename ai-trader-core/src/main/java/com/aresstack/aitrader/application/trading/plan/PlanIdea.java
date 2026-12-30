@@ -18,8 +18,9 @@ import java.util.Objects;
  * @param entry  strategy that says to buy; {@code null} for none
  * @param exits  strategies that go with it to get out again
  * @param usual  how purchases of that strategy usually went here, for stop, target and holding time; {@code null} when unknown
+ * @param days   trading days it is meant to take; 0 when it does not say
  */
-public record PlanIdea(Kind kind, String text, String source, Instant at, Prices prices, StrategySpec entry, List<StrategySpec> exits, TypicalTrade usual) {
+public record PlanIdea(Kind kind, String text, String source, Instant at, Prices prices, StrategySpec entry, List<StrategySpec> exits, TypicalTrade usual, int days) {
     public enum Kind {
         TRADE_IDEA("Handelsidee"), PULLBACK("Rücksetzer"), STRATEGY("Kaufsignal"), COURSE("Kursverlauf"), NEWS("Nachricht");
 
@@ -44,6 +45,12 @@ public record PlanIdea(Kind kind, String text, String source, Instant at, Prices
         if (text.isEmpty()) throw new IllegalArgumentException("An idea needs its sentence.");
         source = source == null ? "" : source.strip();
         exits = exits == null ? List.of() : List.copyOf(exits);
+        days = Math.max(0, days);
+    }
+
+    /** An idea that does not say how long it takes. */
+    public PlanIdea(Kind kind, String text, String source, Instant at, Prices prices, StrategySpec entry, List<StrategySpec> exits, TypicalTrade usual) {
+        this(kind, text, source, at, prices, entry, exits, usual, 0);
     }
 
     /** An idea that rests on no strategy. */

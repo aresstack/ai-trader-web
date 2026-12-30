@@ -20,7 +20,8 @@ public interface BackupStore {
     Map<BackupPart, PartContent> present();
 
     /**
-     * The states in the chosen folder, the newest first. Files that are none are passed over.
+     * The states in the chosen folder, the newest first. Files that are none are passed over, and so is what the user
+     * put there under a name of its own: only what is listed here is ever deleted to make room.
      *
      * @throws BackupException when the folder cannot be reached, e.g. because a drive is not connected
      */
@@ -40,6 +41,12 @@ public interface BackupStore {
 
     /** Puts a copy of a state into another place, over a file of the same name. */
     void copy(BackupState state, Path target);
+
+    /**
+     * Puts a copy of a state into another folder of states. What lies there already stays: the same state is not
+     * copied twice, and one of another computer that happens to have the same name is left alone.
+     */
+    void copyInto(BackupState state, Path folder);
 
     /**
      * Prepares bringing back these parts. It happens when the program starts the next time, before anything reads

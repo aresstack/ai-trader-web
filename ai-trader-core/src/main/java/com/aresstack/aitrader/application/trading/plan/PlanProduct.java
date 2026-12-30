@@ -76,7 +76,7 @@ public record PlanProduct(Source source, TraderProfile.Product kind, InstrumentR
     }
 
     /** Kind and level, e.g. "Call 180" or "Turbo Long 162,5". */
-    static String name(DerivativeTerms terms) {
+    public static String name(DerivativeTerms terms) {
         DecimalFormat format = new DecimalFormat("#,##0.##", DecimalFormatSymbols.getInstance(Locale.GERMANY));
         return terms.type().label() + level(terms).map(level -> " " + format.format(level)).orElse("");
     }

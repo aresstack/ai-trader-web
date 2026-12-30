@@ -1,6 +1,7 @@
 package demo.ui.fx.present;
 
 import demo.ui.fx.DemoDesk;
+import javafx.geometry.Bounds;
 import javafx.scene.control.Button;
 import javafx.scene.layout.Region;
 import javafx.scene.shape.Rectangle;
@@ -189,6 +190,18 @@ class WalkthroughPlayerTest {
         player.end();
         player.await(() -> false);
         await("it goes with the tour", () -> onFx(() -> card.getScene() == null));
+    }
+
+    /** Framing something at the very edge of a window is no reason to move the window. */
+    @Test void aWindowStaysWhereItIsWhenSomethingInItIsFramed() throws Exception {
+        Stagehand hands = Stagehand.get();
+        String window = hands.open("screener", "");
+        await("its list is filled", () -> hands.missing(window, "Zeile 1").isEmpty());
+        Bounds before = onFx(() -> hands.place(window, hands.scene()));
+        hands.point(window, "Zeile 1", "");
+        assertTrue(onFx(() -> Spotlight.get().wanted().getMinX()) < before.getMinX() + 8, "the row begins at the window's own edge");
+        Thread.sleep(300);
+        assertEquals(before, onFx(() -> hands.place(window, hands.scene())));
     }
 
     @Test void whatIsNotThereIsFoundBeforeAnythingIsSaid() throws Exception {

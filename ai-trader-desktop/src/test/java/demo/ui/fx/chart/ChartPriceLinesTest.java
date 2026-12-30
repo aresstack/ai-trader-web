@@ -52,6 +52,7 @@ class ChartPriceLinesTest {
                 tagsStandBesideEachOther();
                 theMouseListsWhatLiesBehindAnEdge();
                 narrowChartsKeepTheTagsInside();
+                noValueLooksOutFromBehindATag();
                 movedOnReleaseOnly();
                 escapePutsItBack();
                 everyStepIsToldOnTheWay();
@@ -154,6 +155,24 @@ class ChartPriceLinesTest {
         // The one without a tag shows it under the mouse.
         String hidden = chart.priceLineTag("in1") == null ? "in1" : "in2";
         assertNull(chart.priceLineTag(hidden));
+    }
+
+    private void noValueLooksOutFromBehindATag() {
+        CandleChart chart = chart();
+        // Without the price of now, whose own label would take away one of them.
+        chart.setCandles(chart.candles().subList(0, 160));
+        chart.layout();
+        List<PriceScale.Value> plain = chart.axisValues();
+        assertEquals(3, plain.size(), plain.toString());
+        PriceScale.Value beside = plain.get(1);
+        for (int distance : new int[] {-11, -3, 9, 14}) {
+            chart.setPriceLines(List.of(line("alarm", PriceLines.Kind.ALARM, BigDecimal.valueOf(chart.priceAt(beside.y() + distance)).setScale(4, RoundingMode.HALF_UP).toPlainString(), "", true)));
+            chart.layout();
+            assertEquals(plain.stream().filter(value -> !value.equals(beside)).toList(), chart.axisValues(), "only the one behind the tag goes, " + distance);
+        }
+        chart.setPriceLines(List.of(line("alarm", PriceLines.Kind.ALARM, BigDecimal.valueOf(chart.priceAt(beside.y() + 19)).setScale(4, RoundingMode.HALF_UP).toPlainString(), "", true)));
+        chart.layout();
+        assertEquals(plain, chart.axisValues());
     }
 
     private void movedOnReleaseOnly() {

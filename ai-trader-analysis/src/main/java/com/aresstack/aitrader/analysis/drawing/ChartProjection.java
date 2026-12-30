@@ -44,6 +44,17 @@ public interface ChartProjection {
 
     Candle candle(int index);
 
+    /** Decimals the prices of the chart's axis are written with. */
+    default int decimals() {
+        return 2;
+    }
+
+    /** A round price next to this one, as fine as the picture tells prices apart, see {@link PriceSteps}. */
+    default double rounded(double price) {
+        double perPixel = (price(top()) - price(bottom())) / Math.max(1, bottom() - top());
+        return PriceSteps.round(price, perPixel, decimals()).doubleValue();
+    }
+
     /** Price text in the precision of the chart's axis. */
     default String formatPrice(double price) {
         return String.format(java.util.Locale.GERMANY, "%,.2f", price);
