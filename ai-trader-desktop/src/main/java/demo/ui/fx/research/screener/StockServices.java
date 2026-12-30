@@ -5,6 +5,7 @@ import com.aresstack.aitrader.adapter.sec.SecHttp;
 import com.aresstack.aitrader.adapter.sec.SecMarketFigures;
 import com.aresstack.aitrader.application.IndexDirectory;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.research.ResearchServices;
@@ -85,7 +86,8 @@ record StockServices(IndexUniverses universes, DailyHistory history, BooleanSupp
                 () -> services.findOr(ProductLinks.class, ProductLinks.none()));
         HistoryKeeper keeper = new HistoryKeeper(history, markets::group, connected, clock,
                 demo ? HistoryKeeper.Pace.immediate() : HistoryKeeper.Pace.gentle());
-        FigureBook figures = new FigureBook(port, folder == null ? null : folder.resolve("figures.json"), context.securityInfo(), clock);
+        FigureBook figures = new FigureBook(port, folder == null ? null : folder.resolve("figures.json"), context.securityInfo(),
+                services.findOr(CurrencyRates.class, CurrencyRates.none()), clock);
         ReportDates reports = new ReportDates(() -> services.find(EventCalendar.class), demo ? DemoStockFigures::reports : (from, to) -> Map.of());
         StockDesk stocks = new StockDesk(history, keeper, markets, sectors, figures, reports, clock);
         SearchBook book = new SearchBook(folder == null ? null : folder.resolve("searches.json"));

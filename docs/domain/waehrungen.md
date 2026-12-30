@@ -53,13 +53,14 @@ Mehrere Käufe und Verkäufe rechnet `CurrencySplit`: `held` für das, was noch 
 | Hinweis „im Depot“ in der Watchlist | Kurs in der Währung des Depots, verglichen mit dem gezahlten Preis |
 | Aktienüberblick: Spanne, Kursziele, ähnliche Werte | in der Währung des Kurses, den der Nutzer sieht (`PageCurrency`) |
 | Aktienüberblick und Handelsideen: KGV, KUV, Dividendenrendite, Abstand zum Kursziel | Kurs in der Währung, in der die Firma berichtet (`SharePrices`): heute zum aktuellen Kurs, frühere Jahre zum Kurs am Ende des Geschäftsjahrs |
+| Screener: KGV, KUV, KBV und Dividendenrendite aus Unternehmensseiten | Gewinn, Umsatz, Dividende und Eigenkapital in der Währung, in der die Seite den Börsenwert nennt, zum aktuellen Kurs; ohne Wechselkurs bleibt die Zahl unbekannt |
 | Kursziele einzelner Analysten | in der Währung, in der die meisten lauten; ein Ziel ohne Wechselkurs zählt nicht mit, statt den Durchschnitt zu verfälschen |
 | Rücksetzer: Dividendenabschlag | Dividende in einer anderen Währung als der Kurs, zum Kurs des Ex-Tags |
 | Dividenden von Basiswerten | Ausschüttung in einer anderen Währung als der Kurs, zum Kurs des Bewertungstags; ohne Kurs zählt die Dividendenrendite |
 
 Die Sätze dazu kommen aus `CurrencyNotes`, damit überall dasselbe steht.
 
-Eine Ausnahme gibt es bei Zahlen je Aktie: Berichtet eine Firma mit amerikanischer ISIN nicht in Dollar, ist das Papier ein Hinterlegungsschein. Er kann für mehrere Aktien oder für einen Teil einer Aktie stehen (bei TSMC einer für fünf). Gewinn und Dividende je Aktie werden dann nicht gegen seinen Kurs gerechnet, es bleibt die Zahl des Anbieters.
+Eine Ausnahme gibt es bei Zahlen je Aktie: Berichtet eine Firma mit amerikanischer ISIN nicht in Dollar, ist das Papier ein Hinterlegungsschein. Er kann für mehrere Aktien oder für einen Teil einer Aktie stehen (bei TSMC einer für fünf). Gewinn und Dividende je Aktie werden dann nicht gegen seinen Kurs gerechnet, es bleibt die Zahl des Anbieters. Der Screener vergleicht nur die Zahlen der ganzen Firma mit ihrem Börsenwert. Die Regel steht in `DepositaryReceipt`.
 
 ## Ablage und Quelle
 

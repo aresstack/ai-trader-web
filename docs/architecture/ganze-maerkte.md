@@ -41,7 +41,8 @@ dahinter (`ProductLinks`). Fonds, Indizes und Währungen bleiben draußen.
 - `us-figures.tsv` (adapter-sec) enthält die Geschäftszahlen von 517 US-Unternehmen aus den Meldungen an die
   Börsenaufsicht SEC. `SecMarketFiguresSeed` (Testquellen von adapter-sec) schreibt die Datei neu, das dauert knapp
   eine Minute. Im Programm holt `FigureBook` die Zahlen einmal in der Woche frisch, drei Minuten nach der Anmeldung.
-- Für deutsche und europäische Unternehmen gelten die gespeicherten Unternehmensseiten (`CompanyPageFigures`).
+- Für deutsche und europäische Unternehmen gelten die gespeicherten Unternehmensseiten (`CompanyPageFigures`). Dort steht der
+  Börsenwert in Euro, der Gewinn aber in der Währung, in der die Firma berichtet; alles kommt in eine Währung.
 - Was niemand weiß, bleibt unbekannt. Eine unbekannte Zahl macht nie einen Treffer und schließt nie stillschweigend
   aus: `SearchResult.assessed` sagt, für wie viele Aktien die Suche etwas sagen konnte.
 
