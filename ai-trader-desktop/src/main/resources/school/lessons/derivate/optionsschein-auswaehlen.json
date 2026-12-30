@@ -18,6 +18,7 @@
     {"ask": "Drei Scheine auf dieselbe Aktie, und du willst sechs Wochen halten. Welcher passt?", "choices": ["6 Monate Laufzeit, Basispreis nah am Kurs, Spanne 1 Prozent", "2 Monate Laufzeit, Basispreis 20 Prozent über dem Kurs, Spanne 5 Prozent", "6 Monate Laufzeit, nah am Kurs, aber mit viel höherer erwarteter Schwankung als die anderen"], "right": 0, "because": ["Genau. Genug Zeit, ordentliches Delta, kleine Spanne.", "Der ist billig, aber zu kurz, zu weit weg und zu teuer beim Verkaufen.", "Fast. Du bezahlst aber für dieselbe Chance mehr als nötig."]},
     {"say": "Bleiben mehrere übrig, leg drei nebeneinander. Schau auf beide Seiten: was er beim Kursziel bringt und was übrig bleibt, wenn die Aktie stehen bleibt.", "do": [{"open": {"window": "product_comparison"}}]},
     {"say": "Zwei Ausnahmen zur Faustregel mit der Laufzeit: Bei Scheinen tief im Geld steckt kaum Zeitwert drin. Und wer auf einen festen Termin setzt, braucht vor allem genug Zeit danach."},
+    {"replay": "schein-waehlen", "say": "Und jetzt üben wir das an drei alten Kursverläufen. Jedes Mal liegen drei Scheine vor dir, und nur einer passt zum Plan."},
     {"task": "Jetzt du: Such zu einer Aktie, die du kennst, drei Scheine, die alle fünf Fragen bestehen."}
   ],
   "remember": "Laufzeit lang genug, nah am Geld, erwartete Schwankung prüfen, enge Spanne. Und dann drei Treffer vergleichen.",
