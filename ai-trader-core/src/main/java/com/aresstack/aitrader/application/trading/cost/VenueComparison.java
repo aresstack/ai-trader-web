@@ -1,11 +1,14 @@
 package com.aresstack.aitrader.application.trading.cost;
 
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.currency.ExchangeRate;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.cost.FeeQuote;
 import com.aresstack.aitrader.domain.trading.cost.FeeRequest;
+import com.aresstack.aitrader.domain.trading.cost.OrderValue;
 import com.aresstack.aitrader.domain.trading.cost.VenueProceeds;
 import com.aresstack.aitrader.domain.trading.cost.VenueProceeds.Coverage;
 import com.aresstack.aitrader.domain.trading.data.QuoteSnapshot;
@@ -18,12 +21,13 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Compare venues for one sale by what actually arrives: the wanted quantity at each venue's bid
+ * What one order comes to at one venue ({@link #value}, for purchases and sales alike), and the venues for
+ * one sale compared by what actually arrives: the wanted quantity at each venue's bid
  * minus that venue's fee, and whether the shown bid size carries the quantity at all. The spread
  * is already in the bid, so nothing is deducted for it a second time. Works on any
  * {@link CostPlanning}; it reads quotes it is given and contacts nobody.
  *
- * <p>Order of the result: venues that are known to take the whole quantity, by net proceeds;
+ * <p>Order of the result for a sale: venues that are known to take the whole quantity, by net proceeds;
  * then venues with a bid whose size is unknown; then venues that cover only part; then venues
  * whose fee is unknown; venues without a fresh bid last. Only the first group and the second
  * are ranked against each other by net proceeds, the first always ahead: a higher bid for fewer
@@ -31,6 +35,39 @@ import java.util.Optional;
  */
 public final class VenueComparison {
     private VenueComparison() {
+    }
+
+    /**
+     * One order at one venue, in the currency of the account: a purchase at the ask costs its value plus the
+     * fee, a sale at the bid brings its value minus the fee. The spread lies in the price already.
+     *
+     * @param rates    converts a price in another currency; the bank's surcharge on it is not included
+     * @param account  currency the account is kept in; the fee is asked for in it
+     * @param price    ask for a purchase, bid for a sale, in the listing's currency
+     */
+    public static OrderValue value(CostPlanning costs, CurrencyRates rates, String account, Listing listing, OrderDraft.Side side,
+                                   BigDecimal quantity, BigDecimal price, String issuer, String productGroup, Instant at) {
+        Money volume = new Money(quantity.multiply(price), currency(listing));
+        Optional<ExchangeRate> rate = rates.rate(volume.currency(), account);
+        Optional<Money> value = rate.map(found -> found.convert(volume));
+        if (value.isEmpty()) {
+            return new OrderValue(volume, rate, value, FeeQuote.unknown(costs.tariff().version(),
+                    "Ohne Wechselkurs ist das Ordervolumen in " + account + " nicht bekannt."), Optional.empty());
+        }
+        FeeQuote fee = costs.fee(new FeeRequest("", "", venueNames(listing), issuer, productGroup, side, OrderDraft.Type.LIMIT, quantity,
+                value.get(), at, 1));
+        Optional<Money> total = fee.total().map(amount -> side == OrderDraft.Side.BUY ? value.get().plus(amount) : value.get().minus(amount));
+        return new OrderValue(volume, rate, value, fee, total);
+    }
+
+    private static String currency(Listing listing) {
+        return listing.currency() == null || listing.currency().isBlank() ? "EUR" : listing.currency();
+    }
+
+    /** The venue by id and by name, so a tariff rule may use either. */
+    private static String venueNames(Listing listing) {
+        return listing.venue() == null || listing.venue().equals(listing.exchangeId()) ? listing.exchangeId()
+                : listing.exchangeId() + "|" + listing.venue();
     }
 
     /**
@@ -76,7 +113,7 @@ public final class VenueComparison {
 
     private static VenueProceeds row(CostPlanning costs, QuoteSnapshot quote, BigDecimal quantity, String issuer, String productGroup, Instant at) {
         Listing listing = quote.listing();
-        String currency = listing.currency() == null || listing.currency().isBlank() ? "EUR" : listing.currency();
+        String currency = currency(listing);
         List<Finding> findings = new ArrayList<>();
         Optional<BigDecimal> bid = quote.bid().fresh().filter(value -> value.signum() > 0);
         if (bid.isEmpty()) {
@@ -87,10 +124,7 @@ public final class VenueComparison {
                     Optional.empty(), findings);
         }
         Money gross = new Money(quantity.multiply(bid.get()), currency);
-        // Name the venue by id and by name, so a tariff rule may use either.
-        String venue = listing.venue() == null || listing.venue().equals(listing.exchangeId()) ? listing.exchangeId()
-                : listing.exchangeId() + "|" + listing.venue();
-        FeeQuote fee = costs.fee(new FeeRequest("", "", venue, issuer, productGroup, OrderDraft.Side.SELL, null, quantity, gross, at, 1));
+        FeeQuote fee = costs.fee(new FeeRequest("", "", venueNames(listing), issuer, productGroup, OrderDraft.Side.SELL, null, quantity, gross, at, 1));
         findings.addAll(fee.notes());
         Optional<Money> net = fee.total().map(gross::minus);
 

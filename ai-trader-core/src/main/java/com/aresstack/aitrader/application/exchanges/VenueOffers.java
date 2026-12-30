@@ -1,0 +1,217 @@
+package com.aresstack.aitrader.application.exchanges;
+
+import com.aresstack.aitrader.application.currency.CurrencyRates;
+import com.aresstack.aitrader.application.exchanges.VenueOffer.Standing;
+import com.aresstack.aitrader.application.research.history.HomeMarket;
+import com.aresstack.aitrader.application.trading.cost.CostPlanning;
+import com.aresstack.aitrader.application.trading.cost.TariffCostPlanning;
+import com.aresstack.aitrader.application.trading.cost.VenueComparison;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.ListingId;
+import com.aresstack.aitrader.domain.MarketDataSnapshot.Quote;
+import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.trading.Money;
+import com.aresstack.aitrader.domain.trading.cost.OrderValue;
+import com.aresstack.aitrader.domain.trading.derivative.ProductType;
+
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * Answers one question about all venues of a security: where does this order cost the least right now, or where
+ * does it bring the most, fee included and in the currency of the account?
+ *
+ * <p>What can be had now comes before what cannot: a venue that trades and shows a current price for the whole
+ * quantity is ahead of one that shows fewer pieces, of late prices, and of the last price of a closed exchange,
+ * however good those look. Within a group the amount decides. Venues whose fee is not known follow those whose
+ * fee is, because their real cost can only be higher; when no fee is known at all, the price decides.
+ */
+public final class VenueOffers {
+    public static final String ACCOUNT = "EUR";
+    /** The last prices of a day arrive with the closing auction; one made this long after the end means longer hours. */
+    private static final Duration LONGER_HOURS = Duration.ofMinutes(10);
+    private static final Set<String> DIRECT_WORDS = Set.of("livetrading", "live trading", "direkthandel", "direkt", "außerbörslich",
+            "ausserbörslich", "over the counter");
+    private static final Set<String> DIRECT_IDS = Set.of("LT", "LTR", "OTC");
+    /** Words of a company's name that do not tell it from another one. */
+    private static final Set<String> COMMON_WORDS = Set.of("bank", "banque", "group", "gruppe", "holding", "international", "markets",
+            "securities", "emittent", "issuer", "europe", "deutschland", "germany", "börse", "london", "frankfurt", "stuttgart", "düsseldorf",
+            "münchen", "hamburg", "hannover", "berlin", "demo");
+
+    /**
+     * What is asked for.
+     *
+     * @param issuer       issuer of a warrant or certificate; empty when unknown
+     * @param productGroup product group as the tariff names it; empty when unknown
+     */
+    public record Order(OrderDraft.Side side, BigDecimal quantity, String issuer, String productGroup) {
+        public Order {
+            Objects.requireNonNull(side, "side");
+            if (quantity == null || quantity.signum() <= 0) throw new IllegalArgumentException("The quantity must be positive.");
+            issuer = issuer == null ? "" : issuer;
+            productGroup = productGroup == null ? "" : productGroup;
+        }
+
+        public static Order of(Instrument instrument, OrderDraft.Side side, BigDecimal quantity) {
+            return new Order(side, quantity, instrument.issuer(), VenueOffers.productGroup(instrument));
+        }
+
+        public boolean buy() {
+            return side == OrderDraft.Side.BUY;
+        }
+    }
+
+    /**
+     * @param currency currency the amounts are compared in: the account's, or the only one there is without an exchange rate
+     * @param rows     every venue, the best first
+     */
+    public record Answer(Instrument instrument, Order order, String currency, List<VenueOffer> rows, Instant at) {
+        public Answer {
+            rows = List.copyOf(rows);
+        }
+
+        public Optional<VenueOffer> best() {
+            return rows.stream().filter(row -> row.rank() == 1).findFirst();
+        }
+
+        public Optional<VenueOffer> row(ListingId id) {
+            return rows.stream().filter(row -> row.listing().id().equals(id)).findFirst();
+        }
+
+        /** The dearest venue that can be compared with the best one; empty when there is none. */
+        public Optional<VenueOffer> last() {
+            return rows.stream().filter(row -> row.behind().isPresent()).reduce((first, second) -> second);
+        }
+
+        /** Whether at least one venue has a price and none of them a known fee, e.g. before the tariff is confirmed. */
+        public boolean feesMissing() {
+            List<VenueOffer> priced = rows.stream().filter(row -> row.value().isPresent()).toList();
+            return !priced.isEmpty() && priced.stream().allMatch(row -> row.value().get().fee().total().isEmpty());
+        }
+    }
+
+    private final CostPlanning costs;
+    private final CurrencyRates rates;
+
+    public VenueOffers(CostPlanning costs, CurrencyRates rates) {
+        this.costs = Objects.requireNonNull(costs, "costs");
+        this.rates = Objects.requireNonNull(rates, "rates");
+    }
+
+    /** The product group of a security as fee tariffs name it, from the provider's category; empty when that does not tell. */
+    public static String productGroup(Instrument instrument) {
+        String known = ProductType.tariffGroupOf(instrument.type());
+        if (!known.isEmpty()) return known;
+        String type = instrument.type().toLowerCase(Locale.ROOT);
+        if (type.contains("etf") || type.contains("fonds") || type.contains("fund")) return "ETF";
+        return type.contains("mini-future") || type.contains("strukturiert") ? "CERTIFICATE" : "";
+    }
+
+    /**
+     * Whether trading there means trading with the issuer or a partner of the broker instead of at an exchange. The
+     * broker lists such a partner as a venue of its own, so its name decides: it says so, or it is the issuer's.
+     */
+    public static boolean direct(Listing listing, String issuer) {
+        if (DIRECT_IDS.contains(listing.exchangeId().strip().toUpperCase(Locale.ROOT))) return true;
+        String venue = listing.venue().toLowerCase(Locale.ROOT);
+        if (DIRECT_WORDS.stream().anyMatch(venue::contains)) return true;
+        Set<String> words = words(venue);
+        if (words.contains("lt") || words.contains("otc")) return true;
+        return words(issuer == null ? "" : issuer).stream().filter(word -> word.length() >= 3 && !COMMON_WORDS.contains(word)).anyMatch(words::contains);
+    }
+
+    private static Set<String> words(String text) {
+        return Arrays.stream(text.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{Nd}]+")).filter(word -> !word.isEmpty()).collect(Collectors.toSet());
+    }
+
+    public Answer compare(ExchangeBoard board, Order order) {
+        Instant now = board.asOf();
+        // One reading of the tariff for all venues, so they are never compared by two versions of it.
+        CostPlanning fees = TariffCostPlanning.on(costs.tariff());
+        String currency = currency(board, order);
+        List<VenueOffer> rows = new ArrayList<>();
+        for (VenueQuote quote : board.rows()) rows.add(row(board.instrument(), quote, order, fees, currency, now));
+        Comparator<Money> amounts = order.buy() ? Comparator.naturalOrder() : Comparator.reverseOrder();
+        rows.sort(Comparator.comparing(VenueOffer::standing).thenComparing(row -> amount(row).isEmpty())
+                .thenComparing(row -> !feeKnown(row)).thenComparing((left, right) -> amount(left).isEmpty() || amount(right).isEmpty() ? 0
+                        : amounts.compare(amount(left).get(), amount(right).get())));
+        List<VenueOffer> ranked = new ArrayList<>();
+        VenueOffer best = null;
+        for (VenueOffer row : rows) {
+            if (amount(row).isEmpty()) {
+                ranked.add(row);
+                continue;
+            }
+            if (best == null) best = row;
+            boolean alike = row.standing() == best.standing() && feeKnown(row) == feeKnown(best);
+            Money difference = alike ? order.buy() ? amount(row).get().minus(amount(best).get()) : amount(best).get().minus(amount(row).get()) : null;
+            ranked.add(row.ranked((int) ranked.stream().filter(done -> done.rank() > 0).count() + 1, Optional.ofNullable(difference)));
+        }
+        return new Answer(board.instrument(), order, currency, ranked, now);
+    }
+
+    private static Optional<Money> amount(VenueOffer row) {
+        return row.value().flatMap(OrderValue::amount);
+    }
+
+    private static boolean feeKnown(VenueOffer row) {
+        return row.value().flatMap(OrderValue::total).isPresent();
+    }
+
+    /** The account's currency; where nothing can be converted into it and all venues quote in one other currency, that one. */
+    private String currency(ExchangeBoard board, Order order) {
+        Set<String> quoted = board.rows().stream().filter(row -> side(row, order).isPresent()).map(VenueQuote::currency)
+                .filter(value -> !value.isBlank()).collect(Collectors.toSet());
+        if (quoted.size() != 1) return ACCOUNT;
+        String only = quoted.iterator().next();
+        return rates.rate(only, ACCOUNT).isPresent() ? ACCOUNT : only;
+    }
+
+    private static Optional<Quote> side(VenueQuote row, Order order) {
+        return (order.buy() ? row.ask() : row.bid()).filter(quote -> quote.price().signum() > 0);
+    }
+
+    private VenueOffer row(Instrument instrument, VenueQuote quote, Order order, CostPlanning fees, String currency, Instant now) {
+        VenueSession session = VenueSession.at(instrument, quote.listing(), now);
+        if (session.closed() && quotesLonger(instrument, quote)) session = VenueSession.UNKNOWN;
+        Optional<Quote> price = side(quote, order);
+        Optional<OrderValue> value = price.map(found -> VenueComparison.value(fees, rates, currency, quote.listing(), order.side(), order.quantity(),
+                found.price(), order.issuer(), order.productGroup(), now));
+        return new VenueOffer(quote, direct(quote.listing(), order.issuer()), session, price, value,
+                standing(quote, session, price, order), 0, Optional.empty());
+    }
+
+    /**
+     * Whether a venue has just made a price well outside its published hours: then it trades longer than they say. In
+     * America there are prices before and after the session too, but the brokers here do not trade at them.
+     */
+    private static boolean quotesLonger(Instrument instrument, VenueQuote quote) {
+        if (!quote.freshness().usable() || american(quote.listing())) return false;
+        return quote.quoteTime().filter(time -> VenueSession.at(instrument, quote.listing(), time.minus(LONGER_HOURS)).closed()).isPresent();
+    }
+
+    private static boolean american(Listing listing) {
+        String venue = listing.venue().toLowerCase(Locale.ROOT);
+        return HomeMarket.US.exchangeIds().contains(listing.exchangeId().strip().toUpperCase(Locale.ROOT))
+                || HomeMarket.US.venueWords().stream().anyMatch(venue::contains);
+    }
+
+    private static Standing standing(VenueQuote quote, VenueSession session, Optional<Quote> price, Order order) {
+        if (price.isEmpty()) return Standing.NONE;
+        if (session.closed() || !quote.freshness().usable()) return Standing.BEFORE;
+        if (quote.freshness() == Freshness.DELAYED) return Standing.DELAYED;
+        BigDecimal size = price.get().size();
+        return size != null && size.signum() > 0 && size.compareTo(order.quantity()) < 0 ? Standing.PARTLY : Standing.NOW;
+    }
+}
