@@ -149,11 +149,20 @@ public final class ConditionText {
         if (matcher.matches()) {
             Optional<IndicatorType> type = IndicatorType.parse(matcher.group(1).toUpperCase(Locale.ROOT));
             if (type.isPresent() && !type.get().fundamental()) {
-                return new Operand.OfIndicator(parameters(type.get(), matcher.group(2)), matcher.group(3));
+                return new Operand.OfIndicator(parameters(type.get(), matcher.group(2)), line(type.get(), matcher.group(3)));
             }
         }
         throw new IllegalArgumentException("„" + written.strip() + "“ ist weder eine Zahl noch eine bekannte Kennzahl oder ein Indikator. Kennzahlen: "
                 + java.util.Arrays.stream(Measure.values()).map(Measure::id).collect(Collectors.joining(", ")) + ".");
+    }
+
+    /** The line's own key, whatever case it was written in. */
+    private static String line(IndicatorType type, String written) {
+        if (written == null || written.isBlank()) return "";
+        List<UsualConditions.Line> lines = UsualConditions.lines(type);
+        return lines.stream().map(UsualConditions.Line::key).filter(key -> key.equalsIgnoreCase(written)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(type.shortName() + " hat keine Linie „" + written + "“. Es gibt: "
+                        + lines.stream().map(UsualConditions.Line::key).collect(Collectors.joining(", ")) + "."));
     }
 
     private static IndicatorSpec parameters(IndicatorType type, String written) {
@@ -211,7 +220,10 @@ public final class ConditionText {
 
     // ── The user's words ────────────────────────────────────────
 
-    /** The condition in the user's words, e.g. "RSI 14 höchstens 30" or "SMA 50 kreuzt SMA 200 nach oben (letzte 3 Tage)". */
+    /** How a word stands in its sentence; German words change with it: "die Linie", "über der Linie", "kreuzt die Linie". */
+    enum Place { ALONE, AFTER_OVER, AFTER_CROSSES }
+
+    /** The condition in the user's words, e.g. "RSI 14 höchstens 30" or "Kurs über der 200-Tage-Linie". */
     public static String describe(Condition condition) {
         return switch (condition) {
             case Comparison one -> describe(one);
@@ -224,11 +236,11 @@ public final class ConditionText {
         String left = describe(one.left());
         boolean number = one.right() instanceof Operand.Fixed;
         return switch (one.relation()) {
-            case ABOVE -> left + (number ? " mindestens " : " über ") + described(one.left(), one.right());
-            case BELOW -> left + (number ? " höchstens " : " unter ") + described(one.left(), one.right());
-            case BETWEEN -> left + " zwischen " + described(one.left(), one.right()) + " und " + described(one.left(), one.upper());
-            case CROSSED_ABOVE -> left + " kreuzt " + described(one.left(), one.right()) + " nach oben" + lately(one.days());
-            case CROSSED_BELOW -> left + " kreuzt " + described(one.left(), one.right()) + " nach unten" + lately(one.days());
+            case ABOVE -> left + (number ? " mindestens " : " über ") + right(one, one.right(), Place.AFTER_OVER);
+            case BELOW -> left + (number ? " höchstens " : " unter ") + right(one, one.right(), Place.AFTER_OVER);
+            case BETWEEN -> left + " zwischen " + right(one, one.right(), Place.AFTER_OVER) + " und " + right(one, one.upper(), Place.AFTER_OVER);
+            case CROSSED_ABOVE -> left + " kreuzt " + right(one, one.right(), Place.AFTER_CROSSES) + " nach oben" + lately(one.days());
+            case CROSSED_BELOW -> left + " kreuzt " + right(one, one.right(), Place.AFTER_CROSSES) + " nach unten" + lately(one.days());
             case RISING -> left + " steigt (gegenüber vor " + one.days() + (one.days() == 1 ? " Tag)" : " Tagen)");
             case FALLING -> left + " fällt (gegenüber vor " + one.days() + (one.days() == 1 ? " Tag)" : " Tagen)");
         };
@@ -257,26 +269,90 @@ public final class ConditionText {
         return switch (operand) {
             case Operand.OfMeasure one -> one.measure().label();
             case Operand.Fixed fixed -> BriefingText.number(fixed.value(), 2);
-            case Operand.OfIndicator indicator -> indicator.spec().label() + line(indicator);
+            case Operand.OfIndicator indicator -> phrase(indicator, null, Place.ALONE);
         };
     }
 
-    private static String line(Operand.OfIndicator indicator) {
-        return switch (indicator.line()) {
+    /** The right side of a comparison; a number reads with the unit of the left side. */
+    static String right(Comparison one, Operand side, Place place) {
+        return switch (side) {
+            case Operand.Fixed fixed -> value(one.left(), fixed.value(), "");
+            case Operand.OfMeasure measure -> measure.measure().label();
+            case Operand.OfIndicator indicator -> phrase(indicator, one.left(), place);
+        };
+    }
+
+    /** @param beside the other side of the comparison: a line of the same indicator needs no further name */
+    private static String phrase(Operand.OfIndicator one, Operand beside, Place place) {
+        IndicatorSpec spec = one.spec();
+        if (spec.type() == IndicatorType.SMA) {
+            return switch (place) {
+                case ALONE -> "";
+                case AFTER_OVER -> "der ";
+                case AFTER_CROSSES -> "die ";
+            } + spec.intValue("period") + "-Tage-Linie";
+        }
+        String first = UsualConditions.lines(spec.type()).getFirst().key();
+        String line = one.line().isEmpty() && first.equals("upper") ? first : one.line();
+        String part = switch (line) {
             case "" -> "";
-            case "signal" -> " Signallinie";
-            case "upper" -> " oberes Band";
-            case "lower" -> " unteres Band";
-            case "middle" -> " Mitte";
-            case "histogram" -> " Histogramm";
-            default -> " " + indicator.line();
+            case "upper" -> band(place, "obere", "Band");
+            case "lower" -> band(place, "untere", "Band");
+            case "middle" -> band(place, "mittlere", "Band");
+            case "signal" -> switch (place) {
+                case ALONE -> "Signallinie";
+                case AFTER_OVER -> "der Signallinie";
+                case AFTER_CROSSES -> "die Signallinie";
+            };
+            default -> line.equals(first) ? "" : UsualConditions.lines(spec.type()).stream().filter(known -> known.key().equals(line))
+                    .map(UsualConditions.Line::label).findFirst().orElse(line);
+        };
+        String whole = named(spec);
+        if (part.isEmpty()) return whole;
+        boolean same = beside instanceof Operand.OfIndicator other && other.spec().equals(spec);
+        return same ? part : part + " (" + whole + ")";
+    }
+
+    private static String band(Place place, String adjective, String noun) {
+        return switch (place) {
+            case ALONE -> Character.toUpperCase(adjective.charAt(0)) + adjective.substring(1) + "s " + noun;
+            case AFTER_OVER -> "dem " + adjective + "n " + noun;
+            case AFTER_CROSSES -> "das " + adjective + " " + noun;
         };
     }
 
-    /** A number on the right side reads with the unit of the left one. */
-    private static String described(Operand left, Operand right) {
-        if (right instanceof Operand.Fixed fixed) return value(left, fixed.value(), "");
-        return describe(right);
+    /** The indicator with its settings; an indicator with many of them only when they are not the usual ones. */
+    private static String named(IndicatorSpec spec) {
+        List<IndicatorParameter> adjustable = spec.type().parameters().stream().filter(parameter -> !parameter.level()).toList();
+        boolean usual = adjustable.stream().allMatch(parameter -> spec.value(parameter.key()) == parameter.defaultValue());
+        if (adjustable.isEmpty() || adjustable.size() > 2 && usual) return name(spec.type());
+        return name(spec.type()) + " " + adjustable.stream().map(parameter -> plain(spec.value(parameter.key())).replace('.', ',')).collect(Collectors.joining("/"));
+    }
+
+    /** What the user calls an indicator. */
+    public static String name(IndicatorType type) {
+        return switch (type) {
+            case SMA -> "Tage-Linie";
+            case ENVELOPES -> "Hüllkurven";
+            case HIGHEST -> "Höchstkurs der Periode";
+            case LOWEST -> "Tiefstkurs der Periode";
+            case PARABOLIC_SAR -> "Parabolic SAR";
+            case WEIGHTED_CLOSE -> "Gewichteter Schlusskurs";
+            case PIVOT_POINTS -> "Pivot-Punkt";
+            case VOLUME -> "Volumen";
+            case STOCHASTIC_FAST -> "Stochastik (schnell)";
+            case STOCHASTIC_SLOW -> "Stochastik (langsam)";
+            case MOMENTUM -> "Momentum";
+            case ROC -> "Rate of Change";
+            case WILLIAMS_R -> "Williams %R";
+            case STANDARD_DEVIATION -> "Standardabweichung";
+            case HISTORICAL_VOLATILITY -> "Historische Volatilität";
+            case ACCUMULATION_DISTRIBUTION -> "Akkumulation/Distribution";
+            case AD_OSCILLATOR -> "Akkumulation/Distribution (Oszillator)";
+            case TREND_DETECTION -> "Trenderkennung";
+            case TRADERS_DYNAMIC -> "Traders Dynamic Index";
+            default -> type.shortName();
+        };
     }
 
     /** A value of this operand as people read it, e.g. "−4,2 %", "2,5-mal", "312 Mrd. $" or "38". */

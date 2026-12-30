@@ -19,6 +19,7 @@ import com.aresstack.aitrader.domain.research.screener.StockFigures;
 import com.aresstack.aitrader.domain.research.sectors.Sector;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -183,6 +184,16 @@ public final class StockFacts {
         return days.length == 0 ? null : days[days.length - 1];
     }
 
+    /** When the newest prices were read. */
+    public Instant readAt() {
+        return series.checkedAt();
+    }
+
+    /** Whether the newest day was over when it was read, so that its last price is the close. */
+    public boolean dayOver() {
+        return dayShare >= 1;
+    }
+
     public LocalDate day(int back) {
         int index = days.length - 1 - back;
         return index < 0 || back < 0 ? null : days[index];
@@ -326,15 +337,16 @@ public final class StockFacts {
     /**
      * An indicator of the chart on daily bars.
      *
-     * @param line the key of its line; empty for the first one
+     * @param line the key of its line; empty for the first one that has a value that day, because the Supertrend, for
+     *             example, runs either below or above the price
      */
     public double indicator(IndicatorSpec spec, String line, int back) {
-        List<IndicatorLine> lines = lines(spec);
-        for (IndicatorLine one : lines) {
-            if (line.isEmpty() || one.key().equals(line)) {
-                int index = days.length - 1 - back;
-                return back < 0 || index < 0 || index >= one.length() ? Double.NaN : one.at(index);
-            }
+        int index = days.length - 1 - back;
+        if (back < 0 || index < 0) return Double.NaN;
+        for (IndicatorLine one : lines(spec)) {
+            if (!line.isEmpty() && !one.key().equals(line)) continue;
+            double value = one.at(index);
+            if (!line.isEmpty() || !Double.isNaN(value)) return value;
         }
         return Double.NaN;
     }
