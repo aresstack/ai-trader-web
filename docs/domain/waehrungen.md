@@ -44,7 +44,7 @@ Mehrere Käufe und Verkäufe rechnet `CurrencySplit`: `held` für das, was noch 
 | Gebühren und Ausstiegsvorschau | Beträge des Tarifs zum Kurs des Ordertags, Ziel in Euro gegen Ergebnis in Dollar |
 | Größte Stückzahl | Budget in Euro gegen einen Briefkurs in anderer Währung |
 | Grenze je Basiswert | Entwurf und Bestand in der Währung der Grenze, zum aktuellen Kurs |
-| Ordervorbereitung | Kurswert auch in Euro, Vergleich mit dem Guthaben auf dem Konto, Summe der Kosten, die der Broker in mehreren Währungen nennt |
+| Ordervorbereitung | Kurswert auch in Euro, Vergleich mit dem Guthaben auf dem Konto, Summe der Kosten, die der Broker in mehreren Währungen nennt. Die Gebühr laut Tarif steht in der Währung, in der die Bank sie abbucht |
 | Depot | Positionswert aus einem Kurs in fremder Währung, wenn die Bank keinen Wert nennt; Spalte „davon Währung“ für den Anteil des Wechselkurses am Gewinn |
 | Gewichte im Indexbeitrag unter dem Chart | Marktkapitalisierungen und Kurse der Mitglieder in der Währung, in der die meisten vorliegen (`OneCurrency`) |
 | Startseite, Karte „Mein Depot“ | „heute“: Kurs zum Wechselkurs seines Tages, der Schlusskurs davor zum Wechselkurs des Handelstags davor. So zählt mit, was der Dollar gemacht hat |

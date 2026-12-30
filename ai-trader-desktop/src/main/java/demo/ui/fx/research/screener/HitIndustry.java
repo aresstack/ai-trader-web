@@ -1,44 +1,42 @@
 package demo.ui.fx.research.screener;
 
-import com.aresstack.aitrader.analysis.research.sectors.SectorComparison;
-import com.aresstack.aitrader.analysis.research.sectors.SectorText;
-import com.aresstack.aitrader.application.research.sectors.MarketUniverse;
-import com.aresstack.aitrader.application.research.sectors.SectorBoards;
-import com.aresstack.aitrader.domain.research.sectors.ReturnPeriod;
-import com.aresstack.aitrader.domain.research.sectors.SectorBoard;
+import com.aresstack.aitrader.analysis.research.screener.MarketFacts;
+import com.aresstack.aitrader.analysis.research.screener.StockFacts;
+import com.aresstack.aitrader.domain.research.sectors.Sector;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.Locale;
 import java.util.Optional;
 
 /**
- * Industry of a screener hit and how far its day lies from the industry's, read from the sector
- * comparison. The figures are those of the sector board with its own date; nothing is computed from
- * the screener's columns, so the list and the sector view never disagree.
+ * Industry of a hit from an imported list and how far its day lies from that of its sector, taken from the same state of the
+ * market as the windows about sectors, so they never disagree.
  *
- * @param industry name of the industry; empty when no board lists the stock
- * @param points   day return of the stock minus that of its industry in percentage points; null without a comparable pair
- * @param gap      the gap as text, e.g. "−3,5 PP", "k. A." when there is none, empty when no board lists the stock
- * @param detail   both returns, where the industry figure comes from and why a gap is missing; for the tooltip
+ * @param industry name of the industry, or of the sector without one; empty when no market knows the share
+ * @param points   change of the share on the last day minus that of its sector in percentage points; null when unknown
+ * @param gap      the same as text, e.g. "−3,5", empty when unknown
+ * @param detail   both changes, for the tooltip
  */
 record HitIndustry(String industry, BigDecimal points, String gap, String detail) {
     static final HitIndustry NONE = new HitIndustry("", null, "", "");
 
-    /** From the first board that lists the symbol; never contacts a source. */
-    static HitIndustry of(SectorBoards boards, String symbol) {
-        if (boards == null || symbol == null || symbol.isBlank()) return NONE;
-        for (MarketUniverse universe : boards.universes()) {
-            Optional<SectorBoard> board = boards.view(universe).current();
-            Optional<SectorComparison.StockView> found = board.flatMap(current -> SectorComparison.stock(current, symbol, ReturnPeriod.DAY));
-            if (found.isEmpty()) continue;
-            SectorComparison.StockView view = found.get();
-            BigDecimal points = view.vsIndustry().points().orElse(null);
-            String stock = view.performance() == null ? SectorText.MISSING : SectorText.percent(view.performance().percent());
-            String group = view.industry().value() == null ? SectorText.MISSING : SectorText.percent(view.industry().value().percent());
-            String detail = "Aktie " + stock + " · Branche " + group + " (" + ReturnPeriod.DAY.label() + ", " + view.industry().origin().label() + ")"
-                    + (points == null && !view.vsIndustry().reason().isEmpty() ? "\nKein Abstand: " + view.vsIndustry().reason() : "")
-                    + "\nQuelle: " + board.get().source() + ", " + universe.label();
-            return new HitIndustry(view.stock().industry(), points, SectorText.points(points), detail);
-        }
-        return NONE;
+    /** From the first index that lists the ticker; never contacts a source. */
+    static HitIndustry of(StockDesk desk, String symbol) {
+        Optional<StockDesk.Place> found = desk == null ? Optional.empty() : desk.byTicker(symbol);
+        if (found.isEmpty()) return NONE;
+        MarketFacts market = found.get().market();
+        StockFacts stock = found.get().stock();
+        String sector = stock.sector().map(Sector::label).orElse("");
+        String industry = stock.industry().isBlank() ? sector : stock.industry();
+        double own = market.change(stock, 1, 0), group = market.sectorChange(stock, 1, 0);
+        if (sector.isEmpty() || Double.isNaN(own) || Double.isNaN(group)) return new HitIndustry(industry, null, "", "");
+        return new HitIndustry(industry, BigDecimal.valueOf(own - group).setScale(2, RoundingMode.HALF_UP), signed(own - group),
+                "Aktie " + signed(own) + " %, Branche " + sector + " " + signed(group) + " % am letzten Handelstag in " + market.label());
+    }
+
+    private static String signed(double value) {
+        String text = String.format(Locale.GERMANY, "%.1f", Math.abs(value));
+        return (text.equals("0,0") ? "" : value < 0 ? "−" : "+") + text;
     }
 }

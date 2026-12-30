@@ -3,6 +3,7 @@ package demo.ui.fx.research.screener;
 import com.aresstack.aitrader.analysis.research.screener.MarketFacts;
 import com.aresstack.aitrader.analysis.research.screener.StockFacts;
 import com.aresstack.aitrader.analysis.research.screener.VolumeCurve;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.research.history.DailySeries;
 import com.aresstack.aitrader.application.research.history.HistoryGroup;
@@ -10,6 +11,7 @@ import com.aresstack.aitrader.application.research.history.HistoryKeeper;
 import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.application.research.history.SessionTimes;
 import com.aresstack.aitrader.application.research.sectors.StockSectors;
+import com.aresstack.aitrader.domain.research.screener.StockFigures;
 import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
 
 import java.time.Clock;
@@ -31,6 +33,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 
 /**
  * The one state that screener, sectors, market map and the advisors' tools look at: for every market in use the facts of
@@ -55,11 +59,17 @@ public final class StockDesk implements AutoCloseable {
         /** Another market can be chosen, or one is gone. */
         default void marketsChanged() {
         }
+
+        /** A window shows this market from now on. */
+        default void shown(String market) {
+        }
     }
 
     private static final int LANES = 3;
     private static final int BATCH = 48;
     private static final long PUBLISH_EVERY = Duration.ofMillis(700).toNanos();
+    /** With so many of its shares a market can be judged while the rest is still being collected. */
+    private static final double MOST = 0.7;
 
     private record Key(String home, String isin) {
     }
@@ -70,6 +80,7 @@ public final class StockDesk implements AutoCloseable {
     private final StockSectors sectors;
     private final FigureBook figures;
     private final ReportDates reports;
+    private final Supplier<CurrencyRates> currencies;
     private final Clock clock;
     private final List<Listener> listeners = new CopyOnWriteArrayList<>();
     private final ExecutorService lanes = Executors.newFixedThreadPool(LANES, task -> thread(task, "stock-desk-read"));
@@ -84,15 +95,22 @@ public final class StockDesk implements AutoCloseable {
     private final Set<String> marketsToBuild = new LinkedHashSet<>();
     private final Set<String> sharesToRead = new LinkedHashSet<>();
     private boolean building;
+    /** Shares whose company reports in another currency than its price has. */
+    private final Set<String> foreign = ConcurrentHashMap.newKeySet();
+    private final AtomicBoolean following = new AtomicBoolean();
+    /** From and to of the rates nobody knew when they were needed. */
+    private final Set<List<String>> missing = ConcurrentHashMap.newKeySet();
 
+    /** @param currencies the exchange rates; looked up when one is needed */
     StockDesk(DailyHistory history, HistoryKeeper keeper, StockMarkets markets, StockSectors sectors, FigureBook figures, ReportDates reports,
-              Clock clock) {
+              Supplier<CurrencyRates> currencies, Clock clock) {
         this.history = history;
         this.keeper = keeper;
         this.markets = markets;
         this.sectors = sectors;
         this.figures = figures;
         this.reports = reports;
+        this.currencies = currencies;
         this.clock = clock;
         builder.execute(figures::open);
         figures.onChange(isins -> later(Set.of(), isins));
@@ -135,6 +153,7 @@ public final class StockDesk implements AutoCloseable {
     public void show(String owner, String market) {
         if (keeper != null) keeper.show(owner, market);
         need(market);
+        if (market != null) listeners.forEach(listener -> listener.shown(market));
     }
 
     /** The owner's window is closed or out of sight. */
@@ -153,23 +172,41 @@ public final class StockDesk implements AutoCloseable {
     }
 
     /**
-     * The state of a market, waited for when it is not there yet. For worker threads, e.g. an advisor's tool.
+     * The state of a market, waited for when it is not there yet. For worker threads, e.g. an advisor's tool. While
+     * somebody waits, the days of this market are collected before those of others.
      *
      * @return empty when nothing of the market is known within that time
      */
     public Optional<MarketFacts> await(String market, Duration patience) {
         need(market);
         long until = System.nanoTime() + patience.toNanos();
-        while (true) {
-            MarketFacts known = facts.get(market);
-            if (known != null && (known.stocks().size() >= known.members() || !busy()) || System.nanoTime() > until) return Optional.ofNullable(known);
-            try {
+        String owner = "await:" + market;
+        boolean first = false;
+        try {
+            while (true) {
+                MarketFacts known = facts.get(market);
+                if (known != null && enough(known) || System.nanoTime() > until) return Optional.ofNullable(known);
+                if (!first && keeper != null) {
+                    first = true;
+                    keeper.show(owner, market);
+                }
                 Thread.sleep(50);
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-                return Optional.ofNullable(known);
             }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return Optional.ofNullable(facts.get(market));
+        } finally {
+            if (first) keeper.hide(owner);
         }
+    }
+
+    /** Whether waiting any longer would change little: most shares are there, or nobody is about to bring more. */
+    private boolean enough(MarketFacts known) {
+        int there = known.stocks().size();
+        if (there >= known.members()) return true;
+        if (busy()) return false;
+        HistoryKeeper.State state = progress(known.code()).map(HistoryKeeper.Progress::state).orElse(HistoryKeeper.State.LOADING);
+        return keeper == null || state != HistoryKeeper.State.LOADING || there >= known.members() * MOST;
     }
 
     /** Whether something is still being read or computed. */
@@ -181,6 +218,18 @@ public final class StockDesk implements AutoCloseable {
 
     public Optional<HistoryKeeper.Progress> progress(String market) {
         return keeper == null || market == null ? Optional.empty() : keeper.progress(market);
+    }
+
+    /** A share together with a market it is part of, which is what it can be compared with. */
+    public record Place(MarketFacts market, StockFacts stock) {
+    }
+
+    /** The share with this ticker in the first index whose state is known; asks nobody. */
+    public Optional<Place> byTicker(String symbol) {
+        if (symbol == null || symbol.isBlank()) return Optional.empty();
+        return facts.values().stream().filter(market -> !market.code().startsWith(StockMarkets.LIST))
+                .flatMap(market -> market.stocks().stream().filter(stock -> symbol.strip().equalsIgnoreCase(stock.symbol())).map(stock -> new Place(market, stock)))
+                .findFirst();
     }
 
     /** A share of any market in use. */
@@ -271,7 +320,8 @@ public final class StockDesk implements AutoCloseable {
     private void publish(HistoryGroup group, List<StockFacts> neighbours) {
         List<StockFacts> shares = known(group);
         LocalDate today = LocalDate.now(clock.withZone(group.members().isEmpty() ? clock.getZone() : group.members().getFirst().market().zone()));
-        facts.put(group.id(), new MarketFacts(group.id(), group.label(), group.members().size(), shares, neighbours, today, stock -> reports.next(stock, today)));
+        facts.put(group.id(), new MarketFacts(group.id(), group.label(), group.members().size(), shares, neighbours, today,
+                stock -> reports.next(stock, today), currency -> rate(currency, "EUR")));
         listeners.forEach(listener -> listener.changed(group.id()));
     }
 
@@ -310,8 +360,29 @@ public final class StockDesk implements AutoCloseable {
     private void read(HistoryGroup.Member member) {
         DailySeries series = history.stored(member.isin(), member.market(), StockFacts.KEPT).orElse(null);
         if (series == null || series.bars().isEmpty()) return;
-        stocks.put(key(member), new StockFacts(member.isin(), member.name(), series, sectors.find(member.isin()).orElse(null),
-                figures.of(member.isin()).orElse(null), dayShare(series, member.market())));
+        String currency = series.listing().currency();
+        StockFigures known = figures.of(member.isin()).orElse(null);
+        if (known != null && !known.currency().isEmpty() && !known.currency().equalsIgnoreCase(currency)) {
+            foreign.add(member.isin());
+            known = known.in(currency, rate(known.currency(), currency));
+        }
+        stocks.put(key(member), new StockFacts(member.isin(), member.name(), series, sectors.find(member.isin()).orElse(null), known,
+                dayShare(series, member.market())));
+    }
+
+    /** What one unit of a currency is worth in another; NaN while no rate is known. A missing one arrives by itself later. */
+    private double rate(String from, String to) {
+        CurrencyRates rates = currencies.get();
+        if (rates == null) return Double.NaN;
+        if (following.compareAndSet(false, true)) rates.onChange(() -> ratesChanged(rates));
+        double rate = rates.rate(from, to).map(found -> found.value().doubleValue()).orElse(Double.NaN);
+        if (Double.isNaN(rate)) missing.add(List.of(from, to));
+        return rate;
+    }
+
+    /** Only a rate that was missing changes anything here: a slightly different one moves no size anybody could see. */
+    private void ratesChanged(CurrencyRates rates) {
+        if (missing.removeIf(pair -> rates.rate(pair.getFirst(), pair.getLast()).isPresent())) later(used, foreign);
     }
 
     /** The part of a usual day's volume that was traded when the newest bar was read; 1 when that day is over. */
