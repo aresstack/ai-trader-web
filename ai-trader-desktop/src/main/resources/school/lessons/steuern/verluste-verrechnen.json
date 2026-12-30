@@ -6,9 +6,9 @@
   "needs": ["steuern/was-die-bank-einbehaelt"],
   "opening": "Verluste sind ärgerlich, aber nicht ganz umsonst. Die Bank merkt sie sich und rechnet sie gegen deine Gewinne.",
   "steps": [
-    {"say": "Dafür führt sie zwei Töpfe. In den einen kommen Verluste aus Aktien, in den anderen kommt alles Übrige."},
-    {"say": "Alles Übrige sind zum Beispiel Optionsscheine, Knock-outs, Zertifikate, Fonds und ETFs. Diese Verluste zählen gegen jeden Gewinn, auch gegen Zinsen und Dividenden."},
-    {"say": "Verluste aus Aktien sind wählerischer. Sie zählen nur gegen Gewinne aus Aktien."},
+    {"say": "Dafür führt sie zwei Töpfe. In den einen kommen Verluste aus Aktien, in den anderen kommt alles Übrige.", "picture": "steuer-toepfe.svg"},
+    {"say": "Alles Übrige sind zum Beispiel Optionsscheine, Knock-outs, Zertifikate, Fonds und ETFs. Diese Verluste zählen gegen jeden Gewinn, auch gegen Zinsen und Dividenden.", "picture": "steuer-toepfe.svg"},
+    {"say": "Verluste aus Aktien sind wählerischer. Sie zählen nur gegen Gewinne aus Aktien.", "picture": "steuer-toepfe.svg"},
     {"ask": "Dein Freibetrag ist aufgebraucht. Du hast fünfhundert Euro mit Aktien verloren und fünfhundert mit einem Optionsschein gewonnen, zahlst du Steuern?", "choices": ["Ja, auf die 500 Euro Gewinn", "Nein, unterm Strich ist es ja null", "Auf die Hälfte"], "right": 0, "because": ["Leider ja. Der Verlust wartet in seinem Topf, bis du mit einer Aktie Gewinn machst.", "Unterm Strich schon, aber die Töpfe sind getrennt.", "Eine Hälfte gibt es hier nicht. Der Aktienverlust zählt nur gegen Aktiengewinne."]},
     {"ask": "Jetzt umgekehrt: fünfhundert Euro mit dem Optionsschein verloren und fünfhundert mit Aktien gewonnen. Und nun?", "choices": ["Keine Steuer, das gleicht sich aus", "Wieder Steuer auf 500 Euro", "Das entscheidet das Finanzamt"], "right": 0, "because": ["Richtig. Der zweite Topf darf auch gegen Aktiengewinne zählen.", "Diesmal nicht. Diese Richtung ist erlaubt.", "Das macht deine Bank gleich beim Buchen."]},
     {"say": "Das Bundesverfassungsgericht hat diese Trennung im November zweitausendsechsundzwanzig beanstandet. Sie gilt trotzdem weiter, bis es ein neues Gesetz gibt, längstens bis Ende siebenundzwanzig."},

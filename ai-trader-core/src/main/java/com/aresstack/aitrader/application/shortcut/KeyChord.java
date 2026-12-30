@@ -15,7 +15,8 @@ import java.util.Set;
  * {@link #display()} the German label, e.g. {@code "Strg+Umschalt+K"}.
  */
 public record KeyChord(boolean ctrl, boolean alt, boolean shift, boolean meta, String key) {
-    private static final Set<String> EDITING_KEYS = Set.of("A", "C", "V", "X", "Y", "Z");
+    /** Not Ctrl+Z: a focused field takes it first, everywhere else it means taking back the last closing or deleting. */
+    private static final Set<String> EDITING_KEYS = Set.of("A", "C", "V", "X", "Y");
     private static final Map<String, String> DISPLAY_KEYS = Map.of("Comma", ",", "Period", ".", "Plus", "+",
             "Minus", "-", "Escape", "Esc", "Delete", "Entf", "Insert", "Einfg", "Space", "Leertaste",
             "Page Up", "Bild auf", "Page Down", "Bild ab");
@@ -90,7 +91,7 @@ public record KeyChord(boolean ctrl, boolean alt, boolean shift, boolean meta, S
             return Optional.of("braucht Strg, Alt oder eine Funktionstaste, sonst löst Tippen in Eingabefeldern sie aus");
         }
         if (ctrl && !alt && !meta && !shift && EDITING_KEYS.contains(key)) {
-            return Optional.of("ist für Kopieren, Einfügen, Ausschneiden, Alles markieren und Rückgängig reserviert");
+            return Optional.of("ist für Kopieren, Einfügen, Ausschneiden, Alles markieren und Wiederholen reserviert");
         }
         if (alt && !ctrl && !meta && "F4".equals(key)) {
             return Optional.of("schließt unter Windows das Fenster");

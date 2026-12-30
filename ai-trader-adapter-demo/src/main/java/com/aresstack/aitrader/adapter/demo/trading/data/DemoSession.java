@@ -23,6 +23,8 @@ final class DemoSession {
 
     private final DemoMarket.Course.Day day;
     private final Instant opens, closes;
+    /** Before this moment no newer session can have begun. */
+    private final Instant next;
     /** When, as a part of the session, the first and the second of the two extremes are reached. */
     private final double first, second;
     private final boolean lowFirst;
@@ -32,6 +34,7 @@ final class DemoSession {
         this.day = day;
         opens = day.day().atTime(course.open()).atZone(course.zone()).toInstant();
         closes = day.day().atTime(course.close()).atZone(course.zone()).toInstant();
+        next = day.day().plusDays(1).atTime(course.open()).atZone(course.zone()).toInstant();
         seed = Double.doubleToLongBits(day.close()) * 31 + day.day().toEpochDay();
         first = 0.06 + 0.36 * unit(1);
         second = 0.55 + 0.38 * unit(2);
@@ -81,9 +84,9 @@ final class DemoSession {
         return day.day();
     }
 
-    /** Whether this is surely the newest session at an instant: while it runs and in the first hours after it. */
+    /** Whether this is surely the newest session at an instant: from its bell to the hour of the next one. */
     boolean current(Instant at) {
-        return !at.isBefore(opens) && at.isBefore(closes.plus(Duration.ofHours(12)));
+        return !at.isBefore(opens) && at.isBefore(next);
     }
 
     /** The price at an instant: the open before the session, the close after it. */

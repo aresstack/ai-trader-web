@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <text x="16" y="28" font-size="15" font-weight="bold">Jedes Geschäft kostet ein halbes Prozent</text>
+  <text x="16" y="62" font-size="15">eins im Monat</text>
+  <rect x="16" y="72" width="32.4" height="30" rx="4" fill="#d0524f" fill-opacity="0.85" stroke="none"/>
+  <text x="58.4" y="93" font-size="16" font-weight="bold">6 % im Jahr</text>
+  <text x="16" y="140" font-size="15">zwei in der Woche</text>
+  <rect x="16" y="150" width="280.8" height="30" rx="4" fill="#d0524f" fill-opacity="0.85" stroke="none"/>
+  <text x="306.8" y="171" font-size="16" font-weight="bold">52 % im Jahr</text>
+  <text x="16" y="236" font-size="14" fill-opacity="0.85">So viel musst du verdienen, bevor für dich etwas übrig bleibt</text>
+</svg>

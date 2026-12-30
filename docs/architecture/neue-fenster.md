@@ -18,7 +18,8 @@ gibt es vorbereitete Steckplätze und fünf gemeinsame Anschlüsse.
 | Trefferquoten (nur Dienst und kleine Karte) | – | `research.evidence.EvidenceFeature` | `research-evidence.css` |
 | Schein und Basiswert (nur Dienst und kleine Ansicht) | – | `research.product.ProductFeature` | `research-product.css` |
 
-Symbol, Platz, Größe, Menügruppe und die Schnellfrage an die Berater sind schon da. Passt die Größe nicht zum
+Symbol, Platz, Größe, Menügruppe, der Satz neben dem Menüeintrag und weitere Suchwörter (`PanelAbout` im Kern) und die
+Schnellfrage an die Berater sind schon da. Passt die Größe nicht zum
 fertigen Inhalt, ändert man die eine Zeile in `PanelSize` (Kern, `application/workspace`), siehe
 [Wo Fenster stehen](../oberflaeche/fensterplaetze.md). In `install(ResearchSetup setup)`
 meldet das Feature sein Fenster an:
@@ -58,6 +59,15 @@ Alle sind Dienste in `context.research()`, außer `Terms`, das direkt aufgerufen
   // Fenster
   InstrumentActions.attach(context.research(), menu, () -> selected().map(row ->
           new InstrumentActions.Target(row.instrument(), row.listing(), null, PanelKind.SCREENER, table)));
+  ```
+
+  Das Menü liest sich überall gleich: zuerst, wofür das Fenster da ist, dann vom Schein zur Aktie (unter 100), Handeln
+  (ab 100), Ansehen (ab 300) und Fragen (ab 500), jeweils mit einem Trennstrich davor. Die Striche setzt `items(…)`
+  selbst. Hat das Fenster am Ende noch Einträge für seine Liste (verschieben, entfernen, drucken), sagt
+  `InstrumentActions.place()` im eigenen Menü, wo die gemeinsamen hingehören, sonst stehen sie ganz unten:
+
+  ```java
+  new ContextMenu(chart, order, InstrumentActions.place(), moveUp, moveDown, new SeparatorMenuItem(), remove);
   ```
 
   Im Chart gehört der Kurs unter dem Mauszeiger in `Target.price`. „Berater fragen“ ist schon angemeldet, die
