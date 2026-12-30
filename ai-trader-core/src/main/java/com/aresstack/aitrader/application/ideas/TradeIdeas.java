@@ -1,0 +1,474 @@
+package com.aresstack.aitrader.application.ideas;
+
+import com.aresstack.aitrader.domain.ideas.Dislike;
+import com.aresstack.aitrader.domain.ideas.HeldPosition;
+import com.aresstack.aitrader.domain.ideas.IdeaBoard;
+import com.aresstack.aitrader.domain.ideas.IdeaDate;
+import com.aresstack.aitrader.domain.ideas.IdeaDirection;
+import com.aresstack.aitrader.domain.ideas.IdeaEntry;
+import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
+import com.aresstack.aitrader.domain.ideas.PositionAdvice;
+import com.aresstack.aitrader.domain.ideas.PriceLevels;
+import com.aresstack.aitrader.domain.ideas.RefusedIdea;
+import com.aresstack.aitrader.domain.ideas.TradeIdea;
+import com.aresstack.aitrader.domain.ideas.WatchIdea;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Function;
+import java.util.function.Supplier;
+
+/**
+ * "What could I buy or sell right now?" The one answer for the window, the start page and the advisors.
+ *
+ * <p>{@link #board} returns at once what is known; {@link #refresh} works out a new answer and may take a while,
+ * so it is called from a background thread. Ideas are proposals: nothing in here knows how to place an order.
+ */
+public final class TradeIdeas {
+    /** Securities looked at closely in one run. */
+    static final int SHORTLIST = 30;
+    private static final String BOARD = "board";
+    private static final String CHOICES = "sources";
+
+    /**
+     * Everything the ideas are made from.
+     *
+     * @param sources     where candidates come from, in the order they are listed to the user
+     * @param preferences what the user wants proposals for, asked anew for every run
+     * @param positions   what the user holds, real and practice; may take a moment
+     * @param authorName  what the user calls an author, e.g. "Handelsberater"
+     */
+    public record Parts(Clock clock, IdeaStore store, IdeaMarkets markets, IdeaFacts facts, IdeaPlanner planner, PositionAdvisor advisor,
+                        List<IdeaSource> sources, Supplier<IdeaPreferences> preferences, Supplier<List<HeldPosition>> positions,
+                        Function<String, String> authorName) {
+        public Parts {
+            Objects.requireNonNull(clock, "clock");
+            Objects.requireNonNull(store, "store");
+            Objects.requireNonNull(markets, "markets");
+            facts = facts == null ? IdeaFacts.none() : facts;
+            planner = planner == null ? IdeaPlanner.none() : planner;
+            Objects.requireNonNull(advisor, "advisor");
+            sources = List.copyOf(sources);
+            Objects.requireNonNull(preferences, "preferences");
+            positions = positions == null ? List::of : positions;
+            authorName = authorName == null ? id -> id : authorName;
+        }
+    }
+
+    /** How far a run is; {@code total} is zero while nothing is counted yet. */
+    public record Progress(boolean running, int done, int total) {
+        static final Progress IDLE = new Progress(false, 0, 0);
+    }
+
+    /** One idea source as the user sees it: what it is, what it achieved and how much it counts. */
+    public record SourceInfo(String id, String name, String description, SourceChoice choice, SourceWeight weight, IdeaResults.Line results) {
+    }
+
+    /** What became of a proposal: the idea in the book, or why it was turned down. */
+    public record Verdict(IdeaEntry entry, String refusal) {
+        public boolean accepted() {
+            return entry != null;
+        }
+    }
+
+    private final Parts parts;
+    private final IdeaBook book;
+    private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
+    private final ReentrantLock run = new ReentrantLock();
+    private volatile IdeaBoard board;
+    private volatile Progress progress = Progress.IDLE;
+    /** What the last run found, so that an advisor's proposal meets what the rules know about the same security. */
+    private volatile Map<String, List<Candidate>> found = Map.of();
+
+    public TradeIdeas(Parts parts) {
+        this.parts = Objects.requireNonNull(parts, "parts");
+        this.book = new IdeaBook(parts.store(), parts.clock());
+        this.board = parts.store().value(BOARD, IdeaBoard.class).orElse(IdeaBoard.empty());
+    }
+
+    // ---- reading
+
+    /** The answer as it stands; never waits. */
+    public IdeaBoard board() {
+        return board;
+    }
+
+    public Progress progress() {
+        return progress;
+    }
+
+    /** The idea book: every idea ever written down. */
+    public IdeaBook book() {
+        return book;
+    }
+
+    /** What the ideas achieved so far, by source and by author. */
+    public IdeaResults results() {
+        return IdeaResults.of(book.entries(), this::sourceName, parts.authorName());
+    }
+
+    /** What the user calls a source; ideas of a source that no longer exists keep its id. */
+    public String sourceName(String id) {
+        if (IdeaProposal.SOURCE.equals(id)) return "Vorschlag eines Beraters";
+        return parts.sources().stream().filter(source -> source.id().equals(id)).map(IdeaSource::name).findFirst().orElse(id);
+    }
+
+    public String authorName(String id) {
+        return parts.authorName().apply(id);
+    }
+
+    /** All idea sources with their results, in the order of the application. */
+    public List<SourceInfo> sources() {
+        IdeaResults results = results();
+        Map<String, SourceChoice> choices = choices();
+        List<SourceInfo> all = new ArrayList<>();
+        for (IdeaSource source : parts.sources()) all.add(info(source.id(), source.name(), source.description(), choices, results));
+        all.add(info(IdeaProposal.SOURCE, sourceName(IdeaProposal.SOURCE), "Ideen, die ein Berater mit eigenen Belegen eingetragen hat.", choices, results));
+        return all;
+    }
+
+    private static SourceInfo info(String id, String name, String description, Map<String, SourceChoice> choices, IdeaResults results) {
+        SourceChoice choice = choices.getOrDefault(id, SourceChoice.AUTOMATIC);
+        IdeaResults.Line line = results.source(id).orElse(null);
+        return new SourceInfo(id, name, description, choice, SourceWeight.of(line, choice), line);
+    }
+
+    /** Called on the thread that changed something: a new board, progress, an idea put aside. Returns how to stop. */
+    public Runnable listen(Runnable listener) {
+        listeners.add(listener);
+        return () -> listeners.remove(listener);
+    }
+
+    private void tell() {
+        for (Runnable listener : listeners) listener.run();
+    }
+
+    // ---- the user's word
+
+    public Optional<IdeaEntry> putAside(String id, Dislike reason) {
+        Optional<IdeaEntry> changed = book.putAside(id, reason);
+        changed.ifPresent(entry -> show(withoutHidden(board, entry)));
+        return changed;
+    }
+
+    /** Takes a {@link #putAside} back; the idea returns to the board when it still fits there. */
+    public Optional<IdeaEntry> showAgain(String id) {
+        Optional<IdeaEntry> changed = book.showAgain(id);
+        changed.filter(entry -> IdeaFollower.followable(entry.idea(), entry.outcome(), IdeaSelection.RATIO)).ifPresent(entry -> {
+            List<IdeaEntry> buy = new ArrayList<>(board.buy());
+            if (buy.stream().noneMatch(known -> known.idea().id().equals(id))) buy.add(entry);
+            buy.sort(Comparator.comparingInt((IdeaEntry one) -> one.idea().points()).reversed());
+            show(with(board, buy.subList(0, Math.min(IdeaSelection.MOST, buy.size()))));
+        });
+        changed.ifPresent(entry -> tell());
+        return changed;
+    }
+
+    /** Decides how much one source counts, or leaves it to its results again. */
+    public void choose(String sourceId, SourceChoice choice) {
+        Map<String, SourceChoice> changed = new TreeMap<>(choices());
+        if (choice == null || choice == SourceChoice.AUTOMATIC) changed.remove(sourceId);
+        else changed.put(sourceId, choice);
+        parts.store().value(CHOICES, new Choices(changed));
+        tell();
+    }
+
+    /** The user's word on the sources, as it is stored. */
+    public record Choices(Map<String, SourceChoice> sources) {
+        public Choices {
+            sources = sources == null ? Map.of() : Map.copyOf(sources);
+        }
+    }
+
+    private Map<String, SourceChoice> choices() {
+        return parts.store().value(CHOICES, Choices.class).map(Choices::sources).orElse(Map.of());
+    }
+
+    // ---- working it out
+
+    /**
+     * Works out a new board: follows the ideas of the book, asks every source, selects, looks at the positions.
+     * Only one run at a time; a second caller gets the board as it stands. The old board stays until the new one
+     * is complete, only the positions are shown as soon as they are ready.
+     */
+    public IdeaBoard refresh() {
+        if (!run.tryLock()) return board;
+        try {
+            progress = new Progress(true, 0, 0);
+            tell();
+            show(compute());
+        } finally {
+            progress = Progress.IDLE;
+            run.unlock();
+            tell();
+        }
+        return board;
+    }
+
+    /** Looks at the positions again, e.g. after a purchase; much quicker than a full run. */
+    public IdeaBoard refreshPositions() {
+        if (!run.tryLock()) return board;
+        try {
+            show(withPositions(board, advise(parts.positions().get())));
+        } finally {
+            run.unlock();
+        }
+        return board;
+    }
+
+    private IdeaBoard compute() {
+        Instant now = parts.clock().instant();
+        IdeaPreferences preferences = parts.preferences().get();
+        List<String> notes = new ArrayList<>();
+        List<HeldPosition> held = held(notes);
+        List<PositionAdvice> positions = advise(held);
+        show(withPositions(board, positions));
+
+        book.follow(parts.markets());
+        IdeaRun wide = new IdeaRun(now, preferences, note -> {
+            if (!notes.contains(note)) notes.add(note);
+        });
+        List<IdeaSecurity> securities = parts.markets().securities(preferences);
+        Pass pass = pass(IdeaSource.Stage.WIDE, wide, securities, this::load);
+        List<Candidate> candidates = pass.candidates();
+
+        IdeaSelection.Context context = context(now, preferences, held);
+        List<IdeaSelection.Draft> drafts = IdeaSelection.drafts(wanted(candidates, preferences));
+        List<IdeaSelection.Draft> few = IdeaSelection.shortlist(drafts, context, SHORTLIST);
+        Map<String, IdeaStock> stocks = new HashMap<>();
+        for (IdeaSelection.Draft draft : few) load(draft.security()).ifPresent(stock -> stocks.put(draft.security().key(), stock));
+        List<IdeaSecurity> close = few.stream().map(IdeaSelection.Draft::security).distinct().toList();
+        candidates.addAll(pass(IdeaSource.Stage.NARROW, wide, close, security -> Optional.ofNullable(stocks.get(security.key()))).candidates());
+        candidates = wanted(candidates, preferences);
+        found = byKey(candidates);
+
+        List<IdeaSelection.Contender> contenders = new ArrayList<>();
+        Set<String> running = new HashSet<>();
+        for (IdeaEntry entry : book.entries()) {
+            if (!entry.open()) continue;
+            running.add(entry.idea().openKey());
+            boolean wantedStill = entry.idea().direction() == IdeaDirection.RISING || preferences.falling();
+            if (!entry.hidden() && wantedStill && IdeaFollower.followable(entry.idea(), entry.outcome(), IdeaSelection.RATIO)) {
+                contenders.add(IdeaSelection.Contender.standing(entry));
+            }
+        }
+        List<RefusedIdea> refused = new ArrayList<>();
+        List<WatchIdea> watch = new ArrayList<>();
+        Set<String> chosenFew = new HashSet<>(close.stream().map(IdeaSecurity::key).toList());
+        for (IdeaSelection.Draft draft : IdeaSelection.drafts(candidates)) {
+            IdeaStock stock = stocks.get(draft.security().key());
+            if (stock == null || !chosenFew.contains(draft.security().key())) continue;
+            if (running.contains(draft.security().key() + "|" + draft.direction().name())) continue;
+            IdeaSelection.Decision decision = IdeaSelection.decide(draft, stock, context);
+            if (decision.idea() != null) contenders.add(IdeaSelection.Contender.fresh(decision.idea()));
+            if (decision.refused() != null) refused.add(decision.refused());
+            if (decision.watch() != null) watch.add(decision.watch());
+        }
+        List<IdeaEntry> buy = new ArrayList<>();
+        for (IdeaSelection.Contender chosen : IdeaSelection.choose(contenders)) {
+            if (chosen.fresh() && !book.write(chosen.entry().idea())) continue;
+            buy.add(chosen.entry());
+        }
+        Set<String> shown = new HashSet<>(buy.stream().map(entry -> entry.idea().security().key()).toList());
+        watch.removeIf(one -> shown.contains(one.security().key()));
+        watch.sort(Comparator.comparingInt(WatchIdea::points).reversed().thenComparingDouble(WatchIdea::distancePercent));
+        if (watch.size() > IdeaSelection.MOST_WATCHED) watch.subList(IdeaSelection.MOST_WATCHED, watch.size()).clear();
+        if (securities.isEmpty()) notes.add("Für die gewählten Märkte sind noch keine Aktien bekannt.");
+        else if (pass.withPrices() == 0) notes.add("Zu den gewählten Märkten liegen noch keine Tageskurse vor. Sie werden im Hintergrund geladen, sobald du angemeldet bist.");
+        else if (pass.withPrices() < securities.size() * 0.8) {
+            notes.add("Erst zu " + pass.withPrices() + " von " + securities.size() + " Werten liegen Tageskurse vor, der Rest wird noch geladen.");
+        }
+        return new IdeaBoard(now, pass.session(), buy, positions, watch, refused, pass.withPrices(),
+                (int) candidates.stream().map(candidate -> candidate.security().key()).distinct().count(), notes);
+    }
+
+    private record Pass(List<Candidate> candidates, int withPrices, LocalDate session) {
+    }
+
+    /** Shows securities to all sources of one stage, each once, and collects what they found. */
+    private Pass pass(IdeaSource.Stage stage, IdeaRun about, Collection<IdeaSecurity> securities, Function<IdeaSecurity, Optional<IdeaStock>> load) {
+        Map<IdeaSource, IdeaSource.Search> searches = new LinkedHashMap<>();
+        Map<String, SourceChoice> choices = choices();
+        for (IdeaSource source : parts.sources()) {
+            if (source.stage() != stage || choices.get(source.id()) == SourceChoice.OFF) continue;
+            guarded(source, about, () -> {
+                searches.put(source, source.begin(about));
+                return null;
+            });
+        }
+        int done = 0, withPrices = 0;
+        LocalDate newest = null;
+        for (IdeaSecurity security : securities) {
+            if (Thread.currentThread().isInterrupted()) break;
+            if (stage == IdeaSource.Stage.WIDE && ++done % 10 == 0) {
+                progress = new Progress(true, done, securities.size());
+                tell();
+            }
+            Optional<IdeaStock> stock = load.apply(security).filter(known -> known.size() > 0);
+            if (stock.isEmpty()) continue;
+            withPrices++;
+            LocalDate session = stock.get().last().orElseThrow().session();
+            if (newest == null || session.isAfter(newest)) newest = session;
+            for (Map.Entry<IdeaSource, IdeaSource.Search> search : List.copyOf(searches.entrySet())) {
+                boolean fine = guarded(search.getKey(), about, () -> {
+                    search.getValue().look(stock.get());
+                    return true;
+                }) != null;
+                if (!fine) searches.remove(search.getKey());
+            }
+        }
+        List<Candidate> candidates = new ArrayList<>();
+        searches.forEach((source, search) -> {
+            List<Candidate> mine = guarded(source, about, search::finish);
+            if (mine != null) candidates.addAll(mine);
+        });
+        return new Pass(candidates, withPrices, newest);
+    }
+
+    /** One source that fails is left out and named; the others go on. */
+    private static <T> T guarded(IdeaSource source, IdeaRun about, Supplier<T> work) {
+        try {
+            return work.get();
+        } catch (RuntimeException failure) {
+            System.getLogger(TradeIdeas.class.getName()).log(System.Logger.Level.WARNING, "Ideenquelle „" + source.name() + "“ ist ausgefallen.", failure);
+            about.note().accept("„" + source.name() + "“ konnte dieses Mal nicht ausgewertet werden.");
+            return null;
+        }
+    }
+
+    private Optional<IdeaStock> load(IdeaSecurity security) {
+        return parts.markets().bars(security).map(bars -> IdeaStock.of(security, bars.days(), bars.homeVolume(), parts.clock().instant()));
+    }
+
+    /** Without the directions the user does not want. */
+    private static List<Candidate> wanted(List<Candidate> candidates, IdeaPreferences preferences) {
+        return new ArrayList<>(candidates.stream()
+                .filter(candidate -> candidate.direction() == IdeaDirection.RISING || preferences.falling()).toList());
+    }
+
+    private static Map<String, List<Candidate>> byKey(List<Candidate> candidates) {
+        Map<String, List<Candidate>> grouped = new HashMap<>();
+        for (Candidate candidate : candidates) grouped.computeIfAbsent(candidate.security().key(), key -> new ArrayList<>()).add(candidate);
+        return grouped;
+    }
+
+    private IdeaSelection.Context context(Instant now, IdeaPreferences preferences, List<HeldPosition> held) {
+        Map<String, SourceChoice> choices = choices();
+        IdeaResults results = results();
+        Map<String, SourceWeight> weights = new HashMap<>();
+        return new IdeaSelection.Context(now, preferences, parts.facts(), parts.planner(), this::sourceName,
+                id -> weights.computeIfAbsent(id, key -> SourceWeight.of(results.source(key).orElse(null), choices.getOrDefault(key, SourceChoice.AUTOMATIC))),
+                book.entries().stream().filter(IdeaEntry::hidden).toList(),
+                new HashSet<>(held.stream().map(position -> position.security().key()).toList()), book::newId);
+    }
+
+    // ---- positions
+
+    private List<HeldPosition> held(List<String> notes) {
+        try {
+            return parts.positions().get();
+        } catch (RuntimeException failure) {
+            notes.add("Das Depot war gerade nicht lesbar.");
+            return List.of();
+        }
+    }
+
+    private List<PositionAdvice> advise(List<HeldPosition> held) {
+        List<PositionAdvice> advice = new ArrayList<>();
+        for (HeldPosition position : held) {
+            Optional<IdeaStock> stock = load(position.security()).filter(known -> known.size() > 0);
+            LocalDate today = MarketDays.today(position.security().market(), parts.clock().instant());
+            List<IdeaDate> dates = parts.facts().dates(position.security(), today, today.plusDays(30)).dates();
+            advice.add(parts.advisor().advise(position, stock, dates));
+        }
+        advice.sort(Comparator.comparing(PositionAdvice::action).thenComparing(one -> one.position().label()));
+        return advice;
+    }
+
+    // ---- proposals of others
+
+    /**
+     * Enters somebody else's idea into the book, after the same exclusions and the same count of points as every
+     * other. What the rules know about the security, for and against, is taken into account.
+     */
+    public Verdict propose(IdeaProposal proposal) {
+        IdeaSecurity security = proposal.security();
+        if (book.open(security).filter(entry -> entry.idea().direction() == proposal.direction()).isPresent()) {
+            return new Verdict(null, "Zu " + security.name() + " läuft schon eine Idee.");
+        }
+        Optional<IdeaStock> stock = load(security).filter(known -> known.size() > 0);
+        if (stock.isEmpty()) return new Verdict(null, "Zu " + security.name() + " sind keine Tageskurse bekannt.");
+        IdeaPreferences preferences = parts.preferences().get();
+        IdeaSelection.Context context = context(parts.clock().instant(), new IdeaPreferences(preferences.markets(), preferences.ownLists(),
+                Set.of(proposal.horizon()), preferences.derivatives(), preferences.falling()), List.of());
+        Candidate.Builder lead = Candidate.lead(IdeaProposal.SOURCE, security, proposal.direction(), proposal.horizon()).lapses(proposal.lapses());
+        proposal.reasons().forEach(lead::because);
+        proposal.objections().forEach(lead::but);
+        if (proposal.stop() != null || proposal.target() != null) {
+            Optional<IdeaPlanner.Plan> plan = parts.planner().plan(stock.get(), proposal.direction(), proposal.horizon());
+            var stop = proposal.stop() != null ? proposal.stop() : plan.map(known -> known.levels().stop()).orElse(null);
+            var target = proposal.target() != null ? proposal.target() : plan.map(known -> known.levels().target()).orElse(null);
+            if (stop == null || target == null) return new Verdict(null, "Aus dem Kursverlauf ergeben sich kein Stopp und kein Ziel, bitte beides angeben.");
+            try {
+                lead.levels(new PriceLevels(stock.get().price().orElseThrow(), stop, target));
+            } catch (IllegalArgumentException wrongSide) {
+                return new Verdict(null, "Stopp und Ziel passen nicht zum Kurs von "
+                        + IdeaText.price(stock.get().price().orElseThrow(), security.currency()) + ".");
+            }
+        }
+        List<Candidate> all = new ArrayList<>();
+        all.add(lead.build());
+        // The rules' own leads only support here: the idea is the advisor's.
+        for (Candidate known : found.getOrDefault(security.key(), List.of())) {
+            if (known.direction() != proposal.direction() || known.role() == Candidate.Role.WATCH) continue;
+            all.add(new Candidate(known.source(), known.security(), known.direction(), Candidate.Role.SUPPORT, known.horizon(), null, "",
+                    known.reasons(), known.objections(), known.dates(), null, null));
+        }
+        IdeaSelection.Decision decision = IdeaSelection.decide(IdeaSelection.drafts(all).get(0), stock.get(), context);
+        if (decision.idea() == null) return new Verdict(null, decision.refused().rule() + ": " + decision.refused().reason() + ".");
+        TradeIdea idea = decision.idea().by(proposal.author());
+        if (!book.write(idea)) return new Verdict(null, "Zu " + security.name() + " läuft schon eine Idee.");
+        IdeaEntry entry = book.entry(idea.id()).orElseThrow();
+        List<IdeaSelection.Contender> contenders = new ArrayList<>(board.buy().stream().map(IdeaSelection.Contender::standing).toList());
+        contenders.add(IdeaSelection.Contender.standing(entry));
+        show(with(board, IdeaSelection.choose(contenders).stream().map(IdeaSelection.Contender::entry).toList()));
+        return new Verdict(entry, "");
+    }
+
+    // ---- the board
+
+    private void show(IdeaBoard next) {
+        board = next;
+        if (next.computed()) parts.store().value(BOARD, next);
+        tell();
+    }
+
+    private static IdeaBoard with(IdeaBoard board, List<IdeaEntry> buy) {
+        return new IdeaBoard(board.computedAt(), board.session(), buy, board.positions(), board.watch(), board.refused(), board.looked(),
+                board.candidates(), board.notes());
+    }
+
+    private static IdeaBoard withPositions(IdeaBoard board, List<PositionAdvice> positions) {
+        return new IdeaBoard(board.computedAt(), board.session(), board.buy(), positions, board.watch(), board.refused(), board.looked(),
+                board.candidates(), board.notes());
+    }
+
+    private static IdeaBoard withoutHidden(IdeaBoard board, IdeaEntry hidden) {
+        return with(board, board.buy().stream().filter(entry -> !entry.idea().id().equals(hidden.idea().id())).toList());
+    }
+}

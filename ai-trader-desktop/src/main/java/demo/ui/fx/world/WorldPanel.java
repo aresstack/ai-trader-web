@@ -22,6 +22,7 @@ import com.aresstack.aitrader.domain.world.LeadIndex;
 import com.aresstack.aitrader.domain.world.MarketCentre;
 import demo.ui.fx.DemoMode;
 import demo.ui.fx.panel.WorkspacePanel;
+import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.research.news.MarketIntel;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.workspace.DesktopContext;
@@ -241,6 +242,7 @@ public final class WorldPanel implements WorkspacePanel {
             }
         });
         timeline.setTooltip(new Tooltip("Zeitpunkt, den die Weltlage zeigt: " + DAYS_BACK + " Tage zurück bis " + DAYS_AHEAD + " Tage voraus"));
+        timeline.setAccessibleText("Zeitpunkt in Tagen ab heute");
         timeline.valueProperty().addListener((observable, before, after) -> {
             // Away from now the stage holds one moment; it does not creep on with the clock.
             fixed = live() ? null : clock.instant().plusSeconds(Math.round(timeline.getValue() * 86_400));
@@ -258,7 +260,7 @@ public final class WorldPanel implements WorkspacePanel {
         nowButton.setFocusTraversable(false);
         nowButton.setDisable(true);
         nowButton.setTooltip(new Tooltip("Zurück zur laufenden Uhr"));
-        nowButton.setOnAction(event -> timeline.setValue(0));
+        AdvisorMay.press(nowButton).setOnAction(event -> timeline.setValue(0));
 
         HBox bar = new HBox(8, back, timeline, ahead, nowButton);
         bar.setAlignment(Pos.CENTER_LEFT);
@@ -270,7 +272,7 @@ public final class WorldPanel implements WorkspacePanel {
         Button button = new Button(text);
         button.setFocusTraversable(false);
         button.setTooltip(new Tooltip(hint));
-        button.setOnAction(event -> timeline.setValue(Math.max(-DAYS_BACK, Math.min(DAYS_AHEAD, Math.round(timeline.getValue()) + days))));
+        AdvisorMay.press(button).setOnAction(event -> timeline.setValue(Math.max(-DAYS_BACK, Math.min(DAYS_AHEAD, Math.round(timeline.getValue()) + days))));
         return button;
     }
 

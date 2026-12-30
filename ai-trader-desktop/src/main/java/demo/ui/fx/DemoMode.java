@@ -2,6 +2,8 @@ package demo.ui.fx;
 
 import com.aresstack.aitrader.adapter.demo.app.DemoBroker;
 import com.aresstack.aitrader.adapter.demo.app.DemoCompanies;
+import com.aresstack.aitrader.adapter.demo.app.DemoIndexes;
+import com.aresstack.aitrader.adapter.demo.app.DemoUsCompanies;
 import com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket;
 import com.aresstack.aitrader.application.IndexDirectory;
 import com.aresstack.aitrader.application.Watchlists;
@@ -43,6 +45,8 @@ public final class DemoMode {
     public static final String TIME_PROPERTY = "aitrader.demo.time";
     public static final String ARGUMENT = "--demo";
     public static final String WATCHLIST = "Demo-Werte";
+    /** A second watchlist with invented American shares, for the hours after Xetra has closed. */
+    public static final String US_WATCHLIST = "Demo-US-Werte";
 
     private DemoMode() {
     }
@@ -83,19 +87,20 @@ public final class DemoMode {
     }
 
     /**
-     * The weights of the demo index: exact, because its level is defined as the sum of the members'
+     * The weights of the demo indexes: exact, because their level is defined as the sum of the members'
      * prices times their index factors. The demo therefore shows the contribution view with point
      * contributions that add up to the index without a difference.
      */
     public static com.aresstack.aitrader.analysis.contribution.IndexWeightPort indexWeights() {
         return (indexIsin, members) -> {
-            if (!com.aresstack.aitrader.adapter.demo.app.DemoIndexes.ALL_ISIN.equals(indexIsin) || members.isEmpty()) return java.util.Optional.empty();
+            DemoIndexes.Basket basket = DemoIndexes.basket(indexIsin).orElse(null);
+            if (basket == null || members.isEmpty()) return java.util.Optional.empty();
             int columns = members.get(0).closes().length;
             for (int column = columns - 1; column >= 0; column--) {
                 java.util.Map<String, Double> parts = new java.util.LinkedHashMap<>();
                 double level = 0;
                 for (var member : members) {
-                    var factor = com.aresstack.aitrader.adapter.demo.app.DemoIndexes.pointsPerPrice(member.id());
+                    var factor = basket.pointsPerPrice(member.id());
                     double close = member.closes()[column];
                     if (factor.isEmpty() || Double.isNaN(close)) break;
                     parts.put(member.id(), factor.get().doubleValue() * close);
@@ -112,9 +117,15 @@ public final class DemoMode {
         };
     }
 
-    /** Collect the demo indexes once, so the market overview and the sector views start filled. */
+    /**
+     * Collect the demo indexes, so the market overview, the screener and the sector views start filled. A data
+     * directory of an earlier version that knows fewer indexes or members is brought up to date.
+     */
     static void fillIndexes(IndexDirectory indices) {
-        if (!indices.catalog().isEmpty()) return;
+        List<MarketIndex> wanted = new DemoIndexes(clock()).collectCatalog(null).indexes();
+        boolean complete = wanted.stream().allMatch(index -> indices.catalog().byIsin(index.isin()).isPresent()
+                && indices.composition(index.isin()).filter(known -> known.members().size() == index.constituentCount()).isPresent());
+        if (complete) return;
         List<String> isins = indices.refreshCatalog().indexes().stream().map(MarketIndex::isin).toList();
         indices.refreshCompositions(isins);
     }
@@ -125,12 +136,20 @@ public final class DemoMode {
         List<Instrument> instruments = new ArrayList<>();
         for (DemoCompanies.Company company : DemoCompanies.all()) instruments.add(company.instrument());
         instruments.addAll(List.of(DemoMarket.PRODUCT, DemoMarket.SECOND_PRODUCT, DemoMarket.TURBO));
-        String id = watchlists.target(null).id();
+        fill(watchlists, watchlists.target(null).id(), WATCHLIST, instruments);
+        List<Instrument> american = DemoUsCompanies.shares().stream().map(share -> share.company().instrument())
+                .filter(instrument -> US_FAVOURITES.contains(instrument.symbol())).toList();
+        fill(watchlists, watchlists.create(US_WATCHLIST).id(), US_WATCHLIST, american);
+    }
+
+    private static final List<String> US_FAVOURITES = List.of("ARVX", "LMOD", "PXMR", "EVTH", "SCTA", "STLK", "MLWK", "GNRL", "HVPT", "TRHV");
+
+    private static void fill(Watchlists watchlists, String id, String name, List<Instrument> instruments) {
         for (Instrument instrument : instruments) {
             Listing listing = DemoMarket.listing(instrument, instrument.exchangeIds().getFirst());
             watchlists.add(id, new WatchlistEntry(instrument.name(), listing, "", instrument.isin(), instrument.wkn()));
         }
-        watchlists.update(id, list -> new com.aresstack.aitrader.domain.Watchlist(list.id(), WATCHLIST, list.entries()));
+        watchlists.update(id, list -> new com.aresstack.aitrader.domain.Watchlist(list.id(), name, list.entries()));
     }
 
     /** Put the demo share into focus when the perspective shows nothing yet, so the first chart is not empty. */

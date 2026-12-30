@@ -14,6 +14,7 @@ import com.aresstack.aitrader.domain.insight.Report;
 import com.aresstack.aitrader.domain.insight.ReportRef;
 import com.aresstack.aitrader.domain.insight.ReportSection;
 import demo.ui.fx.panel.WorkspacePanel;
+import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import javafx.application.Platform;
@@ -124,7 +125,7 @@ public final class InsightPanel implements WorkspacePanel {
         edit.setId("insight-edit");
         edit.setOnAction(event -> editHypothesis(hypotheses.getValue()));
         refresh.setId("insight-refresh");
-        refresh.setOnAction(event -> refreshAll(false));
+        AdvisorMay.press(refresh).setOnAction(event -> refreshAll(false));
         run.setId("insight-run");
         run.setGraphic(Icons.of(Icons.INDICATORS, 14));
         run.setTooltip(new Tooltip("Ein einzelnes Analyseverfahren ausführen"));

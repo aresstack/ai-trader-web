@@ -15,9 +15,11 @@ import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.SelectionDefaults;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.shell.PerspectiveHost;
+import demo.ui.fx.window.DockWidget;
 import demo.ui.fx.workspace.FxPerspectives;
 import javafx.application.Platform;
 import javafx.scene.Node;
+import javafx.scene.control.MenuItem;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -33,16 +35,18 @@ import java.util.concurrent.TimeUnit;
  * frame the thing it is talking about. They work in every window, because they go through what a window is
  * built of ({@link PanelReader}); a window adds only what it paints itself ({@link Presentable}).
  *
- * <p>Nothing here presses a button, and the order window can be opened and read but not filled in, so no tool
- * of this class can place, change or cancel an order.</p>
+ * <p>The only buttons pressed here are the ones a window handed over as harmless ({@link AdvisorMay}), and the
+ * order window can be opened and read but neither filled in nor pressed, so no tool of this class can place,
+ * change or cancel an order.</p>
  */
 public final class ViewTools {
     private static final int DEFAULT_ROWS = 40;
-    private static final int MOST_OPTIONS = 30;
-    /** So many painted items a search lists at most. */
-    private static final int MOST_FOUND = 60;
+    /** The name under which the main window itself is read and pointed at: menu, search, perspectives, side bars. */
+    static final String PROGRAM = "programm";
     /** Windows an advisor shows and reads but does not operate. */
     private static final java.util.Set<PanelKind> SHOWN_ONLY = java.util.Set.of(PanelKind.ORDER, PanelKind.ASSISTANT);
+    /** So long a button is framed before it is pressed, in milliseconds. */
+    private static final long PRESS_AFTER = 500;
 
     private final FxPerspectives perspectives;
     private final PerspectiveHost host;
@@ -65,21 +69,32 @@ public final class ViewTools {
                 + "e.g. chart-3; the kind (e.g. news) is enough while only one window of that kind is open.",
                 DeskTool.Kind.TEXT, true);
         toolbox.register(DeskTool.of("view_list",
-                        "The windows of the active perspective (id, kind, title, instrument, whether on screen) and "
-                                + "the kinds of window that can be opened. Start here when you want to show the user something.",
+                        "The windows of the active perspective (id, kind, title, instrument, whether on screen), the "
+                                + "kinds of window that can be opened, and the perspectives. Start here when you want to "
+                                + "show the user something.",
                         arguments -> DeskToolResult.text(tools.list())))
                 .register(new DeskTool("view_open",
                         "Open a window or bring it to the front, e.g. kind chart with an instrument to show its chart. "
-                                + "Returns the window's id. A chart needs an instrument.",
-                        List.of(new DeskTool.Parameter("kind", "Kind of window as view_list names it, e.g. chart, news, indices, sectors.",
+                                + "Returns the window's id. A chart needs an instrument. With the name of a perspective "
+                                + "it switches to that perspective.",
+                        List.of(new DeskTool.Parameter("kind", "Kind of window as view_list names it, e.g. chart, news, "
+                                        + "indices, sectors; or the name of a perspective.",
                                         DeskTool.Kind.TEXT, true),
                                 new DeskTool.Parameter("instrument", "Name, WKN or ISIN of the security the window shall "
                                         + "show. Only for kinds that show one security.", DeskTool.Kind.TEXT, false)),
                         arguments -> DeskToolResult.text(tools.open(text(arguments, "kind"), text(arguments, "instrument")))))
+                .register(new DeskTool("view_window",
+                        "Arrange a window for the user: close it, maximise it, restore its size, or minimise it. Close "
+                                + "only what you opened yourself or what the user asked you to close.",
+                        List.of(panel,
+                                new DeskTool.Parameter("action", "schließen, maximieren, wiederherstellen or minimieren.",
+                                        DeskTool.Kind.TEXT, true)),
+                        arguments -> DeskToolResult.text(tools.arrange(text(arguments, "panel"), text(arguments, "action")))))
                 .register(new DeskTool("view_read",
-                        "What a window shows right now: its settings with their choices, its tables row by row, and "
-                                + "what it paints, e.g. the patterns recognised in a chart with their ids. Read before you "
-                                + "talk about a window, so you say what the user sees.",
+                        "What a window shows right now: its settings with their choices, its buttons and menus, its "
+                                + "tables row by row, and what it paints, e.g. the patterns recognised in a chart with "
+                                + "their ids. Read before you talk about a window, so you say what the user sees. "
+                                + "The panel programm is the main window itself: menu, search, side bars, status bar.",
                         List.of(panel,
                                 new DeskTool.Parameter("rows", "Most rows per table. Default " + DEFAULT_ROWS + ".", DeskTool.Kind.NUMBER, false),
                                 new DeskTool.Parameter("from", "First row to list, counted from 1. Default 1.", DeskTool.Kind.NUMBER, false),
@@ -90,21 +105,32 @@ public final class ViewTools {
                                 number(arguments, "from", 1), text(arguments, "containing")))))
                 .register(new DeskTool("view_set",
                         "Set one of a window's settings as the user would: choose in a drop-down, type into a filter "
-                                + "field, flip a switch, change the tab. The names and choices are in view_read. The user's "
-                                + "window really changes, so say what you are doing.",
+                                + "field, flip a switch, change the tab. The names and choices are in view_read; leer empties a "
+                                + "field, numbers are written as in German (0,5). The user's window really changes, so say what "
+                                + "you are doing.",
                         List.of(panel,
                                 new DeskTool.Parameter("setting", "Name of the setting as view_read lists it.", DeskTool.Kind.TEXT, true),
                                 new DeskTool.Parameter("value", "The choice, the text, or an / aus for a switch.", DeskTool.Kind.TEXT, true)),
                         arguments -> DeskToolResult.text(tools.set(text(arguments, "panel"), text(arguments, "setting"), text(arguments, "value")))))
+                .register(new DeskTool("view_press",
+                        "Press one of the buttons view_read lists as yours to press, e.g. Suchen after you set the "
+                                + "criteria; it is framed and pressed before the user's eyes. Every other button only the "
+                                + "user presses: point at it with view_point.",
+                        List.of(panel,
+                                new DeskTool.Parameter("button", "Name of the button as view_read lists it.", DeskTool.Kind.TEXT, true)),
+                        arguments -> DeskToolResult.text(tools.press(text(arguments, "panel"), text(arguments, "button")))))
                 .register(new DeskTool("view_point",
                         "Point at something in a window, as in a presentation: the window comes to the front and a "
                                 + "frame is drawn around the thing, which is scrolled into view. The target is the id of a "
                                 + "painted item (e.g. a chart pattern from view_read; the chart then draws its lines), the "
-                                + "number of a table row, words a row contains, or the name of a setting. The frame "
-                                + "goes when you point at something else or the user clicks. One thing at a time: point, "
-                                + "explain it in a sentence or two, then point at the next.",
+                                + "number of a table row, words a row contains, or the name of a setting, button, tab or "
+                                + "column. Zeile 2 > Kurs is one cell. A menu is opened with the entry marked: Optionen > "
+                                + "Anheften, or Zeile 2 > Rechtsklick > entry for the menu of a row. The answer also says what the program "
+                                + "explains about the thing. The frame goes when you point at something else or the user "
+                                + "clicks. One thing at a time: point, explain it in a sentence or two, then the next.",
                         List.of(panel,
-                                new DeskTool.Parameter("target", "Item id, row number, words of a row, or name of a setting.", DeskTool.Kind.TEXT, true),
+                                new DeskTool.Parameter("target", "Item id, row number, words of a row, name of a setting, button, "
+                                        + "tab or column, or the way into a menu.", DeskTool.Kind.TEXT, true),
                                 new DeskTool.Parameter("table", "Name of the table when the window has several. Default: all.", DeskTool.Kind.TEXT, false),
                                 new DeskTool.Parameter("select", "Also select the row, as a click on it would; other windows "
                                         + "that follow the selection change then. Default false.", DeskTool.Kind.FLAG, false)),
@@ -124,7 +150,9 @@ public final class ViewTools {
     private String list() throws Exception {
         return onFx(() -> {
             WorkspaceState state = perspectives.active().state();
-            StringBuilder text = new StringBuilder("Offene Fenster in „").append(state.name()).append("“:\n");
+            StringBuilder text = new StringBuilder("Perspektiven: ").append(String.join(", ", perspectives.tabs().stream()
+                    .map(tab -> tab.name() + (tab.id().equals(perspectives.activeId()) ? " (aktiv)" : "")).toList())).append('\n');
+            text.append("Offene Fenster in „").append(state.name()).append("“:\n");
             if (state.panels().isEmpty()) text.append("  keine\n");
             for (PanelState panel : state.panels()) {
                 text.append("  ").append(panel.panelId()).append(" · ").append(panel.kind().id()).append(" · ").append(panel.kind().label());
@@ -140,13 +168,23 @@ public final class ViewTools {
                 if (kind.instrumentBound()) text.append(" · zeigt ein Wertpapier");
                 text.append('\n');
             }
-            return text.toString().stripTrailing();
+            text.append("Am Rahmen jedes Fensters stehen Verknüpfung, Optionen (ein Menü), Aktualisieren, Minimieren, Maximieren, "
+                    + "Abdocken und Schließen, bei Seitenfenstern Optionen, Als Fenster in die Mitte und Ausblenden; view_point zeigt auch darauf.\n");
+            text.append("Das Hauptfenster selbst (Menü, Suche, Perspektiven, Seitenleisten, Statusleiste) heißt für view_read und view_point ")
+                    .append(PROGRAM).append('.');
+            return text.toString();
         });
     }
 
     private String open(String kindText, String instrumentText) throws Exception {
-        PanelKind kind = kind(kindText).filter(host::offers).orElseThrow(() -> new IllegalArgumentException("Kein Fenster heißt „" + kindText
-                + "“. view_list nennt die Arten."));
+        Optional<PanelKind> known = kind(kindText).filter(host::offers);
+        if (known.isEmpty()) {
+            Optional<FxPerspectives.Tab> tab = onFx(() -> perspectives.tabs().stream()
+                    .filter(candidate -> candidate.name().equalsIgnoreCase(kindText.strip())).findFirst());
+            if (tab.isPresent()) return perspective(tab.get());
+        }
+        PanelKind kind = known.orElseThrow(() -> new IllegalArgumentException("Kein Fenster und keine Perspektive heißt „" + kindText
+                + "“. view_list nennt, was es gibt."));
         Instrument instrument = null;
         if (!instrumentText.isBlank() && kind.instrumentBound()) {
             List<Instrument> found = overview.findInstruments(instrumentText).instruments();
@@ -182,7 +220,43 @@ public final class ViewTools {
         });
     }
 
+    private String perspective(FxPerspectives.Tab tab) throws Exception {
+        done(perspectives.execute(new WorkspaceCommand.ActivatePerspective(tab.id())));
+        return onFx(() -> "Die Perspektive „" + tab.name() + "“ ist zu sehen, mit den Fenstern: "
+                + String.join(", ", perspectives.workspace(tab.id()).state().panels().stream()
+                .map(panel -> panel.panelId() + " (" + panel.kind().label() + ")").toList()) + ".");
+    }
+
+    private String arrange(String panelText, String action) throws Exception {
+        String id = panelId(panelText);
+        String wanted = action.strip().toLowerCase(Locale.ROOT);
+        String name = onFx(() -> perspectives.active().state().panel(id).orElseThrow().kind().label());
+        boolean center = onFx(() -> perspectives.active().state().inCenter(id));
+        if (wanted.startsWith("schlie") || wanted.equals("close")) {
+            done(perspectives.execute(new WorkspaceCommand.ClosePanel(id)));
+            return "Das Fenster „" + name + "“ ist geschlossen.";
+        }
+        boolean minimise = wanted.startsWith("minim");
+        boolean maximise = wanted.startsWith("maxim");
+        if (!minimise && !maximise && !wanted.startsWith("wieder") && !wanted.equals("restore")) {
+            throw new IllegalArgumentException("„" + action + "“ kenne ich nicht. Es gibt: schließen, maximieren, wiederherstellen, minimieren.");
+        }
+        if (!center) {
+            if (maximise) throw new IllegalArgumentException("„" + name + "“ steht in einer Seitenleiste und lässt sich dort nicht maximieren.");
+            done(perspectives.execute(new WorkspaceCommand.ShowTool(id, !minimise)));
+            return "Das Seitenfenster „" + name + "“ ist " + (minimise ? "ausgeblendet." : "zu sehen.");
+        }
+        if (minimise) {
+            done(perspectives.execute(new WorkspaceCommand.MinimizePanel(id, true)));
+            return "Das Fenster „" + name + "“ liegt jetzt unten in der Statusleiste.";
+        }
+        toFront(id);
+        done(perspectives.execute(new WorkspaceCommand.MaximizePanel(id, maximise)));
+        return "Das Fenster „" + name + "“ " + (maximise ? "füllt jetzt die Mitte." : "hat wieder seine alte Größe.");
+    }
+
     private String read(String panelText, int most, int from, String containing) throws Exception {
+        if (program(panelText)) return "Das Hauptfenster von AiTrader\n" + onFx(() -> lookAtProgram().describe(most, from, containing)).stripTrailing();
         String id = panelId(panelText);
         settle(id);
         return onFx(() -> {
@@ -194,123 +268,80 @@ public final class ViewTools {
             if (title != null && !title.isBlank() && !title.equals(panelState.kind().label())) text.append(" · „").append(title).append('“');
             state.selectionOf(id).ifPresent(selection -> text.append(" · ").append(selection.instrument().name()));
             if (!onScreen(state, panelState)) text.append(" · gerade nicht zu sehen (view_open oder view_point holt es nach vorn)");
-            text.append('\n');
-            PanelReader reader = reader(panel);
-            Presentable presentable = panel.presentable();
-            List<Presentable.Choice> choices = presentable == null ? List.of() : presentable.choices();
-            if (!reader.settings().isEmpty() || !choices.isEmpty()) {
-                text.append(operable(panelState.kind()) ? "Einstellungen (view_set):\n" : "Einstellungen (nur zum Lesen):\n");
-                for (Presentable.Choice choice : choices) {
-                    text.append("  ").append(choice.name()).append(" = ").append(choice.value()).append(" · zur Wahl: ")
-                            .append(String.join(", ", choice.options())).append('\n');
-                }
-                for (PanelReader.Setting setting : reader.settings()) {
-                    text.append("  ").append(setting.name()).append(" = ").append(setting.value().isEmpty() ? "leer" : setting.value());
-                    List<String> options = setting.options();
-                    if (setting.kind().equals("text")) text.append(" · Textfeld");
-                    else if (setting.kind().equals("switch")) text.append(" · an/aus");
-                    else if (!options.isEmpty()) {
-                        text.append(" · zur Wahl: ").append(String.join(", ", options.subList(0, Math.min(MOST_OPTIONS, options.size()))));
-                        if (options.size() > MOST_OPTIONS) text.append(", … (").append(options.size()).append(" insgesamt)");
-                    }
-                    if (setting.node().isDisabled()) text.append(" · gerade nicht wählbar");
-                    text.append('\n');
-                }
-            }
-            String needle = containing.toLowerCase(Locale.ROOT).strip();
-            for (PanelReader.Grid grid : reader.grids()) {
-                int rows = grid.rows();
-                text.append(grid.name()).append(" (").append(rows).append(rows == 1 ? " Zeile" : " Zeilen").append(")");
-                List<String> columns = grid.columns();
-                if (!columns.isEmpty()) text.append(" · Spalten: ").append(String.join(" | ", columns));
-                text.append('\n');
-                int listed = 0;
-                int index = Math.max(0, from - 1);
-                for (; index < rows && listed < Math.max(1, most); index++) {
-                    String line = String.join(" | ", grid.row(index));
-                    if (!needle.isEmpty() && !line.toLowerCase(Locale.ROOT).contains(needle)) continue;
-                    text.append("  ").append(index + 1).append(": ").append(line).append('\n');
-                    listed++;
-                }
-                if (index < rows) text.append("  … weiter mit from=").append(index + 1).append('\n');
-            }
-            if (presentable != null) {
-                List<Presentable.Item> everything = presentable.all();
-                if (needle.isEmpty()) {
-                    List<Presentable.Item> items = presentable.items();
-                    text.append(presentable.heading()).append(" (").append(everything.size()).append(", zeigen mit view_point und der Id):\n");
-                    for (Presentable.Item item : items) text.append("  ").append(item.id()).append(" — ").append(item.text()).append('\n');
-                    // A long list is cut, never silently: the rest is found by a search or by its id.
-                    if (everything.size() > items.size()) {
-                        text.append("  … ").append(everything.size() - items.size()).append(" weitere sind hier nicht aufgeführt. "
-                                + "containing sucht in allen, nach Art, Uhrzeit oder Id (z. B. containing=Doji, containing=21:37); "
-                                + "view_point findet jede Id, auch eine nicht aufgeführte.\n");
-                    }
-                } else {
-                    List<Presentable.Item> found = matching(everything, needle);
-                    text.append(presentable.heading()).append(" mit „").append(containing.strip()).append("“ (").append(found.size())
-                            .append(" von ").append(everything.size()).append(", zeigen mit view_point und der Id):\n");
-                    for (Presentable.Item item : found.subList(0, Math.min(MOST_FOUND, found.size()))) {
-                        text.append("  ").append(item.id()).append(" — ").append(item.text()).append('\n');
-                    }
-                    if (found.size() > MOST_FOUND) text.append("  … ").append(found.size() - MOST_FOUND).append(" weitere; such genauer, etwa mit der Uhrzeit.\n");
-                }
-            }
-            // Headings, figures and status lines; all of them where the window has no table to read instead.
-            boolean rows = reader.grids().stream().anyMatch(grid -> grid.rows() > 0);
-            String words = reader.text(rows ? 600 : 3000);
-            if (!words.isEmpty()) text.append("Text im Fenster (view_point zeigt auch auf ein Wort daraus): ").append(words).append('\n');
-            if (reader.painted() && presentable == null) {
-                text.append("Das Fenster malt außerdem ein Bild. Was darin zu sehen ist, kann ich noch nicht lesen; "
-                        + "desk_screenshot zeigt es dir.\n");
-            }
-            if (reader.settings().isEmpty() && choices.isEmpty() && reader.grids().isEmpty() && presentable == null && words.isEmpty()
-                    && !reader.painted()) {
-                text.append("Dieses Fenster zeigt gerade nichts Lesbares.\n");
-            }
-            return text.toString().stripTrailing();
+            return text.append('\n').append(look(id).describe(most, from, containing)).toString().stripTrailing();
         });
     }
 
     private String set(String panelText, String settingName, String value) throws Exception {
+        if (program(panelText)) return onFx(() -> lookAtProgram().set(settingName, value));
         String id = panelId(panelText);
         return onFx(() -> {
-            PanelState state = perspectives.active().state().panel(id).orElseThrow();
-            if (!operable(state.kind())) {
-                throw new IllegalArgumentException("Das Fenster „" + state.kind().label() + "“ zeigt ein Berater nur. "
-                        + "Ausfüllen oder bedienen kann er es nicht.");
-            }
-            WorkspacePanel panel = panel(id);
-            Presentable presentable = panel.presentable();
-            List<Presentable.Choice> choices = presentable == null ? List.of() : presentable.choices();
-            for (Presentable.Choice choice : choices) {
-                if (!choice.name().equalsIgnoreCase(settingName.strip())) continue;
-                String option = choice.options().stream().filter(candidate -> candidate.equalsIgnoreCase(value.strip())).findFirst()
-                        .or(() -> choice.options().stream().filter(candidate -> value.strip().length() > 1
-                                && candidate.toLowerCase(Locale.ROOT).startsWith(value.strip().toLowerCase(Locale.ROOT))).findFirst())
-                        .orElseThrow(() -> new IllegalArgumentException("„" + choice.name() + "“ kennt „" + value + "“ nicht. Zur Wahl: "
-                                + String.join(", ", choice.options()) + "."));
-                choice.choose().accept(option);
-                return choice.name() + " steht jetzt auf „" + option + "“.";
-            }
-            PanelReader reader = reader(panel);
-            PanelReader.Setting setting = reader.setting(settingName).orElseThrow(() -> new IllegalArgumentException(
-                    "Das Fenster hat keine Einstellung „" + settingName + "“. Es gibt: " + String.join(", ",
-                            java.util.stream.Stream.concat(choices.stream().map(Presentable.Choice::name),
-                                    reader.settings().stream().map(PanelReader.Setting::name)).toList()) + "."));
-            setting.set(value);
-            return setting.name() + " steht jetzt auf „" + setting.value() + "“.";
+            requireOperable(id);
+            return look(id).set(settingName, value);
         });
     }
 
-    private String point(String panelText, String target, String table, boolean select) throws Exception {
+    /** Frames a button the window handed over and presses it, so the user sees what is being done. */
+    private String press(String panelText, String button) throws Exception {
+        if (program(panelText)) throw new IllegalArgumentException("Im Hauptfenster drückt nur der Nutzer selbst; zeig ihm den Knopf mit view_point.");
         String id = panelId(panelText);
+        onFx(() -> {
+            requireOperable(id);
+            return null;
+        });
+        toFront(id);
+        String name = onFx(() -> {
+            // The frame's own "Aktualisieren" is there in every window and only fetches anew.
+            Optional<Press> own = look(id).reader().press(button);
+            if (own.isEmpty() && button.strip().equalsIgnoreCase("Aktualisieren")) {
+                panel(id).refresh();
+                return "Aktualisieren";
+            }
+            Press press = own.orElseThrow(() -> new IllegalArgumentException("Einen Knopf „" + button + "“ gibt es in diesem Fenster nicht. "
+                    + "Drücken darfst du: " + pressable(id) + "."));
+            if (!press.allowed()) throw new IllegalArgumentException("„" + press.name() + "“ drückt nur der Nutzer selbst; zeig ihm den Knopf "
+                    + "mit view_point. Drücken darfst du hier: " + pressable(id) + ".");
+            Node node = press.node();
+            Spotlight.get().show(node, node::getLayoutBounds, null);
+            return press.name();
+        });
+        if (name.equals("Aktualisieren") && onFx(() -> look(id).reader().press(button).isEmpty())) {
+            settle(id);
+            return "Aktualisiert. view_read zeigt den neuen Stand.";
+        }
+        // Long enough to see what is about to be pressed.
+        Thread.sleep(PRESS_AFTER);
+        onFx(() -> {
+            look(id).reader().press(button).orElseThrow(() -> new IllegalArgumentException("Der Knopf ist inzwischen weg.")).press();
+            return null;
+        });
+        Thread.sleep(200);
+        settle(id);
+        return "„" + name + "“ ist gedrückt. view_read zeigt, was daraus geworden ist.";
+    }
+
+    private String pressable(String id) {
+        List<String> names = look(id).reader().presses().stream().filter(Press::allowed).map(Press::name).toList();
+        return names.isEmpty() ? "keinen außer Aktualisieren" : String.join(", ", names);
+    }
+
+    private void requireOperable(String id) {
+        PanelState state = perspectives.active().state().panel(id).orElseThrow();
+        if (operable(state.kind())) return;
+        throw new IllegalArgumentException("Das Fenster „" + state.kind().label() + "“ zeigt ein Berater nur. "
+                + "Ausfüllen oder bedienen kann er es nicht.");
+    }
+
+    /** Frames something; also what {@link StepShow} does step by step. */
+    String point(String panelText, String target, String table, boolean select) throws Exception {
         if (target.isBlank()) throw new IllegalArgumentException("Worauf soll ich zeigen? target fehlt.");
+        if (program(panelText)) return onFx(() -> lookAtProgram().point(target, table, select));
+        String id = panelId(panelText);
         toFront(id);
         settle(id);
         // One frame for the window to lay out what just came to the front.
         Thread.sleep(150);
-        String said = pointAt(id, target, table, select);
+        String said = onFx(() -> look(id).point(target, table, select));
         bringIn(id);
         return said;
     }
@@ -361,96 +392,7 @@ public final class ViewTools {
         return Math.abs(by) < 1 ? 0 : by;
     }
 
-    private String pointAt(String id, String target, String table, boolean select) throws Exception {
-        return onFx(() -> {
-            PanelState state = perspectives.active().state().panel(id).orElseThrow();
-            WorkspacePanel panel = panel(id);
-            Presentable presentable = panel.presentable();
-            PanelReader reader = reader(panel);
-            if (presentable != null) {
-                // An id always leads to its item, also to one a long list left out.
-                Optional<Presentable.Item> item = presentable.all().stream().filter(candidate -> candidate.id().equalsIgnoreCase(target.strip())).findFirst();
-                if (item.isPresent()) return frame(presentable, item.get());
-            }
-            List<PanelReader.Grid> grids = table.isBlank() ? reader.grids() : reader.grid(table).map(List::of).orElse(List.of());
-            Integer number = rowNumber(target);
-            for (PanelReader.Grid grid : grids) {
-                int row = number != null ? (number >= 1 && number <= grid.rows() ? number - 1 : -1) : grid.find(target, 0);
-                if (row < 0) continue;
-                if (select) {
-                    if (!operable(state.kind())) throw new IllegalArgumentException("In diesem Fenster wählt ein Berater nichts aus.");
-                    grid.select(row);
-                }
-                Presentable.Spot spot = grid.spot(row);
-                Spotlight.get().show(spot.node(), spot.area(), null);
-                return "Hervorgehoben: Zeile " + (row + 1) + " in " + grid.name() + ": " + String.join(" | ", grid.row(row))
-                        + (select ? " (ausgewählt)" : "");
-            }
-            Optional<PanelReader.Setting> setting = reader.setting(target);
-            if (setting.isPresent()) {
-                Node node = setting.get().node();
-                Spotlight.get().show(node, node::getLayoutBounds, null);
-                return "Hervorgehoben: die Einstellung „" + setting.get().name() + "“ (steht auf „" + setting.get().value() + "“).";
-            }
-            if (presentable != null) {
-                String needle = target.toLowerCase(Locale.ROOT).strip();
-                List<Presentable.Item> found = matching(presentable.all(), needle);
-                if (!found.isEmpty()) {
-                    // "Doji" means the Doji before the Doji Star: an item named exactly so goes first.
-                    Presentable.Item best = found.stream().filter(candidate -> name(candidate).equals(needle)).findFirst().orElse(found.get(0));
-                    return frame(presentable, best) + (found.size() == 1 ? "" : "\nAuf „" + target.strip() + "“ passen " + found.size()
-                            + "; das ist nur einer davon. view_read mit containing listet alle mit ihren Ids, nimm dann die Id.");
-                }
-            }
-            Optional<Node> word = reader.word(target);
-            if (word.isPresent()) {
-                Node node = word.get();
-                Spotlight.get().show(node, node::getLayoutBounds, null);
-                return "Hervorgehoben: „" + PanelReader.textOf(node) + "“.";
-            }
-            throw new IllegalArgumentException("„" + target + "“ finde ich in diesem Fenster nicht. view_read zeigt, was es gibt.");
-        });
-    }
-
-    /** The items that contain every word of what is looked for, in their text or as their id. */
-    private static List<Presentable.Item> matching(List<Presentable.Item> items, String needle) {
-        String[] words = needle.toLowerCase(Locale.ROOT).strip().split("\\s+");
-        return items.stream().filter(item -> {
-            if (item.id().equalsIgnoreCase(needle.strip())) return true;
-            String text = item.text().toLowerCase(Locale.ROOT);
-            for (String word : words) {
-                if (!text.contains(word)) return false;
-            }
-            return true;
-        }).toList();
-    }
-
-    /** What an item is called: its text up to the first bracket or separator, in lower case. */
-    private static String name(Presentable.Item item) {
-        String text = item.text();
-        int end = text.length();
-        for (String mark : new String[] {" (", " · "}) {
-            int at = text.indexOf(mark);
-            if (at >= 0) end = Math.min(end, at);
-        }
-        return text.substring(0, end).toLowerCase(Locale.ROOT).strip();
-    }
-
-    private static String frame(Presentable presentable, Presentable.Item item) {
-        // The frame before goes first, so its window lets go of what it marked before this one marks anew.
-        Spotlight.get().clear();
-        Presentable.Spot spot = presentable.show(item.id()).orElseThrow(() ->
-                new IllegalArgumentException("„" + item.id() + "“ zeigt das Fenster nicht mehr. Lies es mit view_read neu."));
-        Spotlight.get().show(spot.node(), spot.area(), presentable::release);
-        return "Hervorgehoben: " + item.text();
-    }
-
     // ── Windows ────────────────────────────────────────────────
-
-    private static Integer rowNumber(String target) {
-        String words = target.strip().toLowerCase(Locale.ROOT).replaceFirst("^(zeile|row|nr\\.?|#)\\s*", "");
-        return words.matches("\\d{1,6}") ? Integer.valueOf(words) : null;
-    }
 
     private static Optional<PanelKind> kind(String text) {
         String wanted = text == null ? "" : text.strip();
@@ -481,7 +423,10 @@ public final class ViewTools {
         return registry.existing(id).orElseGet(() -> registry.panel(registry.state(id)));
     }
 
-    private static PanelReader reader(WorkspacePanel panel) {
+    /** What a window shows right now. On the JavaFX thread. */
+    Look look(String id) {
+        PanelState state = perspectives.active().state().panel(id).orElseThrow();
+        WorkspacePanel panel = panel(id);
         List<Node> roots = new ArrayList<>();
         roots.add(panel.node());
         // Header controls are listed only where they stand in a window; asking for them must not build new ones into nothing.
@@ -493,7 +438,39 @@ public final class ViewTools {
         }
         Node centre = panel.headerCentre();
         if (centre != null && centre.getScene() != null) roots.add(centre);
-        return new PanelReader(roots);
+        Node bar = titleBar(panel.node());
+        PanelReader frame = bar == null ? null : new PanelReader(List.of(bar), roots::contains);
+        DockWidget window = host.active().panels().widget(id);
+        List<MenuItem> menu = window == null ? panel.options() : window.getOptionsMenu().getItems();
+        return new Look(state.kind().label(), operable(state.kind()), new PanelReader(roots), frame, panel.presentable(), menu);
+    }
+
+    /** The bar with title and buttons of the window around a panel, or null while the panel is not on screen. */
+    private static Node titleBar(Node content) {
+        for (Node at = content.getParent(); at != null; at = at.getParent()) {
+            if (at instanceof DockWidget) return at.lookup(".panel-header");
+            if (at.getStyleClass().contains("tool-window")) return at.lookup(".tool-header");
+        }
+        return null;
+    }
+
+    /** The main window without the windows in it: title bar with menu and search, side bars, status bar. */
+    Look lookAtProgram() {
+        Node root = host.getScene() == null ? host : host.getScene().getRoot();
+        PanelReader reader = new PanelReader(List.of(root), node -> node instanceof DockWidget || node.getStyleClass().contains("tool-window")
+                || AdvisorMark.is(node));
+        Look look = new Look("Hauptfenster", true, reader, null, null, List.of());
+        String active = perspectives.tabs().stream().filter(tab -> tab.id().equals(perspectives.activeId())).map(FxPerspectives.Tab::name)
+                .findFirst().orElse("");
+        look.offer(new Presentable.Choice("Perspektive", active, perspectives.tabs().stream().map(FxPerspectives.Tab::name).toList(),
+                name -> perspectives.tabs().stream().filter(tab -> tab.name().equals(name)).findFirst()
+                        .ifPresent(tab -> perspectives.execute(new WorkspaceCommand.ActivatePerspective(tab.id()))), active));
+        return look;
+    }
+
+    static boolean program(String panelText) {
+        String wanted = panelText == null ? "" : panelText.strip().toLowerCase(Locale.ROOT);
+        return wanted.equals(PROGRAM) || wanted.equals("program") || wanted.equals("main") || wanted.equals("hauptfenster") || wanted.equals("aitrader");
     }
 
     private static boolean onScreen(WorkspaceState state, PanelState panel) {
@@ -518,8 +495,9 @@ public final class ViewTools {
         while (System.currentTimeMillis() < deadline) {
             Boolean loading = onFx(() -> {
                 if (perspectives.active().state().panel(id).isEmpty()) return null;
-                Presentable presentable = panel(id).presentable();
-                return presentable != null && presentable.loading();
+                WorkspacePanel panel = panel(id);
+                Presentable presentable = panel.presentable();
+                return presentable != null && presentable.loading() || new PanelReader(List.of(panel.node())).loading();
             });
             if (loading == null || !loading) break;
             waited = true;
@@ -537,7 +515,13 @@ public final class ViewTools {
 
     static String text(Map<String, Object> arguments, String name) {
         Object value = arguments.get(name);
-        return value == null ? "" : String.valueOf(value);
+        if (value == null) return "";
+        // A model may write 20 or 7.5 without quotes; a field of this program reads them as 20 and 7,5.
+        if (value instanceof Number number) {
+            double exact = number.doubleValue();
+            return exact == Math.rint(exact) && Math.abs(exact) < 1e15 ? String.valueOf((long) exact) : String.valueOf(value).replace('.', ',');
+        }
+        return String.valueOf(value);
     }
 
     static int number(Map<String, Object> arguments, String name, int fallback) {
