@@ -29,7 +29,9 @@ Depotauswahl wie die Depots der Bank und benutzt dieselben Fenster. Alles bleibt
 - **Verfügbar:** Depot, Ordermaske und Fußzeile nennen dieselbe Zahl, das Geld für den nächsten Kauf. Was offene
   Kauforders festhalten, steht im Tooltip.
 - **Ziel und Stopp:** beim Kauf gleich mit festlegen. Nach der Ausführung liegen beide als Verkaufsorder im Depot, eine
-  Ausführung streicht die andere.
+  Ausführung streicht die andere. Der Stopp muss unter dem Einstieg liegen, das Ziel darüber. Sonst sagt es die Ordermaske
+  schon beim Tippen, und dem Berater, der die Order vorbereitet, sein Werkzeug. Das gilt auch, wenn später einer der Preise
+  geändert wird. Ändert sich die Stückzahl des Kaufs oder wird nur ein Teil ausgeführt, gehen beide mit.
 - **Rückfrage vor dem Senden:** aus, ein Klick oder zwei Klicks, im Menü „…“ der Ordermaske. Sie gilt nur für die Übung.
   Orders an die Bank fragen immer.
 - **Meldungen:** Jede Ausführung steht in den Meldungen an der Glocke, auch eine sofortige. Schließt sich die Ordermaske
@@ -52,6 +54,7 @@ Depotauswahl wie die Depots der Bank und benutzt dieselben Fenster. Alles bleibt
 - Bewertet wird zum Geldkurs, also zu dem, was ein Verkauf jetzt brächte. Fremdwährung wird beim Kauf, beim Verkauf und
   bei der Bewertung umgerechnet. Was nachgeholt wird, rechnet mit dem Wechselkurs seines Tages. Kurse in Pence („GBp“,
   „GBX“) zählen als Hundertstel eines Pfunds.
+- Fehlt der Wechselkurs noch, wartet eine Ausführung darauf. Sie geht nicht verloren, auch keine nachgeholte.
 - Dividenden, Fälligkeit eines Scheins und das Auslösen einer Barriere bucht das Konto von selbst.
 
 Die Regeln stehen in `OrderMatching` und gelten auch für die Demo-Depots. Dort gewinnt und verliert man deshalb ebenfalls.
@@ -63,6 +66,8 @@ der einen Stelle für beides, und werden laufend übernommen, weil Emittenten di
 
 - Die Barriere gilt als berührt, wenn der Basiswert sie erreicht, live oder in den nachgeholten Minutenkerzen. Indizes
   zählen in Punkten.
+- Kommen keine Minutenkerzen, zählt der laufende Kurs allein. Gefragt wird höchstens einmal in der Minute, und nach drei
+  vergeblichen Versuchen bleibt die Lücke offen.
 - Stellt der Emittent danach noch einen Geldkurs, war es keine Berührung, und der Schein läuft weiter. So beendet eine
   falsche oder veraltete Barriere keinen Schein.
 - Liegt die Barriere vor dem Basispreis, zahlt das Konto den Restwert aus, sonst verfällt der Schein wertlos.
