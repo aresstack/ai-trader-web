@@ -278,6 +278,8 @@ public final class WalkthroughPlayer {
         // Better no sentence than one about something that is not there. Later moves may need the ones before them.
         if (stopAtProblem && !moves.isEmpty()) {
             Optional<String> missing = windows.missing(moves.get(0));
+            // Nor one that asks for a choice there is not.
+            if (missing.isEmpty() && moves.get(0) instanceof Move.Point && step.until() instanceof Until.Stands stands) missing = windows.unreachable(stands);
             if (missing.isPresent()) {
                 problems.add(new Walkthrough.Problem(at + 1, step.id(), missing.get()));
                 return Left.PROBLEM;
@@ -445,6 +447,12 @@ public final class WalkthroughPlayer {
                     Wish meanwhile = rest(PRAISE);
                     return meanwhile == null ? Left.NEXT : left(meanwhile);
                 }
+                if (awaited.gone()) {
+                    // They are done with it, one way or another: nothing is left to wait for.
+                    saying.stop();
+                    skipped.add(at + 1);
+                    return Left.NEXT;
+                }
                 boolean said = saying.over();
                 if (said && step.until() instanceof Until.Said) {
                     Wish meanwhile = step.say().isEmpty() ? null : rest(BREATH);
@@ -483,13 +491,24 @@ public final class WalkthroughPlayer {
             this.until = until;
             if (until instanceof Until.Stands stands) before = windows.value(stands.window(), stands.setting()).orElse(null);
             if (until instanceof Until.Selected selected) before = windows.selected(selected.window()).orElse(null);
+            // Somebody quick presses it before it is even framed.
+            if (until instanceof Until.Pressed button) pressed(button);
+        }
+
+        /** Whether the user closed the window this was to be done in; only of one that opens for the steps, e.g. the settings. */
+        boolean gone() {
+            return switch (until) {
+                case Until.Stands stands -> windows.left(stands.window());
+                case Until.Pressed button -> windows.left(button.window());
+                default -> false;
+            };
         }
 
         boolean met() {
             return switch (until) {
                 case Until.Opened opened -> windows.onScreen(opened.window());
-                case Until.Stands stands -> windows.value(stands.window(), stands.setting())
-                        .map(value -> stands.value() == null ? !value.equals(before) : value.equalsIgnoreCase(stands.value().strip())).orElse(false);
+                case Until.Stands stands -> stands.value() != null ? windows.stands(stands)
+                        : windows.value(stands.window(), stands.setting()).filter(value -> !value.equals(before)).isPresent();
                 case Until.Selected selected -> windows.selected(selected.window()).map(row -> selected.words().isEmpty() ? !row.equals(before)
                         : row.toLowerCase(java.util.Locale.ROOT).contains(selected.words().toLowerCase(java.util.Locale.ROOT))).orElse(false);
                 case Until.Pressed button -> pressed(button);

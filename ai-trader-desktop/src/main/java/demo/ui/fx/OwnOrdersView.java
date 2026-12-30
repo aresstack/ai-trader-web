@@ -1,5 +1,8 @@
 package demo.ui.fx;
 
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.product.ProductLinks;
+import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.application.OrderFilter;
 import com.aresstack.aitrader.application.OwnOrderBook;
 import com.aresstack.aitrader.application.research.ResearchServices;
@@ -16,6 +19,7 @@ import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.ui.InstrumentColumns;
 import demo.ui.fx.ui.TableColumns;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.ListChangeListener;
@@ -87,6 +91,8 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
     private final ResearchServices services;
     /** The practice orders by id, for what the bank's form of an order cannot say. */
     private Map<String, PracticeOrder> practiceOrders = Map.of();
+    private final InstrumentColumns<BrokerOrder> instruments = new InstrumentColumns<>(this::instrument, this::name, () -> links());
+    private Subscription linkNews = () -> { };
     private TableColumns columns;
     private TableColumn<BrokerOrder, String> hint;
     private Consumer<String> onInstrument = id -> { };
@@ -146,6 +152,7 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         actionStatus.setVisible(false);
         actionStatus.managedProperty().bind(actionStatus.visibleProperty());
         setBottom(new VBox(actionStatus, status));
+        linkNews = links().onChange(link -> javafx.application.Platform.runLater(this::namesArrived));
         controller.orders().addListener(orderListener);
         controller.changesProperty().addListener(changeListener);
         show();
@@ -183,14 +190,13 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
 
     private void configureTable() {
         table.setId("own-orders-table");
-        TableColumn<BrokerOrder, String> name = column("Wertpapier", this::name, 150);
         TableColumn<BrokerOrder, java.math.BigDecimal> quantity = typed("Menge", BrokerOrder::quantity, OrderText::quantity, 64);
         TableColumn<BrokerOrder, String> side = column("Seite", order -> OrderText.side(order.side()), 72);
         TableColumn<BrokerOrder, String> type = column("Typ", order -> OrderText.text(order.type()), 60);
         TableColumn<BrokerOrder, java.math.BigDecimal> limit = typed("Limit", BrokerOrder::limit, OrderText::price, 64);
         TableColumn<BrokerOrder, java.math.BigDecimal> stop = typed("Stop", BrokerOrder::stop, OrderText::price, 64);
         TableColumn<BrokerOrder, String> state = column("Zustand", OrderText::state, 120);
-        // Without room for the state, the price says that an order is over; otherwise it would look like a waiting one.
+        // Without the column of the state, the price says that an order is over; otherwise it would look like a waiting one.
         TableColumn<BrokerOrder, String> price = column("Preis",
                 order -> state.isVisible() || !over(order) ? OrderText.condition(order) : OrderText.status(order.status()), 90);
         state.visibleProperty().addListener((observable, before, visible) -> table.refresh());
@@ -202,9 +208,10 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         TableColumn<BrokerOrder, java.math.BigDecimal> executed = typed("Ausgeführt", BrokerOrder::executedQuantity, OrderText::quantity, 92);
         TableColumn<BrokerOrder, java.time.Instant> modified = typed("Geändert", BrokerOrder::modified, OrderText::time, 128);
         TableColumn<BrokerOrder, String> id = column("Order-Nr.", BrokerOrder::id, 80);
-        table.getColumns().addAll(List.of(name, side, quantity, price, state, hint, type, created, venue, validity, limit, stop, average, executed, modified, id));
-        columns = TableColumns.of(table, "own-orders").always(side, price).fills(name, 110)
-                .optional(quantity, state, hint, created, type, venue, validity, average, limit, stop, executed, modified, id)
+        table.getColumns().addAll(instruments.columns());
+        table.getColumns().addAll(List.of(side, quantity, price, state, hint, type, created, venue, validity, limit, stop, average, executed, modified, id));
+        // The same rules as in the depot: what is switched on can be reached, a narrow window is scrolled.
+        columns = instruments.install(TableColumns.of(table, "orders"))
                 .numbers(quantity, price, limit, stop, average, executed).offAtFirst(limit, stop, average, executed, modified, id)
                 .explain(price, "Der Preis, zu dem die Order ausgeführt wurde, oder der, auf den sie wartet.")
                 .explain(stop, "Preis, ab dem die Order auslöst.")
@@ -217,7 +224,9 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
             TableRow<BrokerOrder> row = new TableRow<BrokerOrder>() {
                 @Override protected void updateItem(BrokerOrder item, boolean empty) {
                     super.updateItem(item, empty);
-                    getStyleClass().remove("order-changed");
+                    getStyleClass().removeAll("order-changed", "order-over");
+                    if (!empty && item != null && !OrderFilter.OPEN.matches(item)) getStyleClass().add("order-over");
+                    setTooltip(empty || item == null ? null : tooltip(item));
                     if (!empty && item != null && changed.contains(item.id())) getStyleClass().add("order-changed");
                 }
             };
@@ -276,10 +285,28 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         show();
     }
 
+    private ProductLinks links() {
+        return services == null ? ProductLinks.none() : services.findOr(ProductLinks.class, ProductLinks.none());
+    }
+
     private void namesArrived() {
         table.refresh();
         columns.refresh();
         showDetail(table.getSelectionModel().getSelectedItem());
+    }
+
+    /** Read when it is about to appear, because the name may arrive after the order. */
+    private Tooltip tooltip(BrokerOrder order) {
+        Tooltip tip = new Tooltip(instruments.describe(order));
+        tip.setOnShowing(event -> tip.setText(instruments.describe(order)));
+        return tip;
+    }
+
+    private Optional<Instrument> instrument(BrokerOrder order) {
+        if (names == null) return Optional.empty();
+        // Asking for the name is what fetches the instrument.
+        names.name(order.instrumentId());
+        return names.instrument(order.instrumentId());
     }
 
     private String name(BrokerOrder order) {
@@ -430,7 +457,6 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         return column;
     }
 
-    /** An entry of the list; an order that is over steps back behind those that still wait. */
     private static final class OrderCell<T> extends javafx.scene.control.TableCell<BrokerOrder, T> {
         private final Function<T, String> format;
 
@@ -441,9 +467,6 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         @Override protected void updateItem(T item, boolean empty) {
             super.updateItem(item, empty);
             setText(empty ? null : format.apply(item));
-            getStyleClass().remove("muted");
-            List<BrokerOrder> orders = getTableView() == null ? List.of() : getTableView().getItems();
-            if (!empty && getIndex() >= 0 && getIndex() < orders.size() && !OrderFilter.OPEN.matches(orders.get(getIndex()))) getStyleClass().add("muted");
         }
     }
 
@@ -472,6 +495,7 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         if (accounts != null) accounts.close();
         status.textProperty().unbind();
         actions.shutdown();
+        linkNews.close();
         controller.orders().removeListener(orderListener);
         controller.changesProperty().removeListener(changeListener);
     }

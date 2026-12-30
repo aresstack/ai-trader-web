@@ -7,6 +7,7 @@ import com.aresstack.aitrader.domain.evidence.Expectation;
 import com.aresstack.aitrader.domain.evidence.Outcome;
 import com.aresstack.aitrader.domain.evidence.Situation;
 import com.aresstack.aitrader.domain.evidence.Verdict;
+import com.aresstack.aitrader.domain.evidence.WarrantOutcome;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
@@ -78,6 +79,33 @@ class EvidenceTextTest {
         assertEquals("Nicht wegen dieses Signals: Nach zehn Handelstagen waren es im Mittel +1,0 %. Andere Aktien in gleicher Trendlage brachten "
                 + "an denselben Tagen +0,5 %. Der Unterschied kann Zufall sein. Nach 20 Handelstagen war der Unterschied messbar: +2,7 % statt +1,0 %.",
                 EvidenceText.buyAnswer(report));
+    }
+
+    @Test
+    void whatAWarrantHadMadeOfItIsSaidInWholePercent() {
+        Outcome share = outcome(10, 214, 1.1, 54.2, 0.6, 51.9, Verdict.NO_DIFFERENCE);
+        Outcome both = share.with(new WarrantOutcome(200, 3.4, 44.4, -0.3, 40.8));
+        EvidenceReport report = report(Expectation.HIGHER, 0.7, both);
+        assertEquals("Mit einem Optionsschein im Mittel +3 % (sonst 0 %), in 44 % mit Gewinn (sonst 41 %).", EvidenceText.warrant(report, both));
+        assertEquals("", EvidenceText.warrant(report, share), "not reckoned");
+        assertEquals("", EvidenceText.warrant(report, share.with(new WarrantOutcome(29, 3.4, 44, 1, 41))), "too few with prices old enough");
+        assertEquals("", EvidenceText.warrant(report, outcome(10, 214, 1, 54, 1, 52, Verdict.TOO_FEW).with(new WarrantOutcome(200, 3, 44, 1, 41))));
+        EvidenceReport warning = report(Expectation.LOWER, 0.7, both);
+        assertTrue(EvidenceText.warrant(warning, both).startsWith("Mit einem Optionsschein auf steigende Kurse im Mittel +3 %"), "nobody takes it for a put");
+        assertTrue(EvidenceText.buyAnswer(warning).contains("Mit einem Optionsschein auf steigende Kurse waren es nach zehn Handelstagen im Mittel +3 %"),
+                EvidenceText.buyAnswer(warning));
+        assertTrue(EvidenceText.row(report, both).endsWith("| kein messbarer Unterschied | mit Optionsschein im Mittel +3 %, sonst 0 %, Gewinn in 44 %, sonst 41 %"),
+                EvidenceText.row(report, both));
+        assertTrue(EvidenceText.buyAnswer(report).endsWith("Der Unterschied kann Zufall sein. Mit einem Optionsschein waren es nach zehn Handelstagen im Mittel "
+                + "+3 %, 44 % der Käufe endeten mit Gewinn, sonst 41 %."), EvidenceText.buyAnswer(report));
+        assertTrue(EvidenceText.WARRANT.contains("noch mindestens 3 Monate läuft") && EvidenceText.WARRANT.contains("15 % mehr Schwankung") && EvidenceText.WARRANT.contains("Die Spanne von 1,5 % ist abgezogen"), EvidenceText.WARRANT);
+    }
+
+    @Test
+    void anAdvantageThatATimeValueEatsUpIsSaidSo() {
+        Outcome outcome = outcome(10, 900, 0.9, 55, 0.2, 51, Verdict.BETTER).with(new WarrantOutcome(880, -1.2, 41, -4, 38));
+        assertTrue(EvidenceText.buyAnswer(report(Expectation.HIGHER, 0.7, outcome))
+                .endsWith(" Für einen Optionsschein reichte das nicht: im Mittel -1 %, 41 % der Käufe endeten mit Gewinn, sonst 38 %."));
     }
 
     @Test

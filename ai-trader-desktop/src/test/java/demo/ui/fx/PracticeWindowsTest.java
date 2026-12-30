@@ -101,12 +101,13 @@ class PracticeWindowsTest {
                 TableView<?> orders = control("own-orders-table", TableView.class).orElseThrow();
                 List<Boolean> waiting = orders.getItems().stream().map(order -> OrderFilter.OPEN.matches((BrokerOrder) order)).toList();
                 assertEquals(List.of(true, true, false), waiting.subList(0, 3), "what still waits comes first");
-                assertEquals("Wertpapier", orders.getVisibleLeafColumn(0).getText());
+                assertEquals("WKN", orders.getVisibleLeafColumn(0).getText());
                 // Whose orders these are stands above them, in full.
                 ComboBox<?> whose = control("own-orders-accounts", ComboBox.class).orElseThrow();
                 assertEquals(practice.broker().ownAccounts().getFirst(), whose.getValue());
                 assertTrue(whose.lookupAll(".text").stream().anyMatch(text -> text instanceof Text name && name.getText().equals("Übungskonto")));
-                assertTrue(orders.getVisibleLeafColumn(0).getWidth() >= 100, "names stay readable: " + orders.getVisibleLeafColumn(0).getWidth());
+                assertTrue(orders.getVisibleLeafColumn(0).getWidth() >= 50, "the number is whole: " + orders.getVisibleLeafColumn(0).getWidth());
+                assertTrue(orders.getVisibleLeafColumns().stream().anyMatch(column -> column.getText().equals("Gültigkeit")), "nothing leaves a narrow window, it is scrolled");
                 return null;
             });
         }

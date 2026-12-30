@@ -3,6 +3,9 @@
 .lab .lab-scroll, .lab .lab-scroll > .viewport { -fx-background-color: -at-surface; -fx-background-insets: 0; -fx-padding: 0; }
 .lab .lab-page { -fx-background-color: -at-surface; -fx-padding: 10 12 12 12; -fx-spacing: 10; }
 .lab .lab-heading { -fx-font-size: 13px; -fx-font-weight: bold; }
+.lab .lab-blocks { -fx-spacing: 8; -fx-max-width: 860; }
+.lab .lab-answer { -fx-font-size: 15px; -fx-line-spacing: 3; }
+.lab .lab-prose { -fx-font-size: 13px; -fx-line-spacing: 2; }
 .lab .lab-text { -fx-font-size: 12px; -fx-line-spacing: 2; }
 .lab .lab-note, .lab .lab-origin, .lab .lab-busy, .lab .lab-time { -fx-text-fill: -at-text-muted; -fx-font-size: 11px; }
 .lab .lab-problem { -fx-text-fill: -at-warn; }
@@ -12,3 +15,18 @@
 .lab .lab-running { -fx-alignment: center-right; }
 .lab .lab-code { -fx-font-size: 12.5px; -fx-background-insets: 0; -fx-background-radius: 0; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
 .lab .lab-code .content { -fx-background-color: -at-field; -fx-background-radius: 0; -fx-padding: 8 12; }
+
+/* The ready questions. */
+.lab .lab-questions { -fx-background-color: -at-surface; -fx-padding: 12 14 14 14; -fx-spacing: 4; -fx-max-width: 660; }
+.lab .lab-subject { -fx-font-size: 16px; -fx-font-weight: bold; -fx-cursor: hand; -fx-padding: 2 0 2 0; }
+.lab .lab-subject:hover, .lab .lab-subject:focus-visible { -fx-underline: true; }
+.lab .lab-question { -fx-padding: 0 10 0 0; -fx-spacing: 10; -fx-background-radius: 5; }
+.lab .lab-question:hover { -fx-background-color: -at-hover; }
+.lab .lab-question .button { -fx-background-color: transparent; -fx-border-color: transparent; -fx-background-insets: 0; -fx-effect: null; -fx-alignment: center-left;
+    -fx-font-size: 13px; -fx-padding: 7 8 7 10; -fx-graphic-text-gap: 12; -fx-cursor: hand; }
+.lab .lab-question .button:focus-visible { -fx-border-color: -at-accent; -fx-border-radius: 5; }
+.lab .lab-question .icon { -fx-stroke: -at-accent; }
+.lab .lab-questions .compact-combo { -fx-font-weight: bold; }
+.lab .lab-lists { -fx-padding: 10 0 2 0; }
+.lab .lab-others { -fx-padding: 12 0 0 0; }
+.instrument-drop-target.lab-questions { -fx-background-color: -at-accent-soft; }

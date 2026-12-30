@@ -1,5 +1,6 @@
 package demo.ui.fx.present;
 
+import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.ui.InstrumentCodeLink;
 import demo.ui.fx.ui.ToggleSwitch;
 import demo.ui.fx.ui.ValueChip;
@@ -33,7 +34,9 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
@@ -46,6 +49,8 @@ public final class Setting {
     /** What the instrument in the title of a window is called, also while the search field stands in its place. */
     public static final String INSTRUMENT = "Instrument";
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.GERMANY);
+    /** Something a field shows that is a number, perhaps with its unit. */
+    private static final Pattern NUMBER = Pattern.compile("[+-]?[0-9][0-9.,]*\\s?[%€$]?");
 
     private final Node node;
     private final String help;
@@ -68,6 +73,17 @@ public final class Setting {
         this.help = "";
         this.aliases = List.of();
         this.members = List.copyOf(members);
+    }
+
+    /**
+     * A switch, a choice or a number that stands in no window of the desk, e.g. in the settings. Empty for everything else,
+     * above all for a field to type into: what the user wrote there is not read.
+     */
+    public static Optional<Setting> readable(Node control) {
+        boolean known = control instanceof CheckBox || control instanceof ToggleButton || control instanceof ToggleSwitch
+                || control instanceof ComboBox<?> combo && !combo.isEditable() || control instanceof ChoiceBox || control instanceof Spinner
+                || control instanceof Slider || control instanceof MenuButton;
+        return known ? Optional.of(new Setting(control, "", List.of())) : Optional.empty();
     }
 
     void name(String name) {
@@ -221,6 +237,40 @@ public final class Setting {
         ready(value);
     }
 
+    /** Whether it stands on this value already, read as {@link #set} reads it. */
+    boolean stands(String value) {
+        String wanted = value == null ? "" : value.strip(), now = value();
+        boolean empty = wanted.isEmpty() || wanted.equalsIgnoreCase(EMPTY);
+        if (node instanceof InstrumentCodeLink code) return empty ? code.instrument() == null : code.instrument() != null && means(code.instrument(), wanted);
+        if (node instanceof DatePicker picker) return Objects.equals(picker.getValue(), empty ? null : day(wanted));
+        if (members.isEmpty() && kind().equals("switch")) return now.equals(on(wanted) ? "an" : "aus");
+        if (members.isEmpty() && menu() != null) return menu().stands(name, wanted);
+        if (empty) return now.isBlank();
+        if (same(now, wanted)) return true;
+        int index = match(options(), wanted);
+        return index >= 0 && options().get(index).equals(now);
+    }
+
+    /** Whether two texts say the same, also as numbers: 0,5 and 0,50. */
+    static boolean same(String one, String other) {
+        String left = one.strip(), right = other.strip();
+        if (left.equalsIgnoreCase(right)) return true;
+        return NUMBER.matcher(left).matches() && NUMBER.matcher(right).matches() && Math.abs(numberOf(left) - numberOf(right)) < 1e-9;
+    }
+
+    private static boolean means(Instrument instrument, String wanted) {
+        return instrument.name().toLowerCase(Locale.ROOT).contains(wanted.toLowerCase(Locale.ROOT))
+                || Stream.of(instrument.isin(), instrument.wkn()).anyMatch(wanted::equalsIgnoreCase);
+    }
+
+    private boolean on(String wanted) {
+        return switch (wanted.toLowerCase(Locale.ROOT)) {
+            case "an", "ein", "true", "ja", "on", "1", "auf" -> true;
+            case "aus", "false", "nein", "off", "0", "zu" -> false;
+            default -> throw new IllegalArgumentException("„" + name + "“ kennt nur an und aus.");
+        };
+    }
+
     /** Finds out what to do for a value and leaves the control as it is. */
     @SuppressWarnings({"unchecked", "rawtypes"})
     private Runnable ready(String value) {
@@ -259,11 +309,7 @@ public final class Setting {
             }
         }
         if (kind().equals("switch")) {
-            boolean on = switch (wanted.toLowerCase(Locale.ROOT)) {
-                case "an", "ein", "true", "ja", "on", "1", "auf" -> true;
-                case "aus", "false", "nein", "off", "0", "zu" -> false;
-                default -> throw new IllegalArgumentException("„" + name + "“ kennt nur an und aus.");
-            };
+            boolean on = on(wanted);
             if (value().equals(on ? "an" : "aus")) return () -> { };
             if (node instanceof ToggleSwitch toggle) return () -> toggle.setSelected(on);
             if (node instanceof TitledPane pane) return () -> pane.setExpanded(on);

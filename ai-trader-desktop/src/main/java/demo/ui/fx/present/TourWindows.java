@@ -24,6 +24,9 @@ final class TourWindows {
     String window(String name) {
         String wanted = name == null ? "" : name.strip();
         if (Stagehand.program(wanted)) return Stagehand.PROGRAM;
+        // Pointing into it opens it at the right page by itself.
+        Optional<GuidedWindow> beside = hands.guided(wanted);
+        if (beside.isPresent()) return beside.get().name();
         PanelKind kind = Stagehand.kind(wanted).orElse(null);
         if (kind == null) return hands.panelId(wanted);
         String known = opened.get(kind);
@@ -38,6 +41,11 @@ final class TourWindows {
         return Stagehand.program(name) || hands.window(name).isPresent();
     }
 
+    /** Whether a window beside those of the desk, which the steps opened, is closed again. */
+    boolean left(String name) {
+        return hands.guided(name).isPresent() && !onScreen(name);
+    }
+
     /**
      * Does what a move says; what it frames stays framed.
      *
@@ -47,6 +55,10 @@ final class TourWindows {
         switch (move) {
             case Move.Open open -> {
                 if (Stagehand.program(open.window())) return;
+                if (hands.guided(open.window()).isPresent()) {
+                    hands.open(open.window(), "");
+                    return;
+                }
                 PanelKind kind = Stagehand.kind(open.window()).orElse(null);
                 if (kind == null) {
                     hands.toFront(hands.panelId(open.window()));
@@ -111,7 +123,8 @@ final class TourWindows {
     Optional<String> missing(Move move) {
         try {
             return switch (move) {
-                case Move.Open open -> Stagehand.program(open.window()) || Stagehand.kind(open.window()).isPresent() || hands.isOpen(open.window())
+                case Move.Open open -> Stagehand.program(open.window()) || Stagehand.kind(open.window()).isPresent()
+                        || hands.guided(open.window()).isPresent() || hands.isOpen(open.window())
                         ? Optional.empty() : Optional.of("Kein Fenster heißt „" + open.window() + "“.");
                 case Move.Close close -> Optional.empty();
                 case Move.Set set -> hands.missingSetting(window(set.window()), set.setting(), set.value());
@@ -126,12 +139,21 @@ final class TourWindows {
         }
     }
 
-    Optional<String> missingSetting(String window, String setting) {
+    /** Why the user cannot do what a step waits for, in words; empty when they can. Opens the window it is about. */
+    Optional<String> unreachable(Until.Stands stands) {
         try {
-            return hands.missingSetting(window(window), setting, null);
+            String id = window(stands.window());
+            Optional<String> missing = hands.unreachable(id, stands.setting(), stands.value());
+            return missing.isPresent() || hands.told(id, stands.setting()) ? missing
+                    : Optional.of("Was bei „" + stands.setting() + "“ steht, sagt das Programm nicht; darauf kann kein Schritt warten.");
         } catch (IllegalArgumentException | IllegalStateException missing) {
             return Optional.of(missing.getMessage());
         }
+    }
+
+    /** Whether a setting stands on what a step waits for. */
+    boolean stands(Until.Stands stands) {
+        return id(stands.window()).filter(id -> hands.stands(id, stands.setting(), stands.value())).isPresent();
     }
 
     /** What a setting stands on; empty while its window is not there. */

@@ -25,7 +25,9 @@ public final class CalculationText {
         String name = "Auswertung " + calculation.number() + " „" + calculation.title() + "“";
         StringBuilder text = new StringBuilder(switch (report.end()) {
             case OK -> name + " ist fertig" + seconds(report) + ". Der Nutzer sieht sie im Fenster Forschungslabor.";
-            case ERROR -> name + " brach mit einem Fehler ab. Verbessere das Skript und lass es noch einmal laufen; die neue Fassung ersetzt diese.";
+            // Without a line of the script it was not the script: the data it asked for are not there.
+            case ERROR -> name + (report.place().isEmpty() ? " bekam nicht die Daten, die sie braucht. Nimm, was es gibt, oder sag dem Nutzer, was fehlt."
+                    : " brach mit einem Fehler ab. Verbessere das Skript und lass es noch einmal laufen; die neue Fassung ersetzt diese.");
             case TIME -> name + " brauchte zu lange und wurde beendet. Rechne mit weniger Daten oder weniger Wiederholungen.";
             case MEMORY -> name + " wollte zu viel Speicher und wurde beendet. Rechne mit weniger Daten auf einmal.";
             case STOPPED -> name + " hat der Nutzer angehalten.";
