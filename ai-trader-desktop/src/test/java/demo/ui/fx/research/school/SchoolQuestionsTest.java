@@ -88,6 +88,8 @@ class SchoolQuestionsTest {
             Wie vergleiche ich eine Aktie mit dem DAX? → kurse-vergleichen
             Welche Aktien bewegen den DAX? → index-treiber
             Wie höre ich den Kurs als Musik? → kurs-als-musik
+            Wann ist die nächste Wahl in den USA? → termin-politik
+            Wann entscheidet die Notenbank über die Zinsen? → termin-wirtschaftsdaten
             Wie melde ich einen Fehler? → fehler-melden
             """;
 

@@ -92,8 +92,8 @@
   },
   {
     "window": "event_calendar",
-    "purpose": "Zeigt, wann Quartalszahlen, Dividenden und Wirtschaftsdaten kommen, die einen Kurs bewegen können.",
-    "howto": ["diese-woche-wichtig", "termin-quartalszahlen", "termin-dividende", "termin-wirtschaftsdaten", "termin-erinnern"],
+    "purpose": "Zeigt, wann Quartalszahlen, Dividenden, Wirtschaftsdaten und politische Entscheidungen kommen.",
+    "howto": ["diese-woche-wichtig", "termin-quartalszahlen", "termin-dividende", "termin-wirtschaftsdaten", "termin-politik", "termin-erinnern"],
     "lesson": "usa/quartalszahlen",
     "terms": ["Quartalszahlen", "Ex-Tag", "Hauptversammlung", "Notenbank"]
   },
