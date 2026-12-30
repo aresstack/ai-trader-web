@@ -162,6 +162,24 @@ Im Demo-Modus legt `DemoAlerts` beim ersten Start von jeder Sorte einen Alarm an
 (`DemoMarket.quote`, danach `release`) oder erfindet eine passende Nachricht. So lässt sich der ganze Weg bis zu Karte,
 Ton und Ansage ansehen. Geprüft wird das Fenster mit `AlertsWindowTest`.
 
+## Stopp und Ziel nach einem Kauf
+
+Fehlt einem Kauf der Stopp oder das Ziel, fragt eine Karte einmal „Stopp und Ziel als Alarm?“ und geht nach einigen
+Sekunden von selbst. „Setzen“ legt beide an, danach lassen sich die Linien im Chart ziehen.
+
+- **Wo sie liegen**, rechnet `PositionAlarms` mit den Regeln des Handelsplans (`PlanMarks`), passend zur üblichen Haltedauer
+  aus dem Händlerprofil. Ein Schein wird an seinem Basiswert beobachtet, bis zu seinem letzten Tag. Bei einem Put liegt der
+  Stopp oben. Bei einem Knock-out liegt er höchstens auf halbem Weg zur Barriere.
+- **Gefragt wird nicht**, wenn schon ein Alarm auf dieser Seite wartet, wenn der Stopp als Order mitging, wenn der Basiswert
+  unbekannt ist oder kein Kurs da ist. Nachkaufen fragt nicht noch einmal.
+- **Beide Depots:** `PositionOffers` hört auf das Übungskonto (`PracticeBroker.onEvent`) und auf ausgeführte Orders der Bank.
+  Die Nummer des Bankdepots steht nirgends. Schlüssel: `position:<UEBUNG-n oder depot>:<Wert>:stop` und `…:target`.
+- **Verkauft** heißt: die beiden Alarme gehen mit. Ein ausgelöster bleibt in der Liste.
+- **Löst einer aus**, bietet seine Karte im Übungskonto „Verkaufen“ an. Das füllt den Orderschein, gesendet wird nichts.
+- Abschalten: Einstellungen, „Meldungen“, „Nach einem Kauf Stopp und Ziel anbieten“.
+
+Geprüft mit `PositionAlarmsTest` und, vom Kauf bis zum Verkauf, mit `PositionOffersTest`.
+
 ## Werkzeuge der Berater
 
 „Sag Bescheid, wenn SAP unter 200 fällt“ genügt. Das Thema `alarm` (`AlertTools`) öffnet sich bei Wörtern wie „Alarm“,
