@@ -48,7 +48,7 @@ class ProductViewTest {
     }
 
     private static String sentence(ProductView view) {
-        return ((Label) view.lookup("#product-sentence")).getText();
+        return ((Label) view.lookup("#product-sentence")).getText().replace('\u00a0', ' ');
     }
 
     /** The value behind a name, as the user reads it. */

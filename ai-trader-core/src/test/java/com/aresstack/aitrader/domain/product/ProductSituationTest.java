@@ -177,4 +177,13 @@ class ProductSituationTest {
         assertEquals(Optional.empty(), Holding.of(new AccountPosition("DEMO-W", BigDecimal.TEN, BigDecimal.ZERO, null)).orElseThrow().cost());
         assertEquals(Optional.empty(), Holding.of(null));
     }
+
+    @Test void aKnockOutWithoutAPriceOfItsShareIsNotOver() {
+        DerivativeTerms terms = terms(ProductType.TURBO_LONG, "80", null, "80", null);
+        ProductLink link = ProductLink.searching(PRODUCT).withTerms(terms, Optional.empty(), Instant.EPOCH).to(SHARE, Optional.empty());
+        ProductSituation unpriced = new ProductSituation(link, null, Prices.NONE, null, "Kein Kurs.", TODAY);
+        assertFalse(unpriced.knockedOut());
+        near(80, unpriced.barrier().orElseThrow().price());
+        assertEquals("", ProductText.sentence(unpriced));
+    }
 }

@@ -2,6 +2,7 @@ package com.aresstack.aitrader.analysis.derivative;
 
 import com.aresstack.aitrader.adapter.demo.app.DemoBroker;
 import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
+import com.aresstack.aitrader.application.product.Holdings;
 import com.aresstack.aitrader.application.product.ProductDirectory;
 import com.aresstack.aitrader.application.product.ProductLookup;
 import com.aresstack.aitrader.application.product.ProductSituations;
@@ -42,7 +43,7 @@ class ProductSituationsTest {
             @Override public List<ProductLink> load() { return List.of(); }
             @Override public void save(List<ProductLink> all) { }
         }, Runnable::run, environment.clock(), () -> true);
-        situations = new ProductSituations(links, broker.tradingData(), analysis, MarketDataModule.create(environment, broker.tradingData()), ListingPreference.first(), environment);
+        situations = new ProductSituations(links, Holdings.of(broker.tradingData()), broker.tradingData(), analysis, MarketDataModule.create(environment, broker.tradingData()), ListingPreference.first(), environment);
     }
 
     @AfterEach void close() {
@@ -131,6 +132,8 @@ class ProductSituationsTest {
     @Test void theDescriptionNamesTheTerms() {
         assertEquals("Discount-Call auf Demo Industrie AG, Basispreis 78,00 €, Höchstbetrag ab 110,00 €, läuft bis 19.06.2026", ProductText.describe(situations.now(named("DEMO01")).link()));
         assertEquals("Turbo Long auf Demo Industrie AG, Knock-out bei 90,00 €, läuft ohne Ende", ProductText.describe(situations.now(named("DEMO04")).link()));
+        assertEquals("Discount-Call 78,00 €, bis 19.06.2026 (DEMO01)", ProductText.brief(situations.now(named("DEMO01")).link()));
+        assertEquals("Turbo Long 90,00 € (DEMO04)", ProductText.brief(situations.now(named("DEMO04")).link()));
         assertEquals("Demo Industrie AG", ProductText.describe(situations.now(named("DEMOA1")).link()));
     }
 
