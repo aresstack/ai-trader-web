@@ -3,3 +3,6 @@
 .product-sentence { -fx-font-size: 13px; }
 .product-view .label:missing { -fx-text-fill: -at-text-faint; }
 .product-outlook { -fx-hgap: 14; -fx-vgap: 3; -fx-padding: 4 0; }
+.product-succession { -fx-padding: 2 0 0 0; }
+.button.product-fold { -fx-text-fill: -at-text; -fx-font-size: 12px; -fx-font-weight: bold; -fx-padding: 2 0; -fx-graphic-text-gap: 4; }
+.product-outlook .label:best { -fx-font-weight: bold; }
