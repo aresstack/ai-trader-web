@@ -46,6 +46,7 @@ Mehrere Käufe und Verkäufe rechnet `CurrencySplit`: `held` für das, was noch 
 | Grenze je Basiswert | Entwurf und Bestand in der Währung der Grenze, zum aktuellen Kurs |
 | Ordervorbereitung | Kurswert auch in Euro, Vergleich mit dem Guthaben auf dem Konto, Summe der Kosten, die der Broker in mehreren Währungen nennt |
 | Depot | Positionswert aus einem Kurs in fremder Währung, wenn die Bank keinen Wert nennt; Spalte „davon Währung“ für den Anteil des Wechselkurses am Gewinn |
+| Gewichte im Indexbeitrag unter dem Chart | Marktkapitalisierungen und Kurse der Mitglieder in der Währung, in der die meisten vorliegen (`OneCurrency`) |
 | Dividenden von Basiswerten | Ausschüttung in einer anderen Währung als der Kurs, zum Kurs des Bewertungstags; ohne Kurs zählt die Dividendenrendite |
 
 Die Sätze dazu kommen aus `CurrencyNotes`, damit überall dasselbe steht.
