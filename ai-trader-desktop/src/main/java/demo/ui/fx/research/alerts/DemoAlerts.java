@@ -2,6 +2,7 @@ package demo.ui.fx.research.alerts;
 
 import com.aresstack.aitrader.adapter.demo.app.DemoCompanies;
 import com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket;
+import com.aresstack.aitrader.analysis.alerts.AverageCondition;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.alerts.AlertView;
 import com.aresstack.aitrader.domain.Instrument;
@@ -144,22 +145,24 @@ final class DemoAlerts {
                     Happening.keysOf(alert.instrument())))));
         }
         if (view.mark() == null || view.spot() == null || view.follows() == null) return Optional.empty();
-        if (alert.condition() instanceof PriceCondition price && price.atClose()) return Optional.empty();
+        // What counts at a close cannot be brought about by a single price.
+        if ("close".equals(alert.condition().settings().get("when"))) return Optional.empty();
         return Optional.of(() -> push(view));
     }
 
     /** Sends the price over the mark; one that is there already has to come back first. */
     private void push(AlertView view) {
         BigDecimal mark = view.mark(), now = view.spot().price();
-        boolean back = view.alert().condition() instanceof PriceCondition price && price.already(now);
-        boolean up = back ? now.compareTo(mark) >= 0 : mark.compareTo(now) > 0;
-        if (back) quote(view.follows(), beyond(mark, !up));
-        after(back ? TURN : Duration.millis(1), () -> quote(view.follows(), beyond(mark, up)));
+        // An average goes along with the price for a part of the way, so the price has to go further.
+        double far = view.alert().condition() instanceof AverageCondition ? 0.012 : 0.002;
+        boolean back = view.beyond(), up = back ? now.compareTo(mark) >= 0 : mark.compareTo(now) > 0;
+        if (back) quote(view.follows(), beyond(mark, !up, far));
+        after(back ? TURN : Duration.millis(1), () -> quote(view.follows(), beyond(mark, up, far)));
         after(STAY, () -> market.release(view.follows()));
     }
 
-    private static BigDecimal beyond(BigDecimal mark, boolean up) {
-        return AlertText.rounded(mark.multiply(new BigDecimal(up ? "1.002" : "0.998")));
+    private static BigDecimal beyond(BigDecimal mark, boolean up, double far) {
+        return AlertText.rounded(mark.multiply(BigDecimal.valueOf(up ? 1 + far : 1 - far)));
     }
 
     private void quote(Listing listing, BigDecimal price) {
