@@ -756,7 +756,8 @@ public final class PatternLayer {
         if (match.kind().category() == PatternCategory.CANDLE) return match.kind().label();
         String line = match.kind().label() + " · " + match.status().label();
         OptionalInt quality = PatternQuality.score(match);
-        return quality.isPresent() ? line + " · " + quality.getAsInt() + " % Übereinstimmung" : line;
+        // Without a space before the sign, on the user's wish: figure and word read like a unit.
+        return quality.isPresent() ? line + " · " + quality.getAsInt() + "% Übereinstimmung" : line;
     }
 
     /**

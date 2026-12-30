@@ -35,6 +35,10 @@ class SourceStepsTest {
             done.add("ask " + id);
         }
 
+        @Override public boolean asks(String id) {
+            return !id.equals(SourceCatalog.MORGAN_STANLEY.id());
+        }
+
         @Override public void keePass() {
             done.add("keepass");
         }
@@ -112,6 +116,15 @@ class SourceStepsTest {
         assertEquals("Erneut prüfen > ask us-treasury", step(failed(SourceCatalog.TREASURY, Kind.NOTHING)));
         marketaux.check();
         assertEquals("", step(failed(SourceCatalog.MARKETAUX, Kind.NOTHING)));
+    }
+
+    /** The issuer is asked about one of its products only: a click could not ask anything. */
+    @Test void whatIsOnlyAskedForSomethingParticularOffersNoCheck() {
+        sources.keepOutOfLog();
+        sources.add(SourceCatalog.MORGAN_STANLEY, null, null);
+        assertEquals("", step(sources.of("morgan-stanley").orElseThrow()));
+        assertEquals("", step(failed(SourceCatalog.MORGAN_STANLEY, Kind.NOTHING)));
+        assertEquals("", step(waits(SourceCatalog.MORGAN_STANLEY, Kind.SWITCHED_OFF)));
     }
 
     @Test void whatDeliversNeedsNothing() {

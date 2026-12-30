@@ -237,15 +237,12 @@ class AskAdvisorFromChartTest {
             // A headline of the news window is handed over the same way.
             call(tools, "view_open", Map.of("kind", "news"));
             Thread.sleep(500);
-            javafx.scene.control.TableView<?> news = onFx(() -> {
-                for (Node table : stage.getScene().getRoot().lookupAll(".table-view")) {
-                    if (table instanceof javafx.scene.control.TableView<?> view && view.getContextMenu() != null
-                            && view.getContextMenu().getItems().stream().anyMatch(one -> "news-ask-advisor".equals(one.getId()))) return view;
-                }
-                return null;
-            });
-            assertNotNull(news, "the news table offers the advisor");
+            javafx.scene.control.ListView<?> news = onFx(() -> (javafx.scene.control.ListView<?>) stage.getScene().getRoot().lookup("#news-list"));
+            assertNotNull(news, "the news window is open");
+            await("the news", () -> !news.getItems().isEmpty());
             onFx(() -> {
+                assertEquals("news-ask-advisor", news.getContextMenu().getItems().get(0).getId());
+                news.getSelectionModel().clearSelection();
                 news.getContextMenu().getOnShowing().handle(null);
                 assertTrue(news.getContextMenu().getItems().get(0).isDisable(), "greyed out without a headline");
                 news.getSelectionModel().select(0);

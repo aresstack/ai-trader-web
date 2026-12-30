@@ -141,6 +141,21 @@ markets.setChosen(profile.markets());
 markets.setOnChosen(chosen -> …);
 ```
 
+Für einen Filter mit vielen Einträgen gibt es `narrowing()`: Kein Haken heißt dann „alles“, und der Nutzer hakt an, was er
+sehen will, statt alles andere abzuwählen. Der erste Eintrag nimmt alle Haken weg, `divide()` setzt eine Trennlinie.
+`group(titel, einträge)` hängt eine zweite Auswahl als Untermenü an und darf jederzeit neu gerufen werden: Ist die Liste
+gerade offen, kommen die neuen Einträge, sobald sie zugeht. Was `setChosen` nennt, bevor es den Eintrag gibt, bleibt
+vorgemerkt.
+
+Damit ein Berater eine solche Auswahl liest und einstellt („Zinsen, Unternehmen“, „nur Zinsen“, „Zinsen aus“), nennt das
+Fenster sie einmal: `AdvisorMay.choose(themes, themes::choices)`.
+
+In allen Menüs heißt ein eckiges Kästchen „mehrere möglich“ und ein runder Punkt „genau eins“.
+
+```java
+var themes = new MultiChoiceMenu<String>("Welche Themen", "Alle Themen").narrowing().add("Zinsen", "Zinsen").add("Chips", "Chips");
+```
+
 ## Ruhe, wenn niemand hinsieht: `OnScreen`
 
 Ansichten im Hintergrund, nicht gewählte Reiter und zugeklappte Teile bleiben bestehen, damit das Umschalten sofort geht. Was
@@ -161,11 +176,12 @@ Jede Änderung an `getStyleClass()` lässt JavaFX alle Regeln für den Knoten un
 Farbe herauskommt. Erst wegnehmen, dann wieder setzen heißt: zweimal bei jedem Kurs.
 
 ```java
-StyleSwitch.choose(change, up ? "price-up" : "price-down", "price-up", "price-down");   // eine aus der Gruppe, null für keine
-StyleSwitch.set(row, "urgent-group", urgent);                                           // eine für sich, an oder aus
+StyleSwitch.move(change, percent);                            // grün über null, rot darunter, bei null keine Farbe
+StyleSwitch.choose(row, "urgent", "urgent", "calm", "done");  // eine aus einer Gruppe, null für keine davon
+StyleSwitch.set(row, "chosen", chosen);                       // eine für sich, an oder aus
 ```
 
-Beide fassen den Knoten nur an, wenn sich wirklich etwas ändert, und dann ein einziges Mal.
+Alle drei fassen den Knoten nur an, wenn sich wirklich etwas ändert, und dann ein einziges Mal.
 
 Aus demselben Grund bekommt kein Fenster einen Schatten über `-fx-effect`: Damit wird bei jedem neuen Kurs das ganze Fenster
 gezeichnet und weichgerechnet. Der Schatten von `.tool-window` und `.panel-frame` besteht aus weichen Rändern im Hintergrund. Für

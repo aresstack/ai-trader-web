@@ -20,8 +20,9 @@ import java.time.ZoneId;
  * narrow that the line would stand in the way of the reason, it moves up beside the name.
  */
 final class WatchLine extends Region {
-    static final double HEIGHT = 42;
     private static final double SIDE = 9, GAP = 8, TEXT = 17;
+    /** What the two lines need; how high the row is stands in the style sheet, and the room above and below is even. */
+    private static final double HEIGHT = 2 * TEXT;
     private static final double LINE_WIDTH = 46, WIDEST_LINE = 120, LINE_HEIGHT = 26;
     /** Below the first width there is no room for a line at all, from the second one on it may be as high as both rows. */
     private static final double LINE_FROM = 200, HIGH_FROM = 310;
