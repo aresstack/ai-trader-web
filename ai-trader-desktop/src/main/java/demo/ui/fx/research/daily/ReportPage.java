@@ -125,6 +125,7 @@ final class ReportPage extends BorderPane implements Presentable {
     private final MenuItem byAdvisors = new MenuItem("Von den Beratern");
     private final ProgressBar progress = new ProgressBar(0);
     private final Label trouble = new Label();
+    private final VBox top = new VBox();
     private final VBox parts = new VBox(10);
     private final ScrollPane scroll = new ScrollPane();
     private final EmptyState empty = new EmptyState(Icons.NEWS, "");
@@ -153,7 +154,8 @@ final class ReportPage extends BorderPane implements Presentable {
         });
         getStyleClass().add("report-page");
         setMinSize(0, 0);
-        setTop(new VBox(head(), progress, trouble));
+        setTop(top);
+        top.getChildren().addAll(head(), progress, trouble);
         parts.getStyleClass().add("parts");
         parts.setMaxWidth(READING_WIDTH);
         parts.setMinWidth(0);
@@ -255,6 +257,12 @@ final class ReportPage extends BorderPane implements Presentable {
         leading.getChildren().setAll(node);
         leading.visibleProperty().bind(node.visibleProperty());
         leading.managedProperty().bind(node.visibleProperty());
+    }
+
+    /** One line below the head that says what is missing for a new report; it hides itself when nothing is. */
+    void hint(Node line) {
+        line.getStyleClass().add("report-hint");
+        top.getChildren().add(line);
     }
 
     private static void there(Node node, boolean visible) {
@@ -492,14 +500,20 @@ final class ReportPage extends BorderPane implements Presentable {
             ask.setOnAction(event -> AdvisorComposer.get().attach(attachment(report, section, clicked)));
             menu.getItems().addAll(from, ask, new SeparatorMenuItem());
         });
+        menu.getItems().add(copying());
+        return menu;
+    }
+
+    MenuItem copying() {
         MenuItem copy = new MenuItem("Bericht kopieren");
+        copy.setDisable(shown == null);
         copy.setOnAction(event -> {
+            DailyReport report = shown.report();
             ClipboardContent content = new ClipboardContent();
-            content.putString(title.getText() + ", " + day.getText() + "\n\n" + DailyText.plain(report.text()));
+            content.putString(report.kind().title() + ", " + DAY_AND_YEAR.format(report.day()) + "\n\n" + DailyText.plain(report.text()));
             Clipboard.getSystemClipboard().setContent(content);
         });
-        menu.getItems().add(copy);
-        return menu;
+        return copy;
     }
 
     private static AdvisorAttachment attachment(DailyReport report, DailySection section, DailySentence sentence) {

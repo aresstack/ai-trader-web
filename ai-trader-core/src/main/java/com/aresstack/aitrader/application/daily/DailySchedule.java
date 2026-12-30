@@ -37,6 +37,11 @@ public final class DailySchedule {
         this.newYork = newYork;
     }
 
+    /** The zone all days and times are meant in. */
+    public ZoneId zone() {
+        return zone;
+    }
+
     /** Whether a report of this kind makes sense on that day. */
     public boolean belongsTo(DailyKind kind, LocalDate day) {
         return switch (kind) {

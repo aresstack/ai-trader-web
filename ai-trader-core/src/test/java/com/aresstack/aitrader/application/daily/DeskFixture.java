@@ -68,12 +68,19 @@ final class DeskFixture implements DailyHistory {
     MarketMap companies;
     boolean practising;
     boolean connected = true;
+    volatile boolean depotRead = true;
+    /** Told when the depot has changed; null while nobody waits for it. */
+    volatile Runnable depotReader;
 
     DeskFixture() {
         services.provide(DailyHistory.class, this);
         services.provide(Holdings.class, new Holdings() {
             @Override public List<Held> all() { return List.copyOf(held); }
-            @Override public Subscription onChange(Runnable listener) { return () -> { }; }
+            @Override public Optional<String> account() { return depotRead ? Optional.of("DEMO") : Optional.empty(); }
+            @Override public Subscription onChange(Runnable listener) {
+                depotReader = listener;
+                return () -> { };
+            }
         });
         services.provide(ProductLinks.class, new Links());
         services.provide(CurrencyRates.class, new Rates());

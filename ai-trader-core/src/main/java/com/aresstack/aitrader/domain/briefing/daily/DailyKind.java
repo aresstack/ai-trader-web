@@ -49,11 +49,20 @@ public enum DailyKind {
         return usual;
     }
 
+    /** From when on it is the report that fits its day; earlier it would have nothing new to say. German time. */
+    public LocalTime from() {
+        return switch (this) {
+            case MORNING, WEEK -> LocalTime.MIDNIGHT;
+            case BEFORE_NEW_YORK -> LocalTime.of(12, 0);
+            case EVENING -> LocalTime.of(17, 30);
+        };
+    }
+
     /** The report that fits a moment: what somebody wants who just asks for "the report". */
     public static DailyKind at(LocalDate day, LocalTime time) {
         if (day.getDayOfWeek() == DayOfWeek.SATURDAY || day.getDayOfWeek() == DayOfWeek.SUNDAY) return WEEK;
-        if (time.isBefore(LocalTime.of(12, 0))) return MORNING;
-        return time.isBefore(LocalTime.of(17, 30)) ? BEFORE_NEW_YORK : EVENING;
+        if (time.isBefore(BEFORE_NEW_YORK.from())) return MORNING;
+        return time.isBefore(EVENING.from()) ? BEFORE_NEW_YORK : EVENING;
     }
 
     /** The report somebody means, by its name or a word for it; empty when the word names none. */

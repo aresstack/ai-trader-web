@@ -20,17 +20,23 @@ import java.util.function.Supplier;
  */
 public final class DeskDailySources implements DailySources {
     /** Whoever waits longer for a report believes it is stuck. */
-    static final Duration PATIENCE = Duration.ofSeconds(75);
+    private static final Duration PATIENCE = Duration.ofSeconds(75);
     private static final int SHORTEST_NAME = 4;
 
     private final DailyDesk desk;
+    private final Duration patience;
 
     public DeskDailySources(DailyDesk desk) {
+        this(desk, PATIENCE);
+    }
+
+    DeskDailySources(DailyDesk desk, Duration patience) {
         this.desk = desk;
+        this.patience = patience;
     }
 
     @Override public DailyInputs read(DailyKind kind, Instant now, Consumer<String> progress) {
-        try (SideBySide asked = new SideBySide(PATIENCE)) {
+        try (SideBySide asked = new SideBySide(patience)) {
             if (!desk.connected().getAsBoolean()) asked.missing("Die Verbindung zu " + desk.source() + " fehlt, Kurse und Depot sind vom letzten Mal.");
             progress.accept("Kurse und Nachrichten");
             MarketReader markets = new MarketReader(desk, kind, now);
@@ -39,7 +45,7 @@ public final class DeskDailySources implements DailySources {
             Supplier<DailyInputs.World> world = asked.ask("Die Meldungen zur Weltlage ließen sich nicht lesen.", null, new WorldReader(desk, kind, now)::read);
             Supplier<List<DailyInputs.Appointment>> appointments = asked.ask("Der Terminkalender ließ sich nicht lesen.", List.of(), dates::dates);
             Supplier<List<DailyInputs.Rate>> rates = asked.ask("Zinsen und Dollarkurs fehlen.", List.of(), markets::rates);
-            ValueReader values = new ValueReader(desk, kind, now, asked);
+            ValueReader values = new ValueReader(desk, kind, now, asked, patience.dividedBy(4));
             List<DailyInputs.Value> own = values.read();
             progress.accept("Weltlage und Termine");
             return new DailyInputs(kind, now, desk.zone(), indexes.get(), rates.get(), own, values.depot().orElse(null), world.get(), appointments.get(), dates.ideas(), asked.gaps());

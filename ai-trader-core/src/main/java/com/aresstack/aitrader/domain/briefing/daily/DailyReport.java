@@ -8,6 +8,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /**
@@ -69,8 +70,8 @@ public record DailyReport(String id, DailyKind kind, LocalDate day, Instant crea
     }
 
     private List<Passage> passages(Predicate<String> wanted) {
-        return parts.stream().flatMap(part -> part.sentences().stream().filter(sentence -> wanted.test(lower(sentence.text())))
-                .map(sentence -> new Passage(this, part.section(), sentence.text()))).toList();
+        return parts.stream().flatMap(part -> IntStream.range(0, part.sentences().size()).filter(at -> wanted.test(lower(part.sentences().get(at).text())))
+                .mapToObj(at -> new Passage(this, part.section(), at, part.sentences().get(at).text()))).toList();
     }
 
     /** For comparing: small letters, and ordinary spaces where a number is tied to its unit. */
@@ -78,7 +79,11 @@ public record DailyReport(String id, DailyKind kind, LocalDate day, Instant crea
         return text.replace('\u00A0', ' ').toLowerCase(Locale.GERMAN);
     }
 
-    /** One sentence of a report, found again. */
-    public record Passage(DailyReport report, DailySection section, String sentence) {
+    /**
+     * One sentence of a report, found again.
+     *
+     * @param at which sentence of its part it is, counted from 0
+     */
+    public record Passage(DailyReport report, DailySection section, int at, String sentence) {
     }
 }

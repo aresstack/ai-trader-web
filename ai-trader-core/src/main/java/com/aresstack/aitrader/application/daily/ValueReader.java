@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.briefing.Subject;
 import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.news.SymbolLookup;
 import com.aresstack.aitrader.application.news.SymbolMatch;
+import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.product.Holdings;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.product.ProductSituations;
@@ -41,6 +42,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 /**
@@ -95,15 +98,18 @@ final class ValueReader {
     private final Instant now;
     private final LocalDate today;
     private final SideBySide asked;
+    private final Duration depotPatience;
     private final CauseReader causes;
     private final Map<String, CompletableFuture<Share>> shares = new ConcurrentHashMap<>();
     private List<Item> items = List.of();
 
-    ValueReader(DailyDesk desk, DailyKind kind, Instant now, SideBySide asked) {
+    /** @param depotPatience how long to wait for a depot that is still being read, e.g. right after the login */
+    ValueReader(DailyDesk desk, DailyKind kind, Instant now, SideBySide asked, Duration depotPatience) {
         this.desk = desk;
         this.kind = kind;
         this.now = now;
         this.asked = asked;
+        this.depotPatience = depotPatience;
         today = now.atZone(desk.zone()).toLocalDate();
         causes = new CauseReader(desk, kind, now);
     }
@@ -142,7 +148,7 @@ final class ValueReader {
 
     private List<Own> own() {
         Map<String, Own> all = new LinkedHashMap<>();
-        for (Holdings.Held held : desk.services().find(Holdings.class).map(Holdings::all).orElse(List.of())) {
+        for (Holdings.Held held : held()) {
             Instrument instrument = ProductLinks.instrument(held.security());
             all.putIfAbsent(instrument.id(), new Own(instrument, held.holding()));
         }
@@ -151,6 +157,23 @@ final class ValueReader {
             for (WatchlistEntry entry : list.entries()) all.putIfAbsent(entry.listing().instrumentId(), new Own(instrument(entry), null));
         }
         return List.copyOf(all.values());
+    }
+
+    /** What lies in the depot. A report that leaves it out because it came a moment too early would be the wrong one. */
+    private List<Holdings.Held> held() {
+        Holdings holdings = desk.services().find(Holdings.class).orElse(null);
+        if (holdings == null) return List.of();
+        if (holdings.account().isEmpty() && desk.connected().getAsBoolean()) {
+            Semaphore changes = new Semaphore(0);
+            long end = System.nanoTime() + depotPatience.toNanos();
+            try (Subscription watching = holdings.onChange(changes::release)) {
+                while (holdings.account().isEmpty() && changes.tryAcquire(Math.max(0, end - System.nanoTime()), TimeUnit.NANOSECONDS)) changes.drainPermits();
+            } catch (InterruptedException stopped) {
+                Thread.currentThread().interrupt();
+            }
+            if (holdings.account().isEmpty()) asked.missing("Dein Depot war noch nicht gelesen.");
+        }
+        return holdings.all();
     }
 
     private static Instrument instrument(WatchlistEntry entry) {

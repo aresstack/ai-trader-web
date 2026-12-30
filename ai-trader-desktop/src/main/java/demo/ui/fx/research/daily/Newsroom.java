@@ -21,10 +21,13 @@ import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleObjectProperty;
 
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.HashMap;
+import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
@@ -69,10 +72,11 @@ public final class Newsroom implements AutoCloseable {
     private final Runnable window;
     private final Clock clock;
     private volatile Supplier<AdvisorVoice> voice = Staff::voice;
+    private Runnable before = () -> { };
     private final ReadOnlyObjectWrapper<Work> work = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyStringWrapper trouble = new ReadOnlyStringWrapper("");
     private final ObjectProperty<Wanted> wanted = new SimpleObjectProperty<>();
-    private final Map<DailySchedule.Due, Failed> failures = new HashMap<>();
+    private final Map<DailySchedule.Due, Failed> failures = new ConcurrentHashMap<>();
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(task -> {
         Thread thread = new Thread(task, "Tagesberichte");
         thread.setDaemon(true);
@@ -92,6 +96,16 @@ public final class Newsroom implements AutoCloseable {
         this.connected = connected;
         this.window = window;
         this.clock = clock;
+    }
+
+    /** Something to do once before the first report is looked for, on the thread of whoever looks. */
+    void before(Runnable first) {
+        before = first;
+    }
+
+    /** Says something about the reports as a whole. Any thread. */
+    void warn(String problem) {
+        tell(null, problem);
     }
 
     /** Begins to look at the clock. */
@@ -139,7 +153,7 @@ public final class Newsroom implements AutoCloseable {
     }
 
     /** The report somebody asked for from outside the page; whoever shows it sets this back to null. JavaFX thread. */
-    ObjectProperty<Wanted> wantedProperty() {
+    public ObjectProperty<Wanted> wantedProperty() {
         return wanted;
     }
 
@@ -177,6 +191,26 @@ public final class Newsroom implements AutoCloseable {
         });
     }
 
+    /**
+     * Sees to it that somebody who opens the page finds the report that fits the moment: it is written now, from data and free
+     * of charge, when nobody has written it yet. Reads the archive, so not on the JavaFX thread.
+     */
+    synchronized void prepare() {
+        before.run();
+        before = () -> { };
+        DailyKind kind = reports.fitting();
+        LocalDate today = reports.today();
+        // The week is told on Saturday; on Sunday that report still fits, and one that was missed is made up for.
+        LocalDate first = kind == DailyKind.WEEK ? today.with(TemporalAdjusters.previousOrSame(DayOfWeek.SATURDAY)) : today;
+        if (!schedule.belongsTo(kind, first) || !connected() || !reports.list(new DailyReportStore.Query("", first, today, kind, 1)).isEmpty()) return;
+        // Whoever has switched the advisors on and comes before the clock has looked gets theirs right away.
+        boolean due = schedule.due(clock.instant(), preferences.current(), each -> settled(each, preferences.current())).filter(each -> each.kind() == kind).isPresent();
+        DailyReports.Words words = due && preferences.current().automatic() == DailySettings.Automatic.ADVISORS ? DailyReports.Words.ADVISORS_WITHIN_LIMIT : DailyReports.Words.PROGRAM;
+        Platform.runLater(() -> {
+            if (work.get() == null) write(kind, words);
+        });
+    }
+
     // ── By itself ───────────────────────────────────────────────
 
     private void look() {
@@ -199,7 +233,8 @@ public final class Newsroom implements AutoCloseable {
         Failed failed = failures.get(due);
         if (failed != null && failed.times() >= TRIES) return true;
         // One the advisors were asked for and could not write says why; asking again would change nothing.
-        return reports.list(new DailyReportStore.Query("", due.day(), due.day(), due.kind(), 30)).stream().filter(report -> !report.createdAt().isBefore(due.at()))
+        // A report of the week that is made up for on Sunday carries that day.
+        return reports.list(new DailyReportStore.Query("", due.day(), null, due.kind(), 30)).stream().filter(report -> !report.createdAt().isBefore(due.at()))
                 .anyMatch(report -> settings.automatic() != DailySettings.Automatic.ADVISORS || report.author().asked() || !report.author().note().isEmpty());
     }
 

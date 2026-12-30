@@ -17,7 +17,6 @@ import com.aresstack.aitrader.application.world.WorldCases;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
-import com.aresstack.aitrader.domain.product.Holding;
 import com.aresstack.aitrader.domain.world.LeadIndex;
 import org.junit.jupiter.api.Test;
 
@@ -101,6 +100,29 @@ class DeskDailySourcesTest {
     }
 
     // ── Depot and warrants ──────────────────────────────────────
+
+    @Test void aDepotThatIsStillBeingReadIsWaitedFor() {
+        market.prices(CHIP, EVENING, bar(MONDAY, "100"), bar(TUESDAY, "104"));
+        market.depotRead = false;
+        Thread.ofVirtual().start(() -> {
+            while (market.depotReader == null) Thread.onSpinWait();
+            market.holds(CHIP, "5");
+            market.depotRead = true;
+            market.depotReader.run();
+        });
+        DailyInputs in = read(DailyKind.EVENING, EVENING);
+        assertTrue(only(in).held());
+        assertEquals(List.of(), in.gaps());
+    }
+
+    @Test void aDepotThatDoesNotComeIsMissedInTheReport() {
+        market.prices(CHIP, EVENING, bar(MONDAY, "100"), bar(TUESDAY, "104"));
+        market.watches(CHIP);
+        market.depotRead = false;
+        DailyInputs in = new DeskDailySources(market.desk(List.of()), Duration.ofSeconds(2)).read(DailyKind.EVENING, EVENING, step -> { });
+        assertFalse(only(in).held());
+        assertEquals(List.of("Dein Depot war noch nicht gelesen."), in.gaps());
+    }
 
     @Test void aWarrantComesWithWhatMovesIt() {
         market.prices(CHIP, EVENING, bar(FRIDAY, "110"), bar(MONDAY, "100"), bar(TUESDAY, "104"));
