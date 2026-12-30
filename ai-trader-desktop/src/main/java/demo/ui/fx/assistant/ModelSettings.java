@@ -108,6 +108,28 @@ public final class ModelSettings {
         return vault.read(entry == null || entry.isBlank() ? DEFAULT_ENTRY : entry.strip()).orElse("");
     }
 
+    /** The same with the reason when there is no key. Not on the UI thread. */
+    public AccessKeyVault.Finding find(String entry) {
+        return vault.find(entry == null || entry.isBlank() ? DEFAULT_ENTRY : entry.strip());
+    }
+
+    /**
+     * Takes the best recommended model for whatever has none yet, so that the advisors answer as soon as there is a
+     * key. What the user chose stays, and a service that offers none of them leaves the choice open.
+     */
+    public void chooseRecommended(java.util.List<String> offered) {
+        Choice now = get();
+        String talk = now.model().isBlank() ? first(offered, RECOMMENDED_TALK) : now.model();
+        String work = now.workModel().isBlank() && now.model().isBlank() ? first(offered, RECOMMENDED_WORK) : now.workModel();
+        if (!talk.equals(now.model()) || !work.equals(now.workModel())) {
+            save(now.address(), now.entry(), talk, work, now.outsideResearch(), "");
+        }
+    }
+
+    private static String first(java.util.List<String> offered, java.util.List<String> recommended) {
+        return recommendedAmong(offered, recommended).stream().findFirst().orElse("");
+    }
+
     /** Whether the chosen service is OpenRouter, whose credit can be asked; reads only the file. */
     public boolean creditsOffered() {
         return OpenRouterCredits.offeredBy(get().address());

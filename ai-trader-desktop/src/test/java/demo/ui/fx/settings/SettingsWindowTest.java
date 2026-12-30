@@ -106,7 +106,7 @@ class SettingsWindowTest {
         onFx(() -> stores.profiles.create("Trend", List.of()));
         open(null, LARGE);
         assertEquals(List.of("Allgemein", "Darstellung", "Chart", "Handelsplatz", "Mein Handel", "Informer und Finder", "Ton",
-                "Meldungen", "Berater", "Tastenkombinationen", "Anmeldung / KeePass", "Sicherung"), pages().stream().map(SettingsPage::title).toList());
+                "Meldungen", "Berater", "Tastenkombinationen", "Zugänge", "Anmeldung / KeePass", "Sicherung"), pages().stream().map(SettingsPage::title).toList());
         Map<String, List<String>> expected = new LinkedHashMap<>();
         expected.put("general", List.of("search-field-grows", "tooltip-delay"));
         expected.put("appearance", List.of("theme", "snap-layout", "snap-rows", "snap-columns", "snap-gap"));
@@ -127,6 +127,11 @@ class SettingsWindowTest {
         List<String> keys = new ArrayList<>(List.of("shortcut-reset-all"));
         for (ShortcutAction action : DeskShortcuts.catalog()) keys.add("shortcut-" + action.id().replace('.', '-'));
         expected.put("shortcuts", keys);
+        List<String> accesses = new ArrayList<>();
+        for (String access : List.of("keepass", "comdirect", "finnhub", "marketaux", "finviz", "sec-filings", "argos", "models", "credit")) {
+            accesses.addAll(List.of("access-" + access, "access-" + access + "-state", "access-" + access + "-act"));
+        }
+        expected.put("access", accesses);
         expected.put("login", List.of("keepass-state", "keepass-pair", "keepass-refresh", "keepass-unpair", "keepass-entry",
                 "login-automatic", "login-headless", "keep-alive", "keep-alive-minutes",
                 "locator-form", "locator-username", "locator-pin", "locator-submit", "locator-cookie", "locator-reset"));

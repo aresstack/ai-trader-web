@@ -10,6 +10,7 @@ import com.aresstack.aitrader.application.trader.TraderProfiles;
 import demo.ui.fx.informer.FinderDefaults;
 import demo.ui.fx.notify.NoticeSettings;
 import demo.ui.fx.setup.BackupDesk;
+import demo.ui.fx.setup.access.Accesses;
 import demo.ui.fx.shell.SearchFieldWidth;
 import demo.ui.fx.sound.SoundDevice;
 import demo.ui.fx.timeframe.TimeframeSettings;
@@ -31,6 +32,7 @@ public final class SettingsPages {
     private IndicatorProfiles profiles;
     private Shortcuts shortcuts;
     private TraderProfiles trader;
+    private Accesses accesses;
     private BackupDesk backups;
     private NoticeSettings notices;
     private String systemNotices = "";
@@ -65,6 +67,12 @@ public final class SettingsPages {
         return this;
     }
 
+    /** Every login and key the program can use; without them their page is left out. */
+    public SettingsPages accesses(Accesses value) {
+        accesses = value;
+        return this;
+    }
+
     /** The backups of the user's data; without them their page is left out. */
     public SettingsPages backups(BackupDesk value) {
         backups = value;
@@ -96,6 +104,7 @@ public final class SettingsPages {
         if (notices != null) pages.add(new NoticesPage(notices, systemNotices));
         pages.add(new AdvisorsPage());
         if (shortcuts != null) pages.add(new ShortcutsPage(shortcuts));
+        if (accesses != null) pages.add(new AccessPage(accesses));
         pages.add(new LoginPage(login, vault, locators));
         if (backups != null) pages.add(new BackupPage(backups));
         return pages;
