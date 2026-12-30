@@ -65,7 +65,7 @@
   {
     "window": "today",
     "purpose": "Der Tag auf einer Seite: Märkte, deine Werte, was gefallen ist und was heute noch kommt.",
-    "howto": ["heute-wichtig", "feierabend-ablauf", "termin-quartalszahlen"],
+    "howto": ["heute-wichtig", "heute-anordnen", "heute-maerkte", "feierabend-ablauf", "termin-quartalszahlen"],
     "lesson": "programm/seite-heute",
     "terms": ["Heute", "Rücksetzer", "Quartalszahlen"]
   },

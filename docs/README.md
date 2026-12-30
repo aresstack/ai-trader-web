@@ -24,6 +24,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Kurse und Börsenplätze: wo der Kauf am wenigsten kostet, was die Fenster zeigen, wie sie rechnen](oberflaeche/kurse-und-boersenplaetze.md)
 - [Wo Fenster stehen: freier Platz, Anteile statt Pixel, Größen je Fensterart](oberflaeche/fensterplaetze.md)
 - [Aktienüberblick: ein Wert auf einen Blick, Karten, Laden, eine Karte ergänzen](oberflaeche/aktienueberblick.md)
+- [Startseite „Heute“: was sie zeigt, Bedienung, eine Karte beisteuern](architecture/startseite-heute.md)
 - [Watchlist: ein Hinweis je Wert, Ansichten, einen Hinweis oder eine Spalte beisteuern](oberflaeche/watchlist.md)
 - [Optionsscheine und Zertifikate finden: Suche nach der Erwartung, das Fenster von anderswo öffnen](oberflaeche/derivate-finden.md)
 - [Ereigniskalender: welche Termine zählen, Warnung vor Quartalszahlen, Sprung in den Kalender](oberflaeche/ereigniskalender.md)

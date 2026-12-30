@@ -23,6 +23,8 @@ public final class PerspectiveTemplates {
     public static final String ORDER = PanelKind.ORDER.id();
     public static final String NEWS = PanelKind.NEWS.id();
     public static final String ASSISTANT = PanelKind.ASSISTANT.id();
+    /** Template id of the perspective the program starts with: the day on one page. */
+    public static final String TODAY_ID = "today";
     /** Template id of the perspective for one security, with all its venues; it was called venue comparison before. */
     public static final String VENUES_ID = "venues";
     /** Template id of the perspective with the globe as its stage. */
@@ -83,6 +85,7 @@ public final class PerspectiveTemplates {
      */
     public static List<WorkspaceConfiguration> all() {
         return List.of(
+                today(),
                 // The markets at the left, the chosen index or share in the middle with what is due today, the news at the right.
                 template("market", "Marktüberblick", Set.of(PanelKind.WATCHLIST, PanelKind.INDICES, PanelKind.NEWS),
                         window(PanelKind.CHART, 0, 0, 1, 0.62),
@@ -112,6 +115,11 @@ public final class PerspectiveTemplates {
                 // The globe fills the middle; watchlist and news stay within reach at the sides.
                 template(WORLD_ID, "Weltlage", Set.of(PanelKind.WATCHLIST, PanelKind.NEWS),
                         window(PanelKind.WORLD, 0, 0, 1, 1)));
+    }
+
+    /** The day on one page, the whole middle for it; every side window is one click away. */
+    private static WorkspaceConfiguration today() {
+        return template(TODAY_ID, "Heute", Set.of(), window(PanelKind.TODAY, 0, 0, 1, 1));
     }
 
     private static WorkspaceConfiguration template(String id, String name, Set<PanelKind> open, PanelConfiguration... central) {
