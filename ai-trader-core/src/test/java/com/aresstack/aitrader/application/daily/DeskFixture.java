@@ -156,7 +156,7 @@ final class DeskFixture implements DailyHistory {
                 }, List::of);
         return new DailyDesk(overview, ListingPreference.first(), () -> watched.isEmpty() ? List.of() : List.of(new Watchlist("w", "Meine Werte", watched)), () -> practising, () -> connected,
                 () -> companies, indexes, (index, sessions) -> Optional.ofNullable(series.get("index|" + index.isin())), early, since -> headlines, isin -> List.of(), instrument -> instrument,
-                "Demo-Broker", services, DailyFixtures.BERLIN);
+                Optional::empty, "Demo-Broker", services, DailyFixtures.BERLIN);
     }
 
     @Override public Optional<DailySeries> series(String isin, String name, HomeMarket market, int sessions) {

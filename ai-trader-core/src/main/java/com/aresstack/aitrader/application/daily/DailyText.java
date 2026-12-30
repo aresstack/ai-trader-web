@@ -38,6 +38,12 @@ public final class DailyText {
         return BriefingText.number(size, size >= 20 ? 0 : 1) + TIED + "%";
     }
 
+    /** A move for a table, with its sign: "+0,3 %", "−4,2 %"; "±0 %" when there was none to speak of. */
+    public static String signed(double percent) {
+        if (Math.abs(percent) < STILL) return "±0" + TIED + "%";
+        return (percent > 0 ? "+" : "−") + String.format(Locale.GERMAN, "%.1f", Math.abs(percent)) + TIED + "%";
+    }
+
     /** A rate with two decimals, e.g. "4,12 %". */
     static String rate(double percent) {
         return BriefingText.number(BigDecimal.valueOf(percent).setScale(2, RoundingMode.HALF_UP), 2) + TIED + "%";

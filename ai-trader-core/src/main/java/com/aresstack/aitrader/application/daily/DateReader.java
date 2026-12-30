@@ -52,7 +52,7 @@ final class DateReader {
 
     /** Ideas that ended or came up since the last report of this kind. */
     List<DailyInputs.Idea> ideas() {
-        TradeIdeas ideas = desk.services().find(TradeIdeas.class).orElse(null);
+        TradeIdeas ideas = desk.ideas().get().orElse(null);
         if (ideas == null) return List.of();
         LocalDate since = kind == DailyKind.WEEK ? today.minusDays(6) : kind == DailyKind.MORNING ? today.minusDays(1) : today;
         List<DailyInputs.Idea> told = new ArrayList<>();

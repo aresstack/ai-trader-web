@@ -3,7 +3,6 @@ package com.aresstack.aitrader.application.daily;
 import com.aresstack.aitrader.application.briefing.SecurityForm;
 import com.aresstack.aitrader.application.briefing.Subject;
 import com.aresstack.aitrader.application.currency.CurrencyRates;
-import com.aresstack.aitrader.application.ideas.TradeIdeas;
 import com.aresstack.aitrader.application.news.SymbolLookup;
 import com.aresstack.aitrader.application.news.SymbolMatch;
 import com.aresstack.aitrader.application.product.Holdings;
@@ -126,7 +125,7 @@ final class ValueReader {
         items = List.copyOf(read.values());
         unpriced(unread);
         Map<String, List<DailyInputs.Cause>> found = reasons();
-        List<PositionAdvice> advice = desk.services().find(TradeIdeas.class).map(ideas -> ideas.board().positions()).orElse(List.of());
+        List<PositionAdvice> advice = desk.ideas().get().map(ideas -> ideas.board().positions()).orElse(List.of());
         return items.stream().map(item -> value(item, found, advice)).toList();
     }
 

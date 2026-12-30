@@ -233,7 +233,7 @@ class DeskDailySourcesTest {
         market.watches(CAR);
         DailyDesk broken = new DailyDesk(whole.overview(), whole.venues(), whole.watchlists(), whole.practising(), () -> false, () -> null, whole.indexes(),
                 (index, sessions) -> { throw new IllegalStateException("Zeitüberschreitung"); }, whole.early(), since -> { throw new IllegalStateException("Keine Nachrichten"); },
-                whole.ratings(), whole.identified(), whole.source(), whole.services(), whole.zone());
+                whole.ratings(), whole.identified(), whole.ideas(), whole.source(), whole.services(), whole.zone());
         DailyInputs in = new DeskDailySources(broken).read(DailyKind.EVENING, EVENING, step -> { });
         assertEquals(-2, only(in).percent(), 1e-9);
         assertEquals(List.of(), in.markets());

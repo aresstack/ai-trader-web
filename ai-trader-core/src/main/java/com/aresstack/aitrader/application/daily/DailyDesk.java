@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.daily;
 
 import com.aresstack.aitrader.application.MarketMap;
 import com.aresstack.aitrader.application.MarketOverview;
+import com.aresstack.aitrader.application.ideas.TradeIdeas;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.research.history.DailySeries;
 import com.aresstack.aitrader.application.workspace.ListingPreference;
@@ -36,13 +37,14 @@ import java.util.function.UnaryOperator;
  * @param headlines  the broker's headlines since a moment
  * @param ratings    what analysts said about a share, by its ISIN, as far as it was read before
  * @param identified completes a security the broker names without its ISIN
+ * @param ideas      the program's own trade ideas; empty while there are none
  * @param source     who the prices are from, e.g. "comdirect"
  * @param zone       the zone the reader lives in
  */
 public record DailyDesk(MarketOverview overview, ListingPreference venues, Supplier<List<Watchlist>> watchlists, BooleanSupplier practising,
                         BooleanSupplier connected, Supplier<MarketMap> companies, List<LeadIndex> indexes, IndexCloses closes, Early early,
                         Function<Instant, List<NewsHeadline>> headlines, Function<String, List<AnalystRating>> ratings, UnaryOperator<Instrument> identified,
-                        String source, ResearchServices services, ZoneId zone) {
+                        Supplier<Optional<TradeIdeas>> ideas, String source, ResearchServices services, ZoneId zone) {
     /** Daily closes of an index. Blocks; empty when the source does not know it. */
     @FunctionalInterface
     public interface IndexCloses {

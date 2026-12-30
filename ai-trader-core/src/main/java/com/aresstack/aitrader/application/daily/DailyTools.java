@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.advisors.Advisor;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
+import com.aresstack.aitrader.application.tools.ToolTopic;
 import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
 import com.aresstack.aitrader.domain.briefing.daily.DailyPart;
 import com.aresstack.aitrader.domain.briefing.daily.DailyReport;
@@ -31,6 +32,12 @@ public final class DailyTools {
     }
 
     public static void register(DeskToolbox toolbox, DailyReports reports, ZoneId zone) {
+        toolbox.topic(ToolTopic.of("report", "the advisors' own daily reports: what was said on which day, whether it came true, and writing the next one",
+                "Mit report_read liest du, was in euren Tagesberichten stand. Fragt der Nutzer, was ihr früher zu einem Wert oder Thema gesagt habt, "
+                        + "suche dort danach, statt dich zu erinnern, und nenne den Tag des Berichts. report_create schreibt einen neuen Bericht aus den Daten, "
+                        + "kostenlos; worded setzt du nur, wenn der Nutzer es ausdrücklich will.",
+                "tagesbericht", "morgenbericht", "abendbericht", "wochenbericht", "vor new york", "der bericht", "den bericht", "euer bericht", "euren bericht", "berichte",
+                "letzte woche", "hast du gesagt", "habt ihr gesagt", "eingetreten"));
         String kinds = Arrays.stream(DailyKind.values()).map(DailyKind::id).collect(Collectors.joining(", "));
         toolbox.register(new DeskTool("report_read",
                 "The advisors' own daily reports from the archive: the latest one, the one of a day, or every sentence in which a word "
