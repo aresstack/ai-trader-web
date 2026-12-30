@@ -1,6 +1,7 @@
 package demo.ui.fx.research.ideas;
 
 import com.aresstack.aitrader.application.ideas.IdeaText;
+import demo.ui.fx.theme.ThemeManager;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.scene.control.TableCell;
@@ -15,14 +16,12 @@ import java.util.function.Function;
 class ShortTable<T> extends TableView<T> {
     private static final double HEADER = 26;
 
-    private final double row;
-
     /** @param explanation what stands behind a line, for its tooltip; empty for nothing */
     ShortTable(String id, String title, double row, Function<T, String> explanation) {
-        this.row = row;
         setId(id);
         setAccessibleText(title);
-        setFixedCellSize(row);
+        fixedCellSizeProperty().bind(ThemeManager.get().row(row));
+        fixedCellSizeProperty().addListener((observable, before, height) -> measure());
         setMinWidth(0);
         setRowFactory(table -> new TableRow<>() {
             @Override protected void updateItem(T line, boolean empty) {
@@ -62,7 +61,11 @@ class ShortTable<T> extends TableView<T> {
     /** Shows these lines and takes the height they need. */
     final void fill(List<T> lines) {
         getItems().setAll(lines);
-        double height = HEADER + row * lines.size() + 2;
+        measure();
+    }
+
+    private void measure() {
+        double height = HEADER + getFixedCellSize() * getItems().size() + 2;
         setMinHeight(height);
         setPrefHeight(height);
         setMaxHeight(height);

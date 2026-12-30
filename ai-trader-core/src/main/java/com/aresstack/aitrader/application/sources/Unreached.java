@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.sources;
 
 import javax.net.ssl.SSLException;
 import java.io.EOFException;
+import java.io.IOException;
 import java.net.ConnectException;
 import java.net.SocketException;
 import java.net.SocketTimeoutException;
@@ -16,11 +17,20 @@ import java.util.Locale;
  * used: it is English, often empty, and may hold the address with everything in it.
  */
 public final class Unreached {
+    /** The provider answered, but not with what was asked for. */
+    public static final class Refused extends IOException {
+        /** @param status the HTTP status of the answer */
+        public Refused(int status) {
+            super("HTTP " + status);
+        }
+    }
+
     private Unreached() {
     }
 
     /** @param provider the provider with its article, e.g. "Die SEC" */
     public static String describe(String provider, Throwable failure) {
+        if (failure instanceof Refused refused) return provider + " hat den Abruf abgelehnt (" + refused.getMessage() + ").";
         String cause = cause(failure);
         return provider + " ist nicht erreichbar" + (cause.isEmpty() ? "" : " (" + cause + ")") + ".";
     }

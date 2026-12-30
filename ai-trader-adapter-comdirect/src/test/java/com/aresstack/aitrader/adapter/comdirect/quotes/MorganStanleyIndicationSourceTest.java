@@ -1,5 +1,7 @@
 package com.aresstack.aitrader.adapter.comdirect.quotes;
 
+import com.aresstack.aitrader.application.sources.RequestReport;
+import com.aresstack.aitrader.application.sources.Unreached;
 import com.aresstack.aitrader.application.trading.data.TradingData;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.application.trading.marketdata.MarketDataModule;
@@ -85,9 +87,19 @@ class MorganStanleyIndicationSourceTest {
                 IssuerProductPage.parse(page("1.093,89", "02.03.2026 10:29:55")).orElseThrow().price());
     }
     private final Ticking clock = new Ticking();
+    /** What the list of data sources hears of the requests. */
+    private final List<String> told = new ArrayList<>();
     private final TradingData data = TradingData.unavailable(TradingMode.LIVE, "nicht im Test");
     private final MorganStanleyIndicationSource.Limits limits = new MorganStanleyIndicationSource.Limits();
-    private final MorganStanleyIndicationSource source = new MorganStanleyIndicationSource(data, clock, fetches, limits);
+    private final MorganStanleyIndicationSource source = new MorganStanleyIndicationSource(data, clock, new RequestReport() {
+        @Override public void answered(int items, Duration took) {
+            told.add(String.valueOf(items));
+        }
+
+        @Override public void failed(String reason, Duration took) {
+            told.add(reason);
+        }
+    }, fetches, limits);
     private final UnderlyingRequest request = UnderlyingRequest.of(UL, STOCK).withProducts(List.of(WARRANT));
 
     @Test void readsIndicationCurrencyTimeAndRangeFromThePageText() {
@@ -132,6 +144,7 @@ class MorganStanleyIndicationSourceTest {
 
         assertFalse(candidate.available());
         assertTrue(candidate.note().contains("Tagesspanne"));
+        assertEquals(List.of(candidate.note()), told);
     }
 
     @Test void pageIsAskedAtMostOncePerIntervalAndFailuresAreNotRetriedAtOnce() {
@@ -141,7 +154,7 @@ class MorganStanleyIndicationSourceTest {
         assertEquals(1, fetches.asked.size());
 
         clock.now = NOW.plus(MorganStanleyIndicationSource.MIN_INTERVAL).plusSeconds(1);
-        fetches.failure = new IOException("HTTP 503");
+        fetches.failure = new Unreached.Refused(503);
         assertFalse(source.candidates(request).get(0).available());
         assertEquals(2, fetches.asked.size());
         clock.now = clock.now.plusSeconds(30);
@@ -150,6 +163,9 @@ class MorganStanleyIndicationSourceTest {
         clock.now = clock.now.plus(MorganStanleyIndicationSource.RETRY_AFTER_FAILURE);
         source.candidates(request);
         assertEquals(3, fetches.asked.size());
+        String refused = "Morgan Stanley hat den Abruf abgelehnt (HTTP 503).";
+        assertEquals(refused, source.candidates(request).get(0).note());
+        assertEquals(List.of("1", refused, refused), told, "told of each request once, not of answers from memory");
     }
 
     @Test void unknownProductIsRememberedForADay() {
@@ -158,6 +174,7 @@ class MorganStanleyIndicationSourceTest {
         clock.now = NOW.plus(Duration.ofHours(5));
         source.candidates(request);
         assertEquals(1, fetches.asked.size());
+        assertEquals(List.of("0"), told, "the issuer answered, it only has no such product");
     }
 
     @Test void requestsToDifferentPagesKeepTheirDistance() {
@@ -171,7 +188,7 @@ class MorganStanleyIndicationSourceTest {
     }
 
     @Test void severalViewsShareOneCacheAndOneLimiter() {
-        MorganStanleyIndicationSource second = new MorganStanleyIndicationSource(data, clock, fetches, limits);
+        MorganStanleyIndicationSource second = new MorganStanleyIndicationSource(data, clock, RequestReport.none(), fetches, limits);
         source.candidates(request);
         clock.now = NOW.plusSeconds(5);
         assertTrue(second.candidates(request).get(0).available());

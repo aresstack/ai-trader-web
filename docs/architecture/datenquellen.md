@@ -1,6 +1,6 @@
 # Datenquellen: wer liefert, wer nicht und warum
 
-Stand: 2026-12-30. Das Programm liest Daten von rund siebzehn Anbietern außerhalb: comdirect, die US-Börsenaufsicht,
+Stand: 2026-12-30. Das Programm liest Daten von achtzehn Anbietern außerhalb: comdirect, die US-Börsenaufsicht,
 Nachrichtendienste, Notenbanken, Kalender. Ein Verzeichnis im Programm weiß zu jedem, ob er gerade wirklich liefert. Daraus
 speisen sich das Fenster „Datenquellen“, die Seite [„Zugänge“](../zugangsdaten.md), das Protokoll und das Werkzeug
 `data_sources` der Berater. Alle vier sagen dasselbe in denselben Worten.
@@ -31,7 +31,7 @@ lesen neu, ohne dass jemand etwas aktualisieren muss.
 | liefert | jeder gefragte Teil hat geantwortet | |
 | liefert teilweise | ein Teil liefert, ein anderer nicht; der Grund steht dabei | je nach Grund |
 | antwortet, hat aber noch nichts geliefert | die Quelle ist erreichbar, es gab nur nichts Neues | |
-| noch nicht gefragt | seit dem Start hat niemand die Quelle gebraucht | Jetzt prüfen |
+| noch nicht gefragt | seit dem Start hat niemand die Quelle gebraucht | Jetzt prüfen; nichts bei Morgan Stanley, dort gibt es nur etwas zu einem bestimmten Schein zu fragen |
 | wartet | es fehlt etwas, das nur der Nutzer geben kann | Anmelden, Schlüssel eintragen, KeePass koppeln, Kontakt eintragen, Feeds wählen, Abo anlegen, Adresse eintragen |
 | liefert nicht | die letzte Abfrage ist gescheitert, mit Grund | Erneut prüfen; nichts, wenn das Tageskontingent verbraucht ist |
 | ausgeschaltet | der Nutzer hat den Anbieter ausgeschaltet | Einschalten |
@@ -49,6 +49,9 @@ einer kleinen Frage je Anbieter (`SourceChecks`):
 - nachdem er einen Zugang, einen Feed oder einen Schalter geändert hat (`MarketIntel.sourcesChanged`),
 - wenn er es verlangt: eine Zeile oder alle zusammen.
 
+Wechselkurse und Zinskurven holt sich das Programm nach eigenem Plan im Hintergrund. Auch diese Abrufe stehen hier, als Teile der EZB und
+des US-Finanzministeriums. Ist der letzte gescheitert, holt „Erneut prüfen“ sie gleich noch einmal.
+
 Informer und Kundenbereich brauchen den Browser und werden nacheinander gelesen, Marketaux gibt nur 25 Antworten am Tag. Von
 selbst fragt das Programm diese drei höchstens einmal am Tag.
 
@@ -59,7 +62,7 @@ Jeder Wechsel eines Zustands steht einmal in `logs/aitrader-0.log`, nach den Pr�
 ```
 Datenquelle SEC EDGAR: liefert (Pflichtmeldungen 40 in 0,6 s)
 Datenquelle Finnhub: wartet: KeePass ist noch nicht mit dem Programm gekoppelt
-12 von 17 Datenquellen liefern. comdirect-Kundenbereich wartet: nicht angemeldet | …
+12 von 18 Datenquellen liefern. comdirect-Kundenbereich wartet: nicht angemeldet | …
 ```
 
 Im Protokoll stehen nur Anbieter und Umstände, nie eine abgerufene Adresse, ein Schlüssel, Cookies oder etwas aus dem Konto. Was
@@ -75,6 +78,9 @@ von den Kundenseiten der comdirect gelesen wurde, steht in eigenen Zeilen, siehe
    sonst nutzt; ohne sie wird die Quelle nie von selbst geprüft.
 3. Jede Abfrage durch `sources.watch(kennung, teil, abfrage, anzahl)` führen. Für Nachrichten, Zinsen, Kennzahlen und Artikel gibt es das
    fertig in `Watched`. Antwort und Fehler gehen unverändert an den Aufrufer.
+   Wer nach eigenem Plan im Hintergrund liest und keinen wartenden Aufrufer hat, bekommt stattdessen einen `RequestReport`
+   (`Watched.requests`) und meldet darüber jeden Abruf; er darf damit beginnen, bevor die Quelle angemeldet ist. Mit `alsoCheck` nimmt
+   die Prüfung ihn mit (Beispiel: `RateReaders`).
 4. Ein Fehler, bei dem der Nutzer etwas tun kann, wird als `SourceTrouble` geworfen: `waiting(…)`, bevor gefragt wurde, `refused(…)` nach
    einer Ablehnung. „Kennt dieses Unternehmen nicht“ ist kein Fehler der Quelle, sondern `NotCovered`. Der Text steht so im Fenster und
    im Protokoll, darum in Klartext und ohne Adressen. Ist ein Tageslimit erreicht, enthält er das Wort „Tageskontingent“, daran

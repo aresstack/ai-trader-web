@@ -61,6 +61,23 @@ public final class HeadlineReader {
         return companies;
     }
 
+    /**
+     * Every theme a story can be filtered by.
+     *
+     * @param company what is reported about companies, e.g. "Übernahmen"
+     * @param world   the themes of the world situation, by the same names
+     */
+    public record Themes(List<String> company, List<String> world) {
+        public Themes {
+            company = List.copyOf(company);
+            world = List.copyOf(world);
+        }
+    }
+
+    public Themes themes() {
+        return new Themes(StoryMaker.COMPANY_THEMES, topics.themes().stream().filter(theme -> !StoryMaker.COMPANY_THEMES.contains(theme)).toList());
+    }
+
     /** The headline without the label an agency puts in front, e.g. without "ROUNDUP 2:". */
     public static String plain(String title) {
         String text = title == null ? "" : title.strip();

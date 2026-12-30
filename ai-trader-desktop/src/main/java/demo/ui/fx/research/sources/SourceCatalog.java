@@ -7,6 +7,9 @@ import com.aresstack.aitrader.application.sources.DataSource.Group;
 public final class SourceCatalog {
     public static final DataSource COMDIRECT = new DataSource("comdirect", "comdirect", Group.PRICES,
             "Kurse, Kursverläufe und Schlagzeilen", "mit deiner Anmeldung, nur für dich");
+    public static final DataSource MORGAN_STANLEY = new DataSource("morgan-stanley", "Morgan Stanley", Group.PRICES,
+            "Kurs des Basiswerts, wie ihn der Emittent auf der Seite eines seiner Scheine zeigt; gefragt, sobald das Fenster „Kursquellen“ einen davon zeigt",
+            "mit Zustimmung des Emittenten; unverbindlich und nie handelbar");
 
     public static final DataSource INFORMER = new DataSource("informer", "Comdirect Informer", Group.COMPANY,
             "Stammdaten, Bilanzen, Kennzahlen und Dividenden aus den öffentlichen Seiten", "kostenlos, ohne Anmeldung");
@@ -19,6 +22,9 @@ public final class SourceCatalog {
             "Nachrichten aus Nordamerika, Ergebnisse gegen Schätzungen, Empfehlungen der Analysten, Zahlentermine",
             "kostenloser Zugang mit eigenem Schlüssel für die private Nutzung, laut Anbieter 60 Abfragen je Minute; welche Teile er einschließt, zeigt erst der Schlüssel");
 
+    public static final DataSource COMDIRECT_NEWS = new DataSource("comdirect-nachrichten", "comdirect-Nachrichtenseiten", Group.NEWS,
+            "Schlagzeilen zu einer Aktie über Monate zurück und die Rubriken von Top News bis Ad-hoc, ohne Anmeldung",
+            "öffentliche Seiten, sparsam gelesen; nur Überschrift, Zeit und Link");
     public static final DataSource FEEDS = new DataSource("feeds", "Börsen-Feeds", Group.NEWS,
             "Schlagzeilen der Verlage und Behörden, deren Feeds eingeschaltet sind", "kostenlos; nur Überschrift, Kurztext und Link");
     public static final DataSource SUBSCRIPTIONS = new DataSource("abo", "Nachrichten-Abos", Group.NEWS,
@@ -34,11 +40,13 @@ public final class SourceCatalog {
             "Schlagzeilen zu US-Werten aus dem Export", "nur mit einem bezahlten Finviz-Elite-Zugang");
 
     public static final DataSource TREASURY = new DataSource("us-treasury", "US-Finanzministerium", Group.RATES,
-            "Renditen der US-Staatsanleihen je Laufzeit, täglich", "öffentlich, kostenlos, ohne Schlüssel");
+            "Renditen der US-Staatsanleihen je Laufzeit, täglich; damit rechnet das Programm bei Optionsscheinen in Dollar",
+            "öffentlich, kostenlos, ohne Schlüssel");
     public static final DataSource NEW_YORK_FED = new DataSource("ny-fed", "Federal Reserve Bank of New York", Group.RATES,
             "Tagesgeldsätze: effektiver Leitzins mit Zielband, SOFR", "öffentlich, kostenlos; Hinweis des Herausgebers ist mitzugeben");
     public static final DataSource ECB = new DataSource("ecb", "Europäische Zentralbank", Group.RATES,
-            "Leitzinsen des Euroraums: Einlagesatz und Hauptrefinanzierungssatz", "öffentlich, kostenlos, ohne Schlüssel; die Quelle ist zu nennen");
+            "Leitzinsen des Euroraums, Wechselkurse von rund dreißig Währungen und die Zinskurve für die Bewertung von Optionsscheinen",
+            "öffentlich, kostenlos, ohne Schlüssel; die Quelle ist zu nennen");
 
     public static final DataSource FINVIZ_CALENDAR = new DataSource("finviz-kalender", "Finviz-Kalender", Group.CALENDAR,
             "Quartalszahlen und Dividendentage der US-Werte, US-Konjunkturdaten", "öffentliche Kalenderseiten, sparsam gelesen");

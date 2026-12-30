@@ -2,7 +2,9 @@ package demo.ui.fx.research.lab;
 
 import com.aresstack.aitrader.application.python.CellText;
 import com.aresstack.aitrader.application.python.PythonReport;
+import demo.ui.fx.theme.ThemeManager;
 import demo.ui.fx.ui.TableColumns;
+import javafx.beans.binding.DoubleBinding;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
@@ -31,7 +33,7 @@ import java.util.Locale;
 final class LabTable extends TableView<List<Object>> {
     /** So many rows of a long table are in sight, the others are scrolled to; for a few more than these nobody should have to. */
     private static final int ROWS = 14, WITHOUT_SCROLLING = 20;
-    private static final double ROW = 24, HEAD = 25, SCROLL_BAR = 9;
+    private static final double HEAD = 25, SCROLL_BAR = 9;
     private static final double CELL_PADDING = 14, TITLE_PADDING = 26, NARROWEST = 44, TEXT = 300;
     private static final Font CELL_FONT = Font.font("Segoe UI", 12), NAME_FONT = Font.font("Segoe UI", FontWeight.BOLD, 12);
     private static final Font TITLE_FONT = Font.font("Segoe UI", FontWeight.BOLD, 11);
@@ -39,6 +41,7 @@ final class LabTable extends TableView<List<Object>> {
     /** All rows are in sight. JavaFX shows the bar at the side then as well, once there is one at the bottom; the style takes it away. */
     private static final PseudoClass WHOLE = PseudoClass.getPseudoClass("whole");
 
+    private final DoubleBinding rowHeight = ThemeManager.get().row(24);
     private final PythonReport.Table table;
     private final List<Boolean> grouped = new ArrayList<>();
     /** What each column needs, and what it gets when the window is too narrow for that. */
@@ -72,6 +75,7 @@ final class LabTable extends TableView<List<Object>> {
         setContextMenu(menu());
         widthProperty().addListener((property, before, width) -> share(width.doubleValue()));
         heightProperty().addListener((property, before, height) -> whole());
+        rowHeight.addListener((property, before, height) -> requestLayout());
         share(0);
     }
 
@@ -199,8 +203,8 @@ final class LabTable extends TableView<List<Object>> {
         return alone ? Math.min(whole, height(5)) : whole;
     }
 
-    private static double height(int rows) {
-        return HEAD + rows * ROW + 3;
+    private double height(int rows) {
+        return HEAD + rows * rowHeight.get() + 3;
     }
 
     private static Comparator<Object> order() {

@@ -1,7 +1,11 @@
 package demo.ui.fx.setup;
 
 import com.aresstack.aitrader.launcher.Launcher;
+import demo.ui.fx.ui.Dialogs;
 import javafx.application.Platform;
+import javafx.scene.Cursor;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonType;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -114,6 +118,43 @@ public final class Restart {
                     LOG.log(Level.FINE, "Left behind: " + temporary, left);
                 }
             }
+        }
+    }
+
+    /**
+     * Starts the program again, from the user interface: the new run comes up in the background, then the present
+     * one ends. When it does not come up the user is asked to start it, and nothing else happens.
+     */
+    public static void again() {
+        cursor(Cursor.WAIT);
+        Thread starter = new Thread(() -> {
+            try {
+                launch();
+                Platform.runLater(Restart::end);
+            } catch (IOException | RuntimeException impossible) {
+                LOG.log(Level.WARNING, "No restart.", impossible);
+                Platform.runLater(() -> {
+                    cursor(null);
+                    Dialogs.decorate(impossible()).show();
+                });
+            }
+        }, "restart");
+        starter.setDaemon(true);
+        starter.start();
+    }
+
+    private static Alert impossible() {
+        Alert alert = new Alert(Alert.AlertType.INFORMATION, "Bitte beende das Programm und starte es wieder.", ButtonType.OK);
+        alert.setTitle("Neu starten");
+        alert.setHeaderText(null);
+        Window owner = Window.getWindows().stream().filter(Window::isFocused).findFirst().orElse(null);
+        if (owner != null) alert.initOwner(owner);
+        return alert;
+    }
+
+    private static void cursor(Cursor cursor) {
+        for (Window window : Window.getWindows()) {
+            if (window.getScene() != null) window.getScene().setCursor(cursor);
         }
     }
 

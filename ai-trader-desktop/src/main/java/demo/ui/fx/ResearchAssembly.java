@@ -70,6 +70,7 @@ final class ResearchAssembly {
         features.put("Ereigniskalender", EventsFeature::install);
         features.put("Screener", ScreenerFeature::install);
         features.put("Schwankung und Beta je Aktie", demo.ui.fx.research.statistics.StatisticsFeature::install);
+        features.put("Volatilität", demo.ui.fx.research.volatility.VolatilityFeature::install);
         features.put("Branchen und Marktkarte", SectorsFeature::install);
         features.put("Nachrichten und Insidergeschäfte", NewsFeature::install);
         features.put("ETF-Screener", EtfFeature::install);
