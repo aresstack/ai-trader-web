@@ -3,6 +3,7 @@ package demo.ui.fx.research.ideas;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.alerts.AlertRequest;
 import com.aresstack.aitrader.application.ideas.IdeaText;
+import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.trader.PositionSize;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
@@ -12,6 +13,7 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.ideas.IdeaDirection;
+import com.aresstack.aitrader.domain.ideas.IdeaProduct;
 import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice;
 import com.aresstack.aitrader.domain.ideas.PriceLevels;
@@ -83,14 +85,18 @@ final class IdeaActions {
 
     // ---- the order ticket
 
-    /** Why the share cannot be bought for this idea; empty when it can. */
-    static String shareGap(TradeIdea idea) {
-        return idea.direction() == IdeaDirection.FALLING ? "Auf fallende Kurse setzt man mit einem Schein, nicht mit der Aktie." : "";
+    /** Why this line cannot be bought; empty when it can. */
+    static String gap(TradeIdea idea, ProductTable.Way way) {
+        if (way == null) return "Dazu ist noch nichts gewählt.";
+        if (!way.real()) return "Genau diesen Schein gibt es nicht zu kaufen. „Suchen“ zeigt die, die es gibt.";
+        return way.product() == null && idea.direction() == IdeaDirection.FALLING ? "Auf fallende Kurse setzt man mit einem Schein, nicht mit der Aktie." : "";
     }
 
     /** Why the purchase cannot be prepared at the bank; empty when it can. */
-    static String orderGap(TradeIdea idea, BigDecimal quantity) {
-        if (!shareGap(idea).isEmpty()) return shareGap(idea);
+    static String orderGap(TradeIdea idea, ProductTable.Way way) {
+        String gap = gap(idea, way);
+        if (!gap.isEmpty()) return gap;
+        BigDecimal quantity = way.quantity();
         return quantity == null || quantity.signum() <= 0 ? "Für ein Stück reicht das Risiko nicht, das du in „Mein Handel“ erlaubst." : "";
     }
 
@@ -103,17 +109,65 @@ final class IdeaActions {
     }
 
     /**
-     * Fills the order ticket of the practice account with the purchase of the share; the stop and the target of the
-     * idea go with it. Nothing is sent before the user presses send there.
-     *
-     * @param size how much the risk per trade allows; {@code null} leaves the pieces to the user
+     * Fills the order ticket of the practice account with the purchase of what was chosen, the share or the product on
+     * it; its prices at the stop and at the target of the idea go with it. Nothing is sent before the user presses send there.
      */
-    void practise(TradeIdea idea, PositionSize size) {
-        practice().filter(desk -> shareGap(idea).isEmpty()).ifPresent(practice -> with(idea.security(), found -> {
-            Function<BigDecimal, BigDecimal> price = price(idea.security(), found.listing());
-            practice.prepare(new PracticeTicket(found.instrument(), found.listing(), OrderDraft.Side.BUY, pieces(practice, size), price.apply(idea.levels().entry()),
-                    price.apply(idea.levels().stop()), price.apply(idea.levels().target()), "Idee: " + desk.ideas().sourceName(idea.leadSource())));
-        }));
+    void practise(TradeIdea idea, ProductTable.Way way) {
+        practice().filter(desk -> gap(idea, way).isEmpty()).ifPresent(practice -> bought(idea, way, paper -> practice.prepare(new PracticeTicket(paper.instrument(),
+                paper.listing(), OrderDraft.Side.BUY, pieces(practice, way.size().orElse(null)), paper.limit(), paper.stop(), paper.target(),
+                "Idee: " + desk.ideas().sourceName(idea.leadSource())))));
+    }
+
+    /** @param limit {@code null} when the price of the idea is one of days ago */
+    private record Paper(Instrument instrument, Listing listing, BigDecimal limit, BigDecimal stop, BigDecimal target) {
+    }
+
+    /** What is really bought, in the currency of its venue. Goes on with it on the JavaFX thread. */
+    private void bought(TradeIdea idea, ProductTable.Way way, Consumer<Paper> then) {
+        if (way.product() == null) {
+            with(idea.security(), found -> {
+                Function<BigDecimal, BigDecimal> price = price(idea.security(), found.listing());
+                then.accept(new Paper(found.instrument(), found.listing(), price.apply(idea.levels().entry()), price.apply(idea.levels().stop()), price.apply(idea.levels().target())));
+            });
+            return;
+        }
+        IdeaProduct product = way.product();
+        // Issuers and exchanges quote products in euros; without a rate the figures of the idea are none.
+        boolean euros = "EUR".equals(product.currency());
+        product(idea, product, instrument -> then.accept(new Paper(instrument, null, euros ? way.limit() : null, euros ? rounded(product.atStop()) : null,
+                euros ? rounded(product.atTarget()) : null)));
+    }
+
+    /** Finds a product at the broker in the background and goes on with it on the JavaFX thread; says so when there is none. */
+    void product(TradeIdea idea, IdeaProduct product, Consumer<Instrument> then) {
+        IdeasDesk.aside(() -> {
+            Instrument found;
+            try {
+                found = desk.instruments().product(product.terms().product()).orElse(null);
+            } catch (RuntimeException unreachable) {
+                tell(IdeaText.shortly(product) + ": Der Broker antwortet gerade nicht.");
+                return;
+            }
+            if (found == null) {
+                tell(IdeaText.shortly(product) + " (" + product.terms().product().key() + ") ist beim Broker nicht zu finden. „Suchen“ zeigt andere.");
+                return;
+            }
+            // Whoever trades the product later finds the way back to the share.
+            context.research().find(ProductLinks.class).ifPresent(links -> links.learn(found, desk.instruments().find(idea.security()).instrument(), product.terms()));
+            IdeasDesk.ui(() -> then.accept(found));
+        });
+    }
+
+    private void tell(String problem) {
+        IdeasDesk.ui(() -> {
+            if (workspace != null) workspace.reportFailure(problem);
+        });
+    }
+
+    /** A price of a product as an order takes it; {@code null} for one that would be worth nothing there. */
+    private static BigDecimal rounded(double price) {
+        BigDecimal rounded = BigDecimal.valueOf(price).setScale(price < 1 ? 3 : 2, RoundingMode.HALF_UP);
+        return rounded.signum() > 0 ? rounded : null;
     }
 
     /** No more than the play money of the practice account pays for; {@code null} when that is not even one piece. */
@@ -133,11 +187,11 @@ final class IdeaActions {
         return value -> value == null || have == null || want == null || want == 0 ? null : PriceLevels.price(value.doubleValue() * have / want);
     }
 
-    /** Fills the order ticket of the bank's depot with the purchase of the share; the user checks it there and decides. */
-    void order(TradeIdea idea, BigDecimal quantity) {
-        if (!orderGap(idea, quantity).isEmpty()) return;
-        with(idea.security(), found -> ticket(found.instrument(), found.listing(), OrderDraft.Side.BUY, OrderDraft.Type.LIMIT, quantity,
-                price(idea.security(), found.listing()).apply(idea.levels().entry())));
+    /** Fills the order ticket of the bank's depot with the purchase of what was chosen; the user checks it there and decides. */
+    void order(TradeIdea idea, ProductTable.Way way) {
+        if (!orderGap(idea, way).isEmpty()) return;
+        bought(idea, way, paper -> ticket(paper.instrument(), paper.listing(), OrderDraft.Side.BUY, paper.limit() == null ? null : OrderDraft.Type.LIMIT, way.quantity(),
+                paper.limit()));
     }
 
     /** How many pieces the advice is about: a part of them, or all. */

@@ -5,16 +5,19 @@ import com.aresstack.aitrader.application.evidence.Evidence;
 import com.aresstack.aitrader.application.evidence.EvidenceStatus;
 import com.aresstack.aitrader.application.ideas.IdeaText;
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.ideas.IdeaBoard;
 import com.aresstack.aitrader.domain.ideas.IdeaEntry;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
 import demo.ui.fx.DemoDesk;
 import demo.ui.fx.Theme;
 import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.present.Stagehand;
 import demo.ui.fx.theme.ThemeManager;
+import demo.ui.fx.workspace.ActiveDesk;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
@@ -93,6 +96,23 @@ class IdeasInProgramTest {
         return measured.state() == EvidenceStatus.State.READY && measured.securities() > 60 && !desk().stale() && !desk().ideas().progress().running();
     }
 
+    private ProductTable.Way way(TraderProfile.Product kind) throws Exception {
+        return onFx(() -> control("idea-products", ProductTable.class).orElseThrow().getItems().stream().filter(way -> way.kind() == kind).findFirst().orElseThrow());
+    }
+
+    private void choose(ProductTable.Way way) throws Exception {
+        onFx(() -> {
+            control("idea-products", ProductTable.class).orElseThrow().getSelectionModel().select(way);
+            return null;
+        });
+    }
+
+    /** What the order ticket is about. */
+    private String inTicket() throws Exception {
+        return onFx(() -> program.services().find(ActiveDesk.class).orElseThrow().get().selection(WorkspaceState.DEFAULT_GROUP)
+                .map(selection -> selection.instrument().wkn() + " " + selection.instrument().isin()).orElse(""));
+    }
+
     private void choose(BoardLine line) throws Exception {
         onFx(() -> {
             IdeaList list = control("ideas-list", IdeaList.class).orElseThrow();
@@ -130,8 +150,17 @@ class IdeasInProgramTest {
         TradeIdea best = board().buy().getFirst().idea();
         await("the best idea is explained", () -> text("idea-name").equals(best.security().name()));
         assertEquals(best.summary(), text("idea-sentence"));
+        // Beside it real products at today's prices, the warrant first; no invented one stands next to a real one.
+        await("a warrant that can be bought", () -> way(TraderProfile.Product.WARRANT).real());
+        await("the other kinds", () -> way(TraderProfile.Product.KNOCK_OUT).real() && way(TraderProfile.Product.CERTIFICATE).real());
+        ProductTable.Way warrant = way(TraderProfile.Product.WARRANT);
+        assertEquals(List.of(TraderProfile.Product.WARRANT, TraderProfile.Product.SHARE, TraderProfile.Product.KNOCK_OUT, TraderProfile.Product.CERTIFICATE),
+                onFx(() -> control("idea-products", ProductTable.class).orElseThrow().getItems().stream().map(ProductTable.Way::kind).toList()));
+        assertEquals(warrant.name(), onFx(() -> control("idea-products", ProductTable.class).orElseThrow().chosenProperty().get().name()), "the buttons are about it");
+        assertTrue(text("idea-paper").contains("WKN " + warrant.product().terms().product().wkn()) && text("idea-paper").contains("Hebel"), text("idea-paper"));
+        assertTrue(warrant.chance() > best.levels().chancePercent(), "a warrant makes more of the way to the target than the share: " + warrant);
         String everything = Stagehand.get().read(window, 60, 0, "").toString().replace('\u00a0', ' ');
-        for (String part : List.of("Kaufen", "Halten oder Verkaufen", "Dafür", "Dagegen", "Einstieg", "Stopp", "Ziel")) {
+        for (String part : List.of("Kaufen", "Halten oder Verkaufen", "Dafür", "Einstieg", "Stopp", "Ziel")) {
             assertTrue(everything.contains(part), part + " is missing in " + everything);
         }
         Thread.sleep(600);
@@ -148,17 +177,26 @@ class IdeasInProgramTest {
         Thread.sleep(300);
         program.shot("ideas-dark-large.png");
 
-        // Two clicks into the practice account: the ticket is filled in, the user sends it.
+        // Two clicks into the practice account: the ticket is filled in with the warrant, the user sends it.
         press("idea-practice");
         await("the ticket of the practice account", () -> text("order-practice-origin").startsWith("Idee: "));
-        await("the entry", () -> number("order-limit") != null);
-        assertPrice(best.levels().entry(), number("order-limit"), "limit");
-        assertPrice(best.levels().stop(), number("order-follow-up-stop"), "stop");
-        assertPrice(best.levels().target(), number("order-follow-up-limit"), "target");
-        assertTrue(number("order-quantity").signum() > 0);
+        await("the warrant in the ticket", () -> inTicket().contains(warrant.product().terms().product().wkn()));
+        await("its price", () -> number("order-limit") != null && BigDecimal.valueOf(way(TraderProfile.Product.WARRANT).price()).compareTo(number("order-limit")) == 0);
+        assertTrue(number("order-follow-up-stop").compareTo(number("order-limit")) < 0 && number("order-follow-up-limit").compareTo(number("order-limit")) > 0,
+                "stop and target are prices of the warrant");
+        assertTrue(number("order-quantity").signum() > 0 && number("order-quantity").compareTo(warrant.quantity()) <= 0, number("order-quantity") + " of " + warrant.quantity());
         assertEquals("Idee: " + desk().ideas().sourceName(best.leadSource()), text("order-practice-origin"));
         Thread.sleep(400);
         program.shot("ideas-practice.png");
+
+        // The share itself instead: its own marks.
+        choose(way(TraderProfile.Product.SHARE));
+        press("idea-practice");
+        await("the share in the ticket", () -> inTicket().contains(best.security().isin()));
+        await("its entry", () -> number("order-limit") != null && best.levels().entry().compareTo(number("order-limit")) == 0);
+        assertPrice(best.levels().stop(), number("order-follow-up-stop"), "stop");
+        assertPrice(best.levels().target(), number("order-follow-up-limit"), "target");
+        assertTrue(number("order-quantity").signum() > 0);
 
         // The same at the bank: its ticket, not that of the practice account.
         press("idea-order");

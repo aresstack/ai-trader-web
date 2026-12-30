@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.trader.PositionSize;
 import com.aresstack.aitrader.domain.ideas.IdeaDirection;
 import com.aresstack.aitrader.domain.ideas.IdeaProduct;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
+import com.aresstack.aitrader.domain.statistics.VolatilityComparison;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trading.Money;
 import demo.ui.fx.ui.TableColumns;
@@ -15,12 +16,15 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.Tooltip;
+import javafx.scene.input.ContextMenuEvent;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 
 /**
@@ -34,6 +38,7 @@ final class ProductTable extends TableView<ProductTable.Way> {
     private boolean filling;
     /** Whether the user chose the line; then the same kind stays chosen for the next idea. */
     private boolean meant;
+    private BiConsumer<Way, ContextMenuEvent> onMenu = (way, event) -> { };
 
     /**
      * One way to follow the idea.
@@ -41,9 +46,11 @@ final class ProductTable extends TableView<ProductTable.Way> {
      * @param product {@code null} for the share itself
      * @param chance  what is won at the target, in percent of the stake
      * @param risk    what is lost at the stop, in percent of the stake
+     * @param paper   where a real product is found and what it costs to trade; empty for the others
+     * @param today   whether the price is one of today
      */
     record Way(TraderProfile.Product kind, IdeaProduct product, String name, double price, String currency, double chance, double risk,
-               Optional<PositionSize> size, String basis) {
+               Optional<PositionSize> size, String basis, String paper, boolean today) {
         /** Whether exactly this can be bought. */
         boolean real() {
             return product == null || !product.typical();
@@ -51,6 +58,11 @@ final class ProductTable extends TableView<ProductTable.Way> {
 
         BigDecimal quantity() {
             return size.map(PositionSize::quantity).orElse(null);
+        }
+
+        /** The limit for a purchase; {@code null} when the price is one of days ago. */
+        BigDecimal limit() {
+            return today ? BigDecimal.valueOf(price) : null;
         }
     }
 
@@ -83,6 +95,16 @@ final class ProductTable extends TableView<ProductTable.Way> {
         getSelectionModel().selectedItemProperty().addListener((observable, before, now) -> {
             if (!filling) meant = now != null;
         });
+        setOnContextMenuRequested(event -> {
+            Way way = getSelectionModel().getSelectedItem();
+            if (way != null && way.product() != null && way.real()) onMenu.accept(way, event);
+            event.consume();
+        });
+    }
+
+    /** What a right-click on a product that can be bought opens. */
+    void setOnMenu(BiConsumer<Way, ContextMenuEvent> handler) {
+        onMenu = handler;
     }
 
     private static TableColumn<Way, String> column(String title, double width, Function<Way, String> text) {
@@ -97,18 +119,30 @@ final class ProductTable extends TableView<ProductTable.Way> {
         return IdeaText.number(amount.amount().doubleValue(), 0) + " €";
     }
 
-    /** @param euros euros for one unit of the share's currency; {@code null} when unknown */
-    static List<Way> ways(TradeIdea idea, TraderProfile profile, Double euros) {
+    /**
+     * One line for the share and for each kind of product: what the market offers now, else what the idea was made with.
+     *
+     * @param euros euros for one unit of the share's currency; {@code null} when unknown
+     */
+    static List<Way> ways(TradeIdea idea, List<MarketProducts.Offer> market, TraderProfile profile, Double euros, LocalDate today) {
         List<Way> ways = new ArrayList<>();
-        for (IdeaProduct product : idea.products()) {
-            ways.add(new Way(product.kind(), product, IdeaText.shortly(product), product.price(), product.currency(), product.chancePercent(),
-                    product.riskPercent(), TradeSize.product(profile, product, null), IdeaText.product(product) + "\n" + IdeaText.basis(product)));
+        for (TraderProfile.Product kind : TraderProfile.Product.values()) {
+            Optional<MarketProducts.Offer> now = market.stream().filter(offer -> offer.product().kind() == kind).findFirst();
+            now.map(MarketProducts.Offer::product).or(() -> idea.product(kind)).ifPresent(product ->
+                    ways.add(way(product, now.flatMap(MarketProducts.Offer::dear), profile, today)));
         }
         // With the share itself nobody here follows a falling price.
         if (idea.direction() == IdeaDirection.RISING) ways.add(new Way(TraderProfile.Product.SHARE, null, "Aktie", idea.levels().entry().doubleValue(),
-                idea.security().currency(), idea.levels().chancePercent(), idea.levels().riskPercent(), TradeSize.share(profile, idea.levels(), euros, null), ""));
+                idea.security().currency(), idea.levels().chancePercent(), idea.levels().riskPercent(), TradeSize.share(profile, idea.levels(), euros, null), "", "", true));
         ways.sort(Comparator.comparing((Way way) -> way.kind() != profile.preferred()).thenComparing(Way::kind));
         return ways;
+    }
+
+    private static Way way(IdeaProduct product, Optional<VolatilityComparison> dear, TraderProfile profile, LocalDate today) {
+        String paper = IdeaText.paper(product) + dear.map(compared -> ", " + compared.level().label() + " bewertet").orElse("");
+        String basis = IdeaText.product(product) + "\n" + IdeaText.basis(product) + dear.map(compared -> "\n" + compared.explanation()).orElse("");
+        return new Way(product.kind(), product, IdeaText.shortly(product), product.price(), product.currency(), product.chancePercent(), product.riskPercent(),
+                TradeSize.product(profile, product, null), basis, paper, product.day().equals(today));
     }
 
     void show(List<Way> ways) {
@@ -132,11 +166,11 @@ final class ProductTable extends TableView<ProductTable.Way> {
         return way == null ? null : way.kind();
     }
 
-    /** The kind of product to look for on the market: the chosen one, else the first one nobody issues exactly like this; empty for none. */
+    /** The kind of product to look for on the market: the chosen one, else the first there is; empty for none. */
     Optional<TraderProfile.Product> wanted() {
         Way chosen = getSelectionModel().getSelectedItem();
-        if (chosen != null && !chosen.real()) return Optional.of(chosen.kind());
-        return getItems().stream().filter(way -> !way.real()).map(Way::kind).findFirst();
+        if (chosen != null && chosen.product() != null) return Optional.of(chosen.kind());
+        return getItems().stream().filter(way -> way.product() != null).map(Way::kind).findFirst();
     }
 
     ReadOnlyObjectProperty<Way> chosenProperty() {

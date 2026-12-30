@@ -6,9 +6,12 @@ import com.aresstack.aitrader.domain.ideas.PriceLevels;
 import com.aresstack.aitrader.domain.ideas.TrackRecord;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
 import com.aresstack.aitrader.domain.ideas.WatchIdea;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
+import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.time.LocalDate;
@@ -31,9 +34,11 @@ public final class IdeaText {
     private IdeaText() {
     }
 
-    /** "52,30 $"; below one unit with four decimals. */
+    /** "52,30 $"; below one unit with three decimals, as warrants are quoted, or four where they matter. */
     public static String price(BigDecimal value, String currency) {
-        return value == null ? "–" : number(value.doubleValue(), Math.abs(value.doubleValue()) < 1 ? 4 : 2) + sign(currency);
+        if (value == null) return "–";
+        int decimals = Math.abs(value.doubleValue()) >= 1 ? 2 : value.setScale(4, RoundingMode.HALF_UP).stripTrailingZeros().scale() > 3 ? 4 : 3;
+        return number(value.doubleValue(), decimals) + sign(currency);
     }
 
     public static String price(double value, String currency) {
@@ -143,6 +148,18 @@ public final class IdeaText {
                 : terms.strike() != null ? terms.strike() : terms.barrier();
         return product.type().label().replace("-Zertifikat", "") + (mark == null ? "" : " " + level(mark, terms.underlyingCurrency()))
                 + (terms.maturity() == null ? "" : ", " + MONTH_NAME.format(terms.maturity()));
+    }
+
+    /** "WKN DEMO4C, Demobank, Hebel 5,1, Spanne 0,7 %": where to find a real product and what it costs to trade; empty for a typical one. */
+    public static String paper(IdeaProduct product) {
+        if (product.typical()) return "";
+        List<String> parts = new ArrayList<>();
+        InstrumentRef paper = product.terms().product();
+        parts.add(paper.wkn().isEmpty() ? "ISIN " + paper.isin() : "WKN " + paper.wkn());
+        if (!product.terms().issuer().isBlank()) parts.add(product.terms().issuer());
+        if (product.kind() != TraderProfile.Product.CERTIFICATE) parts.add("Hebel " + number(Math.abs(product.leverage()), 1));
+        parts.add("Spanne " + number(product.spread() / product.price() * 100, 1) + " %");
+        return String.join(", ", parts);
     }
 
     /** "am Ziel +69 %, am Stopp −43 %": what the product makes of the two marks of the share. */

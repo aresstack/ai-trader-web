@@ -16,6 +16,7 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -23,6 +24,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /** Asks the product search of the application for the ideas: target, stop and holding time are those of the idea. */
@@ -63,7 +65,7 @@ public final class SearchedProducts implements IdeaProducts {
             for (Wanted one : wanted) {
                 Running next = new Running();
                 running.add(next);
-                next.subscription = products.search(request(kind, one), next::heard);
+                next.subscription = products.search(request(families(kind), one), next::heard);
             }
             long until = System.nanoTime() + patience.toNanos();
             for (Running one : running) one.finished.get(Math.max(1, until - System.nanoTime()), TimeUnit.NANOSECONDS);
@@ -85,17 +87,46 @@ public final class SearchedProducts implements IdeaProducts {
         return found;
     }
 
-    private FittingProducts.Request request(TraderProfile.Product kind, Wanted wanted) {
+    @Override public Subscription follow(Wanted wanted, List<IdeaProduct> chosen, Consumer<List<IdeaProduct>> then) {
+        FittingProducts products = search.get().orElse(null);
+        if (products == null) return () -> { };
+        List<TraderProfile.Product> kinds = new ArrayList<>(List.of(TraderProfile.Product.WARRANT, TraderProfile.Product.KNOCK_OUT, TraderProfile.Product.CERTIFICATE));
+        if (!wanted.need().rising()) kinds.remove(TraderProfile.Product.CERTIFICATE);
+        // What the user usually trades is looked for first.
+        TraderProfile.Product preferred = profile.get().preferred();
+        kinds.sort(Comparator.comparing(kind -> kind != preferred));
+        List<ProductFamily> families = kinds.stream().flatMap(kind -> families(kind).stream()).toList();
+        return products.search(request(families, wanted), result -> {
+            List<IdeaProduct> found = new ArrayList<>();
+            for (TraderProfile.Product kind : kinds) best(result, kind, chosen).flatMap(best -> product(kind, best, wanted.need(), result.inputs())).ifPresent(found::add);
+            if (!found.isEmpty()) then.accept(found);
+        });
+    }
+
+    /** The product the idea was made with while it still fits, else the best one now. */
+    private static Optional<FittingProduct> best(FittingProducts.Result result, TraderProfile.Product kind, List<IdeaProduct> chosen) {
+        List<ProductFamily> families = families(kind);
+        List<FittingProduct> fitting = result.products().entrySet().stream().filter(entry -> families.contains(entry.getKey()))
+                .flatMap(entry -> entry.getValue().stream()).filter(product -> product.answer().suitable()).toList();
+        return fitting.stream().filter(product -> chosen.stream().anyMatch(before -> !before.typical() && before.terms().product().sameInstrument(product.product())))
+                .findFirst().or(() -> result.bestOfEach().stream().filter(fitting::contains)
+                        .min(kind == TraderProfile.Product.CERTIFICATE ? FittingProduct.BEST_FIRST : Comparator.comparing(product -> families.indexOf(product.family()))));
+    }
+
+    private static List<ProductFamily> families(TraderProfile.Product kind) {
+        return switch (kind) {
+            case WARRANT -> List.of(ProductFamily.WARRANT, ProductFamily.DISCOUNT_WARRANT);
+            case KNOCK_OUT -> List.of(ProductFamily.KNOCK_OUT);
+            default -> CERTIFICATES;
+        };
+    }
+
+    private FittingProducts.Request request(List<ProductFamily> families, Wanted wanted) {
         TypicalProducts.Need need = wanted.need();
         Expectation.View view = need.rising() ? Expectation.View.RISES : Expectation.View.FALLS;
         TraderProfile user = profile.get();
         Expectation expectation = new Expectation(view, need.levels().target(), (int) Math.max(1, ChronoUnit.DAYS.between(need.today(), need.until())),
                 user.stakePerTrade(), user.lossPerTrade(), need.levels().stop());
-        List<ProductFamily> families = switch (kind) {
-            case WARRANT -> List.of(ProductFamily.WARRANT, ProductFamily.DISCOUNT_WARRANT);
-            case KNOCK_OUT -> List.of(ProductFamily.KNOCK_OUT);
-            default -> CERTIFICATES;
-        };
         return FittingProducts.Request.of(instrument(wanted.security()), expectation).in(need.currency()).of(families.toArray(ProductFamily[]::new));
     }
 
