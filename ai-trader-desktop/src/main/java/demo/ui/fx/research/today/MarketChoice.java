@@ -25,7 +25,7 @@ final class MarketChoice {
             box.setMaxWidth(Double.MAX_VALUE);
             box.setMinWidth(170);
             if (!option.missing().isEmpty()) {
-                box.getStyleClass().add("missing");
+                box.getStyleClass().add("faint");
                 box.setTooltip(new Tooltip(option.missing()));
             }
             box.setOnAction(event -> {

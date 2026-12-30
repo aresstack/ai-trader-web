@@ -167,7 +167,10 @@ public final class AiTraderApplication extends Application {
         settingsPages.indicatorProfiles(indicatorProfiles).defaults(defaults);
         perspectives = new Perspectives(new JsonWorkspaceStore(home.resolve("perspectives.json")));
         // An invented watchlist first: its first entry is what the perspectives start with.
-        if (demoMode) DemoMode.fillWatchlist(watchlists, sources.demo());
+        if (demoMode) {
+            DemoMode.fillWatchlist(watchlists, sources.demo());
+            DemoMode.fillDepot(sources.demo());
+        }
         perspectives.load(watchlists.firstEntry().map(entry -> new com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.SelectionReference(
                 entry.listing().instrumentId(), entry.instrumentName(), entry.listing().id().value()))
                 .orElse(com.aresstack.aitrader.application.workspace.StartInstrument.DAX));

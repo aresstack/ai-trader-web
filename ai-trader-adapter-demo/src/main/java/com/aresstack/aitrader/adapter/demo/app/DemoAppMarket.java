@@ -82,6 +82,7 @@ public final class DemoAppMarket implements InstrumentSearchPort, ListingPort, M
             market.course(share.company().instrument().id(), DemoUsPrices.course(share));
         }
         for (DemoEtfs.Fund fund : DemoEtfs.all()) market.list(fund.instrument(), fund.open(), "0.02");
+        DemoTodayMarkets.listAt(market);
         market.shape(DemoPullback.INSTRUMENT_ID, new DemoPullback());
     }
 

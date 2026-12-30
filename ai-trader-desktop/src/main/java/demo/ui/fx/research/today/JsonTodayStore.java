@@ -20,8 +20,8 @@ import java.util.Optional;
 
 /**
  * Keeps the start page between two starts in its folder: {@code page.json} for what the user arranged and
- * {@code contents.json} for what the cards showed last. Whatever cannot be read any more is simply not there; a card
- * then fills itself as on the first day.
+ * {@code cache/contents.json} for what the cards showed last, which no backup needs. Whatever cannot be read any more
+ * is simply not there; a card then fills itself as on the first day.
  */
 final class JsonTodayStore implements TodayStore {
     private static final System.Logger LOG = System.getLogger(JsonTodayStore.class.getName());
@@ -34,7 +34,7 @@ final class JsonTodayStore implements TodayStore {
 
     JsonTodayStore(Path folder) {
         page = new VersionedJsonFile(folder.resolve("page.json"), 1, CONTRACT, null);
-        contents = new VersionedJsonFile(folder.resolve("contents.json"), 1, CONTRACT, null);
+        contents = new VersionedJsonFile(folder.resolve("cache").resolve("contents.json"), 1, CONTRACT, null);
     }
 
     @Override public Optional<TodaySettings> settings() {

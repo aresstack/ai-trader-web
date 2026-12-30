@@ -1,16 +1,122 @@
 package demo.ui.fx.research.today;
 
+import com.aresstack.aitrader.adapter.demo.app.DemoTodayMarkets;
+import com.aresstack.aitrader.application.alerts.AlertDesk;
+import com.aresstack.aitrader.application.context.MarketContext;
+import com.aresstack.aitrader.application.events.EventCalendar;
+import com.aresstack.aitrader.application.ideas.TradeIdeas;
+import com.aresstack.aitrader.application.pullback.PullbackRadar;
+import com.aresstack.aitrader.application.research.ResearchServices;
+import com.aresstack.aitrader.application.today.TodayCards;
+import com.aresstack.aitrader.application.today.TodayOverview;
+import com.aresstack.aitrader.application.today.TodayTools;
+import com.aresstack.aitrader.application.today.cards.AlertsCard;
+import com.aresstack.aitrader.application.today.cards.DayCourses;
+import com.aresstack.aitrader.application.today.cards.DepotCard;
+import com.aresstack.aitrader.application.today.cards.DepotSource;
+import com.aresstack.aitrader.application.today.cards.EventsCard;
+import com.aresstack.aitrader.application.today.cards.FewAtATime;
+import com.aresstack.aitrader.application.today.cards.Headlines;
+import com.aresstack.aitrader.application.today.cards.IdeasCard;
+import com.aresstack.aitrader.application.today.cards.MarketEntry;
+import com.aresstack.aitrader.application.today.cards.MarketsCard;
+import com.aresstack.aitrader.application.today.cards.MoversCard;
+import com.aresstack.aitrader.application.today.cards.NewsCard;
+import com.aresstack.aitrader.application.today.cards.OwnValues;
+import com.aresstack.aitrader.application.today.cards.PullbacksCard;
+import com.aresstack.aitrader.application.today.cards.TodayInstruments;
+import com.aresstack.aitrader.application.today.cards.TodayQuotes;
+import com.aresstack.aitrader.application.today.cards.Underlyings;
+import com.aresstack.aitrader.application.workspace.PanelKind;
+import demo.ui.fx.DemoMode;
+import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.research.ResearchPanels;
 import demo.ui.fx.research.ResearchSetup;
+import demo.ui.fx.research.events.EventsFeature;
+import demo.ui.fx.research.news.MarketIntel;
+import demo.ui.fx.research.school.SchoolDesk;
+import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.workspace.DesktopContext;
+
+import java.nio.file.Files;
+import java.time.Clock;
+import java.util.List;
+import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 
 /**
- * Entry point of the start page „Heute“: the day on one page. Register the window with
- * {@code setup.views().panel(PanelKind.TODAY, …)}; until then the program does not offer it.
+ * Entry point of the start page „Heute“: the day on one page. Any part of the program puts a card of its own on it with
+ * {@code services.find(TodayCards.class)} and {@link TodayCards#register}. See docs/architecture/startseite-heute.md.
  */
 public final class TodayFeature {
     private TodayFeature() {
     }
 
     public static void install(ResearchSetup setup) {
-        // The feature is built here; see docs/architecture/neue-fenster.md.
+        DesktopContext context = setup.context();
+        ResearchServices services = setup.services();
+        ConnectionController connection = context.connection();
+        Executor worker = setup.environment().worker();
+        Clock clock = setup.environment().clock();
+        LongSupplier nanos = System::nanoTime;
+        JsonTodayStore store = new JsonTodayStore(setup.folder("today"));
+        // The window leaves its place behind when the program ends; without it nobody has used the program yet.
+        boolean first = !DemoMode.active() && store.settings().isEmpty() && !Files.exists(setup.directory().resolveSibling("window.json"));
+
+        // What several cards read together is asked for once.
+        TodayQuotes quotes = new TodayQuotes(context.overview(), worker, nanos);
+        TodayInstruments instruments = new TodayInstruments(context.overview(), context.listingPreference(), new FewAtATime(worker, 4), nanos);
+        DayCourses courses = new DayCourses(context.overview(), new FewAtATime(worker, 3), nanos, clock::instant);
+        AtomicBoolean online = new AtomicBoolean(connection.state() == ConnectionController.State.CONNECTED);
+        quotes.online(online.get());
+        connection.stateProperty().addListener((observable, before, state) -> {
+            online.set(state == ConnectionController.State.CONNECTED);
+            quotes.online(online.get());
+        });
+        DepotSource depot = context.accountOverview() == null ? DepotSource.none() : new BrokerDepot(context.accountOverview(), context.orders());
+        Underlyings underlyings = new ProductsBehind(services, worker, nanos);
+        OwnValues values = new OwnValues(context.watchlists()::all, depot, instruments, underlyings);
+        Headlines headlines = new Headlines(context.news(), () -> MarketIntel.get().news(), clock::instant, worker, nanos);
+
+        TodayCards cards = services.find(TodayCards.class).orElseGet(TodayCards::new);
+        TodayOverview overview = new TodayOverview(cards, store, clock, nanos, worker, online::get);
+        services.provide(TodayOverview.class, overview);
+        cards.register(new MarketsCard(DemoMode.active() ? DemoTodayMarkets.entries() : MarketEntry.all(), () -> overview.chosen(MarketsCard.KEY),
+                keys -> overview.choose(MarketsCard.KEY, keys), instruments, quotes, courses, rates(clock), worker, nanos));
+        cards.register(new DepotCard(depot, instruments, quotes, underlyings));
+        services.find(EventCalendar.class).ifPresent(calendar -> {
+            cards.register(new EventsCard(calendar, values, () -> calendar.group(EventsFeature.POSITIONS), clock::instant, worker, nanos));
+            cards.register(new MoversCard(values, quotes, courses, headlines, calendar));
+        });
+        cards.register(new NewsCard(headlines, values));
+        // Those whose service is not there yet have nothing to show and so do not appear.
+        cards.register(new IdeasCard(() -> services.find(TradeIdeas.class).map(IdeasCard::of), instruments));
+        cards.register(new PullbacksCard(() -> services.find(PullbackRadar.class)));
+        cards.register(new AlertsCard(() -> services.find(AlertDesk.class).map(AlertDesk::views)));
+
+        setup.tools().register(TodayTools.read(overview));
+        List<WelcomeView.Invitation> invitations = first ? invitations(setup) : List.of();
+        setup.views().panel(PanelKind.TODAY, (state, desktop, workspace) -> {
+            TodayNavigator navigator = new TodayNavigator(kind -> ResearchPanels.offered(desktop, kind), services, worker, workspace);
+            return new TodayPanel(overview, new TodayPage(overview, cards, navigator, services, connection, invitations), connection);
+        });
+    }
+
+    /** The publishers of interest rates; the demo has one of its own. */
+    private static Supplier<MarketContext> rates(Clock clock) {
+        if (!DemoMode.active()) return () -> MarketIntel.get().context();
+        MarketContext invented = new MarketContext(null, null, List.of(DemoTodayMarkets.yields(clock)), null, null, clock);
+        return () -> invented;
+    }
+
+    /** The ways to begin. One that the program does not have yet is not offered. */
+    private static List<WelcomeView.Invitation> invitations(ResearchSetup setup) {
+        List<WelcomeView.Invitation> invitations = new java.util.ArrayList<>();
+        invitations.add(new WelcomeView.Invitation(Icons.PLUG, "Bei comdirect anmelden", "Deine Kurse, dein Depot und deine Orders", setup.context().connection()::connect));
+        setup.services().find(SchoolDesk.class).ifPresent(school -> invitations.add(new WelcomeView.Invitation(Icons.SCHOOL, "Rundgang mit dem Berater",
+                "Das Programm in ein paar Minuten kennenlernen", () -> school.start("programm/erste-schritte"))));
+        return invitations;
     }
 }

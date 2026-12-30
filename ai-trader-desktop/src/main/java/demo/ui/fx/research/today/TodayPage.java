@@ -36,6 +36,7 @@ final class TodayPage extends Region implements CardFrame.Host {
     private static final double TOP = 10;
     private static final double BOTTOM = 10;
     private static final double GRIP = 6;
+    private static final double ROOMY = 46;
 
     private final TodayOverview overview;
     private final TodayCards cards;
@@ -52,6 +53,8 @@ final class TodayPage extends Region implements CardFrame.Host {
     private List<CardView> shown = List.of();
     private TodayOverview.Page page;
     private PageFit.Plan plan;
+    /** Somebody has signed in: the invitations have done their work. */
+    private boolean begun;
 
     private double pressedX;
     private double pressedY;
@@ -87,7 +90,9 @@ final class TodayPage extends Region implements CardFrame.Host {
 
     void show(TodayOverview.Page next) {
         page = next;
-        header.show(next, connection.state(), connection.messageProperty().get());
+        begun |= next.online();
+        if (welcoming()) overview.welcomed();
+        header.show(next, connection.state(), connection.messageProperty().get(), welcoming());
         List<CardView> now = new ArrayList<>();
         MarketsView strip = null;
         for (TodayOverview.Shown card : next.cards()) {
@@ -122,8 +127,7 @@ final class TodayPage extends Region implements CardFrame.Host {
     }
 
     private boolean welcoming() {
-        // Whoever is signed in has begun; the cards take the place of the invitations.
-        return welcome != null && page != null && !page.online();
+        return welcome != null && !begun;
     }
 
     @Override protected void layoutChildren() {
@@ -133,6 +137,12 @@ final class TodayPage extends Region implements CardFrame.Host {
         if (welcome != null) welcome.setVisible(welcoming());
         if (welcoming()) top += welcome.prefHeight(width - PageFit.SCROLL_BAR) + PageFit.GAP;
         plan = PageFit.plan(width, height, top, markets == null ? 0 : markets.count(), shown.stream().map(CardView::height).toList());
+        // Where there is room, the words grow with their lines.
+        boolean roomy = plan.line() >= ROOMY;
+        if (roomy != getStyleClass().contains("roomy")) {
+            if (roomy) getStyleClass().add("roomy");
+            else getStyleClass().remove("roomy");
+        }
         double tall = Math.max(plan.height() + BOTTOM, plan.scrolls() ? 0 : getHeight());
         board.setMinSize(plan.width() + 2 * SIDE, tall);
         board.setPrefSize(plan.width() + 2 * SIDE, tall);

@@ -202,7 +202,7 @@ public final class DepotCard implements TodayCard {
         return TodayText.ago(day, moment.today());
     }
 
-    private static void extremes(List<Holding> holdings, Map<ListingId, MarketDataSnapshot> prices, List<TodayLine> lines) {
+    private void extremes(List<Holding> holdings, Map<ListingId, MarketDataSnapshot> prices, List<TodayLine> lines) {
         List<Holding> moved = holdings.stream().filter(holding -> holding.change() != null).sorted(Comparator.comparingDouble(Holding::change).reversed()).toList();
         if (moved.isEmpty()) return;
         if (moved.size() == 1) {
@@ -213,7 +213,7 @@ public final class DepotCard implements TodayCard {
         lines.add(line("worst", "Schwächster", moved.get(moved.size() - 1), prices));
     }
 
-    private static TodayLine line(String key, String lead, Holding holding, Map<ListingId, MarketDataSnapshot> prices) {
+    private TodayLine line(String key, String lead, Holding holding, Map<ListingId, MarketDataSnapshot> prices) {
         PositionValuation value = holding.value();
         TodayLine line = TodayLine.of(key, holding.name()).lead(lead).own(true)
                 .value(TodayText.price(value.lastPrice(), value.listing() == null ? "" : value.listing().currency()))
@@ -227,14 +227,18 @@ public final class DepotCard implements TodayCard {
             // A warrant moves because the share behind it does.
             OptionalDouble change = holding.behind().listing() == null ? OptionalDouble.empty() : TodayQuotes.change(prices.get(holding.behind().listing().id()));
             line = line.note(holding.follows() + (change.isPresent() ? " " + TodayText.percent(change.getAsDouble()) : ""));
-            detail.add("Der Schein folgt dem Kurs von " + holding.follows() + ".");
+            detail.add(situation(holding).orElse("Der Schein folgt dem Kurs von " + holding.follows() + "."));
         }
         line = line.detail(String.join("\n", detail));
         return value.instrument() == null ? line : line.to(TodayTarget.chart(value.instrument(), value.listing()));
     }
 
+    private Optional<String> situation(Holding holding) {
+        return holding.value().instrument() == null ? Optional.empty() : underlyings.situation(holding.value().instrument());
+    }
+
     /** The product whose last day comes next, as long as it is soon. */
-    private static Optional<TodayLine> ending(List<Holding> holdings, LocalDate today) {
+    private Optional<TodayLine> ending(List<Holding> holdings, LocalDate today) {
         List<Holding> soon = holdings.stream().filter(holding -> holding.behind() != null && holding.behind().expiry() != null
                         && !holding.behind().expiry().isBefore(today) && !holding.behind().expiry().isAfter(today.plusDays(ENDS_SOON)))
                 .sorted(Comparator.comparing(holding -> holding.behind().expiry())).toList();
@@ -244,7 +248,7 @@ public final class DepotCard implements TodayCard {
         long days = java.time.temporal.ChronoUnit.DAYS.between(today, day);
         List<String> detail = new ArrayList<>();
         for (Holding holding : soon) detail.add(holding.name() + ": letzter Tag " + TodayText.day(holding.behind().expiry()));
-        detail.add("Je näher das Ende, desto schneller verliert ein Optionsschein an Wert, auch wenn sich die Aktie nicht bewegt.");
+        detail.add(situation(first).orElse("Je näher das Ende, desto schneller verliert ein Optionsschein an Wert, auch wenn sich die Aktie nicht bewegt."));
         TodayLine line = TodayLine.of("ending", first.name()).lead("Läuft aus").own(true).value(days == 0 ? "heute" : days == 1 ? "morgen" : "in " + days + " Tagen")
                 .note(soon.size() == 1 ? "" : soon.size() == 2 ? "und ein weiterer" : "und " + (soon.size() - 1) + " weitere").detail(String.join("\n", detail));
         return Optional.of(first.value().instrument() == null ? line : line.to(TodayTarget.chart(first.value().instrument(), first.value().listing())));

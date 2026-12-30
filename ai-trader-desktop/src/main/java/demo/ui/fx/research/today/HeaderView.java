@@ -54,8 +54,9 @@ final class HeaderView extends Region {
     /**
      * @param state   of the connection
      * @param message what became of the last attempt to sign in; empty when there is nothing to say
+     * @param invited the page offers to sign in at another place already
      */
-    void show(TodayOverview.Page page, ConnectionController.State state, String message) {
+    void show(TodayOverview.Page page, ConnectionController.State state, String message, boolean invited) {
         date.setText(page.header().date());
         market.setText(page.header().market());
         market.setVisible(!page.header().market().isEmpty());
@@ -70,8 +71,9 @@ final class HeaderView extends Region {
         });
         since.setVisible(offline && !since.getText().isEmpty());
         busy.setVisible(offline && trying);
-        signIn.setVisible(offline && state == ConnectionController.State.DISCONNECTED);
-        boolean failed = signIn.isVisible() && message != null && !message.isBlank();
+        boolean out = offline && state == ConnectionController.State.DISCONNECTED;
+        signIn.setVisible(out && !invited);
+        boolean failed = out && message != null && !message.isBlank();
         problem.setText(failed ? "Die Anmeldung hat nicht geklappt." : "");
         problemTip.setText(failed ? message : "");
         problem.setTooltip(failed ? problemTip : null);
@@ -104,7 +106,7 @@ final class HeaderView extends Region {
     }
 
     private boolean signing() {
-        return since.isVisible() || signIn.isVisible() || busy.isVisible();
+        return since.isVisible() || signIn.isVisible() || busy.isVisible() || problem.isVisible();
     }
 
     @Override protected double computePrefHeight(double width) {

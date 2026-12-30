@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.adapter.demo;
 
+import com.aresstack.aitrader.adapter.demo.app.DemoCompanies;
 import com.aresstack.aitrader.application.events.EventCalendarSource;
 import com.aresstack.aitrader.application.events.EventCoverage;
 import com.aresstack.aitrader.application.events.EventFeed;
@@ -73,6 +74,19 @@ public final class DemoEventCalendar implements EventCalendarSource {
         events.add(MarketEvent.of(EventKind.ECONOMIC_RELEASE, EventSubject.country("DE"),
                         EventTiming.at(second, LocalTime.of(10, 0), MarketSession.BERLIN), EventStatus.CONFIRMED, source)
                 .withDetails(new EventDetails.Economic("Demo-Geschäftsklima", new EventDetails.Reading(new BigDecimal("88.4"), "Punkte", ""), null, null)));
+        // What a trading day has: a report of one of the user's own companies in the morning, a figure at half past two, a large American
+        // company after the close, and a central bank in the evening.
+        LocalDate now = trading(today);
+        events.add(MarketEvent.earnings(EventSubject.company("DMC", DemoCompanies.isin("DEMOS04"), "Demo Chemie AG").withClassification("Grundstoffe", "Spezialchemie"),
+                EventTiming.at(now, LocalTime.of(7, 30), MarketSession.BERLIN), EventStatus.CONFIRMED, source)
+                .withDetails(new EventDetails.Earnings(new BigDecimal("0.92"), new BigDecimal("0.81"), null, null, "EUR")));
+        events.add(MarketEvent.of(EventKind.ECONOMIC_RELEASE, EventSubject.country("US"), EventTiming.at(now, LocalTime.of(8, 30), MarketSession.NEW_YORK),
+                EventStatus.CONFIRMED, source).withDetails(new EventDetails.Economic("Demo-Arbeitsmarktbericht",
+                new EventDetails.Reading(new BigDecimal("142"), "Tsd.", "Vormonat"), new EventDetails.Reading(new BigDecimal("165"), "Tsd.", ""), null)));
+        events.add(MarketEvent.of(EventKind.CENTRAL_BANK, EventSubject.country("US"), EventTiming.at(now, LocalTime.of(14, 0), MarketSession.NEW_YORK),
+                EventStatus.CONFIRMED, source).withDetails(new EventDetails.Economic("Demo-Zinsentscheid der Fed", null, null, null)));
+        events.add(MarketEvent.earnings(company("LMOD", "Lumoptic Devices", "Technologie", "Halbleiter", "890000000000"), EventTiming.us(now, MarketPhase.AFTER_CLOSE),
+                EventStatus.CONFIRMED, source).withDetails(new EventDetails.Earnings(new BigDecimal("0.88"), null, null, null, "USD")));
         List<EventCoverage> coverage = List.of(new EventCoverage(NAME, EnumSet.allOf(EventKind.class), today.minusDays(1), today.plusDays(21), clock.instant()));
         return new EventFeed(events, coverage, List.of("Synthetische Demo-Ereignisse, keine echten Termine."));
     }

@@ -1,7 +1,10 @@
 package demo.ui.fx.research.today;
 
+import com.aresstack.aitrader.application.today.TodayCard;
 import com.aresstack.aitrader.application.today.TodayContent;
 import com.aresstack.aitrader.application.today.TodayLine;
+import com.aresstack.aitrader.application.today.TodayOverview;
+import com.aresstack.aitrader.application.today.cards.MarketsCard;
 import demo.ui.fx.present.Presentable;
 
 import java.util.ArrayList;
@@ -14,10 +17,43 @@ final class TodayPresentation implements Presentable {
     private static final String OF = "/";
 
     private final TodayPage page;
+    private final TodayOverview overview;
     private Runnable release = () -> { };
 
-    TodayPresentation(TodayPage page) {
+    TodayPresentation(TodayPage page, TodayOverview overview) {
         this.page = page;
+        this.overview = overview;
+    }
+
+    /** What the user sets in the menu of the window. */
+    @Override public List<Choice> choices() {
+        List<Choice> choices = new ArrayList<>();
+        TodayOverview.Page now = overview.page();
+        List<String> shown = now.cards().stream().map(TodayOverview.Shown::title).toList();
+        List<String> hidden = now.hidden().stream().map(TodayOverview.Hidden::title).toList();
+        choices.add(new Choice("Karte ausblenden", "", shown, title -> now.cards().stream().filter(card -> card.title().equals(title))
+                .findFirst().ifPresent(card -> overview.hide(card.key())), "Optionen > Karten"));
+        if (!hidden.isEmpty()) choices.add(new Choice("Karte einblenden", "", hidden, title -> now.hidden().stream().filter(card -> card.title().equals(title))
+                .findFirst().ifPresent(card -> overview.show(card.key())), "Optionen > Karten"));
+        page.selectable(MarketsCard.KEY).ifPresent(card -> {
+            market(choices, card, "Markt anzeigen", false);
+            market(choices, card, "Markt weglassen", true);
+        });
+        choices.add(new Choice("Reihenfolge der Karten", now.ownOrder() ? "eigene" : "nach Tageszeit", List.of("nach Tageszeit"), order -> overview.byTimeOfDay(),
+                "Optionen > Reihenfolge nach Tageszeit"));
+        return choices;
+    }
+
+    private static void market(List<Choice> choices, TodayCard.Selectable card, String name, boolean shown) {
+        List<TodayCard.Selectable.Option> options = card.options().stream().filter(option -> option.shown() == shown).toList();
+        if (options.size() <= (shown ? 1 : 0)) return;
+        choices.add(new Choice(name, "", options.stream().map(TodayCard.Selectable.Option::name).toList(), market -> options.stream()
+                .filter(option -> option.name().equals(market)).findFirst().ifPresent(option -> {
+                    List<String> keys = MarketChoice.shown(card);
+                    if (shown) keys.remove(option.key());
+                    else keys.add(option.key());
+                    card.choose(keys);
+                }), "Optionen > Märkte"));
     }
 
     @Override public String heading() {
