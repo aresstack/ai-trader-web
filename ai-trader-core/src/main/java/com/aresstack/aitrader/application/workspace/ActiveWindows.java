@@ -124,7 +124,7 @@ final class ActiveWindows {
                     && state.selection(candidate.selectionGroup()).isPresent());
             if (panel.isPresent()) return panel;
         }
-        return state.panels().stream().filter(panel -> state.inCenter(panel.panelId()) && leads(state, panel)
+        return state.fromBackToFront().stream().filter(panel -> state.inCenter(panel.panelId()) && leads(state, panel)
                         && (state.selection(panel.selectionGroup()).isPresent() || waiting.contains(panel.selectionGroup())))
                 .reduce((first, last) -> last);
     }

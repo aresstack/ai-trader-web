@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -314,10 +315,18 @@ public final class PanelHost extends DockPane {
             if (!entries.containsKey(panel.panelId())) create(panel);
             else applyState(panel);
         }
+        stack(state);
         refreshTaskbar();
         // Opened before the workspace knew this area; it asks for its place now.
         if (!reportedArea.isEmpty() && state.panels().stream().anyMatch(panel -> panel.bounds() == null
                 && !panel.minimized() && !panel.undocked() && state.inCenter(panel.panelId()))) reportArea(false);
+    }
+
+    /** The windows lie over each other as the workspace has them, also after a start, which builds them one by one. */
+    private void stack(WorkspaceState state) {
+        List<Node> wanted = state.fromBackToFront().stream().map(panel -> entries.get(panel.panelId())).filter(Objects::nonNull)
+                .<Node>map(Entry::widget).filter(getChildren()::contains).toList();
+        if (!wanted.equals(getChildren().stream().filter(DockWidget.class::isInstance).toList())) wanted.forEach(Node::toFront);
     }
 
     private void create(PanelState state) {

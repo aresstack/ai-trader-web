@@ -24,9 +24,9 @@
   {
     "id": "warum-faellt-die-aktie",
     "question": "Warum fällt meine Aktie heute?",
-    "also": ["Kurssturz Grund", "warum ist der Kurs eingebrochen", "schlechte Nachricht", "was ist da los"],
+    "also": ["Kurssturz Grund", "warum ist der Kurs eingebrochen", "schlechte Nachricht", "was ist da los", "warum steigt die Aktie"],
     "window": "pullbacks",
-    "answer": "Klick sie mit der rechten Maustaste an und nimm „Warum gefallen?“, das geht in jedem Fenster. Dort steht der Grund mit Quelle und Uhrzeit, und wie viel davon Markt, Branche und Firma waren.\nAm Ex-Tag fehlt nur die Dividende im Kurs. Findet das Programm gar nichts, warte lieber einen Tag.",
+    "answer": "Klick sie mit der rechten Maustaste an und nimm „Warum gefallen?“, das geht in jedem Fenster. Dort steht der Grund mit Quelle und Uhrzeit, und wie viel davon Markt, Branche und Firma waren. Steigt sie, hilft der „Aktienüberblick“.\nAm Ex-Tag fehlt nur die Dividende im Kurs. Findet das Programm gar keinen Grund, warte lieber einen Tag.",
     "steps": [
       {"say": "Hier steht zu jeder gefallenen Aktie der Grund, und ein Klick darauf zeigt die Meldung dazu.", "do": [{"open": {"window": "pullbacks"}}, {"point": {"window": "pullbacks", "target": "Grund"}}]},
       {"say": "Fallen alle, liegt es nicht an der Firma. Das siehst du hier.", "do": [{"point": {"window": "pullbacks", "target": "Woraus der Rückgang besteht"}}]},
@@ -127,9 +127,10 @@
     "question": "Wo finde ich das KGV?",
     "also": ["ist die Aktie teuer", "Bewertung der Aktie", "Kurs-Gewinn-Verhältnis", "günstig oder teuer"],
     "window": "company",
-    "answer": "Im Fenster „Unternehmen“ steht im Profil das KGV, das für das nächste Jahr erwartet wird. Wie es sich über die Jahre verändert hat, zeigt der Kennzahlen-Chart.\nVergleich es nur mit ähnlichen Firmen.",
+    "answer": "Im „Aktienüberblick“ sagt dir die Karte „Teuer oder günstig?“, ob die Aktie mehr kostet als früher und mehr als ähnliche Firmen. Die Zahl selbst steht im Tooltip und im Fenster „Unternehmen“.\nWie sich das KGV über die Jahre verändert hat, zeigt der Kennzahlen-Chart.",
     "steps": [
-      {"say": "Im Kennzahlen-Chart siehst du, wie sich die Bewertung über die Jahre verändert hat.", "do": [{"open": {"window": "fundamental_chart"}}, {"point": {"window": "fundamental_chart", "target": "Kennzahlen"}}]}
+      {"say": "Diese Karte vergleicht die Aktie mit ihrer eigenen Vergangenheit und mit ähnlichen Firmen.", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}, {"point": {"window": "stock_briefing", "target": "Teuer oder günstig?"}}]},
+      {"say": "Im Kennzahlen-Chart siehst du die Entwicklung über die Jahre.", "do": [{"open": {"window": "fundamental_chart"}}, {"point": {"window": "fundamental_chart", "target": "Kennzahlen"}}]}
     ],
     "lesson": "unternehmen/kgv"
   },
@@ -171,9 +172,9 @@
     "question": "Wie erkenne ich, dass Analysten ihre Meinung ändern?",
     "also": ["Hochstufung", "Abstufung", "Upgrade", "Kursziel gesenkt"],
     "window": "analysts",
-    "answer": "Sortier die Liste nach dem Datum und schau, ob dasselbe Haus früher etwas anderes gesagt hat.\nMehrere Änderungen in dieselbe Richtung innerhalb weniger Tage sind mehr wert als jede einzelne Empfehlung.",
+    "answer": "In der Spalte „Vorher“ steht, was dasselbe Haus zuletzt gesagt hat. Steht dort etwas anderes als unter „Bewertung“, hat es seine Meinung geändert.\nMehrere Änderungen in dieselbe Richtung innerhalb weniger Tage sind mehr wert als jede einzelne Empfehlung.",
     "steps": [
-      {"say": "Ein Klick auf die Überschrift sortiert die Spalte.", "do": [{"open": {"window": "analysts"}}, {"point": {"window": "analysts", "target": "Analysehaus"}}]}
+      {"say": "Vergleich diese Spalte mit der Bewertung daneben.", "do": [{"open": {"window": "analysts"}}, {"point": {"window": "analysts", "target": "Vorher"}}]}
     ],
     "lesson": "nachrichten/insider-und-analysten"
   },
@@ -213,24 +214,49 @@
   {
     "id": "aktie-schnell-pruefen",
     "question": "Wie prüfe ich eine Aktie in fünf Minuten?",
-    "also": ["schneller Überblick", "Aktie einschätzen", "alles auf einer Seite", "lohnt sich die Aktie"],
+    "also": ["schneller Überblick", "Aktie einschätzen", "alles auf einer Seite", "lohnt sich die Aktie", "Stärken und Schwächen"],
     "window": "stock_briefing",
-    "answer": "Öffne den „Aktienüberblick“. Dort stehen Kurs, Nachrichten, Termine, Branche und Insider auf einer Seite.\nMerk dir drei Dinge: Was tut die Firma, wohin läuft der Gewinn, und was steht in den nächsten Wochen an?",
+    "answer": "Öffne den „Aktienüberblick“. Jede Karte beantwortet eine Frage, und die Antwort steht fett oben. Lies zuerst nur diese Zeilen.\nUnter jeder Karte führt ein Klick in das Fenster mit allen Einzelheiten.",
     "steps": [
-      {"say": "Alles Wichtige zu einer Aktie auf einer Seite.", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}]}
+      {"say": "Jede Karte beantwortet eine Frage. Lies zuerst nur die fetten Zeilen.", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}]},
+      {"say": "Ist sie teuer, verglichen mit früher und mit ähnlichen Firmen?", "do": [{"point": {"window": "stock_briefing", "target": "Teuer oder günstig?"}}]},
+      {"say": "Wachsen Umsatz und Gewinn?", "do": [{"point": {"window": "stock_briefing", "target": "Läuft das Geschäft?"}}]},
+      {"say": "Und was kommt in den nächsten Wochen?", "do": [{"point": {"window": "stock_briefing", "target": "Was steht an?"}}]}
     ],
     "lesson": "unternehmen/firmen-vergleichen"
   },
   {
     "id": "ueberblick-teile-wegklappen",
     "question": "Wie blende ich im Aktienüberblick etwas aus?",
-    "also": ["Abschnitt ausblenden", "nur Nachrichten zeigen", "weniger anzeigen"],
+    "also": ["Karte ausblenden", "Karten verschieben", "Abschnitt ausblenden", "weniger anzeigen", "Reihenfolge ändern"],
     "window": "stock_briefing",
-    "answer": "Oben sitzt für jeden Abschnitt ein Schalter: Nachrichten, Ereignisse, Branchenumfeld, Insidergeschäfte. Schalte aus, was du nicht brauchst.",
+    "answer": "Im Menü mit den drei Punkten steht „Karten“. Nimm dort den Haken bei allem weg, was du nicht brauchst.\nVerschieben kannst du eine Karte, indem du sie an ihrer Überschrift ziehst. „Karten wie am Anfang“ stellt alles wieder her.",
     "steps": [
-      {"say": "Mit diesen Schaltern bestimmst du, was auf der Seite steht.", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}, {"point": {"window": "stock_briefing", "target": "Branchenumfeld"}}]}
+      {"say": "Hinter den drei Punkten wählst du aus, welche Karten du sehen willst.", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}, {"point": {"window": "stock_briefing", "target": "Karten"}}]}
     ],
     "lesson": "unternehmen/firmen-vergleichen"
+  },
+  {
+    "id": "notiz-schreiben",
+    "question": "Wo notiere ich mir etwas zu einer Aktie?",
+    "also": ["Notiz", "Merkzettel", "Gedanken festhalten", "Grund für den Kauf aufschreiben", "Kommentar zu einer Aktie"],
+    "window": "stock_briefing",
+    "answer": "Der „Aktienüberblick“ hat eine Karte „Notizen“. Schreib einen Satz hinein und drück die Eingabetaste.\nAm meisten hilft dir später der Grund: warum du sie beobachtest und was passieren muss, damit du kaufst.",
+    "steps": [
+      {"say": "Hier schreibst du auf, was du dir zu dieser Aktie merken willst.", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}, {"point": {"window": "stock_briefing", "target": "Notiz schreiben"}}]}
+    ],
+    "lesson": "risiko/handelstagebuch"
+  },
+  {
+    "id": "staerken-und-schwaechen",
+    "question": "Was spricht für eine Aktie und was dagegen?",
+    "also": ["Stärken und Schwächen", "Vorteile und Nachteile", "Argumente für den Kauf", "Berater soll die Aktie einschätzen"],
+    "window": "stock_briefing",
+    "answer": "Im „Aktienüberblick“ stehen je drei Stärken und Schwächen, aus den Zahlen der Firma berechnet.\nWillst du es ausführlicher, lass es dir von einem Berater schreiben. Lies immer zuerst, was dagegen spricht.",
+    "steps": [
+      {"say": "Links steht, was dafür spricht, rechts, was dagegen.", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}, {"point": {"window": "stock_briefing", "target": "Stärken und Schwächen"}}]}
+    ],
+    "lesson": "unternehmen/falle-erkennen"
   },
   {
     "id": "falle-erkennen",
