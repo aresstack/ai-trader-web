@@ -70,9 +70,9 @@
     "question": "Ist mein Depot zu einseitig?",
     "also": ["Klumpenrisiko", "alles in Technologie", "Streuung", "Diversifikation", "wie viele Aktien"],
     "window": "portfolio",
-    "answer": "Frag dich bei jeder Position: Was würde sie zusammen mit den anderen fallen lassen? Fünf Chipwerte sind fast wie einer.\nHat eine einzige Idee mehr als ein Viertel deines Geldes, ist das viel.",
+    "answer": "Das Depot sagt dir unter den Beträgen selbst, wenn zu viel an einer Sache hängt. Der Knopf „Aufteilung“ zeigt es genauer, nach Basiswert, Art, Branche und Währung.\nFrag dich trotzdem bei jeder Position: Was würde sie zusammen mit den anderen fallen lassen? Fünf Chipwerte sind fast wie einer.\nHat eine einzige Idee mehr als ein Viertel deines Geldes, ist das viel.",
     "steps": [
-      {"say": "Das ist dein ganzes Geld in Positionen. Wie viel davon steckt in der größten?", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Positionswert"}}]}
+      {"say": "In der Spalte „Anteil“ siehst du, wie viel deines Geldes in jeder Position steckt.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Anteil"}}]}
     ],
     "lesson": "risiko/klumpen-erkennen"
   },
@@ -169,7 +169,7 @@
     "window": "order",
     "answer": "Die Ordermaske zeigt Kurswert, Gebühr und Summe, bevor du etwas abschickst. Dazu kommt die Spanne zwischen Geld und Brief.\nBeides zahlst du zweimal, beim Kauf und beim Verkauf.",
     "steps": [
-      {"say": "Dieser Knopf fragt die Kosten vorher ab.", "do": [{"open": {"window": "order"}}, {"point": {"window": "order", "target": "Kosten"}}]}
+      {"say": "Sobald hier eine Menge steht, siehst du unter der Order Kurswert, Gebühr und Summe.", "do": [{"open": {"window": "order"}}, {"point": {"window": "order", "target": "Menge"}}]}
     ],
     "lesson": "order/gebuehren-und-gewinnschwelle"
   },

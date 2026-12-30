@@ -429,7 +429,6 @@
     "short": "Handel ohne Börse, direkt mit einem Händler oder dem Emittenten. Du fragst einen Preis an und nimmst ihn innerhalb weniger Sekunden an oder nicht.",
     "example": "Du fragst 1.000 Scheine an und bekommst 1,02 €. Nimmst du an, kosten sie genau 1.020 €.",
     "watch": "Vergleich vorher mit dem Börsenkurs. Und bei hektischen Kursen lehnen Händler Anfragen auch einmal ab.",
-    "show": {"window": "order", "target": "LiveTrading (Preisanfrage)"},
     "related": ["Handelsplatz", "Emittent", "Spread"],
     "lesson": "order/handelsplatz"
   },

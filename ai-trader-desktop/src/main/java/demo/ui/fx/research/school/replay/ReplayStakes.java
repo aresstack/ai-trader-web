@@ -34,8 +34,8 @@ final class ReplayStakes extends GridPane {
     private final Label share = head("Aktie"), warrant = head("Schein");
     private final Line target = new Line(name("Ziel", "target", "Kurs, bei dem du mit Gewinn verkaufst"));
     private final Line stop = new Line(name("Stopp", "stop", "Kurs, bei dem die Aktie verkauft wird, damit der Verlust klein bleibt"));
-    private final Line day = new Line(name("Üblicher Tag", "",
-            "So weit schwankt die Aktie an einem gewöhnlichen Tag. Ein Stopp, der näher liegt, wird leicht durch Zufall ausgelöst."));
+    private final Line day = new Line(name("Pro Tag", "",
+            "So weit schwankt die Aktie an einem üblichen Tag. Ein Stopp, der näher liegt, wird leicht durch Zufall ausgelöst."));
     private final Tooltip about = ReplaySide.tip("");
     /** Which rows and columns there are, to lay them out anew only when that changes. */
     private String arranged = "";
