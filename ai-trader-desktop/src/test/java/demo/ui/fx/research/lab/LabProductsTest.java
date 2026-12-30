@@ -1,10 +1,12 @@
 package demo.ui.fx.research.lab;
 
+import com.aresstack.aitrader.adapter.demo.app.DemoIndexes;
 import com.aresstack.aitrader.application.python.PythonData;
 import com.aresstack.aitrader.application.python.PythonFrame;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trading.Money;
+import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -101,6 +103,14 @@ class LabProductsTest {
         }, Runnable::run));
         Map<String, Object> about = product(CALL, List.of(0), false).about();
         assertEquals(List.of(1500.0, 10.0, 10.0, 10.0, true), fees.stream().map(about::get).toList(), "there is no price list in this test, so every order counts as ten euros");
+    }
+
+    /** Whoever speaks of an index says its article, and it counts in points. */
+    @Test void aProductOnAnIndexNamesItAsPeopleDo() {
+        lab.commonNames.put(DemoIndexes.ALL_ISIN, "Demo 12");
+        Map<String, Object> about = product(lab.product(DemoIndexes.ALL_ISIN, ProductType.CLASSIC_CALL), List.of(30), false).about();
+        assertEquals(List.of("Call auf den Demo 12", "Demo 12", "", "EUR"),
+                List.of(about.get("name"), about.get("underlying_name"), about.get("price_currency"), about.get("currency")));
     }
 
     @Test void aShareIsNoProduct() {

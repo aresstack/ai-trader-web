@@ -1,12 +1,15 @@
 package demo.ui.fx.world;
 
 import com.aresstack.aitrader.application.impact.Company;
+import com.aresstack.aitrader.application.impact.IndustryGroups;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.domain.MarketScope;
 import com.aresstack.aitrader.domain.world.CaseDirection;
 import com.aresstack.aitrader.domain.world.MarketRegion;
 import com.aresstack.aitrader.domain.world.WorldCase;
 import demo.ui.fx.DemoDesk;
+import demo.ui.fx.present.Stagehand;
 import demo.ui.fx.ui.SearchField;
 import javafx.event.Event;
 import javafx.scene.Node;
@@ -32,6 +35,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import static demo.ui.fx.DemoDesk.await;
@@ -324,6 +328,109 @@ class WorldWindowTest {
         }
         await("list, globe and page", () -> onFx(() -> panel.list().isVisible() && panel.list().getWidth() > 100));
         assertFalse(texts(".globe-card").contains("US-Zölle auf Halbleiter"), "the list names them again");
+    }
+
+    // ── Together with other windows ─────────────────────────────
+
+    /** What the title says the window is narrowed to; empty for nothing. A part without effect stands in brackets. */
+    private static String chips(String id) throws Exception {
+        return onFx(() -> List.of("#scope-place-" + id, "#scope-branch-" + id).stream().map(chip -> desk.stage().getScene().lookup(chip))
+                .filter(chip -> chip != null && chip.isVisible()).map(Button.class::cast)
+                .map(chip -> chip.getPseudoClassStates().stream().anyMatch(state -> state.getPseudoClassName().equals("unused")) ? "(" + chip.getText() + ")" : chip.getText())
+                .collect(Collectors.joining(", ")));
+    }
+
+    private static String chip(String selector) throws Exception {
+        return onFx(() -> node(selector, Button.class).getText());
+    }
+
+    @SuppressWarnings("unchecked") private static String shownIn(String choice) throws Exception {
+        return onFx(() -> String.valueOf(((ComboBox<String>) desk.stage().getScene().lookup(choice)).getValue()));
+    }
+
+    @Test void theMarketOverviewAndTheGlobeGoByEachOther() throws Exception {
+        String world = onFx(() -> desk.workspace().state().panelOfKind(PanelKind.WORLD).orElseThrow().panelId());
+        String overview = Stagehand.get().open(PanelKind.INDICES.id(), "");
+        ToggleButton map = onFx(() -> panel.globe().modeButton(panel.globe().mode()));
+        try {
+            // A region chosen there turns the globe and narrows the events here.
+            Stagehand.get().set(overview, "Region", "Nord- und Südamerika");
+            await("the events of America", () -> "Region: Nord- und Südamerika".equals(chip("#world-place")) && !titles().contains("Wahl in Frankreich"));
+            assertTrue(onFx(() -> panel.globe().globe().marked()).containsAll(Set.of("US", "CA", "BR")));
+            assertEquals("Nord- und Südamerika", chips(world));
+
+            // An index is the country it stands for.
+            Stagehand.get().select(overview, "Demo-US-Index", "Indizes");
+            await("the globe turns to the USA", () -> onFx(() -> "US".equals(panel.globe().globe().selectedKey())));
+            assertEquals("Region: USA", chip("#world-place"));
+            assertEquals("Demo-US-Index", chips(world), "the title names what was chosen");
+
+            // A click on a country of the globe narrows the overview; what it has nothing about it says.
+            fx(() -> {
+                panel.globe().globe().select("DE");
+                panel.country("DE");
+            });
+            assertEquals("Region: Deutschland", chip("#world-place"), "at once, before anybody else knows");
+            await("the German indexes", () -> "Deutschland".equals(shownIn("#market-country")));
+            fx(() -> panel.country("FR"));
+            await("none from France", () -> chips(overview).equals("(Frankreich)"));
+            assertEquals("Frankreich", chips(world));
+
+            // The same for an industry, both ways; the map shows where it is at home.
+            await("the industries", () -> onFx(() -> !panel.globe().modeButton(GlobePane.Mode.INDUSTRIES).isDisabled()));
+            Stagehand.get().set(overview, "Branche", "Technologie");
+            await("technology", () -> "Branche: Technologie".equals(chip("#world-industry")));
+            assertEquals(GlobePane.Mode.INDUSTRIES, onFx(() -> panel.globe().mode()));
+            assertEquals("Frankreich, Technologie", chips(world));
+            assertEquals("(Frankreich), Technologie", chips(overview), "a sector it lists itself is none it cannot show");
+            fx(() -> panel.industry(IndustryGroups.bundled().named("Autos").orElseThrow()));
+            await("cars there, too", () -> chips(overview).contains("Autos"));
+
+            // One click in the title of either window shows everything again.
+            fx(() -> ((Button) desk.stage().getScene().lookup("#scope-place-" + overview)).fire());
+            await("the whole world", () -> "Region: Alle".equals(chip("#world-place")));
+            fx(() -> ((Button) desk.stage().getScene().lookup("#scope-branch-" + world)).fire());
+            await("all industries", () -> "Branche: Alle".equals(chip("#world-industry")) && chips(overview).isEmpty());
+        } finally {
+            fx(map::fire);
+            desk.run(new WorkspaceCommand.ShowTool(overview, false));
+        }
+    }
+
+    /** Whoever looks at Japan elsewhere and asks for a share here loses nothing there. */
+    @Test void askedForAShareTheWindowLeavesTheOthersAsTheyAre() throws Exception {
+        String world = onFx(() -> desk.workspace().state().panelOfKind(PanelKind.WORLD).orElseThrow().panelId());
+        fx(() -> panel.country("JP"));
+        await("it is told", () -> chips(world).equals("Japan"));
+        WorldDesk asking = desk.services().find(WorldDesk.class).orElseThrow();
+        fx(() -> asking.ask(asking.impact().company("Lumoptic Devices").orElseThrow()));
+        await("the page of the share", () -> onFx(() -> panel.shareView().isVisible()));
+        assertTrue(titles().contains("US-Zölle auf Halbleiter"), "from the whole world: " + titles());
+        assertEquals("Region: Alle", chip("#world-place"));
+        assertEquals("(Japan)", chips(world), "in grey");
+        assertEquals("", onFx(() -> panel.globe().globe().selectedKey()), "the card of Japan has nothing to do with the share");
+        assertEquals("Japan", onFx(() -> desk.workspace().scope().place().name()));
+        assertEquals("Zu Lumoptic Devices zeigt das Fenster die Vorgänge der ganzen Welt.", onFx(() -> panel.outOfScope().get(MarketScope.Part.PLACE)));
+
+        // About all events again it goes by the others again.
+        fx(() -> panel.filters().subjectChip().items().stream().filter(item -> String.valueOf(item.getText()).startsWith("Alle Vorgänge")).findFirst().orElseThrow().fire());
+        assertEquals("Region: Japan", chip("#world-place"));
+        assertEquals("Japan", chips(world));
+        fx(() -> panel.country(null));
+        await("nothing is left", () -> chips(world).isEmpty() && onFx(() -> desk.workspace().scope().everything()));
+    }
+
+    /** As in every list: one click only marks, a double click hands the share to the linked windows. */
+    @Test void aShareIsHandedToTheLinkedWindowsWithADoubleClick() throws Exception {
+        click("US-Zölle auf Halbleiter");
+        TreeTableView<?> table = onFx(() -> node(".world-impact", TreeTableView.class));
+        String id = onFx(() -> desk.workspace().state().panelOfKind(PanelKind.WORLD).orElseThrow().panelId());
+        assertEquals(0, Stagehand.get().picks(id, "Betroffene Werte"));
+        assertTrue(onFx(() -> panel.caseView().table().company().isPresent()), "a share is marked");
+        Stagehand.get().select(id, "Marlowick Motors", "Betroffene Werte");
+        await("the linked windows show it", () -> onFx(() -> desk.workspace().selection("A").filter(chosen -> chosen.instrument().name().startsWith("Marlowick")).isPresent()));
+        await("the row wears the frame", () -> onFx(() -> table.lookupAll(".tree-table-row-cell").stream()
+                .anyMatch(row -> row.getPseudoClassStates().stream().anyMatch(state -> state.getPseudoClassName().equals("picked")))));
     }
 
     // ── Industries on the globe ─────────────────────────────────
