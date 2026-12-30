@@ -1,7 +1,6 @@
 package demo.ui.fx.research.school.replay;
 
 import com.aresstack.aitrader.application.advisors.Advisor;
-import com.aresstack.aitrader.domain.replay.CourseFigures;
 import com.aresstack.aitrader.domain.replay.ReplayChoice;
 import com.aresstack.aitrader.domain.replay.ReplayExercise.Play;
 import com.aresstack.aitrader.domain.replay.ReplayHappening;
@@ -14,7 +13,6 @@ import demo.ui.fx.assistant.AdvisorPortrait;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.Terms;
-import javafx.geometry.HPos;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -22,7 +20,6 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
-import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -37,7 +34,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 
-import static com.aresstack.aitrader.domain.replay.ReplayWords.percent;
 import static com.aresstack.aitrader.domain.replay.ReplayWords.price;
 import static com.aresstack.aitrader.domain.replay.ReplayWords.risk;
 import static com.aresstack.aitrader.domain.replay.ReplayWords.signed;
@@ -72,7 +68,7 @@ final class ReplaySide extends Region {
         void next();
     }
 
-    static final double WIDTH = 272;
+    static final double WIDTH = 288;
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d. MMMM yyyy", Locale.GERMANY);
     private static final DateTimeFormatter SHORT_DAY = DateTimeFormatter.ofPattern("d. MMMM", Locale.GERMANY);
     private static final DateTimeFormatter FIGURES_DAY = DateTimeFormatter.ofPattern("dd.MM.", Locale.GERMANY);
@@ -86,13 +82,14 @@ final class ReplaySide extends Region {
     private final Label event = label("replay-event");
     private final Label standing = label("replay-standing");
     private final Label standingEuros = label("replay-euros");
-    private final HBox stands = new HBox(10, standing, standingEuros);
-    private final GridPane figures = new GridPane();
-    private final Label targetPercent = label("figure"), targetEuros = label("figure");
-    private final Label stopPercent = label("figure"), stopEuros = label("figure");
-    private final Label dayPercent = label("figure"), dayEuros = label("figure");
-    private final List<Node> targetRow, stopRow, dayRow;
+    private final Label standingWarrant = label("caption");
+    private final HBox stands = new HBox(10, standing, standingEuros, standingWarrant);
+    private final ReplayStakes stakes = new ReplayStakes();
     private final VBox choices = new VBox(6);
+    /** The verdict with its figure, above what is still there from before. */
+    private final VBox verdict = new VBox(12);
+    private final ReplayOffers offers;
+    private final ReplayRace race = new ReplayRace();
     private final VBox result = new VBox(12);
     private ReplayReveal revealed;
     private List<ReplayChoice> offered = List.of();
@@ -108,30 +105,19 @@ final class ReplaySide extends Region {
     private final HBox clock = new HBox(8, progress, passed);
     private Runnable mainAction = () -> { };
     private boolean flat;
+    private boolean warrants = true;
 
     ReplaySide(Hands hands) {
         this.hands = hands;
+        offers = new ReplayOffers(hands::answer);
         getStyleClass().add("replay-side");
         question.setWrapText(true);
         event.setWrapText(true);
         stands.setAlignment(Pos.BASELINE_LEFT);
-
-        figures.getStyleClass().add("replay-figures");
-        figures.setHgap(10);
-        figures.setVgap(7);
-        ColumnConstraints names = new ColumnConstraints(), numbers = new ColumnConstraints(), euros = new ColumnConstraints();
-        names.setHgrow(Priority.ALWAYS);
-        numbers.setHalignment(HPos.RIGHT);
-        euros.setHalignment(HPos.RIGHT);
-        euros.setMinWidth(62);
-        figures.getColumnConstraints().setAll(names, numbers, euros);
-        targetRow = row(0, name("Ziel", "target", "Kurs, bei dem du mit Gewinn verkaufst"), targetPercent, targetEuros);
-        stopRow = row(1, name("Stopp", "stop", "Kurs, bei dem die Aktie verkauft wird, damit der Verlust klein bleibt"), stopPercent, stopEuros);
-        dayRow = row(2, name("Üblicher Tag", "", "So weit schwankt die Aktie an einem gewöhnlichen Tag. Ein Stopp, der näher liegt, wird leicht durch Zufall ausgelöst."),
-                dayPercent, dayEuros);
+        standingWarrant.setTooltip(tip(""));
 
         details.getStyleClass().add("replay-details");
-        details.getChildren().addAll(question, stands, event, figures, choices, result);
+        details.getChildren().addAll(question, stands, event, stakes, choices, verdict, offers, race, result);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.getStyleClass().add("replay-scroll");
@@ -164,34 +150,14 @@ final class ReplaySide extends Region {
         setMinSize(0, 0);
     }
 
-    private List<Node> row(int row, Node... cells) {
-        figures.addRow(row, cells);
-        return List.of(cells);
-    }
-
-    private static Label label(String style) {
+    static Label label(String style) {
         Label label = new Label();
         label.getStyleClass().add(style);
         label.setMinWidth(0);
         return label;
     }
 
-    /** The name of a figure, with the colour of its line in the picture before it. */
-    private static Label name(String text, String colour, String tip) {
-        Label name = label("replay-name");
-        name.setText(text);
-        name.setTooltip(tip(tip));
-        if (!colour.isEmpty()) {
-            Region key = new Region();
-            key.getStyleClass().addAll("key", colour);
-            StackPane place = new StackPane(key);
-            place.setMinWidth(12);
-            name.setGraphic(place);
-        }
-        return name;
-    }
-
-    private static Tooltip tip(String text) {
+    static Tooltip tip(String text) {
         Tooltip tip = new Tooltip(text);
         tip.setWrapText(true);
         tip.setMaxWidth(300);
@@ -199,6 +165,16 @@ final class ReplaySide extends Region {
     }
 
     // ---- what is shown
+
+    /** Whether what a warrant would do stands beside the share; not for somebody who never buys any. */
+    void setWarrants(boolean warrants) {
+        this.warrants = warrants;
+    }
+
+    /** The lines stand here while the user drags one of them. */
+    void moving(ReplaySnapshot seen, double stop, double target) {
+        if (stakes.isVisible() && !seen.over()) stakes.show(seen, stop, target, warrants);
+    }
 
     /**
      * @param reached the last day in the picture; the result stays hidden until that is the day the case ended for the user
@@ -209,23 +185,35 @@ final class ReplaySide extends Region {
         boolean asking = seen.phase() == Phase.ASKING, holding = seen.phase() == Phase.HOLDING;
         Play play = seen.exercise().play();
 
-        show(question, asking || holding && play == Play.HOLD);
-        question.setText(seen.exercise().question());
+        boolean choosing = play == Play.PICK;
+        show(question, asking || holding && play == Play.HOLD || running && choosing);
+        question.setText(seen.question());
         show(stands, holding);
         if (holding) {
             standing.setText(signed(seen.position().percent()));
             coloured(standing, seen.position().percent());
             standingEuros.setText(signedEuros(seen.stake().euros(seen.position().percent())));
+            show(standingWarrant, warrants);
+            standingWarrant.setText("Schein " + signed(seen.stake().warrant().percent()));
+            standingWarrant.getTooltip().setText(ReplayStakes.about(seen.stake().warrant()));
         }
         String news = seen.over() ? "" : !seen.event().isEmpty() ? seen.event() : asking && seen.today() > 0 ? "Seit dem Start " + signed(seen.now().close() - 100) : "";
         show(event, !news.isEmpty());
         event.setText(news);
         event.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("quiet"), seen.event().isEmpty());
-        figures(seen, asking || holding);
+        boolean open = (asking || holding) && !(Double.isNaN(seen.stop()) && Double.isNaN(seen.target()));
+        show(stakes, open);
+        if (open) stakes.show(seen, seen.stop(), seen.target(), warrants);
         choices(seen, asking && play == Play.NAME);
+        show(offers, choosing);
+        if (choosing) offers.show(seen, over);
+        show(race, choosing && seen.over());
+        if (choosing && seen.over()) race.show(seen, reached);
+        show(verdict, over);
         show(result, over);
         if (over && revealed != seen.reveal()) {
             revealed = seen.reveal();
+            verdict.getChildren().setAll(verdict(revealed), outcome(seen, revealed.result()));
             result.getChildren().setAll(result(seen));
             scroll.setVvalue(0);
         }
@@ -233,7 +221,6 @@ final class ReplaySide extends Region {
         // The buttons.
         boolean trading = asking && play == Play.TRADE || holding;
         show(main, over || running || trading || asking && play == Play.STOP);
-        main.setDisable(running);
         if (over || running) main(last, "Eingabetaste", hands::next);
         else if (holding) main("Verkaufen", "V", hands::sell);
         else main("Kaufen", "K", hands::buy);
@@ -253,6 +240,7 @@ final class ReplaySide extends Region {
     void day(int day, int days) {
         progress.setProgress(day / (double) days);
         passed.setText("Tag " + day + " von " + days);
+        if (race.isVisible()) race.day(day);
     }
 
     private void main(String text, String key, Runnable action) {
@@ -260,29 +248,6 @@ final class ReplaySide extends Region {
         if (main.getTooltip() == null) main.setTooltip(new Tooltip());
         main.getTooltip().setText(text + "  (" + key + ")");
         mainAction = action;
-    }
-
-    private void figures(ReplaySnapshot seen, boolean open) {
-        boolean stop = open && !Double.isNaN(seen.stop()), target = open && !Double.isNaN(seen.target());
-        show(figures, stop || target);
-        targetRow.forEach(node -> show(node, target));
-        stopRow.forEach(node -> show(node, stop));
-        dayRow.forEach(node -> show(node, stop));
-        if (!stop && !target) return;
-        ReplaySnapshot.Stake stake = seen.stake();
-        if (target) {
-            targetPercent.setText(signed(stake.atTarget()));
-            targetEuros.setText(signedEuros(stake.euros(stake.atTarget())));
-        }
-        if (stop) {
-            stopPercent.setText(signed(stake.atStop()));
-            stopEuros.setText(signedEuros(stake.euros(stake.atStop())));
-            CourseFigures past = CourseFigures.ofSeen(seen.bars());
-            int now = past.size() - 1;
-            double usual = past.usualRange(now) / past.close(now) * 100;
-            dayPercent.setText("±" + percent(usual));
-            dayEuros.setText("±" + com.aresstack.aitrader.domain.replay.ReplayWords.euros(stake.euros(usual)));
-        }
     }
 
     private void choices(ReplaySnapshot seen, boolean asked) {
@@ -304,23 +269,31 @@ final class ReplaySide extends Region {
 
     // ---- what came of it
 
-    private List<Node> result(ReplaySnapshot seen) {
-        ReplayReveal reveal = seen.reveal();
-        ReplayResult result = reveal.result();
-        List<Node> parts = new ArrayList<>();
+    private static Node verdict(ReplayReveal reveal) {
+        boolean right = reveal.result().right();
         Label verdict = label("replay-verdict");
         verdict.setText(reveal.verdict());
         verdict.setWrapText(true);
-        StackPane mark = new StackPane(Icons.of(result.right() ? Icons.CHECK : Icons.CLOSE, 12));
-        mark.getStyleClass().addAll("replay-mark", result.right() ? "right" : "wrong");
+        StackPane mark = new StackPane(Icons.of(right ? Icons.CHECK : Icons.CLOSE, 12));
+        mark.getStyleClass().addAll("replay-mark", right ? "right" : "wrong");
         verdict.setGraphic(mark);
-        parts.add(verdict);
-        parts.add(outcome(seen, result));
-        parts.add(company(seen, reveal));
-        List<ReplayBars.Row> rows = compared(seen, reveal);
-        if (rows.size() > 1) parts.add(new ReplayBars(rows));
-        if (reveal.warrant() != null) parts.add(warrant(reveal.warrant()));
-        parts.add(advisor(reveal.remarks()));
+        return verdict;
+    }
+
+    private List<Node> result(ReplaySnapshot seen) {
+        ReplayReveal reveal = seen.reveal();
+        List<Node> parts = new ArrayList<>();
+        if (reveal.offers().isEmpty()) {
+            parts.add(company(seen, reveal));
+            List<ReplayBars.Row> rows = compared(seen, reveal);
+            if (rows.size() > 1) parts.add(new ReplayBars(rows));
+            if (reveal.warrant() != null && warrants) parts.add(warrant(reveal.warrant(), seen.stake()));
+            parts.add(advisor(reveal.remarks()));
+        } else {
+            // Which company it was matters least here: why a warrant fits comes first.
+            parts.add(advisor(reveal.remarks()));
+            parts.add(company(seen, reveal));
+        }
         if (!reveal.happenings().isEmpty()) parts.add(happenings(reveal.happenings()));
         return parts;
     }
@@ -335,10 +308,12 @@ final class ReplaySide extends Region {
             big.setText(signed(result.percent()));
             coloured(big, result.percent());
             beside.setText(signedEuros(seen.stake().euros(result.percent())));
-            Label risk = label("caption");
-            risk.setText(risk(result.risk()));
-            risk.setTooltip(tip("Ergebnis im Verhältnis zu dem, was du mit dem Stopp riskiert hast. +2 R heißt: doppelt so viel gewonnen wie riskiert."));
-            line.getChildren().add(risk);
+            if (!Double.isNaN(result.risk())) {
+                Label risk = label("caption");
+                risk.setText(risk(result.risk()));
+                risk.setTooltip(tip("Ergebnis im Verhältnis zu dem, was du mit dem Stopp riskiert hast. +2 R heißt: doppelt so viel gewonnen wie riskiert."));
+                line.getChildren().add(risk);
+            }
         } else {
             double change = result.ending() == ReplayResult.Ending.LEFT ? seen.bars().get(seen.bars().size() - 1).close() - 100 : result.afterwards();
             big.setText(signed(change));
@@ -387,18 +362,19 @@ final class ReplaySide extends Region {
         return new ReplayBars.Row(name, value, signed(value), own, tip);
     }
 
-    private static Node warrant(ReplayWarrant warrant) {
+    private static Node warrant(ReplayWarrant warrant, ReplaySnapshot.Stake stake) {
         Label name = label("replay-name");
         name.setText("Mit Optionsschein");
         Node icon = Icons.of(Icons.WARRANT, 13);
         StackPane place = new StackPane(icon);
         place.setMinWidth(16);
         name.setGraphic(place);
-        Label figure = label("figure");
+        Label figure = label("figure"), euros = label("caption");
         figure.setText(signed(warrant.percent()));
+        euros.setText(signedEuros(stake.euros(warrant.percent())));
         Region between = new Region();
         HBox.setHgrow(between, Priority.ALWAYS);
-        HBox line = new HBox(6, name, between, figure);
+        HBox line = new HBox(8, name, between, figure, euros);
         line.setAlignment(Pos.CENTER_LEFT);
         line.getStyleClass().add("replay-warrant");
         Tooltip tip = tip("Derselbe Handel mit gleichem Einsatz in einem üblichen Schein: Basispreis " + price(warrant.strike()) + ", " + warrant.weeks()
@@ -465,7 +441,17 @@ final class ReplaySide extends Region {
         if (this.flat == flat) return;
         this.flat = flat;
         pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("flat"), flat);
+        // Below the picture the race runs where there is room for it, under the button.
+        details.getChildren().remove(race);
+        actions.getChildren().remove(race);
+        if (flat) actions.getChildren().add(race);
+        else details.getChildren().add(details.getChildren().indexOf(offers) + 1, race);
         requestLayout();
+    }
+
+    @Override public void resize(double width, double height) {
+        race.setLow(flat || height < 620);
+        super.resize(width, height);
     }
 
     @Override protected void layoutChildren() {

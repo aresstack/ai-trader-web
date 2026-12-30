@@ -39,11 +39,13 @@ public record ReplayBalance(int cases, double right, double chanceRight, int tra
      * Mean results in percent of the cases in which a warrant was chosen. They move many times as much as shares, so they
      * are not mixed with those.
      *
-     * @param mean    the user's
-     * @param fitting those of the ones that kept the rules
-     * @param chance  what blind choice would have made
+     * @param mean          the user's
+     * @param fitting       those of the ones that kept the rules
+     * @param chance        what blind choice would have made
+     * @param halved        share of the cases, 0 to 1, that cost the user more than half of the amount
+     * @param fittingHalved the same with the ones that kept the rules
      */
-    public record Warrants(int cases, double mean, double fitting, double chance) {
+    public record Warrants(int cases, double mean, double fitting, double chance, double halved, double fittingHalved) {
     }
 
     /** Something noticed: how much it weighs, above zero for a strength and below for a weakness. */
@@ -58,7 +60,8 @@ public record ReplayBalance(int cases, double right, double chanceRight, int tra
                 mean(trades, record -> record.result().held()), share(trades, record -> record.result().held() > 0),
                 mean(trades.stream().filter(record -> record.result().bought()).toList(), record -> record.result().risk()),
                 chosen.isEmpty() ? Optional.empty() : Optional.of(new Warrants(chosen.size(), mean(chosen, record -> record.result().percent()),
-                        mean(chosen, record -> record.result().held()), mean(chosen, record -> record.result().chance()))),
+                        mean(chosen, record -> record.result().held()), mean(chosen, record -> record.result().chance()),
+                        share(chosen, record -> record.result().percent() < -50), share(chosen, record -> record.result().held() < -50))),
                 habits.stream().filter(habit -> habit.weight() > 0).max(Comparator.comparingDouble(Habit::weight)).map(Habit::sentence),
                 habits.stream().filter(habit -> habit.weight() < 0).min(Comparator.comparingDouble(Habit::weight)).map(Habit::sentence));
     }
@@ -199,9 +202,9 @@ public record ReplayBalance(int cases, double right, double chanceRight, int tra
         Map<ReplayExercise, List<ReplayRecord>> by = new EnumMap<>(ReplayExercise.class);
         for (ReplayRecord record : records) by.computeIfAbsent(record.exercise(), key -> new ArrayList<>()).add(record);
         List<Habit> habits = new ArrayList<>();
+        by.values().removeIf(own -> own.size() < 5);
         // With one exercise alone there is nothing to compare it with.
         if (by.size() > 1) by.forEach((exercise, own) -> {
-            if (own.size() < 5) return;
             long right = own.stream().filter(record -> record.result().right()).count();
             double ahead = right / (double) own.size() - mean(own, record -> record.result().chanceRight());
             String figures = right + " von " + own.size() + " richtig";

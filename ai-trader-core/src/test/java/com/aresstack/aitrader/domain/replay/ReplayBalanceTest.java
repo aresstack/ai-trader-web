@@ -38,6 +38,8 @@ class ReplayBalanceTest {
         assertEquals(-10, warrants.mean(), 1e-9);
         assertEquals(20, warrants.fitting(), 1e-9);
         assertEquals(-10, warrants.chance(), 1e-9);
+        assertEquals(0.5, warrants.halved(), 1e-9);
+        assertEquals(0, warrants.fittingHalved(), 1e-9);
         assertTrue(ReplayBalance.of(List.of(bought(4, 4, Ending.SOLD, 0.5))).warrants().isEmpty());
     }
 

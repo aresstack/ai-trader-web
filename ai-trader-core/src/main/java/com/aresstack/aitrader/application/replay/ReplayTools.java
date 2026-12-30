@@ -252,7 +252,8 @@ public final class ReplayTools {
                     .append(", immer kaufen und halten ").append(signed(balance.always())).append('.');
         }
         balance.warrants().ifPresent(warrants -> text.append(" Gewählte Optionsscheine: ").append(signed(warrants.mean())).append(" je Schein, die passenden ")
-                .append(signed(warrants.fitting())).append('.'));
+                .append(signed(warrants.fitting())).append("; mehr als die Hälfte verloren bei ").append(Math.round(warrants.halved() * 100))
+                .append(" %, mit den passenden bei ").append(Math.round(warrants.fittingHalved() * 100)).append(" %."));
         balance.strength().ifPresent(sentence -> text.append("\nStärke: ").append(sentence));
         balance.weakness().ifPresent(sentence -> text.append("\nSchwäche: ").append(sentence));
         return text.toString();

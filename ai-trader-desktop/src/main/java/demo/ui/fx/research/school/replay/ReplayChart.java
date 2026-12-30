@@ -12,6 +12,7 @@ import com.aresstack.aitrader.domain.replay.ReplayResult;
 import com.aresstack.aitrader.domain.replay.ReplaySession;
 import com.aresstack.aitrader.domain.replay.ReplaySnapshot;
 import com.aresstack.aitrader.domain.replay.SeenBar;
+import com.aresstack.aitrader.domain.replay.SeenWarrant;
 import demo.ui.fx.chart.CandleChart;
 import demo.ui.fx.chart.ChartPlot;
 import demo.ui.fx.theme.ThemeManager;
@@ -39,8 +40,11 @@ import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.function.DoubleConsumer;
 
 /**
@@ -49,7 +53,7 @@ import java.util.function.DoubleConsumer;
  * does not notice. It is given a {@link ReplaySnapshot} and therefore cannot show more than the user may see.
  */
 final class ReplayChart extends Pane {
-    private static final String STOP = "stop", TARGET = "target", ENTRY = "entry", LEVEL = "level";
+    private static final String STOP = "stop", TARGET = "target", ENTRY = "entry", LEVEL = "level", STRIKE = "strike ";
     /** So many pixels a day takes where there is room; from it follows how much of the past is shown. */
     private static final double DAY = 7.5;
     private static final int LEAST_PAST = 45, MOST_PAST = 120;
@@ -60,7 +64,12 @@ final class ReplayChart extends Pane {
     private static final int BETWEEN_CASES = 2_000;
 
     /** What can be pointed at in the picture. */
-    enum Place { ASKED, NOW, FUTURE, SPAN, STOP, TARGET, ENTRY, EXIT, LEVEL, PATTERN }
+    enum Place { ASKED, NOW, FUTURE, SPAN, STOP, TARGET, ENTRY, EXIT, LEVEL, PATTERN, STRIKES }
+
+    /** Hears where the two lines stand while the user drags one of them; NaN for a line that is not there. */
+    interface Lines {
+        void at(double stop, double target);
+    }
 
     private final CandleChart chart = new CandleChart();
     private final Canvas cover = new Canvas();
@@ -72,6 +81,9 @@ final class ReplayChart extends Pane {
     private final Runnable afterLayout = this::coverAgain;
     private DoubleConsumer onStop = price -> { };
     private DoubleConsumer onTarget = price -> { };
+    private Lines onMoving = (stop, target) -> { };
+    /** Where the mouse has brought a line that is not let go yet; NaN while it holds none. */
+    private double heldStop = Double.NaN, heldTarget = Double.NaN;
     private List<IndicatorSpec> indicators = List.of();
     private ReplaySnapshot seen;
     private int until;
@@ -98,6 +110,14 @@ final class ReplayChart extends Pane {
             if (line.line().id().equals(STOP)) onStop.accept(price.doubleValue());
             else if (line.line().id().equals(TARGET)) onTarget.accept(price.doubleValue());
         });
+        chart.setOnPriceLineMoving((line, price) -> {
+            if (seen == null) return;
+            if (line.line().id().equals(STOP)) heldStop = seen.stopAt(price.doubleValue());
+            else if (line.line().id().equals(TARGET)) heldTarget = seen.targetAt(price.doubleValue());
+            uncovered = true;
+            requestLayout();
+            onMoving.at(stop(), target());
+        });
         getChildren().addAll(chart, cover, hint);
         setMinSize(0, 0);
         // The chart's own way back leads to its latest candles; here it leads back to the case.
@@ -122,6 +142,19 @@ final class ReplayChart extends Pane {
     void setOnMoved(DoubleConsumer stop, DoubleConsumer target) {
         onStop = stop;
         onTarget = target;
+    }
+
+    /** Hear of a line while the mouse holds it, with the prices the two would have if it were let go now. */
+    void setOnMoving(Lines moving) {
+        onMoving = moving;
+    }
+
+    private double stop() {
+        return Double.isNaN(heldStop) ? seen.stop() : heldStop;
+    }
+
+    private double target() {
+        return Double.isNaN(heldTarget) ? seen.target() : heldTarget;
     }
 
     void setDark(boolean dark) {
@@ -154,6 +187,8 @@ final class ReplayChart extends Pane {
         boolean another = seen == null || snapshot.first(0) != seen.first(0);
         this.seen = snapshot;
         this.until = Math.min(until, snapshot.days());
+        heldStop = Double.NaN;
+        heldTarget = Double.NaN;
         // Only the finished picture is dated: while days still pass, "+5" says more than a date.
         boolean date = snapshot.over() && this.until >= snapshot.days();
         if (date != dated) {
@@ -252,9 +287,22 @@ final class ReplayChart extends Pane {
         if (!Double.isNaN(seen.level())) lines.add(line(LEVEL, PriceLines.Kind.IDEA, seen.level(), "Altes Hoch", false));
         if (!Double.isNaN(seen.stop()) && (open || position != null)) lines.add(line(STOP, PriceLines.Kind.STOP, seen.stop(), "Stopp", open));
         if (!Double.isNaN(seen.target()) && (open || position != null)) lines.add(line(TARGET, PriceLines.Kind.TARGET, seen.target(), "Ziel", open));
-        if (position != null) lines.add(line(ENTRY, PriceLines.Kind.ENTRY, position.entry(), "Kauf", false));
+        if (position != null && seen.offers().isEmpty()) lines.add(line(ENTRY, PriceLines.Kind.ENTRY, position.entry(), "Kauf", false));
+        strikes().forEach((strike, names) -> lines.add(line(STRIKE + names, names.contains(taken()) ? PriceLines.Kind.ENTRY : PriceLines.Kind.IDEA, strike, names, false)));
         chart.setPriceLines(lines);
         chart.includePrices(lines.stream().mapToDouble(shown -> shown.line().price().doubleValue()).toArray());
+    }
+
+    /** The warrants to choose from by their strikes, "A" or "A, C" where two of them share one. */
+    private Map<Double, String> strikes() {
+        Map<Double, String> strikes = new TreeMap<>();
+        for (SeenWarrant offer : seen.offers()) strikes.merge(offer.strike(), offer.name(), (one, other) -> one + ", " + other);
+        return strikes;
+    }
+
+    /** The name of the warrant the user took; one that matches nothing before. */
+    private String taken() {
+        return seen.chosen().isEmpty() ? "–" : seen.chosen().toUpperCase(Locale.ROOT);
     }
 
     /** Named without its price, which stands on the axis: the shorter the name, the less of the candles it hides. */
@@ -324,13 +372,14 @@ final class ReplayChart extends Pane {
         ReplaySnapshot.Position position = seen.position();
         double base = plot.y(position == null ? seen.now().close() : position.entry());
         double from = position == null ? now : plot.x(seen.first(position.day()));
-        if (!Double.isNaN(seen.target())) {
+        double stop = plot.y(stop()), target = plot.y(target());
+        if (!Double.isNaN(target())) {
             graphics.setFill(tint(plot, true));
-            graphics.fillRect(from, plot.y(seen.target()), end - from, base - plot.y(seen.target()));
+            graphics.fillRect(from, target, end - from, base - target);
         }
-        if (!Double.isNaN(seen.stop()) && plot.y(seen.stop()) > base) {
+        if (!Double.isNaN(stop()) && stop > base) {
             graphics.setFill(tint(plot, false));
-            graphics.fillRect(from, base, end - from, plot.y(seen.stop()) - base);
+            graphics.fillRect(from, base, end - from, stop - base);
         }
     }
 
@@ -427,12 +476,21 @@ final class ReplayChart extends Pane {
             case STOP -> chart.priceLineTag(STOP);
             case TARGET -> chart.priceLineTag(TARGET);
             case LEVEL -> chart.priceLineTag(LEVEL);
+            case STRIKES -> tags();
             case ENTRY -> seen.position() == null ? null : around(plot.x(seen.first(seen.position().day())), plot.y(seen.position().entry()));
             case EXIT -> !seen.over() || !seen.reveal().result().bought() ? null
                     : around(plot.x(seen.first(seen.reveal().result().exitDay())), plot.y(seen.reveal().result().exit()));
             case PATTERN -> chart.patterns().isEmpty() ? null : chart.patternArea(chart.patterns().get(0));
         };
         return Optional.ofNullable(bounds);
+    }
+
+    /** The tags of all strikes, null while there are none in view. */
+    private Bounds tags() {
+        List<Bounds> tags = strikes().values().stream().map(names -> chart.priceLineTag(STRIKE + names)).filter(Objects::nonNull).toList();
+        if (tags.isEmpty()) return null;
+        return box(tags.stream().mapToDouble(Bounds::getMinX).min().getAsDouble(), tags.stream().mapToDouble(Bounds::getMinY).min().getAsDouble(),
+                tags.stream().mapToDouble(Bounds::getMaxX).max().getAsDouble(), tags.stream().mapToDouble(Bounds::getMaxY).max().getAsDouble());
     }
 
     private Bounds candle(ChartPlot plot, int day) {
