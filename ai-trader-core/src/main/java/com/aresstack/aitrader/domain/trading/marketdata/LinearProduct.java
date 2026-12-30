@@ -62,8 +62,8 @@ public record LinearProduct(InstrumentRef product, UnderlyingId underlying, BigD
         ProductType type = terms.type();
         boolean plain = terms.strike() == null && terms.cap() == null && terms.barrier() == null;
         boolean termsVerified = !terms.unverified().contains("ratio") && !terms.unverified().contains("type");
-        if (type == ProductType.UNDERLYING || (type == ProductType.OTHER_CERTIFICATE && plain)) {
-            // A certificate of unknown construction may hide a bonus or a fee; it stays unverified until the user confirms it.
+        if (type == ProductType.UNDERLYING || ((type == ProductType.OTHER_CERTIFICATE || type == ProductType.INDEX_CERTIFICATE) && plain)) {
+            // A certificate may hide a bonus or a yearly fee; it stays unverified until the user confirms it.
             boolean verified = termsVerified && type == ProductType.UNDERLYING;
             return Qualification.accepted(new LinearProduct(terms.product(), terms.underlying().get(), terms.ratio(),
                     terms.underlyingCurrency(), terms.settlementCurrency(), terms.quanto(), BigDecimal.ZERO, false, verified,
