@@ -33,6 +33,7 @@ import com.aresstack.aitrader.domain.pullback.PullbackReview;
 import com.aresstack.aitrader.domain.pullback.PullbackSpan;
 import com.aresstack.aitrader.domain.pullback.PullbackStock;
 import com.aresstack.aitrader.domain.pullback.PullbackUniverse;
+import com.aresstack.aitrader.domain.pullback.SimilarCases;
 import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
@@ -52,8 +53,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.function.IntFunction;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -215,7 +219,7 @@ class LocalPullbackRadarTest {
                 "https://example.org/" + stock, "de", true))));
     }
 
-    private static <T> T until(java.util.function.Supplier<T> value, Predicate<T> wanted) {
+    private static <T> T until(Supplier<T> value, Predicate<T> wanted) {
         long end = System.nanoTime() + LONG.toNanos();
         while (System.nanoTime() < end) {
             T found = value.get();
@@ -284,18 +288,7 @@ class LocalPullbackRadarTest {
                 disk.put(marketId + series.isin(), series);
             }
         };
-        collected = new CachedDailyHistory(new CachedDailyHistory.Source() {
-            @Override public Optional<CachedDailyHistory.Target> resolve(String isin, String name, HomeMarket market) {
-                return stored(isin, market).map(series -> new CachedDailyHistory.Target(series.instrumentId(), "", name, "", series.listing(), true));
-            }
-
-            @Override public List<DailyBar> bars(CachedDailyHistory.Target target, LocalDate from, HomeMarket market) {
-                return stored(target.instrumentId().substring(3), market).orElseThrow().bars().stream().filter(bar -> !bar.session().isBefore(from)).toList();
-            }
-        }, store, () -> true, clock);
-        List<HistoryGroup.Member> members = new ArrayList<>();
-        for (int i = 0; i < STOCKS; i++) members.add(new HistoryGroup.Member(isin(i), "Demo " + i, HOME));
-        keeper = new HistoryKeeper(collected, id -> Optional.of(new HistoryGroup(id, "Demo-Index", members)), () -> true, clock, HistoryKeeper.Pace.immediate());
+        collect(store, isin -> { });
 
         List<PullbackList> told = Collections.synchronizedList(new ArrayList<>());
         try (Subscription ignored = radar().follow(PullbackUniverse.USA, PullbackSpan.TODAY, STOCKS, told::add)) {
@@ -310,6 +303,95 @@ class LocalPullbackRadarTest {
             assertEquals(STOCKS, ready.progress().read());
             assertEquals(STOCKS, ready.rows().size());
         }
+    }
+
+    /** Otherwise the same fall would be judged by other cases, depending on how fast the prices came in. */
+    @Test void aListThatSaysItIsReadyIsComparedWithEveryShareTheCollectorBrought() {
+        ordinary();
+        int all = cases(radar().await(PullbackUniverse.USA, PullbackSpan.TODAY, 5, LONG));
+        radar.close();
+
+        Map<String, DailySeries> disk = new ConcurrentHashMap<>();
+        List<PullbackList> told = Collections.synchronizedList(new ArrayList<>());
+        Supplier<PullbackList> newest = () -> told.isEmpty() ? null : told.get(told.size() - 1);
+        AtomicReference<PullbackList> early = new AtomicReference<>();
+        collect(new CachedDailyHistory.Store() {
+            @Override public Optional<DailySeries> load(String marketId, String isin) {
+                return Optional.ofNullable(disk.get(marketId + isin));
+            }
+
+            @Override public void save(String marketId, DailySeries series) {
+                disk.put(marketId + series.isin(), series);
+            }
+        }, isin -> {
+            // The last one comes when the others have been compared with each other already.
+            if (!isin.equals(isin(STOCKS - 1)) || early.get() != null) return;
+            early.set(until(newest, list -> list.progress().read() == STOCKS - 1 && list.rows().getFirst().cases() != null));
+        });
+        try (Subscription ignored = radar().follow(PullbackUniverse.USA, PullbackSpan.TODAY, 5, told::add)) {
+            keeper.start();
+            PullbackList ready = until(newest, list -> list.progress().state() == PullbackList.State.READY);
+            assertEquals(all, cases(ready));
+        }
+        assertEquals(PullbackList.State.LOADING, early.get().progress().state());
+        assertTrue(cases(early.get()) < all, cases(early.get()) + " of " + all);
+    }
+
+    /** Lets the collector bring all prices, one stock after the other. */
+    private void collect(CachedDailyHistory.Store store, Consumer<String> bringing) {
+        collected = new CachedDailyHistory(new CachedDailyHistory.Source() {
+            @Override public Optional<CachedDailyHistory.Target> resolve(String isin, String name, HomeMarket market) {
+                return stored(isin, market).map(series -> new CachedDailyHistory.Target(series.instrumentId(), "", name, "", series.listing(), true));
+            }
+
+            @Override public List<DailyBar> bars(CachedDailyHistory.Target target, LocalDate from, HomeMarket market) {
+                String isin = target.instrumentId().substring(3);
+                bringing.accept(isin);
+                return stored(isin, market).orElseThrow().bars();
+            }
+        }, store, () -> true, clock);
+        List<HistoryGroup.Member> members = new ArrayList<>();
+        for (int i = 0; i < STOCKS; i++) members.add(new HistoryGroup.Member(isin(i), "Demo " + i, HOME));
+        keeper = new HistoryKeeper(collected, id -> Optional.of(new HistoryGroup(id, "Demo-Index", members)), () -> true, clock, HistoryKeeper.Pace.immediate());
+    }
+
+    /** The collector brings one year of every stock first and ten years later. */
+    @Test void casesAreLookedUpAgainWhenThePricesReachFurtherBack() {
+        ordinary();
+        MarketBoard board = new MarketBoard(HOME, clock);
+        PullbackCompanies companies = new PullbackCompanies() {
+            @Override public List<ExDividend> dividends(PullbackStock stock, LocalDate from, LocalDate to) {
+                return List.of();
+            }
+
+            @Override public PullbackFacts facts(PullbackStock stock, boolean thorough) {
+                return PullbackFacts.NONE;
+            }
+        };
+        IntFunction<SimilarCases> cases = days -> {
+            for (String isin : changes.keySet()) {
+                DailySeries series = stored(isin, HOME).orElseThrow();
+                PriceBars bars = PriceBars.of(series.bars().subList(SIZE - days, SIZE));
+                if (isin.equals("INDEX")) board.index("Demo-Index", bars, now);
+                else board.put(new PullbackStock(isin, "Demo", new Instrument("ID-" + isin, "Demo", "NYSE", "USD", isin, "", BigDecimal.ONE, List.of()), series.listing(), "", "us"), bars, now);
+            }
+            MarketBoard.Stock stock = board.stock(isin(3));
+            return board.read(stock, PullbackSpan.TODAY, board.fall(stock, PullbackSpan.TODAY, TODAY), TODAY, companies, true).cases();
+        };
+        SimilarCases year = cases.apply(260), whole = cases.apply(SIZE);
+        assertTrue(whole.count() > year.count(), whole.count() + " instead of " + year.count());
+        assertTrue(whole.from().isBefore(year.from()), whole.from() + " instead of " + year.from());
+    }
+
+    /** The worst fall is one of a kind there has been every few weeks. */
+    private void ordinary() {
+        changes.get(isin(3))[SIZE - 1] = -0.026;
+        changes.get(isin(7))[SIZE - 1] = -0.012;
+    }
+
+    /** With how many earlier falls the worst one is compared. */
+    private static int cases(PullbackList list) {
+        return list.rows().getFirst().cases().count();
     }
 
     @Test void aSourceTheUserHasJustSetUpIsAskedAtOnce() {
