@@ -2,6 +2,7 @@ package demo.ui.fx.research.product;
 
 import com.aresstack.aitrader.application.chart.PriceLines;
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
@@ -56,7 +57,11 @@ class ProductChartTest {
     }
 
     private Node panel() {
-        return desk.stage().getScene().lookup("#instrument-panel-" + window);
+        return panel(window);
+    }
+
+    private Node panel(String id) {
+        return desk.stage().getScene().lookup("#instrument-panel-" + id);
     }
 
     private static CandleChart chart(Node node) {
@@ -69,7 +74,11 @@ class ProductChartTest {
     }
 
     private List<String> lines() throws Exception {
-        return onFx(() -> chart(panel()).priceLines().stream().map(PriceLines.Shown::line).map(PriceLines.Line::label).toList());
+        return lines(window);
+    }
+
+    private List<String> lines(String id) throws Exception {
+        return onFx(() -> chart(panel(id)).priceLines().stream().map(PriceLines.Shown::line).map(PriceLines.Line::label).toList());
     }
 
     private List<MenuItem> menu(Instrument instrument) {
@@ -101,13 +110,19 @@ class ProductChartTest {
             await("the underlying", () -> onFx(() -> menu(held).getFirst().getText().startsWith("Zur Aktie")));
             assertEquals("Zur Aktie Demo Industrie AG", onFx(() -> menu(held).getFirst().getText()));
 
-            // Everything the depot holds is drawn without a word from the user, told apart by its number.
+            // In its window the share has the marks of this product alone.
             workspace().execute(WorkspaceCommand.ConfigureChart.productPrices(window, true)).get(20, TimeUnit.SECONDS);
-            await("its own prices", () -> lines().stream().noneMatch(line -> line.startsWith("DEMO")));
+            await("its own prices", () -> lines().stream().noneMatch(line -> line.contains("Basispreis")));
             click(held, "Zur Aktie");
-            await("the marks", () -> lines().contains("DEMO01: Gewinnschwelle am 19.06.") && lines().contains("DEMO04: Gewinnschwelle"));
-            assertTrue(lines().containsAll(List.of("DEMO01: Basispreis", "DEMO01: Höchstbetrag", "DEMO04: Knock-out")), lines().toString());
+            await("the marks", () -> lines().contains("Gewinnschwelle am 19.06."));
+            assertTrue(lines().containsAll(List.of("Basispreis", "Höchstbetrag")), lines().toString());
+            assertTrue(lines().stream().noneMatch(line -> line.startsWith("DEMO0")), lines().toString());
             assertEquals("DEMO-DC1", shown(), "the window still belongs to the product");
+
+            // Another one joins it with a tick; then each says whose mark it is.
+            click(share, "Marken im Chart", "Turbo Long");
+            await("both", () -> lines().contains("DEMO01: Gewinnschwelle am 19.06.") && lines().contains("DEMO04: Gewinnschwelle"));
+            assertTrue(lines().containsAll(List.of("DEMO01: Basispreis", "DEMO01: Höchstbetrag", "DEMO04: Knock-out")), lines().toString());
             for (Theme theme : List.of(Theme.METAL, Theme.DARK)) onFx(() -> {
                 ThemeManager.get().preview(theme);
                 desk.stage().getScene().getRoot().applyCss();
@@ -133,8 +148,13 @@ class ProductChartTest {
             });
             await("the share everywhere", () -> onFx(() -> workspace().selection(WorkspaceState.DEFAULT_GROUP).orElseThrow().instrument().id().equals("DEMO-A")));
             assertEquals("DEMO-DC1", shown(), "a window with a security of its own keeps it");
+            // The window of the share shows whatever the depot holds, told apart by its number.
+            String other = onFx(() -> workspace().state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART).map(PanelState::panelId)
+                    .filter(id -> !id.equals(window)).findFirst().orElseThrow());
+            await("all of them", () -> lines(other).containsAll(List.of("DEMO01: Basispreis", "DEMO01: Gewinnschwelle am 19.06.", "DEMO04: Knock-out")));
 
             theCardTellsHowItStands(held);
+            click(share, "Marken im Chart", "Turbo Long");
         } finally {
             desk.close();
         }

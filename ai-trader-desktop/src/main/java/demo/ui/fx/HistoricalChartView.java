@@ -873,15 +873,20 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     }
 
     private com.aresstack.aitrader.application.chart.PriceLines priceLines;
+    private java.util.function.Supplier<Instrument> priceLinesOf = () -> null;
     private Subscription priceLineEvents = () -> { };
 
     /**
      * Horizontal price lines other parts of the program have for the charted security. They are asked again
      * whenever one of them says its lines changed; a line the user moved goes back to the part it came from.
+     *
+     * @param window whose window the chart is in, asked every time: in that of a warrant its share has the lines of this
+     *               warrant only; null for the charted security itself
      */
-    public void setPriceLines(com.aresstack.aitrader.application.chart.PriceLines lines) {
+    public void setPriceLines(com.aresstack.aitrader.application.chart.PriceLines lines, java.util.function.Supplier<Instrument> window) {
         priceLineEvents.close();
         priceLines = lines;
+        priceLinesOf = window;
         priceLineEvents = lines == null ? () -> { } : lines.listen(() -> {
             if (Platform.isFxApplicationThread()) showPriceLines();
             else Platform.runLater(this::showPriceLines);
@@ -897,7 +902,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private void showPriceLines() {
         if (closed) return;
         chart.setPriceLines(priceLines == null || picker.instrument() == null ? List.of()
-                : priceLines.lines(picker.instrument(), picker.listing()));
+                : priceLines.lines(picker.instrument(), picker.listing(), priceLinesOf.get()));
     }
 
     private java.util.function.Consumer<com.aresstack.aitrader.analysis.pattern.PatternMatch> onAskAdvisor;

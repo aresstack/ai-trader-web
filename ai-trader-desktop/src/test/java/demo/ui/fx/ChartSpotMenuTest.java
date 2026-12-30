@@ -85,7 +85,7 @@ class ChartSpotMenuTest {
             ConnectionController connection = new ConnectionController(broker);
             connection.connect();
             HistoricalChartView created = new HistoricalChartView(overview, connection, new JsonDrawingStore(folder.resolve("drawings.json")));
-            created.setPriceLines(lines);
+            created.setPriceLines(lines, () -> null);
             created.setSpotActions(price -> {
                 offered.add(price);
                 MenuItem set = new MenuItem("Alarm setzen");
