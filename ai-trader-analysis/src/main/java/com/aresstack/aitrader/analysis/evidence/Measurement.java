@@ -47,7 +47,6 @@ final class Measurement {
 
     /** Shares without the signal that are needed to say what was usual on a day. */
     private static final int COMPARED = 5;
-    private static final int FEWEST_CASES = 30;
     private static final double FEWEST_STRETCHES = 10;
     private static final double FIND_SHARE = 2.0 / 3;
     /** Chance of a false find per signal, holding time and direction; the check lets one in twenty of these through. */
@@ -495,8 +494,8 @@ final class Measurement {
     }
 
     private static Verdict verdict(int situation, Difference all, Difference find, Difference check, double reach) {
-        boolean enough = all.cases() >= FEWEST_CASES && all.stretches() >= FEWEST_STRETCHES && find.cases() >= FEWEST_CASES / 2
-                && find.stretches() >= FEWEST_STRETCHES / 2 && check.cases() >= FEWEST_CASES / 4 && check.stretches() >= FEWEST_STRETCHES / 4;
+        boolean enough = all.cases() >= Outcome.FEWEST_CASES && all.stretches() >= FEWEST_STRETCHES && find.cases() >= Outcome.FEWEST_CASES / 2
+                && find.stretches() >= FEWEST_STRETCHES / 2 && check.cases() >= Outcome.FEWEST_CASES / 4 && check.stretches() >= FEWEST_STRETCHES / 4;
         if (!enough) return Verdict.TOO_FEW;
         int direction = find.mean() > 0 ? 1 : -1;
         boolean found = find.chance(direction) < FIND_CHANCE / alike(situation);

@@ -4,16 +4,21 @@ import com.aresstack.aitrader.analysis.indicator.IndicatorEngine;
 import com.aresstack.aitrader.analysis.indicator.IndicatorSpec;
 import com.aresstack.aitrader.analysis.indicator.IndicatorType;
 import com.aresstack.aitrader.analysis.indicator.Ta4jIndicatorEngine;
+import com.aresstack.aitrader.application.research.history.DailyBar;
+import com.aresstack.aitrader.domain.Candle;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CourseTest {
-    private final Course course = Course.of(Prices.random(7, 420, LocalDate.of(2024, 1, 2)));
+    private final List<DailyBar> bars = Prices.random(7, 420, LocalDate.of(2024, 1, 2));
+    private final Course course = Course.of(bars);
 
     @Test void theLinesAreTheOnesTheChartShows() {
         same(course.sma20, IndicatorType.SMA, 20, 1e-9);
@@ -25,7 +30,9 @@ class CourseTest {
 
     private void same(double[] mine, IndicatorType type, int period, double tolerance) {
         IndicatorEngine engine = new Ta4jIndicatorEngine();
-        double[] chart = engine.compute(IndicatorSpec.of(type).with("period", period), course.candles()).line("value").orElseThrow().values();
+        List<Candle> candles = bars.stream().map(bar -> new Candle(bar.session().atTime(12, 0).toInstant(ZoneOffset.UTC), bar.open(), bar.high(), bar.low(),
+                bar.close(), bar.volume())).toList();
+        double[] chart = engine.compute(IndicatorSpec.of(type).with("period", period), candles).line("value").orElseThrow().values();
         assertEquals(chart.length, mine.length);
         for (int i = period + 1; i < mine.length; i++) assertEquals(chart[i], mine[i], tolerance, type + " " + period + " am Tag " + i);
     }

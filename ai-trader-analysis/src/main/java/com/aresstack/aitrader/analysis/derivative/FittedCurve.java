@@ -96,7 +96,9 @@ final class FittedCurve implements ProductCurve {
             return Optional.empty();
         }
         double premium = mid - today.getAsDouble();
-        if (Math.abs(premium) > UNEXPLAINED * mid) {
+        // A knock-out product close to its strike costs a multiple of its intrinsic value; what counts there is the size of the premium itself.
+        double most = terms.type().hasBarrier() ? Math.max(UNEXPLAINED * mid, Valuer.usualPremium(terms, basis)) : UNEXPLAINED * mid;
+        if (premium < -UNEXPLAINED * mid || premium > most) {
             findings.add(Finding.blocking(DerivativeCodes.PRICE_UNEXPLAINED, String.format(java.util.Locale.GERMANY,
                     "Kurs %.4f und Bedingungen (rechnerisch %.4f) passen nicht zusammen.", mid, today.getAsDouble())));
             return Optional.empty();

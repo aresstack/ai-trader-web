@@ -126,7 +126,29 @@ public sealed interface WorkspaceCommand {
 
     record UndockPanel(String panelId, boolean undocked) implements WorkspaceCommand { }
 
-    /** Remember where the user placed a panel window. */
+    /**
+     * The central area of a perspective is on screen in this size. Windows that have no place yet get one
+     * now, and a window opened later knows the area it has to fit into.
+     *
+     * @param gap     free pixels around windows whose place is chosen for the user
+     * @param settled the size came to rest; places from older files, in pixels of an area nobody recorded,
+     *                are taken as places in this one, so that these windows follow its size from now on
+     */
+    record PlaceWindows(String perspectiveId, double areaWidth, double areaHeight, double gap, boolean settled) implements WorkspaceCommand {
+        public PlaceWindows {
+            Objects.requireNonNull(perspectiveId, "perspectiveId");
+            if (!(areaWidth > 0) || !(areaHeight > 0)) throw new IllegalArgumentException("Area size must be positive.");
+            gap = Math.max(0, gap);
+        }
+    }
+
+    /** Put all open windows of the central area in order; the window used last becomes the main one. */
+    record ArrangeWindows(WindowPlaces.Arrangement arrangement) implements WorkspaceCommand {
+        public ArrangeWindows {
+            Objects.requireNonNull(arrangement, "arrangement");
+        }
+    }
+
     /**
      * Snap a central window into a zone of the central area: the zone's share of the area,
      * minus the gap on every side (a setting, 0 by default so neighbours touch like windows in
@@ -151,6 +173,7 @@ public sealed interface WorkspaceCommand {
         }
     }
 
+    /** Remember where the user placed a panel window. */
     record MovePanel(String panelId, PanelBounds bounds) implements WorkspaceCommand {
         public MovePanel {
             Objects.requireNonNull(bounds, "bounds");

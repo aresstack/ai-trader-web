@@ -44,8 +44,9 @@ public class DockWidget extends Region {
     private static final double SNAP_DISTANCE = 15;
     /** How far the title bar of a maximized window is pulled before the window comes off. */
     private static final double RESTORE_PULL = 8;
-    private static final double MIN_WIDTH = 180;
-    private static final double MIN_HEIGHT = 120;
+    /** No window gets smaller than this, however small its share of the area is. */
+    public static final double MIN_WIDTH = 180;
+    public static final double MIN_HEIGHT = 120;
 
     private String title;
     private final Node content;
@@ -112,7 +113,7 @@ public class DockWidget extends Region {
 
     public DockWidget(String title, Node content) {
         this.title = title;
-        this.content = content;
+        this.content = new demo.ui.fx.ui.FittedContent(content);
 
         // ── Action bar ───────────────────────────────────────────
         // Title label (left)
@@ -182,7 +183,7 @@ public class DockWidget extends Region {
         statusBar.setMaxHeight(STATUS_HEIGHT);
         statusBar.setAlignment(Pos.CENTER_LEFT);
 
-        getChildren().addAll(actionBar, content, statusBar);
+        getChildren().addAll(actionBar, this.content, statusBar);
         getStyleClass().add("panel-frame");
         setManaged(false);
 
