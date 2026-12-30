@@ -57,6 +57,8 @@ final class LessonStage {
             Act.Example.SHARE, "DEMOA1", Act.Example.US_SHARE, "DEMOU1", Act.Example.INDEX, "Demo-Index 12");
     /** The windows orders are given and watched in. */
     private static final Set<String> ORDERS = Set.of("order", "orders");
+    /** What the choice of the depot is called in every window that has it. */
+    private static final String DEPOT = "Depot";
     /** The colour of the frame an advisor points with, so that what is drawn reads as pointing too. */
     private static final DrawingStyle STYLE = DrawingStyle.DEFAULT.withColour("#f5a623").withWidth(2);
     /** The width of the windows at the side as long as nobody changes it, and the one with room for a table. */
@@ -118,7 +120,7 @@ final class LessonStage {
     /** Opens the lesson's own perspective; what the user has open stays in theirs just as it is. */
     void enter() {
         if (!separate) return;
-        if (orders) goals.depot().ifPresent(depot -> depot.take(store));
+        back();
         home = Fx.call(perspectives::activeId);
         // Apart from the user's own: what a lesson shows does not come along into them.
         CommandResult created = execute(new WorkspaceCommand.CreatePerspective(NAME, null, true));
@@ -148,6 +150,16 @@ final class LessonStage {
         waitFor(own);
     }
 
+    /** The user goes to their own windows in the middle of the lesson: there it is their own depot. */
+    void away() {
+        goals.depot().ifPresent(depot -> depot.giveBack(store));
+    }
+
+    /** The lesson's windows are in front, and those of a lesson about orders show the practice account. */
+    void back() {
+        if (orders) goals.depot().ifPresent(depot -> depot.take(store));
+    }
+
     /** Whether the lesson's perspective is still there; the user may have closed it. */
     boolean there() {
         return own == null || open(own);
@@ -155,7 +167,7 @@ final class LessonStage {
 
     /** Puts everything back as it was and returns to where the user came from, or leaves them where they went. */
     void leave() {
-        goals.depot().ifPresent(depot -> depot.giveBack(store));
+        away();
         if (own == null) {
             restore();
             erase();
@@ -232,6 +244,8 @@ final class LessonStage {
             Set<String> scripted = script.getOrDefault(panel.kind(), Set.of());
             if (!separate && scripted.isEmpty()) continue;
             Map<String, String> settings = new LinkedHashMap<>(hands.settings(panel.panelId()));
+            // The depot is lent and given back for all windows at once.
+            if (separate && orders) settings.remove(DEPOT);
             if (!separate) settings.keySet().removeIf(name -> !scripted.contains(name.toLowerCase()));
             before.put(panel.panelId(), settings);
         }

@@ -3,8 +3,9 @@ package demo.ui.fx.research.school;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
-import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
+import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.practice.PracticeAccounts;
 import com.aresstack.aitrader.domain.practice.PracticeOrder;
 import com.aresstack.aitrader.domain.school.Goal;
 import demo.ui.fx.SelectionDefaults;
@@ -24,15 +25,17 @@ import java.util.stream.Collectors;
  * nothing in it can reach a bank; afterwards their depot is chosen again. Sending stays with the user even here.
  */
 final class LessonDepot {
-    /** Under this name the school notes the depot the user had chosen. */
-    private static final String HOME = "stage.depot";
+    /** Under this name the school notes what the user had chosen; of a depot of the bank only that it was one, never its number. */
+    private static final String HOME = "stage.depot", BANK = "bank";
     /** What an example order is worth, in the currency of its venue, and where its limit lies as a part of the price. */
     private static final BigDecimal WORTH = new BigDecimal(1000), BELOW = new BigDecimal("0.98");
 
     private final DesktopContext context;
     private final PracticeDesk desk;
     private final AccountOverviewController accounts;
+    /** What the user had chosen; null when nothing was, e.g. before the login. Counts only while {@link #lent}. */
     private AccountId before;
+    private boolean lent;
 
     private LessonDepot(DesktopContext context, PracticeDesk desk) {
         this.context = context;
@@ -49,10 +52,11 @@ final class LessonDepot {
     void take(SchoolStore store) {
         Fx.run(() -> {
             AccountId chosen = accounts.selectedProperty().get();
-            if (before != null || chosen == null || desk.own(chosen)) return;
+            if (lent || desk.own(chosen)) return;
+            lent = true;
             before = chosen;
             // Known to the next start of the program, should this one end in the middle of the lesson.
-            store.note(HOME, chosen.value());
+            store.note(HOME, PracticeAccounts.isPractice(chosen) ? chosen.value() : BANK);
             desk.choose(desk.account());
         });
     }
@@ -60,9 +64,10 @@ final class LessonDepot {
     /** The user's depot again, unless they have chosen another one meanwhile. */
     void giveBack(SchoolStore store) {
         Fx.run(() -> {
-            if (before == null) return;
+            if (!lent) return;
+            lent = false;
             store.note(HOME, null);
-            if (desk.own(accounts.selectedProperty().get())) desk.choose(before);
+            if (desk.own(accounts.selectedProperty().get())) accounts.restore(before);
             before = null;
         });
     }
@@ -72,12 +77,7 @@ final class LessonDepot {
         String home = store.noted(HOME, "");
         if (home.isEmpty()) return;
         store.note(HOME, null);
-        context.research().find(PracticeDesk.class).ifPresent(desk -> {
-            AccountId depot = new AccountId(home);
-            // A depot of the bank is there only after the login; until then the choice is remembered.
-            desk.broker().settings(desk.broker().settings().selecting(depot));
-            context.accountOverview().select(depot);
-        });
+        context.accountOverview().restore(home.equals(BANK) ? null : new AccountId(home));
     }
 
     /** The user's own practice orders of this sort. What follows a purchase by itself is not one of them. */

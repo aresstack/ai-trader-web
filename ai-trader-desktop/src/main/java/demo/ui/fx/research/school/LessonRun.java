@@ -450,9 +450,13 @@ final class LessonRun implements Runnable {
     private void perspectiveChanged(String now) {
         if (leaving || stage.own() == null) return;
         if (!stage.own().equals(now)) {
+            stage.away();
             away = !status.paused();
             pause();
-        } else if (away) {
+            return;
+        }
+        stage.back();
+        if (away) {
             away = false;
             resume();
         }

@@ -69,7 +69,7 @@ final class SchoolOffers implements AutoCloseable {
                 .filter(lesson -> schooling.standing(lesson) == Schooling.Standing.OPEN)
                 .ifPresent(lesson -> offer(schooling, SEARCH, lesson,
                         "In " + MINUTES.get(Math.clamp(lesson.minutes(), 1, MINUTES.size()) - 1) + ": den richtigen Optionsschein finden",
-                        LearnPage.advisor(lesson.advisor()).name() + " zeigt es dir im Programm, danach probierst du es selbst.", null)));
+                        "Ein Berater zeigt es dir hier im Programm, danach probierst du es selbst.", null)));
     }
 
     private void offer(Schooling schooling, String occasion, Lesson lesson, String title, String text, Instrument about) {

@@ -281,6 +281,17 @@ class UndoTest {
         assertEquals("ALPHA", state().selectionOf(id(PanelKind.CHART)).orElseThrow().instrument().id());
     }
 
+    @Test void thePerspectiveOfALessonDoesNotComeBack() {
+        run(new ClosePanel(id(PanelKind.DEPTH)));
+        String before = newest();
+        String lesson = run(new CreatePerspective("Trading-Schule", null, true)).reference();
+        run(new ClosePerspective(lesson));
+        assertEquals(before, newest(), "the user's own last step goes back next");
+        run(new Undo());
+        assertFalse(perspectives.ids().contains(lesson));
+        assertTrue(state().panelOfKind(PanelKind.DEPTH).isPresent());
+    }
+
     @Test void aPerspectiveOpenedAnewMeanwhileStaysBesideTheOldOne() {
         run(new ClosePanel(id(PanelKind.DEPTH)));
         run(new ClosePerspective("trading"));

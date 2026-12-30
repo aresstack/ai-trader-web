@@ -404,7 +404,9 @@ class LessonInProgramTest {
     @Test void anOrderIsGivenInThePracticeAccount() throws Exception {
         PracticeDesk practice = desk.services().find(PracticeDesk.class).orElseThrow();
         var accounts = desk.context().accountOverview();
-        AccountId bank = new AccountId("DEMO-DEPOT-1");
+        await("the bank's depot is there", () -> onFx(() -> accounts.bankAccountProperty().get() != null));
+        AccountId bank = onFx(() -> accounts.bankAccountProperty().get());
+        String mine = active();
         onFx(() -> {
             accounts.select(bank);
             return null;
@@ -414,6 +416,11 @@ class LessonInProgramTest {
         await("it is the user's turn", () -> looking());
         AccountId own = onFx(() -> accounts.selectedProperty().get());
         assertTrue(practice.own(own), "nothing in a lesson reaches a bank");
+        String lesson = active();
+        go(mine);
+        await("among their own windows it is the user's depot", () -> onFx(() -> bank.equals(accounts.selectedProperty().get())));
+        go(lesson);
+        await("back in the lesson they practise", () -> looking() && onFx(() -> own.equals(accounts.selectedProperty().get())));
         int given = practice.broker().practiceOrders(own).size();
         press("lesson-help");
         await("the hint is there", () -> onCard(".article-note", note -> ((Label) note).getText()).contains("So geht es."));

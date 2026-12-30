@@ -95,7 +95,7 @@ class SchoolOutsideLessonsTest {
         Goal line = new Goal.Drawn(""), rsi = new Goal.IndicatorShown("rsi");
         assertFalse(knows(line));
         // An advisor draws and shows something while the user looks on.
-        desk.call("chart_draw", Map.of("tool", "horizontal-line", "points", List.of(Map.of("price", chart().chart().visibleCandles().getFirst().close()))));
+        desk.call("chart_draw", Map.of("panel", "chart", "tool", "horizontal-line", "points", chart().chart().visibleCandles().getFirst().close().toPlainString()));
         rest();
         assertFalse(knows(line), "nothing without a click");
         touch();
