@@ -17,6 +17,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Chart- und Kerzenmuster automatisch erkennen: Abdeckungsmatrix, Regeln, Toleranzen, Grenzen](domain/mustererkennung.md)
 - [Börsenmusik: der laufende Kurs als Musik, Regeln, Klang ändern, Klangbank](domain/boersenmusik.md)
 - [Bausteine der Oberfläche: lesbare Tabellen (`TableColumns`) und leere Fenster (`EmptyState`)](oberflaeche/bausteine.md)
+- [Wo Fenster stehen: freier Platz, Anteile statt Pixel, Größen je Fensterart](oberflaeche/fensterplaetze.md)
 - [Ein neues Fenster einhängen: Steckplätze, Rechtsklick-Menü, Meldungen, Preislinien, Begriffe](architecture/neue-fenster.md)
 - [Kursalarme: setzen, eigene Arten, Regeln der Überwachung](architecture/kursalarme.md)
 - [Einstellungsfenster: eine Einstellung oder Seite ergänzen, was wo steht](architecture/settings-window.md)

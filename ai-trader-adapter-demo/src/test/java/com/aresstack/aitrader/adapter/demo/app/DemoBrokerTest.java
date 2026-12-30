@@ -228,14 +228,16 @@ class DemoBrokerTest {
         List<FinderOption> underlyings = broker.derivativeFinderPort().underlyings(FinderKind.CERTIFICATES,
                 DemoCompanies.byInstrumentId("DEMO-US").orElseThrow().isin());
         assertEquals(1, underlyings.size());
-        FinderResultPage onUs = broker.derivativeFinderPort().search(new FinderQuery(FinderKind.CERTIFICATES, "",
-                Map.of("ID_NOTATION_UNDERLYING", underlyings.getFirst().value()), 1, ""));
-        assertEquals(List.of("DEMO03"), onUs.hits().stream().map(DerivativeHit::wkn).toList());
-        // The finder window sends the column key with a direction.
-        List<String> down = broker.derivativeFinderPort().search(new FinderQuery(FinderKind.CERTIFICATES, "", Map.of(), 1, "WKN:DESCENDING"))
-                .hits().stream().map(DerivativeHit::wkn).toList();
-        List<String> up = broker.derivativeFinderPort().search(new FinderQuery(FinderKind.CERTIFICATES, "", Map.of(), 1, "WKN:ASCENDING"))
-                .hits().stream().map(DerivativeHit::wkn).toList();
+        FinderQuery onUs = new FinderQuery(FinderKind.CERTIFICATES, "EXPRESS", Map.of("ID_NOTATION_UNDERLYING", underlyings.getFirst().value()), 1, "");
+        FinderResultPage first = broker.derivativeFinderPort().search(onUs);
+        assertEquals(first.totalHits(), first.hits().size(), "all of them on one page");
+        for (DerivativeHit hit : first.hits()) {
+            assertTrue(broker.instrumentSearchPort().search(hit.wkn()).getFirst().name().contains("Demo US Corp"));
+        }
+        // The finder window sends the column's key with a direction.
+        String wkn = first.sortKeys().get("WKN");
+        List<String> down = broker.derivativeFinderPort().search(onUs.withSort(wkn + ":DESCENDING")).hits().stream().map(DerivativeHit::wkn).toList();
+        List<String> up = broker.derivativeFinderPort().search(onUs.withSort(wkn + ":ASCENDING")).hits().stream().map(DerivativeHit::wkn).toList();
         assertEquals(up.reversed(), down);
         assertEquals(up.stream().sorted().toList(), up);
         broker.shutdown();

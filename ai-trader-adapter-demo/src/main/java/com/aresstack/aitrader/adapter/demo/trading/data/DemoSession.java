@@ -77,6 +77,15 @@ final class DemoSession {
         return closes;
     }
 
+    LocalDate day() {
+        return day.day();
+    }
+
+    /** Whether this is surely the newest session at an instant: while it runs and in the first hours after it. */
+    boolean current(Instant at) {
+        return !at.isBefore(opens) && at.isBefore(closes.plus(Duration.ofHours(12)));
+    }
+
     /** The price at an instant: the open before the session, the close after it. */
     double price(Instant at) {
         return at(part(at));
