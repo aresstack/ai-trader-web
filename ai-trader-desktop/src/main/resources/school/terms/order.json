@@ -338,7 +338,7 @@
     "short": "Woher eine Meldung oder eine Zahl stammt. Je näher am Ursprung, desto mehr zählt sie.",
     "example": "Die Pflichtmitteilung der Firma ist der Ursprung, der Artikel darüber ist Station zwei, der Beitrag im Forum Station fünf.",
     "watch": "Steht irgendwo nur „laut Berichten“, such die erste Stelle, bevor du handelst.",
-    "show": {"window": "news", "target": "Überschrift"},
+    "show": {"window": "news", "target": "Zeile 1"},
     "related": ["Pflichtmitteilung", "Gerücht"],
     "lesson": "nachrichten/geruecht-oder-meldung"
   }
