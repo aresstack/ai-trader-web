@@ -57,6 +57,45 @@ public sealed interface WorkspaceCommand {
     }
 
     /**
+     * The user passes a row of a list on, with a double click or Enter: every window that goes by the list shows it. A
+     * list with a plain chain speaks to everybody, the order ticket included, one with a colour to the windows of that
+     * colour, and an unlinked one to none; its pick opens in a chart of its own. The answer refers to the chart that
+     * shows the pick. Marking a row, with one click or the arrow keys, is no command.
+     *
+     * @param panelId the window with the list; null for a pick made outside of any
+     */
+    record PickInstrument(String panelId, Instrument instrument, Listing listing, String instrumentId, Chart chart) implements WorkspaceCommand {
+        /** What a pick does about the chart that goes by the list. */
+        public enum Chart {
+            /** Nothing: whoever picks opens another window for it. */
+            NONE,
+            /** The pick is there to be seen: a chart opens where none goes by the list, and it comes forward where all windows that do are hidden. */
+            THERE,
+            /** The user asked for the chart, so it comes to the front. */
+            IN_FRONT
+        }
+
+        public PickInstrument {
+            chart = chart == null ? Chart.THERE : chart;
+            if (instrument == null && (instrumentId == null || instrumentId.isBlank())) {
+                throw new IllegalArgumentException("Instrument or instrument id is required.");
+            }
+        }
+
+        public static PickInstrument of(String panelId, Instrument instrument, Listing listing) {
+            return new PickInstrument(panelId, instrument, listing, null, Chart.THERE);
+        }
+
+        public static PickInstrument byId(String panelId, String instrumentId) {
+            return new PickInstrument(panelId, null, null, instrumentId, Chart.THERE);
+        }
+
+        public PickInstrument with(Chart value) {
+            return new PickInstrument(panelId, instrument, listing, instrumentId, value);
+        }
+    }
+
+    /**
      * Narrow lists to a place: in the window the user chose it in and in all windows linked with it, as far as they
      * can be narrowed so ({@link PanelKind#narrowedBy()}). No window changes its instrument.
      *

@@ -56,6 +56,8 @@ public final class WorkspaceCommandBus implements CommandBus {
     private volatile Workspace common;
     /** Held while lists are narrowed, so that of two choices at a time none gets lost. */
     private final Object scopeLock = new Object();
+    /** Held while the chart for a pick is looked for, so that two picks at a time open one chart. */
+    private final Object chartLock = new Object();
     private volatile ConnectionState connectionState = ConnectionState.DISCONNECTED;
     private final WayBack wayBack;
 
@@ -164,14 +166,17 @@ public final class WorkspaceCommandBus implements CommandBus {
                 || command instanceof SelectListing choice && WorkspaceState.DEFAULT_GROUP.equals(choice.group())
                 && leadingWindow(shown.state()).isEmpty();
         followFocus(shown, picked);
+        // The chart comes last: one that opens for the pick starts with it and loads nothing else before.
+        String reference = issued instanceof PickInstrument pick ? showChart(shown, pick) : result.reference();
         if (shown == before) spreadColours(shown, colours);
-        return CommandResult.ok(shown.state(), result.reference());
+        return CommandResult.ok(shown.state(), reference);
     }
 
     private CommandResult dispatch(WorkspaceCommand command) {
         return switch (command) {
             case SelectInstrument select -> selectInstrument(workspace(), select);
             case SelectListing select -> selectListing(workspace(), select);
+            case PickInstrument pick -> dispatch(addressed(workspace().state(), pick));
             case ShowPlace show -> narrow(workspace(), show.panelId(), scope -> scope.withPlace(show.place()));
             case ShowBranch show -> narrow(workspace(), show.panelId(), scope -> scope.withBranch(show.branch()));
             case OpenPanel open -> openFresh(workspace(), open);
@@ -459,18 +464,70 @@ public final class WorkspaceCommandBus implements CommandBus {
         show(workspace, colour.id(), selection);
     }
 
-    // ── Place and line of business of the lists ────────────────
+    // ── Picks in lists ─────────────────────────────────────────
 
     /**
      * Where a pick in a list is meant for: a list with a plain chain speaks to everybody, one with a colour to the
      * windows of that colour, and an unlinked one keeps the pick to itself.
      */
     private static WorkspaceCommand addressed(WorkspaceState state, WorkspaceCommand command) {
-        if (!(command instanceof SelectInstrument pick) || !WorkspaceState.DEFAULT_GROUP.equals(pick.group())) return command;
-        return window(state, pick.sourcePanelId()).filter(panel -> panel.kind().lists())
-                .<WorkspaceCommand>map(list -> new SelectInstrument(list.pickGroup(), pick.instrument(), pick.listing(), pick.instrumentId(), pick.sourcePanelId()))
-                .orElse(pick);
+        return switch (command) {
+            case PickInstrument pick -> new SelectInstrument(list(state, pick.panelId()).map(PanelState::pickGroup).orElse(WorkspaceState.DEFAULT_GROUP),
+                    pick.instrument(), pick.listing(), pick.instrumentId(), pick.panelId());
+            case SelectInstrument pick when WorkspaceState.DEFAULT_GROUP.equals(pick.group()) -> list(state, pick.sourcePanelId())
+                    .map(list -> new SelectInstrument(list.pickGroup(), pick.instrument(), pick.listing(), pick.instrumentId(), pick.sourcePanelId()))
+                    .orElse(pick);
+            default -> command;
+        };
     }
+
+    private static Optional<PanelState> list(WorkspaceState state, String panelId) {
+        return window(state, panelId).filter(panel -> panel.kind().lists());
+    }
+
+    /**
+     * What was picked is there to be seen: a chart opens where none goes by the list, and it comes forward where no
+     * window of the centre that goes by the list is in sight.
+     *
+     * @return the id of the chart that shows the pick; null when none was asked for
+     */
+    private String showChart(Workspace workspace, PickInstrument pick) {
+        if (pick.chart() == PickInstrument.Chart.NONE) return null;
+        synchronized (chartLock) {
+            WorkspaceState state = workspace.state();
+            PanelState list = list(state, pick.panelId()).orElse(null);
+            if (list != null && !list.linked()) return ownChart(workspace, list);
+            String group = list == null ? WorkspaceState.FOCUS_GROUP : list.group();
+            // One that is hidden behind the list, in the same slot, cannot be shown without taking the list away.
+            List<PanelState> charts = state.fromBackToFront().stream().filter(panel -> panel.kind() == PanelKind.CHART && group.equals(panel.group()))
+                    .filter(panel -> list == null || state.inCenter(panel.panelId()) || state.onScreen(panel)
+                            || !state.placement(panel.panelId()).equals(state.placement(list.panelId()))).toList();
+            if (charts.isEmpty()) return openPanel(workspace, new OpenPanel(PanelKind.CHART, group, null, false)).reference();
+            String chart = charts.stream().filter(state::onScreen).reduce((back, front) -> front).orElseGet(charts::getLast).panelId();
+            CentralWindows.Area area = areaOrUsual(state.perspectiveId());
+            boolean seen = state.panelsInGroup(group).stream()
+                    .filter(panel -> panel.kind() == PanelKind.CHART || panel.kind().instrumentBound() && state.inCenter(panel.panelId()))
+                    .anyMatch(panel -> CentralWindows.inSight(state, panel, area));
+            if (!seen || pick.chart() == PickInstrument.Chart.IN_FRONT) workspace.update(current -> forward(current, chart));
+            return chart;
+        }
+    }
+
+    /** An unlinked list speaks to no other window: the pick gets a chart of its own, unless there is one already. */
+    private String ownChart(Workspace workspace, PanelState list) {
+        WorkspaceState state = workspace.state();
+        Selection picked = state.selection(list.selectionGroup()).orElse(null);
+        if (picked == null) return null;
+        Optional<PanelState> there = state.fromBackToFront().stream().filter(panel -> panel.kind() == PanelKind.CHART && !panel.linked())
+                .filter(panel -> state.selectionOf(panel.panelId()).filter(shown -> shown.instrument().id().equals(picked.instrument().id())).isPresent())
+                .reduce((back, front) -> front);
+        if (there.isEmpty()) return openInstrumentPanel(workspace, OpenInstrumentPanel.of(PanelKind.CHART, picked.instrument(), picked.listing())).reference();
+        String chart = there.get().panelId();
+        workspace.update(current -> forward(current, chart));
+        return chart;
+    }
+
+    // ── Place and line of business of the lists ────────────────
 
     /** The window with this id, also for one of the views it hosts as a tab: those add their name after a colon. */
     private static Optional<PanelState> window(WorkspaceState state, String panelId) {
@@ -792,12 +849,8 @@ public final class WorkspaceCommandBus implements CommandBus {
                     ? (command.focusExisting() ? existingView(current, command.kind(), group) : Optional.empty())
                     : current.panelOfKind(command.kind());
             if (existing.isPresent()) {
-                String id = existing.get().panelId();
-                reference[0] = id;
-                if (current.inCenter(id)) return restoreAndFocus(current, id);
-                if (current.tools().isOpen(id)) return Workspace.Transition.unchanged(current);
-                WorkspaceState shown = current.withTools(current.tools().withOpen(id, true));
-                return new Workspace.Transition(shown, List.of(new ToolsChanged(shown.version(), shown.tools())));
+                reference[0] = existing.get().panelId();
+                return forward(current, reference[0]);
             }
             PanelSettings settings = command.settings();
             if (settings == null && command.kind() == PanelKind.CHART && defaults != null) {
@@ -934,6 +987,15 @@ public final class WorkspaceCommandBus implements CommandBus {
     private CommandResult focusWindow(Workspace workspace, String panelId) {
         return CommandResult.ok(workspace.update(current -> current.panel(panelId).isPresent()
                 ? restoreAndFocus(current, panelId) : Workspace.Transition.unchanged(current)));
+    }
+
+    /** A window that is there comes into view: in the centre to the front, at a side in its slot. */
+    private static Workspace.Transition forward(WorkspaceState current, String panelId) {
+        if (current.panel(panelId).isEmpty()) return Workspace.Transition.unchanged(current);
+        if (current.inCenter(panelId)) return restoreAndFocus(current, panelId);
+        if (current.tools().isOpen(panelId)) return Workspace.Transition.unchanged(current);
+        WorkspaceState shown = current.withTools(current.tools().withOpen(panelId, true));
+        return new Workspace.Transition(shown, List.of(new ToolsChanged(shown.version(), shown.tools())));
     }
 
     private static Workspace.Transition restoreAndFocus(WorkspaceState current, String panelId) {
