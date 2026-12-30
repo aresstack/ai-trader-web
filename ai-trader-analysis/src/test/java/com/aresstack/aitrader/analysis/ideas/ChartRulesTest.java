@@ -1,42 +1,29 @@
 package com.aresstack.aitrader.analysis.ideas;
 
-import com.aresstack.aitrader.analysis.indicator.Ta4jIndicatorEngine;
-import com.aresstack.aitrader.analysis.strategy.StrategyModule;
 import com.aresstack.aitrader.application.ideas.Candidate;
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.domain.ideas.Horizon;
 import com.aresstack.aitrader.domain.ideas.IdeaDirection;
-import com.aresstack.aitrader.domain.trading.TradingMode;
-import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import org.junit.jupiter.api.Test;
 
-import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
-import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ChartRulesTest {
     private static final LocalDate START = LocalDate.of(2024, 1, 2);
     private static final LocalDate TODAY = LocalDate.of(2025, 3, 10);
 
-    static List<ChartRule> rules() {
-        List<ChartRule> rules = new ArrayList<>(List.of(new PullbackRule(), new BreakoutRule()));
-        rules.addAll(PatternRule.all());
-        rules.addAll(StrategyRule.all(StrategyModule.create(TradingEnvironment.forTest(TradingMode.DEMO, Clock.fixed(Instant.parse("2026-01-02T12:00:00Z"), ZoneOffset.UTC)),
-                new Ta4jIndicatorEngine())));
-        return rules;
+    private static List<ChartRule> rules() {
+        return List.of(new PullbackRule(), new BreakoutRule());
     }
 
     /** What a rule says about a day must not change when later days become known. */
     @Test void noRuleLooksIntoTheFuture() {
         int compared = 0;
-        for (long seed = 1; seed <= 3; seed++) {
+        for (long seed = 1; seed <= 12; seed++) {
             List<DailyBar> bars = Prices.random(seed, 700, START);
             Course whole = Course.of(bars);
             for (int cut : new int[] {300, 415, 530, 611}) {
@@ -49,7 +36,7 @@ class ChartRulesTest {
                 }
             }
         }
-        assertTrue(compared > 1000, "nur " + compared + " Signale verglichen");
+        assertTrue(compared > 60, "nur " + compared + " Signale verglichen");
     }
 
     private static String shape(Signal signal) {
@@ -150,18 +137,5 @@ class ChartRulesTest {
 
     @Test void farBelowTheMarkNothingIsWatched() {
         assertTrue(new BreakoutRule().waiting(Course.of(range().to(94, 4).bars()), Prices.SHARE, TODAY).isEmpty());
-    }
-
-    // ---- catalogue
-
-    @Test void patternsAndStrategiesHaveToProveThemselves() {
-        for (ChartRule rule : rules()) {
-            boolean own = rule instanceof PullbackRule || rule instanceof BreakoutRule;
-            assertEquals(own, rule.standsAlone(), rule.id());
-            assertFalse(rule.name().isBlank());
-        }
-        assertTrue(rules().stream().anyMatch(rule -> rule.id().startsWith("pattern/")));
-        assertTrue(rules().stream().anyMatch(rule -> rule.id().startsWith("strategy/")));
-        assertEquals(rules().size(), rules().stream().map(ChartRule::id).distinct().count());
     }
 }

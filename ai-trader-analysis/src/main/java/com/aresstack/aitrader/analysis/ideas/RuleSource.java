@@ -26,7 +26,6 @@ final class RuleSource implements IdeaSource {
     /** A signal from the last closes can still be followed; the program is not open every evening. */
     private static final int FRESH = 3;
     private static final int LEAST_BARS = 60;
-    private static final double MANY_RULES = 3;
 
     /** What the rules made of one security, valid while its bars stay the same. */
     private record Known(LocalDate last, int size, double sum, Map<String, Cases> cases, Map<String, Signal> newest) {
@@ -37,7 +36,7 @@ final class RuleSource implements IdeaSource {
         }
     }
 
-    private record Found(ChartRule rule, Candidate candidate) {
+    private record Found(ChartRule rule, Candidate.Builder idea) {
     }
 
     private final String id;
@@ -78,7 +77,7 @@ final class RuleSource implements IdeaSource {
                 mine.cases().forEach((rule, cases) -> totals.computeIfAbsent(rule, key -> new Tally()).add(cases));
                 for (ChartRule rule : rules) {
                     Signal signal = mine.newest().get(rule.id());
-                    if (signal != null) found.add(new Found(rule, candidate(stock, rule, signal, today)));
+                    if (signal != null) found.add(new Found(rule, idea(stock, rule, signal, today)));
                     else rule.waiting(Course.of(stock), stock.security(), today).ifPresent(waiting::add);
                 }
             }
@@ -87,9 +86,7 @@ final class RuleSource implements IdeaSource {
                 List<Candidate> all = new ArrayList<>(waiting);
                 for (Found one : found) {
                     Tally tally = totals.get(one.rule().id());
-                    TrackRecord record = tally == null ? null : tally.record(one.rule().name());
-                    Candidate judged = judged(one, record);
-                    if (judged != null) all.add(judged);
+                    all.add(one.idea().measured(tally == null ? null : tally.record(one.rule().name())).build());
                 }
                 return all;
             }
@@ -117,28 +114,12 @@ final class RuleSource implements IdeaSource {
         return new Known(course.day(course.last()), course.size(), Known.sum(stock.bars()), cases, newest);
     }
 
-    private Candidate candidate(IdeaStock stock, ChartRule rule, Signal signal, LocalDate today) {
+    private Candidate.Builder idea(IdeaStock stock, ChartRule rule, Signal signal, LocalDate today) {
         Course course = Course.of(stock);
         Candidate.Builder idea = Candidate.lead(id, stock.security(), IdeaDirection.RISING, signal.horizon())
                 .levels(PriceLevels.of(course.close[course.last()], signal.stop(), signal.target()));
         rule.explain(course, signal, stock.security(), idea, today);
-        return idea.build();
-    }
-
-    /**
-     * A rule that has to prove itself speaks only when it did better than buying on any day. Without that proof a
-     * formation may still support an idea of somebody else; it is worth half then. The proof is stricter than usual,
-     * because among dozens of rules measured at once some always look good by luck.
-     */
-    private static Candidate judged(Found one, TrackRecord record) {
-        Candidate idea = one.candidate();
-        if (one.rule().standsAlone() || record != null && record.proven(MANY_RULES)) {
-            return new Candidate(idea.source(), idea.security(), idea.direction(), Candidate.Role.LEAD, idea.horizon(), idea.levels(), idea.lapses(),
-                    idea.reasons(), idea.objections(), idea.dates(), record, null);
-        }
-        if (!one.rule().supportsUnproven() || record != null && record.enough() && record.advantage() <= 0) return null;
-        return new Candidate(idea.source(), idea.security(), idea.direction(), Candidate.Role.SUPPORT, idea.horizon(), null, "",
-                idea.reasons().stream().map(reason -> reason.worth(reason.points() / 2)).toList(), idea.objections(), idea.dates(), null, null);
+        return idea;
     }
 
     /** What the rules achieved on everything seen so far, by rule; for the documentation and the tests. */
