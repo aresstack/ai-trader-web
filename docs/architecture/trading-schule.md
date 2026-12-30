@@ -8,15 +8,31 @@ machen. Alles, was gelehrt wird, steht in Dateien; das Programm spielt sie ab un
 | Teil | Ort | Aufgabe |
 |---|---|---|
 | Fachkern | `domain.school` | Kurs, Lektion mit ihren Schritten, Handgriffe (`Act`), Bedingungen (`Goal`), Begriff, Anleitung, Hilfe je Fenster |
-| Anwendung | `application.school` | Bibliothek mit Suche (`SchoolLibrary`, `SchoolSearch`), Prüfung der Inhalte (`SchoolContentCheck`), Regeln für Vorgelesenes (`SpokenText`) |
+| Anwendung | `application.school` | Bibliothek mit Suche (`SchoolLibrary`, `SchoolSearch`), Prüfung der Inhalte (`SchoolContentCheck`), Regeln für Vorgelesenes (`SpokenText`), der eigene Lernweg (`Schooling`) |
 | Desktop | `demo.ui.fx.research.school` | Lader (`SchoolFiles`), Fenster, Ablauf einer Lektion, Hilfe |
 | Inhalte | `ai-trader-desktop/src/main/resources/school/` | Kurse, Lektionen, Lexikon, Anleitungen, Bilder |
 
-Anschlüsse für andere Teile des Programms, beide als Dienst in `context.research()`:
+Anschlüsse für andere Teile des Programms, die ersten beiden als Dienst in `context.research()`:
 
 - `SchoolDesk`: die Schule öffnen, eine Lektion starten, einen Begriff oder die Hilfe zu einem Fenster zeigen.
-- `SchoolReplay`: Übungen an alten Kursverläufen. Das Paket „Zeitreise“ setzt es um; ohne diesen Dienst ist die Kachel
-  ausgegraut, und eine Lektion überspringt den Schritt.
+- `SchoolReplay`: Übungen an alten Kursverläufen. Das Paket „Zeitreise“ setzt es um; ohne diesen Dienst fehlt der Eintrag
+  unter den Kursen, und eine Lektion überspringt den Schritt.
+- `Terms.explain(feld, "Omega")`: das Feld erklärt den Begriff, sobald die Maus darauf ruht, und „Mehr“ öffnet den Eintrag.
+  Spaltentitel, die das Lexikon kennt, machen das von selbst.
+
+## Das Fenster
+
+- **Lernen**: oben die nächste passende Lektion, beim ersten Mal drei kurze Fragen nach Erfahrung, Produkten und Ziel, nach
+  einigen Tagen „Auffrischen“. Darunter die Kurse in der eigenen Reihenfolge. Ein Klick auf eine Lektion öffnet sie zum
+  Lesen, ihr Pfeil startet sie.
+- **Nachschlagen**: vier Rechner, alle Begriffe, jedes Fenster, eine Suche für alles.
+- **Wie mache ich …?**: Frage tippen, Anleitung lesen, vorführen lassen.
+
+F1 öffnet die Hilfe zu dem Fenster, in dem man arbeitet; „Hilfe“ steht außerdem im Menü „…“ jedes Fensters. Ein neues
+Fenster bekommt beides von selbst und braucht nur seinen Eintrag in `windows.json`.
+
+Fortschritt und Antworten liegen in `~/.ai-trader/school/progress.json`, was das Fenster sich merkt (Reiter, Breiten,
+Zahlen in den Rechnern) in `window.json` daneben.
 
 ## Dateiformat
 
@@ -34,6 +50,7 @@ Unbekannte Felder sind ein Fehler, damit Tippfehler auffallen. Alles UTF-8, unte
 ### Ordner
 
     courses.json                      Kurse mit der Reihenfolge ihrer Lektionen
+    path.json                         die Fragen für den eigenen Weg beim ersten Öffnen
     windows.json                      Hilfe je Fensterart
     lessons/<kurs>/<lektion>.json     eine Datei je Lektion; welche es gibt, steht allein in courses.json
     terms/index.json                  ["derivate.json", "chart.json", …]
@@ -49,6 +66,16 @@ Dateinamen und Kennungen nur mit a–z, 0–9 und Bindestrich.
 
     [{"id":"derivate","title":"Optionsscheine, Knock-outs und Zertifikate","for":"Ein Satz, wem das hilft.",
       "lessons":["derivate/produkt-waehlen","derivate/optionsschein-auswaehlen"]}]
+
+### path.json
+
+    [{"about":"erfahrung","ask":"Wie gut kennst du dich an der Börse aus?",
+      "choices":[{"text":"Ich fange gerade an","means":["BEGINNER"],"courses":["programm","chart"]}]}]
+
+Höchstens eine Frage je Thema. `about` ist `erfahrung`, `produkte` oder `ziel`. Erfahrung und Produkte sind dieselben
+Angaben wie in „Mein Handel“ (`TraderProfile`): `means` nennt sie (`BEGINNER`, `SOME`, `EXPERT` oder `SHARE`, `WARRANT`,
+`KNOCK_OUT`, `CERTIFICATE`, `ETF`), und was dort schon steht, fragt die Schule nicht noch einmal. `courses` sind die Kurse,
+die mit dieser Antwort nach vorn rücken; das Ziel zählt dreifach.
 
 ### Lektion
 

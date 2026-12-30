@@ -223,8 +223,9 @@ public final class AiTraderApplication extends Application {
                 new demo.ui.fx.workspace.JsonShortcutStore(home.resolve("shortcuts.json")));
         settingsPages.shortcuts(shortcuts).trader(research.find(com.aresstack.aitrader.application.trader.TraderProfiles.class).orElse(null));
         var settingsWindow = new demo.ui.fx.settings.SettingsWindow(settingsPages::create);
-        new MainWindow(context, fxPerspectives, host, () -> settingsWindow.show(stage), shortcuts)
-                .rememberPlacement(home.resolve("window.json")).show(stage);
+        var mainWindow = new MainWindow(context, fxPerspectives, host, () -> settingsWindow.show(stage), shortcuts)
+                .rememberPlacement(home.resolve("window.json"));
+        mainWindow.show(stage);
         // Hypotheses, analysis methods and stored reports for assistants, the same the analysis window shows.
         research.find(com.aresstack.aitrader.application.insight.Insights.class).ifPresent(insights ->
                 com.aresstack.aitrader.application.insight.InsightTools.register(toolbox, insights));
@@ -264,6 +265,9 @@ public final class AiTraderApplication extends Application {
             return state.panel(id).map(panel -> new demo.ui.fx.assistant.AdvisorComposer.View(id, panel.kind(),
                     state.selectionOf(id).map(selection -> selection.instrument().name()).orElse(null)));
         });
+        // The trading school: help for each window, and lessons that are shown in the real windows.
+        demo.ui.fx.research.school.SchoolFeature.attach(context, stage, fxPerspectives, host, mainWindow.shortcuts(),
+                () -> show(com.aresstack.aitrader.application.workspace.PanelKind.SCHOOL));
         this.toolbox = toolbox;
         demo.ui.fx.assistant.Staff.tools(toolbox);
         toolServer = demo.ui.fx.assistant.DeskServer.startIfWanted(home, toolbox);

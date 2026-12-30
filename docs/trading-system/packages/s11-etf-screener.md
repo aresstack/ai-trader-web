@@ -41,7 +41,7 @@ Außerhalb der eigenen Verzeichnisse wurde nichts geändert. Speicherort: `~/.ai
 | Laufende Kosten, Fondsvolumen, Replikation, Ertragsverwendung, Benchmark | automatischer Abruf der öffentlichen comdirect-Fondsseite je ISIN; zusätzlich aus der eingefügten Tabelle | nur Fixture (erfundene Seiten); Adressen und Beschriftungen der echten Seite unverifiziert |
 | comdirect-ETF-Suche | automatischer Abruf der öffentlichen Suche | nur Fixture; Adresse und Aufbau der Trefferliste unverifiziert |
 | Orderkostenvorschau des Brokers | automatisch je gewählter Variante über `TradingData.brokerCosts()` (nur lesend) | nur Fixture; live meldet der Port "nicht verfügbar", bis der Datenvertrag der Kostenauskunft belegt ist |
-| Währungsumrechnung | nicht gerechnet | Handelswährung ≠ Budgetwährung wird gemeldet, Kosten getrennt offen |
+| Währungsumrechnung | gemeinsamer Dienst `CurrencyRates` ([Wechselkurse](../../domain/waehrungen.md)) | Kurse bleiben in der Handelswährung, Volumen, Gebühren und Ergebnisse stehen in der Budgetwährung; der Kurs steht im Hinweis. Ein Aufschlag der Bank auf den Wechselkurs ist nicht enthalten |
 
 ## Tests
 
@@ -78,5 +78,5 @@ AITRADER_FX_TEST=1 xvfb-run -a --server-args="-screen 0 1920x1080x24" ./gradlew 
 - Zeilen ohne ISIN (US-Ticker aus Finviz) werden nicht bei comdirect nachgeschlagen und bleiben "ungeprüft".
 - Ist das Preisraster eines Handelsplatzes unbekannt, wird mit Schrittweite 0,01 gerechnet und das im Fenster gesagt.
 - `FinvizEtfTable` enthält eine eigene Zeilentrennung, die der aus S6 gleicht; Zusammenlegen ist Sache der Integration.
-- Der Filter für das Fondsvolumen vergleicht nur in derselben Währung (Eingabe z. B. `500 USD`); bei anderer Währung bleibt der Treffer "ungeprüft".
+- Der Filter für das Fondsvolumen rechnet mit dem heutigen Wechselkurs um; nur ohne Kurs bleibt der Treffer "ungeprüft".
 - Es wird keine Order aufgegeben; das Fenster rechnet nur.
