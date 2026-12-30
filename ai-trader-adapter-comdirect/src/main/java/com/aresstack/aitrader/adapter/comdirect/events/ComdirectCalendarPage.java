@@ -17,11 +17,21 @@ import java.util.regex.Pattern;
  * the company number of its link), the event in the provider's words and the country. Nothing is
  * interpreted here beyond splitting the columns.
  *
+ * @param content  whether this is a page of the calendar at all
+ * @param title    title of the page, for telling what came instead of the calendar
  * @param rows     rows that could be read
  * @param skipped  rows whose day could not be read
  * @param nextPage whether the page links to a page after itself
  */
-record ComdirectCalendarPage(List<Row> rows, int skipped, boolean nextPage) {
+record ComdirectCalendarPage(Content content, String title, List<Row> rows, int skipped, boolean nextPage) {
+    enum Content {
+        DATES,
+        /** The calendar says that it has no dates for this choice. */
+        NONE,
+        /** Neither dates nor that sentence: a notice, a changed page, something else. */
+        OTHER
+    }
+
     /**
      * @param companyId comdirect's number of the company, taken from the row's link; empty for rows
      *                  without a company such as economic figures
@@ -35,6 +45,7 @@ record ComdirectCalendarPage(List<Row> rows, int skipped, boolean nextPage) {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
     private static final Pattern DATE = Pattern.compile("(\\d{2}\\.\\d{2}\\.\\d{4})");
     private static final Pattern COMPANY = Pattern.compile("ID_COMPANY=(\\d+)");
+    private static final String NO_DATES = "Keine Börsentermine gefunden";
     private static final Pattern OFFSET = Pattern.compile("OFFSET=(\\d{1,6})");
 
     /**
@@ -82,6 +93,7 @@ record ComdirectCalendarPage(List<Row> rows, int skipped, boolean nextPage) {
                 if (Integer.parseInt(page.group(1)) > offset) next = true;
             }
         }
-        return new ComdirectCalendarPage(rows, skipped, next);
+        Content content = !rows.isEmpty() || skipped > 0 ? Content.DATES : document.text().contains(NO_DATES) ? Content.NONE : Content.OTHER;
+        return new ComdirectCalendarPage(content, document.title().strip(), rows, skipped, next);
     }
 }
