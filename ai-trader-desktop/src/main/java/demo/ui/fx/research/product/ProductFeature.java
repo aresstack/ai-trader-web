@@ -40,7 +40,7 @@ public final class ProductFeature {
         ResearchServices services = setup.services();
         TradingDesk desk = context.trading();
         ProductLinks links = links(setup);
-        Holdings holdings = Holdings.of(desk.data());
+        Holdings holdings = ChosenDepot.of(Holdings.of(desk.data()), context.accountOverview());
         ProductMemory memory = new ProductMemory(new JsonProductMemoryStore(setup.folder("product").resolve("settings.json")), setup.environment().worker());
         ProductSituations situations = new ProductSituations(links, holdings, desk.data(), desk.derivatives(),
                 MarketDataModule.create(desk.environment(), desk.data()), context.listingPreference(), setup.environment());
@@ -50,6 +50,7 @@ public final class ProductFeature {
         charts.register(lines);
         ProductDesk products = new ProductDesk(links, situations, context.overview(), setup.environment().worker());
         services.provide(ProductLinks.class, links);
+        services.provide(Holdings.class, holdings);
         services.provide(ProductSituations.class, situations);
         services.provide(ProductLines.class, lines);
         services.provide(ProductDesk.class, products);
