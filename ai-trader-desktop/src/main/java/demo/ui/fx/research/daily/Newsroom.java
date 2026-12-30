@@ -213,7 +213,8 @@ public final class Newsroom implements AutoCloseable {
 
     // ── By itself ───────────────────────────────────────────────
 
-    private void look() {
+    /** Writes the report that is due, if one is; the clock calls it again and again. */
+    void look() {
         try {
             DailySettings settings = preferences.current();
             DailySchedule.Due due = schedule.due(clock.instant(), settings, each -> settled(each, settings)).orElse(null);

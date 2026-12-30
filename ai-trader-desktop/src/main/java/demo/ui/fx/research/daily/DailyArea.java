@@ -36,6 +36,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.logging.Level;
@@ -73,12 +74,13 @@ public final class DailyArea extends StackPane implements AutoCloseable {
     private int looking;
     private boolean closed;
 
-    public DailyArea(Newsroom room, DesktopContext context) {
+    /** @param open ids of the windows of the perspective it stands in; asked on the JavaFX thread */
+    public DailyArea(Newsroom room, DesktopContext context, Supplier<Set<String>> open) {
         this.room = room;
         this.context = context;
         getStyleClass().add("daily");
         setMinSize(0, 0);
-        page = new ReportPage(room, context, new ReportPage.Host() {
+        page = new ReportPage(room, context, open, new ReportPage.Host() {
             @Override public void choose(DailyReport version) {
                 newest = false;
                 show(version, null, false);

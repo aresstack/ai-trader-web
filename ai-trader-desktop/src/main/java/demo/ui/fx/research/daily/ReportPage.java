@@ -69,7 +69,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -106,7 +108,7 @@ final class ReportPage extends BorderPane implements Presentable {
     private final DesktopContext context;
     private final Host host;
     private final ReportReader reader;
-    private final ReportPlaces places = new ReportPlaces();
+    private final ReportPlaces places;
 
     private final Button play = AdvisorMay.press(new Button());
     private final Label title = new Label();
@@ -123,7 +125,8 @@ final class ReportPage extends BorderPane implements Presentable {
     private final MenuButton write = new MenuButton();
     private final MenuItem fromData = new MenuItem("Aus Daten, kostenlos");
     private final MenuItem byAdvisors = new MenuItem("Von den Beratern");
-    private final ProgressBar progress = new ProgressBar(0);
+    private final ProgressBar progress = new ProgressBar(ProgressIndicator.INDETERMINATE_PROGRESS);
+    private final Heard heard = new Heard();
     private final Label trouble = new Label();
     private final VBox top = new VBox();
     private final VBox parts = new VBox(10);
@@ -135,10 +138,12 @@ final class ReportPage extends BorderPane implements Presentable {
     private long scrolledAt = System.nanoTime() - LEFT_ALONE;
     private Timeline moving;
 
-    ReportPage(Newsroom room, DesktopContext context, Host host) {
+    /** @param open ids of the windows around this one; asked on the JavaFX thread */
+    ReportPage(Newsroom room, DesktopContext context, Supplier<Set<String>> open, Host host) {
         this.room = room;
         this.context = context;
         this.host = host;
+        places = new ReportPlaces(open);
         reader = new ReportReader(room::voice, new ReportReader.Listener() {
             @Override public void at(int line) {
                 mark(line);
@@ -155,7 +160,7 @@ final class ReportPage extends BorderPane implements Presentable {
         getStyleClass().add("report-page");
         setMinSize(0, 0);
         setTop(top);
-        top.getChildren().addAll(head(), progress, trouble);
+        top.getChildren().addAll(head(), new StackPane(heard, progress), trouble);
         parts.getStyleClass().add("parts");
         parts.setMaxWidth(READING_WIDTH);
         parts.setMinWidth(0);
@@ -208,6 +213,8 @@ final class ReportPage extends BorderPane implements Presentable {
         versions.getStyleClass().add("report-versions");
         versions.setTooltip(new Tooltip("Frühere Fassungen dieses Tages"));
         versions.setMinWidth(Region.USE_PREF_SIZE);
+        // In a narrow window the length and the author give way, never the day and the time.
+        day.setMinWidth(Region.USE_PREF_SIZE);
         about.setAlignment(Pos.CENTER_LEFT);
         about.setMinWidth(0);
         VBox names = new VBox(1, title, new StackPane(about, status));
@@ -316,10 +323,31 @@ final class ReportPage extends BorderPane implements Presentable {
     private void progress() {
         boolean working = room.workProperty().get() != null;
         boolean reading = reader != null && reader.state() != ReportReader.State.SILENT;
-        progress.setVisible(working || reading);
-        if (working) progress.setProgress(ProgressIndicator.INDETERMINATE_PROGRESS);
-        else if (reading) progress.setProgress(1 - reader.script().seconds(reader.line()) / Math.max(1, reader.script().seconds(0)));
-        else progress.setProgress(0);
+        progress.setVisible(working);
+        heard.setVisible(reading);
+        if (reading) heard.share(1 - reader.script().seconds(reader.line()) / Math.max(1, reader.script().seconds(0)));
+    }
+
+    /** How much of the report has been read. No progress bar: that would tell an advisor to wait for the window. */
+    private static final class Heard extends Region {
+        private final Region part = new Region();
+        private double share;
+
+        Heard() {
+            getStyleClass().add("report-heard");
+            part.getStyleClass().add("part");
+            part.setManaged(false);
+            getChildren().add(part);
+        }
+
+        void share(double now) {
+            share = now;
+            requestLayout();
+        }
+
+        @Override protected void layoutChildren() {
+            part.resizeRelocate(0, 0, Math.round(getWidth() * share), getHeight());
+        }
     }
 
     // ── A report ────────────────────────────────────────────────
@@ -461,7 +489,13 @@ final class ReportPage extends BorderPane implements Presentable {
         PartCard card = cards.get(now.section());
         if (card == null) return;
         if (System.nanoTime() - scrolledAt > LEFT_ALONE) Platform.runLater(() -> bring(card, now.sentence()));
-        if (reader.state() == ReportReader.State.READING && windows.isSelected() && !now.shown().isEmpty()) places.follow(now.shown().getFirst());
+        // Whoever listens while working in another perspective does not want windows opened there.
+        if (reader.state() == ReportReader.State.READING && windows.isSelected() && !now.shown().isEmpty() && inSight()) places.follow(now.shown().getFirst());
+    }
+
+    private boolean inSight() {
+        for (Node step = this; step != null; step = step.getParent()) if (!step.isVisible()) return false;
+        return getScene() != null && getScene().getWindow() != null && getScene().getWindow().isShowing();
     }
 
     /** Scrolls so that a sentence stands in the upper half; one that can be read comfortably already stays where it is. */

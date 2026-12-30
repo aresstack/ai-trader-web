@@ -128,7 +128,8 @@ final class ReportText extends Region {
 
     private static Name place(String sentence, String name, DailyFact fact) {
         for (int at = sentence.indexOf(name); at >= 0; at = sentence.indexOf(name, at + 1)) {
-            boolean begins = at == 0 || !Character.isLetterOrDigit(sentence.charAt(at - 1));
+            // The second half of "US-Werte" is no name.
+            boolean begins = at == 0 || !Character.isLetterOrDigit(sentence.charAt(at - 1)) && sentence.charAt(at - 1) != '-';
             int end = at + name.length();
             if (begins && (end == sentence.length() || !Character.isLetterOrDigit(sentence.charAt(end)))) return new Name(at, end, fact);
         }

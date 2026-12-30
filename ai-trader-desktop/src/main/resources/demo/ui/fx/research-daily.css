@@ -46,6 +46,8 @@
 .daily .report-progress { -fx-min-height: 3; -fx-pref-height: 3; -fx-max-height: 3; -fx-padding: 0; }
 .daily .report-progress > .track { -fx-background-color: -at-border; -fx-background-insets: 0; -fx-background-radius: 0; -fx-padding: 0; }
 .daily .report-progress > .bar { -fx-background-color: -at-accent; -fx-background-insets: 0; -fx-background-radius: 0; -fx-padding: 0; }
+.daily .report-heard { -fx-min-height: 3; -fx-pref-height: 3; -fx-max-height: 3; -fx-background-color: -at-border; }
+.daily .report-heard > .part { -fx-background-color: -at-accent; }
 .daily .report-trouble { -fx-background-color: -at-surface; -fx-text-fill: -at-text; -fx-padding: 6 14 6 14; -fx-graphic-text-gap: 7; -fx-border-color: transparent transparent -at-border transparent; }
 .daily .report-trouble .icon { -fx-stroke: -at-warn; }
 .daily .report-hint { -fx-background-color: -at-surface; -fx-padding: 5 14 6 14; -fx-border-color: transparent transparent -at-border transparent; }

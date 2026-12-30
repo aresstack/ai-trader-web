@@ -66,6 +66,7 @@ final class ArchiveList extends VBox {
         setPrefWidth(WIDTH);
         setMaxWidth(WIDTH);
         search.setId("daily-search");
+        search.textField().setAccessibleText("Berichte durchsuchen");
         search.textField().setTooltip(tip("Wörter, ein Tag oder ein Bericht: „Zölle letzte Woche“, „29.12.“, „Abendbericht vom Freitag“"));
         typing.setOnFinished(event -> host.look(search.getText()));
         search.textProperty().addListener((observable, before, typed) -> {

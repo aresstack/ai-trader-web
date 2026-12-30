@@ -20,6 +20,7 @@ import javafx.scene.control.TabPane;
 import javafx.scene.layout.StackPane;
 
 import java.util.List;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -30,6 +31,7 @@ final class AnalysisPanel implements WorkspacePanel {
     private static final String TAB = "tab", HYPOTHESES = "hypotheses";
 
     private final DesktopContext context;
+    private final Supplier<Set<String>> open;
     private final Supplier<InsightPanel> making;
     private final VersionedJsonFile memory;
     private final Newsroom room;
@@ -46,11 +48,13 @@ final class AnalysisPanel implements WorkspacePanel {
     private Selection selection;
 
     /**
+     * @param open   ids of the windows around this one
      * @param making builds the area of the hypotheses
      * @param memory keeps which area was looked at last
      */
-    AnalysisPanel(DesktopContext context, Supplier<InsightPanel> making, VersionedJsonFile memory) {
+    AnalysisPanel(DesktopContext context, Supplier<Set<String>> open, Supplier<InsightPanel> making, VersionedJsonFile memory) {
         this.context = context;
+        this.open = open;
         this.making = making;
         this.memory = memory;
         root.setMinSize(0, 0);
@@ -88,7 +92,7 @@ final class AnalysisPanel implements WorkspacePanel {
             title.bind(hypotheses().title());
             return;
         }
-        if (reports == null) daily.setContent(reports = new DailyArea(room, context));
+        if (reports == null) daily.setContent(reports = new DailyArea(room, context, open));
         title.set(PanelKind.INSIGHT.label());
     }
 

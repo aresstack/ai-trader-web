@@ -10,6 +10,7 @@ import com.aresstack.aitrader.application.insight.InMemoryInsightStore;
 import com.aresstack.aitrader.application.insight.InsightModel;
 import com.aresstack.aitrader.application.insight.Insights;
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.domain.insight.Hypothesis;
 import demo.ui.fx.DemoMode;
 import demo.ui.fx.assistant.Staff;
@@ -22,6 +23,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
+import java.util.stream.Collectors;
 
 /**
  * Entry point of the feature "Investmentanalyse" (issue 50): hypotheses, the catalogue of analysis methods, the
@@ -100,7 +102,8 @@ public final class InsightFeature {
         InsightUpkeep upkeep = new InsightUpkeep(insights, setup.folder(FOLDER).resolve("upkeep.txt"));
         setup.services().provide(InsightUpkeep.class, upkeep);
         VersionedJsonFile last = new VersionedJsonFile(setup.folder(FOLDER).resolve("window.json"), 1, "1.0.0", null);
-        setup.views().panel(PanelKind.INSIGHT, (state, context, workspace) -> new AnalysisPanel(context, () -> new InsightPanel(insights, context.worker(), upkeep), last));
+        setup.views().panel(PanelKind.INSIGHT, (state, context, workspace) -> new AnalysisPanel(context,
+                () -> workspace.state().panels().stream().map(PanelState::panelId).collect(Collectors.toSet()), () -> new InsightPanel(insights, context.worker(), upkeep), last));
     }
 
     /**
