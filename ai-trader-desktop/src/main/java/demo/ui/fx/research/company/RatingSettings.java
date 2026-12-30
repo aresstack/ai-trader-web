@@ -1,9 +1,11 @@
 package demo.ui.fx.research.company;
 
 import com.aresstack.aitrader.adapter.local.VersionedJsonFile;
+import com.aresstack.aitrader.application.analysts.RatingColumn;
 import com.aresstack.aitrader.application.analysts.RatingLimits;
-import com.aresstack.aitrader.application.analysts.RatingOrder;
+import com.aresstack.aitrader.application.analysts.RatingRow;
 import com.aresstack.aitrader.application.analysts.RatingWeight;
+import com.aresstack.aitrader.application.list.ListOrder;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
@@ -23,13 +25,13 @@ public final class RatingSettings {
     private final VersionedJsonFile file;
     private final Executor worker;
     private final RatingWeight weight;
-    private volatile RatingOrder order;
+    private volatile ListOrder<RatingRow, RatingColumn> order;
 
     public RatingSettings(Path folder, Executor worker) {
         this.worker = worker;
         file = new VersionedJsonFile(folder.resolve("ratings.json"), 1, "analyst-ratings/1", null);
         Optional<JsonNode> kept = file.read();
-        order = RatingOrder.of(kept.map(data -> data.path("order").asText("")).orElse(""));
+        order = RatingColumn.order(kept.map(data -> data.path("order").asText("")).orElse(""));
         weight = new RatingWeight(kept.map(data -> new RatingLimits(data.path("months").asInt(RatingLimits.USUAL.months()),
                 data.path("forecasts").asInt(RatingLimits.USUAL.forecasts()))).orElse(RatingLimits.USUAL));
         weight.onChange(this::keep);
@@ -39,11 +41,11 @@ public final class RatingSettings {
         return weight;
     }
 
-    RatingOrder order() {
+    ListOrder<RatingRow, RatingColumn> order() {
         return order;
     }
 
-    void order(RatingOrder next) {
+    void order(ListOrder<RatingRow, RatingColumn> next) {
         if (next.equals(order)) return;
         order = next;
         keep();

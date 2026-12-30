@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.analysts;
 
 import com.aresstack.aitrader.application.currency.CurrencyRates;
+import com.aresstack.aitrader.application.list.ListOrder;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.AnalystRating;
 import com.aresstack.aitrader.domain.AnalystRating.Recommendation;
@@ -61,11 +62,10 @@ class RatingRowTest {
         return RatingRow.of(List.of(ratings), name -> Optional.ofNullable(HOUSES.get(name)), price, RATES, weight, TODAY);
     }
 
-    private static List<String> sorted(List<RatingRow> rows, RatingOrder order) {
+    private static List<String> sorted(List<RatingRow> rows, ListOrder<RatingRow, RatingColumn> order) {
         List<RatingRow> shuffled = new ArrayList<>(rows);
         Collections.reverse(shuffled);
-        shuffled.sort(order.comparator());
-        return shuffled.stream().map(row -> row.rating().house()).toList();
+        return RatingColumn.sorted(shuffled, order).stream().map(row -> row.rating().house()).toList();
     }
 
     @Test void theDistanceIsMeasuredInTheCurrencyOfTheShare() {
@@ -106,31 +106,31 @@ class RatingRowTest {
         List<RatingRow> rows = rows(Money.eur("80"), rating("Demo Bank", "2026-02-20", Recommendation.HOLD, "100", "EUR"),
                 rating("Musterbank", "2026-02-25", Recommendation.BUY, "90", "USD"), rating("Beispiel Research", "2026-02-18", Recommendation.SELL, "70", "EUR"),
                 rating("Unbekannt", "2026-02-27", Recommendation.OTHER, null, ""), rating("Zeitlos", null, Recommendation.BUY, null, ""));
-        assertEquals(List.of("Unbekannt", "Musterbank", "Demo Bank", "Beispiel Research", "Zeitlos"), sorted(rows, RatingOrder.USUAL));
-        assertEquals(List.of("Beispiel Research", "Demo Bank", "Musterbank", "Unbekannt", "Zeitlos"), sorted(rows, new RatingOrder(RatingColumn.DATE, true)));
-        assertEquals(List.of("Beispiel Research", "Demo Bank", "Musterbank", "Unbekannt", "Zeitlos"), sorted(rows, new RatingOrder(RatingColumn.HOUSE, false)));
-        assertEquals(List.of("Musterbank", "Zeitlos", "Demo Bank", "Beispiel Research", "Unbekannt"), sorted(rows, new RatingOrder(RatingColumn.ADVICE, false)));
-        assertEquals(List.of("Demo Bank", "Musterbank", "Beispiel Research", "Unbekannt", "Zeitlos"), sorted(rows, new RatingOrder(RatingColumn.TARGET, false)),
+        assertEquals(List.of("Unbekannt", "Musterbank", "Demo Bank", "Beispiel Research", "Zeitlos"), sorted(rows, RatingColumn.USUAL));
+        assertEquals(List.of("Beispiel Research", "Demo Bank", "Musterbank", "Unbekannt", "Zeitlos"), sorted(rows, new ListOrder<>(RatingColumn.DATE, true)));
+        assertEquals(List.of("Beispiel Research", "Demo Bank", "Musterbank", "Unbekannt", "Zeitlos"), sorted(rows, new ListOrder<>(RatingColumn.HOUSE, false)));
+        assertEquals(List.of("Musterbank", "Zeitlos", "Demo Bank", "Beispiel Research", "Unbekannt"), sorted(rows, new ListOrder<>(RatingColumn.ADVICE, false)));
+        assertEquals(List.of("Demo Bank", "Musterbank", "Beispiel Research", "Unbekannt", "Zeitlos"), sorted(rows, new ListOrder<>(RatingColumn.TARGET, false)),
                 "90 Dollar sind 72 Euro, und was kein Ziel hat, steht nach dem Datum am Ende");
-        assertEquals(List.of("Beispiel Research", "Musterbank", "Demo Bank", "Unbekannt", "Zeitlos"), sorted(rows, new RatingOrder(RatingColumn.DISTANCE, true)));
-        assertEquals(List.of("Musterbank", "Demo Bank", "Beispiel Research", "Unbekannt", "Zeitlos"), sorted(rows, new RatingOrder(RatingColumn.HIT_RATE, false)),
+        assertEquals(List.of("Beispiel Research", "Musterbank", "Demo Bank", "Unbekannt", "Zeitlos"), sorted(rows, new ListOrder<>(RatingColumn.DISTANCE, true)));
+        assertEquals(List.of("Musterbank", "Demo Bank", "Beispiel Research", "Unbekannt", "Zeitlos"), sorted(rows, new ListOrder<>(RatingColumn.HIT_RATE, false)),
                 "vier Prognosen genügen für den ersten Platz: Die Grenze färbt nur");
-        assertEquals(List.of("Beispiel Research", "Demo Bank", "Musterbank", "Unbekannt", "Zeitlos"), sorted(rows, new RatingOrder(RatingColumn.HIT_RATE, true)));
+        assertEquals(List.of("Beispiel Research", "Demo Bank", "Musterbank", "Unbekannt", "Zeitlos"), sorted(rows, new ListOrder<>(RatingColumn.HIT_RATE, true)));
     }
 
     @Test void onTheSameDayTheLaterOneComesFirst() {
         AnalystRating morning = new AnalystRating("Früh", TODAY, Recommendation.BUY, "", null, null, "", "", null, null, null, LocalTime.of(8, 0), "");
         AnalystRating noon = new AnalystRating("Mittag", TODAY, Recommendation.BUY, "", null, null, "", "", null, null, null, LocalTime.NOON, "");
         List<RatingRow> rows = rows(null, morning, noon);
-        assertEquals(List.of("Mittag", "Früh"), sorted(rows, RatingOrder.USUAL));
-        assertEquals(List.of("Mittag", "Früh"), sorted(rows, new RatingOrder(RatingColumn.ADVICE, true)));
+        assertEquals(List.of("Mittag", "Früh"), sorted(rows, RatingColumn.USUAL));
+        assertEquals(List.of("Mittag", "Früh"), sorted(rows, new ListOrder<>(RatingColumn.ADVICE, true)));
     }
 
     @Test void aClickSortsAndASecondOneTurnsItRound() {
-        RatingOrder rate = RatingOrder.USUAL.clicked(RatingColumn.HIT_RATE);
+        ListOrder<RatingRow, RatingColumn> rate = RatingColumn.USUAL.clicked(RatingColumn.HIT_RATE);
         assertEquals("Trefferquote: Beste zuerst", rate.label());
         assertTrue(rate.falling());
-        RatingOrder worst = rate.clicked(RatingColumn.HIT_RATE);
+        ListOrder<RatingRow, RatingColumn> worst = rate.clicked(RatingColumn.HIT_RATE);
         assertEquals("Trefferquote: Schlechteste zuerst", worst.label());
         assertFalse(worst.falling());
         assertEquals(rate, worst.clicked(RatingColumn.HIT_RATE));
@@ -138,11 +138,11 @@ class RatingRowTest {
         assertFalse(worst.clicked(RatingColumn.HOUSE).falling());
         for (RatingColumn column : RatingColumn.values()) {
             for (boolean reversed : new boolean[]{false, true}) {
-                RatingOrder order = new RatingOrder(column, reversed);
-                assertEquals(order, RatingOrder.of(order.key()));
+                ListOrder<RatingRow, RatingColumn> order = new ListOrder<>(column, reversed);
+                assertEquals(order, RatingColumn.order(order.key()));
             }
         }
-        assertEquals(RatingOrder.USUAL, RatingOrder.of("kaputt"));
-        assertEquals(RatingOrder.USUAL, RatingOrder.of(null));
+        assertEquals(RatingColumn.USUAL, RatingColumn.order("kaputt"));
+        assertEquals(RatingColumn.USUAL, RatingColumn.order(null));
     }
 }

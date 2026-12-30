@@ -70,6 +70,7 @@ class AdvisorQuestionsTest {
             Wie oft klappt ein Hammer? → evidence
             Wie zuverlässig ist das Signal? → evidence
             Rechne mir aus, wie oft SAP nach einem Minus von drei Prozent wieder steigt. → python, evidence
+            Wie oft hätte sich so ein Schein gelohnt? → python, product
             Sag mir Bescheid, wenn Siemens unter hundert fällt. → alarm
             Weck mich, wenn die Zahlen kommen. → alarm, earnings
             Erinner mich morgen an die EZB. → alarm

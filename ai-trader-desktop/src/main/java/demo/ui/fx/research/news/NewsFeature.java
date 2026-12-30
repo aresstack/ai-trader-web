@@ -10,18 +10,12 @@ import com.aresstack.aitrader.application.news.SymbolLookup;
 import com.aresstack.aitrader.application.news.story.NewsDesk;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.subscriptions.NewsSubscriptions;
-import com.aresstack.aitrader.application.workspace.PanelKind;
-import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import demo.ui.fx.panel.InstrumentActions;
-import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.research.ResearchViews;
-import javafx.beans.value.ObservableValue;
 import javafx.scene.Node;
-import javafx.scene.control.MenuItem;
 
-import java.util.List;
 import java.util.Set;
 
 /**
@@ -76,7 +70,6 @@ public final class NewsFeature {
         setup.services().provide(NewsDesk.class, NewsDeskSetup.start(setup));
         setup.services().provide(NewsWindowMemory.class, new NewsWindowMemory(setup.folder("news").resolve("window.json")));
         setup.services().provide(SymbolLookup.class, instrument -> intel.insider().symbolOf(instrument));
-        setup.views().panel(PanelKind.INSIDER_TRADES, (state, context, workspace) -> new InsiderPanel(new InsiderView()));
         setup.views().section("news", "Nachrichten", 100, (context, workspace) -> {
             StoriesView view = new StoriesView(context, setup.services().find(NewsDesk.class).orElseThrow());
             view.setPrefHeight(320);
@@ -88,28 +81,5 @@ public final class NewsFeature {
                 @Override public void close() { view.close(); }
             };
         });
-        setup.views().section("insider", "Insidergeschäfte", 400, (context, workspace) -> {
-            InsiderView view = new InsiderView(MarketIntel.get().insider(), true);
-            return new ResearchViews.Section() {
-                @Override public Node node() { return view; }
-                @Override public void show(Selection selection) {
-                    view.show(selection == null ? null : selection.instrument());
-                }
-                @Override public void close() { view.close(); }
-            };
-        });
-    }
-
-    /** The insider window: follows the selection of its group like the other instrument windows. */
-    private record InsiderPanel(InsiderView view) implements WorkspacePanel {
-        @Override public Node node() { return view; }
-        @Override public ObservableValue<String> title() { return view.titleProperty(); }
-        @Override public List<MenuItem> options() { return view.options(); }
-        @Override public void refresh() { view.refresh(); }
-        @Override public void apply(PanelState state) { }
-        @Override public void selectionChanged(Selection selection) {
-            view.show(selection == null ? null : selection.instrument());
-        }
-        @Override public void close() { view.close(); }
     }
 }

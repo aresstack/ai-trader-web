@@ -70,8 +70,13 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
     private final Map<com.aresstack.aitrader.analysis.reference.AnalysisLayer, ToggleButton> layerPills =
             new EnumMap<>(com.aresstack.aitrader.analysis.reference.AnalysisLayer.class);
     private final javafx.scene.layout.FlowPane figures = new javafx.scene.layout.FlowPane(10, 2);
-    /** Above the lines: the switch back to the chart, if there is one, and the figures. */
-    private final HBox head = new HBox(figures);
+    /** Where the instrument is heading, in words: the same as in the chart, at the same place. */
+    private final demo.ui.fx.chart.TrendControl trend;
+    private final HBox trendRow = new HBox();
+    /** Above the lines: the switch back to the chart, if there is one, the trend and the figures. */
+    private final HBox head = new HBox(new javafx.scene.layout.VBox(trendRow, figures));
+    /** As high as the chart's row of tools. */
+    private static final double HEAD = 36;
     private final com.aresstack.aitrader.analysis.reference.ReferenceAnalysis reference =
             new com.aresstack.aitrader.analysis.reference.ReferenceAnalysis();
     private com.aresstack.aitrader.analysis.reference.ReferenceLevels levels;
@@ -97,12 +102,14 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
     private Subscription themeSubscription = () -> { };
     private Instrument instrument;
     private Listing listing;
+    private VenueHours hours;
     private long version;
     private boolean closed;
 
     public MultiTimeframeView(MarketOverview overview, ConnectionController connection) {
         this.overview = overview;
         this.connection = connection;
+        trend = new demo.ui.fx.chart.TrendControl(overview);
         connection.stateProperty().addListener(connectionListener);
         chart.setDark(demo.ui.fx.theme.ThemeManager.get().dark());
         themeSubscription = demo.ui.fx.theme.ThemeManager.get().onChange(theme -> chart.setDark(theme.dark()));
@@ -111,7 +118,14 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         setCenter(chart);
         figures.setId("timeframe-figures");
         figures.setPadding(new Insets(3, 10, 2, 10));
-        HBox.setHgrow(figures, Priority.ALWAYS);
+        trendRow.getChildren().add(trend.line());
+        trendRow.setAlignment(Pos.CENTER_LEFT);
+        trendRow.setPadding(new Insets(6, 10, 2, 8));
+        trendRow.setMinHeight(HEAD);
+        trendRow.managedProperty().bind(trend.line().managedProperty());
+        trendRow.visibleProperty().bind(trendRow.managedProperty());
+        trendRow.managedProperty().addListener((observable, before, shown) -> showFigures(figures.isManaged()));
+        HBox.setHgrow(head.getChildren().getFirst(), Priority.ALWAYS);
         head.getStyleClass().add("figure-strip");
         showFigures(false);
         setTop(head);
@@ -177,9 +191,8 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         HBox row = new HBox(before, toggle);
         row.setAlignment(Pos.CENTER_LEFT);
         row.setPadding(new Insets(6, 0, 2, 0));
-        row.setMinSize(Region.USE_PREF_SIZE, 36);
-        row.setMaxHeight(36);
-        figures.setMinHeight(36);
+        row.setMinSize(Region.USE_PREF_SIZE, HEAD);
+        row.setMaxHeight(HEAD);
         figures.setAlignment(Pos.CENTER_LEFT);
         head.getChildren().add(0, row);
         head.setAlignment(Pos.TOP_LEFT);
@@ -189,7 +202,10 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
     private void showFigures(boolean on) {
         figures.setVisible(on);
         figures.setManaged(on);
-        boolean any = on || head.getChildren().size() > 1;
+        boolean beside = head.getChildren().size() > 1;
+        // Alone beside the switch they stand at its height, below the trend right under it.
+        figures.setMinHeight(beside && !trendRow.isManaged() ? HEAD : 0);
+        boolean any = on || beside || trendRow.isManaged();
         head.setVisible(any);
         head.setManaged(any);
     }
@@ -446,6 +462,7 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         area.setSelected(chart.areaForLongest());
         area.setOnAction(ignored -> chart.setAreaForLongest(area.isSelected()));
         entries.add(area);
+        entries.add(trend.menu(this));
         entries.add(new javafx.scene.control.SeparatorMenuItem());
         // Reference layers: the market's standard marks, each one switchable and remembered.
         for (com.aresstack.aitrader.analysis.reference.AnalysisLayer layer : com.aresstack.aitrader.analysis.reference.AnalysisLayer.values()) {
@@ -541,11 +558,15 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
     public demo.ui.fx.present.Presentable presentation() {
         return new demo.ui.fx.present.Presentable() {
             @Override public String heading() {
-                return "Zeiträume im Vergleich (" + chart.mode().shortLabel() + ")";
+                return "Trend und Zeiträume im Vergleich (" + chart.mode().shortLabel() + ")";
+            }
+
+            @Override public List<Choice> choices() {
+                return trend.choices("Darstellung");
             }
 
             @Override public List<Item> items() {
-                List<Item> items = new java.util.ArrayList<>();
+                List<Item> items = new java.util.ArrayList<>(trend.named());
                 for (Timeframe timeframe : Timeframe.longestFirst()) {
                     if (!analysis.available().contains(timeframe)) continue;
                     String change = analysis.change(timeframe)
@@ -557,6 +578,8 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
             }
 
             @Override public java.util.Optional<Spot> show(String id) {
+                java.util.Optional<Spot> told = trend.spot(id, MultiTimeframeView.this.lookup("#timeframe-settings"));
+                if (told.isPresent()) return told;
                 for (Timeframe timeframe : Timeframe.values()) {
                     if (!timeframe.abbreviation().equalsIgnoreCase(id) || !analysis.available().contains(timeframe)) continue;
                     ToggleButton toggle = legend.get(timeframe);
@@ -590,6 +613,7 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
     public void show(Instrument instrument, Listing listing) {
         this.instrument = instrument;
         this.listing = listing;
+        trend.selected(listing);
         retire();
         analysis.clear();
         levels = null;
@@ -613,11 +637,29 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         chart.setPlaceholder("Lädt …");
         chart.refresh();
         long request = ++version;
-        VenueHours hours = VenueHours.of(instrument, listing);
+        hours = VenueHours.of(instrument, listing);
         LocalDate last = hours.dayAt(Instant.now());
         for (Timeframe timeframe : preferences.enabledLongestFirst()) {
             if (timeframe == Timeframe.ONE_DAY) subscribeDay(request, listing, day(hours));
             else executor.submit(() -> subscribe(request, listing, timeframe, timeframe.request(last)));
+        }
+        trend.security(instrument, listing, hours);
+    }
+
+    /** Where the instrument is heading over weeks, months and a year. */
+    public demo.ui.fx.chart.TrendControl trend() {
+        return trend;
+    }
+
+    /** The newest price is the one of the shortest timeframe that has arrived. */
+    private void tellTrend() {
+        for (Timeframe timeframe : Timeframe.longestFirst().reversed()) {
+            List<Candle> candles = analysis.candles(timeframe);
+            if (candles.isEmpty()) continue;
+            Candle last = candles.getLast();
+            trend.price(last.close().doubleValue(), timeframe.intraday() ? hours.dateOf(last.time())
+                    : last.time().atZone(java.time.ZoneId.systemDefault()).toLocalDate());
+            return;
         }
     }
 
@@ -689,6 +731,7 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
     private void arrived(Timeframe timeframe, long request, List<Candle> candles) {
         analysis.put(timeframe, candles);
         received(timeframe);
+        tellTrend();
         updateLevels(timeframe, request);
     }
 
@@ -735,6 +778,7 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
             show(instrument, listing);
         } else if (state == ConnectionController.State.DISCONNECTED) {
             retire();
+            trend.selected(null);
             analysis.clear();
         levels = null;
         levelsSource = null;
@@ -767,6 +811,7 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
 
     @Override public void close() {
         closed = true;
+        trend.close();
         connection.stateProperty().removeListener(connectionListener);
         retire();
         themeSubscription.close();

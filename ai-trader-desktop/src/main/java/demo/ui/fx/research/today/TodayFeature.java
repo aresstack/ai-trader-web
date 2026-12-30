@@ -114,7 +114,7 @@ public final class TodayFeature {
         });
         cards.register(new NewsCard(headlines, values));
         // Those whose service is not there yet have nothing to show and so do not appear.
-        cards.register(new IdeasCard(() -> services.find(IdeasDesk.class).map(desk -> IdeasCard.of(desk.ideas(),
+        cards.register(new IdeasCard(() -> services.find(IdeasDesk.class).map(desk -> IdeasCard.of(desk.ideas(), desk.pending(),
                 services.find(TraderProfiles.class).map(profiles -> profiles.current().preferred()).orElse(null))), instruments));
         cards.register(new PullbacksCard(() -> services.find(PullbackRadar.class)));
         cards.register(new AlertsCard(() -> services.find(AlertDesk.class).map(AlertDesk::views)));

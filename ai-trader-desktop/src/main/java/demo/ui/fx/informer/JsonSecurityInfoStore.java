@@ -49,6 +49,7 @@ import java.util.stream.Stream;
  * {@code informer/fundamentals/<ISIN>/} and {@code informer/analysts/<ISIN>/}. Nothing is
  * overwritten; every snapshot carries its collection time, source, availability and whether an
  * authorised session was used. Values are stored as the provider showed them plus the parsed number.
+ * Only ratings that say the same as the ones read before take their place: an alarm has them read every hour.
  * The reports behind single ratings lie in {@code informer/reports/<ISIN>.json}, and what is known of
  * the research houses in {@code informer/houses.json}; both hold the present state.
  */
@@ -68,7 +69,7 @@ public final class JsonSecurityInfoStore implements SecurityInfoStore {
     // ── Fundamentals ───────────────────────────────────────────
 
     @Override public synchronized Optional<SecurityFundamentals> latestFundamentals(String isin) {
-        return fundamentalsHistory(isin).stream().findFirst();
+        return latest(root.resolve("fundamentals").resolve(isin.toUpperCase()), this::readFundamentals);
     }
 
     @Override public synchronized List<SecurityFundamentals> fundamentalsHistory(String isin) {
@@ -144,7 +145,7 @@ public final class JsonSecurityInfoStore implements SecurityInfoStore {
     // ── Analysts ───────────────────────────────────────────────
 
     @Override public synchronized Optional<AnalystOpinions> latestAnalysts(String isin) {
-        return analystHistory(isin).stream().findFirst();
+        return latest(root.resolve("analysts").resolve(isin.toUpperCase()), this::readAnalysts);
     }
 
     @Override public synchronized List<AnalystOpinions> analystHistory(String isin) {
@@ -174,7 +175,31 @@ public final class JsonSecurityInfoStore implements SecurityInfoStore {
             if (rating.time() != null) written.put("time", rating.time().toString());
             if (!rating.link().isEmpty()) written.put("link", rating.link());
         }
-        append(root.resolve("analysts").resolve(snapshot.isin().toUpperCase()), snapshot.collectedAt(), node);
+        Path directory = root.resolve("analysts").resolve(snapshot.isin().toUpperCase());
+        Optional<Path> before = newestFirst(directory).stream().findFirst().filter(file -> says(file, node));
+        append(directory, snapshot.collectedAt(), node);
+        before.ifPresent(JsonSecurityInfoStore::delete);
+    }
+
+    /** Whether a stored snapshot differs from this one in nothing but the time it was read. */
+    private boolean says(Path file, ObjectNode node) {
+        try {
+            return timeless(Files.readString(file)).equals(timeless(json.writeValueAsString(node)));
+        } catch (IOException unreadable) {
+            return false;
+        }
+    }
+
+    private static String timeless(String snapshot) {
+        return snapshot.replaceFirst("\"collectedAt\" : \"[^\"]*\"", "");
+    }
+
+    private static void delete(Path file) {
+        try {
+            Files.deleteIfExists(file);
+        } catch (IOException held) {
+            // One snapshot too many does no harm.
+        }
     }
 
     private static void writeConsensus(ObjectNode node, AnalystConsensus consensus) {
@@ -343,17 +368,32 @@ public final class JsonSecurityInfoStore implements SecurityInfoStore {
     }
 
     private <T> List<T> history(Path directory, Function<Path, Optional<T>> reader, Comparator<T> order) {
+        return newestFirst(directory).stream().map(reader).flatMap(Optional::stream).sorted(order).toList();
+    }
+
+    /** The newest snapshot that can be read; the older ones are not even opened. */
+    private static <T> Optional<T> latest(Path directory, Function<Path, Optional<T>> reader) {
+        return newestFirst(directory).stream().map(reader).flatMap(Optional::stream).findFirst();
+    }
+
+    /** By their names, which begin with the time; of the same second "…Z-2" is newer than "…Z-1" and that than "…Z". */
+    private static List<Path> newestFirst(Path directory) {
         if (!Files.isDirectory(directory)) return List.of();
         try (Stream<Path> files = Files.list(directory)) {
-            List<T> history = new ArrayList<>();
-            for (Path file : files.filter(path -> path.getFileName().toString().endsWith(".json")).toList()) {
-                reader.apply(file).ifPresent(history::add);
-            }
-            history.sort(order);
-            return history;
+            return files.filter(file -> file.getFileName().toString().endsWith(".json"))
+                    .sorted(Comparator.comparing(JsonSecurityInfoStore::stamp).thenComparing(JsonSecurityInfoStore::number).reversed()).toList();
         } catch (IOException failure) {
             return List.of();
         }
+    }
+
+    private static String stamp(Path file) {
+        return file.getFileName().toString().split("[-.]", 2)[0];
+    }
+
+    private static int number(Path file) {
+        String[] parts = file.getFileName().toString().split("[-.]");
+        return parts.length > 2 && parts[1].matches("\\d{1,6}") ? Integer.parseInt(parts[1]) : 0;
     }
 
     private void append(Path directory, Instant collectedAt, ObjectNode node) {

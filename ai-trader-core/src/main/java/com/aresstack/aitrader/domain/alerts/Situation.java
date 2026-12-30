@@ -17,7 +17,7 @@ import java.util.Optional;
 public interface Situation {
     Instant time();
 
-    /** The time zone of the venue. */
+    /** The time zone of the venue; for what has no price, that of the user. */
     ZoneId zone();
 
     Alert alert();
