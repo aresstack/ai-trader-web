@@ -206,6 +206,8 @@ final class EventDetail extends VBox implements AutoCloseable {
             if (!item.moment().local().isEmpty()) time.setTooltip(new Tooltip(item.moment().local()));
             box.getChildren().add(time);
         }
+        String habit = item.day().isBefore(desk.today()) ? "" : CalendarText.habit(item, facts.record());
+        if (!habit.isEmpty()) box.getChildren().add(text(habit));
         String certainty = CalendarText.certainty(item);
         if (!certainty.isEmpty()) {
             Label warn = text(certainty);
@@ -225,7 +227,9 @@ final class EventDetail extends VBox implements AutoCloseable {
         String usual = record == null ? "" : record.sentence();
         if (!usual.isEmpty()) parts.add(happened.isEmpty() ? strong(usual) : text(usual));
         figures(CalendarText.earnings(item)).ifPresent(parts::add);
-        if (record != null && record.reports().stream().anyMatch(past -> past.reaction().isPresent())) {
+        long moves = record == null ? 0 : record.reports().stream().filter(past -> past.reaction().isPresent()).count();
+        // The bar of this very report alone says no more than the sentence above.
+        if (moves > (report != null && report.reaction().isPresent() ? 1 : 0)) {
             ReactionBars bars = new ReactionBars();
             bars.show(record.reports(), desk.today());
             parts.add(section("Kurs nach den letzten Berichten, in Prozent", bars));

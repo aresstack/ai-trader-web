@@ -1,5 +1,6 @@
 package demo.ui.fx.research.pullback;
 
+import com.aresstack.aitrader.application.finder.FittingProduct;
 import com.aresstack.aitrader.application.news.NewsInGerman;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.pullback.CauseSources;
@@ -189,6 +190,18 @@ final class PullbackView extends BorderPane implements AutoCloseable {
 
             @Override public List<MenuItem> menu(Instrument product, Node owner) {
                 return actions.items(product, owner);
+            }
+
+            @Override public boolean practises() {
+                return actions.practises();
+            }
+
+            @Override public void practise(FittingProduct product, Pullback pullback) {
+                actions.practise(product, pullback);
+            }
+
+            @Override public void fluctuation(Pullback pullback) {
+                actions.open(PanelKind.VOLATILITY, pullback.stock());
             }
         });
         detail.setOnMenu((price, event) -> current().ifPresent(row -> show(menu(row, price, detail), event.getScreenX(), event.getScreenY())));

@@ -27,6 +27,10 @@ history.stored(isin, HomeMarket.US)                           // jederzeit, aus 
 Niemand sonst geht selbst durch einen Markt. Einzelne Aktien dürfen weiter mit `series(…)` geholt werden, auch das
 landet im selben Bestand und wird gemeldet.
 
+Die Meldungen kommen nacheinander und in der Reihenfolge, in der etwas geschah, auch wenn mehrere Abrufe nebeneinander
+laufen. Die letzte Meldung zu einem Markt stimmt also immer. Wer zuhört, gibt die Arbeit gleich weiter: Solange er
+rechnet, warten die Meldungen dahinter.
+
 ## Regeln des Sammlers
 
 1. **Was gerade zu sehen ist, kommt zuerst.** Ist der gezeigte Markt noch leer, laden drei Abrufe nebeneinander,

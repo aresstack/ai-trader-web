@@ -1,5 +1,10 @@
 package demo.ui.fx.practice;
 
+import java.util.Optional;
+import demo.ui.fx.research.journal.JournalDesk;
+import com.aresstack.aitrader.domain.practice.PracticeBooking;
+import com.aresstack.aitrader.application.practice.PracticeEvent;
+import com.aresstack.aitrader.application.notify.Notice;
 import com.aresstack.aitrader.application.chart.PriceLines;
 import com.aresstack.aitrader.application.chart.TradeLayers;
 import com.aresstack.aitrader.application.currency.CurrencyRates;
@@ -43,7 +48,7 @@ public final class PracticeFeature implements AutoCloseable {
                                Supplier<TradeLayers> layers, Clock clock) {
         ResearchServices services = context.research();
         PracticeFeature feature = new PracticeFeature();
-        PracticeDesk desk = new PracticeDesk(broker, context.accountOverview(), workspace);
+        PracticeDesk desk = new PracticeDesk(broker, context.accountOverview(), workspace, services);
         services.provide(PracticeDesk.class, desk);
         services.provide(PracticeFeature.class, feature);
         Consumer<String> problem = text -> {
@@ -52,7 +57,7 @@ public final class PracticeFeature implements AutoCloseable {
         };
         services.find(InstrumentActions.class).ifPresent(actions -> PracticeActions.register(desk, actions, context, problem));
         services.find(Notifications.class).ifPresent(notifications ->
-                feature.subscriptions.add(PracticeNotices.follow(desk, notifications, clock)));
+                feature.subscriptions.add(PracticeNotices.follow(desk, notifications, event -> diary(services, event), clock)));
         // The cards are installed after this feature, so they are looked for when there is something to say.
         desk.onSent(result -> PracticeNotices.waiting(desk, result, clock.instant()).ifPresent(notice ->
                 services.find(NoticeCenter.class).ifPresent(cards -> cards.mention(notice, false))));
@@ -60,6 +65,15 @@ public final class PracticeFeature implements AutoCloseable {
                 services.findOr(CurrencyRates.class, CurrencyRates.none()), () -> new OrderFlow(orders, OrderFlow.dialogs(PracticeFeature::window), context.worker(), Platform::runLater, text -> { }), problem)::close));
         services.find(DeskToolbox.class).ifPresent(toolbox ->
                 PracticeTools.register(toolbox, desk, context.overview(), context.listingPreference()));
+    }
+
+    /** Right after a trade one still knows why: the notice leads to its page in the trading journal. */
+    private static Optional<Notice.Action> diary(ResearchServices services, PracticeEvent event) {
+        PracticeBooking booking = event.booking().orElse(null);
+        JournalDesk journal = services.find(JournalDesk.class).orElse(null);
+        if (journal == null || booking == null || booking.kind() != PracticeBooking.Kind.BUY && !booking.kind().removesPieces()) return Optional.empty();
+        return Optional.of(Notice.Action.of(booking.kind() == PracticeBooking.Kind.BUY ? "Warum?" : "Was gelernt?",
+                () -> journal.latest(event.instrument()).ifPresent(trade -> journal.show(trade.id()))));
     }
 
     /** The window the user works in. */

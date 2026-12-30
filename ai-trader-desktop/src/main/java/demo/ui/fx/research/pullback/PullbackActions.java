@@ -1,16 +1,22 @@
 package demo.ui.fx.research.pullback;
 
+import com.aresstack.aitrader.application.finder.FittingProduct;
+import com.aresstack.aitrader.application.practice.ProductOffers;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.Watchlist;
 import com.aresstack.aitrader.domain.WatchlistEntry;
+import com.aresstack.aitrader.domain.pullback.Pullback;
 import com.aresstack.aitrader.domain.pullback.PullbackStock;
 import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.panel.InstrumentActions;
+import demo.ui.fx.practice.PracticeDesk;
+import demo.ui.fx.practice.PracticeTicket;
 import demo.ui.fx.ui.MenuDividers;
 import demo.ui.fx.ui.MenuTips;
 import demo.ui.fx.workspace.ActiveDesk;
@@ -77,6 +83,33 @@ final class PullbackActions {
         InstrumentActions.Target target = new InstrumentActions.Target(product, null, null, PanelKind.PULLBACKS, owner);
         context.research().find(InstrumentActions.class).ifPresent(actions -> items.addAll(actions.items(target)));
         return MenuDividers.tidy(items);
+    }
+
+    /** Whether something can be tried out in a practice account. */
+    boolean practises() {
+        return workspace != null && context.trading() != null && context.research().find(PracticeDesk.class).isPresent();
+    }
+
+    /** Fills in the order window of the practice account with the product that was found, its stop and its target; the user sends it. */
+    void practise(FittingProduct product, Pullback fall) {
+        context.worker().execute(() -> {
+            Optional<Instrument> found;
+            try {
+                found = context.trading().data().instrument(product.product());
+            } catch (RuntimeException unreachable) {
+                found = Optional.empty();
+            }
+            if (found.isEmpty()) {
+                workspace.reportFailure("Der Schein " + product.product().key() + " ist gerade nicht zu finden. Versuch es gleich noch einmal.");
+                return;
+            }
+            Instrument paper = found.get();
+            // The search knows what moves it, so no window has to ask again.
+            context.research().find(ProductLinks.class).ifPresent(links -> links.learn(paper, fall.stock().instrument(), product.answer().terms()));
+            ProductOffers.Entries entries = ProductOffers.entries(product);
+            context.research().find(PracticeDesk.class).ifPresent(desk -> desk.prepare(new PracticeTicket(paper, null, OrderDraft.Side.BUY, entries.quantity(), null,
+                    entries.stop(), entries.target(), "Rücksetzer: " + PullbackDetail.title(fall))));
+        });
     }
 
     void open(PanelKind kind, PullbackStock stock) {

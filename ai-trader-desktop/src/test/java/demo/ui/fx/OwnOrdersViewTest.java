@@ -3,6 +3,10 @@ package demo.ui.fx;
 import com.aresstack.aitrader.application.OrderFilter;
 import com.aresstack.aitrader.application.port.AccountDataPort;
 import com.aresstack.aitrader.application.port.BrokerSessionPort;
+import com.aresstack.aitrader.application.workspace.CommandResult;
+import com.aresstack.aitrader.application.workspace.Workspace;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.AccountCash;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.AccountPortfolio;
@@ -15,6 +19,7 @@ import com.aresstack.aitrader.domain.OrderLifecycleStatus;
 import demo.ui.fx.account.AccountOverviewController;
 import demo.ui.fx.account.OwnOrdersController;
 import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
@@ -29,6 +34,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -101,13 +107,17 @@ class OwnOrdersViewTest {
         OwnOrdersView[] view = new OwnOrdersView[1];
         Stage[] stage = new Stage[1];
         List<String> picked = new ArrayList<>();
+        Workspace desk = new Workspace(WorkspaceState.empty("test", "Test"));
         try {
             onFx(() -> {
                 connection[0] = new ConnectionController(broker);
                 overview[0] = new AccountOverviewController(provider, connection[0]);
                 controller[0] = new OwnOrdersController(provider, overview[0], connection[0]);
                 view[0] = new OwnOrdersView(controller[0]);
-                view[0].setOnInstrument(picked::add);
+                view[0].attachPicks(new FxWorkspace(desk, command -> {
+                    if (command instanceof WorkspaceCommand.PickInstrument pick) picked.add(pick.instrumentId());
+                    return CompletableFuture.completedFuture(CommandResult.ok(desk.state()));
+                }));
                 stage[0] = new Stage();
                 Scene scene = new Scene(view[0], 1180, 460);
                 Theme.METAL.apply(scene);
@@ -155,6 +165,7 @@ class OwnOrdersViewTest {
                 view[0].setFilter(OrderFilter.ALL);
                 table.getSelectionModel().select(0);
                 table.requestFocus();
+                assertEquals(List.of(), picked, "marking an order leaves the other windows alone");
                 table.fireEvent(new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED, "", "",
                         javafx.scene.input.KeyCode.ENTER, false, false, false, false));
                 assertEquals(List.of("SYN_A"), picked);

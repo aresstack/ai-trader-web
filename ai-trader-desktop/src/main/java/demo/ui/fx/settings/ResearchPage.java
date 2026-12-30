@@ -28,7 +28,7 @@ final class ResearchPage extends SettingsPage {
         days = Controls.number(0, 365, settings.informerRefreshDays(), 1);
         days.setId("informer-days");
         section("Fundamentaldaten und Analysten").row("Aktualisieren, wenn älter als", "0 = nur manuell über das "
-                + "Aktualisieren-Symbol im Panel. Jede Erhebung wird als eigener Schnappschuss abgelegt, ältere bleiben vergleichbar.",
+                + "Aktualisieren-Symbol im Fenster. Jede Erhebung wird als eigener Schnappschuss abgelegt, ältere bleiben vergleichbar.",
                 days, new Label("Tage"));
 
         criteria = section("Standardkriterien der Derivate-Finder").help("Standardkriterien je Finder und Zertifikatetyp, z. B. "

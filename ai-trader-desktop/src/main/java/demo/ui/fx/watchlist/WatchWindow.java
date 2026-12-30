@@ -507,7 +507,10 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
                 }));
     }
 
-    /** The chosen columns in their order, those without room included, and the values in the order shown; raw values, not German display text. */
+    /**
+     * The chosen columns in their order, those without room included, and the values in the order shown; raw values, not German
+     * display text. On paper there is no box to ask, so the reasons to look at a value are written out at the end.
+     */
     public CsvTable exportTable(boolean markedOnly) {
         List<QuoteColumn> columns = layout.now().visibleColumns().stream().filter(column -> column != QuoteColumn.LINE)
                 .filter(column -> !column.supplied() || model.supplied().containsKey(column)).toList();
@@ -516,18 +519,20 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         if (grouped) headers.add("Gruppe");
         columns.forEach(column -> headers.add(column.label()));
         List<WatchRow> rows = markedOnly && view != null ? view.marked() : sections().stream().flatMap(section -> section.rows().stream()).toList();
+        boolean hinted = rows.stream().anyMatch(row -> row.value().hint().isPresent());
+        if (hinted) headers.add("Hinweis");
         List<List<String>> data = new ArrayList<>();
         for (WatchRow row : rows) {
             List<String> line = new ArrayList<>();
             if (grouped) line.add(row.entry().group());
             for (QuoteColumn column : columns) line.add(text(row.raw(column)));
+            if (hinted) line.add(String.join(", ", row.value().hints().stream().map(WatchHint::text).toList()));
             data.add(line);
         }
         return new CsvTable(headers, data);
     }
 
     private static String text(Object raw) {
-        if (raw instanceof WatchHint hint) return hint.text();
         if (raw instanceof NextDate next) return TableData.text(next.day());
         return TableData.text(raw);
     }

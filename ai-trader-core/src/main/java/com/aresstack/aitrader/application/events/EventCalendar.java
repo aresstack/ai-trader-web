@@ -151,6 +151,11 @@ public final class EventCalendar {
     }
 
     public List<EventChange> record(Collection<MarketEvent> observations, Collection<EventCoverage> covered) {
+        return record(observations, covered, List.of());
+    }
+
+    /** @param gaps what a source can no longer answer for: its earlier claims on these days are dropped */
+    private List<EventChange> record(Collection<MarketEvent> observations, Collection<EventCoverage> covered, Collection<EventCoverage> gaps) {
         List<EventChange> changes = new ArrayList<>();
         boolean news;
         synchronized (this) {
@@ -161,6 +166,7 @@ public final class EventCalendar {
                 apply(event).ifPresent(changes::add);
                 find(event).ifPresent(named::add);
             }
+            for (EventCoverage gap : gaps) unsaved |= coverage.removeIf(gap::meets);
             if (covered != null) {
                 for (EventCoverage entry : covered) {
                     // A source that reads the same span again replaces its earlier claim instead of piling up claims.
@@ -279,7 +285,7 @@ public final class EventCalendar {
                 EventFeed feed = source.load(query);
                 if (feed != null && feed.events().isEmpty() && feed.answered()) {
                     // Nothing new: every page was fresh or the days asked for have no events.
-                    record(List.of(), feed.coverage());
+                    record(List.of(), feed.coverage(), feed.gaps());
                     state = new SourceState(name, SourceState.Status.OK, now, now,
                             String.join(" ", feed.warnings()), feed.more());
                 } else if (feed == null || feed.events().isEmpty()) {
@@ -287,7 +293,7 @@ public final class EventCalendar {
                     state = new SourceState(name, known ? SourceState.Status.EMPTY_KEPT : SourceState.Status.EMPTY, now, lastSuccess,
                             known ? "Die Quelle lieferte nichts; der letzte gültige Stand bleibt erhalten." : "Die Quelle lieferte keine Ereignisse.");
                 } else {
-                    record(feed.events(), feed.coverage());
+                    record(feed.events(), feed.coverage(), feed.gaps());
                     if (feed.problem().isEmpty()) {
                         state = new SourceState(name, SourceState.Status.OK, now, now, String.join(" ", feed.warnings()), feed.more());
                     } else {
@@ -565,8 +571,11 @@ public final class EventCalendar {
 
     /** The source says of the event what it said before; only what it tells about the company may differ. */
     private static boolean sameStatement(MarketEvent known, MarketEvent event) {
-        return known.timing().sameMoment(event.timing()) && known.timing().rawText().equals(event.timing().rawText())
-                && known.status() == event.status() && known.details().equals(event.details());
+        return sameDate(known, event) && known.details().equals(event.details());
+    }
+
+    private static boolean sameDate(MarketEvent known, MarketEvent event) {
+        return known.timing().sameMoment(event.timing()) && known.timing().rawText().equals(event.timing().rawText()) && known.status() == event.status();
     }
 
     private Optional<EventChange> apply(MarketEvent event) {
@@ -653,7 +662,17 @@ public final class EventCalendar {
         }
 
         void add(MarketEvent event) {
-            note(event);
+            List<Noted> own = observations.stream().filter(noted -> noted.event.source().name().equalsIgnoreCase(event.source().name())).toList();
+            // Expectations of thousands of companies change every day. For a date that stays where it is, the first and the
+            // last word of a source are enough.
+            if (own.size() > 1 && sameDate(own.get(own.size() - 2).event, event) && sameDate(own.get(own.size() - 1).event, event)) {
+                own.get(own.size() - 1).event = event;
+                unsaved = true;
+                learnt = true;
+                changed();
+            } else {
+                note(event);
+            }
             identify(subject.updatedBy(event.subject()));
         }
 

@@ -27,6 +27,7 @@ import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.value.ObservableValue;
+import javafx.geometry.Bounds;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Node;
@@ -352,7 +353,7 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
     /** The next date of an own value after the shown days; null when none is known. */
     private CalendarItem nextOwn(LocalDate after) {
         LocalDate from = after.isBefore(today) ? today : after.plusDays(1);
-        return desk.between(from, from.plusDays(NEXT_OWN)).stream().filter(CalendarItem::mine).min(CalendarItems.BY_TIME).orElse(null);
+        return desk.between(from, from.plusDays(NEXT_OWN)).stream().filter(CalendarSelection.MINE::shows).min(CalendarItems.BY_TIME).orElse(null);
     }
 
     // --- Showing them --------------------------------------------------------------------------
@@ -364,7 +365,10 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
         if (main.getChildren().size() != 1 || main.getChildren().get(0) != content) main.getChildren().setAll(content);
         digest.show(fresh);
         if (!wanted.isEmpty()) {
-            fresh.all().stream().filter(item -> item.entries().stream().anyMatch(entry -> entry.id().equals(wanted))).findFirst().ifPresent(item -> chosen = item);
+            fresh.all().stream().filter(item -> item.entries().stream().anyMatch(entry -> entry.id().equals(wanted))).findFirst().ifPresent(item -> {
+                chosen = item;
+                if (reveal == null) reveal = () -> bring(item.id());
+            });
             wanted = "";
         }
         if (chosen != null) {
@@ -494,9 +498,32 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
     }
 
     private void closeDetail() {
+        String last = chosen == null ? "" : chosen.id();
         chosen = null;
         mark();
         arrange();
+        // In a small window the days come back now, and another window may have led to a date further down.
+        if (!last.isEmpty()) Platform.runLater(() -> bring(last));
+    }
+
+    /** Scrolls the days just so far that the tile of a date can be seen. */
+    private void bring(String id) {
+        if (page == null || page.layout() == EventChoices.Layout.LIST) return;
+        boolean months = page.layout() == EventChoices.Layout.MONTH;
+        ScrollPane scroll = months ? monthScroll : weekScroll;
+        scroll.applyCss();
+        scroll.layout();
+        EventTile tile = months ? month.tile(id) : week.tile(id);
+        if (tile == null || !tile.isVisible()) return;
+        Region board = months ? month : week;
+        double seen = scroll.getViewportBounds().getHeight(), hidden = board.getHeight() - seen;
+        if (hidden <= 0) return;
+        Bounds at = board.sceneToLocal(tile.localToScene(tile.getLayoutBounds()));
+        double top = scroll.getVvalue() * hidden;
+        if (at.getMinY() < top) top = at.getMinY() - Ui.GAP;
+        else if (at.getMaxY() > top + seen) top = at.getMaxY() + Ui.GAP - seen;
+        else return;
+        scroll.setVvalue(Math.clamp(top / hidden, 0, 1));
     }
 
     private void mark() {

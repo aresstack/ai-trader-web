@@ -13,6 +13,7 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Pane;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -21,15 +22,19 @@ import java.util.Optional;
 /**
  * The panel instances of one perspective, one per panel id, independent of where they are
  * shown. Each panel sees the selection of its {@link PanelState#selectionGroup()}: its own
- * instrument, or that of the group it is explicitly linked to; one with a list also the place and the line of
- * business its group is narrowed to. Tool slots and the central area only borrow a panel's node; moving a panel
- * re-parents the same instance, so subscriptions, inputs and scroll positions survive the move.
+ * instrument, or that of the group it is explicitly linked to. One that listens to the lists, such as the trade plan,
+ * also hears of the security in focus: it is about what the user is at, whichever window that came from. One with a
+ * list hears of the place and the line of business its group is narrowed to.
+ * Tool slots and the central area only borrow a panel's node; moving a panel re-parents
+ * the same instance, so subscriptions, inputs and scroll positions survive the move.
  */
 public final class PanelRegistry implements AutoCloseable {
     private final FxWorkspace workspace;
     private final PanelFactory factory;
     private final Map<String, WorkspacePanel> panels = new LinkedHashMap<>();
     private final Map<String, PanelState> states = new LinkedHashMap<>();
+    /** The selection each panel was told of last. */
+    private final Map<String, Selection> told = new HashMap<>();
     private final Subscription events;
 
     public PanelRegistry(FxWorkspace workspace, PanelFactory factory) {
@@ -50,10 +55,26 @@ public final class PanelRegistry implements AutoCloseable {
             panel.node().addEventFilter(javafx.scene.input.MouseEvent.MOUSE_PRESSED,
                     event -> demo.ui.fx.assistant.AdvisorComposer.get().worksIn(id, kind));
             states.put(state.panelId(), state);
-            workspace.selection(state.selectionGroup()).ifPresent(panel::selectionChanged);
+            WorkspacePanel created = panel;
+            selection(state).ifPresent(selection -> tell(id, created, selection));
             narrow(panel, state);
         }
         return panel;
+    }
+
+    /** What the panel is about right now. */
+    private Optional<Selection> selection(PanelState state) {
+        Optional<Selection> focus = listensToLists(state) ? workspace.focusSelection() : Optional.empty();
+        return focus.or(() -> workspace.selection(state.selectionGroup()));
+    }
+
+    private static boolean listensToLists(PanelState state) {
+        return WorkspaceState.DEFAULT_GROUP.equals(state.selectionGroup());
+    }
+
+    private void tell(String panelId, WorkspacePanel panel, Selection selection) {
+        told.put(panelId, selection);
+        panel.selectionChanged(selection);
     }
 
     public Optional<WorkspacePanel> existing(String panelId) {
@@ -112,7 +133,7 @@ public final class PanelRegistry implements AutoCloseable {
         if (panel == null) return;
         panel.apply(state);
         if (previous != null && !Objects.equals(previous.selectionGroup(), state.selectionGroup())) {
-            panel.selectionChanged(workspace.selection(state.selectionGroup()).orElse(null));
+            tell(state.panelId(), panel, selection(state).orElse(null));
             narrow(panel, state);
         }
     }
@@ -123,16 +144,20 @@ public final class PanelRegistry implements AutoCloseable {
 
     private void route(String group, Selection selection, String sourcePanelId) {
         for (Map.Entry<String, WorkspacePanel> entry : panels.entrySet()) {
-            PanelState state = states.get(entry.getKey());
+            String id = entry.getKey();
+            PanelState state = states.get(id);
+            if (state == null || id.equals(sourcePanelId)) continue;
             // An independent panel listens to its own key only; a linked one to its group.
-            if (state != null && group.equals(state.selectionGroup()) && !entry.getKey().equals(sourcePanelId)) {
-                entry.getValue().selectionChanged(selection);
-            }
+            boolean meant = group.equals(state.selectionGroup());
+            // What was picked in a list comes into focus right after it and is not told twice.
+            boolean focus = WorkspaceState.FOCUS_GROUP.equals(group) && listensToLists(state) && !Objects.equals(selection, told.get(id));
+            if (meant || focus) tell(id, entry.getValue(), selection);
         }
     }
 
     private void release(String panelId) {
         states.remove(panelId);
+        told.remove(panelId);
         WorkspacePanel panel = panels.remove(panelId);
         if (panel != null) {
             detach(panel.node());

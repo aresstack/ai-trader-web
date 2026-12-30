@@ -299,6 +299,7 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
 
     private void configureIndexTables() {
         indexTable.setId("index-catalog");
+        indexTable.setAccessibleText("Indizes");
         SortedList<MarketMap.IndexEntry> sorted = new SortedList<>(indexRows);
         sorted.comparatorProperty().bind(indexTable.comparatorProperty());
         indexTable.setItems(sorted);
@@ -332,6 +333,7 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
         watchlist.setDisable(true);
 
         memberTable.setId("index-members");
+        memberTable.setAccessibleText("Werte im Index");
         TableColumn<IndexMember, String> memberName = memberColumn("Name", IndexMember::name);
         TableColumn<IndexMember, String> country = memberColumn("Land", member -> MarketGeography.countryOfIsin(member.isin())
                 .map(MarketGeography.Country::name).orElse(member.isin().substring(0, Math.min(2, member.isin().length()))));

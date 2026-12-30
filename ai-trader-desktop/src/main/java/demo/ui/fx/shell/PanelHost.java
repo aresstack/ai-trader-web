@@ -329,6 +329,9 @@ public final class PanelHost extends DockPane {
         if (!wanted.equals(getChildren().stream().filter(DockWidget.class::isInstance).toList())) wanted.forEach(Node::toFront);
     }
 
+    /** As narrow as the row of tools above a chart gets. */
+    private static final double CHART_WIDTH = 240;
+
     private void create(PanelState state) {
         WorkspacePanel panel = registry.panel(state);
         PanelRegistry.detach(panel.node());
@@ -340,6 +343,7 @@ public final class PanelHost extends DockPane {
         if (panel.titleLead() != null) widget.setTitleLead(panel.titleLead(), panel.titleName());
         widget.setTitleCard(panel::titleCard);
         widget.setHeaderContent(panel.headerCentre(), panel.titleControls(), panel.headerControls());
+        if (state.kind() == PanelKind.CHART) widget.setLeastContentWidth(CHART_WIDTH);
         widget.setOnRefresh(panel::refresh);
         widget.setOnClose(() -> workspace.execute(new WorkspaceCommand.ClosePanel(state.panelId())));
         widget.setOnGeometryChanged(geometry -> userPlaced(state.panelId(), geometry));

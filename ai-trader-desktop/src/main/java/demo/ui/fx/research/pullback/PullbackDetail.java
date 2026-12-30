@@ -1,7 +1,6 @@
 package demo.ui.fx.research.pullback;
 
 import com.aresstack.aitrader.application.alerts.AlertDesk;
-import com.aresstack.aitrader.application.finder.FittingProducts;
 import com.aresstack.aitrader.application.pullback.PullbackText;
 import com.aresstack.aitrader.domain.pullback.Pullback;
 import com.aresstack.aitrader.domain.pullback.PullbackCase;
@@ -47,8 +46,7 @@ final class PullbackDetail extends StackPane implements AutoCloseable {
         head = new DetailHead(acts);
         causes = new CauseBox(words, reader);
         plan = new PlanBox(desk.services().find(AlertDesk.class));
-        product = new ProductBox(() -> desk.services().find(FittingProducts.class), desk::trader,
-                () -> desk.services().findOr(com.aresstack.aitrader.application.product.ProductLinks.class, com.aresstack.aitrader.application.product.ProductLinks.none()), desk.clock(), products);
+        product = new ProductBox(desk, products);
         chart.setNaming(causes::naming);
         chart.setOnReport(causes::point);
         columns.getStyleClass().add("detail-parts");

@@ -90,7 +90,9 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
         if (!node.path("id").isTextual()) return null;
         List<PanelConfiguration> panels = new ArrayList<>();
         for (JsonNode panel : node.path("panels")) {
-            PanelKind kind = enumValue(PanelKind.class, panel.path("kind").asText(""));
+            // The subscriptions had a window of their own; now they are in the drop-down of the news window.
+            boolean topics = panel.path("kind").asText("").equals("NEWS_SUBSCRIPTIONS");
+            PanelKind kind = topics ? PanelKind.NEWS : enumValue(PanelKind.class, panel.path("kind").asText(""));
             if (kind == null) continue;
             JsonNode bounds = panel.path("bounds");
             com.aresstack.aitrader.application.workspace.PanelBounds placed = bounds.isObject() && bounds.path("width").asDouble(0) > 0
@@ -99,8 +101,8 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                             bounds.path("areaWidth").asDouble(0), bounds.path("areaHeight").asDouble(0)) : null;
             String placement = panel.path("placement").asText(null);
             if (placement != null && !ToolArrangement.SLOTS.contains(placement)) placement = null;
-            panels.add(new PanelConfiguration(kind, panel.path("group").asText(null),
-                    readSettings(kind, panel.path("settings")), panel.path("row").asInt(0), panel.path("column").asInt(0),
+            panels.add(new PanelConfiguration(kind, topics ? WorkspaceState.DEFAULT_GROUP : panel.path("group").asText(null),
+                    topics ? PanelSettings.NewsSettings.following("") : readSettings(kind, panel.path("settings")), panel.path("row").asInt(0), panel.path("column").asInt(0),
                     placed, panel.path("maximized").asBoolean(false), placement, panel.path("open").asBoolean(false),
                     panel.path("minimized").asBoolean(false), readReference(panel.path("selection")), panel.path("layer").asInt(0),
                     readScope(panel.path("scope"))));
@@ -201,7 +203,7 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                     node.path("patternsHidden").asBoolean(false),
                     node.has("patternFilter") ? node.path("patternFilter").asText() : null,
                     node.path("patternLines").asInt(0), node.path("productPrices").asBoolean(false));
-            case NEWS -> new PanelSettings.NewsSettings(newsScope(node), enumValue(NewsPeriod.class, node.path("period").asText("")),
+            case NEWS -> new PanelSettings.NewsSettings(newsScope(node), node.path("followed").asText(""), enumValue(NewsPeriod.class, node.path("period").asText("")),
                     readStrings(node.path("sources")), readStrings(node.path("themes")), readRegions(node.path("regions")));
             case TIME_AND_SALES -> new PanelSettings.TimeAndSalesSettings(
                     enumValue(com.aresstack.aitrader.domain.TimeAndSalesWindow.class, node.path("window").asText("")),
@@ -325,6 +327,7 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
             }
             case PanelSettings.NewsSettings news -> {
                 node.put("scope", news.scope().name()).put("period", news.period().name());
+                if (!news.followed().isEmpty()) node.put("followed", news.followed());
                 if (!news.sources().isEmpty()) writeStrings(node.putArray("sources"), news.sources());
                 if (!news.themes().isEmpty()) writeStrings(node.putArray("themes"), news.themes());
                 if (!news.regions().isEmpty()) {

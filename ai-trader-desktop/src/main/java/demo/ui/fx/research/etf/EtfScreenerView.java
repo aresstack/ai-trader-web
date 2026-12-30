@@ -129,7 +129,9 @@ final class EtfScreenerView extends BorderPane {
         profiles.setId("etf-profile");
         search.setId("etf-search");
         results.setId("etf-results");
+        results.setAccessibleText("Treffer");
         variants.setId("etf-variants");
+        variants.setAccessibleText("Handelsplätze des gewählten ETF");
         sources.setId("etf-sources");
         detail.setId("etf-detail");
         maxCosts.setId("etf-max-costs");

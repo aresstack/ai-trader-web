@@ -41,7 +41,10 @@
     -at-rail: linear-gradient(to right, #2a2f37, #252930);
     -at-rail-border: #3c424c;
     -at-panel-border: #3c424c;
-    -at-panel-shadow: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 10, 0, 0, 3);
+    -at-shadow-edge: rgba(0, 0, 0, 0.08);
+    -at-shadow-near: rgba(0, 0, 0, 0.09);
+    -at-shadow-wide: rgba(0, 0, 0, 0.07);
+    -at-shadow-far: rgba(0, 0, 0, 0.04);
     -at-button: linear-gradient(to bottom, #3a4049, #30353d);
     -at-button-hover: linear-gradient(to bottom, #434a54, #363c45);
     -at-button-pressed: linear-gradient(to bottom, #2a2f37, #30353d);

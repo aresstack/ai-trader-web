@@ -107,10 +107,13 @@
 .tool-split, .tool-column { -fx-background-color: -at-bg; -fx-padding: 2; }
 .tool-split > .split-pane-divider, .tool-column > .split-pane-divider { -fx-background-color: transparent; -fx-padding: 0 2 0 2; }
 .tool-column > .split-pane-divider { -fx-padding: 2 0 2 0; }
-.tool-window {
-    -fx-background-color: -at-surface;
+/* The shadow around a window is four soft edges, one inside the other. A shadow made with -fx-effect looks the same, but
+   then the whole window is painted anew and blurred whenever a single price in it changes. */
+.tool-window, .panel-frame {
+    -fx-background-color: -at-shadow-far, -at-shadow-wide, -at-shadow-near, -at-shadow-edge, -at-surface;
+    -fx-background-insets: -4 -6 -8 -6, -2 -4 -6 -4, 0 -2 -4 -2, 1 -1 -3 -1, 0;
+    -fx-background-radius: 6, 4, 2, 1, 0;
     -fx-border-color: -at-panel-border; -fx-border-width: 1;
-    -fx-effect: -at-panel-shadow;
 }
 .tool-header {
     -fx-padding: 0 3 0 8;
@@ -178,17 +181,14 @@
 .compact-instrument-search { -fx-padding: 0; }
 .workspace-area > .split-pane { -fx-background-color: -at-bg; -fx-padding: 0; }
 .workspace-area .split-pane-divider { -fx-background-color: transparent; -fx-padding: 0 2 0 2; }
-.panel-frame {
-    -fx-background-color: -at-surface;
-    -fx-border-color: -at-panel-border; -fx-border-width: 1;
-    -fx-effect: -at-panel-shadow;
-}
 .panel-header {
     -fx-padding: 0 3 0 8;
     -fx-background-color: -at-chrome;
     -fx-border-color: transparent transparent -at-chrome-border transparent; -fx-border-width: 0 0 1 0;
 }
 .panel-header .title { -fx-font-weight: bold; -fx-font-size: 11px; -fx-text-fill: -at-chrome-text; }
+/* In a window of its own the bar is part of a wider one, which has the line. */
+.title-bar > .panel-header { -fx-background-color: transparent; -fx-border-color: transparent; }
 /* Before the name of a window that shows an instrument: the chain and the instrument's code, a link to choose another. */
 .instrument-code { -fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: -at-chrome-text; -fx-cursor: hand; -fx-padding: 0; }
 .instrument-code:hover, .instrument-code:focus-visible { -fx-underline: true; }
@@ -229,6 +229,12 @@
 .instrument-card .caption { -fx-text-fill: -at-text-muted; }
 .instrument-card .instrument-card-name { -fx-font-size: 13px; -fx-font-weight: bold; }
 .instrument-card .instrument-card-faint { -fx-text-fill: -at-text-faint; }
+/* The price, while the title bar of the window has no room for it. */
+.instrument-card > .title-quote { -fx-padding: 2 0 4 0; -fx-alignment: center-left; }
+.instrument-card > .title-quote > .title-price { -fx-font-size: 15px; -fx-font-weight: bold; }
+.instrument-card > .title-quote > .change-box > .label { -fx-font-size: 13px; -fx-font-weight: bold; }
+.instrument-card > .title-quote > .change-box.up > .label { -fx-text-fill: -at-up; }
+.instrument-card > .title-quote > .change-box.down > .label { -fx-text-fill: -at-down; }
 .instrument-card .button.icon-button.instrument-card-copy { -fx-min-width: 20; -fx-pref-width: 20; -fx-max-width: 20; -fx-min-height: 18; -fx-pref-height: 18; -fx-max-height: 18; }
 .center-tabs { -fx-padding: 4 8 0 8; -fx-spacing: 2; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
 .center-tab { -fx-background-color: transparent; -fx-padding: 5 12 5 12; -fx-text-fill: -at-text-muted; }
@@ -340,8 +346,6 @@
 .tree-table-cell.quote-missing { -fx-text-fill: -at-text-faint; }
 .tree-table-cell.price-up { -fx-text-fill: -at-up; }
 .tree-table-cell.price-down { -fx-text-fill: -at-down; }
-.tree-table-cell.tick-up { -fx-background-color: -at-tick-up; }
-.tree-table-cell.tick-down { -fx-background-color: -at-tick-down; }
 .scroll-bar { -fx-background-color: transparent; }
 .scroll-bar .track { -fx-background-color: transparent; }
 .scroll-bar .thumb { -fx-background-color: -at-border-strong; -fx-background-radius: 3; }

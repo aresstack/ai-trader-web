@@ -95,13 +95,6 @@
     "lesson": "programm/fenster-anordnen"
   },
   {
-    "term": "Kennzahlenzeile",
-    "short": "Die Zeile im Chart mit den wichtigsten Zahlen zum Wertpapier.",
-    "example": "Dort steht zum Beispiel: Kurs 41,20 €, heute minus 2,1 %, seit Jahresanfang plus 8 %.",
-    "watch": "Sie gilt für den Zeitraum, der gerade eingestellt ist. Stell ihn um, und einige Zahlen ändern sich.",
-    "related": ["Chart", "Zeitraum"]
-  },
-  {
     "term": "Demo-Daten",
     "also": ["Demo", "Demomodus", "Demo-Modus"],
     "short": "Erfundene Firmen und Kurse zum Ausprobieren, ganz ohne Bankkonto.",
@@ -294,11 +287,11 @@
   },
   {
     "term": "Nachrichten-Abo",
-    "also": ["Nachrichten-Abos", "Abonnement", "Abo"],
-    "short": "Eine Nachrichtenquelle oder ein Thema, das ein Berater für dich im Auge behält.",
+    "also": ["Nachrichten-Abos", "Abonnement", "Abo", "RSS-Feed"],
+    "short": "Eine Nachrichtenquelle oder ein Thema, das du oder ein Berater laufend verfolgt.",
     "example": "„Sag mir Bescheid, wenn etwas zu Chips aus Taiwan kommt“: Seit Montag 40 Meldungen, 3 davon wichtig.",
     "watch": "Bestell ab, was du nicht mehr brauchst. Je weniger klingelt, desto eher hörst du hin.",
-    "show": {"window": "news_subscriptions", "target": "Nachrichten-Abos"},
+    "show": {"window": "news", "target": "Welche Nachrichten"},
     "related": ["Berater", "Quelle", "Meldung"]
   },
   {

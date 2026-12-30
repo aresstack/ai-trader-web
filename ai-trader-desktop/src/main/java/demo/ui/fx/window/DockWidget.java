@@ -11,6 +11,7 @@ import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.Tooltip;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
@@ -39,9 +40,11 @@ public class DockWidget extends Region {
     private static final double SNAP_DISTANCE = 15;
     /** How far the title bar of a maximized window is pulled before the window comes off. */
     private static final double RESTORE_PULL = 8;
-    /** No window gets smaller than this, however small its share of the area is. */
-    public static final double MIN_WIDTH = 180;
+    /** No window gets smaller than this, however small its share of the area is. Its title bar may need more, see {@link #leastWidth}. */
+    public static final double MIN_WIDTH = 200;
     public static final double MIN_HEIGHT = 120;
+    /** Nobody makes a window this small: its size got lost. */
+    private static final double NO_SIZE = 100;
 
     private String title;
     private final Node content;
@@ -63,6 +66,7 @@ public class DockWidget extends Region {
     private boolean dragCancelled;
     private javafx.event.EventHandler<javafx.scene.input.KeyEvent> dragEscape;
     private Geometry restoreGeometry;
+    private double leastContentWidth = MIN_WIDTH;
     private java.util.function.Consumer<Geometry> onGeometryChanged;
     private java.util.function.Consumer<Boolean> onDockingChanged;
     private java.util.function.Consumer<Boolean> onMaximizedChanged;
@@ -124,11 +128,12 @@ public class DockWidget extends Region {
         // Without a handler there is nowhere to park the window, so the button stays hidden.
         show(minimizeLabel, false);
 
+        // Closing at the end and minimizing right beside it, in every window and at every width.
         actionBar = new PanelHeader(title);
-        actionBar.addButton(refreshLabel, PanelHeader.Stays.SHORT);
-        actionBar.addButton(minimizeLabel, PanelHeader.Stays.SHORT);
-        actionBar.addButton(maximizeLabel, PanelHeader.Stays.LONG);
-        actionBar.addButton(dockUndockLabel, PanelHeader.Stays.SHORT);
+        actionBar.addButton(refreshLabel, PanelHeader.Stays.WITH_ROOM);
+        actionBar.addButton(dockUndockLabel, PanelHeader.Stays.WITH_ROOM);
+        actionBar.addButton(maximizeLabel, PanelHeader.Stays.WITH_ROOM);
+        actionBar.addButton(minimizeLabel, PanelHeader.Stays.ALWAYS);
         actionBar.addButton(closeLabel, PanelHeader.Stays.ALWAYS);
 
         // ── Status bar ───────────────────────────────────────────
@@ -154,6 +159,11 @@ public class DockWidget extends Region {
         addEventFilter(MouseEvent.MOUSE_PRESSED, event -> workedIn());
     }
 
+    /** The shadow is painted around the window, but the mouse on it is on whatever lies below. */
+    @Override public boolean contains(double x, double y) {
+        return x >= 0 && y >= 0 && x < getWidth() && y < getHeight();
+    }
+
     private static demo.ui.fx.ui.IconButton icon(String path, String tooltip) {
         return new demo.ui.fx.ui.IconButton(path, tooltip);
     }
@@ -177,6 +187,16 @@ public class DockWidget extends Region {
         keepInView();
     }
 
+    /** How narrow the user can make the window: what always stays in its title bar and the content still have room. */
+    public double leastWidth() {
+        return Math.max(leastContentWidth, Math.ceil(actionBar.leastWidth()));
+    }
+
+    /** With less room than this the content of the window is of no use any more. */
+    public void setLeastContentWidth(double width) {
+        leastContentWidth = Math.max(MIN_WIDTH, width);
+    }
+
     /** How much of the title bar always stays inside the pane, so that the window can be grabbed. */
     private static final double GRIP_IN_VIEW = 120;
 
@@ -191,8 +211,8 @@ public class DockWidget extends Region {
         if (paneW <= 0 || paneH <= 0) return false;
         double w = getPrefWidth() > 0 ? getPrefWidth() : getWidth();
         double h = getPrefHeight() > 0 ? getPrefHeight() : getHeight();
-        double fitW = w < MIN_WIDTH ? Math.min(600, paneW) : w;
-        double fitH = h < MIN_HEIGHT ? Math.min(450, paneH) : h;
+        double fitW = w < MIN_WIDTH ? Math.min(w < NO_SIZE ? 600 : MIN_WIDTH, paneW) : w;
+        double fitH = h < MIN_HEIGHT ? Math.min(h < NO_SIZE ? 450 : MIN_HEIGHT, paneH) : h;
         double x = inViewX(getLayoutX(), fitW, paneW);
         double y = inViewY(getLayoutY(), paneH);
         if (fitW == w && fitH == h && x == getLayoutX() && y == getLayoutY()) return false;
@@ -629,18 +649,19 @@ public class DockWidget extends Region {
             double newY = resizeStartLayoutY;
             double newW = resizeStartW;
             double newH = resizeStartH;
+            double leastW = Math.min(leastWidth(), resizeStartW);
 
             switch (resizeEdge) {
                 case E:
                 case NE:
                 case SE:
-                    newW = Math.max(MIN_WIDTH, resizeStartW + dx);
+                    newW = Math.max(leastW, resizeStartW + dx);
                     break;
                 default: break;
             }
             switch (resizeEdge) {
                 case W: case NW: case SW:
-                    double dw = Math.min(dx, resizeStartW - MIN_WIDTH);
+                    double dw = Math.min(dx, resizeStartW - leastW);
                     newX = resizeStartLayoutX + dw;
                     newW = resizeStartW - dw;
                     break;
@@ -664,6 +685,7 @@ public class DockWidget extends Region {
             }
 
             // Snap edges during resize
+            double freeX = newX, freeW = newW;
             double pW = parentWidth();
             double pH = parentHeight();
 
@@ -721,6 +743,12 @@ public class DockWidget extends Region {
                     newH += newY - oTop;
                     newY = oTop;
                 }
+            }
+
+            // An edge nearby does not pull the window below its least width.
+            if (newW < leastW) {
+                newX = freeX;
+                newW = freeW;
             }
 
             setLayoutX(newX);
@@ -812,22 +840,13 @@ public class DockWidget extends Region {
         getChildren().remove(content);
 
         // Build custom title bar with window controls (same style as main window)
-        Button winMin = new Button();
-        winMin.setGraphic(createWinIcon("min"));
-        winMin.getStyleClass().add("win-btn");
-        winMin.setFocusTraversable(false);
+        Button winMax = windowButton("max", "Maximieren");
+        Button winMin = windowButton("min", "Minimieren");
+        Button winClose = windowButton("close", "Zurück ins Hauptfenster");
+        winClose.getStyleClass().add("win-close");
 
-        Button winMax = new Button();
-        winMax.setGraphic(createWinIcon("max"));
-        winMax.getStyleClass().add("win-btn");
-        winMax.setFocusTraversable(false);
-
-        Button winClose = new Button();
-        winClose.setGraphic(createWinIcon("close"));
-        winClose.getStyleClass().addAll("win-btn", "win-close");
-        winClose.setFocusTraversable(false);
-
-        HBox winControls = new HBox(winMin, winMax, winClose);
+        // In the same order as in the bar of a docked window.
+        HBox winControls = new HBox(winMax, winMin, winClose);
         winControls.setAlignment(Pos.CENTER);
 
         HBox topBar = new HBox(4, actionBar, winControls);
@@ -863,18 +882,23 @@ public class DockWidget extends Region {
                 undockedStage.setWidth(restoreState[2]);
                 undockedStage.setHeight(restoreState[3]);
                 winMax.setGraphic(createWinIcon("max"));
+                winMax.getTooltip().setText("Maximieren");
                 restoreState[4] = 0;
             } else {
                 restoreState[0] = undockedStage.getX();
                 restoreState[1] = undockedStage.getY();
                 restoreState[2] = undockedStage.getWidth();
                 restoreState[3] = undockedStage.getHeight();
-                var bounds = javafx.stage.Screen.getPrimary().getVisualBounds();
+                // On the screen the window is on, not on the first one.
+                var bounds = javafx.stage.Screen.getScreensForRectangle(undockedStage.getX() + undockedStage.getWidth() / 2,
+                        undockedStage.getY() + undockedStage.getHeight() / 2, 1, 1).stream().findFirst()
+                        .orElse(javafx.stage.Screen.getPrimary()).getVisualBounds();
                 undockedStage.setX(bounds.getMinX());
                 undockedStage.setY(bounds.getMinY());
                 undockedStage.setWidth(bounds.getWidth());
                 undockedStage.setHeight(bounds.getHeight());
                 winMax.setGraphic(createWinIcon("restore"));
+                winMax.getTooltip().setText("Wiederherstellen");
                 restoreState[4] = 1;
             }
         });
@@ -916,6 +940,8 @@ public class DockWidget extends Region {
         show(minimizeLabel, false);
         show(maximizeLabel, false);
         undockedStage.show();
+        undockedStage.setMinWidth(leastWidth() + winControls.getWidth());
+        undockedStage.setMinHeight(MIN_HEIGHT);
         NativeWindows.attach(undockedStage);
         undockedStage.focusedProperty().addListener((observable, oldValue, value) -> {
             if (onWindowFocusChanged != null) onWindowFocusChanged.run();
@@ -925,6 +951,15 @@ public class DockWidget extends Region {
 
     private static boolean isOnBar(MouseEvent e) {
         return !PanelHeader.onControl(e.getTarget());
+    }
+
+    private static Button windowButton(String icon, String tooltip) {
+        Button button = new Button();
+        button.setGraphic(createWinIcon(icon));
+        button.setTooltip(new Tooltip(tooltip));
+        button.getStyleClass().add("win-btn");
+        button.setFocusTraversable(false);
+        return button;
     }
 
     private static final double WIN_ICON_SIZE = 10;
