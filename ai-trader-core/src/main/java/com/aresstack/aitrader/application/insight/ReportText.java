@@ -13,6 +13,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 
 /** Reports and hypotheses as plain text: what an advisor reads and what can be copied out of the window. */
 public final class ReportText {
@@ -98,6 +99,20 @@ public final class ReportText {
                     assessment.paragraphs().stream().map(paragraph -> (paragraph.heading().isEmpty() ? "" : paragraph.heading() + ": ") + paragraph.text()).toList());
         }
         block(text, "Was fehlt", page.missing());
+        return text.toString();
+    }
+
+    /**
+     * One report for the user, without ids and versions.
+     *
+     * @param names the reader's name of a source
+     */
+    public static String readable(Report report, UnaryOperator<String> names, Instant now) {
+        StringBuilder text = new StringBuilder(report.title()).append(", ").append(BriefingText.day(HypothesisWords.today(report.createdAt()), HypothesisWords.today(now))).append('\n');
+        if (!report.summary().isBlank()) text.append(report.summary()).append('\n');
+        for (ReportSection section : report.sections()) {
+            block(text, section.title(), section.findings().stream().map(finding -> finding.text() + (finding.source().isBlank() ? "" : " (" + names.apply(finding.source()) + ")")).toList());
+        }
         return text.toString();
     }
 

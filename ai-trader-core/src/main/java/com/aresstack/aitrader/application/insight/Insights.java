@@ -136,6 +136,11 @@ public final class Insights {
         return stored;
     }
 
+    /** The newest closes of a security, for a user who is to name a price of it. Blocking; empty when nobody has them. */
+    public Optional<Evidence.Prices> lately(Hypothesis.Security security) {
+        return evidence.prices(security, 2).filter(prices -> !prices.bars().isEmpty());
+    }
+
     public List<DataSource> sources() {
         return observations.sources();
     }

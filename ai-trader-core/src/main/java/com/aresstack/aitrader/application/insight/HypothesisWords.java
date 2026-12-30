@@ -42,11 +42,18 @@ public final class HypothesisWords {
 
     /** What would refute it; one that is measured as a sentence instead of the fixed form it is entered in. */
     public static String wording(Criterion criterion) {
-        Threshold measure = criterion.measure();
-        if (measure == null) return criterion.wording().replaceFirst("[.\\s]+$", "");
+        return criterion.measure() == null ? criterion.wording().replaceFirst("[.\\s]+$", "") : wording(criterion.measure(), criterion.course() == null ? "" : criterion.course().currency());
+    }
+
+    /**
+     * A threshold as a sentence, e.g. "Demo Chip AG steigt um mehr als 10 %".
+     *
+     * @param currency of the prices of the security; empty while it is not known
+     */
+    public static String wording(Threshold measure, String currency) {
         String name = measure.security().name();
         if (measure.measure() == Threshold.Measure.PRICE) {
-            return name + " schließt " + (measure.above() ? "über " : "unter ") + (criterion.course() == null ? BriefingText.number(measure.value(), 3) : BriefingText.price(measure.value(), criterion.course().currency()));
+            return name + " schließt " + (measure.above() ? "über " : "unter ") + (currency.isEmpty() ? BriefingText.number(measure.value(), 3) : BriefingText.price(measure.value(), currency));
         }
         BigDecimal value = measure.value();
         if (value.signum() == 0) return name + " steht im " + (measure.above() ? "Plus" : "Minus");
