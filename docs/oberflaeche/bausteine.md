@@ -65,3 +65,18 @@ empty.show(Icons.PLUG, "Keine Verbindung.").reason("Die Sitzung ist um 22:00 Uhr
   Fehlern. Ein längerer Grund gehört in `reason` und erscheint als Tooltip.
 - In einem niedrigen Fenster verschwindet zuerst das Symbol, Satz und Knopf bleiben.
 - Ein leeres Fenster ist die Ausnahme. Beim Nachladen bleibt der alte Inhalt stehen.
+
+## Kleine Kurslinie: `Sparkline`
+
+Der Verlauf eines Kurses in der Höhe einer Tabellenzeile, ohne Achsen und Zahlen. Grün, wenn er über dem
+Vergleichskurs endet, rot darunter, grau bei keinem Unterschied; eine feine Linie zeigt den Vergleichskurs.
+
+```java
+Sparkline day = new Sparkline();
+day.show(places, closes, previousClose);   // places: 0 = Handelsbeginn, 1 = Handelsschluss
+day.show(closes, previousClose);           // gleiche Abstände über die ganze Breite
+day.clear();                               // nichts bekannt; der Platz in der Zeile bleibt
+```
+
+Mit `places` füllt ein halber Handelstag die halbe Breite. Die Größe bestimmt der Besitzer (`setPrefSize`), in einer
+Tabelle ist die Spalte schmal und fest. Farben kommen aus dem Theme, ein Wechsel wirkt sofort.
