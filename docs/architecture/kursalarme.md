@@ -131,6 +131,8 @@ context.research().find(AlertActions.class).ifPresent(alarme ->
 - `AlertPreset` nennt Kurse, auf die sich ein Alarm lohnt: Einstand, letztes Hoch und Tief, runde Marken, fünf Prozent.
   Der beste steht schon im Feld. `AlertOutlook` sagt vor dem Setzen, bei welchem Kurs der Alarm käme und wie weit es noch
   ist, und lädt dafür im Hintergrund die Kerzen, die die Art braucht.
+- Der Hinweis unter der Eingabe sagt bei einem Schein auch, wo die Aktie dann steht, und bei einer Aktie, was die eigenen Scheine
+  dann wert sind (`OtherSide`, siehe [In Kursen der Aktie denken](schein-und-basiswert.md#in-kursen-der-aktie-denken)).
 - Steht der Kurs schon jenseits der Marke, stellt die Eingabe von selbst auf die andere Richtung um. Hat der Benutzer die
   Richtung gewählt, bleibt sie, und ein Satz sagt, ab wann der Alarm zählt.
 - Was in einer Liste gerade nicht geht, ist grau und nennt den Grund (`AlertKind.impossible`). Lange Listen wie die der
