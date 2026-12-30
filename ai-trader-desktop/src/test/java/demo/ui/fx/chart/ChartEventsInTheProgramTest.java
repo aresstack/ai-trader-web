@@ -74,8 +74,10 @@ class ChartEventsInTheProgramTest {
             program.shot("chart-events-dark.png");
             fx(() -> ThemeManager.get().preview(Theme.METAL));
 
-            // In so low and narrow a chart the analysts share its mark; the advisor takes them out.
+            await("the news of the program", () -> onFx(() -> events(chart, Kind.NEWS).stream().anyMatch(news -> news.title().contains("Demo Automobil"))));
+            // In so low and narrow a chart the analysts and the news share its mark; the advisor takes them out.
             program.call("view_set", Map.of("panel", panel, "setting", "Ereignisse: Analysten", "value", "ausgeblendet"));
+            program.call("view_set", Map.of("panel", panel, "setting", "Ereignisse: Nachrichten", "value", "ausgeblendet"));
             await("the purchase has a mark of its own", () -> onFx(() -> mark(chart, bought).events().size() == 1));
             long orders = onFx(() -> windows(program, PanelKind.ORDERS));
             fx(() -> {
