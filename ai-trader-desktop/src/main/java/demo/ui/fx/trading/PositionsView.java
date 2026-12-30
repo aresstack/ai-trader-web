@@ -24,7 +24,9 @@ import demo.ui.fx.ui.Toolbar;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
+import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
@@ -88,6 +90,7 @@ public final class PositionsView extends BorderPane implements AutoCloseable {
     private final Map<String, PositionCard> known = new HashMap<>();
     private final AtomicReference<Board> arrived = new AtomicReference<>();
     private final InSight inSight;
+    private final ChangeListener<String> wanted = (observable, before, key) -> wanted();
     private Subscription following = () -> { };
     private Board board;
     private List<WatchedPosition> shown = List.of();
@@ -136,6 +139,7 @@ public final class PositionsView extends BorderPane implements AutoCloseable {
                 .map(held -> new InstrumentActions.Target(held.instrument(), held.listing(), null, PanelKind.POSITIONS, this)));
 
         show(watch.now());
+        TradingWorkbench.of(context).positionRequestProperty().addListener(wanted);
         // Prices are only followed while somebody sees them.
         inSight = new InSight(this, seen -> {
             following.close();
@@ -222,6 +226,21 @@ public final class PositionsView extends BorderPane implements AutoCloseable {
         summary.setDisable(none || next.count(PositionNote.Urgency.ACT) + next.count(PositionNote.Urgency.LOOK) == 0);
         if (none) nothing(next);
         paint();
+        wanted();
+    }
+
+    /** Another part of the program wants one of them to be seen; one that is not known yet is waited for. */
+    private void wanted() {
+        ObjectProperty<String> request = TradingWorkbench.of(context).positionRequestProperty();
+        WatchedPosition held = request.get() == null ? null : board.find(request.get()).orElse(null);
+        if (held == null) return;
+        request.set(null);
+        if (!shown.contains(held)) {
+            place.setWanted(Place.ALL);
+            memory.keep(PLACE, Place.ALL);
+            show(board);
+        }
+        choose(held, true);
     }
 
     /** What is new or gone is seen at once; the order only changes while nobody is about to click. */
@@ -369,6 +388,7 @@ public final class PositionsView extends BorderPane implements AutoCloseable {
 
     @Override public void close() {
         closed = true;
+        TradingWorkbench.of(context).positionRequestProperty().removeListener(wanted);
         inSight.close();
         following.close();
         detail.close();

@@ -97,6 +97,18 @@ public final class TradingActions {
         }));
     }
 
+    /**
+     * What brings a position on screen, on the desk in front, e.g. from a notice; any thread.
+     *
+     * @param key of the position; {@code null} for the list of all
+     */
+    public static Runnable position(DesktopContext context, String key) {
+        return () -> Async.onFx(() -> context.research().find(ActiveDesk.class).map(ActiveDesk::get).ifPresent(workspace -> {
+            TradingWorkbench.of(context).positionRequestProperty().set(key);
+            workspace.execute(new WorkspaceCommand.OpenPanel(PanelKind.POSITIONS, null, null, true));
+        }));
+    }
+
     /** Open the trade plan with everything another window has to give it. */
     public static void plan(DesktopContext context, FxWorkspace workspace, TradingWorkbench.PlanRequest request) {
         TradingWorkbench.of(context).planRequestProperty().set(request);

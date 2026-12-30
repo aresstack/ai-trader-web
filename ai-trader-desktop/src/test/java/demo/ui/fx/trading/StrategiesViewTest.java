@@ -371,7 +371,7 @@ class StrategiesViewTest {
                 TableCell<?, ?> cell = hitRate(table(view, "#strategies-buy"));
                 assertEquals("58 % (sonst 52 %)", cell.getText());
                 assertTrue(cell.getPseudoClassStates().contains(PseudoClass.getPseudoClass("other-settings")));
-                assertTrue(cell.getTooltip().getText().startsWith("Gemessen mit den üblichen Einstellungen, nicht mit Ihren."), cell.getTooltip().getText());
+                assertTrue(cell.getTooltip().getText().startsWith("Gemessen mit den üblichen Einstellungen, nicht mit deinen."), cell.getTooltip().getText());
                 ((TabPane) view.lookup("#strategy-tabs")).getSelectionModel().select(0);
                 view.applyCss();
                 view.layout();

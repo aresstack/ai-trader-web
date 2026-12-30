@@ -18,7 +18,7 @@ war hier besser als halten. Aus jedem anderen Fenster führt der Rechtsklick „
 | Teil | Inhalt |
 |---|---|
 | Kopf | Kaufen oder Verkaufen, wie weit zurück (1, 3, 5, 10 Jahre), dazu die Antwort in einem Satz. Ein Klick darauf zeigt die Strategie, um die es geht. |
-| Liste | Name und Satz; „Jetzt“ (Kaufsignal, hält, wartet); Ergebnis nach Kosten; Käufe mit Gewinn; Trefferquote bei allen Aktien; Abstand zum Halten |
+| Liste | Name und Satz; „Jetzt“ (Kaufsignal, hält, wartet); Ergebnis nach Kosten; Trefferquote bei allen Aktien; Käufe mit Gewinn; Abstand zum Halten |
 | Urteil | ein Satz („Hat sich hier bewährt“, „Halten brachte hier mehr“ …), darunter, worauf er beruht: Zahl der Käufe, Zeitraum, Rückschläge und was ein guter Kauf üblicherweise brachte |
 | Bild | Kurs mit jedem Kauf als Linie bis zum Verkauf, grün oder rot, dazu das laufende Signal als Raute |
 | Reiter | jeder einzelne Kauf mit Grund, die Regel mit ihren Zahlen und Auswahlfeldern, die Prüfung mit kürzeren Kerzen |

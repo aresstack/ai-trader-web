@@ -191,6 +191,30 @@ public final class PositionWatch implements AutoCloseable {
         }
     }
 
+    /**
+     * How the positions with a trade plan stand right now, for whoever speaks up about them without showing them. Waits
+     * for the answers, follows no prices, and asks for nothing at all while there is no plan.
+     */
+    public Board planned() {
+        List<TradePlan> plans = desk.plans().plans();
+        if (closed || plans.isEmpty()) return new Board(List.of(), true, false);
+        synchronized (round) {
+            Set<String> keys = new HashSet<>();
+            List<WatchedPosition> seen = new ArrayList<>();
+            for (OwnPosition position : held()) {
+                if (PositionMarks.plan(plans, InstrumentRef.of(position.instrument()), InstrumentRef.of(around.links().find(position.instrument()).subject())).isEmpty()) continue;
+                keys.add(position.key());
+                try {
+                    seen.add(watched(position, plans));
+                } catch (RuntimeException failure) {
+                    LOG.log(System.Logger.Level.WARNING, "Eine Position ließ sich nicht prüfen.", failure);
+                }
+            }
+            forgetAllBut(keys);
+            return new Board(seen.stream().sorted(WatchedPosition.ORDER).toList(), true, depot());
+        }
+    }
+
     // ── When to look ────────────────────────────────────────────
 
     private void connect() {
@@ -248,10 +272,8 @@ public final class PositionWatch implements AutoCloseable {
     // ── One round ───────────────────────────────────────────────
 
     private void round() {
-        boolean depot = bank.stream().allMatch(PositionSource::known);
-        List<OwnPosition> held = new ArrayList<>();
-        bank.forEach(source -> held.addAll(source.read()));
-        practice.forEach(source -> held.addAll(source.read()));
+        boolean depot = depot();
+        List<OwnPosition> held = held();
         Map<String, WatchedPosition> seen = new LinkedHashMap<>();
         boolean fresh = false;
         for (OwnPosition position : held) {
@@ -272,10 +294,25 @@ public final class PositionWatch implements AutoCloseable {
             }
             if (fresh) publish(seen, false, depot);
         }
-        Set<String> keys = new HashSet<>(seen.keySet());
+        forgetAllBut(seen.keySet());
+        publish(seen, true, depot);
+    }
+
+    private boolean depot() {
+        return bank.stream().allMatch(PositionSource::known);
+    }
+
+    private List<OwnPosition> held() {
+        List<OwnPosition> held = new ArrayList<>();
+        bank.forEach(source -> held.addAll(source.read()));
+        practice.forEach(source -> held.addAll(source.read()));
+        return held;
+    }
+
+    /** What the rules of a plan have observed about a position nobody holds any more. */
+    private void forgetAllBut(Set<String> keys) {
         exits.keySet().retainAll(keys);
         rules.retain(keys);
-        publish(seen, true, depot);
     }
 
     private void publish(Map<String, WatchedPosition> seen, boolean complete, boolean depot) {

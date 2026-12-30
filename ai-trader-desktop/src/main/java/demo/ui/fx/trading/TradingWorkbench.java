@@ -71,6 +71,13 @@ public final class TradingWorkbench {
         return planRequest;
     }
 
+    private final ObjectProperty<String> positionRequest = new SimpleObjectProperty<>();
+
+    /** The key of a position another part of the program wants to show. The window of the positions takes it over and clears it. */
+    ObjectProperty<String> positionRequestProperty() {
+        return positionRequest;
+    }
+
     private static final Map<TradingDesk, TradingWorkbench> INSTANCES = new IdentityHashMap<>();
 
     private final ObjectProperty<PlanId> activePlan = new SimpleObjectProperty<>();
