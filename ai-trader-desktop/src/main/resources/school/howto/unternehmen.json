@@ -29,8 +29,8 @@
     "answer": "Der „Aktienüberblick“ beantwortet genau das: Bewegt sie sich allein, mit ihrer Branche oder mit dem ganzen Markt? Darüber steht der Anlass, wenn es einen gibt.\nAm Ex-Tag fehlt nur die Dividende im Kurs. Findest du gar keinen Grund, warte lieber einen Tag.",
     "steps": [
       {"say": "Hier siehst du, ob sie allein fällt oder mit allen anderen.", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}, {"point": {"window": "stock_briefing", "target": "Warum bewegt sie sich?"}}]},
-      {"say": "Dann die Nachrichten zu genau dieser Aktie.", "do": [{"open": {"window": "news", "instrument": "aktie"}}]},
-      {"say": "Und der Kalender: Vielleicht gab es Zahlen, oder die Dividende ist abgegangen.", "do": [{"open": {"window": "event_calendar"}}]}
+      {"say": "Dann die Nachrichten zu genau dieser Aktie.", "do": [{"open": {"window": "news", "instrument": "aktie"}}, {"point": {"window": "news", "target": "Meldungen"}}]},
+      {"say": "Und der Kalender: Vielleicht gab es Zahlen, oder die Dividende ist abgegangen.", "do": [{"open": {"window": "event_calendar"}}, {"point": {"window": "event_calendar", "target": "Welche Termine"}}]}
     ],
     "lesson": "ruecksetzer/warum-faellt-sie"
   },
@@ -96,7 +96,7 @@
     "window": "insider_trades",
     "answer": "Meistens hat in der Zeit einfach niemand gehandelt. Stell den Zeitraum auf ein Jahr.\nDie Daten kommen von der US-Börsenaufsicht, für viele deutsche Aktien gibt es dort nichts.",
     "steps": [
-      {"say": "Hier stellst du den Zeitraum länger.", "do": [{"open": {"window": "insider_trades"}}, {"set": {"window": "insider_trades", "setting": "Zeitraum der Transaktionstage", "value": "1 Jahr"}}]}
+      {"say": "Hier stellst du den Zeitraum länger.", "do": [{"open": {"window": "insider_trades"}}, {"set": {"window": "insider_trades", "setting": "Zeitraum der Transaktionstage", "value": "1 Jahr"}}, {"point": {"window": "insider_trades", "target": "Zeitraum der Transaktionstage"}}]}
     ],
     "lesson": "nachrichten/insider-und-analysten"
   },
@@ -118,7 +118,7 @@
     "window": "company",
     "answer": "Öffne „Unternehmen“ und dort „Bilanz“. Umsatz und Jahresüberschuss stehen nach Jahren nebeneinander.\nTeil den Gewinn durch den Umsatz, dann hast du die Marge.",
     "steps": [
-      {"say": "In der Bilanz stehen Umsatz und Gewinn.", "do": [{"open": {"window": "company"}}, {"set": {"window": "company", "setting": "Bilanz", "value": "an"}}]}
+      {"say": "In der Bilanz stehen Umsatz und Gewinn nach Jahren.", "do": [{"open": {"window": "company"}}, {"set": {"window": "company", "setting": "Bilanz", "value": "an"}}, {"point": {"window": "company", "target": "Umsatz"}}]}
     ],
     "lesson": "unternehmen/umsatz-gewinn-marge"
   },
@@ -141,7 +141,7 @@
     "window": "company",
     "answer": "Klick im Fenster „Unternehmen“ auf „Dividende“. Dort stehen Betrag und Rendite für jedes Jahr.\nEine auffällig hohe Rendite kommt oft nur vom gefallenen Kurs.",
     "steps": [
-      {"say": "Unter Dividende stehen die Beträge der letzten Jahre.", "do": [{"open": {"window": "company"}}, {"set": {"window": "company", "setting": "Dividende", "value": "an"}}]}
+      {"say": "Ein Klick darauf, und du siehst Betrag und Rendite der letzten Jahre.", "do": [{"open": {"window": "company"}}, {"set": {"window": "company", "setting": "Dividende", "value": "an"}}, {"point": {"window": "company", "target": "Dividende"}}]}
     ],
     "lesson": "unternehmen/wachstum-oder-dividende"
   },
@@ -265,19 +265,20 @@
     "window": "stock_briefing",
     "answer": "Drei Warnzeichen: Der Umsatz schrumpft seit Jahren, die Schulden wachsen, und die Dividende ist höher als der Gewinn.\nTreffen zwei davon zu, lass die Finger davon, egal wie günstig das KGV aussieht.",
     "steps": [
-      {"say": "Fang hier an: Was tut die Firma, und was ist zuletzt passiert?", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}]},
-      {"say": "Danach die Bilanz: Umsatz, Schulden und Dividende über mehrere Jahre.", "do": [{"open": {"window": "company", "instrument": "aktie"}}, {"set": {"window": "company", "setting": "Bilanz", "value": "an"}}]}
+      {"say": "Fang mit dem Geschäft an: Wächst es noch, oder schrumpft es schon?", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}, {"point": {"window": "stock_briefing", "target": "Läuft das Geschäft?"}}]},
+      {"say": "Danach die Bilanz: Umsatz, Schulden und Dividende über mehrere Jahre.", "do": [{"open": {"window": "company", "instrument": "aktie"}}, {"set": {"window": "company", "setting": "Bilanz", "value": "an"}}, {"point": {"window": "company", "target": "Bilanz"}}]}
     ],
     "lesson": "unternehmen/falle-erkennen"
   },
   {
     "id": "firmen-vergleichen",
     "question": "Wie vergleiche ich zwei Firmen?",
-    "also": ["Konkurrenten vergleichen", "welche Aktie ist besser", "zwei Aktien nebeneinander"],
+    "also": ["Konkurrenten vergleichen", "welche Aktie ist besser", "zwei Aktien nebeneinander", "ähnliche Firmen"],
     "window": "company",
-    "answer": "Vergleich nur Firmen, die dasselbe tun. Nimm vier Zahlen: Umsatzwachstum, Marge, Schulden und KGV.\nZwei Fenster „Unternehmen“ nebeneinander gehen auch: Gib dem zweiten über die drei Punkte ein eigenes Instrument.",
+    "answer": "Vergleich nur Firmen, die dasselbe tun. Im „Aktienüberblick“ stehen unter „Ähnliche Werte“ schon ein paar passende, mit ihren Zahlen daneben.\nNimm für den genauen Vergleich vier Zahlen: Umsatzwachstum, Marge, Schulden und KGV.",
     "steps": [
-      {"say": "Such dir vier Zahlen aus und schreib sie für beide Firmen nebeneinander.", "do": [{"open": {"window": "company", "instrument": "aktie"}}]}
+      {"say": "Hier stehen Firmen, die ihr ähnlich sind.", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}, {"point": {"window": "stock_briefing", "target": "Ähnliche Werte"}}]},
+      {"say": "Und hier holst du dir die genauen Zahlen einer Firma.", "do": [{"open": {"window": "company", "instrument": "aktie"}}, {"set": {"window": "company", "setting": "Bilanz", "value": "an"}}, {"point": {"window": "company", "target": "Bilanz"}}]}
     ],
     "lesson": "unternehmen/firmen-vergleichen"
   },
@@ -308,9 +309,11 @@
     "question": "Welcher Berater ist wofür da?",
     "also": ["Handelsberater", "Politikberater", "Forschungsberater", "anderen Berater wählen"],
     "window": "assistant",
-    "answer": "Der Handelsberater hilft bei Kauf, Verkauf und Produkten, der Politikberater bei Nachrichten und Weltgeschehen, der Forschungsberater rechnet Vermutungen nach.\nWählst du den falschen, ist das nicht schlimm. Er antwortet trotzdem.",
+    "answer": "Der Handelsberater hilft bei Kauf, Verkauf und Produkten, der Politikberater bei Nachrichten und Weltgeschehen, der Forschungsberater rechnet Vermutungen nach. Du wechselst mit einem Klick auf sein Bild.\nWählst du den falschen, ist das nicht schlimm. Er antwortet trotzdem.",
     "steps": [
-      {"say": "Hier wechselst du zwischen den dreien.", "do": [{"open": {"window": "assistant"}}]}
+      {"say": "Mit dem Handelsberater sprichst du über Kauf, Verkauf und Produkte.", "do": [{"open": {"window": "assistant"}}, {"point": {"window": "assistant", "target": "Handelsberater"}}]},
+      {"say": "Der Politikberater kennt die Nachrichten und das Weltgeschehen.", "do": [{"point": {"window": "assistant", "target": "Politikberater"}}]},
+      {"say": "Und der Forschungsberater rechnet nach, ob eine Vermutung stimmt.", "do": [{"point": {"window": "assistant", "target": "Forschungsberater"}}]}
     ],
     "lesson": "programm/berater"
   },
@@ -409,7 +412,7 @@
     "window": "whiteboard",
     "answer": "Im Menü mit den drei Punkten stehen „Als SVG speichern …“ und „Als SVG kopieren“. So kannst du sie in ein anderes Programm mitnehmen.",
     "steps": [
-      {"say": "Das Menü sitzt oben rechts am Fenster.", "do": [{"open": {"window": "whiteboard"}}]}
+      {"say": "Beides steht hier unter den drei Punkten.", "do": [{"open": {"window": "whiteboard"}}, {"point": {"window": "whiteboard", "target": "Optionen > Als SVG speichern …"}}]}
     ],
     "lesson": "programm/berater"
   },

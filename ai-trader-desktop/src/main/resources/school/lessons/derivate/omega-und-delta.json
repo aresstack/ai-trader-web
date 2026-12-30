@@ -16,7 +16,7 @@
     {"say": "Rechne deinen Einsatz deshalb immer in Aktien um. Tausend Euro mit Omega sechs bewegen so viel wie sechstausend Euro in Aktien."},
     {"ask": "Ein Schein zeigt ein Omega von zwanzig. Was heißt das meistens?", "choices": ["Weit weg vom Geld oder kurz vor dem Ende", "Besonders gute Gewinnchancen", "Besonders niedrige Gebühren"], "right": 0, "because": ["Genau. Der Hebel ist so hoch, weil der Schein fast nichts mehr wert ist.", "Ein hoher Hebel sagt nichts über die Chance, nur über die Wucht.", "Damit hat das Omega nichts zu tun."]},
     {"say": "Omega und Delta ändern sich mit jeder Bewegung. Steigt die Aktie, wird das Delta größer, und der Schein legt pro Euro mehr zu als vorher."},
-    {"say": "Für größere Bewegungen taugt die Faustrechnung deshalb nicht. Dafür gibt es im Programm den Produktvergleich, der mehrere Kurse durchrechnet.", "do": [{"open": {"window": "product_comparison"}}]},
+    {"say": "Für größere Bewegungen taugt die Faustrechnung deshalb nicht. Dafür rechnet die Suche jeden Schein einzeln durch, bis zu deinem Kursziel und bis zu deinem Stopp.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Ziel erreicht"}}]},
     {"task": "Jetzt du: Nimm einen Schein aus der Suche und rechne Omega mal Einsatz. Fühlt sich die Zahl noch gut an?"}
   ],
   "remember": "Das Omega zeigt den echten Hebel, nach oben und nach unten. Rechne deinen Einsatz damit in Aktien um.",

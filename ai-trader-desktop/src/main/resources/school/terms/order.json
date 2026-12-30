@@ -253,11 +253,11 @@
   },
   {
     "term": "Teilverkauf",
-    "also": ["Teilgewinn", "Teilgewinnmitnahme", "Einen Teil verkaufen"],
+    "also": ["Verkauf in Teilen", "Teilgewinn", "Teilgewinnmitnahme", "Einen Teil verkaufen"],
     "short": "Du verkaufst nur einen Teil und lässt den Rest weiterlaufen.",
     "example": "100 Stück, die Hälfte beim ersten Ziel verkauft, für die andere Hälfte rückt der Stopp auf den Kaufkurs.",
     "watch": "Beruhigt die Nerven, kostet aber zweimal Gebühr. Bei kleinen Positionen lohnt es sich nicht.",
-    "show": {"window": "trade_plan", "target": "Geplanter Verkauf: Grund"},
+    "show": {"window": "trade_plan", "target": "Verkauf in Teilen"},
     "related": ["Kursziel", "Rest-Break-even", "Gebühren"],
     "lesson": "order/gebuehren-und-gewinnschwelle"
   },
@@ -338,7 +338,7 @@
     "short": "Woher eine Meldung oder eine Zahl stammt. Je näher am Ursprung, desto mehr zählt sie.",
     "example": "Die Pflichtmitteilung der Firma ist der Ursprung, der Artikel darüber ist Station zwei, der Beitrag im Forum Station fünf.",
     "watch": "Steht irgendwo nur „laut Berichten“, such die erste Stelle, bevor du handelst.",
-    "show": {"window": "news", "target": "Überschrift"},
+    "show": {"window": "news", "target": "Meldungen"},
     "related": ["Pflichtmitteilung", "Gerücht"],
     "lesson": "nachrichten/geruecht-oder-meldung"
   }

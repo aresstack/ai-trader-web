@@ -119,7 +119,7 @@
   {
     "term": "Flagge",
     "also": ["Bullische Flagge", "Bärische Flagge", "Bullish Flag", "Bearish Flag"],
-    "short": "Eine kurze, schräge Pause nach einer schnellen Bewegung, zwischen zwei gleichlaufenden Linien. Danach geht es oft in der alten Richtung weiter.",
+    "short": "Eine kurze, schräge Pause nach einer schnellen Bewegung, zwischen zwei gleichlaufenden Linien. Bullisch heißt sie nach einem Anstieg, bärisch nach einem Rückgang.",
     "example": "Anstieg von 50 auf 58 € in acht Tagen, dann zwei Wochen Pause zwischen 55 und 57 €. Über 57 € läuft sie weiter.",
     "watch": "Gibt die Pause mehr als die Hälfte des Anstiegs zurück, ist es keine Flagge mehr.",
     "show": {"window": "chart", "target": "Muster"},
@@ -129,7 +129,7 @@
   {
     "term": "Wimpel",
     "also": ["Bullischer Wimpel", "Bärischer Wimpel", "Bullish Pennant", "Bearish Pennant"],
-    "short": "Wie eine Flagge, nur laufen die beiden Linien der Pause zusammen. Käufer und Verkäufer werden sich immer einiger, bis einer gewinnt.",
+    "short": "Wie eine Flagge, nur laufen die beiden Linien der Pause aufeinander zu. Bullisch heißt er nach einem Anstieg, bärisch nach einem Rückgang.",
     "example": "Nach einem Anstieg auf 58 € schwankt der Kurs erst zwischen 54 und 58, dann zwischen 55,50 und 56,50 €.",
     "watch": "Je länger die Pause dauert, desto weniger Schwung bleibt übrig.",
     "show": {"window": "chart", "target": "Muster"},

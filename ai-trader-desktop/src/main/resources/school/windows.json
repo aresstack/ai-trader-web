@@ -2,7 +2,7 @@
   {
     "window": "chart",
     "purpose": "Zeigt, wie sich ein Kurs bewegt hat, mit Linien, Mustern und deinen eigenen Zeichnungen.",
-    "howto": ["zeitraum-aendern", "indikator-einblenden", "linie-zeichnen", "muster-anzeigen", "eigene-kaeufe-im-chart"],
+    "howto": ["zeitraum-aendern", "indikator-einblenden", "linie-zeichnen", "muster-anzeigen", "muster-trefferquote", "eigene-kaeufe-im-chart", "schein-im-chart", "schein-marken", "chart-zoomen"],
     "lesson": "chart/kerzen",
     "terms": ["Kerze", "Volumen", "Unterstützung", "Trend", "Indikator"]
   },
@@ -23,7 +23,7 @@
   {
     "window": "watchlist",
     "purpose": "Deine Merkliste: alle Werte, die du im Blick behalten willst, mit ihrem Kurs und dem Grund, heute hinzuschauen.",
-    "howto": ["wert-beobachten", "watchlist-anlegen", "automatische-listen", "spalten-wechseln", "index-als-watchlist"],
+    "howto": ["wert-beobachten", "watchlist-anlegen", "automatische-listen", "passender-schein", "spalten-wechseln", "index-als-watchlist"],
     "lesson": "programm/watchlist",
     "terms": ["Watchlist", "Smarte Liste", "Veränderung"]
   },
@@ -128,7 +128,7 @@
   {
     "window": "volatility",
     "purpose": "Zeigt, wie stark ein Kurs schwankt, womit der Markt rechnet und ob Optionsscheine gerade teuer oder günstig sind.",
-    "howto": ["volatilitaet-ansehen"],
+    "howto": ["volatilitaet-ansehen", "scheine-gerade-teuer", "uebliche-tagesbewegung"],
     "lesson": "derivate/erwartete-schwankung",
     "terms": ["Volatilität", "Implizite Volatilität", "Historische Volatilität", "VIX"]
   },
@@ -184,7 +184,7 @@
   {
     "window": "data_sources",
     "purpose": "Zeigt, welcher Anbieter gerade Daten liefert, welcher nicht und was dann hilft.",
-    "howto": ["daten-fehlen", "schluessel-eintragen"],
+    "howto": ["daten-fehlen", "schluessel-eintragen", "kurs-woher"],
     "lesson": "programm/erste-schritte",
     "terms": ["Datenquelle", "KeePass", "Datenstand"]
   },
@@ -205,22 +205,22 @@
   {
     "window": "warrants",
     "purpose": "Findet Optionsscheine zu einer Aktie und zeigt, welche zu deiner Erwartung passen.",
-    "howto": ["optionsschein-finden", "restlaufzeit-waehlen", "basispreis-waehlen", "schein-pruefen", "schein-rechnen"],
+    "howto": ["optionsschein-finden", "restlaufzeit-waehlen", "basispreis-waehlen", "schein-pruefen", "schein-rechnen", "produkte-vergleichen", "aktie-oder-schein", "vergleich-schlechter-fall"],
     "lesson": "derivate/optionsschein-auswaehlen",
     "terms": ["Basispreis", "Restlaufzeit", "Omega", "Spread", "Implizite Volatilität"]
   },
   {
     "window": "certificates",
     "purpose": "Findet Zertifikate und Knock-outs, vom Discount bis zum Kapitalschutz.",
-    "howto": ["zertifikat-finden", "zertifikat-typ", "knock-out-finden", "emittent-pruefen"],
+    "howto": ["zertifikat-finden", "zertifikat-typ", "knock-out-finden", "produkte-vergleichen", "emittent-pruefen"],
     "lesson": "derivate/zertifikat-finden",
     "terms": ["Zertifikat", "Discount-Zertifikat", "Bonus-Zertifikat", "Knock-out-Zertifikat", "Barriere"]
   },
   {
     "window": "product_comparison",
     "purpose": "Stellt mehrere Produkte nebeneinander und rechnet vor, was aus deinem Geld im guten und im schlechten Fall wird.",
-    "howto": ["produkte-vergleichen", "aktie-oder-schein", "vergleich-schlechter-fall"],
-    "lesson": "derivate/produkt-waehlen",
+    "howto": ["vergleich-fuellen", "produkte-vergleichen", "vergleich-schlechter-fall"],
+    "lesson": "derivate/durchrechnen",
     "terms": ["Szenario", "Zielergebnis", "Schlechtester Fall", "Omega"]
   },
   {
@@ -247,7 +247,7 @@
   {
     "window": "portfolio",
     "purpose": "Zeigt, was du besitzt, was es wert ist und wie es sich entwickelt hat.",
-    "howto": ["depot-ansehen", "konto-wechseln", "verkaufen", "uebungskonto-neu", "zu-viel-auf-einmal"],
+    "howto": ["depot-ansehen", "lage-des-scheins", "schein-laeuft-aus", "verkaufen", "konto-wechseln", "uebungskonto-neu", "zu-viel-auf-einmal", "dollar-umrechnen", "schein-hinweise"],
     "lesson": "order/im-uebungskonto",
     "terms": ["Depot", "Einstandskurs", "Gewinn und Verlust", "Übungskonto", "Klumpenrisiko"]
   },
@@ -310,7 +310,7 @@
   {
     "window": "school",
     "purpose": "Lernen und Nachschlagen: Lektionen zum Mitmachen, Begriffe, Rechner und Anleitungen.",
-    "howto": ["lektion-finden", "begriff-nachschlagen", "rechner-benutzen", "zeitreise-ueben"],
+    "howto": ["lektion-finden", "begriff-nachschlagen", "rechner-benutzen", "zeitreise-ueben", "alles-suchen"],
     "lesson": "programm/erste-schritte",
     "terms": ["Trading-Schule", "Zeitreise", "Mein Handel"]
   }
