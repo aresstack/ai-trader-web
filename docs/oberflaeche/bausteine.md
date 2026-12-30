@@ -140,3 +140,33 @@ var markets = new MultiChoiceMenu<Market>("Wo gesucht wird", "Alle Märkte").add
 markets.setChosen(profile.markets());
 markets.setOnChosen(chosen -> …);
 ```
+
+## Ruhe, wenn niemand hinsieht: `OnScreen`
+
+Ansichten im Hintergrund, nicht gewählte Reiter und zugeklappte Teile bleiben bestehen, damit das Umschalten sofort geht. Was
+dort von selbst zeichnet oder sich bewegt, kostet trotzdem mit jedem Bild Zeit, und die fehlt dem Fenster, das der Nutzer gerade
+bedient. Deshalb gilt: Wer selbst zeichnet, blinkt oder regelmäßig nachfragt, tut das nur, solange er zu sehen ist.
+
+```java
+OnScreen.follow(this, seen -> { if (seen) pulse.play(); else pulse.stop(); });   // meldet Kommen und Gehen
+if (OnScreen.seen(this)) pulse.play();                                           // der Stand jetzt
+```
+
+Daten dürfen weiter ankommen, nur das Bild wartet. Ein Diagramm, das über `chart.FramePaint` zeichnet, braucht nichts weiter:
+Verdeckt zeichnet es gar nicht, und sobald es zu sehen ist, einmal mit dem neuesten Stand.
+
+## Farbe, die mit dem Kurs wechselt: `StyleSwitch`
+
+Jede Änderung an `getStyleClass()` lässt JavaFX alle Regeln für den Knoten und alles darin neu suchen, auch wenn am Ende dieselbe
+Farbe herauskommt. Erst wegnehmen, dann wieder setzen heißt: zweimal bei jedem Kurs.
+
+```java
+StyleSwitch.choose(change, up ? "price-up" : "price-down", "price-up", "price-down");   // eine aus der Gruppe, null für keine
+StyleSwitch.set(row, "urgent-group", urgent);                                           // eine für sich, an oder aus
+```
+
+Beide fassen den Knoten nur an, wenn sich wirklich etwas ändert, und dann ein einziges Mal.
+
+Aus demselben Grund bekommt kein Fenster einen Schatten über `-fx-effect`: Damit wird bei jedem neuen Kurs das ganze Fenster
+gezeichnet und weichgerechnet. Der Schatten von `.tool-window` und `.panel-frame` besteht aus weichen Rändern im Hintergrund. Für
+kleine Karten, die nur kurz erscheinen, ist `-fx-effect` in Ordnung.
