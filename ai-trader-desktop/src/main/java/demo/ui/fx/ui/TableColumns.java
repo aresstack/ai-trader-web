@@ -368,9 +368,10 @@ public final class TableColumns {
         userChange.run();
     }
 
-    /** Switch a column on or off as the application's own decision, e.g. for another kind of result; nothing is remembered. */
-    public void show(TableColumnBase<?, ?> column, boolean wanted) {
+    /** Switch a column on or off as the application's own decision, e.g. for another kind of result; nothing is remembered. One the user has switched off stays off. */
+    public void show(TableColumnBase<?, ?> column, boolean show) {
         Spec spec = spec(column);
+        boolean wanted = show && !store.load().hidden().contains(nameOf(column));
         if (spec.known && spec.wanted == wanted) return;
         spec.known = true;
         spec.wanted = wanted;
