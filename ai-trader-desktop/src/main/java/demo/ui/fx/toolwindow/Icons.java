@@ -51,6 +51,9 @@ public final class Icons {
     public static final String DOT_CHART = "M4 17 H4.01 M8 12 H8.01 M12 14 H12.01 M16 7 H16.01 M20 10 H20.01";
     public static final String BAR_CHART = "M6 5 V19 M4 9 H6 M6 15 H8 M12 3 V17 M10 7 H12 M12 12 H14 M18 7 V21 M16 11 H18 M18 17 H20";
     public static final String ARROW_RIGHT = "M5 12 H19 M13 6 L19 12 L13 18";
+    public static final String ARROW_LEFT = "M19 12 H5 M11 6 L5 12 L11 18";
+    /** Working something out: a pocket calculator. */
+    public static final String CALCULATOR = "M6 3 H18 V21 H6 Z M9 6.5 H15 V9 H9 Z M9.5 12.5 H9.51 M12 12.5 H12.01 M14.5 12.5 H14.51 M9.5 15 H9.51 M12 15 H12.01 M14.5 15 H14.51 M9.5 17.5 H9.51 M12 17.5 H12.01 M14.5 17.5 H14.51";
     public static final String CHEVRON_DOWN = "M6 9 L12 15 L18 9";
     public static final String LAYERS = "M3 17 L7 12 L10 15 L14 8 L17 11 L21 5 M3 20 L7 16 L10 18 L14 13 L17 15 L21 11";
     public static final String GLOBE = "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 Z M3 12 H21 M12 3 C8.5 6.5 8.5 17.5 12 21 M12 3 C15.5 6.5 15.5 17.5 12 21";

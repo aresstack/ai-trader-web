@@ -40,20 +40,20 @@ plant.
 
 | Bereich | Demo-Daten |
 |---|---|
-| Suche, Watchlist | 12 erfundene Aktien („Demo Industrie AG“ bis „Demo Logistik AG“), 60 erfundene US-Aktien in Dollar, 5 Demo-Derivate, EUR/USD; Suche nach Name, WKN, Symbol und ISIN. Beim ersten Start legt die Demo die Watchlists „Demo-Werte“ und „Demo-US-Werte“ an und stellt Demo Industrie AG in den Fokus. |
+| Suche, Watchlist | 12 erfundene Aktien („Demo Industrie AG“ bis „Demo Logistik AG“), 60 erfundene US-Aktien in Dollar, Optionsscheine und Zertifikate auf jede davon, EUR/USD; Suche nach Name, WKN, Symbol und ISIN. Beim ersten Start legt die Demo die Watchlists „Demo-Werte“ und „Demo-US-Werte“ an und stellt Demo Industrie AG in den Fokus. |
 | Chart, Multi-Timeframe | Tageskerzen seit Januar 2025, bei den US-Aktien seit 2015; Intraday-Kerzen der letzten zwei Wochen; bei laufender Uhr alle zwei Sekunden ein neuer Stand. Die US-Aktien handeln nur von 15:30 bis 22:00 Uhr und nicht an New Yorker Feiertagen; davor gilt wie an einer echten Börse der letzte Schlusskurs. |
 | Kurse, Börsenplätze | drei Handelsplätze je Demo-Basiswert: Echtzeit, verzögert, veralteter Kurs; mit Vortag, Eröffnung, Hoch, Tief |
 | Markttiefe, Time & Sales | Orderbuch und Einzelumsätze aus demselben Kursverlauf; ein Handelsplatz meldet bewusst „kein Orderbuch“ |
 | Depot, Orders, Statuszeile | zwei Demo-Depots, Referenzposition im ersten |
 | Nachrichten | erfundene Meldungen der letzten zwei Wochen, jede beginnt mit „Simulierte Meldung“ |
 | Unternehmen, Analysten | erfundene Kennzahlen, Dividenden und Einstufungen für alle Demo-Aktien; für jedes andere Wertpapier „nicht verfügbar“ |
-| Optionsscheine, Zertifikate | Finder über die Demo-Derivate; Treffer lassen sich in Produktvergleich und Handelsplan übernehmen |
+| Optionsscheine, Zertifikate | je Demo-Aktie rund 2.000 Produkte aller Arten von drei erfundenen Emittenten, dazu Produkte auf die beiden Indizes und drei Baskets; Finder mit denselben Kriterien wie das Original; Treffer lassen sich in Produktvergleich und Handelsplan übernehmen |
 | Marktübersicht, Index-Watchlists | „Demo-Index 12“ und „Demo-US-Index“ (60 Firmen, 11 Branchen) mit je einem Branchenindex; die mitgelieferte echte Indexsammlung wird im Demo-Modus nicht geladen |
 | Handelssystem | wie bisher mit `-Daitrader.trading=demo` (siehe [Demo-Klickpfad](trading-system/packages/p6-oberflaeche.md)) |
 | Insidergeschäfte | erfundene Käufe, Verkäufe und Zuteilungen der letzten drei Monate je Demo-Aktie; die SEC wird im Demo-Modus nicht abgefragt |
 | Screener | das Rücksetzer-Profil startet mit einer erfundenen Trefferliste aus drei Demo-Aktien; das selbst berechnete Profil „Demo-Index · Rücksetzer“ findet die Demo-Aktie DEMO-C aus ihrem Kursverlauf |
 | ETF-Screener | fünf erfundene Fonds (vier auf den Weltindex, einer auf einen Euro-Index) mit Stammdaten, laufenden Kosten und zwei Handelsplätzen; es wird keine Fondsseite gelesen |
-| Gebühren | erfundenes Demo-Preisverzeichnis: Aktien 4,90 EUR, ETFs 1,90 EUR je Order an jedem Handelsplatz, dazu die bisherigen Regeln für die Demo-Optionsscheine; kein echter Tarif |
+| Gebühren | erfundenes Demo-Preisverzeichnis: Aktien 4,90 EUR, ETFs 1,90 EUR je Order an jedem Handelsplatz, dazu Regeln für die Optionsscheine und Zertifikate der drei Demo-Emittenten; kein echter Tarif |
 | LiveTrading, Ereigniskalender, Branchen, Marktkarte, Kursquellen | die vorhandenen Demo-Daten dieser Fenster |
 
 Die Namen der Werte an der Demo-Xetra beginnen mit „Demo“, die US-Firmen tragen Fantasienamen. Alle ISINs
@@ -68,6 +68,23 @@ Was gestern gespeichert wurde, stimmt morgen noch, und zehn Jahre Tageskurse las
 Handelstag fällt mindestens eine Aktie deutlich, jede meldet einmal im Quartal Zahlen, und immer sind einige
 überverkauft, nahe am Jahrestief oder auf einem neuen Hoch. Eine fertige Suche im Screener findet deshalb an (fast)
 jedem Tag etwas. Der Stand des Index ist die Summe seiner Mitglieder.
+
+### Optionsscheine und Zertifikate der Demo
+
+`DemoDerivatives` ist kein gespeicherter Bestand, sondern eine Regel: Aus der WKN folgen Emittent, Basiswert, Art,
+Basispreis und Laufzeit. Dieselbe WKN meint deshalb bei jedem Start dasselbe Produkt, auch im Depot oder auf der
+Watchlist von gestern. Es gibt klassische und Discount-Optionsscheine, Turbos mit und ohne Laufzeitende, Mini
+Futures, Faktor-, Discount-, Bonus- und Reverse-Bonus-, Express-, Outperformance-, Sprint-, Kapitalschutz-, Index-
+und Basket-Zertifikate und Aktienanleihen.
+
+`DemoPaper` rechnet die Kurse mit denselben Formeln, mit denen das Programm Produkte bewertet
+(`domain.trading.derivative.pricing`). Kurs, Trefferliste, Datenblatt und Chart eines Produkts passen zusammen und
+folgen dem Basiswert. Wird eine Knock-out-Schwelle erreicht, endet das Produkt in genau dieser Minute und hat danach
+keinen Geld- und Briefkurs mehr. Die Emittenten unterscheiden sich in Spanne und Preisaufschlag, „Demo Emittent“ ist
+der günstigste.
+
+Ein Beispielprodukt für einen Test liefert `DemoBroker.derivatives().example("DEMO-ARVX", ProductType.CLASSIC_CALL)`:
+nahe am Kurs, mindestens ein halbes Jahr Restlaufzeit oder endlos.
 
 ## Einschränkungen
 
@@ -89,7 +106,8 @@ jedem Tag etwas. Der Stand des Index ist die Summe seiner Mitglieder.
   nur auf diesem Bündel auf; ein Fenster kann so nicht halb am Broker und halb an der Demo hängen.
 - Neue Fenster brauchen nichts Eigenes, solange sie über `DesktopContext` lesen. Eine neue äußere
   Quelle gehört als Port in `AppSources` und bekommt ihr Gegenstück im `DemoBroker`.
-- Tests: `DemoBrokerTest` (Quellen: vollständig, untereinander stimmig, wiederholbar) und
+- Tests: `DemoBrokerTest` (Quellen: vollständig, untereinander stimmig, wiederholbar), `DemoDerivativesTest`
+  (Optionsscheine und Zertifikate) und
   `DemoModeApplicationTest` (startet die zusammengebaute Anwendung im Demo-Modus, öffnet jede
   Fensterart, trennt und verbindet neu; Bildschirmfoto unter
   `ai-trader-desktop/build/ui-preview/demo-mode-application.png`).
