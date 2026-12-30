@@ -8,9 +8,12 @@ import com.aresstack.aitrader.application.news.CombinedNews;
 import com.aresstack.aitrader.application.news.NewsInGerman;
 import com.aresstack.aitrader.application.news.SymbolLookup;
 import com.aresstack.aitrader.application.news.story.NewsDesk;
+import com.aresstack.aitrader.application.product.ProductLinks;
+import com.aresstack.aitrader.application.subscriptions.NewsSubscriptions;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
+import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.research.ResearchViews;
@@ -19,6 +22,7 @@ import javafx.scene.Node;
 import javafx.scene.control.MenuItem;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * Entry point of the feature "S9 und S12: internationale Nachrichten und Insidergeschäfte". The application calls {@link #install} once at
@@ -57,7 +61,12 @@ public final class NewsFeature {
         // What the advisors look up about US companies without a window; registered as desk tools by the application.
         if (intel.context() != null) setup.services().provide(com.aresstack.aitrader.application.context.MarketContext.class, intel.context());
         if (intel.subscriptions() != null) {
-            setup.services().provide(com.aresstack.aitrader.application.subscriptions.NewsSubscriptions.class, intel.subscriptions());
+            setup.services().provide(NewsSubscriptions.class, intel.subscriptions());
+            FollowActions following = new FollowActions(intel.subscriptions(), setup.services());
+            setup.services().provide(FollowActions.class, following);
+            // "Thema verfolgen" is there wherever the program shows a security.
+            setup.services().find(InstrumentActions.class).ifPresent(menus -> following.install(menus, instrument ->
+                    NewsFocus.of(instrument, setup.services().findOr(ProductLinks.class, ProductLinks.none()), setup.context().overview(), Set.of()).label()));
         }
         // German versions of foreign headlines, for every window that shows news.
         setup.services().provide(NewsInGerman.class, new NewsInGerman(() -> setup.services().find(BackgroundModel.class).orElse(null),
@@ -66,8 +75,6 @@ public final class NewsFeature {
         // All news in one place, for the window and for whoever else wants to know what matters.
         setup.services().provide(NewsDesk.class, NewsDeskSetup.start(setup));
         setup.services().provide(NewsWindowMemory.class, new NewsWindowMemory(setup.folder("news").resolve("window.json")));
-        setup.views().panel(PanelKind.NEWS_SUBSCRIPTIONS, (state, context, workspace) ->
-                new SubscriptionsPanel(new SubscriptionsView(MarketIntel.get().subscriptions())));
         setup.services().provide(SymbolLookup.class, instrument -> intel.insider().symbolOf(instrument));
         setup.views().panel(PanelKind.INSIDER_TRADES, (state, context, workspace) -> new InsiderPanel(new InsiderView()));
         setup.views().section("news", "Nachrichten", 100, (context, workspace) -> {
@@ -91,17 +98,6 @@ public final class NewsFeature {
                 @Override public void close() { view.close(); }
             };
         });
-    }
-
-    /** The window of the news subscriptions; it follows no instrument. */
-    private record SubscriptionsPanel(SubscriptionsView view) implements WorkspacePanel {
-        @Override public Node node() { return view; }
-        @Override public ObservableValue<String> title() { return view.titleProperty(); }
-        @Override public boolean needsInstrument() { return false; }
-        @Override public void refresh() { view.readAll(); }
-        @Override public void apply(PanelState state) { }
-        @Override public void selectionChanged(Selection selection) { }
-        @Override public void close() { view.close(); }
     }
 
     /** The insider window: follows the selection of its group like the other instrument windows. */
