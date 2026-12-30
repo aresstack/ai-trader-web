@@ -94,7 +94,8 @@ public class MainWindow {
         root.setTop(createTitleBar(stage, scene));
         statusBar = new FxStatusBar(context.connection(), context.accountOverview(),
                 new demo.ui.fx.account.PositionValuationModel(context.accountOverview(), context.overview(),
-                        context.listingPreference(), context.worker(), java.time.Clock.systemUTC()));
+                        context.listingPreference(), context.worker(), java.time.Clock.systemUTC(), context.research().findOr(
+                        com.aresstack.aitrader.application.currency.CurrencyRates.class, com.aresstack.aitrader.application.currency.CurrencyRates.none())));
         FxStatusBarRegistry.register(statusBar);
         perspectives.setOnFailure(statusBar::showMessage);
         statusBar.setTaskbar(new demo.ui.fx.shell.WindowTaskbar(host.activeProperty()));

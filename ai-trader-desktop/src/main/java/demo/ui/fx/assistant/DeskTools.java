@@ -3,6 +3,7 @@ package demo.ui.fx.assistant;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
+import com.aresstack.aitrader.application.tools.ToolTopic;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
@@ -43,6 +44,9 @@ public final class DeskTools {
 
     public static DeskToolbox create(Stage stage, FxPerspectives perspectives) {
         return new DeskToolbox()
+                .topic(ToolTopic.of("conversation", "what the user and you said on earlier days", "",
+                        "gestern", "vorgestern", "letzte woche", "letztes mal", "letztens", "neulich", "damals", "vorhin", "wie besprochen", "besprochen",
+                        "hatten wir", "hast du gesagt", "hattest du", "erinner"))
                 .register(new DeskTool("desk_screenshot",
                         "A picture of the application window as the user sees it right now.",
                         List.of(new DeskTool.Parameter("max_width",
@@ -142,10 +146,10 @@ public final class DeskTools {
             lines.append(message.number()).append(": ").append(message.text().replace('\n', ' ')).append('\n');
         }
         if (lines.length() == 0) return "nichts Neues";
-        // Whoever answers from outside plays the same advisor as the application's own models.
+        // Whoever answers from outside plays the same advisor as the application's own models, and has all tools at once.
         var who = Staff.desk().advisor(advisor).orElseThrow();
         return lines.toString().stripTrailing() + "\n\nrolle (so antwortet dieser Berater, mit advisor_say):\n"
-                + com.aresstack.aitrader.application.advisors.AdvisorBrief.of(who, java.time.LocalDate.now(), true);
+                + com.aresstack.aitrader.application.advisors.AdvisorBrief.of(who, java.time.LocalDate.now(), true) + Staff.guides();
     }
 
     private static int width(Object value) {

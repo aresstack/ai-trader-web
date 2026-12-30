@@ -1,0 +1,26 @@
+package demo.ui.fx.watchlist;
+
+import javafx.scene.Node;
+
+import java.util.Collection;
+import java.util.List;
+
+/** One way to show the rows of a watchlist. Views come and go; rows, prices and the order belong to the window. */
+interface WatchView {
+    Node node();
+
+    /**
+     * Show these rows in this order. Called whenever the list, its order or the filter has changed, also when nothing is
+     * different in the end; marked rows stay marked as long as they are shown.
+     */
+    void show(List<WatchSection> sections);
+
+    /** The marked rows, without heads. */
+    List<WatchRow> marked();
+
+    /** Mark these rows without telling the window, and bring the first one into view. */
+    void mark(Collection<WatchRow> rows);
+
+    /** Whether the small lines are on screen, so that their prices are needed. */
+    boolean showsLines();
+}

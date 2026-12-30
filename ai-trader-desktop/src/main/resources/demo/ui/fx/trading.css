@@ -130,3 +130,8 @@
 .plan-page:selected { -fx-text-fill: -at-text; -fx-border-color: -at-accent; }
 .plan-page:unavailable, .plan-page:unavailable:hover { -fx-text-fill: -at-text-faint; -fx-cursor: default; }
 .trade-plan .list-view .list-cell:shown { -fx-font-weight: bold; }
+
+/* The products offered in a right-click menu: what is expected, then name and price over what they bring and cost. */
+.practice-product-line, .practice-product-line:focused { -fx-background-color: transparent; }
+.menu-item .practice-product-heading { -fx-font-weight: bold; }
+.menu-item .practice-product-note { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }

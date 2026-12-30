@@ -15,6 +15,7 @@ import com.aresstack.aitrader.analysis.pattern.PatternMatch;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
+import com.aresstack.aitrader.application.tools.ToolTopic;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.Candle;
 import demo.ui.fx.HistoricalChartView;
@@ -63,6 +64,17 @@ final class ChartTools {
 
     static void register(DeskToolbox toolbox, Stagehand windows) {
         ChartTools tools = new ChartTools(windows);
+        toolbox.topic(ToolTopic.of("chart", "work inside a chart: read its candles, draw lines, arrows and text, show or hide indicators, let "
+                        + "patterns glow",
+                "Im Chart erklärst du am Bild: chart_read nennt Kerzen, Indikatoren, Zeichnungen und Zeichenwerkzeuge, "
+                        + "chart_draw zeichnet (Trendlinie, waagerechte Linie, Pfeil, Text), chart_indicator blendet einen Indikator "
+                        + "ein oder aus, und chart_highlight lässt alle Muster einer Art in einer Neonfarbe leuchten, etwa alle "
+                        + "Kopf-Schulter-Formationen; nenne dem Nutzer die Farbe (die türkisen). Nimm mit chart_highlight_end und "
+                        + "chart_erase wieder weg, was du nicht mehr brauchst, bevor du etwas anderes erklärst. Zeichnungen des "
+                        + "Nutzers löschst du nur, wenn er es verlangt.",
+                "chart", "charts", "kerze", "candle", "indikator", "rsi", "macd", "bollinger", "stochastik", "durchschnitt", "gleitend", "pivot",
+                "trendlinie", "trendkanal", "unterstützung", "widerstand", "muster", "formation", "doji", "hammer", "kopf schulter", "dreieck",
+                "fibonacci", "zeichne", "zeichnung", "einzeichnen", "kursverlauf"));
         DeskTool.Parameter panel = new DeskTool.Parameter("panel", "Id of the chart window as view_list and view_open give "
                 + "it, e.g. chart-3; chart means the one in front.", DeskTool.Kind.TEXT, true);
         toolbox.register(new DeskTool("chart_read",
