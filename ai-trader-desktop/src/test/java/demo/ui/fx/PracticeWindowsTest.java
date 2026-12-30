@@ -9,6 +9,7 @@ import com.aresstack.aitrader.domain.BrokerOrder;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.PositionValuation;
+import demo.ui.fx.account.OrderText;
 import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.research.product.ProductView;
 import javafx.event.Event;
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -76,6 +78,10 @@ class PracticeWindowsTest {
             click("Demo Discount-Call 1");
             await("the warrant explains itself", () -> onFx(() -> depot().getScene().getRoot().lookup(".product-view") instanceof ProductView view
                     && view.isVisible() && view.getHeight() > 60));
+            // It speaks of the pieces in the practice account, not of those in the bank's depot.
+            BigDecimal value = onFx(() -> row("Demo Discount-Call 1").getItem().marketValue());
+            await("it is worth there what the table says", () -> onFx(() -> depot().getScene().getRoot().lookup(".product-view").lookupAll(".label").stream()
+                    .anyMatch(label -> label instanceof Label words && words.getText().startsWith(OrderText.price(value) + " €"))));
 
             // Order ticket and order list in the narrow column beside it.
             desk.application().workspaces().execute(new WorkspaceCommand.ShowTool(PanelKind.ORDERS.id(), true));
