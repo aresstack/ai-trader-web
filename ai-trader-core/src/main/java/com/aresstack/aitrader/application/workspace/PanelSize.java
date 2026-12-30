@@ -48,7 +48,9 @@ public record PanelSize(double leastWidth, double leastHeight, double goodWidth,
             case WARRANTS, CERTIFICATES, PRODUCT_COMPARISON, EVALUATION -> open(400, 280, 900, 520);
             // A list and the picture to it: one above the other when it is narrow, side by side when it is wide.
             case STRATEGIES -> open(480, 340, 1200, 760);
-            case SCREENER, ETF_SCREENER, SECTORS, EVENT_CALENDAR -> open(400, 260, 920, 540);
+            // Searches, their hits and the chart of a hit beside each other.
+            case SCREENER -> open(400, 300, 1160, 660);
+            case ETF_SCREENER, SECTORS, EVENT_CALENDAR -> open(400, 260, 920, 540);
             case MARKET_MAP -> open(360, 240, 920, 540);
             case WORLD -> open(400, 300, 1100, 760);
             case INSIGHT, WHITEBOARD -> open(400, 300, 960, 640);

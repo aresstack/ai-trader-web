@@ -22,7 +22,7 @@
   },
   {
     "window": "watchlist",
-    "purpose": "Deine Merkliste: alle Werte, die du im Blick behalten willst, mit ihrem Kurs von jetzt.",
+    "purpose": "Deine Merkliste: alle Werte, die du im Blick behalten willst, mit ihrem Kurs und dem Grund, heute hinzuschauen.",
     "howto": ["wert-beobachten", "watchlist-anlegen", "spalten-wechseln", "index-als-watchlist"],
     "lesson": "programm/watchlist",
     "terms": ["Watchlist", "Smarte Liste", "Veränderung"]

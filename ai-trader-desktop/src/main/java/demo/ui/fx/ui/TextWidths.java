@@ -11,7 +11,7 @@ import java.util.Map;
  * How wide a text is drawn, without laying a control out. The results are kept: the figures of a table repeat their
  * shapes, and as all digits are equally wide, "98,31" and "97,85" are one entry. FX thread only.
  */
-final class TextWidths {
+public final class TextWidths {
     private static final int KEPT = 3000;
     private static final Map<Font, Map<String, Double>> KNOWN = new HashMap<>();
     private static final Text RULER = new Text();
@@ -19,7 +19,7 @@ final class TextWidths {
     private TextWidths() {
     }
 
-    static double of(String text, Font font) {
+    public static double of(String text, Font font) {
         if (text == null || text.isEmpty()) return 0;
         String shape = shape(text);
         Map<String, Double> known = KNOWN.computeIfAbsent(font, unused -> new LinkedHashMap<>(256, 0.75f, true) {

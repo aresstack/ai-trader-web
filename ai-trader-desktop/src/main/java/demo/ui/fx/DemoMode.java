@@ -10,6 +10,8 @@ import com.aresstack.aitrader.application.IndexDirectory;
 import com.aresstack.aitrader.application.Watchlists;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
+import com.aresstack.aitrader.domain.AggregationPeriod;
+import com.aresstack.aitrader.domain.HistoryRequest;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketIndex;
@@ -22,6 +24,7 @@ import java.math.BigDecimal;
 import java.nio.file.Paths;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -145,26 +148,43 @@ public final class DemoMode {
         indices.refreshCompositions(isins);
     }
 
-    /** A first watchlist with the demo companies and products, when the demo starts without any entry. */
+    /**
+     * The first watchlists, when the demo starts without any entry: the demo companies and products, and some American
+     * shares grouped by their sector. They look as if somebody had collected them over the last weeks.
+     */
     static void fillWatchlist(Watchlists watchlists, DemoBroker broker) {
         if (watchlists.all().stream().anyMatch(list -> !list.entries().isEmpty())) return;
-        List<Instrument> instruments = new ArrayList<>();
-        for (DemoCompanies.Company company : DemoCompanies.all()) instruments.add(company.instrument());
-        instruments.addAll(List.of(DemoMarket.PRODUCT, DemoMarket.SECOND_PRODUCT, DemoMarket.TURBO));
-        fill(watchlists, watchlists.target(null).id(), WATCHLIST, instruments);
-        List<Instrument> american = DemoUsCompanies.shares().stream().map(share -> share.company().instrument())
-                .filter(instrument -> US_FAVOURITES.contains(instrument.symbol())).toList();
+        List<WatchlistEntry> own = new ArrayList<>();
+        List<WatchlistEntry> american = new ArrayList<>();
+        // The market answers only after the login; the prices of the past are needed before.
+        broker.supply().reconnect();
+        try {
+            for (DemoCompanies.Company company : DemoCompanies.all()) own.add(entry(broker, company.instrument(), "", own.size()));
+            for (Instrument product : List.of(DemoMarket.PRODUCT, DemoMarket.SECOND_PRODUCT, DemoMarket.TURBO)) own.add(entry(broker, product, "", own.size()));
+            for (DemoUsCompanies.Share share : DemoUsCompanies.shares()) {
+                Instrument instrument = share.company().instrument();
+                if (US_FAVOURITES.contains(instrument.symbol())) american.add(entry(broker, instrument, share.company().sector(), american.size() + 3));
+            }
+        } finally {
+            broker.supply().disconnect();
+        }
+        fill(watchlists, watchlists.target(null).id(), WATCHLIST, own);
         fill(watchlists, watchlists.create(US_WATCHLIST).id(), US_WATCHLIST, american);
     }
 
     private static final List<String> US_FAVOURITES = List.of("ARVX", "LMOD", "PXMR", "EVTH", "SCTA", "STLK", "MLWK", "GNRL", "HVPT", "TRHV");
 
-    private static void fill(Watchlists watchlists, String id, String name, List<Instrument> instruments) {
-        for (Instrument instrument : instruments) {
-            Listing listing = DemoMarket.listing(instrument, instrument.exchangeIds().getFirst());
-            watchlists.add(id, new WatchlistEntry(instrument.name(), listing, "", instrument.isin(), instrument.wkn()));
-        }
-        watchlists.update(id, list -> new com.aresstack.aitrader.domain.Watchlist(list.id(), name, list.entries()));
+    /** Watched for one to eleven weeks, since a day on which it was traded. */
+    private static WatchlistEntry entry(DemoBroker broker, Instrument instrument, String group, int number) {
+        Listing listing = DemoMarket.listing(instrument, instrument.exchangeIds().getFirst());
+        WatchlistEntry entry = new WatchlistEntry(instrument.name(), listing, group, instrument.isin(), instrument.wkn());
+        LocalDate from = clock().instant().atZone(ZoneId.of("Europe/Berlin")).toLocalDate().minusDays(7 + number * 17 % 71);
+        return broker.supply().market().load(listing, new HistoryRequest(from, AggregationPeriod.ONE_DAY)).candles().stream().findFirst()
+                .map(day -> entry.startingAt(day.time().atZone(ZoneId.of("Europe/Berlin")).toLocalDate(), day.close())).orElse(entry);
+    }
+
+    private static void fill(Watchlists watchlists, String id, String name, List<WatchlistEntry> entries) {
+        watchlists.update(id, list -> new com.aresstack.aitrader.domain.Watchlist(list.id(), name, entries));
     }
 
     /**

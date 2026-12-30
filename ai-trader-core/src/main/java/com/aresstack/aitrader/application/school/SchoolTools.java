@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.school;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
+import com.aresstack.aitrader.application.tools.ToolTopic;
 import com.aresstack.aitrader.domain.school.Course;
 import com.aresstack.aitrader.domain.school.GlossaryTerm;
 import com.aresstack.aitrader.domain.school.HowTo;
@@ -38,6 +39,16 @@ public final class SchoolTools {
      */
     public static void register(DeskToolbox toolbox, Supplier<Schooling> school, Supplier<SchoolStage> stage) {
         SchoolTools tools = new SchoolTools(school, stage);
+        toolbox.topic(ToolTopic.of("school", "the trading school: what a term means, how something is done when trading or in this program, and "
+                        + "lessons the user can take",
+                "Fragt der Nutzer, was ein Begriff heißt oder wie etwas beim Handeln oder im Programm geht (etwa: Wie wähle ich einen "
+                        + "Optionsschein aus?), sieh mit school_list nach, was die Trading-Schule dazu hat. Antworte in zwei Sätzen mit den "
+                        + "Worten aus school_term oder school_howto und biete ihm die passende Lektion an; sagt er ja, beginnt sie mit "
+                        + "school_start. Fragt er mitten in einer Lektion etwas, antworte kurz zu dem Schritt, bei dem sie steht, frag, ob es "
+                        + "weitergehen soll, und setz sie dann mit school_control fort.",
+                "was ist ein", "was ist der", "was ist die", "was ist das", "was sind", "was heißt", "was bedeutet", "was versteht man", "erklär", "wie geht",
+                "wie mache ich", "wie wähle", "funktionier", "worauf achte", "worauf muss ich", "lektion", "lerne", "beibringen", "schule", "begriff",
+                "anfänger", "grundlagen", "lexikon"));
         toolbox.register(new DeskTool("school_list",
                         "What the trading school offers. In a lesson of three to six minutes the program explains aloud, shows it in its real "
                                 + "windows and lets the user do it themselves. With a question or a topic you get the lessons, instructions and terms "
