@@ -73,6 +73,7 @@ public final class ProductSituations {
     private final TradingEnvironment environment;
     private final Duration late;
     private final Map<String, Elsewhere> elsewhere = new ConcurrentHashMap<>();
+    private final ProductLog log = new ProductLog();
 
     /**
      * @param markets finds a price of the underlying at another venue while its own is closed or delayed
@@ -230,6 +231,7 @@ public final class ProductSituations {
         synchronized Sourced<BigDecimal> price(ProductLink link, String currency) {
             Instant now = environment.clock().instant();
             if (readAt.isAfter(now.minus(ELSEWHERE_LASTS))) return price;
+            long begun = System.nanoTime();
             InstrumentRef subject = InstrumentRef.of(link.subject());
             String home = link.listing().map(Listing::exchangeId).orElse("");
             price = markets.consolidate(UnderlyingRequest.of(SheetUnderlyings.idOf(subject), subject).in(currency, home)).price(PriceUse.ANALYSIS);
@@ -239,6 +241,7 @@ public final class ProductSituations {
                         .withProducts(List.of(InstrumentRef.of(link.instrument())))).price(PriceUse.ANALYSIS);
             }
             readAt = now;
+            log.elsewhere(link.subject(), price, since(begun));
             return price;
         }
     }
@@ -250,6 +253,7 @@ public final class ProductSituations {
         private final Instrument product;
         private final Consumer<ProductSituation> listener;
         private final AtomicBoolean waiting = new AtomicBoolean();
+        private final long begun = System.nanoTime();
         /** One answer is worked out at a time, which may mean waiting for other venues. */
         private final Object answering = new Object();
         /** The listener hears one thing after the other. */
@@ -365,12 +369,14 @@ public final class ProductSituations {
                 if (closed || awaited(now)) return;
                 told = environment.clock().instant();
                 ProductSituation situation = situation(now, holdings.of(product).orElse(null), own, behind(now));
+                boolean first = answered == null;
                 synchronized (telling) {
                     // While other venues were asked the link may have changed; what is behind it now is told next.
                     if (closed || now != link) return;
                     answered = now;
                     listener.accept(situation);
                 }
+                log.valued(situation, first ? since(begun) : null);
             }
             if (nowhere) environment.worker().execute(this::seek);
         }
@@ -407,6 +413,10 @@ public final class ProductSituations {
             ownQuotes = null;
             underlyingQuotes = null;
         }
+    }
+
+    private static Duration since(long begun) {
+        return Duration.ofNanos(System.nanoTime() - begun);
     }
 
     private static void end(Subscription subscription) {

@@ -19,7 +19,7 @@ import java.util.List;
  * one scale, so a quiet share and a jumpy one can be told apart at a glance. The percentages stand at the bars; the
  * day, the figures and the verdict are in the tooltip.
  */
-final class ReactionBars extends Region {
+public final class ReactionBars extends Region {
     private static final double LABEL = 14, DATE = 14, WIDEST = 26;
 
     private record Bar(PastReport report, Region body, Label percent, Label day) {
@@ -28,7 +28,7 @@ final class ReactionBars extends Region {
     private final Line zero = new Line();
     private List<Bar> bars = List.of();
 
-    ReactionBars() {
+    public ReactionBars() {
         getStyleClass().add("reaction-bars");
         zero.getStyleClass().add("zero");
         zero.setManaged(false);
@@ -38,7 +38,7 @@ final class ReactionBars extends Region {
     }
 
     /** @param reports newest first, as they are known; those without a move are left out */
-    void show(List<PastReport> reports, LocalDate today) {
+    public void show(List<PastReport> reports, LocalDate today) {
         List<PastReport> told = new ArrayList<>(reports.stream().filter(report -> report.reaction().isPresent()).toList());
         Collections.reverse(told);
         List<Bar> made = new ArrayList<>();

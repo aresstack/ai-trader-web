@@ -41,7 +41,8 @@ Subscription following = links.onChange(link -> Platform.runLater(this::refresh)
 
 ## Woher die Antworten kommen
 
-1. Die Kategorie des Brokers sagt, ob das Wertpapier für sich steht (`ProductKinds`, die einzige Stelle dafür).
+1. Die Kategorie des Brokers sagt, ob das Wertpapier für sich steht (`ProductKinds`, die einzige Stelle dafür). Eine Firma,
+   die das Programm selbst kennt (`CompanyDirectory`), ist eine Aktie, auch wenn der Broker sie nicht führt.
 2. Die Produktseite nennt Basispreis, Barriere, Daten und den Basiswert, bei comdirect mit der ISIN im Link.
 3. Steht dort nur ein Name, sucht der Broker danach. Passen mehrere, entscheidet der Nutzer.
 4. ISIN und WKN der Aktie kommen aus den gemeinsamen Stammdaten (`InstrumentMasterData`), denn Analysten, Unternehmensdaten und
@@ -50,6 +51,22 @@ Subscription following = links.onChange(link -> Platform.runLater(this::refresh)
 Es läuft immer nur ein Nachschlagen, denn eine Produktseite wird mit einem unsichtbaren Browser gelesen. Der Basiswert
 wird für immer gemerkt (`research/product/links.json`), die Bedingungen werden aufgefrischt: täglich bei Produkten ohne
 Ende, weil der Emittent Basispreis und Barriere jeden Tag anpasst, sonst wöchentlich, nach dem Verfall gar nicht mehr.
+
+## Was im Protokoll steht
+
+In der Demo ist alles sofort da. Ob es mit den echten Scheinen genauso geht, zeigt nach dem Login das Protokoll
+(`~/.ai-trader/logs/aitrader-0.log`). Diese Zeilen schreibt `ProductLog`; was der Nutzer besitzt und was es wert ist, steht nie
+darin.
+
+| Zeile | Was sie sagt |
+|---|---|
+| `Demo Call (DEMOW1): Basiswert Demo Corp (DEMOA1), Call, Basispreis 110 USD, bis 19.06.2026, Kurs von Nasdaq (nach 3,4 s)` | Nachgeschlagen und vollständig: einmal je Schein, danach nur beim Auffrischen |
+| `…, es fehlt: Börsenplatz, ISIN (nach 3,4 s)` | Ohne ISIN bleiben Analysten und Unternehmen leer, ohne Börsenplatz fehlt der Kurs der Aktie |
+| `…: Basiswert nicht gefunden (nach 8,1 s), nächster Versuch in 2 min` | Weder der Broker noch die Produktseite nennt ihn |
+| `…: Lage berechnet (nach 1,2 s)` | So lange dauerte es vom Klick bis zum Satz und zu den Zahlen, beim ersten Mal |
+| `…: Für das Papier gibt es gerade keinen Kurs.` | Was der Rechnung fehlt, jeder Grund einmal |
+| `Demo Corp (DEMOA1): Kurs von Tradegate, am eigenen Börsenplatz gibt es keinen aktuellen (nach 0,9 s)` | Ein anderer Handelsplatz springt ein, solange die Heimatbörse geschlossen ist |
+| `…: 3 Nachfolger (nach 2,0 s)` | So lange suchte das Programm nach einem Ersatz |
 
 ## Wie es um einen Schein steht
 
@@ -199,8 +216,8 @@ arbeitet, steht nur in `PanelKind`:
 
 Ein neues Fenster über das Unternehmen trägt sich in `aboutUnderlying()` ein und ist fertig. Den Rest erledigt der
 gemeinsame Rahmen (`InstrumentPanelFrame` mit `ShownInstrument`): Er gibt dem Fenster in `selectionChanged` schon die
-Aktie, bei zwei Scheinen auf dieselbe nur einmal, damit es nicht neu lädt. Einen Handelsplatz nennt er nur dem
-Kennzahlen-Chart; der Chart sucht sich den besten selbst (`HistoricalChartView.venueProperty`).
+Aktie, bei zwei Scheinen auf dieselbe nur einmal, damit es nicht neu lädt. Einen Handelsplatz nennt er nur dem Fenster
+„Unternehmen“; der Chart sucht sich den besten selbst (`HistoricalChartView.venueProperty`).
 
 - **Das Instrument des Fensters bleibt der Schein.** Kürzel, Stern, Verknüpfung und Rechtsklick gehören ihm. Nur was das
   Fenster erzählt, ist die Aktie. Darum steht im Titel beides: „DEMO06 – Nachrichten: Demo Chemie AG“, im Tooltip „Demo
