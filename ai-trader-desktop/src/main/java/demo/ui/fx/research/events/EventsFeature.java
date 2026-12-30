@@ -1,22 +1,42 @@
 package demo.ui.fx.research.events;
 
+import com.aresstack.aitrader.adapter.comdirect.events.ComdirectCalendar;
+import com.aresstack.aitrader.adapter.demo.app.DemoEventCalendar;
+import com.aresstack.aitrader.adapter.feeds.events.DestatisCalendar;
+import com.aresstack.aitrader.adapter.finviz.calendar.FinvizCalendar;
+import com.aresstack.aitrader.adapter.sec.SecCompanies;
+import com.aresstack.aitrader.application.briefing.ReportDays;
+import com.aresstack.aitrader.application.events.CalendarReader;
+import com.aresstack.aitrader.application.events.EarningsHistory;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.events.EventWatch;
+import com.aresstack.aitrader.application.events.ExpiryDays;
+import com.aresstack.aitrader.application.events.PastFigures;
+import com.aresstack.aitrader.application.events.UpcomingEvents;
+import com.aresstack.aitrader.application.news.SymbolLookup;
+import com.aresstack.aitrader.application.research.ResearchServices;
+import com.aresstack.aitrader.application.research.history.DailyHistory;
+import com.aresstack.aitrader.application.research.history.DailySeries;
+import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.application.research.screener.Screeners;
+import com.aresstack.aitrader.application.trading.data.VenueCalendars;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
-import com.aresstack.aitrader.domain.AccountPortfolio;
-import com.aresstack.aitrader.domain.AccountPosition;
+import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.research.ResearchViews;
+import demo.ui.fx.research.news.MarketIntel;
 import javafx.beans.value.ObservableValue;
 import javafx.scene.Node;
 
-import java.util.ArrayList;
+import java.time.Duration;
+import java.time.ZoneId;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Entry point of the feature "S8: Ereigniskalender mit Berichtsterminen". The application calls {@link #install} once at
@@ -25,11 +45,15 @@ import java.util.Set;
  * signature. A failure in here is reported and leaves every other feature running.
  *
  * <p>Provides {@link EventCalendar} (every feature records its dated events there and reads report
- * dates from it) and {@link EventWatch} (holding periods checked against the calendar).
+ * dates from it), {@link CalendarReader} (the same as a person reads it, own securities marked), {@link EventWatch}
+ * (holding periods checked against the calendar), {@link UpcomingEvents} (what happens to a security before a given
+ * day) and {@link EarningsHistory} (what former reports did to its price).
  */
 public final class EventsFeature {
-    /** Name of the list of open positions in the calendar's scope selection. */
+    /** Name of the group of everything in the depot, for readers that filter the calendar by it. */
     public static final String POSITIONS = "Offene Positionen";
+    /** The folder and market under which all features keep the closes of the leading indexes. */
+    private static final HomeMarket INDEXES = new HomeMarket("index", "Leitindizes", "", List.of(), List.of(), ZoneId.of("Europe/Berlin"));
 
     private EventsFeature() {
     }
@@ -40,6 +64,7 @@ public final class EventsFeature {
         setup.services().provide(EventWatch.class, EventCalendarHome.watch());
         boolean demo = "demo".equals(System.getProperty("aitrader.events"));
         EventDesk desk = new EventDesk(setup.context(), calendar, setup.environment().worker(), demo ? DemoEvents.sources(setup) : sources(setup));
+        setup.services().provide(CalendarReader.class, desk);
         setup.services().provide(UpcomingEvents.class, desk.upcoming());
         setup.services().provide(EarningsHistory.class, desk.history());
         // Sources such as Finviz name US tickers only, readers ask by ISIN: what the desk knows bridges the two.
@@ -51,25 +76,27 @@ public final class EventsFeature {
         calendar.addSource(new ExpiryDays(VenueCalendars.newYork(), VenueCalendars.of("ETR"), calendar.clock()));
         // Synthetic events for UI work; never mixed into a normal start.
         if (demo) {
-            calendar.addSource(new com.aresstack.aitrader.adapter.demo.DemoEventCalendar(calendar.clock()));
+            calendar.addSource(new DemoEventCalendar(calendar.clock()));
         } else {
             boolean finviz = !"off".equals(System.getProperty("aitrader.events.finviz"));
             if (finviz) {
                 // Report dates, ex-days and US economic releases from the public calendar pages, read sparingly.
-                calendar.addSource(new com.aresstack.aitrader.adapter.finviz.calendar.FinvizCalendar(
+                calendar.addSource(new FinvizCalendar(
                         calendar.clock(), setup.folder("events").resolve("finviz-fetches.properties")));
             }
             if (!"off".equals(System.getProperty("aitrader.events.comdirect"))) {
                 // German report dates and general meetings, economic figures of all countries; US figures only when Finviz is off.
-                calendar.addSource(new com.aresstack.aitrader.adapter.comdirect.events.ComdirectCalendar(
+                calendar.addSource(new ComdirectCalendar(
                         calendar.clock(), setup.folder("events").resolve("comdirect-fetches.properties"), !finviz));
             }
             if (!"off".equals(System.getProperty("aitrader.events.destatis"))) {
                 // Release dates of German official statistics.
-                calendar.addSource(new com.aresstack.aitrader.adapter.feeds.events.DestatisCalendar(
+                calendar.addSource(new DestatisCalendar(
                         calendar.clock(), setup.folder("events").resolve("destatis-fetches.properties")));
             }
         }
+        // A warning in an order needs the dates before anybody has looked at the calendar; the start of the program goes first.
+        desk.upkeep().start(demo ? Duration.ZERO : Duration.ofSeconds(15));
         setup.views().panel(PanelKind.EVENT_CALENDAR, (state, context, workspace) -> {
             EventCalendarView view = new EventCalendarView(context, workspace);
             return new WorkspacePanel() {

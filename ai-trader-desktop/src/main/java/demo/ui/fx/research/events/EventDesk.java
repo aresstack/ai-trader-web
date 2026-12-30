@@ -5,7 +5,9 @@ import com.aresstack.aitrader.application.briefing.ReportDays;
 import com.aresstack.aitrader.application.events.CalendarEntry;
 import com.aresstack.aitrader.application.events.CalendarItem;
 import com.aresstack.aitrader.application.events.CalendarItems;
+import com.aresstack.aitrader.application.events.CalendarReader;
 import com.aresstack.aitrader.application.events.CalendarUpcomingEvents;
+import com.aresstack.aitrader.application.events.CalendarUpkeep;
 import com.aresstack.aitrader.application.events.EarningsHistory;
 import com.aresstack.aitrader.application.events.EconomicTopics;
 import com.aresstack.aitrader.application.events.EventCalendar;
@@ -15,6 +17,7 @@ import com.aresstack.aitrader.application.events.InstrumentLinks;
 import com.aresstack.aitrader.application.events.OwnValue;
 import com.aresstack.aitrader.application.events.PastFigures;
 import com.aresstack.aitrader.application.events.UpcomingEvents;
+import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.research.history.DailySeries;
@@ -22,9 +25,6 @@ import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.events.EventSubject;
 import com.aresstack.aitrader.domain.events.MarketSession;
-import com.aresstack.aitrader.domain.trading.InstrumentRef;
-import com.aresstack.aitrader.domain.trading.data.UnderlyingLink;
-import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import demo.ui.fx.workspace.DesktopContext;
 
 import java.time.LocalDate;
@@ -34,8 +34,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -45,7 +48,7 @@ import java.util.function.Supplier;
  * program. The calendar knows dates only. This desk adds whose dates they are, what former reports did to a price
  * and what the leading markets did after an economic figure.
  */
-final class EventDesk {
+final class EventDesk implements CalendarReader {
     /** Indexes whose members are large companies wherever a source gives no market capitalisation: DAX and Euro Stoxx 50. */
     private static final List<String> LEADING_INDEXES = List.of(LeadingMarkets.DAX_ISIN, "EU0009658145");
 
@@ -70,13 +73,15 @@ final class EventDesk {
     private final EventCalendar calendar;
     private final Executor worker;
     private final Sources sources;
-    private final ProductLinks links;
+    private final DateLinks links;
     private final OwnValues ownValues;
     private final CompanyFinder companies;
     private final EarningsHistory history;
     private final CalendarUpcomingEvents upcoming;
     private final LeadingMarkets markets;
+    private final CalendarUpkeep upkeep;
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
+    private final AtomicBoolean looking = new AtomicBoolean();
     private final AtomicLong asked = new AtomicLong();
     private long answered;
     private volatile List<OwnValue> own = List.of();
@@ -87,25 +92,34 @@ final class EventDesk {
         this.calendar = calendar;
         this.worker = worker;
         this.sources = sources;
-        UsTickers tickers = new UsTickers(sources.tickers(), worker, calendar.clock());
-        links = new ProductLinks(products(context), tickers, worker, calendar.clock());
+        links = new DateLinks(() -> context.research().findOr(ProductLinks.class, ProductLinks.none()),
+                new UsTickers(sources.tickers(), worker, calendar.clock()));
         companies = new CompanyFinder(context.overview(), this::own, sources.isinOfTicker(), calendar.clock());
         history = new EarningsHistory(calendar, sources.reportDays(), sources.figures(), this::bars, worker, calendar.clock());
         upcoming = new CalendarUpcomingEvents(calendar, links, history);
         markets = new LeadingMarkets(sources.leading(), worker, calendar.clock());
-        ownValues = new OwnValues(context, links, this::ownChanged);
-        links.onChange(this::ownChanged);
-        if (context.watchlists() != null) context.watchlists().observe(lists -> later(this::ownChanged));
-        if (context.accountOverview() != null) {
-            context.accountOverview().portfolioProperty().addListener((observable, before, now) -> later(this::ownChanged));
-        }
+        upkeep = new CalendarUpkeep(calendar, worker,
+                (delay, task) -> CompletableFuture.delayedExecutor(delay.toMillis(), TimeUnit.MILLISECONDS, Runnable::run).execute(task));
+        ownValues = new OwnValues(context, links, this::lookAtOwn);
+        links.onChange(this::lookAtOwn);
+        if (context.watchlists() != null) context.watchlists().observe(lists -> lookAtOwn());
+        if (context.accountOverview() != null) context.accountOverview().portfolioProperty().addListener((observable, before, now) -> lookAtOwn());
         if (context.indices() != null) {
             context.indices().observe(event -> {
                 if (event instanceof IndexDirectory.Event.CompositionUpdated) later(() -> leadingIsins = leadingNow());
             });
         }
         later(() -> leadingIsins = leadingNow());
-        later(this::ownChanged);
+        lookAtOwn();
+    }
+
+    /** Depot, watchlists or what is known about a product changed; many such calls at a time are one look. */
+    private void lookAtOwn() {
+        if (!looking.compareAndSet(false, true)) return;
+        later(() -> {
+            looking.set(false);
+            ownChanged();
+        });
     }
 
     private void later(Runnable task) {
@@ -113,25 +127,10 @@ final class EventDesk {
             worker.execute(task);
         } catch (RuntimeException rejected) {
             // The program is closing.
+            looking.set(false);
         }
     }
 
-    private static ProductLinks.Products products(DesktopContext context) {
-        var trading = context.trading();
-        return new ProductLinks.Products() {
-            @Override public UnderlyingLink underlying(InstrumentRef product) {
-                return trading == null ? null : trading.data().underlying(product);
-            }
-
-            @Override public LocalDate end(InstrumentRef product) {
-                if (trading == null) return null;
-                Optional<DerivativeTerms> terms = trading.data().productSheet(product).map(sheet -> trading.derivatives().terms(sheet));
-                return terms.map(read -> read.valuationDate() != null ? read.valuationDate() : read.maturity()).orElse(null);
-            }
-        };
-    }
-
-    /** Depot, watchlists or what is known about a product changed. */
     private void ownChanged() {
         long number = asked.incrementAndGet();
         List<OwnValue> fresh = ownValues.all();
@@ -185,7 +184,7 @@ final class EventDesk {
     }
 
     /** Securities the user holds or watches; never blocks. */
-    List<OwnValue> own() {
+    @Override public List<OwnValue> own() {
         return own;
     }
 
@@ -210,13 +209,17 @@ final class EventDesk {
         return markets;
     }
 
+    /** Reads the sources in the background; a window tells it which days it shows. */
+    CalendarUpkeep upkeep() {
+        return upkeep;
+    }
+
     /** One item per date from the calendar's rows, with own values and large names marked. */
     List<CalendarItem> items(Collection<CalendarEntry> entries) {
         return new CalendarItems(EconomicTopics.standard(), own, leadingIsins).of(entries);
     }
 
-    /** Everything the calendar holds between two German days, both included. */
-    List<CalendarItem> items(LocalDate from, LocalDate to) {
+    @Override public List<CalendarItem> between(LocalDate from, LocalDate to) {
         // An event late in New York or early in Tokyo is another day here: read one day wider, then sort out by the German day.
         return items(calendar.entries(EventQuery.between(from.minusDays(1), to.plusDays(1)))).stream()
                 .filter(item -> !item.day().isBefore(from) && !item.day().isAfter(to)).toList();

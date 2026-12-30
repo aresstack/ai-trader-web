@@ -262,7 +262,7 @@ public final class DemoReports {
 
     // ── Shared arithmetic ───────────────────────────────────────
 
-    private static EventSubject subject(DemoCompanies.Company company, String currency) {
+    static EventSubject subject(DemoCompanies.Company company, String currency) {
         double price = company.open() == null ? 100 : Double.parseDouble(company.open());
         return EventSubject.company(company.instrument().symbol(), company.isin(), company.instrument().name()).withClassification(company.sector(), company.branch())
                 .withMarketCap(BigDecimal.valueOf(Math.round(price * company.shares())).movePointRight(6), currency);

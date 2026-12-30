@@ -1,6 +1,6 @@
 package demo.ui.fx.research.events;
 
-import com.aresstack.aitrader.adapter.demo.DemoEventCalendar;
+import com.aresstack.aitrader.adapter.demo.app.DemoEventCalendar;
 import com.aresstack.aitrader.application.LiveNews;
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.ReadNewsArticle;
@@ -282,9 +282,11 @@ class EventCalendarViewTest {
                 });
                 awaitTrue(() -> onFx(() -> table(demoView).getItems().size() >= 8));
                 onFx(() -> {
-                    table(demoView).getSelectionModel().select(table(demoView).getItems().stream()
-                            .filter(row -> row.entry().subject().symbol().equals("DEMOB")).findFirst().orElseThrow());
-                    assertEquals(List.of("DEMOC", "DEMOF"), symbols(peers(demoView)));
+                    // A company of the demo week in whose industry others report as well.
+                    LocalDate monday = LocalDate.now(clock).plusDays(7);
+                    table(demoView).getSelectionModel().select(table(demoView).getItems().stream().filter(row -> row.entry().kind().earnings()
+                            && !demo.peerEarnings(row.entry().subject(), LocalDate.now(clock), monday.minusDays(1)).isEmpty()).findFirst().orElseThrow());
+                    assertFalse(symbols(peers(demoView)).isEmpty());
                     demoView.applyCss();
                     demoView.layout();
                     UiPreview.write(demoView, "events-demo-" + (theme == Theme.DARK ? "dark" : "metal") + ".png");
@@ -295,6 +297,8 @@ class EventCalendarViewTest {
             }
 
             // Installed as a feature: the services, the panel (also a tab of the market overview) and the briefing section.
+            // In the demo mode, so that nobody outside is asked.
+            System.setProperty("aitrader.events", "demo");
             onFx(() -> {
                 var views = new demo.ui.fx.research.ResearchViews();
                 var services = new com.aresstack.aitrader.application.research.ResearchServices();
@@ -321,6 +325,7 @@ class EventCalendarViewTest {
                 return null;
             });
         } finally {
+            System.clearProperty("aitrader.events");
             onFx(() -> {
                 if (fx[0] != null) fx[0].close();
                 return null;

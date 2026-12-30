@@ -95,6 +95,22 @@ public final class CalendarText {
         return text;
     }
 
+    /**
+     * The whole item in one line for a reader without the window, e.g. "morgen, Mittwoch, 30. Dezember, ab 22:00 Uhr:
+     * Quartalszahlen NVIDIA (Basiswert von ...), erwartet 0,85 $ je Aktie".
+     */
+    public static String line(CalendarItem item, LocalDate today) {
+        StringBuilder text = new StringBuilder(when(item, today)).append(": ");
+        if (item.group().company() && item.group() != CalendarItem.Group.EX_DIVIDEND) text.append(item.group().label()).append(' ');
+        text.append(item.title());
+        if (item.mine()) text.append(" (").append(item.own().text()).append(')');
+        String note = note(item);
+        boolean said = note.isEmpty() || note.equals(item.group().label()) || note.equals(item.country());
+        if (!said) text.append(", ").append(note);
+        String certainty = certainty(item);
+        return certainty.isEmpty() ? text.toString() : text.append(". ").append(certainty).toString();
+    }
+
     /** How sure the day is, in words for the user; empty when it is announced and nothing contradicts it. */
     public static String certainty(CalendarItem item) {
         CalendarEntry entry = item.entry();

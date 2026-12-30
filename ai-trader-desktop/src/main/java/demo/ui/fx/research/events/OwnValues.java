@@ -7,6 +7,7 @@ import com.aresstack.aitrader.domain.AccountPosition;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Watchlist;
 import com.aresstack.aitrader.domain.WatchlistEntry;
+import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import demo.ui.fx.workspace.DesktopContext;
 
@@ -27,14 +28,14 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 final class OwnValues {
     private final DesktopContext context;
-    private final ProductLinks links;
+    private final DateLinks links;
     /** Names of positions, which the account knows by their identifier only. */
     private final Map<String, Optional<Instrument>> instruments = new ConcurrentHashMap<>();
     private final Set<String> asked = ConcurrentHashMap.newKeySet();
     private final Runnable changed;
 
     /** @param changed called on a worker once the name of a position is known */
-    OwnValues(DesktopContext context, ProductLinks links, Runnable changed) {
+    OwnValues(DesktopContext context, DateLinks links, Runnable changed) {
         this.context = context;
         this.links = links;
         this.changed = changed;
@@ -46,12 +47,12 @@ final class OwnValues {
         for (AccountPosition position : positions()) {
             String id = position.instrumentId();
             if (id == null || id.isBlank()) continue;
-            ProductLinks.Resolved resolved = links.resolved(new InstrumentRef(id, "", "", ""));
+            ProductLink link = links.product(new InstrumentRef(id, "", "", ""));
             Instrument instrument = instrument(id);
-            boolean product = resolved.link().product() && !resolved.name().isEmpty();
-            String name = product ? resolved.name() : instrument != null ? instrument.name() : resolved.name();
-            String via = product && instrument != null ? instrument.name() : "";
-            values.put("position|" + id, new OwnValue(name, resolved.link().keys(), product ? OwnValue.Relation.UNDERLYING : OwnValue.Relation.HELD, via, instrument));
+            // The account names a position by its identifier; the broker is asked for the name.
+            String own = instrument != null ? instrument.name() : link.instrument().name().equals(id) ? "" : link.instrument().name();
+            OwnValue.Relation relation = link.known() ? OwnValue.Relation.UNDERLYING : OwnValue.Relation.HELD;
+            values.put("position|" + id, new OwnValue(link.known() ? link.subject().name() : own, links.of(link).keys(), relation, link.known() ? own : "", instrument));
         }
         for (Watchlist list : watchlists()) {
             if (list.index().isPresent()) continue;
@@ -72,7 +73,7 @@ final class OwnValues {
             String id = position.instrumentId();
             if (id == null || id.isBlank()) continue;
             keys.add(id);
-            keys.addAll(links.resolved(new InstrumentRef(id, "", "", "")).link().keys());
+            keys.addAll(links.of(links.product(new InstrumentRef(id, "", "", ""))).keys());
         }
         return keys;
     }
