@@ -124,5 +124,7 @@ tasks.withType(Test).configureEach {
     if (System.getenv('AITRADER_FX_TEST') == '1') {
         forkEvery = 1
         maxParallelForks = 1
+        // The whole program with every window open does not fit into the half gigabyte a test gets otherwise.
+        maxHeapSize = '2g'
     }
 }
