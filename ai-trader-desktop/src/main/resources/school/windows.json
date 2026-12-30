@@ -126,6 +126,13 @@
     "terms": ["Umsatz", "Gewinn", "KGV", "Bilanz", "Dividende"]
   },
   {
+    "window": "volatility",
+    "purpose": "Zeigt, wie stark ein Kurs schwankt, womit der Markt rechnet und ob Optionsscheine gerade teuer oder günstig sind.",
+    "howto": [],
+    "lesson": "derivate/erwartete-schwankung",
+    "terms": ["Volatilität", "Implizite Volatilität", "Historische Volatilität", "VIX"]
+  },
+  {
     "window": "analysts",
     "purpose": "Was Analysten von der Aktie halten und welches Kursziel sie nennen.",
     "howto": ["analysten-meinung", "kursziel-verstehen", "analysten-aenderung"],

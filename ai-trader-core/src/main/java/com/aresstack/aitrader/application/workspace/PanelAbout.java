@@ -39,6 +39,8 @@ public record PanelAbout(String sentence, List<String> words) {
             case EXCHANGES -> about("Vergleicht die Kurse eines Werts an allen Börsen.", "Handelsplätze", "Xetra", "Tradegate", "Spread");
             case TIME_AND_SALES -> about("Jeder einzelne Handel mit Uhrzeit, Kurs und Stückzahl.", "Umsätze", "Ticks", "Trades", "Abschlüsse");
             case DEPTH -> about("Das Orderbuch: wie viele Stück zu welchem Kurs gesucht und angeboten werden.", "Orderbuch", "Level 2", "Geld und Brief");
+            case VOLATILITY -> about("Wie stark der Kurs schwankt, womit der Markt rechnet und ob Optionsscheine gerade teuer sind.",
+                    "Vola", "Schwankung", "VIX", "VDAX", "Implizite Volatilität", "Risiko");
             case COMPANY -> about("Die Firma hinter der Aktie: Geschäft, Zahlen und Dividenden.",
                     "Firma", "Profil", "Bilanz", "Dividende", "Kennzahlen", "Fundamentaldaten");
             case ANALYSTS -> about("Was Banken und Analysten raten und welche Kursziele sie nennen.", "Kursziel", "Empfehlung", "Rating", "Einstufung");

@@ -30,6 +30,8 @@ public enum PanelKind {
     EXCHANGES("Börsenplätze", true, PanelGroup.PRICES),
     TIME_AND_SALES("Time & Sales", true, PanelGroup.PRICES),
     DEPTH("Markttiefe", true, PanelGroup.PRICES),
+    /** How much the selected security fluctuates, and how much the market expects it to. */
+    VOLATILITY("Volatilität", true, PanelGroup.PRICES),
     /** Company profile, fundamentals and dividends of the selected security. */
     COMPANY("Unternehmen", true, PanelGroup.ANALYSIS),
     /** Analyst ratings of the selected security. */
@@ -121,7 +123,7 @@ public enum PanelKind {
     public boolean instrumentBound() {
         return switch (this) {
             case CHART, QUOTE, NEWS, TIMEFRAMES, EXCHANGES, TIME_AND_SALES, DEPTH, COMPANY, ANALYSTS,
-                 FUNDAMENTAL_CHART, INSIDER_TRADES, QUOTE_SOURCES, STOCK_BRIEFING -> true;
+                 FUNDAMENTAL_CHART, INSIDER_TRADES, QUOTE_SOURCES, STOCK_BRIEFING, VOLATILITY -> true;
             default -> false;
         };
     }

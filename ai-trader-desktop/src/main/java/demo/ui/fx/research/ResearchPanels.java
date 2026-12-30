@@ -45,7 +45,7 @@ public final class ResearchPanels {
     /** Windows that have their place in the program before their feature is built. */
     private static boolean slot(PanelKind kind) {
         return switch (kind) {
-            case TODAY, ALERTS, PULLBACKS, IDEAS, JOURNAL, LAB, SCHOOL -> true;
+            case TODAY, ALERTS, PULLBACKS, IDEAS, JOURNAL, LAB, SCHOOL, VOLATILITY -> true;
             default -> false;
         };
     }
@@ -69,6 +69,7 @@ public final class ResearchPanels {
             case STOCK_BRIEFING -> Icons.BUILDING;
             case INSIGHT -> Icons.INDICATORS;
             case NEWS_SUBSCRIPTIONS, ALERTS -> Icons.BELL;
+            case VOLATILITY -> Icons.VOLATILITY;
             case TODAY -> Icons.HOME;
             case PULLBACKS -> Icons.PULLBACK;
             case IDEAS -> Icons.BULB;
