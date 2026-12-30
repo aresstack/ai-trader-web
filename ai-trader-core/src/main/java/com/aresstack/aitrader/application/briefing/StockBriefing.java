@@ -196,10 +196,16 @@ public final class StockBriefing {
         MarketSession hours = subject.session();
         BigDecimal close = bars().stream().filter(bar -> bar.session().equals(move.previous())).findFirst().map(DailyBar::close).orElse(null);
         AnalystOpinions analysts = facts.value(BriefingFacts.ANALYSTS).orElse(null);
-        List<MoveReasons.Reason> reasons = MoveReasons.find(move.percent(), MoveReasons.Window.of(move, hours, now), hours, facts.list(BriefingFacts.CALENDAR), releases(),
-                analysts == null ? List.of() : analysts.ratings(), news(), close);
+        MoveReasons.Window window = MoveReasons.Window.of(move, hours, now);
+        List<MoveReasons.Reason> reasons = onIndex() ? MoveReasons.ofIndex(move.percent(), window, facts.list(BriefingFacts.CALENDAR), pulse().orElse(null), news())
+                : MoveReasons.find(move.percent(), window, hours, facts.list(BriefingFacts.CALENDAR), releases(), analysts == null ? List.of() : analysts.ratings(), news(), close);
         return new Explanation(move, MoveComparison.of(move.percent(), sector, market, box(usual)), sector == null ? "" : around.industry().isBlank() ? "Ähnliche Werte" : around.industry(),
                 moves.size(), market == null ? "" : index.name(), reasons, MoveReasons.searched(news().size(), facts.fact(BriefingFacts.CALENDAR).known(), analysts != null));
+    }
+
+    /** Whether the page tells the story of an index, its own or the one behind a product. */
+    private boolean onIndex() {
+        return subject.company() != null && subject.company().isIndex();
     }
 
     private static OptionalDouble moveOn(DailySeries series, LocalDate session) {
@@ -283,9 +289,9 @@ public final class StockBriefing {
 
     // ── Dates ─────────────────────────────────────────────────
 
-    /** The past publications of results, newest first. */
+    /** The past publications of results, newest first; an index has none, its calendar lists those of its members. */
     public List<ReportReactions.Release> releases() {
-        return once("releases", () -> ReportReactions.releases(facts.list(BriefingFacts.REPORTS), facts.list(BriefingFacts.CALENDAR), subject.session(), today()));
+        return once("releases", () -> onIndex() ? List.of() : ReportReactions.releases(facts.list(BriefingFacts.REPORTS), facts.list(BriefingFacts.CALENDAR), subject.session(), today()));
     }
 
     public ReportReactions reactions() {

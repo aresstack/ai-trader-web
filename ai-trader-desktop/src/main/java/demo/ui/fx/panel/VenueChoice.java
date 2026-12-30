@@ -23,7 +23,7 @@ import java.util.function.Supplier;
  * The exchange a window shows its instrument on, in the title bar: the same choice in every window that follows one
  * exchange. The exchanges are looked up by themselves; with only one there is nothing to choose and the choice is grey.
  */
-final class VenueChoice extends CompactComboBox<Listing> implements AutoCloseable {
+public final class VenueChoice extends CompactComboBox<Listing> implements AutoCloseable {
     private final DesktopContext context;
     private final FxWorkspace workspace;
     private final Supplier<PanelState> state;
@@ -39,7 +39,7 @@ final class VenueChoice extends CompactComboBox<Listing> implements AutoCloseabl
     private boolean closed;
 
     /** @param chosen told when the user picks another exchange; the rest of the group follows by itself */
-    VenueChoice(DesktopContext context, FxWorkspace workspace, Supplier<PanelState> state, Consumer<Listing> chosen) {
+    public VenueChoice(DesktopContext context, FxWorkspace workspace, Supplier<PanelState> state, Consumer<Listing> chosen) {
         super(InstrumentText::venue);
         this.context = context;
         this.workspace = workspace;
@@ -58,7 +58,7 @@ final class VenueChoice extends CompactComboBox<Listing> implements AutoCloseabl
         context.connection().stateProperty().addListener(connected);
     }
 
-    void show(Selection selection) {
+    public void show(Selection selection) {
         Instrument next = selection == null ? null : selection.instrument();
         listing = selection == null ? null : selection.listing();
         boolean other = next == null ? instrument != null : instrument == null || !next.id().equals(instrument.id());

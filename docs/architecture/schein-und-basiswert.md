@@ -130,5 +130,7 @@ wechselt dieses Fenster, aus einer Liste heraus die Auswahl für alle Fenster, d
 
 ## Was der Nutzer hält
 
-`Holdings` (`application/product`) sagt, welche Scheine in welcher Menge und zu welchem Kaufkurs da sind. Alle Rechnungen hier
-fragen nur diese eine Stelle. `Holdings.of(TradingData)` ist das gewählte Depot der Bank.
+`Holdings` (`application/product`) sagt, was in welcher Menge und zu welchem Kaufkurs da ist. Alle Rechnungen hier fragen nur
+diese eine Stelle: `context.research().find(Holdings.class)`. Es ist immer das Konto, das der Nutzer in den Fenstern gewählt
+hat, also das Depot der Bank oder das [Übungskonto](uebungskonto.md). Beide werden nie zusammengezählt. Wechselt er das
+Konto, rechnet `follow` von selbst neu.
