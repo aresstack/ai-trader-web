@@ -140,35 +140,46 @@ public final class Setting {
      *
      * @throws IllegalArgumentException with the choices in its message when the value is none of them
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
     public void set(String value) {
+        ready(value).run();
+    }
+
+    /** As {@link #set} without setting anything: throws when it would. */
+    void check(String value) {
+        ready(value);
+    }
+
+    /** Finds out what to do for a value and leaves the control as it is. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private Runnable ready(String value) {
         String wanted = value == null ? "" : value.strip();
+        boolean empty = wanted.isEmpty() || wanted.equalsIgnoreCase(EMPTY);
         if (node.isDisabled()) throw new IllegalArgumentException("„" + name + "“ ist gerade nicht wählbar.");
         if (node instanceof TextInputControl field) {
-            // An empty field is read as "leer", so the same word empties it.
-            field.setText(wanted.equalsIgnoreCase(EMPTY) ? "" : wanted);
-            // As Enter would: a field that searches on Enter searches.
-            field.fireEvent(new ActionEvent());
-            return;
+            return () -> {
+                // An empty field is read as "leer", so the same word empties it.
+                field.setText(empty ? "" : wanted);
+                // As Enter would: a field that searches on Enter searches.
+                field.fireEvent(new ActionEvent());
+            };
         }
         if (node instanceof DatePicker picker) {
-            picker.setValue(wanted.isEmpty() || wanted.equalsIgnoreCase(EMPTY) ? null : day(wanted));
-            return;
+            LocalDate day = empty ? null : day(wanted);
+            return () -> picker.setValue(day);
         }
         if (node instanceof Slider slider) {
             double number = numberOf(wanted);
             if (number < slider.getMin() || number > slider.getMax()) throw new IllegalArgumentException("„" + name + "“ geht von "
                     + number(slider.getMin()) + " bis " + number(slider.getMax()) + ".");
-            slider.setValue(number);
-            return;
+            return () -> slider.setValue(number);
         }
         if (node instanceof Spinner spinner) {
             try {
-                spinner.getValueFactory().setValue(spinner.getValueFactory().getConverter().fromString(wanted));
+                Object number = spinner.getValueFactory().getConverter().fromString(wanted);
+                return () -> spinner.getValueFactory().setValue(number);
             } catch (RuntimeException unreadable) {
                 throw new IllegalArgumentException("„" + name + "“ nimmt „" + wanted + "“ nicht an.");
             }
-            return;
         }
         if (kind().equals("switch")) {
             boolean on = switch (wanted.toLowerCase(Locale.ROOT)) {
@@ -176,28 +187,28 @@ public final class Setting {
                 case "aus", "false", "nein", "off", "0", "zu" -> false;
                 default -> throw new IllegalArgumentException("„" + name + "“ kennt nur an und aus.");
             };
-            if (value().equals(on ? "an" : "aus")) return;
-            if (node instanceof ToggleSwitch toggle) toggle.setSelected(on);
-            else if (node instanceof TitledPane pane) pane.setExpanded(on);
-            else ((ButtonBase) node).fire();
-            return;
+            if (value().equals(on ? "an" : "aus")) return () -> { };
+            if (node instanceof ToggleSwitch toggle) return () -> toggle.setSelected(on);
+            if (node instanceof TitledPane pane) return () -> pane.setExpanded(on);
+            return ((ButtonBase) node)::fire;
         }
         List<String> options = options();
         int index = wanted.equalsIgnoreCase(EMPTY) && options.contains("") ? options.indexOf("") : match(options, wanted);
         if (index < 0 && node instanceof ComboBox combo && combo.isEditable()) {
-            combo.getEditor().setText(wanted);
-            combo.setValue(combo.getConverter() == null ? wanted : combo.getConverter().fromString(wanted));
-            return;
+            return () -> {
+                combo.getEditor().setText(wanted);
+                combo.setValue(combo.getConverter() == null ? wanted : combo.getConverter().fromString(wanted));
+            };
         }
         if (index < 0) {
             throw new IllegalArgumentException("„" + name + "“ kennt „" + wanted + "“ nicht. Zur Wahl: "
                     + String.join(", ", options.stream().map(option -> option.isBlank() ? EMPTY : option).toList()) + ".");
         }
-        if (node instanceof ComboBox combo) combo.getSelectionModel().select(index);
-        else if (node instanceof ChoiceBox choice) choice.getSelectionModel().select(index);
-        else if (node instanceof TabPane tabs) tabs.getSelectionModel().select(index);
-        else if (node instanceof MenuButton menu) choose(menu.getItems(), options.get(index));
-        else if (node instanceof ValueChip chip) choose(chip.items(), options.get(index));
+        if (node instanceof ComboBox combo) return () -> combo.getSelectionModel().select(index);
+        if (node instanceof ChoiceBox choice) return () -> choice.getSelectionModel().select(index);
+        if (node instanceof TabPane tabs) return () -> tabs.getSelectionModel().select(index);
+        List<MenuItem> items = node instanceof MenuButton menu ? menu.getItems() : ((ValueChip) node).items();
+        return () -> choose(items, options.get(index));
     }
 
     /** The entries of a menu that are a choice, as far as they can be chosen right now. */
