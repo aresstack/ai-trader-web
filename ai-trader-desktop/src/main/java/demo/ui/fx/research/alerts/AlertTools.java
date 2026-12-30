@@ -22,6 +22,7 @@ import com.aresstack.aitrader.domain.alerts.AlertCondition;
 import com.aresstack.aitrader.domain.alerts.AlertField;
 import com.aresstack.aitrader.domain.alerts.AlertKind;
 import com.aresstack.aitrader.domain.alerts.AlertText;
+import com.aresstack.aitrader.domain.alerts.Distance;
 import com.aresstack.aitrader.domain.alerts.Spot;
 import com.aresstack.aitrader.domain.alerts.conditions.PriceCondition;
 
@@ -303,7 +304,7 @@ final class AlertTools {
 
     private String set(String id, Look now) {
         AlertView view = settled(id).orElseThrow();
-        return "Der Alarm ist gesetzt: " + told(view) + "." + warned(view.alert(), now)
+        return "Der Alarm ist gesetzt: " + told(known(view, now)) + "." + warned(view.alert(), now)
                 + " Der Nutzer sieht dazu eine Karte und kann ihn dort zurücknehmen; die Einzelheiten musst du nicht aufzählen.";
     }
 
@@ -311,6 +312,13 @@ final class AlertTools {
         String way = now.preview().way().isEmpty() ? "" : ", " + now.preview().way();
         return "Vorgeschlagen, noch nicht gesetzt: [" + alert.id() + "] " + alert.line() + way + priced(alert.listing(), now.spot()) + "." + warned(alert, now)
                 + " Der Nutzer entscheidet auf der Karte. Sag ihm in einem Satz, warum du den Alarm für sinnvoll hältst.";
+    }
+
+    /** The desk fetches the candles of an average in the background; how far it is was worked out before already. */
+    private static AlertView known(AlertView view, Look now) {
+        if (view.distance() != null || now.preview().way().isEmpty()) return view;
+        return new AlertView(view.alert(), view.state(), view.waiting(), view.spot(), now.preview().mark(), new Distance(0, now.preview().way()),
+                now.preview().already(), view.follows());
     }
 
     private String told(AlertView view) {
@@ -392,7 +400,7 @@ final class AlertTools {
         Alert after = desk.change(alert.id(), now.request()).orElseThrow(() -> new IllegalArgumentException("Den Alarm gibt es nicht mehr."));
         if (!alert.proposed()) undo.changed(alert, after);
         AlertView view = settled(after.id()).orElseThrow();
-        return (alert.proposed() ? "Der Vorschlag ist geändert und gilt jetzt: " : "Geändert: ") + told(view) + "." + warned(after, now)
+        return (alert.proposed() ? "Der Vorschlag ist geändert und gilt jetzt: " : "Geändert: ") + told(known(view, now)) + "." + warned(after, now)
                 + (alert.proposed() ? "" : " Vorher: " + alert.text() + ".");
     }
 
