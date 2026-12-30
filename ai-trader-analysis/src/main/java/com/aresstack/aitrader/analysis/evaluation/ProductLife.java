@@ -1,14 +1,17 @@
 package com.aresstack.aitrader.analysis.evaluation;
 
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.trading.derivative.DerivativeAnalysis;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.Candle;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.currency.CurrencyNotes;
+import com.aresstack.aitrader.domain.currency.CurrencyUnit;
+import com.aresstack.aitrader.domain.currency.ExchangeRate;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.Money;
-import com.aresstack.aitrader.domain.trading.Sourced;
 import com.aresstack.aitrader.domain.trading.cost.FeeQuote;
 import com.aresstack.aitrader.domain.trading.cost.FeeStatus;
 import com.aresstack.aitrader.domain.trading.cost.OrderIntent;
@@ -86,12 +89,13 @@ final class ProductLife {
     }
 
     /**
-     * Pay out {@code quantity} pieces by the terms at the underlying's close of the valuation day.
+     * Pay out {@code quantity} pieces by the terms at the underlying's close of the valuation day; what is counted
+     * in another currency is converted at that day's exchange rate, never at today's.
      *
      * @param now       newest moment the decision may see
      * @param analysis  newest moment the closes after the valuation date may be read up to; they never change the payout
      * @param fallback  listing to read the underlying from when the data supply does not link the product uniquely; may be {@code null}
-     * @param currency  currency the position is accounted in
+     * @param currency  currency or price unit the prices of the position are in
      */
     Settlement settle(String fillId, InstrumentRef product, DerivativeTerms terms, BigDecimal quantity, Instant now, Instant analysis,
                       Listing fallback, String currency) {
@@ -111,29 +115,35 @@ final class ProductLife {
                 .closedCandles();
         Candle bar = days.stream().filter(candle -> calendar.dayOf(candle.time()).equals(valuation)).findFirst().orElse(null);
         if (bar == null) return unvalued(fillId, quantity, "Der Schlusskurs des Basiswerts am Bewertungstag " + valuation + " fehlt.", notes);
+        BigDecimal exchange = null;
         if (terms.needsFx()) {
-            // Only a rate of the valuation day would do; the supply delivers the current one, which says nothing about then.
-            boolean current = false;
-            try {
-                Sourced<BigDecimal> rate = market.data().fxRate(terms.settlementCurrency(), terms.underlyingCurrency());
-                current = rate.available();
-            } catch (RuntimeException unavailable) {
-                // no rate at all
-            }
-            notes.add(Finding.warning(Finding.Codes.FX_MISSING, "Der Wechselkurs des Bewertungstags liegt nicht vor"
-                    + (current ? "; der heutige wurde nicht eingesetzt." : ".")));
-            return unvalued(fillId, quantity, "Wechselkurs des Bewertungstags fehlt.", notes);
+            Optional<ExchangeRate> rate = rate(terms.settlementCurrency(), terms.underlyingCurrency(), valuation, notes);
+            if (rate.isEmpty()) return unvalued(fillId, quantity, "Wechselkurs des Bewertungstags fehlt.", notes);
+            exchange = rate.get().value();
         }
-        Optional<Money> payout = derivatives.payoutAtMaturity(terms, bar.close(), null);
-        if (payout.isEmpty() || !payout.get().currency().equals(currency)) {
-            return unvalued(fillId, quantity, "Für dieses Produkt gibt es kein geprüftes Auszahlungsmodell.", notes);
+        Optional<Money> payout = derivatives.payoutAtMaturity(terms, bar.close(), exchange);
+        if (payout.isEmpty()) return unvalued(fillId, quantity, "Für dieses Produkt gibt es kein geprüftes Auszahlungsmodell.", notes);
+        BigDecimal price = payout.get().amount();
+        if (!CurrencyUnit.same(payout.get().currency(), currency)) {
+            Optional<ExchangeRate> rate = rate(payout.get().currency(), currency, valuation, notes);
+            if (rate.isEmpty()) return unvalued(fillId, quantity, "Wechselkurs des Bewertungstags fehlt.", notes);
+            price = rate.get().convert(price);
         }
         notes.addAll(afterwards(terms, days, calendar, valuation, bar.close(), payout.get()));
         FeeQuote none = new FeeQuote(FeeStatus.ESTIMATED, Optional.of(Money.zero(currency)), Optional.empty(), "", "", List.of());
         VirtualFill fill = new VirtualFill(fillId, OrderDraft.Side.SELL, OrderIntent.PRODUCT_TERMINATION, VirtualFill.Certainty.FILLED, quantity,
-                payout.get().amount(), bar.time(), none, List.of(Finding.info(PAYOUT_BY_TERMS, "Auszahlung laut Bedingungen (Modell "
+                price, bar.time(), none, List.of(Finding.info(PAYOUT_BY_TERMS, "Auszahlung laut Bedingungen (Modell "
                 + derivatives.modelVersion() + ") zum Schluss des Basiswerts " + bar.close().toPlainString() + " am Bewertungstag " + valuation + ".")));
         return new Settlement(fill, notes);
+    }
+
+    /** The exchange rate of the valuation day, noted with its source; without one the note says why. */
+    private Optional<ExchangeRate> rate(String from, String to, LocalDate valuation, List<Finding> notes) {
+        CurrencyRates rates = market.rates();
+        Optional<ExchangeRate> rate = rates.rateOn(from, to, valuation);
+        if (rate.isEmpty()) notes.add(CurrencyNotes.missing("Der Wechselkurs des Bewertungstags " + valuation + " liegt nicht vor. " + rates.missing(from, to)));
+        else if (!rate.get().same()) notes.add(CurrencyNotes.converted(rate.get()));
+        return rate;
     }
 
     private static Settlement unvalued(String fillId, BigDecimal quantity, String why, List<Finding> notes) {
@@ -160,8 +170,8 @@ final class ProductLife {
 
     /**
      * The question a short term raises: did the underlying, in the weeks after the valuation date,
-     * close where the same product would have paid more? Read from later prices, so it explains a
-     * result and never changes one.
+     * close where the same product would have paid more? Read from later prices and exchange rates, so
+     * it explains a result and never changes one.
      */
     private List<Finding> afterwards(DerivativeTerms terms, List<Candle> days, TradingCalendar calendar, LocalDate valuation,
                                      BigDecimal closeAtValuation, Money paid) {
@@ -172,8 +182,10 @@ final class ProductLife {
         for (Candle candle : days) {
             LocalDate day = calendar.dayOf(candle.time());
             if (!day.isAfter(valuation) || day.isAfter(last)) continue;
+            Optional<ExchangeRate> rate = terms.needsFx() ? market.rates().rateOn(terms.settlementCurrency(), terms.underlyingCurrency(), day) : Optional.empty();
+            if (terms.needsFx() && rate.isEmpty()) continue;
             seen++;
-            Optional<Money> hypothetical = derivatives.payoutAtMaturity(terms, candle.close(), null);
+            Optional<Money> hypothetical = derivatives.payoutAtMaturity(terms, candle.close(), rate.map(ExchangeRate::value).orElse(null));
             if (hypothetical.isEmpty()) continue;
             if (bestPayout.isEmpty() || hypothetical.get().amount().compareTo(bestPayout.get().amount()) > 0) {
                 best = candle;

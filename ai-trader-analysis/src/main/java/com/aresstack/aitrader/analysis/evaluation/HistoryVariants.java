@@ -6,6 +6,8 @@ import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.Candle;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.currency.CurrencyNotes;
+import com.aresstack.aitrader.domain.currency.CurrencyUnit;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.Money;
@@ -47,6 +49,8 @@ import java.util.regex.Pattern;
  * run, the sales follow its exit variant. Real fills keep the amounts the file states; a moved or
  * invented sale takes its price from the product's bars and its fee from the tariff, and stays
  * indeterminate where no tradable price is on record. Nothing is ever valued at an intrinsic value.
+ * Everything is counted in the currency the trades were booked in; prices of the product in another
+ * one are converted at the exchange rate of their day.
  *
  * <p>Exit variants (label of {@code RunSpec.variant}): {@code original}, {@code full-sale} (the
  * whole position at the first sale instead of a part), {@code sell+Nd} (every sale N trading days
@@ -70,6 +74,8 @@ final class HistoryVariants {
     private final DerivativeAnalysis derivatives;
 
     private final ProductLife life;
+    /** Results so far in their two parts, for the run's own line. */
+    private SplitSum effects;
 
     HistoryVariants(ReplayMarket market, StrategyAnalysis strategies, DerivativeAnalysis derivatives) {
         this.market = market;
@@ -103,6 +109,45 @@ final class HistoryVariants {
     private record Sale(VirtualFill fill, BigDecimal proceeds, BigDecimal costs, boolean costsKnown) {
     }
 
+    /** How much of all results so far the prices made and how much the exchange rates. */
+    Optional<Finding> effect() {
+        return effects == null ? Optional.empty() : effects.whole();
+    }
+
+    /** The product's daily bars in the currency the trades were booked in, on a listing that is quoted in it. */
+    private Optional<BarSeries> bars(PositionGroup group, LocalDate from, List<Finding> findings) {
+        String currency = group.realised().currency();
+        List<Listing> listings = market.listings(group.instrument());
+        Optional<Listing> listing = listings.stream().filter(found -> CurrencyUnit.same(found.currency(), currency)).findFirst()
+                .or(() -> listings.stream().findFirst());
+        if (listing.isEmpty()) return Optional.empty();
+        BarSeries bars = market.bars(listing.get(), from, AggregationPeriod.ONE_DAY);
+        Optional<BarSeries> converted = market.converted(bars, currency);
+        String quoted = ReplayMarket.currency(listing.get());
+        if (converted.isEmpty()) {
+            note(findings, CurrencyNotes.missing("Die Kurse des Produkts stehen in " + quoted + ", die Umsätze in " + currency + ". "
+                    + market.rates().missing(quoted, currency)));
+        } else if (converted.get() != bars) {
+            note(findings, Finding.info(CurrencyNotes.CONVERTED, "Die Kurse des Produkts stehen in " + quoted + " und sind mit dem Wechselkurs ihres Tages in "
+                    + currency + " umgerechnet."));
+        }
+        return converted;
+    }
+
+    private static void note(List<Finding> findings, Finding finding) {
+        if (!findings.contains(finding)) findings.add(finding);
+    }
+
+    /** The run's budget in the currency the trades were booked in, at the rate of the first purchase; {@code null} without one. */
+    private BigDecimal budget(PositionGroup group, RunSpec spec, LocalDate first, List<Finding> findings) {
+        if (spec.initialCapital() == null) return null;
+        String currency = group.realised().currency();
+        Optional<Money> budget = market.rates().convertOn(spec.initialCapital(), currency, first);
+        if (budget.isEmpty()) note(findings, CurrencyNotes.missing("Das Budget steht in " + spec.initialCapital().currency() + ", die Umsätze in " + currency
+                + ": gerechnet wird mit derselben Zahl. " + market.rates().missing(spec.initialCapital().currency(), currency)));
+        return budget.orElse(spec.initialCapital()).amount();
+    }
+
     SimulatedTrade trade(String id, PositionGroup group, RunSpec spec, Instant now) {
         List<Finding> findings = new ArrayList<>();
         List<Buy> buys = sized(group, spec, findings);
@@ -124,9 +169,8 @@ final class HistoryVariants {
         }
         List<ImportedTrade> sales = group.legs().stream().map(PositionGroup.Leg::trade).filter(trade -> trade.side() == OrderDraft.Side.SELL).toList();
         String label = label(spec.variant());
-        Optional<Listing> listing = market.listings(group.instrument()).stream().findFirst();
-        BarSeries bars = listing.map(found -> market.bars(found, PositionGrouping.date(buys.get(0).trade()).minusDays(400), AggregationPeriod.ONE_DAY))
-                .orElse(null);
+        BarSeries bars = bars(group, PositionGrouping.date(buys.get(0).trade()).minusDays(400), findings).orElse(null);
+        Optional<Listing> listing = Optional.ofNullable(bars).map(BarSeries::listing);
         String currency = group.realised().currency();
         Optional<DerivativeTerms> terms = life.terms(group.instrument());
         if (terms.isPresent() && terms.get().valuationDate() != null) {
@@ -183,6 +227,15 @@ final class HistoryVariants {
             conservative = Optional.of(new Money(result.get().min(alternative.get()), currency));
             favourable = Optional.of(new Money(result.get().max(alternative.get()), currency));
         }
+        if (decided) {
+            String foreign = ReplayMarket.foreign(terms, group.instrument().isin(), currency, currency);
+            Optional<Books.Split> split = foreign.isEmpty() ? Optional.empty() : Books.split(market.rates(), foreign, currency, result.get(),
+                    buys.stream().map(buy -> new Books.Deal(PositionGrouping.date(buy.trade()), buy.quantity(), buy.cost())).toList(),
+                    exits.stream().map(fill -> new Books.Deal(Books.day(fill.time()), fill.quantity(), null)).toList());
+            split.ifPresent(parts -> findings.add(CurrencyNotes.effect(new Money(parts.price(), currency), new Money(parts.exchange(), currency), foreign)));
+            if (effects == null) effects = new SplitSum(currency);
+            effects.add(result.get(), foreign, split);
+        }
         return new SimulatedTrade(id, null, group.planId(), outcome, entries, exits,
                 decided ? result.map(amount -> new Money(amount, currency)) : Optional.empty(), conservative, favourable,
                 excursion.map(move -> move[0]), excursion.map(move -> move[1]), null, findings);
@@ -199,7 +252,7 @@ final class HistoryVariants {
         List<Buy> buys = new ArrayList<>();
         if (legs.isEmpty()) return buys;
         ImportedTrade first = legs.get(0).trade();
-        BigDecimal budget = spec.initialCapital() == null ? null : spec.initialCapital().amount();
+        BigDecimal budget = budget(group, spec, PositionGrouping.date(first), findings);
         BigDecimal spent = BigDecimal.ZERO;
         for (PositionGroup.Leg leg : legs) {
             ImportedTrade trade = leg.trade();
@@ -249,9 +302,9 @@ final class HistoryVariants {
             findings.add(Finding.blocking(SignalReplay.NO_CAPITAL, "Konstantes Stressrisiko braucht das Risikobudget als Anfangskapital des Laufs."));
             return buys;
         }
-        Optional<Listing> listing = market.listings(group.instrument()).stream().findFirst();
         LocalDate first = PositionGrouping.date(buys.get(0).trade());
-        BarSeries bars = listing.map(found -> market.bars(found, first.minusDays(5), AggregationPeriod.ONE_DAY)).orElse(null);
+        BarSeries bars = bars(group, first.minusDays(5), findings).orElse(null);
+        BigDecimal budget = budget(group, spec, first, findings);
         Instant from = PositionGrouping.dayStart(buys.get(0).trade());
         Instant to = group.legs().stream().map(leg -> PositionGrouping.dayStart(leg.trade())).max(Instant::compareTo).orElse(from).plusSeconds(86_400);
         BigDecimal low = null;
@@ -268,8 +321,8 @@ final class HistoryVariants {
         BigDecimal quantity = buys.stream().map(Buy::quantity).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal cost = buys.stream().map(Buy::cost).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal stressLoss = cost.subtract(quantity.multiply(low));
-        if (stressLoss.compareTo(spec.initialCapital().amount()) <= 0) return buys;
-        BigDecimal allowed = quantity.multiply(spec.initialCapital().amount()).divide(stressLoss, 0, RoundingMode.DOWN);
+        if (stressLoss.compareTo(budget) <= 0) return buys;
+        BigDecimal allowed = quantity.multiply(budget).divide(stressLoss, 0, RoundingMode.DOWN);
         List<Buy> cut = new ArrayList<>();
         for (Buy buy : buys) {
             BigDecimal take = buy.quantity().min(allowed);
@@ -284,8 +337,8 @@ final class HistoryVariants {
     // ── Sales ───────────────────────────────────────────────────
 
     private static VirtualFill realFill(String id, ImportedTrade trade, OrderIntent intent, BigDecimal quantity) {
-        BigDecimal price = trade.price() != null ? trade.price()
-                : PositionGrouping.amount(trade).map(amount -> amount.divide(trade.quantity(), MathContext.DECIMAL64)).orElse(BigDecimal.ZERO);
+        BigDecimal booked = PositionGrouping.price(trade);
+        BigDecimal price = booked == null ? BigDecimal.ZERO : booked;
         FeeQuote fee = trade.costs().map(costs -> new FeeQuote(FeeStatus.CONFIRMED, Optional.of(costs), Optional.empty(), "", "", List.of()))
                 .orElseGet(() -> FeeQuote.unknown("", "In der Datei nicht ausgewiesen."));
         return new VirtualFill(id, trade.side(), intent, VirtualFill.Certainty.FILLED, quantity, price, PositionGrouping.dayStart(trade), fee,
@@ -434,7 +487,7 @@ final class HistoryVariants {
         }
 
         void note(Finding finding) {
-            if (!findings.contains(finding)) findings.add(finding);
+            HistoryVariants.note(findings, finding);
         }
 
         Sale settle(String fillId, BigDecimal quantity) {

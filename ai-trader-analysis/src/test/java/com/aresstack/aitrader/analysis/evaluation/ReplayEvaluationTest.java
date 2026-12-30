@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.analysis.evaluation;
 
 import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.export.CsvTable;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.trading.cost.CostPlanning;
@@ -68,6 +69,7 @@ class ReplayEvaluationTest {
     private final MutableClock clock = new MutableClock(TradingFixtures.NOW);
     private final List<TradePlan> plans = new ArrayList<>();
     private CostPlanning costs = TestMarket.flatFee("1");
+    private CurrencyRates rates = CurrencyRates.none();
 
     /** A clock a test can move forward. */
     private static final class MutableClock extends Clock {
@@ -88,7 +90,7 @@ class ReplayEvaluationTest {
             @Override public Subscription onChange(Consumer<TradePlan> listener) { return () -> { }; }
         };
         return new ReplayEvaluation(TradingEnvironment.forTest(TradingMode.DEMO, clock), runs, market, costs,
-                DerivativeAnalysis.unavailable("test"), new TestStrategies(), tradePlans, TradeHistory.unavailable("test"));
+                DerivativeAnalysis.unavailable("test"), new TestStrategies(), tradePlans, TradeHistory.unavailable("test"), rates);
     }
 
     private static List<Candle> candles(String[][] rows) {
