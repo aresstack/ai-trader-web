@@ -385,7 +385,7 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         positions.getColumns().addAll(List.of(name, wkn, isin, quantity, averageCost, costBasis, last, time,
                 value, basis, profitColumn, percent, currencyColumn, exitColumn, currency));
         // A narrow tool window keeps name, value and result; the rest returns with room.
-        columns = TableColumns.of(positions, "depot").always(percent).fills(name, 110)
+        columns = TableColumns.of(positions, "depot").always(percent).fills(name, 150)
                 .optional(value, profitColumn, quantity, last, exitColumn, currencyColumn, averageCost, time, costBasis, basis, wkn, isin, currency)
                 .numbers(quantity, averageCost, costBasis, last, value, basis, profitColumn, percent, currencyColumn, exitColumn)
                 .explain(averageCost, "Preis je Stück beim Kauf. Im Übungskonto sind die Gebühren des Kaufs enthalten.")
@@ -449,7 +449,8 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         }
         if (item.basis() != null) {
             lines.add("Brokerwert je Stück: " + demo.ui.fx.account.AmountText.basis(item)
-                    + (item.basis().matches().isEmpty() ? " (passt zu keinem Kurs dieser Notierung)" : ""));
+                    + (!item.basis().matches().isEmpty() ? "" : item.priceCurrency().equalsIgnoreCase(item.currency()) ? " (passt zu keinem Kurs dieser Notierung)"
+                    : " (umgerechnet aus " + item.priceCurrency() + ")"));
         }
         if (item.valueSource() == ValueSource.CALCULATED) {
             lines.add("Positionswert berechnet (Menge × Kurs × Preisfaktor), kein Brokerwert."

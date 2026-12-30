@@ -75,10 +75,8 @@ public final class ValueAccountPositions {
 
         BigDecimal marketValue = position.netValue();
         ValueSource source = marketValue != null ? ValueSource.BROKER : ValueSource.NONE;
-        if (marketValue == null && lastPrice != null && quantity != null && factor != null && currency != null && quoteListing != null) {
-            BigDecimal traded = quantity.multiply(lastPrice).multiply(factor);
-            marketValue = currency.equalsIgnoreCase(quoteListing.currency()) ? traded
-                    : rates.rate(quoteListing.currency(), currency).map(rate -> rate.convert(traded)).orElse(null);
+        if (marketValue == null && lastPrice != null && quantity != null && factor != null) {
+            marketValue = converted(quantity.multiply(lastPrice).multiply(factor), quoteListing, currency);
             if (marketValue != null) source = ValueSource.CALCULATED;
         }
 
@@ -86,15 +84,20 @@ public final class ValueAccountPositions {
         BigDecimal percent = profit != null && costBasis.signum() != 0 ? Percent.of(profit, costBasis) : null;
         BigDecimal bid = quote == null ? null : quote.bid().map(MarketDataSnapshot.Quote::price).orElse(null);
         BigDecimal ask = quote == null ? null : quote.ask().map(MarketDataSnapshot.Quote::price).orElse(null);
-        boolean comparable = currency != null && quoteListing != null
-                && currency.equalsIgnoreCase(quoteListing.currency());
         PositionValuation.Basis basis = source == ValueSource.BROKER
-                ? basis(marketValue, quantity, factor, comparable ? bid : null, comparable ? ask : null,
-                        comparable ? lastPrice : null)
+                ? basis(marketValue, quantity, factor, converted(bid, quoteListing, currency), converted(ask, quoteListing, currency),
+                        converted(lastPrice, quoteListing, currency))
                 : null;
         return new PositionValuation(position, currency, instrument, quoteListing, lastPrice, priceTime,
                 quote == null ? "" : quote.quality(), status, costBasis, marketValue, source, profit, percent,
                 bid, ask, basis);
+    }
+
+    /** A price or an amount of the listing in the currency of the portfolio; null without a price or an exchange rate. */
+    private BigDecimal converted(BigDecimal amount, Listing listing, String currency) {
+        if (amount == null || listing == null || currency == null) return null;
+        return currency.equalsIgnoreCase(listing.currency()) ? amount
+                : rates.rate(listing.currency(), currency).map(rate -> rate.convert(amount)).orElse(null);
     }
 
     /**

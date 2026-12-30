@@ -103,6 +103,11 @@ class ValueAccountPositionsTest {
         PositionValuation broker = converting.value(position("SYN-2", "4", "15", "79.50"), "EUR", instrument("SYN-2", "1"), null, quote("SYN-2", "USD", "25", NOW), NOW);
         assertEquals(ValueSource.BROKER, broker.valueSource(), "the bank's own figure wins");
         assertEquals(new BigDecimal("79.50"), broker.marketValue());
+
+        PositionValuation atBid = converting.value(position("SYN-2", "4", "15", "76.80"), "EUR", instrument("SYN-2", "1"), null,
+                bidAsk("SYN-2", "USD", "24.50", "24", "25"), NOW);
+        assertEquals(java.util.Set.of(PositionValuation.BasisPrice.BID), atBid.basis().matches(), "96 dollars at the bid");
+        assertEquals(new BigDecimal("80.00"), atBid.basis().atAsk());
     }
 
     @Test void marksOldOrUntimedQuotesAsStale() {
