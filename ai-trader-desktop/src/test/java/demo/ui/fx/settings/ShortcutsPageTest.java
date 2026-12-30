@@ -42,7 +42,7 @@ class ShortcutsPageTest {
             assertNotNull(scene.getAccelerators().get(ctrlK), "Strg+K stays the default search");
             scene.getAccelerators().get(ctrlK).run();
             assertEquals(1, searches.get());
-            assertEquals("Instrument suchen (Strg+K)", fx.tooltip(DeskShortcuts.SEARCH, "Instrument suchen").getText());
+            assertEquals("Wertpapier suchen (Strg+K)", fx.tooltip(DeskShortcuts.SEARCH, "Wertpapier suchen").getText());
             MenuItem item = fx.decorate(new MenuItem("Chart"), DeskShortcuts.view(PanelKind.CHART));
             assertEquals("Strg+Umschalt+C", item.getAccelerator().getDisplayText(), "as it stands on a German keyboard");
 

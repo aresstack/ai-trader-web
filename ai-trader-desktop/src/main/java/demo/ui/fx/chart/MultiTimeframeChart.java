@@ -51,7 +51,7 @@ public final class MultiTimeframeChart extends Region {
     private final Set<Timeframe> visible = EnumSet.allOf(Timeframe.class);
     private TimeframeMode mode = TimeframeMode.ABSOLUTE;
     private boolean areaForLongest = true;
-    private String placeholder = "Kein Instrument ausgewählt";
+    private String placeholder = "Kein Wertpapier ausgewählt";
     private double mouseX = -1;
     private double mouseY = -1;
     private Timeframe hovered;

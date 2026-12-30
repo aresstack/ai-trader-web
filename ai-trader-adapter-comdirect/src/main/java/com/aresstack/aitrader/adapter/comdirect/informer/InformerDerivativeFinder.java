@@ -106,7 +106,7 @@ public final class InformerDerivativeFinder implements DerivativeFinderPort, Aut
     FinderForm form(FinderKind kind, String requestedType, Document document, String pageUrl) {
         Element form = document.selectFirst("form#FORM");
         if (form == null) form = document.selectFirst("form[name=FORM]");
-        if (form == null) throw new IllegalStateException("Das Finder-Formular wurde auf der Seite nicht gefunden.");
+        if (form == null) throw new IllegalStateException("Die Suchfelder wurden auf der Seite von comdirect nicht gefunden.");
         List<FinderOption> productTypes = new ArrayList<>();
         String productType = requestedType;
         Element typeSelect = form.selectFirst("select[name=" + PRODUCT_TYPE + "]");
@@ -354,7 +354,7 @@ public final class InformerDerivativeFinder implements DerivativeFinderPort, Aut
             FinderResultPage page = results(query, shown.document(), shown.url());
             if (reading != Reading.SHOWN && !page.hits().isEmpty()) {
                 reading = Reading.SHOWN;
-                LOG.log(System.Logger.Level.INFO, "Die Trefferlisten der Finder kommen nur im Browser an; jede Suche dauert deshalb etwas länger.");
+                LOG.log(System.Logger.Level.INFO, "Die Trefferlisten von comdirect kommen nur im Browser an; jede Suche dauert deshalb etwas länger.");
             }
             return page;
         } catch (RuntimeException failure) {

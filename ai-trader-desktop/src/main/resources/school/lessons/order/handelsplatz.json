@@ -20,7 +20,7 @@
   ],
   "remember": "Nimm den Platz, der gerade offen ist und die kleinste Spanne hat. Und prüf, ob der Kurs überhaupt frisch ist.",
   "next": ["order/gebuehren-und-gewinnschwelle", "usa/new-york-oder-deutschland"],
-  "terms": ["Handelsplatz", "Xetra", "Direkthandel", "Spread", "Heimatbörse", "Handelszeiten"],
+  "terms": ["Handelsplatz", "Xetra", "Direkthandel", "Spanne", "Heimatbörse", "Handelszeiten"],
   "sources": [
     {"title": "Deutsche Börse: Handelszeiten", "url": "https://live.deutsche-boerse.com/handelszeiten"},
     {"title": "Deltavalue: Handelszeiten der Börsen", "url": "https://www.deltavalue.de/handelszeiten/"}

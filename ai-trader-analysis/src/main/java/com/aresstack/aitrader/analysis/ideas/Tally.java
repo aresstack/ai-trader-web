@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.analysis.ideas;
 
+import com.aresstack.aitrader.domain.evidence.WarrantOutcome;
 import com.aresstack.aitrader.domain.ideas.TrackRecord;
 
 import java.time.LocalDate;
@@ -25,6 +26,29 @@ final class Tally {
     private int to = Integer.MIN_VALUE;
     /** Number of cases and sum of their results by month. */
     private final Map<Integer, double[]> months = new HashMap<>();
+    private final Warrants warrants = new Warrants();
+
+    /** The cases a warrant could be reckoned for in a security whose usual result with one is known, so both are about the same shares. */
+    private static final class Warrants {
+        private int cases, gains;
+        private double sum, usual, usualGains;
+
+        void add(Cases one) {
+            if (Double.isNaN(one.usual().warrant())) return;
+            for (float percent : one.warrants()) {
+                if (Float.isNaN(percent)) continue;
+                cases++;
+                sum += percent;
+                if (percent > 0) gains++;
+                usual += one.usual().warrant();
+                usualGains += one.usual().gains();
+            }
+        }
+
+        WarrantOutcome outcome() {
+            return cases == 0 ? null : new WarrantOutcome(cases, sum / cases, gains * 100.0 / cases, usual / cases, usualGains / cases);
+        }
+    }
 
     void add(Cases one) {
         if (one.count() == 0) return;
@@ -42,10 +66,11 @@ final class Tally {
             month[0]++;
             month[1] += percent;
         }
-        if (!Double.isNaN(one.usual())) {
-            usual += one.usual() * one.count();
+        if (!Double.isNaN(one.usual().mean())) {
+            usual += one.usual().mean() * one.count();
             compared += one.count();
         }
+        warrants.add(one);
     }
 
     /** The count as an idea shows it; {@code null} without a single case. */
@@ -53,7 +78,7 @@ final class Tally {
         if (cases == 0) return null;
         double mean = sum / cases;
         return new TrackRecord(cases, hits, gains, mean, error(mean), compared == 0 ? null : usual / compared, 0, securities,
-                LocalDate.ofEpochDay(from), LocalDate.ofEpochDay(to), rule);
+                LocalDate.ofEpochDay(from), LocalDate.ofEpochDay(to), rule, warrants.outcome());
     }
 
     private double error(double mean) {

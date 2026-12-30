@@ -19,6 +19,6 @@
   ],
   "remember": "Die Gewinnschwelle ist Kaufkurs plus Gebühren plus Spanne. Je kleiner der Einsatz, desto weiter der Weg dorthin.",
   "next": ["order/im-uebungskonto", "risiko/wie-viel-darf-es-kosten"],
-  "terms": ["Gebühren", "Spread", "Gewinnschwelle", "Einsatz"],
+  "terms": ["Gebühren", "Spanne", "Gewinnschwelle", "Einsatz"],
   "asOf": "2026-12-30"
 }

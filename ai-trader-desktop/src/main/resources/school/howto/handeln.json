@@ -158,11 +158,11 @@
   {
     "id": "stopp-nachziehen",
     "question": "Wie sichere ich einen Gewinn?",
-    "also": ["Trailing Stop", "Stopp mitziehen", "Gewinne laufen lassen", "Gewinnsicherung"],
+    "also": ["Trailing-Stop", "Stopp mitziehen", "Gewinne laufen lassen", "Gewinnsicherung"],
     "window": "order",
-    "answer": "Zieh den Stopp nach, wenn der Kurs gestiegen ist, aber niemals zurück. Der Trailing Stop macht das von allein.\nSetz ihn nicht zu eng, sonst wirft dich jedes Zucken aus der Aktie.",
+    "answer": "Zieh den Stopp nach, wenn der Kurs gestiegen ist, aber niemals zurück. Der Trailing-Stop macht das von allein.\nSetz ihn nicht zu eng, sonst wirft dich jedes Zucken aus der Aktie.",
     "steps": [
-      {"say": "Unter den Ordertypen findest du auch den Trailing Stop.", "do": [{"open": {"window": "order"}}, {"point": {"window": "order", "target": "Ordertyp"}}]}
+      {"say": "Unter den Ordertypen findest du auch den Trailing-Stop.", "do": [{"open": {"window": "order"}}, {"point": {"window": "order", "target": "Ordertyp"}}]}
     ],
     "lesson": "order/trailing-stop"
   },
@@ -350,7 +350,7 @@
     "window": "positions",
     "answer": "Zähl zum Kaufkurs beide Gebühren dazu, geteilt durch die Stückzahl. Bei fünfzig Stück und zusammen fünfundzwanzig Euro Gebühr sind das fünfzig Cent mehr.\nDie „Positionsüberwachung“ zeigt die Schwelle für den Rest, den du noch hast.",
     "steps": [
-      {"say": "Hier steht die Schwelle für jede Position.", "do": [{"open": {"window": "positions"}}, {"point": {"window": "positions", "target": "Rest-Break-even"}}]}
+      {"say": "Hier steht die Schwelle für jede Position.", "do": [{"open": {"window": "positions"}}, {"point": {"window": "positions", "target": "Rest-Gewinnschwelle"}}]}
     ],
     "lesson": "order/gebuehren-und-gewinnschwelle"
   },

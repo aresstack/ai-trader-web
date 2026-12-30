@@ -18,7 +18,7 @@
     "purpose": "Was der Wert gerade kostet: Geld, Brief und Spanne, wo der Kurs im Tag und im Jahr steht und ob heute viel gehandelt wird.",
     "howto": ["kurs-ablesen", "kurs-alter", "handelsplatz-wechseln", "kurs-farben"],
     "lesson": "order/handelsplatz",
-    "terms": ["Geldkurs", "Briefkurs", "Spread", "Kurszeit"]
+    "terms": ["Geldkurs", "Briefkurs", "Spanne", "Kurszeit"]
   },
   {
     "window": "watchlist",
@@ -32,7 +32,7 @@
     "purpose": "Sagt dir, wo deine Order gerade am wenigsten kostet oder am meisten bringt, mit Gebühr und in Euro.",
     "howto": ["guenstigste-boerse", "nur-frische-kurse", "handelsplatz-wechseln"],
     "lesson": "order/handelsplatz",
-    "terms": ["Handelsplatz", "Spread", "Liquidität", "Heimatbörse"]
+    "terms": ["Handelsplatz", "Spanne", "Liquidität", "Heimatbörse"]
   },
   {
     "window": "time_and_sales",
@@ -46,7 +46,7 @@
     "purpose": "Zeigt, wie viele Käufer und Verkäufer gerade zu welchem Preis warten, und was deine Order dort kosten würde.",
     "howto": ["orderbuch-lesen", "limit-setzen", "kurs-ablesen"],
     "lesson": "order/market-oder-limit",
-    "terms": ["Orderbuch", "Spread", "Liquidität", "Limit-Order"]
+    "terms": ["Orderbuch", "Spanne", "Liquidität", "Limit-Order"]
   },
   {
     "window": "quote_sources",
@@ -163,7 +163,7 @@
   {
     "window": "insight",
     "purpose": "Der Bericht deiner Berater für jeden Tag, zum Lesen und Anhören. Und deine Vermutungen, über Wochen an den Daten geprüft.",
-    "howto": ["tagesbericht-anhoeren", "tagesbericht-von-selbst", "bericht-wiederfinden", "vermutung-verfolgen", "analyse-lesen", "analyse-aktualisieren"],
+    "howto": ["tagesbericht-anhoeren", "tagesbericht-von-selbst", "bericht-wiederfinden", "vermutung-verfolgen", "analyse-lesen", "schein-zur-vermutung", "analyse-aktualisieren"],
     "lesson": "programm/mein-alltag",
     "terms": ["Bericht des Beraters", "Investmentanalyse", "These", "Datenstand"]
   },
@@ -200,7 +200,7 @@
     "purpose": "Findet Optionsscheine zu einer Aktie und zeigt, welche zu deiner Erwartung passen.",
     "howto": ["optionsschein-finden", "selbst-filtern", "restlaufzeit-waehlen", "basispreis-waehlen", "schein-pruefen", "schein-rechnen", "produkte-vergleichen", "aktie-oder-schein", "vergleich-schlechter-fall"],
     "lesson": "derivate/optionsschein-auswaehlen",
-    "terms": ["Basispreis", "Restlaufzeit", "Omega", "Spread", "Implizite Volatilität"]
+    "terms": ["Basispreis", "Restlaufzeit", "Omega", "Spanne", "Implizite Volatilität"]
   },
   {
     "window": "certificates",
@@ -277,7 +277,7 @@
     "purpose": "Überwacht offene Positionen, zu denen es einen Handelsplan gibt.",
     "howto": ["position-ueberwachen", "ausstieg-vorbereiten", "gewinnschwelle"],
     "lesson": "ruecksetzer/plan-vor-dem-kauf",
-    "terms": ["Position", "Rest-Break-even", "Ausstieg"]
+    "terms": ["Position", "Rest-Gewinnschwelle", "Ausstieg"]
   },
   {
     "window": "strategies",

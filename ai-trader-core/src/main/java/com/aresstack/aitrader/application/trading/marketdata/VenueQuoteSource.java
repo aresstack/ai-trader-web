@@ -14,27 +14,56 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /** The underlying's own quotes at every venue the data supply lists for it. */
 final class VenueQuoteSource implements PriceSource {
     private static final BigDecimal TWO = BigDecimal.valueOf(2);
+    /** A venue that has not answered by then counts as silent; the prices of the others are not held up any longer. */
+    private static final Duration PATIENCE = Duration.ofSeconds(4);
     private final TradingData data;
+    private final Duration patience;
 
     VenueQuoteSource(TradingData data) {
+        this(data, PATIENCE);
+    }
+
+    VenueQuoteSource(TradingData data, Duration patience) {
         this.data = data;
+        this.patience = patience;
     }
 
     @Override public String id() {
         return "venues";
     }
 
+    /** Asks all venues at the same time: a share trades at up to twenty of them, and one after the other they take seconds. */
     @Override public List<PriceCandidate> candidates(UnderlyingRequest request) {
         if (request.instrument() == null) return List.of();
+        List<Listing> listings = data.listings(request.instrument());
+        long end = System.nanoTime() + patience.toNanos();
+        List<CompletableFuture<QuoteSnapshot>> answers = listings.stream()
+                .map(listing -> CompletableFuture.supplyAsync(() -> data.quote(listing), question -> Thread.ofVirtual().name("venue-quote").start(question))).toList();
         List<PriceCandidate> result = new ArrayList<>();
-        for (Listing listing : data.listings(request.instrument())) {
-            result.add(candidate(listing, data.quote(listing)));
-        }
+        for (int i = 0; i < listings.size(); i++) result.add(candidate(listings.get(i), quote(listings.get(i), answers.get(i), end)));
         return result;
+    }
+
+    /** A question nobody waits for any longer ends by itself. It is not interrupted, for it shares one connection with all others. */
+    private static QuoteSnapshot quote(Listing listing, CompletableFuture<QuoteSnapshot> answer, long end) {
+        try {
+            return answer.get(Math.max(1, end - System.nanoTime()), TimeUnit.NANOSECONDS);
+        } catch (TimeoutException silent) {
+            return QuoteSnapshot.unavailable(listing, "Der Handelsplatz antwortet nicht.");
+        } catch (ExecutionException failed) {
+            return QuoteSnapshot.unavailable(listing, "Kurs nicht lesbar: " + failed.getCause().getMessage());
+        } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+            return QuoteSnapshot.unavailable(listing, "Abfrage abgebrochen.");
+        }
     }
 
     static PriceCandidate candidate(Listing listing, QuoteSnapshot quote) {

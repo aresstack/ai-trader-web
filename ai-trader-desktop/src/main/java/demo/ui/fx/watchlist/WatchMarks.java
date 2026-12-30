@@ -43,15 +43,17 @@ final class WatchMarks extends Pane {
         double top = flow.top(this), bottom = flow.bottom(this), width = getWidth() - 2 * SIDE;
         List<WatchFlow.Spot> rows = flow.rows(this);
         frame(landing.into(), rows, top, bottom, width);
+        // A group that is out of sight cannot get a frame, so its name is said.
+        String said = landing.into() == null || frame.isVisible() || !landing.words().isEmpty() ? landing.words() : landing.into().isEmpty() ? WatchRow.UNGROUPED : landing.into();
         WatchFlow.Spot beside = rows.stream().filter(spot -> spot.row().same(landing.beside())).findFirst().orElse(null);
         line.setVisible(landing.possible() && beside != null);
         if (line.isVisible()) {
             double y = Math.clamp(landing.below() ? beside.bottom() : beside.top(), top, Math.max(top, bottom));
             line.resizeRelocate(SIDE, Math.round(y - LINE / 2), width, LINE);
         }
-        words.setVisible(!landing.words().isEmpty());
+        words.setVisible(!said.isEmpty());
         if (!words.isVisible()) return;
-        words.setText(landing.words());
+        words.setText(said);
         double wide = Math.min(Math.min(WIDEST, width - 2 * SIDE), Math.ceil(words.prefWidth(-1))), high = Math.ceil(words.prefHeight(wide));
         if (line.isVisible()) {
             // The title that will stand there, right at the line.
@@ -66,7 +68,7 @@ final class WatchMarks extends Pane {
     private void frame(String group, List<WatchFlow.Spot> rows, double top, double bottom, double width) {
         double from = Double.NaN, to = Double.NaN;
         if (group != null) {
-            boolean grouped = rows.stream().anyMatch(spot -> spot.row().isHead());
+            boolean grouped = rows.stream().anyMatch(spot -> spot.row().isHead() || spot.row().entry().grouped());
             if (!grouped && group.isEmpty()) {
                 from = top;
                 to = bottom;

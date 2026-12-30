@@ -224,7 +224,7 @@
     "example": "Letztes Tief 38,50 €: Der Stopp kommt auf 38,00 €. Beim Kauf zu 40 € riskierst du 2 € je Stück.",
     "watch": "Leg ihn unter eine Marke im Chart und nicht dahin, wo es dir gerade nicht wehtut. Und schieb ihn nie nach unten.",
     "show": {"window": "order", "target": "Ordertyp"},
-    "related": ["Stop-Order", "Trailing Stop", "Unterstützung", "Positionsgröße"],
+    "related": ["Stop-Order", "Trailing-Stop", "Unterstützung", "Positionsgröße"],
     "lesson": "order/stop-und-stop-limit"
   },
   {
@@ -397,11 +397,11 @@
   },
   {
     "term": "Rücktest",
-    "also": ["Backtest", "Backtesting", "Rückrechnung", "Rückrechnung und Simulation", "Simulation"],
+    "also": ["Backtest", "Backtesting", "Rücktest und Simulation", "Rückrechnung", "Simulation"],
     "short": "Spielt eine Regel an alten Kursen durch. Er zeigt, was früher gewesen wäre, und nicht, was kommt.",
     "example": "Eine Regel hätte in fünf Jahren 40 Käufe gemacht, 22 davon mit Gewinn. Ob das gut ist, zeigt erst der Vergleich mit beliebigen Tagen.",
     "watch": "Vier Fehler machen ihn zu schön: überdrehte Einstellungen, fehlende Pleiten, ein Blick in die Zukunft und vergessene Kosten.",
-    "show": {"window": "evaluation", "target": "Rückrechnung und Simulation"},
+    "show": {"window": "evaluation", "target": "Rücktest und Simulation"},
     "related": ["Überanpassung", "Überlebensfehler", "Blick in die Zukunft", "Slippage"],
     "lesson": "pruefen/ruecktest"
   },

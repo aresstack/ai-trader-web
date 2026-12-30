@@ -62,6 +62,11 @@ record WatchLanding(WatchlistPlace place, WatchRow beside, boolean below, String
         return place != null;
     }
 
+    /** The same place where the end of the list is out of sight: its line shows at the last row on screen. */
+    WatchLanding above(WatchRow last) {
+        return beside == null ? this : new WatchLanding(place, last, true, into, words);
+    }
+
     /**
      * @param at    the row under the mouse; null below the last one
      * @param lower whether the mouse is on the lower half of it

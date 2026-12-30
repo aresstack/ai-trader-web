@@ -114,8 +114,8 @@ public final class OrderFlow {
      */
     public void practise(OrderDraft draft, PracticeExit exit, String origin, String instrumentName) {
         run(account -> {
-            // Refuses, like the order itself would, before anybody is asked.
-            PracticeCheck check = desk.practiceBroker().orElseThrow().check(account, draft);
+            PracticeCheck check = desk.practiceBroker().orElseThrow().check(account, draft, exit);
+            refusedBeforehand(check.refusal());
             OrderPreview preview = desk.previewPlace(account, draft, exit, origin, null, List.of());
             List<String> lines = new ArrayList<>(List.of(PracticeWords.overview(draft, exit, instrumentName, check)));
             notices(preview, lines);
@@ -138,11 +138,12 @@ public final class OrderFlow {
     /** Change the order to values the user has already chosen, e.g. by moving its line in the chart. */
     public void change(BrokerOrder order, OrderChange values) {
         run(account -> {
+            if (PracticeAccounts.isPractice(account)) refusedBeforehand(desk.practiceBroker().orElseThrow().refusal(account, order.id(), values));
             OrderPreview preview = desk.previewChange(account, order.id(), values);
             List<String> lines = new ArrayList<>(List.of(title(order) + " ändern"));
             if (values.quantity() != null) lines.add("Menge: " + OrderText.quantity(order.quantity()) + " → " + OrderText.quantity(values.quantity()));
             if (values.limit() != null) lines.add("Limit: " + OrderText.price(order.limit()) + " → " + OrderText.price(values.limit()));
-            if (values.stop() != null) lines.add("Stop: " + OrderText.price(order.stop()) + " → " + OrderText.price(values.stop()));
+            if (values.stop() != null) lines.add("Stopp: " + OrderText.price(order.stop()) + " → " + OrderText.price(values.stop()));
             if (values.validUntil() != null) lines.add("Gültig bis: " + values.validUntil());
             notices(preview, lines);
             return new Prepared(preview, String.join("\n", lines));
@@ -237,6 +238,11 @@ public final class OrderFlow {
     private void refuse(String reason) {
         report.accept(reason);
         refused.accept(reason);
+    }
+
+    /** Refuses, like the practice account itself would, before anybody is asked. */
+    private static void refusedBeforehand(String reason) {
+        if (!reason.isEmpty()) throw new IllegalArgumentException(reason);
     }
 
     private boolean agreed(Prepared prepared, String title) {

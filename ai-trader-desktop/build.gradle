@@ -130,10 +130,32 @@ tasks.withType(Test).configureEach {
         // Side by side only with a screen each (OwnScreen): on a shared one the windows take each other's focus.
         maxParallelForks = (System.getenv('AITRADER_FX_SCREENS') ?: '1') as int
         systemProperty 'aitrader.fx.own-screen', maxParallelForks > 1
+        if (maxParallelForks > 1) {
+            // JavaFX unpacks its native libraries on first use into a folder all share. On a fresh machine several of these
+            // processes do so at once and delete each other's half-written files: "no glass in java.library.path".
+            def natives = new File(temporaryDir, 'javafx')
+            systemProperty 'javafx.cachedir', natives.path
+            doFirst {
+                project.copy {
+                    from(classpath.filter { it.name ==~ /javafx-.+-linux.*\.jar/ }.collect { project.zipTree(it) }) { include '*.so' }
+                    into natives
+                }
+            }
+        }
         // Some classes start the whole application several times; Gradle's 512 MB made them collect garbage for minutes.
         maxHeapSize = '2g'
         // Each Java lives for seconds only: the big compiler and a thread per core for the garbage never pay off, they
         // take the cores from the neighbours. Without them the classes need little more than half the time.
         jvmArgs '-XX:TieredStopAtLevel=1', '-XX:+UseSerialGC'
+    }
+    // On GitHub several machines share these tests: "2/5" is number 2 of 0 to 4. Number 0 builds the program and tests the
+    // other modules, so it takes none of them. Where a class runs depends on nothing but its name: each one, a new one
+    // too, runs on exactly one machine, and on the same one every time.
+    def machine = System.getenv('AITRADER_TEST_MACHINE')
+    if (machine) {
+        def (number, machines) = machine.tokenize('/')*.toInteger()
+        exclude { file ->
+            !file.directory && new BigInteger((file.path =~ /^[^$.]+/)[0].md5(), 16) % (machines - 1) + 1 != number
+        }
     }
 }

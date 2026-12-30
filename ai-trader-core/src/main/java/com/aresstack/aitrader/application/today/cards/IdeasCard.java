@@ -94,9 +94,10 @@ public final class IdeasCard implements TodayCard {
             board.watch().stream().limit(WATCHED).map(this::line).forEach(lines::add);
         }
         held.ifPresent(lines::add);
-        // The very first run comes by itself, soon after the start of the program.
-        if (lines.isEmpty()) return now.running() || !board.computed() ? TodayContent.PENDING : TodayContent.NOTHING;
-        return TodayContent.of(lines);
+        // The very first run comes by itself, soon after the start of the program; it judges the positions first.
+        boolean pending = !looked && (now.running() || !board.computed());
+        if (lines.isEmpty()) return pending ? TodayContent.PENDING : TodayContent.NOTHING;
+        return TodayContent.of(lines).pending(pending);
     }
 
     private TodayLine line(TradeIdea idea, TraderProfile.Product preferred) {

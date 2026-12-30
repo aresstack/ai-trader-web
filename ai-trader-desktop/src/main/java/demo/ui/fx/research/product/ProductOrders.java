@@ -77,7 +77,9 @@ final class ProductOrders {
         prepared.set(null);
         String number = old.instrument().wkn().isBlank() ? ProductText.title(old) : old.instrument().wkn();
         worker.execute(() -> known(successor).ifPresent(instrument -> {
-            BigDecimal ask = situations.now(instrument, null).prices().ask();
+            // Only what it costs itself counts; how it stands would take the prices of its share too.
+            BigDecimal ask = situations.venue(links.find(instrument)).map(context.trading().data()::quote).flatMap(quote -> quote.ask().known())
+                    .filter(price -> price.signum() > 0).orElse(null);
             Platform.runLater(() -> prepare(instrument, OrderDraft.Side.BUY, pieces(successor).orElse(null), ask, "Nachfolger für " + number));
         }));
     }
