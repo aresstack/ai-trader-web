@@ -87,7 +87,6 @@ public final class OverviewScope {
     }
 
     private boolean knows(Branch branch) {
-        List<String> present = market.sectors();
-        return ComdirectSectors.names(branch).stream().anyMatch(present::contains);
+        return ComdirectSectors.belongs(market.sectors(), branch);
     }
 }
