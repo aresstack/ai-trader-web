@@ -118,6 +118,14 @@ public final class Grid {
         return -1;
     }
 
+    /** Selects nothing. */
+    void unselect() {
+        if (control instanceof TableView<?> table && table.getSelectionModel() != null) table.getSelectionModel().clearSelection();
+        if (control instanceof ListView<?> list && list.getSelectionModel() != null) list.getSelectionModel().clearSelection();
+        if (control instanceof TreeTableView<?> tree && tree.getSelectionModel() != null) tree.getSelectionModel().clearSelection();
+        if (control instanceof TreeView<?> tree && tree.getSelectionModel() != null) tree.getSelectionModel().clearSelection();
+    }
+
     /** The texts of one row, one per column; a list or tree has one column. */
     public List<String> row(int index) {
         if (onScreen == null) onScreen = cells();

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <line x1="40" y1="78" x2="200" y2="78" stroke="#d98a2b" stroke-width="4" stroke-linecap="round"/>
+  <line x1="40" y1="186" x2="200" y2="186" stroke="#3f8fd2" stroke-width="4" stroke-linecap="round"/>
+  <text x="40" y="62" font-size="16" font-weight="bold">Briefkurs</text>
+  <text x="200" y="62" font-size="18" text-anchor="end" font-weight="bold">1,00 €</text>
+  <text x="40" y="212" font-size="16" font-weight="bold">Geldkurs</text>
+  <text x="200" y="212" font-size="18" text-anchor="end" font-weight="bold">0,98 €</text>
+  <text x="262" y="84" font-size="15">zu diesem Preis kaufst du</text>
+  <text x="262" y="191" font-size="15">zu diesem verkaufst du</text>
+  <polyline points="208,84 220,84 220,180 208,180" fill="none" stroke-width="1.5" stroke-opacity="0.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <text x="232" y="128" font-size="16">Spanne: 2 Cent,</text>
+  <text x="232" y="149" font-size="16">zwei Prozent sind sofort weg</text>
+</svg>

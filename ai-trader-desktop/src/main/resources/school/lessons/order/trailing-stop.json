@@ -6,9 +6,9 @@
   "needs": ["order/stop-und-stop-limit"],
   "opening": "Gewinne laufen lassen ist leichter gesagt als getan. Der Trailing Stop macht genau das, und er wird dabei nie sentimental.",
   "steps": [
-    {"say": "Er läuft hinter dem Kurs her, aber nur nach oben. Fällt der Kurs, bleibt er stehen und wartet."},
-    {"say": "Unser Beispiel: Du kaufst bei fünfzig Euro, der Abstand beträgt fünf Euro, also liegt der Stop bei fünfundvierzig. Steigt die Aktie auf sechzig, liegt er bei fünfundfünfzig."},
-    {"say": "Danach fällt sie auf fünfundfünfzig, und der Stop löst aus. Du bist mit rund fünf Euro Gewinn draußen, ohne eine einzige Entscheidung zu treffen."},
+    {"say": "Er läuft hinter dem Kurs her, aber nur nach oben. Fällt der Kurs, bleibt er stehen und wartet.", "picture": "trailing.svg"},
+    {"say": "Unser Beispiel: Du kaufst bei fünfzig Euro, der Abstand beträgt fünf Euro, also liegt der Stop bei fünfundvierzig. Steigt die Aktie auf sechzig, liegt er bei fünfundfünfzig.", "picture": "trailing.svg"},
+    {"say": "Danach fällt sie auf fünfundfünfzig, und der Stop löst aus. Du bist mit rund fünf Euro Gewinn draußen, ohne eine einzige Entscheidung zu treffen.", "picture": "trailing.svg"},
     {"ask": "Die Aktie steigt von fünfzig auf zweiundsechzig und fällt dann auf achtundfünfzig. Wo liegt der Stop bei fünf Euro Abstand?", "choices": ["Bei 57 Euro", "Bei 53 Euro", "Bei 45 Euro"], "right": 0, "because": ["Genau. Er hat den Höchststand 62 mitgenommen und bleibt dort hängen.", "Fünf Euro unter dem aktuellen Kurs, aber nach unten läuft er nicht mit.", "Da lag er am Anfang. Inzwischen ist er mitgelaufen."]},
     {"say": "Die ganze Kunst steckt im Abstand. Ist er zu klein, wirft dich jedes normale Zucken raus, ist er zu groß, gibst du den halben Gewinn wieder her."},
     {"say": "Eine brauchbare Faustregel: mindestens das Doppelte der durchschnittlichen Tagesspanne. Diese Zahl heißt ATR, und das Programm zeigt sie dir.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}, {"indicator": {"window": "chart", "name": "atr"}}]},

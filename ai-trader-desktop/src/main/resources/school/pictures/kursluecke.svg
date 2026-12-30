@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <line x1="16" y1="106" x2="464" y2="106" stroke-width="1.5" stroke-dasharray="6 4" stroke-opacity="0.75"/>
+  <text x="16" y="124" font-size="15">Stopp 45 €</text>
+  <rect x="240" y="22" width="53.8" height="214" fill-opacity="0.09" stroke="none"/>
+  <text x="266.9" y="256" font-size="14" text-anchor="middle">Nacht</text>
+  <polyline points="16,35.4 22,32.1 27.9,35.2 33.9,36.1 39.9,37.5 45.9,37.4 51.8,42.2 57.8,46 63.8,50.5 69.8,55.8 75.7,60.6 81.7,64.6 87.7,68.1 93.7,73 99.6,75 105.6,79.1 111.4,85.7 117.3,82.7 123.1,83.2 129,84.4 134.8,83.4 140.7,82.5 146.5,82 152.3,83.5 158.2,82.7 164,85.6 169.9,82.1 175.7,84.5 181.6,84.5 187.4,84.1 193.3,83.2 199.1,83.3 204.9,81.9 210.8,89.4 216.6,89.6 222.5,89.8 228.3,90.6 234.2,87.2 240,89.2" fill="none" stroke="#3f8fd2" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <polyline points="293.8,190 300,186.4 306.3,190.4 312.6,191.1 318.8,188.9 325.1,181.9 331.4,180 337.7,183.6 343.9,180.6 350.2,182.6 356.5,176.6 362.5,179.8 368.4,176.2 374.4,179.1 380.4,184.9 386.3,192.3 392.3,195.9 398.3,196.8 404.3,195.2 410.2,196.7 416.2,197.9 422.2,194.8 428.2,198.3 434.1,195.3 440.1,196.5 446.1,190.1 452.1,185.4 458,182.9 464,185" fill="none" stroke="#3f8fd2" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="240" cy="89.2" r="4.5" stroke="none"/>
+  <text x="236" y="71.2" font-size="15" text-anchor="end">Schluss 46 €</text>
+  <circle cx="293.8" cy="190" r="5.5" fill="#d0524f" stroke="none"/>
+  <text x="464" y="218" font-size="14" text-anchor="end">Eröffnung 40 €: verkauft</text>
+  <line x1="266.9" y1="95.9" x2="266.9" y2="179.9" stroke="#d0524f" stroke-width="2" marker-end="url(#p)"/>
+  <text x="464" y="48.9" font-size="14" text-anchor="end"><tspan x="464">Über Nacht springt der Kurs</tspan><tspan x="464" dy="16.8">über den Stopp hinweg</tspan></text>
+</svg>
