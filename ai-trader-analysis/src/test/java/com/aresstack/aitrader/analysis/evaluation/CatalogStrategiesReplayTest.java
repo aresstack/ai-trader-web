@@ -4,6 +4,9 @@ import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
 import com.aresstack.aitrader.adapter.demo.trading.strategy.StrategyFixtures;
 import com.aresstack.aitrader.analysis.derivative.DerivativeModule;
 import com.aresstack.aitrader.analysis.indicator.Ta4jIndicatorEngine;
+import com.aresstack.aitrader.analysis.pattern.PatternSettings;
+import com.aresstack.aitrader.analysis.pattern.PatternStrictness;
+import com.aresstack.aitrader.analysis.strategy.StrategyEngine;
 import com.aresstack.aitrader.analysis.strategy.StrategyModule;
 import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.trading.cost.CostModule;
@@ -24,6 +27,7 @@ import com.aresstack.aitrader.domain.trading.strategy.CatalogStrategyIds;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyIds;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -37,9 +41,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -50,7 +56,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class CatalogStrategiesReplayTest {
     private static final String UNDERLYING = TradingFixtures.UNDERLYING_LISTING.id().value();
     private static final String PRODUCT = TradingFixtures.PRODUCT_LISTING.id().value();
-    private static final int BARS = 400;
+    /** Two lows at one level and the rise out of them, then two highs and the fall: bars and way of each leg. */
+    private static final double[][] FORMATIONS = {{6, 5}, {20, -20}, {8, 6}, {8, -6}, {14, 12}, {10, 8}, {8, -6}, {8, 6}, {14, -14}, {10, 9}};
+    /** Bars of the irregular part after them. */
+    private static final int BARS = 300;
 
     private final TestMarket market = new TestMarket();
     private final TradingEnvironment environment = TradingEnvironment.forTest(TradingMode.DEMO,
@@ -73,8 +82,12 @@ class CatalogStrategiesReplayTest {
     }
 
     private Evaluation evaluation(CostPlanning fees) {
+        return evaluation(fees, strategies);
+    }
+
+    private Evaluation evaluation(CostPlanning fees, StrategyAnalysis rules) {
         return new ReplayEvaluation(environment, RunStore.inMemory(), market, fees, DerivativeModule.create(environment, fees),
-                strategies, TradePlans.unavailable("test"), TradeHistory.unavailable("test"), CurrencyRates.none());
+                rules, TradePlans.unavailable("test"), TradeHistory.unavailable("test"), CurrencyRates.none());
     }
 
     /** The demo discount call, valued long after the run, so the demo tariff knows its issuer and group. */
@@ -92,13 +105,20 @@ class CatalogStrategiesReplayTest {
     }
 
     /**
-     * A fixed path with swings, trends, gaps and bars inside and around their predecessor, so that
-     * every rule of the catalogue finds both of its signals in it.
+     * A fixed path: a double bottom and a double top, then swings, trends, gaps and bars inside and around
+     * their predecessor, so that every rule of the catalogue finds both of its signals in it.
      */
     private static String[][] path(double start, double unit) {
         Random random = new Random(37);
-        String[][] rows = new String[BARS][];
+        List<String[]> rows = new ArrayList<>();
         double close = start;
+        for (double[] leg : FORMATIONS) {
+            for (int i = 0; i < leg[0]; i++) {
+                double next = close + leg[1] / leg[0] * unit;
+                rows.add(new String[] {text(close), text(Math.max(close, next) + 0.2 * unit), text(Math.min(close, next) - 0.2 * unit), text(next)});
+                close = next;
+            }
+        }
         for (int i = 0; i < BARS; i++) {
             double wave = Math.sin(i / 9.0) * 0.9 + Math.sin(i / 41.0) * 0.5;
             double gap = i % 7 == 3 ? (random.nextDouble() - 0.5) * 0.8 : 0;
@@ -107,10 +127,10 @@ class CatalogStrategiesReplayTest {
             double reach = (i % 5 == 0 ? 0.05 : 0.3 + random.nextDouble() * 0.9) * unit;
             double high = Math.max(open, next) + reach;
             double low = Math.max(unit * 0.1, Math.min(open, next) - reach);
-            rows[i] = new String[] {text(open), text(high), text(low), text(next)};
+            rows.add(new String[] {text(open), text(high), text(low), text(next)});
             close = next;
         }
-        return rows;
+        return rows.toArray(String[][]::new);
     }
 
     private static String text(double value) {
@@ -200,5 +220,25 @@ class CatalogStrategiesReplayTest {
         evaluation = evaluation(TestMarket.flatFee("4.90"));
 
         assertEquals(first, entered(spec));
+    }
+
+    /** A stored run is returned as it is, so it must not be mistaken for one with patterns recognised in another way. */
+    @Test void aRunOnPatternsBelongsToTheStrictnessItWasStartedWith() {
+        AtomicReference<PatternSettings> chart = new AtomicReference<>(PatternSettings.defaults());
+        evaluation = evaluation(TestMarket.flatFee("4.90"), new StrategyEngine(new Ta4jIndicatorEngine(), chart::get));
+        String id = CatalogStrategyIds.CANDLE_PATTERNS;
+        RunSpec spec = spec("own-exit", id, List.of(rule(CatalogStrategyIds.exitOf(id))));
+
+        SimulationRun normal = evaluation.start(spec);
+        assertEquals(new BigDecimal("2"), normal.spec().entry().parameters().get("strictness"));
+        assertEquals(new BigDecimal("2"), normal.spec().exits().get(0).parameters().get("strictness"));
+        chart.set(PatternSettings.of(PatternStrictness.LOOSE));
+        SimulationRun loose = evaluation.start(spec);
+        assertNotEquals(normal.id(), loose.id());
+        assertNotEquals(evaluation.trades(normal.id()), evaluation.trades(loose.id()));
+
+        chart.set(PatternSettings.defaults());
+        assertEquals(normal.id(), evaluation.start(spec).id());
+        assertEquals(2, evaluation.runs().size());
     }
 }

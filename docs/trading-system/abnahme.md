@@ -51,8 +51,8 @@ Diese Teile rechnen und zeigen richtig auf Fixtures; ein Lauf gegen echte Daten 
   Kurven der EZB (EUR) und des US-Schatzamts (USD), Dividenden aus Ereigniskalender und
   gespeicherten Unternehmensdaten; der Abruf der Kurven ist nur gegen nachgebildete Antworten
   geprüft. Discount-Zertifikate und Bonuspapiere haben kein Modell.
-- Fälligkeit im Wiederholungslauf: mit Testkursen belegt. Auszahlungen in Fremdwährung bleiben
-  unbestimmt, solange es keine historischen Wechselkurse gibt.
+- Fälligkeit im Wiederholungslauf: mit Testkursen belegt. Auszahlungen in Fremdwährung zählen zum
+  Referenzkurs der EZB vom Bewertungstag, siehe `docs/domain/waehrungen.md`.
 - Ereigniskalender: füllt sich automatisch aus den öffentlichen Finviz-Kalenderseiten (Probelauf
   am 2026-12-22, Tests mit erfundenen Seiten); eine ausdrückliche Erlaubnis des Anbieters gibt es
   nicht, abschaltbar mit `-Daitrader.events.finviz=off`.

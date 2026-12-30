@@ -14,7 +14,7 @@ Markt steigt nach fast jedem Signal die Mehrheit der Aktien.
 
 ## Was gemessen wird
 
-185 Signale auf Tageskerzen. Jedes hat eine feste Kennung, einen Namen, eine Regel in einem Satz und eine übliche Lesart
+189 Signale auf Tageskerzen. Jedes hat eine feste Kennung, einen Namen, eine Regel in einem Satz und eine übliche Lesart
 (höher, tiefer, offen).
 
 | Gruppe | Zahl | Beispiele | Quelle |
@@ -23,7 +23,7 @@ Markt steigt nach fast jedem Signal die Mehrheit der Aktien.
 | Chartmuster | 52 | jede Formation erkannt, bestätigt und gescheitert; bei offener Richtung Ausbruch nach oben und unten | `PatternSubjects` |
 | Kerzenmuster | 44 | der ganze Katalog | `PatternSubjects` |
 | Indikatorsignale | 35 | RSI unter 30, MACD über seiner Signallinie, Kurs über dem 200-Tage-Durchschnitt | `IndicatorSubjects`, `PriceSubjects` |
-| Strategien | 39 | Kauf- und Verkaufssignale der eingebauten Strategien | `StrategySubjects` |
+| Strategien | 43 | Kauf- und Verkaufssignale der eingebauten Strategien, auch der beiden auf Muster | `StrategySubjects` |
 
 Muster werden mit denselben Toleranzen gesucht wie im Chart (`PatternRules`, siehe
 [Mustererkennung](mustererkennung.md)). Ändert der Nutzer die Strenge, wird im Hintergrund neu gemessen.
