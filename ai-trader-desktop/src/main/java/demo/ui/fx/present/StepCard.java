@@ -60,9 +60,14 @@ public final class StepCard {
     /** What stands under the sentence of this step, or null. */
     private Node added;
 
-    private StepCard(WalkthroughPlayer player, Function<WalkthroughPlayer.Now, Node> more) {
+    private final HBox foot = new HBox(4);
+    /** Whether the tour is steered here; otherwise its buttons are elsewhere. */
+    private final boolean steered;
+
+    private StepCard(WalkthroughPlayer player, Function<WalkthroughPlayer.Now, Node> more, boolean steered) {
         this.player = player;
         this.more = more;
+        this.steered = steered;
         text.setWrapText(true);
         text.getStyleClass().add("step-text");
         count.getStyleClass().add("step-count");
@@ -80,7 +85,8 @@ public final class StepCard {
         end.setId("step-end");
         Region between = new Region();
         HBox.setHgrow(between, Priority.ALWAYS);
-        HBox foot = new HBox(4, count, turn, between, back, pause, next, end);
+        if (steered) foot.getChildren().addAll(count, turn, between, back, pause, next, end);
+        else foot.getChildren().add(turn);
         foot.setAlignment(Pos.CENTER_LEFT);
         card.getChildren().addAll(text, foot);
         card.setId("step-card");
@@ -109,7 +115,19 @@ public final class StepCard {
      *             appear after a while; the same node returned again stays as it is.
      */
     public static void show(WalkthroughPlayer player, Function<WalkthroughPlayer.Now, Node> more) {
-        StepCard card = Stagehand.onFx(() -> new StepCard(player, more));
+        show(player, more, true);
+    }
+
+    /**
+     * As {@link #show(WalkthroughPlayer, Function)} for a tour that is steered elsewhere, as a lesson is in its bar: the
+     * card has no buttons then, and Esc is left to whatever the user is trying out.
+     */
+    public static void showBeside(WalkthroughPlayer player, Function<WalkthroughPlayer.Now, Node> more) {
+        show(player, more, false);
+    }
+
+    private static void show(WalkthroughPlayer player, Function<WalkthroughPlayer.Now, Node> more, boolean steered) {
+        StepCard card = Stagehand.onFx(() -> new StepCard(player, more, steered));
         player.onChange(now -> Platform.runLater(() -> card.changed(now)));
     }
 
@@ -135,6 +153,7 @@ public final class StepCard {
         boolean waits = now.state() == WalkthroughPlayer.State.WAITING;
         boolean task = now.what().until().task();
         show(turn, waits && task);
+        if (!steered) show(foot, turn.isVisible());
         // The way on is marked when nothing but the user's click is missing.
         next.getStyleClass().remove("step-ready");
         if (waits && !task) next.getStyleClass().add("step-ready");
@@ -175,7 +194,7 @@ public final class StepCard {
         double wide = added == null ? WIDTH : Math.max(WIDTH, Math.min(WIDEST, card.snappedLeftInset() + added.prefWidth(-1) + card.snappedRightInset()));
         double width = Math.min(wide, scene.getWidth() - 2 * EDGE), height = card.prefHeight(width);
         double[] at = put != null ? put : best(width, height);
-        double x = clamp(at[0], EDGE, scene.getWidth() - width - EDGE), y = clamp(at[1], EDGE, scene.getHeight() - height - EDGE);
+        double x = clamp(at[0], EDGE, scene.getWidth() - width - EDGE), y = clamp(at[1], EDGE, floor() - height - EDGE);
         var here = layer.sceneToLocal(x, y);
         if (Math.abs(card.getLayoutX() - here.getX()) < 0.5 && Math.abs(card.getLayoutY() - here.getY()) < 0.5
                 && Math.abs(card.getWidth() - width) < 0.5 && Math.abs(card.getHeight() - height) < 0.5) return;
@@ -189,7 +208,7 @@ public final class StepCard {
         layer = root;
         root.getChildren().add(card);
         scene.addPostLayoutPulseListener(follow);
-        scene.addEventHandler(KeyEvent.KEY_PRESSED, escape);
+        if (steered) scene.addEventHandler(KeyEvent.KEY_PRESSED, escape);
     }
 
     private void leave() {
@@ -201,10 +220,23 @@ public final class StepCard {
         layer = null;
     }
 
+    /** Where the windows end: the bars at the lower edge of the main window stay free. */
+    private double floor() {
+        Node desk = scene.getRoot().lookup(".perspective-host");
+        return desk == null ? scene.getHeight() : desk.localToScene(desk.getLayoutBounds()).getMaxY();
+    }
+
+    /** The window the user has to do something in, so that it stays free; null while they have nothing to do. */
+    private Bounds work() {
+        Step step = player.now().what();
+        String window = step.until().task() ? step.window() : "";
+        return window.isEmpty() || Stagehand.program(window) ? null : Stagehand.get().place(window, scene);
+    }
+
     /** The place beside the frame that hides the least of what matters. */
     private double[] best(double width, double height) {
-        Bounds frame = Spotlight.get().bounds();
-        double sceneWidth = scene.getWidth(), sceneHeight = scene.getHeight();
+        Bounds frame = Spotlight.get().bounds(), work = work();
+        double sceneWidth = scene.getWidth(), sceneHeight = floor();
         List<double[]> places = new ArrayList<>();
         if (frame != null) {
             double centreX = frame.getCenterX() - width / 2, centreY = frame.getCenterY() - height / 2;
@@ -213,12 +245,17 @@ public final class StepCard {
             places.add(new double[] {frame.getMinX() - width - GAP, centreY});
             places.add(new double[] {centreX, frame.getMinY() - height - GAP});
         }
-        double bottom = sceneHeight - height - 40, right = sceneWidth - width - 24;
+        double bottom = sceneHeight - height - 16, right = sceneWidth - width - 24;
         places.add(new double[] {(sceneWidth - width) / 2, bottom});
         places.add(new double[] {24, bottom});
         places.add(new double[] {right, bottom});
         places.add(new double[] {24, 60});
         places.add(new double[] {right, 60});
+        if (work != null) {
+            double y = (frame == null ? work : frame).getCenterY() - height / 2;
+            places.add(new double[] {work.getMaxX() + GAP, y});
+            places.add(new double[] {work.getMinX() - width - GAP, y});
+        }
 
         List<Bounds> menus = menus();
         Node advisors = scene.getRoot().lookup(".advisors");
@@ -228,7 +265,7 @@ public final class StepCard {
         for (int i = 0; i < places.size(); i++) {
             double x = clamp(places.get(i)[0], EDGE, sceneWidth - width - EDGE), y = clamp(places.get(i)[1], EDGE, sceneHeight - height - EDGE);
             Bounds here = new BoundingBox(x, y, width, height);
-            double hides = 10 * common(here, frame) + 2 * common(here, advisor);
+            double hides = 10 * common(here, frame) + 2 * common(here, advisor) + 0.4 * common(here, work);
             for (Bounds menu : menus) hides += 10 * common(here, menu);
             // Near the frame it is read without searching for it.
             if (frame != null) hides += 25 * Math.hypot(x + width / 2 - frame.getCenterX(), y + height / 2 - frame.getCenterY());

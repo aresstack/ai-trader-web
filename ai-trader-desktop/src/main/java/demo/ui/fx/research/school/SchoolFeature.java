@@ -12,6 +12,9 @@ import demo.ui.fx.shortcut.FxShortcuts;
 import demo.ui.fx.ui.Terms;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxPerspectives;
+import javafx.scene.Node;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
 import java.util.Optional;
@@ -50,6 +53,15 @@ public final class SchoolFeature {
         if (!(context.research().find(SchoolDesk.class).orElse(null) instanceof School school)) return;
         school.attach(open);
         Terms.setMore(school::showTerm);
+        LessonStage.tidy(school.store(), perspectives);
+        LessonPlayer player = new LessonPlayer(school, perspectives, host);
+        // While a lesson runs, its bar lies above the status bar.
+        if (stage.getScene().getRoot() instanceof BorderPane window) {
+            Node status = window.getBottom();
+            window.setBottom(null);
+            window.setBottom(status == null ? player.bar() : new VBox(player.bar(), status));
+        }
+        school.player().set(player);
         shortcuts.on(DeskShortcuts.HELP, () ->
                 SchoolHelp.window(stage.getScene(), perspectives, host).ifPresentOrElse(school::showHelp, school::open));
     }
