@@ -37,6 +37,7 @@ public final class TraderFields {
     private final MultiChoiceMenu<TraderProfile.Market> markets = new MultiChoiceMenu<>("Wo nach Werten gesucht wird", "Alle Märkte");
     private final CompactComboBox<TraderProfile.Horizon> horizon = new CompactComboBox<>(TraderProfile.Horizon::label);
     private final MultiChoiceMenu<TraderProfile.Product> products = new MultiChoiceMenu<>("Womit du handelst", "Alle Produkte");
+    private final CompactComboBox<TraderProfile.Product> preferred = new CompactComboBox<>(TraderProfile.Product::label);
     private final TextField loss = new TextField();
     private final TextField stake = new TextField();
     private final CompactComboBox<TraderProfile.Experience> experience = new CompactComboBox<>(TraderProfile.Experience::label);
@@ -57,9 +58,11 @@ public final class TraderFields {
         for (TraderProfile.Product product : TraderProfile.Product.values()) products.add(product, product.label());
         horizon.getItems().setAll(TraderProfile.Horizon.values());
         experience.getItems().setAll(TraderProfile.Experience.values());
+        preferred.getItems().setAll(TraderProfile.Product.values());
         markets.setId("trader-markets");
         horizon.setId("trader-horizon");
         products.setId("trader-products");
+        preferred.setId("trader-preferred");
         loss.setId("trader-loss");
         stake.setId("trader-stake");
         experience.setId("trader-experience");
@@ -68,6 +71,8 @@ public final class TraderFields {
                 new Field("Märkte", markets, "Wo Ideen, Rücksetzer und Suchen zuerst nachsehen."),
                 new Field("Haltedauer", horizon, "So lange hältst du eine Position gewöhnlich."),
                 new Field("Produkte", products, "Was dir vorgeschlagen wird."),
+                new Field("Bevorzugt", preferred, "Was du meistens kaufst. Damit beginnt jeder Vorschlag, die anderen Produkte "
+                        + "stehen dahinter."),
                 new Field("Höchster Verlust je Handel", euro(loss), "So viel darf ein Handel bis zum Stopp höchstens kosten, "
                         + "Gebühren eingerechnet. Daraus ergibt sich die vorgeschlagene Stückzahl."),
                 new Field("Höchster Einsatz je Handel", euro(stake), "Mehr Geld steckt der Vorschlag nicht in einen einzelnen "
@@ -81,13 +86,16 @@ public final class TraderFields {
         horizon.valueProperty().addListener((observable, before, chosen) -> {
             if (chosen != null) change(value -> value.withHorizon(chosen));
         });
+        preferred.valueProperty().addListener((observable, before, chosen) -> {
+            if (chosen != null) change(value -> value.withPreferred(chosen));
+        });
         experience.valueProperty().addListener((observable, before, chosen) -> {
             if (chosen != null) change(value -> value.withExperience(chosen));
         });
         rising.selectedProperty().addListener((observable, before, on) -> change(value -> value.withRisingOnly(on)));
         amount(loss, (value, amount) -> value.withLossPerTrade(amount));
         amount(stake, (value, amount) -> value.withStakePerTrade(amount));
-        for (Region control : List.of(markets, horizon, products, loss, stake, experience, rising)) control.getStyleClass().add("trader-field");
+        for (Region control : List.of(markets, horizon, products, preferred, loss, stake, experience, rising)) control.getStyleClass().add("trader-field");
         show(profile);
     }
 
@@ -103,6 +111,7 @@ public final class TraderFields {
         try {
             markets.setChosen(profile.markets());
             products.setChosen(profile.products());
+            preferred.setValue(profile.preferred());
             horizon.setValue(profile.horizon());
             experience.setValue(profile.experience());
             rising.setSelected(profile.risingOnly());
@@ -115,7 +124,8 @@ public final class TraderFields {
 
     private void change(UnaryOperator<TraderProfile> step) {
         if (showing) return;
-        shown = step.apply(shown);
+        // One choice can bring another with it: what is preferred also belongs to what is bought.
+        show(step.apply(shown));
         onChange.accept(step);
     }
 

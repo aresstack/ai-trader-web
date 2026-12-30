@@ -115,8 +115,8 @@ class SettingsWindowTest {
         }
         expected.put("chart", chart);
         expected.put("venue", List.of("preferred-exchange", "chart-venue-preselect", "chart-exchanges"));
-        expected.put("trader", List.of("trader-markets", "trader-horizon", "trader-products", "trader-loss", "trader-stake",
-                "trader-rising", "trader-experience"));
+        expected.put("trader", List.of("trader-markets", "trader-horizon", "trader-products", "trader-preferred", "trader-loss",
+                "trader-stake", "trader-rising", "trader-experience"));
         expected.put("research", List.of("informer-days", "finder-defaults-none"));
         expected.put("sound", List.of("sound-device"));
         expected.put("advisors", List.of("advisor-erase-drawings"));

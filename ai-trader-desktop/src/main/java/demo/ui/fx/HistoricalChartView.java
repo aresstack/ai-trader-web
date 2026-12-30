@@ -730,9 +730,71 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             if (getScene() != null) dialog.initOwner(getScene().getWindow());
             return dialog.showAndWait();
         });
-        chart.setOnDrawingMenu((x, y) -> drawingMenu.drawingMenu().show(chart, x, y));
-        chart.setOnPatternMenu((matches, x, y) -> patternMenu(matches).show(chart, x, y));
-        chart.setOnGlowMenu((found, at) -> glowMenu(found).show(chart, at.getX(), at.getY()));
+        chart.setOnDrawingMenu((x, y) -> withActions(drawingMenu.drawingMenu()).show(chart, x, y));
+        chart.setOnPatternMenu((matches, x, y) -> withActions(patternMenu(matches)).show(chart, x, y));
+        chart.setOnGlowMenu((found, at) -> withActions(glowMenu(found)).show(chart, at.getX(), at.getY()));
+        chart.setOnSpotMenu(spot -> spotMenu(spot).show(chart, spot.screenX(), spot.screenY()));
+    }
+
+    // ── Right click and price lines ────────────────────────────
+
+    private java.util.function.Function<java.math.BigDecimal, List<MenuItem>> spotActions = price -> List.of();
+
+    /**
+     * What the program offers for the charted security at a price: the common entries every window with
+     * securities has. The price is the one under the mouse, or null below the price area.
+     */
+    public void setSpotActions(java.util.function.Function<java.math.BigDecimal, List<MenuItem>> actions) {
+        spotActions = actions == null ? price -> List.of() : actions;
+    }
+
+    /** The menu of a place where the picture has none of its own: the common entries, then what the chart itself can do there. */
+    javafx.scene.control.ContextMenu spotMenu(CandleChart.Spot spot) {
+        javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
+        menu.getItems().addAll(spotActions.apply(spot.price()));
+        if (!menu.getItems().isEmpty()) menu.getItems().add(new SeparatorMenuItem());
+        menu.getItems().add(drawingMenu.here(spot));
+        return menu;
+    }
+
+    /** Below the entries of a drawing or a pattern the common ones for the price there; none appears twice. */
+    private javafx.scene.control.ContextMenu withActions(javafx.scene.control.ContextMenu menu) {
+        java.util.Set<String> there = new java.util.HashSet<>();
+        for (MenuItem item : menu.getItems()) if (item.getText() != null) there.add(item.getText());
+        List<MenuItem> actions = spotActions.apply(chart.spot().price()).stream()
+                .filter(item -> item.getText() == null || !there.contains(item.getText())).toList();
+        if (actions.stream().allMatch(SeparatorMenuItem.class::isInstance)) return menu;
+        menu.getItems().add(new SeparatorMenuItem());
+        menu.getItems().addAll(actions);
+        return menu;
+    }
+
+    private com.aresstack.aitrader.application.chart.PriceLines priceLines;
+    private Subscription priceLineEvents = () -> { };
+
+    /**
+     * Horizontal price lines other parts of the program have for the charted security. They are asked again
+     * whenever one of them says its lines changed; a line the user moved goes back to the part it came from.
+     */
+    public void setPriceLines(com.aresstack.aitrader.application.chart.PriceLines lines) {
+        priceLineEvents.close();
+        priceLines = lines;
+        priceLineEvents = lines == null ? () -> { } : lines.listen(() -> {
+            if (Platform.isFxApplicationThread()) showPriceLines();
+            else Platform.runLater(this::showPriceLines);
+        });
+        chart.setOnPriceLineMoved((shown, price) -> {
+            shown.source().moved(shown.line(), picker.instrument(), picker.listing(), price);
+            // The line stands where its owner has it now, also when it did not follow.
+            showPriceLines();
+        });
+        showPriceLines();
+    }
+
+    private void showPriceLines() {
+        if (closed) return;
+        chart.setPriceLines(priceLines == null || picker.instrument() == null ? List.of()
+                : priceLines.lines(picker.instrument(), picker.listing()));
     }
 
     private java.util.function.Consumer<com.aresstack.aitrader.analysis.pattern.PatternMatch> onAskAdvisor;
@@ -2085,6 +2147,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
 
     /** Rebuilt on every candle, listing, period, activity or switch change, so markers never go stale. */
     private void updateTrades() {
+        showPriceLines();
         var activity = tradeActivity == null ? null : tradeActivity.getValue();
         chart.setTradeMarkers(tradeMarkers.markers(picker.listing(), activity, tradeLayers(), candles,
                 candlePeriod()));
@@ -2781,6 +2844,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         soundSubscription.run();
         indicatorPopup.close();
         fundamentalEvents.close();
+        priceLineEvents.close();
         patternPopup.hide();
         patternExecutor.shutdownNow();
         OPEN.remove(this);

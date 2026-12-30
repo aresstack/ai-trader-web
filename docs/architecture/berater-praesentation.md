@@ -51,6 +51,31 @@ Berater ein Bedienelement erklären, das er nicht kennt.
   ein Berater so aus den Fenstern; `AdvisorBrief` sagt ihm das nur, wenn die Werkzeuge wirklich angeboten sind.
   Ein Werkzeug, das scheitert, meldet dem Modell den Grund in Worten.
 
+## Dasselbe aus dem Programm heraus: `Stagehand`
+
+Die Werkzeuge `view_*` sind nur die Hülle um `demo.ui.fx.present.Stagehand`. Wer im Programm etwas öffnen, stellen oder
+zeigen will, ohne dass ein Modell beteiligt ist (die Trading-Schule, eine geführte Einrichtung), ruft es direkt:
+
+```java
+Stagehand hands = Stagehand.get();
+String chart = hands.open("chart", "Demo Bank AG");        // gibt die Fenster-Id
+String before = hands.value(chart, "Zeitraum").orElse(""); // zum Zurückstellen
+hands.set(chart, "Zeitraum", "1 Jahr");
+hands.point(chart, "Chart-Einstellungen > Intervall", "");
+hands.missing(chart, "Kopf-Schulter");                     // leer, wenn es das gibt, sonst der Grund in Worten
+hands.selected("news", "");                                // die gewählte Zeile
+hands.window("news");                                      // die Id, solange das Fenster zu sehen ist
+```
+
+- Ein Fenster meint man mit seiner Id oder, solange nur eines seiner Art offen ist, mit der Art. `programm` (auch `main`)
+  ist das Hauptfenster.
+- Was öffnet, stellt oder zeigt, wartet, bis es zu sehen ist, und gehört deshalb auf einen eigenen Thread, nie auf den
+  JavaFX-Thread. Nachsehen (`value`, `selected`, `missing`, `window`) geht von überall.
+- Was nicht geht, sagt eine `IllegalArgumentException` in Worten für den Nutzer. `missing`, `missingSetting` und
+  `missingButton` prüfen dasselbe vorher, ohne etwas zu rahmen oder zu ändern. So findet ein Test, dass ein Fenster
+  umgebaut wurde und eine Lektion ins Leere zeigt.
+- Die Grenzen unten gelten hier genauso.
+
 ## Wie ein Fenster dazu kommt
 
 Nichts, in den meisten Fällen. `PanelReader` liest ein Fenster aus dem, woraus es gebaut ist: Tabellen, Listen
@@ -130,7 +155,7 @@ oder der Nutzer in dem Fenster eine Maustaste drückt.
 - Ein Berater drückt nur Knöpfe, die ein Fenster freigegeben hat. Jeden anderen zeigt er, und der Nutzer drückt.
 - Aus einem Menü wählt er nie etwas aus, er zeigt nur den Weg.
 - Das Orderfenster und das Beraterfenster werden gezeigt und gelesen, aber nicht bedient
-  (`ViewTools.operable`), was immer darin freigegeben wäre. Damit kann kein Werkzeug hier eine Order aufgeben, ändern
+  (`Stagehand.operable`), was immer darin freigegeben wäre. Damit kann kein Werkzeug hier eine Order aufgeben, ändern
   oder streichen.
 - Im Hauptfenster (`programm`) drückt er keinen Knopf.
 
@@ -155,7 +180,7 @@ Der Branchenvergleich besteht nur aus Tabellen und braucht nichts Eigenes.
 Offen:
 
 - Hängt ein schwebendes Fenster der Mitte über den Rand der Arbeitsfläche, rückt `view_point` es so weit herein,
-  dass das Gezeigte zu sehen ist (`ViewTools.bringIn`, Größe bleibt). Ein maximiertes Fenster und die
+  dass das Gezeigte zu sehen ist (`Stagehand`, Größe bleibt). Ein maximiertes Fenster und die
   Werkzeugfenster am Rand bleiben, wo sie sind; was in einem Fenster selbst abgeschnitten ist, wird nur so weit
   gerahmt, wie es zu sehen ist.
 - Mit einem echten Modell und mit Live-Daten ist das Zeigen noch nicht durchgespielt.

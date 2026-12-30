@@ -103,9 +103,20 @@ public final class MarketContext {
      * @param symbol US ticker symbol; empty for general market news
      */
     public List<Answer<ExternalNewsItem>> news(String symbol) {
+        return news(symbol, provider -> true);
+    }
+
+    /**
+     * The same from some of the sources only, so that a source with a small daily allowance is not
+     * asked for a company nobody looks at.
+     *
+     * @param providers ids of the sources to ask, see {@link ExternalNewsPort#provider()}
+     */
+    public List<Answer<ExternalNewsItem>> news(String symbol, java.util.function.Predicate<String> providers) {
         String key = symbol == null ? "" : symbol.strip().toUpperCase(java.util.Locale.ROOT);
         List<Answer<ExternalNewsItem>> result = new ArrayList<>();
         for (ExternalNewsPort source : news.get()) {
+            if (!providers.test(source.provider())) continue;
             result.add(ask("news/" + source.provider() + "/" + key, source.provider(), source.label(), keepNews,
                     now -> key.isEmpty() ? source.marketNews(now) : source.companyNews(key, now)));
         }
