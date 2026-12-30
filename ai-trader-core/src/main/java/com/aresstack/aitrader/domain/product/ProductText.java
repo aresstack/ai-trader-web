@@ -59,13 +59,17 @@ public final class ProductText {
         return String.join(", ", parts);
     }
 
+    /** Its kind and the price that tells it from others of this kind, e.g. "Discount-Call 78,00 €"; of a knock-out the barrier. */
+    public static String kind(ProductLink link) {
+        String kind = link.type() == ProductType.UNKNOWN ? product(link).substring(4) : link.type().label();
+        return kind + link.terms().map(terms -> link.type().hasBarrier() || terms.strike() == null ? terms.barrier() : terms.strike())
+                .filter(price -> price.signum() > 0).map(price -> " " + AlertText.price(price, link.subject().isIndex() ? "PKT" : link.terms().get().underlyingCurrency())).orElse("");
+    }
+
     /** The product among others on the same underlying, e.g. "Discount-Call 78,00 €, bis 19.06.2026 (DEMO01)". */
     public static String brief(ProductLink link) {
         Instrument instrument = link.instrument();
-        List<String> parts = new ArrayList<>();
-        String kind = link.type() == ProductType.UNKNOWN ? product(link).substring(4) : link.type().label();
-        parts.add(kind + link.terms().map(terms -> link.type().hasBarrier() || terms.strike() == null ? terms.barrier() : terms.strike())
-                .filter(price -> price.signum() > 0).map(price -> " " + AlertText.price(price, link.subject().isIndex() ? "PKT" : link.terms().get().underlyingCurrency())).orElse(""));
+        List<String> parts = new ArrayList<>(List.of(kind(link)));
         link.lastDay().ifPresent(day -> parts.add("bis " + SHORT_DAY.format(day)));
         String number = instrument.wkn().isBlank() ? instrument.isin() : instrument.wkn();
         return String.join(", ", parts) + (number.isBlank() ? "" : " (" + number + ")");
@@ -205,11 +209,23 @@ public final class ProductText {
         return certificate ? "das Zertifikat" : "der Schein";
     }
 
+    /** Whose it is: "des Scheins", "der Aktie", "des Index". */
+    public static String possessive(String named) {
+        String name = named.substring(4);
+        return named.startsWith("die ") ? "der " + name : "des " + name + (name.endsWith("s") || name.endsWith("x") ? "" : "s");
+    }
+
+    /** The same as the object of a sentence: "den Schein" or "das Zertifikat". */
+    public static String productAsObject(ProductLink link) {
+        return product(link).replaceFirst("^der ", "den ");
+    }
+
     private static String capital(String text) {
         return Character.toUpperCase(text.charAt(0)) + text.substring(1);
     }
 
-    private static String day(LocalDate day, LocalDate today) {
+    /** "20. März"; with the year when it is another one. */
+    static String day(LocalDate day, LocalDate today) {
         return (day.getYear() == today.getYear() ? DAY : DAY_AND_YEAR).format(day);
     }
 

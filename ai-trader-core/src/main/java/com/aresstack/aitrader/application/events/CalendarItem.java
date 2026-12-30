@@ -10,7 +10,7 @@ import java.util.Objects;
 
 /**
  * One thing the calendar shows: a company's report, a dividend, an economic release with all its figures, a
- * central bank meeting, an expiry day. What the sources list as many rows is one item here.
+ * central bank meeting, an expiry day, the end of an own warrant. What the sources list as many rows is one item here.
  *
  * @param id      identifier of the first entry; stays the same while the program runs, also when the date moves
  * @param moment  when it happens in German time
@@ -27,6 +27,8 @@ public record CalendarItem(String id, Group group, GermanMoment moment, String t
     /** What kind of date it is, as the user tells them apart. */
     public enum Group {
         REPORT("Quartalszahlen"), EX_DIVIDEND("Ex-Tag"), DIVIDEND_PAYMENT("Dividende wird gezahlt"), MEETING("Hauptversammlung"),
+        /** A warrant, knock-out or certificate of the user ends, see {@link ProductEnd}. */
+        PRODUCT_END("Letzter Tag"),
         CENTRAL_BANK("Notenbank"), ECONOMY("Konjunktur"), POLITICS("Politik"), EXPIRY("Verfallstag"), HOLIDAY("Feiertag");
 
         private final String label;
@@ -39,8 +41,14 @@ public record CalendarItem(String id, Group group, GermanMoment moment, String t
             return label;
         }
 
+        /** Whether it is about a company; a chart, a portrait and former reports belong to it. */
         public boolean company() {
             return this == REPORT || this == EX_DIVIDEND || this == DIVIDEND_PAYMENT || this == MEETING;
+        }
+
+        /** Whether it is about one security, which is named with it, and not about a country or an exchange. */
+        public boolean security() {
+            return company() || this == PRODUCT_END;
         }
     }
 

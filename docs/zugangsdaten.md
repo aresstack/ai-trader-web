@@ -43,6 +43,9 @@ Verwaltungsschlüssel, der nur „Billing: Read Only“ darf; mit ihm lässt sic
 | ausgeschaltet | du hast den Anbieter selbst ausgeschaltet |
 | antwortet nicht | der Anbieter ist gerade nicht erreichbar |
 
+Das Fenster „Datenquellen“ zeigt dasselbe für alle Anbieter, auch für die ohne Zugang, mit dem Grund und dem nächsten Schritt
+(☰ → Fenster öffnen → Analyse und Nachrichten), siehe [Datenquellen](architecture/datenquellen.md).
+
 ## Was geht ohne was?
 
 Ein Fenster, dem ein Zugang fehlt, sagt es in einem Satz und führt mit einem Klick genau dorthin:

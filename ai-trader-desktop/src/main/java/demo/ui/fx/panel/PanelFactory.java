@@ -65,7 +65,8 @@ public final class PanelFactory {
                     ? placeholder("Orders", "Eigene Orders sind in dieser Umgebung nicht verfügbar.")
                     : new OrdersPanel(state, context, workspace);
             case TIMEFRAMES -> new TimeframePanel(context);
-            case WORLD -> new demo.ui.fx.world.WorldPanel(context);
+            case WORLD -> demo.ui.fx.world.WorldFeature.panel(context, workspace)
+                    .orElseGet(() -> placeholder("Weltlage", "Die Weltlage ist in dieser Umgebung nicht verfügbar."));
             // The market overview hosts the research tabs (screener, sectors, map, calendar) once installed.
             case INDICES -> demo.ui.fx.research.ResearchPanels.overview(new IndexBrowserPanel(context, workspace),
                     state, context, workspace);
@@ -83,7 +84,7 @@ public final class PanelFactory {
                     demo.ui.fx.trading.TradingPanels.create(state, context, workspace);
             // The research windows are built from what their features registered.
             case SCREENER, SECTORS, MARKET_MAP, EVENT_CALENDAR, ETF_SCREENER, INSIDER_TRADES, QUOTE_SOURCES,
-                 STOCK_BRIEFING, INSIGHT, NEWS_SUBSCRIPTIONS, TODAY, ALERTS, PULLBACKS, IDEAS, JOURNAL, LAB, SCHOOL ->
+                 STOCK_BRIEFING, INSIGHT, NEWS_SUBSCRIPTIONS, DATA_SOURCES, TODAY, ALERTS, PULLBACKS, IDEAS, JOURNAL, LAB, SCHOOL ->
                     demo.ui.fx.research.ResearchPanels.create(state, context, workspace);
         };
     }

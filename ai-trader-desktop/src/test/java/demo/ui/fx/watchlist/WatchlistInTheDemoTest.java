@@ -53,7 +53,7 @@ class WatchlistInTheDemoTest {
     @SuppressWarnings("unchecked")
     private void choose(String name) throws Exception {
         onFx(() -> {
-            ComboBox<Watchlist> lists = (ComboBox<Watchlist>) desk.stage().getScene().lookup("#watchlist-choice");
+            ComboBox<ListChoice> lists = (ComboBox<ListChoice>) desk.stage().getScene().lookup("#watchlist-choice");
             lists.setValue(lists.getItems().stream().filter(each -> each.name().equals(name)).findFirst().orElseThrow());
             return null;
         });

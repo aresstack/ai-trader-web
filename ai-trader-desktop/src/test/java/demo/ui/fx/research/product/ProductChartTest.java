@@ -50,7 +50,7 @@ class ProductChartTest {
         return desk.services().find(ActiveDesk.class).orElseThrow().get();
     }
 
-    /** What the chart window shows now. */
+    /** What the chart window is about. */
     private String shown() throws Exception {
         return onFx(() -> workspace().state().selectionOf(window).map(selection -> selection.instrument().id()).orElse(""));
     }
@@ -102,10 +102,12 @@ class ProductChartTest {
             assertEquals("Zur Aktie Demo Industrie AG", onFx(() -> menu(held).getFirst().getText()));
 
             // Everything the depot holds is drawn without a word from the user, told apart by its number.
+            workspace().execute(WorkspaceCommand.ConfigureChart.productPrices(window, true)).get(20, TimeUnit.SECONDS);
+            await("its own prices", () -> lines().stream().noneMatch(line -> line.startsWith("DEMO")));
             click(held, "Zur Aktie");
-            await("the share", () -> shown().equals("DEMO-A"));
             await("the marks", () -> lines().contains("DEMO01: Gewinnschwelle am 19.06.") && lines().contains("DEMO04: Gewinnschwelle"));
             assertTrue(lines().containsAll(List.of("DEMO01: Basispreis", "DEMO01: Höchstbetrag", "DEMO04: Knock-out")), lines().toString());
+            assertEquals("DEMO-DC1", shown(), "the window still belongs to the product");
             for (Theme theme : List.of(Theme.METAL, Theme.DARK)) onFx(() -> {
                 ThemeManager.get().preview(theme);
                 desk.stage().getScene().getRoot().applyCss();
@@ -120,7 +122,8 @@ class ProductChartTest {
 
             // And back.
             click(share, "Deine Scheine", "Discount-Call 78,00 €, bis 19.06.2026 (DEMO01)");
-            await("the product again", () -> shown().equals("DEMO-DC1"));
+            await("the product again", () -> lines().stream().noneMatch(line -> line.contains("Basispreis")));
+            assertEquals("DEMO-DC1", shown());
 
             // In a list it is chosen like a row, for all windows that follow.
             onFx(() -> {

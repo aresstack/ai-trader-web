@@ -25,6 +25,7 @@ final class WatchLine extends Region {
     /** Below the first width there is no room for a line at all, from the second one on it may be as high as both rows. */
     private static final double LINE_FROM = 200, HIGH_FROM = 310;
 
+    private final RowStar star;
     private final Label name = new Label();
     private final Label hint = new Label();
     private final Label price = new Label();
@@ -49,7 +50,8 @@ final class WatchLine extends Region {
         hint.setTextOverrun(OverrunStyle.ELLIPSIS);
         name.setTextOverrun(OverrunStyle.CLIP);
         HintLook.follow(hint, chosen -> actions.follow(row, chosen));
-        getChildren().addAll(name, hint, line, price, change);
+        star = new RowStar(actions);
+        getChildren().addAll(star, name, hint, line, price, change);
         setMinSize(0, HEIGHT);
         setPrefHeight(HEIGHT);
     }
@@ -63,6 +65,7 @@ final class WatchLine extends Region {
             row.tickProperty().removeListener(ticked);
         }
         row = next;
+        star.show(row);
         if (row == null) return;
         row.valueProperty().addListener(known);
         row.courseProperty().addListener(drawn);
@@ -119,7 +122,12 @@ final class WatchLine extends Region {
         // Without a hint the name stands in the middle, so an empty line does not look like a missing word.
         boolean alone = !hint.isVisible();
         double first = alone ? Math.floor((height - TEXT) / 2) : top;
-        double whole = Math.max(0, edge - GAP - SIDE);
+        double begin = SIDE;
+        if (star.isManaged()) {
+            star.resizeRelocate(SIDE - 4, first + Math.floor((TEXT - RowStar.SIZE) / 2), RowStar.SIZE, RowStar.SIZE);
+            begin += RowStar.SIZE - 2;
+        }
+        double whole = Math.max(0, edge - GAP - begin);
         boolean drawn = course && width >= LINE_FROM;
         boolean high = width >= HIGH_FROM;
         double lineWidth = drawn ? Math.min(WIDEST_LINE, LINE_WIDTH + Math.max(0, width - 260) * 0.4) : 0;
@@ -129,8 +137,8 @@ final class WatchLine extends Region {
 
         String text = ShortName.of(wholeName, beside, part -> TextWidths.of(part, name.getFont()) + 4);
         if (!text.equals(name.getText())) name.setText(text);
-        name.resizeRelocate(SIDE, first, beside, TEXT);
+        name.resizeRelocate(begin, first, beside, TEXT);
         double room = high ? beside : whole;
-        hint.resizeRelocate(SIDE, top + TEXT, Math.min(room, Math.ceil(hint.prefWidth(-1))), TEXT);
+        hint.resizeRelocate(begin, top + TEXT, Math.min(room, Math.ceil(hint.prefWidth(-1))), TEXT);
     }
 }

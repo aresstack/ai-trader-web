@@ -205,14 +205,40 @@ class StrategyReviewerTest {
         assertTrue(trial.sellRule().contains("mitwandernden Stopp"), trial.sellRule());
     }
 
-    @Test void noLaterDayChangesWhatWasDecidedBefore() {
+    /** Days without any plan, wild enough for most strategies to do something. */
+    private void wander(int days) {
         Random random = new Random(7);
         double price = 100;
-        for (int i = 0; i < 420; i++) {
+        for (int i = 0; i < days; i++) {
             double open = price * (1 + (random.nextDouble() - 0.5) * 0.01);
             price = open * (1 + (random.nextDouble() - 0.495) * 0.05);
             day(open, Math.max(open, price) * (1 + random.nextDouble() * 0.01), Math.min(open, price) * (1 - random.nextDouble() * 0.01), price);
         }
+    }
+
+    /** "Verkaufsmuster in den Kerzen" as a reason would leave open which one it was. */
+    @Test void aStrategyOnPatternsNamesTheOneItActedOn() {
+        wander(420);
+        StrategyTrial trial = trial(review(420, ReviewCosts.NONE), CatalogStrategyIds.CANDLE_PATTERNS);
+        List<ReviewTrade> closed = trial.trades().stream().filter(trade -> !trade.open()).toList();
+        assertTrue(closed.size() > 3, "purchases: " + closed.size());
+        for (ReviewTrade trade : closed) {
+            assertTrue(trade.buyReason().endsWith(" erkannt."), trade.buyReason());
+            assertTrue(trade.sellReason().endsWith(" erkannt."), trade.sellReason());
+        }
+        assertTrue(closed.stream().map(ReviewTrade::sellReason).distinct().count() > 1);
+
+        // On the evening of the signal the same reason stands beside "buy".
+        ReviewTrade last = closed.get(closed.size() - 1);
+        int day = bars.stream().map(Candle::time).toList().indexOf(last.signalAt());
+        StrategyTrial then = trial(review(day + 1, ReviewCosts.NONE), CatalogStrategyIds.CANDLE_PATTERNS);
+        assertEquals(StrategyTrial.State.BUY, then.state());
+        assertEquals(last.buyReason(), then.reason());
+        assertEquals("", trial(review(day + 2, ReviewCosts.NONE), CatalogStrategyIds.CANDLE_PATTERNS).reason(), "bought, no longer about to buy");
+    }
+
+    @Test void noLaterDayChangesWhatWasDecidedBefore() {
+        wander(420);
         StrategyReview whole = review(420, HALF_PERCENT);
         int withTrades = 0;
         for (int cut : new int[] {200, 290, 351}) {

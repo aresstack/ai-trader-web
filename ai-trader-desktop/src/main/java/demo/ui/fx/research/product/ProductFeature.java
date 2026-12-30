@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.chart.PriceLines;
 import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.events.UpcomingEvents;
+import com.aresstack.aitrader.application.finder.FittingProducts;
 import com.aresstack.aitrader.application.notify.Notifications;
 import com.aresstack.aitrader.application.product.Holdings;
 import com.aresstack.aitrader.application.product.KnockOutAlarms;
@@ -15,6 +16,7 @@ import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.product.ProductLookup;
 import com.aresstack.aitrader.application.product.ProductMemory;
 import com.aresstack.aitrader.application.product.ProductSituations;
+import com.aresstack.aitrader.application.product.ProductSuccessors;
 import com.aresstack.aitrader.application.product.ProductWatch;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.trading.data.TradingData;
@@ -56,10 +58,13 @@ public final class ProductFeature {
         ProductLines lines = new ProductLines(links, situations, holdings, () -> watched(context), services.findOr(CurrencyRates.class, CurrencyRates.none()),
                 charts, memory, setup.environment());
         charts.register(lines);
-        ProductDesk products = new ProductDesk(links, situations, context.overview(), setup.environment().worker());
+        ProductSuccessors successors = new ProductSuccessors(() -> services.find(FittingProducts.class), situations, desk.derivatives(), desk.costs(), setup.environment());
+        ProductDesk products = new ProductDesk(links, situations, successors, new ProductOrders(setup, links, situations, holdings), context.overview(),
+                setup.environment().worker());
         services.provide(ProductLinks.class, links);
         services.provide(Holdings.class, holdings);
         services.provide(ProductSituations.class, situations);
+        services.provide(ProductSuccessors.class, successors);
         services.provide(ProductLines.class, lines);
         services.provide(ProductDesk.class, products);
         services.provide(ProductMemory.class, memory);
@@ -78,7 +83,7 @@ public final class ProductFeature {
         }
         ProductWatch watch = new ProductWatch(products.links(), products.situations(), depots, () -> services.find(UpcomingEvents.class).orElseGet(UpcomingEvents::none),
                 data, connected::get, new KnockOutAlarms(() -> services.find(AlertDesk.class), memory), memory, setup.environment(),
-                new ProductNotices(services.findOr(Notifications.class, new Notifications()), products, setup.environment().clock()));
+                new ProductNotices(services.findOr(Notifications.class, new Notifications()), services, setup.environment().clock()));
         everyMinute(watch::look);
         return watch;
     }

@@ -1,18 +1,17 @@
 package demo.ui.fx.trading;
 
+import com.aresstack.aitrader.analysis.evidence.StrategyRecord;
 import com.aresstack.aitrader.analysis.pattern.PatternRules;
 import com.aresstack.aitrader.application.evidence.Evidence;
-import com.aresstack.aitrader.application.evidence.EvidenceIds;
-import com.aresstack.aitrader.application.evidence.EvidenceText;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.application.trading.desk.PastOfSecurity;
 import com.aresstack.aitrader.application.trading.desk.TradingDesk;
+import com.aresstack.aitrader.application.trading.plan.PlanIdea;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
-import com.aresstack.aitrader.domain.evidence.EvidenceReport;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.Money;
@@ -20,7 +19,6 @@ import com.aresstack.aitrader.domain.trading.PlanId;
 import com.aresstack.aitrader.domain.trading.plan.PlanChange;
 import com.aresstack.aitrader.domain.trading.plan.ThesisState;
 import com.aresstack.aitrader.domain.trading.plan.TradePlan;
-import com.aresstack.aitrader.domain.trading.strategy.CatalogStrategyIds;
 import com.aresstack.aitrader.domain.trading.strategy.CoverageRow;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyDefinition;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyReview;
@@ -135,8 +133,8 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
         exact = new StrategyExactCheck(desk, context.worker(), () -> plan);
         detail = new StrategyDetail(rule, exact, this::takeIntoPlan);
         detail.chart().setLoading(busy::isVisible);
-        buying = new StrategyTable("strategies-buy", false, this::evidence);
-        selling = new StrategyTable("strategies-sell", true, this::evidence);
+        buying = new StrategyTable("strategies-buy", false, this::hitRate);
+        selling = new StrategyTable("strategies-sell", true, this::hitRate);
         for (StrategyTable table : List.of(buying, selling)) {
             table.view().getSelectionModel().selectedItemProperty().addListener((observable, before, after) -> {
                 if (!filling) picked(table, after);
@@ -408,12 +406,10 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
         StrategySpec standard = strategy == null ? null : desk.strategies().defaults(strategy.id()).orElse(null);
         StrategySpec spec = strategy == null ? null : edited.getOrDefault(strategy.id(), standard);
         exact.about(spec, instrument, listing);
-        detail.show(strategy, row.holding(), row.trial(), spec, standard, instrument == null ? null : past, review);
-        String isin = instrument == null ? "" : instrument.isin();
-        Optional<EvidenceReport> known = evidence(row);
-        detail.evidence(known.map(StrategyWords::everywhere).orElse(""),
-                known.map(report -> EvidenceText.sentence(report) + "\n" + EvidenceText.basis(report)).orElse(""),
-                anchor -> EvidenceCard.open(context.research(), anchor, subject(row), isin));
+        detail.show(strategy, row.holding(), row.trial(), row.signal() ? row.tip() : "", spec, standard, instrument == null ? null : past, review);
+        Optional<HitRate> rate = hitRate(row);
+        detail.evidence(rate.map(HitRate::sentence).orElse(""), rate.map(HitRate::more).orElse(""),
+                anchor -> measuredAs(row).ifPresent(signal -> EvidenceCard.open(context.research(), anchor, signal.id(), instrument.isin())));
         if (row.holding() || strategy == null || strategy.kind() == StrategyDefinition.Kind.COMPARISON) {
             detail.planAction("", "Daraus entsteht kein Handelsplan.");
         } else if (instrument == null) {
@@ -425,17 +421,15 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
         }
     }
 
-    private Optional<EvidenceReport> evidence(StrategyRow row) {
-        if (row.strategy() == null || instrument == null || instrument.isin().isBlank()) return Optional.empty();
-        String id = subject(row);
-        return id.isEmpty() ? Optional.empty() : evidence.closest(id, evidence.situation(instrument.isin()));
+    private Optional<HitRate> hitRate(StrategyRow row) {
+        if (instrument == null || instrument.isin().isBlank()) return Optional.empty();
+        return measuredAs(row).flatMap(signal -> evidence.closest(signal.id(), evidence.situation(instrument.isin()))
+                .map(report -> new HitRate(report, signal.asSet())));
     }
 
-    /** What the track record is kept under; empty for a rule that needs a position. */
-    private static String subject(StrategyRow row) {
-        return row.strategy().kind() == StrategyDefinition.Kind.EXIT
-                ? CatalogStrategyIds.entryOf(row.strategy().id()).map(EvidenceIds::strategySell).orElse("")
-                : EvidenceIds.strategyBuy(row.strategy().id());
+    /** Which measured signal the strategy stands for with the settings it has here; empty for a rule that needs a position. */
+    private Optional<StrategyRecord> measuredAs(StrategyRow row) {
+        return row.holding() ? Optional.empty() : spec(row.strategy()).flatMap(spec -> StrategyRecord.of(row.strategy(), spec));
     }
 
     // ---- settings ----
@@ -455,8 +449,11 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
     /** The settings of the strategy on screen; empty for the comparison with holding. */
     public Optional<StrategySpec> spec() {
         StrategyRow row = shown().view().getSelectionModel().getSelectedItem();
-        if (row == null || row.strategy() == null) return Optional.empty();
-        return Optional.ofNullable(edited.get(row.strategy().id())).or(() -> desk.strategies().defaults(row.strategy().id()));
+        return row == null || row.strategy() == null ? Optional.empty() : spec(row.strategy());
+    }
+
+    private Optional<StrategySpec> spec(StrategyDefinition strategy) {
+        return Optional.ofNullable(edited.get(strategy.id())).or(() -> desk.strategies().defaults(strategy.id()));
     }
 
     /** Check now instead of after the typing pause, e.g. in a test. */
@@ -474,7 +471,9 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
         if (row == null || row.strategy() == null || chosen.isEmpty() || instrument == null) return;
         StrategyDefinition strategy = row.strategy();
         if (plan.isEmpty()) {
-            TradingActions.planFor(context, workspace, instrument, listing, strategy.name() + ": " + strategy.summary(), "Strategie", null);
+            TradingWorkbench.PlanRequest about = TradingWorkbench.PlanRequest.about(instrument, listing);
+            TradingActions.plan(context, workspace, strategy.kind() == StrategyDefinition.Kind.EXIT ? about.leaving(chosen.get())
+                    : about.with(new PlanIdea(PlanIdea.Kind.STRATEGY, strategy.name() + ": " + strategy.summary(), "", null, null, chosen.get(), List.of())));
             return;
         }
         TradePlan current = plan.get();

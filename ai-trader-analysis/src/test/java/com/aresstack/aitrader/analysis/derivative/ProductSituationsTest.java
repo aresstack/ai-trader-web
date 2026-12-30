@@ -82,10 +82,8 @@ class ProductSituationsTest {
             assertEquals("", plain.gap(), product.get().name());
             assertFalse(ProductText.sentence(plain).isBlank(), product.get().name());
             assertEquals(5, plain.outlook().size());
-            // An exchange quotes dear products in steps of five cents, a valuation does not.
-            double price = plain.price().orElseThrow().doubleValue(), step = price >= 100 ? 0.026 : 0.001;
-            assertEquals(price, plain.outlook().get(2).values().getFirst().amount().doubleValue(),
-                    type == ProductType.EXPRESS_CERTIFICATE ? 0.5 : step, "nothing has moved: " + product.get().name());
+            assertEquals(plain.price().orElseThrow().doubleValue(), plain.outlook().get(2).values().getFirst().amount().doubleValue(),
+                    type == ProductType.EXPRESS_CERTIFICATE ? 0.5 : 0.001, "nothing has moved: " + product.get().name());
             // Bought at half and at twice the price: once in the money, once under water, and always worth a sentence.
             for (String factor : List.of("0.5", "2")) {
                 Holding holding = new Holding(new BigDecimal("500"), Optional.of(plain.prices().ask().multiply(new BigDecimal(factor))));

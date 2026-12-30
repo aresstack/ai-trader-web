@@ -23,7 +23,10 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 /**
  * Select the rule of one tariff for one order and price it. A fee is stated only when exactly one
@@ -57,6 +60,9 @@ public final class TariffFees {
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
     private static final int ENDING_SOON_DAYS = 31;
+    private static final Pattern NEITHER_LETTER_NOR_DIGIT = Pattern.compile("[^\\p{L}\\p{Nd}]");
+    private static final Map<String, List<String>> NAMES = new ConcurrentHashMap<>();
+    private static final int MOST_NAMES = 5000;
 
     private final FeeTariff tariff;
     private final Exchange exchange;
@@ -203,7 +209,7 @@ public final class TariffFees {
             }
         }
         if (rule.checkedAt() == null) {
-            notes.add(Finding.warning(CostCodes.RULE_UNCHECKED, "Regel " + rule.id() + " wurde noch nie mit der Quelle abgeglichen."));
+            notes.add(Finding.warning(CostCodes.RULE_UNCHECKED, "Diese Gebühr wurde noch nie mit dem Preisverzeichnis deiner Bank verglichen."));
         }
         if (rule.validTo() != null && ChronoUnit.DAYS.between(day, rule.validTo()) <= ENDING_SOON_DAYS && !continues(best.written(), request)) {
             notes.add(Finding.info(CostCodes.TARIFF_ENDS, "Regel gilt bis einschließlich " + DAY.format(rule.validTo())
@@ -213,7 +219,7 @@ public final class TariffFees {
             notes.add(Finding.info(CurrencyNotes.CONVERTED, "Der Tarif rechnet in " + best.written().currency().toUpperCase(Locale.ROOT)
                     + ": umgerechnet mit " + best.rate().describe() + ". Ein Aufschlag der Bank auf den Wechselkurs ist nicht enthalten."));
         }
-        notes.add(Finding.info(Finding.Codes.FEE_ESTIMATED, "Gebühr aus Tarifregel " + rule.id() + " geschätzt; verbindlich ist die Kosteninformation des Brokers."));
+        notes.add(Finding.info(Finding.Codes.FEE_ESTIMATED, "Die Gebühr ist geschätzt. Verbindlich ist, was deine Bank vor der Order anzeigt."));
         return new FeeQuote(FeeStatus.ESTIMATED, Optional.of(new Money(fee, currency)),
                 thirdParty == null ? Optional.empty() : Optional.of(new Money(thirdParty, currency)), tariff.version(), rule.id(), notes);
     }
@@ -269,14 +275,9 @@ public final class TariffFees {
     /** Compare one criterion; the rule and the order may each list alternative names separated by {@code |}. */
     private static Match text(String wanted, String actual, boolean implied) {
         if (wanted.isEmpty()) return Match.YES;
-        List<String> given = new ArrayList<>();
-        for (String name : (actual == null ? "" : actual).split("\\|")) {
-            if (!normal(name).isEmpty()) given.add(normal(name));
-        }
+        List<String> given = names(actual == null ? "" : actual);
         if (given.isEmpty()) return implied ? Match.YES : Match.MAYBE;
-        for (String alternative : wanted.split("\\|")) {
-            String option = normal(alternative);
-            if (option.isEmpty()) continue;
+        for (String option : names(wanted)) {
             for (String name : given) {
                 if (name.equals(option) || option.length() >= 4 && name.contains(option)) return Match.YES;
             }
@@ -284,7 +285,17 @@ public final class TariffFees {
         return Match.NO;
     }
 
-    private static String normal(String value) {
-        return value == null ? "" : value.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{Nd}]", "");
+    /** The alternatives in a text, as they are compared. A search asks for thousands of fees with the same few names. */
+    private static List<String> names(String text) {
+        List<String> known = NAMES.get(text);
+        if (known != null) return known;
+        List<String> names = new ArrayList<>();
+        for (String name : text.split("\\|")) {
+            String plain = NEITHER_LETTER_NOR_DIGIT.matcher(name.toLowerCase(Locale.ROOT)).replaceAll("");
+            if (!plain.isEmpty()) names.add(plain);
+        }
+        if (NAMES.size() >= MOST_NAMES) NAMES.clear();
+        NAMES.put(text, List.copyOf(names));
+        return names;
     }
 }

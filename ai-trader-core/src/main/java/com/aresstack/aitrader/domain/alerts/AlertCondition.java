@@ -65,9 +65,22 @@ public interface AlertCondition {
         return from == null || to == null ? 0 : to.compareTo(from);
     }
 
+    /**
+     * What the user should know because it is true at this moment already, as a sentence; it goes off only when it
+     * becomes true anew. Empty when it is not.
+     */
+    default String already(Situation now) {
+        return "";
+    }
+
     /** What is missing to judge it now, in a few words for the user, e.g. "Einstandskurs fehlt"; empty when nothing is. */
     default String missing(Alert alert) {
         return "";
+    }
+
+    /** The same once prices and candles are there, e.g. "Kursverlauf zu kurz". */
+    default String missing(Situation now) {
+        return missing(now.alert());
     }
 
     /**

@@ -8,6 +8,7 @@ import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.school.GlossaryTerm;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
+import demo.ui.fx.present.Stagehand;
 import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.research.school.replay.ReplayFeature;
 import demo.ui.fx.shell.PerspectiveHost;
@@ -61,6 +62,7 @@ public final class SchoolFeature {
         school.attach(open);
         Terms.setMore(school::showTerm);
         LessonStage.tidy(school.store(), perspectives);
+        LessonDepot.tidy(school.store(), context);
         LessonPlayer player = new LessonPlayer(school, perspectives, host);
         // While a lesson runs, its bar lies above the status bar.
         if (stage.getScene().getRoot() instanceof BorderPane window) {
@@ -69,6 +71,9 @@ public final class SchoolFeature {
             window.setBottom(status == null ? player.bar() : new VBox(player.bar(), status));
         }
         school.player().set(player);
+        SchoolOffers offers = new SchoolOffers(school, player);
+        school.whenRead(schooling -> new SchoolHabits(player, perspectives, new LessonGoals(context, perspectives, Stagehand.get()), schooling, offers::searchOpened)
+                .follow(stage.getScene()));
         shortcuts.on(DeskShortcuts.HELP, () ->
                 SchoolHelp.window(stage.getScene(), perspectives, host).ifPresentOrElse(school::showHelp, school::open));
     }

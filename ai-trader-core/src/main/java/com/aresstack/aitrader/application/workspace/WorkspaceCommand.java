@@ -222,11 +222,22 @@ public sealed interface WorkspaceCommand {
     /** Null fields stay as they are; {@code overlays} replaces the whole indicator list when given. */
     record ConfigureChart(String panelId, String group, ChartRange range, AggregationPeriod period,
                           ChartStyle style, Boolean showVolume, List<PanelSettings.OverlaySpec> overlays, Boolean analysis,
-                          Boolean contributions)
+                          Boolean contributions, Boolean productPrices)
             implements WorkspaceCommand {
         public ConfigureChart {
             if (panelId == null && group == null) throw new IllegalArgumentException("Panel or group is required.");
             overlays = overlays == null ? null : List.copyOf(overlays);
+        }
+
+        /** With a warrant or a certificate chosen: its own prices, or those of the share behind it. */
+        public static ConfigureChart productPrices(String panelId, boolean own) {
+            return new ConfigureChart(panelId, null, null, null, null, null, null, null, null, own);
+        }
+
+        public ConfigureChart(String panelId, String group, ChartRange range, AggregationPeriod period,
+                              ChartStyle style, Boolean showVolume, List<PanelSettings.OverlaySpec> overlays, Boolean analysis,
+                              Boolean contributions) {
+            this(panelId, group, range, period, style, showVolume, overlays, analysis, contributions, null);
         }
 
         public ConfigureChart(String panelId, String group, ChartRange range, AggregationPeriod period,
@@ -247,7 +258,8 @@ public sealed interface WorkspaceCommand {
 
     /**
      * Keep the settings a chart window has now, all of them at once: candles, indicators, comparisons and
-     * patterns. What the window around it decides stays: the multi-timeframe analysis and the index contributions.
+     * patterns. What the window around it decides stays: the multi-timeframe analysis, the index contributions and
+     * whether it shows a product's own prices.
      */
     record KeepChart(String panelId, PanelSettings.ChartSettings settings) implements WorkspaceCommand {
         public KeepChart {

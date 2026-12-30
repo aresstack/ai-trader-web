@@ -14,6 +14,7 @@ import com.aresstack.aitrader.application.insider.InsiderTradesPort;
 import com.aresstack.aitrader.application.news.CombinedNews;
 import com.aresstack.aitrader.application.news.ExternalNewsPort;
 import com.aresstack.aitrader.application.news.SymbolLookup;
+import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.sources.DataSource;
 import com.aresstack.aitrader.application.sources.DataSources;
 import com.aresstack.aitrader.application.sources.NotCovered;
@@ -56,6 +57,7 @@ public final class MarketIntel {
     /** Which providers deliver right now; there from the beginning, because the broker's ports are put on it first. */
     private final DataSources sources = new DataSources(Clock.systemUTC());
     private final ProviderKeys keys = new ProviderKeys(demo.ui.fx.connection.AccessKeys::shared);
+    private final List<Runnable> changes = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     private MarketIntel() {
     }
@@ -324,6 +326,15 @@ public final class MarketIntel {
     }
 
     /**
+     * Called whenever the user changed the sources, wherever that was: a key, a feed, a switch, an address.
+     * The listener reads again on a thread of its own.
+     */
+    public Subscription onSourcesChanged(Runnable listener) {
+        changes.add(listener);
+        return () -> changes.remove(listener);
+    }
+
+    /**
      * The user changed the sources: every source is read again with the next question, and those the change
      * may have helped are asked at once, so the user sees whether it did.
      */
@@ -334,6 +345,7 @@ public final class MarketIntel {
         var lookedUp = context;
         if (lookedUp != null) lookedUp.readAgain();
         sources.forget(SourceCatalog.FEEDS.id());
+        changes.forEach(Runnable::run);
         Thread.ofVirtual().name("sources-changed").start(() -> {
             var before = sources.all();
             sources.look();

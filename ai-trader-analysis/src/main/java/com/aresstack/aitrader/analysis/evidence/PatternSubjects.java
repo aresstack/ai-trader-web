@@ -59,8 +59,26 @@ public final class PatternSubjects implements SignalSource {
     }
 
     private static String breakout(PatternMatch match) {
-        return breaksEitherWay(match.kind()) ? EvidenceIds.breakout(match.kind().id(), match.direction() == PatternDirection.BULLISH)
-                : EvidenceIds.breakout(match.kind().id());
+        return breakout(match.kind(), match.direction() == PatternDirection.BULLISH);
+    }
+
+    private static String breakout(PatternKind kind, boolean upwards) {
+        return breaksEitherWay(kind) ? EvidenceIds.breakout(kind.id(), upwards) : EvidenceIds.breakout(kind.id());
+    }
+
+    /**
+     * The measured signal at which one acts on a pattern: a candlestick pattern when it is complete, a formation when it is
+     * left on a side.
+     *
+     * @param upwards for shapes that occur in both directions: the one after which rising prices are expected
+     */
+    public static String acting(PatternKind kind, boolean upwards) {
+        return switch (kind.category()) {
+            case CANDLE -> EvidenceIds.pattern(kind.id());
+            case CHART, TREND -> kind == PatternKind.AUTO_TREND ? EvidenceIds.pattern(kind.id(), upwards)
+                    // Five waves in one direction are counted before a countermove is expected.
+                    : kind == PatternKind.ELLIOTT_WAVE ? EvidenceIds.pattern(kind.id(), !upwards) : breakout(kind, upwards);
+        };
     }
 
     @Override public List<EvidenceSubject> subjects() {

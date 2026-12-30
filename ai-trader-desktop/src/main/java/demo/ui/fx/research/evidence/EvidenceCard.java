@@ -21,6 +21,7 @@ import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.Ui;
 import javafx.application.Platform;
 import javafx.css.PseudoClass;
+import javafx.geometry.Bounds;
 import javafx.geometry.HPos;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
@@ -73,6 +74,9 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
     private static final int COUNTED = 20;
     /** Width of a column, wide enough for "schlechter", and of the two that name the rows. */
     private static final double COLUMN = 62, NAMES = 62, KINDS = 52;
+
+    /** Between the card and the list it stands beside. */
+    private static final double BESIDE = 6;
 
     /** Opened by an advisor; there is one at a time. */
     private static Popup presented;
@@ -200,6 +204,30 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
 
     /** Opens the card at a place on the screen until the user clicks elsewhere or presses Escape; empty without the service. */
     public static Optional<Popup> open(ResearchServices services, Node owner, double x, double y, String subjectId, String isin) {
+        return open(services, owner, PopupWindow.AnchorLocation.WINDOW_TOP_LEFT, x, y, subjectId, isin);
+    }
+
+    /**
+     * Opens the card beside a list of signals, their upper edges in line, so that both can be read: on its right or, where
+     * the screen ends there, on its left. A click into the list leaves the card open.
+     */
+    public static Optional<Popup> openBeside(ResearchServices services, Node list, String subjectId, String isin) {
+        Bounds place = list.localToScreen(list.getLayoutBounds());
+        if (place == null) return Optional.empty();
+        Optional<Popup> opened = open(services, list, PopupWindow.AnchorLocation.CONTENT_TOP_LEFT, place.getMaxX() + BESIDE, place.getMinY(), subjectId, isin);
+        opened.ifPresent(popup -> {
+            Node card = popup.getContent().getFirst();
+            // The edge of the screen has pushed it over the list.
+            if (card.localToScreen(card.getLayoutBounds()).getMinX() >= place.getMaxX()) return;
+            popup.setAnchorLocation(PopupWindow.AnchorLocation.CONTENT_TOP_RIGHT);
+            popup.setAnchorX(place.getMinX() - BESIDE);
+            popup.setAnchorY(place.getMinY());
+        });
+        return opened;
+    }
+
+    private static Optional<Popup> open(ResearchServices services, Node owner, PopupWindow.AnchorLocation corner, double x, double y,
+                                        String subjectId, String isin) {
         Evidence evidence = services.find(Evidence.class).orElse(null);
         if (evidence == null) return Optional.empty();
         EvidenceCard card = new EvidenceCard(evidence);
@@ -208,6 +236,7 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
         Popup popup = new Popup();
         popup.setAutoHide(true);
         popup.setHideOnEscape(true);
+        popup.setAnchorLocation(corner);
         popup.getContent().add(card);
         popup.setOnHidden(event -> card.close());
         popup.show(owner, x, y);
@@ -252,6 +281,15 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
     /** What the sentence is about at the moment, for the window around the card and for tests. */
     public Optional<Outcome> shown() {
         return report == null ? Optional.empty() : report.after(days);
+    }
+
+    /** A popup asks for the height without naming a width; for the sentences that wrap it has to be the one the card has. */
+    @Override protected double computePrefHeight(double width) {
+        return super.computePrefHeight(width > 0 ? width : prefWidth(-1));
+    }
+
+    @Override protected double computeMinHeight(double width) {
+        return computePrefHeight(width);
     }
 
     @Override public void close() {
@@ -315,10 +353,12 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
         Outcome outcome = report.after(days).orElseThrow();
         verdict.setText(conclusion(report, outcome));
         verdict.pseudoClassStateChanged(PseudoClass.getPseudoClass("measurable"), measurable(outcome));
-        sentence.setText(EvidenceText.figures(report, outcome));
+        sentence.setText(Ui.unitsKept(EvidenceText.figures(report, outcome)));
         sentence.setTooltip(outcome.enough() ? wide(EvidenceText.certainty(outcome) + " Im späteren Prüfzeitraum waren es "
                 + EvidenceText.percent(outcome.checkAdvantage()).replace(" %", "") + " Punkte in " + EvidenceText.number(outcome.checkCases()) + " Fällen.") : null);
         rows(subject.expectation());
+        // A table full of dashes says no more than the sentence above it.
+        show(table, report.outcomes().stream().anyMatch(Outcome::enough));
         basis.setText(EvidenceText.number(report.securities()) + (report.securities() == 1 ? " Aktie, " : " Aktien, ") + MONTH.format(report.from()) + " bis " + MONTH.format(report.to()));
         EvidenceStatus status = evidence.status();
         basis.setTooltip(status.hasResults() ? new Tooltip("Gemessen am " + DAY.format(status.measuredAt().atZone(ZoneId.systemDefault()))
@@ -333,7 +373,7 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
             case BETTER -> after + (outcome.advantage() > report.costs() ? "messbar besser als sonst" : "messbar besser als sonst, aber weniger als die Kosten");
             case WORSE -> after + "messbar schlechter als sonst";
             case NO_DIFFERENCE -> after + (report.subject().expectation() == Expectation.HIGHER ? "kein messbarer Vorteil" : "kein messbarer Unterschied");
-            case TOO_FEW -> "Zu wenige Fälle für eine Aussage";
+            case TOO_FEW -> "Noch keine Aussage möglich";
         };
     }
 

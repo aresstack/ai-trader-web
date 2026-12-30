@@ -143,6 +143,37 @@ class WorldCasesTest {
     }
 
     @Test
+    void theEventsOfTheLastRunAreThereBeforeTheSourcesHaveAnswered() {
+        CaseFixture.Archive archive = new CaseFixture.Archive();
+        cases(archive, NOW, headlines("2026-12-29T07:00:00Z | Reuters | Oil prices climb")).read();
+
+        WorldCases next = cases(archive, NOW, headlines("2026-12-29T09:00:00Z | Reuters | Trump threatens new tariffs on semiconductors"));
+        WorldCases.Board before = next.remembered();
+        assertEquals(List.of("Ölpreis"), titles(before));
+        assertEquals(null, before.readAt(), "nothing was read yet, and the window says so");
+        assertTrue(next.last().cases().isEmpty(), "what is remembered is not taken for the news of now");
+
+        assertEquals(2, next.read().cases().size());
+        assertSame(next.last(), next.remembered(), "once the sources have answered their word counts");
+    }
+
+    @Test
+    void anEarlierMomentKnowsOnlyWhatWasReportedUntilThen() {
+        WorldCases cases = cases(
+                "2026-12-29T09:00:00Z | Reuters | China, US extend trade truce by six months",
+                "2026-12-29T03:30:00Z | Reuters | Turkey's central bank cuts interest rate to 32%",
+                "2026-12-20T09:00:00Z | Reuters | Trump threatens new tariffs on China",
+                "2026-12-19T09:00:00Z | AP | US raises tariffs on China");
+
+        WorldCases.Board then = cases.at(java.time.Instant.parse("2026-12-21T12:00:00Z"));
+        assertEquals(List.of("Handelsstreit zwischen den USA und China"), titles(then));
+        assertEquals(2, then.cases().get(0).reports().size());
+        assertEquals(CaseDirection.TOWARDS, then.cases().get(0).direction());
+        assertEquals(2, cases.last().cases().size(), "the events of now stay as they are");
+        assertEquals(CaseDirection.BACK, cases.last().find("handelsstreit@CN").orElseThrow().direction());
+    }
+
+    @Test
     void aBrokenArchiveCostsNothingButTheMemory() {
         CaseFixture.Archive archive = new CaseFixture.Archive();
         archive.broken = true;

@@ -64,7 +64,7 @@ final class TradeTable {
         TableColumn<Row, String> side = column("side", "Art", row -> TradeText.side(row.side()), null);
         TableColumn<Row, String> change = column("change", "Änderung", TradeTable::change, TradeTable::moved);
         TableColumn<Row, String> value = column("value", "Wert", row -> row.size() == null ? QuoteText.MISSING : TradeText.worth(row.value(), currency), null);
-        TableColumn<Row, String> average = column("average", "Ø Kurs", row -> row.vwap() == null ? QuoteText.MISSING
+        TableColumn<Row, String> average = column("average", "Tagesschnitt", row -> row.vwap() == null ? QuoteText.MISSING
                 : QuoteText.price(row.vwap().setScale(decimals + 1, RoundingMode.HALF_UP), decimals + 1), null);
         size.getStyleClass().add("trade-size");
         table.getColumns().addAll(List.of(time, price, size, side, value, change, average));

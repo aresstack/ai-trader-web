@@ -70,8 +70,8 @@ class TradingHandOverTest {
         List<String> lines = rows.stream().map(ExitPlanView::venueLine).toList();
         assertEquals(2, lines.size(), lines.toString());
         // The venue with the tariff rule wins although the other one bids a cent more but has no known fee.
-        assertTrue(lines.get(0).contains("Demo Stuttgart") && lines.get(0).contains("netto 1.060,00 €"), lines.toString());
-        assertTrue(lines.get(1).startsWith("– Demo Frankfurt") && lines.get(1).contains("netto unbekannt"), lines.toString());
+        assertTrue(lines.get(0).contains("Demo Stuttgart") && lines.get(0).contains("1.060,00 € nach Gebühren"), lines.toString());
+        assertTrue(lines.get(1).startsWith("– Demo Frankfurt") && lines.get(1).contains("Gebühr nicht bekannt"), lines.toString());
     }
 
     @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
@@ -87,11 +87,12 @@ class TradingHandOverTest {
                 return null;
             });
             onFx(() -> {
-                assertEquals("Handelsplan · Demo Industrie AG", view.titleProperty().getValue());
-                assertEquals("Demo-Meldung: Auftragseingang unter Erwartung", text(view, "#plan-event"));
+                assertEquals("Demo Industrie AG – Handelsplan", view.titleProperty().getValue());
+                assertEquals("Demo-Meldung: Auftragseingang unter Erwartung", text(view, "#plan-idea"));
+                view.details().turnTo(PlanDetails.Page.REASONS);
                 assertEquals("Demo-Agentur", text(view, "#plan-source"));
                 assertEquals("02.03.2026", text(view, "#plan-published"));
-                // The message alone is no plan: nothing is saved until the reasons are given.
+                // The message is a suggestion: nothing is kept until the user saves it.
                 assertTrue(desk.plans().plans().isEmpty());
                 view.close();
                 return null;

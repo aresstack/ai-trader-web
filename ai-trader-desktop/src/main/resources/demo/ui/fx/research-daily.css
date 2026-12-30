@@ -1,0 +1,84 @@
+/* The daily reports in the window "Investmentanalyse". Styles of the package demo.ui.fx.research.daily only; every rule starts below .daily. */
+.daily { -fx-background-color: -at-bg; }
+
+/* The two areas of the window */
+.analysis-tabs > .tab-header-area { -fx-padding: 3 8 0 8; }
+.analysis-tabs > .tab-header-area > .tab-header-background { -fx-background-color: -at-surface; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
+.analysis-tabs > .tab-header-area > .headers-region > .tab { -fx-background-color: transparent; -fx-border-color: transparent; -fx-border-width: 0 0 2 0; -fx-padding: 4 14 6 14; }
+.analysis-tabs > .tab-header-area > .headers-region > .tab:hover { -fx-background-color: -at-hover; }
+.analysis-tabs > .tab-header-area > .headers-region > .tab .tab-label { -fx-font-size: 13px; -fx-text-fill: -at-text-muted; }
+.analysis-tabs > .tab-header-area > .headers-region > .tab:selected { -fx-background-color: transparent; -fx-border-color: transparent transparent -at-accent transparent; }
+.analysis-tabs > .tab-header-area > .headers-region > .tab:selected .tab-label { -fx-text-fill: -at-text; -fx-font-weight: bold; }
+.analysis-tabs > .tab-header-area > .headers-region > .tab .focus-indicator { -fx-border-color: transparent; }
+.analysis-tabs > .tab-content-area { -fx-background-color: transparent; -fx-padding: 0; }
+
+/* All reports by day */
+.daily .archive { -fx-background-color: -at-surface; -fx-border-color: transparent -at-border transparent transparent; -fx-border-width: 1; }
+.daily .archive:over { -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 16, 0, 3, 0); }
+.daily .archive-top { -fx-padding: 9 6 7 8; }
+.daily .archive .list-view { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0 0 6 0; -fx-border-width: 0; }
+.daily .archive .list-cell { -fx-background-color: transparent; -fx-padding: 5 10 5 12; -fx-font-size: 12.5px; -fx-cursor: hand; }
+.daily .archive .list-cell:filled:hover { -fx-background-color: -at-hover; }
+.daily .archive .list-cell:filled:selected { -fx-background-color: -at-selection; }
+.daily .archive .list-cell:empty { -fx-cursor: default; }
+.daily .archive .list-cell.archive-day { -fx-text-fill: -at-text-muted; -fx-font-size: 11.5px; -fx-font-weight: bold; -fx-padding: 11 10 3 12; -fx-cursor: default; }
+.daily .archive .list-cell.archive-day:hover { -fx-background-color: transparent; }
+.daily .archive-name { -fx-text-fill: -at-text; }
+.daily .archive-time { -fx-font-size: 11.5px; -fx-text-fill: -at-text-muted; }
+.daily .archive-found { -fx-font-size: 11.5px; -fx-text-fill: -at-text-muted; }
+.daily .archive .list-cell.archive-later { -fx-cursor: default; -fx-opacity: 0.55; }
+.daily .archive .list-cell.archive-later:hover { -fx-background-color: transparent; }
+.daily .archive .list-cell.archive-wanted .archive-time { -fx-text-fill: -at-accent; }
+.daily .daily-curtain { -fx-background-color: rgba(0, 0, 0, 0.25); }
+
+/* Head of a report */
+.daily .report-head { -fx-background-color: -at-surface; -fx-padding: 9 10 9 14; }
+.daily .report-play { -fx-min-width: 44; -fx-min-height: 44; -fx-max-width: 44; -fx-max-height: 44; -fx-background-radius: 22; -fx-border-radius: 22; }
+.daily .report-title { -fx-font-size: 20px; -fx-font-weight: bold; }
+.daily .report-meta { -fx-font-size: 12.5px; -fx-text-fill: -at-text-muted; }
+.daily .report-versions { -fx-background-color: transparent; -fx-border-color: transparent; -fx-background-insets: 0; -fx-padding: 0; }
+.daily .report-versions .label { -fx-padding: 0 0 0 0; -fx-font-size: 12.5px; -fx-text-fill: -at-text; }
+.daily .report-versions .arrow-button { -fx-padding: 0 2 0 4; }
+.daily .report-versions .arrow { -fx-padding: 2 3 2 3; }
+.daily .report-versions:hover .label { -fx-text-fill: -at-accent; }
+.daily .report-gaps { -fx-padding: 0 6 0 6; }
+.daily .report-gaps .icon { -fx-stroke: -at-warn; }
+.daily .report-progress { -fx-min-height: 3; -fx-pref-height: 3; -fx-max-height: 3; -fx-padding: 0; }
+.daily .report-progress > .track { -fx-background-color: -at-border; -fx-background-insets: 0; -fx-background-radius: 0; -fx-padding: 0; }
+.daily .report-progress > .bar { -fx-background-color: -at-accent; -fx-background-insets: 0; -fx-background-radius: 0; -fx-padding: 0; }
+.daily .report-heard { -fx-min-height: 3; -fx-pref-height: 3; -fx-max-height: 3; -fx-background-color: -at-border; }
+.daily .report-heard > .part { -fx-background-color: -at-accent; }
+.daily .report-trouble { -fx-background-color: -at-surface; -fx-text-fill: -at-text; -fx-padding: 6 14 6 14; -fx-graphic-text-gap: 7; -fx-border-color: transparent transparent -at-border transparent; }
+.daily .report-trouble .icon { -fx-stroke: -at-warn; }
+.daily .report-hint { -fx-background-color: -at-surface; -fx-padding: 5 14 6 14; -fx-border-color: transparent transparent -at-border transparent; }
+
+/* The parts */
+.daily .report-page > .scroll-pane { -fx-background-color: transparent; -fx-background: -at-bg; -fx-padding: 0; -fx-border-width: 0; }
+.daily .report-page > .scroll-pane > .viewport { -fx-background-color: transparent; }
+.daily .report-middle { -fx-padding: 12; }
+.daily .part { -fx-background-color: -at-surface; -fx-border-color: -at-border; -fx-border-width: 1; -fx-background-radius: 7; -fx-border-radius: 7; -fx-padding: 11 14 14 14; -fx-spacing: 9; }
+.daily .part:reading { -fx-border-color: -at-accent; }
+.daily .part-title { -fx-font-size: 15px; -fx-font-weight: bold; }
+.daily .part-advisor { -fx-font-size: 11.5px; -fx-text-fill: -at-text-muted; }
+.daily .report-letters { -fx-font-size: 14px; -fx-fill: -at-text; }
+.daily .report-flow { -fx-line-spacing: 3; }
+.daily .report-gap { -fx-font-size: 5px; }
+.daily .report-name { -fx-font-weight: bold; }
+.daily .report-link { -fx-cursor: hand; }
+.daily .report-link:hover { -fx-fill: -at-accent; }
+.daily .reading-now { -fx-fill: rgba(240, 190, 60, 0.34); -fx-stroke: null; }
+
+/* What a part stands on */
+.daily .evidence { -fx-border-color: transparent transparent transparent -at-border; -fx-border-width: 0 0 0 1; -fx-padding: 0 0 0 12; }
+.daily .evidence-row { -fx-padding: 3 5 3 5; -fx-background-radius: 4; -fx-font-size: 12.5px; }
+.daily .evidence-row.clickable { -fx-cursor: hand; }
+.daily .evidence-row.clickable:hover { -fx-background-color: -at-hover; }
+.daily .evidence-level { -fx-text-fill: -at-text-muted; }
+.daily .evidence-change { -fx-font-weight: bold; }
+.daily .evidence-change.up { -fx-text-fill: -at-up; }
+.daily .evidence-change.down { -fx-text-fill: -at-down; }
+.daily .evidence-note, .daily .evidence-time { -fx-font-size: 11.5px; -fx-text-fill: -at-text-muted; }
+.daily .evidence-more { -fx-font-size: 11.5px; -fx-padding: 3 5 3 5; -fx-border-width: 0; -fx-text-fill: -at-accent; }
+.daily .outcome-came-true .icon { -fx-stroke: -at-accent; }
+.daily .outcome-came-differently .icon { -fx-stroke: -at-warn; }
+.daily .outcome-open .icon { -fx-stroke: -at-text-faint; }

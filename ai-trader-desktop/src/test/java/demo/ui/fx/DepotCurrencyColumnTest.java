@@ -1,6 +1,8 @@
 package demo.ui.fx;
 
+import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.PositionValuation;
 import demo.ui.fx.account.AmountText;
 import demo.ui.fx.practice.PracticeDesk;
@@ -74,20 +76,26 @@ class DepotCurrencyColumnTest {
             Thread.sleep(700);
             desk.shot("depot-currency-small-dark.png");
 
-            // The bank's depot of the demo holds nothing in another currency: no column for nothing.
-            var accounts = desk.context().accountOverview();
-            onFx(() -> {
-                accounts.select(accounts.accounts().getFirst());
-                return null;
-            });
-            await("the bank's depot needs no such column", () -> onFx(() -> row(SHARE) == null && !depot().getItems().isEmpty()
-                    && !TableColumns.on(depot()).isWanted(column())));
+            // The bank's depot of the demo holds a call on an American share, which depends on the dollar as well.
+            select(desk, TradingFixtures.ACCOUNT);
+            await("the call depends on the dollar", () -> onFx(() -> row(SHARE) == null && !depot().getItems().isEmpty()
+                    && TableColumns.on(depot()).isWanted(column())));
+            // Where nothing does, there is no column for nothing.
+            select(desk, TradingFixtures.OTHER_ACCOUNT);
+            await("an empty depot needs no such column", () -> onFx(() -> depot().getItems().isEmpty() && !TableColumns.on(depot()).isWanted(column())));
         } finally {
             onFx(() -> {
                 ThemeManager.get().preview(before);
                 return null;
             });
         }
+    }
+
+    private static void select(DemoDesk desk, AccountId account) throws Exception {
+        onFx(() -> {
+            desk.context().accountOverview().select(account);
+            return null;
+        });
     }
 
     private static void size(DemoDesk desk, double width, double height) throws Exception {

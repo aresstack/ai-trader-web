@@ -75,8 +75,8 @@ class TradeFeedTest {
         assertEquals(day("2026-12-21"), at("2026-12-21T08:00:00Z").starts(SHARE, XETRA, TimeAndSalesWindow.TODAY).getFirst());
         assertEquals(day("2026-12-21"), at("2026-12-21T07:30:00Z").starts(SHARE, GETTEX, TimeAndSalesWindow.TODAY).getFirst(), "gettex already trades");
         assertEquals(day("2026-12-18"), at("2026-12-21T08:00:00Z").starts(SHARE, XETRA, TimeAndSalesWindow.SINCE_YESTERDAY).getFirst(), "the trading day before");
-        // Nobody knows the hours of the bank: the calendar day, and further back where nothing is found.
-        assertEquals(Stream.of("2026-12-21", "2026-12-20", "2026-12-18", "2026-12-14").map(date -> LocalDate.parse(date).atStartOfDay(ZoneId.systemDefault()).toInstant()).toList(),
+        // Nobody knows the hours of the bank: the whole Monday, and further back where nothing is found, without the weekends.
+        assertEquals(Stream.of("2026-12-21", "2026-12-18", "2026-12-16", "2026-12-10").map(date -> LocalDate.parse(date).atStartOfDay(ZoneId.systemDefault()).toInstant()).toList(),
                 at("2026-12-21T07:30:00Z").starts(SHARE, BANK, TimeAndSalesWindow.TODAY));
     }
 

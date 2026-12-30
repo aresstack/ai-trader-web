@@ -39,6 +39,8 @@ public final class SignalSource implements IdeaSource {
     private static final int FRESH = 3;
     /** The half width of the range that holds the truth with 95 % certainty, in standard errors. */
     private static final double RANGE = 1.96;
+    /** So many further signals are named, the others are counted. */
+    private static final int MOST_NAMED = 3;
 
     private record Judged(SignalDay signal, EvidenceReport report) {
         Outcome outcome() {
@@ -110,19 +112,49 @@ public final class SignalSource implements IdeaSource {
         better.sort(Comparator.comparingDouble((Judged one) -> one.outcome().low()).reversed());
         Candidate.Builder idea = better.isEmpty() ? Candidate.support(ID, stock.security(), IdeaDirection.RISING)
                 : Candidate.lead(ID, stock.security(), IdeaDirection.RISING, Horizon.DAYS).measured(record(better.getFirst().report()));
-        for (Judged one : better) idea.because(reason(one, today, 14 + (int) Math.round(Math.min(12, one.outcome().low() * 10))));
-        for (Judged one : worse) idea.but(reason(one, today, 5 + (int) Math.round(Math.min(5, -one.outcome().high() * 5))));
+        worse.sort(Comparator.comparingDouble((Judged one) -> one.outcome().high()));
+        told(better, today, true).forEach(idea::because);
+        told(worse, today, false).forEach(idea::but);
         found.add(idea.build());
     }
 
-    private static IdeaReason reason(Judged one, LocalDate today, int points) {
-        Outcome outcome = one.outcome();
-        TrackRecord record = record(one.report());
-        String text = "Signal „" + one.report().subject().label() + "“ vom " + IdeaText.day(one.signal().day(), today) + ": Danach blieben bisher im Mittel "
-                + IdeaText.percent(record.mean()) + ", sonst waren es " + IdeaText.percent(record.usual()) + ".";
-        String basis = IdeaText.number(outcome.cases(), 0) + " frühere Fälle, jeweils nach " + EvidenceText.tradingDays(outcome.days()) + " und nach Kosten, "
-                + EvidenceText.basis(one.report()) + ". Zum Vergleich ähnliche Aktien in derselben Zeit.";
+    /**
+     * The strongest signal with its figures, and all the others in one sentence: signals of the same days mostly describe the
+     * same move, so that together they are one more reason and not several.
+     */
+    private static List<IdeaReason> told(List<Judged> signals, LocalDate today, boolean better) {
+        if (signals.isEmpty()) return List.of();
+        Judged first = signals.getFirst();
+        TrackRecord record = record(first.report());
+        IdeaReason strongest = reason(first, "Signal „" + label(first) + "“ vom " + IdeaText.day(first.signal().day(), today) + ": Danach blieben bisher im Mittel "
+                + IdeaText.percent(record.mean()) + ", sonst waren es " + IdeaText.percent(record.usual()) + ".", basis(first), better);
+        List<Judged> more = signals.subList(1, signals.size());
+        if (more.isEmpty()) return List.of(strongest);
+        Judged second = more.getFirst();
+        if (more.size() == 1) {
+            return List.of(strongest, reason(second, "Dazu kommt das Signal „" + label(second) + "“, danach blieben im Mittel " + IdeaText.percent(second.left()) + ".",
+                    basis(second), better));
+        }
+        int unnamed = more.size() - MOST_NAMED;
+        String names = String.join(", ", more.stream().limit(MOST_NAMED).map(one -> "„" + label(one) + "“ (" + IdeaText.percent(one.left()) + ")").toList())
+                + (unnamed < 1 ? "" : unnamed == 1 ? " und ein weiteres" : " und " + unnamed + " weitere");
+        return List.of(strongest, reason(second, "Dazu kommen " + more.size() + " weitere Signale dieser Tage, nach denen es meist " + (better ? "besser" : "schlechter")
+                + " lief als sonst: " + names + ".", "In Klammern, was danach im Mittel blieb. „" + label(second) + "“: " + basis(second), better));
+    }
+
+    /** A signal counts by what is left of its advantage, or of its disadvantage, with 95 % certainty. */
+    private static IdeaReason reason(Judged one, String text, String basis, boolean better) {
+        int points = better ? 14 + (int) Math.round(Math.min(12, one.outcome().low() * 10)) : 5 + (int) Math.round(Math.min(5, -one.outcome().high() * 5));
         return new IdeaReason(ID, ReasonOrigin.CHART, text, basis, points);
+    }
+
+    private static String label(Judged one) {
+        return one.report().subject().label();
+    }
+
+    private static String basis(Judged one) {
+        return IdeaText.number(one.outcome().cases(), 0) + " frühere Fälle, jeweils nach " + EvidenceText.tradingDays(one.outcome().days()) + " und nach Kosten, "
+                + EvidenceText.basis(one.report()) + ". Zum Vergleich ähnliche Aktien in derselben Zeit.";
     }
 
     /** The measurement in the form every idea carries. */

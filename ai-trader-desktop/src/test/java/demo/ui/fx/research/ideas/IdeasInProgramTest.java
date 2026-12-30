@@ -10,7 +10,9 @@ import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.ideas.HeldPosition;
 import com.aresstack.aitrader.domain.ideas.IdeaBoard;
 import com.aresstack.aitrader.domain.ideas.IdeaEntry;
+import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice;
+import com.aresstack.aitrader.domain.ideas.RefusedIdea;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import demo.ui.fx.DemoDesk;
@@ -37,6 +39,7 @@ import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static demo.ui.fx.DemoDesk.await;
 import static demo.ui.fx.DemoDesk.control;
@@ -56,6 +59,7 @@ class IdeasInProgramTest {
     private static final AccountId BANK = new AccountId("DEMO-DEPOT-1");
     @TempDir Path home;
     private DemoDesk program;
+    private long calmSince;
 
     @AfterEach void close() throws Exception {
         onFx(() -> {
@@ -77,6 +81,26 @@ class IdeasInProgramTest {
         return onFx(() -> control(id, Labeled.class).map(Labeled::getText).orElse("")).replace('\u00a0', ' ');
     }
 
+    /** Proposes one share after the other, as an advisor would, until one passes the checks; its name. */
+    private String advised() throws Exception {
+        List<IdeaSecurity> shares = new ArrayList<>(board().refused().stream().map(RefusedIdea::security).toList());
+        desk().ideas().book().entries().stream().filter(entry -> !entry.open()).map(entry -> entry.idea().security()).filter(share -> !shares.contains(share)).forEach(shares::add);
+        List<String> answers = new ArrayList<>();
+        for (IdeaSecurity share : shares) {
+            String answer = tool("ideas_record", Map.of("advisor", "Politikberater", "security", share.isin(), "against", "Der Auftrag ist noch nicht unterschrieben.",
+                    "reasons", List.of(Map.of("origin", "company", "text", "Der Auftragsbestand stieg um 18 %.", "source", "Demo-Geschäftsbericht vom 26.2."),
+                            Map.of("origin", "news", "text", "Ein Großauftrag des Bundes steht kurz vor dem Abschluss.", "source", "Demo-Nachrichten vom 1.3."))));
+            if (answer.startsWith("Eingetragen")) return share.name();
+            answers.add(share.name() + ": " + answer);
+        }
+        throw new AssertionError("Every proposal was turned down: " + String.join("\n", answers));
+    }
+
+    /** What an advisor gets to read. */
+    private String tool(String name, Map<String, Object> arguments) throws Exception {
+        return program.call(name, arguments).replace('\u00a0', ' ');
+    }
+
     private static BigDecimal number(String field) throws Exception {
         String text = onFx(() -> control(field, TextField.class).map(TextField::getText).orElse(""));
         return text.isBlank() ? null : new BigDecimal(text.replace(".", "").replace(',', '.'));
@@ -95,10 +119,13 @@ class IdeasInProgramTest {
         Thread.sleep(500);
     }
 
-    /** All prices are there and measured, and the ideas know it. */
+    /** All prices are there and measured and no further run is on its way; a run follows its cause within a second. */
     private boolean settled() {
         EvidenceStatus measured = program.services().find(Evidence.class).orElseThrow().status();
-        return measured.state() == EvidenceStatus.State.READY && measured.securities() > 60 && !desk().stale() && !desk().ideas().progress().running();
+        boolean calm = measured.state() == EvidenceStatus.State.READY && measured.securities() > 66 && desk().pending().isEmpty() && !desk().ideas().progress().running();
+        if (!calm) calmSince = 0;
+        else if (calmSince == 0) calmSince = System.nanoTime();
+        return calm && System.nanoTime() - calmSince > 1_200_000_000L;
     }
 
     private ProductTable.Way way(TraderProfile.Product kind) throws Exception {
@@ -191,6 +218,13 @@ class IdeasInProgramTest {
         for (String part : List.of("Kaufen", "Halten oder Verkaufen", "Dafür", "Einstieg", "Stopp", "Ziel")) {
             assertTrue(everything.contains(part), part + " is missing in " + everything);
         }
+        // An advisor gives the same answer, and "this idea" is the one in front.
+        String told = tool("ideas_today", Map.of());
+        for (IdeaEntry entry : board().buy()) assertTrue(told.contains(entry.idea().security().name() + " (ISIN " + entry.idea().security().isin()), told);
+        for (PositionAdvice advice : board().positions()) assertTrue(told.contains(advice.position().label()), told);
+        String explained = tool("ideas_explain", Map.of());
+        assertTrue(explained.startsWith("Im Fenster gewählt: " + best.security().name()), explained);
+        for (var objection : best.objections()) assertTrue(explained.contains(objection.text().replace('\u00a0', ' ')), explained);
         Thread.sleep(600);
         size(1366, 768);
         program.shot("ideas-metal-small.png");
@@ -248,6 +282,11 @@ class IdeasInProgramTest {
         await("the position is explained", () -> text("idea-name").equals(held.position().label()));
         Thread.sleep(900);
         program.shot("ideas-held-warrant.png");
+        // An advisor asked by the number of the paper speaks of the same position.
+        HeldPositions.Paper paper = desk().paper(held.position()).orElseThrow();
+        String judged = tool("ideas_explain", Map.of("idea", paper.instrument().wkn()));
+        assertTrue(judged.startsWith("Position " + held.position().label()) && judged.contains(held.title() + "."), judged);
+        assertTrue(tool("ideas_explain", Map.of()).startsWith("Im Fenster gewählt: Position " + held.position().label()));
         press("idea-sell");
         await("the sale is filled in", () -> onFx(() -> program.context().accountOverview().practising() && control("order-sell", ToggleButton.class).orElseThrow().isSelected())
                 && number("order-quantity") != null && number("order-quantity").compareTo(IdeaActions.pieces(held)) == 0);
@@ -264,6 +303,14 @@ class IdeasInProgramTest {
         program.shot("ideas-aside.png");
         press("ideas-back");
         await("the idea is back", () -> board().idea(best.id()).isPresent());
+
+        // An advisor puts an idea forward. It passes the same checks, stands in the window under the advisor's name, and nothing is bought.
+        String advised = advised();
+        tool("ideas_explain", Map.of("idea", advised, "show", true));
+        await("the advisor's idea in front", () -> text("idea-name").equals(advised));
+        Thread.sleep(900);
+        program.shot("ideas-advisor.png");
+        assertTrue(tool("ideas_results", Map.of("of", "Politik")).contains("Berater Politik"));
 
         assertEquals(bankOrders, program.account().orders(BANK), "no order went to the bank");
         assertEquals(practiceOrders, practice.broker().practiceOrders(practice.account()), "and none to the practice account");

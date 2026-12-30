@@ -11,6 +11,7 @@
     {"say": "Der schnellste Weg ist oft die rechte Maustaste. Klick auf ein Muster, eine Nachricht oder eine Zeile und wähl Berater fragen."},
     {"ask": "Du liest eine Meldung und verstehst sie nicht. Wie fragst du am besten?", "choices": ["Rechtsklick auf die Meldung und Berater fragen", "Im Fenster schreiben: Was bedeutet das?", "Gar nicht, das ist zu einfach gefragt"], "right": 0, "because": ["Genau. Dann weiß der Berater, welche Meldung gemeint ist, und muss nicht raten.", "Geht auch, aber er muss erst herausfinden, was du meinst.", "Es gibt keine dummen Fragen, nur teure Annahmen."]},
     {"say": "Sie können dir auch etwas zeigen. Frag, wo etwas steht, dann rahmen sie es im Fenster für dich ein."},
+    {"say": "Auch diese Schule kennen sie. Frag, wie du einen Optionsschein auswählst, und der Berater beginnt mit dir die passende Lektion."},
     {"say": "Und sie stellen Fenster für dich ein, zum Beispiel einen Zeitraum oder einen Filter. Orders geben sie nicht auf, das machst nur du."},
     {"ask": "Ein Berater nennt eine Zahl, die dir seltsam vorkommt. Was machst du?", "choices": ["Nachfragen, woher sie stammt", "Ihr glauben, er wird es wissen", "Sofort handeln, bevor sie sich ändert"], "right": 0, "because": ["Richtig. Frag nach Quelle und Stand, das kann jeder von ihnen.", "Er kann sich irren wie jeder andere auch.", "Gerade dann ist eine Quelle Gold wert."]},
     {"say": "Du kannst auch anrufen und einfach reden. Fall ihm ruhig ins Wort, er hört auf und hört zu."},

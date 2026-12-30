@@ -147,6 +147,44 @@ class MeasurementTest {
         assertTrue(report.after(20).orElseThrow().low() < 2.1);
     }
 
+    /** The older years arrive share by share. While only a few have theirs, the others must be enough for a statement as before. */
+    @Test void aFewSharesWithOlderYearsDoNotTakeTheStatementAway() {
+        List<ShareSignals> whole = examine(new InventedMarket(3, Situation.Market.US, 1800, 0.002), 80);
+        List<ShareSignals> shares = new ArrayList<>(whole);
+        shares.replaceAll(share -> newest(share, 500));
+        assertTrue(overall(new Measurement(shares, 0.7), LOSS).headline().enough());
+        for (int i = 0; i < 4; i++) shares.set(i, whole.get(i));
+        EvidenceReport report = overall(new Measurement(shares, 0.7), LOSS);
+        assertTrue(report.headline().enough(), report.toString());
+        assertEquals(LocalDate.of(2016, 1, 4), report.from());
+        long before = prices(shares, 0, (int) report.checkFrom().toEpochDay()), all = prices(shares, 0, Integer.MAX_VALUE);
+        assertEquals(2.0 / 3, before / (double) all, 0.01);
+    }
+
+    @Test void everyMarketIsDividedByItsOwnPrices() {
+        List<ShareSignals> shares = new ArrayList<>(examine(new InventedMarket(4, Situation.Market.US, 900, 0), 25));
+        for (ShareSignals share : examine(new InventedMarket(4, Situation.Market.GERMANY, 900, 0), 15)) shares.add(newest(share, 300));
+        Measurement measurement = new Measurement(shares, 0.7);
+        List<EvidenceReport> reports = measurement.measure(subject(EvidenceIds.pullback("day-loss-3")), measurement.workspace());
+        int[] days = shares.get(0).days();
+        assertEquals(LocalDate.ofEpochDay(days[600]), report(reports, new Situation(Situation.Market.US, null, null)).checkFrom());
+        assertEquals(LocalDate.ofEpochDay(days[800]), report(reports, new Situation(Situation.Market.GERMANY, null, null)).checkFrom());
+    }
+
+    private static long prices(List<ShareSignals> shares, int from, int before) {
+        return shares.stream().flatMapToInt(share -> Arrays.stream(share.days())).filter(day -> day >= from && day < before).count();
+    }
+
+    /** The same share with only its last trading days. */
+    private static ShareSignals newest(ShareSignals share, int days) {
+        int gone = share.size() - days;
+        Map<String, int[]> signals = new java.util.HashMap<>();
+        share.signals().forEach((id, at) -> signals.put(id, Arrays.stream(at).filter(i -> i >= gone).map(i -> i - gone).toArray()));
+        return new ShareSignals(share.isin(), share.name(), share.market(), share.stamp(), Arrays.copyOfRange(share.days(), gone, share.size()),
+                Arrays.copyOfRange(share.open(), gone, share.size()), Arrays.copyOfRange(share.close(), gone, share.size()),
+                Arrays.copyOfRange(share.trend(), gone, share.size()), signals);
+    }
+
     /** Signals on the eve of days on which the whole market rises look brilliant and are worth nothing. */
     @Test void theMoveOfTheWholeMarketIsNotCreditedToTheSignal() {
         int days = 1500;
