@@ -15,7 +15,7 @@
     {"say": "Analysten dagegen beobachten viele Firmen und verdienen damit Geld, dass sie eine Meinung haben. Ihr Kursziel ist eine Rechnung mit Annahmen und keine Messung."},
     {"ask": "Ein Analyst hebt sein Kursziel um zehn Prozent, bleibt aber bei halten. Was ist wichtiger?", "choices": ["Die Richtung der Änderung", "Das Ziel, da steht ja die Zahl", "Der Name der Bank"], "right": 0, "because": ["Ja. Das Ziel allein sagt wenig, die Bewegung sagt mehr.", "Diese Zahl ist sein Wunsch in einem Jahr, keine Vorhersage für nächste Woche.", "Der klingt gut, liefert aber keine Trefferquote."]},
     {"say": "Der Durchschnitt vieler Kursziele heißt Konsens. Interessant ist er vor allem an seinen Rändern, wenn plötzlich viele ihre Meinung ändern."},
-    {"task": "Jetzt du: Such eine Firma mit einem Insiderkauf in den letzten drei Monaten und lies, wer gekauft hat.", "until": {"opened": {"window": "insider_trades"}}, "hint": "Die Insidergeschäfte stehen im Menü unter Panel öffnen in der Gruppe Analyse und Nachrichten."}
+    {"task": "Jetzt du: Such eine Firma mit einem Insiderkauf in den letzten drei Monaten und lies, wer gekauft hat.", "until": {"opened": {"window": "insider_trades"}}, "hint": "Die Insidergeschäfte stehen im Menü unter Fenster öffnen in der Gruppe Analyse und Nachrichten."}
   ],
   "remember": "Käufe von Insidern zählen mehr als Verkäufe, und drei mehr als einer. Ein Kursziel ist eine Meinung und kein Versprechen.",
   "next": ["nachrichten/geruecht-oder-meldung", "unternehmen/umsatz-gewinn-marge"],

@@ -1,12 +1,18 @@
 package com.aresstack.aitrader.adapter.comdirect.informer;
 
 import com.aresstack.aitrader.adapter.comdirect.CustomerWebSession;
+import com.aresstack.aitrader.application.company.FigureNames;
 import com.aresstack.aitrader.application.port.SecurityInfoPort;
+import com.aresstack.aitrader.application.sources.SourceNeed;
+import com.aresstack.aitrader.application.sources.SourceTrouble;
 import com.aresstack.aitrader.domain.AnalystOpinions;
+import com.aresstack.aitrader.domain.AnalystRating;
+import com.aresstack.aitrader.domain.AnalystReport;
 import com.aresstack.aitrader.domain.CompanyProfile;
 import com.aresstack.aitrader.domain.DataAvailability;
 import com.aresstack.aitrader.domain.DividendRecord;
 import com.aresstack.aitrader.domain.FundamentalFigure;
+import com.aresstack.aitrader.domain.HouseComparison;
 import com.aresstack.aitrader.domain.InfoSection;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
 import org.jsoup.Jsoup;
@@ -14,6 +20,7 @@ import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -24,17 +31,19 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 /**
  * Comdirect Informer reader for one security's profile, fundamentals, dividends and analyst
  * ratings. Public pages are read without any session; the customer-only pages (forecast,
  * analyst ratings) are read with the broker login's web session when there is one and are
- * reported as {@link DataAvailability#LOGIN_REQUIRED} otherwise. Every table the provider shows
- * is kept verbatim as a section, so nothing is lost when a layout is not interpreted.
+ * reported as {@link DataAvailability#LOGIN_REQUIRED} otherwise. What is not understood on a
+ * customer page is kept word for word, so nothing is lost when a layout changes.
  */
-public final class InformerSecurityInfo implements SecurityInfoPort {
+public final class InformerSecurityInfo implements SecurityInfoPort, AutoCloseable {
     public static final String SOURCE = "Comdirect Informer";
     static final String BASE = "https://www.comdirect.de";
     private static final System.Logger LOG = System.getLogger("com.aresstack.aitrader.adapter.comdirect.informer");
@@ -43,6 +52,7 @@ public final class InformerSecurityInfo implements SecurityInfoPort {
 
     private final Function<CustomerWebSession, BrowserBridge> browsers;
     private final Supplier<Optional<CustomerWebSession>> sessions;
+    private final InformerReports reports;
 
     /**
      * @param browsers supplies a fresh browser per collection, with the given session's cookies or none for null
@@ -51,17 +61,25 @@ public final class InformerSecurityInfo implements SecurityInfoPort {
     public InformerSecurityInfo(Function<CustomerWebSession, BrowserBridge> browsers, Supplier<Optional<CustomerWebSession>> sessions) {
         this.browsers = browsers;
         this.sessions = sessions == null ? Optional::empty : sessions;
+        reports = new InformerReports(browsers);
+    }
+
+    private Optional<CustomerWebSession> session() {
+        return sessions.get().filter(session -> !session.isEmpty());
     }
 
     @Override public boolean authenticated() {
-        return sessions.get().filter(session -> !session.isEmpty()).isPresent();
+        return session().isPresent();
+    }
+
+    @Override public void close() {
+        reports.close();
     }
 
     // ── Fundamentals ───────────────────────────────────────────
 
     @Override public java.util.Optional<Instant> authenticatedSince() {
-        return sessions.get().filter(session -> !session.isEmpty() && session.capturedAt() > 0)
-                .map(session -> Instant.ofEpochMilli(session.capturedAt()));
+        return session().filter(session -> session.capturedAt() > 0).map(session -> Instant.ofEpochMilli(session.capturedAt()));
     }
 
     /**
@@ -70,7 +88,7 @@ public final class InformerSecurityInfo implements SecurityInfoPort {
      * unexpected page), the public pages are read without it and the note says what happened.
      */
     @Override public SecurityFundamentals collectFundamentals(String isin) {
-        CustomerWebSession session = sessions.get().filter(candidate -> !candidate.isEmpty()).orElse(null);
+        CustomerWebSession session = session().orElse(null);
         if (session == null) return collectFundamentals(isin, null, new ArrayList<>());
         List<String> trail = new ArrayList<>();
         SecurityFundamentals withSession = collectFundamentals(isin, session, trail);
@@ -141,14 +159,16 @@ public final class InformerSecurityInfo implements SecurityInfoPort {
             if (summary.master.isEmpty()) {
                 return new SecurityFundamentals(isin, "", "", started, SOURCE, overviewUrl, DataAvailability.UNAVAILABLE,
                         session != null, CompanyProfile.empty(), List.of(), List.of(), DataAvailability.UNAVAILABLE, List.of(),
-                        "Der Informer kennt dieses Wertpapier nicht.");
+                        InformerPage.index(browser.currentUrl(), overview) ? "Ein Index hat keine Geschäftszahlen." : "Der Informer kennt dieses Wertpapier nicht.");
             }
             String key = summary.notationId.isEmpty() ? "ISIN=" + isin : "ID_NOTATION=" + summary.notationId;
             List<FundamentalFigure> figures = new ArrayList<>(summary.figures);
-            List<InfoSection> sections = new ArrayList<>();
+            List<InfoSection> sections = new ArrayList<>(portrait(overview));
             // Five fiscal years from the company's reports.
             Document balance = open(browser, BASE + "/inf/aktien/detail/analyse/jahresbilanz.html?" + key, trail, wall);
-            if (!wall[0]) figures.addAll(yearFigures(balance, FundamentalFigure.Kind.HISTORICAL));
+            if (!wall[0]) {
+                yearFigures(balance, "").forEach(figure -> figures.add(dividendOf(summary.master.getOrDefault("Wertpapiertyp", ""), figure)));
+            }
             // Dividend history.
             Document dividendPage = open(browser, BASE + "/inf/aktien/detail/dividenden.html?" + key, trail, wall);
             List<DividendRecord> dividends = wall[0] ? List.of() : dividends(dividendPage);
@@ -157,15 +177,15 @@ public final class InformerSecurityInfo implements SecurityInfoPort {
             if (session != null) {
                 Document prognosis = open(browser, BASE + "/inf/aktien/detail/analyse/bilanzprognose.html?" + key, trail, wall);
                 if (!wall[0]) {
-                    List<FundamentalFigure> estimates = yearFigures(prognosis, FundamentalFigure.Kind.ESTIMATE);
-                    figures.addAll(estimates);
-                    for (InfoSection section : InformerHtml.sections(prognosis)) {
-                        if (looksLikeYearTable(section)) sections.add(new InfoSection("Bilanzprognose · " + section.title(),
-                                section.columns(), section.rows()));
-                    }
-                    forecast = estimates.isEmpty() && sections.isEmpty() ? DataAvailability.UNAVAILABLE : DataAvailability.AVAILABLE;
+                    List<FundamentalFigure> estimates = yearFigures(prognosis, forecastSource(prognosis));
+                    // The year that is over already stands in the balance, as the company reported it.
+                    Set<String> reported = figures.stream().filter(FundamentalFigure::present).map(InformerSecurityInfo::cell).collect(Collectors.toSet());
+                    estimates.stream().filter(figure -> !reported.contains(cell(figure))).forEach(figures::add);
+                    Optional<InfoSection> revisions = revisions(prognosis);
+                    revisions.ifPresent(sections::add);
+                    forecast = estimates.isEmpty() && revisions.isEmpty() ? DataAvailability.UNAVAILABLE : DataAvailability.AVAILABLE;
                     log(isin, List.of(InformerAnalysis.describe(InformerPage.of(browser.currentUrl(), browser.content(), List.of()),
-                            estimates.size() + " Schätzungen erkannt")));
+                            estimates.size() + " Werte der Prognose erkannt, " + (revisions.isEmpty() ? "keine Revisionen" : "Revisionen erkannt"))));
                 }
             }
             return new SecurityFundamentals(isin, summary.master.getOrDefault("WKN", ""), summary.name, started, SOURCE, overviewUrl,
@@ -264,22 +284,25 @@ public final class InformerSecurityInfo implements SecurityInfoPort {
 
     /**
      * Tables whose header columns are fiscal years: every labelled row becomes one figure per
-     * year. The accounting row names the currency; percentage rows are known by their label.
+     * year, an estimate when the year carries an "e". The accounting row or the note below the
+     * tables names the currency; percentage rows are known by their label.
+     *
+     * @param origin where the figures come from when it is not simply the page; may be empty
      */
-    static List<FundamentalFigure> yearFigures(Document document, FundamentalFigure.Kind defaultKind) {
+    static List<FundamentalFigure> yearFigures(Document document, String origin) {
         List<FundamentalFigure> figures = new ArrayList<>();
+        var note = java.util.regex.Pattern.compile("Angaben in ([A-Z]{3})\\b").matcher(document.text());
+        String stated = note.find() ? note.group(1) : "";
         for (Element table : document.select("table")) {
             InfoSection section = InformerHtml.section(table);
             if (!looksLikeYearTable(section)) continue;
-            List<String> periods = section.columns().stream().filter(InformerSecurityInfo::period).toList();
-            int offset = section.columns().size() - periods.size();
-            String currency = "";
+            String currency = stated;
             for (List<String> row : section.rows()) {
-                if (row.isEmpty() || row.size() <= offset) continue;
-                String label = row.get(0);
+                if (row.size() < 2) continue;
+                String label = row.get(0).replaceAll("[*:\\s]+$", "");
                 if (label.startsWith("Bilanzierung")) {
-                    for (int i = offset; i < row.size(); i++) {
-                        var matcher = java.util.regex.Pattern.compile("in\\s+([A-Z]{3})").matcher(row.get(i));
+                    for (String cell : row.subList(1, row.size())) {
+                        var matcher = java.util.regex.Pattern.compile("in\\s+([A-Z]{3})").matcher(cell);
                         if (matcher.find()) {
                             currency = matcher.group(1);
                             break;
@@ -287,14 +310,81 @@ public final class InformerSecurityInfo implements SecurityInfoPort {
                     }
                     continue;
                 }
-                for (int i = 0; i < periods.size() && offset + i < row.size(); i++) {
-                    String period = periods.get(i);
-                    FundamentalFigure.Kind kind = period.endsWith("e") ? FundamentalFigure.Kind.ESTIMATE : defaultKind;
-                    figures.add(figure(label, period, row.get(offset + i), kind, unitFor(label, currency)));
+                // The head may lack the cell above the labels.
+                int shift = row.size() - section.columns().size();
+                for (int i = 0; i < section.columns().size(); i++) {
+                    String period = section.columns().get(i);
+                    int cell = i + shift;
+                    if (!period(period) || cell < 1 || cell >= row.size()) continue;
+                    FundamentalFigure figure = figure(label, period, row.get(cell), period.endsWith("e") ? FundamentalFigure.Kind.ESTIMATE
+                            : FundamentalFigure.Kind.HISTORICAL, unitFor(label, currency));
+                    figures.add(origin.isEmpty() ? figure : new FundamentalFigure(figure.label(), figure.period(), figure.value(), figure.unit(), figure.kind(),
+                            figure.rawText(), origin));
                 }
             }
         }
         return figures;
+    }
+
+    /** One value of one year, whatever name the page gives it here and there. */
+    private static String cell(FundamentalFigure figure) {
+        return FigureNames.common(figure.label()) + "|" + figure.period();
+    }
+
+    /** The forecast page names whose estimates it shows. */
+    private static String forecastSource(Document prognosis) {
+        return SOURCE + ", Bilanzprognose" + (prognosis.text().contains("FactSet.com") ? " (FactSet)" : "");
+    }
+
+    /**
+     * The balance has one row for the dividend of each kind of share; the one of this very share continues in the
+     * forecast as the dividend per share.
+     */
+    private static FundamentalFigure dividendOf(String type, FundamentalFigure figure) {
+        boolean own = figure.label().equals("Dividende Stammaktien") && type.toLowerCase(Locale.GERMAN).contains("stamm")
+                || figure.label().equals("Dividende Vorzugsaktien") && type.toLowerCase(Locale.GERMAN).contains("vorzug");
+        return own ? new FundamentalFigure(FigureNames.DIVIDEND_PER_SHARE, figure.period(), figure.value(), figure.unit(), figure.kind(), figure.rawText()) : figure;
+    }
+
+    /** How the estimates for the current year moved: today, one and three months and a year ago; empty when the page has none. */
+    static Optional<InfoSection> revisions(Document prognosis) {
+        for (InfoSection section : InformerHtml.sections(prognosis)) {
+            List<String> columns = section.columns().stream().filter(column -> !column.isBlank() && !column.equalsIgnoreCase("Kennzahl")).toList();
+            long past = columns.stream().filter(column -> column.toLowerCase(Locale.GERMAN).matches("vor \\d+ (monat|jahr|woche).*")).count();
+            if (past < 2) continue;
+            List<String> head = new ArrayList<>(List.of("Kennzahl"));
+            head.addAll(columns);
+            List<List<String>> rows = section.rows().stream().filter(row -> row.size() == head.size() && row.stream().skip(1).anyMatch(cell -> !InformerHtml.placeholder(cell))).toList();
+            if (!rows.isEmpty()) return Optional.of(new InfoSection(SecurityFundamentals.REVISIONS, head, rows));
+        }
+        return Optional.empty();
+    }
+
+    // ── Portrait ───────────────────────────────────────────────
+
+    /** Who owns the company, who leads it, who watches over it and what it owns itself. */
+    static List<InfoSection> portrait(Document overview) {
+        List<InfoSection> sections = new ArrayList<>();
+        people(overview, "Aktionärsstruktur", SecurityFundamentals.OWNERS, "Aktionär", "Anteil").ifPresent(sections::add);
+        people(overview, "Vorstand", SecurityFundamentals.MANAGEMENT, "Name", "Funktion").ifPresent(sections::add);
+        people(overview, "Aufsichtsrat", SecurityFundamentals.SUPERVISORS, "Name", "Funktion").ifPresent(sections::add);
+        people(overview, "Beteiligungen", SecurityFundamentals.HOLDINGS, "Unternehmen", "Anteil").ifPresent(sections::add);
+        return sections;
+    }
+
+    /** The page writes "Vorstand (Management)"; the bracket may be missing. */
+    private static Optional<InfoSection> people(Document overview, String heading, String title, String first, String second) {
+        return InformerHtml.tableOf(overview, java.util.regex.Pattern.compile(heading + "(?:\\s*\\(.*\\))?:?")).map(table -> {
+            List<List<String>> rows = new ArrayList<>();
+            for (List<String> row : InformerHtml.section(table).rows()) {
+                if (row.isEmpty() || InformerHtml.placeholder(row.get(0))) continue;
+                // The head of the table may stand among its rows.
+                if (row.size() > 1 && row.get(0).equalsIgnoreCase(first) && row.get(1).matches("(?i)Bet\\.?|" + second)) continue;
+                String value = row.size() < 2 || InformerHtml.placeholder(row.get(1)) ? "" : row.get(1);
+                rows.add(List.of(row.get(0), value));
+            }
+            return new InfoSection(title, List.of(first, second), rows);
+        }).filter(section -> !section.isEmpty());
     }
 
     private static boolean looksLikeYearTable(InfoSection section) {
@@ -306,11 +396,11 @@ public final class InformerSecurityInfo implements SecurityInfoPort {
         return column.matches("(19|20)\\d{2}e?");
     }
 
-    /** Percent rows are shown without a sign on the provider's balance page; counts have no unit. */
+    /** Percent rows are shown without a sign on the provider's balance page; counts and ratios have no unit. */
     private static String unitFor(String label, String currency) {
         String lower = label.toLowerCase(Locale.ROOT);
-        if (lower.contains("rendite") || lower.contains("quote") || lower.contains("marge") || lower.contains("%")) return "%";
-        if (lower.contains("anzahl") || lower.contains("mitarbeiter")) return "";
+        if (lower.contains("rendite") || lower.contains("quote") || lower.contains("marge") || lower.contains("wachstum") || lower.contains("%")) return "%";
+        if (lower.contains("anzahl") || lower.contains("mitarbeiter") || lower.matches("k[gcbu]v\\b.*|kurs-.*-verhältnis.*")) return "";
         return currency;
     }
 
@@ -376,8 +466,9 @@ public final class InformerSecurityInfo implements SecurityInfoPort {
 
     // ── Analysts ───────────────────────────────────────────────
 
+    /** One page tells everything about all calls; what stands behind a single one is read when somebody asks for it. */
     @Override public AnalystOpinions collectAnalysts(String isin) {
-        CustomerWebSession session = sessions.get().filter(candidate -> !candidate.isEmpty()).orElse(null);
+        CustomerWebSession session = session().orElse(null);
         String url = BASE + InformerAnalysis.KNOWN + "?ISIN=" + isin;
         if (session == null) {
             return new AnalystOpinions(isin, "", Instant.now(), SOURCE, url, DataAvailability.LOGIN_REQUIRED, false, null,
@@ -389,22 +480,25 @@ public final class InformerSecurityInfo implements SecurityInfoPort {
         try (BrowserBridge browser = browsers.apply(session)) {
             analysis = new InformerAnalysis(browser, isin);
             analysis.walk();
-            log(isin, analysis.report());
             if (!analysis.accepted()) {
+                log(isin, analysis.report());
                 String note = "Der Informer hat die Kundensitzung nicht angenommen. " + diagnosis(session, analysis.trail());
                 LOG.log(System.Logger.Level.WARNING, "{0}: {1}", isin, note);
                 return new AnalystOpinions(isin, analysis.name(), started, SOURCE, url, DataAvailability.LOGIN_REQUIRED, true, null,
                         List.of(), List.of(), note);
             }
+            reports.remember(isin, analysis.addresses());
+            log(isin, analysis.report());
             String note = null;
-            if (analysis.ratings().isEmpty() && analysis.consensus() == null) {
-                note = analysis.sections().isEmpty() ? "comdirect zeigt zu dieser Aktie keine Analystenbewertungen."
+            if (analysis.index()) {
+                note = "comdirect führt für Indizes keine Analysen.";
+            } else if (analysis.ratings().isEmpty() && analysis.consensus() == null) {
+                boolean none = analysis.nobody() || analysis.sections().isEmpty();
+                note = none ? "comdirect zeigt zu dieser Aktie keine Analystenbewertungen."
                         : "Die Seite wurde gelesen, aber keine Bewertung darin erkannt; die Texte und Tabellen stehen wörtlich darunter.";
-                LOG.log(System.Logger.Level.WARNING, "{0}: {1} {2}", isin, note, diagnosis(session, analysis.trail()));
+                LOG.log(none ? System.Logger.Level.INFO : System.Logger.Level.WARNING, "{0}: {1} {2}", isin, note, diagnosis(session, analysis.trail()));
             }
-            return new AnalystOpinions(isin, analysis.name(), started, SOURCE, analysis.url(),
-                    analysis.sections().isEmpty() ? DataAvailability.UNAVAILABLE : DataAvailability.AVAILABLE, true,
-                    analysis.consensus(), analysis.ratings(), analysis.sections(), note);
+            return opinions(isin, started, analysis, note);
         } catch (RuntimeException failure) {
             List<String> trail = analysis == null ? List.of() : analysis.trail();
             if (analysis != null) log(isin, analysis.report());
@@ -412,6 +506,39 @@ public final class InformerSecurityInfo implements SecurityInfoPort {
             LOG.log(System.Logger.Level.WARNING, "{0}: {1}", isin, note);
             return new AnalystOpinions(isin, "", started, SOURCE, url, DataAvailability.ERROR, true, null, List.of(), List.of(), note);
         }
+    }
+
+    private static AnalystOpinions opinions(String isin, Instant started, InformerAnalysis analysis, String note) {
+        boolean something = !analysis.ratings().isEmpty() || analysis.consensus() != null || !analysis.sections().isEmpty();
+        return new AnalystOpinions(isin, analysis.name(), started, SOURCE, analysis.url(), something ? DataAvailability.AVAILABLE : DataAvailability.UNAVAILABLE, true,
+                analysis.consensus(), analysis.ratings(), analysis.sections(), note);
+    }
+
+    @Override public AnalystReport collectReport(String isin, AnalystRating rating) {
+        return reports.read(isin, rating, login(), line -> log(isin, List.of(line)));
+    }
+
+    @Override public HouseComparison compareHouses(String isin, AnalystRating rating) {
+        return reports.compare(isin, rating, login(), line -> log(isin, List.of(line)));
+    }
+
+    private CustomerWebSession login() {
+        return session().orElseThrow(() -> SourceTrouble.waiting(SourceNeed.Kind.LOGIN, "Dafür musst du bei comdirect angemeldet sein."));
+    }
+
+    @Override public Duration pause() {
+        return InformerReports.PAUSE;
+    }
+
+    /** Ratings without the addresses of their reports were read by a version that kept the page word for word. */
+    @Override public boolean mayHoldMore(AnalystOpinions snapshot) {
+        return snapshot.available() && snapshot.authenticated() && !snapshot.ratings().isEmpty()
+                && snapshot.ratings().stream().allMatch(rating -> rating.link().isEmpty());
+    }
+
+    /** Earlier versions left out who owns and leads the company and how its estimates moved. */
+    @Override public boolean mayHoldMore(SecurityFundamentals snapshot) {
+        return snapshot.available() && snapshot.sections().stream().noneMatch(section -> SecurityFundamentals.OWN_SECTIONS.contains(section.title()));
     }
 
     /** What the customer pages looked like, a line each, so that the next version can read them better. */

@@ -16,7 +16,7 @@
     {"say": "Liegt der Basispreis eines Calls unter dem Kurs, sagt man: im Geld. Liegt er darüber, heißt es: aus dem Geld.", "picture": "basispreis-lage.svg"},
     {"ask": "Was ist das Schlimmste, das dir mit einem gekauften Optionsschein passieren kann?", "choices": ["Mein Einsatz ist ganz weg", "Ich schulde der Bank noch Geld", "Ich muss die Aktie kaufen"], "right": 0, "because": ["Ja. Mehr als den Kaufpreis kannst du nicht verlieren, den aber vollständig.", "Nein. Du hast ein Recht gekauft und bist zu nichts verpflichtet.", "Nein, du darfst, aber du musst nicht. Die meisten Scheine werden am Ende sowieso in Geld ausgezahlt."]},
     {"say": "Fast niemand wartet bis zum letzten Tag. Du verkaufst den Schein vorher wieder, genau so, wie du eine Aktie verkaufst."},
-    {"task": "Jetzt du: Öffne die Suche für Optionsscheine. Du findest sie im Menü unter Suche und Screener.", "until": {"opened": {"window": "warrants"}}, "hint": "Klick oben links auf das Menü, dann auf Panel öffnen, dann auf Suche und Screener."}
+    {"task": "Jetzt du: Öffne die Suche für Optionsscheine. Du findest sie im Menü unter Suche und Screener.", "until": {"opened": {"window": "warrants"}}, "hint": "Klick oben links auf das Menü, dann auf Fenster öffnen, dann auf Suche und Screener."}
   ],
   "remember": "Ein Optionsschein ist ein Recht mit Ablaufdatum. Mehr als deinen Einsatz kannst du nicht verlieren, den aber ganz.",
   "next": ["derivate/optionsschein-auswaehlen"],

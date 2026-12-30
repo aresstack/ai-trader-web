@@ -37,7 +37,8 @@ Im Demo-Modus ist das Verzeichnis leer: Dort sind alle Werte erfunden.
 ## Trefferliste
 
 `InstrumentFinder` (Desktop, `demo.ui.fx.search`) ist die Suche hinter dem Feld in der Titelleiste und den Feldern in den
-Fenstern. Beide verhalten sich gleich und unterscheiden sich nur darin, was mit dem gewählten Treffer geschieht.
+Fenstern. Beide verhalten sich gleich. Sie unterscheiden sich darin, was mit dem gewählten Treffer geschieht, und darin,
+dass die Titelleiste auch das Programm selbst durchsucht (nächster Abschnitt).
 
 - Gesucht wird nach einer kurzen Pause beim Tippen, ab zwei Zeichen. Enter sucht sofort.
 - Über den Treffern stehen die Arten mit ihrer Anzahl (`HitTabs`, `HitKind`): Alle, Aktien, Indizes, Scheine, Fonds,
@@ -56,6 +57,38 @@ Fenstern. Beide verhalten sich gleich und unterscheiden sich nur darin, was mit 
 - Escape beendet die Suche.
 - Unter der Liste steht nur etwas, wenn etwas fehlt: zu wie vielen Treffern der Broker keine Angaben liefert (welche,
   sagt der Tooltip) oder dass er mehr gefunden hat, als geladen wurden.
+
+## Was das Programm selbst bietet
+
+Die Suche in der Titelleiste findet außer Wertpapieren auch Fenster, Perspektiven, Befehle, die Seiten der Einstellungen
+und aus der Trading-Schule Anleitungen, Lektionen und Begriffe. Niemand muss wissen, in welchem Menü etwas steht: „news“
+öffnet die Nachrichten, „dunkel“ wechselt die Farben, „fenster nebeneinander“ ordnet die Fenster, „theta“ schlägt das
+Lexikon auf, „wie kaufe ich“ zeigt die Anleitungen dazu.
+
+- **Reihenfolge.** Heißt etwas genau so, wie getippt wurde, steht es ganz oben, höchstens drei Zeilen; ist ein Wertpapier
+  zweifelsfrei gemeint („dax“), steht dieses noch davor. Alles Übrige aus dem Programm steht unter den Wertpapieren und
+  gesammelt auf dem Reiter „Programm“. Was nur ähnlich klingt, erscheint erst, wenn es kein Wertpapier gibt.
+- **Enter** nimmt wie immer die markierte Zeile. Vor den ersten Treffern gedrückt öffnet es ein Fenster oder einen Befehl
+  nur, wenn der Name stimmt und kein Wertpapier gefunden wurde.
+- **Langsamer Broker.** Nach 400 ms steht schon da, was im Programm genau so heißt, unmarkiert: Enter wartet weiter auf das
+  Wertpapier, ein Klick oder die Pfeiltasten nehmen das Fenster. Alles andere wartet auf die Wertpapiere, damit keine
+  Zeile unter der Maus wegrutscht.
+- **Ohne Verbindung** findet die Suche weiterhin alles, was zum Programm gehört.
+
+`ProgramSearch` (Core, `application.search`) fragt bei jedem Text alle angemeldeten `SearchProvider` und ordnet deren
+`ProgramEntry`s: Titel, andere Wörter dafür, die Art („einstellungen“ zeigt alle Seiten) und zuletzt der beschreibende
+Satz, dieser nur mit ganzen Wörtern. Verglichen wird mit `Words`, also ohne Endungen, mit ausgeschriebenen Umlauten und mit
+Nachsicht bei Tippfehlern; so sucht auch die Trading-Schule.
+
+| Einträge | Wer sie anmeldet |
+|---|---|
+| Fenster, Perspektiven, Befehle | `DeskEntries` aus `PanelAbout`, den offenen Perspektiven, `PerspectiveTemplates` und `DeskShortcuts` |
+| Einstellungen | `SettingsPages.entries` aus `SettingsTopic` |
+| Anleitungen, Lektionen, Begriffe | `SchoolEntries` aus der Bibliothek der Trading-Schule |
+
+Ein neues Fenster und ein neuer Befehl sind damit von selbst zu finden, eine neue Seite der Einstellungen braucht ihre Zeile
+in `SettingsTopic` (ein Test prüft das), und jedes Feature kann eigene Einträge anmelden, siehe
+[Ein neues Fenster einhängen](../architecture/neue-fenster.md).
 
 ## Handelsplatz eines Treffers
 
@@ -96,8 +129,8 @@ Suchfenster bei comdirect leer, und der ETF-Screener erkannte handelbare Fonds n
 
 ## Tests
 
-Core: `RankedInstrumentSearchTest`, `InstrumentDirectoryTest`, `SearchTextTest`, `HitKindTest`, `SelectionPolicyTest`,
-`TradingVenueTest`.
+Core: `RankedInstrumentSearchTest`, `InstrumentDirectoryTest`, `SearchTextTest`, `HitKindTest`, `ProgramSearchTest`,
+`SelectionPolicyTest`, `TradingVenueTest`.
 Adapter: `TbmxInstrumentSearchPortTest`.
 Desktop: `InstrumentFinderTest` (mit `AITRADER_FX_TEST=1`, echte Tastendrücke), `InstrumentTextTest`,
-`JsonSelectionPolicyStoreTest`, `SettingsWindowTest`.
+`JsonSelectionPolicyStoreTest`, `SettingsWindowTest`, `SettingsTopicTest`, `ProgramInTheSearchTest` (das ganze Programm).
