@@ -106,8 +106,9 @@ class HistoricalChartMemoryTest {
             assertEquals(START.plusSeconds(29 * 60), onFx(() -> chart.visibleCandles().getLast().time()), "the remembered candles stay");
             assertEquals("100,10 EUR", onFx(price::getText));
             Instant today = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.HOURS);
-            onFx(() -> { histories.get(0).accept(new HistoricalDataSnapshot(LISTING, AggregationPeriod.ONE_MINUTE,
-                    List.of(candle(today, "101.50")), null, null)); return null; });
+            List<Candle> current = new ArrayList<>();
+            for (int i = 19; i >= 0; i--) current.add(candle(today.minusSeconds(i * 60L), "101.50"));
+            onFx(() -> { histories.get(0).accept(new HistoricalDataSnapshot(LISTING, AggregationPeriod.ONE_MINUTE, current, null, null)); return null; });
             assertEquals(today, onFx(() -> chart.visibleCandles().getLast().time()), "the provider's candles replace them");
             assertFalse(onFx(status::getText).contains("nicht verbunden"), onFx(status::getText));
 

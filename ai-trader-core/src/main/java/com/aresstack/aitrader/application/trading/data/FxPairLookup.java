@@ -25,6 +25,8 @@ public final class FxPairLookup {
     }
 
     private static final Map<String, Numbers> KNOWN = Map.of("EURUSD", new Numbers("965275", "EU0009652759"));
+    /** How a pair is called in the access before its two currencies: "FX Cross Rate EUR/USD". Letters only. */
+    private static final String CROSS_RATE = "FXCROSSRATE";
     /** Full names in use for a pair, letters only. */
     private static final Map<String, Set<String>> NAMES = Map.of("EURUSD", Set.of("EUROUSDOLLAR", "EUROUSDOLLAREURUSD", "EURUSDEUROUSDOLLAR",
             "EURUSDSPOT", "EURUSDKASSA", "EUROUSD", "EURODOLLAR"));
@@ -91,7 +93,8 @@ public final class FxPairLookup {
             return true;
         }
         String name = letters(instrument.name());
-        return letters(instrument.symbol()).equals(wanted) || name.equals(wanted) || NAMES.getOrDefault(wanted, Set.of()).contains(name);
+        return letters(instrument.symbol()).equals(wanted) || name.equals(wanted) || name.equals(CROSS_RATE + wanted)
+                || NAMES.getOrDefault(wanted, Set.of()).contains(name);
     }
 
     private static String describe(Instrument instrument) {
