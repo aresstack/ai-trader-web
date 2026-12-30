@@ -57,7 +57,11 @@ class AlertConditionsTest {
         Finding.Hit last;
 
         Watched(AlertCondition condition, Instrument instrument, double set) {
-            alert = new Alert("a", instrument, VENUE, condition, "", "", "", true, null, true, false, now, of(set), AlertMemory.EMPTY, now, null);
+            this(condition, instrument, VENUE, set);
+        }
+
+        Watched(AlertCondition condition, Instrument instrument, Listing listing, double set) {
+            alert = new Alert("a", instrument, listing, condition, "", "", "", true, null, true, false, now, of(set), AlertMemory.EMPTY, now, null);
         }
 
         boolean look(List<Happening> happened) {
@@ -168,6 +172,36 @@ class AlertConditionsTest {
         assertFalse(watched.price("2027-03-10T10:02", 90, null));
         assertEquals("Einstand in USD, Kurs in EUR", watched.alert.condition().missing(watched.alert));
         assertEquals("Einstandskurs fehlt", new EntryCondition(true, of(5), instrument -> Optional.empty()).missing(watched.alert));
+    }
+
+    @Test
+    void whatWasPaidInEurosCountsForAPriceInDollars() {
+        BigDecimal[] dollars = {of(1.25)};
+        Money[] paid = {new Money(of(100), "EUR")};
+        EntryCondition.Entries entries = new EntryCondition.Entries() {
+            @Override public Optional<Money> entry(Instrument instrument) {
+                return Optional.ofNullable(paid[0]);
+            }
+
+            @Override public Optional<Money> in(Money price, String currency) {
+                return dollars[0] == null ? Optional.empty() : Optional.of(new Money(price.amount().multiply(dollars[0]), currency));
+            }
+        };
+        Listing nyse = new Listing(new ListingId("demo-a.XNYS"), "demo-a", "XNYS", "NYSE", "USD", BigDecimal.ONE);
+        Watched watched = new Watched(new EntryCondition(true, of(5), entries), DEMO, nyse, 130);
+        assertEquals("5 % unter Einstand (118,75 $)", watched.alert.text());
+        assertFalse(watched.price("2027-03-10T10:01", 122, null));
+        dollars[0] = of(1.26);
+        assertFalse(watched.price("2027-03-10T10:02", 122, null), "the mark moves with the exchange rate to 119.70");
+        paid[0] = null;
+        assertEquals("5 % unter Einstand (119,70 $)", watched.alert.text(), "also while the depot is not loaded");
+        assertEquals("", watched.alert.condition().missing(watched.alert));
+        assertTrue(watched.price("2027-03-10T10:03", 119, null), "a moving rate has not made it forget that the price was above");
+        assertEquals("liegt 5,6 % unter deinem Einstandskurs von 126,00 $ (100,00 €)", watched.last.sentence());
+
+        dollars[0] = null;
+        assertEquals("Einstand in EUR, Kurs in USD", watched.alert.condition().missing(watched.alert));
+        assertFalse(watched.price("2027-03-10T10:04", 80, null), "without a rate nothing is compared");
     }
 
     @Test

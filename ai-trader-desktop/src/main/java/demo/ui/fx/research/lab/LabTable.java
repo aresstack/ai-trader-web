@@ -29,8 +29,8 @@ import java.util.Locale;
  * is as wide as its entries need and scrolls sideways in a narrow window instead of leaving columns out.
  */
 final class LabTable extends TableView<List<Object>> {
-    /** More rows than these are scrolled within the table. */
-    static final int ROWS = 14;
+    /** So many rows of a long table are in sight, the others are scrolled to; for a few more than these nobody should have to. */
+    private static final int ROWS = 14, WITHOUT_SCROLLING = 20;
     private static final double ROW = 24, HEAD = 25, SCROLL_BAR = 9;
     private static final double CELL_PADDING = 14, TITLE_PADDING = 26, NARROWEST = 44, TEXT = 300;
     private static final Font CELL_FONT = Font.font("Segoe UI", 12), NAME_FONT = Font.font("Segoe UI", FontWeight.BOLD, 12);
@@ -57,7 +57,7 @@ final class LabTable extends TableView<List<Object>> {
             PythonReport.Column column = table.columns().get(at);
             boolean number = column.kind() == PythonReport.Kind.NUMBER;
             grouped.add(!number || !names(at));
-            natural[at] = Math.max(NARROWEST, Math.max(width(column.name(), TITLE_FONT) + TITLE_PADDING, longest(at) + CELL_PADDING));
+            natural[at] = Math.max(NARROWEST, Math.max(width(LabWords.heading(column.name()), TITLE_FONT) + TITLE_PADDING, longest(at) + CELL_PADDING));
             least[at] = number ? natural[at] : Math.min(natural[at], TEXT);
             getColumns().add(column(at, column, number));
         }
@@ -83,7 +83,7 @@ final class LabTable extends TableView<List<Object>> {
 
     /** The table with tabs between the columns, as a spreadsheet takes it from the clipboard. */
     String copy(String separator) {
-        StringBuilder text = new StringBuilder(String.join(separator, table.columns().stream().map(column -> quoted(column.name(), separator)).toList()));
+        StringBuilder text = new StringBuilder(String.join(separator, table.columns().stream().map(column -> quoted(LabWords.heading(column.name()), separator)).toList()));
         for (List<Object> row : getItems()) {
             text.append('\n');
             for (int at = 0; at < natural.length; at++) {
@@ -113,7 +113,7 @@ final class LabTable extends TableView<List<Object>> {
     }
 
     private TableColumn<List<Object>, Object> column(int at, PythonReport.Column column, boolean number) {
-        TableColumn<List<Object>, Object> created = new TableColumn<>(column.name());
+        TableColumn<List<Object>, Object> created = new TableColumn<>(LabWords.heading(column.name()));
         created.setCellValueFactory(row -> new ReadOnlyObjectWrapper<>(row.getValue().get(at)));
         created.setComparator(column.kind() == PythonReport.Kind.TIME ? Comparator.comparing(LabTable::day, Comparator.nullsFirst(Comparator.naturalOrder())) : ORDER);
         created.setMinWidth(NARROWEST);
@@ -132,7 +132,8 @@ final class LabTable extends TableView<List<Object>> {
     }
 
     private String text(int column, Object value) {
-        return CellText.of(value, table.columns().get(column).digits(), grouped.get(column)).replace('\n', ' ');
+        String text = CellText.of(value, table.columns().get(column).digits(), grouped.get(column)).replace('\n', ' ');
+        return !(value instanceof String) ? text : column < table.index() ? LabWords.row(text) : LabWords.cell(text);
     }
 
     /** Numbers that name something, above all years: a dot between the thousands would only disturb. */
@@ -143,9 +144,9 @@ final class LabTable extends TableView<List<Object>> {
     }
 
     private double longest(int column) {
-        // The entry with the most letters is the widest one or nearly so; the room to spare covers the rest.
+        // The entry with the most letters is the widest one or nearly so; a minus sign is narrower than a digit.
         return table.rows().stream().map(row -> text(column, row.get(column))).max(Comparator.comparingInt(String::length))
-                .map(text -> width(text, font(column))).orElse(0.0);
+                .map(text -> width(table.columns().get(column).kind() == PythonReport.Kind.NUMBER ? text.replaceAll("[\\d-]", "0") : text, font(column))).orElse(0.0);
     }
 
     /** What names the rows is written in bold. */
@@ -162,16 +163,20 @@ final class LabTable extends TableView<List<Object>> {
     /** Long texts give way first; what is left of the window's width goes back to them. */
     private void share(double width) {
         double part = most > needed ? Math.max(0, Math.min(1, (width - bar() - needed) / (most - needed))) : 0;
-        for (int at = 0; at < natural.length; at++) getColumns().get(at).setPrefWidth(Math.floor(least[at] + (natural[at] - least[at]) * part));
+        for (int at = 0; at < natural.length; at++) {
+            double wide = Math.floor(least[at] + (natural[at] - least[at]) * part);
+            // At exactly 80 JavaFX takes the width for its own default and measures the column again.
+            getColumns().get(at).setPrefWidth(wide == 80 ? 79.5 : wide);
+        }
         whole();
     }
 
     private void whole() {
-        pseudoClassStateChanged(WHOLE, (alone || table.rows().size() <= ROWS) && getHeight() >= computePrefHeight(getWidth()) - 0.5);
+        pseudoClassStateChanged(WHOLE, (alone || table.rows().size() <= WITHOUT_SCROLLING) && getHeight() >= computePrefHeight(getWidth()) - 0.5);
     }
 
     private double bar() {
-        return table.rows().size() > ROWS ? SCROLL_BAR : 0;
+        return table.rows().size() > WITHOUT_SCROLLING ? SCROLL_BAR : 0;
     }
 
     // As high as its rows, and the bar at the bottom where the width asks for one.
@@ -182,7 +187,7 @@ final class LabTable extends TableView<List<Object>> {
 
     @Override protected double computePrefHeight(double width) {
         int rows = table.rows().size();
-        return height(alone ? rows : Math.min(rows, ROWS)) + (width >= 0 && width < needed + bar() ? SCROLL_BAR : 0);
+        return height(alone || rows <= WITHOUT_SCROLLING ? rows : ROWS) + (width >= 0 && width < needed + bar() ? SCROLL_BAR : 0);
     }
 
     @Override protected double computeMaxHeight(double width) {

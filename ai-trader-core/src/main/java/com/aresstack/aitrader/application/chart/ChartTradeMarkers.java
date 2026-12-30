@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.chart;
 
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.Candle;
 import com.aresstack.aitrader.domain.Listing;
@@ -25,6 +26,9 @@ import java.util.Set;
  * time inside the loaded candles. Prices far outside the loaded price range (for example a
  * missing price factor) are left out as implausible.
  *
+ * <p>What a position cost is known in the currency of the depot. On a chart in another one its line
+ * stands where the price has to be today for the position to be worth what it cost, at today's exchange rate.
+ *
  * <p>Following the original Pro-Trader ("Open Orders", "Open Position", "Trade Circles"),
  * orders of one kind and side at one price form one line with their summed open quantity,
  * all positions of the instrument form one line at their weighted average entry price, and
@@ -41,6 +45,17 @@ public final class ChartTradeMarkers {
             OrderLifecycleStatus.ACTIVE, OrderLifecycleStatus.ACCEPTED, OrderLifecycleStatus.UNTRIGGERED);
     /** A marker price must lie within this factor of the loaded candle range. */
     static final double PLAUSIBLE_FACTOR = 5;
+
+    private final CurrencyRates rates;
+
+    /** Positions are drawn on charts in the currency of the depot only. */
+    public ChartTradeMarkers() {
+        this(CurrencyRates.none());
+    }
+
+    public ChartTradeMarkers(CurrencyRates rates) {
+        this.rates = Objects.requireNonNull(rates, "rates");
+    }
 
     public List<TradeMarker> markers(Listing listing, TradeActivity activity, TradeLayers layers,
                                      List<Candle> candles, AggregationPeriod period) {
@@ -59,16 +74,17 @@ public final class ChartTradeMarkers {
         return List.copyOf(result);
     }
 
-    /** One line at the size-weighted average entry of all positions in the listing's currency. */
+    /** One line at the size-weighted average entry of all positions, in the listing's currency. */
     private java.util.Optional<TradeMarker> position(Listing listing, List<TradeActivity.Position> positions,
                                                      double[] range) {
         BigDecimal size = BigDecimal.ZERO;
         BigDecimal cost = BigDecimal.ZERO;
         List<Object> sources = new ArrayList<>();
         for (TradeActivity.Position position : positions) {
-            if (!usable(listing, position)) continue;
+            java.util.Optional<BigDecimal> entry = entry(listing, position);
+            if (entry.isEmpty()) continue;
             size = size.add(position.quantity());
-            cost = cost.add(position.averageCost().multiply(position.quantity()));
+            cost = cost.add(entry.get().multiply(position.quantity()));
             sources.add(position);
         }
         if (size.signum() == 0) return java.util.Optional.empty();
@@ -78,13 +94,16 @@ public final class ChartTradeMarkers {
         return java.util.Optional.of(new TradeMarker(TradeMarker.Kind.POSITION_ENTRY, side, average, size.abs(), -1, sources));
     }
 
-    private static boolean usable(Listing listing, TradeActivity.Position position) {
-        if (position == null || !listing.instrumentId().equals(position.instrumentId())) return false;
+    /** What a piece cost, in the listing's currency; empty for another security, without a price or without an exchange rate. */
+    private java.util.Optional<BigDecimal> entry(Listing listing, TradeActivity.Position position) {
+        if (position == null || !listing.instrumentId().equals(position.instrumentId())) return java.util.Optional.empty();
+        if (position.quantity() == null || position.quantity().signum() == 0) return java.util.Optional.empty();
+        if (position.averageCost() == null || position.averageCost().signum() <= 0) return java.util.Optional.empty();
         // Average cost is not venue-bound, but only comparable in the listing's own currency.
-        if (blank(position.currency()) || blank(listing.currency())
-                || !listing.currency().equalsIgnoreCase(position.currency())) return false;
-        if (position.quantity() == null || position.quantity().signum() == 0) return false;
-        return position.averageCost() != null && position.averageCost().signum() > 0;
+        if (blank(position.currency()) || blank(listing.currency())) return java.util.Optional.empty();
+        if (listing.currency().equalsIgnoreCase(position.currency())) return java.util.Optional.of(position.averageCost());
+        return rates.rate(position.currency(), listing.currency()).map(rate -> rate.convert(position.averageCost()))
+                .map(price -> price.setScale(price.compareTo(BigDecimal.ONE) < 0 ? 4 : 2, java.math.RoundingMode.HALF_UP));
     }
 
     private List<TradeMarker> orders(Listing listing, List<TradeActivity.Order> orders, double[] range,

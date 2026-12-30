@@ -91,9 +91,9 @@ async function prepare(packages, statement) {
 async function perform({ id, code, settings }) {
     let result;
     try {
-        // pandas fetches these two by itself, without an import in the script.
+        // pandas fetches these two by itself, without an import in the script; plt is there without one as well.
         const quietly = [];
-        if (/\.(plot|hist|boxplot)\b/.test(code)) quietly.push('matplotlib');
+        if (/\.(plot|hist|boxplot)\b|\bplt\./.test(code)) quietly.push('matplotlib');
         if (/spearman|kendall|interpolate|\bkde\b|density/.test(code)) quietly.push('scipy');
         if (quietly.length) await python.loadPackage(quietly, QUIET);
         await python.loadPackagesFromImports(code, QUIET);

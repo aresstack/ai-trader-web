@@ -14,7 +14,7 @@
     {"say": "Und schreib den Grund dazu. In drei Wochen erinnerst du dich sonst nur an den Kurs und nicht mehr an die Idee."},
     {"ask": "Der Alarm klingelt, du stehst an der Kasse im Supermarkt. Was ist jetzt richtig?", "choices": ["In Ruhe bezahlen und später nachsehen", "Schnell auf dem Handy kaufen", "Den Alarm löschen"], "right": 0, "because": ["Genau. Ein Alarm ist eine Einladung, keine Verpflichtung.", "Käufe im Gehen sind selten die besten.", "Er hat nur seine Arbeit getan."]},
     {"say": "Auch für die Verluste sind Alarme gut. Leg einen knapp über deinen Stopp, dann bist du vorbereitet und nicht überrascht."},
-    {"task": "Jetzt du: Setz einen Alarm auf einen Kurs, bei dem du wirklich etwas tun würdest.", "until": {"alarm": {}}, "hint": "Die Kursalarme stehen im Menü unter Panel öffnen in der Gruppe Kurse und Charts. Dort gibst du den Kurs ein."}
+    {"task": "Jetzt du: Setz einen Alarm auf einen Kurs, bei dem du wirklich etwas tun würdest.", "until": {"alarm": {}}, "hint": "Die Kursalarme stehen im Menü unter Fenster öffnen in der Gruppe Kurse und Charts. Dort gibst du den Kurs ein."}
   ],
   "remember": "Ein Alarm mit Grund ersetzt zehnmal nachsehen. Und wenn er klingelt, entscheidest immer noch du.",
   "next": ["ruecksetzer/worauf-warten", "programm/seite-heute"],

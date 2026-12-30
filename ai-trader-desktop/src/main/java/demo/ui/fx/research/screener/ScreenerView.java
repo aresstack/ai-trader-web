@@ -31,8 +31,10 @@ import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.research.sources.SourceCatalog;
 import demo.ui.fx.setup.access.Accesses;
+import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.Dialogs;
+import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
@@ -106,16 +108,14 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
     private final Screeners screeners;
     private final ScreenerRequests requests = new ScreenerRequests();
     private final CompactComboBox<ScreenerProfile> profileChoice = new CompactComboBox<>(ScreenerProfile::name);
-    private final Label filters = new Label();
-    private final Label mode = new Label();
     private final Label warning = new Label();
     private final Label status = new Label();
     private final ObservableList<Hit> rows = FXCollections.observableArrayList();
     private final TableView<Hit> table = new TableView<>();
     private final MenuButton columns = new MenuButton("Spalten");
     private final MenuButton watchlist = new MenuButton("Zur Watchlist");
-    private final Button refresh = new Button("Aktualisieren");
-    private final Button open = new Button("Bei Finviz öffnen");
+    private final IconButton refresh = new IconButton(Icons.REFRESH, "Aktualisieren");
+    private final IconButton open = new IconButton(Icons.GLOBE, "Das Profil mit seinen Filtern im Browser anzeigen");
     private Runnable progressSubscription = () -> { };
     /** Id of the profile a computed run is under way for; null when none is. */
     private String computing;
@@ -204,18 +204,14 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
         }
 
         profileChoice.setId("screener-profile");
-        profileChoice.setTooltip(new Tooltip("Gespeichertes Screener-Profil"));
         profileChoice.setMaxWidth(Double.MAX_VALUE);
         profileChoice.valueProperty().addListener((observable, oldValue, profile) -> {
             if (!updatingProfiles) showProfile(profile);
         });
 
         refresh.setId("screener-refresh");
-        refresh.getStyleClass().add("link-button");
         refresh.setOnAction(event -> refresh());
         open.setId("screener-open");
-        open.getStyleClass().add("link-button");
-        open.setTooltip(new Tooltip("Das Profil mit seinen Filtern im Browser anzeigen"));
         open.setOnAction(event -> selectedProfile().ifPresent(profile -> browse(screeners.port(profile).link(profile))));
         watchlist.setId("screener-watchlist");
         watchlist.getStyleClass().add("link-button");
@@ -239,18 +235,12 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
         FlowPane actions = new FlowPane(6, 2, refresh, open, watchlist, columns, more);
         actions.setAlignment(Pos.CENTER_LEFT);
 
-        filters.setId("screener-filters");
-        filters.getStyleClass().add("caption");
-        filters.setWrapText(true);
-        mode.setId("screener-mode");
-        mode.getStyleClass().add("caption");
-        mode.setWrapText(true);
         warning.setId("screener-warning");
         warning.getStyleClass().addAll("caption", "price-down");
         warning.setWrapText(true);
         warning.setVisible(false);
         warning.setManaged(false);
-        VBox top = new VBox(3, profileChoice, actions, filters, mode, warning);
+        VBox top = new VBox(3, profileChoice, actions, warning);
         top.setPadding(new Insets(4, 6, 4, 6));
         top.setFillWidth(true);
         setTop(top);
@@ -455,15 +445,14 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
         requests.select(profile == null ? "" : profile.id());
         warn("");
         if (profile == null) {
-            filters.setText("Kein Profil. Über „Profil“ lässt sich eines aus einem Finviz-Link anlegen.");
-            mode.setText("");
+            profileChoice.setTooltip(tip("Gespeichertes Screener-Profil"));
             show(null);
             return;
         }
         ScreenerPort.Description description = screeners.port(profile).describe(profile);
-        filters.setText("Filter (" + description.filters().size() + ", gelten gemeinsam): " + String.join(" · ", description.filters())
+        profileChoice.setTooltip(tip("Filter (" + description.filters().size() + ", gelten gemeinsam): " + String.join(" · ", description.filters())
                 + (description.view().isEmpty() ? "" : "\nAnsicht: " + description.view())
-                + (description.order().isEmpty() ? "" : " · Sortierung: " + description.order()));
+                + (description.order().isEmpty() ? "" : " · Sortierung: " + description.order())));
         updateMode();
         show(screeners.latest(profile.id()).orElse(null));
     }
@@ -472,18 +461,20 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
         ScreenerPort port = screeners.port(selectedProfile().orElse(null));
         open.setVisible(port.hasPage());
         open.setManaged(port.hasPage());
-        open.setText("Bei " + port.providerName() + " öffnen");
         if (!port.hasPage()) {
-            mode.setText("Eigene Berechnung: Indexmitglieder aus der Marktübersicht, Tageskurse über die Brokerverbindung, ohne Finviz. "
-                    + "Der erste Lauf liest die Kurshistorien aller Mitglieder und dauert einige Minuten, spätere Läufe nur die neuen Tage.");
-            refresh.setTooltip(new Tooltip("Treffer aus den Tageskursen neu berechnen"));
+            refresh.setTooltip(tip("Treffer aus den Tageskursen neu berechnen. Eigene Berechnung: Indexmitglieder aus der Marktübersicht, Tageskurse über die "
+                    + "Brokerverbindung, ohne Finviz. Der erste Lauf liest die Kurse aller Mitglieder und dauert einige Minuten, spätere nur die neuen Tage."));
             return;
         }
-        boolean direct = port.directAccess();
-        mode.setText(direct ? "Direkter Abruf über den Finviz-Export."
-                : "Manueller Modus: „Aktualisieren“ öffnet das Profil im Browser; die kopierte Tabelle wird hier eingefügt.");
-        refresh.setTooltip(new Tooltip(direct ? "Treffer über den Finviz-Export neu abrufen"
-                : "Profil im Browser öffnen und die kopierte Ergebnistabelle einfügen"));
+        refresh.setTooltip(tip(port.directAccess() ? "Treffer über den Finviz-Export neu abrufen"
+                : "Das Profil im Browser öffnen und die kopierte Ergebnistabelle hier einfügen"));
+    }
+
+    private static Tooltip tip(String text) {
+        Tooltip tip = new Tooltip(text);
+        tip.setWrapText(true);
+        tip.setMaxWidth(420);
+        return tip;
     }
 
     /** A new profile from a screener link; the link's personal preset is not stored. */

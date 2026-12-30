@@ -49,9 +49,9 @@ public final class SignalCatalog {
 
     /** Pullbacks, chart formations, candlestick patterns, indicator signals and strategies. */
     public static SignalCatalog standard(PatternSettings patterns) {
-        IndicatorEngine engine = new MeasuringIndicators(new Ta4jIndicatorEngine());
+        IndicatorEngine engine = new Ta4jIndicatorEngine();
         return new SignalCatalog(List.of(new PriceSubjects(engine), new PatternSubjects(patterns), new IndicatorSubjects(engine),
-                new StrategySubjects(engine)));
+                new StrategySubjects(engine, patterns)));
     }
 
     public List<EvidenceSubject> subjects() {
