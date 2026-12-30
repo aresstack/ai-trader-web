@@ -68,6 +68,7 @@
 
 /* ── Table ── */
 .watchlist .tree-table-row-cell { -fx-indent: 0; }
+.watchlist .tree-table-cell.starred-member { -fx-label-padding: 0 0 0 -18; }
 .watchlist .quote-group .watch-title { -fx-text-fill: -at-text-muted; }
 .watchlist .urgent-group .watch-title { -fx-text-fill: -at-text; }
 

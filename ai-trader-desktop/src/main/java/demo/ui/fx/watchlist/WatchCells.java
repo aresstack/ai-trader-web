@@ -74,6 +74,8 @@ final class WatchCells {
         private Node picture;
         private HintBox box;
         private HBox both;
+        /** What keeps the cell within its column, while it is away. */
+        private Node edge;
 
         private RowCell(TreeTableColumn<WatchRow, ?> home) {
             this.home = home;
@@ -94,6 +96,11 @@ final class WatchCells {
         /** The box and the picture the cell has anyway, from left to right. */
         List<Node> beside(Node box, Node picture) {
             return List.of(box, picture);
+        }
+
+        /** Whether the groups fold in this column, so that its cells leave room for an arrow. */
+        final boolean folds() {
+            return home == folding;
         }
 
         /** The picture of the cell itself, e.g. its star or its small line; null for none. */
@@ -153,6 +160,13 @@ final class WatchCells {
         }
 
         @Override protected void layoutChildren() {
+            boolean over = getGraphic() instanceof Title;
+            if (over && getClip() != null) {
+                edge = getClip();
+                setClip(null);
+            } else if (!over && getClip() == null && edge != null) {
+                setClip(edge);
+            }
             super.layoutChildren();
             // Figures stand at the right edge of their column, the box always at the left one.
             if (getGraphic() == box && box != null && getAlignment().getHpos() == HPos.RIGHT) box.setLayoutX(snappedLeftInset());
@@ -166,7 +180,6 @@ final class WatchCells {
         private Title(WatchRow head) {
             text = new Label(head.headline());
             text.getStyleClass().add("watch-title");
-            text.setMinWidth(Region.USE_PREF_SIZE);
             getChildren().add(text);
         }
 
@@ -180,15 +193,18 @@ final class WatchCells {
         }
 
         @Override protected void layoutChildren() {
-            text.resizeRelocate(0, 0, text.prefWidth(-1), getHeight());
+            double room = getParent() instanceof TreeTableCell<?, ?> cell && cell.getTableRow() != null
+                    ? cell.getTableRow().getWidth() - cell.getLayoutX() - getLayoutX() - 4 : getWidth();
+            text.resizeRelocate(0, 0, Math.min(Math.ceil(text.prefWidth(-1)), Math.max(0, room)), getHeight());
         }
     }
 
     /** The name of the value. A narrow column gets a short form, never a name that ends in dots. */
     private final class NameCell extends RowCell {
+        private static final String STARRED = "starred-member";
         private final RowStar star = new RowStar(actions);
         private final ChangeListener<WatchRow.Star> starred = (observable, before, now) -> {
-            picture(now == null ? null : star);
+            starred(now != null);
             compose();
         };
         private String whole = "";
@@ -201,11 +217,20 @@ final class WatchCells {
             if (before != null) before.starProperty().removeListener(starred);
             if (now != null) now.starProperty().addListener(starred);
             star.show(now);
-            if (now == null) whole = "";
+            if (now != null) return;
+            starred(false);
+            whole = "";
+        }
+
+        /** In a group the stars stand where its title has the arrow, so the names keep that room. */
+        private void starred(boolean on) {
+            picture(on ? star : null);
+            getStyleClass().remove(STARRED);
+            if (on && folds()) getStyleClass().add(STARRED);
         }
 
         @Override void draw(WatchRow row, WatchRow.Cell cell) {
-            picture(row.starProperty().get() == null ? null : star);
+            starred(row.starProperty().get() != null);
             whole = row.entry().instrumentName();
             setText(whole);
         }
