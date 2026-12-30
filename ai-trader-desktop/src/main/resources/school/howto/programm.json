@@ -205,6 +205,16 @@
     "lesson": "programm/erste-schritte"
   },
   {
+    "id": "fehler-melden",
+    "question": "Wie melde ich, dass im Programm etwas nicht stimmt?",
+    "also": ["Fehler melden", "Fehlerbericht", "Problembericht", "Programm abgestürzt", "etwas funktioniert nicht"],
+    "answer": "Klick im Menü auf „Etwas stimmt nicht …“, am besten gleich, solange der Fehler noch zu sehen ist. Das Programm packt Bilder der Fenster, sein Protokoll und seinen Zustand in eine Datei und legt sie in den Ordner „Downloads“.\nZugänge, Konten und Beträge sind darin schon ersetzt oder abgedeckt. Du siehst vorher genau, was drinsteht, und verschickt wird nichts von allein.",
+    "steps": [
+      {"say": "Der Bericht steckt in diesem Menü.", "do": [{"point": {"window": "main", "target": "Menü"}}]}
+    ],
+    "lesson": "programm/erste-schritte"
+  },
+  {
     "id": "ton-aus",
     "question": "Wie schalte ich die Töne aus?",
     "also": ["Ton ausschalten", "leise stellen", "Glocke abschalten", "stumm"],
@@ -213,6 +223,16 @@
       {"say": "Ein Klick auf die Uhr genügt.", "do": [{"point": {"window": "main", "target": "Uhr"}}]}
     ],
     "lesson": "programm/erste-schritte"
+  },
+  {
+    "id": "zahlen-neben-der-uhr",
+    "question": "Was bedeuten die Zahlen neben der Uhr?",
+    "also": ["Leitzins oben", "Flaggen neben der Uhr", "Dollarkurs in der Titelleiste", "Strich statt Zahl"],
+    "answer": "Es sind drei: der Leitzins der USA, der Leitzins des Euroraums und der Preis eines Euros in Dollar.\nLass die Maus darauf ruhen, dann liest du Stand und Quelle, und beim Euro siehst du auch den Verlauf der letzten vierundzwanzig Stunden. Ein Strich heißt, dass gerade kein Wert da ist. Ist das Programmfenster schmal, machen die Zahlen als Erste Platz.",
+    "steps": [
+      {"say": "Sie stehen links neben der Uhr.", "do": [{"point": {"window": "main", "target": "Uhr"}}]}
+    ],
+    "lesson": "nachrichten/notenbanken"
   },
   {
     "id": "meldungen-einstellen",

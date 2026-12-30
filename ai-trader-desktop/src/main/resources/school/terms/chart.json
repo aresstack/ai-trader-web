@@ -452,6 +452,16 @@
     "lesson": "chart/indikatoren"
   },
   {
+    "term": "Relative Stärke",
+    "also": ["Kursvergleich", "Relative Performance"],
+    "short": "Wie viel besser oder schlechter eine Aktie läuft als ihr Index, gemessen über denselben Zeitraum.",
+    "example": "Der Index fällt in einem Monat um 6 %, die Aktie nur um 2 %. Sie hat sich also um 4 Punkte besser gehalten als der Markt.",
+    "watch": "Nicht mit dem RSI verwechseln. Der misst eine Aktie nur an ihrer eigenen Vergangenheit.",
+    "show": {"window": "chart", "target": "Vergleich mit Index"},
+    "related": ["Vergleichswert", "Index", "Branche", "RSI"],
+    "lesson": "unternehmen/firmen-vergleichen"
+  },
+  {
     "term": "Überverkauft",
     "also": ["Oversold"],
     "short": "Der Kurs ist in kurzer Zeit so stark gefallen, dass eine Pause wahrscheinlich wird. Beim RSI spricht man unter 30 davon.",

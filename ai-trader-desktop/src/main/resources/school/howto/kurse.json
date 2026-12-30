@@ -57,6 +57,17 @@
     "lesson": "chart/indikatoren"
   },
   {
+    "id": "indikator-ton",
+    "question": "Wie höre ich, wenn ein Indikator anschlägt?",
+    "also": ["Ton beim RSI", "Klang für einen Indikator", "Ton bei einer Kreuzung", "Signal hörbar machen"],
+    "window": "chart",
+    "answer": "Klick im Chart mit der rechten Maustaste auf das Kästchen des Indikators und such dir unter „Ton“ einen Klang aus. Ein aufsteigender Klang heißt nach oben, ein absteigender nach unten.\nWann es klingt, steht im selben Menü. Beim RSI ist es der Moment, in dem er über seine obere oder unter seine untere Linie geht, und wo die beiden liegen, stellst du unter „Parameter bearbeiten“ ein.",
+    "steps": [
+      {"say": "Jeder Indikator hat sein eigenes Kästchen. Ein Rechtsklick darauf führt zum Ton.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}, {"indicator": {"window": "chart", "name": "rsi"}}, {"point": {"window": "chart", "target": "RSI"}}]}
+    ],
+    "lesson": "chart/indikatoren"
+  },
+  {
     "id": "linie-zeichnen",
     "question": "Wie zeichne ich eine Linie in den Chart?",
     "also": ["Unterstützung einzeichnen", "Trendlinie ziehen", "Notiz in den Chart", "Zeichnung löschen", "Kursmarke setzen"],
@@ -166,6 +177,51 @@
       {"say": "Mit diesem Knopf suchst du dir aus, welche Ereignisse du sehen willst.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Ereignisse an der Zeitachse"}}]}
     ],
     "lesson": "nachrichten/erwartung-zaehlt"
+  },
+  {
+    "id": "kurse-vergleichen",
+    "question": "Wie vergleiche ich eine Aktie mit dem Index oder einer anderen Aktie?",
+    "also": ["zwei Aktien in einem Chart", "Kurse übereinanderlegen", "besser als der Markt", "Aktie gegen Index", "Vergleich im Chart", "Linien in Prozent"],
+    "window": "chart",
+    "answer": "Drück über dem Chart auf den Knopf mit den zwei Linien. Der passende Index und die Branche stehen schon bereit, jede andere Aktie suchst du dir dazu. Du kannst auch einfach einen Berater darum bitten.\nVerglichen wird in Prozent, ab dem linken Rand des Charts. Liegt die Linie über deiner Aktie, lief der andere Wert seitdem besser. Drei Vergleiche passen hinein, und mit einem Rechtsklick auf das farbige Kästchen nimmst du einen wieder heraus.",
+    "steps": [
+      {"say": "Mit diesem Knopf legst du den Index, die Branche oder eine andere Aktie als Linie dazu.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}, {"set": {"window": "chart", "setting": "Multi-Timeframe-Ansicht", "value": "aus"}}, {"point": {"window": "chart", "target": "Vergleich mit Index"}}]},
+      {"say": "Alle Linien beginnen am linken Rand. Mit dem Zeitraum bestimmst du also, seit wann du vergleichst.", "do": [{"point": {"window": "chart", "target": "Zeitraum"}}]}
+    ],
+    "lesson": "unternehmen/firmen-vergleichen"
+  },
+  {
+    "id": "index-treiber",
+    "question": "Welche Aktien bewegen gerade den Index?",
+    "also": ["Indexbeiträge", "wer zieht den DAX", "welche Aktie drückt den Index", "warum steigt der Index", "Treiber im Index"],
+    "window": "chart",
+    "answer": "Öffne den Chart eines Index und schalte unten „Indexbeiträge“ ein. Dann steht darunter jede Aktie mit dem, was sie zum Index beigetragen hat: Türkis hat ihn nach oben gezogen, Koralle nach unten.\nDie farbigen Kästchen zeigen dasselbe für ganze Branchen. Willst du nur eine bestimmte Bewegung verstehen, zieh in der Fläche mit der Maus über die Stelle.",
+    "steps": [
+      {"say": "Diesen Schalter gibt es nur im Chart eines Index.", "do": [{"open": {"window": "chart", "instrument": "index"}}, {"point": {"window": "chart", "target": "Indexbeiträge"}}]}
+    ],
+    "lesson": "usa/elf-branchen"
+  },
+  {
+    "id": "chart-darstellung",
+    "question": "Wie stelle ich den Chart von Kerzen auf eine Linie um?",
+    "also": ["Linienchart", "Kerzen ausschalten", "Balken statt Kerzen", "Chart einfacher machen", "Volumen ausblenden"],
+    "window": "chart",
+    "answer": "Klick auf das Zeichen für den Chartstil. Dort wählst du Kerzen, Balken, Stufen, Punkte, eine Fläche oder eine einfache Linie.\nFür den schnellen Blick reicht die Linie. Für Muster brauchst du die Kerzen, denn nur sie zeigen, wie weit der Kurs zwischendurch lief.",
+    "steps": [
+      {"say": "Hier wählst du, wie der Kurs gezeichnet wird.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}, {"point": {"window": "chart", "target": "Chartstil"}}]},
+      {"say": "Und hier blendest du zum Beispiel das Volumen ein oder aus.", "do": [{"point": {"window": "chart", "target": "Chart-Einstellungen > Volumen anzeigen"}}]}
+    ],
+    "lesson": "chart/kerzen"
+  },
+  {
+    "id": "kurs-als-musik",
+    "question": "Wie höre ich den Kurs als Musik?",
+    "also": ["Börsenmusik", "Melodie im Chart", "Note im Chart", "Musik ausschalten", "Musik leiser stellen"],
+    "window": "chart",
+    "answer": "Klick unten im Chart auf die Note. Steigt der Kurs, klettert die Melodie nach oben, fällt er, geht sie nach unten, und du hörst den Markt, ohne hinzusehen.\nEs spielt immer nur ein Chart, und nur, solange neue Kurse kommen. Mit einem Rechtsklick auf die Note stellst du die Lautstärke ein und suchst dir aus, was du hören willst.",
+    "steps": [
+      {"say": "In den Einstellungen des Charts steht derselbe Schalter noch einmal, falls die Note keinen Platz hat.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}, {"point": {"window": "chart", "target": "Chart-Einstellungen > Kurs als Musik"}}]}
+    ]
   },
   {
     "id": "kurs-ablesen",
