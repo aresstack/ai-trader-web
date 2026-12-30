@@ -885,10 +885,10 @@ Finder, Unternehmen offen). Einstellungen → Informer und Finder: automatische 
 
 **Nachweise.** `InformerSecurityInfoTest`/`InformerDerivativeFinderTest` gegen HTML-Fixtures
 im Aufbau der Anbieterseiten (`FixtureBrowser`), `SecurityInformationTest`,
-`DerivativeFinderTest`, `JsonSecurityInfoStoreTest`, `InformerPanelsRenderTest`
-(`build/ui-preview/company-*.png`, `analysts-*.png`, `finder-*.png`), `PerspectiveShellTest`
+`DerivativeFinderTest`, `JsonSecurityInfoStoreTest`, `PerspectiveShellTest`
 (Unternehmen im Slot, Vorlage „Derivate“ mit Auswahlübernahme und Suche),
-`demo.ui.fx.research.company.CompanyWindowTest` (alle Reiter in der Demo bedient).
+`demo.ui.fx.research.company.CompanyWindowTest` (alle Reiter in der Demo bedient),
+`demo.ui.fx.research.finder` (beide Finder in der Demo bedient).
 Live (`AITRADER_LIVE_INFORMER=1`): `InformerSecurityInfoLiveTest` (SAP: Portrait, 23 Kennzahlen
 über fünf Jahre, 22 Dividendenjahre, Prognose LOGIN_REQUIRED, 3,8 s) und
 `InformerDerivativeFinderLiveTest` (Optionsscheinformular 26 Felder, DAX-Calls 607 Treffer
