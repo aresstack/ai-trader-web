@@ -1068,10 +1068,16 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         status.setText("");
     }
 
+    /** What comes first is asked for first: without a security there is no venue to choose. */
+    private void requireVenue() {
+        if (picker.instrument() == null) throw new IllegalArgumentException("Zuerst ein Wertpapier auswählen.");
+        if (picker.listing() == null) throw new IllegalArgumentException("Handelsplatz auswählen.");
+    }
+
     /** Listing, side and quantity for a quote request; limit, stop and validity do not apply. */
     private Optional<OrderDraft> quoteDraft() {
         try {
-            if (picker.listing() == null) throw new IllegalArgumentException("Handelsplatz auswählen.");
+            requireVenue();
             return Optional.of(new OrderDraft(picker.listing(), side(), OrderDraft.Type.MARKET,
                     decimal(quantity, "Menge"), null, null, null));
         } catch (IllegalArgumentException failure) {
@@ -1082,7 +1088,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
 
     private Optional<OrderDraft> draft(boolean report) {
         try {
-            if (picker.listing() == null) throw new IllegalArgumentException("Handelsplatz auswählen.");
+            requireVenue();
             OrderDraft.Type selected = type.getValue();
             if (selected == null) throw new IllegalArgumentException("Kein Ordertyp an diesem Handelsplatz verfügbar.");
             BigDecimal size = decimal(quantity, "Menge");

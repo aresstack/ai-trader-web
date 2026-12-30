@@ -2,6 +2,7 @@ package com.aresstack.aitrader.domain.practice;
 
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.currency.CurrencyUnit;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 
 import java.math.BigDecimal;
@@ -63,7 +64,9 @@ public record PracticeInstrument(Instrument instrument, Listing listing, Price p
         return factor == null || factor.signum() <= 0 ? BigDecimal.ONE : factor;
     }
 
+    /** The unit its prices are written in, e.g. "GBX" for pence, a hundredth of a pound. */
     public String currency() {
-        return listing.currency().isBlank() ? "EUR" : listing.currency().strip().toUpperCase(java.util.Locale.ROOT);
+        String written = listing.currency().strip();
+        return written.isEmpty() ? "EUR" : CurrencyUnit.of(written).map(CurrencyUnit::code).orElse(written);
     }
 }

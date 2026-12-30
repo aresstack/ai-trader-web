@@ -1,0 +1,109 @@
+# Ereigniskalender: welche Termine zählen in dieser Woche?
+
+Wer abends US-Aktien handelt, soll am Sonntag in einer Minute sehen, welche Berichte in der kommenden Woche zählen, und
+nie unwissend am Abend vor den Zahlen kaufen. Woher die Termine kommen und wie Quellen zusammengeführt werden, steht in
+[S8 · Gemeinsamer Ereigniskalender](../trading-system/packages/s8-ereigniskalender.md).
+
+## Was das Fenster zeigt
+
+| Teil | Inhalt |
+| --- | --- |
+| Leiste | eine Woche zurück, „Heute“, eine Woche weiter, Zeitraum, Auswahl, Ansicht, Stand der Daten, Menü „…“ |
+| Woche | die Tage nebeneinander, darin vor der Eröffnung, während des Handels, nach Schluss; im schmalen Fenster untereinander, heute zuerst |
+| Liste | jede Zeile ein Termin mit Uhrzeit, Erwartung, Ergebnis und üblicher Bewegung; Spalten zum Einschalten |
+| Monat | ein Blatt mit den wichtigsten Namen je Tag; ein Klick auf den Tag öffnet seine Woche |
+| Rechts | „Diese Woche zählt“, bis ein Termin gewählt ist, dann seine Einzelheiten; unter 560 Pixeln Breite an der Stelle der Termine |
+
+- **Eröffnung und Schluss** meinen New York, denn dort berichten die meisten. Alle Zeiten sind deutsch, die Ortszeit steht
+  im Tooltip. Ist nur „nach Handelsschluss“ bekannt, steht dort „ab 22:00 Uhr“ und keine erfundene Minute.
+- **Am Wochenende** öffnet der Kalender die kommende Woche.
+- **Auswahl** (`CalendarSelection`): „Meine Werte“ ist die Vorgabe, sobald Depot oder Watchlists etwas enthalten. Ein Schein
+  zählt mit der Firma dahinter, Listen eines Index zählen nicht. „Wichtiges“ zeigt eigene Werte, Firmen ab 100 Mrd. $ Börsenwert,
+  Notenbanken, die großen Konjunkturdaten und den großen Verfall.
+- **Größe:** Große Firmen und große Termine stehen größer, eigene Werte tragen eine Markierung. Passt ein Tag nicht aufs
+  Blatt, führt „weitere“ in die Liste.
+- **Ein Eintrag je Termin.** Zwölf Zeilen eines Arbeitsmarktberichts sind ein Termin, ebenso Bericht und Telefonkonferenz.
+- Ansicht, Auswahl, Spalten und Breiten bleiben über einen Neustart erhalten (`research/events/view.properties`).
+
+### Einzelheiten eines Berichts
+
+Erwartung, Ergebnis und Überraschung, nach dem Bericht ein Satz, was war. Darunter die letzten acht Berichte als Balken:
+die Bewegung danach, dazu der Satz „bewegt sich nach Zahlen meist um 6 %, zuletzt um −9 %“. „Meist“ ist der Median, damit
+ein einzelner Sprung nicht die Regel macht. Gerechnet wird vom letzten Schlusskurs vor dem Bericht zum ersten danach
+(`MarketReactions`). Ist nicht bekannt, ob vor oder nach dem Handel berichtet wurde, zählen zwei Handelstage, und das
+steht auch dort.
+
+### Einzelheiten eines Konjunkturtermins
+
+Was gemessen wird, warum es zählt, letzter Wert, Erwartung, Ergebnis, und was Dow, Dax und Dollar am Tag der letzten
+Veröffentlichung gemacht haben. Die Texte stehen in `EconomicTopics`; ein unbekannter Termin behält seinen Originaltitel und
+bekommt keine erfundene Erklärung.
+
+### Letzter Tag eigener Scheine
+
+Jeder Schein im Depot oder auf einer Watchlist steht mit seinem letzten Tag im Kalender (`ProductEnd`, Gruppe „Letzter Tag“).
+Beim Turbo ohne Laufzeit gibt es keinen. Die Einzelheiten zeigen daneben, wie der Schein steht und was er bis dahin noch
+braucht (`ProductView`). Der Tag kommt aus den Bedingungen des Scheins, nicht aus einer Kalenderquelle, und wird deshalb nicht
+gespeichert.
+
+### Handeln aus dem Kalender
+
+Rechtsklick auf einen Namen öffnet dasselbe Menü wie überall (`InstrumentActions`), dazu „Erinnere mich“ (ein Kursalarm mit
+Zeit, `ReminderTime`) und „Als Kalenderdatei speichern“ (`CalendarFile`, für Outlook oder das Handy). Das Menü „…“ speichert
+alle gezeigten Termine. Doppelklick öffnet den Chart.
+
+## Warnen, bevor es weh tut
+
+Im Orderfenster steht direkt über den Knöpfen, was in die geplante Haltedauer fällt (`DatesAhead`). Ohne Termin nimmt die Zeile
+keinen Platz weg, beim Verkaufen erscheint sie nicht. Ein Klick öffnet den Termin im Kalender.
+
+| Wertpapier | Gewarnt wird vor |
+| --- | --- |
+| Aktie | Quartalszahlen in der Haltedauer, mit der üblichen Bewegung danach |
+| Schein auf eine Aktie | den Zahlen der Firma dahinter und dem letzten Tag des Scheins |
+| Schein auf Index, Gold, Währung | dem letzten Tag des Scheins, dazu Notenbanken und großen Konjunkturdaten bis zum nächsten Werktag |
+| Index, Fonds | Notenbanken und großen Konjunkturdaten bis zum nächsten Werktag |
+
+- Die Haltedauer kommt aus „Mein Handel“ (`TraderProfiles`), wenn das Fenster keinen Ausstieg kennt.
+- Weiß der Kalender nichts über die Firma, sagt die Zeile das. Kein Termin gefunden ist keine Entwarnung
+  (`UpcomingEvents.reportsKnown`).
+- Eine Warnung sperrt nichts.
+
+## Für andere Fenster
+
+```java
+// Die fertige Warnzeile: ein JavaFX-Knoten, der sich selbst aktuell hält.
+Optional<EventViews> views = context.research().find(EventViews.class);
+DatesAhead ahead = views.get().ahead(workspace);
+ahead.show(instrument);              // übliche Haltedauer; show(instrument, ausstieg) mit eigenem Ende; show(null) leert sie
+ahead.close();                       // mit dem Fenster
+
+// Der Sprung in den Kalender, auf genau diesen Termin.
+views.get().open(workspace, upcomingEvent);
+views.get().open(workspace, schluessel);     // CalendarItem.key(), auch der Teil hinter „event:“ eines Alarms
+
+// Nur die Antworten, ohne Oberfläche.
+UpcomingEvents dates = context.research().findOr(UpcomingEvents.class, UpcomingEvents.none());
+dates.warnings(instrument, heute, ausstieg); // was in der Tabelle oben steht, jeder Eintrag mit fertigem Satz (sentence)
+dates.nextReport(instrument);
+dates.history(instrument);                   // die letzten Berichte mit üblicher Bewegung, soweit gelesen; prepare liest sie
+dates.readHistory(instrument);               // dasselbe, wartet darauf; nur auf einem Hintergrund-Thread
+dates.reports(instrument);                   // steht dahinter überhaupt eine Firma, die berichtet?
+```
+
+`between`, `warnings`, `nextReport` und `history` warten nie. Sie antworten mit dem, was bekannt ist, und `onChange` meldet,
+wenn sich die Antwort geändert haben kann.
+
+## Für die Berater
+
+`calendar_events` und `earnings_history` lesen dasselbe ohne Fenster, siehe
+[Berater lesen Daten ohne Fenster](../architecture/berater-daten.md). Im Fenster selbst können sie jeden Termin nennen,
+wählen und einrahmen (`EventPresentation`).
+
+## Was offen ist
+
+- Die Bewegungen nach früheren Berichten brauchen Tageskurse, also eine Anmeldung bei comdirect. Vorher sagt das Fenster
+  das und holt sie danach von selbst nach.
+- Früher gemeldete Ergebnisse kennt der Kalender nur, soweit er sie selbst gelesen hat oder ein Anbieter sie liefert
+  (`PastFigures`).
+- Berichte europäischer Firmen außerhalb Deutschlands fehlen; keine der angeschlossenen Quellen nennt sie.
