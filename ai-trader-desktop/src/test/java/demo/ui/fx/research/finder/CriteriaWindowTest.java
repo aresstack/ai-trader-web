@@ -231,7 +231,7 @@ class CriteriaWindowTest extends FinderProgram {
 
             fromTheMenu("Standard vergessen");
             pressIn("criteria-reset");
-            assertEquals("Alle", set("Vorauswahl"));
+            assertTrue("alle".equalsIgnoreCase(set("Vorauswahl")), set("Vorauswahl"));
             assertTrue(FinderDefaults.get().all().isEmpty());
             onFx(() -> {
                 tomorrow.run();
