@@ -772,7 +772,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             if (getScene() != null) dialog.initOwner(getScene().getWindow());
             return dialog.showAndWait();
         });
-        chart.setOnDrawingMenu((x, y) -> withActions(drawingMenu.drawingMenu()).show(chart, x, y));
+        chart.setOnDrawingMenu((x, y) -> drawingMenu(x, y).show(chart, x, y));
         chart.setOnPatternMenu((matches, x, y) -> withActions(patternMenu(matches)).show(chart, x, y));
         chart.setOnGlowMenu((found, at) -> withActions(glowMenu(found)).show(chart, at.getX(), at.getY()));
         chart.setOnSpotMenu(spot -> spotMenu(spot).show(chart, spot.screenX(), spot.screenY()));
@@ -780,7 +780,33 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
 
     // ── Right click and price lines ────────────────────────────
 
+    /**
+     * A drawing the user has clicked with the right button.
+     *
+     * @param price the price under the mouse, or null below the price area
+     */
+    public record DrawingSpot(com.aresstack.aitrader.analysis.drawing.Drawing drawing, java.math.BigDecimal price, double screenX, double screenY) {
+    }
+
+    private java.util.function.Function<DrawingSpot, List<MenuItem>> drawingActions = spot -> List.of();
     private java.util.function.Function<java.math.BigDecimal, List<MenuItem>> spotActions = price -> List.of();
+
+    /** What the program offers for a drawing, above the entries that change how it looks. */
+    public void setDrawingActions(java.util.function.Function<DrawingSpot, List<MenuItem>> actions) {
+        drawingActions = actions == null ? spot -> List.of() : actions;
+    }
+
+    /** The menu of the drawing that is selected. */
+    javafx.scene.control.ContextMenu drawingMenu(double screenX, double screenY) {
+        javafx.scene.control.ContextMenu menu = drawingMenu.drawingMenu();
+        List<MenuItem> actions = chart.drawings().selected()
+                .map(drawing -> drawingActions.apply(new DrawingSpot(drawing, chart.spot().price(), screenX, screenY))).orElse(List.of());
+        if (!actions.isEmpty()) {
+            menu.getItems().add(0, new SeparatorMenuItem());
+            menu.getItems().addAll(0, actions);
+        }
+        return withActions(menu);
+    }
 
     /**
      * What the program offers for the charted security at a price: the common entries every window with
