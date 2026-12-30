@@ -1,6 +1,6 @@
 # Whiteboard
 
-Ein Fenster wie jedes andere („Panel öffnen → Analyse und Nachrichten → Whiteboard“), auf dem Berater und
+Ein Fenster wie jedes andere („Fenster öffnen → Analyse und Nachrichten → Whiteboard“), auf dem Berater und
 Nutzer gemeinsam zeichnen. Alles darauf ist SVG: Die Fläche ist eine Liste einzelner SVG-Elemente, jedes mit
 eigener Id und der Angabe, wer es gezeichnet hat. Damit lässt sich die Zeichnung einem Modell so übergeben,
 wie sie ist, und ein Modell kann einzelne Elemente ändern, ohne das ganze Bild neu zu schicken.

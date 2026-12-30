@@ -18,7 +18,8 @@ gibt es vorbereitete Steckplätze und fünf gemeinsame Anschlüsse.
 | Trefferquoten (nur Dienst und kleine Karte) | – | `research.evidence.EvidenceFeature` | `research-evidence.css` |
 | Schein und Basiswert (nur Dienst und kleine Ansicht) | – | `research.product.ProductFeature` | `research-product.css` |
 
-Symbol, Platz, Größe, Menügruppe und die Schnellfrage an die Berater sind schon da. Passt die Größe nicht zum
+Symbol, Platz, Größe, Menügruppe, der Satz neben dem Menüeintrag und weitere Suchwörter (`PanelAbout` im Kern) und die
+Schnellfrage an die Berater sind schon da. Passt die Größe nicht zum
 fertigen Inhalt, ändert man die eine Zeile in `PanelSize` (Kern, `application/workspace`), siehe
 [Wo Fenster stehen](../oberflaeche/fensterplaetze.md). In `install(ResearchSetup setup)`
 meldet das Feature sein Fenster an:

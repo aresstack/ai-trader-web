@@ -5,7 +5,7 @@
     "short": "Einmal kaufen und liegen lassen. Daran muss sich jede Strategie messen lassen.",
     "example": "Die Strategie brachte 30 %, Kaufen und Halten 42 %: Der ganze Aufwand hat 12 Punkte gekostet.",
     "watch": "Schau auch auf den Weg dorthin. Eine Strategie mit weniger Gewinn und halb so tiefen Stürzen kann trotzdem besser zu dir passen.",
-    "show": {"window": "strategies", "target": "Gegen Halten"},
+    "show": {"window": "strategies", "target": "Einfach halten"},
     "related": ["Strategie", "Vergleichswert", "Größter Rückgang"],
     "lesson": "pruefen/ruecktest"
   },
@@ -14,7 +14,7 @@
     "short": "An wie vielen Tagen die Strategie überhaupt etwas gekauft hatte. In der übrigen Zeit lag das Geld auf dem Konto.",
     "example": "40 %: An 100 von 250 Handelstagen war sie dabei.",
     "watch": "Wer selten dabei ist, verpasst auch gute Tage. Vergleich deshalb immer mit Kaufen und Halten.",
-    "show": {"window": "strategies", "target": "Zeit investiert"},
+    "show": {"window": "strategies", "target": "Ergebnis"},
     "related": ["Strategie", "Kaufen und Halten"]
   },
   {
@@ -22,7 +22,7 @@
     "short": "Wie viele der beendeten Käufe nach Gebühren im Plus lagen.",
     "example": "„7 von 12“: gut die Hälfte. Bei so wenigen Käufen kann das auch Glück gewesen sein.",
     "watch": "Viele kleine Gewinne und ein großer Verlust ergeben hier eine schöne Zahl und trotzdem ein Minus.",
-    "show": {"window": "strategies", "target": "Mit Gewinn"},
+    "show": {"window": "strategies", "target": "Käufe mit Gewinn"},
     "related": ["Trefferquote", "Fallzahl", "Zufallstreffer"]
   },
   {
