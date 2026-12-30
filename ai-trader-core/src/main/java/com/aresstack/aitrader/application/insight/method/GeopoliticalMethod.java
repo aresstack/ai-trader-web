@@ -95,8 +95,9 @@ public final class GeopoliticalMethod implements AnalysisMethod {
         WorldNews world = WorldNews.of(read.items(), places(), since);
         List<Observation> observations = new ArrayList<>();
         Instant today = LocalDate.ofInstant(now, ZoneOffset.UTC).atStartOfDay(ZoneOffset.UTC).toInstant();
+        // No news is an answer, too. Only when a source has failed nobody knows.
         Instant newest = read.items().stream().map(NewsHeadline::time).filter(time -> time != null)
-                .max(Instant::compareTo).orElse(null);
+                .max(Instant::compareTo).orElse(read.note().isBlank() ? now : null);
 
         Set<String> used = new LinkedHashSet<>();
         Map<String, Integer> topicTotals = new LinkedHashMap<>();

@@ -3,14 +3,15 @@ package demo.ui.fx.research.insight;
 import com.aresstack.aitrader.application.SecurityInformation;
 import com.aresstack.aitrader.application.insight.Evidence;
 import com.aresstack.aitrader.application.news.CombinedNews;
+import com.aresstack.aitrader.application.news.NewsMerger;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.research.history.DailySeries;
 import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.application.research.history.SessionTimes;
-import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
 import com.aresstack.aitrader.domain.insight.Hypothesis;
+import com.aresstack.aitrader.domain.news.NewsComparison;
 import demo.ui.fx.workspace.DesktopContext;
 
 import java.time.Clock;
@@ -80,9 +81,11 @@ final class DeskEvidence implements Evidence {
     @Override public Headlines headlines(Instant since) {
         try {
             Optional<CombinedNews> combined = services.find(CombinedNews.class);
-            List<NewsHeadline> items = combined.isPresent() ? combined.get().load(context.news(), since, null).headlines()
-                    : context.news().load(since);
-            return new Headlines("news", items, "");
+            if (combined.isEmpty()) return new Headlines("news", context.news().load(since), "");
+            CombinedNews.Result read = combined.get().load(context.news(), since, null);
+            // The merged news only tell of a feed that failed. Without a word about it that would look like a feed with nothing to report.
+            NewsComparison.SourceLine broker = read.comparison().source(NewsMerger.COMDIRECT);
+            return new Headlines("news", read.headlines(), broker == null || !broker.failed() ? "" : "Die Nachrichten von " + broker.label() + " konnten nicht gelesen werden: " + broker.failure());
         } catch (RuntimeException failure) {
             return new Headlines("news", List.of(), "Die Nachrichten konnten nicht gelesen werden: "
                     + (failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage()));
