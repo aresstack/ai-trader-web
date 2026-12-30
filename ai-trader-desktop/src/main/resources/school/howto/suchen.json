@@ -289,13 +289,27 @@
   {
     "id": "etf-finden",
     "question": "Wie finde ich einen guten ETF?",
-    "also": ["ETF suchen", "Indexfonds", "ETF auf den S&P 500", "ETF-Screener", "Weltfonds"],
+    "also": ["ETF suchen", "Indexfonds", "ETF auf den S&P 500", "ETF-Screener", "Weltfonds", "Branchen-ETF", "ETF für eine Branche", "Gold-ETF"],
     "window": "etf_screener",
-    "answer": "Öffne den „ETF-Screener“ und wähl den Index. Danach zählen vor allem drei Dinge: laufende Kosten, Größe des Fonds und die Spanne beim Handel.\nNimm im Zweifel den großen mit den niedrigen Kosten.",
+    "answer": "Wähl im „ETF-Screener“ aus, wo dein Geld hinsoll: in die ganze Welt, in ein Land oder in eine Branche. Die größten ETFs dafür stehen dann oben.\nDanach zählen vor allem zwei Dinge: niedrige Kosten und genug Geld im ETF, damit ihn niemand bald wieder schließt.",
     "steps": [
-      {"say": "Hier vergleichst du Fonds auf denselben Index.", "do": [{"open": {"window": "etf_screener"}}, {"point": {"window": "etf_screener", "target": "Lfd. Kosten"}}]}
+      {"say": "Hier wählst du, wo dein Geld hinsoll: in die ganze Welt, in ein Land oder in eine Branche.", "do": [{"open": {"window": "etf_screener"}}, {"point": {"window": "etf_screener", "target": "Welt"}}]},
+      {"say": "Das kostet dich der ETF jedes Jahr, ob es gut läuft oder nicht. Weniger ist besser.", "do": [{"point": {"window": "etf_screener", "target": "Kosten"}}]},
+      {"say": "Und so viel Geld steckt schon drin. Winzige ETFs werden gern wieder geschlossen.", "do": [{"point": {"window": "etf_screener", "target": "Größe"}}]}
     ],
     "lesson": "unternehmen/wachstum-oder-dividende"
+  },
+  {
+    "id": "etfs-vergleichen",
+    "question": "Wie vergleiche ich mehrere ETFs?",
+    "also": ["ETF-Vergleich", "zwei ETFs nebeneinander", "Unterschied zwischen zwei ETFs", "dieselben Aktien in zwei ETFs", "ETFs überschneiden sich"],
+    "window": "etf_screener",
+    "answer": "Setz im „ETF-Screener“ ein Häkchen vor jeden ETF, den du vergleichen willst. Dann liegen ihre Kurven übereinander, und darunter stehen Kosten, Größe und die größten Positionen Zeile für Zeile.\nSchau vor allem auf die Positionen. Stehen bei zwei ETFs dieselben Firmen oben, streust du mit beiden kaum mehr als mit einem.",
+    "steps": [
+      {"say": "Vor jedem Namen ist ein Kästchen. Ein Häkchen, und der ETF ist im Vergleich.", "do": [{"open": {"window": "etf_screener"}}, {"point": {"window": "etf_screener", "target": "ETF"}}]},
+      {"say": "Hier liest du dann Zeile für Zeile, worin sie sich unterscheiden.", "do": [{"point": {"window": "etf_screener", "target": "Kosten im Jahr"}}]}
+    ],
+    "lesson": "risiko/klumpen-erkennen"
   },
   {
     "id": "etf-ausschuettend",
@@ -304,7 +318,7 @@
     "window": "etf_screener",
     "answer": "Ein ausschüttender Fonds überweist dir die Dividenden, ein thesaurierender legt sie gleich wieder an.\nSolange dein Freibetrag nicht voll ist, nutzt ihn der ausschüttende. Zum Ansparen ist der thesaurierende bequemer.",
     "steps": [
-      {"say": "Hier legst du fest, welche Art du sehen willst.", "do": [{"open": {"window": "etf_screener"}}, {"point": {"window": "etf_screener", "target": "Ausschüttung"}}]}
+      {"say": "Hier legst du fest, welche Art du sehen willst.", "do": [{"open": {"window": "etf_screener"}}, {"point": {"window": "etf_screener", "target": "Was mit den Dividenden geschieht"}}]}
     ],
     "lesson": "steuern/was-die-bank-einbehaelt"
   },
@@ -315,7 +329,8 @@
     "window": "etf_screener",
     "answer": "Drei Dinge: die laufenden Kosten im Jahr, die Ordergebühr und die Spanne beim Kauf und Verkauf.\nWer nach zwei Wochen wieder verkauft, zahlt fast nur Gebühr und Spanne. Bei zehn Jahren zählen die laufenden Kosten.",
     "steps": [
-      {"say": "Unten rechnet das Fenster dir den Weg vom Kauf bis zum Verkauf vor.", "do": [{"open": {"window": "etf_screener"}}, {"point": {"window": "etf_screener", "target": "Kostendeckung bei"}}]}
+      {"say": "Das hier kostet jedes Jahr. Es steckt schon im Kurs und wird nicht extra abgebucht.", "do": [{"open": {"window": "etf_screener"}}, {"point": {"window": "etf_screener", "target": "Kosten"}}]},
+      {"say": "Und hier unten klappst du auf, was der Kauf an jedem Handelsplatz kostet und ab welchem Kurs du im Plus bist.", "do": [{"point": {"window": "etf_screener", "target": "Kaufkosten"}}]}
     ],
     "lesson": "order/gebuehren-und-gewinnschwelle"
   },
@@ -368,6 +383,41 @@
       {"say": "Zeichne dir jede Stufe als waagerechte Linie in den Chart.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Zeichenwerkzeuge > Horizontale Linie"}}]}
     ],
     "lesson": "ruecksetzer/in-stufen"
+  },
+  {
+    "id": "welche-signale-taugen",
+    "question": "Welche Muster und Signale taugen etwas?",
+    "also": ["bestes Kaufsignal", "wie oft hat ein Signal recht", "Trefferquote eines Musters", "bringt der RSI etwas", "funktioniert Charttechnik"],
+    "window": "hit_rates",
+    "answer": "Im Fenster „Trefferquoten“ stehen alle Signale untereinander, die besten oben. Unter jeder Zahl steht, was vergleichbare Aktien ohne das Signal gemacht haben.\nDie meisten Signale bringen keinen messbaren Vorteil. Auch das ist gut zu wissen, bevor du danach kaufst.",
+    "steps": [
+      {"say": "Hier steht, ob nach dem Signal mehr herauskam als sonst.", "do": [{"open": {"window": "hit_rates"}}, {"point": {"window": "hit_rates", "target": "Urteil"}}]},
+      {"say": "Und hier sagst du, wie lange du eine Aktie halten willst. Danach richten sich alle Zahlen.", "do": [{"point": {"window": "hit_rates", "target": "Haltedauer"}}]}
+    ],
+    "lesson": "pruefen/fallzahl-und-zufall"
+  },
+  {
+    "id": "aktien-mit-signal",
+    "question": "Welche Aktien zeigen gerade ein gutes Signal?",
+    "also": ["Aktien mit Kaufsignal", "Aktien mit einem Muster suchen", "wo ist gerade ein Hammer", "Signal in vielen Aktien suchen"],
+    "window": "hit_rates",
+    "answer": "Klick im Fenster „Trefferquoten“ auf ein Signal. Daneben stehen die Aktien, die es in den letzten Handelstagen gezeigt haben, und wie es seitdem weiterging.\nEin Klick auf eine Aktie zeigt sie in deinen anderen Fenstern, ein Doppelklick öffnet ihren Chart.",
+    "steps": [
+      {"say": "In dieser Spalte steht, wie viele Aktien ein Signal gerade zeigen.", "do": [{"open": {"window": "hit_rates"}}, {"point": {"window": "hit_rates", "target": "Gerade bei"}}]},
+      {"say": "Und hier stehen sie mit Namen, zu dem Signal, das du angeklickt hast.", "do": [{"point": {"window": "hit_rates", "target": "Signal am"}}]}
+    ],
+    "lesson": "pruefen/fallzahl-und-zufall"
+  },
+  {
+    "id": "signale-meiner-aktie",
+    "question": "Was taugen die Signale meiner Aktie?",
+    "also": ["Signale einer Aktie", "hat meine Aktie ein Kaufsignal", "Trefferquote für eine Aktie"],
+    "window": "hit_rates",
+    "answer": "Wähl im Fenster „Trefferquoten“ oben links die Aktie, die du gerade ansiehst. Dann stehen dort nur noch die Signale, die sie in den letzten Handelstagen gezeigt hat.\nGezählt wird an Aktien, denen es ähnlich geht, zum Beispiel nur an solchen im Abwärtstrend.",
+    "steps": [
+      {"say": "Hier wählst du deine Aktie. Hinter dem Namen steht, wie viele Signale sie gerade zeigt.", "do": [{"open": {"window": "hit_rates", "instrument": "aktie"}}, {"point": {"window": "hit_rates", "target": "Markt"}}]}
+    ],
+    "lesson": "pruefen/fallzahl-und-zufall"
   },
   {
     "id": "fertige-frage",

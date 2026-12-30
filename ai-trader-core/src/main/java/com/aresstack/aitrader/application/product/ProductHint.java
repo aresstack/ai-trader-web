@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.product;
 
+import com.aresstack.aitrader.application.events.EventPhrases;
 import com.aresstack.aitrader.application.events.UpcomingEvent;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.alerts.AlertText;
@@ -83,7 +84,8 @@ public record ProductHint(String id, Topic topic, List<ProductLink> products, St
     /** What the usual move after the figures of a company does to every product on it. */
     static ProductHint report(String id, String company, UpcomingEvent report, List<OwnProduct> concerned) {
         long days = ChronoUnit.DAYS.between(concerned.getFirst().situation().today(), report.day());
-        String title = report.title() + (days <= 0 ? " heute: " : days == 1 ? " morgen: " : " in " + days + " Tagen: ") + company;
+        String title = report.title() + (report.guessed() ? " voraussichtlich " + EventPhrases.around(report.day(), concerned.getFirst().situation().today()) + ": "
+                : days <= 0 ? " heute: " : days == 1 ? " morgen: " : " in " + days + " Tagen: ") + company;
         String outcomes = report.usualMove().isEmpty() ? "" : concerned.stream()
                 .map(one -> outcome(one, report.usualMove().getAsDouble(), report.day())).flatMap(Optional::stream).collect(Collectors.joining("\n"));
         return new ProductHint(id, Topic.REPORT, links(concerned), title, report.sentence() + (outcomes.isEmpty() ? "" : "\n" + outcomes),

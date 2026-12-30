@@ -97,6 +97,36 @@ class DatesAheadTest {
         }
     }
 
+    @Test void aReportNobodyHasAnnouncedIsWarnedOfAsAGuess() throws Exception {
+        try (CalendarBench bench = new CalendarBench(home, EVENING)) {
+            DatesAhead strip = onFx(() -> new EventViews(bench.desk).ahead(null));
+            onFx(() -> {
+                Scene scene = new Scene(strip, 360, 200);
+                Theme.DARK.apply(scene);
+                strip.show(OWN);
+                return null;
+            });
+            // The former reports are read while the strip is shown, and they tell when the next one is due.
+            await("the warning with the usual move", () -> onFx(() -> says(strip).contains("Üblich")));
+            assertEquals("Quartalszahlen voraussichtlich in diesen Tagen, vor einem Jahr kamen sie am 21. Januar. Üblich sind danach ±5,5 %.", onFx(() -> says(strip)));
+            assertTrue(onFx(() -> ((Button) strip.lookup(".dates-ahead-line")).getTooltip().getText()).startsWith("Angekündigt ist der Tag noch nicht. Die Schätzung stimmt meist auf eine Woche genau.\nKlick"));
+
+            // The company is none of the user's, so no board shows it; the click opens the details all the same.
+            onFx(() -> {
+                ((Button) strip.lookup(".dates-ahead-line")).fire();
+                return null;
+            });
+            EventCalendarView calendar = bench.open(1180, 640);
+            await("the details", () -> onFx(() -> calendar.chosen() != null));
+            String detail = CalendarBench.text(calendar, ".event-detail");
+            assertTrue(detail.startsWith("Nordlicht Energy\nQuartalszahlen in diesen Tagen\n"), detail);
+            onFx(() -> {
+                strip.close();
+                return null;
+            });
+        }
+    }
+
     @Test void anUnknownDateIsNoAllClear() throws Exception {
         try (CalendarBench bench = new CalendarBench(home, EVENING)) {
             DatesAhead strip = onFx(() -> new EventViews(bench.desk).ahead(null));

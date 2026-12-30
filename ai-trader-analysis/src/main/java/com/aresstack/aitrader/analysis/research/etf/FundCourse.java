@@ -70,6 +70,17 @@ public final class FundCourse {
         return new FundCourse(Arrays.copyOf(days, size), Arrays.copyOf(closes, size));
     }
 
+    /** This course as far back as it reaches, with a newer reading in place of its last days; the price of a running day still moves. */
+    public FundCourse continued(FundCourse newer) {
+        if (newer.isEmpty()) return this;
+        int older = on(newer.first().minusDays(1)) + 1;
+        LocalDate[] allDays = Arrays.copyOf(days, older + newer.size());
+        double[] allCloses = Arrays.copyOf(closes, allDays.length);
+        System.arraycopy(newer.days, 0, allDays, older, newer.size());
+        System.arraycopy(newer.closes, 0, allCloses, older, newer.size());
+        return new FundCourse(allDays, allCloses);
+    }
+
     public int size() {
         return days.length;
     }

@@ -19,6 +19,8 @@ public record EventNotice(String watchId, EventChange change, EventExposure befo
             case ADDED -> subject + ": " + what + " neu bekannt am " + date + ", zum Haltezeitraum " + after.label() + ".";
             case RESCHEDULED -> subject + ": " + what + " verschoben von " + DAY.format(change.before().date()) + " auf " + date
                     + ", zum Haltezeitraum jetzt " + after.label() + (before == null ? "" : " (zuvor " + before.label() + ")") + ".";
+            case CORRECTED -> subject + ": " + what + " am " + date + ", bisher war der Tag nur geschätzt, zum Haltezeitraum jetzt "
+                    + after.label() + (before == null ? "" : " (zuvor " + before.label() + ")") + ".";
             case REFINED -> subject + ": " + what + " am " + date + " genauer bekannt, zum Haltezeitraum jetzt " + after.label()
                     + (before == null ? "" : " (zuvor " + before.label() + ")") + ".";
         };

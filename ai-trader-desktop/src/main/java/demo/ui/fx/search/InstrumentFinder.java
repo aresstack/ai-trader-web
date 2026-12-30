@@ -16,7 +16,9 @@ import demo.ui.fx.setup.access.AccessHint;
 import demo.ui.fx.setup.access.BrokerAccess;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
+import javafx.geometry.Bounds;
 import javafx.geometry.Pos;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
@@ -34,6 +36,8 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Popup;
+import javafx.stage.PopupWindow;
+import javafx.stage.Screen;
 import javafx.util.Duration;
 
 import java.util.List;
@@ -56,7 +60,24 @@ import java.util.function.Consumer;
 public final class InstrumentFinder {
     /** Shows the popup at its place below the field. */
     @FunctionalInterface public interface Place {
+        /** The hits need this much room below the row; without it they open above. In a narrow row they are wider than it. */
+        double HITS = 340, NARROWEST = 420, WIDEST = 520;
+
         void show(Popup popup, Region content);
+
+        /** Right below a row or a field, or above it where the screen ends. */
+        static Place at(Region row) {
+            return (popup, content) -> {
+                Bounds at = row.localToScreen(row.getLayoutBounds());
+                if (at == null) return;
+                Rectangle2D screen = Screen.getScreensForRectangle(at.getMinX(), at.getMinY(), 1, 1).stream().findFirst().orElse(Screen.getPrimary()).getVisualBounds();
+                double below = screen.getMaxY() - at.getMaxY(), above = at.getMinY() - screen.getMinY();
+                boolean upwards = below < HITS && above > below;
+                content.setPrefWidth(Math.clamp(row.getWidth(), NARROWEST, WIDEST));
+                popup.setAnchorLocation(upwards ? PopupWindow.AnchorLocation.CONTENT_BOTTOM_LEFT : PopupWindow.AnchorLocation.CONTENT_TOP_LEFT);
+                popup.show(row, at.getMinX(), upwards ? at.getMinY() - 3 : at.getMaxY() + 3);
+            };
+        }
     }
 
     /** Takes a chosen hit; the keys held down meanwhile may ask for something else than usual. */
