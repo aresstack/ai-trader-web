@@ -1,0 +1,586 @@
+package com.aresstack.aitrader.analysis.evidence;
+
+import com.aresstack.aitrader.application.evidence.Evidence;
+import com.aresstack.aitrader.application.evidence.EvidenceResults;
+import com.aresstack.aitrader.application.evidence.EvidenceStatus;
+import com.aresstack.aitrader.application.evidence.EvidenceStore;
+import com.aresstack.aitrader.application.evidence.ShareReading;
+import com.aresstack.aitrader.application.evidence.ShareSignals;
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.domain.evidence.EvidenceReport;
+import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
+import com.aresstack.aitrader.domain.evidence.SignalDay;
+import com.aresstack.aitrader.domain.evidence.Situation;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+/**
+ * The measurement as a service. It works through the stored daily prices in the background, keeps
+ * what it found and answers from memory.
+ *
+ * <p>Two steps follow each other. First the signals of every share whose prices have changed are
+ * looked for; that is the expensive part and is spread over half of the processors at the lowest
+ * priority. Then the outcomes of all shares are put together; that takes seconds and happens when no
+ * new prices have come in for a moment, or now and then while a collection goes on for long.
+ *
+ * <p>A share that no longer belongs to any index keeps its place with the prices it had: leaving out
+ * those that fell out would make every purchase after a loss look better than it was.
+ */
+public final class EvidenceLab implements Evidence, AutoCloseable {
+    private static final Logger LOG = Logger.getLogger(EvidenceLab.class.getName());
+
+    /** Assumed costs of buying and selling together, in percent: two orders of about 5,000 euros each at comdirect. */
+    public static final double COSTS = 0.7;
+    /** The newest trading days of each share whose signals can be asked for. */
+    public static final int RECENT_DAYS = 60;
+    /** A share with less than this has nothing to measure on. */
+    private static final int FEWEST_DAYS = 70;
+    private static final int LARGEST_CREW = 8;
+    /** Putting the outcomes together needs a good deal of memory per worker, so fewer of them do it. */
+    private static final int COUNTING_CREW = 4;
+    private static final long TOLD_EVERY = TimeUnit.MILLISECONDS.toNanos(500);
+
+    /**
+     * @param settle   how long no new prices may have come in before the outcomes are put together
+     * @param patience how long the newest results may lag behind while prices keep coming in
+     */
+    public record Pace(Duration settle, Duration patience) {
+        public static Pace gentle() {
+            return new Pace(Duration.ofSeconds(15), Duration.ofMinutes(4));
+        }
+
+        /** For tests and for prices that are there all at once. */
+        public static Pace immediate() {
+            return new Pace(Duration.ofMillis(100), Duration.ofSeconds(1));
+        }
+    }
+
+    private record Answers(Map<String, Map<Situation, EvidenceReport>> reports, Map<Situation.Market, Situation.Phase> phases,
+                           int securities, LocalDate newestDay, Instant measuredAt) {
+        static final Answers NONE = new Answers(Map.of(), Map.of(), 0, null, null);
+
+        static Answers of(EvidenceResults results) {
+            Map<String, Map<Situation, EvidenceReport>> reports = new HashMap<>();
+            for (EvidenceReport report : results.reports()) {
+                reports.computeIfAbsent(report.subject().id(), id -> new HashMap<>()).put(report.situation(), report);
+            }
+            return new Answers(reports, results.phases(), results.securities(), results.newestDay(), results.measuredAt());
+        }
+    }
+
+    /**
+     * The newest days of a share.
+     *
+     * @param days    these days, newest first
+     * @param signals per day the ids of the signals its close gave
+     */
+    private record Recent(String isin, String name, Situation.Market market, Situation.Trend trend, int[] days, List<List<String>> signals) {
+        static Recent of(ShareSignals share) {
+            int size = Math.min(RECENT_DAYS, share.size());
+            int first = share.size() - size;
+            List<List<String>> signals = new ArrayList<>();
+            int[] days = new int[size];
+            for (int i = 0; i < size; i++) {
+                days[i] = share.days()[share.size() - 1 - i];
+                signals.add(new ArrayList<>());
+            }
+            share.signals().forEach((subject, indices) -> {
+                for (int k = indices.length - 1; k >= 0 && indices[k] >= first; k--) signals.get(share.size() - 1 - indices[k]).add(subject);
+            });
+            for (int i = 0; i < size; i++) signals.set(i, signals.get(i).stream().map(String::intern).sorted().toList());
+            Situation.Trend trend = share.size() == 0 ? Situation.Trend.ANY : Situation.Trend.values()[share.trend()[share.size() - 1]];
+            return new Recent(share.isin(), share.name(), Situation.Market.of(share.market()), trend, days, List.copyOf(signals));
+        }
+
+        /** The signals not older than a day, newest first. */
+        List<SignalDay> since(int day) {
+            List<SignalDay> found = new ArrayList<>();
+            for (int i = 0; i < days.length && days[i] >= day; i++) {
+                for (String subject : signals.get(i)) found.add(new SignalDay(isin, name, market, subject, LocalDate.ofEpochDay(days[i])));
+            }
+            return found;
+        }
+    }
+
+    private final SignalCatalog catalog;
+    private final PriceArchive archive;
+    private final EvidenceStore store;
+    private final Clock clock;
+    private final double costs;
+    private final Pace pace;
+    private final Map<String, EvidenceSubject> subjects = new LinkedHashMap<>();
+    private final List<Runnable> observers = new CopyOnWriteArrayList<>();
+    private final ThreadPoolExecutor crew;
+    private final Thread director;
+
+    private final Map<String, Recent> recent = new ConcurrentHashMap<>();
+    /** Shares whose prices were compared with what is stored since the start. */
+    private final Set<String> seen = ConcurrentHashMap.newKeySet();
+    private volatile Answers answers = Answers.NONE;
+    private volatile EvidenceStatus status = EvidenceStatus.NOTHING;
+    private volatile String trouble = "";
+
+    /** Guards what is to be done; held only for a moment. */
+    private final Object desk = new Object();
+    private final Set<String> changed = new HashSet<>();
+    private boolean everything = true;
+    private long lastChange = System.nanoTime();
+    private boolean paused;
+    private boolean closed;
+    private boolean idle;
+
+    /** The outcomes no longer fit the signals; written by the director's thread only, like the two below. */
+    private volatile boolean outdated;
+    private long outdatedSince;
+    private Map<String, Long> stamps;
+
+    /**
+     * @param costs assumed costs of buying and selling together in percent
+     */
+    public EvidenceLab(SignalCatalog catalog, PriceArchive archive, EvidenceStore store, Clock clock, double costs, Pace pace) {
+        this.catalog = catalog;
+        this.archive = archive;
+        this.store = store;
+        this.clock = clock;
+        this.costs = costs;
+        this.pace = pace;
+        for (EvidenceSubject subject : catalog.subjects()) subjects.put(subject.id(), subject);
+        int workers = Math.max(1, Math.min(LARGEST_CREW, Runtime.getRuntime().availableProcessors() / 2));
+        AtomicInteger number = new AtomicInteger();
+        crew = new ThreadPoolExecutor(workers, workers, 20, TimeUnit.SECONDS, new LinkedBlockingQueue<>(),
+                task -> quiet(task, "evidence-" + number.incrementAndGet()));
+        crew.allowCoreThreadTimeOut(true);
+        director = quiet(this::run, "evidence");
+    }
+
+    private static Thread quiet(Runnable task, String name) {
+        Thread thread = new Thread(task, name);
+        thread.setDaemon(true);
+        thread.setPriority(Thread.MIN_PRIORITY);
+        return thread;
+    }
+
+    /** Begins with what is stored, then looks which shares have new prices. */
+    public void start() {
+        director.start();
+    }
+
+    /** Tells that the prices of these shares have changed. */
+    public void changed(Collection<String> isins) {
+        if (isins.isEmpty()) return;
+        synchronized (desk) {
+            changed.addAll(isins);
+            lastChange = System.nanoTime();
+            idle = false;
+            desk.notifyAll();
+        }
+    }
+
+    /** Tells that these shares belong to the markets; whichever has not been looked at since the start is. */
+    public void include(Collection<String> isins) {
+        changed(isins.stream().filter(isin -> !seen.contains(isin)).toList());
+    }
+
+    /** Tells that shares may have been added or that any prices may have changed. */
+    public void changed() {
+        synchronized (desk) {
+            everything = true;
+            lastChange = System.nanoTime();
+            idle = false;
+            desk.notifyAll();
+        }
+    }
+
+    /** Stops the computation where it is; what is measured can still be read. */
+    public void pause() {
+        synchronized (desk) {
+            if (paused) return;
+            paused = true;
+        }
+        report(status.done(), status.total());
+        tell();
+    }
+
+    public void resume() {
+        synchronized (desk) {
+            if (!paused) return;
+            paused = false;
+            desk.notifyAll();
+        }
+        report(status.done(), status.total());
+        tell();
+    }
+
+    public boolean paused() {
+        synchronized (desk) {
+            return paused;
+        }
+    }
+
+    // ── The work ────────────────────────────────────────────────
+
+    private void run() {
+        try {
+            load();
+            while (true) {
+                Set<String> work = next();
+                try {
+                    if (work == null || !work.isEmpty()) examine(work);
+                    else measure();
+                } catch (CancellationException ended) {
+                    throw ended;
+                } catch (RuntimeException | OutOfMemoryError failure) {
+                    if (closed()) return;
+                    // The next change of prices gives it another try.
+                    LOG.log(Level.WARNING, "Die Messung der Muster und Signale ist gescheitert.", failure);
+                    outdated = false;
+                    trouble = "Die Messung ist gescheitert. Mit den nächsten Kursen wird sie wiederholt.";
+                    report(0, 0);
+                    tell();
+                }
+            }
+        } catch (InterruptedException | CancellationException ended) {
+            // closed
+        }
+    }
+
+    private boolean closed() {
+        synchronized (desk) {
+            return closed;
+        }
+    }
+
+    private void load() {
+        try {
+            store.results().ifPresent(results -> {
+                answers = Answers.of(results);
+                report(0, 0);
+                tell();
+            });
+            store.read(catalog.rules(), share -> recent.put(share.isin(), Recent.of(share)));
+        } catch (RuntimeException failure) {
+            // Everything can be computed again from the prices.
+            LOG.log(Level.WARNING, "Die gespeicherte Messung ließ sich nicht lesen und wird neu gerechnet.", failure);
+        }
+        // Found by older rules or never put together: then the results have to follow.
+        boolean current = answers.measuredAt() != null && store.results().map(results -> results.rules().equals(catalog.rules())).orElse(false);
+        if (!current) outdated();
+        report(0, 0);
+        tell();
+    }
+
+    private void outdated() {
+        if (!outdated) outdatedSince = System.nanoTime();
+        outdated = true;
+    }
+
+    /** What to look at next: null for every share, some shares, or none of them when the outcomes are due. Waits until there is something. */
+    private Set<String> next() throws InterruptedException {
+        synchronized (desk) {
+            while (true) {
+                if (closed) throw new CancellationException();
+                long now = System.nanoTime();
+                if (!paused) {
+                    if (everything) {
+                        everything = false;
+                        changed.clear();
+                        return null;
+                    }
+                    if (outdated && now - outdatedSince >= pace.patience().toNanos()) return Set.of();
+                    if (!changed.isEmpty()) {
+                        Set<String> work = new HashSet<>(changed);
+                        changed.clear();
+                        return work;
+                    }
+                    if (outdated && now - lastChange >= pace.settle().toNanos()) return Set.of();
+                }
+                idle = !outdated && changed.isEmpty() && !everything;
+                if (idle) desk.notifyAll();
+                if (outdated && !paused) desk.wait(Math.max(1, (pace.settle().toNanos() - (now - lastChange)) / 1_000_000));
+                else desk.wait();
+            }
+        }
+    }
+
+    /** Lets a worker go on only while nobody has paused or closed the measurement. */
+    private void permit() throws InterruptedException {
+        synchronized (desk) {
+            while (paused && !closed) desk.wait();
+            if (closed) throw new CancellationException();
+        }
+    }
+
+    /** Looks for the signals of the shares whose prices are not those of the last time. */
+    private void examine(Set<String> isins) throws InterruptedException {
+        List<PriceArchive.Listed> listed = archive.shares();
+        String rules = catalog.rules();
+        if (stamps == null) stamps = new ConcurrentHashMap<>(store.stamps(rules));
+        if (isins == null) moved(listed, rules);
+        List<Callable<Boolean>> tasks = new ArrayList<>();
+        for (PriceArchive.Listed share : listed) if (isins == null || isins.contains(share.isin())) tasks.add(() -> examine(share, rules));
+        if (tasks.isEmpty()) return;
+        AtomicInteger found = new AtomicInteger();
+        AtomicInteger failed = new AtomicInteger();
+        work(tasks, crew.getMaximumPoolSize(), true, fresh -> {
+            if (fresh) found.incrementAndGet();
+        }, failure -> {
+            // One share with unusable prices must not stop the others.
+            if (failed.getAndIncrement() == 0) LOG.log(Level.WARNING, "Eine Aktie konnte nicht durchsucht werden.", failure);
+        });
+        if (found.get() > 0) outdated();
+        else if (!outdated) report(0, 0);
+        tell();
+    }
+
+    /** A share that is now at home in another market must not be counted twice. */
+    private void moved(List<PriceArchive.Listed> listed, String rules) {
+        Set<String> gone = new HashSet<>();
+        for (PriceArchive.Listed share : listed) {
+            for (Situation.Market market : Situation.Market.values()) {
+                String key = ShareSignals.key(market.id(), share.isin());
+                if (market != share.market() && stamps.containsKey(key)) gone.add(key);
+            }
+        }
+        store.forget(rules, gone);
+        gone.forEach(stamps::remove);
+        if (!gone.isEmpty()) outdated();
+    }
+
+    private boolean examine(PriceArchive.Listed share, String rules) {
+        seen.add(share.isin());
+        Optional<PriceHistory> prices = archive.prices(share);
+        if (prices.isEmpty() || prices.get().size() < FEWEST_DAYS) return false;
+        if (Long.valueOf(prices.get().stamp()).equals(stamps.get(share.key()))) return false;
+        ShareSignals signals = catalog.examine(prices.get());
+        store.save(rules, signals);
+        stamps.put(share.key(), signals.stamp());
+        recent.put(share.isin(), Recent.of(signals));
+        return true;
+    }
+
+    /** Puts the outcomes of all shares together. */
+    private void measure() throws InterruptedException {
+        outdated = false;
+        report(0, 0);
+        List<ShareSignals> shares = new ArrayList<>();
+        String rules = catalog.rules();
+        store.read(rules, share -> {
+            if (share.size() > 0) shares.add(share);
+        });
+        if (shares.isEmpty()) {
+            report(0, 0);
+            tell();
+            return;
+        }
+        Measurement measurement = new Measurement(shares, costs);
+        shares.clear();
+        List<EvidenceReport> reports = Collections.synchronizedList(new ArrayList<>());
+        ThreadLocal<Measurement.Workspace> workspace = ThreadLocal.withInitial(measurement::workspace);
+        List<Callable<Boolean>> tasks = new ArrayList<>();
+        for (EvidenceSubject subject : catalog.subjects()) tasks.add(() -> reports.addAll(measurement.measure(subject, workspace.get())));
+        work(tasks, Math.min(COUNTING_CREW, crew.getMaximumPoolSize()), false, done -> { }, failure -> {
+            throw new IllegalStateException("measuring failed", failure);
+        });
+        Map<Situation.Market, Situation.Phase> phases = new EnumMap<>(Situation.Market.class);
+        for (Situation.Market market : Situation.Market.values()) {
+            if (measurement.phase(market) != Situation.Phase.ANY) phases.put(market, measurement.phase(market));
+        }
+        EvidenceResults results = new EvidenceResults(rules, clock.instant(), measurement.securities(), measurement.newestDay(), phases, reports);
+        answers = Answers.of(results);
+        trouble = "";
+        report(0, 0);
+        tell();
+        store.publish(results);
+    }
+
+    private interface Failed {
+        void with(Throwable failure);
+    }
+
+    /** Has the crew do the tasks, a limited number of them at a time, and waits for the end. */
+    private void work(List<Callable<Boolean>> tasks, int atOnce, boolean counted, java.util.function.Consumer<Boolean> done, Failed failed)
+            throws InterruptedException {
+        AtomicInteger next = new AtomicInteger();
+        AtomicInteger finished = new AtomicInteger();
+        long[] told = {System.nanoTime()};
+        if (counted) report(0, tasks.size());
+        List<Future<?>> lanes = new ArrayList<>();
+        for (int lane = 0; lane < Math.min(atOnce, tasks.size()); lane++) {
+            lanes.add(crew.submit(() -> {
+                for (int i = next.getAndIncrement(); i < tasks.size(); i = next.getAndIncrement()) {
+                    permit();
+                    try {
+                        done.accept(tasks.get(i).call());
+                    } catch (CancellationException | InterruptedException ended) {
+                        throw ended;
+                    } catch (Exception failure) {
+                        failed.with(failure);
+                    }
+                    int ready = finished.incrementAndGet();
+                    if (!counted) continue;
+                    synchronized (told) {
+                        report(ready, tasks.size());
+                        if (System.nanoTime() - told[0] < TOLD_EVERY) continue;
+                        told[0] = System.nanoTime();
+                    }
+                    tell();
+                }
+                return null;
+            }));
+        }
+        try {
+            for (Future<?> lane : lanes) lane.get();
+        } catch (ExecutionException failure) {
+            lanes.forEach(lane -> lane.cancel(true));
+            if (failure.getCause() instanceof CancellationException || failure.getCause() instanceof InterruptedException) throw new CancellationException();
+            throw new IllegalStateException(failure.getCause());
+        }
+    }
+
+    // ── The answers ─────────────────────────────────────────────
+
+    @Override public List<EvidenceSubject> subjects() {
+        return catalog.subjects();
+    }
+
+    @Override public Optional<EvidenceSubject> subject(String id) {
+        return Optional.ofNullable(subjects.get(id));
+    }
+
+    @Override public Optional<EvidenceReport> report(String subjectId, Situation situation) {
+        return Optional.ofNullable(answers.reports().getOrDefault(subjectId, Map.of()).get(situation));
+    }
+
+    @Override public Situation situation(String isin) {
+        Recent share = isin == null ? null : recent.get(isin);
+        if (share == null) return Situation.ANY;
+        return new Situation(share.market(), share.trend(), answers.phases().get(share.market()));
+    }
+
+    @Override public List<SignalDay> signals(String isin, int tradingDays) {
+        Recent share = isin == null ? null : recent.get(isin);
+        if (share == null || tradingDays <= 0 || share.days().length == 0) return List.of();
+        return share.since(share.days()[Math.min(tradingDays, share.days().length) - 1]);
+    }
+
+    @Override public List<SignalDay> signals(Situation.Market market, int tradingDays) {
+        if (tradingDays <= 0) return List.of();
+        List<Recent> shares = recent.values().stream().filter(share -> market == Situation.Market.ANY || share.market() == market).toList();
+        TreeSet<Integer> days = new TreeSet<>(Comparator.reverseOrder());
+        for (Recent share : shares) for (int i = 0; i < Math.min(tradingDays, share.days().length); i++) days.add(share.days()[i]);
+        if (days.isEmpty()) return List.of();
+        int first = days.stream().limit(tradingDays).reduce((before, after) -> after).orElseThrow();
+        List<SignalDay> found = new ArrayList<>();
+        for (Recent share : shares) found.addAll(share.since(first));
+        found.sort(Comparator.comparing(SignalDay::day).reversed().thenComparing(SignalDay::name).thenComparing(SignalDay::subject));
+        return found;
+    }
+
+    /**
+     * What a share gives at the moment, also one that is not among the measured ones. Works through its whole
+     * history, about a tenth of a second.
+     */
+    public ShareReading read(PriceHistory prices, int tradingDays) {
+        if (prices.size() == 0) throw new IllegalArgumentException("no prices");
+        Recent share = Recent.of(catalog.examine(prices));
+        Situation situation = new Situation(share.market(), share.trend(), answers.phases().get(share.market()));
+        int first = share.days()[Math.max(1, Math.min(tradingDays, share.days().length)) - 1];
+        return new ShareReading(share.isin(), share.name(), situation, LocalDate.ofEpochDay(share.days()[0]), share.since(first));
+    }
+
+    @Override public EvidenceStatus status() {
+        return status;
+    }
+
+    @Override public Subscription observe(Runnable changed) {
+        observers.add(changed);
+        return () -> observers.remove(changed);
+    }
+
+    private void report(int done, int total) {
+        Answers current = answers;
+        EvidenceStatus.State state;
+        String message = trouble;
+        boolean stopped;
+        synchronized (desk) {
+            stopped = paused;
+        }
+        if (stopped || !trouble.isEmpty()) {
+            state = EvidenceStatus.State.PAUSED;
+            if (trouble.isEmpty()) message = "Die Messung ist angehalten.";
+        } else if (total > 0 || outdated && !recent.isEmpty()) {
+            state = EvidenceStatus.State.MEASURING;
+        } else {
+            state = current.measuredAt() == null ? EvidenceStatus.State.WAITING : EvidenceStatus.State.READY;
+        }
+        status = new EvidenceStatus(state, done, total, current.securities(), current.newestDay(), current.measuredAt(), message);
+    }
+
+    private void tell() {
+        for (Runnable observer : observers) {
+            try {
+                observer.run();
+            } catch (RuntimeException failure) {
+                LOG.log(Level.FINE, "An observer of the measurement failed.", failure);
+            }
+        }
+    }
+
+    /** Waits until everything known is worked through and put together; false when that takes longer. */
+    boolean settled(Duration atMost) throws InterruptedException {
+        long end = System.nanoTime() + atMost.toNanos();
+        synchronized (desk) {
+            while (!idle) {
+                long left = (end - System.nanoTime()) / 1_000_000;
+                if (left <= 0) return false;
+                desk.wait(left);
+            }
+            return true;
+        }
+    }
+
+    @Override public void close() {
+        synchronized (desk) {
+            if (closed) return;
+            closed = true;
+            desk.notifyAll();
+        }
+        crew.shutdown();
+        try {
+            // Whoever is writing finishes first, so that the store is closed in one piece.
+            crew.awaitTermination(5, TimeUnit.SECONDS);
+            if (director.isAlive()) director.join(5_000);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
+        store.close();
+    }
+}

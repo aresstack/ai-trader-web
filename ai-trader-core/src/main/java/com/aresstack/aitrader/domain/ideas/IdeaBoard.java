@@ -15,7 +15,7 @@ import java.util.Optional;
  * @param watch      securities that need one more step
  * @param refused    candidates that were left out, with their reason
  * @param looked     how many securities were looked at
- * @param candidates how many of them had at least one reason
+ * @param candidates how many of them a source proposed to buy or to watch
  * @param notes      what was missing in this run, in plain words
  */
 public record IdeaBoard(Instant computedAt, LocalDate session, List<IdeaEntry> buy, List<PositionAdvice> positions, List<WatchIdea> watch,
