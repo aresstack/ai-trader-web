@@ -19,6 +19,7 @@ public final class PerspectiveHost extends StackPane implements AutoCloseable {
     private final Map<String, PerspectiveView> views = new LinkedHashMap<>();
     private final javafx.beans.property.ReadOnlyObjectWrapper<PerspectiveView> active =
             new javafx.beans.property.ReadOnlyObjectWrapper<>();
+    private final UndoHint undoHint;
 
     public PerspectiveHost(DesktopContext context, FxPerspectives perspectives) {
         this.context = context;
@@ -28,6 +29,10 @@ public final class PerspectiveHost extends StackPane implements AutoCloseable {
         // as its own, this pane would make title bar and status bar as wide and push the window buttons out.
         setMinWidth(0);
         setAlignment(Pos.TOP_LEFT);
+        undoHint = new UndoHint(perspectives);
+        setAlignment(undoHint, Pos.BOTTOM_CENTER);
+        setMargin(undoHint, new javafx.geometry.Insets(0, 0, 14, 0));
+        getChildren().add(undoHint);
         perspectives.activeIdProperty().addListener((observable, oldValue, value) -> show(value));
         perspectives.tabs().addListener((ListChangeListener<FxPerspectives.Tab>) change -> dropClosed());
         show(perspectives.activeId());
@@ -40,6 +45,11 @@ public final class PerspectiveHost extends StackPane implements AutoCloseable {
     /** Whether the program has a window of this kind to open; see {@link demo.ui.fx.research.ResearchPanels#offered}. */
     public boolean offers(com.aresstack.aitrader.application.workspace.PanelKind kind) {
         return demo.ui.fx.research.ResearchPanels.offered(context, kind);
+    }
+
+    /** The bar that offers the way back after something was closed. */
+    public UndoHint undoHint() {
+        return undoHint;
     }
 
     /** The perspective on screen; the status bar follows it with its minimized windows. */
@@ -58,6 +68,7 @@ public final class PerspectiveHost extends StackPane implements AutoCloseable {
         }
         if (!getChildren().contains(view)) getChildren().add(view);
         view.toFront();
+        undoHint.toFront();
         active.set(view);
     }
 
@@ -73,6 +84,7 @@ public final class PerspectiveHost extends StackPane implements AutoCloseable {
 
     @Override public void close() {
         active.set(null);
+        undoHint.close();
         views.values().forEach(PerspectiveView::close);
         views.clear();
         getChildren().clear();
