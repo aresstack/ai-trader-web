@@ -668,21 +668,14 @@ class PerspectiveShellTest {
             awaitTrue(() -> chainOf(stage[0], analystsPanel).startsWith("Verknüpft mit dem aktiven Fenster"));
             assertEquals(usListing, fx[0].active().state().selectionOf(analystsPanel.panelId()).orElseThrow().listing());
 
-            // Derivatives perspective: both finders take the selection as underlying; a search fills the table.
+            // Derivatives perspective: both finders are there and about the selection. What they find is tested in the running program.
             fx[0].execute(new WorkspaceCommand.ActivatePerspective("derivatives")).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> "derivatives".equals(fx[0].activeId()));
             fx[0].execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, index, listing)).get(5, TimeUnit.SECONDS);
-            awaitTrue(() -> stage[0].getScene().getRoot().lookupAll("#finder-search").size() == 2);
-            awaitTrue(() -> stage[0].getScene().getRoot().lookupAll("#finder-underlying").stream()
-                    .allMatch(node -> ((demo.ui.fx.ui.SearchField) node).getText().equals("BEISPIEL SE")));
-            onFx(() -> {
-                for (Node button : stage[0].getScene().getRoot().lookupAll("#finder-search")) ((javafx.scene.control.Button) button).fire();
-                return null;
-            });
-            awaitTrue(() -> stage[0].getScene().getRoot().lookupAll("#finder-results").stream()
-                    .allMatch(node -> ((TableView<?>) node).getItems().size() == 20)
-                    && stage[0].getScene().getRoot().lookupAll("#finder-status").stream()
-                    .allMatch(node -> ((Label) node).getText().contains("Treffern")));
+            for (PanelKind finder : List.of(PanelKind.WARRANTS, PanelKind.CERTIFICATES)) {
+                awaitTrue(() -> fx[0].active().state().panelOfKind(finder).flatMap(panel -> fx[0].active().state().selectionOf(panel.panelId()))
+                        .map(selection -> index.sameAs(selection.instrument())).orElse(false));
+            }
             Thread.sleep(500);
             onFx(() -> {
                 Theme.METAL.apply(stage[0].getScene());

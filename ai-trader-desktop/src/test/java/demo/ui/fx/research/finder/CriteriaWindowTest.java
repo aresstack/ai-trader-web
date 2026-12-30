@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.finder.DerivativeHit;
 import com.aresstack.aitrader.domain.finder.FinderKind;
+import demo.ui.fx.informer.FinderDefaults;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ComboBox;
@@ -207,6 +208,45 @@ class CriteriaWindowTest extends FinderProgram {
         hits();
         assertEquals("100000", set("Knock-Out bis"));
         pressIn("criteria-reset");
+    }
+
+    @Test void whatIsKeptAsStandardIsWhereASearchBegins() throws Exception {
+        String panel = openEverything(PanelKind.WARRANTS, "DEMO-CYGR");
+        hits();
+        choose("Vorauswahl", "Call");
+        choose("Restlaufzeit", "3 Monate");
+        try {
+            fromTheMenu("Kriterien als Standard merken");
+            assertEquals("Optionsscheine: Call · ab 3 Monate", FinderDefaults.get().line("WARRANTS/"), "in the words of the settings");
+            choose("Vorauswahl", "Put");
+            pressIn("criteria-reset");
+            assertEquals("Call", set("Vorauswahl"), "this is what is gone back to");
+
+            desk.run(new WorkspaceCommand.ClosePanel(panel));
+            Runnable tomorrow = onFx(() -> shared().rehearse(true));
+            openEverything(PanelKind.WARRANTS, "DEMO-HLVX");
+            hits();
+            assertEquals("Call", set("Vorauswahl"), "where nothing was said about a share it begins with the standard");
+            assertEquals("CALL", sent("PRESELECTION"));
+
+            fromTheMenu("Standard vergessen");
+            pressIn("criteria-reset");
+            assertEquals("Alle", set("Vorauswahl"));
+            assertTrue(FinderDefaults.get().all().isEmpty());
+            onFx(() -> {
+                tomorrow.run();
+                return null;
+            });
+        } finally {
+            FinderDefaults.get().clearAll();
+        }
+    }
+
+    private static void fromTheMenu(String entry) throws Exception {
+        onFx(() -> {
+            criteria().options().stream().filter(item -> entry.equals(item.getText())).findFirst().orElseThrow().fire();
+            return null;
+        });
     }
 
     @Test void theIssuerIsSaidOnceForAllSearches() throws Exception {
