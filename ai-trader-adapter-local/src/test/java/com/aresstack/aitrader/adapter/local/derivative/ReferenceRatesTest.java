@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.adapter.local.derivative;
 
+import com.aresstack.aitrader.application.sources.RequestReport;
 import com.aresstack.aitrader.application.trading.derivative.InterestRateSource;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.domain.trading.DataQuality;
@@ -13,6 +14,7 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -71,6 +73,22 @@ class ReferenceRatesTest {
         assertNull(PublishedRates.treasuryTenor("Date"));
     }
 
+    private final List<String> told = new ArrayList<>();
+    private final RequestReport bank = report("EZB");
+    private final RequestReport treasury = report("US");
+
+    private RequestReport report(String publisher) {
+        return new RequestReport() {
+            @Override public void answered(int items, Duration took) {
+                told.add(publisher + ": " + items);
+            }
+
+            @Override public void failed(String reason, Duration took) {
+                told.add(publisher + ": " + reason);
+            }
+        };
+    }
+
     private static ReferenceRates.Transport answers(List<URI> asked) {
         return address -> {
             asked.add(address);
@@ -86,20 +104,27 @@ class ReferenceRatesTest {
     @Test void aFailingOvernightPublicationDoesNotDiscardTheYieldCurve(@TempDir Path directory) {
         List<Runnable> queued = new ArrayList<>();
         ReferenceRates.Transport healthy = answers(new ArrayList<>());
-        ReferenceRates rates = new ReferenceRates(directory, CLOCK, queued::add, address -> {
+        ReferenceRates rates = new ReferenceRates(directory, CLOCK, queued::add, bank, treasury, address -> {
             if (address.toString().contains("/EST/")) throw new IOException("offline");
             return healthy.get(address);
         });
         rates.rate("EUR", TODAY, 91);
         queued.get(0).run();
         assertEquals(0.022, rates.rate("EUR", TODAY, 91).value().doubleValue(), 1e-9);
-        assertTrue(rates.lastError().contains("EZB Tagesgeld"), rates.lastError());
+        assertEquals("Die EZB ist nicht erreichbar.", rates.lastError());
+        assertEquals(List.of("EZB: Die EZB ist nicht erreichbar.", "US: 1"), told, "each publisher is told of on its own");
+
+        // The user asks again, before the next attempt is due.
+        rates.rate("EUR", TODAY, 91);
+        assertEquals(1, queued.size());
+        rates.readAgain();
+        assertEquals(2, queued.size());
     }
 
     @Test void fetchesInTheBackgroundStoresTheRatesAndAnswersFromTheFileAfterwards(@TempDir Path directory) {
         List<URI> asked = new ArrayList<>();
         List<Runnable> queued = new ArrayList<>();
-        ReferenceRates rates = new ReferenceRates(directory, CLOCK, queued::add, answers(asked));
+        ReferenceRates rates = new ReferenceRates(directory, CLOCK, queued::add, bank, treasury, answers(asked));
 
         assertFalse(rates.rate("EUR", TODAY, 91).available(), "the first valuation does not wait for the network");
         assertEquals(1, queued.size());
@@ -117,36 +142,38 @@ class ReferenceRatesTest {
         assertEquals(0.021, rates.rate("EUR", LocalDate.of(2026, 2, 26), 91).value().doubleValue(), 1e-9, "history for replays");
         assertEquals(NOW, rates.fetchedAt());
         assertEquals("", rates.lastError());
+        assertEquals(List.of("EZB: 1", "US: 1"), told);
+        rates.readAgain();
+        assertEquals(1, queued.size(), "after a success there is nothing to ask again");
         assertTrue(asked.stream().anyMatch(address -> address.toString().contains("startPeriod=2023-03-02")), "three years of history on the first fetch");
         assertEquals(1, queued.size(), "fresh rates trigger no further request");
 
         List<Runnable> none = new ArrayList<>();
-        ReferenceRates restarted = new ReferenceRates(directory, CLOCK, none::add, address -> { throw new IOException("offline"); });
+        ReferenceRates restarted = new ReferenceRates(directory, CLOCK, none::add, bank, treasury, address -> { throw new IOException("offline"); });
         assertEquals(0.022, restarted.rate("EUR", TODAY, 91).value().doubleValue(), 1e-9);
         assertTrue(none.isEmpty(), "the stored file is fresh enough");
     }
 
     @Test void offlineKeepsTheStoredRatesAndTriesAgainLater(@TempDir Path directory) {
         List<Runnable> queued = new ArrayList<>();
-        new ReferenceRates(directory, CLOCK, Runnable::run, answers(new ArrayList<>())).rate("EUR", TODAY, 91);
+        new ReferenceRates(directory, CLOCK, Runnable::run, RequestReport.none(), RequestReport.none(), answers(new ArrayList<>())).rate("EUR", TODAY, 91);
 
         Clock later = Clock.fixed(NOW.plusSeconds(20 * 86_400), ZoneOffset.UTC);
-        ReferenceRates offline = new ReferenceRates(directory, later, queued::add, address -> { throw new IOException("offline"); });
+        ReferenceRates offline = new ReferenceRates(directory, later, queued::add, bank, treasury, address -> { throw new IOException("offline"); });
         LocalDate day = LocalDate.of(2026, 3, 22);
         Sourced<BigDecimal> stale = offline.rate("EUR", day, 91);
         assertEquals(DataQuality.STALE, stale.quality(), "23 days after the last publication");
         assertEquals(0.022, stale.value().doubleValue(), 1e-9);
         assertEquals(1, queued.size());
         queued.get(0).run();
-        assertTrue(offline.lastError().contains("EZB"));
-        assertTrue(offline.lastError().contains("US-Schatzamt"));
+        assertEquals("Die EZB ist nicht erreichbar. Das US-Finanzministerium ist nicht erreichbar.", offline.lastError());
         offline.rate("EUR", day, 91);
         assertEquals(1, queued.size(), "no retry storm: the next attempt waits");
         assertEquals(0.022, offline.rate("EUR", day, 91).value().doubleValue(), 1e-9);
     }
 
     @Test void demoModeUsesAFixedCurveWithoutAnyRequest(@TempDir Path directory) {
-        InterestRateSource demo = CarryStorage.rates(directory, TradingEnvironment.forTest(TradingMode.DEMO, CLOCK));
+        InterestRateSource demo = CarryStorage.rates(directory, TradingEnvironment.forTest(TradingMode.DEMO, CLOCK), bank, treasury);
         assertEquals(0.02, demo.rate("EUR", TODAY, 200).value().doubleValue(), 1e-9);
         assertEquals(0.04, demo.rate("USD", TODAY, 200).value().doubleValue(), 1e-9);
         assertEquals(DataQuality.FIXTURE, demo.rate("EUR", TODAY, 200).quality());

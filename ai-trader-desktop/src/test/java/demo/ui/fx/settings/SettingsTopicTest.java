@@ -57,7 +57,7 @@ class SettingsTopicTest {
     @Test void aSettingIsFoundByWhatOneCallsIt() {
         ProgramSearch search = new ProgramSearch();
         search.register("settings", 400, () -> SettingsTopic.ALL.stream().map(topic -> topic.entry(page -> { })).toList());
-        for (List<String> pair : List.of(List.of("dunkel", "Darstellung"), List.of("tastenkürzel", "Tastenkombinationen"),
+        for (List<String> pair : List.of(List.of("dunkel", "Darstellung"), List.of("schriftgröße", "Darstellung"), List.of("tastenkürzel", "Tastenkombinationen"),
                 List.of("backup", "Sicherung"), List.of("lautsprecher", "Ton"), List.of("ruhezeit", "Meldungen"), List.of("api key", "Zugänge"),
                 List.of("börsenplatz", "Handelsplatz"), List.of("einrichtung", "Allgemein"),
                 List.of("stimme", "Berater"), List.of("tooltips", "Allgemein"), List.of("einstellung chart", "Chart"))) {

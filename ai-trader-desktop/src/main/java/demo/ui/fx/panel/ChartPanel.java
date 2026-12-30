@@ -67,6 +67,13 @@ final class ChartPanel implements WorkspacePanel {
             if (selection != null && listing.instrumentId().equals(selection.instrument().id())) {
                 selection = selection.withListing(listing);
             }
+            // The share behind a warrant: the window's instrument keeps its own venue, only the choice is remembered.
+            if (workspace.selection(this.state.selectionGroup()).filter(own -> !own.instrument().id().equals(listing.instrumentId())).isPresent()) {
+                if (context.listingPreference() instanceof com.aresstack.aitrader.application.defaults.Defaults defaults) {
+                    defaults.rememberManualChoice(listing.instrumentId(), listing.exchangeId());
+                }
+                return;
+            }
             workspace.execute(new WorkspaceCommand.SelectListing(
                     this.state.selectionGroup(), listing, null, this.state.panelId()));
         });
@@ -105,9 +112,19 @@ final class ChartPanel implements WorkspacePanel {
      */
     private void showLastState() {
         var waiting = selection != null ? java.util.Optional.<String>empty()
-                : workspace.pendingSelection(state.selectionGroup()).map(reference -> reference.listingId());
+                : workspace.pendingSelection(state.selectionGroup()).flatMap(this::lastVenue);
         if (waiting.isEmpty()) view.stopWaiting();
         remembered = waiting.isPresent() && view.showRemembered(waiting.get());
+    }
+
+    /** Where the instrument the window waits for was charted last; for a warrant whose share is shown, where that one was. */
+    private java.util.Optional<String> lastVenue(com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.SelectionReference reference) {
+        var links = context.research().findOr(com.aresstack.aitrader.application.product.ProductLinks.class,
+                com.aresstack.aitrader.application.product.ProductLinks.none());
+        var underlying = state.showsUnderlying() ? links.find(reference.instrument()).underlying() : java.util.Optional.<com.aresstack.aitrader.domain.Instrument>empty();
+        if (underlying.isEmpty()) return java.util.Optional.ofNullable(reference.listingId());
+        PanelSettings.ChartSettings now = view.settings();
+        return demo.ui.fx.chart.ChartMemory.get().lastVenue(underlying.get().id(), now.range(), now.period());
     }
 
     @Override public boolean showsLastState() {
@@ -221,6 +238,7 @@ final class ChartPanel implements WorkspacePanel {
     }
 
     @Override public void apply(PanelState updated) {
+        boolean other = state.showsUnderlying() != updated.showsUnderlying();
         state = updated;
         boolean on = false;
         if (updated.settings() instanceof PanelSettings.ChartSettings settings) {
@@ -235,6 +253,7 @@ final class ChartPanel implements WorkspacePanel {
             applying = false;
         }
         showAnalysis(on);
+        if (other && selection == null) showLastState();
     }
 
     /** Swap the window's content; the analysis view is created on first use and fed the current selection. */

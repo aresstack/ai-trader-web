@@ -28,7 +28,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * <p>Each binding call takes the next scripted {@link Behaviour}, {@link Behaviour#ACCEPT} when
  * none is queued. {@link #fill} simulates an execution that happens independently of the client.
  */
-public final class SimulatedOrderBroker implements OrderTradingPort {
+public final class SimulatedOrderBroker implements OrderTradingPort.PlayMoney {
     public enum Behaviour {
         /** Accept the request and apply it at once. */
         ACCEPT,

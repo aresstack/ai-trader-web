@@ -9,9 +9,7 @@ import com.aresstack.aitrader.domain.product.ProductSituation;
 import com.aresstack.aitrader.domain.product.ProductSwitch;
 import com.aresstack.aitrader.domain.product.ProductText;
 import demo.ui.fx.research.product.ProductPicture.Figure;
-import demo.ui.fx.search.InstrumentFinder;
 import demo.ui.fx.toolwindow.Icons;
-import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.Facts;
 import demo.ui.fx.ui.IconButton;
 import javafx.application.Platform;
@@ -20,7 +18,6 @@ import javafx.geometry.HPos;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
-import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
@@ -28,7 +25,6 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import javafx.stage.Popup;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -63,9 +59,8 @@ public final class ProductView extends VBox implements AutoCloseable {
     private final Label title = new Label();
     private final IconButton reassign = new IconButton(Icons.SEARCH, "Anderen Basiswert zuordnen");
     private final Label sentence = new Label();
-    private final CompactComboBox<Instrument> choice = new CompactComboBox<>(ProductView::named);
-    private final TextField search = new TextField();
-    private final InstrumentFinder finder;
+    /** Only where nobody could tell what moves the product, or the user knows better. */
+    private final UnderlyingQuestion question;
     private final VBox figures = new VBox();
     private final GridPane outlook = new GridPane();
     private final ProductWhatIf whatIf = new ProductWhatIf();
@@ -80,7 +75,6 @@ public final class ProductView extends VBox implements AutoCloseable {
     /** The change the user looks at, set on the FX thread and read where the next picture is worked out. */
     private volatile ProductSwitch change;
     private Subscription following;
-    private boolean filling;
 
     /** The view on the services of the running program; without them it stays empty. */
     public static ProductView of(ResearchServices services, Size size) {
@@ -100,25 +94,17 @@ public final class ProductView extends VBox implements AutoCloseable {
         sentence.getStyleClass().add("product-sentence");
         sentence.setWrapText(true);
         sentence.setMinHeight(Region.USE_PREF_SIZE);
-        choice.setPromptText("Basiswert wählen");
-        choice.setId("product-choice");
-        choice.setOnAction(event -> {
-            if (!filling && choice.getValue() != null) choose(choice.getValue());
-        });
-        search.setId("product-search");
-        search.setPromptText("Basiswert: Name, ISIN oder WKN");
-        finder = desk == null ? null : new InstrumentFinder(search, desk.overview(), desk.worker(), this::place, (found, shift, alt) -> choose(found));
+        question = desk == null ? null : new UnderlyingQuestion(desk.links(), desk.overview(), desk.worker(), "product");
         reassign.setId("product-change");
-        reassign.setOnAction(event -> {
-            visible(search, !search.isVisible());
-            if (search.isVisible()) search.requestFocus();
-        });
+        reassign.setOnAction(event -> question.correct());
         Region between = new Region();
         HBox.setHgrow(between, Priority.ALWAYS);
         HBox head = new HBox(6, title, between, reassign);
         head.setAlignment(Pos.CENTER_LEFT);
         outlook.getStyleClass().add("product-outlook");
-        getChildren().addAll(head, sentence, choice, search, figures);
+        getChildren().addAll(head, sentence);
+        if (question != null) getChildren().add(question);
+        getChildren().add(figures);
         if (size == Size.FULL) getChildren().addAll(outlook, whatIf);
         if (succession != null) getChildren().add(succession);
         gone(this);
@@ -130,7 +116,7 @@ public final class ProductView extends VBox implements AutoCloseable {
         stop();
         shown = instrument;
         picture = null;
-        closeSearch();
+        if (question != null) question.show(null);
         if (instrument == null || desk == null || desk.links().find(instrument).state() == State.ITSELF) {
             gone(this);
             return;
@@ -172,27 +158,8 @@ public final class ProductView extends VBox implements AutoCloseable {
     private void stop() {
         if (following != null) following.close();
         following = null;
-        if (finder != null) finder.hide();
+        if (question != null) question.hide();
         if (succession != null) succession.close();
-    }
-
-    // ── Another underlying ──────────────────────────────────────
-
-    private void choose(Instrument underlying) {
-        if (shown != null) desk.links().choose(shown, underlying);
-        closeSearch();
-    }
-
-    private void closeSearch() {
-        search.clear();
-        gone(search);
-    }
-
-    private void place(Popup hits, Region content) {
-        var bounds = search.localToScreen(search.getBoundsInLocal());
-        if (bounds == null) return;
-        content.setPrefWidth(Math.max(360, bounds.getWidth()));
-        hits.show(search, bounds.getMinX(), bounds.getMaxY() + 4);
     }
 
     private static String id(Instrument instrument) {
@@ -208,9 +175,8 @@ public final class ProductView extends VBox implements AutoCloseable {
         if (!link.product()) return;
         text(title, next.title(), next.description());
         text(sentence, next.sentence().isEmpty() ? next.situation().gap() : next.sentence(), "");
-        offer(link);
         // Nobody could tell what moves it: the user is asked at once. A wrong answer is changed on the full view.
-        if (link.state() == State.UNKNOWN) visible(search, true);
+        if (question != null) question.show(link);
         visible(reassign, size == Size.FULL && link.known());
         visible(figures, !next.figures().isEmpty());
         show(next.figures());
@@ -224,17 +190,6 @@ public final class ProductView extends VBox implements AutoCloseable {
             }
         }
         if (succession != null) succession.show(next.situation());
-    }
-
-    /** Several underlyings fit: the user says once which one it is. */
-    private void offer(ProductLink link) {
-        boolean open = link.state() == State.AMBIGUOUS;
-        visible(choice, open);
-        if (!open || choice.getItems().equals(link.candidates())) return;
-        filling = true;
-        choice.getItems().setAll(link.candidates());
-        choice.setValue(null);
-        filling = false;
     }
 
     private void show(List<Figure> next) {
@@ -323,11 +278,6 @@ public final class ProductView extends VBox implements AutoCloseable {
         if (explanation.isEmpty()) label.setTooltip(null);
         else if (label.getTooltip() == null) label.setTooltip(new Tooltip(explanation));
         else label.getTooltip().setText(explanation);
-    }
-
-    private static String named(Instrument candidate) {
-        String key = !candidate.isin().isEmpty() ? candidate.isin() : candidate.wkn();
-        return key.isEmpty() || candidate.name().contains(key) ? candidate.name() : candidate.name() + " (" + key + ")";
     }
 
     private static void gone(Node node) {

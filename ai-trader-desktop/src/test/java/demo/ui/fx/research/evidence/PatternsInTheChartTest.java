@@ -112,7 +112,7 @@ class PatternsInTheChartTest {
             fx(() -> move(chart, symbol));
             await("the box at the symbol", () -> !said(chart).isEmpty());
             List<String> said = said(chart);
-            assertEquals("Trefferquote 54 % (sonst 52 %)", said.getLast(), said.toString());
+            assertEquals("Trefferquote 54% (sonst 52%)", said.getLast(), said.toString());
             assertTrue(said.size() <= 3, said.toString());
             program.shot("pattern-hit-rate.png");
             fx(() -> ThemeManager.get().preview(Theme.DARK));

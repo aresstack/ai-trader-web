@@ -63,7 +63,7 @@ public final class PatternRecords {
         this.shown = Objects.requireNonNull(shown, "shown");
     }
 
-    /** "Trefferquote 54 % (sonst 52 %)"; empty where nothing can be said. Answers at once. */
+    /** "Trefferquote 54% (sonst 52%)"; empty where nothing can be said. Answers at once. */
     public String line(PatternMatch match, AggregationPeriod period) {
         if (!missing(period).isEmpty()) return "";
         Evidence evidence = services.findOr(Evidence.class, Evidence.none());

@@ -54,6 +54,14 @@ public interface NativeWindowSupport {
         return IconState.NOTHING;
     }
 
+    /**
+     * How large Windows draws on the main screen, as the user has set it there: 1.5 for 150 %. It can be asked
+     * before the first window. 0 when it is not known.
+     */
+    default double mainScreenScale() {
+        return 0;
+    }
+
     /** What {@link #applyIcon} found on the window before and whether it set the icon. */
     record IconState(boolean hadIconBefore, boolean windowIconSet, boolean classIconSet) {
         public static final IconState NOTHING = new IconState(false, false, false);

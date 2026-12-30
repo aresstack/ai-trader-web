@@ -209,6 +209,12 @@ public final class ProductText {
         return certificate ? "das Zertifikat" : "der Schein";
     }
 
+    /** Whose it is: "des Scheins", "der Aktie", "des Index". */
+    public static String possessive(String named) {
+        String name = named.substring(4);
+        return named.startsWith("die ") ? "der " + name : "des " + name + (name.endsWith("s") || name.endsWith("x") ? "" : "s");
+    }
+
     /** The same as the object of a sentence: "den Schein" or "das Zertifikat". */
     public static String productAsObject(ProductLink link) {
         return product(link).replaceFirst("^der ", "den ");

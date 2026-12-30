@@ -62,7 +62,7 @@ public record RsiCondition(boolean above, BigDecimal level, int period, AlertBar
     @Override public Map<String, String> settings() {
         Map<String, String> settings = new LinkedHashMap<>();
         settings.put("side", (above ? Side.ABOVE : Side.BELOW).value());
-        settings.put("level", level.toPlainString());
+        settings.put("level", AlertText.plain(level));
         if (period != USUAL) settings.put("period", String.valueOf(period));
         bars.write(settings);
         if (atClose) settings.put("when", "close");
