@@ -22,14 +22,14 @@
   },
   {
     "window": "watchlist",
-    "purpose": "Deine Merkliste: alle Werte, die du im Blick behalten willst, mit ihrem Kurs von jetzt.",
+    "purpose": "Deine Merkliste: alle Werte, die du im Blick behalten willst, mit ihrem Kurs und dem Grund, heute hinzuschauen.",
     "howto": ["wert-beobachten", "watchlist-anlegen", "spalten-wechseln", "index-als-watchlist"],
     "lesson": "programm/watchlist",
     "terms": ["Watchlist", "Smarte Liste", "Veränderung"]
   },
   {
     "window": "exchanges",
-    "purpose": "Vergleicht, an welchem Handelsplatz du gerade am günstigsten kaufst und verkaufst.",
+    "purpose": "Sagt dir, wo deine Order gerade am wenigsten kostet oder am meisten bringt, mit Gebühr und in Euro.",
     "howto": ["guenstigste-boerse", "nur-frische-kurse", "handelsplatz-wechseln"],
     "lesson": "order/handelsplatz",
     "terms": ["Handelsplatz", "Spread", "Liquidität", "Heimatbörse"]

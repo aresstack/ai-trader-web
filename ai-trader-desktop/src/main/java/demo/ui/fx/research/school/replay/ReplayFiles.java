@@ -4,6 +4,7 @@ import com.aresstack.aitrader.adapter.local.VersionedJsonFile;
 import com.aresstack.aitrader.analysis.indicator.IndicatorSpec;
 import com.aresstack.aitrader.application.replay.ReplayLog;
 import com.aresstack.aitrader.application.workspace.PanelSettings.OverlaySpec;
+import com.aresstack.aitrader.domain.finder.ProductRules.Rule;
 import com.aresstack.aitrader.domain.replay.ReplayExercise;
 import com.aresstack.aitrader.domain.replay.ReplayRecord;
 import com.aresstack.aitrader.domain.replay.ReplayResult;
@@ -92,6 +93,7 @@ final class ReplayFiles implements ReplayLog {
         figure(node, "afterwards", result.afterwards());
         figure(node, "stopRange", result.stopRange());
         node.put("stopLowered", result.stopLowered());
+        if (result.broken() != null) node.put("broken", result.broken().name());
         return node;
     }
 
@@ -99,7 +101,7 @@ final class ReplayFiles implements ReplayLog {
         ReplayResult result = new ReplayResult(ReplayResult.Ending.valueOf(node.path("ending").asText()), figure(node, "percent"), figure(node, "risk"),
                 node.path("entryDay").asInt(), figure(node, "entry"), node.path("exitDay").asInt(), figure(node, "exit"), figure(node, "held"),
                 figure(node, "chance"), node.path("right").asBoolean(), figure(node, "chanceRight"), figure(node, "best"), figure(node, "afterwards"),
-                figure(node, "stopRange"), node.path("stopLowered").asBoolean());
+                figure(node, "stopRange"), node.path("stopLowered").asBoolean(), node.has("broken") ? Rule.valueOf(node.path("broken").asText()) : null);
         return new ReplayRecord(exercise, node.path("round").asInt(1), Instant.parse(node.path("playedAt").asText()), node.path("course").asText(),
                 node.path("name").asText(), LocalDate.parse(node.path("day").asText()), result);
     }

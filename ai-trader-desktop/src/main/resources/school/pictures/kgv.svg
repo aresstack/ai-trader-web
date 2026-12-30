@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <text x="20" y="34" font-size="16" font-weight="bold">Die Aktie kostet 100 €</text>
+  <rect x="20" y="96" width="19" height="60" rx="3" fill="#2f9e6e" stroke="none"/>
+  <rect x="42" y="96" width="19" height="60" rx="3" fill="#2f9e6e" fill-opacity="0.4" stroke="none"/>
+  <rect x="64" y="96" width="19" height="60" rx="3" fill="#2f9e6e" fill-opacity="0.4" stroke="none"/>
+  <rect x="86" y="96" width="19" height="60" rx="3" fill="#2f9e6e" fill-opacity="0.4" stroke="none"/>
+  <rect x="108" y="96" width="19" height="60" rx="3" fill="#2f9e6e" fill-opacity="0.4" stroke="none"/>
+  <rect x="130" y="96" width="19" height="60" rx="3" fill="#2f9e6e" fill-opacity="0.4" stroke="none"/>
+  <rect x="152" y="96" width="19" height="60" rx="3" fill="#2f9e6e" fill-opacity="0.4" stroke="none"/>
+  <rect x="174" y="96" width="19" height="60" rx="3" fill="#2f9e6e" fill-opacity="0.4" stroke="none"/>
+  <rect x="196" y="96" width="19" height="60" rx="3" fill="#2f9e6e" fill-opacity="0.4" stroke="none"/>
+  <rect x="218" y="96" width="19" height="60" rx="3" fill="#2f9e6e" fill-opacity="0.4" stroke="none"/>
+  <rect x="240" y="96" width="19" height="60" rx="3" fill="#2f9e6e" fill-opacity="0.4" stroke="none"/>
+  <rect x="262" y="96" width="19" height="60" rx="3" fill="#2f9e6e" fill-opacity="0.4" stroke="none"/>
+  <rect x="284" y="96" width="19" height="60" rx="3" fill="#2f9e6e" fill-opacity="0.4" stroke="none"/>
+  <rect x="306" y="96" width="19" height="60" rx="3" fill="#2f9e6e" fill-opacity="0.4" stroke="none"/>
+  <rect x="328" y="96" width="19" height="60" rx="3" fill="#2f9e6e" fill-opacity="0.4" stroke="none"/>
+  <rect x="350" y="96" width="19" height="60" rx="3" fill="#2f9e6e" fill-opacity="0.4" stroke="none"/>
+  <rect x="372" y="96" width="19" height="60" rx="3" fill="#2f9e6e" fill-opacity="0.4" stroke="none"/>
+  <rect x="394" y="96" width="19" height="60" rx="3" fill="#2f9e6e" fill-opacity="0.4" stroke="none"/>
+  <rect x="416" y="96" width="19" height="60" rx="3" fill="#2f9e6e" fill-opacity="0.4" stroke="none"/>
+  <rect x="438" y="96" width="19" height="60" rx="3" fill="#2f9e6e" fill-opacity="0.4" stroke="none"/>
+  <line x1="29.5" y1="90" x2="29.5" y2="72" stroke-width="1" stroke-opacity="0.6"/>
+  <text x="20" y="64" font-size="15">5 € Gewinn in einem Jahr</text>
+  <polyline points="20,164 20,172 457,172 457,164" fill="none" stroke-width="1.5" stroke-opacity="0.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <text x="238" y="196" font-size="15" text-anchor="middle">zwanzig solche Jahresgewinne</text>
+  <text x="238" y="230" font-size="20" text-anchor="middle" font-weight="bold">KGV 20</text>
+</svg>

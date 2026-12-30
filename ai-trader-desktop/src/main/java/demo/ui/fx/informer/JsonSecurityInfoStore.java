@@ -6,11 +6,15 @@ import com.aresstack.aitrader.application.port.SecurityInfoStore;
 import com.aresstack.aitrader.domain.AnalystConsensus;
 import com.aresstack.aitrader.domain.AnalystOpinions;
 import com.aresstack.aitrader.domain.AnalystRating;
+import com.aresstack.aitrader.domain.AnalystReport;
 import com.aresstack.aitrader.domain.CompanyProfile;
 import com.aresstack.aitrader.domain.DataAvailability;
 import com.aresstack.aitrader.domain.DividendRecord;
 import com.aresstack.aitrader.domain.FundamentalFigure;
+import com.aresstack.aitrader.domain.HouseComparison;
+import com.aresstack.aitrader.domain.HouseRecord;
 import com.aresstack.aitrader.domain.InfoSection;
+import com.aresstack.aitrader.domain.OtherCall;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
 import com.aresstack.aitrader.domain.Trend;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -31,9 +35,11 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Stream;
@@ -43,11 +49,17 @@ import java.util.stream.Stream;
  * {@code informer/fundamentals/<ISIN>/} and {@code informer/analysts/<ISIN>/}. Nothing is
  * overwritten; every snapshot carries its collection time, source, availability and whether an
  * authorised session was used. Values are stored as the provider showed them plus the parsed number.
+ * The reports behind single ratings lie in {@code informer/reports/<ISIN>.json}, and what is known of
+ * the research houses in {@code informer/houses.json}; both hold the present state.
  */
 public final class JsonSecurityInfoStore implements SecurityInfoStore {
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC);
+    /** Older reports than these nobody opens again; the list of calls itself does not go back further. */
+    private static final int REPORTS = 80;
     private final Path root;
     private final ObjectMapper json = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
+    /** Asked for with every look at a share's ratings. */
+    private final Map<String, List<AnalystReport>> reports = new HashMap<>();
 
     public JsonSecurityInfoStore(Path root) {
         this.root = root;
@@ -208,6 +220,96 @@ public final class JsonSecurityInfoStore implements SecurityInfoStore {
         }
     }
 
+    // ── Behind the ratings ─────────────────────────────────────
+
+    @Override public synchronized List<AnalystReport> reports(String isin) {
+        return reports.computeIfAbsent(isin.toUpperCase(), this::readReports);
+    }
+
+    @Override public synchronized void keepReport(String isin, AnalystReport report) {
+        List<AnalystReport> kept = new ArrayList<>(reports(isin));
+        kept.removeIf(other -> other.title().equals(report.title()) && Objects.equals(other.date(), report.date()));
+        kept.add(report);
+        kept.sort(Comparator.comparing(AnalystReport::date, Comparator.nullsFirst(Comparator.naturalOrder())).reversed());
+        List<AnalystReport> now = List.copyOf(kept.subList(0, Math.min(kept.size(), REPORTS)));
+        ObjectNode node = json.createObjectNode().put("schemaVersion", 1).put("isin", isin.toUpperCase());
+        ArrayNode written = node.putArray("reports");
+        for (AnalystReport one : now) {
+            ObjectNode entry = written.addObject().put("title", one.title()).put("text", one.text()).put("disclosure", one.disclosure())
+                    .put("source", one.source()).put("collectedAt", one.collectedAt().toString());
+            if (one.date() != null) entry.put("date", one.date().toString());
+            if (one.time() != null) entry.put("time", one.time().toString());
+            writeHouse(entry.putObject("house"), one.house());
+        }
+        write(root.resolve("reports").resolve(isin.toUpperCase() + ".json"), node);
+        reports.put(isin.toUpperCase(), now);
+    }
+
+    private List<AnalystReport> readReports(String isin) {
+        Path file = root.resolve("reports").resolve(isin + ".json");
+        if (!Files.isRegularFile(file)) return List.of();
+        List<AnalystReport> read = new ArrayList<>();
+        try {
+            for (JsonNode entry : json.readTree(Files.readString(file)).path("reports")) {
+                read.add(new AnalystReport(entry.path("title").asText(""), entry.path("text").asText(""), entry.path("disclosure").asText(""),
+                        entry.path("source").asText(""), day(entry, "date"), entry.path("time").isTextual() ? LocalTime.parse(entry.path("time").asText()) : null,
+                        readHouse(entry.path("house")), Instant.parse(entry.path("collectedAt").asText())));
+            }
+        } catch (IOException | RuntimeException failure) {
+            // What cannot be read is fetched again when somebody asks for it.
+            return List.copyOf(read);
+        }
+        return List.copyOf(read);
+    }
+
+    @Override public synchronized HouseComparison houses() {
+        Path file = root.resolve("houses.json");
+        if (!Files.isRegularFile(file)) return HouseComparison.NONE;
+        try {
+            JsonNode node = json.readTree(Files.readString(file));
+            List<HouseRecord> houses = new ArrayList<>();
+            node.path("houses").forEach(entry -> houses.add(readHouse(entry)));
+            return new HouseComparison(houses, node.path("explanation").asText(""));
+        } catch (IOException | RuntimeException failure) {
+            return HouseComparison.NONE;
+        }
+    }
+
+    @Override public synchronized void keepHouses(HouseComparison houses) {
+        ObjectNode node = json.createObjectNode().put("schemaVersion", 1).put("explanation", houses.explanation());
+        ArrayNode written = node.putArray("houses");
+        houses.houses().forEach(house -> writeHouse(written.addObject(), house));
+        write(root.resolve("houses.json"), node);
+    }
+
+    private static void writeHouse(ObjectNode node, HouseRecord house) {
+        node.put("name", house.name());
+        if (house.forecasts() != null) node.put("forecasts", house.forecasts());
+        if (house.hitRate() != null) node.put("hitRate", house.hitRate());
+        if (house.collectedAt() != null) node.put("collectedAt", house.collectedAt().toString());
+        ArrayNode others = node.putArray("others");
+        for (OtherCall call : house.others()) {
+            ObjectNode entry = others.addObject().put("share", call.share()).put("code", call.code()).put("recommendation", call.recommendation().name())
+                    .put("currency", call.currency()).put("title", call.title()).put("link", call.link());
+            if (call.date() != null) entry.put("date", call.date().toString());
+            if (call.target() != null) entry.put("target", call.target());
+        }
+    }
+
+    private static HouseRecord readHouse(JsonNode node) {
+        List<OtherCall> others = new ArrayList<>();
+        for (JsonNode call : node.path("others")) {
+            others.add(new OtherCall(day(call, "date"), call.path("share").asText(""), call.path("code").asText(""), recommendation(call.path("recommendation").asText("")),
+                    decimal(call, "target"), call.path("currency").asText(""), call.path("title").asText(""), call.path("link").asText("")));
+        }
+        return new HouseRecord(node.path("name").asText(""), node.path("forecasts").isInt() ? node.path("forecasts").asInt() : null, decimal(node, "hitRate"), others,
+                node.path("collectedAt").isTextual() ? Instant.parse(node.path("collectedAt").asText()) : null);
+    }
+
+    private static LocalDate day(JsonNode node, String field) {
+        return node.path(field).isTextual() ? LocalDate.parse(node.path(field).asText()) : null;
+    }
+
     // ── Shared ─────────────────────────────────────────────────
 
     private static void writeSections(ObjectNode node, List<InfoSection> sections) {
@@ -258,8 +360,12 @@ public final class JsonSecurityInfoStore implements SecurityInfoStore {
         Path file = directory.resolve(STAMP.format(collectedAt) + ".json");
         int suffix = 1;
         while (Files.exists(file)) file = directory.resolve(STAMP.format(collectedAt) + "-" + suffix++ + ".json");
+        write(file, node);
+    }
+
+    private void write(Path file, ObjectNode node) {
         try {
-            Files.createDirectories(directory);
+            Files.createDirectories(file.getParent());
             Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
             Files.writeString(temporary, json.writeValueAsString(node));
             AtomicFiles.replace(temporary, file);

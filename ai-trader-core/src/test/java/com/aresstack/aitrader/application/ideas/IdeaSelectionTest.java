@@ -6,6 +6,7 @@ import com.aresstack.aitrader.domain.ideas.Horizon;
 import com.aresstack.aitrader.domain.ideas.IdeaDate;
 import com.aresstack.aitrader.domain.ideas.IdeaDirection;
 import com.aresstack.aitrader.domain.ideas.IdeaEntry;
+import com.aresstack.aitrader.domain.ideas.IdeaReason;
 import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
 import com.aresstack.aitrader.domain.ideas.PriceLevels;
 import com.aresstack.aitrader.domain.ideas.ReasonOrigin;
@@ -102,12 +103,42 @@ class IdeaSelectionTest {
         refused("Nur ein Grund", decide(at(100), measured));
     }
 
-    @Test void aRuleThatLostMoneyLosesPoints() {
-        TrackRecord poor = new TrackRecord(214, 40, 60, -1.2, 0.4, 0.2, 0, 40, LocalDate.of(2020, 1, 2), TODAY, "a");
-        Candidate measured = Candidate.lead("a", SHARE, IdeaDirection.RISING, Horizon.WEEKS).levels(GOOD).lapses("x")
-                .because(IdeaFixtures.reason("a", ReasonOrigin.CHART, "Grund", 30)).measured(poor).build();
+    private static Candidate measured(String source, int points, double mean, double error) {
+        TrackRecord record = new TrackRecord(214, 40, 60, mean, error, 0.2, 0, 40, LocalDate.of(2020, 1, 2), TODAY, source);
+        return Candidate.lead(source, SHARE, IdeaDirection.RISING, Horizon.WEEKS).levels(GOOD).lapses("x")
+                .because(IdeaFixtures.reason(source, ReasonOrigin.CHART, "Grund aus " + source, points)).measured(record).build();
+    }
 
-        refused("Zu wenig spricht dafür", decide(at(100), measured, support("b", SHARE, ReasonOrigin.SECTOR, 10)));
+    @Test void aRuleThatClearlyLostMoneyProposesNothing() {
+        Candidate losing = measured("a", 60, -1.2, 0.4);
+        Candidate other = support("b", SHARE, ReasonOrigin.SECTOR, 20);
+
+        IdeaSelection.Decision decision = decide(at(100), losing, other);
+        refused("Hat bisher Geld gekostet", decision);
+        assertEquals("Quelle a: in 214 früheren Fällen im Mittel −1,2 % nach Kosten", decision.refused().reason());
+
+        assertEquals(List.of("c", "a", "b"), decide(at(100), losing, other, lead("c", SHARE, 20, GOOD)).idea().sources(), "another rule may still carry it");
+
+        weights = id -> id.equals("a") ? new SourceWeight(1, "von dir", true) : SourceWeight.FULL;
+        TradeIdea wanted = decide(at(100), losing, other).idea();
+        assertNotNull(wanted, "the user insists on this source");
+        assertEquals("Für sich allein hat die Regel bisher nichts gebracht: im Mittel −1,2 % je Fall nach Kosten.", wanted.objections().getFirst().text());
+    }
+
+    @Test void aLossThatChanceExplainsOnlyCostsPoints() {
+        Candidate unlucky = measured("a", 30, -0.4, 1.0);
+        Candidate other = support("b", SHARE, ReasonOrigin.SECTOR, 20);
+
+        TradeIdea idea = decide(at(100), unlucky, other).idea();
+        assertNotNull(idea);
+        assertTrue(idea.score().stream().anyMatch(line -> line.text().startsWith("Gemessen: −0,4 %") && line.points() < 0), idea.score().toString());
+        assertTrue(idea.objections().getFirst().text().startsWith("Für sich allein hat die Regel bisher nichts gebracht"), idea.objections().toString());
+    }
+
+    @Test void somethingAlwaysSpeaksAgainstAnIdea() {
+        assertEquals(List.of("Ob solche Ideen aufgehen, ist an früheren Kursen nicht gemessen."),
+                decide(at(100), lead("a", SHARE, 30, GOOD), support("b", SHARE, ReasonOrigin.SECTOR, 15)).idea().objections().stream().map(IdeaReason::text).toList());
+        assertEquals("72 % der früheren Fälle endeten mit Verlust.", decide(at(100), measured("a", 40, 1.4, 0.4)).idea().objections().getLast().text());
     }
 
     @Test void hardExclusions() {

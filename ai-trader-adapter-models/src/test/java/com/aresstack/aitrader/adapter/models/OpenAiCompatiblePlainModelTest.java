@@ -118,13 +118,13 @@ class OpenAiCompatiblePlainModelTest {
 
     @Test
     void withoutAModelOrAKeyTheReasonIsASentenceForTheUser() {
-        String missing = "Es ist noch kein Sprachmodell eingerichtet. Über das Zahnrad oben im Assistenten wählst du Adresse und Modell.";
+        String missing = "Es ist noch kein Sprachmodell eingerichtet. Das geht in den Einstellungen unter „Zugänge“.";
         assertEquals(missing, model(new Access("", "", "")).offer(false).obstacle());
         assertEquals(missing, model(null).offer(false).obstacle());
         PlainModel.Offer noKey = model(new Access("https://openrouter.ai/api/v1", "fast/one", "")).offer(false);
         assertFalse(noKey.possible());
         assertFalse(noKey.price().known(), "nobody is asked for a price while there is no key");
-        assertEquals("Für das Sprachmodell fehlt der Schlüssel. Entsperre KeePass oder lege ihn über das Zahnrad oben im Assistenten ab.", noKey.obstacle());
+        assertEquals("Für das Sprachmodell fehlt der Schlüssel. Öffne KeePass oder füge ihn in den Einstellungen unter „Zugänge“ ein.", noKey.obstacle());
         assertEquals("fast/one", noKey.model());
     }
 

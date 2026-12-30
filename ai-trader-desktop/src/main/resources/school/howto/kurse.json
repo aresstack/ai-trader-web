@@ -122,12 +122,12 @@
   },
   {
     "id": "guenstigste-boerse",
-    "question": "Wo bekomme ich eine Aktie am günstigsten?",
-    "also": ["kleinste Spanne finden", "Börsen vergleichen", "bester Kurs", "Handelsplätze vergleichen", "welche Börse ist billiger"],
+    "question": "Wo kaufe ich gerade am günstigsten?",
+    "also": ["kleinste Spanne finden", "Börsen vergleichen", "bester Kurs", "Handelsplätze vergleichen", "welche Börse ist billiger", "wo verkaufen", "Direkthandel oder Börse"],
     "window": "exchanges",
-    "answer": "Das Fenster „Börsenplätze“ stellt alle Plätze nebeneinander. Achte auf die Spanne und auf das Alter des Kurses.\nMeistens gewinnt der Platz mit dem meisten Handel, bei US-Aktien also ab halb vier nachmittags New York oder die Plätze, die sich danach richten.",
+    "answer": "Trag im Fenster „Börsenplätze“ ein, für wie viel Geld oder wie viele Stücke du kaufen willst. Oben steht der günstigste Platz mit der Summe, die Gebühr ist schon eingerechnet.\nEin Klick auf einen Platz stellt Chart und Order um, „Order“ füllt die Ordermaske aus. Gesendet wird dabei nichts.",
     "steps": [
-      {"say": "Je kleiner die Spanne, desto weniger verlierst du beim Handeln.", "do": [{"open": {"window": "exchanges"}}, {"point": {"window": "exchanges", "target": "Spread %"}}]}
+      {"say": "Oben steht, wo die Order gerade am wenigsten kostet. Darunter stehen die anderen Plätze, der günstigste zuerst.", "do": [{"open": {"window": "exchanges"}}, {"point": {"window": "exchanges", "target": "Unterschied"}}]}
     ],
     "lesson": "order/handelsplatz"
   },
@@ -136,9 +136,9 @@
     "question": "Wie blende ich Börsen ohne aktuellen Kurs aus?",
     "also": ["nur aktuelle Kurse", "alte Kurse ausblenden", "Börse filtern"],
     "window": "exchanges",
-    "answer": "Setz im Fenster „Börsenplätze“ den Haken bei „Nur aktuelle Kurse“. Dann verschwinden alle Plätze, an denen gerade niemand handelt.",
+    "answer": "Setz im Menü „…“ des Fensters „Börsenplätze“ den Haken bei „Nur Plätze mit aktuellem Kurs“. Dann verschwinden alle Plätze, an denen gerade niemand handelt.\nAuch ohne den Haken stehen sie immer unten.",
     "steps": [
-      {"say": "Dieser Haken räumt die Liste auf.", "do": [{"open": {"window": "exchanges"}}, {"point": {"window": "exchanges", "target": "Nur aktuelle Kurse"}}]}
+      {"say": "Wie alt ein Kurs ist, steht in der Spalte Stand. Den Haken zum Ausblenden findest du oben im Menü mit den drei Punkten.", "do": [{"open": {"window": "exchanges"}}, {"point": {"window": "exchanges", "target": "Stand"}}]}
     ],
     "lesson": "order/handelsplatz"
   },
@@ -213,9 +213,9 @@
     "question": "Wie blende ich Spalten ein oder aus?",
     "also": ["Spalten ändern", "WKN anzeigen", "mehr Spalten", "Tabelle anpassen", "Hoch und Tief anzeigen"],
     "window": "watchlist",
-    "answer": "In der Watchlist sitzt neben der Auswahl das Symbol „Spalten ein- und ausblenden“. In vielen anderen Tabellen geht es mit einem Rechtsklick auf die Kopfzeile.\nWas eine Spalte bedeutet, erfährst du, wenn die Maus einen Moment auf ihrem Titel ruht.",
+    "answer": "Schmal zeigt die Watchlist zwei Zeilen je Wert, breit eine Tabelle. In der Tabelle sitzt oben das Symbol „Spalten ein- und ausblenden“. In vielen anderen Tabellen geht es mit einem Rechtsklick auf die Kopfzeile.\nWas eine Spalte bedeutet, erfährst du, wenn die Maus einen Moment auf ihrem Titel ruht.",
     "steps": [
-      {"say": "Hier suchst du dir aus, welche Spalten du sehen willst.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Spalten ein- und ausblenden"}}]}
+      {"say": "Hier suchst du dir aus, welche Spalten du sehen willst.", "do": [{"open": {"window": "watchlist"}}, {"set": {"window": "watchlist", "setting": "Ansicht", "value": "Tabelle"}}, {"point": {"window": "watchlist", "target": "Spalten ein- und ausblenden"}}]}
     ],
     "lesson": "programm/watchlist"
   },

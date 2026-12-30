@@ -46,7 +46,7 @@ final class AppearancePage extends SettingsPage {
         section("Fensterraster")
                 .help("Ein Fenster am Titel ziehen und dabei die zweite Maustaste klicken: Das Raster erscheint und bleibt, "
                         + "ein weiterer Klick blendet es aus. Die Zielzone wird hervorgehoben, beim Loslassen rastet das Fenster ein. "
-                        + "Je Perspektive lässt sich ein anderes Raster im Menü ☰ → Panel öffnen → Fensterraster wählen.")
+                        + "Je Perspektive lässt sich ein anderes Raster im Menü ☰ → Fenster anordnen → Raster beim Ziehen wählen.")
                 .row("Standardraster", layout)
                 .row("Eigenes Raster", rows, new Label("Zeilen ×"), columns, new Label("Spalten"))
                 .row("Abstand zwischen Fenstern", "Bei 0 berühren sich die Fenster.", gap, new Label("px"));

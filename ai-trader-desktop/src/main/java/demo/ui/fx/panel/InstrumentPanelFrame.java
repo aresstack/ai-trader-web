@@ -7,6 +7,8 @@ import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.dnd.InstrumentTransfer;
+import demo.ui.fx.setup.access.AccessHint;
+import demo.ui.fx.setup.access.BrokerAccess;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.workspace.DesktopContext;
@@ -19,8 +21,10 @@ import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.Tooltip;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.text.TextAlignment;
 import javafx.stage.Popup;
 
 import java.util.ArrayList;
@@ -48,6 +52,8 @@ final class InstrumentPanelFrame implements WorkspacePanel {
     private final VBox empty = new VBox(10);
     private final Label heading = new Label(EMPTY_HEADING);
     private final Label hint = new Label(EMPTY_HINT);
+    /** The window waits for the connection; the login is one click away, right where the user looks. */
+    private final StackPane login = new StackPane(AccessHint.of(BrokerAccess.ID, ""));
     private final CompactInstrumentSearch emptySearch;
     private final CompactInstrumentSearch headerSearch;
     private final Popup headerPopup = new Popup();
@@ -72,11 +78,15 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         hint.getStyleClass().add("placeholder");
         hint.setWrapText(true);
         hint.setMaxWidth(360);
+        hint.setAlignment(Pos.CENTER);
+        hint.setTextAlignment(TextAlignment.CENTER);
         // The usage hint lives in the tooltip; the window itself shows only the state and the search.
         Tooltip usage = new Tooltip(EMPTY_HINT);
         Tooltip.install(heading, usage);
         emptySearch.field().setTooltip(new Tooltip(EMPTY_HINT));
-        empty.getChildren().addAll(heading, emptySearch, hint);
+        login.managedProperty().bind(login.visibleProperty());
+        login.setMaxWidth(Region.USE_PREF_SIZE);
+        empty.getChildren().addAll(heading, emptySearch, hint, login);
         empty.setAlignment(Pos.CENTER);
         empty.getStyleClass().add("instrument-empty-state");
         empty.setId("instrument-empty-" + state.panelId());
@@ -234,6 +244,7 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         hint.setText(waiting.isPresent() ? WAITING_HINT : "");
         hint.setVisible(waiting.isPresent());
         hint.setManaged(waiting.isPresent());
+        login.setVisible(waiting.isPresent());
         emptySearch.setVisible(waiting.isEmpty());
         emptySearch.setManaged(waiting.isEmpty());
     }

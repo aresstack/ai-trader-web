@@ -127,7 +127,7 @@ public final class ComdirectConnection implements BrokerSessionPort {
             }
         } catch (PlaywrightException failure) {
             client.close();
-            throw new IllegalStateException("Anmeldung nicht abgeschlossen oder Browser nicht erreichbar. Bei Problemen Headless deaktivieren.");
+            throw LoginTrouble.of(BrowserChoice.get().current().label(), failure);
         } catch (RuntimeException failure) {
             client.close();
             throw failure;
@@ -147,11 +147,11 @@ public final class ComdirectConnection implements BrokerSessionPort {
             if (!headless) page.bringToFront();
             boolean submitted = new ComdirectLoginForm(source, locatorSettings.load()).tryAutomaticLogin(page);
             if (headless && !submitted) {
-                throw new IllegalStateException("Headless-Anmeldung nicht abgeschlossen. Deaktiviere Headless für eine sichtbare Anmeldung.");
+                throw LoginTrouble.withoutWindow();
             }
             context.waitForCondition(() -> context.pages().stream()
                     .anyMatch(p -> p.url().startsWith(ORIGIN + "/ptr/")),
-                    new BrowserContext.WaitForConditionOptions().setTimeout(600_000));
+                    new BrowserContext.WaitForConditionOptions().setTimeout(LoginTrouble.PATIENCE));
             String header = context.cookies(HTTPS_ENDPOINT).stream()
                     .map(cookie -> cookie.name + "=" + cookie.value)
                     .collect(Collectors.joining("; "));

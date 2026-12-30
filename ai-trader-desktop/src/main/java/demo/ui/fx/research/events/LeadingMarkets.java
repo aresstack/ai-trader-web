@@ -9,14 +9,8 @@ import java.time.Instant;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.Executor;
-import java.util.concurrent.atomic.AtomicBoolean;
 
-/**
- * Daily prices of the markets the user looks at after an economic figure: Dow, Dax and the dollar. Read in the
- * background when they are first wanted and again after an hour.
- */
+/** Daily prices of the markets the user looks at after an economic figure: Dow, Dax and the dollar. Read when first wanted. */
 final class LeadingMarkets {
     static final String DOW_ISIN = "US2605661048";
     static final String DAX_ISIN = "DE0008469008";
@@ -36,48 +30,31 @@ final class LeadingMarkets {
     }
 
     private final Bars bars;
-    private final Executor worker;
     private final Clock clock;
-    private final AtomicBoolean reading = new AtomicBoolean();
-    private volatile List<MarketReactions.Market> markets = List.of();
-    private volatile Instant readAt;
-    private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
+    private List<MarketReactions.Market> markets = List.of();
+    private Instant readAt;
 
-    LeadingMarkets(Bars bars, Executor worker, Clock clock) {
+    LeadingMarkets(Bars bars, Clock clock) {
         this.bars = bars;
-        this.worker = worker;
         this.clock = clock;
     }
 
-    /** What is there now; asks for the rest in the background. Never blocks. */
-    List<MarketReactions.Market> markets() {
-        boolean complete = markets.size() == 3;
-        if ((readAt == null || clock.instant().isAfter(readAt.plus(complete ? FRESH : RETRY))) && reading.compareAndSet(false, true)) {
-            try {
-                worker.execute(this::read);
-            } catch (RuntimeException rejected) {
-                reading.set(false);
-            }
-        }
+    /** The markets whose prices are known; blocking, for callers in the background. */
+    synchronized List<MarketReactions.Market> read() {
+        if (readAt != null && clock.instant().isBefore(readAt.plus(markets.size() == 3 ? FRESH : RETRY))) return markets;
+        List<MarketReactions.Market> fresh = new ArrayList<>();
+        add(fresh, "Dow Jones", DOW_ISIN, NEW_YORK_CLOSE, false);
+        add(fresh, "DAX", DAX_ISIN, XETRA_CLOSE, false);
+        // The pair counts dollars per euro; a stronger dollar means a falling number.
+        add(fresh, "US-Dollar", EURO_ISIN, NEW_YORK_CLOSE, true);
+        if (!fresh.isEmpty()) markets = List.copyOf(fresh);
+        readAt = clock.instant();
         return markets;
     }
 
-    /** Blocking, for callers that run in the background themselves. */
-    List<MarketReactions.Market> read() {
-        try {
-            List<MarketReactions.Market> fresh = new ArrayList<>();
-            add(fresh, "Dow Jones", DOW_ISIN, NEW_YORK_CLOSE, false);
-            add(fresh, "DAX", DAX_ISIN, XETRA_CLOSE, false);
-            // The pair counts dollars per euro; a stronger dollar means a falling number.
-            add(fresh, "US-Dollar", EURO_ISIN, NEW_YORK_CLOSE, true);
-            boolean news = !fresh.isEmpty();
-            if (news) markets = List.copyOf(fresh);
-            readAt = clock.instant();
-            if (news) for (Runnable listener : listeners) listener.run();
-        } finally {
-            reading.set(false);
-        }
-        return markets;
+    /** The next reader asks for prices again, however lately somebody did. */
+    synchronized void again() {
+        readAt = null;
     }
 
     private void add(List<MarketReactions.Market> fresh, String name, String isin, LocalTime close, boolean inverted) {
@@ -87,9 +64,5 @@ final class LeadingMarkets {
         } catch (RuntimeException unavailable) {
             // The other markets are shown without this one.
         }
-    }
-
-    void onChange(Runnable listener) {
-        listeners.add(listener);
     }
 }

@@ -46,15 +46,19 @@ public final class RoundMaker {
      * How often such days really went well.
      *
      * @param found    comparable days in the sample
-     * @param share    share of them after which the price rose, or went on as the textbook expects; 0 to 1
+     * @param share    share of them after which the price rose, or went on as the textbook expects, or in which the warrant
+     *                 that fits did better than the others; 0 to 1
      * @param invented true when the sample was invented
      */
     public record Experience(int found, double share, boolean invented) {
         /** "Von 1.407 ähnlichen Fällen stand der Kurs 40 Tage später bei 58 % höher.": what usually becomes of them. */
         public String sentence(ReplayExercise exercise) {
             String cases = String.format(Locale.GERMANY, "%,d", found), part = ReplayWords.percent(share * 100);
-            return exercise.trades() ? "Von " + cases + " ähnlichen Fällen stand der Kurs " + exercise.days() + " Tage später bei " + part + " höher."
-                    : "In " + part + " von " + cases + " ähnlichen Fällen ging es so weiter, wie das Lehrbuch es erwartet.";
+            return switch (exercise.play()) {
+                case NAME -> "In " + part + " von " + cases + " ähnlichen Fällen ging es so weiter, wie das Lehrbuch es erwartet.";
+                case PICK -> "In " + part + " von " + cases + " ähnlichen Fällen stand der passende Schein am Ende besser da als die beiden anderen im Schnitt.";
+                default -> "Von " + cases + " ähnlichen Fällen stand der Kurs " + exercise.days() + " Tage später bei " + part + " höher.";
+            };
         }
     }
 
@@ -154,7 +158,8 @@ public final class RoundMaker {
      */
     private Map<String, Integer> quotas(Map<String, List<ReplayCase>> outcomes, int count) {
         Map<String, Double> weights = new LinkedHashMap<>();
-        outcomes.forEach((outcome, cases) -> weights.put(outcome, cases.get(0).exercise().trades() ? cases.size() : Math.sqrt(cases.size())));
+        outcomes.forEach((outcome, cases) -> weights.put(outcome,
+                cases.get(0).exercise().play() == ReplayExercise.Play.NAME ? Math.sqrt(cases.size()) : cases.size()));
         double all = weights.values().stream().mapToDouble(Double::doubleValue).sum();
         Map<String, Integer> quotas = new LinkedHashMap<>();
         Map<String, Double> rests = new LinkedHashMap<>();

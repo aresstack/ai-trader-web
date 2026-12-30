@@ -1,710 +1,603 @@
 package demo.ui.fx.research.events;
 
-import com.aresstack.aitrader.application.events.CalendarEntry;
-import com.aresstack.aitrader.application.events.EarningsOutlook;
-import com.aresstack.aitrader.application.events.EventCalendar;
-import com.aresstack.aitrader.application.events.EventNotice;
+import com.aresstack.aitrader.application.events.CalendarItem;
+import com.aresstack.aitrader.application.events.CalendarItems;
+import com.aresstack.aitrader.application.events.CalendarSelection;
+import com.aresstack.aitrader.application.events.DaySlot;
+import com.aresstack.aitrader.application.events.EarningsRecord;
+import com.aresstack.aitrader.application.events.EventPhrases;
 import com.aresstack.aitrader.application.events.EventQuery;
 import com.aresstack.aitrader.application.events.EventTableImport;
-import com.aresstack.aitrader.application.events.EventWatch;
+import com.aresstack.aitrader.application.events.ItemBrief;
 import com.aresstack.aitrader.application.events.SourceState;
-import com.aresstack.aitrader.application.workspace.PanelKind;
-import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.Instrument;
-import com.aresstack.aitrader.domain.events.EventExposure;
-import com.aresstack.aitrader.domain.events.EventKind;
 import com.aresstack.aitrader.domain.events.EventSubject;
-import com.aresstack.aitrader.domain.events.HoldingPeriod;
-import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.present.AdvisorMay;
+import demo.ui.fx.present.Presentable;
 import demo.ui.fx.toolwindow.Icons;
-import demo.ui.fx.ui.CompactComboBox;
+import demo.ui.fx.ui.ChoiceMenu;
+import demo.ui.fx.ui.EmptyState;
+import demo.ui.fx.ui.FitRow;
 import demo.ui.fx.ui.IconButton;
-import demo.ui.fx.ui.Toolbar;
-import demo.ui.fx.workspace.DesktopContext;
+import demo.ui.fx.ui.Ui;
 import demo.ui.fx.workspace.FxWorkspace;
+import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
-import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.value.ObservableValue;
-import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.geometry.Side;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
-import javafx.scene.control.ComboBox;
-import javafx.scene.control.DatePicker;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
-import javafx.scene.control.TableCell;
-import javafx.scene.control.TableColumn;
-import javafx.scene.control.TableRow;
-import javafx.scene.control.TableView;
-import javafx.scene.control.TextField;
-import javafx.scene.control.ToggleButton;
-import javafx.scene.control.ToggleGroup;
-import javafx.scene.control.Tooltip;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.util.Duration;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
 
 /**
- * The shared event calendar: report dates, ex-dividend and payment days and economic figures by
- * day, within a day by market capitalisation. Filters by period, kind and scope (whole market, an
- * industry, a named list such as the screener's hits or open positions, the selected security). A
- * planned holding period can be set against the events. Every row names its source and when
- * AiTrader came to know it; nothing the sources do not document is shown.
+ * The calendar of what moves prices: company reports, central banks and economic figures, dividends and expiry days,
+ * a week at a glance, as a list or a month. The own securities come first and are marked, big names are bigger, times
+ * are German. A click on a date says what to reckon with and what came of it before.
  */
 public final class EventCalendarView extends BorderPane implements AutoCloseable {
-    /** How long after a retrieval the sources are asked again while the view stays open. */
-    private static final javafx.util.Duration LOOK_AGAIN_AFTER = javafx.util.Duration.minutes(15);
-    /** How soon a source is asked again that stopped before it had read everything. */
-    private static final javafx.util.Duration CONTINUE_AFTER = javafx.util.Duration.seconds(90);
-    private static final String MARKET = "Gesamtmarkt";
-    private static final String SELECTED = "Ausgewählter Wert";
-    private static final String INDUSTRY_PREFIX = "Branche: ";
-    private static final String GROUP_PREFIX = "Liste: ";
+    /** So much width the five days of a week need beside each other. */
+    private static final double DATES_WIDTH = 5 * WeekBoard.NARROWEST_DAY + 12;
+    private static final double DETAIL_WIDTH = 320, DETAIL_HEIGHT = 280;
+    /** From this width on the details stand beside the dates, and without a chosen date what counts in the week. */
+    static final double BESIDE = DATES_WIDTH + 250;
+    /** Narrower windows put them below, and low ones in place of the dates until they are closed. */
+    static final double BELOW = 560;
+    /** So many reports beside the own ones get their history read, the ones everybody talks about. */
+    private static final int HISTORIES = 12;
+    /** How far ahead the next own date is looked for when the shown days have none. */
+    private static final int NEXT_OWN = 120;
 
-    /** One table row: the event and how it lies to the holding period, when one is set. */
-    record Row(CalendarEntry entry, EventExposure exposure) {
-    }
-
-    private final DesktopContext context;
-    private final FxWorkspace workspace;
-    private final EventCalendar calendar;
-    private final EventWatch watch;
-    private final String watchId = "kalender-" + System.identityHashCode(this);
+    private final EventDesk desk;
+    private final EventChoices choices;
+    private final EventActions actions;
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Ereigniskalender");
-    private final ToggleGroup periods = new ToggleGroup();
-    private final ToggleButton today = pill("Heute", "events-today");
-    private final ToggleButton week = pill("Kommende Woche", "events-week");
-    private final ToggleButton span = pill("Zeitspanne", "events-span");
-    private final DatePicker from = new DatePicker();
-    private final DatePicker to = new DatePicker();
-    private final ToggleButton earnings = pill("Zahlen", "events-kind-earnings");
-    private final ToggleButton dividends = pill("Dividenden", "events-kind-dividends");
-    private final ToggleButton meetings = pill("Hauptversammlungen", "events-kind-meetings");
-    private final ToggleButton economic = pill("Wirtschaftsdaten", "events-kind-economic");
-    private final ComboBox<String> scope = new CompactComboBox<>();
-    private final TextField entryField = field("events-entry", "Einstieg, z. B. 18.01.2027 16:00");
-    private final TextField exitFromField = field("events-exit-from", "Ausstieg frühestens");
-    private final TextField exitToField = field("events-exit-to", "Ausstieg spätestens");
-    private final TableView<Row> table = new TableView<>();
-    private final TableView<Row> peers = new TableView<>();
-    private final Label peersCaption = new Label();
-    private final VBox peersBox = new VBox(2);
-    private final VBox notices = new VBox(2);
-    private final Label hint = new Label();
-    private final Label status = new Label();
-    private final AutoCloseable calendarSubscription;
-    private final AutoCloseable noticeSubscription;
-    private Instrument instrument;
-    private String importNote = "";
-    private String actionNote = "";
-    private boolean loading;
-    private boolean closed;
-    private boolean adjusting;
-    private boolean pending;
-    private final javafx.animation.PauseTransition again = new javafx.animation.PauseTransition(LOOK_AGAIN_AFTER);
+    private final IconButton back = AdvisorMay.press(new IconButton(Icons.ARROW_LEFT, "Eine Woche zurück"));
+    private final IconButton forward = AdvisorMay.press(new IconButton(Icons.ARROW_RIGHT, "Eine Woche weiter"));
+    private final Button now = AdvisorMay.press(new Button("Heute"));
+    private final Label period = new Label();
+    private final ChoiceMenu<EventChoices.Layout> layout = new ChoiceMenu<>("Ansicht");
+    private final ChoiceMenu<CalendarSelection> selection = new ChoiceMenu<>("Welche Termine");
+    private final EventStand stand = new EventStand();
+    private final Label note = new Label();
+    private final PauseTransition noteEnds = new PauseTransition(Duration.seconds(8));
+    private final ContextMenu moreMenu = new ContextMenu();
 
-    public EventCalendarView(DesktopContext context, FxWorkspace workspace) {
-        this(context, workspace, EventCalendarHome.get(), EventCalendarHome.watch());
-    }
+    private final WeekBoard week;
+    private final MonthBoard month;
+    private final EventList list;
+    private final ScrollPane weekScroll = new ScrollPane(), monthScroll = new ScrollPane();
+    private final EmptyState empty = new EmptyState(Icons.CALENDAR, "");
+    private final StackPane main = new StackPane();
+    private final EventDetail detail;
+    private final EventDigest digest;
+    private final EventSplit split;
 
-    EventCalendarView(DesktopContext context, FxWorkspace workspace, EventCalendar calendar, EventWatch watch) {
-        this.context = context;
-        this.workspace = workspace;
-        this.calendar = calendar;
-        this.watch = watch;
+    private final List<AutoCloseable> subscriptions = new ArrayList<>();
+    /** Many answers arrive together; the window looks at them once. */
+    private final PauseTransition soon = new PauseTransition(Duration.millis(120));
+    private final PauseTransition briefs = new PauseTransition(Duration.millis(120));
+    /** Midnight passes while the window is open: today moves on. */
+    private final PauseTransition clock = new PauseTransition(Duration.minutes(1));
+    private LocalDate start;
+    private LocalDate today;
+    private EventPage page;
+    private CalendarItem chosen;
+    /** The security shown elsewhere in the workspace; its next date is marked while nothing was chosen here. */
+    private Instrument followed;
+    private String marked = "";
+    /** Where the list goes once its dates are there; null for nowhere in particular. */
+    private Runnable reveal;
+    private long asked;
+    private boolean closed, atToday = true;
+    private final EventPresentation presentation = new EventPresentation(this);
+
+    /** What a click on a date does, wherever it is shown. */
+    private final EventTile.Clicks clicks = new EventTile.Clicks() {
+        @Override public void choose(CalendarItem item) {
+            EventCalendarView.this.choose(item);
+        }
+
+        @Override public void open(CalendarItem item) {
+            actions.openChart(item);
+        }
+
+        @Override public void menu(CalendarItem item, Node owner, double screenX, double screenY) {
+            actions.menu(item, owner, screenX, screenY);
+        }
+    };
+
+    EventCalendarView(EventDesk desk, EventChoices choices, FxWorkspace workspace) {
+        this.desk = desk;
+        this.choices = choices;
+        actions = new EventActions(desk, workspace, this::tell);
+        today = desk.today();
+        start = EventPage.start(choices.layout(), EventPage.opening(today));
         getStyleClass().add("event-calendar");
+        week = new WeekBoard(item -> tile(item, item.size() == CalendarItem.Size.SMALL), this::openInList, this::scrollToToday);
+        month = new MonthBoard(item -> tile(item, true), this::openWeek);
+        list = new EventList(subject -> desk.history().known(subject).orElse(null), clicks);
+        detail = new EventDetail(desk, actions, clicks, this::closeDetail);
+        digest = new EventDigest(this::brief, clicks);
 
-        for (ToggleButton button : List.of(today, week, span)) button.setToggleGroup(periods);
-        week.setSelected(true);
-        periods.selectedToggleProperty().addListener((observable, before, now) -> {
-            if (now == null) before.setSelected(true);
-            else periodChanged();
+        setTop(new VBox(toolbar(), noteLine()));
+        board(weekScroll, week);
+        board(monthScroll, month);
+        weekScroll.viewportBoundsProperty().addListener((observable, before, bounds) -> week.setRoom(bounds.getHeight()));
+        monthScroll.viewportBoundsProperty().addListener((observable, before, bounds) -> month.setRoom(bounds.getHeight()));
+        empty.loading("Termine werden gelesen");
+        main.getChildren().setAll(empty);
+        main.setMinSize(0, 0);
+        split = new EventSplit(size -> choices.side(beside(), size));
+        split.show(main, null, true, DETAIL_WIDTH, 0);
+        setCenter(split);
+        widthProperty().addListener((observable, before, width) -> arrange());
+        heightProperty().addListener((observable, before, height) -> arrange());
+        addEventHandler(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == KeyCode.ESCAPE && chosen != null) {
+                closeDetail();
+                event.consume();
+            }
         });
-        LocalDate day = LocalDate.now(calendar.clock());
-        from.setValue(day);
-        to.setValue(day.plusDays(13));
-        for (DatePicker picker : List.of(from, to)) {
-            picker.setPrefWidth(112);
-            picker.setConverter(new javafx.util.converter.LocalDateStringConverter(EventText.DATE, EventText.DATE));
-            picker.valueProperty().addListener((observable, before, now) -> {
-                reload();
-                if (!adjusting) fetch();
-            });
-        }
-        from.setId("events-from");
-        from.setAccessibleText("Zeitspanne von");
-        to.setId("events-to");
-        to.setAccessibleText("Zeitspanne bis");
-        for (ToggleButton kind : List.of(earnings, dividends, meetings, economic)) {
-            kind.setSelected(true);
-            kind.selectedProperty().addListener((observable, before, now) -> {
-                reload();
-                fetch();
-            });
-        }
-        Button importButton = new Button("Tabelle einfügen …");
-        importButton.setId("events-import");
-        importButton.setFocusTraversable(false);
-        importButton.setTooltip(new Tooltip("Eine im Browser kopierte oder als Datei gespeicherte Kalendertabelle übernehmen"));
-        importButton.setOnAction(event -> new EventImportDialog(this, calendar.clock()).show(getScene() == null ? null : getScene().getWindow()));
-        IconButton refresh = new IconButton(Icons.REFRESH, "Angebundene Quellen neu abrufen");
-        refresh.setId("events-refresh");
-        AdvisorMay.press(refresh).setOnAction(event -> refresh());
-        Toolbar first = new Toolbar(today, week, span, from, to);
-        first.separator();
-        first.getChildren().addAll(earnings, dividends, meetings, economic);
-        first.spacer();
-        first.getChildren().addAll(importButton, refresh);
 
-        scope.setId("events-scope");
-        scope.setTooltip(new Tooltip("Für wen die Termine gelten"));
-        scope.setPrefWidth(190);
-        scope.valueProperty().addListener((observable, before, now) -> {
-            if (!adjusting) reload();
+        soon.setOnFinished(event -> load());
+        briefs.setOnFinished(event -> renewBriefs());
+        clock.setOnFinished(event -> {
+            if (!desk.today().equals(today)) load();
+            clock.playFromStart();
         });
-        Label holdingLabel = new Label("Haltezeitraum");
-        holdingLabel.getStyleClass().add("caption");
-        entryField.setAccessibleText("Haltezeitraum: Einstieg");
-        exitFromField.setAccessibleText("Haltezeitraum: Ausstieg frühestens");
-        exitToField.setAccessibleText("Haltezeitraum: Ausstieg spätestens");
-        for (TextField field : List.of(entryField, exitFromField, exitToField)) {
-            field.setPrefWidth(150);
-            field.textProperty().addListener((observable, before, now) -> reload());
-        }
-        Toolbar second = new Toolbar(scope);
-        second.separator();
-        second.getChildren().addAll(holdingLabel, entryField, exitFromField, exitToField);
-        hint.getStyleClass().add("event-hint");
-        hint.setWrapText(true);
-        hint.setMaxWidth(Double.MAX_VALUE);
-        hint.managedProperty().bind(hint.visibleProperty());
-        notices.setId("events-notices");
-        notices.getStyleClass().add("event-notices");
-        notices.managedProperty().bind(notices.visibleProperty());
-        notices.setVisible(false);
-        setTop(new VBox(first, second, hint, notices));
-
-        buildTable(table, true);
-        table.setId("events-table");
-        table.setPlaceholder(new Label("Keine Ereignisse im gewählten Zeitraum bekannt"));
-        table.getSelectionModel().selectedItemProperty().addListener((observable, before, now) -> showPeers());
-        buildTable(peers, false);
-        peers.setId("events-peers");
-        peers.setPrefHeight(150);
-        peers.setPlaceholder(new Label("Keine Termine von Branchenkollegen bekannt"));
-        peersCaption.getStyleClass().add("caption");
-        peersCaption.setPadding(new Insets(4, 8, 0, 8));
-        peersBox.getChildren().addAll(peersCaption, peers);
-        peersBox.managedProperty().bind(peersBox.visibleProperty());
-        peersBox.setVisible(false);
-        VBox.setVgrow(table, Priority.ALWAYS);
-        setCenter(new VBox(table, peersBox));
-
-        status.getStyleClass().add("panel-status");
-        status.setMaxWidth(Double.MAX_VALUE);
-        setBottom(status);
-
-        calendarSubscription = calendar.onChange(changes -> Platform.runLater(() -> {
-            if (!closed) reload();
+        clock.play();
+        subscriptions.add(desk.calendar().onChange(changes -> later(soon)));
+        subscriptions.add(desk.onOwnChange(() -> later(soon)));
+        subscriptions.add(desk.upkeep().onChange(() -> Platform.runLater(this::showStand)));
+        subscriptions.add(desk.history().onChange(subject -> later(briefs)));
+        subscriptions.add(desk.onConnection(() -> {
+            if (chosen != null) detail.refresh();
         }));
-        noticeSubscription = watch.onNotice(notice -> Platform.runLater(() -> {
-            if (!closed && notice.watchId().equals(watchId)) addNotice(notice);
-        }));
-        // Connected sources are read without anyone asking for it: now, whenever the period changes and while the view stays open.
-        again.setOnFinished(event -> fetch());
-        periodChanged();
+        Subscription reminders = actions.onReminders(() -> later(soon));
+        if (reminders != null) subscriptions.add(reminders::close);
+        desk.upkeep().read(query());
+        load();
     }
 
     public ObservableValue<String> titleProperty() {
         return title.getReadOnlyProperty();
     }
 
-    /** Follows the workspace selection; the scope "Ausgewählter Wert" shows this security's events and its peers. */
-    public void show(Instrument selected) {
-        instrument = selected;
-        reload();
+    // --- The row above the dates ---------------------------------------------------------------
+
+    private Node toolbar() {
+        back.setId("events-back");
+        back.setOnAction(event -> turn(-1));
+        forward.setId("events-forward");
+        forward.setOnAction(event -> turn(1));
+        now.setId("events-today");
+        now.setFocusTraversable(false);
+        now.setMinWidth(Region.USE_PREF_SIZE);
+        now.setOnAction(event -> goTo(EventPage.opening(desk.today())));
+        period.setId("events-period");
+        period.getStyleClass().add("event-period");
+        period.setMinWidth(Region.USE_PREF_SIZE);
+        layout.setId("events-layout");
+        for (EventChoices.Layout choice : EventChoices.Layout.values()) layout.add(choice, choice.label());
+        layout.setWanted(choices.layout());
+        layout.setOnChosen(choice -> {
+            choices.layout(choice);
+            goTo(page != null && page.contains(today) ? EventPage.opening(today) : start);
+        });
+        selection.setId("events-selection");
+        for (CalendarSelection choice : CalendarSelection.values()) selection.add(choice, choice.label());
+        CalendarSelection before = choices.selection();
+        selection.setWanted(before == null ? CalendarSelection.MINE : before);
+        ownAvailable();
+        selection.setOnChosen(this::select);
+        IconButton more = AdvisorMay.open(new IconButton(Icons.MORE, "Weitere Befehle"), this::commands);
+        more.setId("events-more");
+        more.setOnAction(event -> {
+            moreMenu.getItems().setAll(commands());
+            moreMenu.show(more, Side.BOTTOM, 0, 2);
+        });
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        FitRow row = new FitRow(Ui.GAP);
+        row.getStyleClass().addAll("toolbar", "event-toolbar");
+        row.setAlignment(Pos.CENTER_LEFT);
+        // In a narrow window the heads of the days still say which week it is, and the arrows lead back to today.
+        Node today = row.givesWay(now, Ui.GAP), shown = row.givesWay(period, Ui.GAP);
+        row.getChildren().addAll(back, today, forward, shown, spacer, selection, layout, stand, more);
+        return row;
     }
 
-    /** For the stock briefing: the selected security's events of the coming four weeks, with its peers below. */
-    public void showOwnOnly() {
-        LocalDate day = LocalDate.now(calendar.clock());
-        setRange(day, day.plusDays(28));
-        refreshScopes();
-        scope.setValue(SELECTED);
+    private Node noteLine() {
+        note.setId("events-note");
+        note.getStyleClass().add("event-hint");
+        note.setWrapText(true);
+        note.setMaxWidth(Double.MAX_VALUE);
+        note.managedProperty().bind(note.visibleProperty());
+        note.setVisible(false);
+        noteEnds.setOnFinished(event -> note.setVisible(false));
+        return note;
     }
 
-    /** Shows a free span of days, e.g. the period another market view is set to. */
-    public void setRange(LocalDate first, LocalDate last) {
-        adjusting = true;
+    /** One sentence about what the last click did; it goes by itself. */
+    private void tell(String text) {
+        note.setText(text);
+        note.setVisible(!text.isEmpty());
+        if (!text.isEmpty()) noteEnds.playFromStart();
+    }
+
+    private List<MenuItem> commands() {
+        MenuItem save = new MenuItem("Gezeigte Termine als Kalenderdatei speichern …");
+        save.setOnAction(event -> actions.export(page == null ? List.of() : page.chosen(), "Termine " + period.getText(), getScene().getWindow()));
+        save.setDisable(page == null || page.chosen().isEmpty());
+        MenuItem read = new MenuItem("Jetzt neu lesen");
+        read.setOnAction(event -> desk.upkeep().read(query()));
+        MenuItem take = new MenuItem("Tabelle einfügen …");
+        take.setOnAction(event -> new EventImportDialog(this::importTable, desk.calendar().clock()).show(getScene().getWindow()));
+        List<MenuItem> items = new ArrayList<>(List.of(save, read, new SeparatorMenuItem(), take));
+        if (layout.value() == EventChoices.Layout.LIST) items.add(1, list.columns().menu());
+        return items;
+    }
+
+    private void select(CalendarSelection what) {
+        selection.setWanted(what);
+        choices.selection(what);
+        load();
+    }
+
+    private void ownAvailable() {
+        boolean own = !desk.own().isEmpty();
+        selection.setAvailable(CalendarSelection.MINE, own, CalendarSelection.MINE.label(), "Depot und Watchlists sind leer");
+    }
+
+    private void showStand() {
+        if (!closed) stand.show(desk.calendar(), desk.upkeep().busy());
+    }
+
+    // --- Which days ----------------------------------------------------------------------------
+
+    private void turn(int steps) {
+        goTo(EventPage.step(layout.value(), start, steps));
+    }
+
+    /** Shows the week or month of a day. */
+    private void goTo(LocalDate day) {
+        start = EventPage.start(layout.value(), day);
+        atToday = true;
+        desk.upkeep().read(query());
+        load();
+    }
+
+    private void openWeek(LocalDate day) {
+        layout.setWanted(EventChoices.Layout.WEEK);
+        choices.layout(EventChoices.Layout.WEEK);
+        goTo(day);
+    }
+
+    /** A part of a day has more dates than a board can hold: the list has them all. */
+    private void openInList(LocalDate day, DaySlot slot) {
+        layout.setWanted(EventChoices.Layout.LIST);
+        reveal = () -> list.reveal(day, slot);
+        goTo(day);
+    }
+
+    private EventQuery query() {
+        EventPage.Span span = EventPage.span(layout.value(), start);
+        return EventQuery.between(span.from(), span.to());
+    }
+
+    /** Gathers the chosen dates in the background; what is shown stays until they are there. */
+    private void load() {
+        if (closed) return;
+        soon.stop();
+        today = desk.today();
+        ownAvailable();
+        EventChoices.Layout shape = layout.value();
+        CalendarSelection what = selection.value();
+        EventPage.Span span = EventPage.span(shape, start);
+        LocalDate day = today;
+        period.setText(EventPage.text(shape, span, day));
+        back.setTooltipText(shape == EventChoices.Layout.MONTH ? "Einen Monat zurück" : "Eine Woche zurück");
+        forward.setTooltipText(shape == EventChoices.Layout.MONTH ? "Einen Monat weiter" : "Eine Woche weiter");
+        now.setDisable(start.equals(EventPage.start(shape, EventPage.opening(day))));
+        showStand();
+        long number = ++asked;
         try {
-            span.setSelected(true);
-            from.setValue(first);
-            to.setValue(last);
-        } finally {
-            adjusting = false;
+            desk.worker().execute(() -> {
+                EventPage fresh = EventPage.of(shape, what, day, span, desk.between(span.from(), span.to()));
+                CalendarItem next = fresh.chosen().isEmpty() && what == CalendarSelection.MINE ? nextOwn(span.to()) : null;
+                Platform.runLater(() -> {
+                    if (!closed && number == asked) show(fresh, next);
+                });
+            });
+        } catch (RuntimeException rejected) {
+            // The program is closing.
         }
-        periodChanged();
     }
 
-    /** Restricts the list to one company by symbol or ISIN, keeping the period. */
-    public void showSubject(String symbolOrIsin) {
-        if (symbolOrIsin == null || symbolOrIsin.isBlank()) {
-            scope.setValue(MARKET);
+    /** The next date of an own value after the shown days; null when none is known. */
+    private CalendarItem nextOwn(LocalDate after) {
+        LocalDate from = after.isBefore(today) ? today : after.plusDays(1);
+        return desk.between(from, from.plusDays(NEXT_OWN)).stream().filter(CalendarItem::mine).min(CalendarItems.BY_TIME).orElse(null);
+    }
+
+    // --- Showing them --------------------------------------------------------------------------
+
+    private void show(EventPage fresh, CalendarItem next) {
+        page = fresh;
+        histories(fresh);
+        Node content = content(fresh, next);
+        if (main.getChildren().size() != 1 || main.getChildren().get(0) != content) main.getChildren().setAll(content);
+        digest.show(fresh);
+        if (chosen != null) {
+            // The same date with what has come in since: a result, another day, another hour.
+            String id = chosen.id();
+            fresh.all().stream().filter(item -> item.id().equals(id)).findFirst().ifPresent(item -> {
+                chosen = item;
+                detail.show(item);
+            });
+        }
+        follow();
+        mark();
+        arrange();
+        if (atToday) {
+            atToday = false;
+            Platform.runLater(this::scrollToToday);
+        }
+        if (reveal != null) {
+            Platform.runLater(reveal);
+            reveal = null;
+        }
+    }
+
+    private Node content(EventPage fresh, CalendarItem next) {
+        if (fresh.chosen().isEmpty()) {
+            nothing(fresh, next);
+            return empty;
+        }
+        return switch (fresh.layout()) {
+            case WEEK -> {
+                week.show(fresh);
+                yield weekScroll;
+            }
+            case MONTH -> {
+                month.show(fresh);
+                yield monthScroll;
+            }
+            case LIST -> {
+                list.show(fresh, chosen == null ? marked : chosen.id());
+                yield list;
+            }
+        };
+    }
+
+    private void nothing(EventPage fresh, CalendarItem next) {
+        String when = fresh.layout() == EventChoices.Layout.MONTH ? "In diesem Monat" : fresh.layout() == EventChoices.Layout.WEEK ? "In dieser Woche" : "In diesen Wochen";
+        if (fresh.selection() == CalendarSelection.MINE) {
+            String sentence = when + " hat keiner deiner Werte einen Termin.";
+            if (next == null) {
+                empty.show(Icons.CALENDAR, sentence).action("Wichtiges zeigen", () -> select(CalendarSelection.IMPORTANT));
+            } else {
+                empty.show(Icons.CALENDAR, sentence + " Als Nächstes: " + next.title() + ", " + next.group().label() + " " + EventPhrases.on(next.day(), today) + ".")
+                        .action("Dorthin", () -> {
+                            goTo(next.day());
+                            choose(next);
+                        });
+            }
             return;
         }
-        boolean isin = com.aresstack.aitrader.domain.Isin.valid(symbolOrIsin.strip().toUpperCase());
-        show(new Instrument(symbolOrIsin, symbolOrIsin, "", "", isin ? symbolOrIsin : "", "", null, List.of(), isin ? "" : symbolOrIsin, ""));
-        scope.setValue(SELECTED);
+        boolean reading = desk.upkeep().busy() && fresh.all().isEmpty();
+        if (reading) empty.loading("Termine werden gelesen").action(null, null);
+        else empty.show(Icons.CALENDAR, when + " ist dafür nichts bekannt.").action(null, null);
     }
 
-    // --- Import and retrieval --------------------------------------------------------------------
+    private static void board(ScrollPane scroll, Region board) {
+        scroll.setContent(board);
+        scroll.setFitToWidth(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scroll.getStyleClass().add("event-scroll");
+    }
+
+    private void scrollToToday() {
+        weekScroll.applyCss();
+        weekScroll.layout();
+        double height = week.getHeight() - weekScroll.getViewportBounds().getHeight();
+        weekScroll.setVvalue(height <= 0 ? 0 : Math.min(1, week.todayAt() / height));
+        if (page != null && page.layout() == EventChoices.Layout.LIST && page.contains(today)) list.reveal(today, null);
+    }
+
+    private EventTile tile(CalendarItem item, boolean oneLine) {
+        return new EventTile(item, brief(item), oneLine, actions.reminded(item), today, clicks);
+    }
+
+    private ItemBrief brief(CalendarItem item) {
+        EarningsRecord record = item.group() == CalendarItem.Group.REPORT ? desk.history().known(item.entry().subject()).orElse(null) : null;
+        return ItemBrief.of(item, record);
+    }
+
+    /** Reads the former reports of the own values and of the names everybody watches; the rest is read on a click. */
+    private void histories(EventPage fresh) {
+        List<EventSubject> wanted = new ArrayList<>();
+        fresh.all().stream().filter(item -> item.group() == CalendarItem.Group.REPORT).filter(item -> item.mine() || item.size() == CalendarItem.Size.LARGE)
+                .sorted(CalendarItems.BY_IMPORTANCE).limit(HISTORIES).forEach(item -> wanted.add(item.entry().subject()));
+        // The one asked for last is read first, and the own values stand at the top of the list.
+        for (int index = wanted.size() - 1; index >= 0; index--) desk.history().request(wanted.get(index));
+    }
+
+    private void renewBriefs() {
+        if (closed || page == null) return;
+        for (CalendarItem item : page.chosen()) {
+            if (item.group() != CalendarItem.Group.REPORT) continue;
+            EventTile tile = page.layout() == EventChoices.Layout.WEEK ? week.tile(item.id()) : page.layout() == EventChoices.Layout.MONTH ? month.tile(item.id()) : null;
+            if (tile != null) tile.brief(brief(item));
+        }
+        if (page.layout() == EventChoices.Layout.LIST) list.refreshBriefs();
+        digest.refresh();
+        if (chosen != null) detail.refresh();
+    }
+
+    // --- The chosen date -----------------------------------------------------------------------
+
+    private void choose(CalendarItem item) {
+        chosen = item;
+        detail.show(item);
+        mark();
+        arrange();
+    }
+
+    private void closeDetail() {
+        chosen = null;
+        mark();
+        arrange();
+    }
+
+    private void mark() {
+        String id = chosen == null ? marked : chosen.id();
+        week.choose(id);
+        month.choose(id);
+        list.choose(id);
+    }
+
+    /** Marks the next date of the security shown elsewhere, if it is among the shown days. */
+    public void show(Instrument selected) {
+        followed = selected;
+        if (page == null) return;
+        follow();
+        mark();
+    }
+
+    private void follow() {
+        marked = "";
+        if (followed == null) return;
+        Set<String> keys = desk.links().of(followed).keys();
+        page.chosen().stream().filter(item -> item.group().company() && !item.day().isBefore(today))
+                .filter(item -> item.entries().stream().anyMatch(entry -> keys.contains(entry.subject().isin()) || keys.contains(entry.subject().symbol())))
+                .findFirst().ifPresent(item -> marked = item.id());
+    }
+
+    // --- Where the details stand ---------------------------------------------------------------
+
+    private boolean beside() {
+        return getWidth() >= BESIDE;
+    }
+
+    /** Beside the dates in a wide window, below them in a high one, in place of them in a small one. */
+    private void arrange() {
+        double width = getWidth(), height = getHeight();
+        if (width <= 0 || height <= 0) return;
+        boolean beside = beside(), below = !beside && height >= BELOW;
+        Node side = chosen != null ? detail : beside && page != null ? digest : null;
+        double kept = choices.side(beside), size = kept > 0 ? kept : beside ? DETAIL_WIDTH : DETAIL_HEIGHT;
+        // Only the preset gives way to the days; what the user has dragged stays as it was dragged.
+        split.show(side != null && !beside && !below ? null : main, side, beside, size, beside && kept <= 0 ? DATES_WIDTH : 0);
+    }
+
+    // --- Import --------------------------------------------------------------------------------
 
     /** Takes a copied table into the calendar and reports what was read. */
     EventTableImport.Result importTable(String text, EventTableImport.Request request) {
         EventTableImport.Result result = EventTableImport.read(text, request);
-        Instant now = calendar.clock().instant();
+        Instant at = desk.calendar().clock().instant();
         if (result.ok()) {
-            calendar.record(result.events(), result.coverage());
-            calendar.note(new SourceState(request.sourceName(), SourceState.Status.OK, now, now, result.summary()));
-            importNote = request.sourceName() + ": " + result.summary();
+            desk.calendar().record(result.events(), result.coverage());
+            desk.calendar().note(new SourceState(request.sourceName(), SourceState.Status.OK, at, at, result.summary()));
+            tell(request.sourceName() + ": " + result.summary());
         } else {
-            boolean known = calendar.all().stream().anyMatch(entry -> entry.sources().stream()
-                    .anyMatch(source -> source.name().equalsIgnoreCase(request.sourceName())));
-            calendar.note(new SourceState(request.sourceName(), SourceState.Status.FAILED, now,
-                    calendar.sourceState(request.sourceName()).map(SourceState::lastSuccess).orElse(null),
-                    result.problem() + (known ? " Der letzte gültige Stand bleibt erhalten." : "")));
-            importNote = "";
+            Instant before = desk.calendar().sourceState(request.sourceName()).map(SourceState::lastSuccess).orElse(null);
+            desk.calendar().note(new SourceState(request.sourceName(), SourceState.Status.FAILED, at, before, result.problem()));
         }
-        reload();
+        showStand();
         return result;
     }
 
-    /** Reads the connected sources for the period shown, if there are any. */
-    private void fetch() {
-        if (closed || !calendar.hasSources()) return;
-        if (loading) {
-            // The running retrieval asked for another period; this one follows right after it.
-            pending = true;
-            return;
-        }
-        refresh();
+    // --- For the advisors ----------------------------------------------------------------------
+
+    Presentable presentable() {
+        return presentation;
     }
 
-    private void refresh() {
-        if (loading || !calendar.hasSources()) {
-            if (!calendar.hasSources()) {
-                actionNote = "Keine Quelle für den automatischen Abruf angebunden. Kalendertabellen lassen sich über „Tabelle einfügen …“ übernehmen.";
-                renderStatus();
-            }
-            return;
-        }
-        loading = true;
-        renderStatus();
-        EventQuery query = query();
-        context.worker().execute(() -> {
-            try {
-                calendar.refresh(query);
-            } catch (RuntimeException | LinkageError failure) {
-                // Each source reports its own failure; anything else must not take the view down.
-            }
-            Platform.runLater(() -> {
-                loading = false;
-                if (closed) return;
-                reload();
-                if (pending) {
-                    pending = false;
-                    refresh();
-                    return;
-                }
-                // A source that stopped before its end is asked again soon, otherwise the next look is a quarter of an hour away.
-                boolean more = calendar.sourceStates().stream().anyMatch(SourceState::more);
-                again.setDuration(more ? CONTINUE_AFTER : LOOK_AGAIN_AFTER);
-                again.playFromStart();
-            });
+    /** What it shows right now; null before the first dates are there. */
+    EventPage page() {
+        return page;
+    }
+
+    CalendarItem chosen() {
+        return chosen;
+    }
+
+    EventChoices.Layout shape() {
+        return layout.value();
+    }
+
+    String periodText() {
+        return period.getText();
+    }
+
+    /** Turns to the week or month this many steps from today on. */
+    void ahead(int steps) {
+        goTo(EventPage.step(layout.value(), EventPage.start(layout.value(), EventPage.opening(desk.today())), steps));
+    }
+
+    /** The dates the user can see without opening anything. */
+    List<CalendarItem> visibleItems() {
+        if (page == null) return List.of();
+        return switch (page.layout()) {
+            case WEEK -> week.visibleTiles().stream().map(EventTile::item).toList();
+            case MONTH -> month.visibleTiles().stream().map(EventTile::item).toList();
+            case LIST -> List.of();
+        };
+    }
+
+    /** Opens a date for an advisor; gives what to point at. */
+    Node point(CalendarItem item) {
+        choose(item);
+        EventTile tile = page.layout() == EventChoices.Layout.WEEK ? week.tile(item.id()) : page.layout() == EventChoices.Layout.MONTH ? month.tile(item.id()) : null;
+        return tile != null && tile.isVisible() && split.shows(main) ? tile : detail;
+    }
+
+    /** Back to what the user had open before the advisor pointed at something. */
+    void back(CalendarItem before) {
+        if (before == null) closeDetail();
+        else choose(before);
+    }
+
+    private static void later(PauseTransition wait) {
+        Platform.runLater(() -> {
+            // Runs already: the look that is due sees this change as well.
+            if (wait.getStatus() != javafx.animation.Animation.Status.RUNNING) wait.playFromStart();
         });
-    }
-
-    // --- Filters ---------------------------------------------------------------------------------
-
-    private void periodChanged() {
-        boolean free = span.isSelected();
-        from.setDisable(!free);
-        to.setDisable(!free);
-        if (!adjusting) {
-            reload();
-            fetch();
-        }
-    }
-
-    private EventQuery query() {
-        LocalDate day = LocalDate.now(calendar.clock());
-        EventQuery base;
-        if (today.isSelected()) {
-            base = EventQuery.day(day);
-        } else if (week.isSelected()) {
-            // The coming seven days including today, so the rest of the running week is not hidden.
-            base = EventQuery.between(day, day.plusDays(7));
-        } else {
-            LocalDate first = from.getValue() == null ? day : from.getValue();
-            LocalDate last = to.getValue() == null || to.getValue().isBefore(first) ? first : to.getValue();
-            base = EventQuery.between(first, last);
-        }
-        Set<EventKind> kinds = EnumSet.noneOf(EventKind.class);
-        if (earnings.isSelected()) kinds.addAll(List.of(EventKind.EARNINGS_RELEASE, EventKind.EARNINGS_CALL));
-        if (dividends.isSelected()) kinds.addAll(List.of(EventKind.EX_DIVIDEND, EventKind.DIVIDEND_PAYMENT));
-        if (meetings.isSelected()) kinds.add(EventKind.GENERAL_MEETING);
-        if (economic.isSelected()) kinds.add(EventKind.ECONOMIC_RELEASE);
-        return base.ofKinds(kinds);
-    }
-
-    private boolean anyKind() {
-        return earnings.isSelected() || dividends.isSelected() || meetings.isSelected() || economic.isSelected();
-    }
-
-    private Optional<EventSubject> selectedSubject() {
-        if (instrument == null) return Optional.empty();
-        EventSubject subject = EventSubject.company(instrument.symbol(), instrument.isin(), instrument.name());
-        return subject.company() ? Optional.of(subject) : Optional.empty();
-    }
-
-    private void refreshScopes() {
-        List<String> options = new ArrayList<>();
-        options.add(MARKET);
-        options.add(SELECTED);
-        calendar.groupNames().forEach(name -> options.add(GROUP_PREFIX + name));
-        calendar.industries().forEach(name -> options.add(INDUSTRY_PREFIX + name));
-        if (options.equals(scope.getItems())) return;
-        adjusting = true;
-        try {
-            String current = scope.getValue();
-            scope.getItems().setAll(options);
-            scope.setValue(current != null && options.contains(current) ? current : MARKET);
-        } finally {
-            adjusting = false;
-        }
-    }
-
-    // --- Rendering -------------------------------------------------------------------------------
-
-    private void reload() {
-        if (closed || adjusting) return;
-        refreshScopes();
-        EventQuery query = query();
-        String chosen = scope.getValue() == null ? MARKET : scope.getValue();
-        Optional<EventSubject> subject = selectedSubject();
-        Optional<HoldingPeriod> holding = holding();
-        List<CalendarEntry> entries;
-        String scopeNote = "";
-        if (!anyKind()) {
-            entries = List.of();
-            scopeNote = "Keine Ereignisart gewählt.";
-        } else if (chosen.equals(SELECTED)) {
-            if (subject.isEmpty()) {
-                entries = List.of();
-                scopeNote = "Kein Wert ausgewählt.";
-            } else {
-                entries = calendar.entries(query).stream().filter(entry -> entry.subject().sameAs(subject.get())).toList();
-                scopeNote = outlook(subject.get());
-            }
-        } else if (chosen.startsWith(GROUP_PREFIX)) {
-            Set<String> members = calendar.group(chosen.substring(GROUP_PREFIX.length()));
-            entries = calendar.entries(query.forSubjects(members));
-            if (members.isEmpty()) scopeNote = "Die Liste „" + chosen.substring(GROUP_PREFIX.length()) + "“ ist leer.";
-        } else if (chosen.startsWith(INDUSTRY_PREFIX)) {
-            entries = calendar.entries(query.inIndustry(chosen.substring(INDUSTRY_PREFIX.length())));
-        } else {
-            entries = calendar.entries(query);
-        }
-        Row before = table.getSelectionModel().getSelectedItem();
-        table.getItems().setAll(entries.stream().map(entry -> new Row(entry, holding.map(period -> EventExposure.of(entry.timing(), period)).orElse(null))).toList());
-        if (before != null) {
-            table.getItems().stream().filter(row -> row.entry().id().equals(before.entry().id())).findFirst()
-                    .ifPresent(row -> table.getSelectionModel().select(row));
-        }
-        title.set(chosen.equals(SELECTED) && instrument != null ? "Ereigniskalender · " + instrument.name() : "Ereigniskalender");
-        updateWatch(chosen.equals(SELECTED) ? subject : Optional.empty(), holding);
-        renderHint(query, scopeNote);
-        showPeers();
-        renderStatus();
-    }
-
-    private String outlook(EventSubject subject) {
-        String key = !subject.isin().isEmpty() ? subject.isin() : subject.symbol();
-        EarningsOutlook outlook = calendar.earnings(key);
-        if (outlook.next().isPresent()) {
-            CalendarEntry next = outlook.next().get();
-            return "Nächster Bericht: " + EventText.day(next.timing()) + " " + EventText.time(next.timing()) + " · " + next.status().label()
-                    + " · Quelle " + next.source().name() + (next.conflicting() ? " · Widerspruch: " + next.conflict() : "");
-        }
-        if (outlook.undated().isPresent()) {
-            return "Nächster Bericht unbekannt; Quelle nennt „" + outlook.undated().get().timing().rawText() + "“ ohne eindeutiges Datum.";
-        }
-        return outlook.last().map(last -> "Nächster Bericht unbekannt; letzter bekannter Bericht " + EventText.day(last.timing()) + ".")
-                .orElse("Kein Berichtstermin bekannt.");
-    }
-
-    /** What the list cannot say: kinds without coverage and failed or empty retrievals. */
-    private void renderHint(EventQuery query, String scopeNote) {
-        List<String> parts = new ArrayList<>();
-        if (!scopeNote.isEmpty()) parts.add(scopeNote);
-        if (anyKind()) {
-            Set<EventKind> uncovered = calendar.uncovered(query);
-            List<String> missing = new ArrayList<>();
-            if (earnings.isSelected() && uncovered.contains(EventKind.EARNINGS_RELEASE)) missing.add("Quartalszahlen");
-            if (dividends.isSelected() && uncovered.contains(EventKind.EX_DIVIDEND)) missing.add("Ex-Dividenden-Tage");
-            if (economic.isSelected() && uncovered.contains(EventKind.ECONOMIC_RELEASE)) missing.add("Wirtschaftsdaten");
-            if (!missing.isEmpty()) {
-                parts.add("Für " + String.join(", ", missing) + " ist der Zeitraum nicht vollständig durch eine Quelle abgedeckt."
-                        + " Ein leerer Tag ist dort kein Beleg für einen ereignisfreien Tag.");
-            }
-        }
-        for (SourceState state : calendar.sourceStates()) {
-            if (state.warning()) parts.add(state.name() + ": " + state.message());
-        }
-        hint.setText(String.join("\n", parts));
-        hint.setVisible(!parts.isEmpty());
-    }
-
-    private void renderStatus() {
-        List<String> parts = new ArrayList<>();
-        if (loading) parts.add("Quellen werden abgerufen …");
-        parts.add(table.getItems().size() + " Ereignisse");
-        long conflicts = table.getItems().stream().filter(row -> row.entry().conflicting()).count();
-        if (conflicts > 0) parts.add(conflicts + " mit widersprüchlichen Angaben");
-        Instant latest = calendar.sourceStates().stream().map(SourceState::lastSuccess).filter(java.util.Objects::nonNull)
-                .max(Instant::compareTo).orElse(null);
-        if (latest != null) parts.add("Stand " + EventText.stamp(latest));
-        if (!importNote.isEmpty()) parts.add(importNote);
-        if (!actionNote.isEmpty()) parts.add(actionNote);
-        parts.add("Zeiten in " + ZoneId.systemDefault().getId() + ", Markttage in der Zeitzone des Marktes");
-        String text = String.join(" · ", parts);
-        status.setText(text);
-        status.setTooltip(new Tooltip(text));
-    }
-
-    private void showPeers() {
-        Row selected = table.getSelectionModel().getSelectedItem();
-        boolean ownScope = SELECTED.equals(scope.getValue());
-        Optional<EventSubject> subject = selected != null && selected.entry().subject().company() ? Optional.of(selected.entry().subject())
-                : ownScope ? selectedSubject() : Optional.empty();
-        String industry = subject.map(calendar::industryOf).orElse("");
-        if (subject.isEmpty() || industry.isEmpty() || !earnings.isSelected()) {
-            peersBox.setVisible(false);
-            return;
-        }
-        EventQuery query = query();
-        // Peers matter around the own date too, so the span reaches a little beyond the list.
-        LocalDate last = query.to().isBefore(query.from().plusDays(14)) ? query.from().plusDays(14) : query.to();
-        Optional<HoldingPeriod> holding = holding();
-        List<CalendarEntry> entries = calendar.peerEarnings(subject.get(), query.from(), last);
-        peers.getItems().setAll(entries.stream().map(entry -> new Row(entry, holding.map(period -> EventExposure.of(entry.timing(), period)).orElse(null))).toList());
-        peersCaption.setText("Berichtstermine der Branche „" + industry + "“ ohne " + subject.get().display() + " · "
-                + EventText.DATE.format(query.from()) + " bis " + EventText.DATE.format(last) + " · größte zuerst");
-        peersBox.setVisible(true);
-    }
-
-    // --- Holding period --------------------------------------------------------------------------
-
-    /** The holding period from the three fields; empty while the entry is missing or unreadable. */
-    Optional<HoldingPeriod> holding() {
-        ZoneId zone = ZoneId.systemDefault();
-        Optional<EventText.Moment> entry = EventText.moment(entryField.getText());
-        mark(entryField, entry.isEmpty() && !entryField.getText().isBlank());
-        Optional<EventText.Moment> earliest = EventText.moment(exitFromField.getText());
-        mark(exitFromField, earliest.isEmpty() && !exitFromField.getText().isBlank());
-        Optional<EventText.Moment> latest = EventText.moment(exitToField.getText());
-        mark(exitToField, latest.isEmpty() && !exitToField.getText().isBlank());
-        if (entry.isEmpty()) return Optional.empty();
-        Instant start = entry.get().start(zone);
-        try {
-            if (earliest.isEmpty() && latest.isEmpty()) return Optional.of(HoldingPeriod.open(start));
-            // A day without a time is an exit some time on that day.
-            Instant first = earliest.map(moment -> moment.start(zone)).orElseGet(() -> latest.get().start(zone));
-            Instant second = latest.map(moment -> moment.end(zone)).orElseGet(() -> earliest.get().end(zone));
-            return Optional.of(HoldingPeriod.exitBetween(start, first, second));
-        } catch (IllegalArgumentException order) {
-            mark(exitFromField, true);
-            mark(exitToField, true);
-            return Optional.empty();
-        }
-    }
-
-    private static void mark(TextField field, boolean invalid) {
-        field.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("invalid"), invalid);
-    }
-
-    /** With a selected security and a holding period, date changes of its events arrive as one hint each. */
-    private void updateWatch(Optional<EventSubject> subject, Optional<HoldingPeriod> holding) {
-        if (subject.isPresent() && holding.isPresent()) {
-            boolean same = watch.original(watchId).map(original -> original.subject().sameAs(subject.get())
-                    && original.holding().equals(holding.get())).orElse(false);
-            if (!same) {
-                watch.watch(watchId, subject.get(), holding.get());
-                notices.getChildren().clear();
-                notices.setVisible(false);
-            }
-        } else {
-            watch.unwatch(watchId);
-        }
-    }
-
-    private void addNotice(EventNotice notice) {
-        Label text = new Label(EventText.stamp(notice.change().knownAt()) + " · " + notice.text() + " Der Hinweis sperrt keine Order.");
-        text.setWrapText(true);
-        HBox.setHgrow(text, Priority.ALWAYS);
-        text.setMaxWidth(Double.MAX_VALUE);
-        IconButton dismiss = new IconButton(Icons.CLOSE, "Hinweis schließen");
-        HBox row = new HBox(6, text, dismiss);
-        row.getStyleClass().add("event-notice");
-        dismiss.setOnAction(event -> {
-            notices.getChildren().remove(row);
-            notices.setVisible(!notices.getChildren().isEmpty());
-        });
-        notices.getChildren().add(row);
-        notices.setVisible(true);
-    }
-
-    // --- Table -----------------------------------------------------------------------------------
-
-    private void buildTable(TableView<Row> view, boolean full) {
-        view.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        TableColumn<Row, String> day = column("Datum", 112, row -> EventText.day(row.entry().timing()));
-        day.setMinWidth(108);
-        view.getColumns().add(day);
-        TableColumn<Row, String> time = column("Zeit", 200, row -> EventText.time(row.entry().timing()));
-        time.setMinWidth(150);
-        view.getColumns().add(time);
-        TableColumn<Row, String> symbol = column("Wert", 70, row -> row.entry().subject().company() ? row.entry().subject().display() : row.entry().subject().country());
-        symbol.setMinWidth(58);
-        view.getColumns().add(symbol);
-        view.getColumns().add(column("Name", 170, row -> EventText.name(row.entry())));
-        if (full) view.getColumns().add(column("Ereignis", 120, row -> row.entry().kind().label()));
-        view.getColumns().add(column("Status", 130, row -> EventText.status(row.entry())));
-        if (full) view.getColumns().add(column("Angaben", 200, row -> EventText.details(row.entry())));
-        TableColumn<Row, String> cap = column("Marktkap.", 96, row -> EventText.marketCap(row.entry().subject()));
-        cap.setMinWidth(84);
-        view.getColumns().add(cap);
-        TableColumn<Row, String> exposure = column("Haltezeitraum", 104, row -> row.exposure() == null ? "" : row.exposure().label());
-        exposure.setCellFactory(column -> new TableCell<>() {
-            @Override protected void updateItem(String item, boolean empty) {
-                super.updateItem(item, empty);
-                setText(empty ? null : item);
-                getStyleClass().removeAll("event-inside", "event-possibly");
-                if (!empty && EventExposure.INSIDE.label().equals(item)) getStyleClass().add("event-inside");
-                if (!empty && EventExposure.POSSIBLY.label().equals(item)) getStyleClass().add("event-possibly");
-            }
-        });
-        view.getColumns().add(exposure);
-        view.getColumns().add(column("Quelle", 170, row -> EventText.source(row.entry())));
-        if (full) {
-            TableColumn<Row, String> conflict = column("Hinweis", 150, row -> row.entry().conflicting() ? "Widerspruch: " + row.entry().conflict() : "");
-            conflict.getStyleClass().add("event-conflict-column");
-            view.getColumns().add(conflict);
-        }
-        view.setRowFactory(tableView -> {
-            TableRow<Row> row = new TableRow<>() {
-                @Override protected void updateItem(Row item, boolean empty) {
-                    super.updateItem(item, empty);
-                    getStyleClass().removeAll("event-today", "event-past");
-                    if (empty || item == null) {
-                        setTooltip(null);
-                        return;
-                    }
-                    CalendarEntry.When when = item.entry().when(calendar.clock().instant());
-                    if (when == CalendarEntry.When.TODAY) getStyleClass().add("event-today");
-                    if (when == CalendarEntry.When.PAST) getStyleClass().add("event-past");
-                    Tooltip tooltip = new Tooltip(EventText.tooltip(item.entry()));
-                    tooltip.setWrapText(true);
-                    tooltip.setMaxWidth(520);
-                    setTooltip(tooltip);
-                }
-            };
-            row.setOnMouseClicked(event -> {
-                if (event.getClickCount() == 2 && !row.isEmpty()) open(row.getItem().entry().subject());
-            });
-            return row;
-        });
-    }
-
-    private static TableColumn<Row, String> column(String name, double width, Function<Row, String> value) {
-        TableColumn<Row, String> column = new TableColumn<>(name);
-        column.setCellValueFactory(cell -> new SimpleStringProperty(value.apply(cell.getValue())));
-        column.setPrefWidth(width);
-        // The calendar's order (day, then market capitalisation) is the order of the list.
-        column.setSortable(false);
-        return column;
-    }
-
-    /** Opens the company's chart; a bare symbol is only used when the broker's search answers it unambiguously. */
-    private void open(EventSubject subject) {
-        if (!subject.company()) return;
-        if (context.connection().state() != ConnectionController.State.CONNECTED) {
-            actionNote = "Für Kurse und Charts mit dem Broker verbinden.";
-            renderStatus();
-            return;
-        }
-        context.worker().execute(() -> {
-            String message;
-            Instrument found = null;
-            try {
-                if (!subject.isin().isEmpty()) {
-                    found = context.overview().findInstruments(subject.isin()).instruments().stream().findFirst().orElse(null);
-                } else {
-                    List<Instrument> matches = context.overview().findInstruments(subject.symbol()).instruments().stream()
-                            .filter(candidate -> candidate.symbol().equalsIgnoreCase(subject.symbol())).toList();
-                    if (matches.size() == 1) found = matches.get(0);
-                }
-                message = found == null ? subject.display() + ": beim Broker nicht eindeutig gefunden. Bitte über die Suche öffnen." : "";
-            } catch (RuntimeException failure) {
-                message = failure.getMessage() == null ? "Suche fehlgeschlagen." : failure.getMessage();
-            }
-            Instrument result = found;
-            String note = message;
-            Platform.runLater(() -> {
-                if (closed) return;
-                actionNote = note;
-                renderStatus();
-                if (result != null) workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, result, null));
-            });
-        });
-    }
-
-    private static ToggleButton pill(String text, String id) {
-        ToggleButton button = new ToggleButton(text);
-        button.setId(id);
-        button.getStyleClass().add("pill");
-        button.setFocusTraversable(false);
-        return button;
-    }
-
-    private static TextField field(String id, String prompt) {
-        TextField field = new TextField();
-        field.setId(id);
-        field.setPromptText(prompt);
-        field.setTooltip(new Tooltip(prompt + " · Format TT.MM.JJJJ HH:mm in Ortszeit; ohne Uhrzeit gilt der ganze Tag"));
-        return field;
     }
 
     @Override public void close() {
         closed = true;
-        again.stop();
-        watch.unwatch(watchId);
-        try {
-            calendarSubscription.close();
-            noticeSubscription.close();
-        } catch (Exception ignored) {
-            // Removing listeners cannot fail in a way that matters on close.
+        for (PauseTransition wait : List.of(soon, briefs, clock, noteEnds)) wait.stop();
+        for (AutoCloseable subscription : subscriptions) {
+            try {
+                subscription.close();
+            } catch (Exception ignored) {
+                // The subscriptions of the calendar throw nothing.
+            }
         }
     }
 }

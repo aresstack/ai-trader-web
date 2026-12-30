@@ -27,7 +27,7 @@ import java.util.function.Supplier;
  * not ask KeePass for the key every time.
  */
 public final class OpenAiCompatiblePlainModel implements PlainModel {
-    private static final String MISSING = "Es ist noch kein Sprachmodell eingerichtet. Über das Zahnrad oben im Assistenten wählst du Adresse und Modell.";
+    private static final String MISSING = "Es ist noch kein Sprachmodell eingerichtet. Das geht in den Einstellungen unter „Zugänge“.";
     private static final Duration KNOWN = Duration.ofSeconds(30);
 
     private final Supplier<Access> access;
@@ -57,7 +57,7 @@ public final class OpenAiCompatiblePlainModel implements PlainModel {
         if (now == null || now.baseUrl().isEmpty() || now.model().isEmpty()) return Offer.none(MISSING);
         String model = model(now, thorough);
         if (now.key().isEmpty() && !ModelPrices.atHome(now.baseUrl())) {
-            return new Offer(model, ModelPrice.UNKNOWN, "Für das Sprachmodell fehlt der Schlüssel. Entsperre KeePass oder lege ihn über das Zahnrad oben im Assistenten ab.");
+            return new Offer(model, ModelPrice.UNKNOWN, "Für das Sprachmodell fehlt der Schlüssel. Öffne KeePass oder füge ihn in den Einstellungen unter „Zugänge“ ein.");
         }
         return new Offer(model, prices.of(now.baseUrl(), model), "");
     }

@@ -36,6 +36,7 @@ import demo.ui.fx.workspace.FxPerspectives;
 import demo.ui.fx.workspace.JsonWorkspaceStore;
 import javafx.application.Platform;
 import javafx.scene.Scene;
+import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
@@ -217,11 +218,11 @@ class LocalScreenerViewTest {
 
             // The own profile: the same five filters, no page at a provider, no manual step.
             onFx(() -> { profiles().setValue(profiles().getItems().get(1)); return null; });
-            String filters = onFx(() -> label("#screener-filters").getText());
+            String filters = onFx(() -> profiles().getTooltip().getText());
             assertTrue(filters.startsWith("Filter (5, gelten gemeinsam): S&P 500 · Kurs über SMA 200 · RSI (14) unter 40 · Tagesverlust über 2 % · "
                     + "Durchschnittliches Tagesvolumen über 2 Mio. Aktien (3 Monate)"), filters);
             assertTrue(filters.contains("Sortierung: Tagesveränderung aufsteigend"), filters);
-            assertTrue(onFx(() -> label("#screener-mode").getText()).startsWith("Eigene Berechnung: Indexmitglieder aus der Marktübersicht"));
+            assertTrue(onFx(() -> ((Button) stageRoot().lookup("#screener-refresh")).getTooltip().getText()).contains("Eigene Berechnung: Indexmitglieder aus der Marktübersicht"));
             assertFalse(onFx(() -> stageRoot().lookup("#screener-open").isVisible()));
 
             // "Aktualisieren" computes: two of the six members are pullbacks in an uptrend.

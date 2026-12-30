@@ -57,7 +57,13 @@ public final class AnalystHouses {
         for (String known : KNOWN) {
             if (key(known).length() >= LEAST && key.startsWith(key(known))) return known;
         }
-        return clean.length() > 3 && clean.equals(clean.toUpperCase(Locale.GERMAN)) ? capitals(clean) : clean;
+        return written(clean);
+    }
+
+    /** A name in capitals as one writes it: "DEMO CAPITAL MARKETS" as "Demo Capital Markets"; every other name as it is. */
+    public static String written(String text) {
+        String name = text == null ? "" : text.replace('\u00a0', ' ').strip();
+        return name.length() > 3 && name.equals(name.toUpperCase(Locale.GERMAN)) ? capitals(name) : name;
     }
 
     private static String key(String name) {

@@ -8,7 +8,7 @@
   "steps": [
     {"say": "Von hundert Dollar Dividende behalten die USA fünfzehn ein. Das heißt Quellensteuer, weil das Geld gleich an der Quelle abgezogen wird."},
     {"say": "Eigentlich wären es dreißig. Deutschland und die USA haben sich aber auf fünfzehn geeinigt, und deine Bank kümmert sich normalerweise darum."},
-    {"say": "Doppelt bezahlst du nicht. Die deutsche Bank rechnet die fünfzehn auf ihre fünfundzwanzig an, es bleiben also zehn und ein kleiner Zuschlag."},
+    {"say": "Doppelt bezahlst du nicht. Die deutsche Bank rechnet die fünfzehn auf ihre fünfundzwanzig an, es bleiben also zehn und ein kleiner Zuschlag.", "picture": "quellensteuer.svg"},
     {"ask": "Hundert Dollar Dividende, die USA haben ihre fünfzehn schon, und dein Freibetrag ist aufgebraucht. Wie viel kommt am Ende ungefähr bei dir an?", "choices": ["Etwa 74 Dollar", "Etwa 59 Dollar", "85 Dollar"], "right": 0, "because": ["Genau. Fünfzehn gehen an die USA und gut zehn an Deutschland, umgerechnet natürlich in Euro.", "Dafür müsste Deutschland noch einmal voll zugreifen. Die fünfzehn werden aber angerechnet.", "Den Rest holt sich das deutsche Finanzamt, wenn dein Freibetrag verbraucht ist."]},
     {"say": "Beim Freibetrag gibt es einen Haken. Zahlst du hier gar keine Steuer, gibt es auch nichts, worauf man die fünfzehn anrechnen könnte."},
     {"say": "Die Bank merkt sie sich dann bis zum Jahresende und verrechnet sie, sobald doch noch Steuer anfällt. Danach sind sie in der Regel weg."},

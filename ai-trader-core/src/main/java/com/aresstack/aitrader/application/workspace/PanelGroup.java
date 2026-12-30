@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The submenus of "Panel öffnen". Every {@link PanelKind} names its group in its declaration, so a
+ * The submenus of "Fenster öffnen". Every {@link PanelKind} names its group in its declaration, so a
  * new view cannot be added without deciding where it is found in the menu. The order of the
  * constants is the order of the submenus; within a group the views keep their declaration order.
  */

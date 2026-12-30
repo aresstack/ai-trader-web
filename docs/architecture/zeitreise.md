@@ -14,11 +14,13 @@ Zu finden im Fenster **Trading-Schule** unter *Lernen › Zeitreise*; Lektionen 
 | `muster-erkennen` | Muster erkennen | die Formation benennen | 25 |
 | `ausbruch` | Ausbruch echt oder falsch? | kaufen, warten oder überspringen | 40 |
 | `verkaufen-lernen` | Gewinne laufen lassen | eine Aktie im Gewinn halten oder verkaufen | 40 |
+| `schein-waehlen` | Welcher Optionsschein passt? | einen von drei Scheinen nehmen | 10, 20 oder 40 |
 
 Zehn Fälle sind eine Runde. Eine Lektion ruft weniger auf: Schritt `{"replay": "stopp-setzen", "cases": 3}`.
 
 Tasten: K kaufen, V verkaufen, Ü überspringen, Leertaste ein Tag, L laufen lassen, E bis etwas passiert, 1 bis 9 eine
-Antwort, Eingabetaste weiter.
+Antwort, A bis C einen Schein, Eingabetaste weiter. „Weiter“ geht auch, während das Bild noch läuft: Der erste Druck zeigt
+das Ende, der zweite den nächsten Fall.
 
 ## Aufbau
 
@@ -54,15 +56,45 @@ in diesem Vorrat. Wie häufig das ist, sagt die Auswertung („Von 1.408 ähnlic
 - Stopp: Er griff, und am Ende stand der Kurs nicht höher. Oder er griff nicht und lag nicht weiter als drei übliche
   Tagesschwankungen entfernt oder der Kauf brachte Gewinn.
 - Verkaufen: Danach stand der Kurs am Ende nicht höher.
+- Schein: Er hält die Faustregeln ein (siehe unten). Wie der Kurs danach lief, ändert daran nichts; hat ein anderer mehr
+  gebracht, sagt die Auflösung das offen („Glück gehabt, B passte besser“).
 - Zufall: das mittlere Ergebnis von jemandem, der eine Münze wirft und am ausgelosten Tag verkauft, am selben Fall gerechnet.
 
 Gebühren: 4,90 € plus 0,25 %, mindestens 9,90 €, höchstens 59,90 € je Order (Annahme in `ReplayCosts`). Einsatz je Fall ist
 der aus „Mein Handel“.
 
-**Mit Optionsschein** (`ReplayWarrant`): derselbe Handel mit gleichem Einsatz in einem üblichen Schein, Basispreis auf dem
-nächsten runden Kurs unter dem Einstieg, dreimal so viel Restlaufzeit wie die Übung Tage hat, 2 % Spanne. Gerechnet nach
-Black und Scholes mit der Schwankung der letzten 60 Tage, einmal am Kauftag, einmal am Verkaufstag. Das ist ein Rechenwert,
-keinen dieser Scheine gab es.
+## Der übliche Schein neben der Aktie
+
+`ReplayWarrant` rechnet denselben Handel mit gleichem Einsatz in einem üblichen Schein: Basispreis auf dem nächsten runden
+Kurs unter dem Einstieg, dreimal so viel Restlaufzeit wie die Übung Tage hat, 2 % Spanne. Gerechnet nach Black und Scholes
+mit der Schwankung der letzten 60 Tage plus ein Zehntel. Das ist ein Rechenwert, keinen dieser Scheine gab es.
+
+- **Beim Entscheiden** steht er als Spalte „Schein“ neben Ziel, Stopp und üblichem Tag (`ReplayStakes`) und rechnet mit,
+  während eine Linie gezogen wird. Ziel und Stopp gelten für den Fall, dass die Aktie in zehn Handelstagen dort steht
+  (`Stake.warrantAt`); der Zeitwert bis dahin ist abgezogen.
+- **Beim Halten** steht sein Stand neben dem der Aktie, **in der Auflösung** sein Ergebnis in Prozent und Euro.
+- Wer laut „Mein Handel“ keine Hebelprodukte kauft, sieht nichts davon (`TraderProfile.derivatives()`).
+
+## Den passenden Schein wählen
+
+Die siebte Reihe zeigt einen steigenden Kurs, der nachgegeben und wieder gedreht hat, einen Plan („etwa vier Wochen“) und drei
+Scheine wie in der Liste eines Herausgebers. Genau einer hält alle Faustregeln aus `domain.finder.ProductRules` ein, jeder
+andere bricht vor allem eine, und zwar deutlich (`WarrantChoices`):
+
+| Fehler | So gebaut |
+|---|---|
+| Restlaufzeit | reicht nur knapp über die geplante Zeit, höchstens anderthalbmal so lang |
+| Basispreis | so weit weg, dass das Delta zwischen 0,13 und 0,25 liegt |
+| Spanne | 6 bis 11 %, sonst derselbe Schein |
+| Schwankung | 1,4 bis 1,7 mal so teuer gerechnet, sonst derselbe Schein; die Hälfte davon verliert sich bis zum Ende |
+
+Kauf und Verkauf laufen über die Spanne und auf ganze Cent, dazu die Gebühren von oben. Über 1.323 Fälle aus den erfundenen
+Verläufen schlägt der passende Schein den Schnitt der beiden anderen in drei von vier Fällen, in 58 % ist er der beste. Mehr
+als die Hälfte des Einsatzes verliert er in 25 % der Fälle, der zu weit entfernte in 44 %, der zu kurze in 45 %. Deshalb
+vergleicht die Bilanz beides: das mittlere Ergebnis und wie oft mehr als die Hälfte weg war.
+
+Nach der Wahl laufen die drei Scheine Tag für Tag um die Wette (`ReplayRace`). Der Maßstab kennt nur die gezeigten Tage und
+verrät deshalb nichts. Danach sind in der Tabelle (`ReplayOffers`) die Werte umrandet, an denen es lag.
 
 ## Woher die Kurse kommen
 
@@ -76,13 +108,19 @@ Meldungen von damals kommen bei echten Aktien aus dem Terminkalender, der etwa e
 
 ## Gespeichert
 
-`~/.ai-trader/replay/results.json` (Ergebnisse, höchstens 3.000) und `view.json` (Indikatoren). Ein Fall, der offen liegt,
-bleibt bis zum Ende des Programms liegen.
+`~/.ai-trader/replay/results.json` (Ergebnisse, höchstens 3.000; bei einem Schein mit der Faustregel, die er brach, unter
+`broken`) und `view.json` (Indikatoren). Ein Fall, der offen liegt, bleibt bis zum Ende des Programms liegen.
 
 ## Berater
 
 `replay_start` öffnet eine Übung, `replay_state` liest den Fall, wie ihn der Nutzer sieht, und danach die Auflösung.
-Entscheiden kann ein Berater nicht. Zeigen kann er Stichtag, Stopp, Ziel, Kauf, Verkauf und den gefragten Abschnitt.
+Entscheiden kann ein Berater nicht. Zeigen kann er Stichtag, Stopp, Ziel, Kauf, Verkauf, Basispreise und den gefragten
+Abschnitt. Welcher Schein passt, steht erst in der Auflösung.
+
+## Im Chart
+
+Gezogene Linien melden ihren Kurs nicht erst beim Loslassen: `CandleChart.setOnPriceLineMoving`. So rechnen Spalte und
+eingefärbte Flächen mit.
 
 ## Erweitern
 

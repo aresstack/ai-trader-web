@@ -69,7 +69,8 @@ public final class DemoDataSupply implements AutoCloseable {
         reading = new AccountReading(selected::get, account, orders, environment.clock(), environment.worker());
         DemoOrderCapabilities capabilities = new DemoOrderCapabilities(Map.of("XETRA", DemoOrderCapabilities.EXCHANGE,
                 TradingFixtures.VENUE, DemoOrderCapabilities.REGIONAL, DemoMarket.DELAYED_VENUE, DemoOrderCapabilities.REGIONAL,
-                DemoMarket.QUIET_VENUE, DemoOrderCapabilities.OFF_EXCHANGE));
+                DemoMarket.QUIET_VENUE, DemoOrderCapabilities.OFF_EXCHANGE, DemoMarket.EVENING_VENUE, DemoOrderCapabilities.REGIONAL,
+                DemoMarket.DIRECT_VENUE, DemoOrderCapabilities.OFF_EXCHANGE));
         UnderlyingResolver fallback = new SheetUnderlyings(market, TradingFixtures.SOURCE);
         FeedTradingData[] self = new FeedTradingData[1];
         DataSources sources = new DataSources(TradingFixtures.SOURCE, market, market, market, market, reading, costs, capabilities,
@@ -222,6 +223,9 @@ public final class DemoDataSupply implements AutoCloseable {
     private static TradingCalendar calendar(String exchangeId) {
         if (DemoMarket.FX_VENUE.equals(exchangeId)) {
             return TradingCalendar.weekdays(TradingFixtures.ZONE, LocalTime.MIDNIGHT, LocalTime.of(23, 59), null);
+        }
+        if (DemoMarket.EVENING_VENUE.equals(exchangeId) || DemoMarket.DIRECT_VENUE.equals(exchangeId)) {
+            return TradingCalendar.weekdays(TradingFixtures.ZONE, LocalTime.of(7, 30), LocalTime.of(22, 0), null);
         }
         return TradingFixtures.calendar();
     }

@@ -70,6 +70,11 @@ final class CompanyFinder {
         return found != null && found.instrument().isEmpty() && clock.instant().isBefore(found.at().plus(RETRY));
     }
 
+    /** The broker can be asked now: what was not found without it may be found. */
+    void again() {
+        known.values().removeIf(found -> found.instrument().isEmpty());
+    }
+
     /** Blocking; empty when the broker does not know the company or the match would be a guess. */
     Optional<Instrument> find(EventSubject subject) {
         Optional<Instrument> before = known(subject);
