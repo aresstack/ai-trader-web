@@ -134,6 +134,11 @@ public record Candidate(String source, IdeaSecurity security, IdeaDirection dire
             return this;
         }
 
+        /** Whether nothing was said yet, neither for nor against. */
+        public boolean empty() {
+            return reasons.isEmpty() && objections.isEmpty();
+        }
+
         public Candidate build() {
             return new Candidate(source, security, direction, role, horizon, levels, lapses, reasons, objections, dates, record, condition);
         }

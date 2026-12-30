@@ -18,7 +18,9 @@ gibt es vorbereitete Steckplätze und fünf gemeinsame Anschlüsse.
 | Belege (nur Dienst) | – | `research.evidence.EvidenceFeature` | – |
 | Schein und Basiswert (nur Dienst und kleine Ansicht) | – | `research.product.ProductFeature` | `research-product.css` |
 
-Symbol, Platz, Größe, Menügruppe und die Schnellfrage an die Berater sind schon da. In `install(ResearchSetup setup)`
+Symbol, Platz, Größe, Menügruppe und die Schnellfrage an die Berater sind schon da. Passt die Größe nicht zum
+fertigen Inhalt, ändert man die eine Zeile in `PanelSize` (Kern, `application/workspace`), siehe
+[Wo Fenster stehen](../oberflaeche/fensterplaetze.md). In `install(ResearchSetup setup)`
 meldet das Feature sein Fenster an:
 
 ```java
