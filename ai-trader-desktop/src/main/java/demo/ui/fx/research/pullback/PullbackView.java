@@ -78,6 +78,7 @@ import java.util.function.Consumer;
  * dismisses is remembered, and after twenty trading days the review shows what became of it.
  */
 final class PullbackView extends BorderPane implements AutoCloseable {
+    private static final System.Logger LOG = System.getLogger(PullbackView.class.getName());
     /** Stands for "what is open now" in the list of markets. */
     private static final String AUTOMATIC = "auto";
     private static final int ROWS = 60;
@@ -103,10 +104,21 @@ final class PullbackView extends BorderPane implements AutoCloseable {
     private record Subject(Instrument instrument, String isin, PullbackSpan span) {
     }
 
+    /**
+     * What came of a question about a security.
+     *
+     * @param fall    null when there is none to look at
+     * @param problem why there is none
+     * @param later   whether the login brings the answer
+     */
+    private record Answer(Subject fall, String problem, boolean later) {
+    }
+
     private final PullbackDesk desk;
     private final DesktopContext context;
     private final PullbackRadar radar;
     private final PullbackActions actions;
+    private final BankLogin login;
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper(PanelKind.PULLBACKS.label());
 
     private final ChoiceMenu<String> universes = new ChoiceMenu<>("Welche Aktien durchsucht werden");
@@ -151,6 +163,10 @@ final class PullbackView extends BorderPane implements AutoCloseable {
     /** An unfinished list that waits while the rows from before a rest are still shown. */
     private PullbackList unfinished;
     private Subject subject;
+    /** The security somebody asked about, until its fall is shown or another one is picked; otherwise null. */
+    private Instrument asked;
+    /** Whether it is still being found out which share that means. */
+    private boolean asking;
     /** What the other windows show; it is looked at first when it is among the falls. */
     private volatile String focus = "";
     private Pullback undoable;
@@ -166,6 +182,7 @@ final class PullbackView extends BorderPane implements AutoCloseable {
         this.context = context;
         radar = desk.radar();
         actions = new PullbackActions(context, workspace, panel);
+        login = new BankLogin(context.connection());
         NewsInGerman german = desk.services().findOr(NewsInGerman.class, NewsInGerman.none());
         words = new ReasonWords(german);
         getStyleClass().add("pullback");
@@ -183,7 +200,7 @@ final class PullbackView extends BorderPane implements AutoCloseable {
                 return PullbackView.this.menu(row, null, table().view());
             }
         });
-        detail = new PullbackDetail(desk, words, reader(), new DetailHead.Acts() {
+        detail = new PullbackDetail(desk, login, words, reader(), new DetailHead.Acts() {
             @Override public void watch(boolean on) {
                 current().ifPresent(row -> mark(row, on ? PullbackMark.Kind.WATCHED : null));
             }
@@ -271,6 +288,7 @@ final class PullbackView extends BorderPane implements AutoCloseable {
             else unseen.playFromStart();
         }));
         unseen.playFromStart();
+        subscriptions.add(login.follow(this::connection));
         InstrumentDrag.target(this, transfer -> {
             if (transfer.resolved()) ask(transfer.instrument());
         });
@@ -407,7 +425,7 @@ final class PullbackView extends BorderPane implements AutoCloseable {
         minute.play();
         minutePassed();
         if (following != null) return;
-        if (latest != null) returning.playFromStart();
+        if (latest != null && !latest.rows().isEmpty()) returning.playFromStart();
         listen();
         wish(table.visible());
     }
@@ -442,7 +460,8 @@ final class PullbackView extends BorderPane implements AutoCloseable {
             reviewedFor = told.day();
             readReviews();
         }
-        if (subject == null && !reviewing.isSelected()) {
+        // Whatever the user has asked about stands there, also while it has no answer yet.
+        if (subject == null && asked == null && !reviewing.isSelected()) {
             PullbackRows.first(told, table.view().getItems(), focus).ifPresent(row -> pick(row, false));
         }
     }
@@ -496,12 +515,35 @@ final class PullbackView extends BorderPane implements AutoCloseable {
                     });
         } else if (progress.state() == PullbackList.State.LOADING) {
             empty.loading("Kurse werden gelesen …").reason(counted(progress));
-        } else if (!progress.note().isEmpty()) {
+        } else if (progress.state() == PullbackList.State.OFFLINE && progress.read() == 0) {
+            // Right after the login the radar has yet to say that it goes on.
+            if (login.missing()) login.offer(empty, progress.note());
+            else empty.loading("Kurse werden gelesen …");
+        } else if (progress.read() == 0) {
             empty.show(Icons.PULLBACK, progress.note()).action("Andere Werte", universes::show);
         } else {
-            empty.show(Icons.PULLBACK, "Keine dieser " + progress.read() + " Aktien ist " + spans.getText() + " gefallen.").action("Andere Werte", universes::show);
+            empty.show(Icons.PULLBACK, PullbackRows.none(progress.read(), span, today())).action("Andere Werte", universes::show);
         }
         cover(empty);
+    }
+
+    /** Whether the newest prices are from today; on a Sunday they are from Friday. */
+    private boolean today() {
+        return latest.day() == null || latest.day().equals(LocalDate.ofInstant(desk.clock().instant(), BERLIN));
+    }
+
+    /** Somebody logs in or out: whatever waits for the login says so, and goes on with it. */
+    private void connection() {
+        if (closed) return;
+        refill();
+        detail.awaited().ifPresent(reason -> {
+            if (login.missing()) detail.nothingYet(reason);
+            else if (asked != null) ask(asked);
+            else {
+                detail.wait(subject.instrument().name());
+                examine();
+            }
+        });
     }
 
     /** Puts a message in place of the rows; null shows the rows. */
@@ -517,19 +559,18 @@ final class PullbackView extends BorderPane implements AutoCloseable {
         Progress progress = latest.progress();
         PullbackUi.show(busy, !progress.settled());
         PullbackUi.tip(busy, progress.state() == PullbackList.State.LOADING ? counted(progress) : "Gründe werden gesucht: " + progress.searched() + " von " + progress.toSearch());
-        // Without rows the sentence stands in their place already.
-        note.setText(latest.rows().isEmpty() ? "" : progress.note());
+        // Without prices the sentence stands in place of the rows already.
+        note.setText(latest.rows().isEmpty() && progress.read() == 0 ? "" : progress.note());
         PullbackUi.tip(note, note.getText());
         PullbackUi.show(note, !note.getText().isEmpty());
         boolean measured = latest.change() != null && !latest.market().isEmpty();
         marketName.setText(measured ? latest.market() : "");
         PullbackUi.move(marketMove, measured ? latest.change() : null);
         PullbackUi.show(market, measured);
-        String fallen = latest.fallen() + " von " + progress.read() + " Aktien sind gefallen" + (latest.day() == null ? "" : ", Kurse vom " + PullbackText.day(latest.day())) + ".";
+        String fallen = latest.fallen() + " von " + progress.read() + " Aktien sind gefallen" + (latest.day() == null ? "." : ", Kurse vom " + PullbackText.day(latest.day()));
         PullbackUi.tip(marketName, fallen);
         PullbackUi.tip(marketMove, fallen);
-        boolean today = latest.day() == null || latest.day().equals(LocalDate.ofInstant(desk.clock().instant(), BERLIN));
-        spans.setAvailable(PullbackSpan.TODAY, true, today ? PullbackSpan.TODAY.label() : "letzter Handelstag", "");
+        spans.setAvailable(PullbackSpan.TODAY, true, today() ? PullbackSpan.TODAY.label() : "letzter Handelstag", "");
     }
 
     private static String counted(Progress progress) {
@@ -544,6 +585,8 @@ final class PullbackView extends BorderPane implements AutoCloseable {
     // ---- one stock
 
     private void pick(Pullback row, boolean byUser) {
+        asked = null;
+        asking = false;
         subject = new Subject(row.stock().instrument(), row.isin(), row.span());
         desk.view(subject.instrument());
         showDetail();
@@ -564,6 +607,8 @@ final class PullbackView extends BorderPane implements AutoCloseable {
     /** A fall that is not picked from the list, or another span of the one that is. */
     private void look(Subject wanted) {
         Optional<Pullback> row = wanted.span() == span && latest != null ? PullbackRows.find(table.view().getItems(), wanted.isin()) : Optional.empty();
+        asked = null;
+        asking = false;
         subject = wanted;
         desk.view(wanted.instrument());
         showDetail();
@@ -581,32 +626,62 @@ final class PullbackView extends BorderPane implements AutoCloseable {
         if (examining != null) examining.close();
         if (subject == null || closed) return;
         Subject wanted = subject;
+        boolean offline = login.missing();
         examining = Latest.of(detail::show, listener -> radar.examine(wanted.instrument(), wanted.span(), listener, reason -> Platform.runLater(() -> {
-            if (wanted.equals(subject) && !closed) detail.nothing(reason);
+            if (closed || !wanted.equals(subject)) return;
+            // The login came while the radar was still looking without it.
+            if (offline && !login.missing()) examine();
+            else if (login.missing() && !wanted.isin().isBlank()) detail.nothingYet(reason);
+            else detail.nothing(reason);
         })));
     }
 
     /** "Warum gefallen?" at any security, also at a warrant: then its share is meant. */
     void ask(Instrument instrument) {
+        asked = instrument;
+        asking = true;
+        if (examining != null) examining.close();
         showDetail();
         detail.wait(instrument.name());
         if (reviewing.isSelected()) review(false);
+        boolean online = !login.missing();
         context.worker().execute(() -> {
-            ShareFinder.Subject found = ShareFinder.subject(instrument, desk.services());
-            String problem = found.unknown() ? "Worauf sich „" + instrument.name() + "“ bezieht, ist nicht bekannt." : found.instrument().isIndex() ? "„" + found.instrument().name() + "“ ist ein Index. Hier geht es um einzelne Aktien." : "";
-            Instrument share = DeskMarkets.identified(found.instrument());
-            PullbackSpan noticed = problem.isEmpty() ? PullbackSpan.notable(radar.changes(share)) : PullbackSpan.TODAY;
+            Answer found = answer(instrument, online);
             Platform.runLater(() -> {
-                if (closed) return;
-                if (!problem.isEmpty()) {
-                    subject = null;
-                    detail.nothing(problem);
-                    return;
-                }
-                Optional<Pullback> listed = latest == null ? Optional.empty() : PullbackRows.find(table.view().getItems(), share.isin());
-                look(new Subject(share, share.isin().toUpperCase(Locale.ROOT), listed.isPresent() ? span : noticed));
+                // Whoever has asked about another one meanwhile, or picked a row, does not want this one any more.
+                if (!closed && asking && asked == instrument) answered(found, online);
             });
         });
+    }
+
+    /** Which fall is meant by a security. Blocking. */
+    private Answer answer(Instrument instrument, boolean online) {
+        String name = "„" + instrument.name() + "“";
+        try {
+            ShareFinder.Subject found = ShareFinder.subject(instrument, desk.services(), online);
+            if (found.unknown()) return new Answer(null, "Worauf sich " + name + " bezieht, ist " + (online ? "nicht bekannt." : "erst nach der Anmeldung bekannt."), !online);
+            if (found.instrument().isIndex()) return new Answer(null, "„" + found.instrument().name() + "“ ist ein Index. Hier geht es um einzelne Aktien.", false);
+            Instrument share = DeskMarkets.identified(found.instrument());
+            return new Answer(new Subject(share, share.isin().toUpperCase(Locale.ROOT), PullbackSpan.notable(radar.changes(share))), "", false);
+        } catch (RuntimeException failed) {
+            LOG.log(System.Logger.Level.WARNING, "Rücksetzer: Eine Frage ließ sich nicht beantworten.", failed);
+            return new Answer(null, "Zu " + name + " ließ sich gerade nichts herausfinden.", false);
+        }
+    }
+
+    private void answered(Answer found, boolean online) {
+        asking = false;
+        if (found.fall() != null) {
+            // A fall that stands in the list is looked at over the span of the list.
+            boolean listed = latest != null && PullbackRows.find(table.view().getItems(), found.fall().isin()).isPresent();
+            look(listed ? new Subject(found.fall().instrument(), found.fall().isin(), span) : found.fall());
+            return;
+        }
+        subject = null;
+        if (!found.later()) detail.nothing(found.problem());
+        else if (login.missing()) detail.nothingYet(found.problem());
+        // The login came while the answer was on its way.
+        else ask(asked);
     }
 
     /**
@@ -619,23 +694,25 @@ final class PullbackView extends BorderPane implements AutoCloseable {
         String isin = meant.isin();
         if (isin.isBlank() || isin.equalsIgnoreCase(focus)) return;
         focus = isin;
-        if (reviewing.isSelected() || subject != null && subject.isin().equalsIgnoreCase(isin)) return;
+        // A question asked here comes before what another window happens to show.
+        if (reviewing.isSelected() || asking || subject != null && subject.isin().equalsIgnoreCase(isin)) return;
         Optional<Pullback> row = PullbackRows.find(table.view().getItems(), isin);
         if (row.isPresent()) {
             pick(row.get(), false);
             return;
         }
+        boolean online = !login.missing();
         context.worker().execute(() -> {
             // Whoever runs through a watchlist means the last one.
             if (!isin.equals(focus)) return;
-            ShareFinder.Subject found = ShareFinder.subject(meant, desk.services());
+            ShareFinder.Subject found = ShareFinder.subject(meant, desk.services(), online);
             if (found.unknown() || found.instrument().isIndex()) return;
             Instrument share = DeskMarkets.identified(found.instrument());
             Map<PullbackSpan, Double> changes = radar.changes(share);
             PullbackSpan noticed = PullbackSpan.notable(changes);
             if (!noticed.notable(changes.getOrDefault(noticed, 0.0))) return;
             Platform.runLater(() -> {
-                if (closed || !isin.equals(focus) || reviewing.isSelected()) return;
+                if (closed || asking || !isin.equals(focus) || reviewing.isSelected()) return;
                 if (subject == null || !subject.isin().equalsIgnoreCase(share.isin())) look(new Subject(share, share.isin().toUpperCase(Locale.ROOT), noticed));
             });
         });

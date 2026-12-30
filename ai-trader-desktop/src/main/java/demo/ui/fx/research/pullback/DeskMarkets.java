@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.InstrumentMasterData;
 import com.aresstack.aitrader.application.briefing.CompanyDirectory;
 import com.aresstack.aitrader.application.briefing.SecurityForm;
 import com.aresstack.aitrader.application.briefing.Subject;
+import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.pullback.PullbackMarkets;
 import com.aresstack.aitrader.application.research.ResearchServices;
@@ -22,7 +23,10 @@ import com.aresstack.aitrader.domain.WatchlistEntry;
 import com.aresstack.aitrader.domain.pullback.PullbackUniverse;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.data.AccountState;
+import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.workspace.DesktopContext;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.value.ChangeListener;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -30,7 +34,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 /**
  * The stocks the radar looks at: the members of the collected indexes, and what the user watches or holds.
@@ -51,11 +57,57 @@ final class DeskMarkets implements PullbackMarkets {
     private final Map<String, Optional<Instrument>> instruments = new ConcurrentHashMap<>();
     /** Home market of every index member seen so far. */
     private final Map<String, HomeMarket> homes = new ConcurrentHashMap<>();
+    /** What is in the selected account, and while it is read again what was in it before. */
+    private volatile List<AccountPosition> held = List.of();
 
     DeskMarkets(DesktopContext context, ResearchServices services, boolean demo) {
         this.context = context;
         this.services = services;
         this.demo = demo;
+    }
+
+    /**
+     * Follows login, watchlists and depot from now on, and tells when there may be other stocks to look at than before,
+     * prices for those that had none, or no new ones any more. Call on the JavaFX thread; it tells on any.
+     */
+    Subscription follow(Runnable changed) {
+        List<Subscription> followed = new ArrayList<>();
+        ConnectionController bank = context.connection();
+        if (bank != null) {
+            // A connection that is only lost for a moment is back before anybody has to be told.
+            ChangeListener<ConnectionController.State> login = (observable, before, state) -> {
+                if (state == ConnectionController.State.CONNECTED || state == ConnectionController.State.DISCONNECTED) changed.run();
+            };
+            bank.stateProperty().addListener(login);
+            followed.add(() -> bank.stateProperty().removeListener(login));
+        }
+        if (context.watchlists() != null) followed.add(context.watchlists().observe(lists -> changed.run()));
+        if (context.accountOverview() != null) {
+            ReadOnlyObjectProperty<AccountPortfolio> account = context.accountOverview().portfolioProperty();
+            hold(account.get());
+            ChangeListener<AccountPortfolio> depot = (observable, before, now) -> {
+                if (hold(now)) changed.run();
+            };
+            account.addListener(depot);
+            followed.add(() -> account.removeListener(depot));
+        }
+        return () -> followed.forEach(Subscription::close);
+    }
+
+    /**
+     * Keeps what is in the account. While that is read again it holds nothing for a moment; its stocks then stay in the list.
+     *
+     * @return whether other securities are in it than before
+     */
+    private boolean hold(AccountPortfolio now) {
+        if (now == null) return false;
+        Set<String> before = ids(held);
+        held = List.copyOf(now.positions());
+        return !ids(held).equals(before);
+    }
+
+    private static Set<String> ids(List<AccountPosition> positions) {
+        return positions.stream().map(AccountPosition::instrumentId).collect(Collectors.toSet());
     }
 
     @Override public List<Member> members(PullbackUniverse universe) {
@@ -108,9 +160,7 @@ final class DeskMarkets implements PullbackMarkets {
 
     /** What the user holds, in the account of the broker and in the one of the trading windows. */
     private List<AccountPosition> positions() {
-        List<AccountPosition> positions = new ArrayList<>();
-        AccountPortfolio portfolio = context.accountOverview() == null ? null : context.accountOverview().portfolioProperty().get();
-        if (portfolio != null) positions.addAll(portfolio.positions());
+        List<AccountPosition> positions = new ArrayList<>(held);
         AccountState account = context.trading() == null ? null : context.trading().data().account();
         if (account != null && account.positionsKnown()) positions.addAll(account.positions());
         return positions;
