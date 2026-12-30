@@ -211,10 +211,10 @@
   },
   {
     "window": "product_comparison",
-    "purpose": "Stellt mehrere Produkte nebeneinander und rechnet vor, was aus deinem Geld im guten und im schlechten Fall wird.",
-    "howto": ["vergleich-fuellen", "produkte-vergleichen", "vergleich-schlechter-fall"],
+    "purpose": "Stellt bis zu fünf Produkte nebeneinander und rechnet vor, was aus deinem Geld im guten und im schlechten Fall wird.",
+    "howto": ["produkte-vergleichen", "vergleich-fuellen", "vergleich-schlechter-fall"],
     "lesson": "derivate/durchrechnen",
-    "terms": ["Szenario", "Zielergebnis", "Schlechtester Fall", "Omega"]
+    "terms": ["Drei Fälle", "Auszahlungsbild", "Preisurteil", "Omega"]
   },
   {
     "window": "screener",

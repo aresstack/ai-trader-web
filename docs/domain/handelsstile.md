@@ -190,7 +190,8 @@ Aktie schlechter lief als ihre Branche.
 Richtung stimmt.
 
 **Im Programm.** Das Fenster „Volatilität“ stellt die tatsächliche neben die erwartete Schwankung und sagt in einem Satz, ob
-Scheine gerade teuer sind. Der Produktvergleich rechnet Fälle mit fallender Schwankung. Handelsideen weisen darauf hin.
+Scheine gerade teuer sind. Im Auszahlungsbild der Suche und des Produktvergleichs lässt sich eine ruhigere oder unruhigere Aktie
+einstellen; dann steht da, was die Papiere noch bringen. Handelsideen weisen darauf hin.
 
 **Die andere Seite.** Discount- und Bonus-Zertifikate verdienen an hoher Schwankung. Eine reine Wette auf mehr oder weniger
 Schwankung, unabhängig von der Richtung, braucht Optionen an einer Terminbörse; dafür hat das Programm keinen Zugang.
