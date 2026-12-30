@@ -743,7 +743,7 @@
     "short": "Der Kurs von Dollar oder einer anderen Währung ändert nichts am Ergebnis. Es zählt nur die Bewegung der Aktie.",
     "example": "US-Aktie plus 10 %, Dollar minus 5 %: Ohne Absicherung bleiben in Euro 4,5 %, mit Absicherung 10 %.",
     "watch": "Die Absicherung kostet etwas, und sie nimmt dir auch die Gewinne, wenn der Dollar steigt.",
-    "show": {"window": "certificates", "target": "Währungsgesichert"},
+    "show": {"window": "certificates", "instrument": "us-aktie", "target": "Währungsgesichert"},
     "related": ["Währungsrisiko", "Wechselkurs", "US-Dollar"],
     "lesson": "usa/dollar-und-euro"
   },

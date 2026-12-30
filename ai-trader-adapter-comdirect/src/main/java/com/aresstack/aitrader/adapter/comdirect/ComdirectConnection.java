@@ -87,7 +87,7 @@ public final class ComdirectConnection implements BrokerSessionPort {
      */
     public com.aresstack.aitrader.application.port.OrderCapabilitiesPort orderCapabilitiesPort() {
         return com.aresstack.aitrader.application.port.OrderCapabilitiesPort.unknown(
-                "Ordermöglichkeiten des Handelsplatzes noch nicht verifiziert (createCaps/tradeExchanges).");
+                "Das Programm fragt das bei comdirect noch nicht ab.");
     }
 
     /** The broker's own cost information for an order draft: a read, no order is created. */

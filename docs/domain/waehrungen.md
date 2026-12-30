@@ -57,6 +57,7 @@ Mehrere Käufe und Verkäufe rechnet `CurrencySplit`: `held` für das, was noch 
 | Durchschnitt und Spanne der Kursziele (Aktienüberblick, Fenster „Analysten“, Berater) | in der Währung, in der die meisten Ziele lauten; eines ohne Wechselkurs zählt nicht mit, statt den Durchschnitt zu verfälschen |
 | Abendbericht: hat die Marke gehalten? | Kurs des Basiswerts in der Währung der Barriere, wie der Schein ihn kennt |
 | Rücksetzer: Dividendenabschlag | Dividende in einer anderen Währung als der Kurs, zum Kurs des Ex-Tags |
+| Handelstagebuch | Kauf und Verkauf je zum Kurs ihres Tages; ohne Kurs bleibt das Ergebnis unbekannt |
 | Dividenden von Basiswerten | Ausschüttung in einer anderen Währung als der Kurs, zum Kurs des Bewertungstags; ohne Kurs zählt die Dividendenrendite |
 
 Die Sätze dazu kommen aus `CurrencyNotes`, damit überall dasselbe steht.

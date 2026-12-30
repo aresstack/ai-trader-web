@@ -8,6 +8,7 @@ import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.trading.desk.TradingDesk;
 import com.aresstack.aitrader.application.trading.desk.TypicalCosts;
+import com.aresstack.aitrader.application.workspace.ListingPreference;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ideas.IdeaProduct;
 import com.aresstack.aitrader.domain.ideas.PriceLevels;
@@ -88,12 +89,18 @@ public final class PlanProducts {
     private final TradingDesk desk;
     private final Supplier<FittingProducts> search;
     private final Supplier<ProductLinks> links;
+    private final ListingPreference venues;
 
-    /** The two services are asked for at every search, because they may arrive after this one. */
-    public PlanProducts(TradingDesk desk, Supplier<FittingProducts> search, Supplier<ProductLinks> links) {
+    /**
+     * The two services are asked for at every search, because they may arrive after this one.
+     *
+     * @param venues where the user buys, for prices and fees
+     */
+    public PlanProducts(TradingDesk desk, Supplier<FittingProducts> search, Supplier<ProductLinks> links, ListingPreference venues) {
         this.desk = Objects.requireNonNull(desk, "desk");
         this.search = Objects.requireNonNull(search, "search");
         this.links = Objects.requireNonNull(links, "links");
+        this.venues = Objects.requireNonNull(venues, "venues");
     }
 
     /**
@@ -114,6 +121,8 @@ public final class PlanProducts {
         /** Why the product the plan names cannot be worked out; empty when it can. */
         private String unpriced = "";
         private List<PlanProduct> stopgap = List.of();
+        /** Where the user would buy what is found; {@code null} until somebody has asked. */
+        private volatile String exchange;
         private Subscription searching;
         private volatile boolean closed;
 
@@ -155,7 +164,9 @@ public final class PlanProducts {
 
         private void heard(FittingProducts.Result result) {
             if (closed) return;
-            List<PlanProduct> found = result.all().stream().flatMap(product -> found(wish, product, result.inputs()).stream()).toList();
+            // The fees depend on the venue. Asking for the one of the first product is enough, the others are bought there too.
+            if (exchange == null && !result.all().isEmpty()) exchange = venue(result.all().get(0).product()).map(Listing::exchangeId).orElse("");
+            List<PlanProduct> found = result.all().stream().flatMap(product -> found(wish, product, result.inputs(), exchange).stream()).toList();
             if (found.isEmpty() && result.finished()) found = known(wish);
             say(result, found);
         }
@@ -234,11 +245,15 @@ public final class PlanProducts {
         return priced(PlanProduct.Source.CALCULATED, wish.kind(), null, product.terms(), bid, ask, inputs, 1, List.of(), "");
     }
 
-    private Optional<PlanProduct> found(Wish wish, FittingProduct product, MarketInputs inputs) {
+    private Optional<Listing> venue(InstrumentRef product) {
+        return venues.choose(ProductLinks.instrument(product), desk.data().listings(product));
+    }
+
+    private Optional<PlanProduct> found(Wish wish, FittingProduct product, MarketInputs inputs, String exchangeId) {
         if (inputs == null || product.answer().ask() == null) return Optional.empty();
         List<String> concerns = product.broken().stream().map(ProductRules.Check::text).toList();
         return priced(PlanProduct.Source.FOUND, wish.kind(), product.product(), product.answer().terms(), product.answer().bid(), product.answer().ask(), inputs,
-                perUnit(wish.basis(), inputs), concerns, "");
+                perUnit(wish.basis(), inputs), concerns, exchangeId);
     }
 
     /** Products on this share somebody has looked at before. Blocking, reads a quote for each. */
@@ -262,7 +277,7 @@ public final class PlanProducts {
         if (product.sameInstrument(InstrumentRef.of(basis.share()))) return share(basis);
         DerivativeTerms known = terms != null ? terms : links.get().find(product).terms().orElse(null);
         if (known == null || basis.price() == null || !known.type().gainsWhenUnderlyingRises()) return Optional.empty();
-        Listing listing = desk.data().listings(product).stream().findFirst().orElse(null);
+        Listing listing = venue(product).orElse(null);
         if (listing == null) return Optional.empty();
         QuoteSnapshot quote = desk.data().quote(listing);
         BigDecimal ask = quote.ask().known().or(() -> quote.last().known()).filter(price -> price.signum() > 0).orElse(null);

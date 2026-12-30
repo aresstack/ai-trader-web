@@ -30,6 +30,7 @@ import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.InstrumentColumns;
+import demo.ui.fx.ui.StyleSwitch;
 import demo.ui.fx.ui.TableColumns;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.SimpleStringProperty;
@@ -200,7 +201,7 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
     public void attachPractice(PracticeDesk desk) {
         if (practice != null || desk == null) return;
         practice = desk;
-        PracticeDialogs dialogs = new PracticeDialogs(desk.broker(), overview, () -> getScene() == null ? null : getScene().getWindow());
+        PracticeDialogs dialogs = new PracticeDialogs(desk, overview, () -> getScene() == null ? null : getScene().getWindow());
         ContextMenu menu = new ContextMenu();
         options.setOnAction(event -> {
             menu.getItems().setAll(dialogs.menu());
@@ -499,10 +500,9 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         return new TableCell<PositionValuation, String>() {
             @Override protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
-                getStyleClass().remove("muted");
                 PositionValuation row = empty ? null : getTableRow().getItem();
                 setText(empty ? null : item);
-                if (row != null && row.priceStatus() != PriceStatus.CURRENT) getStyleClass().add("muted");
+                StyleSwitch.set(this, "muted", row != null && row.priceStatus() != PriceStatus.CURRENT);
             }
         };
     }
@@ -511,10 +511,9 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         return new TableCell<PositionValuation, String>() {
             @Override protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
-                getStyleClass().remove("muted");
                 PositionValuation row = empty ? null : getTableRow().getItem();
                 setText(empty ? null : item);
-                if (row != null && row.valueSource() == ValueSource.CALCULATED) getStyleClass().add("muted");
+                StyleSwitch.set(this, "muted", row != null && row.valueSource() == ValueSource.CALCULATED);
             }
         };
     }
@@ -523,11 +522,10 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         return new TableCell<PositionValuation, String>() {
             @Override protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
-                getStyleClass().removeAll("price-up", "price-down");
                 PositionValuation row = empty ? null : getTableRow().getItem();
                 setText(empty ? null : item);
                 BigDecimal value = row == null ? null : sign.apply(row);
-                if (value != null && value.signum() != 0) getStyleClass().add(value.signum() > 0 ? "price-up" : "price-down");
+                StyleSwitch.move(this, value == null ? 0 : value.signum());
             }
         };
     }

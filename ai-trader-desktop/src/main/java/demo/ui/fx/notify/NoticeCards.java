@@ -78,6 +78,12 @@ final class NoticeCards extends Pane {
         timing();
     }
 
+    /** What a card says now that more is known; nothing happens when it is not up. */
+    void amend(Notice notice) {
+        Shown shown = find(notice.id());
+        if (shown != null) shown.card().amend(notice);
+    }
+
     /** Takes a card away; nothing happens when it is not up. */
     void remove(String id) {
         Shown shown = find(id);

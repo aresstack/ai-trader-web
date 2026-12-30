@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
+import com.aresstack.aitrader.application.tools.ToolTopic;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
@@ -39,6 +40,7 @@ public final class ViewTools {
         DeskTool.Parameter panel = new DeskTool.Parameter("panel", "Id of the window as view_list and view_open give it, "
                 + "e.g. chart-3, or its kind, e.g. news; of several of that kind the one in front is meant.",
                 DeskTool.Kind.TEXT, true);
+        toolbox.topic(ToolTopic.of("view", "the windows of the program and its settings: open, read, set, press, point at something, show how something is done", ""));
         toolbox.register(DeskTool.of("view_list",
                         "The windows of the active perspective (id, kind, title, instrument, whether on screen), the "
                                 + "kinds of window that can be opened, and the perspectives. Start here when you want to "
@@ -148,8 +150,8 @@ public final class ViewTools {
             text.append("Im Titel jedes Fensters, das ein Wertpapier zeigt, stehen Verknüpfung (die Kette) und Instrument, beide auch für view_set. "
                     + "Verknüpft mit dem aktiven Fenster zeigt es das Wertpapier, mit dem der Nutzer gerade arbeitet, in einer Farbe dasselbe wie "
                     + "alle Fenster dieser Farbe, unverknüpft sein eigenes. Wer das Instrument eines verknüpften Fensters setzt, löst die Verknüpfung.\n");
-            text.append("Am Rahmen jedes Fensters stehen Optionen (ein Menü), Aktualisieren, Minimieren, Maximieren, "
-                    + "Abdocken und Schließen, bei Seitenfenstern Optionen, Als Fenster in die Mitte und Ausblenden; view_point zeigt auch darauf.\n");
+            text.append("Am Rahmen jedes Fensters stehen Optionen (ein Menü), Aktualisieren, Abdocken, Maximieren, "
+                    + "Minimieren und Schließen, bei Seitenfenstern Optionen, Als Fenster in die Mitte und Ausblenden; view_point zeigt auch darauf.\n");
             text.append("Das Hauptfenster selbst (Menü, Suche, Perspektiven, Seitenleisten, Statusleiste) heißt für view_read und view_point ")
                     .append(Stagehand.PROGRAM).append('.');
             for (GuidedWindow window : hands.guided()) {

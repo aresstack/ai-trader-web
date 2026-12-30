@@ -81,7 +81,7 @@ public final class LiveTradingView extends TitledPane implements AutoCloseable {
         preview.setId("livetrading-preview");
         request.setTooltip(new Tooltip("Unverbindlichen Preis anfragen; es wird nichts gekauft oder verkauft"));
         accept.setTooltip(new Tooltip(trading.acceptanceAvailable() ? "Vorschau der verbindlichen Annahme anzeigen"
-                : "Annahme gesperrt, bis die Broker-Schnittstelle verifiziert ist"));
+                : "Annahme gesperrt. Das Programm sendet noch keine echten Geschäfte an die Bank."));
         partner.setPromptText("Handelspartner");
         request.setOnAction(event -> request());
         accept.setOnAction(event -> showPreview());

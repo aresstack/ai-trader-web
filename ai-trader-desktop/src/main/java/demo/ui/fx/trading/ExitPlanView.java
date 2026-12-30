@@ -301,7 +301,7 @@ public final class ExitPlanView extends VBox implements AutoCloseable {
         TableColumn<SaleLeg, String> cheap = TradingUi.column(legs, "Günstige Gebühr", 100, leg -> TradingText.yesNo(leg.meetsTariff()));
         TableColumn<SaleLeg, String> distance = TradingUi.number(legs, "Bis dahin", 80, leg -> leg.distanceToThreshold().map(TradingText::signed).orElse(TradingText.MISSING));
         ownRule = TradingUi.column(legs, "Deine Vorgabe", 90, leg -> leg.meetsPersonalTarget().map(met -> met ? "erfüllt" : "verfehlt").orElse(TradingText.MISSING));
-        columns = TableColumns.of(legs, "exit-legs").always(state, pieces, price, net).fills(state).optional(fee, volume, ownRule, gross, cheap, distance)
+        columns = TableColumns.of(legs, "exit-legs").scrolls().always(state, pieces, price, net).fills(state).optional(fee, volume, ownRule, gross, cheap, distance)
                 .numbers(pieces, price, volume, fee, gross, net, distance).explain(state, "Geplante Verkäufe sind noch kein Gewinn, erst gelaufene.")
                 .explain(cheap, "Ob der Verkauf groß genug für die niedrigere Gebühr deiner Bank ist")
                 .explain(distance, "Wie viel dieser Verkauf über oder unter der Grenze für die niedrigere Gebühr liegt")
@@ -417,7 +417,7 @@ public final class ExitPlanView extends VBox implements AutoCloseable {
         loading = true;
         try {
             quantity.setText(TradingText.input(depot.quantity()));
-            if (depot.paid() != null) entry.setText(TradingText.input(depot.paid()));
+            if (depot.paid() != null) entry.setText(TradingText.inputPrice(depot.paid()));
             manualPosition = false;
             origin.setText(depot.from());
             if (untouched) {
@@ -443,16 +443,16 @@ public final class ExitPlanView extends VBox implements AutoCloseable {
         loading = true;
         try {
             quantity.setText(TradingText.input(input.quantity()));
-            entry.setText(TradingText.input(input.entryPrice()));
-            purchaseCosts.setText(TradingText.input(input.purchaseCosts()));
+            entry.setText(TradingText.inputPrice(input.entryPrice()));
+            purchaseCosts.setText(TradingText.inputPrice(input.purchaseCosts()));
             manualPosition = input.manualPosition();
             origin.setText(input.quantity() == null || manualPosition ? "" : untouched ? "aus dem Plan" : "aus deinem Depot");
-            bid.setText(TradingText.input(input.manualBid()));
-            stress.setText(TradingText.input(input.stressPrice()));
+            bid.setText(TradingText.inputPrice(input.manualBid()));
+            stress.setText(TradingText.inputPrice(input.stressPrice()));
             operator.setValue(input.personalOperator());
-            threshold.setText(TradingText.input(input.personalThreshold()));
-            buffer.setText(TradingText.input(input.safetyBuffer()));
-            target.setText(TradingText.input(input.netTarget()));
+            threshold.setText(TradingText.inputPrice(input.personalThreshold()));
+            buffer.setText(TradingText.inputPrice(input.safetyBuffer()));
+            target.setText(TradingText.inputPrice(input.netTarget()));
             executed.clear();
             executedRows.getChildren().clear();
             planned.clear();
@@ -491,7 +491,7 @@ public final class ExitPlanView extends VBox implements AutoCloseable {
         SaleRow row = new SaleRow(plannedRow, rows.size());
         if (sale != null) {
             row.quantity.setText(TradingText.input(sale.quantity()));
-            row.price.setText(TradingText.input(sale.price()));
+            row.price.setText(TradingText.inputPrice(sale.price()));
             row.intent.setValue(sale.intent());
         }
         row.remove.setOnAction(event -> {

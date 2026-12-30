@@ -91,7 +91,7 @@
     "short": "Der Blick auf denselben Wert in Tagen, Wochen oder Minuten. Jede Ebene kann etwas anderes sagen.",
     "example": "In der Woche steigt die Aktie seit Monaten, am Tag fällt sie seit fünf Tagen. Das ist ein Rücksetzer im Aufwärtstrend.",
     "watch": "Die große Ebene gibt die Richtung vor, die kleine den Zeitpunkt. Umgekehrt wird es teuer.",
-    "show": {"window": "chart", "target": "Analyse"},
+    "show": {"window": "chart", "target": "Multi-Timeframe-Ansicht"},
     "related": ["Zeitraum", "Intervall", "Trend"],
     "lesson": "chart/zeitebenen"
   },
@@ -101,7 +101,7 @@
     "short": "Die Skala am rechten Rand. Sie zeigt den Kurs in Euro oder den Abstand in Prozent.",
     "example": "Mit Prozent siehst du sofort: Bis zum alten Hoch sind es noch 12 %.",
     "watch": "Zwei Aktien mit 20 und 200 € vergleichst du nur mit Prozent sinnvoll.",
-    "show": {"window": "chart", "target": "Analyse"},
+    "show": {"window": "chart", "target": "Multi-Timeframe-Ansicht"},
     "related": ["Performance", "Zeitraum"]
   },
   {
@@ -110,7 +110,7 @@
     "short": "Wie viel Prozent ein Wert in einem Zeitraum gewonnen oder verloren hat. YTD heißt: seit Jahresbeginn.",
     "example": "Zum Jahreswechsel 80 €, heute 92 €: plus 15 % seit Jahresbeginn.",
     "watch": "Dividenden stecken in den meisten Charts nicht drin. Über Jahre fehlt dadurch ein gutes Stück.",
-    "show": {"window": "chart", "target": "Analyse"},
+    "show": {"window": "chart", "target": "Multi-Timeframe-Ansicht"},
     "related": ["Veränderung", "Zeitraum", "Performanceindex"]
   },
   {
@@ -119,7 +119,7 @@
     "short": "Die Richtung, in die ein Kurs über längere Zeit läuft: aufwärts, abwärts oder seitwärts.",
     "example": "Hochs bei 50, 54 und 58 €, Tiefs bei 46, 49 und 53 €: Beides steigt, das ist ein Aufwärtstrend.",
     "watch": "Ein Trend endet nicht, weil er lange gedauert hat. Er endet, wenn die Hochs oder Tiefs ihre Ordnung verlieren.",
-    "show": {"window": "chart", "target": "Analyse"},
+    "show": {"window": "chart", "target": "Multi-Timeframe-Ansicht"},
     "related": ["Aufwärtstrend", "Abwärtstrend", "Seitwärtsphase", "Gleitender Durchschnitt"],
     "lesson": "chart/trend"
   },
@@ -224,7 +224,7 @@
     "short": "Der höchste Kurs der letzten zwölf Monate.",
     "example": "Hoch bei 80 €, Kurs jetzt 60 €: Die Aktie steht 25 % darunter.",
     "watch": "Darüber sitzt niemand mehr im Verlust, deshalb laufen Aktien dort oft weiter. Billig sind sie an dieser Stelle aber nicht.",
-    "show": {"window": "chart", "target": "Analyse"},
+    "show": {"window": "quote", "target": "52 Wochen"},
     "related": ["52-Wochen-Tief", "Widerstand", "Allzeithoch"],
     "lesson": "chart/zeitebenen"
   },
@@ -234,7 +234,7 @@
     "short": "Der niedrigste Kurs der letzten zwölf Monate.",
     "example": "Tief bei 40 €, Kurs jetzt 42 €: Die Aktie ist nur 5 % davon entfernt.",
     "watch": "Ein neues Tief sieht billig aus und hat meistens einen Grund. Such ihn, bevor du kaufst.",
-    "show": {"window": "chart", "target": "Analyse"},
+    "show": {"window": "quote", "target": "52 Wochen"},
     "related": ["52-Wochen-Hoch", "Fallendes Messer", "Boden"],
     "lesson": "chart/zeitebenen"
   },
@@ -244,7 +244,7 @@
     "short": "Der höchste Kurs, den es je gab.",
     "example": "Eine Aktie steht 10 % unter ihrem Allzeithoch. Bis dorthin braucht sie aber 11 %, um es zu erreichen.",
     "watch": "Das Programm nimmt den höchsten Kurs, den es kennt. Reicht die Kursgeschichte nicht weit genug zurück, war es früher vielleicht noch höher.",
-    "show": {"window": "chart", "target": "Analyse"},
+    "show": {"window": "chart", "target": "Multi-Timeframe-Ansicht"},
     "related": ["52-Wochen-Hoch", "Performance"]
   },
   {
@@ -419,7 +419,7 @@
     "short": "Das heutige Volumen im Verhältnis zu dem, was sonst üblich ist.",
     "example": "Üblich sind 2 Millionen Stück, heute sind es 5 Millionen: relatives Volumen 2,5.",
     "watch": "Vormittags ist es immer klein, weil der Tag noch jung ist. Aussagekräftig wird es am Schluss.",
-    "show": {"window": "chart", "target": "Analyse"},
+    "show": {"window": "chart", "target": "Multi-Timeframe-Ansicht"},
     "related": ["Volumen", "Ausbruch", "Großer Verfallstag"],
     "lesson": "chart/volumen"
   },

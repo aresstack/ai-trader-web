@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.trader;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
+import com.aresstack.aitrader.application.tools.ToolTopic;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trading.Money;
 
@@ -25,6 +26,7 @@ public final class TraderTools {
     }
 
     public static void register(DeskToolbox toolbox, TraderProfiles profiles) {
+        toolbox.topic(ToolTopic.of("trader", "what the user trades, how long, and how much one trade may lose", ""));
         toolbox.register(DeskTool.of("trader_profile",
                 "What the user trades: markets, usual holding time, the most one trade may lose and tie up, the "
                         + "products and the one they prefer, whether only on rising prices, and the experience. Read it before "
