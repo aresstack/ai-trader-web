@@ -72,8 +72,8 @@ final class WatchAdder extends HBox {
         setMaxHeight(Region.USE_PREF_SIZE);
         field.setId("watchlist-add");
         field.setPromptText(PROMPT);
-        field.setAccessibleText("Wert zu dieser Liste hinzufügen");
-        field.setTooltip(new Tooltip("Name, Kürzel, WKN oder ISIN eintippen, Enter nimmt den ersten Treffer."));
+        field.setAccessibleText("Wert hinzufügen");
+        field.setTooltip(new Tooltip("Wert hinzufügen · Name, Kürzel, WKN oder ISIN eintippen, Enter nimmt den ersten Treffer"));
         into.getStyleClass().add("adder-group");
         into.setMinWidth(0);
         into.managedProperty().bind(into.visibleProperty());
