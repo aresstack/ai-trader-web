@@ -279,8 +279,8 @@ class PerspectiveShellTest {
             });
 
             // One panel system: the news instance leaves its slot, floats in the centre, and docks again.
-            awaitTrue(() -> stage[0].getScene().lookup("#news-table") != null);
-            javafx.scene.Node newsNode = onFx(() -> stage[0].getScene().lookup("#news-table"));
+            awaitTrue(() -> stage[0].getScene().lookup("#news-list") != null);
+            javafx.scene.Node newsNode = onFx(() -> stage[0].getScene().lookup("#news-list"));
             int railButtons = onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size());
             fx[0].execute(new WorkspaceCommand.MoveTool(PerspectiveTemplates.NEWS,
                     com.aresstack.aitrader.application.workspace.ToolArrangement.CENTER, 0)).get(5, TimeUnit.SECONDS);
@@ -289,7 +289,7 @@ class PerspectiveShellTest {
             awaitTrue(() -> host[0].active().panels().openPanelCount() == 4);
             assertEquals(railButtons - 1, onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size()),
                     "a floating panel has no rail button");
-            assertSame(newsNode, onFx(() -> stage[0].getScene().lookup("#news-table")), "same instance re-parented");
+            assertSame(newsNode, onFx(() -> stage[0].getScene().lookup("#news-list")), "same instance re-parented");
             Thread.sleep(300);
             onFx(() -> {
                 stage[0].getScene().getRoot().applyCss();
@@ -299,7 +299,7 @@ class PerspectiveShellTest {
             });
             fx[0].execute(new WorkspaceCommand.MoveTool(PerspectiveTemplates.NEWS, "RIGHT_BOTTOM", 0)).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> host[0].active().panels().openPanelCount() == 3);
-            assertSame(newsNode, onFx(() -> stage[0].getScene().lookup("#news-table")), "docking keeps the instance");
+            assertSame(newsNode, onFx(() -> stage[0].getScene().lookup("#news-list")), "docking keeps the instance");
             assertEquals(railButtons, onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size()));
 
             // Minimize: two chart windows park in the middle of the status bar and come back unchanged.

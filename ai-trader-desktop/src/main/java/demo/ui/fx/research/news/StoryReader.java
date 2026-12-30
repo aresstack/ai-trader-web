@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.news.HeadlineLanguage;
 import com.aresstack.aitrader.application.news.NewsInGerman;
 import com.aresstack.aitrader.application.news.story.HeadlineReader;
 import com.aresstack.aitrader.application.news.story.NewsReport;
+import com.aresstack.aitrader.application.news.story.NewsReport.Place;
 import com.aresstack.aitrader.application.news.story.NewsStory;
 import com.aresstack.aitrader.application.news.story.StoryTimes;
 import com.aresstack.aitrader.domain.news.NewsTimePrecision;
@@ -234,47 +235,50 @@ final class StoryReader extends BorderPane {
         note.setText(loading ? "Der Artikel wird geladen" : text.note());
         note.setVisible(!note.getText().isEmpty());
 
-        NewsReport report = text.report() != null ? text.report() : story.lead();
-        String url = report.url().isEmpty() ? story.reports().stream().map(NewsReport::url).filter(address -> !address.isEmpty()).findFirst().orElse("") : report.url();
-        onward.setVisible(!url.isEmpty());
-        onward.setText((text.text().isEmpty() ? "Weiterlesen bei " : "Zum Artikel bei ") + host(report.publisher(), url));
-        onward.setTooltip(new Tooltip(url));
-        onward.setOnAction(event -> MarketIntelUi.browse(url));
+        Optional<Place> page = (text.report() == null ? Optional.<Place>empty() : text.report().page()).or(story::page);
+        onward.setVisible(page.isPresent());
+        page.ifPresent(place -> {
+            onward.setText((text.text().isEmpty() ? "Weiterlesen bei " : "Zum Artikel bei ") + site(place));
+            onward.setTooltip(new Tooltip(place.url()));
+            onward.setOnAction(event -> MarketIntelUi.browse(place.url()));
+        });
     }
 
-    /** Every report with who wrote it and when; one alone is told by the lines above. */
+    /** Every place it was reported at, with who wrote it and when; one alone is told by the lines above. */
     private void writeSources() {
-        List<NewsReport> reports = story.reports();
-        boolean several = reports.size() > 1;
-        sourcesTitle.setVisible(several);
-        sources.setVisible(several);
         sources.getChildren().clear();
-        if (!several) return;
         int line = 0;
-        for (NewsReport report : reports) {
-            Label time = new Label(StoryTimes.brief(report.time(), report.precision(), voice.now(), voice.zone()));
-            time.getStyleClass().add("story-time");
-            time.setMinWidth(Region.USE_PREF_SIZE);
-            String name = report.publisher().isEmpty() ? host("", report.url()) : report.publisher();
-            Region who;
-            if (report.url().isEmpty()) {
-                who = new Label(name);
-            } else {
-                Hyperlink link = new Hyperlink(name);
-                link.setOnAction(event -> MarketIntelUi.browse(report.url()));
-                link.setTooltip(new Tooltip(report.url()));
-                who = link;
-            }
-            who.setMinWidth(Region.USE_PREF_SIZE);
-            Label said = new Label(original ? HeadlineReader.plain(report.title()) : german.headline(report.title()).orElse(HeadlineReader.plain(report.title())));
-            said.setWrapText(true);
-            said.setMinWidth(0);
-            said.getStyleClass().add("story-said");
-            GridPane.setHgrow(said, Priority.ALWAYS);
-            GridPane.setValignment(time, VPos.TOP);
-            GridPane.setValignment(who, VPos.TOP);
-            sources.addRow(line++, time, who, said);
+        for (NewsReport report : story.reports()) {
+            String said = original ? HeadlineReader.plain(report.title()) : german.headline(report.title()).orElse(HeadlineReader.plain(report.title()));
+            for (Place place : report.places()) sources.addRow(line++, cells(report, place, said));
         }
+        sourcesTitle.setVisible(line > 1);
+        sources.setVisible(line > 1);
+    }
+
+    private Node[] cells(NewsReport report, Place place, String said) {
+        Label time = new Label(StoryTimes.brief(report.time(), report.precision(), voice.now(), voice.zone()));
+        time.getStyleClass().add("story-time");
+        time.setMinWidth(Region.USE_PREF_SIZE);
+        String name = place.publisher().isEmpty() ? site(place) : place.publisher();
+        Region who;
+        if (place.url().isEmpty()) {
+            who = new Label(name);
+        } else {
+            Hyperlink link = new Hyperlink(name);
+            link.setOnAction(event -> MarketIntelUi.browse(place.url()));
+            link.setTooltip(new Tooltip(place.url()));
+            who = link;
+        }
+        who.setMinWidth(Region.USE_PREF_SIZE);
+        Label words = new Label(said);
+        words.setWrapText(true);
+        words.setMinWidth(0);
+        words.getStyleClass().add("story-said");
+        GridPane.setHgrow(words, Priority.ALWAYS);
+        GridPane.setValignment(time, VPos.TOP);
+        GridPane.setValignment(who, VPos.TOP);
+        return new Node[] {time, who, words};
     }
 
     private Label value(StoryValues.Value value) {
@@ -291,15 +295,17 @@ final class StoryReader extends BorderPane {
         return label;
     }
 
-    /** Who a link leads to: the publisher, or the name of its page. */
-    private static String host(String publisher, String url) {
-        if (!publisher.isEmpty()) return publisher;
+    /** Whose page a link opens: the broker's, the publisher's, or that of the address when nobody is named. */
+    private static String site(Place place) {
+        String host = "";
         try {
-            String host = java.net.URI.create(url).getHost();
-            return host == null ? "der Quelle" : host.toLowerCase(Locale.ROOT).replaceFirst("^www\\.", "");
+            host = java.net.URI.create(place.url()).getHost();
         } catch (IllegalArgumentException odd) {
-            return "der Quelle";
+            // An address the browser may still open.
         }
+        host = host == null ? "" : host.toLowerCase(Locale.ROOT).replaceFirst("^www\\.", "");
+        if (host.equals("comdirect.de")) return "comdirect";
+        return !place.publisher().isEmpty() ? place.publisher() : host.isEmpty() ? "der Quelle" : host;
     }
 
     /** Scrolls a page on, or back; false when there is no more to scroll. */
@@ -337,7 +343,7 @@ final class StoryReader extends BorderPane {
         if (story == null) return;
         List<String> parts = new ArrayList<>(List.of(title.getText()));
         if (body.getUserData() instanceof String words && !words.isBlank()) parts.add(words);
-        if (!story.lead().url().isEmpty()) parts.add(story.lead().url());
+        story.page().ifPresent(place -> parts.add(place.url()));
         ClipboardContent content = new ClipboardContent();
         content.putString(String.join("\n\n", parts));
         Clipboard.getSystemClipboard().setContent(content);

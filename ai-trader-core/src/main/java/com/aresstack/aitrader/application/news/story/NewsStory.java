@@ -87,6 +87,11 @@ public record NewsStory(String id, List<NewsReport> reports, NewsReport lead, In
         return List.copyOf(names);
     }
 
+    /** Where it can be read in the browser: where the leading report stands, otherwise at the first other place with an address. */
+    public java.util.Optional<NewsReport.Place> page() {
+        return lead.page().or(() -> reports.stream().flatMap(report -> report.page().stream()).findFirst());
+    }
+
     /** What the sources say beyond the title: the longest such sentence, that of the leading report first. */
     public String teaser() {
         if (!lead.teaser().isEmpty()) return lead.teaser();

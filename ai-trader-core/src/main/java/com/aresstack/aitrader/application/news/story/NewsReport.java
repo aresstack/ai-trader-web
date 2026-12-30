@@ -152,9 +152,37 @@ public record NewsReport(String id, String title, String teaser, String language
                 .filter(item -> !item.isBlank()).findFirst();
     }
 
-    /** The first address at a publisher; empty when none is known. */
+    /**
+     * Where a report can be read.
+     *
+     * @param publisher who published it there; empty when only the address is known
+     * @param url       its address for the browser; empty when the source gives none
+     */
+    public record Place(String publisher, String url) {
+    }
+
+    /** Every place it was published at, each once. The broker's feed gives no address, but its public page has the same article. */
+    public List<Place> places() {
+        String page = carriers.stream().filter(carrier -> carrier.provider().equals(PublicNews.PROVIDER)).map(Carrier::url).findFirst().orElse("");
+        boolean fed = atBroker().isPresent();
+        Map<String, Place> places = new LinkedHashMap<>();
+        for (Carrier carrier : carriers) {
+            boolean feed = carrier.provider().equals(NewsMerger.COMDIRECT);
+            if (fed && carrier.provider().equals(PublicNews.PROVIDER)) continue;
+            Place place = new Place(carrier.publisher(), feed && carrier.url().isEmpty() ? page : carrier.url());
+            places.merge(place.publisher().isEmpty() ? place.url() : place.publisher().toLowerCase(java.util.Locale.ROOT), place, (one, other) -> one.url().isEmpty() ? other : one);
+        }
+        return List.copyOf(places.values());
+    }
+
+    /** The first place with an address; empty when no source gives one. */
+    public Optional<Place> page() {
+        return places().stream().filter(place -> !place.url().isEmpty()).findFirst();
+    }
+
+    /** The first address it can be read at; empty when none is known. */
     public String url() {
-        return carriers.stream().map(Carrier::url).filter(url -> !url.isEmpty()).findFirst().orElse("");
+        return page().map(Place::url).orElse("");
     }
 
     /** Who published it, as the first source says; empty when none says so. */

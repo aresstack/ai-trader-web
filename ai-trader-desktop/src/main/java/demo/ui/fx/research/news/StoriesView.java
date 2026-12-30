@@ -439,7 +439,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
     }
 
     private static String address(NewsStory story) {
-        return story.lead().url().isEmpty() ? story.reports().stream().map(NewsReport::url).filter(url -> !url.isEmpty()).findFirst().orElse("") : story.lead().url();
+        return story.page().map(NewsReport.Place::url).orElse("");
     }
 
     private void copy(NewsStory story) {
@@ -604,6 +604,8 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
 
     private void open(NewsStory story) {
         open = true;
+        // From here the arrows go on, also when it was opened from a menu or by another window.
+        list.mark(story);
         if (place == Place.RIGHT && memory.state().closed()) memory.change(state -> state.closed(false));
         read(story);
         arrange();
