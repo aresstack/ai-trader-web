@@ -26,7 +26,7 @@ public enum CalendarSelection {
     public boolean shows(CalendarItem item) {
         return switch (this) {
             case ALL -> true;
-            case MINE -> item.mine();
+            case MINE -> mine(item);
             case IMPORTANT -> important(item);
             case REPORTS -> item.group() == CalendarItem.Group.REPORT;
             case ECONOMY -> !item.group().security() && item.group() != CalendarItem.Group.EXPIRY;
@@ -35,6 +35,11 @@ public enum CalendarSelection {
                     || item.group() == CalendarItem.Group.CAPITAL || item.group() == CalendarItem.Group.LISTING;
             case EXPIRY -> item.group() == CalendarItem.Group.EXPIRY || item.group() == CalendarItem.Group.PRODUCT_END;
         };
+    }
+
+    /** A date of an own value; the day a dividend is paid only when the share itself lies in the depot, nobody else gets any money. */
+    private static boolean mine(CalendarItem item) {
+        return item.mine() && (item.group() != CalendarItem.Group.DIVIDEND_PAYMENT || item.own().relation() == OwnValue.Relation.HELD);
     }
 
     /** What moves the whole market or an own value: few enough to be read in a minute. */

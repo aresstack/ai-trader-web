@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.events;
 import com.aresstack.aitrader.application.briefing.BriefingText;
 import com.aresstack.aitrader.application.briefing.ReportReactions;
 import com.aresstack.aitrader.domain.events.EventSubject;
+import com.aresstack.aitrader.domain.events.MarketPhase;
 
 import java.time.Instant;
 import java.util.List;
@@ -42,6 +43,19 @@ public record EarningsRecord(EventSubject subject, List<PastReport> reports, Str
 
     public OptionalDouble last() {
         return reports.isEmpty() ? OptionalDouble.empty() : reports.get(0).reaction();
+    }
+
+    /**
+     * The part of the day at which the company reports, when its last reports leave no doubt: at least three with a known
+     * time and at most one of them at another one. {@link MarketPhase#UNKNOWN} otherwise.
+     */
+    public MarketPhase usualPhase() {
+        List<MarketPhase> phases = reports.stream().map(PastReport::phase).filter(phase -> phase != MarketPhase.UNKNOWN).toList();
+        for (MarketPhase phase : MarketPhase.values()) {
+            long same = phases.stream().filter(phase::equals).count();
+            if (same >= USUAL_MINIMUM && phases.size() - same <= 1) return phase;
+        }
+        return MarketPhase.UNKNOWN;
     }
 
     public long rises() {

@@ -13,14 +13,18 @@ final class Pages {
                 + "</body></html>";
     }
 
-    static String earnings(int page, int totalPages, String... items) {
-        return page("earnings", "\"earnings\":{\"entries\":{\"items\":[" + String.join(",", items) + "],\"page\":" + page
-                + ",\"pageSize\":50,\"totalItemsCount\":" + items.length + ",\"totalPages\":" + totalPages + "}}");
+    /** @param listed rows the site counts for the day, which may be more than it shows */
+    static String earnings(int listed, String... items) {
+        return list("earnings", listed, items);
     }
 
-    static String dividends(int page, int totalPages, String... items) {
-        return page("dividends", "\"dividends\":{\"entries\":{\"items\":[" + String.join(",", items) + "],\"page\":" + page
-                + ",\"totalPages\":" + totalPages + "}}");
+    static String dividends(int listed, String... items) {
+        return list("dividends", listed, items);
+    }
+
+    private static String list(String view, int listed, String... items) {
+        return page(view, "\"" + view + "\":{\"entries\":{\"items\":[" + String.join(",", items) + "],\"page\":1,\"pageSize\":50,\"totalItemsCount\":" + listed
+                + ",\"totalPages\":" + (listed + 49) / 50 + "}}");
     }
 
     static String economic(List<String> items) {
@@ -28,9 +32,13 @@ final class Pages {
     }
 
     static String report(String ticker, String dateTime, boolean estimate, String epsEstimate, String epsActual) {
+        return report(ticker, dateTime, estimate, epsEstimate, epsActual, "null");
+    }
+
+    static String report(String ticker, String dateTime, boolean estimate, String epsEstimate, String epsActual, String reaction) {
         return "{\"ticker\":\"" + ticker + "\",\"company\":\"" + ticker + " Test Corp\",\"earningsDate\":\"" + dateTime + "\","
                 + "\"isEarningDateEstimate\":" + estimate + ",\"marketCap\":1500.5,\"epsEstimate\":" + epsEstimate + ",\"epsActual\":" + epsActual
-                + ",\"salesEstimate\":250.0,\"salesActual\":null,"
+                + ",\"salesEstimate\":250.0,\"salesActual\":null,\"oneDayPriceReaction\":" + reaction + ","
                 + "\"boxoverData\":{\"ticker\":\"" + ticker + "\",\"country\":\"USA\",\"company\":\"" + ticker + " Test Corp\",\"industry\":\"Testbranche\",\"marketCap\":1500.5}}";
     }
 
