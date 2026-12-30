@@ -12,7 +12,6 @@ import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.theme.ThemeManager;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.MultiChoiceMenu;
-import demo.ui.fx.ui.ToggleSwitch;
 import javafx.application.Platform;
 import javafx.css.PseudoClass;
 import javafx.scene.Scene;
@@ -65,9 +64,9 @@ class TraderProfilePaneTest {
         assertEquals("49.90", amount("49,90"));
         assertEquals("49.9", amount("49.9"));
         for (String wrong : List.of("", "viel", "0", "-5", "1.00.0", "2.0000", "1,234", "1000000000000"))
-            assertTrue(TraderProfilePane.parse(wrong).isEmpty(), wrong);
+            assertTrue(TraderFields.parse(wrong).isEmpty(), wrong);
         for (String shown : List.of("2.000", "49,90", "1.234.567,50"))
-            assertEquals(shown, TraderProfilePane.text(TraderProfilePane.parse(shown).orElseThrow()));
+            assertEquals(shown, TraderFields.text(TraderFields.parse(shown).orElseThrow()));
     }
 
     @Test @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
@@ -112,7 +111,7 @@ class TraderProfilePaneTest {
                 tick(markets, 0, false);
                 assertEquals(Set.of(Market.USA), profiles.current().markets(), "the last market cannot be taken away");
 
-                ((ToggleSwitch) pane.lookup("#trader-rising")).setSelected(false);
+                ((CheckBox) pane.lookup("#trader-rising")).fire();
                 assertFalse(profiles.current().risingOnly());
 
                 profiles.change(profile -> profile.withMarkets(EnumSet.allOf(Market.class)).withHorizon(Horizon.MONTHS));
@@ -132,7 +131,7 @@ class TraderProfilePaneTest {
     }
 
     private static String amount(String text) {
-        return TraderProfilePane.parse(text).orElseThrow().amount().toPlainString();
+        return TraderFields.parse(text).orElseThrow().amount().toPlainString();
     }
 
     private ResearchSetup setup() {
