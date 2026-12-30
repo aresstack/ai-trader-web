@@ -164,7 +164,7 @@ class IdeaAlertPullbackCardTest {
     private AlertView alert(String id, AlertView.State state, AlertHit hit, Distance distance) {
         Alert alert = new Alert(id, market.instrument(ALPHA), market.listings.get(ALPHA), PriceCondition.above(BigDecimal.valueOf(110)), "", "", "", false, null, true, false, market.now,
                 BigDecimal.valueOf(100), AlertMemory.EMPTY, null, hit);
-        return new AlertView(alert, state, "", null, BigDecimal.valueOf(110), distance, null);
+        return new AlertView(alert, state, "", null, BigDecimal.valueOf(110), distance, false, null);
     }
 
     @Test

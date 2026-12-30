@@ -28,8 +28,8 @@ zuerst. `onChange` meldet jede Änderung, `onHit` jeden ausgelösten Alarm, `onA
 
 ## Arten
 
-Jede Art ist eine kleine Klasse in `domain.alerts.conditions`, die `AlertCondition` erfüllt, und ihr `Kind`,
-das sagt, wie sie heißt und welche Angaben sie braucht. Eingabe, Fenster, Speicher und Werkzeuge der Berater
+Jede Art ist eine kleine Klasse, die `AlertCondition` erfüllt (`domain.alerts.conditions`, alles am Chart in
+`analysis.alerts`), und ihr `Kind`, das sagt, wie sie heißt und welche Angaben sie braucht. Eingabe, Fenster, Speicher und Werkzeuge der Berater
 lesen nur das `Kind`. Eine neue Art braucht deshalb nur eine Zeile: `desk.kinds().register(new …Kind())`.
 
 Eine Bedingung hält nur ihre Einstellungen. Was sie sich zwischen zwei Blicken merken muss (auf welcher Seite
@@ -43,6 +43,10 @@ der Kurs war, das Hoch seit dem Setzen), gibt sie als `AlertMemory` zurück. So 
 | `entry` | Abstand zum Einstandskurs |
 | `extreme` | neues 52-Wochen-Hoch oder -Tief |
 | `volume` | ein Vielfaches des üblichen Handels |
+| `average` | Kurs über, unter oder an einem gleitenden Durchschnitt; sofort oder zum Kerzenschluss |
+| `rsi` | RSI über oder unter einem Wert |
+| `signal` | ein Signal eines Indikators, zum Beispiel Goldenes Kreuz oder MACD über seiner Signallinie |
+| `drawing` | Kurs an, über oder unter einer Linie, die der Benutzer gezeichnet hat |
 | `pattern` | ein Muster im Tageschart: irgendein Kaufmuster, irgendein Verkaufsmuster oder ein bestimmtes |
 | `knock_out` | Abstand des Basiswerts zur Schwelle eines Knock-out-Produkts |
 | `order_near`, `order_done` | Kurs nahe an einer offenen Order, Order ausgeführt |
@@ -55,7 +59,7 @@ Basiswert eines Knock-outs (`ProductBarriers`), Termine (`ComingDates`), offene 
 (`AnalystRatings`). `AlertSupplies` verbindet sie mit den laufenden Diensten. Bei einem Schein zählen Nachrichten,
 Termine und Zahlen des Basiswerts, denn die bewegen ihn.
 
-`pattern` wohnt als einzige Art nicht im Kern, sondern bei der Mustererkennung (`analysis.evidence.PatternCondition`).
+`pattern` wohnt bei der Mustererkennung (`analysis.evidence.PatternCondition`).
 Sie sieht jeden fertigen Tag genau einmal an, mit denselben Regeln wie der Chart. Eine Kerzenform zählt mit ihrem
 letzten Tag, eine Formation erst, wenn ein Schlusskurs sie bestätigt. Einzelne Kerzen, die alle paar Tage vorkommen
 (Doji, lange Schatten), meldet sie nur, wenn man genau sie wählt. In der Meldung steht darunter, wie oft das Muster
@@ -75,6 +79,38 @@ wieder ([mehr](schein-und-basiswert.md#hinweise-zu-eigenen-scheinen)).
 und reicht neue Treffer mit `desk.happened(…)` herein, `source` = `Happening.SCREENER`, die Suche im Detail
 `profile`.
 
+### Indikatoren
+
+`average`, `rsi` und `signal` rechnen mit denselben Rechnern wie der Chart (`IndicatorEngine`, `IndicatorSignals`),
+deshalb stimmt der Alarm mit der Linie im Chart überein.
+
+- **Welche Kerzen:** Tage, Stunden, 15 oder 5 Minuten (`AlertBars`). Kerzen eines Tages hebt der Anbieter nur einige Tage
+  auf. Ein Durchschnitt über 200 braucht deshalb Tageskerzen; die anderen stehen grau in der Liste, mit dem Grund dahinter.
+- **Sofort** zählt die laufende Kerze mit, so wie der Chart sie zeichnet, und meldet höchstens einmal je Kerze. **Zum
+  Kerzenschluss** wartet auf das fertige Ergebnis. Ein `signal` meldet immer erst zum Kerzenschluss, denn vorher kann es
+  wieder verschwinden.
+- **Die Marke** ist ein Kurs: der Durchschnitt von jetzt, beim RSI der Kurs, bei dem er den Wert erreichen würde. So hat
+  auch ein solcher Alarm einen Abstand, eine Linie im Chart und einen Platz in der Reihenfolge.
+- **Die Trefferquote** steht in der Meldung dabei, sobald sie für dieses Signal gemessen ist (`Evidence`, Tageschart).
+
+### Gezeichnete Linien
+
+`drawing` merkt sich nur, welche Linie gemeint ist (`DrawnLines.Line.reference()`), und liest sie bei jedem Blick neu aus
+dem Speicher der Zeichnungen. Zieht der Benutzer die Linie weiter, wandert der Alarm mit, ohne auszulösen. Löscht er sie,
+wartet der Alarm („Linie gelöscht“) und gilt wieder, sobald „Rückgängig“ sie zurückholt.
+
+- Es gehen waagerechte Linien, Trendlinien, beide Linien eines Kanals, Ober- und Unterkante eines Rechtecks und jede
+  Fibonacci-Linie. Notizen, Kreise und Pfeile kann kein Kurs berühren (`AlertActions.touchable`).
+- Eine schräge Linie ist im Chart gerade zwischen Kerzen, nicht zwischen Uhrzeiten: Eine Nacht ist so lang wie eine Minute.
+  Der Alarm rechnet genauso und nimmt die Kerzen des Charts, in den sie gezeichnet wurde.
+
+Ein Chart öffnet die Eingabe für eine Zeichnung so:
+
+```java
+context.research().find(AlertActions.class).ifPresent(alarme ->
+        alarme.onDrawing(chart, x, y, wert, handelsplatz, zeichnung, kursUnterDerMaus, kerzenlaenge));
+```
+
 ## Eingabe, Linie, Spalte
 
 Überall, wo ein Wert steht, setzt ein Rechtsklick den Alarm: `AlertActions` hängt „Alarm …“ in das gemeinsame Menü
@@ -90,7 +126,12 @@ context.research().find(AlertActions.class).ifPresent(alarme ->
   Art braucht keine eigene Oberfläche. Eine Art, die für den Wert nicht geht, steht grau in der Liste, mit dem Grund
   aus `unavailable()` in Klammern dahinter.
 - `AlertPreset` nennt Kurse, auf die sich ein Alarm lohnt: Einstand, letztes Hoch und Tief, runde Marken, fünf Prozent.
-  Der beste steht schon im Feld. `AlertPreview` sagt vor dem Setzen, wann der Alarm käme und wie weit es noch ist.
+  Der beste steht schon im Feld. `AlertOutlook` sagt vor dem Setzen, bei welchem Kurs der Alarm käme und wie weit es noch
+  ist, und lädt dafür im Hintergrund die Kerzen, die die Art braucht.
+- Steht der Kurs schon jenseits der Marke, stellt die Eingabe von selbst auf die andere Richtung um. Hat der Benutzer die
+  Richtung gewählt, bleibt sie, und ein Satz sagt, ab wann der Alarm zählt.
+- Was in einer Liste gerade nicht geht, ist grau und nennt den Grund (`AlertKind.impossible`). Lange Listen wie die der
+  Muster haben eine Suche (`SearchableChoice`).
 - `AlertLines` zeichnet jeden Alarm, der an einem Kurs hängt, in alle Charts des Werts (`PriceLines`), auch den, der
   gerade eingegeben wird. Ziehen ändert ihn, ein Rechtsklick auf die Linie ändert oder löscht ihn. Ausgelöste bleiben
   zwölf Stunden stehen. Die Schwelle eines Knock-outs liegt im Chart des Basiswerts.
@@ -137,7 +178,7 @@ Ton und Ansage ansehen. Geprüft wird das Fenster mit `AlertsWindowTest`.
 - Gespeichert wird unter `alerts/`. Eine Art, die das Programm nicht kennt, bleibt unverändert erhalten.
 
 Geprüft wird das ohne Oberfläche mit gestellter Uhr und gestellten Kursen: `AlertDeskTest`, `AlertReplayTest`,
-`AlertConditionsTest`.
+`AlertConditionsTest`, für den Chart `IndicatorAlertsTest` und `DrawingAlertsTest`, im ganzen Programm `ChartAlertsTest`.
 
 ## Meldungen
 
