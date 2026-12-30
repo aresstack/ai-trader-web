@@ -3,6 +3,7 @@ package com.aresstack.aitrader.analysis.ideas;
 import com.aresstack.aitrader.application.ideas.IdeaStock;
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.domain.ideas.HeldPosition;
+import com.aresstack.aitrader.domain.ideas.HeldProduct;
 import com.aresstack.aitrader.domain.ideas.IdeaDate;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice.Action;
@@ -49,7 +50,7 @@ class HoldingRulesTest {
         PositionAdvice advice = advise(held(20.0, 80.0, null), rising());
         assertEquals(Action.TRAIL_STOP, advice.action());
         assertTrue(advice.stop().doubleValue() > 95 && advice.stop().doubleValue() < 99.5, "Stopp " + advice.stop());
-        assertTrue(advice.sentence().startsWith("Der Kurs ist gestiegen, der Stopp kann von 80,00 € auf "), advice.sentence());
+        assertTrue(advice.sentence().startsWith("Die Aktie ist gestiegen, der Stopp kann von 80,00 € auf "), advice.sentence());
     }
 
     @Test void withoutAStopOneIsNamed() {
@@ -93,7 +94,75 @@ class HoldingRulesTest {
 
     @Test void aDerivativeIsJudgedByItsUnderlying() {
         HeldPosition warrant = new HeldPosition(Prices.SHARE, "DEMO-Call 100", BigDecimal.TEN, 30.0, null, null, null, true, "");
-        assertTrue(advise(warrant, rising()).reasons().getFirst().text().startsWith("Der Basiswert steht über"));
+        PositionAdvice advice = advise(warrant, rising());
+        assertTrue(advice.reasons().getFirst().text().startsWith("Die Aktie steht über"));
+        assertTrue(advice.sentence().contains(" für die Aktie passt zu den üblichen Schwankungen"), advice.sentence());
+    }
+
+    private static HeldPosition warrant(Double stop, HeldProduct needs) {
+        return new HeldPosition(Prices.SHARE, "DEMO-Schein", BigDecimal.TEN, 5.0, stop == null ? null : BigDecimal.valueOf(stop), null, null, true, "", needs);
+    }
+
+    private static HeldProduct needs(boolean rising, long days, Double lossPerDay, Double breakEven, Double strike, Double knockOut) {
+        return new HeldProduct(rising, "der Schein", LocalDate.of(2026, 1, 1), days, lossPerDay, breakEven, strike, knockOut, false, "Satz über den Schein.");
+    }
+
+    @Test void aWarrantThatCannotGetThereAnyMoreIsSold() {
+        PositionAdvice advice = advise(warrant(98.4, needs(true, 40, 1.4, 30.0, 25.0, null)), rising());
+        assertEquals(Action.EXIT, advice.action());
+        assertTrue(advice.sentence().startsWith("In den 40 Tagen, die bleiben, müsste die Aktie noch 30,0 % steigen, üblich sind in dieser Zeit etwa "), advice.sentence());
+    }
+
+    @Test void theLastMonthOutOfTheMoneyIsNotSatOut() {
+        PositionAdvice advice = advise(warrant(98.4, needs(true, 21, 2.0, 4.0, 3.0, null)), rising());
+        assertEquals(Action.EXIT, advice.action());
+        assertEquals("Nur noch 21 Tage, und bis zum Basispreis fehlen der Aktie 3,0 %. Der Zeitwert schmilzt jetzt am schnellsten.", advice.sentence());
+    }
+
+    @Test void aGoodShareWithTooLittleTimeAsksForALongerWarrant() {
+        PositionAdvice advice = advise(warrant(98.4, needs(true, 38, 0.8, -5.0, -12.0, null)), rising());
+        assertEquals(Action.SWITCH, advice.action());
+        assertTrue(advice.sentence().contains("läuft nur noch 38 Tage und verliert täglich 0,8 %"), advice.sentence());
+        assertTrue(advice.reasons().stream().anyMatch(one -> one.text().equals("Die Aktie darf bis zum letzten Tag noch 5,0 % fallen, bevor du Verlust machst.")));
+        assertEquals(Action.LET_RUN, advise(warrant(98.4, needs(true, 200, 0.2, -5.0, -12.0, null)), rising()).action());
+    }
+
+    @Test void theStopOfAWarrantIsNamedByThePriceOfTheShare() {
+        PositionAdvice hit = advise(warrant(101.0, needs(true, 300, 0.1, 4.0, -8.0, null)), rising());
+        assertEquals("Dein Stopp, bei der Aktie etwa 101,00 €, ist unterschritten.", hit.sentence());
+        PositionAdvice behind = advise(warrant(80.0, needs(true, 300, 0.1, 4.0, -8.0, null)), rising());
+        assertTrue(behind.sentence().startsWith("Die Aktie ist gestiegen, der Stopp kann bei ihr von 80,00 € auf "), behind.sentence());
+    }
+
+    @Test void aKnockOutWithinReachOfOneBadDayIsSold() {
+        PositionAdvice advice = advise(warrant(98.4, new HeldProduct(true, "der Schein", null, null, null, null, -0.9, -0.9, false, "")), rising());
+        assertEquals(Action.EXIT, advice.action());
+        assertTrue(advice.sentence().startsWith("Bis zum Knock-out fehlen der Aktie nur 0,9 %"), advice.sentence());
+    }
+
+    @Test void timeThatWorksForTheHolderIsAReasonToStay() {
+        PositionAdvice advice = advise(warrant(98.4, needs(true, 30, -0.1, -2.8, -20.0, null)), rising());
+        assertEquals(Action.LET_RUN, advice.action());
+        assertTrue(advice.reasons().stream().anyMatch(one -> one.text().startsWith("Die Zeit arbeitet für dich")), advice.reasons().toString());
+    }
+
+    @Test void aPutIsJudgedTheOtherWayRound() {
+        HeldProduct put = needs(false, 200, 0.2, 5.0, 12.0, null);
+        PositionAdvice wrong = advise(warrant(null, put), rising());
+        assertEquals(Action.EXIT, wrong.action());
+        assertTrue(wrong.sentence().startsWith("Die Aktie steigt seit Monaten"), wrong.sentence());
+        List<DailyBar> falling = Prices.from(START).to(200, 1).to(150, 200).to(120, 60).bars();
+        PositionAdvice right = advise(warrant(null, put), falling);
+        assertEquals(Action.TRAIL_STOP, right.action());
+        assertTrue(right.stop().doubleValue() > right.price().doubleValue(), "der Stopp liegt über dem Kurs");
+        assertTrue(right.reasons().getFirst().text().startsWith("Die Aktie steht unter dem fallenden 200-Tage-Schnitt"));
+    }
+
+    @Test void whatIsOverIsSaidAsItIs() {
+        HeldProduct over = new HeldProduct(true, "der Schein", null, null, null, null, null, 2.0, true, "Die Aktie hat die Barriere erreicht, der Schein ist verfallen.");
+        PositionAdvice advice = advise(warrant(null, over), rising());
+        assertEquals(Action.UNKNOWN, advice.action());
+        assertEquals("Die Aktie hat die Barriere erreicht, der Schein ist verfallen.", advice.sentence());
     }
 
     @Test void anUpcomingReportIsNamed() {

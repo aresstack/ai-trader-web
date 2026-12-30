@@ -1,0 +1,369 @@
+package demo.ui.fx.research.ideas;
+
+import com.aresstack.aitrader.application.ideas.IdeaText;
+import com.aresstack.aitrader.application.research.history.DailyBar;
+import com.aresstack.aitrader.domain.ideas.HeldPosition;
+import com.aresstack.aitrader.domain.ideas.PositionAdvice;
+import com.aresstack.aitrader.domain.ideas.TradeIdea;
+import com.aresstack.aitrader.domain.ideas.WatchIdea;
+import demo.ui.fx.present.Presentable;
+import javafx.css.PseudoClass;
+import javafx.geometry.BoundingBox;
+import javafx.geometry.Bounds;
+import javafx.scene.Node;
+import javafx.scene.control.Label;
+import javafx.scene.layout.Region;
+import javafx.scene.shape.ClosePath;
+import javafx.scene.shape.Line;
+import javafx.scene.shape.LineTo;
+import javafx.scene.shape.MoveTo;
+import javafx.scene.shape.Path;
+import javafx.scene.shape.Rectangle;
+
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+
+/**
+ * The daily candles of the last months with the marks of an idea: where one gets in, where it would turn out wrong
+ * and where it would be right, reaching to the right as far as the idea has time. The small one of a card is the
+ * line of the closing prices alone. Colours come from the style sheet.
+ */
+final class IdeaChart extends Region implements Presentable {
+    enum Kind { ENTRY, STOP, TARGET, LEVEL }
+
+    /** @param name what stands before the price, e.g. "Ziel" */
+    record Mark(Kind kind, String name, double price) {
+    }
+
+    /**
+     * @param from  the day the marks count from; {@code null} for the newest candle
+     * @param ahead trading days from there to the end of the idea; 0 for marks without an end
+     */
+    record Marks(List<Mark> marks, LocalDate from, int ahead, String currency) {
+        static final Marks NONE = new Marks(List.of(), null, 0, "");
+
+        static Marks of(TradeIdea idea) {
+            return new Marks(List.of(new Mark(Kind.TARGET, "Ziel", idea.levels().target().doubleValue()),
+                    new Mark(Kind.ENTRY, "Einstieg", idea.levels().entry().doubleValue()), new Mark(Kind.STOP, "Stopp", idea.levels().stop().doubleValue())),
+                    idea.session(), idea.horizon().sessions(), idea.security().currency());
+        }
+
+        static Marks of(WatchIdea watch) {
+            List<Mark> marks = new ArrayList<>();
+            marks.add(new Mark(Kind.LEVEL, watch.above() ? "über" : "unter", watch.mark().doubleValue()));
+            watch.then().ifPresent(levels -> {
+                marks.add(new Mark(Kind.TARGET, "Ziel", levels.target().doubleValue()));
+                marks.add(new Mark(Kind.STOP, "Stopp", levels.stop().doubleValue()));
+            });
+            return new Marks(marks, null, 0, watch.security().currency());
+        }
+
+        static Marks of(PositionAdvice advice) {
+            List<Mark> marks = new ArrayList<>();
+            HeldPosition position = advice.position();
+            if (position.target() != null) marks.add(new Mark(Kind.TARGET, "Ziel", position.target().doubleValue()));
+            if (advice.stop() != null) marks.add(new Mark(Kind.STOP, position.stop() == null ? "Stopp" : "Stopp neu", advice.stop().doubleValue()));
+            if (position.stop() != null) marks.add(new Mark(Kind.LEVEL, "dein Stopp", position.stop().doubleValue()));
+            return new Marks(marks, null, 0, position.security().currency());
+        }
+    }
+
+    private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MMM", Locale.GERMANY);
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EE, d. MMMM", Locale.GERMANY);
+    private static final PseudoClass SHOWN = PseudoClass.getPseudoClass("shown");
+    private static final double TOP = 6, BOTTOM = 16, GAP = 6, LABEL = 14;
+    private static final int CANDLES = 130, POINTS = 66;
+
+    private final boolean small;
+    private final Path rising = shape("up"), falling = shape("down"), course = shape("course");
+    private final Rectangle chance = zone("chance"), risk = zone("risk");
+    private final Line pointer = new Line();
+    private final Label told = new Label();
+    private List<DailyBar> bars = List.of();
+    private Marks marks = Marks.NONE;
+    private Scale scale;
+    private String pointed;
+
+    IdeaChart(boolean small) {
+        this.small = small;
+        getStyleClass().add(small ? "idea-spark" : "idea-chart");
+        pointer.getStyleClass().add("pointer");
+        pointer.setManaged(false);
+        pointer.setVisible(false);
+        told.getStyleClass().add("caption");
+        told.setManaged(false);
+        told.setVisible(false);
+        setMinSize(small ? 60 : 160, small ? 24 : 120);
+        if (small) {
+            setMouseTransparent(true);
+            return;
+        }
+        setOnMouseMoved(event -> tell(event.getX()));
+        setOnMouseExited(event -> tell(-1));
+    }
+
+    private static Path shape(String style) {
+        Path path = new Path();
+        path.getStyleClass().add(style);
+        path.setManaged(false);
+        path.setMouseTransparent(true);
+        return path;
+    }
+
+    private static Rectangle zone(String style) {
+        Rectangle zone = new Rectangle();
+        zone.getStyleClass().add(style);
+        zone.setManaged(false);
+        zone.setMouseTransparent(true);
+        return zone;
+    }
+
+    /** @param prices oldest first; the newest part is drawn */
+    void show(List<DailyBar> prices, Marks shown) {
+        int most = small ? POINTS : CANDLES;
+        bars = prices.size() <= most ? List.copyOf(prices) : List.copyOf(prices.subList(prices.size() - most, prices.size()));
+        marks = shown;
+        pointed = null;
+        requestLayout();
+    }
+
+    boolean empty() {
+        return bars.isEmpty();
+    }
+
+    // ---- drawing
+
+    /** Days to pixels and prices to pixels. */
+    private record Scale(double left, double step, double low, double high, double height, int first, int last) {
+        double x(double index) {
+            return left + (index + 0.5) * step;
+        }
+
+        double y(double price) {
+            return high > low ? TOP + (high - price) / (high - low) * height : TOP + height / 2;
+        }
+    }
+
+    @Override protected void layoutChildren() {
+        getChildren().clear();
+        double width = getWidth(), height = getHeight() - TOP - (small ? 4 : BOTTOM);
+        if (bars.isEmpty() || width <= 0 || height <= 0) return;
+
+        List<Label> names = small ? List.of() : names();
+        double right = small ? 2 : names.stream().mapToDouble(name -> name.prefWidth(-1)).max().orElse(40) + GAP + 2;
+        int start = start(), end = end(start);
+        double low = Double.POSITIVE_INFINITY, high = Double.NEGATIVE_INFINITY;
+        for (DailyBar bar : bars) {
+            low = Math.min(low, (small ? bar.close() : bar.low()).doubleValue());
+            high = Math.max(high, (small ? bar.close() : bar.high()).doubleValue());
+        }
+        for (Mark mark : marks.marks()) {
+            low = Math.min(low, mark.price());
+            high = Math.max(high, mark.price());
+        }
+        scale = new Scale(2, Math.max(0.5, (width - 2 - right) / (end + 1)), low, high, height, start, end);
+
+        zones();
+        if (small) course();
+        else {
+            months(height);
+            candles();
+        }
+        lines(names, width - right);
+        if (!small) {
+            pointer.setStartY(TOP);
+            pointer.setEndY(TOP + height);
+            getChildren().addAll(pointer, told);
+        }
+    }
+
+    /** Place of the candle the marks count from. */
+    private int start() {
+        if (marks.from() == null) return bars.size() - 1;
+        for (int i = bars.size() - 1; i >= 0; i--) {
+            if (!bars.get(i).session().isAfter(marks.from())) return i;
+        }
+        return 0;
+    }
+
+    /** The last place that is drawn: the end of the idea, as long as that leaves most of the room to the past. */
+    private int end(int start) {
+        int most = bars.size() - 1 + Math.max(4, bars.size() * 2 / 5);
+        int least = bars.size() - 1 + (marks.marks().isEmpty() ? 1 : Math.max(3, bars.size() / 14));
+        return Math.clamp(marks.ahead() <= 0 ? least : start + marks.ahead(), least, most);
+    }
+
+    private Optional<Mark> mark(Kind kind) {
+        return marks.marks().stream().filter(mark -> mark.kind() == kind).findFirst();
+    }
+
+    private void zones() {
+        Optional<Mark> entry = mark(Kind.ENTRY);
+        if (entry.isEmpty()) return;
+        double from = scale.x(scale.first()), to = scale.x(scale.last()) + scale.step() / 2;
+        mark(Kind.TARGET).ifPresent(target -> zone(chance, from, to, entry.get().price(), target.price()));
+        mark(Kind.STOP).ifPresent(stop -> zone(risk, from, to, entry.get().price(), stop.price()));
+    }
+
+    private void zone(Rectangle zone, double from, double to, double one, double other) {
+        double top = Math.min(scale.y(one), scale.y(other));
+        zone.setX(from);
+        zone.setY(top);
+        zone.setWidth(to - from);
+        zone.setHeight(Math.abs(scale.y(one) - scale.y(other)));
+        getChildren().add(zone);
+    }
+
+    private void course() {
+        course.getElements().clear();
+        for (int i = 0; i < bars.size(); i++) {
+            double x = scale.x(i), y = scale.y(bars.get(i).close().doubleValue());
+            course.getElements().add(i == 0 ? new MoveTo(x, y) : new LineTo(x, y));
+        }
+        getChildren().add(course);
+    }
+
+    private void candles() {
+        rising.getElements().clear();
+        falling.getElements().clear();
+        double half = Math.max(0.5, Math.min(4, scale.step() * 0.36));
+        for (int i = 0; i < bars.size(); i++) {
+            DailyBar bar = bars.get(i);
+            double x = Math.floor(scale.x(i)) + 0.5;
+            double open = scale.y(bar.open().doubleValue()), close = scale.y(bar.close().doubleValue());
+            double top = Math.min(open, close), bottom = Math.max(Math.max(open, close), top + 1);
+            Path path = bar.close().compareTo(bar.open()) >= 0 ? rising : falling;
+            path.getElements().addAll(new MoveTo(x, scale.y(bar.high().doubleValue())), new LineTo(x, top), new MoveTo(x, bottom),
+                    new LineTo(x, scale.y(bar.low().doubleValue())), new MoveTo(x - half, top), new LineTo(x + half, top), new LineTo(x + half, bottom),
+                    new LineTo(x - half, bottom), new ClosePath());
+        }
+        getChildren().addAll(rising, falling);
+    }
+
+    private void months(double height) {
+        double free = 0;
+        for (int i = 1; i < bars.size(); i++) {
+            LocalDate day = bars.get(i).session();
+            if (day.getMonth() == bars.get(i - 1).session().getMonth()) continue;
+            double x = Math.floor(scale.x(i) - scale.step() / 2) + 0.5;
+            Line tick = new Line(x, TOP, x, TOP + height);
+            tick.getStyleClass().add("month");
+            add(tick);
+            Label name = new Label(MONTH.format(day).replace(".", ""));
+            name.getStyleClass().add("caption");
+            add(name);
+            if (x + 3 < free || x + 3 + name.prefWidth(-1) > scale.x(scale.last())) {
+                getChildren().remove(name);
+                continue;
+            }
+            place(name, x + 3, TOP + height + 1);
+            free = x + 3 + name.getWidth() + 6;
+        }
+    }
+
+    private List<Label> names() {
+        List<Label> names = new ArrayList<>();
+        for (Mark mark : marks.marks()) {
+            Label name = new Label(mark.name() + " " + IdeaText.price(mark.price(), marks.currency()));
+            name.getStyleClass().addAll("mark-name", style(mark.kind()));
+            // Measured before it is placed, so it has to know its style now.
+            add(name);
+            names.add(name);
+        }
+        return names;
+    }
+
+    private static String style(Kind kind) {
+        return switch (kind) {
+            case ENTRY -> "entry";
+            case STOP -> "stop";
+            case TARGET -> "target";
+            case LEVEL -> "level";
+        };
+    }
+
+    private void lines(List<Label> names, double edge) {
+        List<Integer> order = new ArrayList<>();
+        for (int i = 0; i < marks.marks().size(); i++) order.add(i);
+        order.sort(Comparator.comparingDouble(i -> scale.y(marks.marks().get(i).price())));
+        double from = mark(Kind.ENTRY).isPresent() ? scale.x(scale.first()) : 0;
+        double free = 0;
+        for (int i : order) {
+            Mark mark = marks.marks().get(i);
+            double y = Math.floor(scale.y(mark.price())) + 0.5;
+            Line line = new Line(from, y, small ? getWidth() : edge, y);
+            line.getStyleClass().addAll("mark", style(mark.kind()));
+            line.pseudoClassStateChanged(SHOWN, id(mark).equals(pointed));
+            add(line);
+            if (small) continue;
+            // Names of prices that lie close together stand below each other.
+            double top = Math.max(free, Math.min(getHeight() - LABEL, y - LABEL / 2));
+            place(names.get(i), edge + GAP, top);
+            free = top + LABEL;
+        }
+    }
+
+    private void add(Node node) {
+        node.setManaged(false);
+        node.setMouseTransparent(true);
+        getChildren().add(node);
+        node.applyCss();
+    }
+
+    private static void place(Label label, double x, double y) {
+        label.resizeRelocate(Math.round(x), Math.round(y), Math.ceil(label.prefWidth(-1)), Math.ceil(label.prefHeight(-1)));
+    }
+
+    /** Day and closing price below the pointer. */
+    private void tell(double x) {
+        int index = scale == null || x < 0 ? -1 : (int) Math.floor((x - scale.left()) / scale.step());
+        boolean there = index >= 0 && index < bars.size();
+        pointer.setVisible(there);
+        told.setVisible(there);
+        if (!there) return;
+        double at = Math.floor(scale.x(index)) + 0.5;
+        pointer.setStartX(at);
+        pointer.setEndX(at);
+        DailyBar bar = bars.get(index);
+        told.setText(DAY.format(bar.session()) + "  " + IdeaText.price(bar.close(), marks.currency()));
+        place(told, Math.min(at + 6, Math.max(0, scale.x(scale.last()) - told.prefWidth(-1))), 0);
+    }
+
+    // ---- for the advisors
+
+    private static String id(Mark mark) {
+        return style(mark.kind());
+    }
+
+    @Override public String heading() {
+        return "Marken im Chart";
+    }
+
+    @Override public List<Item> items() {
+        return marks.marks().stream().map(mark -> new Item(id(mark), mark.name() + " " + IdeaText.price(mark.price(), marks.currency()))).toList();
+    }
+
+    @Override public Optional<Spot> show(String id) {
+        Mark mark = marks.marks().stream().filter(one -> id(one).equals(id)).findFirst().orElse(null);
+        if (mark == null || scale == null) return Optional.empty();
+        pointed = id;
+        requestLayout();
+        return Optional.of(new Spot(this, () -> spot(mark)));
+    }
+
+    private Bounds spot(Mark mark) {
+        if (scale == null || !marks.marks().contains(mark)) return null;
+        double y = scale.y(mark.price());
+        return new BoundingBox(scale.x(scale.first()), y - LABEL / 2, getWidth() - scale.x(scale.first()), LABEL);
+    }
+
+    @Override public void release() {
+        pointed = null;
+        requestLayout();
+    }
+}
