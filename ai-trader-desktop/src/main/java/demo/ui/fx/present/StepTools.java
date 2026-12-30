@@ -31,7 +31,8 @@ final class StepTools {
                         + "a good way to practise. Read the windows first (view_read), so the names are right. What you say in the steps becomes "
                         + "part of your answer: do not say it before or after as well.",
                 List.of(new DeskTool.Parameter("title", "What is shown, in a few words.", DeskTool.Kind.TEXT, false),
-                        DeskTool.Parameter.list("steps", "The steps in their order, usually three to eight.", true, StepScript.FIELDS)),
+                        DeskTool.Parameter.list("steps", "The steps in their order, usually three to eight. Left out, you hear how far the "
+                                + "steps shown last are.", false, StepScript.FIELDS)),
                 arguments -> DeskToolResult.text(show(arguments))));
     }
 
