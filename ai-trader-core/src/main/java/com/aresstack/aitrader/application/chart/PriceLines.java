@@ -18,7 +18,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * <p>Thread-safe. Sources are asked often and answer from memory.
  */
 public final class PriceLines {
-    public enum Kind { ALARM, ORDER, ENTRY, STOP, TARGET, KNOCK_OUT, IDEA }
+    /** {@code STRIKE} and {@code BREAK_EVEN} are those of a product on the security: the price from which its purchase pays. */
+    public enum Kind { ALARM, ORDER, ENTRY, STOP, TARGET, KNOCK_OUT, STRIKE, BREAK_EVEN, IDEA }
 
     /**
      * @param id      names the line within its source

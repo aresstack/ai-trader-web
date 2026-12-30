@@ -14,6 +14,7 @@ import org.jsoup.nodes.Element;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -34,8 +35,12 @@ import java.util.regex.Pattern;
  * as the stateless GET its own result page uses (every parameter in the URL, {@code OFFSET}
  * for the page, {@code SORT}/{@code SORTDIR} for the order), and the result table is read
  * verbatim. No login is involved; the finders are public.
+ *
+ * <p>The browser stays open between questions, and a result page is read without showing it as long as
+ * its table comes that way. Whether it does is noticed with the first pages.
  */
-public final class InformerDerivativeFinder implements DerivativeFinderPort {
+public final class InformerDerivativeFinder implements DerivativeFinderPort, AutoCloseable {
+    private static final System.Logger LOG = System.getLogger(InformerDerivativeFinder.class.getName());
     public static final String SOURCE = "Comdirect Informer";
     static final String BASE = "https://www.comdirect.de";
     static final String WARRANT_FINDER = BASE + "/inf/optionsscheine/finder.html";
@@ -48,14 +53,44 @@ public final class InformerDerivativeFinder implements DerivativeFinderPort {
     static final String PRODUCT_TYPE = "SUBCATEGORY_APPLICATION";
     private static final Pattern HITS = Pattern.compile("(ca\\.\\s*)?(\\d{1,3}(?:\\.\\d{3})*|\\d+)\\s*Treffer");
     private static final Pattern NAME_LINE = Pattern.compile("^(.+)\\|(\\d+)$");
+    /** Long enough to look at a list and ask again. */
+    private static final Duration KEPT = Duration.ofMinutes(3);
 
-    private final Supplier<BrowserBridge> browsers;
+    private final KeptBrowser browser;
     /** Result page per finder and product type, learned from the form's action. */
     private final Map<String, String> actions = new HashMap<>();
     private final Map<String, String> formNames = new HashMap<>();
+    private volatile Reading reading = Reading.UNKNOWN;
+
+    /** How the provider's hit lists can be read. */
+    private enum Reading {
+        UNKNOWN,
+        /** A list came with the page itself. */
+        PLAIN,
+        /** A list was there in the browser that the page itself did not have. */
+        SHOWN
+    }
 
     public InformerDerivativeFinder(Supplier<BrowserBridge> browsers) {
-        this.browsers = browsers;
+        this.browser = new KeptBrowser(browsers, KEPT);
+    }
+
+    /** A page as the browser shows it. */
+    private record Shown(String html, String url) {
+        Document document() {
+            return Jsoup.parse(html, url);
+        }
+    }
+
+    private Shown show(String url) {
+        return browser.ask(open -> {
+            open.navigate(url);
+            return new Shown(open.content(), open.currentUrl());
+        });
+    }
+
+    @Override public void close() {
+        browser.close();
     }
 
     // ── Form ───────────────────────────────────────────────────
@@ -63,11 +98,8 @@ public final class InformerDerivativeFinder implements DerivativeFinderPort {
     @Override public FinderForm form(FinderKind kind, String productType) {
         String type = productType == null ? "" : productType.strip();
         String url = kind == FinderKind.WARRANTS ? WARRANT_FINDER : type.isEmpty() ? CERTIFICATE_FINDER : TYPE_SWITCH + encode(type);
-        try (BrowserBridge browser = browsers.get()) {
-            browser.navigate(url);
-            Document document = Jsoup.parse(browser.content(), browser.currentUrl());
-            return form(kind, type, document, browser.currentUrl());
-        }
+        Shown page = show(url);
+        return form(kind, type, page.document(), page.url());
     }
 
     /** Read the finder form from its page; the result page and form name are remembered for searches. */
@@ -313,13 +345,33 @@ public final class InformerDerivativeFinder implements DerivativeFinderPort {
             }
         }
         String url = url(action, query);
-        try (BrowserBridge browser = browsers.get()) {
-            browser.navigate(url);
-            Document document = Jsoup.parse(browser.content(), browser.currentUrl());
-            return results(query, document, browser.currentUrl());
+        try {
+            Optional<FinderResultPage> read = reading == Reading.SHOWN ? Optional.empty() : read(query, url);
+            if (read.isPresent() && !read.get().hits().isEmpty()) reading = Reading.PLAIN;
+            // An empty list counts only from pages that are known to carry their lists.
+            if (read.isPresent() && reading == Reading.PLAIN) return read.get();
+            Shown shown = show(url);
+            FinderResultPage page = results(query, shown.document(), shown.url());
+            if (reading != Reading.SHOWN && !page.hits().isEmpty()) {
+                reading = Reading.SHOWN;
+                LOG.log(System.Logger.Level.INFO, "Die Trefferlisten der Finder kommen nur im Browser an; jede Suche dauert deshalb etwas länger.");
+            }
+            return page;
         } catch (RuntimeException failure) {
             return new FinderResultPage(query, List.of(), Map.of(), "", List.of(), query.page(), 0, null, Instant.now(), SOURCE, url,
                     failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage().strip());
+        }
+    }
+
+    /** The result page as the provider sends it, which is much quicker; empty when the list or its prices are missing there. */
+    private Optional<FinderResultPage> read(FinderQuery query, String url) {
+        try {
+            String html = browser.ask(open -> open.fetch(url));
+            FinderResultPage page = results(query, Jsoup.parse(html, url), url);
+            boolean priced = page.hits().stream().anyMatch(hit -> hit.cell("Brief").matches(".*\\d.*") || hit.cell("Geld").matches(".*\\d.*"));
+            return page.failed() || !page.hits().isEmpty() && !priced ? Optional.empty() : Optional.of(page);
+        } catch (RuntimeException failure) {
+            return Optional.empty();
         }
     }
 
@@ -476,9 +528,7 @@ public final class InformerDerivativeFinder implements DerivativeFinderPort {
     // ── Underlyings ────────────────────────────────────────────
 
     @Override public List<FinderOption> underlyings(FinderKind kind, String text) {
-        try (BrowserBridge browser = browsers.get()) {
-            return underlyings(browser.fetch(UNDERLYINGS + encode(text)));
-        }
+        return underlyings(browser.ask(open -> open.fetch(UNDERLYINGS + encode(text))));
     }
 
     /** The autocomplete answer: one "Name|ID_NOTATION" per line inside the snippet's CDATA. */
