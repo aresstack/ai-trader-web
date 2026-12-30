@@ -1,16 +1,20 @@
 package com.aresstack.aitrader.application.replay;
 
+import com.aresstack.aitrader.domain.finder.ProductRules.Rule;
 import com.aresstack.aitrader.domain.replay.Courses;
 import com.aresstack.aitrader.domain.replay.ReplayBar;
 import com.aresstack.aitrader.domain.replay.ReplayCosts;
 import com.aresstack.aitrader.domain.replay.ReplayCourse;
 import com.aresstack.aitrader.domain.replay.ReplayExercise;
 import com.aresstack.aitrader.domain.replay.ReplaySession;
+import com.aresstack.aitrader.domain.replay.SeenWarrant;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
@@ -45,7 +49,9 @@ class RoundMakerTest {
             assertEquals(10, round.cases().stream().map(drawn -> drawn.given().course().id()).distinct().count(), exercise.id());
             assertTrue(round.experience().invented());
             assertTrue(round.experience().found() > 60, exercise.id() + " " + round.experience());
-            assertTrue(round.experience().share() > 0.35 && round.experience().share() < 0.75, exercise.id() + " " + round.experience());
+            // The warrant that fits does better than the others more often than a price rises.
+            double least = exercise == ReplayExercise.WARRANT ? 0.6 : 0.35, most = exercise == ReplayExercise.WARRANT ? 0.9 : 0.75;
+            assertTrue(round.experience().share() > least && round.experience().share() < most, exercise.id() + " " + round.experience());
         }
     }
 
@@ -60,6 +66,31 @@ class RoundMakerTest {
             rounds++;
         }
         assertEquals(share / rounds, drawn / rounds, 0.05);
+    }
+
+    @Test void ofThreeWarrantsExactlyOneKeepsTheRules() {
+        Map<Rule, Integer> flaws = new EnumMap<>(Rule.class);
+        Set<Integer> plans = new HashSet<>();
+        Set<String> answers = new HashSet<>();
+        for (int seed = 0; seed < 5; seed++) {
+            for (RoundMaker.Drawn drawn : maker(EMPTY, seed).draw(ReplayExercise.WARRANT, 10, Set.of()).cases()) {
+                ReplaySession session = new ReplaySession(drawn.given(), ReplayCosts.USUAL);
+                int planned = session.snapshot().days();
+                List<SeenWarrant> offered = session.snapshot().offers();
+                List<SeenWarrant> fitting = offered.stream().filter(offer -> offer.broken(planned, offered).isEmpty()).toList();
+                assertEquals(List.of(drawn.given().answer()), fitting.stream().map(SeenWarrant::id).toList(), offered.toString());
+                assertTrue(fitting.get(0).ask() >= 0.6 && fitting.get(0).ask() < 5, "a price of the usual size: " + fitting.get(0));
+                List<Rule> wrong = offered.stream().filter(offer -> !fitting.contains(offer)).map(offer -> offer.broken(planned, offered).get(0)).toList();
+                assertEquals(2, new HashSet<>(wrong).size(), "each of the others for another reason: " + wrong);
+                wrong.forEach(rule -> flaws.merge(rule, 1, Integer::sum));
+                plans.add(planned);
+                answers.add(drawn.given().answer());
+            }
+        }
+        assertEquals(Set.of(10, 20, 40), plans);
+        assertEquals(Set.of("a", "b", "c"), answers);
+        assertEquals(Set.of(Rule.TERM, Rule.DELTA, Rule.VOLATILITY, Rule.SPREAD), flaws.keySet());
+        assertTrue(flaws.values().stream().allMatch(count -> count >= 8), flaws.toString());
     }
 
     @Test void aCaseTheUserKnowsDoesNotComeAgain() {

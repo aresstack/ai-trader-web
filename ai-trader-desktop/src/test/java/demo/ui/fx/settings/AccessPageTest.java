@@ -9,7 +9,9 @@ import demo.ui.fx.research.sources.ProviderKeys;
 import demo.ui.fx.research.sources.SourceCatalog;
 import demo.ui.fx.setup.access.Access;
 import demo.ui.fx.setup.access.Access.Entry;
+import demo.ui.fx.setup.access.AccessState;
 import demo.ui.fx.setup.access.Accesses;
+import demo.ui.fx.setup.access.FakeAccess;
 import demo.ui.fx.setup.access.KeePassAccess;
 import demo.ui.fx.setup.access.SourceAccess;
 import demo.ui.fx.setup.access.TestVault;
@@ -198,6 +200,29 @@ class AccessPageTest {
         press("access-finnhub-act");
         await("it works again", () -> state("finnhub").equals("funktioniert"));
         assertEquals("Prüfen", text("access-finnhub-act"));
+    }
+
+    /** The way from a window that lacks an access: its field is in sight and waits for the key, also while the page still grows. */
+    @Test void anotherWindowLeadsToExactlyOneAccess() throws Exception {
+        List<Access> many = new ArrayList<>();
+        for (int i = 0; i < 12; i++) many.add(new FakeAccess("other-" + i, AccessState.Kind.MISSING));
+        Access wanted = accesses.find("finnhub").orElseThrow();
+        many.add(wanted);
+        many.add(new FakeAccess("last", AccessState.Kind.MISSING));
+        accesses = new Accesses(accesses.keePass(), List.of(new Accesses.Group(Accesses.DATA, "Daten", many)), worker);
+        dialog = onFx(() -> {
+            Dialog<Void> built = new SettingsWindow(() -> List.of(new AccessPage(accesses)))
+                    .build(null, "access/access-finnhub", new Rectangle2D(0, 0, 1000, 560));
+            built.show();
+            return built;
+        });
+        await("the field is in sight", () -> {
+            if (!asksFor("finnhub")) return false;
+            Node view = dialog.getDialogPane().lookup(".scroll-pane .viewport");
+            return view.localToScene(view.getLayoutBounds()).contains(field("finnhub").localToScene(field("finnhub").getLayoutBounds()));
+        });
+        assertEquals("access-finnhub-field", onFx(() -> dialog.getDialogPane().getScene().getFocusOwner().getId()));
+        picture("access-page-led-to");
     }
 
     /** What is no secret is typed, and holds as soon as the field is left. */

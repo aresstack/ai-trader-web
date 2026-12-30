@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <polyline points="16,54.2 22.5,53 29,61.4 35.5,65.5 42.1,66.1 48.6,60.7 55.1,61.5 61.6,69.4 68.1,68.9 74.6,74.8 81.2,70.5 87.7,72.4 94.4,69.8 101.1,75.2 107.8,84.5 114.6,95.6 121.3,102.1 128,105.1 134.7,105 141.4,108.8 148.2,116.2 154.9,118.3 161.6,128.7 168.3,130.9 175,138.3 181.8,136.3 188.5,136.3 195.2,139.1 201.9,149.9 208.6,154 215.4,158.9 222.1,167.7 228.8,176.8 235.5,177.8 242.2,186 249,190.6 256.1,189.4 263.3,200.5 270.5,197.7 277.6,198.2 284.8,205.7" fill="none" stroke="#3f8fd2" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="16" cy="54.2" r="6.5" fill="#d98a2b" stroke="none"/>
+  <text x="26" y="42.2" font-size="15">100 Stück zu 50 €</text>
+  <circle cx="284.8" cy="205.7" r="6.5" fill="#d98a2b" stroke="none"/>
+  <text x="270.8" y="211.7" font-size="15" text-anchor="end">100 Stück zu 25 €</text>
+  <line x1="16" y1="130" x2="464" y2="130" stroke-width="1.5" stroke-dasharray="6 4" stroke-opacity="0.75"/>
+  <text x="16" y="150" font-size="15">im Schnitt 37,50 €</text>
+  <line x1="266.9" y1="54.2" x2="464" y2="54.2" stroke-width="1.5" stroke-dasharray="6 4" stroke-opacity="0.4"/>
+  <line x1="334.1" y1="205.7" x2="334.1" y2="132" stroke="#2f9e6e" stroke-width="2.5" marker-end="url(#p)"/>
+  <text x="344.1" y="178.4" font-size="16" font-weight="bold">+50 %</text>
+  <line x1="428.2" y1="205.7" x2="428.2" y2="56.2" stroke-width="2.5" stroke-opacity="0.45" marker-end="url(#p)"/>
+  <text x="418.2" y="99.7" font-size="16" text-anchor="end" fill-opacity="0.7">+100 %</text>
+</svg>

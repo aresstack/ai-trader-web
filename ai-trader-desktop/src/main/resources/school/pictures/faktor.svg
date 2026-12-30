@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <line x1="96" y1="154.7" x2="372" y2="154.7" stroke-width="1" stroke-opacity="0.4"/>
+  <line x1="96" y1="40" x2="96" y2="226" stroke-width="1" stroke-opacity="0.18"/>
+  <line x1="234" y1="40" x2="234" y2="226" stroke-width="1" stroke-opacity="0.18"/>
+  <line x1="372" y1="40" x2="372" y2="226" stroke-width="1" stroke-opacity="0.18"/>
+  <polyline points="96,154.7 234,134.9 372,154.7" fill="none" stroke="#3f8fd2" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <polyline points="96,154.7 234,55.8 372,190.6" fill="none" stroke="#d98a2b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="234" cy="134.9" r="5.5" fill="#3f8fd2" stroke="none"/>
+  <circle cx="372" cy="154.7" r="5.5" fill="#3f8fd2" stroke="none"/>
+  <circle cx="234" cy="55.8" r="5.5" fill="#d98a2b" stroke="none"/>
+  <circle cx="372" cy="190.6" r="5.5" fill="#d98a2b" stroke="none"/>
+  <circle cx="96" cy="154.7" r="5.5" stroke="none"/>
+  <text x="84" y="160.7" font-size="16" text-anchor="end" font-weight="bold">100</text>
+  <text x="234" y="43.8" font-size="16" text-anchor="middle" font-weight="bold">150</text>
+  <text x="234" y="122.9" font-size="16" text-anchor="middle" font-weight="bold">110</text>
+  <text x="384" y="153.7" font-size="16" font-weight="bold">100</text>
+  <text x="423" y="153.7" font-size="15">Aktie</text>
+  <text x="384" y="198.6" font-size="16" font-weight="bold">82</text>
+  <text x="412" y="198.6" font-size="15">Faktor 5</text>
+  <text x="96" y="246" font-size="15" text-anchor="middle">Start</text>
+  <text x="234" y="246" font-size="15" text-anchor="middle">Tag eins</text>
+  <text x="372" y="246" font-size="15" text-anchor="middle">Tag zwei</text>
+</svg>

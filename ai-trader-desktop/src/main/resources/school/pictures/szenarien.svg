@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <text x="16" y="112.8" font-size="15">heute</text>
+  <text x="16" y="133.8" font-size="18" font-weight="bold">0,89 €</text>
+  <text x="246" y="24" font-size="15">in einem Monat</text>
+  <line x1="100" y1="124.8" x2="232" y2="46.3" stroke="#2f9e6e" stroke-width="2.5"/>
+  <circle cx="232" cy="46.3" r="5.5" fill="#2f9e6e" stroke="none"/>
+  <text x="246" y="51.3" font-size="15">Aktie 110 €</text>
+  <text x="406" y="51.3" font-size="16" text-anchor="end" font-weight="bold">1,46 €</text>
+  <text x="466" y="51.3" font-size="15" text-anchor="end">+64 %</text>
+  <line x1="100" y1="124.8" x2="232" y2="135.9" stroke="#d0524f" stroke-width="2.5"/>
+  <circle cx="232" cy="135.9" r="5.5" fill="#d0524f" stroke="none"/>
+  <text x="246" y="140.9" font-size="15">Aktie 100 €</text>
+  <text x="406" y="140.9" font-size="16" text-anchor="end" font-weight="bold">0,81 €</text>
+  <text x="466" y="140.9" font-size="15" text-anchor="end">−9 %</text>
+  <line x1="100" y1="124.8" x2="232" y2="197.9" stroke="#d0524f" stroke-width="2.5"/>
+  <circle cx="232" cy="197.9" r="5.5" fill="#d0524f" stroke="none"/>
+  <text x="246" y="202.9" font-size="15">Aktie 90 €</text>
+  <text x="406" y="202.9" font-size="16" text-anchor="end" font-weight="bold">0,36 €</text>
+  <text x="466" y="202.9" font-size="15" text-anchor="end">−60 %</text>
+  <circle cx="100" cy="124.8" r="6" stroke="none"/>
+  <text x="16" y="256" font-size="14">Beim Schein zählt auch die Zeit: Ohne Bewegung verliert er.</text>
+</svg>

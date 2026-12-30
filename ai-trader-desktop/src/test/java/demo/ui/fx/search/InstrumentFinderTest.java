@@ -8,6 +8,9 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.InstrumentSearchResult;
 import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
+import demo.ui.fx.setup.access.AccessState;
+import demo.ui.fx.setup.access.Accesses;
+import demo.ui.fx.setup.access.FakeAccess;
 import demo.ui.fx.theme.ThemeManager;
 import javafx.application.Platform;
 import javafx.css.PseudoClass;
@@ -63,6 +66,7 @@ class InstrumentFinderTest {
     private final List<Instrument> missing = Collections.synchronizedList(new ArrayList<>());
     private final ExecutorService worker = Executors.newCachedThreadPool();
     private final List<String> chosen = Collections.synchronizedList(new ArrayList<>());
+    private final FakeAccess login = new FakeAccess("comdirect", AccessState.Kind.WORKS);
     private int cancelled;
     private double width = 420;
     private TextField field;
@@ -114,6 +118,8 @@ class InstrumentFinderTest {
         answers.put("daxor", InstrumentSearchResult.of(List.of(demo(11, "DAXOR BEISPIEL VORZÜGE", "Aktie"), demo(2, "DAXOR BEISPIEL CORP. DL-,01", "Aktie"))));
         answers.put("DEMO02", InstrumentSearchResult.of(List.of(demo(2, "DAXOR BEISPIEL CORP. DL-,01", "Aktie"))));
         answers.put("nichts", InstrumentSearchResult.of(List.of()));
+        login.check();
+        Accesses.use(login.alone());
         MarketOverview overview = new MarketOverview(new RankedInstrumentSearch(broker, InstrumentDirectory::bundled),
                 instrument -> List.of(), null, null, List::of);
         fx(() -> {
@@ -146,6 +152,7 @@ class InstrumentFinderTest {
             return null;
         });
         worker.shutdownNow();
+        Accesses.use(null);
     }
 
     @Test void theStandardDaxIsFirstAndEnterTakesIt() throws Exception {
@@ -348,6 +355,22 @@ class InstrumentFinderTest {
         await(() -> !finder.isShowing());
     }
 
+    @Test void signedOutTheLoginIsOneClickAwayAndTheSearchGoesOnAfterIt() throws Exception {
+        login.answers(AccessState.Kind.SIGNED_OUT);
+        login.with("Anmelden", () -> {
+            answers.put("unbekannt", answers.get("daxor"));
+            login.becomes(AccessState.Kind.WORKS);
+        });
+        type("unbekannt");
+        await(() -> finder.isShowing() && popup.getScene().getRoot().lookup("#access-hint-comdirect").getParent().isVisible());
+        assertFalse(fx(() -> status().isVisible()), "said once, not twice");
+        click(fx(() -> popup.getScene().getRoot().lookup("#access-hint-comdirect .hyperlink")));
+        await(() -> !finder.hits().isEmpty());
+        assertTrue(fx(finder::isShowing));
+        assertEquals("unbekannt", fx(field::getText));
+        assertFalse(fx(() -> popup.getScene().getRoot().lookup("#access-hint-comdirect").getParent().isVisible()));
+    }
+
     /** The tabs above the hits: the open one in square brackets, those that cannot be opened in round ones. */
     private String tabs() {
         return popup.getScene().getRoot().lookupAll(".hit-tab").stream().map(node -> (Label) node).map(tab -> {
@@ -358,8 +381,11 @@ class InstrumentFinderTest {
     }
 
     private void click(String tab) throws Exception {
+        click(fx(() -> popup.getScene().getRoot().lookupAll(".hit-tab").stream().filter(found -> ((Label) found).getText().equals(tab)).findFirst().orElseThrow()));
+    }
+
+    private void click(Node node) throws Exception {
         fx(() -> {
-            Node node = popup.getScene().getRoot().lookupAll(".hit-tab").stream().filter(found -> ((Label) found).getText().equals(tab)).findFirst().orElseThrow();
             Bounds bounds = node.localToScreen(node.getBoundsInLocal());
             robot.mouseMove(bounds.getCenterX(), bounds.getCenterY());
             return null;

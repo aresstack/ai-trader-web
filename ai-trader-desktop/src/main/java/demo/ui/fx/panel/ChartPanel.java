@@ -76,6 +76,10 @@ final class ChartPanel implements WorkspacePanel {
         if (context.securityInfo() != null) view.setFundamentals(context.securityInfo());
         view.setComparisons(demo.ui.fx.chart.DesktopComparisons.of(context));
         view.setOnAskAdvisor(this::askAdvisor);
+        view.setPatternRecords(new demo.ui.fx.research.evidence.PatternRecords(context.research(), view,
+                () -> selection == null ? null : selection.instrument()));
+        view.setOnPatternSettings(() -> context.research().find(demo.ui.fx.settings.SettingsWindow.class)
+                .ifPresent(settings -> settings.show(view.getScene().getWindow(), "patterns")));
         view.setSpotActions(price -> selection == null ? List.of() : context.research().find(InstrumentActions.class)
                 .map(actions -> actions.items(new InstrumentActions.Target(selection.instrument(), selection.listing(), price,
                         com.aresstack.aitrader.application.workspace.PanelKind.CHART, view))).orElse(List.of()));

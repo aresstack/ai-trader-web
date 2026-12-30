@@ -42,6 +42,19 @@ Verwaltungsschlüssel, der nur „Billing: Read Only“ darf; mit ihm lässt sic
 | ausgeschaltet | du hast den Anbieter selbst ausgeschaltet |
 | antwortet nicht | der Anbieter ist gerade nicht erreichbar |
 
+## Was geht ohne was?
+
+Ein Fenster, dem ein Zugang fehlt, sagt es in einem Satz und führt mit einem Klick genau dorthin:
+
+| Ohne | geht nicht | geht trotzdem |
+|---|---|---|
+| comdirect | Kurse, Charts, Suche, Handelsplätze, Orderbuch, ETF-Screener | Berater, Kalender, Weltlage, Insidergeschäfte, Trading-Schule, Übungskonto ansehen |
+| Sprachmodell | Antworten der Berater, Übersetzungen, eigene Auswertungen im Hintergrund | alles andere |
+| Name und E-Mail-Adresse für die SEC | Insidergeschäfte | alles andere |
+| KeePass | Schlüssel aufbewahren, automatische Anmeldung | Anmeldung von Hand im Browser |
+
+Nach der Anmeldung oder mit dem Schlüssel lädt das Fenster von selbst, was gefehlt hat.
+
 ## Für neue Funktionen
 
 - Jeder neue Schlüssel läuft über den Port `AccessKeyVault` (core `application/port`), umgesetzt von `KeePassSecrets`
@@ -52,4 +65,14 @@ Verwaltungsschlüssel, der nur „Billing: Read Only“ darf; mit ihm lässt sic
   der Datenquellen schon kennt, braucht nur eine Zeile in `DataAccesses`: `SourceAccess` übersetzt seinen Zustand.
 - `Accesses` gibt es einmal im laufenden Programm: `context.research().find(Accesses.class)`. `find("finnhub")` liefert
   einen Zugang, `state()` blockiert nie, `check()`, `enter()` und `take()` gehören auf `accesses.worker()`.
-- Die Seite öffnet `context.research().find(SettingsWindow.class).ifPresent(s -> s.show(owner, "access"))`.
+- Ein Fenster, das ohne einen Zugang seine Arbeit nicht tun kann, hängt eine Zeile ein; wo der Zugang nur etwas
+  ergänzt, bleibt sie weg:
+
+  ```java
+  setTop(new VBox(toolbar, AccessHint.of("sec-filings", "Die SEC nennt Insidergeschäfte nur, wenn sie deinen Namen kennt.").then(this::refresh)));
+  ```
+
+  Sie ist nur zu sehen, solange der Nutzer etwas tun kann, und bietet das Passende an: „Anmelden“, „Erneut prüfen“ bei
+  geschlossenem KeePass, „Einschalten“ oder „Einrichten“. `then` läuft, sobald der Zugang da ist. Alle Fenster mit einem
+  Wertpapier (`InstrumentPanelFrame`) haben sie für comdirect schon.
+- Ein Menüeintrag führt mit `accesses.open(window, "finviz")` zur Zeile des Zugangs. Eigene Dialoge für Schlüssel gibt es nicht.

@@ -4,6 +4,7 @@ import com.aresstack.aitrader.analysis.indicator.IndicatorSpec;
 import com.aresstack.aitrader.analysis.indicator.IndicatorType;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.replay.ReplayDesk;
+import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.domain.replay.ReplayExercise;
 import com.aresstack.aitrader.domain.replay.ReplayExercise.Play;
 import com.aresstack.aitrader.domain.replay.ReplayRecord;
@@ -53,6 +54,8 @@ final class ReplayView implements SchoolReplay.View {
     /** Whatever was pressed twice by mistake does not skip the result. */
     private static final long GUARD_NANOS = 450_000_000L;
     private static final Duration UNROLL = Duration.millis(60);
+    /** The race of the warrants is worth watching: about so long from its first day to the last, however many there are. */
+    private static final double RACE_MILLIS = 3_200;
     /** So many days at once once it is only about what came later. */
     private static final int AFTERWARDS = 3;
     private static final String BACK = "M19 12 H5 M11 6 L5 12 L11 18";
@@ -88,6 +91,7 @@ final class ReplayView implements SchoolReplay.View {
     private final Playback unroll;
     private final Subscription listening;
     private final Subscription theme;
+    private final Subscription trading;
     private final Runnable looking;
 
     private Page page;
@@ -127,6 +131,9 @@ final class ReplayView implements SchoolReplay.View {
         start = new ReplayStart(this::begin);
         round = new ReplayRound(record -> album.containsKey(record.key()), record -> lookAt(album.get(record.key())), this::nextRound, () -> desk.open(null));
         chart.setOnMoved(desk::stop, desk::target);
+        chart.setOnMoving((stop, target) -> {
+            if (again == null && current != null) side.moving(current, stop, target);
+        });
         dots.setOnChosen(record -> album.containsKey(record.key()), record -> lookAt(album.get(record.key())));
 
         root.getStyleClass().add("replay");
@@ -149,6 +156,12 @@ final class ReplayView implements SchoolReplay.View {
         look(exercises.look());
 
         theme = ThemeManager.get().onChange(now -> chart.setDark(now.dark()))::close;
+        TraderProfiles profiles = context == null ? null : context.research().find(TraderProfiles.class).orElse(null);
+        if (profiles != null) side.setWarrants(profiles.current().derivatives());
+        trading = profiles == null ? () -> { } : profiles.onChange(now -> javafx.application.Platform.runLater(() -> {
+            side.setWarrants(now.derivatives());
+            showSide();
+        }));
         listening = desk.listen(this::refresh);
         desk.load();
         if (exercise != null) desk.open(exercise);
@@ -168,6 +181,7 @@ final class ReplayView implements SchoolReplay.View {
         closed = true;
         listening.close();
         theme.close();
+        trading.close();
         looking.run();
         playback.close();
         unroll.close();
@@ -261,7 +275,12 @@ final class ReplayView implements SchoolReplay.View {
             refresh();
             return;
         }
-        if (current == null || !current.over() || reached < current.today() || System.nanoTime() - overSince < GUARD_NANOS) return;
+        if (current == null || !current.over() || System.nanoTime() - overSince < GUARD_NANOS) return;
+        if (reached < current.today()) {
+            // Whoever does not want to wait for the end sees it at once.
+            arrive(current.today());
+            return;
+        }
         unroll.stop();
         if (cases > 0 && here.size() >= cases) {
             finished.run();
@@ -337,7 +356,7 @@ final class ReplayView implements SchoolReplay.View {
         String key = event.getCharacter().toLowerCase(java.util.Locale.GERMANY);
         switch (key) {
             case "k" -> {
-                if (asking && playing != Play.NAME) hands.buy();
+                if (asking && current.exercise().trades()) hands.buy();
             }
             case "ü" -> {
                 if (asking && playing == Play.TRADE) hands.skip();
@@ -346,7 +365,7 @@ final class ReplayView implements SchoolReplay.View {
             case "l" -> hands.run();
             case "e" -> hands.seek();
             default -> {
-                int number = key.length() == 1 ? key.charAt(0) - '1' : -1;
+                int number = key.length() != 1 ? -1 : Character.isDigit(key.charAt(0)) ? key.charAt(0) - '1' : playing == Play.PICK ? key.charAt(0) - 'a' : -1;
                 if (asking && number >= 0 && number < current.choices().size()) hands.answer(current.choices().get(number).id());
             }
         }
@@ -414,6 +433,8 @@ final class ReplayView implements SchoolReplay.View {
             // The day of the end is there at once, unless the user has yet to see how it came to it.
             reached = Math.min(next.today(), reached + 1);
             overSince = System.nanoTime();
+            Duration day = next.offers().isEmpty() ? UNROLL : Duration.millis(Math.max(UNROLL.toMillis(), RACE_MILLIS / next.days()));
+            unroll.pace(day, day);
             if (!exercises.look().welcomed()) exercises.look(exercises.look().welcomedNow());
             javafx.application.Platform.runLater(() -> {
                 if (!closed && current == next && reached < next.days()) unroll.run();
@@ -431,18 +452,23 @@ final class ReplayView implements SchoolReplay.View {
     private boolean unrollDay() {
         if (closed || current == null || !current.over() || reached >= current.days()) return false;
         boolean before = reached < current.today();
-        reached = Math.min(before ? current.today() : current.days(), reached + (before ? 1 : AFTERWARDS));
-        if (before && reached >= current.today()) overSince = System.nanoTime();
-        if (again == null) {
-            chart.show(current, reached);
-            if (before && reached >= current.today()) {
-                showSide();
-                headline(desk.table());
-            } else if (before) {
-                side.day(reached, current.days());
-            }
-        }
+        arrive(Math.min(before ? current.today() : current.days(), reached + (before ? 1 : AFTERWARDS)));
         return reached < current.days();
+    }
+
+    /** The picture of a finished case comes to this day; on the day the case ended for the user everything is told. */
+    private void arrive(int day) {
+        boolean before = reached < current.today();
+        reached = day;
+        if (before && reached >= current.today()) overSince = System.nanoTime();
+        if (again != null) return;
+        chart.show(current, reached);
+        if (before && reached >= current.today()) {
+            showSide();
+            headline(desk.table());
+        } else if (before) {
+            side.day(reached, current.days());
+        }
     }
 
     private void finishUnrolling() {
@@ -460,10 +486,11 @@ final class ReplayView implements SchoolReplay.View {
             return;
         }
         play.wait(false);
+        play.requestLayout();
         int until = again != null ? again.days() : reached;
         if (chart.seen() == null || !same(chart.seen(), seen)) chart.begin(seen, until);
         else chart.show(seen, until);
-        boolean fresh = !exercises.look().welcomed() && again == null && seen.phase() == Phase.ASKING && seen.exercise().play() != Play.NAME;
+        boolean fresh = !exercises.look().welcomed() && again == null && seen.phase() == Phase.ASKING && seen.exercise().trades();
         chart.hint(fresh ? seen.exercise().play() == Play.STOP ? "Zieh die Linie mit der Maus." : "Stopp und Ziel lassen sich mit der Maus ziehen." : null);
         showSide();
     }
@@ -516,7 +543,7 @@ final class ReplayView implements SchoolReplay.View {
 
     private void look(ReplayFiles.Look look) {
         IndicatorSpec volume = IndicatorSpec.of(IndicatorType.VOLUME);
-        chart.chart().setShowVolume(look.indicators().contains(volume));
+        chart.setVolume(look.indicators().contains(volume));
         chart.setIndicators(look.indicators().stream().filter(spec -> !spec.equals(volume)).toList());
         if (page == Page.START) start.show(desk, !look.welcomed() && desk.records().isEmpty());
         else if (look.welcomed()) chart.hint(null);
@@ -553,7 +580,11 @@ final class ReplayView implements SchoolReplay.View {
             boolean narrow = width < NARROW;
             side().setFlat(narrow);
             if (narrow) {
-                double below = Math.round(Math.max(150, Math.min(230, height * 0.42)));
+                // Three warrants side by side need more room than a question.
+                boolean listed = drawn() != null && !drawn().offers().isEmpty();
+                double below = listed ? Math.max(200, Math.min(330, height * 0.56)) : Math.max(150, Math.min(230, height * 0.42));
+                // The picture is what it is all about, and lower than this it would not be painted.
+                below = Math.round(Math.min(below, Math.max(height / 3, height - ReplayChart.LOWEST)));
                 chart.resizeRelocate(0, 0, width, Math.max(0, height - below));
                 side().resizeRelocate(0, height - below, width, below);
             } else {

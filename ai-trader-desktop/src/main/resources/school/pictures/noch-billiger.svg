@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <line x1="30" y1="216" x2="450" y2="216" stroke-width="1" stroke-opacity="0.4"/>
+  <rect x="68" y="46.8" width="64" height="169.2" rx="4" fill="#3f8fd2" stroke="none"/>
+  <text x="100" y="36.8" font-size="18" text-anchor="middle" font-weight="bold">100 €</text>
+  <text x="100" y="238" font-size="15" text-anchor="middle">früher</text>
+  <rect x="208" y="148.3" width="64" height="67.7" rx="4" fill="#3f8fd2" stroke="none"/>
+  <text x="240" y="138.3" font-size="18" text-anchor="middle" font-weight="bold">40 €</text>
+  <text x="240" y="238" font-size="15" text-anchor="middle">sieht billig aus</text>
+  <rect x="348" y="188.9" width="64" height="27.1" rx="4" fill="#3f8fd2" stroke="none"/>
+  <text x="380" y="178.9" font-size="18" text-anchor="middle" font-weight="bold">16 €</text>
+  <text x="380" y="238" font-size="14" text-anchor="middle">noch einmal gefallen</text>
+  <line x1="142" y1="56.8" x2="200" y2="140.3" stroke="#d0524f" stroke-width="2.5" marker-end="url(#p)"/>
+  <text x="181" y="90.5" font-size="16" font-weight="bold">−60 %</text>
+  <line x1="282" y1="158.3" x2="340" y2="180.9" stroke="#d0524f" stroke-width="2.5" marker-end="url(#p)"/>
+  <text x="299" y="149.6" font-size="16" font-weight="bold">−60 %</text>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <line x1="30" y1="178" x2="450" y2="178" stroke-width="1.5" stroke-dasharray="6 4" stroke-opacity="0.9"/>
+  <rect x="200" y="52" width="80" height="124" rx="5" fill="#2f9e6e" fill-opacity="0.85" stroke="none"/>
+  <rect x="200" y="180" width="80" height="50" rx="5" fill="#d0524f" fill-opacity="0.85" stroke="none"/>
+  <line x1="120" y1="176" x2="120" y2="58" stroke="#2f9e6e" stroke-width="2.5" marker-end="url(#p)"/>
+  <line x1="120" y1="180" x2="120" y2="224" stroke="#d0524f" stroke-width="2.5" marker-end="url(#p)"/>
+  <text x="300" y="57" font-size="16" font-weight="bold">Ziel</text>
+  <text x="300" y="235" font-size="16" font-weight="bold">Stopp</text>
+  <text x="450" y="170" font-size="16" text-anchor="end" font-weight="bold">Einstieg</text>
+  <text x="104" y="120" font-size="16" text-anchor="end">Chance</text>
+  <text x="104" y="208" font-size="16" text-anchor="end">Risiko</text>
+</svg>

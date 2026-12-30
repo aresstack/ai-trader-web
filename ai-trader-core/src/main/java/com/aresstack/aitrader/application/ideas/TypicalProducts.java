@@ -72,6 +72,11 @@ public final class TypicalProducts {
                     euros.isPresent() ? euros.getAsDouble() : null, facts.rate(currency, (int) ChronoUnit.DAYS.between(today, until) + WARRANT_LEFT).orElse(0)));
         }
 
+        /** The same with another last day. */
+        Need until(LocalDate last) {
+            return new Need(levels, currency, today, last, volatility, euros, rate);
+        }
+
         boolean rising() {
             return levels.direction() == IdeaDirection.RISING;
         }

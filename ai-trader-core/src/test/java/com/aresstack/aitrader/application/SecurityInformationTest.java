@@ -1,13 +1,17 @@
 package com.aresstack.aitrader.application;
 
+import com.aresstack.aitrader.application.company.AnalystWords;
 import com.aresstack.aitrader.application.port.SecurityInfoPort;
 import com.aresstack.aitrader.application.port.SecurityInfoStore;
+import com.aresstack.aitrader.application.sources.NotCovered;
 import com.aresstack.aitrader.domain.AnalystConsensus;
 import com.aresstack.aitrader.domain.AnalystOpinions;
 import com.aresstack.aitrader.domain.AnalystRating;
+import com.aresstack.aitrader.domain.AnalystReport;
 import com.aresstack.aitrader.domain.CompanyProfile;
 import com.aresstack.aitrader.domain.DataAvailability;
 import com.aresstack.aitrader.domain.FundamentalFigure;
+import com.aresstack.aitrader.domain.HouseRecord;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
 import org.junit.jupiter.api.Test;
 
@@ -56,6 +60,16 @@ class SecurityInformationTest {
 
         @Override public void appendAnalysts(AnalystOpinions snapshot) {
             analysts.computeIfAbsent(snapshot.isin(), key -> new ArrayList<>()).add(snapshot);
+        }
+
+        final Map<String, List<AnalystReport>> reports = new HashMap<>();
+
+        @Override public List<AnalystReport> reports(String isin) {
+            return List.copyOf(reports.getOrDefault(isin, List.of()));
+        }
+
+        @Override public void keepReport(String isin, AnalystReport report) {
+            reports.computeIfAbsent(isin, key -> new ArrayList<>()).add(report);
         }
     }
 
@@ -223,6 +237,52 @@ class SecurityInformationTest {
         assertEquals(1, information.analysts("DE0007164600").orElseThrow().ratings().size(), "the earlier ratings stay");
         assertTrue(events.stream().anyMatch(event -> event instanceof SecurityInformation.Event.Failed failed
                 && failed.what().startsWith("Analyst") && failed.message().equals("Sitzung nicht angenommen")));
+    }
+
+    private static AnalystRating call(String link) {
+        return AnalystWords.rating("Demo Bank hebt Ziel für Beispiel auf 21 Euro - 'Buy'", "DEMO BANK", LocalDate.of(2026, 12, 14), null, link);
+    }
+
+    @Test void theReportBehindACallIsReadOnceAndCompletesTheList() {
+        MemoryStore store = new MemoryStore();
+        List<String> opened = new ArrayList<>();
+        AtomicInteger lists = new AtomicInteger();
+        String isin = "DE0000000001";
+        SecurityInfoPort port = new SecurityInfoPort() {
+            @Override public SecurityFundamentals collectFundamentals(String asked) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override public AnalystOpinions collectAnalysts(String asked) {
+                lists.incrementAndGet();
+                return new AnalystOpinions(asked, "Beispiel SE", Instant.now(), "Test", "", DataAvailability.AVAILABLE, true, null, List.of(call("https://example.test/1")), null);
+            }
+
+            @Override public AnalystReport collectReport(String asked, AnalystRating rating) {
+                opened.add(rating.link());
+                return new AnalystReport(rating.note(), "Das Haus hat das Kursziel für Beispiel von 18 auf 21 Euro angehoben.", "", "DEMO BANK AG", rating.date(), null,
+                        new HouseRecord("DEMO B..", 40, new BigDecimal("55.5"), List.of(), Instant.now()), Instant.now());
+            }
+        };
+        SecurityInformation information = new SecurityInformation(port, store, () -> Duration.ofDays(7));
+        // Stored by an earlier version, which kept no address.
+        store.appendAnalysts(new AnalystOpinions(isin, "Beispiel SE", Instant.now().minusSeconds(60), "Test", "", DataAvailability.AVAILABLE, true, null, List.of(call("")), null));
+        assertTrue(information.keptReport(isin, call("")).isEmpty());
+        List<SecurityInformation.Event> events = new ArrayList<>();
+        information.observe(events::add);
+        AnalystReport report = information.report(isin, call(""));
+        assertEquals(List.of("https://example.test/1"), opened, "the list was read once more for the address");
+        assertEquals(1, lists.get());
+        AnalystRating completed = information.analysts(isin).orElseThrow().ratings().get(0);
+        assertEquals(new BigDecimal("18"), completed.previousTarget(), "the report names the target before");
+        assertEquals(completed, ((SecurityInformation.Event.AnalystsUpdated) events.get(events.size() - 1)).snapshot().ratings().get(0));
+        assertEquals(new BigDecimal("55.5"), information.houses().of("Demo Bank").orElseThrow().hitRate(), "the page cut the name off");
+        assertSame(report, information.report(isin, completed));
+        assertEquals(1, opened.size(), "read once");
+
+        AnalystRating unknown = AnalystWords.rating("Demo Haus belässt Beispiel auf 'Buy'", "", LocalDate.of(2026, 12, 1), null, "");
+        assertThrows(NotCovered.class, () -> information.report(isin, unknown));
+        assertEquals(1, lists.get(), "the list has addresses, so this call simply has no page");
     }
 
     @Test void keepsProviderAndDerivedConsensusApart() {

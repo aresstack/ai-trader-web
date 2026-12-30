@@ -1,0 +1,246 @@
+package demo.ui.fx.practice;
+
+import com.aresstack.aitrader.application.MarketOverview;
+import com.aresstack.aitrader.application.finder.FittingProduct;
+import com.aresstack.aitrader.application.finder.FittingProducts;
+import com.aresstack.aitrader.application.finder.FittingProducts.Gap;
+import com.aresstack.aitrader.application.finder.FittingProducts.Request;
+import com.aresstack.aitrader.application.finder.FittingProducts.Result;
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.practice.ProductOffers;
+import com.aresstack.aitrader.application.product.ProductLinks;
+import com.aresstack.aitrader.application.research.ResearchServices;
+import com.aresstack.aitrader.application.trader.TraderProfiles;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.MarketDataSnapshot;
+import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.product.ProductLink;
+import com.aresstack.aitrader.domain.product.ProductText;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
+import com.aresstack.aitrader.domain.trading.InstrumentRef;
+import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
+import demo.ui.fx.panel.InstrumentActions;
+import demo.ui.fx.workspace.DesktopContext;
+import javafx.animation.PauseTransition;
+import javafx.application.Platform;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.CustomMenuItem;
+import javafx.scene.control.Label;
+import javafx.scene.control.Menu;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+import javafx.util.Duration;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.Executor;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Supplier;
+
+/**
+ * "Passenden Schein im Übungskonto kaufen" in the right-click menu of a share or index: the best product of up to
+ * three kinds the user trades, each with what it brings at the target and costs at the stop. They are looked for only
+ * while the menu is open. A click fills in the order ticket with pieces, target and stop; it never sends.
+ */
+final class ProductMenu extends Menu {
+    /** Whoever only passes on the way to another entry asks nobody. */
+    private static final Duration DWELL = Duration.millis(250);
+    private static final double WIDTH = 400;
+
+    private final PracticeDesk desk;
+    private final Instrument underlying;
+    private final FittingProducts search;
+    private final ProductLinks links;
+    /** What to look for; asks for the present price, so it runs on the worker. */
+    private final Supplier<List<Request>> questions;
+    private final Function<InstrumentRef, Optional<Instrument>> instruments;
+    private final Executor worker;
+    private final Consumer<String> problem;
+    private final PauseTransition dwell = new PauseTransition(DWELL);
+    private final List<Subscription> searches = new ArrayList<>();
+    private final Map<Request, Result> results = new HashMap<>();
+    private List<Request> asked = List.of();
+    /** An answer to an earlier opening comes too late. */
+    private int opening;
+
+    /** The entry for what was clicked; empty for a product itself, without a search and for a user who buys no products. */
+    static Optional<MenuItem> on(InstrumentActions.Target target, PracticeDesk desk, DesktopContext context, Consumer<String> problem) {
+        ResearchServices services = context.research();
+        FittingProducts search = services.find(FittingProducts.class).orElse(null);
+        ProductLinks links = services.findOr(ProductLinks.class, ProductLinks.none());
+        Supplier<TraderProfile> profile = () -> services.find(TraderProfiles.class).map(TraderProfiles::current).orElseGet(TraderProfile::standard);
+        if (search == null || context.trading() == null || !ProductOffers.wanted(profile.get()) || links.find(target.instrument()).product()) return Optional.empty();
+        return Optional.of(new ProductMenu(desk, target.instrument(), search, links,
+                () -> ProductOffers.requests(target.instrument(), profile.get(), pointed(target, context.overview())),
+                context.trading().data()::instrument, context.worker(), problem));
+    }
+
+    /** In a chart the price under the pointer, with the one the share has now; null anywhere else. */
+    private static ProductOffers.Pointed pointed(InstrumentActions.Target target, MarketOverview overview) {
+        Listing listing = target.listing();
+        if (target.price() == null || listing == null) return null;
+        try {
+            return overview.marketData(listing).last().map(MarketDataSnapshot.Quote::price)
+                    .map(now -> new ProductOffers.Pointed(target.price(), now, listing.currency())).orElse(null);
+        } catch (RuntimeException unavailable) {
+            return null;
+        }
+    }
+
+    ProductMenu(PracticeDesk desk, Instrument underlying, FittingProducts search, ProductLinks links, Supplier<List<Request>> questions,
+                Function<InstrumentRef, Optional<Instrument>> instruments, Executor worker, Consumer<String> problem) {
+        super("Passenden Schein im Übungskonto kaufen");
+        this.desk = desk;
+        this.underlying = underlying;
+        this.search = search;
+        this.links = links;
+        this.questions = questions;
+        this.instruments = instruments;
+        this.worker = worker;
+        this.problem = problem;
+        setId("practice-product");
+        show(List.of());
+        dwell.setOnFinished(event -> open());
+        setOnShowing(event -> dwell.playFromStart());
+        setOnHidden(event -> stop());
+    }
+
+    private void open() {
+        int turn = ++opening;
+        worker.execute(() -> {
+            List<Request> requests = questions.get();
+            Platform.runLater(() -> ask(requests, turn));
+        });
+    }
+
+    private void ask(List<Request> requests, int turn) {
+        if (turn != opening) return;
+        asked = requests;
+        // Of several searches the latest is answered first.
+        for (Request request : requests.reversed()) {
+            searches.add(search.search(request, result -> Platform.runLater(() -> {
+                if (turn != opening) return;
+                results.put(request, result);
+                show(asked);
+            })));
+        }
+    }
+
+    private void stop() {
+        dwell.stop();
+        opening++;
+        searches.forEach(Subscription::close);
+        searches.clear();
+    }
+
+    // ── What the menu shows ─────────────────────────────────────
+
+    private void show(List<Request> requests) {
+        List<MenuItem> items = new ArrayList<>();
+        for (Request request : requests) {
+            Result result = results.get(request);
+            if (result == null || result.expectation() == null) continue;
+            List<FittingProduct> products = result.bestOfEach().stream().filter(product -> product.answer().suitable()).toList();
+            if (products.isEmpty()) continue;
+            String expected = PracticeWords.expectation(underlying.name(), result.expectation(), result.currency(), LocalDate.ofInstant(result.at(), ZoneId.systemDefault()));
+            items.add(line(expected, "practice-product-heading"));
+            for (FittingProduct product : products) items.add(offer(product, result, expected));
+        }
+        boolean searching = requests.isEmpty() || requests.stream().anyMatch(request -> results.get(request) == null || !results.get(request).finished());
+        if (searching) items.add(line(items.isEmpty() ? "Sucht passende Scheine auf " + underlying.name() + " …" : "Sucht weiter …", "practice-product-note"));
+        else if (items.isEmpty()) items.add(line(nothing(requests), "practice-product-note"));
+        // An open menu shows a copy of its entries, so what is found while it is open goes into that one as well.
+        ContextMenu open = isShowing() && !getItems().isEmpty() ? getItems().getFirst().getParentPopup() : null;
+        getItems().setAll(items);
+        if (open != null && open.isShowing()) open.getItems().setAll(items);
+    }
+
+    /** Why there is nothing to offer, in the words of the search. */
+    private String nothing(List<Request> requests) {
+        List<Result> all = requests.stream().map(results::get).toList();
+        return all.stream().map(Result::message).filter(message -> !message.isBlank()).findFirst()
+                .or(() -> all.stream().flatMap(result -> result.gaps().stream()).map(Gap::reason).findFirst())
+                .orElse("Dafür gibt es gerade keinen passenden Schein.");
+    }
+
+    /** A line to read; it does nothing and does not close the menu. */
+    private static MenuItem line(String text, String style) {
+        Label label = new Label(text);
+        label.setWrapText(true);
+        label.setPrefWidth(WIDTH);
+        label.getStyleClass().add(style);
+        CustomMenuItem item = new CustomMenuItem(label, false);
+        item.setText(text);
+        item.getStyleClass().add("practice-product-line");
+        return item;
+    }
+
+    private MenuItem offer(FittingProduct product, Result result, String expected) {
+        String name = ProductText.brief(link(product));
+        Label title = new Label(name);
+        title.getStyleClass().add("practice-product-name");
+        Label price = new Label(PracticeWords.price(product.answer().ask(), product.answer().invested().currency()));
+        price.setMinWidth(Region.USE_PREF_SIZE);
+        Region between = new Region();
+        HBox.setHgrow(between, Priority.ALWAYS);
+        HBox head = new HBox(12, title, between, price);
+        head.setAlignment(Pos.BASELINE_LEFT);
+        Label outcome = new Label(PracticeWords.outcome(product.answer(), result.currency()));
+        outcome.getStyleClass().add("practice-product-note");
+        outcome.setWrapText(true);
+        VBox content = new VBox(1, head, outcome);
+        content.setPrefWidth(WIDTH);
+        explain(content, product);
+        CustomMenuItem item = new CustomMenuItem(content);
+        item.setText(name);
+        item.setId("practice-product-" + product.family().name().toLowerCase(java.util.Locale.ROOT));
+        item.setOnAction(event -> choose(product, name, expected));
+        return item;
+    }
+
+    /** What the kind is good for, what to watch out for, and which rule of thumb this one does not keep. */
+    private static void explain(Node node, FittingProduct product) {
+        StringBuilder text = new StringBuilder(product.family().explanation());
+        product.broken().forEach(check -> text.append("\n\n").append(check.rule().label()).append(": ").append(check.text()).append(". ").append(check.rule().reason()));
+        Tooltip tooltip = new Tooltip(text.toString());
+        tooltip.setWrapText(true);
+        tooltip.setMaxWidth(WIDTH);
+        Tooltip.install(node, tooltip);
+    }
+
+    private ProductLink link(FittingProduct product) {
+        DerivativeTerms terms = product.answer().terms();
+        return ProductLink.searching(ProductLinks.instrument(product.product())).withTerms(terms, Optional.empty(), null).to(underlying, Optional.empty());
+    }
+
+    // ── What a click does ───────────────────────────────────────
+
+    private void choose(FittingProduct product, String name, String expected) {
+        ProductOffers.Entries entries = ProductOffers.entries(product);
+        BigDecimal pieces = entries.quantity();
+        worker.execute(() -> {
+            Optional<Instrument> found = instruments.apply(product.product());
+            if (found.isEmpty()) {
+                problem.accept(name + " ist gerade nicht zu finden. Versuch es gleich noch einmal oder gib " + product.product().key() + " oben in die Suche ein.");
+                return;
+            }
+            // The search knows what moves it, so no window has to ask again.
+            links.learn(found.get(), underlying, product.answer().terms());
+            desk.prepare(new PracticeTicket(found.get(), null, OrderDraft.Side.BUY, pieces, null, entries.stop(), entries.target(), expected));
+        });
+    }
+}
