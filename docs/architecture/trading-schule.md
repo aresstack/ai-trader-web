@@ -45,6 +45,10 @@ Nutzer war. Stürzt das Programm mittendrin ab, räumt der nächste Start die Pe
 kommt nicht mit in die Fenster des Nutzers: Ihre Perspektive ist abgetrennt (`CreatePerspective(…, apart)`), und Strg+Z
 holt sie nicht zurück.
 
+Zurückgestellt wird nur, was die Lektion selbst stellt: jede Einstellung, die in einem `set`, in einer Aufgabe (`until`) oder
+in ihrem „Zeig es mir“ (`show`) steht. Was ein Fenster beim Aufbauen von selbst einstellt, bleibt unberührt, und ein
+geschlossenes Fenster wird dafür nicht aufgebaut. Deshalb beginnt und endet eine Lektion sofort.
+
 | Klasse | Aufgabe |
 |---|---|
 | `LessonPlayer` | eine Lektion nach der anderen; Stimme an und aus; „Fragen“ |
@@ -60,6 +64,8 @@ holt sie nicht zurück.
   in einer Sprechblase, samt Bild, Frage oder Aufgabe. Sobald ein Fenster aufgeht, ist die Karte wieder klein und steht daneben.
 - Der Rahmen gehört dem Schritt, der ihn setzt, und geht mit ihm. Ein Schritt ohne eigenen Handgriff zeigt also auf nichts; die
   Karte bleibt dann stehen, wo sie stand. Soll ein Rahmen über zwei Schritte bleiben, braucht auch der zweite sein `point`.
+- Ein Fenster, das in einem Schritt nur geöffnet und gezeigt wird, muss noch nicht alles geladen haben, bevor der Berater
+  spricht. Auf ein Fenster, in dem im selben Schritt etwas gestellt, gewählt oder gedrückt wird, wartet er.
 - Bei einer Aufgabe kommt nach 20 Sekunden der Hinweis, nach 40 der Rahmen um die Stelle; „Zeig es mir“ macht es
   vor. Wer früher Hilfe will, bekommt sie mit dem Knopf auf der Karte.
 - Ein Fenster oder eine Einstellung, die es nicht mehr gibt, wird übersprungen; der Satz wird trotzdem gesprochen.

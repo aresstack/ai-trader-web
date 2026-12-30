@@ -632,6 +632,41 @@ class PracticeBrokerTest {
         assertTrue(broker.priceNow(XETRA, BUY).isEmpty());
     }
 
+    /** Whoever is refused a new stop keeps the one that protects the position. */
+    @Test void aRefusedSaleTakesNothingFromTheOneThatWaits() {
+        place(draft(BUY, OrderDraft.Type.MARKET, "10"));
+        BrokerOrder stop = place(draft(SELL, OrderDraft.Type.STOP, "10").stop(d("90")));
+        for (OrderDraft.Builder refused : List.of(draft(SELL, OrderDraft.Type.STOP, "10").stop(d("120")), draft(SELL, OrderDraft.Type.STOP, "4").stop(d("120")),
+                draft(SELL, OrderDraft.Type.STOP, "11").stop(d("80")))) {
+            assertThrows(OrderRejectedException.class, () -> place(refused));
+            assertEquals(List.of(stop.id()), broker.practiceOrders(account).stream().filter(PracticeOrder::working).map(PracticeOrder::id).toList());
+            same("10", order(stop).quantity());
+        }
+        market.quote(XETRA, "89", "90");
+        broker.tick();
+        same("0", broker.held(account, XETRA.instrumentId()));
+    }
+
+    /** A position is valued where it was bought; an order that waits elsewhere goes by the prices and the currency there. */
+    @Test void anOrderAtAnotherVenueIsComparedWithItsOwnPrices() {
+        market.rates.put("USD", d("1.25"));
+        market.quote(NEW_YORK, "150", "151");
+        place(draft(BUY, OrderDraft.Type.MARKET, "10"));
+        BrokerOrder stop = broker.place(account, "stop", OrderDraft.builder(NEW_YORK, SELL, OrderDraft.Type.STOP, d("10")).stop(d("140")).build());
+        assertEquals("", broker.refusal(account, stop.id(), new OrderChange(null, null, d("130"), null)));
+        same("130", broker.change(account, "wider", stop.id(), new OrderChange(null, null, d("130"), null)).stop());
+        assertEquals("Der Stopp muss unter dem Kurs von 150,00 liegen, sonst wird sofort verkauft.",
+                broker.refusal(account, stop.id(), new OrderChange(null, null, d("155"), null)));
+
+        // 10 pieces at 125 dollars are 1,000 euros, and the fee comes on top.
+        BigDecimal before = broker.available(account);
+        BrokerOrder purchase = broker.place(account, "dollars", OrderDraft.builder(NEW_YORK, BUY, OrderDraft.Type.LIMIT, d("10")).limit(d("125")).build());
+        same("1010", before.subtract(broker.available(account)));
+        same("70", broker.change(account, "more", purchase.id(), new OrderChange(d("70"), null, null, null)).quantity());
+        same("7010", before.subtract(broker.available(account)));
+        assertTrue(broker.refusal(account, purchase.id(), new OrderChange(d("99"), null, null, null)).contains("Nötig sind etwa 9.910,00 €"));
+    }
+
     /** Said while the user still types, not after the question before sending. */
     @Test void theTicketIsToldWhenStopOrTargetDoNotFitThePrice() {
         OrderDraft buy = draft(BUY, OrderDraft.Type.MARKET, "10").build();

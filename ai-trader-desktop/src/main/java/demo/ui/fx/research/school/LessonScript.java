@@ -101,7 +101,7 @@ record LessonScript(String title, String advisor, Lesson lesson, String deeper, 
     private static void prepare(List<Move> moves, LessonStage stage) {
         int opened = 0;
         while (opened < moves.size() && moves.get(opened) instanceof Move.Open) opened++;
-        if (opened == 0) return;
+        if (opened == 0 || moves.stream().skip(opened).allMatch(Move.Point.class::isInstance)) return;
         moves.add(opened, Move.run("Die Fenster vorbereiten", () -> {
             stage.look();
             return null;

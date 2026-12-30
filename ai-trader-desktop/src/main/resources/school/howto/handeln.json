@@ -339,7 +339,7 @@
     "window": "positions",
     "answer": "Das sagt dir die „Positionsüberwachung“. Sie zeigt alles, was du im Depot und im Übungskonto hältst, das Dringende zuerst, mit einem Satz dazu und dem Knopf, der hilft. Steht oben „Alles ruhig“, musst du nichts tun.\nEin Klick auf eine Karte zeigt mehr: was am Stopp und am Ziel unterm Strich bleibt, den Kursverlauf und was gerade dafür und dagegen spricht.",
     "steps": [
-      {"say": "Hier steht alles, was du hältst, das Dringende ganz oben. Bei Alles ruhig kannst du Feierabend machen.", "do": [{"open": {"window": "positions"}}]}
+      {"say": "Hier steht alles, was du hältst, das Dringende ganz oben. Bei Alles ruhig kannst du Feierabend machen.", "do": [{"open": {"window": "positions"}}, {"point": {"window": "positions", "target": "Zeile 1"}}]}
     ],
     "lesson": "derivate/halten-oder-wechseln"
   },

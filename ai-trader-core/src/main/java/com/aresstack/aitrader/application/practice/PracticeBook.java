@@ -158,8 +158,12 @@ final class PracticeBook {
         for (PracticeOrder order : orders.values()) {
             if (!order.working() || order.terms().side() != OrderDraft.Side.BUY || order.id().equals(exceptOrder)) continue;
             PracticeInstrument instrument = instruments.get(instrumentOf(order));
-            BigDecimal price = order.conditions().purchasePrice(instrument == null || instrument.price() == null ? null : instrument.price().bid());
-            if (instrument == null || price == null) continue;
+            if (instrument == null) continue;
+            // A price of its own is written in the currency of its venue, which need not be the one the position is valued at.
+            BigDecimal price = order.conditions().purchasePrice(null);
+            if (price != null) instrument = instrument.at(order.terms().listing());
+            else price = order.conditions().purchasePrice(instrument.price() == null ? null : instrument.price().bid());
+            if (price == null) continue;
             Optional<Charge> charge = charge(order.terms(), instrument, price, order.since(), pricing);
             if (charge.isPresent()) sum = sum.add(charge.get().value()).add(charge.get().fee());
         }
@@ -278,6 +282,8 @@ final class PracticeBook {
         if (terms.restriction() != OrderDraft.Restriction.NONE && !calendar.inSession(now)) {
             throw new OrderRejectedException("Eine Order, die sofort ausgeführt werden soll, geht nur während der Handelszeit.");
         }
+        // Before any other order gives something up for this one: what is refused must leave the old stop where it is.
+        ahead(terms, market);
         PracticeInstrument instrument = instruments.getOrDefault(known.instrument().id(), known);
         // The position is valued at the venue it was bought at; an order elsewhere does not move it yet.
         PracticeInstrument traded = instrument.at(terms.listing());
@@ -288,7 +294,6 @@ final class PracticeBook {
             if (replaced.left().signum() == 0) dropFollowUps(earlier, now, "Die Order davor wurde ersetzt.");
         }
         cover(terms, OrderConditions.of(draft), traded, market, now, pricing, "");
-        ahead(terms, market);
         PracticeOrder order = new PracticeOrder(nextId(), requestId, "", origin, terms, State.WORKING, null, false, now, now, now, now,
                 expiry(terms, now, calendar), List.of(), "");
         orders.put(order.id(), order);
@@ -326,6 +331,7 @@ final class PracticeBook {
         orders.put(dormant.id(), dormant);
     }
 
+    /** @param market the price an execution of this order now would have, at its own venue; {@code null} when none is known */
     PracticeOrder change(String orderId, OrderChange change, BigDecimal market, Instant now, Pricing pricing) {
         PracticeOrder order = openOrder(orderId);
         PracticeOrder.Terms old = order.terms();
@@ -351,7 +357,7 @@ final class PracticeBook {
                     .ifPresent(parent -> fitting(parent.terms(), next, market));
             followUps(order).forEach(sleeping -> fitting(next, sleeping.terms(), market));
         }
-        if (order.working()) cover(next, changed.conditions(), instruments.get(instrumentOf(order)), market, now, pricing, order.id());
+        if (order.working()) cover(next, changed.conditions(), instruments.get(instrumentOf(order)).at(next.listing()), market, now, pricing, order.id());
         if (order.working() && change.stop() != null) ahead(next, market);
         orders.put(orderId, changed);
         for (PracticeOrder sleeping : followUps(order)) {
