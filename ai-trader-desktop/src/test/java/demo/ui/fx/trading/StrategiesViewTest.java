@@ -4,9 +4,22 @@ import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
 import com.aresstack.aitrader.analysis.pattern.PatternRules;
 import com.aresstack.aitrader.analysis.pattern.PatternSettings;
 import com.aresstack.aitrader.analysis.pattern.PatternStrictness;
+import com.aresstack.aitrader.application.evidence.Evidence;
+import com.aresstack.aitrader.application.evidence.EvidenceIds;
+import com.aresstack.aitrader.application.evidence.EvidenceStatus;
+import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.trading.desk.TradingDesk;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.evidence.EvidenceFamily;
+import com.aresstack.aitrader.domain.evidence.EvidenceReport;
+import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
+import com.aresstack.aitrader.domain.evidence.Expectation;
+import com.aresstack.aitrader.domain.evidence.Outcome;
+import com.aresstack.aitrader.domain.evidence.SignalDay;
+import com.aresstack.aitrader.domain.evidence.Situation;
+import com.aresstack.aitrader.domain.evidence.Verdict;
+import com.aresstack.aitrader.domain.trading.strategy.CatalogStrategyIds;
 import com.aresstack.aitrader.domain.trading.strategy.ReviewTrade;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyParameter;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyTrial;
@@ -15,6 +28,7 @@ import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
 import demo.ui.fx.present.Presentable;
 import demo.ui.fx.ui.ChoiceMenu;
+import javafx.css.PseudoClass;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ComboBox;
@@ -22,6 +36,8 @@ import javafx.scene.control.Labeled;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.TabPane;
+import javafx.scene.control.TableCell;
+import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextInputControl;
 import org.junit.jupiter.api.Test;
@@ -29,8 +45,11 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static demo.ui.fx.trading.FxHarness.awaitTrue;
 import static demo.ui.fx.trading.FxHarness.onFx;
@@ -218,11 +237,20 @@ class StrategiesViewTest {
                 StrategiesView view = opened(fx, Theme.METAL, 1200, 800);
                 int loose = onFx(() -> {
                     TableView<StrategyRow> table = table(view, "#strategies-buy");
-                    table.getSelectionModel().select(row(table, "Kaufmuster in den Kerzen"));
+                    assertFalse(reasonForBuying(view, table, "Kurs gewinnt an Fahrt").isVisible(), "the same reason every time");
+                    assertTrue(reasonForBuying(view, table, "Kaufmuster in den Kerzen").isVisible(), "which pattern it was differs");
+                    return row(table, "Kaufmuster in den Kerzen").trial().orElseThrow().trades().size();
+                });
+                // The widths of the columns follow their entries a moment later.
+                Thread.sleep(700);
+                onFx(() -> {
+                    view.applyCss();
+                    view.layout();
+                    UiPreview.write(view, "strategies-patterns-purchases.png");
                     ((TabPane) view.lookup("#strategy-tabs")).getSelectionModel().select(1);
                     view.applyCss();
                     view.layout();
-                    return row(table, "Kaufmuster in den Kerzen").trial().orElseThrow().trades().size();
+                    return null;
                 });
                 assertTrue(loose > 5, "purchases: " + loose);
                 PatternRules.use(PatternSettings.of(PatternStrictness.STRICT));
@@ -257,6 +285,110 @@ class StrategiesViewTest {
             });
         } finally {
             PatternRules.use(before);
+        }
+    }
+
+    /** The hit rate beside a strategy has to be about what it does here, or say that it is not. */
+    @Test void theHitRateBelongsToTheSettings() throws Exception {
+        withDesk((fx, desk) -> {
+            fx.context.research().provide(Evidence.class, new Measured(Map.of(EvidenceIds.strategyBuy(CatalogStrategyIds.CANDLE_PATTERNS), 46,
+                    EvidenceIds.pattern("hammer"), 58)));
+            StrategiesView view = opened(fx, Theme.METAL, 1500, 860);
+            onFx(() -> {
+                // Only what has an ISIN is known to the measurement.
+                Instrument known = TradingTestDesk.UNDERLYING;
+                view.showInstrument(new Instrument(known.id(), known.name(), known.venue(), known.currency(), "DE000DEMO0001", known.wkn(), known.priceFactor(),
+                        known.exchangeIds(), known.symbol(), known.type()), TradingFixtures.UNDERLYING_LISTING);
+                return null;
+            });
+            awaitTrue(() -> onFx(() -> !busy(view)));
+            onFx(() -> {
+                TableView<StrategyRow> table = table(view, "#strategies-buy");
+                table.getSelectionModel().select(row(table, "Kaufmuster in den Kerzen"));
+                ((TabPane) view.lookup("#strategy-tabs")).getSelectionModel().select(1);
+                view.applyCss();
+                view.layout();
+                assertEquals("Bei allen Aktien: Nach 10 Tagen in 46 % höher (sonst 52 %), 214 Fälle. Kein messbarer Vorteil.", text(view, "#strategy-evidence"));
+                assertEquals("46 % (sonst 52 %)", hitRate(table).getText());
+                pick(view, "#strategy-parameter-strictness", "wie im Chart");
+                pick(view, "#strategy-parameter-buyPattern", "Hammer");
+                view.evaluateNow();
+                return null;
+            });
+            awaitTrue(() -> onFx(() -> !busy(view)));
+            onFx(() -> {
+                assertTrue(text(view, "#strategy-evidence").startsWith("Bei allen Aktien: Nach 10 Tagen in 58 % höher"), text(view, "#strategy-evidence"));
+                pick(view, "#strategy-parameter-strictness", PatternRules.inForce().equals(PatternSettings.of(PatternStrictness.STRICT)) ? "Locker" : "Streng");
+                view.evaluateNow();
+                return null;
+            });
+            awaitTrue(() -> onFx(() -> !busy(view)));
+            onFx(() -> {
+                view.applyCss();
+                view.layout();
+                assertTrue(text(view, "#strategy-evidence").startsWith("Bei allen Aktien, mit den üblichen Einstellungen: Nach 10 Tagen in 58 % höher"), text(view, "#strategy-evidence"));
+                TableCell<?, ?> cell = hitRate(table(view, "#strategies-buy"));
+                assertEquals("58 % (sonst 52 %)", cell.getText());
+                assertTrue(cell.getPseudoClassStates().contains(PseudoClass.getPseudoClass("other-settings")));
+                assertTrue(cell.getTooltip().getText().startsWith("Gemessen mit den üblichen Einstellungen, nicht mit Ihren."), cell.getTooltip().getText());
+                ((TabPane) view.lookup("#strategy-tabs")).getSelectionModel().select(0);
+                view.applyCss();
+                view.layout();
+                UiPreview.write(view, "strategies-hit-rate.png");
+                view.close();
+                return null;
+            });
+        });
+    }
+
+    private static TableColumn<?, ?> reasonForBuying(StrategiesView view, TableView<StrategyRow> table, String strategy) {
+        table.getSelectionModel().select(row(table, strategy));
+        ((TabPane) view.lookup("#strategy-tabs")).getSelectionModel().select(0);
+        view.applyCss();
+        view.layout();
+        return ((TableView<?>) view.lookup("#strategy-purchases")).getColumns().stream().filter(column -> column.getText().equals("Warum gekauft")).findFirst().orElseThrow();
+    }
+
+    /** The cell with the hit rate in the chosen row. */
+    private static TableCell<?, ?> hitRate(TableView<StrategyRow> table) {
+        table.scrollTo(table.getSelectionModel().getSelectedIndex());
+        table.applyCss();
+        table.layout();
+        return table.lookupAll(".table-cell").stream().map(node -> (TableCell<?, ?>) node)
+                .filter(cell -> cell.getTableColumn() != null && cell.getTableColumn().getText().equals("Trefferquote") && cell.getIndex() == table.getSelectionModel().getSelectedIndex())
+                .findFirst().orElseThrow();
+    }
+
+    /** Invented hit rates in percent by the id of the signal; everything else was not measured. */
+    private record Measured(Map<String, Integer> hits) implements Evidence {
+        @Override public List<EvidenceSubject> subjects() {
+            return hits.keySet().stream().map(id -> new EvidenceSubject(id, EvidenceFamily.STRATEGY, id, Expectation.HIGHER, "")).toList();
+        }
+
+        @Override public Optional<EvidenceReport> report(String id, Situation situation) {
+            return !situation.equals(Situation.ANY) ? Optional.empty() : subject(id).map(subject -> new EvidenceReport(subject, situation, 40, LocalDate.of(2016, 1, 4),
+                    LocalDate.of(2022, 1, 3), LocalDate.of(2026, 1, 2), 0.7, List.of(new Outcome(10, 214, 150, 0.7, 0.7, hits.get(id), 0.6, 52, -0.4, 0.6, 0.6, 70, 0.1,
+                    Verdict.NO_DIFFERENCE))));
+        }
+
+        @Override public Situation situation(String isin) {
+            return Situation.ANY;
+        }
+
+        @Override public List<SignalDay> signals(String isin, int tradingDays) {
+            return List.of();
+        }
+
+        @Override public List<SignalDay> signals(Situation.Market market, int tradingDays) {
+            return List.of();
+        }
+
+        @Override public EvidenceStatus status() {
+            return new EvidenceStatus(EvidenceStatus.State.READY, 0, 0, 40, LocalDate.of(2026, 1, 2), Instant.EPOCH, "");
+        }
+
+        @Override public Subscription observe(Runnable changed) {
+            return () -> { };
         }
     }
 

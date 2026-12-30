@@ -17,8 +17,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Every instrument-bound panel has its own instrument; a drop or a panel's own search changes
- * that panel only, or the group it is explicitly linked to; linking is never presupposed.
+ * Which instrument a window shows: the one it was opened for, the one of the window with the focus, or the
+ * one dropped onto it or chosen in it. The links between windows are in {@link WindowLinkTest}.
  */
 class PanelInstrumentTest {
     private final Instrument sap = new Instrument("SAP", "SAP SE", "", "", "", "716460", null, List.of("FRA", "ETR", "TGT"));
@@ -64,26 +64,25 @@ class PanelInstrumentTest {
         return result.reference();
     }
 
-    @Test void freshPanelWithoutInstrumentInFocusStartsEmptyAndUnlinked() throws Exception {
+    @Test void aFreshWindowWithoutAnInstrumentInFocusShowsTheNextOne() throws Exception {
         WorkspaceCommandBus bus = bus();
         String venues = open(bus, OpenPanel.fresh(PanelKind.EXCHANGES));
-        PanelState panel = bus.workspace().state().panel(venues).orElseThrow();
-        assertFalse(panel.linked(), "a fresh panel is not linked to group A");
-        assertEquals(PanelState.ownGroup(venues), panel.selectionGroup());
-        assertTrue(bus.workspace().state().selectionOf(venues).isEmpty(), "nothing in focus, nothing to take over");
+        assertTrue(bus.workspace().state().panel(venues).orElseThrow().followsFocus(), "linked is the normal case");
+        assertTrue(bus.workspace().state().selectionOf(venues).isEmpty(), "nothing in focus, nothing to show yet");
+        bus.execute(SelectInstrument.of("A", eon, eonFra)).get();
+        assertEquals(eonFra, bus.workspace().state().selectionOf(venues).orElseThrow().listing(), "it is not left empty");
     }
 
-    @Test void freshPanelTakesOverTheInstrumentOfTheWindowWorkedInLast() throws Exception {
+    @Test void aFreshWindowShowsTheInstrumentOfTheWindowWorkedInLast() throws Exception {
         WorkspaceCommandBus bus = bus();
         bus.execute(SelectInstrument.of("A", eon, eonEtr)).get();
         String chart = open(bus, OpenInstrumentPanel.of(PanelKind.CHART, sap, sapTgt));
         String company = open(bus, OpenPanel.fresh(PanelKind.COMPANY));
         WorkspaceState state = bus.workspace().state();
-        PanelState panel = state.panel(company).orElseThrow();
-        assertFalse(panel.linked(), "taking over the instrument does not link the windows");
+        assertTrue(state.panel(company).orElseThrow().followsFocus());
         assertEquals(sapTgt, state.selectionOf(company).orElseThrow().listing(), "the active chart's instrument and venue");
 
-        // The new window stays independent: changing it leaves the chart alone, and vice versa.
+        // With an instrument of its own it stays independent: changing it leaves the chart alone, and vice versa.
         bus.execute(AssignInstrument.of(company, eon, null)).get();
         assertEquals(sapTgt, bus.workspace().state().selectionOf(chart).orElseThrow().listing());
         bus.execute(AssignInstrument.of(chart, sap, sapFra)).get();
@@ -107,22 +106,21 @@ class PanelInstrumentTest {
         assertEquals(eonFra, bus.workspace().state().selectionOf(quote).orElseThrow().listing());
     }
 
-    @Test void aWatchlistClickMovesTheFocusToTheMainGroup() throws Exception {
+    @Test void aWatchlistClickMovesTheFocus() throws Exception {
         WorkspaceCommandBus bus = bus();
         open(bus, OpenInstrumentPanel.of(PanelKind.CHART, sap, sapTgt));
         bus.execute(SelectInstrument.of("A", eon, eonFra)).get();
-        String news = open(bus, OpenPanel.fresh(PanelKind.TIME_AND_SALES));
-        assertEquals(eonFra, bus.workspace().state().selectionOf(news).orElseThrow().listing());
-        assertFalse(bus.workspace().state().panel(news).orElseThrow().linked());
+        String sales = open(bus, OpenPanel.fresh(PanelKind.TIME_AND_SALES));
+        assertEquals(eonFra, bus.workspace().state().selectionOf(sales).orElseThrow().listing());
     }
 
-    @Test void aFreshChartFromTheFocusGetsChartDefaults() throws Exception {
+    @Test void aFreshChartShowsWhatWasPickedInAListWhileNoWindowLeads() throws Exception {
         WorkspaceCommandBus bus = bus();
         bus.execute(SelectInstrument.of("A", sap, sapEtr)).get();
         String chart = open(bus, OpenPanel.fresh(PanelKind.CHART));
         WorkspaceState state = bus.workspace().state();
         assertEquals(sapEtr, state.selectionOf(chart).orElseThrow().listing());
-        assertFalse(state.panel(chart).orElseThrow().linked());
+        assertTrue(state.panel(chart).orElseThrow().followsFocus());
     }
 
     private static PanelState sideOfKind(WorkspaceState state, PanelKind kind) {
@@ -164,10 +162,6 @@ class PanelInstrumentTest {
 
         open(bus, OpenInstrumentPanel.of(PanelKind.CHART, sap, sapFra));
         assertEquals(eonFra, bus.workspace().state().selectionOf(analysts).orElseThrow().listing(), "a pin holds");
-        assertEquals(sapFra, bus.workspace().state().selectionOf(company).orElseThrow().listing());
-
-        // A click into a side window does not change the focus.
-        bus.execute(new FocusPanel(analysts)).get();
         assertEquals(sapFra, bus.workspace().state().selectionOf(company).orElseThrow().listing());
 
         assertTrue(bus.execute(new LinkPanel(analysts, WorkspaceState.FOCUS_GROUP)).get().ok());
@@ -212,16 +206,20 @@ class PanelInstrumentTest {
         assertTrue(sideOfKind(oldState, PanelKind.COMPANY).followsFocus(), "group-A side windows of templates follow");
     }
 
-    @Test void aWindowLeavingTheSideKeepsItsInstrumentAsItsOwn() throws Exception {
+    @Test void movingAWindowDoesNotChangeItsLink() throws Exception {
         WorkspaceCommandBus bus = bus();
         open(bus, OpenInstrumentPanel.of(PanelKind.CHART, sap, sapTgt));
         String analysts = sideOfKind(bus.workspace().state(), PanelKind.ANALYSTS).panelId();
-        assertTrue(bus.execute(new MoveTool(analysts, ToolArrangement.CENTER, 0)).get().ok());
-        WorkspaceState state = bus.workspace().state();
-        assertFalse(state.panel(analysts).orElseThrow().linked());
-        assertEquals(sapTgt, state.selectionOf(analysts).orElseThrow().listing());
-        assertTrue(bus.execute(new MoveTool(analysts, "RIGHT_BOTTOM", 0)).get().ok());
-        assertTrue(bus.workspace().state().panel(analysts).orElseThrow().followsFocus(), "back in a slot it follows again");
+        String company = sideOfKind(bus.workspace().state(), PanelKind.COMPANY).panelId();
+        bus.execute(AssignInstrument.of(company, eon, eonFra)).get();
+        for (String slot : List.of(ToolArrangement.CENTER, "RIGHT_BOTTOM")) {
+            assertTrue(bus.execute(new MoveTool(analysts, slot, 0)).get().ok());
+            assertTrue(bus.execute(new MoveTool(company, slot, 0)).get().ok());
+            WorkspaceState state = bus.workspace().state();
+            assertTrue(state.panel(analysts).orElseThrow().followsFocus(), slot);
+            assertFalse(state.panel(company).orElseThrow().linked(), slot);
+            assertEquals(eonFra, state.selectionOf(company).orElseThrow().listing(), slot);
+        }
     }
 
     @Test void severalVenueWindowsShowDifferentInstrumentsSideBySide() throws Exception {
@@ -247,11 +245,11 @@ class PanelInstrumentTest {
 
     @Test void dropOnExplicitlyLinkedPanelChangesItsGroup() throws Exception {
         WorkspaceCommandBus bus = bus();
-        String chart = open(bus, new OpenPanel(PanelKind.CHART, "B", null, false));
-        String quote = open(bus, new OpenPanel(PanelKind.QUOTE, "B", null, false));
+        String chart = open(bus, new OpenPanel(PanelKind.CHART, "GELB", null, false));
+        String quote = open(bus, new OpenPanel(PanelKind.QUOTE, "GELB", null, false));
         assertTrue(bus.execute(AssignInstrument.of(chart, sap, sapTgt)).get().ok());
         WorkspaceState state = bus.workspace().state();
-        assertEquals(sapTgt, state.selection("B").orElseThrow().listing());
+        assertEquals(sapTgt, state.selection("GELB").orElseThrow().listing());
         assertEquals(sapTgt, state.selectionOf(quote).orElseThrow().listing(), "the linked group follows");
         assertTrue(state.selection("A").isEmpty());
     }
@@ -267,7 +265,8 @@ class PanelInstrumentTest {
         assertTrue(state.inCenter(first));
         assertEquals(sapTgt, state.selectionOf(first).orElseThrow().listing());
         assertEquals(sapFra, state.selectionOf(second).orElseThrow().listing());
-        assertEquals("EOAN", state.selectionOf(linked).orElseThrow().instrument().id(), "existing chart keeps its instrument");
+        assertEquals(sapFra, state.selectionOf(linked).orElseThrow().listing(), "a linked chart shows what the newest one shows");
+        assertEquals("EOAN", state.selection("A").orElseThrow().instrument().id(), "what was picked in the list stays picked");
         assertTrue(state.panel(first).orElseThrow().settings() instanceof PanelSettings.ChartSettings);
     }
 
@@ -279,28 +278,6 @@ class PanelInstrumentTest {
         assertTrue(bus.execute(new SelectListing(panel.selectionGroup(), sapTgt, null, chart)).get().ok());
         assertEquals(sapTgt, bus.workspace().state().selectionOf(chart).orElseThrow().listing());
         assertEquals(sapEtr, bus.workspace().state().selectionOf(other).orElseThrow().listing());
-    }
-
-    @Test void linkingCarriesTheInstrumentAndUnlinkingKeepsIt() throws Exception {
-        WorkspaceCommandBus bus = bus();
-        String chart = open(bus, OpenInstrumentPanel.of(PanelKind.CHART, sap, sapFra));
-        assertTrue(bus.execute(new LinkPanel(chart, "C")).get().ok());
-        WorkspaceState state = bus.workspace().state();
-        assertEquals("C", state.panel(chart).orElseThrow().group());
-        assertEquals(sapFra, state.selection("C").orElseThrow().listing(), "an empty group takes the panel's instrument");
-        assertTrue(state.selection(PanelState.ownGroup(chart)).isEmpty(), "no stale own instrument while linked");
-
-        bus.execute(SelectInstrument.of("C", eon, eonEtr)).get();
-        assertTrue(bus.execute(new LinkPanel(chart, null)).get().ok());
-        state = bus.workspace().state();
-        assertFalse(state.panel(chart).orElseThrow().linked());
-        assertEquals(eonEtr, state.selectionOf(chart).orElseThrow().listing(), "unlinking does not blank the window");
-
-        bus.execute(SelectInstrument.of("A", sap, sapEtr)).get();
-        assertTrue(bus.execute(new LinkPanel(chart, "A")).get().ok());
-        assertEquals(sapEtr, bus.workspace().state().selectionOf(chart).orElseThrow().listing(),
-                "a group with a selection keeps it");
-        assertFalse(bus.execute(new LinkPanel("missing", "A")).get().ok());
     }
 
     @Test void ownGroupNamesCannotBeUsedAsLinks() throws Exception {
@@ -358,11 +335,11 @@ class PanelInstrumentTest {
         assertNotEquals(chart, charts.get(0).panelId(), "panel ids are new after a load");
         assertTrue(state.panels().stream().anyMatch(panel -> panel.kind() == PanelKind.EXCHANGES && !panel.linked()
                 && state.selectionOf(panel.panelId()).map(s -> s.listing().equals(eonFra)).orElse(false)));
-        assertTrue(state.panels().stream().anyMatch(panel -> panel.kind() == PanelKind.QUOTE && "A".equals(panel.group())),
-                "explicit links are kept");
+        assertTrue(state.panels().stream().anyMatch(panel -> panel.kind() == PanelKind.QUOTE && panel.followsFocus()),
+                "a linked window stays linked");
         assertEquals(eonEtr, state.selection("A").orElseThrow().listing());
-        assertTrue(state.panels().stream().anyMatch(panel -> panel.kind() == PanelKind.DEPTH && !panel.linked()
-                && state.selectionOf(panel.panelId()).isEmpty()), "an empty panel stays empty");
+        assertTrue(state.panels().stream().anyMatch(panel -> panel.kind() == PanelKind.DEPTH && panel.followsFocus()
+                && state.selectionOf(panel.panelId()).isPresent()), "a window opened empty shows what the others show");
         assertNotNull(linked);
         assertNotNull(empty);
     }
@@ -422,12 +399,14 @@ class PanelInstrumentTest {
     @Test void aChartWithoutAnInstrumentIsNotOpenedAgain() throws Exception {
         WorkspaceCommandBus bus = bus();
         assertTrue(chartIds(bus).isEmpty(), "the templates open no empty chart");
-        CommandResult refused = bus.execute(OpenPanel.fresh(PanelKind.CHART)).get();
-        assertFalse(refused.ok(), "with nothing in focus there is no instrument to open a chart for");
-        assertTrue(refused.message().contains("Doppelklick"), refused.message());
-        assertTrue(chartIds(bus).isEmpty());
-        // A chart linked to a group that has no instrument, e.g. one an older version stored.
-        open(bus, new OpenPanel(PanelKind.CHART, "A", null, false));
+        String empty = open(bus, OpenPanel.fresh(PanelKind.CHART));
+        assertTrue(bus.workspace().state().selectionOf(empty).isEmpty(), "opened by the user, it waits for an instrument");
+        perspectives.saveNow();
+        perspectives.close();
+        bus = bus();
+        assertTrue(chartIds(bus).isEmpty(), "but it is not there again after a restart");
+        // A chart with a colour that has no instrument, e.g. because it could not be found any more.
+        open(bus, new OpenPanel(PanelKind.CHART, "GELB", null, false));
         open(bus, OpenInstrumentPanel.of(PanelKind.CHART, sap, sapTgt));
         assertEquals(2, chartIds(bus).size());
         perspectives.saveNow();

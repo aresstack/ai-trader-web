@@ -104,6 +104,7 @@ final class EventList extends TableView<CalendarItem> {
     private String note(CalendarItem item) {
         // The usual move has a column of its own here, so this one keeps to the figures.
         String figures = ItemBrief.of(item, null).text();
+        if (figures.equals(item.group().label())) return "";
         return figures.isEmpty() ? ItemBrief.report(item, record(item)).map(PastReport::verdict).orElse("") : figures;
     }
 

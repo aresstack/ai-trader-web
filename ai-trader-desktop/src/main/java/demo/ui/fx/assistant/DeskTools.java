@@ -10,6 +10,7 @@ import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import demo.ui.fx.present.ViewTools;
 import demo.ui.fx.workspace.FxPerspectives;
 import javafx.application.Platform;
 import javafx.scene.Parent;
@@ -26,7 +27,6 @@ import java.io.ByteArrayOutputStream;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -199,10 +199,8 @@ public final class DeskTools {
         active.put("id", state.perspectiveId());
         active.put("name", state.name());
         active.put("connection", String.valueOf(state.connection()));
-        ObjectNode selections = active.putObject("selections");
-        for (Map.Entry<String, Selection> entry : state.selections().entrySet()) {
-            describe(selections.putObject(entry.getKey()), entry.getValue());
-        }
+        // The order ticket shows it; every other instrument on screen stands with its window.
+        state.selection(WorkspaceState.DEFAULT_GROUP).ifPresent(selection -> describe(active.putObject("pickedInList"), selection));
         ArrayNode panels = active.putArray("panels");
         for (PanelState panel : state.panels()) {
             ObjectNode node = panels.addObject();
@@ -219,7 +217,7 @@ public final class DeskTools {
                 node.put("undocked", panel.undocked());
                 if (panel.bounds() != null) node.put("bounds", panel.bounds().toString());
             }
-            if (panel.group() != null) node.put("group", panel.group());
+            if (panel.kind().instrumentBound()) node.put("link", ViewTools.link(panel));
             state.selectionOf(panel.panelId()).ifPresent(selection -> describe(node.putObject("selection"), selection));
         }
         return JSON.writerWithDefaultPrettyPrinter().writeValueAsString(root);

@@ -115,8 +115,8 @@ public enum PanelKind {
     }
 
     /**
-     * Kinds that show one instrument: they start without one when opened fresh, offer a compact
-     * instrument search and accept instruments dropped from watchlists, searches and finders.
+     * Kinds that show one instrument. Their windows name it in the title, accept another one by search or
+     * drop, can be linked, and the linked windows follow them while they have the focus.
      */
     public boolean instrumentBound() {
         return switch (this) {

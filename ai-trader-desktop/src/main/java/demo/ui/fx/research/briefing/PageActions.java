@@ -1,12 +1,16 @@
 package demo.ui.fx.research.briefing;
 
 import com.aresstack.aitrader.application.briefing.BriefingCard;
+import com.aresstack.aitrader.application.briefing.PageCurrency;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.Instrument;
 
 /** What a card can ask the page it stands on for. */
 interface PageActions {
     BriefingDesk desk();
+
+    /** The one currency all prices of the page are told in: that of the price in its head. */
+    PageCurrency currency();
 
     /** Opens the window that says more about the company of this page. */
     void open(PanelKind kind);
