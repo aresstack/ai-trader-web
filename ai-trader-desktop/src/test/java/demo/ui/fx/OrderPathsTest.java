@@ -19,7 +19,6 @@ class OrderPathsTest {
     private static final String APPLICATION = "com.aresstack.aitrader.application.";
     private static final String BROKER = APPLICATION + "port.OrderTradingPort";
     private static final String PLAY_MONEY = BROKER + "$PlayMoney";
-    private static final String PRACTICE = APPLICATION + "practice.PracticeBroker";
     private static final String DESK = "demo.ui.fx.OrderDesk";
     private static final String TBMX = "com.aresstack.aitrader.adapter.tbmx.";
     private static final String COMDIRECT = "com.aresstack.aitrader.adapter.comdirect.";
@@ -35,11 +34,15 @@ class OrderPathsTest {
 
     @Test void onlyTheOrderManagementTalksToABroker() {
         assertEquals(Set.of("ManageOrders", "BankOrdersOnly"), program.callers(BROKER, BINDING));
-        // The demo's practice account begins with a few trades of its own; the desk hands on what the user practises.
-        assertEquals(Set.of("OrderDesk$PracticeOrders", "DemoPractice", "PracticeBroker"), program.callers(PRACTICE, BINDING));
-        Set<String> others = new TreeSet<>(program.kindsOf(BROKER));
-        others.removeAll(Set.of(BROKER, PRACTICE));
-        assertEquals(Set.of(), program.callers(others, BINDING), "a broker is called past the order management");
+        // Behind play money there is no bank. The desk hands on what the user practises; an invented depot and an invented
+        // practice account begin with a few orders of their own.
+        Set<String> playMoney = program.kindsOf(PLAY_MONEY);
+        assertEquals(Set.of("OrderDesk$PracticeOrders", "PracticeBroker", "DemoPractice", "DemoMode"), program.callers(playMoney, BINDING));
+        Set<String> banks = new TreeSet<>(program.kindsOf(BROKER));
+        banks.removeAll(playMoney);
+        banks.remove(BROKER);
+        assertTrue(banks.contains(TBMX + "TbmxOrderTradingPort"), banks.toString());
+        assertEquals(Set.of(), program.callers(banks, BINDING), "a bank is called past the order management");
     }
 
     @Test void onlyTheOrderDeskConfirmsAndOnlyAnOrderFlowAsksIt() {
