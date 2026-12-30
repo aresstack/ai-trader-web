@@ -41,7 +41,7 @@ public final class WorkspaceCommandBus implements CommandBus {
     private final ConnectionActions connection;
     private final Executor executor;
     private com.aresstack.aitrader.application.defaults.Defaults defaults;
-    private com.aresstack.aitrader.application.profiles.IndicatorProfiles indicatorProfiles;
+    private com.aresstack.aitrader.application.chart.template.ChartTemplates chartTemplates;
     private final Map<String, AtomicLong> selectionSequence = new ConcurrentHashMap<>();
     private final AtomicLong panelIds = new AtomicLong();
     /** Which window has the focus and therefore leads the linked ones. */
@@ -85,11 +85,12 @@ public final class WorkspaceCommandBus implements CommandBus {
         return this;
     }
 
-    /** Reusable indicator profiles; the chosen default profile fills every newly opened chart. */
-    public WorkspaceCommandBus withIndicatorProfiles(com.aresstack.aitrader.application.profiles.IndicatorProfiles value) {
-        this.indicatorProfiles = value;
+    /** The chart templates; the one chosen for a kind of security is what new charts of it start with. */
+    public WorkspaceCommandBus withChartTemplates(com.aresstack.aitrader.application.chart.template.ChartTemplates value) {
+        this.chartTemplates = value;
+        // A perspective brings its own periods, e.g. today beside the month: only the rest comes from the template.
         perspectives.setFreshChartSettings(value == null ? null
-                : chart -> withDefaultProfile(chart) instanceof ChartSettings adjusted ? adjusted : chart);
+                : chart -> fresh(null, chart).withRange(chart.range()).withPeriod(chart.period()));
         return this;
     }
 
@@ -186,6 +187,10 @@ public final class WorkspaceCommandBus implements CommandBus {
                     panel -> panel.settings() instanceof ChartSettings current ? panel.withSettings(keep.settings()
                             .withAnalysis(current.analysis()).withContributions(current.contributions())
                             .withProductPrices(current.productPrices())) : panel,
+                    (version, panel) -> new PanelConfigured(version, panel));
+            case DressChart dress -> updatePanel(workspace(), dress.panelId(),
+                    panel -> panel.settings() instanceof ChartSettings current ? panel.withSettings(dress.settings()
+                            .withAnalysis(current.analysis()).withProductPrices(current.productPrices())) : panel,
                     (version, panel) -> new PanelConfigured(version, panel));
             case ConfigureNews configure -> configureNews(workspace(), configure);
             case ConfigureTimeAndSales configure -> configureTimeAndSales(workspace(), configure);
@@ -544,11 +549,7 @@ public final class WorkspaceCommandBus implements CommandBus {
         if (instrument == null) {
             return CommandResult.failed(workspace.state(), "Wertpapier nicht gefunden: " + command.instrumentId());
         }
-        PanelSettings settings = null;
-        if (command.kind() == PanelKind.CHART) {
-            if (defaults != null) settings = defaults.policy().chartDefaults(instrument);
-            settings = withDefaultProfile(settings);
-        }
+        PanelSettings settings = command.kind() == PanelKind.CHART ? newChart(withType(instrument)) : null;
         CommandResult opened = openPanel(workspace, new OpenPanel(command.kind(), null, settings, false));
         String panelId = opened.reference();
         if (!opened.ok() || panelId == null) return opened;
@@ -705,11 +706,9 @@ public final class WorkspaceCommandBus implements CommandBus {
                 return new Workspace.Transition(shown, List.of(new ToolsChanged(shown.version(), shown.tools())));
             }
             PanelSettings settings = command.settings();
-            if (settings == null && command.kind() == PanelKind.CHART && defaults != null) {
-                settings = defaults.policy().chartDefaults(Optional.ofNullable(group).flatMap(current::selection)
-                        .map(Selection::instrument).orElse(null));
+            if (settings == null && command.kind() == PanelKind.CHART) {
+                settings = newChart(Optional.ofNullable(group).flatMap(current::selection).map(Selection::instrument).orElse(null));
             }
-            if (command.settings() == null && command.kind() == PanelKind.CHART) settings = withDefaultProfile(settings);
             PanelState panel = new PanelState(newPanelId(command.kind()), command.kind(), group,
                     settings, nextRow(current), 0, false);
             reference[0] = panel.panelId();
@@ -738,15 +737,31 @@ public final class WorkspaceCommandBus implements CommandBus {
                 ? panel.withSettings(wanted) : panel, (version, panel) -> new PanelConfigured(version, panel));
     }
 
-    /** Explicit settings win; a failing profile store never blocks opening a chart. */
-    private PanelSettings withDefaultProfile(PanelSettings settings) {
-        if (indicatorProfiles == null) return settings;
+    /**
+     * The entry of a list may not know what kind of security it is. Where charts of different kinds start differently
+     * this is asked before the window opens; otherwise nothing waits for it.
+     */
+    private Instrument withType(Instrument instrument) {
+        if (!instrument.type().isBlank() || chartTemplates == null) return instrument;
         try {
-            return indicatorProfiles.defaultProfile()
-                    .<PanelSettings>map(profile -> profile.applyTo(settings instanceof ChartSettings chart ? chart : null))
-                    .orElse(settings);
+            return chartTemplates.snapshot().defaults().isEmpty() ? instrument : completeMasterData(instrument);
         } catch (RuntimeException failure) {
-            return settings;
+            return instrument;
+        }
+    }
+
+    /** What a new chart of this instrument looks like; null leaves the instrument open. */
+    private ChartSettings newChart(Instrument instrument) {
+        return fresh(instrument, defaults == null ? ChartSettings.defaults() : defaults.policy().chartDefaults(instrument));
+    }
+
+    /** With the template for this kind of security. Templates that cannot be read never keep a chart from opening. */
+    private ChartSettings fresh(Instrument instrument, ChartSettings chart) {
+        if (chartTemplates == null) return chart;
+        try {
+            return chartTemplates.fresh(instrument, chart);
+        } catch (RuntimeException failure) {
+            return chart;
         }
     }
 

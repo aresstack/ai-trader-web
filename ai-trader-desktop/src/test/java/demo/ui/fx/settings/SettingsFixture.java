@@ -9,12 +9,12 @@ import com.aresstack.aitrader.application.advisors.Advisor;
 import com.aresstack.aitrader.application.background.BackgroundModel;
 import com.aresstack.aitrader.application.background.ModelPrice;
 import com.aresstack.aitrader.application.background.PlainModel;
+import com.aresstack.aitrader.application.chart.template.ChartTemplates;
 import com.aresstack.aitrader.application.daily.DailyPreferences;
 import com.aresstack.aitrader.application.defaults.Defaults;
 import com.aresstack.aitrader.application.defaults.SelectionPolicy;
 import com.aresstack.aitrader.application.port.BrokerSessionPort;
 import com.aresstack.aitrader.application.product.ProductMemory;
-import com.aresstack.aitrader.application.profiles.IndicatorProfiles;
 import com.aresstack.aitrader.application.shortcut.DeskShortcuts;
 import com.aresstack.aitrader.application.shortcut.Shortcuts;
 import com.aresstack.aitrader.application.sources.DataSources;
@@ -35,12 +35,13 @@ import demo.ui.fx.setup.access.Accesses;
 import demo.ui.fx.setup.access.DemoModels;
 import demo.ui.fx.timeframe.TimeframeSettings;
 import demo.ui.fx.window.SnapSettings;
-import demo.ui.fx.workspace.JsonIndicatorProfileStore;
+import demo.ui.fx.workspace.JsonChartTemplateStore;
 import demo.ui.fx.workspace.JsonSelectionPolicyStore;
 import demo.ui.fx.workspace.JsonShortcutStore;
 
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.List;
 import java.util.prefs.Preferences;
 
 /**
@@ -51,7 +52,7 @@ final class SettingsFixture {
     final BrokerLoginSettings login = new BrokerLoginSettings();
     final LoginLocatorSettings locators = new LoginLocatorSettings();
     final Defaults defaults;
-    final IndicatorProfiles profiles;
+    final ChartTemplates templates;
     final Shortcuts shortcuts;
     final TraderProfiles trader;
     final BackgroundModel background;
@@ -77,7 +78,7 @@ final class SettingsFixture {
         SnapSettings.get().install(directory.resolve("snap-layout.json"));
         NoticeSettings.get().install(directory.resolve("notice-settings.json"));
         defaults = new Defaults(new JsonSelectionPolicyStore(directory.resolve("defaults.json")), SelectionPolicy.defaults("FRA"));
-        profiles = new IndicatorProfiles(new JsonIndicatorProfileStore(directory.resolve("indicator-profiles.json")));
+        templates = new ChartTemplates(new JsonChartTemplateStore(directory.resolve("chart-templates.json"), directory.resolve("indicator-profiles.json"), List.of()));
         shortcuts = new Shortcuts(DeskShortcuts.catalog(), new JsonShortcutStore(directory.resolve("shortcuts.json")));
         trader = new TraderProfiles(new JsonTraderProfileStore(directory.resolve("trader.json")), Runnable::run);
         background = new BackgroundModel(PlainModel.none(""), new JsonSpendingStore(directory.resolve("spending.json")), BackgroundModel.Shelf.none(),
@@ -96,7 +97,7 @@ final class SettingsFixture {
     }
 
     SettingsPages pages() {
-        return new SettingsPages(login, accesses, locators).defaults(defaults).indicatorProfiles(profiles).shortcuts(shortcuts).trader(trader)
+        return new SettingsPages(login, accesses, locators).defaults(defaults).chartTemplates(templates).shortcuts(shortcuts).trader(trader)
                 .notices(NoticeSettings.get(), "").products(products).ratings(ratings.weight()).daily(daily, () -> new BackgroundModel.Quote("demo/schnell", ModelPrice.UNKNOWN, 0.8, "")).background(background).backups(backups).advisors(advisors).setUp(() -> setUps++)
                 .restart(() -> restarts++);
     }

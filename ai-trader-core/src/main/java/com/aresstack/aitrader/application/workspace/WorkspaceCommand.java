@@ -280,6 +280,17 @@ public sealed interface WorkspaceCommand {
         }
     }
 
+    /**
+     * Give a chart window a whole new look, e.g. that of a template: like {@link KeepChart}, and the index contributions
+     * go along. Whether the window shows the multi-timeframe view and a product's own prices stays with the window.
+     */
+    record DressChart(String panelId, PanelSettings.ChartSettings settings) implements WorkspaceCommand {
+        public DressChart {
+            Objects.requireNonNull(panelId, "panelId");
+            Objects.requireNonNull(settings, "settings");
+        }
+    }
+
     /** Change what one news window shows. */
     record ConfigureNews(String panelId, PanelSettings.NewsSettings settings) implements WorkspaceCommand {
         public ConfigureNews {

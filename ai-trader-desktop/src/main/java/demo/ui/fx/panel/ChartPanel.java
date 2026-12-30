@@ -42,6 +42,9 @@ final class ChartPanel implements WorkspacePanel {
     private MultiTimeframeView timeframes;
     /** What a trade drawn in the chart comes to; null without a trading desk. */
     private demo.ui.fx.trading.TradeCard trade;
+    /** The templates for how the chart looks, and what it looked like for the other kinds of security; null without templates. */
+    private demo.ui.fx.chart.TemplateControl templates;
+    private com.aresstack.aitrader.application.chart.template.TemplateTurns turns;
     private Selection selection;
     private PanelState state;
     private boolean applying;
@@ -57,7 +60,21 @@ final class ChartPanel implements WorkspacePanel {
         view.setLinked(true);
         if (context.trades() != null) view.setTradeActivity(context.trades().activityProperty(),
                 context.research().findOr(CurrencyRates.class, CurrencyRates.none()));
-        view.setIndicatorProfiles(context.indicatorProfiles());
+        if (context.chartTemplates() != null) {
+            templates = new demo.ui.fx.chart.TemplateControl(context.chartTemplates(), new demo.ui.fx.chart.TemplateBar.Chart() {
+                @Override public PanelSettings.ChartSettings now() {
+                    return look();
+                }
+
+                @Override public void take(PanelSettings.ChartSettings settings) {
+                    dress(settings);
+                    // Whoever chooses how the chart looks wants to see it.
+                    analysis.set(false);
+                }
+            }, () -> kind(selection));
+            view.setTemplates(templates);
+            turns = new com.aresstack.aitrader.application.chart.template.TemplateTurns(context.chartTemplates());
+        }
         view.setOnSettingsChanged(settings -> workspace.execute(new WorkspaceCommand.KeepChart(this.state.panelId(), settings)));
         // A venue picked in the chart belongs to the window's instrument: its own, or its linked group's.
         // The workspace does not echo the change back to this panel, so the cached selection follows here,
@@ -218,6 +235,7 @@ final class ChartPanel implements WorkspacePanel {
                 label -> java.util.Arrays.stream(com.aresstack.aitrader.domain.ChartStyle.values()).filter(style -> style.toString().equals(label))
                         .findFirst().ifPresent(style -> workspace.execute(new WorkspaceCommand.ConfigureChart(id, null, null, null, style, null))),
                 "Chartstil > " + now.style()));
+        if (templates != null) choices.addAll(templates.choices("Chart-Einstellungen"));
         choices.addAll(view.trend().choices("Chart-Einstellungen"));
         choices.addAll(view.events().choices());
         return choices;
@@ -352,6 +370,8 @@ final class ChartPanel implements WorkspacePanel {
             showLastState();
         } else {
             remembered = false;
+            // Before anything is loaded: an index may start with another period than a share.
+            if (turns != null) dress(turns.turn(kind(selected), look()));
             view.showSelection(selected.instrument(), selected.listing(), selected.venueChosen());
         }
         loadSignalMarks(selected);
@@ -361,7 +381,26 @@ final class ChartPanel implements WorkspacePanel {
         }
     }
 
+    /** What the window was opened for: the warrant itself, also while the chart shows the share behind it. */
+    private com.aresstack.aitrader.application.chart.template.ChartedKind kind(Selection shown) {
+        return shown == null ? null : com.aresstack.aitrader.application.chart.template.ChartedKind.of(
+                workspace.selection(state.selectionGroup()).orElse(shown).instrument());
+    }
+
+    /** Everything about how the chart looks. */
+    private PanelSettings.ChartSettings look() {
+        return view.settings().withContributions(view.contributions());
+    }
+
+    private void dress(PanelSettings.ChartSettings wanted) {
+        if (wanted.equals(look())) return;
+        view.applySettings(wanted);
+        view.setContributions(wanted.contributions());
+        workspace.execute(new WorkspaceCommand.DressChart(state.panelId(), wanted));
+    }
+
     @Override public void close() {
+        if (turns != null) turns.close();
         if (trade != null) trade.close();
         view.close();
         if (timeframes != null) timeframes.close();

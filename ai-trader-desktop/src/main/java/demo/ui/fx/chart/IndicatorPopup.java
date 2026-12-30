@@ -5,6 +5,10 @@ import com.aresstack.aitrader.analysis.indicator.IndicatorParameter;
 import com.aresstack.aitrader.analysis.indicator.IndicatorPlacement;
 import com.aresstack.aitrader.analysis.indicator.IndicatorSpec;
 import com.aresstack.aitrader.analysis.indicator.IndicatorType;
+import com.aresstack.aitrader.application.chart.template.ChartTemplate;
+import com.aresstack.aitrader.application.chart.template.ChartTemplates;
+import com.aresstack.aitrader.application.workspace.PanelSettings.ChartSettings;
+import com.aresstack.aitrader.application.workspace.PanelSettings.OverlaySpec;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.SearchField;
@@ -28,7 +32,10 @@ import javafx.scene.shape.Circle;
 import javafx.stage.Popup;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
@@ -37,6 +44,7 @@ import java.util.function.Consumer;
  * as the complete list so the chart configuration stays the single source of truth.
  */
 public final class IndicatorPopup extends Popup {
+    private static final IndicatorSpec VOLUME = IndicatorSpec.of(IndicatorType.VOLUME);
     private final SearchField search = new SearchField("Indikator suchen …");
     private final ListView<IndicatorType> catalogue = new ListView<>();
     private final VBox active = new VBox(4);
@@ -44,12 +52,15 @@ public final class IndicatorPopup extends Popup {
     private final List<IndicatorSpec> specs = new ArrayList<>();
     private Consumer<List<IndicatorSpec>> onChange = list -> { };
     private java.util.function.Predicate<IndicatorType> available = type -> true;
-    private final IndicatorProfileBar profileBar = new IndicatorProfileBar(() -> List.copyOf(specs), this::replaceAll);
+    private final VBox content = new VBox(6);
+    /** Null where nothing offers templates. */
+    private TemplateBar templates;
+    /** The indicators as a template gave them, with the colours and tones this popup does not show. */
+    private final Map<IndicatorSpec, OverlaySpec> given = new HashMap<>();
 
     public IndicatorPopup() {
         setAutoHide(true);
         setAutoFix(true);
-        VBox content = new VBox(6);
         content.getStyleClass().addAll("search-popup", "indicator-popup");
         content.setPrefWidth(420);
         content.setPadding(new Insets(8));
@@ -108,7 +119,7 @@ public final class IndicatorPopup extends Popup {
         Label activeTitle = new Label("Aktiv");
         activeTitle.getStyleClass().add("caption");
         empty.getStyleClass().add("muted");
-        content.getChildren().addAll(search, catalogue, activeTitle, active, profileBar);
+        content.getChildren().addAll(search, catalogue, activeTitle, active);
         getContent().add(content);
         rebuildActive();
     }
@@ -123,15 +134,48 @@ public final class IndicatorPopup extends Popup {
         onChange = handler == null ? list -> { } : handler;
     }
 
-    /** Shared indicator profiles; {@code null} hides the profile row. */
-    public void setProfiles(com.aresstack.aitrader.application.profiles.IndicatorProfiles profiles) {
-        profileBar.setProfiles(profiles);
+    /** The row of the chart's templates below the indicators; {@code null} leaves it out. The popup closes it. */
+    void setTemplates(TemplateBar row) {
+        if (templates != null) {
+            templates.close();
+            content.getChildren().remove(templates);
+        }
+        templates = row;
+        if (row != null) content.getChildren().add(row);
     }
 
-    /** Stop following profile changes; the popup is not used afterwards. */
+    /** The chart templates for a picture that has indicators and nothing else to choose: only these are taken from them. */
+    public void setTemplates(ChartTemplates all) {
+        setTemplates(all == null ? null : new TemplateBar(all, EnumSet.of(ChartTemplate.Part.INDICATORS), new TemplateBar.Chart() {
+            @Override public ChartSettings now() {
+                return ChartSettings.defaults().withShowVolume(specs.contains(VOLUME)).withOverlays(specs.stream().filter(spec -> !spec.equals(VOLUME))
+                        .map(spec -> given.getOrDefault(spec, spec.toOverlay())).toList());
+            }
+
+            @Override public void take(ChartSettings settings) {
+                List<IndicatorSpec> wanted = new ArrayList<>(settings.showVolume() ? List.of(VOLUME) : List.of());
+                given.clear();
+                for (OverlaySpec overlay : settings.overlays()) IndicatorSpec.fromOverlay(overlay).filter(spec -> available.test(spec.type())).ifPresent(spec -> {
+                    given.put(spec, overlay);
+                    if (!overlay.hidden()) wanted.add(spec);
+                });
+                replaceAll(wanted);
+            }
+        }));
+    }
+
+    /** Stop following the templates; the popup is not used afterwards. */
     public void close() {
-        profileBar.close();
+        setTemplates((TemplateBar) null);
         hide();
+    }
+
+    /** The chart has got other indicators while the popup is open, e.g. those of a template. */
+    public void follow(List<IndicatorSpec> current) {
+        if (!isShowing() || specs.equals(current)) return;
+        specs.clear();
+        specs.addAll(current);
+        rebuildActive();
     }
 
     /** Show the current list; the popup never keeps state the chart does not know. */
@@ -139,10 +183,10 @@ public final class IndicatorPopup extends Popup {
         specs.clear();
         specs.addAll(current);
         rebuildActive();
-        profileBar.refresh();
+        if (templates != null) templates.refresh();
         search.setText("");
         catalogue.refresh();
-        double height = 5 * 30 + 2 + 60 + Math.max(1, specs.size()) * 34 + (profileBar.isManaged() ? 52 : 0);
+        double height = 5 * 30 + 2 + 60 + Math.max(1, specs.size()) * 34 + (templates != null ? 70 : 0);
         Ui.showUnder(this, anchor, 420, height);
         search.textField().requestFocus();
     }
@@ -153,7 +197,7 @@ public final class IndicatorPopup extends Popup {
         changed();
     }
 
-    /** Replace every indicator at once, e.g. from a profile; range and instrument stay with the chart. */
+    /** Replace every indicator at once, as a template does. */
     private void replaceAll(List<IndicatorSpec> replacement) {
         specs.clear();
         specs.addAll(replacement);
@@ -162,8 +206,12 @@ public final class IndicatorPopup extends Popup {
 
     private void changed() {
         rebuildActive();
-        profileBar.refresh();
+        tell();
+    }
+
+    private void tell() {
         onChange.accept(List.copyOf(specs));
+        if (templates != null) templates.refresh();
     }
 
     private void rebuildActive() {
@@ -200,8 +248,7 @@ public final class IndicatorPopup extends Popup {
                 IndicatorSpec updated = specs.get(index).with(parameter.key(), value);
                 if (!updated.equals(specs.get(index))) {
                     specs.set(index, updated);
-                    profileBar.refresh();
-                    onChange.accept(List.copyOf(specs));
+                    tell();
                 }
             });
             row.getChildren().add(spinner);
