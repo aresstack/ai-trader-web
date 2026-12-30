@@ -119,7 +119,7 @@ final class SecFigures {
     /** The same with what holders of preferred shares were paid. */
     private static final List<String> DIVIDENDS_OF_ALL = List.of("PaymentsOfDividends", "PaymentsOfOrdinaryDividends");
     private static final List<String> PREFERRED_DIVIDENDS = List.of("PreferredStockDividendsIncomeStatementImpact", "DividendsPreferredStockCash",
-            "DividendsPreferredStock", "PaymentsOfDividendsPreferredStockAndPreferenceStock");
+            "DividendsPreferredStock", "DividendsPreferredStockStock", "PaymentsOfDividendsPreferredStockAndPreferenceStock");
     private static final List<String> OPERATING_CASH = List.of("NetCashProvidedByUsedInOperatingActivities",
             "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations", "ifrs:CashFlowsFromUsedInOperatingActivities");
     private static final List<String> INVESTMENTS = List.of("PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets",
@@ -233,6 +233,8 @@ final class SecFigures {
         money(rows, "Jahresüberschuss", columns, net);
         perShare(rows, "Ergebnis je Aktie", columns, flow(columns, EPS, currency + "/shares"));
         perShare(rows, "Dividende je Aktie", columns, dividends(columns));
+        // By quarter some name what they paid and some what they decided to pay.
+        money(rows, "Ausschüttungssumme", dated, dividendsInAll(dated.stream().filter(Period::year).toList()));
         percent(rows, "Operative Marge", columns, operating, revenue, "Operatives Ergebnis durch Umsatz");
         percent(rows, "Nettomarge", columns, net, revenue, "Jahresüberschuss durch Umsatz");
         money(rows, "Forschung und Entwicklung", columns, flow(columns, RESEARCH, currency));
@@ -526,52 +528,120 @@ final class SecFigures {
 
     private Value year(List<String> tags, String unit, Period year) {
         Fact fact = facts.stated(tags, unit, year.start(), year.end());
-        if (fact == null || dividend(tags) && (dividendPerQuarter || onlyOneQuarter(fact, year))) return null;
+        if (fact == null || dividend(tags) && (dividendPerQuarter || onlyOneQuarter(fact, year) || fact.quarterlyReport() && Math.abs(timesPaid(fact, year) - 1) > 0.25)) return null;
         return new Value(amount(fact, unit), origin(fact, "Geschäftsjahr bis " + DAY.format(year.end())) + (perShare(unit) ? perOrdinaryShare(fact) : ""));
     }
 
     // ── Dividends ──────────────────────────────────────────────
 
-    /**
-     * As stated per share; where a company only states what it paid in all, that divided by its shares. The two differ by
-     * a few percent, since the number of shares changes within the period, so it is named an estimate.
-     */
+    /** As stated per share, else estimated from what all shares were paid, else the sum of the quarters. */
     private Map<Period, Value> dividends(List<Period> columns) {
-        String unit = currency + "/shares";
-        Map<Period, Value> stated = flow(columns, DIVIDEND, unit);
-        Map<Period, Value> inAll = dividendsInAll(columns);
+        Map<Period, Value> stated = flow(columns, DIVIDEND, currency + "/shares");
         // Declared in one quarter and paid in the next: both together would count a dividend twice.
         boolean byQuarter = stated.keySet().stream().anyMatch(column -> column.quarter() > 0);
         Map<Period, Value> dividends = new LinkedHashMap<>(stated);
+        estimatedDividends(columns).forEach((column, value) -> {
+            if (!byQuarter || column.quarter() <= 0) dividends.putIfAbsent(column, value);
+        });
+        quarterDividends(columns.stream().filter(column -> column.quarter() > 0).toList()).forEach(dividends::putIfAbsent);
         for (Period column : columns) {
-            Value paid = inAll.get(column);
-            BigDecimal count = averageShares(column);
-            if (stated.containsKey(column) || paid == null || count == null || byQuarter && column.quarter() > 0) continue;
-            dividends.put(column, new Value(paid.amount().divide(count, 2, RoundingMode.HALF_UP),
-                    "geschätzt: alle Dividenden durch die Zahl der Aktien; " + paid.origin()));
-        }
-        for (Period year : columns) {
-            if (!year.year() || dividends.containsKey(year)) continue;
-            List<Period> four = List.copyOf(quarters.subMap(year.start(), false, year.end(), true).values());
-            Map<Period, Value> parts = flow(four, DIVIDEND, unit);
-            if (four.size() != 4 || parts.size() != 4) continue;
-            Value sum = new Value(parts.values().stream().map(Value::amount).reduce(BigDecimal.ZERO, BigDecimal::add),
-                    "SEC EDGAR, Summe der vier Quartale bis " + DAY.format(year.end()));
-            dividends.put(year, sum);
-            if (year.end().equals(quarters.lastKey())) columns.stream().filter(Period::twelveMonths).forEach(twelve -> dividends.putIfAbsent(twelve, sum));
+            if (column.quarter() > 0 || dividends.containsKey(column)) continue;
+            List<Period> four = List.copyOf(quarters.subMap(column.start(), false, column.end(), true).values());
+            Map<Period, Value> parts = quarterDividends(four);
+            if (four.size() == 4 && parts.size() == 4) {
+                dividends.put(column, new Value(parts.values().stream().map(Value::amount).reduce(BigDecimal.ZERO, BigDecimal::add),
+                        "SEC EDGAR, Summe der vier Quartale bis " + DAY.format(column.end())));
+            }
         }
         Period now = columns.getLast();
-        if (!dividends.containsKey(now) && paysNone(now)) {
-            dividends.put(now, new Value(BigDecimal.ZERO, "SEC EDGAR, keine Dividende in den Berichten bis " + DAY.format(now.end())));
+        if (!dividends.containsKey(now) && namesNone(now)) dividends.put(now, none(now));
+        return dividends;
+    }
+
+    /**
+     * What a share was paid in each of these quarters, as far as the reports tell: the amount of the quarter, or those of
+     * the days of payment. A quarter of which they name no dividend had none if the one before it had none either.
+     */
+    private Map<Period, Value> quarterDividends(List<Period> columns) {
+        Map<Period, Value> dividends = flow(columns, DIVIDEND, currency + "/shares");
+        for (Period quarter : columns) {
+            if (dividends.containsKey(quarter)) continue;
+            Value paid = paidOnDays(quarter);
+            Map.Entry<LocalDate, Period> before = quarters.lowerEntry(quarter.end());
+            boolean none = namesNone(quarter) && (paidNobody(quarter) || before != null && paidNobody(before.getValue()) && !flow(List.of(quarter), NET_INCOME, currency).isEmpty());
+            if (paid != null || none) dividends.put(quarter, paid != null ? paid : none(quarter));
         }
         return dividends;
     }
 
+    private boolean paidNobody(Period quarter) {
+        Value paid = dividendsInAll(List.of(quarter)).get(quarter);
+        return paid != null && paid.amount().signum() == 0;
+    }
+
+    private static Value none(Period time) {
+        return new Value(BigDecimal.ZERO, "SEC EDGAR, keine Dividende in den Berichten bis " + DAY.format(time.end()));
+    }
+
+    /** Some companies name every payment by its day instead of the quarter it belongs to. */
+    private Value paidOnDays(Period quarter) {
+        String unit = currency + "/shares";
+        for (String tag : DIVIDEND) {
+            Map<LocalDate, Fact> days = new TreeMap<>();
+            for (Fact fact : facts.of(tag, unit)) {
+                if (fact.start() == null && !fact.end().isBefore(quarter.start()) && !fact.end().isAfter(quarter.end())) {
+                    days.merge(fact.end(), fact, (one, two) -> two.filed().isAfter(one.filed()) ? two : one);
+                }
+            }
+            if (!days.isEmpty()) {
+                return new Value(days.values().stream().map(fact -> amount(fact, unit)).reduce(BigDecimal.ZERO, BigDecimal::add),
+                        origin(((TreeMap<LocalDate, Fact>) days).lastEntry().getValue(), "Quartal bis " + DAY.format(quarter.end())));
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Where a company only states what it paid in all, that divided by its shares. It differs from the dividend by a few
+     * percent, since the number of shares changes within the period. Where this is always more than the company itself
+     * states, or always less, partners in parts of it were paid too, and there is no estimate.
+     */
+    private Map<Period, Value> estimatedDividends(List<Period> columns) {
+        Map<Period, Value> stated = flow(List.copyOf(years.values()), DIVIDEND, currency + "/shares");
+        Map<Period, Double> each = paidEach(dividendsInAll(List.copyOf(stated.keySet())));
+        double[] times = each.keySet().stream().filter(year -> stated.get(year).amount().signum() > 0)
+                .mapToDouble(year -> each.get(year) / stated.get(year).amount().doubleValue()).toArray();
+        boolean useless = 2 * Arrays.stream(times).filter(more -> more > 1.25).count() > times.length || 2 * Arrays.stream(times).filter(less -> less < 0.8).count() > times.length;
+        // What was paid in years that brought a share nothing went to holders of options. And nobody pays less than a cent.
+        double others = each.keySet().stream().filter(year -> stated.get(year).amount().signum() == 0).mapToDouble(each::get).max().orElse(0);
+        double least = stated.values().stream().mapToDouble(value -> value.amount().doubleValue()).filter(amount -> amount > 0).min().orElse(Double.MAX_VALUE);
+        double nothing = Math.max(others < least / 5 ? others : 0, 0.0095);
+        // Before its first report a new company paid the one it came from.
+        boolean separated = years.isEmpty() || stated().allMatch(fact -> fact.form().startsWith("10-") && fact.filed().isAfter(years.lastKey()));
+        Map<Period, Value> inAll = dividendsInAll(columns), estimates = new LinkedHashMap<>();
+        paidEach(inAll).forEach((column, amount) -> {
+            BigDecimal dividend = amount <= nothing ? BigDecimal.ZERO : BigDecimal.valueOf(amount).setScale(2, RoundingMode.HALF_UP);
+            if (dividend.signum() > 0 && (useless || separated && column.year())) return;
+            estimates.put(column, new Value(dividend, "geschätzt: alle Dividenden durch die Zahl der Aktien; " + inAll.get(column).origin()));
+        });
+        return estimates;
+    }
+
+    private Map<Period, Double> paidEach(Map<Period, Value> inAll) {
+        Map<Period, Double> each = new LinkedHashMap<>();
+        inAll.forEach((column, paid) -> {
+            BigDecimal count = averageShares(column);
+            if (count != null) each.put(column, paid.amount().doubleValue() / count.doubleValue());
+        });
+        return each;
+    }
+
     /** Who pays nothing rarely says so: the reports of that time name no dividend, neither per share nor in all. */
-    private boolean paysNone(Period now) {
+    private boolean namesNone(Period time) {
         Stream<Fact> perShare = DIVIDEND.stream().flatMap(tag -> facts.of(tag, currency + "/shares").stream());
         Stream<Fact> inAll = Stream.of(DIVIDENDS_IN_ALL, DIVIDENDS_OF_ALL).flatMap(List::stream).flatMap(tag -> facts.of(tag, currency).stream());
-        return Stream.concat(perShare, inAll).noneMatch(fact -> fact.value().signum() > 0 && fact.end().isAfter(now.start()));
+        return Stream.concat(perShare, inAll).noneMatch(fact -> fact.value().signum() > 0 && fact.end().isAfter(time.start())
+                && !(fact.start() == null ? fact.end() : fact.start()).isAfter(time.end()));
     }
 
     /** Where a report states the average by classes only, the profit and the profit per share tell, or the number at the end; null when nothing does. */
@@ -740,11 +810,14 @@ final class SecFigures {
     /** Whether a dividend stated for several quarters is that of each of them: all shares together were paid that many times as much. */
     private boolean paidEveryQuarter(Fact stated, Period time) {
         long quarters = Math.round(ChronoUnit.DAYS.between(time.start(), time.end()) / 91.3);
-        Value paid = quarters < 2 || stated.value().signum() <= 0 ? null : dividendsInAll(List.of(time)).get(time);
+        return quarters >= 2 && Math.abs(timesPaid(stated, time) / quarters - 1) < 0.2;
+    }
+
+    /** How many times a stated dividend all shares together were paid; not a number when nobody knows. */
+    private double timesPaid(Fact stated, Period time) {
+        Value paid = stated.value().signum() <= 0 ? null : dividendsInAll(List.of(time)).get(time);
         BigDecimal count = paid == null ? null : averageShares(time);
-        if (count == null) return false;
-        double times = paid.amount().doubleValue() / count.doubleValue() / amount(stated, currency + "/shares").doubleValue();
-        return Math.abs(times / quarters - 1) < 0.2;
+        return count == null ? Double.NaN : paid.amount().doubleValue() / count.doubleValue() / amount(stated, currency + "/shares").doubleValue();
     }
 
     /**

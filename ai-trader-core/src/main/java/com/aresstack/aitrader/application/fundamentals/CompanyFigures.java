@@ -144,9 +144,12 @@ public final class CompanyFigures {
         return new Year(0, entry.baseValue(), plainUnit(entry.unit()));
     }
 
-    /** The newest reported value, preferring the last four quarters over the last whole year. */
+    /**
+     * The newest reported value, preferring the last four quarters over the last whole year. Empty when the company has
+     * reported two years or more since: that value says nothing about today.
+     */
     public Optional<Year> newest(CompanyFigure figure) {
-        return running(figure).or(() -> lastReported(figure));
+        return running(figure).or(() -> lastReported(figure).filter(year -> year.year() > lastResult(history) - 2));
     }
 
     private Optional<FundamentalHistory.Series> series(CompanyFigure figure) {

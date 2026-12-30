@@ -105,6 +105,14 @@ class CompanyFiguresTest {
         assertEquals(2025, annual.newest(CompanyFigure.EQUITY).orElseThrow().year(), "a company that no longer reports quarters");
     }
 
+    @Test void whatIsMuchOlderThanTheLastResultsIsNotTheNewest() {
+        FundamentalFigure profit = figure("Jahresüberschuss", "2025", "9", "Mio. EUR", Kind.HISTORICAL);
+        CompanyFigures figures = figures(profit, figure("Dividende je Aktie", "2021", "2", "EUR", Kind.HISTORICAL), figure("Dividende je Aktie", "2023", "1", "EUR", Kind.HISTORICAL));
+        assertEquals(Optional.empty(), figures.newest(CompanyFigure.DIVIDEND));
+        assertEquals(2023, figures.lastReported(CompanyFigure.DIVIDEND).orElseThrow().year(), "the year itself stays known");
+        assertEquals(2024, figures(profit, figure("Dividende je Aktie", "2024", "1", "EUR", Kind.HISTORICAL)).newest(CompanyFigure.DIVIDEND).orElseThrow().year());
+    }
+
     @Test void onlyACompanyWithoutAWholeYearIsReadByItsQuarters() {
         FundamentalFigure[] quarters = {figure("Umsatz", "Q3 2026", "15", "Mio. USD", Kind.HISTORICAL), figure("Umsatz", "Q2 2026", "9", "Mio. USD", Kind.HISTORICAL),
                 figure("Umsatz", "Q3 2025", "10", "Mio. USD", Kind.HISTORICAL), figure("Jahresüberschuss", "Q2 2026", "3", "Mio. USD", Kind.HISTORICAL),
