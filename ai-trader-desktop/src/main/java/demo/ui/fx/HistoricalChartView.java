@@ -287,7 +287,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     /** Open charts, so a change shows at once in every other chart of the same instrument and venue. */
     private static final java.util.Set<HistoricalChartView> OPEN = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
 
-    private static synchronized com.aresstack.aitrader.analysis.drawing.DrawingStore sharedDrawingStore() {
+    /** What is drawn into the charts; an alarm on a drawn line looks it up there. */
+    public static synchronized com.aresstack.aitrader.analysis.drawing.DrawingStore sharedDrawingStore() {
         if (sharedDrawingStore == null) sharedDrawingStore = new demo.ui.fx.chart.JsonDrawingStore(
                 AiTraderApplication.dataDirectory().resolve("drawings.json"));
         return sharedDrawingStore;

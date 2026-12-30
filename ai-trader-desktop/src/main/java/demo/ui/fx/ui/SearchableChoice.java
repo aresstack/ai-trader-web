@@ -5,13 +5,16 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.css.PseudoClass;
 import javafx.geometry.Pos;
+import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
@@ -22,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Consumer;
@@ -34,6 +38,9 @@ import java.util.function.Consumer;
  *
  * <p>With favourites switched on every listed name has a star before it. A click on the star marks the name
  * without choosing it; marked names stand first in the list, in alphabetical order, and scroll with it.
+ *
+ * <p>With {@link #setOnlyListed} it is a drop-down like any other, only with a search: a click anywhere opens it, and
+ * nothing but a listed name can be chosen.
  */
 public final class SearchableChoice extends HBox {
     private static final PseudoClass FOCUSED = PseudoClass.getPseudoClass("contains-focus");
@@ -52,6 +59,9 @@ public final class SearchableChoice extends HBox {
     private final String searchPrompt;
     private final Set<String> favourites = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
     private Consumer<Set<String>> onFavourites;
+    private Consumer<String> onChosen = name -> { };
+    private Map<String, String> unavailable = Map.of();
+    private boolean onlyListed;
     private String chosen = "";
     private boolean searching;
     private long closedAt;
@@ -108,16 +118,47 @@ public final class SearchableChoice extends HBox {
             if (!focused && searching) leave(chosen);
         });
         field.addEventFilter(KeyEvent.KEY_PRESSED, this::key);
+        field.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
+            if (!onlyListed || searching || event.getButton() != MouseButton.PRIMARY) return;
+            event.consume();
+            if (System.nanoTime() - closedAt > 250_000_000L) open();
+        });
         hits.setOnMouseClicked(event -> {
             String picked = hits.getSelectionModel().getSelectedItem();
-            if (event.getButton() == MouseButton.PRIMARY && picked != null && event.isStillSincePress()) leave(picked);
+            if (event.getButton() == MouseButton.PRIMARY && picked != null && event.isStillSincePress() && onRow(event.getPickResult().getIntersectedNode())) choose(picked);
         });
+    }
+
+    /** Whether a click hit a name that can be chosen, and not the scroll bar or a grey one. */
+    private static boolean onRow(Node hit) {
+        for (Node node = hit; node != null; node = node.getParent()) if (node instanceof ListCell<?> row) return !row.isEmpty();
+        return false;
     }
 
     /** The names on offer, in the order they are listed. */
     public void setItems(List<String> names) {
         items.setAll(names);
         if (searching) narrow(field.getText());
+    }
+
+    /** Nothing can be typed by hand any more; the field shows what is chosen, and a click on it opens the list. */
+    public void setOnlyListed() {
+        onlyListed = true;
+        field.setEditable(searching);
+        field.setCursor(Cursor.DEFAULT);
+        getStyleClass().add("only-listed");
+    }
+
+    /** Greys out the names that cannot be chosen now, each with the reason behind it in plain words. */
+    public void setUnavailable(Map<String, String> reasons) {
+        if (unavailable.equals(reasons)) return;
+        unavailable = Map.copyOf(reasons);
+        hits.refresh();
+    }
+
+    /** Told whenever the user has chosen another name from the list. */
+    public void setOnChosen(Consumer<String> listener) {
+        onChosen = listener;
     }
 
     /**
@@ -202,6 +243,7 @@ public final class SearchableChoice extends HBox {
         pseudoClassStateChanged(SEARCHING, true);
         glass.setVisible(true);
         glass.setManaged(true);
+        field.setEditable(true);
         field.setPromptText(searchPrompt);
         field.setText("");
         field.requestFocus();
@@ -222,9 +264,16 @@ public final class SearchableChoice extends HBox {
         glass.setVisible(false);
         glass.setManaged(false);
         field.setPromptText("");
+        field.setEditable(!onlyListed);
         field.setText(chosen);
         field.positionCaret(chosen.length());
         if (popup.isShowing()) popup.hide();
+    }
+
+    private void choose(String name) {
+        boolean other = !name.equals(chosen);
+        leave(name);
+        if (other) onChosen.accept(name);
     }
 
     private void key(KeyEvent event) {
@@ -245,9 +294,9 @@ public final class SearchableChoice extends HBox {
                 String picked = hits.getSelectionModel().getSelectedItem();
                 String typed = field.getText() == null ? "" : field.getText().strip();
                 // Nothing listed: the typed name itself is taken, so a model the service does not list stays possible.
-                if (picked != null) leave(picked);
-                else if (hits.getItems().isEmpty() && !typed.isEmpty()) leave(typed);
-                else leave(chosen);
+                if (picked != null) choose(picked);
+                else if (typed.isEmpty()) leave(chosen);
+                else if (!onlyListed && hits.getItems().isEmpty()) choose(typed);
             }
             case ESCAPE -> leave(chosen);
             default -> {
@@ -262,17 +311,20 @@ public final class SearchableChoice extends HBox {
         if (count == 0) return;
         int at = hits.getSelectionModel().getSelectedIndex();
         int next = at < 0 ? (by > 0 ? 0 : count - 1) : Math.max(0, Math.min(count - 1, at + by));
+        while (next >= 0 && next < count && unavailable.containsKey(hits.getItems().get(next))) next += by > 0 ? 1 : -1;
+        if (next < 0 || next >= count) return;
         hits.getSelectionModel().select(next);
         hits.scrollTo(Math.max(0, next - MAX_ROWS / 2));
     }
 
     private void narrow(String typed) {
         List<String> found = matching(favouritesFirst(items, favourites), typed);
+        hits.getSelectionModel().clearSelection();
         hits.getItems().setAll(found);
         String text = typed == null ? "" : typed.strip();
         // Once something is typed the first hit is ready for Enter.
-        if (!text.isEmpty() && !found.isEmpty()) hits.getSelectionModel().select(0);
-        none.setText(text.isEmpty() ? "Keine Einträge" : "Kein Treffer. Enter übernimmt „" + text + "“.");
+        if (!text.isEmpty()) found.stream().filter(name -> !unavailable.containsKey(name)).findFirst().ifPresent(hits.getSelectionModel()::select);
+        none.setText(text.isEmpty() ? "Keine Einträge" : onlyListed ? "Kein Treffer" : "Kein Treffer. Enter übernimmt „" + text + "“.");
         hits.setPrefHeight(Math.max(1, Math.min(MAX_ROWS, found.size())) * ROW_HEIGHT + 2);
     }
 
@@ -306,7 +358,7 @@ public final class SearchableChoice extends HBox {
     }
 
     /** One listed name, with its star when favourites are on. */
-    private final class Row extends javafx.scene.control.ListCell<String> {
+    private final class Row extends ListCell<String> {
         private final StackPane star = new StackPane(Icons.of(Icons.STAR, Ui.ICON_SIZE));
 
         Row() {
@@ -324,12 +376,14 @@ public final class SearchableChoice extends HBox {
 
         @Override protected void updateItem(String name, boolean empty) {
             super.updateItem(name, empty);
+            String reason = empty || name == null ? null : unavailable.get(name);
+            setDisable(reason != null);
             if (empty || name == null) {
                 setText(null);
                 setGraphic(null);
                 return;
             }
-            setText(name);
+            setText(reason == null || reason.isBlank() ? name : name + " (" + reason + ")");
             boolean marked = favourites.contains(name);
             star.pseudoClassStateChanged(MARKED, marked);
             setGraphic(onFavourites == null ? null : star);
