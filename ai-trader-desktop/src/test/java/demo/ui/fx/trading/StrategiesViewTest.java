@@ -96,7 +96,7 @@ class StrategiesViewTest {
 
     private static String text(Node root, String id) {
         Node node = root.lookup(id);
-        return node instanceof Labeled labeled ? labeled.getText() : ((TextInputControl) node).getText();
+        return (node instanceof Labeled labeled ? labeled.getText() : ((TextInputControl) node).getText()).replace('\u00a0', ' ');
     }
 
     private static void choose(ChoiceMenu<?> menu, String entry) {

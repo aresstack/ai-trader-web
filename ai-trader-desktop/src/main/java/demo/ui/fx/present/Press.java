@@ -110,7 +110,7 @@ public final class Press {
         for (MenuItem item : items) {
             if (item instanceof SeparatorMenuItem || !item.isVisible()) continue;
             if (commands && (item instanceof RadioMenuItem || item instanceof CheckMenuItem)) continue;
-            if (commands && item instanceof Menu menu && !Setting.choices(menu.getItems()).isEmpty()) continue;
+            if (commands && item instanceof Menu menu && !new MenuChoice(menu.getItems()).isEmpty()) continue;
             String text = textOf(item);
             // An entry such as "…" stands in for what is only known once the menu opens.
             if (text.codePoints().noneMatch(Character::isLetterOrDigit)) continue;

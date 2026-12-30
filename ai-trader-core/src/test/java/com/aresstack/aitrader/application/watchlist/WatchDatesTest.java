@@ -67,7 +67,7 @@ class WatchDatesTest {
         WatchHint hint = dates.hints(value).getFirst();
         assertEquals("Zahlen unter Erwartung", hint.text());
         assertEquals("Quartalszahlen gestern nach Handelsschluss: Gewinn je Aktie 1,05 $, erwartet waren 1,20 $.", hint.detail());
-        assertEquals("fällt stark nach Zahlen", new PriceHints(dates, null, null).hints(value).getFirst().text(), "the move is told with its reason");
+        assertEquals("fällt stark nach Zahlen", new PriceHints(dates, null, null, null).hints(value).getFirst().text(), "the move is told with its reason");
         Watched later = new Watched(ENTRY, price("93", "93", "93", "93", null, EVENING.plusDays(1).toInstant()), null, null, List.of(), EVENING.plusDays(1));
         assertEquals(List.of(), dates.hints(later), "the session after that is an ordinary one");
     }

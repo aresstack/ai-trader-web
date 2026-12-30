@@ -16,6 +16,7 @@ import javafx.event.Event;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.ComboBoxBase;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
@@ -89,6 +90,7 @@ class PracticeWindowsTest {
             await("the ticket is there", () -> onFx(() -> control("order-send", ButtonBase.class).isPresent()
                     && control("order-ask", ButtonBase.class).filter(ask -> !ask.isDisabled()).isPresent()));
             Thread.sleep(600);
+            desk.shot("practice-windows-small.png");
             onFx(() -> {
                 ScrollPane window = (ScrollPane) up(control("order-send", ButtonBase.class).orElseThrow(), ScrollPane.class);
                 assertTrue(window.getWidth() < 320, "a narrow column: " + window.getWidth());
@@ -100,10 +102,13 @@ class PracticeWindowsTest {
                 List<Boolean> waiting = orders.getItems().stream().map(order -> OrderFilter.OPEN.matches((BrokerOrder) order)).toList();
                 assertEquals(List.of(true, true, false), waiting.subList(0, 3), "what still waits comes first");
                 assertEquals("Wertpapier", orders.getVisibleLeafColumn(0).getText());
+                // Whose orders these are stands above them, in full.
+                ComboBox<?> whose = control("own-orders-accounts", ComboBox.class).orElseThrow();
+                assertEquals(practice.broker().ownAccounts().getFirst(), whose.getValue());
+                assertTrue(whose.lookupAll(".text").stream().anyMatch(text -> text instanceof Text name && name.getText().equals("Übungskonto")));
                 assertTrue(orders.getVisibleLeafColumn(0).getWidth() >= 100, "names stay readable: " + orders.getVisibleLeafColumn(0).getWidth());
                 return null;
             });
-            desk.shot("practice-windows-small.png");
         }
     }
 

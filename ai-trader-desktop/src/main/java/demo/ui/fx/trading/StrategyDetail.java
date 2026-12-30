@@ -12,6 +12,7 @@ import com.aresstack.aitrader.domain.trading.strategy.StrategyTrial;
 import demo.ui.fx.chart.CandleChart;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.ui.TableColumns;
+import demo.ui.fx.ui.Ui;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -51,8 +52,8 @@ final class StrategyDetail extends VBox implements AutoCloseable {
     static final String HOLD_SUMMARY = "Am ersten Tag kaufen und nichts mehr tun.";
     /** Candles of the picture of a selling strategy, about a year. */
     private static final int SELLS_SHOWN = 260;
-    /** Up to this width the reason of a sale is worth more than the prices beside it. */
-    private static final double REASON = 150;
+    /** Up to this width the reason of a purchase and of a sale is worth more than the prices beside it. */
+    private static final double REASON = 115;
 
     /** One line of the table below the chart: a purchase of a buying strategy, or a moment a selling one said to sell. */
     private record Entry(ReviewTrade trade, StrategySignal sell) {
@@ -201,7 +202,7 @@ final class StrategyDetail extends VBox implements AutoCloseable {
             if (!picking && !selling) chart.pick(after == null || after.trade() == null ? -1 : index(after));
         });
         entries.setPlaceholder(new Label("Kein Kauf in dieser Zeit."));
-        return TableColumns.of(entries, "strategy-purchases").always(bought, sold, gain).fills(why, REASON).optional(whyBought, sellPrice, buyPrice)
+        return TableColumns.of(entries, "strategy-purchases").always(bought, sold, gain).fills(whyBought, REASON).fills(why, REASON).optional(whyBought, sellPrice, buyPrice)
                 .numbers(buyPrice, sellPrice, gain).install();
     }
 
@@ -257,7 +258,7 @@ final class StrategyDetail extends VBox implements AutoCloseable {
         entries.setPlaceholder(new Label(past == null || review == null ? "" : selling ? sellerNote(strategy) : "Kein Kauf in dieser Zeit."));
         figures(hold, trial.orElse(null), checked ? review : null);
         String outcome = summary(strategy, hold, trial.orElse(null), checked ? review : null);
-        summary.setText(signal.isBlank() || outcome.isBlank() ? signal + outcome : signal + "\n" + outcome);
+        summary.setText(Ui.unitsKept(signal.isBlank() || outcome.isBlank() ? signal + outcome : signal + "\n" + outcome));
         summary.setVisible(!summary.getText().isBlank());
         summary.setManaged(summary.isVisible());
         if (strategy != null) rule.show(strategy, spec, defaults, trial.map(StrategyTrial::sellRule).orElse(""));
@@ -330,7 +331,7 @@ final class StrategyDetail extends VBox implements AutoCloseable {
      * @param open shows the figures behind the sentence, at the place of the sentence
      */
     void evidence(String text, String more, Consumer<Node> open) {
-        measured.setText(text);
+        measured.setText(Ui.unitsKept(text));
         measuredTip.setText(more);
         measured.setOnAction(action -> {
             measured.setVisited(false);
