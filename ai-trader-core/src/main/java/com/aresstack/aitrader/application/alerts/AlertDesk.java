@@ -132,7 +132,15 @@ public final class AlertDesk implements AutoCloseable {
 
     /** Reads the kept alarms and begins to watch. Alarms set before that wait until it has happened. */
     public void start() {
-        execute(() -> begin(store.load()));
+        start(() -> { });
+    }
+
+    /** @param ready called on the worker once the kept alarms are there */
+    public void start(Runnable ready) {
+        execute(() -> {
+            begin(store.load());
+            run(ready);
+        });
     }
 
     private void begin(List<AlertStore.Stored> stored) {
@@ -173,14 +181,14 @@ public final class AlertDesk implements AutoCloseable {
             Instant now = clock.instant();
             for (AlertRequest request : requests) {
                 String id = freeId();
-                if (!request.key().isEmpty()) alerts.values().removeIf(earlier -> earlier.key().equals(request.key()));
+                boolean replaced = !request.key().isEmpty() && alerts.values().removeIf(earlier -> earlier.key().equals(request.key()));
                 Alert alert = new Alert(id, request.instrument(), request.listing(), request.condition(), request.note(), request.by(),
                         request.key(), request.everyTime(), request.until(), true, proposed, now, null, AlertMemory.EMPTY, now, null);
                 alerts.put(id, alert);
                 look(alert, now, List.of(), step);
                 added.add(alerts.get(id));
+                if (!replaced) step.added.add(alerts.get(id));
             }
-            step.added.addAll(added);
             changed(step);
         });
         return List.copyOf(added);
@@ -349,7 +357,7 @@ public final class AlertDesk implements AutoCloseable {
         return () -> hitListeners.remove(listener);
     }
 
-    /** Alarms were set or proposed, by whomever. */
+    /** Alarms were set or proposed, by whomever. One that takes the place of another with the same key is not news. */
     public Subscription onAdded(Consumer<List<Alert>> listener) {
         addListeners.add(listener);
         return () -> addListeners.remove(listener);

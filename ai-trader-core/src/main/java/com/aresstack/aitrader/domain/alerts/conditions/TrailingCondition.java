@@ -56,6 +56,11 @@ public record TrailingCondition(BigDecimal percent) implements AlertCondition {
         return now.memory().number(HIGH).or(() -> Optional.ofNullable(now.alert().createdPrice())).map(this::below);
     }
 
+    /** It goes off on the way down, however much higher than at first the price still is. */
+    @Override public int went(Alert alert) {
+        return -1;
+    }
+
     @Override public Finding check(Situation now) {
         AlertMemory memory = now.memory();
         if (now.price().isEmpty()) return Finding.nothing(memory);
