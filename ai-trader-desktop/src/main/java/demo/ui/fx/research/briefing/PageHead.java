@@ -3,6 +3,7 @@ package demo.ui.fx.research.briefing;
 import com.aresstack.aitrader.application.briefing.BriefingFacts;
 import com.aresstack.aitrader.application.briefing.BriefingText;
 import com.aresstack.aitrader.application.briefing.CompanyPortrait;
+import com.aresstack.aitrader.application.briefing.PageCurrency;
 import com.aresstack.aitrader.application.briefing.PriceRange;
 import com.aresstack.aitrader.application.briefing.SecurityForm;
 import com.aresstack.aitrader.application.briefing.StockBriefing;
@@ -203,22 +204,24 @@ final class PageHead extends Region implements AutoCloseable {
 
     /** @param of the underlying whose range this is on the page of a product; null when the page's own */
     private void range(StockBriefing next, Instrument of) {
-        PriceRange range = next.range().orElse(null);
-        BigDecimal now = next.price();
+        PageCurrency money = page.currency();
+        PriceRange range = next.range().map(known -> money.shown(known, next.today())).orElse(null);
+        BigDecimal now = money.price();
         boolean known = range != null && now != null && range.high().compareTo(range.low()) > 0;
         Card.show(year, known);
         Card.show(base, of != null && now != null);
-        if (of != null && now != null) base.setText(of.name() + " " + BriefingText.price(now, next.currency()) + next.move().map(move -> ", " + BriefingText.signed(move.percent())).orElse(""));
+        if (of != null && now != null) base.setText(of.name() + " " + BriefingText.price(now, money.currency()) + next.move().map(move -> ", " + BriefingText.signed(move.percent())).orElse(""));
         if (!known) return;
         double below = range.belowHigh(now), above = range.aboveLow(now);
         String place = below < 0.5 ? "am Hoch" : above < 0.5 ? "am Tief" : BriefingText.percent(below) + " unter dem Hoch";
         year.show(range.low().doubleValue(), range.high().doubleValue(), List.of(new SpanBar.Mark(now.doubleValue(), place, true, "price"),
                 new SpanBar.Mark(range.low().doubleValue(), BriefingText.price(range.low(), ""), false, "end"),
-                new SpanBar.Mark(range.high().doubleValue(), BriefingText.price(range.high(), next.currency()), false, "end")));
+                new SpanBar.Mark(range.high().doubleValue(), BriefingText.price(range.high(), money.currency()), false, "end")));
         List<String> said = new ArrayList<>();
         said.add((range.wholeYear(next.today()) ? "Die letzten 52 Wochen" : "Seit " + BriefingText.day(range.since(), next.today())) + (of == null ? "" : " von " + of.name()));
-        said.add("Höchster Kurs " + BriefingText.price(range.high(), next.currency()) + " am " + BriefingText.day(range.highOn(), next.today()) + ", heute " + BriefingText.percent(below) + " darunter");
-        said.add("Tiefster Kurs " + BriefingText.price(range.low(), next.currency()) + " am " + BriefingText.day(range.lowOn(), next.today()) + ", heute " + BriefingText.percent(above) + " darüber");
+        said.add("Höchster Kurs " + BriefingText.price(range.high(), money.currency()) + " am " + BriefingText.day(range.highOn(), next.today()) + ", heute " + BriefingText.percent(below) + " darunter");
+        said.add("Tiefster Kurs " + BriefingText.price(range.low(), money.currency()) + " am " + BriefingText.day(range.lowOn(), next.today()) + ", heute " + BriefingText.percent(above) + " darüber");
+        if (money.abroad()) said.add("Kurse der " + next.subject().home().label() + ", umgerechnet zum heutigen Wechselkurs");
         Bits.tip(year, String.join("\n", said));
     }
 

@@ -11,6 +11,8 @@ import com.aresstack.aitrader.application.briefing.SecurityForm;
 import com.aresstack.aitrader.application.briefing.SecurityNotes;
 import com.aresstack.aitrader.application.briefing.StockBriefings;
 import com.aresstack.aitrader.application.briefing.Subject;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
+import com.aresstack.aitrader.application.news.NewsInGerman;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.world.LeadIndexes;
 import com.aresstack.aitrader.domain.Instrument;
@@ -114,6 +116,16 @@ final class BriefingDesk {
         Subject subject = Subject.of(instrument, listing, map());
         if (link.product() && subject.form() != SecurityForm.DERIVATIVE) subject = new Subject(instrument, listing, SecurityForm.DERIVATIVE, subject.home(), null);
         return subject.form() == SecurityForm.DERIVATIVE && link.known() ? subject.withCompany(ProductReader.identified(context, link.subject()), map()) : subject;
+    }
+
+    /** The one place for exchange rates. */
+    CurrencyRates rates() {
+        return context.research().findOr(CurrencyRates.class, CurrencyRates.none());
+    }
+
+    /** What foreign headlines say in German, as in the news window. */
+    NewsInGerman german() {
+        return context.research().findOr(NewsInGerman.class, NewsInGerman.none());
     }
 
     /** The service that knows which security moves a product. */

@@ -55,3 +55,11 @@
 .settings-window .access-state .progress-indicator { -fx-progress-color: -at-text-muted; }
 /* A link inside a row stands where the plain text of other rows does. */
 .settings-card .settings-link { -fx-padding: 0; -fx-border-width: 0; }
+
+/* The setup: its steps are the tabs, and below them the way to the data of another computer. */
+.settings-side { -fx-background-color: -at-surface; -fx-border-color: transparent -at-border transparent transparent; -fx-border-width: 0 1 0 0; }
+.settings-side > .settings-nav { -fx-border-width: 0; }
+.setup-restore { -fx-padding: 8 12 12 20; }
+/* The field alone fades by itself, the choice is more than its field. */
+.settings-window .searchable-choice:disabled { -fx-opacity: 0.45; }
+.settings-window .searchable-choice:disabled .text-field { -fx-opacity: 1; }

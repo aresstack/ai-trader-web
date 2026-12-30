@@ -128,9 +128,21 @@ class MarketOverviewFirstRunTest {
             });
             await(() -> fx(() -> table(view[0], "#index-members").getItems().size() == 40));
             assertTrue(memberCalls.contains("DE0008469008"));
-            assertTrue(fx(() -> label(view[0], "#index-members-caption").getText().contains("40 von 40")));
+            assertEquals("DAX Performance-Index · 40 Werte", onFx(() -> label(view[0], "#index-members-caption").getText()));
             snapshot(stage[0], Theme.DARK, "market-indexes-dark.png");
             snapshot(stage[0], Theme.METAL, "market-indexes-metal.png");
+
+            // An index Comdirect names no members for: said in a sentence, and its chart is still there to open.
+            onFx(() -> {
+                TableView<MarketMap.IndexEntry> table = table(view[0], "#index-catalog");
+                table.getItems().stream().filter(entry -> entry.index().name().startsWith("MSCI World")).findFirst()
+                        .ifPresent(entry -> table.getSelectionModel().select(entry));
+                return null;
+            });
+            await(() -> fx(() -> view[0].lookup("#index-members .empty-sentence") instanceof Label sentence
+                    && sentence.getText().equals("Comdirect nennt die Werte dieses Index nicht.")));
+            assertEquals("Chart öffnen", onFx(() -> ((Button) view[0].lookup("#index-members .empty-action")).getText()));
+            snapshot(stage[0], Theme.METAL, "market-index-without-list-metal.png");
 
             // Region and sector combine; the companies view fetches the members it needs by itself.
             choose(view[0], "#market-region", "Europa");
@@ -159,6 +171,11 @@ class MarketOverviewFirstRunTest {
             });
             mode(view[0], "indexes");
             snapshot(stage[0], Theme.DARK, "market-narrow-dark.png");
+
+            // All lists are read by now or known: every row tells a number or nothing, never how the reading went.
+            for (String cell : onFx(() -> cells(view[0]))) {
+                assertTrue(cell.matches("–|\\d+|\\d+ von \\d+"), cell);
+            }
         } finally {
             onFx(() -> {
                 if (view[0] != null) view[0].close();
@@ -213,6 +230,13 @@ class MarketOverviewFirstRunTest {
     private static List<String> names(IndexBrowserView view) {
         TableView<MarketMap.IndexEntry> table = table(view, "#index-catalog");
         return table.getItems().stream().map(entry -> entry.index().name()).toList();
+    }
+
+    /** What the column "Werte" says about every index. */
+    private static List<String> cells(IndexBrowserView view) {
+        TableView<MarketMap.IndexEntry> table = table(view, "#index-catalog");
+        var count = table.getColumns().stream().filter(column -> column.getText().equals("Werte")).findFirst().orElseThrow();
+        return java.util.stream.IntStream.range(0, table.getItems().size()).mapToObj(row -> String.valueOf(count.getCellData(row))).toList();
     }
 
     private static void type(IndexBrowserView view, String text) throws Exception {
