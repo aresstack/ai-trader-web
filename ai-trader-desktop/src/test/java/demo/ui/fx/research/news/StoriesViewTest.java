@@ -582,6 +582,26 @@ class StoriesViewTest {
         assertContains(text(seen(view, "#news-reader")), "Sample Pharma findet Käufer für Tochterfirma");
     }
 
+    @Test void anArticleOpenedWhileTheListIsOnItsWayStaysAlsoWithoutARowOfItsOwn() throws Exception {
+        bench.headline("n9", "Sample Pharma findet Käufer für Tochterfirma", Duration.ofMinutes(1), NewsBench.PHARMA);
+        StoriesView view = bench.open(360, 420);
+        onFx(() -> {
+            // A new window is told its security first and then which article it was opened for.
+            view.show(NewsBench.MOTOREN_SHARE);
+            view.open("n9");
+            return null;
+        });
+        bench.settle();
+        assertContains(text(seen(view, "#news-reader")), "Sample Pharma findet Käufer für Tochterfirma");
+
+        // The next security the user turns to has a list of its own.
+        onFx(() -> {
+            view.show(null);
+            return null;
+        });
+        await("the list", () -> seen(view, "#news-reader") == null);
+    }
+
     @Test void theWayToThePublisherIsOneClickAway() throws Exception {
         StoriesView view = bench.open(1300, 700);
         onFx(() -> {

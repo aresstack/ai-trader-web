@@ -208,6 +208,8 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
     private Place place = Place.INSTEAD;
     /** The user has a story open; without room beside the list it stands in its place. */
     private boolean open;
+    /** A story was opened since the user asked for the list that is on screen or on its way: it stays, whether the list has it or not. */
+    private boolean kept;
     private boolean busy, again, afresh, closed;
     private String wanted = "";
     private String message = "";
@@ -288,7 +290,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
             arrange();
         }));
         subscriptions.add(links.onChange(link -> Platform.runLater(() -> {
-            if (instrument != null && link.instrument().id().equals(instrument.id())) compute(true);
+            if (instrument != null && link.instrument().id().equals(instrument.id())) compute(!kept);
         })));
         if (following != null) {
             Runnable changed = () -> Platform.runLater(this::topicsChanged);
@@ -690,6 +692,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
     private void compute(boolean another) {
         if (closed) return;
         afresh |= another;
+        if (another) kept = false;
         if (busy) {
             again = true;
             return;
@@ -749,7 +752,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         list.show(page);
         Optional<NewsStory> reading = reader.story();
         boolean listed = reading.flatMap(list::indexOf).isPresent();
-        if (reading.isPresent() && (listed || !anew)) {
+        if (reading.isPresent() && (listed || !anew || kept)) {
             NewsStory newest = board.story(reading.get().id()).orElse(reading.get());
             if (!newest.equals(reading.get())) reader.show(newest);
             list.mark(newest);
@@ -987,6 +990,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
     private void read(NewsStory story) {
         // Whoever opened one meanwhile does not want the one another window asked for any more.
         wanted = "";
+        kept = true;
         reader.show(story);
         Set<String> ids = new LinkedHashSet<>(Set.of(story.id()));
         story.reports().forEach(report -> ids.add(report.id()));
@@ -1126,7 +1130,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
             watching = null;
         }
         if (here && System.nanoTime() - touched < PRESENT_NANOS) desk.look().look(desk.clock().instant());
-        if (here && (!java.util.Objects.equals(shownSince, desk.look().since().orElse(null)) || !today().equals(shownDay))) compute(true);
+        if (here && (!java.util.Objects.equals(shownSince, desk.look().since().orElse(null)) || !today().equals(shownDay))) compute(!kept);
         askForPrices();
         tellState();
     }
