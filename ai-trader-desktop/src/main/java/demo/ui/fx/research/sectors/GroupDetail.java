@@ -18,6 +18,8 @@ import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
+import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -26,6 +28,7 @@ import javafx.scene.layout.VBox;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.Executor;
@@ -41,8 +44,12 @@ final class GroupDetail extends VBox {
     private static final double SIZES_KNOWN = 0.9;
     /** From this width on the comparison and the short lists stand side by side. */
     private static final double SIDE = 620;
+    /** The width of the comparison then. */
+    private static final double COMPARED = 290;
     /** So much of the text below the chart stays visible in a low window. */
     private static final double TEXT = 116;
+    /** From this height on the short lists may stand below each other, so that long names can be read. */
+    private static final double HIGH = 620;
 
     private final SectorDesk desk;
     private final Executor worker;
@@ -56,7 +63,8 @@ final class GroupDetail extends VBox {
     private final HBox funds;
     private final Ranking best, worst;
     private final VBox text = new VBox(10), compared = new VBox(10);
-    private final HBox lists, both = new HBox(32);
+    private final GridPane lists = new GridPane();
+    private final HBox both = new HBox(32);
     private SectorTree tree;
     private Row shown;
     private Row busy;
@@ -108,15 +116,16 @@ final class GroupDetail extends VBox {
 
         best = new Ranking("Am stärksten", chosen);
         worst = new Ranking("Am schwächsten", chosen);
-        lists = new HBox(20, best, worst);
-        HBox.setHgrow(best, Priority.ALWAYS);
-        HBox.setHgrow(worst, Priority.ALWAYS);
-        best.setPrefWidth(160);
-        worst.setPrefWidth(160);
+        lists.setHgap(20);
+        lists.setVgap(8);
+        lists.setMinWidth(0);
+        lists.add(best, 0, 0);
+        lists.add(worst, 1, 0);
         compared.getChildren().addAll(periods, funds);
         text.getChildren().addAll(compared, lists);
         text.setPadding(new Insets(0, 2, 2, 0));
-        widthProperty().addListener((observable, before, width) -> arrange(width.doubleValue() >= SIDE));
+        widthProperty().addListener(observable -> arrange());
+        heightProperty().addListener(observable -> arrange());
         ScrollPane below = new ScrollPane(text);
         below.getStyleClass().add("hit-text");
         below.setFitToWidth(true);
@@ -134,15 +143,26 @@ final class GroupDetail extends VBox {
         getChildren().addAll(new VBox(0, name, about), chart, below);
     }
 
-    private void arrange(boolean side) {
-        if (side == text.getChildren().contains(both)) return;
-        text.getChildren().clear();
-        both.getChildren().clear();
-        if (side) both.getChildren().addAll(compared, lists);
-        compared.setPrefWidth(side ? 290 : Region.USE_COMPUTED_SIZE);
-        compared.setMinWidth(side ? 250 : Region.USE_COMPUTED_SIZE);
-        HBox.setHgrow(lists, side ? Priority.ALWAYS : null);
-        text.getChildren().addAll(side ? List.of(both) : List.of(compared, lists));
+    /** Puts the comparison and the short lists where there is room for them. */
+    private void arrange() {
+        boolean side = getWidth() >= SIDE;
+        if (side != text.getChildren().contains(both)) {
+            text.getChildren().clear();
+            both.getChildren().clear();
+            if (side) both.getChildren().addAll(compared, lists);
+            compared.setPrefWidth(side ? COMPARED : Region.USE_COMPUTED_SIZE);
+            compared.setMinWidth(side ? COMPARED : Region.USE_COMPUTED_SIZE);
+            HBox.setHgrow(lists, side ? Priority.ALWAYS : null);
+            text.getChildren().addAll(side ? List.of(both) : List.of(compared, lists));
+        }
+        double room = getWidth() - 20 - (side ? COMPARED + both.getSpacing() : 0);
+        boolean beside = 2 * Math.max(best.needed(), worst.needed()) + lists.getHgap() <= room || getHeight() < HIGH;
+        int columns = beside ? 2 : 1;
+        if (lists.getColumnConstraints().size() == columns) return;
+        GridPane.setConstraints(worst, beside ? 1 : 0, beside ? 0 : 1);
+        ColumnConstraints one = new ColumnConstraints();
+        one.setPercentWidth(100.0 / columns);
+        lists.getColumnConstraints().setAll(Collections.nCopies(columns, one));
     }
 
     void onFund(Consumer<SectorFunds.Fund> listener) {
@@ -252,6 +272,7 @@ final class GroupDetail extends VBox {
                 int count = Math.min(MOST, (entries.size() + 1) / 2);
                 best.show(entries.subList(0, count));
                 worst.show(entries.reversed().subList(0, Math.min(count, entries.size() - count)));
+                arrange();
             });
         });
     }

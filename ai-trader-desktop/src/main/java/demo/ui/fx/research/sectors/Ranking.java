@@ -1,6 +1,7 @@
 package demo.ui.fx.research.sectors;
 
 import javafx.geometry.HPos;
+import javafx.scene.Node;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
@@ -59,6 +60,17 @@ final class Ranking extends GridPane {
 
     List<Entry> entries() {
         return entries;
+    }
+
+    /** How wide it has to be for every name to be readable. */
+    double needed() {
+        applyCss();
+        double names = 0, numbers = 0;
+        for (Node node : getChildren()) {
+            if (node instanceof Hyperlink name) names = Math.max(names, name.prefWidth(-1));
+            else if (node != title && node instanceof Label number) numbers = Math.max(numbers, number.prefWidth(-1));
+        }
+        return snapSizeX(names) + getHgap() + snapSizeX(numbers);
     }
 
     String title() {

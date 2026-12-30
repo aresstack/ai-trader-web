@@ -181,13 +181,24 @@ final class MapCanvas extends Pane {
         g.fillRect(x, y, w, h);
         Color ink = ColorScale.bright(rgb) ? Color.web("#15181d") : Color.WHITE;
         if (Double.isNaN(cell.change())) hatch(g, ink, x, y, w, h);
-        label(g, cell, ink, x, y, w, h);
-        if (w > 40 && h > 34 && soon(cell)) sheet(g, ink, x + w - 13, y + 4);
+        List<Rect> words = label(g, cell, ink, x, y, w, h);
+        if (w <= 40 || h <= 34 || !soon(cell)) return;
+        // In the upper corner, or in the lower one where a long name reaches into it.
+        for (double top : new double[]{y + 4, y + h - 13}) {
+            Rect sign = new Rect(x + w - 15, top - 2, 13, 13);
+            if (words.stream().anyMatch(word -> word.x() + word.width() > sign.x() && word.y() < sign.y() + sign.height() && word.y() + word.height() > sign.y())) continue;
+            sheet(g, ink, x + w - 13, top);
+            return;
+        }
     }
 
-    /** The name and the change where there is room, otherwise the ticker, and nothing nobody could read. */
-    private void label(GraphicsContext g, Cell cell, Color ink, double x, double y, double w, double h) {
-        if (w < 20 || h < SMALLEST + 3) return;
+    /**
+     * The name and the change where there is room, otherwise the ticker, and nothing nobody could read.
+     *
+     * @return where the words stand now
+     */
+    private static List<Rect> label(GraphicsContext g, Cell cell, Color ink, double x, double y, double w, double h) {
+        if (w < 20 || h < SMALLEST + 3) return List.of();
         String change = Double.isNaN(cell.change()) ? "" : Texts.percent(cell.change(), Math.abs(cell.change()) < 100 ? 1 : 0);
         double wanted = Math.max(SMALLEST, Math.min(LARGEST, Math.min(h / 3.2, Math.sqrt(w * h) / 6.5)));
         String symbol = cell.stocks().getFirst().symbol();
@@ -202,7 +213,7 @@ final class MapCanvas extends Pane {
                 break;
             }
         }
-        if (name == null) return;
+        if (name == null) return List.of();
         size = Math.floor(size * 2) / 2;
         Font bold = Font.font("System", FontWeight.BOLD, size), small = Font.font("System", FontWeight.NORMAL, Math.max(SMALLEST, Math.floor(size * 1.5) / 2));
         boolean two = !change.isEmpty() && h >= size * 1.2 + small.getSize() * 1.25 + 2 && TextWidths.of(change, small) <= w - 4;
@@ -210,11 +221,18 @@ final class MapCanvas extends Pane {
         g.setTextAlign(TextAlignment.CENTER);
         g.setTextBaseline(VPos.CENTER);
         g.setFont(bold);
-        double centre = x + w / 2, line = y + h / 2;
-        g.fillText(name, centre, two ? line - small.getSize() * 0.62 : line);
-        if (!two) return;
+        double centre = x + w / 2, line = y + h / 2, first = two ? line - small.getSize() * 0.62 : line;
+        g.fillText(name, centre, first);
+        if (!two) return List.of(around(name, bold, centre, first));
+        double second = line + size * 0.64;
         g.setFont(small);
-        g.fillText(change, centre, line + size * 0.64);
+        g.fillText(change, centre, second);
+        return List.of(around(name, bold, centre, first), around(change, small, centre, second));
+    }
+
+    private static Rect around(String text, Font font, double centre, double middle) {
+        double width = TextWidths.of(text, font), height = font.getSize();
+        return new Rect(centre - width / 2, middle - height / 2, width, height);
     }
 
     private boolean soon(Cell cell) {
