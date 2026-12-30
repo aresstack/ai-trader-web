@@ -297,7 +297,9 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
         EvidenceStatus status = evidence.status();
         basis.setTooltip(status.hasResults() ? new Tooltip("Gemessen am " + DAY.format(status.measuredAt().atZone(ZoneId.systemDefault()))
                 + ", Kurse bis " + DAY.format(status.newestDay())) : null);
-        progress.setText(status.total() > 0 ? status.done() + " von " + status.total() + " Aktien durchsucht" : "");
+        boolean renewed = !status.message().isEmpty() && status.state() != EvidenceStatus.State.PAUSED;
+        progress.setText(status.total() > 0 ? status.done() + " von " + status.total() + " Aktien durchsucht" : renewed ? "wird neu gemessen" : "");
+        progress.setTooltip(status.message().isEmpty() ? null : wide(status.message()));
     }
 
     /** In a few words, for the days the user looks at. */

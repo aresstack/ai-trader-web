@@ -18,10 +18,18 @@ import java.util.Objects;
  */
 public record PullbackDrop(double percent, double price, Instant priceAt, double before, LocalDate since, LocalDate until,
                            LocalDate worstDay, double worstPercent) {
+    /** The smallest fall that can be seen, with one decimal. */
+    public static final double LEAST = -0.05;
+
     public PullbackDrop {
         Objects.requireNonNull(since, "since");
         Objects.requireNonNull(until, "until");
         worstDay = worstDay == null ? until : worstDay;
+    }
+
+    /** Whether the price is lower at all. */
+    public boolean fell() {
+        return percent <= LEAST;
     }
 
     /** Whether the price is still moving in today's trading. */

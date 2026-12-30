@@ -21,4 +21,9 @@ interface SignalSource {
     List<EvidenceSubject> subjects();
 
     void find(PriceHistory prices, Sink sink);
+
+    /** What the user can change about these signals, as a text that differs whenever a signal could; empty when nothing. */
+    default String choices() {
+        return "";
+    }
 }

@@ -107,16 +107,13 @@ public record OpinionSummary(Targets targets, Advice advice, Call latest, Inside
     }
 
     public static Call call(AnalystRating rating) {
-        int change = rating.previous() == null ? 0 : Integer.signum(rank(rating.recommendation()) - rank(rating.previous()));
-        return new Call(rating.house(), rating.date(), rating.recommendation(), rating.rawRecommendation(), change, rating.targetPrice(), rating.currency());
-    }
-
-    private static int rank(AnalystRating.Recommendation recommendation) {
-        return switch (recommendation) {
-            case BUY -> 1;
-            case HOLD, OTHER -> 0;
-            case SELL -> -1;
+        // A headline often says which way the call went without naming the one before.
+        int change = switch (rating.ratingTrend()) {
+            case UP -> 1;
+            case DOWN -> -1;
+            case SAME, NEW, UNKNOWN -> 0;
         };
+        return new Call(rating.house(), rating.date(), rating.recommendation(), rating.rawRecommendation(), change, rating.targetPrice(), rating.currency());
     }
 
     private static Targets targets(AnalystConsensus consensus) {

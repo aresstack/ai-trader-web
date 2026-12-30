@@ -10,6 +10,7 @@ import com.aresstack.aitrader.application.shortcut.Shortcuts;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
 import demo.ui.fx.informer.FinderDefaults;
 import demo.ui.fx.notify.NoticeSettings;
+import demo.ui.fx.research.evidence.PatternPreferences;
 import demo.ui.fx.setup.BackupDesk;
 import demo.ui.fx.shell.SearchFieldWidth;
 import demo.ui.fx.sound.SoundDevice;
@@ -96,6 +97,7 @@ public final class SettingsPages {
                 new GeneralPage(SearchFieldWidth.get(), TooltipDelay.get()),
                 new AppearancePage(SnapSettings.get()),
                 new ChartPage(profiles, TimeframeSettings.get()),
+                new PatternsPage(PatternPreferences.get()),
                 new VenuePage(defaults)));
         if (trader != null) pages.add(new TraderPage(trader));
         pages.addAll(List.of(

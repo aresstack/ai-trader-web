@@ -40,6 +40,14 @@ class CachedDailyHistoryTest {
         boolean homeReachable = true;
         BigDecimal factor = BigDecimal.ONE;
         LocalDate lastSession = LocalDate.of(2031, 3, 10);
+        /** First day in new shares, four for one; the source goes on stating the days before in old ones. */
+        LocalDate split = LocalDate.MAX;
+        /** From this day on the price is a quarter as well, but nobody has got more shares. */
+        LocalDate crash = LocalDate.MAX;
+        /** Whether the running quote is to be had, which gives the close before in the shares of the day. */
+        boolean quoted;
+        int quotesAsked;
+        double rush = 1;
         Runnable whileReading = () -> { };
 
         @Override public Optional<CachedDailyHistory.Target> resolve(String isin, String name, HomeMarket market) {
@@ -58,10 +66,21 @@ class CachedDailyHistoryTest {
             List<DailyBar> bars = new ArrayList<>();
             for (LocalDate day = from; !day.isAfter(lastSession); day = day.plusDays(1)) {
                 if (day.getDayOfWeek() == DayOfWeek.SATURDAY || day.getDayOfWeek() == DayOfWeek.SUNDAY) continue;
-                BigDecimal close = BigDecimal.valueOf(100 + day.toEpochDay() % 50).multiply(factor);
-                bars.add(new DailyBar(day, close, close, close, close, BigDecimal.valueOf(1_000_000)));
+                boolean newShares = !day.isBefore(split);
+                BigDecimal close = close(day, newShares || !day.isBefore(crash));
+                bars.add(new DailyBar(day, close, close, close, close, BigDecimal.valueOf(newShares ? 4_000_000 * rush : 1_000_000)));
             }
             return bars;
+        }
+
+        private BigDecimal close(LocalDate day, boolean quarter) {
+            BigDecimal close = BigDecimal.valueOf(100 + day.toEpochDay() % 50).multiply(factor);
+            return quarter ? close.divide(BigDecimal.valueOf(4)) : close;
+        }
+
+        @Override public Optional<BigDecimal> previousClose(CachedDailyHistory.Target target, LocalDate day, HomeMarket market) {
+            quotesAsked++;
+            return quoted ? Optional.of(close(day.minusDays(1), !day.isBefore(split))) : Optional.empty();
         }
     }
 
@@ -319,5 +338,93 @@ class CachedDailyHistoryTest {
         history.series(ISIN, "", HomeMarket.US, 260);
         assertEquals(List.of(CachedDailyHistory.Change.REWRITTEN, CachedDailyHistory.Change.NOTHING, CachedDailyHistory.Change.NEW_DAYS,
                 CachedDailyHistory.Change.LAST_DAY, CachedDailyHistory.Change.REWRITTEN), changes);
+    }
+
+    /** The largest loss from one close to the next. */
+    private static double worst(DailySeries series) {
+        double worst = 0;
+        for (int i = 1; i < series.bars().size(); i++) {
+            worst = Math.min(worst, series.bars().get(i).close().doubleValue() / series.bars().get(i - 1).close().doubleValue() - 1);
+        }
+        return worst;
+    }
+
+    @Test void aSplitTheSourceDoesNotKnowIsWorkedInOnceTheDayIsOver() {
+        List<CachedDailyHistory.Change> changes = new ArrayList<>();
+        history.onChecked((market, series, change) -> changes.add(change));
+        broker.split = LocalDate.of(2031, 3, 11);
+        double usual = worst(history.series(ISIN, "", HomeMarket.US, 260).orElseThrow());
+        assertEquals(-49 / 149.0, usual, 1e-9);
+
+        // During the first day in new shares nobody can tell it from a crash.
+        clock.now = Instant.parse("2031-03-11T15:00:00Z");
+        broker.lastSession = LocalDate.of(2031, 3, 11);
+        assertTrue(worst(history.series(ISIN, "", HomeMarket.US, 260).orElseThrow()) < -0.7);
+        // In the evening the days before are given in new shares, and everybody hears that the series is a new one.
+        clock.now = Instant.parse("2031-03-11T21:30:00Z");
+        DailySeries evening = history.series(ISIN, "", HomeMarket.US, 260).orElseThrow();
+        assertEquals(usual, worst(evening), 1e-6);
+        assertEquals(0, evening.bars().get(evening.bars().size() - 2).volume().compareTo(BigDecimal.valueOf(4_000_000)));
+        assertEquals(3, broker.requestedFrom.size(), "topped up twice, not read completely");
+
+        // The next days the source still states the days before in old shares; that is no reason to read ten years again.
+        clock.now = Instant.parse("2031-03-13T21:30:00Z");
+        broker.lastSession = LocalDate.of(2031, 3, 13);
+        DailySeries later = history.series(ISIN, "", HomeMarket.US, 260).orElseThrow();
+        assertEquals(4, broker.requestedFrom.size());
+        assertEquals(evening.bars().size() + 2, later.bars().size());
+        assertEquals(usual, worst(later), 1e-6);
+        assertEquals(List.of(CachedDailyHistory.Change.REWRITTEN, CachedDailyHistory.Change.NEW_DAYS, CachedDailyHistory.Change.REWRITTEN,
+                CachedDailyHistory.Change.NEW_DAYS), changes);
+    }
+
+    @Test void aQuoteTellsASplitFromACrashOnItsFirstMorning() {
+        double usual = -49 / 149.0;
+        history.series(ISIN, "", HomeMarket.US, 260);
+        broker.split = LocalDate.of(2031, 3, 11);
+        broker.quoted = true;
+        // Traded far more than the split explains: by its prices alone the day would stay a crash for good.
+        broker.rush = 9;
+        for (String at : List.of("2031-03-11T15:00:00Z", "2031-03-11T17:00:00Z", "2031-03-11T21:30:00Z", "2031-03-13T21:30:00Z")) {
+            clock.now = Instant.parse(at);
+            broker.lastSession = clock.now.atZone(HomeMarket.US.zone()).toLocalDate();
+            assertEquals(usual, worst(history.series(ISIN, "", HomeMarket.US, 260).orElseThrow()), 1e-6, at);
+        }
+        assertEquals(5, broker.requestedFrom.size(), "never read completely again");
+        assertEquals(1, broker.quotesAsked, "only the jump itself is worth a question");
+    }
+
+    @Test void aCrashTheQuoteConfirmsStaysACrash() {
+        history.series(ISIN, "", HomeMarket.US, 260);
+        broker.crash = LocalDate.of(2031, 3, 11);
+        broker.quoted = true;
+        clock.now = Instant.parse("2031-03-11T15:00:00Z");
+        broker.lastSession = broker.crash;
+        assertTrue(worst(history.series(ISIN, "", HomeMarket.US, 260).orElseThrow()) < -0.7);
+        assertEquals(1, broker.quotesAsked);
+    }
+
+    @Test void aSplitInACompleteReadIsWorkedInToo() {
+        broker.split = LocalDate.of(2030, 11, 5);
+        DailySeries series = history.series(ISIN, "", HomeMarket.US, 260).orElseThrow();
+        assertEquals(-49 / 149.0, worst(series), 1e-6);
+        assertEquals(series, store.saved.get("us" + ISIN));
+    }
+
+    @Test void aSeriesStoredWithASplitIsRepairedAtTheNextTopUp() {
+        broker.split = LocalDate.of(2030, 11, 5);
+        history.series(ISIN, "", HomeMarket.US, 260);
+        DailySeries repaired = store.saved.get("us" + ISIN);
+        // As it was stored before the application knew splits.
+        store.saved.replaceAll((key, value) -> new DailySeries(value.isin(), value.instrumentId(), value.symbol(), value.name(), value.wkn(),
+                value.listing(), value.homeListing(), value.since(), broker.bars(null, value.since(), HomeMarket.US), value.checkedAt()));
+        assertTrue(worst(store.saved.get("us" + ISIN)) < -0.7);
+        clock.now = clock.now.plus(Duration.ofHours(1));
+        List<CachedDailyHistory.Change> changes = new ArrayList<>();
+        CachedDailyHistory restarted = new CachedDailyHistory(broker, store, () -> true, clock);
+        restarted.onChecked((market, series, change) -> changes.add(change));
+        assertEquals(repaired.bars(), restarted.series(ISIN, "", HomeMarket.US, 260).orElseThrow().bars());
+        assertEquals(repaired.bars(), store.saved.get("us" + ISIN).bars());
+        assertEquals(List.of(CachedDailyHistory.Change.REWRITTEN), changes);
     }
 }

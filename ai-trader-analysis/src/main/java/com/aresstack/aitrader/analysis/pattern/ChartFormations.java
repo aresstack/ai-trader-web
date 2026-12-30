@@ -28,11 +28,19 @@ import static com.aresstack.aitrader.analysis.pattern.PatternKind.*;
  * <p>Top and bottom variants share one rule: the bottom variant is the top variant on mirrored
  * prices. Of formations of the same kind that share a third or more of the shorter one, the first
  * one known stays.
+ *
+ * <p>Four swings at the right heights are not yet a formation. What only looks like one to the rules
+ * and to nobody else is left out by a few further conditions: a reversal needs a move that it can turn,
+ * borders hold the closes between them, no swing is a mere twitch after a large one, and the whole is
+ * wide enough and close enough to its textbook shape ({@link PatternQuality}).
  */
 public final class ChartFormations implements PatternDetector {
     private static final Set<PatternKind> KINDS = EnumSet.of(BEARISH_FLAG, BULLISH_FLAG, CUP_AND_HANDLE, INVERTED_CUP_AND_HANDLE,
             DOUBLE_BOTTOM, DOUBLE_TOP, ELLIOTT_WAVE, HEAD_AND_SHOULDERS, INVERTED_HEAD_AND_SHOULDERS, BEARISH_PENNANT,
             BULLISH_PENNANT, RECTANGLE, TRIANGLE, TRIPLE_BOTTOM, TRIPLE_TOP, FALLING_WEDGE, RISING_WEDGE);
+
+    /** At least so many candles before a reversal formation are searched for the move it ends. */
+    private static final int LEAD_BARS = 20;
 
     /** Outcome of one followed candle. */
     private enum Outcome { NONE, CONFIRM, CONFIRM_UP, CONFIRM_DOWN, FAIL }
@@ -204,7 +212,8 @@ public final class ChartFormations implements PatternDetector {
             if (n >= 5) flag = flag(p(0).high() ? -1 : 1, known, unit);
             if (n >= 4 && !flag) {
                 rectangle(known, unit);
-                converging(known, unit);
+                converging(known, unit, 4);
+                if (n >= 5 && set.touches() > 4) converging(known, unit, 5);
             }
         }
 
@@ -212,8 +221,51 @@ public final class ChartFormations implements PatternDetector {
             return wanted.contains(kind);
         }
 
+        /** Wider than what is looked for, or so narrow that it is only a twitch. */
+        private boolean unfit(int from, int to) {
+            return to - from > set.maxFormationBars() || to - from + 1 < set.minFormationBars();
+        }
+
         private boolean tooWide(int from, int to) {
             return to - from > set.maxFormationBars();
+        }
+
+        /**
+         * A reversal ends a move: before the formation the price came from beyond its trigger line by the
+         * wanted share of its height, and in that time it was not already higher than the formation itself.
+         *
+         * @param sign    +1 for a formation at a high, -1 for one at a low
+         * @param start   first point of the formation
+         * @param ceiling its highest level, mirrored for a low
+         * @param neck    the level its break confirms, mirrored for a low
+         */
+        private boolean endsAMove(int sign, int start, int end, double ceiling, double neck, double height) {
+            if (set.leadIn() <= 0) return true;
+            double from = neck, highest = Double.NEGATIVE_INFINITY;
+            for (int i = Math.max(0, start - Math.max(LEAD_BARS, end - start)); i < start; i++) {
+                if (!s.valid(i)) continue;
+                from = Math.min(from, sign > 0 ? s.low(i) : -s.high(i));
+                highest = Math.max(highest, sign > 0 ? s.high(i) : -s.low(i));
+            }
+            return from <= neck - set.leadIn() * height && highest <= ceiling;
+        }
+
+        /** No close between the first and the last point lies clearly outside of the two borders. */
+        private boolean holds(Line upper, Line lower, int start, int end, double height) {
+            double tolerance = set.beyondBorder() * height;
+            for (int i = start; i <= end; i++) {
+                if (s.valid(i) && (s.close(i) > upper.at(i) + tolerance || s.close(i) < lower.at(i) - tolerance)) return false;
+            }
+            return true;
+        }
+
+        /** Each swing between the points reaches a fair share of the one before it. */
+        private boolean even(List<Point> points) {
+            for (int k = 2; k < points.size(); k++) {
+                double before = Math.abs(points.get(k - 1).price() - points.get(k - 2).price());
+                if (Math.abs(points.get(k).price() - points.get(k - 1).price()) < set.evenSwings() * before) return false;
+            }
+            return true;
         }
 
         private static Point point(SwingPoints.Swing swing, String label) {
@@ -226,8 +278,9 @@ public final class ChartFormations implements PatternDetector {
 
         private void add(PatternKind kind, PatternDirection direction, int start, int end, int known, List<Point> points,
                          List<Line> lines, String note, Follow follow) {
-            out.add(new Candidate(new PatternMatch(kind, direction, start, end, known, Status.FORMING, -1, points, lines, note),
-                    follow, scale));
+            PatternMatch match = new PatternMatch(kind, direction, start, end, known, Status.FORMING, -1, points, lines, note);
+            if (PatternQuality.score(match).orElse(100) < set.leastQuality()) return;
+            out.add(new Candidate(match, follow, scale));
         }
 
         // ── Double and triple tops/bottoms ─────────────────────
@@ -236,13 +289,14 @@ public final class ChartFormations implements PatternDetector {
             PatternKind kind = sign > 0 ? DOUBLE_TOP : DOUBLE_BOTTOM;
             if (!wants(kind)) return;
             SwingPoints.Swing second = p(0), trough = p(1), first = p(2), before = p(3);
-            if (tooWide(first.index(), second.index())) return;
+            if (unfit(first.index(), second.index())) return;
             double top1 = sign * first.price(), top2 = sign * second.price(), neck = sign * trough.price();
             double height = Math.min(top1, top2) - neck;
             if (height < set.minHeightAtr() * unit) return;
             double tolerance = set.levelTolerance() * height;
             if (Math.abs(top1 - top2) > tolerance || sign * before.price() >= neck) return;
             double ceiling = Math.max(top1, top2) + tolerance;
+            if (!endsAMove(sign, first.index(), second.index(), ceiling, neck, height)) return;
             add(kind, kind.direction(), first.index(), second.index(), known,
                     List.of(point(first, "1"), point(trough, ""), point(second, "2")),
                     List.of(line(first, trough, LineRole.OUTLINE), line(trough, second, LineRole.OUTLINE),
@@ -252,7 +306,7 @@ public final class ChartFormations implements PatternDetector {
 
         private boolean tripleTop(int sign, int known, double unit) {
             SwingPoints.Swing third = p(0), trough2 = p(1), second = p(2), trough1 = p(3), first = p(4), before = p(5);
-            if (tooWide(first.index(), third.index())) return false;
+            if (unfit(first.index(), third.index())) return false;
             double t1 = sign * first.price(), t2 = sign * second.price(), t3 = sign * third.price();
             double neck = Math.min(sign * trough1.price(), sign * trough2.price());
             double lowest = Math.min(t1, Math.min(t2, t3));
@@ -261,6 +315,9 @@ public final class ChartFormations implements PatternDetector {
             if (height < set.minHeightAtr() * unit) return false;
             double tolerance = set.levelTolerance() * height;
             if (highest - lowest > tolerance || sign * before.price() >= neck) return false;
+            // Of three tops with one deep and one hardly visible trough the last two are one.
+            if (lowest - Math.max(sign * trough1.price(), sign * trough2.price()) < set.evenSwings() * height) return false;
+            if (!endsAMove(sign, first.index(), third.index(), highest + tolerance, neck, height)) return false;
             PatternKind kind = sign > 0 ? TRIPLE_TOP : TRIPLE_BOTTOM;
             // Only a triple top that is reported takes the place of the double top.
             if (!wants(kind)) return false;
@@ -280,7 +337,7 @@ public final class ChartFormations implements PatternDetector {
             PatternKind kind = sign > 0 ? HEAD_AND_SHOULDERS : INVERTED_HEAD_AND_SHOULDERS;
             if (!wants(kind)) return;
             SwingPoints.Swing right = p(0), trough2 = p(1), head = p(2), trough1 = p(3), left = p(4), before = p(5);
-            if (tooWide(left.index(), right.index())) return;
+            if (unfit(left.index(), right.index())) return;
             double l = sign * left.price(), h = sign * head.price(), r = sign * right.price();
             double n1 = sign * trough1.price(), n2 = sign * trough2.price();
             double height = h - (n1 + n2) / 2;
@@ -289,6 +346,7 @@ public final class ChartFormations implements PatternDetector {
             if (h < Math.max(l, r) + tolerance) return;
             if (Math.abs(l - r) > 2 * tolerance || Math.min(l, r) <= Math.max(n1, n2)) return;
             if (Math.abs(n1 - n2) > 0.5 * height || sign * before.price() >= Math.min(n1, n2)) return;
+            if (!endsAMove(sign, left.index(), right.index(), h, Math.min(n1, n2), height)) return;
             Line neckline = line(trough1, trough2, LineRole.TRIGGER);
             double ceiling = r + tolerance;
             add(kind, kind.direction(), left.index(), right.index(), known,
@@ -309,7 +367,7 @@ public final class ChartFormations implements PatternDetector {
         private void elliott(int sign, int known, double unit) {
             if (!wants(ELLIOTT_WAVE)) return;
             SwingPoints.Swing p5 = p(0), p4 = p(1), p3 = p(2), p2 = p(3), p1 = p(4), p0 = p(5);
-            if (tooWide(p0.index(), p5.index())) return;
+            if (unfit(p0.index(), p5.index())) return;
             double v0 = sign * p0.price(), v1 = sign * p1.price(), v2 = sign * p2.price(), v3 = sign * p3.price(),
                     v4 = sign * p4.price(), v5 = sign * p5.price();
             double w1 = v1 - v0, w3 = v3 - v2, w5 = v5 - v4;
@@ -332,7 +390,7 @@ public final class ChartFormations implements PatternDetector {
             SwingPoints.Swing[] lows = lastTwo(false);
             int start = Math.min(highs[0].index(), lows[0].index());
             int end = Math.max(highs[1].index(), lows[1].index());
-            if (tooWide(start, end)) return;
+            if (unfit(start, end)) return;
             double upper = (highs[0].price() + highs[1].price()) / 2;
             double lower = (lows[0].price() + lows[1].price()) / 2;
             double height = upper - lower;
@@ -341,23 +399,32 @@ public final class ChartFormations implements PatternDetector {
             if (Math.abs(highs[0].price() - highs[1].price()) > tolerance || Math.abs(lows[0].price() - lows[1].price()) > tolerance) return;
             double top = Math.max(highs[0].price(), highs[1].price());
             double bottom = Math.min(lows[0].price(), lows[1].price());
-            add(RECTANGLE, PatternDirection.NEUTRAL, start, end, known, points(highs, lows),
-                    List.of(new Line(start, upper, known, upper, LineRole.BOUNDARY), new Line(start, lower, known, lower, LineRole.BOUNDARY)),
+            Line above = new Line(start, upper, known, upper, LineRole.BOUNDARY), below = new Line(start, lower, known, lower, LineRole.BOUNDARY);
+            List<Point> points = points(highs, lows);
+            if (!holds(above, below, start, end, height) || !even(points)) return;
+            add(RECTANGLE, PatternDirection.NEUTRAL, start, end, known, points, List.of(above, below),
                     "", (i, close) -> close > top ? Outcome.CONFIRM_UP : close < bottom ? Outcome.CONFIRM_DOWN : Outcome.NONE);
         }
 
-        /** Triangle and wedges: two borders through the last two highs and lows that run towards each other. */
-        private void converging(int known, double unit) {
-            SwingPoints.Swing[] highs = lastTwo(true);
-            SwingPoints.Swing[] lows = lastTwo(false);
-            int start = Math.min(highs[0].index(), lows[0].index());
-            int end = Math.max(highs[1].index(), lows[1].index());
-            if (tooWide(start, end) || end - start < 4) return;
-            Line upper = line(highs[0], highs[1], LineRole.BOUNDARY);
-            Line lower = line(lows[0], lows[1], LineRole.BOUNDARY);
+        /**
+         * Triangle and wedges: two borders that run towards each other, through the highs and the lows of the
+         * last swings. A wedge has two of each. Four points are easily found in any rise and fall, so a triangle
+         * has a fifth one on its borders unless the tolerances say otherwise.
+         */
+        private void converging(int known, double unit, int touches) {
+            List<Point> points = new ArrayList<>();
+            List<SwingPoints.Swing> highs = new ArrayList<>(), lows = new ArrayList<>();
+            for (int k = touches - 1; k >= 0; k--) {
+                (p(k).high() ? highs : lows).add(p(k));
+                points.add(point(p(k), ""));
+            }
+            int start = points.get(0).index(), end = points.get(touches - 1).index();
+            if (unfit(start, end) || end - start < 4) return;
+            Line upper = line(highs.get(0), highs.get(highs.size() - 1), LineRole.BOUNDARY);
+            Line lower = line(lows.get(0), lows.get(lows.size() - 1), LineRole.BOUNDARY);
             double gapStart = upper.at(start) - lower.at(start);
             double gapEnd = upper.at(end) - lower.at(end);
-            if (gapStart < set.minHeightAtr() * unit || gapEnd <= 0 || gapEnd > 0.75 * gapStart) return;
+            if (gapStart < set.minHeightAtr() * unit || gapEnd <= 0 || gapEnd > set.convergence() * gapStart) return;
             // The borders must not have met by the time the formation is known.
             if (upper.at(known) - lower.at(known) <= 0) return;
             double up = upper.slope() * (end - start) / gapStart;
@@ -371,13 +438,27 @@ public final class ChartFormations implements PatternDetector {
             else if (Math.abs(up) < flat && down >= flat) { kind = TRIANGLE; note = "aufsteigend"; }
             else if (up <= -flat && Math.abs(down) < flat) { kind = TRIANGLE; note = "absteigend"; }
             else return;
-            if (!wants(kind)) return;
+            if (!wants(kind) || touches != (kind == TRIANGLE ? set.touches() : 4)) return;
+            if (!touch(highs, upper, gapStart) || !touch(lows, lower, gapStart)) return;
+            if (!holds(upper, lower, start, end, gapStart) || !even(points)) return;
+            // A falling wedge begins with its highest point, a rising one with its lowest. With one point more
+            // before it, that is the way there and not a part of the wedge.
+            boolean fromHigh = p(touches - 1).high();
+            if (kind == FALLING_WEDGE && !fromHigh || kind == RISING_WEDGE && fromHigh) return;
             Follow follow = switch (kind) {
                 case RISING_WEDGE -> (i, close) -> close < lower.at(i) ? Outcome.CONFIRM : close > upper.at(i) ? Outcome.FAIL : Outcome.NONE;
                 case FALLING_WEDGE -> (i, close) -> close > upper.at(i) ? Outcome.CONFIRM : close < lower.at(i) ? Outcome.FAIL : Outcome.NONE;
                 default -> (i, close) -> close > upper.at(i) ? Outcome.CONFIRM_UP : close < lower.at(i) ? Outcome.CONFIRM_DOWN : Outcome.NONE;
             };
-            add(kind, kind.direction(), start, end, known, points(highs, lows), List.of(upper, lower), note, follow);
+            add(kind, kind.direction(), start, end, known, points, List.of(upper, lower), note, follow);
+        }
+
+        /** All of these swings lie on the border, within the tolerance for one level. */
+        private boolean touch(List<SwingPoints.Swing> swings, Line border, double height) {
+            for (SwingPoints.Swing swing : swings) {
+                if (Math.abs(swing.price() - border.at(swing.index())) > set.levelTolerance() / 2 * height) return false;
+            }
+            return true;
         }
 
         /** The last two pivots of one type, older first. */
@@ -471,6 +552,8 @@ public final class ChartFormations implements PatternDetector {
                 if ((sign > 0 ? s.low(i) : -s.high(i)) <= bottom + depth / 3) deep++;
             }
             if (deep * 2 < width) return;
+            // A cup is a pause in a rise. After a fall the same dent is only a slow bottom.
+            if (!endsAMove(sign, left, rim.index(), rimLevel + 0.3 * depth, rimLevel, depth)) return;
             double handleLevel = sign * handle.price();
             if (handleLevel < rimLevel - set.handleRetrace() * depth || handle.index() - rim.index() > width / 2) return;
             List<Point> points = new ArrayList<>();

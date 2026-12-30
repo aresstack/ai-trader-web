@@ -56,3 +56,17 @@
 
 /* Observations of a plan: what changed after planning stands out from what was recorded. */
 .plan-observations .plan-observation-change { -fx-text-fill: -at-warn; -fx-font-weight: bold; }
+
+/* Practice account: a quiet mark that this is play money, and how the account stands. */
+.practice-badge {
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-padding: 1 7 1 7;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-border-color: -at-accent;
+    -fx-text-fill: -at-accent;
+}
+.practice-strip .practice-figure { -fx-font-weight: bold; }
+.practice-strip .practice-total { -fx-font-size: 18px; }

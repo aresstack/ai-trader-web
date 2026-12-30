@@ -76,4 +76,16 @@ class TrendReaderTest {
         assertEquals(90, trend.support(), 0.7);
         assertNull(read(PriceBars.of(Invented.bars(100, Invented.changes(30, 0.01, 0.0001, 5))), PullbackSpan.WEEK).support(), "a rising price has none below");
     }
+
+    @Test void theStopIsNeverSoNearThatAUsualDayReachesIt() {
+        for (int seed = 1; seed <= 40; seed++) {
+            PriceBars bars = PriceBars.of(Invented.bars(100, Invented.changes(300, -0.0005, 0.015, seed)));
+            PullbackTrend trend = read(bars, PullbackSpan.WEEK);
+            PullbackPlan plan = TrendReader.plan(bars, trend, "USD");
+            if (plan == null) continue;
+            assertTrue(plan.entryLow() - plan.stop() >= trend.range() * 0.999, "seed " + seed + ": " + plan + " with a daily range of " + trend.range());
+            assertTrue(plan.stop() < trend.low() && plan.entryLow() <= plan.entryHigh(), plan.toString());
+            assertFalse(plan.waitFor().endsWith(".."), plan.waitFor());
+        }
+    }
 }

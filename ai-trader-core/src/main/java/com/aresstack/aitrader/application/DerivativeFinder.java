@@ -34,19 +34,26 @@ public final class DerivativeFinder {
 
     /** The provider's form, from the cache when it is recent enough. */
     public FinderForm form(FinderKind kind, String productType) {
-        String key = kind + "/" + (productType == null ? "" : productType);
-        FinderForm cached;
-        synchronized (forms) {
-            cached = forms.get(key);
-        }
-        if (cached != null && cached.collectedAt().plus(FORM_VALIDITY).isAfter(Instant.now())) return cached;
+        Optional<FinderForm> known = knownForm(kind, productType);
+        if (known.isPresent()) return known.get();
         FinderForm fresh = port.form(kind, productType == null ? "" : productType);
         synchronized (forms) {
-            forms.put(key, fresh);
+            forms.put(key(kind, productType), fresh);
             // The same form answers for the product type the provider resolved it to.
             forms.put(kind + "/" + fresh.productType(), fresh);
         }
         return fresh;
+    }
+
+    /** The form as far as it is in the cache; asks nobody. */
+    public Optional<FinderForm> knownForm(FinderKind kind, String productType) {
+        synchronized (forms) {
+            return Optional.ofNullable(forms.get(key(kind, productType))).filter(form -> form.collectedAt().plus(FORM_VALIDITY).isAfter(Instant.now()));
+        }
+    }
+
+    private static String key(FinderKind kind, String productType) {
+        return kind + "/" + (productType == null ? "" : productType);
     }
 
     /** Run the search at the provider; the result is remembered as the finder's last one. */
@@ -56,6 +63,11 @@ public final class DerivativeFinder {
             lastResults.put(query.kind(), page);
         }
         return page;
+    }
+
+    /** Run a search nobody typed into a finder window; that window keeps showing what the user last found. */
+    public FinderResultPage look(FinderQuery query) {
+        return port.search(query);
     }
 
     /** Resolve an underlying at the provider; empty for fragments shorter than the provider accepts. */
