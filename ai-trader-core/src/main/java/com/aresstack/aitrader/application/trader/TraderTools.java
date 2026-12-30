@@ -27,8 +27,9 @@ public final class TraderTools {
     public static void register(DeskToolbox toolbox, TraderProfiles profiles) {
         toolbox.register(DeskTool.of("trader_profile",
                 "What the user trades: markets, usual holding time, the most one trade may lose and tie up, the "
-                        + "products, whether only on rising prices, and the experience. Read it before suggesting a trade, a "
-                        + "product or a number of pieces, and to choose how much to explain.",
+                        + "products and the one they prefer, whether only on rising prices, and the experience. Read it before "
+                        + "suggesting a trade, a product or a number of pieces, and to choose how much to explain. Suggest the "
+                        + "preferred product first.",
                 arguments -> DeskToolResult.text(text(profiles))));
         toolbox.register(new DeskTool("trader_profile_set",
                 "Change what the user trades. Only when the user asks for it in their own words. Leave out what stays "
@@ -38,6 +39,7 @@ public final class TraderTools {
                         parameter("loss_per_trade", "The most one trade may lose down to its stop, in euro.", DeskTool.Kind.NUMBER),
                         parameter("stake_per_trade", "The most one trade may tie up, in euro.", DeskTool.Kind.NUMBER),
                         parameter("products", "Comma separated: " + names(TraderProfile.Product.values()) + ".", DeskTool.Kind.TEXT),
+                        parameter("preferred", "What the user buys most of the time, one of the products.", DeskTool.Kind.TEXT),
                         parameter("rising_only", "Only trades that gain when the price rises.", DeskTool.Kind.FLAG),
                         parameter("experience", "One of " + names(TraderProfile.Experience.values()) + ".", DeskTool.Kind.TEXT)),
                 arguments -> {
@@ -54,6 +56,7 @@ public final class TraderTools {
                 + "\nHöchster Verlust je Handel: " + amount(profile.lossPerTrade())
                 + "\nHöchster Einsatz je Handel: " + amount(profile.stakePerTrade())
                 + "\nProdukte: " + labels(profile.products(), TraderProfile.Product::label)
+                + "\nBevorzugtes Produkt: " + profile.preferred().label()
                 + "\nNur auf steigende Kurse: " + (profile.risingOnly() ? "ja" : "nein")
                 + "\nErfahrung: " + profile.experience().label()
                 + (profiles.chosen() ? "" : "\nDer Nutzer hat noch nichts eingestellt, das sind die Vorgaben.");
@@ -71,6 +74,8 @@ public final class TraderTools {
         if (stake != null) result = result.withStakePerTrade(euro(stake));
         String products = given(arguments, "products");
         if (products != null) result = result.withProducts(chosen(TraderProfile.Product.class, products));
+        String preferred = given(arguments, "preferred");
+        if (preferred != null) result = result.withPreferred(one(TraderProfile.Product.class, preferred));
         String rising = given(arguments, "rising_only");
         if (rising != null) result = result.withRisingOnly(Boolean.parseBoolean(rising));
         String experience = given(arguments, "experience");

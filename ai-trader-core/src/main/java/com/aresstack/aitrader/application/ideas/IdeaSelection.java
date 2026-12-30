@@ -216,7 +216,7 @@ public final class IdeaSelection {
         }
         List<IdeaReason> reasons = reasons(draft, carrier, context);
         long origins = reasons.stream().map(IdeaReason::origin).distinct().count();
-        boolean proven = carrier.record() != null && carrier.record().enough() && carrier.record().advantage() > 0 && carrier.record().mean() > 0;
+        boolean proven = carrier.record() != null && carrier.record().proven();
         if (origins < 2 && !proven) {
             return refuse(security, "Nur ein Grund", "Es gibt nur einen Grund, und ein Vorteil ist dafür nicht gemessen", sources);
         }
@@ -357,7 +357,7 @@ public final class IdeaSelection {
         if (record != null && record.enough()) {
             // What a case brought beyond the usual, measured by what it risked: a quarter of the risk is already a lot.
             double worth = Math.min(record.mean(), record.advantage()) / (0.25 * levels.riskPercent());
-            int points = (int) Math.round(worth >= 0 ? Math.min(1, worth) * 20 : Math.max(-1, worth) * 15);
+            int points = (int) Math.round((worth >= 0 ? Math.min(1, worth) * 20 : Math.max(-1, worth) * 15) * record.certainty());
             lines.add(new ScoreLine("Gemessen: " + IdeaText.percent(record.mean()) + " je Fall nach Kosten"
                     + (record.usual() == null ? "" : ", sonst " + IdeaText.percent(record.usual())), points));
         }

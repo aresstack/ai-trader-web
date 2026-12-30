@@ -108,6 +108,16 @@ class TraderProfilesTest {
         assertTrue(profile.withProducts(Set.of(Product.KNOCK_OUT)).derivatives());
     }
 
+    @Test void thePreferredProductIsAlwaysOneTheUserBuys() {
+        TraderProfile profile = TraderProfile.standard();
+        assertEquals(Product.WARRANT, profile.preferred());
+        assertEquals(Product.WARRANT, profile.withProducts(Set.of(Product.ETF, Product.WARRANT)).preferred());
+        assertEquals(Product.SHARE, profile.withProducts(Set.of(Product.ETF, Product.SHARE)).preferred());
+        TraderProfile added = profile.withProducts(Set.of(Product.SHARE)).withPreferred(Product.KNOCK_OUT);
+        assertEquals(Product.KNOCK_OUT, added.preferred());
+        assertEquals(Set.of(Product.SHARE, Product.KNOCK_OUT), added.products());
+    }
+
     @Test void advisorsReadItAndSetOnlyWhatIsNamed() throws Exception {
         TraderProfiles profiles = new TraderProfiles(kept, Runnable::run);
         DeskToolbox toolbox = new DeskToolbox();
@@ -115,7 +125,8 @@ class TraderProfilesTest {
         assertTrue(TraderTools.text(profiles).contains("noch nichts eingestellt"));
 
         toolbox.find("trader_profile_set").orElseThrow().handler().call(Map.of(
-                "markets", "usa, germany", "loss_per_trade", 75.5, "products", "share, knock-out", "rising_only", false));
+                "markets", "usa, germany", "loss_per_trade", 75.5, "products", "share, knock-out", "preferred", "Knock-out",
+                "rising_only", false));
         assertEquals(Set.of(Market.USA, Market.GERMANY), profiles.current().markets());
         assertEquals("75.5", profiles.current().lossPerTrade().amount().toPlainString());
         assertEquals(Set.of(Product.SHARE, Product.KNOCK_OUT), profiles.current().products());
@@ -127,6 +138,7 @@ class TraderProfilesTest {
                 Höchster Verlust je Handel: 75,5 €
                 Höchster Einsatz je Handel: 2000 €
                 Produkte: Aktien, Knock-outs
+                Bevorzugtes Produkt: Knock-outs
                 Nur auf steigende Kurse: nein
                 Erfahrung: Etwas Erfahrung""", TraderTools.text(profiles));
 

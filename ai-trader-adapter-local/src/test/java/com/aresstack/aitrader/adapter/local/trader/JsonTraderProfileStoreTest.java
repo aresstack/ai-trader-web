@@ -25,7 +25,7 @@ class JsonTraderProfileStoreTest {
 
     @Test void whatIsSavedComesBackUnchanged() {
         TraderProfile profile = new TraderProfile(Set.of(Market.USA), Horizon.DAY, Money.eur("12.50"), Money.eur("750"),
-                Set.of(Product.WARRANT, Product.SHARE), false, Experience.BEGINNER);
+                Set.of(Product.WARRANT, Product.SHARE), Product.SHARE, false, Experience.BEGINNER);
         store().save(profile);
         assertEquals(Optional.of(profile), store().load());
     }
@@ -41,8 +41,18 @@ class JsonTraderProfileStoreTest {
         assertEquals(standard.lossPerTrade(), profile.lossPerTrade());
         assertEquals("300", profile.stakePerTrade().amount().toPlainString());
         assertEquals(standard.products(), profile.products());
+        assertEquals(standard.preferred(), profile.preferred());
         assertTrue(profile.risingOnly());
         assertEquals(Experience.EXPERT, profile.experience());
+    }
+
+    @Test void aFileFromBeforeThePreferredProductStillReads() throws Exception {
+        Files.writeString(file(), """
+                {"schema": 1, "data": {"markets": ["USA"], "horizon": "WEEKS", "lossPerTrade": "50", "stakePerTrade": "300",
+                 "products": ["SHARE", "ETF"], "risingOnly": true, "experience": "SOME"}}""");
+        TraderProfile profile = store().load().orElseThrow();
+        assertEquals(Set.of(Product.SHARE, Product.ETF), profile.products());
+        assertEquals(Product.SHARE, profile.preferred(), "one of the products the user buys");
     }
 
     @Test void aDamagedFileCountsAsNothingKept() throws Exception {

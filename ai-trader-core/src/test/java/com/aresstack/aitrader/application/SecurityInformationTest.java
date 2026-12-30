@@ -158,6 +158,8 @@ class SecurityInformationTest {
         assertEquals(AnalystRating.Recommendation.BUY, AnalystRating.Recommendation.parse("Kaufen"));
         assertEquals(AnalystRating.Recommendation.BUY, AnalystRating.Recommendation.parse("Strong Buy"));
         assertEquals(AnalystRating.Recommendation.HOLD, AnalystRating.Recommendation.parse("Halten"));
+        assertEquals(AnalystRating.Recommendation.BUY, AnalystRating.Recommendation.parse("Aufstocken"));
+        assertEquals(AnalystRating.Recommendation.HOLD, AnalystRating.Recommendation.parse("Gleichgewichten"));
         assertEquals(AnalystRating.Recommendation.SELL, AnalystRating.Recommendation.parse("Underweight"));
     }
 
