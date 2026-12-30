@@ -1,0 +1,26 @@
+{
+  "id": "usa/elf-branchen",
+  "title": "Elf Branchen, ein Markt",
+  "minutes": 4,
+  "advisor": "handel",
+  "opening": "Wenn die Technik fällt und die Versorger steigen, erzählt dir das eine Geschichte. Wir lernen, sie zu lesen.",
+  "steps": [
+    {"say": "Der US-Markt ist in elf Branchen eingeteilt, von Technologie über Finanzen bis zu den Versorgern. Hier siehst du, wer heute vorn liegt.", "do": [{"open": {"window": "sectors"}}]},
+    {"say": "Drei davon gelten als ruhig: Basiskonsum, Gesundheit und Versorger. Die Leute essen, werden krank und heizen, egal wie die Wirtschaft läuft."},
+    {"say": "Fünf leben vom Aufschwung: Technologie, Industrie, Grundstoffe, zyklischer Konsum und Finanzen. Energie, Immobilien und Kommunikation haben ihren eigenen Takt, mit dem Ölpreis, den Zinsen und der Werbung."},
+    {"ask": "Heute steigen Versorger und Basiskonsum, Technologie und Industrie fallen. Was sagt dir das?", "choices": ["Der Markt sucht Sicherheit", "Versorger sind bessere Firmen", "Nichts, das ist Zufall"], "right": 0, "because": ["Genau. Geld wandert von mutig nach vorsichtig, das nennt man defensiv.", "An einem einzelnen Tag geht es um Stimmung und nicht um Firmen.", "Bei einer Branche vielleicht. Wenn alle ruhigen steigen, ist es eine Richtung."]},
+    {"say": "Branchen reagieren auf unterschiedliche Dinge. Banken auf Zinsen, Energie auf den Ölpreis, Technologie auf Zinsen und auf Erwartungen."},
+    {"say": "Und die Gewichte sind sehr verschieden. Technologie macht im bekanntesten US-Index gut ein Drittel aus, deshalb zieht sie ihn mit nach oben und nach unten."},
+    {"ask": "Der große US-Index fällt, neun von elf Branchen steigen. Wie passt das zusammen?", "choices": ["Die zwei fallenden sind die schwersten", "Der Index ist falsch berechnet", "Das kann nicht sein"], "right": 0, "because": ["Richtig. Ein paar große Firmen können den ganzen Index drehen.", "Er rechnet nach Größe, nicht nach der Zahl der Branchen.", "Doch, und es kommt öfter vor, als man denkt."]},
+    {"say": "Für dich heißt das: Schau zuerst, ob deine Aktie gegen ihre Branche läuft oder mit ihr. Nur gegen die Branche ist die Firma selbst die Geschichte."},
+    {"say": "Auf der Marktkarte siehst du das als Flächen. Große Kachel heißt große Firma, und die Farbe zeigt, wohin sie heute läuft.", "do": [{"open": {"window": "market_map"}}]},
+    {"task": "Jetzt du: Öffne die Branchen und such die beste und die schlechteste von heute. Findest du die Nachricht dazu?", "until": {"opened": {"window": "sectors"}}, "hint": "Die Branchen stehen im Menü unter Panel öffnen in der Gruppe Markt."}
+  ],
+  "remember": "Drei Branchen sind ruhig, fünf leben vom Aufschwung, drei haben ihren eigenen Takt. Prüf immer, ob nur deine Aktie fällt oder ihre ganze Branche.",
+  "next": ["usa/us-werte-finden", "ruecksetzer/warum-faellt-sie"],
+  "terms": ["Branche", "Sektor", "Defensive Branchen", "Zyklische Branchen", "Index", "Marktkarte"],
+  "sources": [
+    {"title": "Gewichte der Branchen im S&P 500 (Stand 30. November 2026)", "url": "https://aktiencheck.de/en/artikel/sp-500-zusammensetzung"}
+  ],
+  "asOf": "2026-12-30"
+}

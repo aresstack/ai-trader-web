@@ -1,0 +1,31 @@
+{
+  "id": "derivate/knock-out-auswaehlen",
+  "title": "Ein Knock-out, der nicht gleich platzt",
+  "minutes": 6,
+  "advisor": "handel",
+  "needs": ["derivate/produkt-waehlen"],
+  "opening": "Beim Knock-out suchst du nicht den Hebel aus, sondern die Schwelle. Der Hebel kommt dann von allein.",
+  "steps": [
+    {"say": "Ein Knock-out folgt der Aktie fast eins zu eins. Berührt sie aber die Schwelle, und sei es für eine Sekunde, ist das Papier sofort am Ende."},
+    {"say": "Sein Wert ist leicht zu rechnen: Kurs der Aktie minus Basispreis, geteilt durch die Scheine je Aktie. Bei hundert Euro Kurs, achtzig Euro Basispreis und zehn Scheinen sind das zwei Euro."},
+    {"say": "Der Hebel ist dann hundert geteilt durch zwanzig, also fünf. Je näher Basispreis und Schwelle am Kurs liegen, desto höher ist er, und desto schneller ist es vorbei."},
+    {"say": "Wo soll die Schwelle liegen? Dafür schauen wir zuerst, wie weit die Aktie an einem normalen Tag schwankt, das zeigt die mittlere Tagesspanne.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}, {"indicator": {"window": "chart", "name": "atr"}}]},
+    {"say": "Sind das drei Euro am Tag, dann ist eine Schwelle in vier Euro Abstand über zwei Wochen ein Münzwurf. Faustregel: mindestens das Dreifache der Tagesspanne, besser mehr."},
+    {"say": "Und leg die Schwelle hinter das letzte Tief, mit etwas Luft. Fällt die Aktie unter dieses Tief, war deine Idee ohnehin falsch.", "do": [{"draw": {"window": "chart", "what": "unterstuetzung", "text": "letztes Tief"}}]},
+    {"ask": "Die Aktie steht bei hundert, das letzte Tief liegt bei zweiundneunzig, die Tagesspanne bei zwei Euro. Welche Schwelle passt für zwei Wochen?", "choices": ["89 Euro", "97 Euro", "92 Euro"], "right": 0, "because": ["Ja. Unter dem Tief und mehr als fünf Tagesspannen entfernt.", "Das sind anderthalb Tagesspannen. Den Abstand schafft die Aktie an einem schlechten Vormittag.", "Genau auf dem Tief. Dorthin läuft der Kurs gern noch einmal zurück, und dann bist du draußen."]},
+    {"say": "Der Hebel ergibt sich dann von selbst. Wer ihn zuerst aussucht, kauft die enge Schwelle gleich mit."},
+    {"say": "Bei US-Aktien zählt der Handel in New York, also der Abend. Und öffnet die Aktie am nächsten Tag unter der Schwelle, hilft dir auch kein Stopp mehr."},
+    {"say": "Umsonst ist der Hebel nicht: Der Emittent leiht dir den Rest der Aktie und nimmt dafür Zinsen. Bei Papieren ohne Laufzeitende wandern Basispreis und Schwelle deshalb jeden Tag ein kleines Stück auf dich zu."},
+    {"ask": "Zwei Knock-outs auf dieselbe Aktie, der eine mit Hebel vier, der andere mit Hebel zwanzig. Was stimmt?", "choices": ["Bei Hebel 20 liegt die Schwelle nur etwa 5 Prozent entfernt", "Der mit Hebel 20 bringt sicher mehr", "Der mit Hebel 4 ist teurer, also schlechter"], "right": 0, "because": ["Genau, denn 100 geteilt durch 20 ist 5. Das ist bei vielen Aktien eine schlechte Woche.", "Nur wenn die Schwelle hält, und die ist viel näher.", "Er kostet mehr, weil mehr Aktie drinsteckt. Dafür hat er Luft zum Atmen."]},
+    {"say": "In Deutschland gibt es seit Juni zweitausendsechsundzwanzig vor dem ersten Kauf einen Wissenstest, und alle sechs Monate kommt er wieder. Der Grund: Nach einer Untersuchung der Finanzaufsicht machten rund drei von vier Kleinanlegern damit Verlust."},
+    {"task": "Jetzt du: Blende im Chart die mittlere Tagesspanne ein. Sie heißt dort Average True Range.", "until": {"indicator": {"name": "atr"}}, "hint": "Unter dem Chart gibt es die Auswahl der Indikatoren, dort suchst du nach Average True Range."}
+  ],
+  "remember": "Erst die Schwelle hinter das letzte Tief, dann ergibt sich der Hebel. Und nimm nie so viel, dass ein Treffer richtig weh tut.",
+  "next": ["derivate/faktorprodukte", "ruecksetzer/plan-vor-dem-kauf"],
+  "terms": ["Knock-out-Zertifikat", "Knock-out-Schwelle", "ATR", "Finanzierungskosten", "Kurslücke", "Hebel"],
+  "sources": [
+    {"title": "DKB: Was gilt beim Kauf von Turbo-Zertifikaten", "url": "https://www.dkb.de/fragen-antworten/was-gilt-beim-kauf-von-turbo-zertifikaten"},
+    {"title": "CSSF: BaFin-Produktintervention zu Turbo-Zertifikaten", "url": "https://www.cssf.lu/de/2026/01/bafin-produktintervention-in-bezug-auf-turbo-zertifikate/"}
+  ],
+  "asOf": "2026-12-30"
+}

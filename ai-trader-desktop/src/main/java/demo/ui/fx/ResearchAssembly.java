@@ -55,6 +55,7 @@ final class ResearchAssembly {
         // each looks its partners up at the moment it needs them.
         Map<String, Consumer<ResearchSetup>> features = new LinkedHashMap<>();
         features.put("Mein Handel", demo.ui.fx.research.trader.TraderFeature::install);
+        features.put("KI im Hintergrund", demo.ui.fx.research.background.BackgroundFeature::install);
         features.put("Schein und Basiswert", demo.ui.fx.research.product.ProductFeature::install);
         features.put("Kursquellen", QuotesFeature::install);
         features.put("Ereigniskalender", EventsFeature::install);

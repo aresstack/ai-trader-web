@@ -1,0 +1,22 @@
+{
+  "id": "nachrichten/weltlage-kugel",
+  "title": "Die Weltkugel lesen",
+  "minutes": 3,
+  "advisor": "politik",
+  "opening": "Irgendwo auf der Welt ist immer Handel, während du schläfst. Die Kugel zeigt dir, wo gerade etwas passiert.",
+  "steps": [
+    {"say": "Das ist die Weltlage. Du kannst sie drehen, und zu jedem Land siehst du, was dort los ist.", "do": [{"open": {"window": "world"}}]},
+    {"say": "Es gibt drei Ansichten. Mit Kurse siehst du, wie sich die Leitindizes bewegt haben, mit Meldungen, worüber am meisten geschrieben wird, und mit Termine, was in den nächsten Tagen kommt."},
+    {"say": "Die Farben auf den Ländern zeigen die Richtung, und die Punkte sind die Börsenplätze. Ein Blick genügt, und du siehst, welche davon gerade offen sind.", "do": [{"set": {"window": "world", "setting": "Kurse", "value": "an"}}]},
+    {"ask": "Am Morgen sind Tokio und Hongkong drei Prozent im Minus. Was sagt dir das für deinen Tag?", "choices": ["Der Markt ist nervös, ich schaue in Ruhe nach den Gründen", "Deutschland fällt auch, also verkaufe ich sofort", "Nichts, das ist weit weg"], "right": 0, "because": ["Genau. Asien gibt eine Stimmung vor, entscheiden wird der Abend.", "Manchmal folgt Europa, manchmal gar nicht. Ein Verkauf vor dem Frühstück ist selten klug.", "Lieferketten machen kurze Wege aus langen."]},
+    {"say": "Mit dem Regler gehst du ein paar Tage zurück oder voraus. So siehst du, wie sich eine Stimmung aufgebaut hat und welche Termine noch kommen."},
+    {"say": "Am Rand stehen auch die Handelszeiten. Bevor du dich über einen stehenden Kurs wunderst, schau dort nach.", "do": [{"point": {"window": "world", "target": "newyork"}}]},
+    {"ask": "Du siehst auf der Kugel, dass über ein Land plötzlich sehr viel gemeldet wird. Was machst du?", "choices": ["Nachlesen, was dort passiert ist", "Werte aus dem Land verkaufen", "Ignorieren"], "right": 0, "because": ["Richtig. Viele Meldungen heißen nur, dass etwas los ist, nicht, dass es gut oder schlecht ist.", "Dafür weißt du noch zu wenig.", "Dann erfährst du es aus dem Kurs, und das ist der teuerste Weg."]},
+    {"say": "Und frag den Politikberater dazu. Er kennt die Zusammenhänge und kann dir zeigen, welche Branche davon betroffen ist."},
+    {"task": "Jetzt du: Dreh die Kugel nach Asien. Welche Börse ist gerade offen und wie steht sie da?", "until": {"opened": {"window": "world"}}, "hint": "Die Weltlage steht im Menü unter Panel öffnen in der Gruppe Markt. Drehen geht mit der Maus."}
+  ],
+  "remember": "Die Kugel zeigt dir Stimmung, Meldungen und Termine der Welt. Eine Handlung wird daraus erst, wenn du den Grund kennst.",
+  "next": ["nachrichten/geruecht-oder-meldung"],
+  "terms": ["Index", "Handelszeiten", "Konjunkturdaten", "Volatilität"],
+  "asOf": "2026-12-30"
+}

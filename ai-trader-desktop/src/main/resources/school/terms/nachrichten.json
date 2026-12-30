@@ -1,0 +1,279 @@
+[
+  {
+    "term": "Eingepreist",
+    "also": ["Im Kurs enthalten", "Priced In"],
+    "short": "Was alle schon wissen oder erwarten, steckt bereits im Kurs. Bewegen kann ihn nur noch eine Überraschung.",
+    "example": "Alle rechnen mit einer Zinssenkung, die Aktien steigen vorher um 5 %. Am Tag der Senkung passiert fast nichts.",
+    "watch": "Schau dir den Chart vor der Nachricht an. Ist er schon weit gelaufen, bist du spät dran.",
+    "related": ["Erwartung", "Überraschung", "Gerücht"],
+    "lesson": "nachrichten/erwartung-zaehlt"
+  },
+  {
+    "term": "Erwartung",
+    "also": ["Erwartungen", "Markterwartung", "Forecast"],
+    "short": "Womit die meisten rechnen. Sie ist der Maßstab, an dem jede Nachricht gemessen wird.",
+    "example": "Erwartet sind 1,20 € je Aktie, gemeldet werden 1,10 €, im Vorjahr waren es 1,00 €: für die Firma ein Rekord, für den Kurs eine Enttäuschung.",
+    "watch": "Sie steht selten in der Schlagzeile. Such immer den Satz „Analysten hatten mit … gerechnet“.",
+    "related": ["Konsens", "Überraschung", "Eingepreist"],
+    "lesson": "nachrichten/erwartung-zaehlt"
+  },
+  {
+    "term": "Überraschung",
+    "also": ["Surprise", "Earnings Surprise"],
+    "short": "Der Abstand zwischen dem, was erwartet wurde, und dem, was gekommen ist. Nur sie bewegt den Kurs.",
+    "example": "Erwartet 1,20 €, gemeldet 1,32 €: 10 % besser als gedacht.",
+    "watch": "Viele Firmen halten ihre Prognose absichtlich niedrig, damit sie jedes Mal positiv überraschen. Der Markt kennt den Trick.",
+    "related": ["Erwartung", "Konsens", "Quartalszahlen"],
+    "lesson": "nachrichten/erwartung-zaehlt"
+  },
+  {
+    "term": "Gerücht",
+    "also": ["Spekulation", "Gerüchte"],
+    "short": "Eine Behauptung ohne belegte Quelle. Der Kurs reagiert trotzdem, und oft in die falsche Richtung.",
+    "example": "„Firma steht vor der Übernahme“ aus einer Chatgruppe: plus 15 % in einer Stunde, am Abend das Dementi und minus 12 %.",
+    "watch": "Drei Fragen: Wer meldet es, wann genau, und wer meldet es noch? Ungefragte Aktientipps sind fast immer eine Falle.",
+    "related": ["Quelle", "Pflichtmitteilung", "Pennystock"],
+    "lesson": "nachrichten/geruecht-oder-meldung",
+    "sources": [
+      {"title": "Verbraucherzentrale NRW: Anlagebetrug über WhatsApp-Gruppen", "url": "https://www.verbraucherzentrale.nrw/warnungen/anlagebetrug-ueber-whatsappgruppen-vorsicht-vor-diesen-maschen-110487"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Pflichtmitteilung",
+    "also": ["Ad-hoc-Mitteilung", "Ad-hoc", "Ad hoc", "8-K", "Pflichtmeldung"],
+    "short": "Eine Nachricht, die eine Firma sofort veröffentlichen muss, weil sie den Kurs stark bewegen kann.",
+    "example": "Gewinnwarnung, Übernahme, Rücktritt des Chefs: Das kommt zuerst hier und erst danach in der Zeitung.",
+    "watch": "Lies sie im Original. Sie ist kurz, trocken und ohne Meinung, und genau das ist ihr Vorteil.",
+    "show": {"window": "news", "target": "Quelle"},
+    "related": ["Quelle", "Gewinnwarnung", "Gerücht"],
+    "lesson": "nachrichten/geruecht-oder-meldung",
+    "sources": [
+      {"title": "BaFin: Ad-hoc-Publizität", "url": "https://www.bafin.de/EN/Aufsicht/BoersenMaerkte/Transparenz/InformationspflichtenEmittenten/Ad-hoc-Publizitaet/ad-hoc-publizitaet_node_en.html"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Notenbank",
+    "also": ["Zentralbank", "Notenbanken", "Notenbanksitzung", "Zentralbanken"],
+    "short": "Sie legt den Leitzins fest und sorgt dafür, dass das Geld seinen Wert behält. Für Euro ist das die EZB, für Dollar die Fed.",
+    "example": "Beide wollen, dass die Preise auf Dauer nur um rund 2 % im Jahr steigen.",
+    "watch": "Der Satz über die Zukunft bewegt mehr als der Beschluss selbst. Den Beschluss kennen meistens schon alle.",
+    "show": {"window": "event_calendar", "target": "Wirtschaftsdaten"},
+    "related": ["Leitzins", "EZB", "Fed", "Inflation"],
+    "lesson": "nachrichten/notenbanken"
+  },
+  {
+    "term": "EZB",
+    "also": ["Europäische Zentralbank", "ECB"],
+    "short": "Die Notenbank für den Euro, mit Sitz in Frankfurt. Sie entscheidet ungefähr alle sechs Wochen über die Zinsen.",
+    "example": "Der Beschluss kommt um 14:15 Uhr, die Pressekonferenz um 14:45 Uhr. Oft bewegt erst die zweite die Kurse.",
+    "watch": "Banken, Versorger und Immobilienwerte reagieren am stärksten auf ihre Worte.",
+    "show": {"window": "event_calendar", "target": "Wirtschaftsdaten"},
+    "related": ["Notenbank", "Leitzins", "Einlagesatz"],
+    "lesson": "nachrichten/notenbanken",
+    "sources": [
+      {"title": "EZB: Sitzungstermine", "url": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Fed",
+    "also": ["Federal Reserve", "FOMC", "US-Notenbank"],
+    "short": "Die Notenbank der USA. Ihre Entscheidungen bewegen die Börsen der ganzen Welt.",
+    "example": "Der Beschluss kommt um 20 Uhr deutscher Zeit, eine halbe Stunde später spricht der Chef oder die Chefin.",
+    "watch": "In den ersten Minuten springt der Kurs oft in beide Richtungen. Warte, bis sich der Staub gelegt hat.",
+    "show": {"window": "event_calendar", "target": "Wirtschaftsdaten"},
+    "related": ["Notenbank", "Leitzins", "US-Dollar"],
+    "lesson": "nachrichten/notenbanken"
+  },
+  {
+    "term": "Leitzins",
+    "also": ["Leitzinsen", "Leitzins der USA", "Leitzins des Euroraums", "Key Rate", "Zinsentscheid"],
+    "short": "Der Zins, zu dem sich Banken bei der Notenbank Geld leihen oder es dort parken. Fast alle anderen Zinsen richten sich danach.",
+    "example": "Senkung um einen Viertelpunkt, zum Beispiel von 3,00 auf 2,75 %: Kredite werden etwas billiger, Aktien etwas reizvoller.",
+    "watch": "Steigende Zinsen treffen Firmen mit vielen Schulden und solche, deren Gewinne erst in vielen Jahren kommen.",
+    "show": {"window": "main", "target": "Leitzins der USA"},
+    "related": ["Notenbank", "Inflation", "Renditekurve"],
+    "lesson": "nachrichten/notenbanken"
+  },
+  {
+    "term": "Einlagesatz",
+    "also": ["Einlagenzins", "Deposit Facility Rate"],
+    "short": "Der Zins, den Banken bei der EZB für Geld bekommen, das sie über Nacht dort parken. Er ist im Euroraum der wichtigste Leitzins.",
+    "example": "Bei 2 % gibt es für 1 Million € über ein ganzes Jahr 20.000 €. Danach richtet sich auch dein Tagesgeld.",
+    "watch": "Spricht jemand vom „EZB-Zins“, ist heute fast immer dieser gemeint.",
+    "show": {"window": "main", "target": "Leitzins des Euroraums"},
+    "related": ["Leitzins", "EZB"]
+  },
+  {
+    "term": "Anleiherendite",
+    "also": ["US-Staatsanleihen 10 Jahre", "Zehnjährige", "Zehnjährige Rendite", "Marktzins"],
+    "short": "Der Zins, den der Markt für Staatsanleihen verlangt. Die zehnjährige der USA ist der wichtigste Zins der Welt.",
+    "example": "Steigt sie von 4,0 auf 4,5 %, sind sichere Anlagen reizvoller, und teuer bewertete Aktien geraten unter Druck.",
+    "watch": "Sie wird am Markt gemacht und nicht von der Notenbank. Sie kann steigen, obwohl der Leitzins sinkt.",
+    "related": ["Leitzins", "Staatsanleihe", "Renditekurve"]
+  },
+  {
+    "term": "Renditekurve",
+    "also": ["Zinskurve", "Zinsstrukturkurve", "Inverse Zinskurve", "Yield Curve"],
+    "short": "Zeigt, wie hoch die Zinsen für kurze und für lange Laufzeiten sind. Normalerweise bringt langes Warten mehr.",
+    "example": "Zwei Jahre 3,5 %, zehn Jahre 4,2 %: normal. Bringen zwei Jahre mehr als zehn, nennt man sie invers.",
+    "watch": "Eine inverse Kurve gab es vor vielen Rezessionen. Wann es losgeht, verrät sie nicht, und manchmal irrt sie sich.",
+    "related": ["Rezession", "Leitzins", "Anleiherendite"]
+  },
+  {
+    "term": "Konjunkturdaten",
+    "also": ["Wirtschaftsdaten", "Konjunktur", "Konjunkturdatum", "Makrodaten"],
+    "short": "Zahlen über die ganze Wirtschaft: Preise, Arbeitsplätze, Aufträge, Umsätze im Handel. Sie kommen nach festem Plan.",
+    "example": "Die wichtigsten US-Zahlen kommen um 14:30 Uhr deutscher Zeit, eine Stunde vor dem Börsenstart in New York.",
+    "watch": "Eröffne um diese Uhrzeit keine neue Position mit Hebel. In der ersten Minute sind die Spannen riesig.",
+    "show": {"window": "event_calendar", "target": "Wirtschaftsdaten"},
+    "related": ["Inflation", "Arbeitsmarktbericht", "BIP", "Erwartung"],
+    "lesson": "nachrichten/inflation-und-arbeitsmarkt"
+  },
+  {
+    "term": "Inflation",
+    "also": ["Teuerung", "Inflationsrate", "Teuerungsrate"],
+    "short": "Um wie viel Prozent das Leben in einem Jahr teurer geworden ist.",
+    "example": "3 %: Der Einkauf für 100 € kostet nach einem Jahr 103 €.",
+    "watch": "Für die Börse zählt, ob sie höher oder niedriger ist als erwartet, denn davon hängen die Zinsen ab.",
+    "show": {"window": "event_calendar", "target": "Wirtschaftsdaten"},
+    "related": ["Verbraucherpreise", "Kernrate", "Leitzins"],
+    "lesson": "nachrichten/inflation-und-arbeitsmarkt"
+  },
+  {
+    "term": "Verbraucherpreise",
+    "also": ["CPI", "Verbraucherpreisindex", "Consumer Price Index", "VPI"],
+    "short": "Der Preis für einen festen Warenkorb, jeden Monat neu gemessen. Daraus wird die Inflation berechnet.",
+    "example": "Erwartet plus 2,8 %, gemeldet plus 3,1 %: Technologieaktien fallen oft in derselben Minute.",
+    "watch": "Die US-Zahl kommt einmal im Monat um 14:30 Uhr deutscher Zeit. Die Uhrzeit steht im Kalender.",
+    "show": {"window": "event_calendar", "target": "Wirtschaftsdaten"},
+    "related": ["Inflation", "Kernrate", "Erzeugerpreise"],
+    "lesson": "nachrichten/inflation-und-arbeitsmarkt",
+    "sources": [
+      {"title": "US-Statistikamt: Termine der Verbraucherpreise", "url": "https://www.bls.gov/schedule/news_release/cpi.htm"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Kernrate",
+    "also": ["Kerninflation", "Core CPI", "Core"],
+    "short": "Die Inflation ohne Energie und Lebensmittel, weil deren Preise am stärksten schwanken.",
+    "example": "Inflation 3,4 %, Kernrate 2,6 %: Der Anstieg kam vor allem vom Benzin und kann schnell wieder verschwinden.",
+    "watch": "Notenbanken schauen genauer auf diese Zahl. Tanken und essen musst du leider trotzdem.",
+    "show": {"window": "event_calendar", "target": "Wirtschaftsdaten"},
+    "related": ["Inflation", "Verbraucherpreise", "Leitzins"],
+    "lesson": "nachrichten/inflation-und-arbeitsmarkt"
+  },
+  {
+    "term": "PCE",
+    "also": ["PCE-Preisindex", "Personal Consumption Expenditures"],
+    "short": "Ein zweites Maß für die US-Inflation. An ihm misst die Fed ihr Ziel von 2 %.",
+    "example": "Verbraucherpreise plus 3,0 %, PCE plus 2,6 %: Beide messen Preise, aber mit einem anderen Warenkorb.",
+    "watch": "Er kommt nach den Verbraucherpreisen und überrascht deshalb seltener.",
+    "related": ["Verbraucherpreise", "Kernrate", "Fed"]
+  },
+  {
+    "term": "Erzeugerpreise",
+    "also": ["PPI", "Producer Price Index", "Erzeugerpreisindex"],
+    "short": "Was Firmen für ihre Waren verlangen, bevor sie im Laden landen. Sie laufen den Verbraucherpreisen manchmal voraus.",
+    "example": "Stahl wird 10 % teurer. Ein paar Monate später kostet auch die Waschmaschine mehr, oder der Hersteller verdient weniger.",
+    "watch": "Steigen sie schneller als die Verbraucherpreise, drückt das auf die Margen.",
+    "related": ["Verbraucherpreise", "Inflation", "Marge"]
+  },
+  {
+    "term": "Arbeitsmarktbericht",
+    "also": ["Nonfarm Payrolls", "NFP", "US-Arbeitsmarktbericht", "Neue Stellen", "Employment Situation"],
+    "short": "Zeigt jeden Monat, wie viele neue Stellen es in den USA gibt und wie viele Menschen Arbeit suchen.",
+    "example": "Erwartet 150.000 neue Stellen, gemeldet 280.000: gut für die Wirtschaft, aber die Zinsen bleiben vielleicht länger hoch, und die Kurse fallen.",
+    "watch": "Er kommt meistens an einem Freitag am Monatsanfang um 14:30 Uhr. Gute Nachrichten können hier schlechte sein.",
+    "show": {"window": "event_calendar", "target": "Wirtschaftsdaten"},
+    "related": ["Arbeitslosenquote", "Fed", "Konjunkturdaten"],
+    "lesson": "nachrichten/inflation-und-arbeitsmarkt"
+  },
+  {
+    "term": "Arbeitslosenquote",
+    "also": ["Unemployment Rate"],
+    "short": "Wie viele Menschen ohne Arbeit sind, in Prozent aller, die arbeiten wollen.",
+    "example": "Von 100 Leuten, die arbeiten oder Arbeit suchen, haben 4 keine Stelle: 4 %.",
+    "watch": "Sie steigt meistens erst, wenn der Abschwung schon da ist. Als Vorwarnung taugt sie wenig.",
+    "related": ["Arbeitsmarktbericht", "Rezession"]
+  },
+  {
+    "term": "BIP",
+    "also": ["Bruttoinlandsprodukt", "GDP", "Wirtschaftswachstum"],
+    "short": "Der Wert von allem, was ein Land in einer Zeit herstellt und leistet. Wächst es, wächst die Wirtschaft.",
+    "example": "Plus 0,5 % in einem Quartal. Die USA rechnen das auf ein ganzes Jahr hoch, dort hieße dieselbe Zahl etwa 2 %.",
+    "watch": "Es schaut zurück, die Börse nach vorn. Bewegt wird der Kurs nur von einer deutlichen Überraschung.",
+    "related": ["Rezession", "Konjunkturdaten"]
+  },
+  {
+    "term": "Rezession",
+    "also": ["Abschwung", "Wirtschaftskrise"],
+    "short": "Die Wirtschaft schrumpft über längere Zeit. Als Faustregel gelten zwei Quartale hintereinander.",
+    "example": "Minus 0,2 % und danach minus 0,1 %: Nach der Faustregel ist das eine, wenn auch eine kleine.",
+    "watch": "Die Börse fällt meistens vorher und steigt oft schon wieder, während die Nachrichten am schlimmsten sind.",
+    "related": ["BIP", "Bärenmarkt", "Defensive Branchen"]
+  },
+  {
+    "term": "Einkaufsmanagerindex",
+    "also": ["PMI", "EMI", "ISM", "ISM-Index"],
+    "short": "Eine Umfrage bei Firmen: Läuft es besser oder schlechter als im letzten Monat? Über 50 heißt besser, darunter schlechter.",
+    "example": "Von 48 auf 51: Die Industrie wächst nach Monaten wieder, wenn auch nur ein bisschen.",
+    "watch": "Er kommt früh im Monat und schaut nach vorn. Deshalb reagieren Industriewerte darauf.",
+    "related": ["Konjunkturdaten", "Industrie", "Zyklische Branchen"]
+  },
+  {
+    "term": "Einzelhandelsumsätze",
+    "also": ["Retail Sales", "Einzelhandel"],
+    "short": "Wie viel die Leute in Läden und im Netz ausgegeben haben. In den USA hängt daran ein großer Teil der Wirtschaft.",
+    "example": "Erwartet plus 0,3 %, gemeldet minus 0,4 %: Händler und Kreditkartenfirmen geraten unter Druck.",
+    "watch": "Weihnachten, Wetter und Benzinpreise verzerren einzelne Monate. Schau auf drei Monate zusammen.",
+    "related": ["Zyklischer Konsum", "Konjunkturdaten"]
+  },
+  {
+    "term": "Zoll",
+    "also": ["Zölle", "Strafzoll", "Strafzölle", "Tariff"],
+    "short": "Eine Steuer auf Waren aus dem Ausland. Bezahlt wird sie zuerst von der Firma, die die Ware ins Land holt.",
+    "example": "25 % auf eine Maschine für 1.000 €: 250 € mehr. Entweder zahlt sie der Kunde, oder der Gewinn schrumpft.",
+    "watch": "Eine Drohung ist noch kein Beschluss. Frag, wer zahlt, wie lange, und ob es schon im Kurs steckt.",
+    "related": ["Lieferkette", "Eingepreist", "Sanktionen"],
+    "lesson": "nachrichten/zoelle-wahlen-konflikte"
+  },
+  {
+    "term": "Lieferkette",
+    "also": ["Lieferketten", "Supply Chain"],
+    "short": "Der ganze Weg vom Rohstoff bis zum fertigen Produkt, mit allen Zulieferern dazwischen.",
+    "example": "Ein Chip für 2 € fehlt, und ein Auto für 40.000 € kann nicht ausgeliefert werden.",
+    "watch": "Frag bei jeder Störung: Welche meiner Firmen kauft dort ein, und wer verkauft den Ersatz?",
+    "related": ["Zoll", "Industrie"],
+    "lesson": "nachrichten/zoelle-wahlen-konflikte"
+  },
+  {
+    "term": "Sanktionen",
+    "also": ["Sanktion", "Embargo", "Exportverbot"],
+    "short": "Verbote, mit einem Land, einer Firma oder einer Person Geschäfte zu machen.",
+    "example": "Eine Firma macht 20 % ihres Umsatzes in einem gesperrten Land: Dieser Teil kann von heute auf morgen wegfallen.",
+    "watch": "Im schlimmsten Fall lässt sich eine betroffene Aktie gar nicht mehr handeln.",
+    "related": ["Zoll", "Lieferkette", "Handelsaussetzung"],
+    "lesson": "nachrichten/zoelle-wahlen-konflikte"
+  },
+  {
+    "term": "Sicherer Hafen",
+    "also": ["Safe Haven", "Sichere Häfen"],
+    "short": "Etwas, wohin das Geld in unruhigen Zeiten flüchtet, zum Beispiel Gold, Staatsanleihen oder der Schweizer Franken.",
+    "example": "Aktien minus 3 %, Gold plus 1 %: So sieht ein ängstlicher Tag aus.",
+    "watch": "Auch das ist keine Garantie. In einer echten Panik wird manchmal alles verkauft, sogar Gold.",
+    "related": ["VIX", "Staatsanleihe", "Defensive Branchen"]
+  },
+  {
+    "term": "Shutdown",
+    "also": ["Government Shutdown", "Haushaltssperre"],
+    "short": "Die US-Regierung hat keinen gültigen Haushalt, und viele Behörden schließen, bis man sich einigt.",
+    "example": "Schließt auch das Statistikamt, kommen Arbeitsmarkt und Inflation später oder gar nicht. Der Markt fliegt dann ohne Instrumente.",
+    "watch": "Die Kurse haben frühere Sperren meistens gut verkraftet. Unangenehm wird es, wenn sie lange dauern.",
+    "related": ["Konjunkturdaten", "Eingepreist"],
+    "lesson": "nachrichten/zoelle-wahlen-konflikte"
+  }
+]

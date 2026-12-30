@@ -1,0 +1,29 @@
+{
+  "id": "order/handelsplatz",
+  "title": "Wo gehandelt wird",
+  "minutes": 4,
+  "advisor": "handel",
+  "needs": ["order/market-oder-limit"],
+  "opening": "Dieselbe Aktie kannst du an vielen Orten kaufen, und die Preise sind nicht überall gleich. Wir schauen nach, wo du gut aufgehoben bist.",
+  "steps": [
+    {"say": "Hier siehst du alle Plätze für einen Wert auf einen Blick, mit Geld, Brief und Spanne.", "do": [{"open": {"window": "exchanges"}}]},
+    {"say": "Die Heimatbörse ist meistens der beste Ort, solange sie offen ist. Dort treffen die meisten Käufer auf die meisten Verkäufer."},
+    {"say": "Für deutsche Aktien ist das Xetra, werktags von neun bis halb sechs. Danach geht es an anderen Plätzen weiter, aber mit breiterer Spanne."},
+    {"say": "Für US-Aktien ist New York das Herz, und dort geht es um halb vier nachmittags los. In den Wochen der Zeitumstellung verschiebt sich das um eine Stunde."},
+    {"ask": "Du willst um zwanzig Uhr eine deutsche Aktie kaufen. Wo schaust du zuerst nach?", "choices": ["Auf den Platz mit der kleinsten Spanne, der noch offen ist", "Auf Xetra", "Auf irgendeinem, der Preis ist überall gleich"], "right": 0, "because": ["Genau. Der große Handel auf Xetra ist vorbei, also vergleichst du.", "Der große Handel dort endet um halb sechs. Danach fehlen die meisten Käufer und Verkäufer.", "Eben nicht. Besonders abends gehen die Preise auseinander."]},
+    {"say": "Daneben gibt es den Direkthandel. Du handelst dann nicht an einer Börse, sondern mit einem Händler, und der stellt dir einen festen Preis für ein paar Sekunden."},
+    {"say": "Das ist bequem und oft auch bis spät abends möglich. Vergleich den Preis trotzdem mit der Börse, bequem ist nicht immer billig."},
+    {"ask": "Der Händler im Direkthandel bietet dir hundert Euro zwanzig, die Börse zeigt gerade hundert zu hundert Euro zehn. Was machst du?", "choices": ["An der Börse kaufen, dort ist der Briefkurs 100,10 Euro", "Beim Händler, das geht schneller", "Beim Händler, der Börsenkurs ist alt"], "right": 0, "because": ["Ja. Der Unterschied sind zehn Cent je Aktie.", "Geschwindigkeit kostet dich hier zehn Cent je Aktie.", "Schau auf die Zeit daneben, bevor du das annimmst."]},
+    {"say": "Bei Optionsscheinen und Zertifikaten ist es anders. Da gibt es meistens zwei Wege, die Börse und den Emittenten selbst."},
+    {"say": "Und schau immer auf die Uhrzeit neben dem Kurs. Ein alter Kurs sieht aus wie ein guter Kurs, ist aber nur alt."},
+    {"task": "Jetzt du: Öffne die Börsenplätze zu einem Wert und such den Platz mit der kleinsten Spanne. Stimmt auch die Uhrzeit?", "until": {"opened": {"window": "exchanges"}}, "hint": "Die Börsenplätze stehen im Menü unter Panel öffnen in der Gruppe Kurse und Charts."}
+  ],
+  "remember": "Nimm den Platz, der gerade offen ist und die kleinste Spanne hat. Und prüf, ob der Kurs überhaupt frisch ist.",
+  "next": ["order/gebuehren-und-gewinnschwelle", "usa/new-york-oder-deutschland"],
+  "terms": ["Handelsplatz", "Xetra", "Direkthandel", "Spread", "Heimatbörse", "Handelszeiten"],
+  "sources": [
+    {"title": "Deutsche Börse: Handelszeiten", "url": "https://live.deutsche-boerse.com/handelszeiten"},
+    {"title": "Deltavalue: Handelszeiten der Börsen", "url": "https://www.deltavalue.de/handelszeiten/"}
+  ],
+  "asOf": "2026-12-30"
+}
