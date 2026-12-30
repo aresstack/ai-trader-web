@@ -72,6 +72,7 @@ final class LabPrices {
     }
 
     /**
+     * @param currency empty for an index, which is quoted in points
      * @param times    a {@link LocalDate} per daily candle, a {@link LocalDateTime} in the user's time zone per shorter one
      * @param finished how many of the candles no longer change
      */
@@ -212,7 +213,7 @@ final class LabPrices {
         if (bars.isEmpty()) return null;
         LocalDate last = SessionTimes.lastFinalDay(found.market(), clock.instant());
         ZoneId zone = found.market().zone();
-        return new Series(kept.listing().venue(), kept.listing().currency(),
+        return new Series(kept.listing().venue(), currency(found, kept.listing()),
                 bars.stream().map(bar -> new Candle(bar.session().atStartOfDay(zone).toInstant(), bar.open(), bar.high(), bar.low(), bar.close(), bar.volume())).toList(),
                 bars.stream().map(bar -> (Object) bar.session()).toList(), (int) bars.stream().filter(bar -> !bar.session().isAfter(last)).count());
     }
@@ -249,7 +250,7 @@ final class LabPrices {
         int finished = 0;
         while (finished < candles.size() && (daily ? !((LocalDate) times.get(finished)).isAfter(last)
                 : !candles.get(finished).time().plus(length.length()).isAfter(now))) finished++;
-        return new Series(listing.venue(), listing.currency(), candles, times, finished);
+        return new Series(listing.venue(), currency(found, listing), candles, times, finished);
     }
 
     private static List<Candle> sound(List<Candle> candles) {
@@ -276,6 +277,16 @@ final class LabPrices {
         about.put("name", found.name());
         about.put("isin", found.isin());
         return about;
+    }
+
+    /** Empty for points; the sources have codes for them, and for prices in percent. */
+    private static String currency(LabNames.Found found, Listing listing) {
+        String written = listing.currency().strip();
+        return found.index() ? "" : switch (written.toUpperCase(Locale.ROOT)) {
+            case "PKT", "PKT.", "PTS", "XXP", "XXX" -> "";
+            case "PCT", "PRZ" -> "%";
+            default -> written;
+        };
     }
 
     /** The word the script used; for an ISIN or WKN, which nobody recognises in a table, the name. */
