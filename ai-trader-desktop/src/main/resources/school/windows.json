@@ -15,8 +15,8 @@
   },
   {
     "window": "quote",
-    "purpose": "Der Kurs von jetzt mit Geld, Brief, Hoch, Tief und Umsatz des Tages.",
-    "howto": ["kurs-ablesen", "kurs-alter", "handelsplatz-wechseln"],
+    "purpose": "Was der Wert gerade kostet: Geld, Brief und Spanne, wo der Kurs im Tag und im Jahr steht und ob heute viel gehandelt wird.",
+    "howto": ["kurs-ablesen", "kurs-alter", "handelsplatz-wechseln", "kurs-farben"],
     "lesson": "order/handelsplatz",
     "terms": ["Geldkurs", "Briefkurs", "Spread", "Kurszeit"]
   },

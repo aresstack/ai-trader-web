@@ -45,6 +45,7 @@ public final class ThemeManager {
     private List<String> stylesheets() {
         List<String> all = new java.util.ArrayList<>(List.of(theme().stylesheet(), structure, trading));
         all.addAll(research);
+        PriceMovement.get().stylesheet().ifPresent(all::add);
         return rows().after(all);
     }
 

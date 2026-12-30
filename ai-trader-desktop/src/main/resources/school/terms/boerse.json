@@ -262,7 +262,7 @@
     "short": "Der Zeitpunkt, zu dem ein Kurs entstanden ist.",
     "example": "Es ist 16:00 Uhr, und neben dem Kurs steht 11:42. Dann ist er über vier Stunden alt.",
     "watch": "Ein alter Kurs ist kein Preis, zu dem du noch handeln kannst. Schau auf Geld und Brief.",
-    "show": {"window": "quote", "target": "Kurszeit"},
+    "show": {"window": "quote", "target": "Kurs von"},
     "related": ["Letzter Kurs", "Echtzeitkurs", "Handelszeiten"]
   },
   {

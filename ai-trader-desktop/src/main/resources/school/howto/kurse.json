@@ -92,9 +92,10 @@
     "question": "Was ist der Unterschied zwischen Geld und Brief?",
     "also": ["Bid und Ask", "welchen Kurs bekomme ich", "Kaufkurs und Verkaufskurs", "Spanne"],
     "window": "quote",
-    "answer": "Brief ist der Kurs, zu dem du kaufst, Geld der, zu dem du verkaufst.\nDer Abstand dazwischen ist die Spanne. Du zahlst sie bei jedem Handel mit.",
+    "answer": "Brief ist der Kurs, zu dem du kaufst, Geld der, zu dem du verkaufst.\nDer Abstand dazwischen ist die Spanne. Du zahlst sie bei jedem Handel mit. Ein Klick auf einen der beiden Kurse trägt ihn als Limit in die Order ein, gesendet wird dabei nichts.",
     "steps": [
-      {"say": "Hier stehen beide untereinander. Du kaufst zum Brief und verkaufst zum Geld.", "do": [{"open": {"window": "quote"}}, {"point": {"window": "quote", "target": "Brief"}}]}
+      {"say": "Links steht Geld, rechts Brief. Du kaufst zum Brief und verkaufst zum Geld.", "do": [{"open": {"window": "quote"}}, {"point": {"window": "quote", "target": "Brief"}}]},
+      {"say": "Dazwischen steht die Spanne. So viel verlierst du je Stück, wenn du kaufst und sofort wieder verkaufst.", "do": [{"point": {"window": "quote", "target": "Spanne"}}]}
     ],
     "lesson": "order/handelsplatz"
   },
@@ -103,9 +104,9 @@
     "question": "Woran erkenne ich, ob ein Kurs aktuell ist?",
     "also": ["ist der Kurs noch aktuell", "Kurs steht still", "Echtzeit", "verzögerter Kurs", "alter Kurs"],
     "window": "quote",
-    "answer": "Schau im Fenster „Kurse“ auf die Kurszeit und auf „Echtzeit“.\nLiegt die Zeit weit zurück, ist der Handelsplatz geschlossen, oder es wird dort gerade kaum gehandelt.",
+    "answer": "Ganz unten im Fenster „Kurse“ steht, von wann der Kurs ist und ob er in Echtzeit kommt.\nLiegt die Zeit weit zurück, ist der Handelsplatz geschlossen, oder es wird dort gerade kaum gehandelt. Ein Klick darauf zeigt, woher der Kurs kommt.",
     "steps": [
-      {"say": "Unter dem Kurs steht, von wann er ist.", "do": [{"open": {"window": "quote"}}, {"point": {"window": "quote", "target": "Kurszeit"}}]}
+      {"say": "Hier unten steht, von wann der Kurs ist.", "do": [{"open": {"window": "quote"}}, {"point": {"window": "quote", "target": "Kurs von"}}]}
     ],
     "lesson": "order/handelsplatz"
   },
@@ -128,6 +129,17 @@
     "answer": "Im Fenster „Kurse“ steht oben der Handelsplatz. Klick darauf und wähl einen anderen, die verknüpften Fenster gehen mit.\nWelcher Platz von allein genommen wird, legst du in den Einstellungen unter „Handelsplatz“ fest.",
     "steps": [
       {"say": "Hier oben wechselst du die Börse.", "do": [{"open": {"window": "quote"}}, {"point": {"window": "quote", "target": "Handelsplatz wechseln"}}]}
+    ],
+    "lesson": "order/handelsplatz"
+  },
+  {
+    "id": "kurs-farben",
+    "question": "Wie ändere ich die Farben für steigende und fallende Kurse?",
+    "also": ["Rot und Blau statt Rot und Grün", "Rotgrünschwäche", "farbenblind", "Kurse blinken", "Aufleuchten abschalten", "Kurs leuchtet auf"],
+    "window": "quote",
+    "answer": "Im Menü „…“ des Fensters „Kurse“ steht „Farben und Aufleuchten“. Dort wählst du Rot und Grün oder Rot und Blau, und das gilt sofort in allen Fenstern.\nDaneben stellst du ein, ob ein Kurs bei jeder Änderung kurz aufleuchtet, bei jedem neuen Kurs oder nie.",
+    "steps": [
+      {"say": "Hinter den drei Punkten geht es zu den Farben und zum Aufleuchten der Kurse.", "do": [{"open": {"window": "quote"}}, {"point": {"window": "quote", "target": "Farben und Aufleuchten …"}}]}
     ],
     "lesson": "order/handelsplatz"
   },

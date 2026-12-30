@@ -755,7 +755,7 @@ public final class CandleChart extends Region {
         AXIS = dark ? Color.web("#6c7480") : Color.web("#a0a4ab");
         TEXT = dark ? Color.web("#e3e7ed") : Color.web("#1f2328");
         CROSSHAIR = dark ? Color.web("#989faa") : Color.web("#6c707e");
-        UP = dark ? Color.web("#35b88a") : Color.web("#1f9d61");
+        UP = demo.ui.fx.theme.PriceMovement.get().rising(dark ? Color.web("#35b88a") : Color.web("#1f9d61"), dark);
         DOWN = dark ? Color.web("#e06464") : Color.web("#d7433d");
         LINE = dark ? Color.web("#528bdb") : Color.web("#3574f0");
         ENTRY = dark ? Color.web("#e0a84a") : Color.web("#b7791f");

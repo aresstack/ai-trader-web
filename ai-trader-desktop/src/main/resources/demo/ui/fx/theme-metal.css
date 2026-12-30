@@ -18,6 +18,10 @@
     -at-down: #c62828;
     -at-tick-up: rgba(30, 142, 62, 0.16);
     -at-tick-down: rgba(198, 40, 40, 0.14);
+    /* Rising prices for whoever has chosen red and blue (price-blue.css), and the green of what is fine. */
+    -at-up-blue: #1259b5;
+    -at-tick-up-blue: rgba(18, 89, 181, 0.16);
+    -at-good: #1e8e3e;
     -at-warn: #e58a00;
     -at-favourite: #e3a700;
     -at-icon: #444444;
