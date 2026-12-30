@@ -79,7 +79,7 @@ final class MarketFacts {
         }
         tip.append("\n").append(snapshot.listing().venue()).append(", empfangen ").append(TIME.format(snapshot.receivedAt()));
         // The dollar sign is the unit: one euro, shown by its flag, costs this many dollars.
-        return new Fact(price(value.get()) + " $", tip.toString());
+        return new Fact(dollars(value.get()), tip.toString());
     }
 
     /** The price a quote stands for: the middle of bid and ask, or the last price without both. */
@@ -106,6 +106,10 @@ final class MarketFacts {
 
     static String percent(double value) {
         return String.format(Locale.GERMANY, "%.2f %%", value);
+    }
+
+    static String dollars(BigDecimal value) {
+        return price(value) + " $";
     }
 
     static String price(BigDecimal value) {
