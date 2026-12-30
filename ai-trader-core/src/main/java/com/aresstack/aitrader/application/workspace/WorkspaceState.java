@@ -47,14 +47,8 @@ public record WorkspaceState(String perspectiveId, String name, ToolArrangement 
         connection = connection == null ? ConnectionState.DISCONNECTED : connection;
     }
 
-    /** A perspective in which nothing is narrowed. */
-    public WorkspaceState(String perspectiveId, String name, ToolArrangement tools, Map<String, Selection> selections,
-                          List<PanelState> panels, List<String> stack, ConnectionState connection, long version) {
-        this(perspectiveId, name, tools, selections, Map.of(), panels, stack, connection, version);
-    }
-
     public static WorkspaceState empty(String perspectiveId, String name) {
-        return new WorkspaceState(perspectiveId, name, ToolArrangement.empty(), Map.of(), List.of(), List.of(),
+        return new WorkspaceState(perspectiveId, name, ToolArrangement.empty(), Map.of(), Map.of(), List.of(), List.of(),
                 ConnectionState.DISCONNECTED, 0);
     }
 
@@ -123,7 +117,7 @@ public record WorkspaceState(String perspectiveId, String name, ToolArrangement 
         List<String> updated = new ArrayList<>(stack);
         updated.remove(panelId);
         updated.add(panelId);
-        return new WorkspaceState(perspectiveId, name, tools, selections, panels, updated, connection, version);
+        return new WorkspaceState(perspectiveId, name, tools, selections, scopes, panels, updated, connection, version);
     }
 
     // ── Transitions (each bumps the version) ───────────────────

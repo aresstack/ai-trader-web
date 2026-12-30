@@ -24,11 +24,15 @@ public final class PanelFactory {
 
     /**
      * Instrument-bound kinds all get the same frame: instrument search, empty state and drop
-     * target come from {@link InstrumentPanelFrame}, not from each panel.
+     * target come from {@link InstrumentPanelFrame}, not from each panel. Windows with a list get theirs from
+     * {@link ListPanelFrame}. The panel sees the workspace from its own window, so that what the user picks in it
+     * goes where the window's chain leads.
      */
     public WorkspacePanel create(PanelState state, FxWorkspace workspace) {
-        WorkspacePanel panel = createContent(state, workspace);
-        return state.kind().instrumentBound() ? new InstrumentPanelFrame(panel, state, context, workspace) : panel;
+        FxWorkspace own = workspace.in(state.panelId());
+        WorkspacePanel panel = createContent(state, own);
+        if (state.kind().instrumentBound()) return new InstrumentPanelFrame(panel, state, context, own);
+        return state.kind().linkable() ? new ListPanelFrame(panel, state, context.overview(), own) : panel;
     }
 
     private WorkspacePanel createContent(PanelState state, FxWorkspace workspace) {

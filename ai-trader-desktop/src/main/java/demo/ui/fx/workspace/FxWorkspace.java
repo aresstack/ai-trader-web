@@ -11,6 +11,8 @@ import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceEvent;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.MarketScope;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -27,24 +29,54 @@ import java.util.function.Consumer;
  *
  * <p>Commands are forwarded unchanged to the bus (which runs them off the FX thread); events
  * and state are republished on the FX thread so views can bind without synchronisation.
+ *
+ * <p>A window gets the workspace {@linkplain #in seen from itself}: what the user picks in its list
+ * ({@link #pick}) or narrows it to ({@link #showPlace}, {@link #showBranch}) then goes where the window's
+ * chain leads, without the window knowing its link.
  */
 public final class FxWorkspace implements AutoCloseable {
     private final Workspace workspace;
     private final CommandBus bus;
-    private final ReadOnlyObjectWrapper<WorkspaceState> state = new ReadOnlyObjectWrapper<>();
-    private final List<Consumer<WorkspaceEvent>> listeners = new CopyOnWriteArrayList<>();
+    private final ReadOnlyObjectWrapper<WorkspaceState> state;
+    private final List<Consumer<WorkspaceEvent>> listeners;
     private final Subscription subscription;
+    /** The perspective's own one, for the view of a window; else this. */
+    private final FxWorkspace whole;
+    private final String panelId;
     private Consumer<String> onFailure = message -> { };
 
     public FxWorkspace(Workspace workspace, CommandBus bus) {
         this.workspace = Objects.requireNonNull(workspace, "workspace");
         this.bus = Objects.requireNonNull(bus, "bus");
-        state.set(workspace.state());
+        whole = this;
+        panelId = null;
+        listeners = new CopyOnWriteArrayList<>();
+        state = new ReadOnlyObjectWrapper<>(workspace.state());
         subscription = workspace.observe(event -> onFx(() -> {
             // Keep the property ahead of the event so listeners see the state the event describes.
             if (event.version() >= state.get().version()) state.set(workspace.state());
             for (Consumer<WorkspaceEvent> listener : listeners) listener.accept(event);
         }));
+    }
+
+    private FxWorkspace(FxWorkspace whole, String panelId) {
+        this.whole = whole;
+        this.panelId = Objects.requireNonNull(panelId, "panelId");
+        workspace = whole.workspace;
+        bus = whole.bus;
+        listeners = whole.listeners;
+        state = whole.state;
+        subscription = () -> { };
+    }
+
+    /** The same workspace seen from one window; closing it closes nothing. */
+    public FxWorkspace in(String panelId) {
+        return new FxWorkspace(whole, panelId);
+    }
+
+    /** The window this workspace is seen from; empty for the perspective as a whole. */
+    public Optional<String> panelId() {
+        return Optional.ofNullable(panelId);
     }
 
     public ReadOnlyObjectProperty<WorkspaceState> stateProperty() {
@@ -106,6 +138,57 @@ public final class FxWorkspace implements AutoCloseable {
         return Optional.empty();
     }
 
+    // ── What the user chooses in a window ──────────────────────
+
+    /**
+     * The user picked an instrument in this window's list. Every linked window and the order ticket go by it;
+     * from a list with a colour the windows of this colour do, and from an unlinked one no other window.
+     *
+     * @param listing the venue the list shows it at; null for the usual one
+     */
+    public CompletableFuture<CommandResult> pick(Instrument instrument, Listing listing) {
+        return execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing).from(panelId));
+    }
+
+    /** The same for a list that knows an ISIN or another number only. */
+    public CompletableFuture<CommandResult> pick(String instrumentId) {
+        return execute(WorkspaceCommand.SelectInstrument.byId(WorkspaceState.DEFAULT_GROUP, instrumentId).from(panelId));
+    }
+
+    /**
+     * The user narrowed this window to a place; the windows linked with it are narrowed too, as far as they can
+     * be. This window hears of it like the others, through {@code WorkspacePanel.scopeChanged}.
+     *
+     * @param place null for the whole world
+     */
+    public CompletableFuture<CommandResult> showPlace(MarketScope.Place place) {
+        return execute(new WorkspaceCommand.ShowPlace(panelId, place));
+    }
+
+    /**
+     * The same for a line of business.
+     *
+     * @param branch null for all of them
+     */
+    public CompletableFuture<CommandResult> showBranch(MarketScope.Branch branch) {
+        return execute(new WorkspaceCommand.ShowBranch(panelId, branch));
+    }
+
+    /** What this window is narrowed to; for the perspective as a whole what the plainly linked windows are. */
+    public MarketScope scope() {
+        WorkspaceState now = state.get();
+        return panelId == null ? now.scope(WorkspaceState.FOCUS_GROUP)
+                : now.panel(panelId).map(now::scopeOf).orElse(MarketScope.ALL);
+    }
+
+    /** What the windows of a colour are narrowed to; everything while no window but the given one is narrowed by it. */
+    public MarketScope scopeOf(ColourGroup colour, String exceptPanelId) {
+        if (bus instanceof com.aresstack.aitrader.application.workspace.WorkspaceCommandBus commands) {
+            return commands.scopeOf(colour, exceptPanelId);
+        }
+        return state.get().scope(colour.id());
+    }
+
     /** Receive events on the FX thread. */
     public Subscription onEvent(Consumer<WorkspaceEvent> listener) {
         listeners.add(listener);
@@ -113,20 +196,20 @@ public final class FxWorkspace implements AutoCloseable {
     }
 
     public void setOnFailure(Consumer<String> handler) {
-        onFailure = handler == null ? message -> { } : handler;
+        whole.onFailure = handler == null ? message -> { } : handler;
     }
 
     /** Surface a problem that did not go through a command, on the FX thread. */
     public void reportFailure(String message) {
-        onFx(() -> onFailure.accept(message));
+        onFx(() -> whole.onFailure.accept(message));
     }
 
     /** Issue a command; failures are reported to the failure handler on the FX thread. */
     public CompletableFuture<CommandResult> execute(WorkspaceCommand command) {
         CompletableFuture<CommandResult> result = bus.execute(command);
         result.whenComplete((outcome, failure) -> onFx(() -> {
-            if (failure != null) onFailure.accept(failure.getMessage() == null ? "Vorgang fehlgeschlagen." : failure.getMessage());
-            else if (!outcome.ok()) onFailure.accept(outcome.message());
+            if (failure != null) whole.onFailure.accept(failure.getMessage() == null ? "Vorgang fehlgeschlagen." : failure.getMessage());
+            else if (!outcome.ok()) whole.onFailure.accept(outcome.message());
         }));
         return result;
     }
@@ -137,6 +220,7 @@ public final class FxWorkspace implements AutoCloseable {
     }
 
     @Override public void close() {
+        if (whole != this) return;
         subscription.close();
         listeners.clear();
     }

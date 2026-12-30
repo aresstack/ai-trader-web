@@ -1,5 +1,6 @@
 package demo.ui.fx.window;
 
+import javafx.beans.value.ObservableValue;
 import javafx.collections.ObservableList;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -445,10 +446,10 @@ public class DockWidget extends Region {
         }
     }
 
-    /** In a window that shows an instrument: what stands before its name in the bar, and that name. */
-    public void setTitleLead(Node lead, String name) {
+    /** What stands before the window's name in the bar, and that name. */
+    public void setTitleLead(Node lead, ObservableValue<String> name) {
         titleLabel.setLead(lead);
-        titleLabel.name().setText(name);
+        titleLabel.name().textProperty().bind(name);
     }
 
     public void setStatusText(String text) {

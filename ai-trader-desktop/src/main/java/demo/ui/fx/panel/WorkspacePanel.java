@@ -2,7 +2,9 @@ package demo.ui.fx.panel;
 
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
+import com.aresstack.aitrader.domain.MarketScope;
 import javafx.beans.value.ObservableValue;
+import javafx.collections.ObservableMap;
 import javafx.scene.Node;
 import javafx.scene.control.MenuItem;
 
@@ -17,11 +19,17 @@ public interface WorkspacePanel extends AutoCloseable {
 
     /**
      * What stands before the window's name in its title bar, in the centre and in a side window alike; null for a
-     * bar that shows {@link #title()} as it is. Every window that shows an instrument has the chain and the
-     * instrument's code there; {@link InstrumentPanelFrame} brings them.
+     * bar that shows {@link #title()} as it is. Every window that can be linked has its chain there, one that
+     * shows an instrument also the instrument's code, and a list what it is narrowed to; {@link InstrumentPanelFrame}
+     * and {@link ListPanelFrame} bring them.
      */
     default Node titleLead() {
         return null;
+    }
+
+    /** The window's name alone, as it stands after the {@link #titleLead()}. */
+    default ObservableValue<String> titleName() {
+        return title();
     }
 
     default List<MenuItem> options() {
@@ -89,6 +97,26 @@ public interface WorkspacePanel extends AutoCloseable {
 
     /** Follow the group's selection; {@code null} clears the panel. */
     void selectionChanged(Selection selection);
+
+    /**
+     * Narrow the list to a place and a line of business: what the user chose in this window or in one linked with
+     * it. It comes once when the window opens and then with every choice, also with the window's own, which it
+     * makes with {@link demo.ui.fx.workspace.FxWorkspace#showPlace} and {@code showBranch}; so the list is best
+     * narrowed here only. Kinds of windows that are not {@linkplain com.aresstack.aitrader.application.workspace.PanelKind#narrowedBy()
+     * declared to be narrowed} never hear of it, the others only of the parts they are declared for.
+     */
+    default void scopeChanged(MarketScope scope) {
+    }
+
+    /**
+     * What of the chosen place and line of business the window cannot use as things stand, each with the reason in
+     * one sentence, e.g. "Für Japan gibt es hier keinen Markt." The title then shows it in grey, and the reason in
+     * its tooltip; with an empty reason it leaves it out. The window changes the map whenever that changes.
+     * Null for one that can always use all of it.
+     */
+    default ObservableMap<MarketScope.Part, String> outOfScope() {
+        return null;
+    }
 
     @Override void close();
 }

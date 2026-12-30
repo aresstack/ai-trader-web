@@ -18,7 +18,6 @@ import demo.ui.fx.toolwindow.ToolWindowLayout;
 import demo.ui.fx.toolwindow.ToolWindowModel;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
-import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.scene.layout.StackPane;
 
 import java.util.List;
@@ -124,7 +123,7 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
                             demo.ui.fx.research.school.SchoolHelp.addTo(options, panel.kind());
                             return options;
                         },
-                        () -> header(registry.panel(registry.state(panel.panelId())), panel.kind())));
+                        () -> header(registry.panel(registry.state(panel.panelId())))));
             }
             ToolLayoutState target = ToolArrangementBridge.toLayout(state.tools());
             if (!target.equals(model.capture())) model.apply(target);
@@ -134,13 +133,13 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
     }
 
     /** What a panel puts into the bar of its side window; null for the plain name. */
-    private static ToolHeader header(WorkspacePanel panel, PanelKind kind) {
+    private static ToolHeader header(WorkspacePanel panel) {
         if (panel.titleLead() != null && panel.headerCentre() == null) {
             // The panel's buttons are only in the menu here; a side window is too narrow for them.
-            return new ToolHeader(new ReadOnlyStringWrapper(kind.label()), panel.titleLead(), List.of(), null, List.of());
+            return new ToolHeader(panel.titleName(), panel.titleLead(), List.of(), null, List.of());
         }
         return panel.headerCentre() == null ? null
-                : new ToolHeader(panel.title(), panel.titleLead(), panel.titleControls(), panel.headerCentre(), panel.headerControls());
+                : new ToolHeader(panel.titleName(), panel.titleLead(), panel.titleControls(), panel.headerCentre(), panel.headerControls());
     }
 
     public static String icon(PanelKind kind) {

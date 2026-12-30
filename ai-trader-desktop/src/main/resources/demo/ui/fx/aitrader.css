@@ -203,6 +203,18 @@
 .link-violet { -at-group: #8d4bd6; -at-group-ink: #ffffff; }
 .link-turquoise { -at-group: #2bc9c4; -at-group-ink: #222222; }
 .link-pink { -at-group: #f58cc0; -at-group-ink: #222222; }
+/* What the list of a window is narrowed to, before the window's name: "Japan" and a cross that takes it away. */
+.button.scope-chip {
+    -fx-background-color: -at-accent-soft; -fx-background-radius: 9; -fx-border-color: transparent; -fx-effect: null;
+    -fx-min-width: 36; -fx-max-width: 140; -fx-min-height: 18; -fx-pref-height: 18; -fx-max-height: 18;
+    -fx-padding: 0 6 0 8; -fx-graphic-text-gap: 4; -fx-text-fill: -at-text; -fx-font-size: 11px; -fx-cursor: hand;
+}
+.scope-chip .icon { -fx-stroke: -at-text-muted; }
+.button.scope-chip:hover { -fx-background-color: -at-hover; }
+.button.scope-chip:hover .icon { -fx-stroke: -at-text; }
+.button.scope-chip:focus-visible { -fx-border-color: -at-accent; -fx-border-radius: 9; }
+/* The window cannot use it as things stand; the tooltip says why. */
+.button.scope-chip:unused { -fx-background-color: transparent; -fx-border-color: -at-border; -fx-border-radius: 9; -fx-text-fill: -at-text-faint; }
 /* What a code stands for, while the mouse rests on it (InstrumentCard). */
 .instrument-card { -fx-background-color: -at-surface-raised; -fx-border-color: -at-border-strong; -fx-padding: 8 10 8 10;
     -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 10, 0.15, 0, 3); }

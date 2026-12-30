@@ -21,8 +21,9 @@ import java.util.Optional;
 /**
  * The panel instances of one perspective, one per panel id, independent of where they are
  * shown. Each panel sees the selection of its {@link PanelState#selectionGroup()}: its own
- * instrument, or that of the group it is explicitly linked to. Tool slots and the central area only borrow a panel's node; moving a panel re-parents
- * the same instance, so subscriptions, inputs and scroll positions survive the move.
+ * instrument, or that of the group it is explicitly linked to; one with a list also the place and the line of
+ * business its group is narrowed to. Tool slots and the central area only borrow a panel's node; moving a panel
+ * re-parents the same instance, so subscriptions, inputs and scroll positions survive the move.
  */
 public final class PanelRegistry implements AutoCloseable {
     private final FxWorkspace workspace;
@@ -50,6 +51,7 @@ public final class PanelRegistry implements AutoCloseable {
                     event -> demo.ui.fx.assistant.AdvisorComposer.get().worksIn(id, kind));
             states.put(state.panelId(), state);
             workspace.selection(state.selectionGroup()).ifPresent(panel::selectionChanged);
+            narrow(panel, state);
         }
         return panel;
     }
@@ -85,6 +87,11 @@ public final class PanelRegistry implements AutoCloseable {
             case WorkspaceEvent.PanelDockingChanged changed -> apply(changed.panel());
             case WorkspaceEvent.InstrumentSelected selected -> route(selected.group(), selected.selection(), selected.sourcePanelId());
             case WorkspaceEvent.ListingSelected selected -> route(selected.group(), selected.selection(), selected.sourcePanelId());
+            case WorkspaceEvent.ScopeChanged changed -> panels.forEach((id, panel) -> {
+                // Also the window it was chosen in: a list has one way only to be narrowed.
+                PanelState state = states.get(id);
+                if (state != null && changed.group().equals(state.selectionGroup())) narrow(panel, state);
+            });
             default -> { }
         }
     }
@@ -103,7 +110,12 @@ public final class PanelRegistry implements AutoCloseable {
         panel.apply(state);
         if (previous != null && !Objects.equals(previous.selectionGroup(), state.selectionGroup())) {
             panel.selectionChanged(workspace.selection(state.selectionGroup()).orElse(null));
+            narrow(panel, state);
         }
+    }
+
+    private void narrow(WorkspacePanel panel, PanelState state) {
+        if (!state.kind().narrowedBy().isEmpty()) panel.scopeChanged(workspace.state().scopeOf(state));
     }
 
     private void route(String group, Selection selection, String sourcePanelId) {
