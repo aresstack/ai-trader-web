@@ -10,9 +10,11 @@ import com.aresstack.aitrader.application.pullback.PullbackMarkets;
 import com.aresstack.aitrader.application.pullback.PullbackQuotes;
 import com.aresstack.aitrader.application.pullback.PullbackStore;
 import com.aresstack.aitrader.application.pullback.PullbackText;
+import com.aresstack.aitrader.application.research.history.CachedDailyHistory;
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.research.history.DailySeries;
+import com.aresstack.aitrader.application.research.history.HistoryGroup;
 import com.aresstack.aitrader.application.research.history.HistoryKeeper;
 import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.application.research.history.SessionTimes;
@@ -48,6 +50,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -88,6 +91,9 @@ class LocalPullbackRadarTest {
     /** How far the index has come where it is not as new as the stocks. */
     private LocalDate indexUntil;
     private CauseWriter writer = CauseWriter.none();
+    /** Where a test lets the collector bring the prices; without one they are there from the start. */
+    private CachedDailyHistory collected;
+    private HistoryKeeper keeper;
     private LocalPullbackRadar radar;
 
     LocalPullbackRadarTest() {
@@ -105,6 +111,7 @@ class LocalPullbackRadarTest {
 
     @AfterEach void close() {
         if (radar != null) radar.close();
+        if (keeper != null) keeper.close();
     }
 
     private static String isin(int stock) {
@@ -144,7 +151,7 @@ class LocalPullbackRadarTest {
             }
 
             @Override public List<String> groups(PullbackUniverse universe) {
-                return List.of();
+                return keeper != null && universe.equals(PullbackUniverse.USA) ? List.of("sp500") : List.of();
             }
 
             @Override public String sector(String isin) {
@@ -159,7 +166,7 @@ class LocalPullbackRadarTest {
                 return Optional.of(new Benchmark("INDEX", "Demo-Index", INDEXES));
             }
         };
-        DailyHistory history = new DailyHistory() {
+        DailyHistory history = collected != null ? collected : new DailyHistory() {
             @Override public Optional<DailySeries> series(String isin, String name, HomeMarket market, int sessions) {
                 return LocalPullbackRadarTest.this.stored(isin, market);
             }
@@ -195,7 +202,7 @@ class LocalPullbackRadarTest {
                 return thorough ? new PullbackFacts(TODAY.plusDays(40), true, 45.0, "2025", null) : PullbackFacts.NONE;
             }
         };
-        return radar = new LocalPullbackRadar(new LocalPullbackRadar.Parts(markets, history, null, quotes, List.of(source), companies, writer, store, () -> true, clock));
+        return radar = new LocalPullbackRadar(new LocalPullbackRadar.Parts(markets, history, keeper, quotes, List.of(source), companies, writer, store, () -> true, clock));
     }
 
     private void report(int stock, String headline) {
@@ -254,6 +261,50 @@ class LocalPullbackRadarTest {
         assertEquals(first.rows().size(), again.rows().size());
         assertEquals(requests, asked.size());
         assertEquals(again.rows().size(), radar.list(PullbackUniverse.USA, PullbackSpan.TODAY, 10).rows().size());
+    }
+
+    /** Right after the start the radar looks for prices the collector is just bringing. */
+    @Test void aListThatSaysItIsReadyHasEveryShareTheCollectorBrought() {
+        Map<String, DailySeries> disk = new ConcurrentHashMap<>();
+        Set<String> brought = ConcurrentHashMap.newKeySet();
+        CachedDailyHistory.Store store = new CachedDailyHistory.Store() {
+            @Override public Optional<DailySeries> load(String marketId, String isin) {
+                DailySeries found = disk.get(marketId + isin);
+                // The radar finds nothing, and before it says so the collector has the prices and has told everybody.
+                if (found == null && Thread.currentThread().getName().startsWith("pullback-prices") && isin.startsWith("US")) until(() -> brought, all -> all.contains(isin));
+                return Optional.ofNullable(found);
+            }
+
+            @Override public void save(String marketId, DailySeries series) {
+                disk.put(marketId + series.isin(), series);
+            }
+        };
+        collected = new CachedDailyHistory(new CachedDailyHistory.Source() {
+            @Override public Optional<CachedDailyHistory.Target> resolve(String isin, String name, HomeMarket market) {
+                return stored(isin, market).map(series -> new CachedDailyHistory.Target(series.instrumentId(), "", name, "", series.listing(), true));
+            }
+
+            @Override public List<DailyBar> bars(CachedDailyHistory.Target target, LocalDate from, HomeMarket market) {
+                return stored(target.instrumentId().substring(3), market).orElseThrow().bars().stream().filter(bar -> !bar.session().isBefore(from)).toList();
+            }
+        }, store, () -> true, clock);
+        List<HistoryGroup.Member> members = new ArrayList<>();
+        for (int i = 0; i < STOCKS; i++) members.add(new HistoryGroup.Member(isin(i), "Demo " + i, HOME));
+        keeper = new HistoryKeeper(collected, id -> Optional.of(new HistoryGroup(id, "Demo-Index", members)), () -> true, clock, HistoryKeeper.Pace.immediate());
+
+        List<PullbackList> told = Collections.synchronizedList(new ArrayList<>());
+        try (Subscription ignored = radar().follow(PullbackUniverse.USA, PullbackSpan.TODAY, STOCKS, told::add)) {
+            // Heard after the radar, which was there first.
+            keeper.listen(new HistoryKeeper.Listener() {
+                @Override public void updated(HistoryKeeper.Update update) {
+                    brought.addAll(update.all());
+                }
+            });
+            keeper.start();
+            PullbackList ready = until(() -> told.isEmpty() ? null : told.get(told.size() - 1), list -> list.progress().state() == PullbackList.State.READY);
+            assertEquals(STOCKS, ready.progress().read());
+            assertEquals(STOCKS, ready.rows().size());
+        }
     }
 
     @Test void aSourceTheUserHasJustSetUpIsAskedAtOnce() {

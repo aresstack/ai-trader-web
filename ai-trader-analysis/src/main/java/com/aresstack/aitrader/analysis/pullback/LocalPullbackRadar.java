@@ -137,6 +137,10 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
     /** Stocks being read or known to have no prices; so none is asked for twice. */
     private final Set<String> reading = new HashSet<>();
     private final Set<String> missing = new HashSet<>();
+    /** New prices came while the stock was being read; what was read may be from before. */
+    private final Set<String> outdated = new HashSet<>();
+    /** How far the collector was with a market when it last said so; everything it told before is worked in. */
+    private final Map<String, HistoryKeeper.Progress> heard = new HashMap<>();
     private final Map<String, Region> regions = new HashMap<>();
     private final QuoteDesk quotes;
     private List<PullbackMark> marks;
@@ -214,7 +218,7 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
             }
 
             @Override public void progressed(HistoryKeeper.Progress progress) {
-                later(() -> refresh(SOON));
+                later(() -> collected(progress));
             }
         });
         own.scheduleWithFixedDelay(guarded(this::upkeep), UPKEEP_SECONDS, UPKEEP_SECONDS, TimeUnit.SECONDS);
@@ -651,16 +655,12 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
     }
 
     private void read(Member member, boolean ask) {
-        String id = id(member.market(), member.isin());
         readers.execute(() -> {
             Optional<DailySeries> stored = stored(member);
             PriceBars bars = stored.map(series -> PriceBars.of(series.bars())).orElse(null);
             later(() -> {
                 if (bars != null) put(member, stored.get(), bars);
-                if (!ask) {
-                    reading.remove(id);
-                    if (bars == null) missing.add(id);
-                }
+                if (!ask) finished(member, bars == null);
                 refresh(SOON);
             });
             if (!ask) return;
@@ -669,12 +669,18 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
             Optional<DailySeries> whole = asked.isEmpty() ? asked : stored(member).or(() -> asked);
             PriceBars fresh = whole.map(series -> PriceBars.of(series.bars())).orElse(null);
             later(() -> {
-                reading.remove(id);
                 if (fresh != null) put(member, whole.get(), fresh);
-                else if (bars == null) missing.add(id);
+                finished(member, fresh == null && bars == null);
                 refresh(SOON);
             });
         });
+    }
+
+    private void finished(Member member, boolean nothing) {
+        String id = id(member.market(), member.isin());
+        reading.remove(id);
+        if (nothing) missing.add(id);
+        if (outdated.remove(id) && reading.add(id)) read(member, false);
     }
 
     private Optional<DailySeries> stored(Member member) {
@@ -716,7 +722,21 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
             if (region.members == null) continue;
             for (Member member : region.members) if (isins.contains(member.isin())) wanted.putIfAbsent(id(member.market(), member.isin()), member);
         }
-        for (Member member : wanted.values()) if (reading.add(id(member.market(), member.isin()))) read(member, false);
+        for (Map.Entry<String, Member> each : wanted.entrySet()) {
+            if (reading.add(each.getKey())) read(each.getValue(), false);
+            else outdated.add(each.getKey());
+        }
+    }
+
+    /** Once the collector is through with a market, whatever had no prices at the first look is looked up again before the list calls itself complete. */
+    private void collected(HistoryKeeper.Progress progress) {
+        HistoryKeeper.Progress before = heard.put(progress.groupId(), progress);
+        if (progress.state() == HistoryKeeper.State.READY && (before == null || before.state() != HistoryKeeper.State.READY)) {
+            missing.clear();
+            for (View view : views.values()) load(view.members, false);
+            for (Region region : regions.values()) if (region.members != null) load(region.members, false);
+        }
+        refresh(SOON);
     }
 
     /** The index a market is measured by: what is stored at once, then what the source has. */
@@ -859,7 +879,8 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
         if (parts.keeper() == null) return false;
         // Right after the start the collector has not looked at the market yet; "there are no prices" would be a claim.
         boolean starting = System.nanoTime() - view.openedAt < COLLECTOR_STARTS;
-        return parts.markets().groups(view.universe).stream().map(parts.keeper()::progress).anyMatch(progress -> collecting(progress.orElse(null), starting));
+        return parts.markets().groups(view.universe).stream().map(group -> heard.containsKey(group) ? heard.get(group) : parts.keeper().progress(group).orElse(null))
+                .anyMatch(progress -> collecting(progress, starting));
     }
 
     /**
