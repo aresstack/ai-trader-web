@@ -122,8 +122,8 @@ public final class TradeIdeas {
     private final Set<String> wantedBack = ConcurrentHashMap.newKeySet();
     private volatile IdeaBoard board;
     private volatile Progress progress = Progress.IDLE;
-    /** What the last run found, so that an advisor's proposal meets what the rules know about the same security. */
-    private volatile Map<String, List<Candidate>> found = Map.of();
+    /** What the last run found, so that an advisor's proposal meets what the rules know about the same security; {@code null} before the first one. */
+    private volatile Map<String, List<Candidate>> found;
 
     public TradeIdeas(Parts parts) {
         this.parts = Objects.requireNonNull(parts, "parts");
@@ -273,7 +273,7 @@ public final class TradeIdeas {
         if (!run.tryLock()) return board;
         try {
             List<PositionAdvice> positions = advise(parts.positions().get());
-            change(now -> withPositions(now, positions));
+            change(now -> withPositions(now, spoken(positions, now)));
         } finally {
             run.unlock();
         }
@@ -286,14 +286,16 @@ public final class TradeIdeas {
         List<String> notes = new ArrayList<>();
         List<HeldPosition> held = held(notes);
         List<PositionAdvice> positions = advise(held);
-        change(before -> withPositions(before, positions));
+        change(before -> withPositions(before, spoken(positions, before)));
 
         step("Frühere Ideen verfolgen", 0, 0);
         book.follow(parts.markets(), parts.facts());
         IdeaRun wide = new IdeaRun(now, preferences, note -> {
             if (!notes.contains(note)) notes.add(note);
         });
-        List<IdeaSecurity> securities = parts.markets().securities(preferences);
+        // What is held is looked at as well, wherever it is traded: the same sources speak for keeping it or against.
+        Map<String, IdeaSecurity> mine = byKey(held);
+        List<IdeaSecurity> securities = with(parts.markets().securities(preferences), mine);
         Pass pass = pass(IdeaSource.Stage.WIDE, wide, securities, this::load);
         List<Candidate> candidates = pass.candidates();
 
@@ -303,7 +305,8 @@ public final class TradeIdeas {
         Map<String, IdeaStock> stocks = new HashMap<>();
         for (IdeaSelection.Draft draft : few) load(draft.security()).ifPresent(stock -> stocks.put(draft.security().key(), stock));
         List<IdeaSecurity> close = few.stream().map(IdeaSelection.Draft::security).distinct().toList();
-        candidates.addAll(pass(IdeaSource.Stage.NARROW, wide, close, security -> Optional.ofNullable(stocks.get(security.key()))).candidates());
+        for (IdeaSecurity security : mine.values()) if (!stocks.containsKey(security.key())) load(security).ifPresent(stock -> stocks.put(security.key(), stock));
+        candidates.addAll(pass(IdeaSource.Stage.NARROW, wide, with(close, mine), security -> Optional.ofNullable(stocks.get(security.key()))).candidates());
         candidates = wanted(candidates, preferences);
         found = byKey(candidates);
 
@@ -351,7 +354,7 @@ public final class TradeIdeas {
         else if (pass.withPrices() < securities.size() * 0.8) {
             notes.add("Erst zu " + pass.withPrices() + " von " + securities.size() + " Werten liegen Tageskurse vor, der Rest wird noch geladen.");
         }
-        return new IdeaBoard(now, pass.session(), buy, positions, watch, refused, pass.withPrices(),
+        return new IdeaBoard(now, pass.session(), buy, spoken(positions, board), watch, refused, pass.withPrices(),
                 (int) candidates.stream().filter(candidate -> candidate.role() != Candidate.Role.SUPPORT).map(candidate -> candidate.security().key())
                         .distinct().count(), notes);
     }
@@ -502,13 +505,17 @@ public final class TradeIdeas {
     }
 
     private IdeaSelection.Context context(Instant now, IdeaPreferences preferences, List<HeldPosition> held) {
+        return new IdeaSelection.Context(now, preferences, parts.facts(), parts.planner(), this::sourceName, weights(),
+                book.entries().stream().filter(IdeaEntry::hidden).toList(),
+                new HashSet<>(held.stream().map(position -> position.security().key()).toList()), book::newId);
+    }
+
+    /** How much each source counts at the moment. */
+    private Function<String, SourceWeight> weights() {
         Map<String, SourceChoice> choices = choices();
         IdeaResults results = results();
         Map<String, SourceWeight> weights = new HashMap<>();
-        return new IdeaSelection.Context(now, preferences, parts.facts(), parts.planner(), this::sourceName,
-                id -> weights.computeIfAbsent(id, key -> SourceWeight.of(results.source(key).orElse(null), choices.getOrDefault(key, SourceChoice.AUTOMATIC))),
-                book.entries().stream().filter(IdeaEntry::hidden).toList(),
-                new HashSet<>(held.stream().map(position -> position.security().key()).toList()), book::newId);
+        return id -> weights.computeIfAbsent(id, key -> SourceWeight.of(results.source(key).orElse(null), choices.getOrDefault(key, SourceChoice.AUTOMATIC)));
     }
 
     // ---- positions
@@ -520,6 +527,30 @@ public final class TradeIdeas {
             notes.add("Das Depot war gerade nicht lesbar.");
             return List.of();
         }
+    }
+
+    private static Map<String, IdeaSecurity> byKey(Collection<HeldPosition> held) {
+        Map<String, IdeaSecurity> securities = new LinkedHashMap<>();
+        for (HeldPosition position : held) securities.putIfAbsent(position.security().key(), position.security());
+        return securities;
+    }
+
+    private static List<IdeaSecurity> with(List<IdeaSecurity> some, Map<String, IdeaSecurity> more) {
+        Map<String, IdeaSecurity> all = new LinkedHashMap<>();
+        for (IdeaSecurity security : some) all.putIfAbsent(security.key(), security);
+        more.forEach(all::putIfAbsent);
+        return List.copyOf(all.values());
+    }
+
+    /** The advice of the rules with what the sources say about the shares. Before they have been asked that of the last time stays. */
+    private List<PositionAdvice> spoken(List<PositionAdvice> positions, IdeaBoard before) {
+        Map<String, List<Candidate>> said = found;
+        if (said == null) {
+            Set<String> sources = new HashSet<>(parts.sources().stream().map(IdeaSource::id).toList());
+            return positions.stream().map(advice -> HoldingVoices.remembered(advice, before.positions(), sources)).toList();
+        }
+        Function<String, SourceWeight> weights = weights();
+        return positions.stream().map(advice -> HoldingVoices.with(advice, said.getOrDefault(advice.position().security().key(), List.of()), parts.advisor()::says, weights)).toList();
     }
 
     private List<PositionAdvice> advise(List<HeldPosition> held) {
@@ -583,7 +614,7 @@ public final class TradeIdeas {
         List<Candidate> all = new ArrayList<>();
         all.add(lead.build());
         // The rules' own leads only support here: the idea is the advisor's.
-        for (Candidate known : found.getOrDefault(security.key(), List.of())) {
+        for (Candidate known : found == null ? List.<Candidate>of() : found.getOrDefault(security.key(), List.of())) {
             if (known.direction() != proposal.direction() || known.role() == Candidate.Role.WATCH) continue;
             all.add(new Candidate(known.source(), known.security(), known.direction(), Candidate.Role.SUPPORT, known.horizon(), null, "",
                     known.reasons(), known.objections(), known.dates(), null, null));
