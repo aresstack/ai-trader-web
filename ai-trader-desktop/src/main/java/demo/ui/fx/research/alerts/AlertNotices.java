@@ -33,6 +33,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -167,7 +168,7 @@ final class AlertNotices implements AutoCloseable {
 
     /** The card stands at once; what takes a moment to find out comes onto it afterwards. */
     private void tellMore(Alert alert) {
-        AlertReason reason = background.reason(alert);
+        AlertReason reason = asked(alert, AlertReason.NONE, background::reason);
         Told told = told(alert, false, reason);
         asking.put(told.notice.id(), told);
         tell(told.notice.id(), Set.of(alert.id()), told.notice);
@@ -180,6 +181,16 @@ final class AlertNotices implements AutoCloseable {
                 asking.remove(told.notice.id(), told);
             }
         });
+    }
+
+    /** What other parts of the program know only adds to a card: whatever goes wrong there, the card comes. */
+    private static <T> T asked(Alert alert, T without, Function<Alert, T> other) {
+        try {
+            return other.apply(alert);
+        } catch (RuntimeException failure) {
+            LOG.log(System.Logger.Level.WARNING, "Auf der Karte fehlt etwas: " + headline(alert), failure);
+            return without;
+        }
     }
 
     /** One card for all that nobody has seen happen; a later one takes the place of the first. */
@@ -308,10 +319,10 @@ final class AlertNotices implements AutoCloseable {
         // An executed order is good to know, but nothing to wait for the user with.
         boolean order = alert.condition() instanceof OrderCondition;
         Notice notice = new Notice(ALERT + alert.id(), order ? Notice.Kind.ORDER : Notice.Kind.ALARM, headline(alert), "", alert.instrument(), hit.time(),
-                places.of(alert)).moving(went > 0 ? Notice.Move.UP : went < 0 ? Notice.Move.DOWN : Notice.Move.NONE).saying(said);
+                asked(alert, null, places::of)).moving(went > 0 ? Notice.Move.UP : went < 0 ? Notice.Move.DOWN : Notice.Move.NONE).saying(said);
         if (order) return new Told(notice, price, rest, "");
         List<Notice.Action> actions = new ArrayList<>();
-        places.next(alert).ifPresent(actions::add);
+        asked(alert, Optional.<Notice.Action>empty(), places::next).ifPresent(actions::add);
         actions.add(later(alert));
         return new Told(notice.offering(actions.toArray(Notice.Action[]::new)), price, rest, reason.line(background::german));
     }
@@ -382,6 +393,8 @@ final class AlertNotices implements AutoCloseable {
         }
         mentions.mention(new Notice(SET + set.getFirst().id(), Notice.Kind.INFO, title, text, set.getFirst().instrument(), clock.instant(), places.list())
                 .offering(Notice.Action.of("Rückgängig", () -> set.forEach(alert -> desk.remove(alert.id())))), false);
+        // It may have gone off on another thread before this card was up.
+        if (desk.find(set.getFirst().id()).map(Alert::last).isPresent()) notifications.settle(SET + set.getFirst().id());
     }
 
     /** "Demo Industrie AG unter 98,50 €, noch 1,2 %". */
