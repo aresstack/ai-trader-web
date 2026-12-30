@@ -2,6 +2,9 @@ package demo.ui.fx.research.lab;
 
 import com.aresstack.aitrader.application.python.PythonData;
 import com.aresstack.aitrader.application.python.PythonFrame;
+import com.aresstack.aitrader.application.trader.TraderProfiles;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
+import com.aresstack.aitrader.domain.trading.Money;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -9,6 +12,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -80,6 +84,23 @@ class LabProductsTest {
     @Test void afterTheLastDayThereIsNothingToAsk() {
         assertEquals(List.of("underlying", "2", "107"), List.copyOf(product(CALL, List.of(400, 2, -3 + 5, 9999), false).columns().keySet()));
         assertEquals("Höchstens 60 Tage auf einmal, nicht 90.", missing(Map.of("name", CALL, "days", IntStream.range(0, 90).boxed().toList())));
+    }
+
+    /** For an order as large as the user's usually are; how many pieces the user has nobody learns. */
+    @Test void whatAnOrderOfTheUsualSizeCosts() {
+        List<String> fees = List.of("stake", "fee_buy", "fee_sell", "fee_share", "fees_assumed");
+        Map<String, Object> unknown = product(CALL, List.of(0), false).about();
+        assertTrue(fees.stream().allMatch(one -> unknown.containsKey(one) && unknown.get(one) == null), unknown.toString());
+        lab.services.provide(TraderProfiles.class, new TraderProfiles(new TraderProfiles.Store() {
+            @Override public Optional<TraderProfile> load() {
+                return Optional.of(TraderProfile.standard().withStakePerTrade(Money.eur("1500")));
+            }
+
+            @Override public void save(TraderProfile profile) {
+            }
+        }, Runnable::run));
+        Map<String, Object> about = product(CALL, List.of(0), false).about();
+        assertEquals(List.of(1500.0, 10.0, 10.0, 10.0, true), fees.stream().map(about::get).toList(), "there is no price list in this test, so every order counts as ten euros");
     }
 
     @Test void aShareIsNoProduct() {

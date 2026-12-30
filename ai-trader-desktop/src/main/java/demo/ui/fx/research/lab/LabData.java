@@ -77,7 +77,7 @@ final class LabData implements PythonData {
         signals = new LabSignals(services, names);
         markets = new LabMarkets(services);
         voices = new LabVoices(context, services, names, clock);
-        products = new LabProducts(services, names);
+        products = new LabProducts(services, names, context.trading().costs(), clock);
     }
 
     @Override public PythonFrame answer(String source, Map<String, Object> question) {
