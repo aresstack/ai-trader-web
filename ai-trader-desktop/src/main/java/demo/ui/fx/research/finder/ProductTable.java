@@ -18,13 +18,17 @@ import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.TableColumns;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.ContentDisplay;
+import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeTableCell;
 import javafx.scene.control.TreeTableColumn;
 import javafx.scene.control.TreeTableRow;
 import javafx.scene.control.TreeTableView;
+import javafx.scene.layout.HBox;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -60,6 +64,8 @@ final class ProductTable extends TreeTableView<ProductRow> {
     private final Map<String, TreeItem<ProductRow>> items = new HashMap<>();
     /** Kinds the user has opened or closed himself. */
     private final Set<ProductFamily> opened = new HashSet<>(), closed = new HashSet<>();
+    /** What tells products apart that are called the same, by their number. */
+    private final Map<String, String> apart = new HashMap<>();
     private Consumer<ProductRow> onSelected = row -> { };
     private Result result;
     private AnswerText words;
@@ -184,7 +190,22 @@ final class ProductTable extends TreeTableView<ProductRow> {
         result = next;
         today = day;
         words = AnswerText.of(next, day).orElse(null);
+        next.products().values().forEach(this::tellApart);
         fill();
+    }
+
+    /** Several issuers offer the same warrant; then the issuer belongs to its name, or its number when even he is the same. */
+    private void tellApart(List<FittingProduct> products) {
+        Map<String, List<FittingProduct>> same = new HashMap<>();
+        for (FittingProduct product : products) same.computeIfAbsent(ProductNames.brief(product.answer().terms()).whole(), name -> new ArrayList<>()).add(product);
+        for (List<FittingProduct> twins : same.values()) {
+            Set<String> issuers = new HashSet<>();
+            twins.forEach(product -> issuers.add(product.answer().terms().issuer()));
+            for (FittingProduct product : twins) {
+                String more = twins.size() == 1 ? "" : issuers.size() == twins.size() && !issuers.contains("") ? product.answer().terms().issuer() : product.product().wkn();
+                apart.put(product.product().key(), more);
+            }
+        }
     }
 
     /** The usual fluctuation of the share, to judge what the products count on. */
@@ -199,6 +220,7 @@ final class ProductTable extends TreeTableView<ProductRow> {
         selected = "";
         opened.clear();
         closed.clear();
+        apart.clear();
         filling = true;
         root.getChildren().clear();
         items.clear();
@@ -386,7 +408,13 @@ final class ProductTable extends TreeTableView<ProductRow> {
         ProductNames.Brief name = ProductNames.brief(row.product().answer().terms());
         TreeItem<ProductRow> best = item.getParent();
         boolean said = best != null && best != root && best.getValue().buyable() && ProductNames.brief(best.getValue().product().answer().terms()).kind().equals(name.kind());
-        return said ? name.figures() : name.whole();
+        return (said ? name.figures() : name.whole()) + twin(row);
+    }
+
+    /** " · Demo Bank" behind the name of a product that others are called like. */
+    private String twin(ProductRow row) {
+        String more = row == null || !row.buyable() ? "" : apart.getOrDefault(row.product().product().key(), "");
+        return more.isEmpty() ? "" : " · " + more;
     }
 
     private String story(ProductRow row) {
@@ -415,21 +443,38 @@ final class ProductTable extends TreeTableView<ProductRow> {
         }
     }
 
-    /** What the product is; a tick when nothing speaks against it, otherwise a mark that says what does. */
+    /**
+     * What the product is; a tick when nothing speaks against it, otherwise a mark that says what does. In a narrow
+     * window the issuer behind the name is cut, never the name.
+     */
     private final class NameCell extends TreeTableCell<ProductRow, String> {
         private final Node good = Icons.of(Icons.CHECK, 12), doubtful = Icons.of(Icons.ALERT, 12);
+        private final Label name = new Label(), twin = new Label();
+        private final HBox line = new HBox(name, twin);
 
         NameCell() {
             good.getStyleClass().add("good");
             doubtful.getStyleClass().add("doubtful");
-            setGraphicTextGap(5);
+            name.getStyleClass().add("product-name");
+            name.setGraphicTextGap(5);
+            name.setMinWidth(USE_PREF_SIZE);
+            twin.getStyleClass().add("product-twin");
+            twin.setMinWidth(0);
+            line.setAlignment(Pos.CENTER_LEFT);
+            line.setMinWidth(0);
+            setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
         }
 
-        @Override protected void updateItem(String name, boolean empty) {
-            super.updateItem(name, empty);
+        @Override protected void updateItem(String whole, boolean empty) {
+            super.updateItem(whole, empty);
             ProductRow row = empty ? null : getTableRow() == null ? null : getTableRow().getItem();
-            setText(empty ? null : name);
-            setGraphic(row == null || !row.buyable() ? null : row.product().recommended() ? good : doubtful);
+            setText(empty ? null : whole);
+            setGraphic(empty || whole == null ? null : line);
+            if (empty || whole == null) return;
+            String more = twin(row);
+            name.setText(whole.endsWith(more) ? whole.substring(0, whole.length() - more.length()) : whole);
+            twin.setText(more);
+            name.setGraphic(row == null || !row.buyable() ? null : row.product().recommended() ? good : doubtful);
         }
     }
 

@@ -140,8 +140,8 @@ class ProductFinderWindowTest {
         assertEquals("Optionsscheine – Arvenix Systems", in(panel, view -> view.titleProperty().getValue()));
 
         // Every product is named in full: nothing in the first column ends with three dots.
-        List<String> cut = onFx(() -> view(panel).table().lookupAll(".tree-table-cell").stream().map(cell -> (javafx.scene.control.IndexedCell<?>) cell)
-                .filter(cell -> cell.getText() != null && cell.lookup(".text") instanceof javafx.scene.text.Text shown && !shown.getText().equals(cell.getText())).map(javafx.scene.control.Labeled::getText).toList());
+        List<String> cut = onFx(() -> view(panel).table().lookupAll(".product-name").stream().map(Label.class::cast)
+                .filter(name -> name.lookup(".text") instanceof javafx.scene.text.Text shown && !shown.getText().equals(name.getText())).map(Label::getText).toList());
         assertEquals(List.of(), cut);
         desk.shot("finder-warrants.png");
     }
@@ -239,6 +239,9 @@ class ProductFinderWindowTest {
         List<ProductRow> lines = found(panel);
         assertTrue(lines.getFirst().buyable());
         assertTrue(lines.stream().noneMatch(row -> row.family() == ProductFamily.SHARE));
+        List<String> names = onFx(() -> view(panel).table().getRoot().getChildren().stream().flatMap(kind -> kind.getChildren().stream()).filter(item -> item.getValue().buyable())
+                .map(item -> String.valueOf(view(panel).table().getColumns().getFirst().getCellData(item))).toList());
+        assertEquals(names.stream().distinct().toList(), names, "no two products are called the same");
         assertTrue(text(panel, "finder-target").matches("1\\d\\.\\d{3} \\(\\+\\d+(,\\d)? %\\)"), text(panel, "finder-target"));
         assertTrue(text(panel, "finder-story").matches("(?s).* Steigt der Index bis zum 30\\. März auf 1\\d\\.\\d{3} Pkt\\., .* ab 1\\d\\.\\d{3}(,\\d+)? Pkt\\. Kaufen .*"), text(panel, "finder-story"));
         assertFalse(lines.getFirst().product().product().name().contains("EUR"), lines.getFirst().product().product().name());
