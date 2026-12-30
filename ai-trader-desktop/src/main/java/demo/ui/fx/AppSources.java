@@ -65,7 +65,8 @@ record AppSources(BrokerSessionPort session, AccountDataPort accounts, Instrumen
                 Watched.reports(told, SourceCatalog.SEC.id(), outside.companyReports()),
                 Watched.ratings(told, SourceCatalog.FINNHUB.id(), outside.analystRatings()), java.time.Clock.systemUTC());
         String pages = SourceCatalog.INFORMER.id();
-        DerivativeFinderPort finders = Watched.finders(told, pages, new InformerDerivativeFinder(() -> new PlaywrightBrowserBridge(true)));
+        InformerDerivativeFinder finder = new InformerDerivativeFinder(() -> new PlaywrightBrowserBridge(true));
+        DerivativeFinderPort finders = Watched.finders(told, pages, finder);
         // One list of trades for the charts and for the quotes, which check their last trade against it.
         TickHistoryPort ticks = broker.tickHistoryPort();
         MarketDataPort quotes = new com.aresstack.aitrader.application.NewestTradeQuotes(
@@ -74,7 +75,10 @@ record AppSources(BrokerSessionPort session, AccountDataPort accounts, Instrumen
                 Watched.courses(told, SourceCatalog.COMDIRECT.id(), broker.historicalDataPort()), quotes,
                 Watched.headlines(told, SourceCatalog.COMDIRECT.id(), broker.newsPort()), broker.newsArticlePort(), ticks,
                 broker.orderCapabilitiesPort(), broker.orderCostPort(), broker.orderTradingPort(), Watched.indexes(told, pages, informer),
-                Watched.members(told, pages, informer), securityInfo, finders, broker, null, informer);
+                Watched.members(told, pages, informer), securityInfo, finders, broker, null, () -> {
+                    finder.close();
+                    informer.close();
+                });
     }
 
     /** Everything from the demo broker: invented data, no login, no network. */

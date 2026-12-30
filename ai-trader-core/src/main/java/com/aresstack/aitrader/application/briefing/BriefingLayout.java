@@ -30,9 +30,9 @@ public record BriefingLayout(List<BriefingCard> order, Set<BriefingCard> hidden)
         hidden = hidden == null || hidden.isEmpty() ? Set.of() : Set.copyOf(EnumSet.copyOf(hidden));
     }
 
-    /** The cards to show for a kind of security, in the user's order. */
-    public List<BriefingCard> visible(SecurityForm form) {
-        return order.stream().filter(card -> card.suits(form) && !hidden.contains(card)).toList();
+    /** The cards to show for a security, in the user's order. */
+    public List<BriefingCard> visible(Subject subject) {
+        return order.stream().filter(card -> card.suits(subject) && !hidden.contains(card)).toList();
     }
 
     public boolean shows(BriefingCard card) {
@@ -57,9 +57,9 @@ public record BriefingLayout(List<BriefingCard> order, Set<BriefingCard> hidden)
         return new BriefingLayout(next, hidden);
     }
 
-    /** Moves a card by one place among the cards visible for this kind of security. */
-    public BriefingLayout withStepped(BriefingCard card, int step, SecurityForm form) {
-        List<BriefingCard> visible = visible(form);
+    /** Moves a card by one place among the cards visible for this security. */
+    public BriefingLayout withStepped(BriefingCard card, int step, Subject subject) {
+        List<BriefingCard> visible = visible(subject);
         int at = visible.indexOf(card);
         int target = at + (step < 0 ? -1 : 1);
         if (at < 0 || target < 0 || target >= visible.size()) return this;

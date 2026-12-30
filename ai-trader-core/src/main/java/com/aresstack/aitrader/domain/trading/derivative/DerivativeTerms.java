@@ -65,6 +65,20 @@ public record DerivativeTerms(InstrumentRef product, ProductType type, Optional<
                 valuationDate, maturity, minimumAmount, quanto, adjusted, issuer, unverified, source, collectedAt, certificate);
     }
 
+    /** The same terms under another name, e.g. one built from the terms where the source gives none. */
+    public DerivativeTerms named(String name) {
+        return new DerivativeTerms(new InstrumentRef(product.instrumentId(), product.wkn(), product.isin(), name), type, underlying, underlyingCurrency, settlementCurrency,
+                strike, cap, barrier, ratio, valuationDate, maturity, minimumAmount, quanto, adjusted, issuer, unverified, source, collectedAt, certificate);
+    }
+
+    /** The same terms with the currency of the levels, for a source that writes them without one; it is listed as unverified. */
+    public DerivativeTerms withConcludedCurrency(String currency) {
+        Set<String> open = new java.util.LinkedHashSet<>(unverified);
+        open.add("underlyingCurrency");
+        return new DerivativeTerms(product, type, underlying, currency, settlementCurrency, strike, cap, barrier, ratio,
+                valuationDate, maturity, minimumAmount, quanto, adjusted, issuer, open, source, collectedAt, certificate);
+    }
+
     /** The same terms with a ratio that was concluded instead of read; it is listed as unverified. */
     public DerivativeTerms withConcludedRatio(BigDecimal concluded) {
         Set<String> open = new java.util.LinkedHashSet<>(unverified);

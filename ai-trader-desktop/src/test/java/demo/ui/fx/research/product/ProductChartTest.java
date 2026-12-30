@@ -1,0 +1,166 @@
+package demo.ui.fx.research.product;
+
+import com.aresstack.aitrader.application.chart.PriceLines;
+import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.application.workspace.WorkspaceState;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.trading.InstrumentRef;
+import demo.ui.fx.DemoDesk;
+import demo.ui.fx.Theme;
+import demo.ui.fx.UiPreview;
+import demo.ui.fx.chart.CandleChart;
+import demo.ui.fx.panel.InstrumentActions;
+import demo.ui.fx.panel.InstrumentActions.Target;
+import demo.ui.fx.theme.ThemeManager;
+import demo.ui.fx.workspace.ActiveDesk;
+import demo.ui.fx.workspace.FxWorkspace;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.control.CheckMenuItem;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Label;
+import javafx.scene.control.Menu;
+import javafx.scene.control.MenuItem;
+import javafx.stage.Popup;
+import javafx.stage.Window;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.TimeUnit;
+
+import static demo.ui.fx.DemoDesk.await;
+import static demo.ui.fx.DemoDesk.onFx;
+import static org.junit.jupiter.api.Assertions.*;
+
+/** From a product to the share behind it and back, in the running program, with the marks of the product in the share's chart. */
+@EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
+class ProductChartTest {
+    @TempDir Path home;
+
+    private DemoDesk desk;
+    private String window;
+
+    private FxWorkspace workspace() {
+        return desk.services().find(ActiveDesk.class).orElseThrow().get();
+    }
+
+    /** What the chart window shows now. */
+    private String shown() throws Exception {
+        return onFx(() -> workspace().state().selectionOf(window).map(selection -> selection.instrument().id()).orElse(""));
+    }
+
+    private Node panel() {
+        return desk.stage().getScene().lookup("#instrument-panel-" + window);
+    }
+
+    private static CandleChart chart(Node node) {
+        if (node instanceof CandleChart chart) return chart;
+        if (node instanceof Parent parent) for (Node child : parent.getChildrenUnmodifiable()) {
+            CandleChart found = chart(child);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private List<String> lines() throws Exception {
+        return onFx(() -> chart(panel()).priceLines().stream().map(PriceLines.Shown::line).map(PriceLines.Line::label).toList());
+    }
+
+    private List<MenuItem> menu(Instrument instrument) {
+        return desk.services().find(InstrumentActions.class).orElseThrow().items(new Target(instrument, null, null, PanelKind.CHART, chart(panel())));
+    }
+
+    private static MenuItem entry(List<? extends MenuItem> items, String start) {
+        return items.stream().filter(item -> item.getText().startsWith(start)).findFirst()
+                .orElseThrow(() -> new AssertionError(start + " is missing in " + items.stream().map(MenuItem::getText).toList()));
+    }
+
+    private void click(Instrument instrument, String... path) throws Exception {
+        onFx(() -> {
+            MenuItem item = entry(menu(instrument), path[0]);
+            for (int k = 1; k < path.length; k++) item = entry(((Menu) item).getItems(), path[k]);
+            if (item instanceof CheckMenuItem check) check.setSelected(!check.isSelected());
+            item.fire();
+            return null;
+        });
+    }
+
+    @Test void theProductStandsInTheChartOfItsShare() throws Exception {
+        desk = DemoDesk.open(home);
+        try {
+            Instrument share = desk.instrument("DEMO-A");
+            Instrument held = desk.context().trading().data().instrument(new InstrumentRef("DEMO-DC1", "", "", "")).orElseThrow();
+            window = workspace().execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, held, null)).get(20, TimeUnit.SECONDS).reference();
+            await("the chart window", () -> onFx(() -> panel() != null && chart(panel()) != null));
+            await("the underlying", () -> onFx(() -> menu(held).getFirst().getText().startsWith("Zur Aktie")));
+            assertEquals("Zur Aktie Demo Industrie AG", onFx(() -> menu(held).getFirst().getText()));
+
+            // Everything the depot holds is drawn without a word from the user, told apart by its number.
+            click(held, "Zur Aktie");
+            await("the share", () -> shown().equals("DEMO-A"));
+            await("the marks", () -> lines().contains("DEMO01: Gewinnschwelle am 19.06.") && lines().contains("DEMO04: Gewinnschwelle"));
+            assertTrue(lines().containsAll(List.of("DEMO01: Basispreis", "DEMO01: Höchstbetrag", "DEMO04: Knock-out")), lines().toString());
+            for (Theme theme : List.of(Theme.METAL, Theme.DARK)) onFx(() -> {
+                ThemeManager.get().preview(theme);
+                desk.stage().getScene().getRoot().applyCss();
+                desk.stage().getScene().getRoot().layout();
+                UiPreview.write(panel(), "product-chart-" + theme.name().toLowerCase(Locale.ROOT) + ".png");
+                return null;
+            });
+
+            click(share, "Marken im Chart", "Turbo Long");
+            await("the only one needs no number", () -> lines().contains("Basispreis") && lines().stream().noneMatch(line -> line.contains("Knock-out")));
+            assertTrue(onFx(() -> !((CheckMenuItem) entry(((Menu) entry(menu(share), "Marken im Chart")).getItems(), "Turbo Long")).isSelected()));
+
+            // And back.
+            click(share, "Deine Scheine", "Discount-Call 78,00 €, bis 19.06.2026 (DEMO01)");
+            await("the product again", () -> shown().equals("DEMO-DC1"));
+
+            // In a list it is chosen like a row, for all windows that follow.
+            onFx(() -> {
+                Target row = new Target(held, null, null, PanelKind.WATCHLIST, desk.stage().getScene().getRoot());
+                entry(desk.services().find(InstrumentActions.class).orElseThrow().items(row), "Zur Aktie").fire();
+                return null;
+            });
+            await("the share everywhere", () -> onFx(() -> workspace().selection(WorkspaceState.DEFAULT_GROUP).orElseThrow().instrument().id().equals("DEMO-A")));
+            assertEquals("DEMO-DC1", shown(), "a window with a security of its own keeps it");
+
+            theCardTellsHowItStands(held);
+        } finally {
+            desk.close();
+        }
+        assertTrue(Files.readString(home.resolve("research/product/settings.json")).contains("DEMO04"), "remembered for the next start");
+    }
+
+    private void theCardTellsHowItStands(Instrument held) throws Exception {
+        onFx(() -> {
+            InstrumentActions.show(desk.services(), new Target(held, null, null, PanelKind.CHART, chart(panel())), desk.stage().getX() + 300, desk.stage().getY() + 200);
+            return null;
+        });
+        onFx(() -> {
+            ContextMenu menu = Window.getWindows().stream().filter(ContextMenu.class::isInstance).map(ContextMenu.class::cast).findFirst().orElseThrow();
+            entry(menu.getItems(), "Lage des Scheins").fire();
+            menu.hide();
+            return null;
+        });
+        await("the card", () -> onFx(() -> card() != null && card().situation() != null && card().situation().gap().isEmpty()));
+        onFx(() -> {
+            assertTrue(((Label) card().lookup("#product-sentence")).getText().startsWith("Die Aktie darf bis 19. Juni"));
+            UiPreview.write(card(), "product-card.png");
+            card().getScene().getWindow().hide();
+            return null;
+        });
+        assertNull(onFx(ProductChartTest::card));
+    }
+
+    private static ProductView card() {
+        return Window.getWindows().stream().filter(window -> window instanceof Popup popup && !popup.getContent().isEmpty() && popup.getContent().getFirst() instanceof ProductView)
+                .map(window -> (ProductView) ((Popup) window).getContent().getFirst()).findFirst().orElse(null);
+    }
+}

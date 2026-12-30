@@ -28,10 +28,10 @@ import java.util.List;
  * issuer, product group, side and volume. Everything else of the cost planning is
  * out of scope here.
  */
-final class FixtureCosts implements CostPlanning {
+public final class FixtureCosts implements CostPlanning {
     private final FeeTariff tariff;
 
-    FixtureCosts(FeeTariff tariff) {
+    public FixtureCosts(FeeTariff tariff) {
         this.tariff = tariff;
     }
 

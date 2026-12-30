@@ -1,5 +1,8 @@
 package com.aresstack.aitrader.application;
 
+import com.aresstack.aitrader.application.currency.ReferenceRateSource;
+import com.aresstack.aitrader.application.currency.ReferenceRateTable;
+import com.aresstack.aitrader.application.currency.SharedCurrencyRates;
 import com.aresstack.aitrader.domain.AccountCash;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
@@ -10,9 +13,12 @@ import com.aresstack.aitrader.domain.TrailingOffset;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static com.aresstack.aitrader.application.ReviewOrderDraft.Hint.*;
@@ -35,6 +41,48 @@ class ReviewOrderDraftTest {
         var otherCurrency = review.review(draft(OrderDraft.Side.BUY, OrderDraft.Type.MARKET, "1", null, null),
                 quote, List.of(new AccountCash("USD", BigDecimal.TEN)), TODAY);
         assertEquals(List.of(NO_CASH_IN_LISTING_CURRENCY), otherCurrency.hints());
+    }
+
+    /** One euro is 1.25 dollars or 0.80 pounds. */
+    private final ReviewOrderDraft converting = new ReviewOrderDraft(new SharedCurrencyRates(ReferenceRateSource.fixed(
+            ReferenceRateTable.of("Referenzkurs der EZB", List.of(TODAY), Map.of("USD", new double[]{1.25}, "GBP", new double[]{0.8}))),
+            Clock.fixed(TODAY.atTime(17, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC), Runnable::run));
+
+    /** Fifty pieces at a limit of ten, in the currency of the venue. */
+    private ReviewOrderDraft.Review foreign(ReviewOrderDraft reviewer, OrderDraft.Side side, String currency, AccountCash... cash) {
+        Listing abroad = new Listing(new ListingId("SYN.NYS"), "SYN", "NYS", "New York", currency, BigDecimal.ONE);
+        return reviewer.review(new OrderDraft(abroad, side, OrderDraft.Type.LIMIT, new BigDecimal("50"), BigDecimal.TEN, null, null), null, List.of(cash), TODAY);
+    }
+
+    private static AccountCash cash(String currency, String amount) {
+        return new AccountCash(currency, new BigDecimal(amount));
+    }
+
+    @Test void aForeignOrderIsComparedWithTheCashOfTheAccount() {
+        var enough = foreign(converting, OrderDraft.Side.BUY, "USD", cash("EUR", "400"));
+        assertEquals(0, new BigDecimal("500").compareTo(enough.estimatedValue().orElseThrow()));
+        assertEquals("USD", enough.currency());
+        assertEquals("EUR", enough.accountValue().orElseThrow().currency());
+        assertEquals(0, new BigDecimal("400").compareTo(enough.accountValue().orElseThrow().amount()));
+        assertEquals(List.of(), enough.hints());
+        assertEquals(List.of(EXCEEDS_AVAILABLE_CASH), foreign(converting, OrderDraft.Side.BUY, "USD", cash("EUR", "399.99")).hints());
+        // Whichever cash covers the order counts; a listing in the account's own currency needs no conversion.
+        assertEquals("GBP", foreign(converting, OrderDraft.Side.BUY, "USD", cash("EUR", "10"), cash("GBP", "320")).accountValue().orElseThrow().currency());
+        assertTrue(foreign(converting, OrderDraft.Side.BUY, "EUR", cash("EUR", "400")).accountValue().isEmpty());
+        assertEquals(List.of(), foreign(converting, OrderDraft.Side.SELL, "USD", cash("EUR", "1")).hints());
+    }
+
+    @Test void penceAreNotPounds() {
+        var order = foreign(converting, OrderDraft.Side.BUY, "GBp", cash("GBP", "5"));
+        assertEquals(0, new BigDecimal("5").compareTo(order.accountValue().orElseThrow().amount()), "five hundred pence");
+        assertEquals(List.of(), order.hints());
+        assertEquals(List.of(EXCEEDS_AVAILABLE_CASH), foreign(converting, OrderDraft.Side.BUY, "GBp", cash("EUR", "6")).hints());
+    }
+
+    @Test void withoutARateNothingIsCompared() {
+        var unknown = foreign(converting, OrderDraft.Side.BUY, "CHF", cash("EUR", "1"));
+        assertTrue(unknown.accountValue().isEmpty());
+        assertEquals(List.of(NO_CASH_IN_LISTING_CURRENCY), unknown.hints());
     }
 
     @Test void flagsCrossingLimitsAndImmediateStops() {

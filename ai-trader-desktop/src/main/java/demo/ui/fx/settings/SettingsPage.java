@@ -11,6 +11,7 @@ import javafx.scene.layout.Region;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 /**
  * One page of the settings window, reached by its tab on the left. Every page derives from this class and gets
@@ -32,6 +33,7 @@ public abstract class SettingsPage {
     private final ReadOnlyBooleanWrapper busy = new ReadOnlyBooleanWrapper(this, "busy", false);
     private Region view;
     private TabPane tabs;
+    private Consumer<String> turner = pageId -> { };
 
     /**
      * @param id    names the page for {@link SettingsWindow#show(javafx.stage.Window, String)} and for reopening it
@@ -84,6 +86,16 @@ public abstract class SettingsPage {
 
     public final ReadOnlyBooleanProperty busyProperty() {
         return busy.getReadOnlyProperty();
+    }
+
+    /** Brings another page to the front: where what this one lacks is set up. */
+    protected final void turnTo(String pageId) {
+        turner.accept(pageId);
+    }
+
+    /** @param turner opens the page with the given id; set by whoever shows the pages */
+    final void turnWith(Consumer<String> turner) {
+        this.turner = Objects.requireNonNull(turner, "turner");
     }
 
     /** Called each time the page comes into view. */

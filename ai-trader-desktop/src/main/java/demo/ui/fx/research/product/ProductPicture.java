@@ -55,7 +55,9 @@ record ProductPicture(ProductSituation situation, String title, String descripti
     private static final DecimalFormatSymbols GERMAN = DecimalFormatSymbols.getInstance(Locale.GERMANY);
 
     static ProductPicture of(ProductSituation situation) {
-        return new ProductPicture(situation, ProductText.title(situation.link()), ProductText.describe(situation.link()), ProductText.sentence(situation),
+        // A number and its unit stay on one line.
+        String sentence = ProductText.sentence(situation).replaceAll("(?<=\\d) (?=\\p{Sc}|%|Pkt)", "\u00a0");
+        return new ProductPicture(situation, ProductText.title(situation.link()), ProductText.describe(situation.link()), sentence,
                 figures(situation), situation.outlookDays().stream().map(day -> day(day, situation.today())).toList(), rows(situation));
     }
 
@@ -87,8 +89,8 @@ record ProductPicture(ProductSituation situation, String title, String descripti
                 .ifPresent(level -> figures.add(level("Basispreis", level, situation, "Von diesem Kurs an rechnet " + product + " mit.")));
         situation.cap().ifPresent(level -> figures.add(level("Höchstbetrag ab", level, situation,
                 "Jenseits dieses Kurses gewinnt " + product + " am letzten Tag nichts mehr dazu.")));
-        figures.add(situation.breakEven().map(level -> level("Break-even", level, situation, breakEven(situation, share)))
-                .orElseGet(() -> missing("Break-even", situation, "Kein Kurs, bei dem du genau auf deinen Kaufpreis kommst.")));
+        figures.add(situation.breakEven().map(level -> level("Gewinnschwelle", level, situation, breakEven(situation, share)))
+                .orElseGet(() -> missing("Gewinnschwelle", situation, "Kein Kurs, bei dem du genau auf deinen Kaufpreis kommst.")));
         factor(link).map(factor -> Figure.of("Faktor", AlertText.number(factor), "So viel stärker als " + share + " bewegt sich " + product + " an einem Tag."))
                 .or(() -> situation.leverage().map(times -> Figure.of("Hebel", AlertText.number(times.abs()),
                         "Bewegt sich " + share + " um 1 %, bewegt sich " + product + " um etwa " + AlertText.number(times.abs()) + " %.")))
