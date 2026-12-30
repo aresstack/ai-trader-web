@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.currency.ReferenceRateSource;
 import com.aresstack.aitrader.application.currency.ReferenceRateTable;
 import com.aresstack.aitrader.application.currency.SharedCurrencyRates;
+import com.aresstack.aitrader.application.insider.InsiderTally;
 import com.aresstack.aitrader.domain.AnalystConsensus;
 import com.aresstack.aitrader.domain.AnalystOpinions;
 import com.aresstack.aitrader.domain.AnalystRating;
@@ -71,11 +72,11 @@ class OpinionSummaryTest {
                 trade("2", "Demo Person A", InsiderTransactionType.PURCHASE, 10, "50000"),
                 trade("3", "Demo Person B", InsiderTransactionType.GRANT, 10, "900000"),
                 trade("4", "Demo Person C", InsiderTransactionType.SALE, 400, "900000"));
-        OpinionSummary.Insiders insiders = OpinionSummary.of(null, records, TODAY).insiders();
+        InsiderTally insiders = OpinionSummary.of(null, records, TODAY).insiders();
         assertEquals(1, insiders.buyers());
         assertEquals(0, insiders.sellers(), "a sale more than half a year ago is old");
-        assertEquals("Ein Insider hat gekauft (150.000 $)", insiders.text());
-        assertEquals("Keine Insidergeschäfte in 6 Monaten", OpinionSummary.of(null, List.of(), TODAY).insiders().text());
+        assertEquals("In 6 Monaten hat ein Insider für 150.000 $ gekauft, niemand hat verkauft", insiders.text());
+        assertEquals("In 6 Monaten hat kein Insider gekauft oder verkauft", OpinionSummary.of(null, List.of(), TODAY).insiders().text());
     }
 
     @Test void adviceIsCountedInWords() {

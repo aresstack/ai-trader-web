@@ -2,7 +2,6 @@ package demo.ui.fx.research.company;
 
 import com.aresstack.aitrader.application.SecurityInformation;
 import com.aresstack.aitrader.application.analysts.RatingColumn;
-import com.aresstack.aitrader.application.analysts.RatingOrder;
 import com.aresstack.aitrader.application.analysts.RatingRow;
 import com.aresstack.aitrader.application.briefing.BriefingFacts;
 import com.aresstack.aitrader.application.briefing.BriefingText;
@@ -17,20 +16,14 @@ import com.aresstack.aitrader.domain.AnalystRating.Recommendation;
 import com.aresstack.aitrader.domain.InfoSection;
 import com.aresstack.aitrader.domain.trading.Money;
 import demo.ui.fx.connection.Offline;
-import demo.ui.fx.present.Presentable;
 import demo.ui.fx.research.briefing.Bits;
 import demo.ui.fx.settings.SettingsWindow;
-import demo.ui.fx.ui.ChoiceMenu;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
-import javafx.scene.control.RadioMenuItem;
-import javafx.scene.control.ScrollPane;
-import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
@@ -39,10 +32,8 @@ import javafx.scene.layout.VBox;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -83,18 +74,7 @@ final class RatingsTab extends TabContent {
         }
 
         @Override public void fit(double width, List<Region> lines) {
-            boolean columns = width >= RatingLine.WIDE;
-            if (columns != wide) {
-                wide = columns;
-                Platform.runLater(RatingsTab.this::arrange);
-            }
-            if (!columns) return;
-            List<Line> all = new ArrayList<>(List.of(head));
-            lines.forEach(line -> all.add((Line) line));
-            int before = plan.layout();
-            plan.measure(all);
-            plan.fit(width);
-            if (plan.layout() != before) Platform.runLater(head::requestLayout);
+            head.fit(width, lines);
         }
     }
 
@@ -103,15 +83,11 @@ final class RatingsTab extends TabContent {
     private final Reports reports;
     private final Subscription learned, weighed;
     private final ColumnPlan plan = RatingLine.columns();
-    private final Line head = new Line(plan, 24);
-    private final Map<RatingColumn, Label> marks = new EnumMap<>(RatingColumn.class);
-    private final Map<RatingColumn, Node> names = new EnumMap<>(RatingColumn.class);
+    private final SortHead<RatingRow, RatingColumn> head;
     private final FoldList<RatingRow> list = new FoldList<>(new Look());
     private final Label buy = Bits.whole("", "count"), hold = Bits.whole("", "count"), sell = Bits.whole("", "count");
     /** In a narrow window the last one takes a line of its own. */
     private final FlowPane counts = new FlowPane(14, 2, count(Recommendation.BUY, buy), count(Recommendation.HOLD, hold), count(Recommendation.SELL, sell));
-    private final ChoiceMenu<RatingColumn> sorting = new ChoiceMenu<>("Sortieren nach");
-    private final HBox sorted = new HBox(sorting);
     private final Label only = Bits.wrapped("", "second");
     private final Button connect = new Button("Verbinden");
     private final VBox lonely = new VBox(8, only, connect);
@@ -124,7 +100,6 @@ final class RatingsTab extends TabContent {
     private RatingDetails opened;
     private String currency = "";
     private LocalDate today = LocalDate.EPOCH;
-    private boolean wide = true;
     private boolean closed;
 
     RatingsTab(CompanyPage page, RatingSettings settings) {
@@ -135,52 +110,26 @@ final class RatingsTab extends TabContent {
         reports = new Reports(information, page.desk().context().worker(), this::told);
         learned = houses == null ? () -> { } : houses.onChange(() -> Platform.runLater(this::fill));
         weighed = settings.weight().onChange(() -> Platform.runLater(this::fill));
+        head = new SortHead<>(plan, RatingLine.WIDE, List.of(RatingColumn.values()), settings.order(), order -> {
+            settings.order(order);
+            fill();
+        });
+        head.menu().setId("analyst-sorting");
         root.setId("company-analysts");
         list.setId("analyst-ratings");
-        head.getStyleClass().add("list-head");
         top.getStyleClass().add("tab-top");
-        sorted.getStyleClass().add("sort-line");
-        sorted.setAlignment(Pos.CENTER_RIGHT);
-        sorting.setId("analyst-sorting");
-        for (RatingColumn column : RatingColumn.values()) sorting.add(column, column.label());
-        sorting.setOnChosen(column -> sort(new RatingOrder(column, false)));
+        HBox sorting = new HBox(head.menu());
+        sorting.getStyleClass().add("sort-line");
+        sorting.setAlignment(Pos.CENTER_RIGHT);
+        sorting.managedProperty().bind(head.menu().managedProperty());
+        sorting.visibleProperty().bind(head.menu().visibleProperty());
         connect.setOnAction(event -> page.desk().context().connection().connect());
-        ScrollPane sheet = sheet(new VBox(list, months));
-        root.setCenter(sheet);
-        root.setTop(new VBox(top, sorted, head));
-        List<Node> cells = new ArrayList<>(List.of(new Region()));
-        for (RatingColumn column : RatingColumn.values()) cells.add(name(column));
-        cells.add(new Region());
-        head.cells(cells);
-        order(settings.order());
-        arrange();
+        root.setCenter(sheet(new VBox(list, months)));
+        root.setTop(new VBox(top, sorting, head.names()));
     }
 
     private static HBox count(Recommendation advice, Label label) {
         return Bits.line(4, new Verdict(advice), label);
-    }
-
-    /** The name of a column; a click sorts by it, a second one the other way round. */
-    private Node name(RatingColumn column) {
-        Label name = Bits.whole(column.label(), "column-name"), mark = Bits.whole("", "sort-mark");
-        marks.put(column, mark);
-        HBox cell = Bits.click(Bits.line(3, name, mark), () -> sort(settings.order().clicked(column)));
-        cell.setMinWidth(Region.USE_PREF_SIZE);
-        if (column == RatingColumn.TARGET || column == RatingColumn.DISTANCE || column == RatingColumn.HIT_RATE) cell.setAlignment(Pos.CENTER_RIGHT);
-        cell.setId("sort-" + column.name().toLowerCase(java.util.Locale.ROOT));
-        Bits.tip(cell, column.meaning());
-        names.put(column, cell);
-        return cell;
-    }
-
-    /** The name of a column, or, where the window has no room for names, what stands in the first row. */
-    private Optional<Presentable.Spot> column(RatingColumn column) {
-        if (wide) return Optional.of(Mark.spot(names.get(column)));
-        return list.first().map(line -> {
-            reveal(line);
-            Node cell = ((RatingLine) line).cell(column);
-            return Mark.spot(cell.isVisible() ? cell : line);
-        });
     }
 
     @Override Region node() {
@@ -224,22 +173,24 @@ final class RatingsTab extends TabContent {
         today = shown.briefing().today();
         if (other) list.show(List.of());
         list.show(rows(opinions, today));
-        arrange();
+        head.show(!opinions.ratings().isEmpty());
     }
 
     /** The ratings with what is known of their houses and with how far their targets are from today's price, in the user's order. */
     private List<RatingRow> rows(AnalystOpinions of, LocalDate day) {
         PageCurrency money = page.currency();
         Money price = money.price() == null || money.currency().isBlank() ? null : new Money(money.price(), money.currency());
-        return RatingRow.of(of.ratings(), house -> houses == null ? Optional.empty() : houses.of(house), price, page.desk().rates(), settings.weight(), day)
-                .stream().sorted(settings.order().comparator()).toList();
+        return RatingColumn.sorted(RatingRow.of(of.ratings(), house -> houses == null ? Optional.empty() : houses.of(house), price, page.desk().rates(), settings.weight(), day),
+                head.order());
     }
 
     @Override List<Mark> marks(CompanyAnswers answers) {
         AnalystOpinions known = answers.briefing().facts().value(BriefingFacts.ANALYSTS).orElse(null);
         if (known == null) return List.of();
         List<Mark> marks = new ArrayList<>();
-        if (!known.ratings().isEmpty()) for (RatingColumn column : RatingColumn.values()) marks.add(new Mark(column.label(), column.meaning(), () -> column(column)));
+        if (!known.ratings().isEmpty()) for (RatingColumn column : RatingColumn.values()) {
+            marks.add(new Mark(column.label(), column.meaning(), () -> head.spot(column, list, line -> ((RatingLine) line).cell(column))));
+        }
         Set<String> houses = new HashSet<>();
         for (RatingRow row : rows(known, answers.briefing().today())) {
             String house = row.rating().house().isBlank() ? "Unbekannt" : row.rating().house();
@@ -262,55 +213,13 @@ final class RatingsTab extends TabContent {
         return houses == null ? "" : houses.explanation();
     }
 
-    // ── Order ─────────────────────────────────────────────────
-
-    private void sort(RatingOrder next) {
-        settings.order(next);
-        order(next);
-        fill();
-    }
-
-    private void order(RatingOrder order) {
-        marks.forEach((column, mark) -> mark.setText(column != order.column() ? "" : order.falling() ? "▼" : "▲"));
-        sorting.setWanted(order.column());
-        sorting.setText(order.column().order(order.reversed()));
-    }
-
-    /** With room the names of the columns stand above the rows and sort them, otherwise a menu does. */
-    private void arrange() {
-        boolean some = opinions != null && !opinions.ratings().isEmpty();
-        Bits.show(head, some && wide);
-        Bits.show(sorted, some && !wide);
-    }
+    // ── The tab ───────────────────────────────────────────────
 
     @Override List<MenuItem> options() {
-        Menu menu = new Menu("Sortieren");
-        ToggleGroup group = new ToggleGroup();
-        RatingOrder now = settings.order();
-        for (RatingColumn column : RatingColumn.values()) {
-            RadioMenuItem item = new RadioMenuItem(column.label() + ": " + column.order(now.column() == column && now.reversed()));
-            item.setToggleGroup(group);
-            item.setSelected(now.column() == column);
-            item.setOnAction(event -> sort(new RatingOrder(column, false)));
-            menu.getItems().add(item);
-        }
-        MenuItem turn = new MenuItem("Umgekehrt");
-        turn.setOnAction(event -> sort(settings.order().clicked(settings.order().column())));
-        menu.getItems().addAll(new javafx.scene.control.SeparatorMenuItem(), turn);
         MenuItem pale = new MenuItem("Blasse Zeilen einstellen …");
         pale.setOnAction(event -> page.desk().context().research().find(SettingsWindow.class).ifPresent(window -> window.show(root.getScene().getWindow(), "research/rating-months")));
-        return List.of(menu, pale);
+        return List.of(head.entries(), pale);
     }
-
-    RatingOrder order() {
-        return settings.order();
-    }
-
-    void choose(RatingOrder order) {
-        sort(order);
-    }
-
-    // ── The tab ───────────────────────────────────────────────
 
     @Override void refresh() {
         reports.forget();
