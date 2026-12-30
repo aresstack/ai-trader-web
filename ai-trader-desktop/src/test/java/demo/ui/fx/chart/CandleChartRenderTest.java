@@ -49,9 +49,38 @@ class CandleChartRenderTest {
             WritableImage plain = onFx(() -> render(candles, ChartStyle.CANDLESTICK));
             write(cut, new File(directory, "volume-cut-off.png"));
             assertTrue(coloredPixels(cut) > coloredPixels(plain) * 0.9, "the volume bars are flattened by one figure");
+            onFx(() -> {
+                theDatesRunBehindTheCandles(candles);
+                return null;
+            });
         } finally {
             Platform.exit();
         }
+    }
+
+    /** The upright line above a date runs through the middle of its candle and must not cut the wick. */
+    private static void theDatesRunBehindTheCandles(List<Candle> candles) {
+        CandleChart chart = new CandleChart();
+        chart.setPeriod(AggregationPeriod.FIVE_MINUTES);
+        chart.setCandles(candles);
+        Stage stage = new Stage();
+        stage.setScene(new Scene(chart, 1200, 700));
+        stage.show();
+        chart.layout();
+        PixelReader image = chart.snapshot(null, null).getPixelReader();
+        var places = chart.projection();
+        int checked = 0;
+        for (int i = 0; i < candles.size(); i++) {
+            Candle candle = candles.get(i);
+            double x = places.xOfIndex(i);
+            double high = places.y(candle.high().doubleValue()), body = places.y(candle.open().max(candle.close()).doubleValue());
+            if (x < places.left() || x > places.right() || body - high < 6) continue;
+            var colour = image.getColor((int) x, (int) ((high + body) / 2));
+            assertTrue(Math.abs(colour.getRed() - colour.getGreen()) > 0.2, "the wick of the candle at " + candle.time() + " is cut");
+            checked++;
+        }
+        stage.close();
+        assertTrue(checked > 20, "too few wicks to tell: " + checked);
     }
 
     private static WritableImage render(List<Candle> candles, ChartStyle style) {

@@ -14,8 +14,8 @@ import java.util.concurrent.Executor;
 
 /**
  * What the trading windows remember from one start to the next: the period, the strategy last
- * looked at, changed settings. Only choices, never prices or amounts. Used on the JavaFX thread;
- * the file is written on the worker.
+ * looked at, changed settings, a plan somebody has begun. Only what the user chose or entered,
+ * never quotes. Used on the JavaFX thread; the file is written on the worker.
  */
 public final class WindowMemory {
     private static final int SCHEMA = 1;

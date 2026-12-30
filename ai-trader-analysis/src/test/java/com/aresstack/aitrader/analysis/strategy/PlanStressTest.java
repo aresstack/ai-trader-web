@@ -11,6 +11,7 @@ import com.aresstack.aitrader.application.trading.plan.PlanModule;
 import com.aresstack.aitrader.application.trading.plan.PlanStress;
 import com.aresstack.aitrader.application.trading.plan.TradePlanStore;
 import com.aresstack.aitrader.application.trading.plan.TradePlans;
+import com.aresstack.aitrader.domain.trading.DataQuality;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.Sourced;
@@ -20,6 +21,7 @@ import com.aresstack.aitrader.domain.trading.derivative.MarketInputs;
 import com.aresstack.aitrader.domain.trading.derivative.ProductCandidate;
 import com.aresstack.aitrader.domain.trading.derivative.ValuationProfile;
 import com.aresstack.aitrader.domain.trading.plan.PlanChange;
+import com.aresstack.aitrader.domain.trading.plan.PlanLevels;
 import com.aresstack.aitrader.domain.trading.plan.TradePlan;
 import org.junit.jupiter.api.Test;
 
@@ -79,6 +81,34 @@ class PlanStressTest {
         // A tenth of the size stays within the small limit only if its loss does; the check follows the size.
         PlanStress small = PlanStress.of(plan(profile(Money.eur("10")), null), derivatives, candidate, DerivativeFixtures.inputs(), BigDecimal.ONE);
         assertTrue(small.loss().orElseThrow().compareTo(byProfile.loss().orElseThrow()) < 0);
+    }
+
+    @Test void aLimitInDollarsIsComparedAtTheExchangeRate() {
+        TradePlan plan = plan(profile(null), new RiskLimits(null, null, new Money(new BigDecimal("5000"), "USD")));
+        PlanStress euro = PlanStress.of(plan(profile(null), null), derivatives, candidate, DerivativeFixtures.inputs(), quantity);
+        PlanStress dollar = PlanStress.of(plan, derivatives, candidate, DerivativeFixtures.inputs(), quantity,
+                (from, to) -> new Sourced<>(from.equals("EUR") && to.equals("USD") ? new BigDecimal("1.10") : BigDecimal.ZERO, TradingFixtures.NOW, "Test", DataQuality.LIVE, null, ""));
+        assertEquals("USD", dollar.loss().orElseThrow().currency());
+        assertEquals(euro.loss().orElseThrow().amount().doubleValue() * 1.1, dollar.loss().get().amount().doubleValue(), 0.01);
+        assertTrue(dollar.withinLimit());
+
+        // Without a rate nothing is compared, and that is said.
+        PlanStress unknown = PlanStress.of(plan, derivatives, candidate, DerivativeFixtures.inputs(), quantity);
+        assertEquals("EUR", unknown.loss().orElseThrow().currency());
+        assertFalse(unknown.withinLimit());
+        assertTrue(Finding.contains(unknown.findings(), PlanStress.UNKNOWN));
+    }
+
+    @Test void aPlanWithPricesNeedsNoProfileOfItsOwn() {
+        TradePlan opened = plans.open(TradingFixtures.UNDERLYING, TradingFixtures.thesis(), TradePlan.OpenedFrom.FINDER);
+        PlanLevels levels = new PlanLevels(new BigDecimal("100"), new BigDecimal("96"), new BigDecimal("108"), "EUR", "XETRA", Money.eur("50"), new BigDecimal("1000"));
+        TradePlan plan = plans.revise(opened.id(), new PlanChange(null, null, null, candidate.terms().product(), candidate.terms(), null, null, null, null, levels), "Kurse gewählt");
+        PlanStress stress = PlanStress.of(plan, derivatives, candidate, DerivativeFixtures.inputs(), quantity);
+        assertTrue(stress.loss().orElseThrow().signum() > 0);
+        // What the sale at the stop may cost is another question than how far the position may dip on the way.
+        assertTrue(stress.limit().isEmpty());
+        assertTrue(stress.findings().stream().noneMatch(finding -> finding.severity() == Finding.Severity.BLOCKING || finding.code().equals(PlanStress.NO_LIMIT)),
+                stress.findings().toString());
     }
 
     @Test void withoutProfilePriceOrSizeTheLossIsUnknownAndNeverCountsAsWithinTheLimit() {
