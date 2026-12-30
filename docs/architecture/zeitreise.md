@@ -51,7 +51,7 @@ in diesem Vorrat. Wie häufig das ist, sagt die Auswertung („Von 1.408 ähnlic
 ## Was richtig ist
 
 - Kaufen: Nach Gebühren blieb etwas übrig. Überspringen: Kaufen und Halten hätte nichts gebracht.
-- Stopp: Er griff, und am Ende stand der Kurs nicht höher. Oder er griff nicht und lag nicht weiter als vier übliche
+- Stopp: Er griff, und am Ende stand der Kurs nicht höher. Oder er griff nicht und lag nicht weiter als drei übliche
   Tagesschwankungen entfernt oder der Kauf brachte Gewinn.
 - Verkaufen: Danach stand der Kurs am Ende nicht höher.
 - Zufall: das mittlere Ergebnis von jemandem, der eine Münze wirft und am ausgelosten Tag verkauft, am selben Fall gerechnet.
