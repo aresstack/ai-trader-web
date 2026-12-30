@@ -59,8 +59,9 @@
     -fx-padding: 2 8 2 8;
     -fx-spacing: 6;
 }
+/* The wider border takes its room from the padding, so the text does not move. */
 .global-search:contains-focus {
-    -fx-background-color: -at-surface; -fx-border-color: -at-accent; -fx-border-width: 1.5;
+    -fx-background-color: -at-surface; -fx-border-color: -at-accent; -fx-border-width: 1.5; -fx-padding: 1.5 7.5 1.5 7.5;
     -fx-effect: dropshadow(gaussian, rgba(41, 121, 255, 0.2), 4, 0, 0, 0);
 }
 .global-search .text-field { -fx-background-color: transparent; -fx-border-width: 0; -fx-padding: 0; -fx-prompt-text-fill: -at-text-faint; }
@@ -562,6 +563,17 @@
 .change-box .label { -fx-text-fill: -at-text-muted; }
 .change-box.up .label { -fx-text-fill: -at-up; }
 .change-box.down .label { -fx-text-fill: -at-down; }
+/* Course of prices in the height of a row (Sparkline): the colour says where it ends, the thin line where it began. */
+.sparkline .line { -fx-stroke: -at-text-muted; -fx-stroke-width: 1.3; -fx-stroke-line-cap: round; -fx-stroke-line-join: round; -fx-fill: null; }
+.sparkline .area { -fx-stroke: null; -fx-fill: transparent; }
+.sparkline .reference { -fx-stroke: -at-text-faint; -fx-stroke-width: 1; -fx-stroke-dash-array: 2 3; -fx-stroke-line-cap: butt; -fx-opacity: 0.7; }
+.sparkline .end { -fx-fill: -at-text-muted; -fx-stroke: null; }
+.sparkline.up .line { -fx-stroke: -at-up; }
+.sparkline.up .area { -fx-fill: -at-tick-up; }
+.sparkline.up .end { -fx-fill: -at-up; }
+.sparkline.down .line { -fx-stroke: -at-down; }
+.sparkline.down .area { -fx-fill: -at-tick-down; }
+.sparkline.down .end { -fx-fill: -at-down; }
 .panel-header .title-quote .title-price { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: -at-chrome-text; }
 .panel-header .title-quote .change-box .label { -fx-font-size: 12px; -fx-font-weight: bold; }
 .panel-header .title-quote .change-box.flat .label { -fx-text-fill: -at-chrome-text; }
