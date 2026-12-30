@@ -21,6 +21,7 @@ import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.world.HeadlinePlaces;
 import com.aresstack.aitrader.application.world.WorldCases;
+import com.aresstack.aitrader.application.world.WorldCountries;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.world.CaseDirection;
 import com.aresstack.aitrader.domain.world.CaseReport;
@@ -55,6 +56,7 @@ import javafx.util.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -259,7 +261,7 @@ public final class WorldPanel implements WorkspacePanel {
         Optional<Company> wanted = desk.asked();
         filters.set(memory.themes(), memory.place(), memory.subject(), null);
         filters.industry(IndustryGroups.bundled().named(memory.industry()).orElse(null));
-        shownPlace = filters.filter().place();
+        if (!filters.filter().place().isEmpty()) turnToPlace();
         if (wanted.isPresent()) {
             about(wanted.get());
         } else if (memory.subject() == WorldSubject.Kind.SHARE && !memory.share().isEmpty()) {
@@ -267,6 +269,7 @@ public final class WorldPanel implements WorkspacePanel {
                     .filter(company -> company.isin().equals(memory.share())).findFirst()).ifPresent(company -> filters.about(WorldSubject.Kind.SHARE, company));
         }
         subscriptions.add(desk.onAsk(this::ask));
+        subscriptions.add(desk.opened(this));
         subscriptions.add(german.onChange(() -> Platform.runLater(() -> {
             if (closed) return;
             showDetail();
@@ -506,18 +509,27 @@ public final class WorldPanel implements WorkspacePanel {
         IndustryChoice industry = filter.industry() == null ? null : filter.industry().choice();
         desk.memory().change(state -> state.withFilter(filter.themes(), filter.place(), industry == null ? "" : industry.label(), filters.kind(),
                 filters.kind() == WorldSubject.Kind.SHARE && company != null ? company.isin() : ""));
-        if (!filter.place().equals(shownPlace)) {
-            shownPlace = filter.place();
-            globe.globe().mark(filter.codes().size() > 1 ? filter.codes() : Set.of());
-            if (filter.codes().size() == 1) globe.visit(filter.codes().iterator().next());
-            else {
-                globe.globe().select(null);
-                for (MarketRegion region : MarketRegion.values()) if (region.label().equals(filter.place())) globe.globe().flyToRegion(region);
-            }
-        }
+        if (!filter.place().equals(shownPlace)) turnToPlace();
         mapIndustry();
         if (asked.equals(new Asked(filters.kind(), company))) show();
         else resubject();
+    }
+
+    /** The globe turns to what the events are narrowed to and marks it; for the whole world it stays where it is. */
+    private void turnToPlace() {
+        WorldFilter filter = filters.filter();
+        shownPlace = filter.place();
+        GlobeView view = globe.globe();
+        Optional<MarketRegion> region = Arrays.stream(MarketRegion.values()).filter(candidate -> candidate.label().equals(filter.place())).findFirst();
+        if (filter.place().isEmpty() || region.isPresent()) {
+            view.select(null);
+            view.pin(List.of());
+            view.mark(filter.codes());
+            region.ifPresent(view::flyToRegion);
+        } else {
+            WorldCountries.Place place = impact.cases().countries().place(filter.place());
+            view.present(place.known() && place.codes().equals(filter.codes()) ? place : new WorldCountries.Place(filter.place(), filter.codes(), true), false);
+        }
     }
 
     /** The globe shows the industry that is chosen. */
@@ -561,11 +573,86 @@ public final class WorldPanel implements WorkspacePanel {
         if (filters.kind() == WorldSubject.Kind.FOCUS && !asked.equals(new Asked(WorldSubject.Kind.FOCUS, filters.focus()))) resubject();
     }
 
-    /** A click on a country, on the globe or in a list of countries: its events. */
+    /** A click on a country, on the globe or in a list of countries: its events. Null for the sea, which stands for the whole world. */
     void country(String code) {
-        filters.place(code);
+        WorldCountries countries = impact.cases().countries();
+        filters.place(code == null ? null : new WorldCountries.Place(countries.country(code).isPresent() ? countries.name(code) : globe.globe().name(code), Set.of(code), true));
+        // What somebody showed in between makes room, also when the user clicks what was chosen before.
+        globe.globe().mark(Set.of());
+        globe.globe().pin(List.of());
         // On the map of the industries the card of the country is the answer, not the list of events.
         filtered(code != null && view.byCountry().containsKey(code) && globe.mode() != GlobePane.Mode.INDUSTRIES);
+    }
+
+    // ── What somebody shows the user ────────────────────────────
+
+    /** Shows on the globe what an advisor wants to explain, the way the user would bring it about. */
+    void show(GlobeWish wish) {
+        turned = true;
+        if (!globeItem.isSelected()) globeItem.setSelected(true);
+        if (layout.arrangement().narrow()) {
+            layout.openDetail(false);
+            if (layout.arrangement() == WorldLayout.Arrangement.ONE_AT_A_TIME) list(false);
+        }
+        if (wish.event() != null) choose(wish.event());
+        if (wish.trade()) industry(wish.industry());
+        if (wish.map() != null) globe.choose(wish.map());
+        GlobeView view = globe.globe();
+        if (wish.place() != null && wish.click() && view.clickable(wish.place())) {
+            filters.place(wish.place());
+            filtered(false);
+            // Asked for again, it is turned to again: the user may have turned the globe away in between.
+            turnToPlace();
+        } else if (wish.place() != null) {
+            view.present(wish.place(), wish.zoom() == GlobeWish.Zoom.NEAR);
+        }
+        switch (wish.zoom()) {
+            case NEAR -> near(view);
+            case WHOLE -> view.retreat();
+            case IN -> view.zoom(true);
+            case OUT -> view.zoom(false);
+            case null -> {
+            }
+        }
+    }
+
+    /** As near as what is marked allows; without a mark one step nearer. */
+    private static void near(GlobeView view) {
+        if (!view.pins().isEmpty()) view.approach(view.pins().get(0).at());
+        else if (!view.selectedKey().isEmpty()) view.approach(Set.of(view.selectedKey()));
+        else if (!view.marked().isEmpty()) view.approach(view.marked());
+        else view.zoom(true);
+    }
+
+    /** Chooses an event as a click on its line does; filters that hide it are taken off. */
+    private void choose(String id) {
+        if (rows().stream().noneMatch(row -> row.key().equals(id))) {
+            filters.reset();
+            filtered(false);
+        }
+        list.select(id);
+        if (list.selected() == null) throw new IllegalArgumentException("Dieser Vorgang steht gerade nicht im Fenster Weltlage.");
+        list.reveal();
+        chosen(list.selected());
+        // Where the page would cover the globe, the globe is what was asked for.
+        if (!layout.arrangement().narrow()) opened(list.selected());
+    }
+
+    /** What the globe shows, in words. */
+    String told() {
+        long running = view.entries().stream().filter(filters.filter()::takes)
+                .filter(entry -> entry.worldCase().state(view.moment()) != WorldCase.State.QUIET).count();
+        return GlobeWords.of(globe, filters.filter(), running, industries, impact.cases().countries());
+    }
+
+    /** Whether everything is there that is needed to show this. */
+    boolean ready(GlobeWish wish) {
+        return (readOnce || !view.entries().isEmpty()) && (!wish.industries() || industries != null) && (wish.map() == null || !globe.coming(wish.map()));
+    }
+
+    /** The globe has arrived, and wears what it was told to show. */
+    boolean settled() {
+        return !globe.globe().flying() && globe.globe().mapCurrent();
     }
 
     /** Another industry, from the card of a country or an advisor; null for all of them. */
@@ -1046,7 +1133,7 @@ public final class WorldPanel implements WorkspacePanel {
     }
 
     @Override public demo.ui.fx.present.Presentable presentable() {
-        return globe.globe().presentation();
+        return globe.globe().presentation(impact.cases().countries());
     }
 
     @Override public boolean needsInstrument() {

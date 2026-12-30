@@ -408,7 +408,7 @@ final class LessonStage {
                 for (int i = 0; i < 5; i++) {
                     Optional<String> window = hands.window(opened.window());
                     if (window.isEmpty()) return;
-                    hands.close(window.get());
+                    hands.putAway(window.get());
                 }
             }
             case Goal.Setting setting when !setting.anyChange() && goals.reached(setting) -> {

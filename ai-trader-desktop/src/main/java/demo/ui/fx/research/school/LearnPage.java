@@ -335,11 +335,14 @@ final class LearnPage extends StackPane implements AutoCloseable {
         start.setAccessibleText("Starten: " + lesson.title());
         start.disableProperty().bind(school.player().isNull());
         Article page = new Article().title(lesson.title()).note(lesson.minutes() + " Minuten").actions(start).text(lesson.opening());
+        String shown = "";
         for (LessonStep step : lesson.steps()) {
             switch (step) {
                 case LessonStep.Say say -> {
                     page.text(say.say());
-                    picture(say.picture(), page);
+                    // Told step by step, a picture stays while it is talked about; on a page it stands there once.
+                    if (!say.picture().equals(shown)) picture(say.picture(), page);
+                    if (!say.picture().isEmpty()) shown = say.picture();
                 }
                 case LessonStep.Task task -> page.box("Selbst machen", task.task());
                 case LessonStep.Question question -> page.add(QuestionCard.of(question, order,

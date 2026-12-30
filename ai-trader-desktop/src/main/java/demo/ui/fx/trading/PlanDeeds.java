@@ -105,6 +105,18 @@ final class PlanDeeds {
         return new Node[] {alarms, practise, order};
     }
 
+    /** The one that goes to the practice account, for a place that offers this alone. */
+    Node practise() {
+        return practise;
+    }
+
+    /** What that button does, for a menu; says why when it cannot be done. */
+    void startPractice() {
+        show();
+        if (practise.button.isDisabled()) say.accept(practise.tip.getText(), true);
+        else practise.button.fire();
+    }
+
     /** @param room whether there is room for more than the icons */
     void words(boolean room) {
         for (Deed deed : List.of(alarms, practise, order)) deed.button.setContentDisplay(room ? ContentDisplay.LEFT : ContentDisplay.GRAPHIC_ONLY);

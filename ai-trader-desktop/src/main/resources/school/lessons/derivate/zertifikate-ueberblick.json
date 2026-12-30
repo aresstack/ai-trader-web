@@ -6,17 +6,17 @@
   "needs": ["derivate/produkt-waehlen"],
   "opening": "Zertifikate haben viele Namen, aber nur drei Ideen dahinter. Wenn du die kennst, findest du dich in jeder Liste zurecht.",
   "steps": [
-    {"say": "Das ist die Suche für Zertifikate. Ganz oben steht die Art, und an der Art hängt alles andere.", "do": [{"open": {"window": "certificates"}}]},
+    {"say": "Das ist die Suche für Zertifikate. Unter Produktart stehen alle Arten, und unter jedem Namen steht in einem Satz, wofür sie gut ist.", "do": [{"open": {"window": "certificates"}}, {"point": {"window": "certificates", "target": "Produktart"}}]},
     {"say": "Die erste Idee heißt nachbilden. Index- und Basketzertifikate bewegen sich wie ein Index oder ein Korb von Aktien, ohne Hebel und ohne Tricks.", "picture": "zertifikate-familie.svg"},
     {"say": "Die zweite Idee heißt tauschen. Du gibst einen Teil deiner Chance her und bekommst dafür einen Puffer, eine feste Zahlung oder beides.", "picture": "zertifikate-familie.svg"},
-    {"say": "So arbeiten Discount, Bonus, Express, Aktienanleihe und Kapitalschutz. Outperformance und Bandbreite tauschen auch, sie geben die Dividende her und wollen dafür in einem Bereich mehr als die Aktie.", "picture": "zertifikate-familie.svg"},
+    {"say": "So arbeiten Discount, Bonus, Express, Aktienanleihe und Kapitalschutz. Outperformance und Sprint tauschen auch, sie geben die Dividende her und wollen dafür in einem Bereich mehr als die Aktie.", "picture": "zertifikate-familie.svg"},
     {"say": "Die dritte Idee heißt Hebel. Knock-outs und Faktorzertifikate bewegen sich stärker als die Aktie, und zwar in beide Richtungen.", "picture": "zertifikate-familie.svg"},
     {"ask": "Ein Papier zahlt dir am Ende mindestens neunzig Prozent des Nennwerts zurück, dafür nimmst du an Gewinnen nur zur Hälfte teil. Welche Idee steckt dahinter?", "choices": ["Tauschen: Chance gegen Sicherheit", "Nachbilden", "Hebel"], "right": 0, "because": ["Genau, das ist Kapitalschutz. Der Schutz wird mit einem Teil der Gewinne bezahlt.", "Dann würde es sich genauso bewegen wie der Index, nach oben und nach unten.", "Dann ginge es schneller nach oben und nach unten, nicht langsamer."]},
     {"say": "Drei Wörter kommen immer wieder vor. Der Cap ist die Obergrenze, die Barriere ist die Schwelle, und die Partizipation ist dein Anteil am Gewinn."},
     {"ask": "In einer Beschreibung steht: Cap bei hundertzwanzig Euro. Was heißt das für dich?", "choices": ["Steigt die Aktie über 120 Euro, verdiene ich daran nichts mehr", "Unter 120 Euro verfällt das Papier wertlos", "Das Papier kostet höchstens 120 Euro"], "right": 0, "because": ["Richtig, der Cap ist der Deckel auf deinem Gewinn.", "Das wäre eine Knock-out-Schwelle. Ein Cap deckelt nur nach oben.", "Es geht nicht um den Preis heute, sondern um das meiste, was du am Ende bekommst."]},
     {"say": "Noch ein Wort zum Preis: Aktienanleihen und Expresszertifikate lauten oft auf hundert oder tausend Euro je Stück und stehen in Prozent in der Liste. Hundertzwei heißt dort also hundertzwei Prozent vom Nennwert."},
     {"say": "Und rechtlich sind sie alle dasselbe: Der Emittent schuldet dir Geld. Die Einlagensicherung für Sparkonten gilt dafür nicht."},
-    {"task": "Jetzt du: Öffne die Suche für Zertifikate und schau dir an, welche Arten zur Wahl stehen.", "until": {"opened": {"window": "certificates"}}, "hint": "Du findest sie im Menü unter Fenster öffnen in der Gruppe Suche und Screener."}
+    {"task": "Jetzt du: Hol dir eine Art in die Liste, die du noch nicht kennst. Grau ist, was nicht zu deiner Erwartung passt, der Grund steht dabei.", "until": {"setting": {"window": "certificates", "setting": "Produktart"}}, "hint": "Oben im Fenster steht Alle Zertifikate. Klick darauf und such dir eine Art aus.", "show": [{"set": {"window": "certificates", "setting": "Produktart", "value": "Bonus-Zertifikate"}}, {"point": {"window": "certificates", "target": "Produktart"}}]}
   ],
   "remember": "Nachbilden, tauschen oder hebeln: Jedes Zertifikat tut eins davon. Frag dich zuerst, was davon du brauchst.",
   "next": ["derivate/discount-zertifikat", "derivate/zertifikat-finden"],

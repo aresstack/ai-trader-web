@@ -86,7 +86,11 @@ class LocalPullbackRadarTest {
     private final Map<String, Consumer<PullbackQuotes.Quote>> followed = new ConcurrentHashMap<>();
     private final List<String> asked = Collections.synchronizedList(new ArrayList<>());
     private final PullbackStore store = PullbackStore.inMemory();
-    private List<PullbackMarkets.Member> own = List.of();
+    private volatile List<PullbackMarkets.Member> own = List.of();
+    /** Whether somebody is logged in; without that the source has no answer. */
+    private volatile boolean online = true;
+    /** Stocks nobody has read yet: they are not stored before the source has answered. */
+    private final Set<String> unread = ConcurrentHashMap.newKeySet();
     private LocalDate newest = TODAY;
     /** How far the index has come where it is not as new as the stocks. */
     private LocalDate indexUntil;
@@ -168,11 +172,12 @@ class LocalPullbackRadarTest {
         };
         DailyHistory history = collected != null ? collected : new DailyHistory() {
             @Override public Optional<DailySeries> series(String isin, String name, HomeMarket market, int sessions) {
-                return LocalPullbackRadarTest.this.stored(isin, market);
+                if (online) unread.remove(isin);
+                return stored(isin, market);
             }
 
             @Override public Optional<DailySeries> stored(String isin, HomeMarket market) {
-                return LocalPullbackRadarTest.this.stored(isin, market);
+                return unread.contains(isin) ? Optional.empty() : LocalPullbackRadarTest.this.stored(isin, market);
             }
         };
         PullbackQuotes quotes = (listing, listener) -> {
@@ -202,7 +207,7 @@ class LocalPullbackRadarTest {
                 return thorough ? new PullbackFacts(TODAY.plusDays(40), true, 45.0, "2025", null) : PullbackFacts.NONE;
             }
         };
-        return radar = new LocalPullbackRadar(new LocalPullbackRadar.Parts(markets, history, keeper, quotes, List.of(source), companies, writer, store, () -> true, clock));
+        return radar = new LocalPullbackRadar(new LocalPullbackRadar.Parts(markets, history, keeper, quotes, List.of(source), companies, writer, store, () -> online, clock));
     }
 
     private void report(int stock, String headline) {
@@ -444,7 +449,7 @@ class LocalPullbackRadarTest {
 
         indexUntil = null;
         now = now.plus(Duration.ofMinutes(6));
-        radar.lookAfter();
+        radar.lookAgain();
         PullbackList caughtUp = until(() -> radar.list(PullbackUniverse.USA, PullbackSpan.TODAY, 5), list -> list.market().equals("Demo-Index"));
         assertEquals(-1, caughtUp.change(), 0.05);
     }
@@ -520,6 +525,52 @@ class LocalPullbackRadarTest {
             assertTrue(after.rows().getFirst().drop().running());
         }
         until(followed::size, count -> count == 0);
+    }
+
+    @Test void afterTheLoginTheUsersOwnStocksAreReadAtOnce() {
+        online = false;
+        unread.add(isin(3));
+        own = List.of(new PullbackMarkets.Member(isin(3), "Demo 3", HOME, ""));
+        List<PullbackList> told = Collections.synchronizedList(new ArrayList<>());
+        try (Subscription ignored = radar().follow(PullbackUniverse.MINE, PullbackSpan.TODAY, 5, told::add)) {
+            PullbackList before = until(() -> told.isEmpty() ? null : told.get(told.size() - 1), list -> list.progress().settled());
+            assertEquals(PullbackList.State.OFFLINE, before.progress().state());
+            assertEquals("Noch keine Kurse gespeichert. Nach der Anmeldung kommen sie von selbst.", before.progress().note());
+            online = true;
+            radar.lookAgain();
+            PullbackList after = until(() -> told.get(told.size() - 1), list -> !list.rows().isEmpty());
+            assertEquals(isin(3), after.rows().getFirst().isin());
+        }
+    }
+
+    @Test void beforeTheLoginNobodyClaimsToKnowTheDepot() {
+        online = false;
+        List<PullbackList> told = Collections.synchronizedList(new ArrayList<>());
+        try (Subscription ignored = radar().follow(PullbackUniverse.MINE, PullbackSpan.TODAY, 5, told::add)) {
+            PullbackList before = until(() -> told.isEmpty() ? null : told.get(told.size() - 1), list -> list.progress().settled());
+            assertEquals(PullbackList.State.OFFLINE, before.progress().state());
+            assertEquals("Auf der Watchlist liegt noch keine Aktie. Dein Depot kommt nach der Anmeldung dazu.", before.progress().note());
+            online = true;
+            radar.lookAgain();
+            PullbackList after = until(() -> told.get(told.size() - 1), list -> list.progress().state() == PullbackList.State.UNKNOWN);
+            assertEquals("Auf der Watchlist und im Depot liegt noch keine Aktie.", after.progress().note());
+        }
+    }
+
+    @Test void theListFollowsTheWatchlist() {
+        own = List.of(new PullbackMarkets.Member(isin(3), "Demo 3", HOME, ""));
+        // Nobody has ever read the one that comes later.
+        unread.add(isin(7));
+        List<PullbackList> told = Collections.synchronizedList(new ArrayList<>());
+        try (Subscription ignored = radar().follow(PullbackUniverse.MINE, PullbackSpan.TODAY, 5, told::add)) {
+            until(() -> told.isEmpty() ? null : told.get(told.size() - 1), list -> !list.rows().isEmpty());
+            own = List.of(own.getFirst(), new PullbackMarkets.Member(isin(7), "Demo 7", HOME, ""));
+            radar.lookAgain();
+            until(() -> told.get(told.size() - 1), list -> list.rows().size() == 2);
+            own = List.of();
+            radar.lookAgain();
+            until(() -> told.get(told.size() - 1), list -> list.rows().isEmpty() && list.progress().state() == PullbackList.State.UNKNOWN);
+        }
     }
 
     @Test void aMarketWhoseStocksAreNotKnownSaysSo() {

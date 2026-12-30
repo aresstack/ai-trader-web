@@ -51,6 +51,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TodayInProgramTest {
     /** Tuesday, 16:00 in Frankfurt; both exchanges are open. */
     private static final String AFTERNOON = "2026-03-03T15:00:00Z";
+    /** What the demo has something to tell for. Each card comes as soon as its service knows it, one later than the other. */
+    private static final List<String> CARDS = List.of(MarketsCard.KEY, DepotCard.KEY, DepotCard.PRACTICE, MoversCard.KEY, EventsCard.KEY, NewsCard.KEY,
+            IdeasCard.KEY, PullbacksCard.KEY, AlertsCard.KEY);
     @TempDir static Path home;
     private static DemoDesk desk;
 
@@ -58,6 +61,7 @@ class TodayInProgramTest {
         System.setProperty("aitrader.speech", "off");
         desk = DemoDesk.start(home, AFTERNOON);
         await("the page is filled", () -> onFx(() -> filled(page())));
+        await("every card is there", () -> onFx(() -> filled(page()) && keys().containsAll(CARDS)));
     }
 
     @AfterAll static void close() throws Exception {
@@ -86,6 +90,10 @@ class TodayInProgramTest {
         if (page == null || page.frames().size() < 6) return false;
         return page.frames().stream().noneMatch(card -> card.shown().loading() || !card.shown().content().visible())
                 && card(page, DepotCard.KEY).shown().content().head() != null;
+    }
+
+    private static List<String> keys() {
+        return page().frames().stream().map(CardFrame::key).toList();
     }
 
     private static CardFrame card(TodayPage page, String key) {
@@ -125,9 +133,9 @@ class TodayInProgramTest {
 
     @Test void theProgramOpensWithThePageAndEverythingOnItIsThere() throws Exception {
         assertEquals(PerspectiveTemplates.TODAY_ID, desk.perspectives().activeId());
-        List<String> cards = onFx(() -> page().frames().stream().map(CardFrame::key).toList());
+        List<String> cards = onFx(TodayInProgramTest::keys);
         assertEquals(MarketsCard.KEY, cards.get(0));
-        assertTrue(cards.containsAll(List.of(DepotCard.KEY, DepotCard.PRACTICE, MoversCard.KEY, EventsCard.KEY, NewsCard.KEY)), cards.toString());
+        assertTrue(cards.containsAll(CARDS), cards.toString());
         assertEquals(10, lines(MarketsCard.KEY).size());
         assertTrue(lines(MarketsCard.KEY).stream().allMatch(line -> !line.value().isEmpty() && !line.change().isEmpty()), "every market has a price and a change");
         assertEquals(5, lines(EventsCard.KEY).size());
