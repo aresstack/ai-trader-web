@@ -76,6 +76,8 @@ class AdvisorPresentationTest {
             await("the demo connects", () -> onFx(() -> application.context().connection().state() == ConnectionController.State.CONNECTED));
             DeskToolbox tools = application.toolbox();
 
+            // Not beside the wide page the program starts with: a narrow chart hides its row of ranges.
+            application.workspaces().execute(new WorkspaceCommand.ActivatePerspective("market")).get(20, TimeUnit.SECONDS);
             // A chart, its patterns, and one of them framed.
             String opened = call(tools, "view_open", Map.of("kind", "chart", "instrument", "Demo Bank"));
             log.append(opened).append("\n\n");

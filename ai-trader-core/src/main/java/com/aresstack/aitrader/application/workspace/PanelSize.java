@@ -30,6 +30,7 @@ public record PanelSize(double leastWidth, double leastHeight, double goodWidth,
             case QUOTE -> new PanelSize(230, 160, 340, 240, 480, 340);
             case DEPTH -> new PanelSize(320, 200, 620, 360, 900, 680);
             case TIME_AND_SALES -> column(240, 200, 400, 420, 560);
+            case VOLATILITY -> new PanelSize(230, 240, 320, 380, 520, 560);
             case EXCHANGES -> open(380, 160, 820, 340);
             case QUOTE_SOURCES -> open(360, 160, 640, 300);
             case WATCHLIST -> column(240, 200, 360, 420, 640);
