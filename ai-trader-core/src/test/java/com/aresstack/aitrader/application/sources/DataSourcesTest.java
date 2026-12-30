@@ -186,6 +186,11 @@ class DataSourcesTest {
         assertEquals(State.OFF, off.state());
         assertEquals("ausgeschaltet", off.text());
         assertFalse(off.troubled(), "the user's choice is no trouble");
+        sources.answered("eins", Watched.NEWS, 3, Duration.ofMillis(200));
+        assertEquals(State.OFF, sources.of("eins").orElseThrow().state(), "the answer to a request sent before that switches nothing on");
+        need[0] = SourceNeed.NOTHING;
+        sources.look();
+        assertEquals(State.DELIVERS, sources.of("eins").orElseThrow().state());
     }
 
     @Test void aRefusalNamesTheStepThatHelpsAndAnUnknownCompanySaysNothingAboutTheSource() {

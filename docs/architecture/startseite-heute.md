@@ -19,6 +19,7 @@ anstehen und welcher Wert einen zweiten Blick verdient. Jede Zeile führt in das
 | Karte | Woher | Platz |
 |---|---|---|
 | Märkte | Kurse und Tagesverlauf der Indizes, Euro/Dollar, Öl, Gold, Zinsen | immer oben |
+| Tagesbericht | `ReportCard`: den [Bericht der Tageszeit](../research/tagesberichte.md) mit einem Klick anhören; darunter, worauf er zu achten rät, abends zuerst, was davon eingetreten ist, am Wochenende die Bilanz der Woche | morgens und am Wochenende gleich hinter den Märkten, abends hinter Depot und Terminen, während des Handels hinter allem mit Kursen |
 | Heute wichtig | Ereigniskalender: wichtige Termine und die eigener Werte; an ruhigen Tagen auch die nächsten sieben Tage | morgens vorn, sonst in der ersten Reihe |
 | Nachrichten für mich | `CombinedNews`, deutsche Schlagzeilen, eigene Werte zuerst | in der Mitte |
 | Mein Depot | Depot der Bank: Wert, heute, gesamt, stärkster und schwächster Wert, nah an Stopp oder Knock-out, offene Orders. Kurse in fremder Währung sind umgerechnet; in „heute“ zählt die Bewegung der Währung mit | während des Handels vorn, abends an zweiter Stelle |
@@ -53,6 +54,9 @@ Die Seite erscheint mit dem zuletzt gespeicherten Stand, die Karten füllen sich
 Stand stehen, mit seiner Uhrzeit und „Anmelden“. Gespeichert wird 30 Sekunden nach dem ersten Inhalt, dann bei
 Änderungen und beim Beenden.
 
+Beim allerersten Start hat der Ereigniskalender viele Wochen zu lesen. Die Tage, die auf der Seite stehen, liest er
+zuerst (`CalendarReader.readFirst`); sie sind nach wenigen Sekunden da.
+
 | Datei unter `<home>/research/today/` | Inhalt | in der Tagessicherung |
 |---|---|---|
 | `page.json` | ausgeblendete Karten, eigene Reihenfolge, gewählte Märkte, ob die Einladungen schon da waren | ja |
@@ -67,22 +71,24 @@ nächsten Start kommen sie nicht wieder, außer die Einrichtung (`docs/einrichtu
 Jede Karte ist eine eigene Klasse und meldet sich an. Die Seite selbst kennt keine.
 
 ```java
-services.find(TodayCards.class).ifPresent(cards -> cards.register(new ReportCard(reports)));
+services.find(TodayCards.class).ifPresent(cards -> cards.register(new NotesCard(notes)));
 ```
 
 ```java
-final class ReportCard implements TodayCard {
-    @Override public String key() { return "report"; }                    // bleibt für immer gleich
-    @Override public String title() { return "Bericht des Beraters"; }
-    @Override public TodayTarget target() { return TodayTarget.window(PanelKind.NEWS); }
+final class NotesCard implements TodayCard {
+    @Override public String key() { return "notes"; }                     // bleibt für immer gleich
+    @Override public String title() { return "Meine Notizen"; }
+    @Override public TodayTarget target() { return TodayTarget.window(PanelKind.WHITEBOARD); }
     @Override public int rank(DayPhase phase) { return phase == DayPhase.EVENING ? 5 : 60; }
 
     @Override public TodayContent load(TodayMoment moment) {
-        return reports.latest().map(report -> TodayContent.of(List.of(TodayLine.of("text", report.summary()))))
+        return notes.latest().map(note -> TodayContent.of(List.of(TodayLine.of("text", note.text()))))
                 .orElse(TodayContent.NOTHING);                            // dann erscheint sie nicht
     }
 }
 ```
+
+Ein Beispiel aus dem Programm, mit großer Zeile und eigenem Ziel je Zeile: `application/daily/ReportCard`.
 
 - `load` läuft im Hintergrund und antwortet sofort mit dem, was bekannt ist. Fehlt noch etwas, holt die Karte es selbst
   im Hintergrund und antwortet mit `pending(true)`; dann wird sie nach einer Sekunde wieder gefragt, nach
@@ -102,7 +108,7 @@ final class ReportCard implements TodayCard {
 | `TodayFeature` (Desktop) | hängt alles ein |
 | `TodayPage`, `CardFrame`, `CardView`, `MarketsView` | die Seite; `PageFit` rechnet aus, wie die Karten ohne Scrollen passen |
 | `BrokerDepot`, `PracticeDepot`, `Depots` | lesen Depot und Übungskonto getrennt und wählen beim Öffnen das richtige aus |
-| `TodayNavigator` | führt eine Zeile in ihr Fenster. Handelsideen und Ereigniskalender bekommen gesagt, welche Idee und welcher Termin gemeint ist (`tell`); in den anderen Fenstern wird die Zeile mit demselben Text gewählt. Zeigt das Nachrichtenfenster gerade ein anderes Wertpapier, wechselt es zu dem der Schlagzeile |
+| `TodayNavigator` | führt eine Zeile in ihr Fenster. Handelsideen, Ereigniskalender und Tagesberichte bekommen gesagt, welche Idee, welcher Termin und welcher Satz gemeint ist (`tell`); in den anderen Fenstern wird die Zeile mit demselben Text gewählt. Zeigt das Nachrichtenfenster gerade ein anderes Wertpapier, wechselt es zu dem der Schlagzeile |
 | `TodayPresentation` | Karten und Zeilen für den Berater: jede lässt sich zeigen, die Kennung ist der Schlüssel der Karte |
 
 `BrokerDepot` liest das Depot der Bank auch dann, wenn gerade das Übungskonto gewählt ist. Beträge der beiden stehen nie

@@ -19,6 +19,7 @@ import com.aresstack.aitrader.domain.OrderCapabilities;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.TrailingOffset;
 import com.aresstack.aitrader.domain.WatchlistEntry;
+import com.aresstack.aitrader.domain.trading.Money;
 import demo.ui.fx.account.OrderText;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.practice.IndexOffer;
@@ -601,20 +602,30 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     }
 
     private OrderFlow flow() {
+        Instrument sent = picker.instrument();
         return new OrderFlow(orderDesk, orderAsker, worker, Platform::runLater, this::answered)
                 .onAccepted(result -> {
                     if (closed) return;
-                    // The entries of an order that went out are not the next order's.
-                    if (practising()) {
-                        String answer = status.getText();
-                        quantity.clear();
-                        followUp.setSelected(false);
-                        comesFrom("");
-                        remark(answer);
+                    if (shows(sent)) wentOut();
+                    else {
+                        // The user has turned to another security meanwhile; nothing of this order is left to finish.
+                        begun.remove(sent.id());
+                        showUnfinished();
                     }
-                    gone = true;
                     onSent.accept(result);
                 });
+    }
+
+    /** The entries of an order that went out are not the next order's. */
+    private void wentOut() {
+        if (practising()) {
+            String answer = status.getText();
+            quantity.clear();
+            followUp.setSelected(false);
+            comesFrom("");
+            remark(answer);
+        }
+        gone = true;
     }
 
     /** What became of an order. An answer of the bank stays until the next step, whatever is entered meanwhile. */
@@ -889,7 +900,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         updateEstimate();
     }
 
-    private void updateTradingNote(Optional<OrderDraft> draft, Optional<BigDecimal> value) {
+    private void updateTradingNote(Optional<OrderDraft> draft, Optional<BigDecimal> value, Optional<Money> accountValue) {
         if (practising()) {
             // Fee and free pieces of the bank's depot say nothing about the practice account.
             tradingNote.setVisible(false);
@@ -901,7 +912,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         try {
             BigDecimal size = draft.map(OrderDraft::quantity).orElse(null);
             text = demo.ui.fx.trading.OrderTicketNote.describe(trading, picker.instrument(), picker.listing(), side(), type.getValue(),
-                    size, value.orElse(null));
+                    size, value.orElse(null), accountValue.orElse(null));
         } catch (RuntimeException ignored) {
             // The note is an addition; the ticket works without it.
         }
@@ -1178,18 +1189,18 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     private void updateEstimate() {
         if (practice != null) practice.refresh();
         if (practising()) {
-            updateTradingNote(Optional.empty(), Optional.empty());
+            updateTradingNote(Optional.empty(), Optional.empty(), Optional.empty());
             return;
         }
         available.setText(availableText());
         Optional<OrderDraft> draft = draft(false);
         if (draft.isEmpty()) {
             estimate.setText("");
-            updateTradingNote(draft, Optional.empty());
+            updateTradingNote(draft, Optional.empty(), Optional.empty());
             return;
         }
         ReviewOrderDraft.Review result = reviewer.review(draft.get(), lastQuote, List.copyOf(cash), LocalDate.now());
-        updateTradingNote(draft, result.estimatedValue());
+        updateTradingNote(draft, result.estimatedValue(), result.accountValue());
         estimate.setText(OrderReviewText.value(result).map(value -> "Kurswert ca. " + value + " (ohne Kosten und Steuern)").orElse(""));
     }
 

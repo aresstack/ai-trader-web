@@ -8,6 +8,7 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.TimeAndSalesWindow;
+import com.aresstack.aitrader.domain.WatchlistPlace;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -203,8 +204,10 @@ public sealed interface WorkspaceCommand {
     /**
      * Link a window to the one with the focus ({@link WorkspaceState#FOCUS_GROUP}), to a colour
      * ({@link ColourGroup#id()}), or to none. The first window of a colour gives it its instrument, the
-     * others take the colour's. Without a link ({@code group == null}) the window goes back to the last
-     * instrument of its own; one that never had any keeps what it shows. The window stays where it is.
+     * others take the colour's. A window that leads the linked ones and is linked itself keeps its instrument, and
+     * so do they, until the user turns to another window or picks an instrument. Without a link
+     * ({@code group == null}) the window goes back to the last instrument of its own; one that never had any keeps
+     * what it shows. The window stays where it is.
      *
      * @param keepShown unlinking keeps the instrument shown now, also when the window remembers one of its own
      */
@@ -364,11 +367,20 @@ public sealed interface WorkspaceCommand {
 
     // ── Watchlist, order, news, session ────────────────────────
 
-    /** Add a listing; ISIN and WKN are optional and only kept for display in the quote table. */
-    record AddToWatchlist(String watchlistId, String instrumentName, Listing listing, String isin, String wkn)
+    /**
+     * Add a listing; ISIN and WKN are optional and only kept for display in the quote table.
+     *
+     * @param watchlistId null for the list the user means when none is named, e.g. the standard list
+     * @param place       where on the list; null for behind everything else
+     */
+    record AddToWatchlist(String watchlistId, String instrumentName, Listing listing, String isin, String wkn, WatchlistPlace place)
             implements WorkspaceCommand {
         public AddToWatchlist {
             Objects.requireNonNull(listing, "listing");
+        }
+
+        public AddToWatchlist(String watchlistId, String instrumentName, Listing listing, String isin, String wkn) {
+            this(watchlistId, instrumentName, listing, isin, wkn, null);
         }
 
         public AddToWatchlist(String watchlistId, String instrumentName, Listing listing) {
@@ -377,6 +389,21 @@ public sealed interface WorkspaceCommand {
     }
 
     record RemoveFromWatchlist(String watchlistId, String listingId) implements WorkspaceCommand { }
+
+    /**
+     * Put entries of a list somewhere else: on another list, into another group, in front of another entry. What is on the other
+     * list already only leaves the first one.
+     *
+     * @param listingIds in the order in which they shall stand
+     * @param place      where they go; null for behind everything else
+     */
+    record MoveWatchlistEntries(String fromId, String toId, List<String> listingIds, WatchlistPlace place) implements WorkspaceCommand {
+        public MoveWatchlistEntries {
+            Objects.requireNonNull(fromId, "fromId");
+            Objects.requireNonNull(toId, "toId");
+            listingIds = List.copyOf(listingIds);
+        }
+    }
 
     /** Delete a whole list; like every closing and removing it can be taken back with {@link Undo}. */
     record DeleteWatchlist(String watchlistId) implements WorkspaceCommand {

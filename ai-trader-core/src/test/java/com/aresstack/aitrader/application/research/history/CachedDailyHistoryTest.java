@@ -337,7 +337,12 @@ class CachedDailyHistoryTest {
         clock.now = clock.now.plus(Duration.ofHours(1));
         history.series(ISIN, "", HomeMarket.US, 260);
         assertEquals(List.of(CachedDailyHistory.Change.REWRITTEN, CachedDailyHistory.Change.NOTHING, CachedDailyHistory.Change.NEW_DAYS,
-                CachedDailyHistory.Change.LAST_DAY, CachedDailyHistory.Change.REWRITTEN), changes);
+                CachedDailyHistory.Change.LAST_DAY, CachedDailyHistory.Change.EARLIER_DAYS), changes);
+        // Further back, and a new day as well: now even the latest days look different.
+        clock.now = clock.now.plus(Duration.ofDays(1));
+        broker.lastSession = LocalDate.of(2031, 3, 12);
+        history.series(ISIN, "", HomeMarket.US, 1_000);
+        assertEquals(CachedDailyHistory.Change.REWRITTEN, changes.getLast());
     }
 
     /** The largest loss from one close to the next. */

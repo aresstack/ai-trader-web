@@ -3,6 +3,7 @@ package demo.ui.fx;
 import com.aresstack.aitrader.application.workspace.ColourGroup;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
+import com.aresstack.aitrader.application.workspace.WindowPlaces;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
@@ -11,6 +12,7 @@ import demo.ui.fx.present.Stagehand;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Labeled;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
@@ -107,6 +109,50 @@ class LinkedWindowsTest {
         await("Enter opens the search", () -> visible(field(chart)));
     }
 
+    /** Crossed out means that the chart does not follow. It leads the others all the same, warrants and certificates as well. */
+    @Test void aClickIntoAChartOfItsOwnReachesEveryLinkedWindow() throws Exception {
+        start();
+        String other = Stagehand.get().open("chart", BANK), chart = Stagehand.get().open("chart", INDUSTRY);
+        List<String> linked = List.of(open(PanelKind.WARRANTS), open(PanelKind.CERTIFICATES), open(PanelKind.ANALYSTS));
+        desk.run(new WorkspaceCommand.ArrangeWindows(WindowPlaces.Arrangement.GRID));
+        Thread.sleep(500);
+        for (String window : linked) assertTrue(visible("#window-link-" + window) && chain(window).startsWith("Verknüpft"), window);
+
+        pick(CHEMISTRY);
+        await("what was picked in a list is in all of them", () -> all(linked, CHEMISTRY));
+        click("#instrument-panel-" + chart);
+        await("the chart leads", () -> all(linked, INDUSTRY));
+        pick(CHEMISTRY);
+        await("the next pick", () -> all(linked, CHEMISTRY));
+        click("#instrument-panel-" + chart);
+        await("it leads again although it was the active window all along", () -> all(linked, INDUSTRY));
+        click("#instrument-panel-" + other);
+        await("the other chart", () -> all(linked, BANK));
+        String code = onFx(() -> ((Labeled) node(code(other))).getText());
+        for (String window : linked) assertEquals(code, onFx(() -> ((Labeled) node(code(window))).getText()), "the title says the same as the chart");
+        assertEquals(INDUSTRY, shown(chart), "a chart of its own never follows");
+    }
+
+    /** One chart in front of the other, as a user has them who opened both with the search. */
+    @Test void linkingTheChartInFrontChangesNothing() throws Exception {
+        start();
+        String behind = Stagehand.get().open("chart", BANK), chart = Stagehand.get().open("chart", INDUSTRY), analysts = open(PanelKind.ANALYSTS);
+        pick(CHEMISTRY);
+        await("the side window shows what was picked", () -> CHEMISTRY.equals(shown(analysts)));
+        click("#window-link-" + chart);
+        await("the menu of the chain is open", () -> onFx(() -> menu() != null));
+        click(onFx(() -> menu().getItems().getFirst().getStyleableNode()));
+        await("the chart is linked", () -> chain(chart).startsWith("Verknüpft"));
+        Thread.sleep(700);
+        assertEquals(INDUSTRY, shown(chart), "neither the chart behind it nor the last pick takes its place");
+        assertEquals(INDUSTRY, shown(analysts));
+
+        pick(CHEMISTRY);
+        await("from now on it follows", () -> CHEMISTRY.equals(shown(chart)) && CHEMISTRY.equals(shown(analysts)));
+        desk.run(new WorkspaceCommand.FocusPanel(behind));
+        await("the chart behind it as well, once the user turns to it", () -> BANK.equals(shown(chart)));
+    }
+
     @Test void anAdvisorReadsAndSetsChainAndInstrument() throws Exception {
         start();
         String linked = of(PanelKind.CHART);
@@ -189,6 +235,11 @@ class LinkedWindowsTest {
         return desk.application().workspaces().active().state();
     }
 
+    private boolean all(List<String> windows, String name) throws Exception {
+        for (String window : windows) if (!name.equals(shown(window))) return false;
+        return true;
+    }
+
     private String of(PanelKind kind) throws Exception {
         return onFx(() -> state().panelOfKind(kind).orElseThrow().panelId());
     }
@@ -233,9 +284,13 @@ class LinkedWindowsTest {
     }
 
     private void click(String selector) throws Exception {
+        Node node = onFx(() -> node(selector));
+        assertNotNull(node, selector);
+        click(node);
+    }
+
+    private void click(Node node) throws Exception {
         onFx(() -> {
-            Node node = node(selector);
-            assertNotNull(node, selector);
             Bounds bounds = node.localToScreen(node.getBoundsInLocal());
             robot.mouseMove(bounds.getCenterX(), bounds.getCenterY());
             return null;

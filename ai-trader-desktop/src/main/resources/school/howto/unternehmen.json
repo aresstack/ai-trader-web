@@ -331,7 +331,7 @@
     "question": "Wie höre ich mir den Bericht des Tages an?",
     "also": ["Tagesbericht vorlesen", "Morgenbericht anhören", "Abendbericht lesen", "Wochenbericht", "was war heute los"],
     "window": "insight",
-    "answer": "Öffne „Investmentanalyse“. Unter „Tagesberichte“ steht der Bericht, der gerade passt: am Morgen, vor New York, am Abend oder über die Woche.\nDer runde Knopf liest ihn mit den Stimmen deiner Berater vor. Mit einem Doppelklick auf einen Satz geht es dort weiter.",
+    "answer": "Am schnellsten auf der Seite „Heute“ mit einem Klick auf „Vorlesen“. Zum Mitlesen öffnest du „Investmentanalyse“: Unter „Tagesberichte“ steht der Bericht, der gerade passt.\nDer runde Knopf liest ihn mit den Stimmen deiner Berater vor. Mit einem Doppelklick auf einen Satz geht es dort weiter.",
     "steps": [
       {"say": "Hier startest du das Vorlesen, und derselbe Knopf hält es wieder an.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Tagesberichte"}}, {"point": {"window": "insight", "target": "Vorlesen"}}]}
     ],

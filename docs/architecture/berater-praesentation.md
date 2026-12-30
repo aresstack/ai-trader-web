@@ -19,6 +19,7 @@ bedienen und darin etwas einrahmen, wie bei einer Präsentation. Die Werkzeuge s
 | `view_steps(title, steps)` | zeigt mehrere Handgriffe in einem Zug: je Schritt ein Satz und das, was dabei geschieht, siehe [In mehreren Schritten](#in-mehreren-schritten) |
 
 `programm` als `panel` ist das Hauptfenster selbst: Menü, Suche, Perspektiven, Seitenleisten, Statusleiste.
+`einstellungen` sind die Einstellungen, siehe [Fenster neben der Arbeitsfläche](#fenster-neben-der-arbeitsfläche).
 
 | Werkzeug | Wirkung |
 |---|---|
@@ -51,6 +52,21 @@ Berater ein Bedienelement erklären, das er nicht kennt.
   `desk_screenshot`, weil diese Modelle kein Bild ansehen (`Staff.offered`). Kurse, Nachrichten und Depot liest
   ein Berater so aus den Fenstern; `AdvisorBrief` sagt ihm das nur, wenn die Werkzeuge wirklich angeboten sind.
   Ein Werkzeug, das scheitert, meldet dem Modell den Grund in Worten.
+
+## Fenster neben der Arbeitsfläche
+
+Die Einstellungen sind kein Fenster der Arbeitsfläche, und was darin getippt wird, geht keinen Berater etwas an. Sie sind ein
+`GuidedWindow`: Ein Berater liest, was sich dort einstellen lässt (`view_read` mit `einstellungen`, auch wenn sie zu sind),
+und zeigt die Stelle (`view_point`, `view_steps`). Eintragen, drücken und speichern kann nur der Nutzer.
+
+- **Finden**: mit dem Weg („Meldungen > Ton“) oder mit eigenen Worten („Finnhub“, „wo trage ich den Schlüssel ein“).
+- **Zeigen**: Die Einstellungen öffnen sich neben dem Programm statt davor, lassen das Beraterfenster frei und schlagen die
+  richtige Seite auf. Zeigt der Berater danach etwas auf der Arbeitsfläche, gehen sie von selbst zu, solange der Nutzer
+  nichts darin getan hat. Hat er das, schließt nur er sie, und gespeichert wird nur, woran er etwas getan hat.
+- **Verschweigen**: Was in einem Feld steht, kommt nie heraus. Was ein Schalter oder eine Auswahl anzeigt, nur auf Seiten,
+  die das erlauben (`SettingsPage.told()`), siehe [Einstellungsfenster](settings-window.md#was-ein-berater-davon-weiß).
+
+Ein weiteres solches Fenster meldet sich mit `Stagehand.get().guide(…)` an.
 
 ## Dasselbe aus dem Programm heraus: `Stagehand`
 
@@ -97,6 +113,8 @@ player.start();                                                                 
 - **Takt**: `Until.said()` geht weiter, wenn der Satz gesprochen ist, ohne Stimme nach der Zeit, die man zum Lesen braucht.
   `click()` und `told()` warten auf „Weiter“ des Nutzers oder des Programms, alle anderen auf das, was der Nutzer in den
   Fenstern tut: ein Fenster öffnen, eine Einstellung stellen, eine Zeile wählen, einen Knopf drücken, `when(…)` für den Rest.
+  Einen Wert versteht der Ablauf wie `view_set`: Der Anfang einer Auswahl genügt, 0,5 und 0,50 sind dasselbe. Gibt es den Wert
+  nicht, sagt er das vor dem Satz. Schließt der Nutzer die Einstellungen, in denen er etwas tun sollte, geht es weiter.
 - **Mit Geduld**: Weiter, zurück, anhalten und beenden gehen jederzeit, auf der Karte oder aus dem Programm. Während eines
   Ablaufs bleibt der Rahmen stehen, wenn der Nutzer klickt.
 - **Was es nicht gibt**: Ein Handgriff ohne Ziel wird ausgelassen und steht mit Grund in `problems()`; mit
@@ -120,14 +138,15 @@ wenn alles gezeigt ist, und sagt dem Modell, was übersprungen, beendet oder nic
 dazwischen etwas, endet der Ablauf und der Berater antwortet darauf.
 
 Ein Assistent von außen kann auf ein Werkzeug nicht minutenlang warten: Für ihn läuft der Ablauf allein weiter, zum Lesen
-auf der Karte, und `view_steps` ohne `steps` sagt, wie weit er ist.
+auf der Karte, und `view_steps` ohne `steps` sagt, wie weit er ist und am Ende, wie er ausging.
 
 ## Wie ein Fenster dazu kommt
 
 Nichts, in den meisten Fällen. `PanelReader` liest ein Fenster aus dem, woraus es gebaut ist: Tabellen, Listen
 und Bäume werden Zeilen aus Text (so wie sie auf dem Bildschirm stehen, auch herausgerollte Zeilen und Spalten, für
 die gerade kein Platz ist), Auswahlfelder, Text- und Datumsfelder, Schalter, Auswahlmenüs, aufklappbare Bereiche und
-Reiter werden Einstellungen, Knöpfe, Links und Befehlsmenüs lassen sich nennen und zeigen.
+Reiter werden Einstellungen, Knöpfe, Links und Befehlsmenüs lassen sich nennen und zeigen. Zeigt ein Berater auf eine
+Spalte, für die kein Platz ist, nimmt sie in einem schmalen Fenster den Platz weniger wichtiger ein, bis der Rahmen geht.
 
 Ein Bedienelement heißt so, wie der Nutzer es liest (`Captions`): nach der Beschriftung davor oder darüber, auch
 „Laufzeit bis“ für das zweite Datum einer Zeile; sonst nach der ersten Zeile seines Tooltips, seinem Platzhalter oder
@@ -253,5 +272,9 @@ Der umgekehrte Weg: Der Nutzer gibt dem Berater etwas aus dem Programm mit, wie 
 - `Suggestions`: die kurzen Fragen im leeren Eingabefeld, je Art des Anhangs und je Fensterart. Der Anhang geht
   vor. Eine neue Art von Anhang braucht: eine Konstante mit ihren Fragen dort und einen Aufruf von
   `AdvisorComposer.get().attach(...)` im Fenster (Beispiele: `ChartPanel.askAdvisor`, `NewsPanel.askAdvisor`).
+- Hängen die Fragen am einzelnen Ding statt an seiner Art, bringt es sie mit: `attach(anhang, fragen)`. Ein Fenster nennt sie
+  in `AdvisorComposer.View` (`AskAboutInstrument.view`), zum Beispiel die Fragen zu einem Schein (`ProductQuestions`). Wird
+  etwas anderes ausgewählt, ziehen die Vorschläge nach (`AdvisorComposer.refresh`). Neben dem Porträt in der Seitenspalte ist
+  Platz für zwei kurze Fragen; die wichtigsten stehen vorn und heißen wie ein Stichwort.
 - Im Chart: Rechtsklick auf ein Mustersymbol, `CandleChart.setOnPatternMenu`, Menü in
   `HistoricalChartView.patternMenu`.

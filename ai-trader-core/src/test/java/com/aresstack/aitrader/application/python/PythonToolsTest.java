@@ -77,6 +77,28 @@ class PythonToolsTest {
         assertEquals(PythonTools.ADVISOR, calculations.list().get(0).by());
     }
 
+    @Test void aFrequentQuestionNeedsNoScript() {
+        room.answers.add(FakeRoom.ok(new PythonReport.Text("Fällt der Kurs von SAP um mindestens 15 %, ist üblicherweise nach 22 % Schluss.")));
+        String text = call("python_question", Map.of("question", "setbacks", "name", "SAP"));
+        assertEquals(List.of("window", "run"), order);
+        assertTrue(room.last.code().contains("\nwert = \"SAP\"\n"), room.last.code());
+        assertTrue(text.startsWith("Auswertung 1 „SAP: Wie tief fällt der Kurs, bevor er dreht?“ ist fertig") && text.endsWith("nach 22 % Schluss."), text);
+        assertEquals(PythonTools.ADVISOR, calculations.list().getFirst().by());
+
+        IllegalArgumentException unknown = assertThrows(IllegalArgumentException.class, () -> call("python_question", Map.of("question", "trend", "name", "SAP")));
+        assertTrue(unknown.getMessage().startsWith("Eine fertige Rechnung „trend“ gibt es nicht. Es gibt: setbacks, moves, "), unknown.getMessage());
+        assertThrows(IllegalArgumentException.class, () -> call("python_question", Map.of("question", "setbacks", "name", " ")));
+        String offered = toolbox.find("python_question").orElseThrow().description();
+        for (ReadyQuestion question : ReadyQuestion.values()) assertTrue(offered.contains(question.id() + " (" + question.text() + ")"), offered);
+    }
+
+    @Test void missingDataAreNoMistakeOfTheScript() {
+        room.answers.add(FakeRoom.failed("Zu Neuling AG sind keine früheren Quartalsberichte bekannt."));
+        String text = call("python_question", Map.of("question", "earnings", "name", "Neuling AG"));
+        assertTrue(text.contains("bekam nicht die Daten, die sie braucht") && !text.contains("Verbessere das Skript"), text);
+        assertTrue(text.endsWith("Zu Neuling AG sind keine früheren Quartalsberichte bekannt."), text);
+    }
+
     @Test void aMistakeComesBackWithItsLine() {
         room.answers.add(FakeRoom.failed("NameError: name 'x' is not defined", "Zeile 3: x + 1"));
         String text = call("python_run", Map.of("title", "Versuch", "code", "x + 1"));

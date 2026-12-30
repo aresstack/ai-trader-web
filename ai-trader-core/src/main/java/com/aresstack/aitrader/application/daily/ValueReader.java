@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.daily;
 import com.aresstack.aitrader.application.briefing.SecurityForm;
 import com.aresstack.aitrader.application.briefing.Subject;
 import com.aresstack.aitrader.application.currency.CurrencyRates;
+import com.aresstack.aitrader.application.ideas.TradeIdeas;
 import com.aresstack.aitrader.application.news.SymbolLookup;
 import com.aresstack.aitrader.application.news.SymbolMatch;
 import com.aresstack.aitrader.application.port.Subscription;
@@ -22,6 +23,7 @@ import com.aresstack.aitrader.domain.Watchlist;
 import com.aresstack.aitrader.domain.WatchlistEntry;
 import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
 import com.aresstack.aitrader.domain.currency.ExchangeRate;
+import com.aresstack.aitrader.domain.ideas.IdeaBoard;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice;
 import com.aresstack.aitrader.domain.product.Holding;
 import com.aresstack.aitrader.domain.product.ProductSituation;
@@ -131,7 +133,9 @@ final class ValueReader {
         items = List.copyOf(read.values());
         unpriced(unread);
         Map<String, List<DailyInputs.Cause>> found = reasons();
-        List<PositionAdvice> advice = desk.ideas().get().map(ideas -> ideas.board().positions()).orElse(List.of());
+        // An advice counts the days left; one from another day would contradict the rest of the report.
+        List<PositionAdvice> advice = desk.ideas().get().map(TradeIdeas::board).filter(board -> board.computed() && board.computedAt().atZone(desk.zone()).toLocalDate().equals(today))
+                .map(IdeaBoard::positions).orElse(List.of());
         return items.stream().map(item -> value(item, found, advice)).toList();
     }
 
