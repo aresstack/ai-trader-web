@@ -231,7 +231,8 @@ public final class StepCard {
 
     /** Stands in the window the frame is in, else in the one the step is about. */
     private void place() {
-        if (player.now().state() == WalkthroughPlayer.State.DONE) return;
+        // It moves to the next frame with the next words.
+        if (player.now().state() == WalkthroughPlayer.State.DONE || Spotlight.get().veiled()) return;
         Node target = Spotlight.get().target();
         Scene wanted = target != null && target.getScene() != null ? target.getScene() : Stagehand.get().scene(player.now().what().window());
         if (wanted == null) return;

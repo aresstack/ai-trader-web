@@ -264,6 +264,13 @@ public final class WalkthroughPlayer {
         }
     }
 
+    private static void veil(boolean on) {
+        Stagehand.onFx(() -> {
+            Spotlight.get().veil(on);
+            return null;
+        });
+    }
+
     private static void hold(boolean on) {
         Stagehand.onFx(() -> {
             Spotlight.get().hold(on);
@@ -302,11 +309,16 @@ public final class WalkthroughPlayer {
         }
         try (Awaited awaited = new Awaited(windows, step.until())) {
             // The frame comes with the words. Beside the thing of the step before they would be about something else.
-            boolean framed = !moves.isEmpty() && windows.frame(moves.get(0));
-            if (framed && moves.get(0) instanceof Move.Point) moves.remove(0);
-            if (!told) {
-                if (!framed && moves.stream().anyMatch(move -> TourWindows.frames(move) != null)) Stagehand.get().unpoint();
-                tell(at, State.SHOWING, 0);
+            veil(!told);
+            try {
+                boolean framed = !moves.isEmpty() && windows.frame(moves.get(0));
+                if (framed && moves.get(0) instanceof Move.Point) moves.remove(0);
+                if (!told) {
+                    if (!framed && moves.stream().anyMatch(move -> TourWindows.frames(move) != null)) Stagehand.get().unpoint();
+                    tell(at, State.SHOWING, 0);
+                }
+            } finally {
+                veil(false);
             }
             Telling telling = new Telling(at, step);
             boolean hurry = false;

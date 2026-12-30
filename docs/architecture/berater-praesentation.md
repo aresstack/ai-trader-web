@@ -128,13 +128,17 @@ player.start();                                                                 
   nicht, sagt er das vor dem Satz. Schließt der Nutzer die Einstellungen, in denen er etwas tun sollte, geht es weiter.
 - **Ohne Stille**: Auf ein Fenster, das nur geöffnet und eingerahmt wird, wartet der Satz höchstens gut eine Sekunde; der Rest
   darf währenddessen nachladen. Wird im selben Schritt darin gearbeitet, wartet der Ablauf bis zu sechs Sekunden, bis alles da ist.
+- **Alles auf einmal**: Satz, Stimme, Karte und Rahmen wechseln im selben Augenblick. Bis das Nächste gefunden und in Sicht
+  gerollt ist, bleiben Satz und Rahmen des vorigen Schritts stehen. Muss erst ein Fenster aufgehen, kommt der Satz sofort und der
+  alte Rahmen geht; der neue folgt, sobald das Fenster da ist. `SHOWING` heißt also bei einem offenen Fenster: Der Rahmen steht.
 - **Mit Geduld**: Weiter, zurück, anhalten und beenden gehen jederzeit, auf der Karte oder aus dem Programm. Während eines
   Ablaufs bleibt der Rahmen stehen, wenn der Nutzer klickt.
 - **Was es nicht gibt**: Ein Handgriff ohne Ziel wird ausgelassen und steht mit Grund in `problems()`; mit
   `stopAtProblem(true)` endet der Ablauf dort, bevor der Satz gesagt ist. `Walkthrough.problems()` prüft einen Ablauf vorher,
   ohne etwas zu sagen oder zu rahmen, etwa in einem Test.
 - **Die Karte** (`StepCard`) steht neben dem Rahmen, nie auf ihm, und meidet offene Menüs und das Beraterfenster. Ist das
-  Fenster kaum breiter als sie, etwa eine Liste in der Seitenspalte, steht sie daneben und nicht darauf. Der Nutzer
+  Fenster kaum breiter als sie, etwa eine Liste in der Seitenspalte, steht sie daneben und nicht darauf. Lassen die Einstellungen
+  auf einem kleinen Bildschirm nur einen Streifen des Programms frei, wird sie so schmal wie der Streifen. Der Nutzer
   kann sie wegschieben, Esc beendet. Wer den Ablauf spielt, kann je Schritt etwas Eigenes daraufstellen, etwa ein Bild oder
   eine Frage: `StepCard.show(player, now -> knoten)`. Geht der Rahmen, bleibt sie, wo sie steht. Ist gar kein Fenster offen, kann
   sie mit dem Bild dessen, der spricht, zur Tafel in der Mitte werden: `StepCard.showBeside(player, knoten, now -> sprecher)`.
