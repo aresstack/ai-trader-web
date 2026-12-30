@@ -8,7 +8,7 @@ machen. Alles, was gelehrt wird, steht in Dateien; das Programm spielt sie ab un
 | Teil | Ort | Aufgabe |
 |---|---|---|
 | Fachkern | `domain.school` | Kurs, Lektion mit ihren Schritten, Handgriffe (`Act`), Bedingungen (`Goal`), Begriff, Anleitung, Hilfe je Fenster |
-| Anwendung | `application.school` | Bibliothek mit Suche (`SchoolLibrary`, `SchoolSearch`), Prüfung der Inhalte (`SchoolContentCheck`), Regeln für Vorgelesenes (`SpokenText`) |
+| Anwendung | `application.school` | Bibliothek mit Suche (`SchoolLibrary`, `SchoolSearch`), Prüfung der Inhalte (`SchoolContentCheck`), Regeln für Vorgelesenes (`SpokenText`), der eigene Lernweg (`Schooling`) |
 | Desktop | `demo.ui.fx.research.school` | Lader (`SchoolFiles`), Fenster, Ablauf einer Lektion, Hilfe |
 | Inhalte | `ai-trader-desktop/src/main/resources/school/` | Kurse, Lektionen, Lexikon, Anleitungen, Bilder |
 
@@ -34,6 +34,7 @@ Unbekannte Felder sind ein Fehler, damit Tippfehler auffallen. Alles UTF-8, unte
 ### Ordner
 
     courses.json                      Kurse mit der Reihenfolge ihrer Lektionen
+    path.json                         die Fragen für den eigenen Weg beim ersten Öffnen
     windows.json                      Hilfe je Fensterart
     lessons/<kurs>/<lektion>.json     eine Datei je Lektion; welche es gibt, steht allein in courses.json
     terms/index.json                  ["derivate.json", "chart.json", …]
@@ -49,6 +50,16 @@ Dateinamen und Kennungen nur mit a–z, 0–9 und Bindestrich.
 
     [{"id":"derivate","title":"Optionsscheine, Knock-outs und Zertifikate","for":"Ein Satz, wem das hilft.",
       "lessons":["derivate/produkt-waehlen","derivate/optionsschein-auswaehlen"]}]
+
+### path.json
+
+    [{"about":"erfahrung","ask":"Wie gut kennst du dich an der Börse aus?",
+      "choices":[{"text":"Ich fange gerade an","means":["BEGINNER"],"courses":["programm","chart"]}]}]
+
+Höchstens eine Frage je Thema. `about` ist `erfahrung`, `produkte` oder `ziel`. Erfahrung und Produkte sind dieselben
+Angaben wie in „Mein Handel“ (`TraderProfile`): `means` nennt sie (`BEGINNER`, `SOME`, `EXPERT` oder `SHARE`, `WARRANT`,
+`KNOCK_OUT`, `CERTIFICATE`, `ETF`), und was dort schon steht, fragt die Schule nicht noch einmal. `courses` sind die Kurse,
+die mit dieser Antwort nach vorn rücken; das Ziel zählt dreifach.
 
 ### Lektion
 
