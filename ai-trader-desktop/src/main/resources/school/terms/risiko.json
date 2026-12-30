@@ -11,7 +11,7 @@
   },
   {
     "term": "Risikobudget",
-    "also": ["Höchster Verlust je Handel", "Höchstverlust", "höchster Stressverlust", "Höchstens je Handel", "Verlustgrenze"],
+    "also": ["Höchstens verlieren", "Höchster Verlust je Handel", "Höchstverlust", "höchster Stressverlust", "Höchstens je Handel", "Verlustgrenze"],
     "short": "Was dich ein einzelner Handel höchstens kosten darf. Du legst es einmal fest und nicht erst im Eifer.",
     "example": "10.000 € Kapital, 1 %: 100 €. Zehn solcher Verluste hintereinander kosten dich knapp 10 %.",
     "watch": "1 % ist eine Faustregel. Zähl offene Positionen zusammen: Fünfmal 100 € sind 500 €, wenn morgens alles fällt.",
@@ -25,7 +25,7 @@
     "short": "Das Geld, das in einem Handel gebunden ist: Stückzahl mal Kaufkurs.",
     "example": "50 Stück zu 40 €: 2.000 €.",
     "watch": "Bei Hebelpapieren täuscht er. 500 € mit Hebel 10 bewegen so viel wie 5.000 € in Aktien.",
-    "show": {"window": "product_comparison", "target": "Einsatz"},
+    "show": {"window": "warrants", "target": "Einsatz"},
     "related": ["Risiko", "Positionsgröße", "Hebel"],
     "lesson": "risiko/stueckzahl-berechnen"
   },
@@ -35,7 +35,7 @@
     "short": "Wie viel du von einem Wert kaufst. Sie ergibt sich aus dem erlaubten Verlust und dem Abstand bis zum Stopp.",
     "example": "100 € erlaubt, Kauf bei 40 €, Stopp bei 38 €: 100 geteilt durch 2 sind 50 Stück.",
     "watch": "Ein weiterer Stopp heißt weniger Stück und nicht mehr Verlust. Runde immer ab.",
-    "show": {"window": "school", "target": "Nachschlagen"},
+    "show": {"window": "trade_plan", "target": "Stückzahl"},
     "related": ["Risikobudget", "Stopp", "Stückzahl", "Einsatz"],
     "lesson": "risiko/stueckzahl-berechnen"
   },
@@ -72,6 +72,7 @@
     "short": "Der schlechteste Kurs, mit dem du ernsthaft rechnest. Frag dich vor dem Kauf, was du dort verlieren würdest.",
     "example": "Kauf bei 40 €, Stresskurs 32 €: Mit 50 Stück wären das 400 € Verlust.",
     "watch": "Er liegt tiefer als dein Stopp, denn über Nacht kann der Kurs ihn einfach überspringen.",
+    "show": {"window": "product_comparison", "target": "Schlechtester Fall"},
     "related": ["Sicherheitspuffer", "Kurslücke", "Schlechtester Fall"],
     "lesson": "ruecksetzer/plan-vor-dem-kauf"
   },
@@ -91,7 +92,7 @@
     "short": "In wie vielen von hundert Fällen etwas aufgegangen ist.",
     "example": "4 von 10 Trades gewinnen, jeder das Dreifache von dem, was ein Verlust kostet: 12 Einheiten gewonnen, 6 verloren.",
     "watch": "Allein sagt sie nichts. Es fehlen die Zahl der Fälle, die Größe der Verluste und der Vergleich mit einem beliebigen Tag.",
-    "show": {"window": "ideas", "target": "Fällen"},
+    "show": {"window": "journal", "target": "Trefferquote"},
     "related": ["Fallzahl", "Vergleichswert", "Chance-Risiko-Verhältnis"],
     "lesson": "pruefen/fallzahl-und-zufall"
   },
@@ -137,7 +138,7 @@
     "short": "Zu viel Geld hängt am selben Faden: an einem Wert, einer Branche, einer Währung oder einem Hebel.",
     "example": "Fünf Technikaktien sind fünf Namen und eine einzige Wette. Eine schlechte Nachricht über Chips trifft alle.",
     "watch": "Als Faustregel höchstens ein Fünftel in einen Wert und höchstens ein Drittel in eine Branche.",
-    "show": {"window": "sectors", "target": "Branche"},
+    "show": {"window": "portfolio", "target": "Aufteilung"},
     "related": ["Streuung", "Korrelation", "Branche", "Währungsrisiko"],
     "lesson": "risiko/klumpen-erkennen"
   },
@@ -198,11 +199,11 @@
   },
   {
     "term": "These",
-    "also": ["Begründung", "Quelle (These)", "Reaktion überzogen, weil", "Widerlegt, wenn", "Bleibt bestehen", "Gegenargumente", "Widerlegung"],
+    "also": ["Begründung", "Widerlegt, wenn", "Was dagegen spricht", "Übertrieben, weil", "Bleibt richtig", "Gegenargumente", "Widerlegung"],
     "short": "Der Grund, warum der Kurs steigen soll, in einem Satz. Dazu gehört, woran du merkst, dass du falschliegst.",
     "example": "„Der Rückruf kostet einmalig 50 Millionen, die Firma hat aber 500 Millionen an Wert verloren.“ Widerlegt, wenn ein zweiter Rückruf kommt.",
     "watch": "Schreib auch auf, was dagegen spricht. Findest du nichts, hast du noch nicht gesucht.",
-    "show": {"window": "trade_plan", "target": "Idee"},
+    "show": {"window": "trade_plan", "target": "Begründung"},
     "related": ["Handelsplan", "Handelsidee", "Auslöser"],
     "lesson": "ruecksetzer/plan-vor-dem-kauf"
   },
@@ -228,7 +229,7 @@
   },
   {
     "term": "Haltedauer",
-    "also": ["Haltezeitraum", "Frist", "Frist bis", "Haltezeit", "Frist bis höchstens Handelstage halten"],
+    "also": ["Haltezeitraum", "Frist", "Haltezeit"],
     "short": "Wie lange du einen Wert behalten willst. Davon hängt ab, welches Papier und welche Laufzeit passen.",
     "example": "Zwei Wochen für die Erholung nach einem Kurssturz, sechs Monate für eine Firma, die sich langsam verbessert.",
     "watch": "Aus einem kurzen Handel wird gern eine lange Anlage, sobald er im Minus ist. Schreib das Ende vorher auf.",
@@ -269,11 +270,21 @@
   {
     "term": "Handelstagebuch",
     "also": ["Trading-Tagebuch", "Tagebuch", "Trading Journal"],
-    "short": "Deine Aufzeichnung zu jedem Handel: Grund, Stopp und Ziel vorher, Ergebnis und Lehre nachher.",
+    "short": "Hält jeden Handel fest: Kauf, Verkauf und Ergebnis von selbst, den Grund und die Lehre daraus von dir.",
     "example": "Nach 30 Einträgen siehst du zum Beispiel: Käufe am ersten Tag nach schlechten Zahlen gingen fast immer schief.",
     "watch": "Benote, ob du dich an den Plan gehalten hast, und nicht, ob du gewonnen hast.",
-    "show": {"window": "journal", "target": "Grund"},
-    "related": ["Handelsplan", "Dispositionseffekt"],
+    "show": {"window": "journal", "target": "Warum hast du gekauft?"},
+    "related": ["Handelsplan", "Dispositionseffekt", "Trefferquote"],
+    "lesson": "risiko/handelstagebuch"
+  },
+  {
+    "term": "Je Euro Risiko",
+    "also": ["Je Risiko", "R-Multiple", "R-Vielfaches", "Ergebnis je Risiko"],
+    "short": "Was dir jeder Euro gebracht hat, den du bis zum Stopp riskiert hast. So lassen sich kleine und große Geschäfte vergleichen.",
+    "example": "100 € riskiert und 150 € gewonnen: 1,50 € je Euro Risiko. 100 € riskiert und 100 € verloren: minus 1 €.",
+    "watch": "Es zählen nur Geschäfte mit Stopp. Hattest du ihn nur im Kopf, trag ihn im Handelstagebuch nach.",
+    "show": {"window": "journal", "target": "Je Euro Risiko"},
+    "related": ["Stopp", "Chance-Risiko-Verhältnis", "Handelstagebuch"],
     "lesson": "risiko/handelstagebuch"
   },
   {
