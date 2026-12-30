@@ -55,6 +55,13 @@ public interface PullbackRadar {
     default void askAgain() {
     }
 
+    /**
+     * Look at once whether anything has changed that prices do not tell: somebody has logged in or out, or another stock is
+     * in the watchlist or in the depot. Without this the radar notices it by itself within half a minute.
+     */
+    default void lookAgain() {
+    }
+
     /** One stock with everything there is to know; empty when it has no price history. Blocking. */
     Optional<PullbackCase> explain(Instrument instrument, PullbackSpan span);
 

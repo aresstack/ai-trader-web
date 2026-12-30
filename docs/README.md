@@ -22,6 +22,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Trefferquoten: wie oft Muster, Signale und Rücksetzer recht hatten, wie gemessen wird, Grenzen](domain/trefferquoten.md)
 - [Börsenmusik: der laufende Kurs als Musik, Regeln, Klang ändern, Klangbank](domain/boersenmusik.md)
 - [Bausteine der Oberfläche: lesbare Tabellen (`TableColumns`) und leere Fenster (`EmptyState`)](oberflaeche/bausteine.md)
+- [Je Sache ein Wort: wie die Dinge im Programm heißen, und der Test darüber](oberflaeche/woerter.md)
 - [Kurse und Börsenplätze: wo der Kauf am wenigsten kostet, was die Fenster zeigen, wie sie rechnen](oberflaeche/kurse-und-boersenplaetze.md)
 - [Wo Fenster stehen: freier Platz, Anteile statt Pixel, Größen je Fensterart](oberflaeche/fensterplaetze.md)
 - [Aktienüberblick: ein Wert auf einen Blick, Karten, Laden, eine Karte ergänzen](oberflaeche/aktienueberblick.md)
@@ -40,6 +41,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [KI im Hintergrund: wie das Programm von selbst ein Sprachmodell fragt, Tagesgrenze und Kosten](architecture/ki-im-hintergrund.md)
 - [Nachrichten auf Deutsch: der Dienst, der fremde Überschriften für alle Fenster übersetzt](architecture/nachrichten-auf-deutsch.md)
 - [Sicherung, Zurückholen, Umzug: was gesichert wird und wie ein Stand zurückkommt](architecture/sicherung.md)
+- [„Etwas stimmt nicht“: der Bericht zu einem Fehler, was darin steht und was vorher entfernt wird](architecture/problembericht.md)
 - [Trading-Schule: Aufbau, Dateiformat der Lektionen, des Lexikons und der Anleitungen](architecture/trading-schule.md)
 - [Trading-Schule: was gelehrt wird, Rechenbeispiele, Quellen, etwas ändern](domain/trading-schule-inhalte.md)
 - [Zeitreise: üben an alten Kursen, Übungen, Regeln gegen den Blick in die Zukunft, neue Reihen](architecture/zeitreise.md)
@@ -57,7 +59,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [US-Marktdaten für die Berater](research/us-marktdaten.md): Anbieter, Kosten, Werkzeuge `data_*`, Artikel lesen über Argos, Anbieter tauschen
 - [Unternehmensdaten](research/unternehmensdaten.md): Geschäftszahlen und Analystenbewertungen jeder Aktie, Quellen, Zusammenführung, Werkzeuge `data_company` und `data_analysts`
 - [Tagesberichte: vier Berichte der Berater zum Lesen und Anhören, Prüfung jeder Zahl, Kosten, Archiv](research/tagesberichte.md)
-- [Investmentanalyse: Hypothesen, Teilberichte, Synthese, Berichtsspeicher (Issue 50)](research/investmentanalyse.md)
+- [Investmentanalyse: Hypothesen aufstellen, an Kursen messen, Meldung, wenn eine widerlegt ist; Verfahren und Berichtsspeicher](research/investmentanalyse.md)
 
 - [Migrationsstrategie für dieses neue Repository](architecture/migration-strategy.md)
 - [Wiederverwendbare Indikatorprofile](architecture/indicator-profiles.md)
@@ -94,7 +96,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Time & Sales – Web-Abgleich](domain/time-and-sales-web.md)
 - [Übergang von Historie zu Live-Daten (Legacy)](domain/history-live-integration.md)
 - [Web-Historien-Subscriptions und Chartprojektion](domain/history-live-web.md)
-- [Depot, Konten und Bewertung](domain/portfolio.md)
+- [Depot, Konten und Bewertung, Depot- und Orderfenster](domain/portfolio.md)
 - [Eigene Orders, Positionen und Ausführungen im Chart](domain/trades-in-chart.md)
 - [Erste Web-Inventur: Depot, Orders, Benachrichtigungen](analysis/web-account-order-notice-inventory.md)
 - [Zielarchitektur](architecture/target-architecture.md)

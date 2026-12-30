@@ -91,6 +91,8 @@ final class ResearchAssembly {
         features.put("Trading-Schule", demo.ui.fx.research.school.SchoolFeature::install);
         features.put("Watchlist", demo.ui.fx.watchlist.WatchlistFeature::install);
         features.put("Heute", demo.ui.fx.research.today.TodayFeature::install);
+        // The start page and the depot window read what a day has done to a depot at the same place.
+        features.put("Depot", demo.ui.fx.account.DepotDesk::install);
         // After all features that know when something happened to a security.
         features.put("Ereignisse im Chart", demo.ui.fx.chart.events.ChartEventsFeature::install);
         // After all features that made their sources known.

@@ -221,14 +221,25 @@ public final class PlanEditor {
         source = suggestion.source();
         publishedAt = suggestion.at();
         if (suggestion.entry() != null) follow(suggestion);
-        PlanIdea.Prices prices = suggestion.prices();
-        if (prices != null && prices.currency().equalsIgnoreCase(basis.currency()) && prices.stop().compareTo(prices.entry()) < 0 && prices.target().compareTo(prices.entry()) > 0) {
-            entry = prices.entry();
-            stop = prices.stop();
-            target = prices.target();
-            keptPieces = null;
-        }
+        if (suggestion.prices() != null) prices(suggestion.prices());
+        if (suggestion.days() > 0) holdingDays(suggestion.days());
         touched = true;
+    }
+
+    /**
+     * All three prices at once, e.g. as they were drawn in a chart.
+     *
+     * @return false when they are in another currency than the plan or make no plan; then nothing changes
+     */
+    public boolean prices(PlanIdea.Prices drawn) {
+        if (!drawn.currency().equalsIgnoreCase(basis.currency()) || drawn.stop().signum() <= 0 || drawn.stop().compareTo(drawn.entry()) >= 0
+                || drawn.target().compareTo(drawn.entry()) <= 0) return false;
+        if (same(drawn.entry(), entry) && same(drawn.stop(), stop) && same(drawn.target(), target)) return true;
+        entry = drawn.entry();
+        stop = drawn.stop();
+        target = drawn.target();
+        changedSize();
+        return true;
     }
 
     /** Let the plan go by the strategy of an idea, while the sentence and the prices the user has written stay. */

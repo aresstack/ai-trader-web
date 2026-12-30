@@ -99,7 +99,7 @@ public final class PositionsView extends BorderPane implements AutoCloseable {
         TradingUi.column(table, "Geldkurs", 170, row -> TradingText.sourced(row.bid()));
         TradingUi.column(table, "Nächste Prüfung", 120, row -> row.nextCheck().map(TradingText::stamp).orElse(TradingText.MISSING));
         TradingUi.column(table, "Offenes Limit", 150, PositionsView::limits);
-        TradingUi.number(table, "Rest-Break-even", 100, row -> row.remainderBreakEven().flatMap(BreakEven::price)
+        TradingUi.number(table, "Rest-Gewinnschwelle", 100, row -> row.remainderBreakEven().flatMap(BreakEven::price)
                 .map(TradingText::price).orElse(TradingText.UNKNOWN));
         TradingUi.number(table, "Realisiert", 100, row -> TradingText.signed(row.realised()));
         TradingUi.number(table, "Offen zum Geld", 110, row -> row.unrealised().map(TradingText::signed).orElse("nicht bewertet"));

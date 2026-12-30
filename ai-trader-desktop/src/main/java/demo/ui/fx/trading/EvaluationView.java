@@ -134,7 +134,7 @@ public final class EvaluationView extends BorderPane implements AutoCloseable {
 
         Tab real = new Tab("Echte Geschäfte", buildHistory());
         real.setId("evaluation-tab-real");
-        Tab simulated = new Tab("Rückrechnung und Simulation", buildRuns());
+        Tab simulated = new Tab("Rücktest und Simulation", buildRuns());
         simulated.setId("evaluation-tab-runs");
         Tab parallel = new Tab("Vergleichsdepot", buildShadow());
         parallel.setId("evaluation-tab-shadow");
@@ -171,7 +171,7 @@ public final class EvaluationView extends BorderPane implements AutoCloseable {
     public void showInstrument(Instrument selected, Listing venue) {
         instrument = selected;
         listing = venue;
-        runInstrument.setText(selected == null ? "kein Instrument im Fokus" : selected.name() + (venue == null ? "" : " · " + venue.venue()));
+        runInstrument.setText(selected == null ? "kein Wertpapier gewählt" : selected.name() + (venue == null ? "" : " · " + venue.venue()));
         start.setDisable(selected == null);
     }
 
@@ -189,7 +189,7 @@ public final class EvaluationView extends BorderPane implements AutoCloseable {
 
         groups.setId("history-groups");
         groups.setAccessibleText("Geschäfte");
-        TradingUi.column(groups, "Instrument", 200, row -> row.instrument().label());
+        TradingUi.column(groups, "Name", 200, row -> row.instrument().label());
         TradingUi.column(groups, "WKN", 80, row -> row.instrument().wkn());
         TradingUi.column(groups, "Konto", 110, PositionGroup::account);
         TradingUi.column(groups, "Von", 90, row -> firstDate(row).map(TradingText::date).orElse(TradingText.MISSING));
@@ -309,7 +309,7 @@ public final class EvaluationView extends BorderPane implements AutoCloseable {
         TradingUi.number(rows, "Zeile", 50, row -> String.valueOf(row.sourceLine()));
         TradingUi.column(rows, "Art", 70, row -> row.side() == OrderDraft.Side.BUY ? "Kauf" : "Verkauf");
         TradingUi.column(rows, "Geschäftstag", 90, row -> TradingText.date(row.tradeDate()));
-        TradingUi.column(rows, "Instrument", 220, row -> row.instrument().label());
+        TradingUi.column(rows, "Name", 220, row -> row.instrument().label());
         TradingUi.column(rows, "WKN", 80, row -> row.instrument().wkn());
         TradingUi.number(rows, "Stück", 70, row -> TradingText.quantity(row.quantity()));
         TradingUi.number(rows, "Kurs", 80, row -> TradingText.price(row.price()));
@@ -440,7 +440,7 @@ public final class EvaluationView extends BorderPane implements AutoCloseable {
         kind.setValue(RunSpec.Kind.REPLAY);
         kind.setId("run-kind");
         labels(kind, value -> switch (value) {
-            case REPLAY -> "Rückrechnung auf Historie";
+            case REPLAY -> "Rücktest an alten Kursen";
             case SCENARIO -> "Szenario";
             case LIVE_SHADOW -> "Live-Vergleich (Vergleichsdepot)";
         });
@@ -624,7 +624,7 @@ public final class EvaluationView extends BorderPane implements AutoCloseable {
         Instant from = day(testFrom, false);
         Instant to = day(testTo, true);
         if (kind.getValue() == RunSpec.Kind.REPLAY && (from == null || to == null)) {
-            status.setText("Für eine Rückrechnung bitte den Prüfzeitraum angeben (von und bis).");
+            status.setText("Für einen Rücktest bitte den Prüfzeitraum angeben (von und bis).");
             return Optional.empty();
         }
         BigDecimal money = TradingText.parse(capital.getText()).orElse(null);

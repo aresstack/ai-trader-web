@@ -50,7 +50,7 @@
     "short": "Die weltweit eindeutige Kennnummer eines Wertpapiers mit zwölf Zeichen. Die ersten zwei Buchstaben nennen das Land.",
     "example": "DE steht für Deutschland, US für die USA. Danach folgen neun Zeichen und eine Prüfziffer, zusammen zwölf.",
     "watch": "Bei Fonds und Zertifikaten sagt das Land nur, wo sie aufgelegt wurden, und nicht, worin sie investieren.",
-    "show": {"window": "portfolio", "target": "ISIN"},
+    "show": {"window": "main", "target": "Name, Symbol, ISIN oder WKN"},
     "related": ["WKN", "Symbol"],
     "lesson": "programm/wertpapier-suchen"
   },
@@ -60,7 +60,7 @@
     "short": "Das Kürzel, unter dem eine Aktie an ihrer Börse gehandelt wird. In den USA hat es ein bis fünf Buchstaben.",
     "example": "Statt „Demo US Corp“ tippst du nur DEMO ins Suchfeld.",
     "watch": "Dasselbe Kürzel kann an verschiedenen Börsen verschiedene Firmen meinen. Prüf kurz den Namen dahinter.",
-    "show": {"window": "search", "target": "Instrument suchen…"},
+    "show": {"window": "search", "target": "Wertpapier suchen…"},
     "related": ["WKN", "ISIN"],
     "lesson": "programm/wertpapier-suchen"
   },
@@ -164,7 +164,7 @@
     "example": "0,2 % auf 10.000 € sind 20 € im Jahr, 1,5 % sind 150 €.",
     "watch": "Kaufgebühr und Spanne stecken hier nicht drin. Bei kurzer Haltedauer sind die wichtiger.",
     "show": {"window": "etf_screener", "target": "Lfd. Kosten"},
-    "related": ["ETF", "Gebühren", "Spread"]
+    "related": ["ETF", "Gebühren", "Spanne"]
   },
   {
     "term": "Replikation",
@@ -224,7 +224,7 @@
     "example": "Steht dort Geld 49,95 €, bekommst du beim Verkauf von 100 Stück 4.995 €.",
     "watch": "Der Wert deiner Position rechnet sich mit dem Geldkurs und nicht mit dem letzten Kurs. Das Programm macht es auch so, wo es geht.",
     "show": {"window": "quote", "target": "Geld"},
-    "related": ["Briefkurs", "Spread", "Letzter Kurs"],
+    "related": ["Briefkurs", "Spanne", "Letzter Kurs"],
     "lesson": "derivate/spanne-und-emittent"
   },
   {
@@ -234,12 +234,12 @@
     "example": "Steht dort Brief 50,05 €, zahlst du für 100 Stück 5.005 €.",
     "watch": "Die angebotene Menge kann kleiner sein als deine. Dann wird der Rest zu einem schlechteren Preis ausgeführt.",
     "show": {"window": "quote", "target": "Brief"},
-    "related": ["Geldkurs", "Spread", "Orderbuch"],
+    "related": ["Geldkurs", "Spanne", "Orderbuch"],
     "lesson": "derivate/spanne-und-emittent"
   },
   {
-    "term": "Spread",
-    "also": ["Spanne", "Geld-Brief-Spanne", "Spr. %", "Spread %"],
+    "term": "Spanne",
+    "also": ["Spread", "Geld-Brief-Spanne", "Spanne %", "Spr. %", "Spread %"],
     "short": "Der Abstand zwischen Geldkurs und Briefkurs. Ihn verlierst du in dem Moment, in dem du kaufst.",
     "example": "Kauf zu 1,00 €, Verkauf zu 0,98 €: 2 % sind weg, ohne dass sich etwas bewegt hat.",
     "watch": "Bei Aktien aus großen Indizes sind 0,1 % üblich, bei Optionsscheinen oft 1 % und mehr. Früh, spät und nachts wird sie breiter.",
@@ -358,7 +358,7 @@
     "example": "Platz A: Geld 49,90, Brief 50,10. Platz B: Geld 49,98, Brief 50,02. Bei 100 Stück spart B dir beim Kaufen 8 €.",
     "watch": "Vergleich die Spanne und nicht den letzten Kurs. Der kann an einem ruhigen Platz sehr alt sein.",
     "show": {"window": "order", "target": "Handelsplatz"},
-    "related": ["Spread", "Heimatbörse", "Direkthandel", "Xetra"],
+    "related": ["Spanne", "Heimatbörse", "Direkthandel", "Xetra"],
     "lesson": "order/handelsplatz"
   },
   {
@@ -390,7 +390,7 @@
     "short": "Ein Handelsplatz der Börse München für Privatanleger, geöffnet von 7:30 bis 23 Uhr, Zertifikate von 8 bis 22 Uhr.",
     "example": "Manche Banken verlangen dort keine Börsengebühr. Bei einer kleinen Order über 500 € macht das viel aus.",
     "watch": "Ohne Gebühr heißt nicht ohne Kosten. Schau auf die Spanne.",
-    "related": ["Handelsplatz", "Tradegate", "Spread"],
+    "related": ["Handelsplatz", "Tradegate", "Spanne"],
     "lesson": "order/handelsplatz",
     "sources": [
       {"title": "Übersicht der Handelszeiten", "url": "https://www.deltavalue.de/handelszeiten/"}
@@ -429,8 +429,7 @@
     "short": "Handel ohne Börse, direkt mit einem Händler oder dem Emittenten. Du fragst einen Preis an und nimmst ihn innerhalb weniger Sekunden an oder nicht.",
     "example": "Du fragst 1.000 Scheine an und bekommst 1,02 €. Nimmst du an, kosten sie genau 1.020 €.",
     "watch": "Vergleich vorher mit dem Börsenkurs. Und bei hektischen Kursen lehnen Händler Anfragen auch einmal ab.",
-    "show": {"window": "order", "target": "LiveTrading (Preisanfrage)"},
-    "related": ["Handelsplatz", "Emittent", "Spread"],
+    "related": ["Handelsplatz", "Emittent", "Spanne"],
     "lesson": "order/handelsplatz"
   },
   {
@@ -554,8 +553,8 @@
   {
     "term": "Time & Sales",
     "also": ["Zeit und Umsatz", "Umsatzliste"],
-    "short": "Die Liste aller einzelnen Geschäfte mit Uhrzeit, Kurs und Stückzahl.",
-    "example": "Drei Geschäfte hintereinander über je 10.000 Stück zum Briefkurs: Da kauft jemand Großes und hat es eilig.",
+    "short": "Die Liste aller einzelnen Geschäfte mit Uhrzeit, Kurs und Stückzahl. „Kauf“ steht dort, wenn der Käufer es eilig hatte, „Verkauf“, wenn es der Verkäufer war.",
+    "example": "Drei Geschäfte hintereinander über je 10.000 Stück zum Briefkurs: Da kauft jemand Großes und wartet nicht.",
     "watch": "Ein einzelner großer Umsatz kann auch ein vereinbarter Tausch sein. Such nach einer Häufung.",
     "show": {"window": "time_and_sales", "target": "Kurs"},
     "related": ["Volumen", "Orderbuch", "VWAP"],
@@ -567,7 +566,7 @@
     "short": "Ein Händler, der dauernd Kauf- und Verkaufspreise stellt, damit du immer jemanden findest. Er lebt von der Spanne.",
     "example": "Er kauft zu 0,98 € und verkauft zu 1,00 €. Bei 100.000 Stück am Tag sind das 2.000 €.",
     "watch": "Bei Zertifikaten ist es meistens der Emittent selbst. In hektischen Minuten darf er die Spanne verbreitern oder pausieren.",
-    "related": ["Spread", "Emittent", "Direkthandel"]
+    "related": ["Spanne", "Emittent", "Direkthandel"]
   },
   {
     "term": "Liquidität",
@@ -575,7 +574,7 @@
     "short": "Wie leicht du ein Papier kaufen und wieder verkaufen kannst, ohne den Kurs zu bewegen. Bei einer Firma heißt so das Geld, das sofort verfügbar ist.",
     "example": "Aktie A: Spanne 0,02 %, Millionen Stücke am Tag. Aktie B: Spanne 3 %, ein paar Hundert. A ist liquide, B nicht.",
     "watch": "In einem Absturz verschwindet sie zuerst. Was an ruhigen Tagen gut handelbar war, ist es dann nicht mehr.",
-    "related": ["Spread", "Volumen", "Umsatz in Geld", "Pennystock"],
+    "related": ["Spanne", "Volumen", "Umsatz in Geld", "Pennystock"],
     "lesson": "usa/us-werte-finden"
   },
   {
@@ -649,7 +648,7 @@
     "short": "Eine Aktie, die weniger als einen Euro oder einen Dollar kostet, meistens von einer sehr kleinen oder angeschlagenen Firma.",
     "example": "Von 0,10 auf 0,11 € sind schon 10 %. Kostet sie 0,10 im Verkauf und 0,11 im Kauf, ist die Spanne genauso groß.",
     "watch": "Beliebt bei Betrügern: Sie kaufen zuerst, empfehlen die Aktie in Chatgruppen und verkaufen in den Anstieg hinein.",
-    "related": ["Liquidität", "Spread", "Gerücht"],
+    "related": ["Liquidität", "Spanne", "Gerücht"],
     "lesson": "nachrichten/geruecht-oder-meldung",
     "sources": [
       {"title": "Verbraucherzentrale: Betrug über WhatsApp-Gruppen", "url": "https://www.verbraucherzentrale.nrw/warnungen/anlagebetrug-ueber-whatsappgruppen-vorsicht-vor-diesen-maschen-110487"}
@@ -662,6 +661,7 @@
     "short": "Wie stark ein Kurs hin und her schwankt, meistens als Prozentzahl für ein Jahr. Sie sagt nichts über die Richtung.",
     "example": "Bei 32 % im Jahr sind an einem normalen Tag etwa 2 % üblich, denn man teilt durch 16.",
     "watch": "Hohe Schwankung heißt weiterer Stopp und deshalb weniger Stücke. Sie macht außerdem jeden Optionsschein teurer.",
+    "show": {"window": "volatility", "target": "curve"},
     "related": ["Historische Volatilität", "Implizite Volatilität", "ATR", "VIX"],
     "lesson": "derivate/erwartete-schwankung"
   },

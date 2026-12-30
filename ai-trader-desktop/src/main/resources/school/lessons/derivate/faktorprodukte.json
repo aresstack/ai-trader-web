@@ -16,6 +16,7 @@
     {"say": "Eine Schwelle wie beim Knock-out gibt es nicht. Bei sehr großen Bewegungen passt der Emittent aber mitten am Tag an, damit das Papier nicht auf null fällt."},
     {"say": "Es gibt sie für steigende Kurse, dann heißen sie Long, und für fallende, dann heißen sie Short. Die Kosten gehen jeden Tag ab und stecken schon im Kurs."},
     {"ask": "Wofür taugt ein Faktorzertifikat?", "choices": ["Für eine klare Bewegung über wenige Tage", "Für das Depot über mehrere Jahre", "Für eine Aktie, die seitwärts läuft"], "right": 0, "because": ["Genau dafür ist es gebaut.", "Dann frisst dich das Auf und Ab auf, auch wenn du mit der Richtung recht behältst.", "Das ist der schlechteste Fall von allen."]},
+    {"say": "Ob ein Faktor zu deinem Zeitraum passt, prüft die Suche für dich. Steht ein Ausrufezeichen davor, kostet allein das übliche Hin und Her zu viel.", "do": [{"open": {"window": "certificates"}}, {"set": {"window": "certificates", "setting": "Produktart", "value": "Faktor-Zertifikate"}}, {"point": {"window": "certificates", "target": "Zeile 1"}}]},
     {"task": "Jetzt du: Schau dir eine Aktie im Chart an und entscheide. Läuft sie gerade glatt, oder zappelt sie?", "until": {"opened": {"window": "chart"}}, "hint": "Such oben im Suchfeld nach einer Aktie und öffne ihren Chart."}
   ],
   "remember": "Faktorpapiere sind für wenige klare Tage. Bei Hin und Her schrumpfen sie, auch wenn die Aktie am Ende nichts verloren hat.",

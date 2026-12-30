@@ -22,6 +22,7 @@ import javafx.scene.control.TreeTableRow;
 import javafx.scene.control.TreeTableView;
 import javafx.scene.control.TreeView;
 import javafx.scene.control.skin.TableColumnHeader;
+import javafx.scene.layout.Region;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -83,6 +84,11 @@ public final class Grid {
             }
         }
         return names;
+    }
+
+    /** The columns with a heading, without a word on whether there is room for them. */
+    List<String> headings() {
+        return leaves().stream().map(Grid::header).filter(heading -> !heading.equals(NO_HEADING)).toList();
     }
 
     /** What can be pressed in every row, e.g. a sign that opens the chart: columns without a heading, by their tooltip. */
@@ -185,15 +191,23 @@ public final class Grid {
         Supplier<Bounds> area = () -> {
             IndexedCell<?> cell = rendered(index);
             if (cell == null || cell.getScene() == null) return null;
-            Bounds row = control.sceneToLocal(cell.localToScene(cell.getBoundsInLocal()));
+            // Its own area, without what a cell in it draws beyond the row.
+            Bounds row = control.sceneToLocal(cell.localToScene(cell.getLayoutBounds()));
             Bounds whole = control.getLayoutBounds();
-            // A row half scrolled out is framed only as far as the table reaches.
-            double top = Math.max(row.getMinY(), whole.getMinY());
+            // A row half scrolled out is framed only as far as the rows reach.
+            double top = Math.max(row.getMinY(), below(whole));
             double bottom = Math.min(row.getMaxY(), whole.getMaxY());
             if (bottom - top < 4) return null;
             return new BoundingBox(whole.getMinX() + 1, top, whole.getWidth() - 2, bottom - top);
         };
         return new Presentable.Spot(control, area);
+    }
+
+    /** Where the rows begin: below the headings, if there are any. */
+    private double below(Bounds whole) {
+        Node headings = control.lookup(".column-header-background");
+        return headings == null || !headings.isVisible() || headings.getScene() == null ? whole.getMinY()
+                : control.sceneToLocal(headings.localToScene(headings.getLayoutBounds())).getMaxY();
     }
 
     /** Whether a column or a sign in every row is called so. */
@@ -404,11 +418,26 @@ public final class Grid {
             ListCell cell = (ListCell) list.getCellFactory().call(copy);
             cell.updateListView(copy);
             cell.updateIndex(0);
+            arrange(cell, list.getWidth());
             String drawn = PanelReader.textOf(cell);
             cell.updateIndex(-1);
             return drawn;
         } catch (RuntimeException onlyOnScreen) {
             return "";
+        }
+    }
+
+    /**
+     * What a row draws may depend on its width: of two forms of a headline only one is there once the row is laid out, and
+     * a figure only where it fits. A cell nobody sees is laid out here, for it never gets a skin that would do so.
+     */
+    private static void arrange(Labeled cell, double width) {
+        if (!(cell.getGraphic() instanceof Region drawn) || width <= 0) return;
+        try {
+            drawn.resize(width, drawn.prefHeight(width));
+            drawn.layout();
+        } catch (RuntimeException onlyOnScreen) {
+            // It reads as it was filled.
         }
     }
 

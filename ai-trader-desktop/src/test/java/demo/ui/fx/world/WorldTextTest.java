@@ -39,7 +39,7 @@ class WorldTextTest {
     }
 
     @Test void theReasonForAMissingPriceIsASentenceWithoutTechnicalWords() {
-        assertEquals("comdirect liefert dazu keinen Kurs", WorldText.noPrice("Suchtreffer vorhanden, aber keine Instrumentdetails verfügbar."));
+        assertEquals("comdirect liefert dazu keinen Kurs", WorldText.noPrice("Näheres zu diesem Wertpapier ist gerade nicht zu bekommen."));
         assertEquals("comdirect liefert dazu keinen Kurs", WorldText.noPrice("Es gibt Treffer, aber der Broker liefert keine Angaben dazu."));
         assertEquals("comdirect liefert dazu keinen Kurs", WorldText.noPrice(""));
     }

@@ -18,6 +18,7 @@ import demo.ui.fx.notify.NoticeTimes;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.present.AdvisorMay;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.ChoiceMenu;
 import demo.ui.fx.ui.EmptyState;
@@ -143,6 +144,7 @@ final class AlertsPanel implements WorkspacePanel {
     private final ObservableList<Row> rows = FXCollections.observableArrayList();
     private final TableColumn<Row, AlertView> what = column("Alarm", "what", Comparator.comparing(view -> view.alert().text(), NAMES), () -> text((cell, view) -> {
         cell.setText(what(view));
+        Confidential.mark(!view.alert().note().isEmpty(), cell);
         cell.setTooltip(new Tooltip(all(view)));
     }));
     private final TableColumns columns;
@@ -216,7 +218,7 @@ final class AlertsPanel implements WorkspacePanel {
         table.setPlaceholder(nothing);
         table.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
         TableColumn<Row, AlertView> state = column("", "state", Comparator.comparing(AlertView::state), StateCell::new);
-        TableColumn<Row, AlertView> name = column("Wert", "name", Comparator.comparing(AlertsPanel::name, NAMES), NameCell::new);
+        TableColumn<Row, AlertView> name = column("Name", "name", Comparator.comparing(AlertsPanel::name, NAMES), NameCell::new);
         TableColumn<Row, AlertView> price = column("Kurs", "price", Comparator.comparing((AlertView view) -> view.spot() == null ? null : view.spot().price(),
                 Comparator.nullsLast(Comparator.naturalOrder())), () -> text((cell, view) -> {
                     cell.setText(view.spot() == null ? "" : AlertText.price(view.spot().price(), AlertWords.followed(view)));
@@ -422,6 +424,7 @@ final class AlertsPanel implements WorkspacePanel {
             if (!two) return;
             whole = name(view);
             about.setText(what(view));
+            Confidential.mark(!view.alert().note().isEmpty(), about);
             stand = view.state() == AlertView.State.PROPOSED ? ANSWERS : TextWidths.of(AlertWords.stand(view, clock.instant(), clock.getZone()), STAND);
             both.requestLayout();
         }

@@ -121,7 +121,7 @@ final class PracticeLines implements PriceLines.Source, AutoCloseable {
         if (limit != null) found.add(line(order.id() + LIMIT, buy ? Kind.ORDER : Kind.TARGET, limit, (buy ? "Übung: Kauf" : "Übung: Ziel") + rest, own));
         if (stop != null) {
             found.add(line(order.id() + STOP, buy ? Kind.ORDER : Kind.STOP, stop,
-                    (buy ? "Übung: Stop-Kauf" : trailing ? "Übung: Trailing-Stopp" : "Übung: Stopp") + rest, own && !trailing));
+                    (buy ? "Übung: Stop-Kauf" : trailing ? "Übung: Trailing-Stop" : "Übung: Stopp") + rest, own && !trailing));
         }
     }
 

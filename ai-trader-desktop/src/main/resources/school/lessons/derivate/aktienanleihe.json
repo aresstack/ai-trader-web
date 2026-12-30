@@ -17,7 +17,7 @@
     {"say": "Je wackliger die Aktie, desto höher der Zins. Zwanzig Prozent sind deshalb eine Warnung und kein Schnäppchen."},
     {"say": "Eine Variante hat zusätzlich eine Schwelle und heißt oft Protect. Dann bekommst du Aktien nur, wenn auch die Schwelle gerissen ist, dafür ist der Zins kleiner."},
     {"say": "Beim Kauf mitten in der Laufzeit zahlst du oft Zinsen mit, die schon aufgelaufen sind. Das sind die Stückzinsen, und du bekommst sie beim nächsten Zinstermin wieder."},
-    {"task": "Jetzt du: Überleg dir eine Aktie, die du auch dann gern hättest, wenn sie dir zum Basispreis geliefert wird. Nur bei so einer lohnt sich der Blick auf eine Aktienanleihe."}
+    {"task": "Jetzt du: Hol dir die Aktienanleihen in die Liste. Frag dich bei jeder, ob du die Aktie zu diesem Basispreis wirklich haben willst.", "until": {"setting": {"window": "certificates", "setting": "Produktart", "value": "Aktienanleihen"}}, "hint": "Klick oben auf Produktart und wähl Aktienanleihen."}
   ],
   "remember": "Hohe Zinsen sind bezahltes Risiko. Nimm sie nur bei einer Aktie, die du dir auch liefern lassen würdest.",
   "next": ["derivate/index-und-kapitalschutz"],

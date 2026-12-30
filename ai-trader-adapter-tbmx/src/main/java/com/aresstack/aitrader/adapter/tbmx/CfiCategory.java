@@ -26,7 +26,7 @@ final class CfiCategory {
             Map.entry('S', "Swap"),
             Map.entry('I', "Spot"),
             Map.entry('J', "Forward"),
-            Map.entry('T', "Referenzinstrument"));
+            Map.entry('T', "Referenzwert"));
 
     private CfiCategory() {
     }
