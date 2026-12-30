@@ -26,6 +26,20 @@ public record IdeaPreferences(List<String> markets, boolean ownLists, Set<Horizo
         horizons = Collections.unmodifiableSet(horizons == null || horizons.isEmpty() ? EnumSet.allOf(Horizon.class) : EnumSet.copyOf(horizons));
     }
 
+    /**
+     * What "Mein Handel" says, for the markets of which members are known. The holding time is what the user usually
+     * has in mind; an idea may be over a little sooner, or take the next step longer when only days are wanted.
+     */
+    public static IdeaPreferences of(TraderProfile profile, List<IdeaMarkets.Market> known) {
+        List<String> chosen = known.stream().filter(market -> profile.markets().contains(switch (market.homeMarket()) {
+            case "us" -> TraderProfile.Market.USA;
+            case "de" -> TraderProfile.Market.GERMANY;
+            default -> TraderProfile.Market.EUROPE;
+        })).map(IdeaMarkets.Market::code).toList();
+        Set<Horizon> horizons = profile.horizon() == TraderProfile.Horizon.MONTHS ? EnumSet.of(Horizon.WEEKS, Horizon.MONTHS) : EnumSet.of(Horizon.DAYS, Horizon.WEEKS);
+        return new IdeaPreferences(chosen, true, horizons, profile.preferred(), !profile.risingOnly());
+    }
+
     /** Rising prices, any holding time, the product of the standard profile. */
     public static IdeaPreferences of(List<String> markets) {
         return new IdeaPreferences(markets, true, EnumSet.allOf(Horizon.class), null, false);

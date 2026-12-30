@@ -6,9 +6,12 @@ import com.aresstack.aitrader.domain.ideas.PriceLevels;
 import com.aresstack.aitrader.domain.ideas.TrackRecord;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
 import com.aresstack.aitrader.domain.ideas.WatchIdea;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
+import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.time.LocalDate;
@@ -24,15 +27,18 @@ public final class IdeaText {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d. MMMM", Locale.GERMANY);
     private static final DateTimeFormatter DAY_YEAR = DateTimeFormatter.ofPattern("d. MMMM yyyy", Locale.GERMANY);
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MM/yyyy");
+    private static final DateTimeFormatter MONTH_NAME = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.GERMANY);
     /** The one sentence about what an idea is; the window shows it as the tooltip of its heading. */
     public static final String MEANING = "Vorschläge aus Regeln und gemessenen Kursen, keine Anlageberatung. Die Entscheidung triffst du.";
 
     private IdeaText() {
     }
 
-    /** "52,30 $"; below one unit with four decimals. */
+    /** "52,30 $"; below one unit with three decimals, as warrants are quoted, or four where they matter. */
     public static String price(BigDecimal value, String currency) {
-        return value == null ? "–" : number(value.doubleValue(), Math.abs(value.doubleValue()) < 1 ? 4 : 2) + sign(currency);
+        if (value == null) return "–";
+        int decimals = Math.abs(value.doubleValue()) >= 1 ? 2 : value.setScale(4, RoundingMode.HALF_UP).stripTrailingZeros().scale() > 3 ? 4 : 3;
+        return number(value.doubleValue(), decimals) + sign(currency);
     }
 
     public static String price(double value, String currency) {
@@ -135,6 +141,27 @@ public final class IdeaText {
         return text.toString();
     }
 
+    /** "Call 50 $, Juni 2027", "Turbo Long 44 $", "Discount 58 $, März 2027": enough to tell the products of one idea apart. */
+    public static String shortly(IdeaProduct product) {
+        DerivativeTerms terms = product.terms();
+        BigDecimal mark = product.type().hasBarrier() && terms.barrier() != null ? terms.barrier() : terms.cap() != null ? terms.cap()
+                : terms.strike() != null ? terms.strike() : terms.barrier();
+        return product.type().label().replace("-Zertifikat", "") + (mark == null ? "" : " " + level(mark, terms.underlyingCurrency()))
+                + (terms.maturity() == null ? "" : ", " + MONTH_NAME.format(terms.maturity()));
+    }
+
+    /** "WKN DEMO4C, Demobank, Hebel 5,1, Spanne 0,7 %": where to find a real product and what it costs to trade; empty for a typical one. */
+    public static String paper(IdeaProduct product) {
+        if (product.typical()) return "";
+        List<String> parts = new ArrayList<>();
+        InstrumentRef paper = product.terms().product();
+        parts.add(paper.wkn().isEmpty() ? "ISIN " + paper.isin() : "WKN " + paper.wkn());
+        if (!product.terms().issuer().isBlank()) parts.add(product.terms().issuer());
+        if (product.kind() != TraderProfile.Product.CERTIFICATE) parts.add("Hebel " + number(Math.abs(product.leverage()), 1));
+        parts.add("Spanne " + number(product.spread() / product.price() * 100, 1) + " %");
+        return String.join(", ", parts);
+    }
+
     /** "am Ziel +69 %, am Stopp −43 %": what the product makes of the two marks of the share. */
     public static String odds(IdeaProduct product) {
         return "am Ziel " + whole(product.chancePercent()) + ", am Stopp " + whole(-product.riskPercent());
@@ -189,6 +216,17 @@ public final class IdeaText {
         if (record.usual() == null) return text.append('.').toString();
         return text.append(record.followed() ? ", ein Kauf derselben Werte an einem beliebigen Tag brachte " : ", vergleichbare Werte brachten in derselben Zeit ")
                 .append(percent(record.usual())).append(". ").append(verdict(record)).toString();
+    }
+
+    /** What the measurement says against an idea; there is always something, because no rule is always right. */
+    public static String doubt(TrackRecord record) {
+        if (record == null) return "Ob solche Ideen aufgehen, ist an früheren Kursen nicht gemessen.";
+        if (!record.enough()) return record.cases() == 0 ? "Die Regel kam in den gespeicherten Kursen noch nicht vor." : "Die Regel kam erst " + times(record.cases()) + " vor, das ist zu wenig für eine Quote.";
+        if (record.mean() <= 0) return "Für sich allein hat die Regel bisher nichts gebracht: im Mittel " + percent(record.mean()) + " je Fall nach Kosten.";
+        if (record.usual() != null && record.advantage() <= 0) {
+            return "Die Regel war bisher nicht besser als " + (record.followed() ? "ein Kauf an einem beliebigen Tag" : "vergleichbare Werte") + ": sonst waren es " + percent(record.usual()) + ".";
+        }
+        return Math.round(100 - record.gainRate()) + " % der früheren Fälle " + (record.followed() ? "endeten mit Verlust." : "standen nach " + record.days() + " Tagen tiefer.");
     }
 
     /** What the measurement is worth, in one sentence. */
