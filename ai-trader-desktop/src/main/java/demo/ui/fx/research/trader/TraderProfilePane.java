@@ -46,6 +46,7 @@ public final class TraderProfilePane extends VBox implements AutoCloseable {
     private final MultiChoiceMenu<TraderProfile.Market> markets = new MultiChoiceMenu<>("Wo nach Werten gesucht wird", "Alle Märkte");
     private final CompactComboBox<TraderProfile.Horizon> horizon = new CompactComboBox<>(TraderProfile.Horizon::label);
     private final MultiChoiceMenu<TraderProfile.Product> products = new MultiChoiceMenu<>("Womit du handelst", "Alle Produkte");
+    private final CompactComboBox<TraderProfile.Product> preferred = new CompactComboBox<>(TraderProfile.Product::label);
     private final TextField loss = new TextField();
     private final TextField stake = new TextField();
     private final CompactComboBox<TraderProfile.Experience> experience = new CompactComboBox<>(TraderProfile.Experience::label);
@@ -65,9 +66,11 @@ public final class TraderProfilePane extends VBox implements AutoCloseable {
         for (TraderProfile.Product product : TraderProfile.Product.values()) products.add(product, product.label());
         horizon.getItems().setAll(TraderProfile.Horizon.values());
         experience.getItems().setAll(TraderProfile.Experience.values());
+        preferred.getItems().setAll(TraderProfile.Product.values());
         markets.setId("trader-markets");
         horizon.setId("trader-horizon");
         products.setId("trader-products");
+        preferred.setId("trader-preferred");
         loss.setId("trader-loss");
         stake.setId("trader-stake");
         experience.setId("trader-experience");
@@ -76,6 +79,7 @@ public final class TraderProfilePane extends VBox implements AutoCloseable {
         row("Märkte", markets, "Wo Ideen, Rücksetzer und Suchen zuerst nachsehen.");
         row("Haltedauer", horizon, "So lange hältst du eine Position gewöhnlich.");
         row("Produkte", products, "Was dir vorgeschlagen wird.");
+        row("Bevorzugt", preferred, "Was du meistens kaufst. Damit beginnt jeder Vorschlag, die anderen Produkte stehen dahinter.");
         row("Höchster Verlust je Handel", euro(loss), "So viel darf ein Handel bis zum Stopp höchstens kosten, Gebühren "
                 + "eingerechnet. Daraus ergibt sich die vorgeschlagene Stückzahl.");
         row("Höchster Einsatz je Handel", euro(stake), "Mehr Geld steckt der Vorschlag nicht in einen einzelnen Handel, auch "
@@ -88,6 +92,9 @@ public final class TraderProfilePane extends VBox implements AutoCloseable {
         products.setOnChosen(chosen -> profiles.change(profile -> profile.withProducts(chosen)));
         horizon.valueProperty().addListener((observable, before, chosen) -> {
             if (!showing && chosen != null) profiles.change(profile -> profile.withHorizon(chosen));
+        });
+        preferred.valueProperty().addListener((observable, before, chosen) -> {
+            if (!showing && chosen != null) profiles.change(profile -> profile.withPreferred(chosen));
         });
         experience.valueProperty().addListener((observable, before, chosen) -> {
             if (!showing && chosen != null) profiles.change(profile -> profile.withExperience(chosen));
@@ -137,6 +144,7 @@ public final class TraderProfilePane extends VBox implements AutoCloseable {
         try {
             markets.setChosen(profile.markets());
             products.setChosen(profile.products());
+            preferred.setValue(profile.preferred());
             horizon.setValue(profile.horizon());
             experience.setValue(profile.experience());
             rising.setSelected(profile.risingOnly());
