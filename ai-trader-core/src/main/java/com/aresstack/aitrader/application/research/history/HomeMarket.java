@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.research.history;
 
 import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.TradingVenue;
 
 import java.time.ZoneId;
 import java.util.List;
@@ -15,7 +16,7 @@ import java.util.Optional;
  *
  * @param id          stable id, also the folder of stored series
  * @param currency    trading currency of the home market
- * @param exchangeIds broker exchange ids of the home venues, best first
+ * @param exchangeIds exchange ids of the home venues, best first; the other codes of a German exchange count as well
  * @param venueWords  lower-case words that mark a home venue in a listing's venue name
  * @param zone        time zone that decides which day a bar belongs to
  */
@@ -24,9 +25,9 @@ public record HomeMarket(String id, String label, String currency, List<String> 
     public static final HomeMarket US = new HomeMarket("us", "US-Börsen", "USD",
             List.of("NYSE", "NNM", "NASDAQ", "NAS", "AMEX", "NYS"), List.of("nyse", "nasdaq", "new york", "amex"),
             ZoneId.of("America/New_York"));
-    /** Xetra, then Frankfurt. */
+    /** Xetra; Frankfurt only for what Xetra does not trade. */
     public static final HomeMarket GERMANY = new HomeMarket("de", "Xetra", "EUR",
-            List.of("ETR", "XETRA", "XETR", "FRA"), List.of("xetra", "frankfurt"), ZoneId.of("Europe/Berlin"));
+            List.of("XTR", "FRA"), List.of("xetra", "frankfurt"), ZoneId.of("Europe/Berlin"));
 
     public HomeMarket {
         Objects.requireNonNull(id, "id");
@@ -43,7 +44,7 @@ public record HomeMarket(String id, String label, String currency, List<String> 
      */
     public Optional<Listing> choose(List<Listing> listings) {
         for (String exchange : exchangeIds) {
-            for (Listing listing : listings) if (listing.exchangeId().equalsIgnoreCase(exchange) && currencyFits(listing)) return Optional.of(listing);
+            for (Listing listing : listings) if (TradingVenue.same(listing.exchangeId(), exchange) && currencyFits(listing)) return Optional.of(listing);
         }
         for (Listing listing : listings) {
             String venue = listing.venue().toLowerCase(Locale.ROOT);
@@ -51,6 +52,14 @@ public record HomeMarket(String id, String label, String currency, List<String> 
         }
         if (currency.isEmpty()) return Optional.empty();
         return listings.stream().filter(listing -> currency.equalsIgnoreCase(listing.currency())).findFirst();
+    }
+
+    /**
+     * Whether a home listing only stands in for the main venue, as Frankfurt does for Xetra: its prices will do, but hardly
+     * anybody trades there. New York's exchanges are equals, none stands in for another.
+     */
+    public boolean standIn(Listing listing) {
+        return !exchangeIds.isEmpty() && TradingVenue.of(exchangeIds.getFirst()).filter(main -> !TradingVenue.of(listing.exchangeId()).equals(Optional.of(main))).isPresent();
     }
 
     /** A venue that quotes in another currency is not the home venue, whatever it is called. */

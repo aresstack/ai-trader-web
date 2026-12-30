@@ -22,8 +22,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -57,6 +59,8 @@ public final class StockMarkets {
     private final Map<String, Optional<HistoryGroup>> indexes = new LinkedHashMap<>();
     private Map<String, HomeMarket> homes;
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
+    /** By the beginning of their ids; see {@link #beside}. */
+    private final Map<String, Function<String, Optional<HistoryGroup>>> beside = new ConcurrentHashMap<>();
 
     /**
      * @param directory tells when the members of an index have changed; null when they never do
@@ -130,9 +134,29 @@ public final class StockMarkets {
         return text == null ? "" : text.toLowerCase(java.util.Locale.GERMAN).replaceAll("[^\\p{L}\\p{Nd}]", "");
     }
 
+    /**
+     * Securities whose days are kept and read like those of a market although nobody can choose them as one, e.g. the funds of
+     * the ETF screener.
+     *
+     * @param prefix begins the ids of these groups, e.g. "etf:"
+     * @param groups the members of such a group by its whole id
+     * @return to be called when the members of one of them have changed
+     */
+    public Runnable beside(String prefix, Function<String, Optional<HistoryGroup>> groups) {
+        beside.put(prefix, groups);
+        return this::changed;
+    }
+
+    /** Whether the id is that of a market and not of a group beside them. */
+    boolean market(String id) {
+        return id != null && beside.keySet().stream().noneMatch(id::startsWith);
+    }
+
     /** The members of a market as the collector of daily bars reads them; empty while they are not known. */
     public Optional<HistoryGroup> group(String id) {
-        if (id == null || !id.startsWith(LIST)) return index(id);
+        if (id == null) return Optional.empty();
+        for (Map.Entry<String, Function<String, Optional<HistoryGroup>>> one : beside.entrySet()) if (id.startsWith(one.getKey())) return one.getValue().apply(id);
+        if (!id.startsWith(LIST)) return index(id);
         return lists == null ? Optional.empty() : lists.find(id.substring(LIST.length()))
                 .map(list -> new HistoryGroup(id, list.name(), members(list))).filter(group -> !group.members().isEmpty());
     }

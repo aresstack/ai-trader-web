@@ -30,7 +30,10 @@ final class TourWindows {
         PanelKind kind = Stagehand.kind(wanted).orElse(null);
         if (kind == null) return hands.panelId(wanted);
         String known = opened.get(kind);
-        if (known != null && hands.isOpen(known)) return known;
+        if (known != null && hands.isOpen(known)) {
+            hands.turn(known, kind);
+            return known;
+        }
         String id = hands.window(wanted).orElseGet(() -> hands.open(wanted, ""));
         opened.put(kind, id);
         return id;

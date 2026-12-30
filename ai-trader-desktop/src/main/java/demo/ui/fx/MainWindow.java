@@ -400,9 +400,10 @@ public class MainWindow {
     private WorkspaceCommand showView(PanelKind kind) {
         if (!kind.instrumentBound()) return WorkspaceCommand.OpenPanel.of(kind);
         java.util.List<com.aresstack.aitrader.application.workspace.PanelState> panels = perspectives.active().state().panels()
-                .stream().filter(panel -> panel.kind() == kind).toList();
-        return panels.isEmpty() ? WorkspaceCommand.OpenPanel.fresh(kind)
-                : new WorkspaceCommand.ShowTool(panels.get(panels.size() - 1).panelId(), true);
+                .stream().filter(panel -> panel.kind() == kind.window()).toList();
+        if (panels.isEmpty()) return WorkspaceCommand.OpenPanel.fresh(kind);
+        // An entry that is a tab of a window finds its window by itself and turns it to that tab.
+        return new WorkspaceCommand.ShowTool(kind == kind.window() ? panels.get(panels.size() - 1).panelId() : kind.id(), true);
     }
 
     private void cycle(int offset) {

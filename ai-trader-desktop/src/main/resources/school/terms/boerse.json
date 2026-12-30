@@ -624,7 +624,7 @@
     "short": "Der Anteil der Aktien, der wirklich an der Börse gehandelt werden kann. Der Rest liegt fest bei Großaktionären.",
     "example": "Eine Familie hält 60 %, also sind 40 % Streubesitz.",
     "watch": "Bei wenig Streubesitz genügen kleine Orders für große Sprünge, nach oben und nach unten.",
-    "show": {"window": "company", "target": "Profil"},
+    "show": {"window": "company", "target": "Wem die Firma gehört"},
     "related": ["Marktkapitalisierung", "Liquidität"]
   },
   {

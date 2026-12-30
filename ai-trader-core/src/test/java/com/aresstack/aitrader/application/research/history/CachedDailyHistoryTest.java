@@ -38,6 +38,8 @@ class CachedDailyHistoryTest {
         int resolved;
         boolean known = true;
         boolean homeReachable = true;
+        /** The exchange in Germany the security trades on; null for one from New York. */
+        String venue;
         BigDecimal factor = BigDecimal.ONE;
         LocalDate lastSession = LocalDate.of(2031, 3, 10);
         /** First day in new shares, four for one; the source goes on stating the days before in old ones. */
@@ -53,6 +55,10 @@ class CachedDailyHistoryTest {
         @Override public Optional<CachedDailyHistory.Target> resolve(String isin, String name, HomeMarket market) {
             resolved++;
             if (!known) return Optional.empty();
+            if (venue != null) {
+                Listing german = new Listing(new ListingId("i-a@" + venue), "i-a", venue, venue, "EUR", BigDecimal.ONE);
+                return Optional.of(new CachedDailyHistory.Target("i-a", "", "Alphatest AG", "", german, true));
+            }
             Listing listing = homeReachable ? new Listing(new ListingId("i-a@NYSE"), "i-a", "NYSE", "NYSE", "USD", BigDecimal.ONE)
                     : new Listing(new ListingId("i-a@TGT"), "i-a", "TGT", "Tradegate", "EUR", BigDecimal.ONE);
             return Optional.of(new CachedDailyHistory.Target("i-a", "AAAT", "Alphatest Corp", "", listing, homeReachable));
@@ -188,6 +194,31 @@ class CachedDailyHistoryTest {
         clock.now = clock.now.plus(Duration.ofHours(1));
         broker.known = true;
         assertTrue(history.series(ISIN, "Alphatest", HomeMarket.US, 260).isPresent());
+    }
+
+    @Test void aSeriesFromFrankfurtMovesToXetraOnce() {
+        broker.venue = "FRA";
+        assertEquals("FRA", history.series(ISIN, "Alphatest", HomeMarket.GERMANY, 260).orElseThrow().listing().exchangeId());
+
+        // Not traded on Xetra: looked for once after a start, not with every new day.
+        clock.now = clock.now.plus(Duration.ofHours(1));
+        CachedDailyHistory second = new CachedDailyHistory(broker, store, () -> true, clock);
+        for (int hour = 0; hour < 3; hour++) {
+            second.series(ISIN, "Alphatest", HomeMarket.GERMANY, 260);
+            clock.now = clock.now.plus(Duration.ofHours(1));
+        }
+        assertEquals(2, broker.resolved);
+        assertEquals(LocalDate.of(2031, 3, 3), broker.requestedFrom.getLast(), "only the last days");
+
+        broker.venue = "XTR";
+        CachedDailyHistory third = new CachedDailyHistory(broker, store, () -> true, clock);
+        DailySeries series = third.series(ISIN, "Alphatest", HomeMarket.GERMANY, 260).orElseThrow();
+        assertEquals("XTR", series.listing().exchangeId());
+        assertTrue(series.homeListing());
+        assertEquals(broker.requestedFrom.getFirst(), broker.requestedFrom.getLast(), "all days are read at Xetra");
+        clock.now = clock.now.plus(Duration.ofHours(1));
+        new CachedDailyHistory(broker, store, () -> true, clock).series(ISIN, "Alphatest", HomeMarket.GERMANY, 260);
+        assertEquals(3, broker.resolved, "Xetra is the main venue, nobody looks for a better one");
     }
 
     @Test void aForeignStopgapListingIsReplacedOnceTheHomeListingIsBack() {

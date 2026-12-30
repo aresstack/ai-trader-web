@@ -1,29 +1,29 @@
 # Kennzahlen-Chart
 
-Fenster **Kennzahlen-Chart** (☰ → Fenster öffnen → Analyse): die Jahreskennzahlen des gewählten Wertpapiers als
-Verlauf über die Geschäftsjahre, darüber der Kurs auf derselben Zeitachse. Das Fenster folgt der
-Instrumentauswahl und den Verknüpfungsgruppen wie das Fenster Unternehmen.
+Er steht im Fenster [Unternehmen](oberflaeche/unternehmen.md) im Reiter **Kennzahlen** (☰ → Fenster öffnen → Analyse →
+Kennzahlen): die Jahreskennzahlen des gewählten Wertpapiers als Verlauf über die Geschäftsjahre, darüber der Kurs auf
+derselben Zeitachse.
 
 ## Bedienung
 
-- **Kennzahlen** (Dropdown): Gruppen Bewertung, Ertragslage, Bilanz, Cashflow, Dividende, Weitere. Es erscheinen
+- **Zahlen wählen** (Dropdown): Gruppen Bewertung, Ertragslage, Bilanz, Cashflow, Dividende, Weitere. Es erscheinen
   nur Gruppen und Kennzahlen, die der Anbieter für dieses Wertpapier nennt. Eine Kennzahl mit nur einem Jahr oder
   mit wechselnder Währung ist grau und nicht wählbar.
 - Die Auswahl gilt für alle Wertpapiere und bleibt über Neustarts erhalten. Ohne eigene Auswahl sind die ersten
   zwei Kennzahlen vorbelegt.
-- Maus über einem Jahr: die Statuszeile nennt die Werte wörtlich wie beim Anbieter und seit wann sie gelesen sind.
+- Maus über einem Jahr: die Zeile unter dem Chart nennt die Werte wörtlich wie beim Anbieter und seit wann sie gelesen sind.
 
 ## Was gezeichnet wird
 
-- Quelle sind die gespeicherten Aufnahmen des Comdirect Informer (`SecurityInformation`), dieselben wie im
-  Fenster Unternehmen. Es gibt keinen zweiten Abrufweg.
+- Quelle sind die gespeicherten Aufnahmen des Comdirect Informer (`SecurityInformation`), dieselben wie in den anderen
+  Reitern. Es gibt keinen zweiten Abrufweg.
 - Ein Balken je Geschäftsjahr. Gemeldete Jahre sind gefüllt, Schätzungen des Anbieters blass und gestrichelt mit
   „e“. Ein Jahr ohne Wert bleibt leer. Es wird nichts interpoliert.
 - Aus dem Kurs wird keine Kennzahl zurückgerechnet (kein „historisches KGV“ aus heutigem Wissen).
 - Der Anbieter nennt Geschäftsjahre, aber keine Veröffentlichungstage. Der Balken liegt deshalb über dem
   Kalenderjahr; bei abweichendem Geschäftsjahr („2023/24“) über dem Jahr, in dem es endet. Als Ersatz für den
   Veröffentlichungstag führt jeder Wert den Zeitpunkt, zu dem er hier zuerst gelesen wurde.
-- „Mio.“ und „Mrd.“ werden für die Achse ausmultipliziert, die Statuszeile zeigt den Originaltext.
+- „Mio.“ und „Mrd.“ werden für die Achse ausmultipliziert, die Zeile darunter zeigt den Originaltext.
 
 ## Im normalen Chartfenster
 
@@ -41,14 +41,14 @@ Cashflow. Sie verhalten sich wie jeder Indikator: eigenes Kästchen oben links, 
   Fläche.
 - Sobald eine Kennzahl gewählt ist, werden fehlende oder veraltete Daten einmal je Wertpapier von selbst gelesen.
 - Welche Zeile des Anbieters zu welcher Kennzahl gehört, steht in `FundamentalIndicators` (Analysis). Alle übrigen
-  Zeilen des Anbieters gibt es weiter im Fenster Kennzahlen-Chart.
+  Zeilen des Anbieters gibt es weiter im Fenster Unternehmen.
 
 ## Code
 
 - Core: `application.fundamentals.FundamentalHistory` (ohne JavaFX, auch für KI/MCP lesbar).
 - Analysis: `indicator.FundamentalIndicators`, `IndicatorType.FUND_*`, `IndicatorContext.fundamentals`.
-- Desktop: `HistoricalChartView.setFundamentals`, `demo.ui.fx.informer.FundamentalChartView`, `demo.ui.fx.panel.FundamentalChartPanel`,
-  `PanelKind.FUNDAMENTAL_CHART`.
+- Desktop: `HistoricalChartView.setFundamentals`, `demo.ui.fx.informer.FundamentalChartView` im Reiter
+  `demo.ui.fx.research.company.FiguresTab`, Eintrag im Menü `PanelKind.FUNDAMENTAL_CHART`.
 
 ## Offen
 

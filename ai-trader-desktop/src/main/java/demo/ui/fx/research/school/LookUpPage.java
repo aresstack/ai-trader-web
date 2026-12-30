@@ -134,6 +134,7 @@ final class LookUpPage extends ShelfPage {
         Article page = new Article().title(term.term());
         if (!term.also().isEmpty()) page.note("auch: " + String.join(", ", term.also()));
         page.text(term.brief()).box("Beispiel", term.example()).box("Darauf achten", term.watch());
+        if (!term.evidence().isEmpty()) page.add(new MeasuredBox(school.context().research(), term.term(), term.evidence()));
         List<Node> actions = new ArrayList<>();
         if (term.show() != null) {
             Button show = Article.button(new Article.Link("Im Programm zeigen", Icons.EYE, () -> school.player().get().term(term)));

@@ -313,6 +313,7 @@ public final class AiTraderApplication extends Application {
         });
         research.find(com.aresstack.aitrader.application.background.BackgroundModel.class).ifPresent(settingsPages::background);
         research.find(com.aresstack.aitrader.application.product.ProductMemory.class).ifPresent(settingsPages::products);
+        research.find(com.aresstack.aitrader.application.analysts.RatingWeight.class).ifPresent(settingsPages::ratings);
         research.find(demo.ui.fx.research.daily.Newsroom.class).ifPresent(room -> settingsPages.daily(room.preferences(), () -> room.reports().quote(room.reports().fitting())));
         research.find(demo.ui.fx.research.background.BackgroundNotices.class).ifPresent(notices ->
                 notices.settings(() -> settingsWindow.show(stage, "advisors/background-cents")));

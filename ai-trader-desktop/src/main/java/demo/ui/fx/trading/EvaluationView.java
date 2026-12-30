@@ -188,6 +188,7 @@ public final class EvaluationView extends BorderPane implements AutoCloseable {
         realReport.setWrapText(true);
 
         groups.setId("history-groups");
+        groups.setAccessibleText("Geschäfte");
         TradingUi.column(groups, "Instrument", 200, row -> row.instrument().label());
         TradingUi.column(groups, "WKN", 80, row -> row.instrument().wkn());
         TradingUi.column(groups, "Konto", 110, PositionGroup::account);
@@ -210,6 +211,7 @@ public final class EvaluationView extends BorderPane implements AutoCloseable {
         groups.setContextMenu(menu);
 
         legs.setId("history-legs");
+        legs.setAccessibleText("Buchungen des gewählten Geschäfts");
         TradingUi.column(legs, "Rolle", 150, row -> role(row.role()));
         TradingUi.column(legs, "Art", 70, row -> row.trade().side() == OrderDraft.Side.BUY ? "Kauf" : "Verkauf");
         TradingUi.column(legs, "Geschäftstag", 90, row -> TradingText.date(row.trade().tradeDate()));

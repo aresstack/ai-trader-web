@@ -1,0 +1,30 @@
+# The industries of the company directory put together in everyday words, so that one icon and one bar can stand for them.
+# code <tab> label <tab> industries of the company directory, separated by commas <tab> "rest" where the group says nothing
+#      typical about a country, because companies of every kind end up in it <tab> words somebody may use for it, separated by |
+autos	Autos	Autohersteller,Autozulieferer,Autohandel		auto|automobil|fahrzeug|pkw|lkw
+banken	Banken und Börsen	Banken,Kreditgeber,Zahlungsdienste,Vermögensverwalter und Börsen		bank|banken|börse|finanzdienst|zahlungsdienst|vermögensverwalt|kredit
+bau	Bau und Baustoffe	Bau und Baustoffe,Wohnungsbau		bauwirtschaft|baustoff|baufirm|bauunternehm|wohnungsbau|zement|hausbau
+bergbau	Bergbau und Metalle	Metalle und Bergbau,Gold und Silber		bergbau|metall|mine|minen|rohstoff|gold|silber|kupfer|stahl|eisenerz|lithium|seltene erden
+chemie	Chemie	Chemie		chemie|chemikalien|dünger
+dienste	Dienstleister	Dienstleister für Firmen,Entsorgung,Vermietung und Leasing,Bildung und Dienste für Privatkunden	rest	dienstleist|entsorg|leasing|zeitarbeit
+elektronik	Elektronik und Geräte	Elektronikbauteile,Computer und Geräte,Netzwerk- und Funktechnik		elektronik|computer|geräte|netzwerktechnik|funktechnik|hardware|smartphone
+elektrotechnik	Elektrotechnik	Elektrotechnik		elektrotechnik|stromnetz|automatisierung
+halbleiter	Halbleiter	Halbleiter		halbleiter|chip|chips|semiconductor
+handel	Handel	Einzelhandel,Supermärkte,Online-Handel,Großhandel		handel|händler|einzelhandel|supermarkt|supermärkte|online-handel|großhandel
+haushalt	Haushalt und Körperpflege	Haushalt und Körperpflege,Möbel und Hausgeräte		haushalt|körperpflege|kosmetik|möbel|hausgeräte
+immobilien	Immobilien	Immobilien		immobilien|wohnung|reit|funkmast
+lebensmittel	Lebensmittel und Getränke	Lebensmittel,Getränke,Tabak		lebensmittel|getränke|nahrung|bier|tabak|essen
+luftfahrt	Luftfahrt und Rüstung	Luftfahrt und Rüstung		luftfahrt|rüstung|verteidigung|raumfahrt|flugzeugbau|militär|waffen
+maschinen	Maschinenbau	Maschinenbau		maschinen|maschinenbau|anlagenbau
+medien	Medien und Spiele	Medien und Unterhaltung,Videospiele		medien|unterhaltung|spiele|videospiele|fernsehen|musik|kino|streaming
+misch	Mischkonzerne	Mischkonzerne	rest	mischkonzern|konglomerat
+mode	Mode und Luxus	Mode und Luxus		mode|luxus|bekleidung|schmuck|schuhe|sportartikel
+oel	Öl und Gas	Öl und Gas,Öl-Dienstleister		öl|erdöl|erdgas|gas|energiekonzern|petro|pipeline
+papier	Papier und Verpackung	Verpackung und Papier		papier|verpackung|holz|forst
+pharma	Pharma und Gesundheit	Pharma,Biotechnologie,Labore und Auftragsforschung,Medizintechnik,Gesundheitsdienste,Krankenversicherer		pharma|gesundheit|biotech|medizin|arznei|krankenversicher|medikament|klinik|diagnostik
+reisen	Reisen und Freizeit	Reisen und Freizeit,Fluggesellschaften,Restaurants		reise|tourismus|freizeit|flug|airline|hotel|restaurant|kreuzfahrt
+software	Software und Internet	Software,IT-Dienstleister,Internet		software|internet|it-dienst|cloud|künstliche intelligenz|it-sicherheit|soziale medien
+strom	Strom und Wasser	Versorger,Erneuerbare Energien		strom|wasser|versorger|erneuerbar|solar|wind|atomkraft|kernkraft
+telekom	Telekommunikation	Telekommunikation		telekommunikation|telekom|mobilfunk|netzbetreiber
+transport	Transport und Logistik	Transport und Logistik,Eisenbahn		transport|logistik|bahn|eisenbahn|schiff|reederei|fracht|spedition|post
+versicherungen	Versicherungen	Versicherungen		versicherung|versicherer|rückversicher
