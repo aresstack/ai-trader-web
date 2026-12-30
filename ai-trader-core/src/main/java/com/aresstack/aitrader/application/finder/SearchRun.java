@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.finder.FinderRows.Fetched;
 import com.aresstack.aitrader.application.finder.FinderRows.Row;
 import com.aresstack.aitrader.application.finder.FinderRows.Unreachable;
 import com.aresstack.aitrader.application.finder.FittingProducts.Gap;
+import com.aresstack.aitrader.application.finder.FittingProducts.Picked;
 import com.aresstack.aitrader.application.finder.FittingProducts.Request;
 import com.aresstack.aitrader.application.finder.FittingProducts.Result;
 import com.aresstack.aitrader.application.finder.FittingProducts.State;
@@ -169,7 +170,7 @@ final class SearchRun {
     /** Calculates with a price from now on; false while an exchange rate is missing, without which nothing can be said. */
     private boolean adopt(Market now) {
         market = now;
-        if (volatility == 0) volatility = now.fluctuation().orElse(UsualExpectation.ASSUMED_VOLATILITY);
+        if (volatility == 0) volatility = sources.markets().expected(request.underlying()).orElse(now.fluctuation().orElse(UsualExpectation.ASSUMED_VOLATILITY));
         Optional<Opinion> opinion = request.currency().isBlank() ? Optional.of(request.opinion())
                 : request.opinion().converted(level -> sources.currencies().convert(level, request.currency(), now.currency()));
         expectation = opinion.map(wanted -> wanted.at(profile, now.price().value(), now.fluctuation().orElse(0))).orElse(null);
@@ -223,7 +224,7 @@ final class SearchRun {
     /** Without a price from the broker the provider's own list says what the underlying costs. */
     private boolean startWithout(FinderForm form, FinderOption underlying) {
         Optional<Map.Entry<BigDecimal, String>> price = ProductQueries.open(form, underlying).flatMap(query -> FinderRows.price(sources.finder().page(query)));
-        if (price.isEmpty()) trouble = "Für " + request.underlying().name() + " gibt es gerade keinen Kurs.";
+        if (price.isEmpty()) trouble = noPrice();
         if (price.isPresent() && startFrom(sources.markets().stated(request.underlying(), price.get().getKey(), price.get().getValue()))) return true;
         state = State.FAILED;
         return false;
@@ -285,10 +286,13 @@ final class SearchRun {
         products.put(family, evaluate(family, rows.get(family), others));
         if (family != ProductFamily.WARRANT) return;
         OptionalDouble expected = ProductEvaluation.expected(products.get(family), today());
-        if (expected.isEmpty() || Math.abs(expected.getAsDouble() / volatility - 1) < NOTICEABLE) return;
-        // What the market expects of the coming weeks says more than the past, and it counts for every kind.
-        volatility = expected.getAsDouble();
-        products.replaceAll((other, before) -> evaluate(other, rows.get(other), others));
+        if (expected.isEmpty()) return;
+        if (Math.abs(expected.getAsDouble() / volatility - 1) >= NOTICEABLE) {
+            // What the market expects of the coming weeks says more than the past, and it counts for every kind.
+            volatility = expected.getAsDouble();
+            products.replaceAll((other, before) -> evaluate(other, rows.get(other), others));
+        }
+        sources.markets().expect(request.underlying(), volatility);
     }
 
     private List<FittingProduct> evaluate(ProductFamily family, List<Row> found, List<Row> neighbours) {
@@ -322,6 +326,58 @@ final class SearchRun {
 
     private LocalDate today() {
         return LocalDate.now(sources.clock());
+    }
+
+    // ── Products somebody has picked ────────────────────────────
+
+    /**
+     * Works out what these products mean instead of looking for any, each for itself, whatever the expectation and the
+     * limits say about its kind.
+     */
+    Result value(List<Picked> picked, ProductQuotes quotes) {
+        if (!startWith(picked)) {
+            fail(trouble.isBlank() ? noPrice() : trouble);
+            return result();
+        }
+        Instant now = sources.clock().instant(), oldest = now;
+        Map<ProductFamily, List<FittingProduct>> valued = new LinkedHashMap<>();
+        List<Gap> missing = new ArrayList<>();
+        for (Picked each : picked) {
+            ProductFamily family = ProductFamily.of(each.terms().type()).orElse(null);
+            if (family == null) continue;
+            if (!each.terms().underlyingCurrency().isBlank() && !each.terms().underlyingCurrency().equals(market.currency())) {
+                missing.add(new Gap(family, "Rechnet in einer anderen Währung als die übrigen."));
+                continue;
+            }
+            Optional<Picked> priced = quotes.now(each);
+            if (priced.isEmpty()) {
+                missing.add(new Gap(family, "Dafür gibt es gerade keinen Kurs."));
+                continue;
+            }
+            Row row = new Row(FinderRows.complete(each.terms(), request.underlying(), market.currency()), priced.get().bid(), priced.get().ask(), each.page(), market.price(), priced.get().at());
+            List<FittingProduct> product = sources.evaluation().evaluate(family, List.of(row), List.of(), conditions(), expectation, FittingProducts.Limits.NONE);
+            if (product.isEmpty()) missing.add(new Gap(family, "Lässt sich mit den bekannten Angaben nicht berechnen."));
+            else {
+                valued.computeIfAbsent(family, ignored -> new ArrayList<>()).add(product.getFirst());
+                if (row.at() != null && row.at().isBefore(oldest)) oldest = row.at();
+            }
+        }
+        state = State.DONE;
+        return new Result(request, state, expectation, valued, share(), missing, sources.evaluation().inputs(market.price(), conditions()), market.currency(), picked.size(), picked.size(), "", oldest);
+    }
+
+    /** The price of the underlying in the currency most of the products write their levels in. */
+    private boolean startWith(List<Picked> picked) {
+        Optional<Market> now = sources.markets().read(request.underlying()).or(() -> sources.markets().remembered(request.underlying(), FinderRows.USABLE));
+        if (now.isEmpty()) return false;
+        Map<String, Integer> written = new LinkedHashMap<>();
+        for (Picked each : picked) if (!each.terms().underlyingCurrency().isBlank()) written.merge(each.terms().underlyingCurrency(), 1, Integer::sum);
+        String levels = written.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(now.get().currency());
+        return startFrom(levels.equals(now.get().currency()) ? now.get() : sources.markets().read(request.underlying(), levels).orElse(now.get()));
+    }
+
+    private String noPrice() {
+        return "Für " + request.underlying().name() + " gibt es gerade keinen Kurs.";
     }
 
     boolean finished() {
