@@ -4,6 +4,9 @@ Was die Fenster zeigen, woher die Zahlen kommen und wo man weiterbaut. Die Regel
 [p4-strategien.md](packages/p4-strategien.md), der Rechenkern der Auswertung in
 [p5-historie.md](packages/p5-historie.md).
 
+Beide Fenster stehen zusammen in der Perspektive „Handel planen“, mit Watchlist, Screener und Chart auf derselben Kette
+([fensterplaetze.md](../oberflaeche/fensterplaetze.md)).
+
 ## Fenster „Strategien“
 
 Öffnen heißt prüfen: Alle Strategien laufen auf einmal über die Tageskurse des Werts im Fokus und stehen

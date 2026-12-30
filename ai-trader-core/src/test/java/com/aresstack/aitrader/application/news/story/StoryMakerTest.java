@@ -172,7 +172,7 @@ class StoryMakerTest {
         assertEquals(List.of("Analysten", "in deinem Depot"), own.reasons());
         NewsStory moved = maker.stories(reports, title -> Optional.empty(), Map.of(), story -> Optional.of(-7.4)).getFirst();
         assertTrue(moved.important());
-        assertEquals(List.of("Analysten", "Kurs −7,4 % seitdem"), moved.reasons());
+        assertEquals(List.of("Analysten", "Kurs −7,4 % danach"), moved.reasons());
     }
 
     @Test void aRumourIsCalledOneUntilItIsConfirmed() {

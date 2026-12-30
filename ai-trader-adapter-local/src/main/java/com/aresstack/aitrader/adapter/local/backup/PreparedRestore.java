@@ -3,6 +3,7 @@ package com.aresstack.aitrader.adapter.local.backup;
 import com.aresstack.aitrader.adapter.local.VersionedJsonFile;
 import com.aresstack.aitrader.application.backup.BackupException;
 import com.aresstack.aitrader.application.backup.BackupPart;
+import com.aresstack.aitrader.application.backup.BackupState;
 import com.aresstack.aitrader.application.backup.RestoreResult;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -19,22 +20,28 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.prefs.BackingStoreException;
+import java.util.stream.Stream;
 
 /**
  * Bringing back a state in two steps. A running program holds its data in memory and would write it back over
  * whatever is restored, so it only puts the state ready in a folder of its own. The next start exchanges the
  * files before anything reads them: first a state of how things are is made, then the old files go aside and the
- * new ones take their place. When one of them cannot be exchanged, all of them stay as they were.
+ * new ones take their place. When one of them cannot be exchanged, all of them stay as they were. An old file is
+ * only thrown away when the state from before holds it; one that could not be read is kept in a folder of its own.
  */
 final class PreparedRestore {
     static final String FOLDER = "restore";
@@ -61,9 +68,9 @@ final class PreparedRestore {
             Files.createDirectories(folder);
             Files.copy(file, state, StandardCopyOption.REPLACE_EXISTING);
             StateFile.check(state);
-            long room = StateFile.room(StateFile.read(state), parts);
             // The files are unpacked beside the present ones, of which a state is made as well.
-            if (Files.getFileStore(home).getUsableSpace() < room * 2) {
+            long room = StateFile.room(StateFile.read(state), parts) + present();
+            if (Files.getFileStore(home).getUsableSpace() < room) {
                 throw new BackupException("Auf dem Datenträger ist nicht genug Platz, um den Stand zurückzuholen.");
             }
             ObjectNode wanted = VersionedJsonFile.mapper().createObjectNode();
@@ -82,17 +89,30 @@ final class PreparedRestore {
         }
     }
 
+    private long present() throws IOException {
+        long bytes = 0;
+        for (Path file : OwnData.below(home).values()) {
+            try {
+                bytes += Files.size(file);
+            } catch (IOException gone) {
+                // Deleted since the folder was read.
+            }
+        }
+        return bytes;
+    }
+
     /**
      * Exchanges the files when a state has been put ready.
      *
-     * @param before  makes a state of how things are and tells where it lies
+     * @param before   makes a state of how things are
      * @param patience how long to wait for the program that put it ready to end
      */
-    Optional<RestoreResult> apply(Supplier<Path> before, Duration patience) {
+    Optional<RestoreResult> apply(Supplier<BackupState> before, Duration patience) {
         if (!Files.isRegularFile(order)) return Optional.empty();
         Instant made = Instant.EPOCH;
         Set<BackupPart> parts = EnumSet.noneOf(BackupPart.class);
         Path kept = null;
+        Path aside = null;
         try {
             JsonNode wanted = VersionedJsonFile.mapper().readTree(order.toFile());
             for (JsonNode name : wanted.path("parts")) {
@@ -100,28 +120,34 @@ final class PreparedRestore {
             }
             made = StateFile.read(state).created();
             if (runs(wanted, patience)) {
-                return Optional.of(new RestoreResult(made, parts, Optional.empty(), "Das Programm war beim Start noch einmal geöffnet. "
-                        + "Der Stand wird zurückgeholt, sobald du es ganz beendet hast und neu startest."));
+                return Optional.of(new RestoreResult(made, parts, Optional.empty(), Optional.empty(),
+                        "Das Programm war beim Start noch einmal geöffnet. Der Stand wird zurückgeholt, sobald du es ganz beendet hast und neu startest."));
             }
             StateFile.check(state);
-            if (wanted.hasNonNull("before")) {
-                // The last attempt was cut off half way, and how things were is safe already.
-                kept = Path.of(wanted.path("before").asText());
-            } else {
-                kept = before.get();
-                ((ObjectNode) wanted).put("before", kept.toString());
+            // Otherwise the last attempt was cut off half way, and how things were before it is safe already.
+            if (!wanted.hasNonNull("before")) {
+                BackupState present = before.get();
+                ((ObjectNode) wanted).put("before", present.file().toString());
+                var names = ((ObjectNode) wanted).putArray("unread");
+                present.leftOut().forEach(names::add);
                 VersionedJsonFile.mapper().writeValue(order.toFile(), wanted);
             }
-            exchange(parts);
+            kept = Path.of(wanted.path("before").asText());
+            Set<String> unread = new HashSet<>();
+            for (JsonNode path : wanted.path("unread")) unread.add(path.asText());
+            aside = home.resolve(ZipBackupStore.DEFAULT_FOLDER)
+                    .resolve(kept.getFileName().toString().replaceFirst("\\.zip$", "") + " nicht lesbar");
+            exchange(parts, unread, aside);
             forget();
             LOG.info("Restored " + parts + " of the state from " + made + "; before that: " + kept.getFileName());
-            return Optional.of(new RestoreResult(made, parts, Optional.of(kept), ""));
+            if (!unread.isEmpty()) LOG.warning("Not in the state from before that: " + unread);
+            return Optional.of(new RestoreResult(made, parts, Optional.of(kept), existing(aside), ""));
         } catch (IOException | BackingStoreException | RuntimeException failure) {
             LOG.log(Level.WARNING, "The state from " + made + " was not restored.", failure);
             forget();
             String reason = failure instanceof BackupException known ? known.getMessage()
                     : failure instanceof IOException io ? StateFile.reason(io) : "";
-            return Optional.of(new RestoreResult(made, parts, Optional.ofNullable(kept),
+            return Optional.of(new RestoreResult(made, parts, Optional.ofNullable(kept), existing(aside),
                     ("Der Stand ließ sich nicht zurückholen, deine Daten sind unverändert. " + reason).strip()));
         }
     }
@@ -144,22 +170,33 @@ final class PreparedRestore {
         }
     }
 
-    private void exchange(Set<BackupPart> parts) throws IOException, BackingStoreException {
+    private static Optional<Path> existing(Path folder) {
+        return Optional.ofNullable(folder).filter(Files::isDirectory);
+    }
+
+    /**
+     * @param unread what the state from before does not hold, by path
+     * @param aside  where such a file goes when it is replaced; everything else is not needed any more afterwards
+     */
+    private void exchange(Set<BackupPart> parts, Set<String> unread, Path aside) throws IOException, BackingStoreException {
         Path fresh = folder.resolve("new");
-        Path aside = folder.resolve("old");
+        Path old = folder.resolve("old");
+        // Left by an attempt that was cut off; this one starts from how things were before it.
+        putBack(old);
+        putBack(aside);
         delete(fresh);
-        delete(aside);
+        Function<String, Path> away = path -> (unread.contains(OwnData.owner(path)) ? aside : old).resolve(path);
         Map<String, Path> unpacked = StateFile.unpack(state, parts, fresh);
         Optional<JsonNode> values = parts.contains(BackupPart.SETTINGS) ? StateFile.preferences(state) : Optional.empty();
         Deque<Path[]> moved = new ArrayDeque<>();
         ObjectNode former = null;
         try {
-            for (Map.Entry<String, Path> old : OwnData.replacedBy(home, parts).entrySet()) {
-                move(old.getValue(), aside.resolve(old.getKey()), moved);
+            for (Map.Entry<String, Path> present : OwnData.replacedBy(home, parts).entrySet()) {
+                move(present.getValue(), away.apply(present.getKey()), moved);
             }
             for (Map.Entry<String, Path> file : unpacked.entrySet()) {
                 Path place = home.resolve(file.getKey());
-                if (Files.exists(place)) move(place, aside.resolve(file.getKey()), moved);
+                if (Files.exists(place)) move(place, away.apply(file.getKey()), moved);
                 move(file.getValue(), place, moved);
             }
             if (values.isPresent() && preferences.isPresent()) {
@@ -172,10 +209,11 @@ final class PreparedRestore {
                 try {
                     move(step[1], step[0], new ArrayDeque<>());
                 } catch (IOException stuck) {
-                    // It is still in the state made before.
+                    // It is still in the state made before, or in the folder for what that one does not hold.
                     failure.addSuppressed(stuck);
                 }
             }
+            removeEmpty(aside);
             if (former != null) {
                 try {
                     preferences.get().write(former);
@@ -226,6 +264,26 @@ final class PreparedRestore {
         // The order first: without it the rest means nothing.
         Files.deleteIfExists(order);
         delete(folder);
+    }
+
+    private void putBack(Path from) throws IOException {
+        if (!Files.isDirectory(from)) return;
+        List<Path> files;
+        try (Stream<Path> below = Files.walk(from)) {
+            files = below.filter(Files::isRegularFile).toList();
+        }
+        for (Path file : files) move(file, home.resolve(from.relativize(file)), new ArrayDeque<>());
+        removeEmpty(from);
+    }
+
+    /** The folders that are left when their files went back to where they came from. */
+    private static void removeEmpty(Path folder) {
+        if (!Files.isDirectory(folder)) return;
+        try (Stream<Path> below = Files.walk(folder)) {
+            for (Path path : below.sorted(Comparator.reverseOrder()).toList()) if (Files.isDirectory(path)) Files.delete(path);
+        } catch (IOException used) {
+            // A file that did not go back keeps its folder.
+        }
     }
 
     private static void delete(Path folder) throws IOException {
