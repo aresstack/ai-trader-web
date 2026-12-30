@@ -87,6 +87,7 @@ Hält der Nutzer den Schein, steht alles in der Größe seiner Position, sonst f
 - `sentence(situation)`: „Die Aktie muss bis 18. September noch 4,6 % steigen, damit du im Plus bist. Jeder Tag ohne
   Bewegung kostet dich etwa 0,96 €.“
 - `whatIf(situation, aktie, tag)`: „Aktie bei 110,00 € am 16. März: Der Schein ist dann etwa 1,37 € wert.“
+- `brief(link)`: „Discount-Call 78,00 €, bis 19.06.2026 (DEMO01)“, für Menüs und Listen mit mehreren Scheinen
 
 ## Die kleine Ansicht
 
@@ -102,3 +103,34 @@ product.close();               // mit dem Fenster
 `SMALL` ist der Satz mit den Kennzahlen, etwa für die Vorschau einer Zeile. `FULL` zeigt dazu die Tabelle „was wäre,
 wenn“ und die Umrechnung zwischen Aktie und Schein in beide Richtungen. Passen mehrere Basiswerte, wählt der Nutzer den
 richtigen gleich dort aus, einmal und für das ganze Programm.
+
+Als Karte neben dem Mauszeiger öffnet sie sich in jedem Rechtsklick-Menü mit „Lage des Scheins …“. Kennt niemand den
+Basiswert, sucht der Nutzer ihn dort mit dem gewohnten Suchfeld; die Lupe neben dem Titel ändert ihn später.
+
+## Marken im Chart der Aktie
+
+`ProductLines` (`application/product`) meldet sich bei `PriceLines` als Quelle an. Im Chart der Aktie stehen damit die
+Marken der Scheine, die der Nutzer hält oder auf der Watchlist hat, und des Scheins, den er zuletzt angesehen hat:
+
+- Basispreis, Höchstbetrag, Barriere oder Knock-out aus den Bedingungen, sofort
+- die Gewinnschwelle am letzten Tag, nachgerechnet im Hintergrund, höchstens einmal je Minute
+- alles, was am Schein selbst als Linie gemeldet ist: Alarm, Order, Einstand, Stopp und Ziel stehen dort, wo die Aktie den
+  Schein heute auf diesen Kurs bringt, etwa „Schein: Stopp 1,50 €“. Wer eine Linie meldet, muss dafür nichts tun. Zieht der
+  Nutzer sie in der Aktie, bekommt ihre Quelle den Kurs des Scheins zurück; Orders lassen sich dort nicht ziehen.
+
+Sind es mehrere Scheine, steht die WKN davor. Zeigt der Chart eine andere Währung als der Basispreis, wird umgerechnet, und
+die Linie nennt den ursprünglichen Kurs. Welche Marken zu sehen sind, stellt der Nutzer im Chart der Aktie unter „Marken im
+Chart“ ein; das bleibt gespeichert (`research/product/settings.json`, `ProductMemory`).
+
+## Vom Schein zur Aktie und zurück
+
+`ProductActions` steht im Rechtsklick-Menü jedes Wertpapiers (`InstrumentActions`, Platz 50): bei einem Schein „Zur Aktie …“
+und „Lage des Scheins …“, bei einer Aktie „Deine Scheine“ und im Chart „Marken im Chart“. Im Fenster eines Wertpapiers
+wechselt dieses Fenster, aus einer Liste heraus die Auswahl für alle Fenster, die ihr folgen.
+
+## Was der Nutzer hält
+
+`Holdings` (`application/product`) sagt, was in welcher Menge und zu welchem Kaufkurs da ist. Alle Rechnungen hier fragen nur
+diese eine Stelle: `context.research().find(Holdings.class)`. Es ist immer das Konto, das der Nutzer in den Fenstern gewählt
+hat, also das Depot der Bank oder das [Übungskonto](uebungskonto.md). Beide werden nie zusammengezählt. Wechselt er das
+Konto, rechnet `follow` von selbst neu.

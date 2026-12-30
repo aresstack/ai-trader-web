@@ -37,13 +37,38 @@ landet im selben Bestand und wird gemeldet.
    ihren Feiertagen, plus 30 Minuten). Nur der gezeigte Markt wird während der Handelszeit alle 20 Minuten frisch.
 4. **Ohne Verbindung wartet er**, nach mehreren Fehlern immer länger (10 Sekunden bis 5 Minuten), und macht von
    allein weiter. Was gespeichert ist, bleibt die ganze Zeit lesbar.
-5. **Bereinigte Kurse:** Passt ein älterer Tag nicht mehr zum gespeicherten Kurs (Split), wird die Aktie vollständig
-   neu gelesen und als „vollständig neu“ gemeldet. Alles, was daraus berechnet wurde, ist dann hinfällig.
+5. **Bereinigte Kurse:** Passt ein älterer Tag nicht mehr zum gespeicherten Kurs, wird die Aktie vollständig neu
+   gelesen und als „vollständig neu“ gemeldet. Alles, was daraus berechnet wurde, ist dann hinfällig.
 
 Im Speicher bleiben nur die letzten 300 Kerzen der zuletzt gefragten Aktien. Antwortet der Broker auf zehn Jahre mit
 Wochenkerzen, fragt `BrokerDailySource` nach einem kürzeren Zeitraum.
 
+## Aktiensplits, Dividenden und widersprüchliche Quellen
+
+**Aktiensplits** stehen im Bestand schon in heutigen Aktien: Aus einer Aktie zu 400 werden vier zu 100, und alle Tage
+davor sind durch vier geteilt, die Stückzahlen mal vier genommen. Niemand muss das selbst tun. `SplitRepair` erkennt
+einen Split auf drei Wegen:
+
+| Wann | Woran |
+|---|---|
+| Am ersten Handelstag | Springt die Eröffnung um mehr als das 1,4fache, wird der Kurs der Aktie abgefragt. Nennt er den Schluss des Vortags in neuen Aktien, ist es ein Split, sonst ein Kurssturz. |
+| Ab dem Abend, auch in alten Beständen | Allein an den Kerzen: Eröffnung und Schluss passen zu einem runden Verhältnis ab 2 : 1, der Tag ist ruhig, und es wird nicht mehr gehandelt, als die neue Stückzahl erklärt. Ein echter Kurssturz oder ein Übernahmeangebot fällt an mindestens einem davon durch. |
+| Solange der Broker die Tage davor noch in alten Aktien nennt | Sie weichen genau um das Verhältnis vom Bestand ab, die Tage danach nicht. Sie werden umgerechnet, statt die Aktie jedes Mal vollständig neu zu lesen. |
+
+Jeder Split steht einmal im Protokoll („Aktiensplit 4 : 1 bei …“) und wird als „vollständig neu“ gemeldet. Verhältnisse
+unter 2 : 1 erkennt nur der erste Weg, weil ein gewöhnlicher Kurssturz genauso aussieht.
+
+**Dividenden** bleiben in den Kursen, so wie jede Kursanzeige sie nennt. Wo die Gesamtrendite zählt (Schwankung, Beta,
+Trefferquoten), nimmt `PriceHistory` sie mit den Ausschüttungen aus `StoredDividends` heraus.
+
+**Widersprüchliche Quellen:** `CloseWatch` vergleicht bei jeder Kursabfrage der Anwendung einmal je Aktie und Tag den
+gespeicherten Schlusskurs mit dem Vortagesschluss, den der laufende Kurs nennt. Liegen sie mehr als fünf Prozent
+auseinander, steht eine Warnung im Protokoll („Zwei Quellen laufen auseinander: …“). Bei Wechselkursen macht das der
+gemeinsame Dienst (siehe [Währungen](../domain/waehrungen.md)).
+
 ## Noch nicht mit einer echten Anmeldung geprüft
+
+- ob der Kurs am ersten Tag nach einem Split den Vortagesschluss schon in neuen Aktien nennt
 
 - wie lange der erste Durchgang je Markt dauert und ob der Broker bei drei Abrufen nebeneinander bremst
 - ob zehn Jahre als Tageskerzen geliefert werden

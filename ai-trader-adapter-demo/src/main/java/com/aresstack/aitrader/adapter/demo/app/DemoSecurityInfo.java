@@ -26,8 +26,9 @@ import java.util.function.Function;
  * Invented company figures and analyst opinions for the {@link DemoCompanies} of every demo market.
  * Those of the twelve companies at Demo Xetra are derived from their position in the list and their
  * current demo price; the American ones have stated earnings and dividends, so that their
- * price/earnings ratio and yield move with the price. The windows show plausible, repeatable numbers;
- * a security the demo does not know is reported as unavailable, never filled with guesses.
+ * price/earnings ratio and yield move with the price. Sales, balance sheet and cash fit the line of
+ * business ({@link DemoFigures}). The windows show plausible, repeatable numbers; a security the demo
+ * does not know is reported as unavailable, never filled with guesses.
  */
 public final class DemoSecurityInfo implements SecurityInfoPort {
     static final String SOURCE = "Demo-Daten";
@@ -36,11 +37,18 @@ public final class DemoSecurityInfo implements SecurityInfoPort {
 
     private final Clock clock;
     private final Function<String, BigDecimal> price;
+    private final Function<String, Map<Integer, BigDecimal>> closes;
 
     /** @param price the current price of an instrument id; null when the market does not answer */
     public DemoSecurityInfo(Clock clock, Function<String, BigDecimal> price) {
+        this(clock, price, id -> Map.of());
+    }
+
+    /** @param closes the last close of every past year of an instrument id, for the ratios of those years */
+    public DemoSecurityInfo(Clock clock, Function<String, BigDecimal> price, Function<String, Map<Integer, BigDecimal>> closes) {
         this.clock = clock;
         this.price = price;
+        this.closes = closes;
     }
 
     @Override public boolean authenticated() {
@@ -53,51 +61,57 @@ public final class DemoSecurityInfo implements SecurityInfoPort {
             return new SecurityFundamentals(isin == null ? "" : isin, "", "", clock.instant(), SOURCE, "", DataAvailability.UNAVAILABLE, true,
                     CompanyProfile.empty(), List.of(), List.of(), "Die Demo-Daten kennen dieses Wertpapier nicht.");
         }
-        DemoUsCompanies.Share american = DemoUsCompanies.byIsin(company.isin()).orElse(null);
+        boolean american = DemoUsCompanies.byIsin(company.isin()).isPresent();
         int index = DemoCompanies.everywhere().indexOf(company) % 20;
         BigDecimal price = price(company);
         String currency = company.instrument().currency();
-        int year = clock.instant().atZone(ZONE).getYear();
+        int current = clock.instant().atZone(ZONE).getYear();
         Map<String, String> attributes = new LinkedHashMap<>();
-        attributes.put("Sitz", american == null ? "Demostadt" : "Demo City");
+        attributes.put("Sitz", american ? "Demo City" : "Demostadt");
         attributes.put("Gründung", String.valueOf(1950 + index * 4));
         attributes.put("Mitarbeiter", String.valueOf(4_000 + index * 2_750));
         attributes.put("Aktien im Umlauf", company.shares() + " Mio.");
         CompanyProfile profile = new CompanyProfile(company.instrument().name(),
-                company.instrument().name() + " ist ein frei erfundenes Unternehmen der Demo-Daten (" + company.branch()
-                        + "). Alle Angaben auf dieser Seite sind ausgedacht und dienen nur dazu, die Ansicht zu zeigen.",
-                company.sector(), company.branch(), american == null ? "Demoland" : "Demo-USA", attributes);
-        List<FundamentalFigure> figures = new ArrayList<>();
+                DemoPortraits.sentence(company) + " " + company.instrument().name() + " ist frei erfunden, alle Angaben auf dieser Seite sind ausgedacht.",
+                company.sector(), company.branch(), american ? "Demo-USA" : "Demoland", attributes);
+        DemoFigures business = new DemoFigures(company, price.doubleValue(), current);
+        Map<Integer, BigDecimal> closes = closes(company);
+        Rows rows = new Rows("Mio. " + currency, currency);
         List<DividendRecord> dividends = new ArrayList<>();
-        // Earnings per share grow a little every year; the price/earnings ratio follows the current demo price.
-        for (int offset = -3; offset <= 1; offset++) {
-            boolean estimate = offset >= 0;
-            String period = (year + offset) + (estimate ? "e" : "");
-            FundamentalFigure.Kind kind = estimate ? FundamentalFigure.Kind.ESTIMATE : FundamentalFigure.Kind.HISTORICAL;
-            BigDecimal growth = BigDecimal.valueOf(1 + 0.05 * (offset + 3));
-            BigDecimal earnings = price.divide(BigDecimal.valueOf(12 + index), 4, RoundingMode.HALF_EVEN).multiply(growth).setScale(2, RoundingMode.HALF_EVEN);
-            BigDecimal revenue = BigDecimal.valueOf(company.shares()).multiply(price).multiply(BigDecimal.valueOf(0.9)).multiply(growth)
-                    .setScale(0, RoundingMode.HALF_EVEN);
-            BigDecimal dividend = earnings.multiply(BigDecimal.valueOf(0.4)).setScale(2, RoundingMode.HALF_EVEN);
-            if (american != null) {
-                earnings = american.earnings(year + offset);
-                dividend = american.dividend(year + offset);
-                revenue = american.revenueMillions(year + offset);
+        for (int year = current - 5; year <= current + 1; year++) {
+            DemoFigures.Year figures = business.year(year);
+            boolean estimate = year >= current;
+            BigDecimal worth = estimate ? price : closes.getOrDefault(year, earlier(price, index, current - year));
+            rows.year(year + (estimate ? "e" : ""), estimate ? FundamentalFigure.Kind.ESTIMATE : FundamentalFigure.Kind.HISTORICAL);
+            rows.millions("Umsatz", figures.revenue());
+            rows.millions("Jahresüberschuss", figures.net());
+            rows.perShare("Ergebnis je Aktie", figures.earnings());
+            rows.perShare("Dividende je Aktie", figures.dividend());
+            if (worth != null && figures.earnings() > 0) rows.number("KGV", worth.doubleValue() / figures.earnings(), 1, "");
+            Double yield = worth == null || figures.dividend() <= 0 ? null : figures.dividend() * 100 / worth.doubleValue();
+            if (yield != null) rows.number("Dividendenrendite", yield, 2, "%");
+            if (estimate) continue;
+            if (worth != null) {
+                rows.number("KUV", worth.doubleValue() * figures.shares() / figures.revenue(), 2, "");
+                rows.number("KBV", worth.doubleValue() * figures.shares() / figures.equity(), 2, "");
             }
-            figures.add(new FundamentalFigure("Umsatz", period, revenue, "Mio. " + currency, kind, null));
-            figures.add(new FundamentalFigure("Ergebnis je Aktie", period, earnings, currency, kind, null));
-            figures.add(new FundamentalFigure("Dividende je Aktie", period, dividend, currency, kind, null));
-            if (earnings.signum() > 0) {
-                figures.add(new FundamentalFigure("KGV", period, price.divide(earnings, 1, RoundingMode.HALF_EVEN), "", kind, null));
-            }
-            if (american != null && dividend.signum() == 0) continue;
-            BigDecimal yield = dividend.multiply(BigDecimal.valueOf(100)).divide(price, 2, RoundingMode.HALF_EVEN);
-            figures.add(new FundamentalFigure("Dividendenrendite", period, yield, "%", kind, null));
-            if (!estimate) {
-                dividends.add(new DividendRecord(String.valueOf(year + offset), LocalDate.of(year + offset + 1, 5, 10 + index), dividend,
-                        currency, yield, ""));
+            rows.millions("Bruttogewinn", figures.gross());
+            if (!business.money()) rows.millions("Operatives Ergebnis", figures.operating());
+            rows.number("Eigenkapitalquote", figures.equity() * 100 / figures.assets(), 1, "%");
+            rows.millions("Eigenkapital", figures.equity());
+            rows.millions("Bilanzsumme", figures.assets());
+            rows.millions("Finanzschulden", figures.debt());
+            rows.millions("Liquide Mittel", figures.cash());
+            rows.millions("Operativer Cashflow", figures.cashFlow());
+            rows.millions("Investitionen", figures.investments());
+            rows.millions("Freier Cashflow", figures.cashFlow() - figures.investments());
+            rows.number("Aktien im Umlauf", figures.shares(), 0, "Mio.");
+            if (figures.dividend() > 0) {
+                dividends.add(new DividendRecord(String.valueOf(year), LocalDate.of(year + 1, 5, 10 + index), money(figures.dividend()), currency,
+                        yield == null ? null : BigDecimal.valueOf(yield).setScale(2, RoundingMode.HALF_EVEN), ""));
             }
         }
+        List<FundamentalFigure> figures = rows.figures();
         List<InfoSection> sections = List.of(new InfoSection("Hinweis", List.of("Angabe", "Wert"),
                 List.of(List.of("Herkunft", "Demo-Daten, frei erfunden"), List.of("Kurs der Berechnung", price.toPlainString() + " " + currency))));
         return new SecurityFundamentals(company.isin(), company.instrument().wkn(), company.instrument().name(), clock.instant(), SOURCE,
@@ -116,11 +130,16 @@ public final class DemoSecurityInfo implements SecurityInfoPort {
         String currency = company.instrument().currency();
         LocalDate today = clock.instant().atZone(ZONE).toLocalDate();
         String[] words = {"Kaufen", "Halten", "Verkaufen"};
+        AnalystRating.Recommendation[] advice = {AnalystRating.Recommendation.BUY, AnalystRating.Recommendation.HOLD, AnalystRating.Recommendation.SELL};
         List<AnalystRating> ratings = new ArrayList<>();
         for (int house = 0; house < HOUSES.length; house++) {
             int opinion = Math.floorMod(index + house * 2, 5) < 2 ? 0 : Math.floorMod(index + house, 5) == 4 ? 2 : 1;
             BigDecimal factor = BigDecimal.valueOf(opinion == 0 ? 1.15 + house * 0.02 : opinion == 1 ? 1.02 : 0.88);
-            ratings.add(new AnalystRating(HOUSES[house], today.minusDays(3L + house * 9L + index), null, words[opinion], null,
+            // Now and then a house changes its mind by one step.
+            int change = Math.floorMod(index * 3 + house * 5, 7);
+            AnalystRating.Recommendation before = change == 0 && opinion > 0 ? advice[opinion - 1] : change == 1 && opinion < 2 ? advice[opinion + 1]
+                    : change < 5 ? advice[opinion] : null;
+            ratings.add(new AnalystRating(HOUSES[house], today.minusDays(3L + house * 9L + index), null, words[opinion], before,
                     price.multiply(factor).setScale(0, RoundingMode.HALF_EVEN), currency, "frei erfunden"));
         }
         AnalystConsensus derived = AnalystConsensus.derive(ratings);
@@ -128,6 +147,59 @@ public final class DemoSecurityInfo implements SecurityInfoPort {
                 derived.averageTarget(), derived.highTarget(), derived.lowTarget(), currency, derived.asOf(), false);
         return new AnalystOpinions(company.isin(), company.instrument().name(), clock.instant(), SOURCE,
                 "demo://analysten/" + company.instrument().id(), DataAvailability.AVAILABLE, true, consensus, ratings, null);
+    }
+
+    /** Collects the rows of the figures; what a company does not have is left out. */
+    private static final class Rows {
+        private final List<FundamentalFigure> figures = new ArrayList<>();
+        private final String millions, currency;
+        private String period = "";
+        private FundamentalFigure.Kind kind = FundamentalFigure.Kind.HISTORICAL;
+
+        private Rows(String millions, String currency) {
+            this.millions = millions;
+            this.currency = currency;
+        }
+
+        private void year(String next, FundamentalFigure.Kind of) {
+            period = next;
+            kind = of;
+        }
+
+        private void millions(String label, double value) {
+            number(label, value, 0, millions);
+        }
+
+        private void perShare(String label, double value) {
+            number(label, value, 2, currency);
+        }
+
+        private void number(String label, double value, int decimals, String unit) {
+            if (!Double.isFinite(value)) return;
+            figures.add(new FundamentalFigure(label, period, BigDecimal.valueOf(value).setScale(decimals, RoundingMode.HALF_EVEN), unit, kind, null));
+        }
+
+        private List<FundamentalFigure> figures() {
+            return figures;
+        }
+    }
+
+    /** An invented price at the end of a year of which the demo keeps no prices, so that the ratios of all years exist. */
+    private static BigDecimal earlier(BigDecimal price, int index, int yearsAgo) {
+        double sway = 1 + 0.14 * Math.sin(index * 1.7 + yearsAgo * 2.1);
+        return money(price.doubleValue() * Math.pow(0.94, yearsAgo) * sway);
+    }
+
+    private static BigDecimal money(double value) {
+        return BigDecimal.valueOf(value).setScale(2, RoundingMode.HALF_EVEN);
+    }
+
+    private Map<Integer, BigDecimal> closes(DemoCompanies.Company company) {
+        try {
+            return closes.apply(company.instrument().id());
+        } catch (RuntimeException down) {
+            return Map.of();
+        }
     }
 
     private BigDecimal price(DemoCompanies.Company company) {

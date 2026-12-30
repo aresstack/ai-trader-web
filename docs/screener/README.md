@@ -114,7 +114,7 @@ Reiter **Screener** neben „Indizes“. Als eigenes Fenster: ☰ → Panel öff
      Zeigt Finviz keine Treffer, das Häkchen „Der Screener zeigt aktuell keine Treffer“ setzen.
    - Mit Finviz Elite: einmalig unter Profil → „Finviz-Exportzugang …“ das Token eintragen. Es wird
      als Passwort eines KeePass-Eintrags gespeichert (Vorgabe „Finviz Elite“), nie in einer Datei;
-     KeePass muss dafür unter Einstellungen → „Anmeldung / KeePass“ gekoppelt sein. Danach
+     KeePass muss dafür unter Einstellungen → „Zugänge“ gekoppelt sein. Danach
      holt „Aktualisieren“ die Treffer direkt.
 3. Die Statuszeile unten nennt Trefferzahl, Zeitpunkt der Übernahme, den Weg (manuell eingefügt
    oder direkt abgerufen) und den Datenstand, soweit Finviz ihn angibt.

@@ -2,6 +2,9 @@ package demo.ui.fx.research.statistics;
 
 import com.aresstack.aitrader.analysis.statistics.LocalSecurityStatistics;
 import com.aresstack.aitrader.application.IndexDirectory;
+import com.aresstack.aitrader.application.research.history.CachedDailyHistory;
+import com.aresstack.aitrader.application.research.history.CloseWatch;
+import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.research.statistics.SecurityStatistics;
 import com.aresstack.aitrader.application.research.statistics.StatisticsTools;
 import demo.ui.fx.DemoMode;
@@ -28,5 +31,9 @@ public final class StatisticsFeature {
         SecurityStatistics statistics = new LocalSecurityStatistics(days, setup.environment().clock());
         setup.services().provide(SecurityStatistics.class, statistics);
         setup.tools().register(StatisticsTools.security(statistics));
+        // Every figure here is only as good as the stored days: a quote that contradicts them is worth a line in the log.
+        if (context != null && context.overview() != null && setup.services().findOr(DailyHistory.class, null) instanceof CachedDailyHistory history) {
+            context.overview().onQuote(new CloseWatch(history)::quoted);
+        }
     }
 }

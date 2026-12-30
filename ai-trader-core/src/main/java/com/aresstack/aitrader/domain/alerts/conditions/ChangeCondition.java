@@ -14,7 +14,6 @@ import com.aresstack.aitrader.domain.alerts.Spot;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
-import java.math.RoundingMode;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -97,7 +96,7 @@ public record ChangeCondition(Since since, Direction direction, BigDecimal perce
 
     private BigDecimal markOf(BigDecimal reference, boolean up) {
         BigDecimal share = percent.divide(BigDecimal.valueOf(100), MathContext.DECIMAL64);
-        return reference.multiply(up ? BigDecimal.ONE.add(share) : BigDecimal.ONE.subtract(share)).setScale(4, RoundingMode.HALF_UP);
+        return AlertText.rounded(reference.multiply(up ? BigDecimal.ONE.add(share) : BigDecimal.ONE.subtract(share)));
     }
 
     /** With "either way" the nearer one of the two marks. */
@@ -144,14 +143,14 @@ public record ChangeCondition(Since since, Direction direction, BigDecimal perce
                         "ist seit dem Setzen des Alarms um " + size + verb), memory);
     }
 
-    /** "Veränderung in Prozent" in the list of kinds. */
+    /** "Veränderung" in the list of kinds. */
     public static final class Kind implements AlertKind {
         @Override public String id() {
             return KIND;
         }
 
         @Override public String label() {
-            return "Veränderung in Prozent";
+            return "Veränderung";
         }
 
         @Override public String group() {
