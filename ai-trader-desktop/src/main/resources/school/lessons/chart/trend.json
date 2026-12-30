@@ -6,7 +6,7 @@
   "needs": ["chart/kerzen"],
   "opening": "Der Trend ist die wichtigste Frage im Chart, und du brauchst dafür kein Lineal. Zwei Dinge genügen: Hochs und Tiefs.",
   "steps": [
-    {"say": "Wir nehmen ein Jahr, damit das Gezappel einzelner Tage verschwindet.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}, {"set": {"window": "chart", "setting": "Analyse", "value": "aus"}}, {"set": {"window": "chart", "setting": "Zeitraum", "value": "1 Jahr"}}, {"point": {"window": "chart", "target": "Zeitraum"}}]},
+    {"say": "Wir nehmen ein Jahr, damit das Gezappel einzelner Tage verschwindet.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}, {"set": {"window": "chart", "setting": "Multi-Timeframe-Ansicht", "value": "aus"}}, {"set": {"window": "chart", "setting": "Zeitraum", "value": "1 Jahr"}}, {"point": {"window": "chart", "target": "Zeitraum"}}]},
     {"say": "Ein Aufwärtstrend ist eine Treppe nach oben. Jedes Hoch liegt höher als das letzte, und jedes Tief auch.", "picture": "trend.svg"},
     {"say": "Beim Abwärtstrend ist es umgekehrt, da werden Hochs und Tiefs immer niedriger. Und wenn beides durcheinandergeht, ist es eben seitwärts, auch das ist eine Antwort.", "picture": "trend.svg"},
     {"ask": "Eine Aktie macht ein neues Hoch, fällt zurück und dreht oberhalb des letzten Tiefs wieder nach oben. Was ist das?", "choices": ["Ein normaler Rücksetzer im Aufwärtstrend", "Das Ende des Trends", "Ein Abwärtstrend"], "right": 0, "because": ["Genau. Solange das Tief höher bleibt, steht die Treppe noch.", "Dafür müsste das letzte Tief unterschritten werden.", "Ein Tag oder eine Woche nach unten macht noch keinen Abwärtstrend."]},

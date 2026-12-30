@@ -107,9 +107,9 @@
   {
     "window": "news",
     "purpose": "Meldungen zu deiner Aktie, zu ihrer Branche und zum ganzen Markt.",
-    "howto": ["nachrichten-zur-aktie", "nachrichten-filtern", "warum-faellt-die-aktie", "meldung-pruefen"],
+    "howto": ["nachrichten-zur-aktie", "nachrichten-filtern", "thema-verfolgen", "abos-lesen", "abo-beenden", "warum-faellt-die-aktie", "meldung-pruefen"],
     "lesson": "nachrichten/erwartung-zaehlt",
-    "terms": ["Pflichtmitteilung", "Gerücht", "Erwartung", "Eingepreist"]
+    "terms": ["Pflichtmitteilung", "Nachrichten-Abo", "Gerücht", "Erwartung", "Eingepreist"]
   },
   {
     "window": "assistant",
@@ -173,13 +173,6 @@
     "howto": ["etwas-aufmalen", "zeichnung-aufheben", "whiteboard-aufraeumen"],
     "lesson": "programm/berater",
     "terms": ["Whiteboard", "Berater"]
-  },
-  {
-    "window": "news_subscriptions",
-    "purpose": "Themen, die das Programm laufend für dich und deine Berater verfolgt.",
-    "howto": ["thema-verfolgen", "abos-lesen", "abo-beenden"],
-    "lesson": "nachrichten/zoelle-wahlen-konflikte",
-    "terms": ["Nachrichten-Abo", "Berater"]
   },
   {
     "window": "data_sources",

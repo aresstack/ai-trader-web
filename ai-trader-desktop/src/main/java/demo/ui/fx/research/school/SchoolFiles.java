@@ -292,12 +292,14 @@ public final class SchoolFiles {
     private GlossaryTerm term(Fields fields) {
         Fields show = fields.object("show");
         Act.Point place = null;
+        Act.Example about = null;
         if (show != null) {
             place = new Act.Point(show.text("window"), show.text("target"), show.optional("table"));
+            about = example(show);
             show.done();
         }
         return new GlossaryTerm(fields.text("term"), fields.texts("also"), fields.text("short"), fields.optional("example"),
-                fields.optional("watch"), place, fields.texts("related"), fields.optional("lesson"), sources(fields), fields.date("asOf", false));
+                fields.optional("watch"), place, about, fields.texts("related"), fields.optional("lesson"), sources(fields), fields.date("asOf", false));
     }
 
     private HowTo howTo(Fields fields) {

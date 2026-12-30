@@ -378,7 +378,7 @@ public final class TableColumns {
 
     /**
      * Shows a column before the others while somebody points at it, also in a window that is too narrow for it: less
-     * important ones leave for that time. Nothing is remembered.
+     * important ones leave for that time. One the user has switched off is there for that time too. Nothing is remembered.
      */
     public void prefer(TableColumnBase<?, ?> column, boolean on) {
         Spec spec = spec(column);
@@ -400,6 +400,16 @@ public final class TableColumns {
     /** All columns the user wants to see, those without room included, from left to right. */
     public List<TableColumnBase<?, ?>> wanted() {
         return grid.leaves().stream().filter(column -> spec(column).wanted).toList();
+    }
+
+    /** Every column there is, those the user has switched off included, from left to right. */
+    public List<TableColumnBase<?, ?>> all() {
+        return List.copyOf(grid.leaves());
+    }
+
+    /** What stands there as soon as there is room. */
+    private List<TableColumnBase<?, ?>> due() {
+        return grid.leaves().stream().filter(column -> spec(column).wanted || spec(column).preferred).toList();
     }
 
     /** The entries were exchanged in place: look at them again. */
@@ -566,7 +576,7 @@ public final class TableColumns {
         if (!installed || adjusting || width <= 1) return;
         arrangedAt = System.nanoTime();
         measure();
-        List<TableColumnBase<?, ?>> wanted = wanted();
+        List<TableColumnBase<?, ?>> wanted = due();
         boolean[] stays = scrolls ? named(wanted, fits(wanted, 0), width) : ColumnFit.staying(fits(wanted, 0), width);
         adjusting = true;
         try {
@@ -692,8 +702,8 @@ public final class TableColumns {
         fresh = false;
         int[] sample = sample(rows);
         for (TableColumnBase<?, ?> column : grid.leaves()) {
-            if (!column.isVisible() || !spec(column).wanted) continue;
             Spec spec = spec(column);
+            if (!column.isVisible() || !spec.wanted && !spec.preferred) continue;
             double[] widest = {0};
             grid.probe(column, sample, cell -> {
                 String text = cell.getContentDisplay() == ContentDisplay.GRAPHIC_ONLY ? null : cell.getText();

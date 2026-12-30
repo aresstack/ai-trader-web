@@ -9,6 +9,7 @@ import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.HoverIntent;
 import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.ui.OnScreen;
 import javafx.animation.Animation;
 import javafx.animation.AnimationTimer;
 import javafx.animation.Interpolator;
@@ -330,10 +331,9 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         ticker.play();
         pulse = new Timeline(new KeyFrame(Duration.millis(PULSE_STEP_MILLIS), event -> beat()));
         pulse.setCycleCount(Animation.INDEFINITE);
-        sceneProperty().addListener(observable -> {
-            updatePulse();
-            placeOverlay();
-        });
+        sceneProperty().addListener(observable -> placeOverlay());
+        // The rings beat twelve times a second. While nobody sees them they would keep the whole window busy.
+        OnScreen.follow(this, seen -> updatePulse());
         refresh();
     }
 
@@ -963,7 +963,7 @@ public final class GlobeView extends StackPane implements AutoCloseable {
 
     /** The rings beat only while the globe is on screen and a trading place is open. */
     private void updatePulse() {
-        boolean beating = threeD && !closed && getScene() != null && !open.isEmpty();
+        boolean beating = threeD && !closed && OnScreen.seen(this) && !open.isEmpty();
         if (beating) {
             pulse.play();
         } else {

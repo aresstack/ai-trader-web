@@ -3,6 +3,7 @@ package demo.ui.fx.watchlist;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.ui.StyleSwitch;
 import javafx.collections.ListChangeListener;
 import javafx.geometry.Orientation;
 import javafx.scene.Node;
@@ -170,12 +171,15 @@ final class WatchLines implements WatchView {
             });
             setOnMouseEntered(event -> actions.hovered(isEmpty() ? null : getItem(), this));
             setOnMouseExited(event -> actions.hovered(null, this));
+            RowMark.beforeTheCard(this, () -> isEmpty() ? null : getItem(), actions);
         }
 
         @Override protected void updateItem(WatchRow row, boolean empty) {
             super.updateItem(row, empty);
             setText(null);
-            getStyleClass().removeAll("quote-group", "urgent-group");
+            boolean group = !empty && row != null && row.isHead();
+            StyleSwitch.set(this, "quote-group", group);
+            StyleSwitch.set(this, "urgent-group", group && WatchSection.isUrgent(row));
             if (empty || row == null) {
                 line.show(null);
                 setGraphic(null);
@@ -183,11 +187,8 @@ final class WatchLines implements WatchView {
             }
             if (row.isHead()) {
                 line.show(null);
-                boolean urgent = WatchSection.isUrgent(row);
-                getStyleClass().add("quote-group");
-                if (urgent) getStyleClass().add("urgent-group");
                 head.setText(row.headline());
-                head.setGraphic(urgent ? null : Icons.of(folded.contains(row.group()) ? "M9 6 L15 12 L9 18" : Icons.CHEVRON_DOWN, 11));
+                head.setGraphic(WatchSection.isUrgent(row) ? null : Icons.of(folded.contains(row.group()) ? "M9 6 L15 12 L9 18" : Icons.CHEVRON_DOWN, 11));
                 setGraphic(head);
                 return;
             }

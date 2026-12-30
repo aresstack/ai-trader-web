@@ -13,7 +13,7 @@ import java.util.Objects;
  * @param id         names the occasion; a later notice with the same id replaces the earlier one
  * @param kind       what sort of thing happened; decides sound and place of the notice
  * @param title      one short line, e.g. "Demo Industrie AG über 50,00"
- * @param text       what else there is to say, may be empty
+ * @param text       what else there is to say, may be empty; an empty line in it begins a paragraph
  * @param instrument the security it is about, or null
  * @param time       when it happened
  * @param open       brings the place on screen the notice is about, or null when there is none
@@ -89,6 +89,11 @@ public record Notice(String id, Kind kind, String title, String text, Instrument
     /** The same notice, read aloud with these words where the user wants announcements. */
     public Notice saying(String sentences) {
         return new Notice(id, kind, title, text, instrument, time, open, move, sentences, actions);
+    }
+
+    /** The same notice once more is known about it: this is what there is to say now. */
+    public Notice reading(String words) {
+        return new Notice(id, kind, title, words, instrument, time, open, move, spoken, actions);
     }
 
     /** The same notice about a price that went up or down. */

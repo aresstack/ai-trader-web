@@ -4,28 +4,57 @@ import com.aresstack.aitrader.application.watchlist.QuoteColumn;
 import com.aresstack.aitrader.application.watchlist.StarLists;
 import com.aresstack.aitrader.application.watchlist.Watched;
 import com.aresstack.aitrader.domain.ListingId;
+import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.WatchlistEntry;
 import demo.ui.fx.explorer.SuppliedColumn;
+import demo.ui.fx.theme.PriceMovement;
+import demo.ui.fx.ui.StyleSwitch;
 import javafx.animation.PauseTransition;
-import javafx.beans.property.ReadOnlyIntegerProperty;
-import javafx.beans.property.ReadOnlyIntegerWrapper;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.css.Styleable;
 import javafx.util.Duration;
 
 import java.math.BigDecimal;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Function;
 
 /**
  * One value of the shown list with everything known about it, or the head of a group. Every view draws the same row, so
  * switching between lines, table and tiles neither loses a price nor asks for one again. Lives on the FX thread.
  */
 public final class WatchRow {
-    /** What one cell of the table shows, and for a moment the direction of the last price. */
-    public record Cell(Object raw, int tick) {
+    /** What one cell of the table shows, and for a moment that its price has just come. */
+    public record Cell(Object raw, Light light) {
+    }
+
+    /** How a price shows that it has just come: in the colour of its direction, grey when it is the same once more. */
+    public enum Light {
+        OUT, UP, DOWN, SAME;
+
+        /** Whether a price lights up is the user's choice for the whole program. */
+        static Light of(MarketDataSnapshot.Quote before, MarketDataSnapshot.Quote now, PriceMovement.Glow glow) {
+            if (before == null || now == null) return OUT;
+            int direction = Integer.signum(now.price().compareTo(before.price()));
+            boolean made = direction != 0 || !Objects.equals(before.time(), now.time());
+            if (!made || !glow.lights(direction)) return OUT;
+            return direction > 0 ? UP : direction < 0 ? DOWN : SAME;
+        }
+
+        /** Lights a price up in its style, or puts it out. */
+        void on(Styleable price) {
+            String style = switch (this) {
+                case OUT -> null;
+                case UP -> "tick-up";
+                case DOWN -> "tick-down";
+                case SAME -> "tick-same";
+            };
+            StyleSwitch.choose(price, style, "tick-up", "tick-down", "tick-same");
+        }
     }
 
     /**
@@ -46,8 +75,10 @@ public final class WatchRow {
 
     /** The head of the entries without a group, once the list has groups at all. */
     public static final String UNGROUPED = "Ohne Gruppe";
-    private static final Duration TICK = Duration.millis(700);
-    private static final Set<QuoteColumn> TICKING = Set.of(QuoteColumn.LAST, QuoteColumn.BID, QuoteColumn.ASK);
+    private static final Duration LIT = Duration.seconds(1);
+    /** The prices that light up when they come. */
+    private static final Map<QuoteColumn, Function<MarketDataSnapshot, Optional<MarketDataSnapshot.Quote>>> PRICES = Map.of(
+            QuoteColumn.LAST, MarketDataSnapshot::last, QuoteColumn.BID, MarketDataSnapshot::bid, QuoteColumn.ASK, MarketDataSnapshot::ask);
 
     private final String group;
     private final int count;
@@ -56,8 +87,8 @@ public final class WatchRow {
     private final ReadOnlyObjectWrapper<Watched> value = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyObjectWrapper<Course> course = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyObjectWrapper<Star> star = new ReadOnlyObjectWrapper<>();
-    private final ReadOnlyIntegerWrapper tick = new ReadOnlyIntegerWrapper();
-    private final PauseTransition calm = new PauseTransition(TICK);
+    private final ReadOnlyObjectWrapper<Light> light = new ReadOnlyObjectWrapper<>(Light.OUT);
+    private final PauseTransition calm = new PauseTransition(LIT);
 
     WatchRow(Watched value, Map<QuoteColumn, SuppliedColumn> supplied) {
         this(null, 0, supplied);
@@ -119,14 +150,14 @@ public final class WatchRow {
         star.set(next);
     }
 
-    /** 1 or -1 for a moment after the price has risen or fallen, else 0. */
-    ReadOnlyIntegerProperty tickProperty() {
-        return tick.getReadOnlyProperty();
+    /** How the price shows for a moment that it has just come. */
+    ReadOnlyObjectProperty<Light> lightProperty() {
+        return light.getReadOnlyProperty();
     }
 
     /** What the row shows in one column; only columns somebody has asked for are kept up to date. */
     ReadOnlyObjectWrapper<Cell> cell(QuoteColumn column) {
-        return cells.computeIfAbsent(column, key -> new ReadOnlyObjectWrapper<>(isHead() ? null : new Cell(raw(key), 0)));
+        return cells.computeIfAbsent(column, key -> new ReadOnlyObjectWrapper<>(isHead() ? null : new Cell(raw(key), Light.OUT)));
     }
 
     /** The value a column sorts by. */
@@ -138,51 +169,48 @@ public final class WatchRow {
 
     /** Something new is known: a price, a date, a hint, or the entry itself was changed. */
     void show(Watched next) {
-        // The first real price behind a remembered one is no move of the market.
-        boolean first = value.get() == null || value.get().remembered();
-        int moved = first ? 0 : direction(value.get(), next);
+        Watched before = value.get();
         value.set(next);
-        if (moved != 0) tick.set(moved);
-        boolean ticked = moved != 0;
+        Light last = light(before, next, QuoteColumn.LAST);
+        boolean lit = last != Light.OUT;
+        if (lit) light.set(last);
         for (Map.Entry<QuoteColumn, ReadOnlyObjectWrapper<Cell>> each : cells.entrySet()) {
-            QuoteColumn column = each.getKey();
             Cell shown = each.getValue().get();
-            Object raw = raw(column);
-            Object before = shown == null ? null : shown.raw();
-            int step = !first && TICKING.contains(column) && before != null && raw != null ? Integer.signum(QuoteColumn.compare(raw, before)) : 0;
+            Object raw = raw(each.getKey());
+            Light now = light(before, next, each.getKey());
             // A hint that arrives right after a price must not put the light of that price out.
-            if (step == 0 && shown != null && java.util.Objects.equals(before, raw)) continue;
-            ticked |= step != 0;
-            each.getValue().set(new Cell(raw, step));
+            if (now == Light.OUT && shown != null && Objects.equals(shown.raw(), raw)) continue;
+            lit |= now != Light.OUT;
+            each.getValue().set(new Cell(raw, now));
         }
-        if (ticked) calm.playFromStart();
+        if (lit) calm.playFromStart();
     }
 
-    private static int direction(Watched before, Watched next) {
-        if (before == null || before.price() == next.price()) return 0;
-        BigDecimal old = before.last().orElse(null);
-        BigDecimal now = next.last().orElse(null);
-        return old == null || now == null ? 0 : now.compareTo(old);
+    private static Light light(Watched before, Watched next, QuoteColumn column) {
+        Function<MarketDataSnapshot, Optional<MarketDataSnapshot.Quote>> price = PRICES.get(column);
+        // The first real price behind a remembered one is no move of the market.
+        if (price == null || before == null || before.remembered() || before.price() == null || next.price() == null) return Light.OUT;
+        return Light.of(price.apply(before.price()).orElse(null), price.apply(next.price()).orElse(null), PriceMovement.get().glow());
     }
 
     void draw(Course next) {
-        if (!java.util.Objects.equals(course.get(), next)) course.set(next);
+        if (!Objects.equals(course.get(), next)) course.set(next);
     }
 
     /** Something that comes neither with the price nor from here has changed, e.g. the next alarm. */
     void supplyAnew() {
         for (QuoteColumn column : supplied.keySet()) {
             ReadOnlyObjectWrapper<Cell> shown = cells.get(column);
-            Cell next = new Cell(raw(column), 0);
+            Cell next = new Cell(raw(column), Light.OUT);
             if (shown != null && !next.equals(shown.get())) shown.set(next);
         }
     }
 
     private void calmDown() {
-        tick.set(0);
+        light.set(Light.OUT);
         for (ReadOnlyObjectWrapper<Cell> property : cells.values()) {
             Cell cell = property.get();
-            if (cell != null && cell.tick() != 0) property.set(new Cell(cell.raw(), 0));
+            if (cell != null && cell.light() != Light.OUT) property.set(new Cell(cell.raw(), Light.OUT));
         }
     }
 

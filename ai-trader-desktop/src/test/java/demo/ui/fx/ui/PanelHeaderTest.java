@@ -48,7 +48,7 @@ class PanelHeaderTest {
     private Label code, price;
     private ComboBox<String> venue;
     private ToggleSwitch small;
-    private IconButton minimize, maximize, close;
+    private IconButton refresh, maximize, minimize, close;
 
     @BeforeEach void open() throws Exception {
         try {
@@ -58,11 +58,13 @@ class PanelHeaderTest {
         }
         onFx(() -> {
             bar = new PanelHeader("Time & Sales");
-            minimize = button(Icons.MINIMIZE, "Minimieren");
+            refresh = button(Icons.REFRESH, "Aktualisieren");
             maximize = button(Icons.EXPAND, "Maximieren");
+            minimize = button(Icons.MINIMIZE, "Minimieren");
             close = button(Icons.CLOSE, "Schließen");
-            bar.addButton(minimize, PanelHeader.Stays.SHORT);
-            bar.addButton(maximize, PanelHeader.Stays.LONG);
+            bar.addButton(refresh, PanelHeader.Stays.WITH_ROOM);
+            bar.addButton(maximize, PanelHeader.Stays.WITH_ROOM);
+            bar.addButton(minimize, PanelHeader.Stays.ALWAYS);
             bar.addButton(close, PanelHeader.Stays.ALWAYS);
             code = new Label("DEMO01");
             code.setMinWidth(Region.USE_PREF_SIZE);
@@ -89,10 +91,11 @@ class PanelHeaderTest {
         });
     }
 
-    @Test void nothingSticksOutAtAnyWidthAndTheCodeTheMenuAndClosingAlwaysStay() throws Exception {
+    @Test void nothingSticksOutAtAnyWidthAndTheCodeTheMenuMinimizingAndClosingAlwaysStay() throws Exception {
         onFx(() -> {
             fill();
-            for (int width = 900; width >= 130; width -= 7) {
+            size(900);
+            for (double width = 900; width >= bar.leastWidth(); width -= 7) {
                 size(width);
                 List<Node> shown = shown();
                 double end = 0;
@@ -102,9 +105,58 @@ class PanelHeaderTest {
                     end = place.getMaxX();
                 }
                 assertTrue(end <= width, width + ": the bar ends at " + end);
-                assertTrue(isShown(code) && isShown(close) && isShown(options()), "missing at " + width);
+                assertTrue(isShown(code) && isShown(minimize) && isShown(close) && isShown(options()), "missing at " + width);
+                assertSame(minimize, shown.get(shown.size() - 2).lookup(".icon-button"), "minimizing stands beside closing at " + width);
+                assertSame(close, shown.getLast().lookup(".icon-button"));
                 assertTrue(code.getWidth() >= code.prefWidth(-1) - 0.5, "the code is cut at " + width);
             }
+            return null;
+        });
+    }
+
+    /** At the least width a window can get everything that always stays is there whole, and nothing else. */
+    @Test void theLeastWidthIsWhatAlwaysStaysNeeds() throws Exception {
+        onFx(() -> {
+            fill();
+            size(900);
+            size(bar.leastWidth());
+            assertEquals(List.of(options(), minimize, close), bar.lookupAll(".icon-button").stream().filter(this::isShown).toList());
+            assertTrue(isShown(code) && code.getWidth() >= code.prefWidth(-1) - 0.5);
+            assertFalse(isShown(price));
+            bar.setTitleLead(null);
+            size(bar.leastWidth());
+            assertTrue(bar.titleLabel().getWidth() > 20, "a window without an instrument can still be told by its name");
+            return null;
+        });
+    }
+
+    /** The bar does not look crammed as long as a button of the window could make room. */
+    @Test void theButtonsLeaveWhileThereIsStillSomeAir() throws Exception {
+        onFx(() -> {
+            fill();
+            for (int width = 900; width >= 300; width--) {
+                size(width);
+                if (!isShown(maximize)) return null;
+                double own = small.localToScene(small.getLayoutBounds()).getMaxX();
+                assertTrue(firstButton() - own >= 20, width + ": the buttons touch the window's own controls");
+            }
+            throw new AssertionError("the buttons never left");
+        });
+    }
+
+    /** A price cannot stand in a menu. It is in the card of the instrument's code while the bar has no room for it, and only then. */
+    @Test void aFigureThatLeavesTheBarIsInTheCardOfTheCode() throws Exception {
+        onFx(() -> {
+            Label again = new Label("noch einmal");
+            fill();
+            PanelHeader.orInCard(price, () -> again);
+            size(900);
+            assertEquals(List.of(), PanelHeader.leftOut(code));
+            size(bar.leastWidth());
+            assertFalse(isShown(price));
+            assertEquals(List.of(again), PanelHeader.leftOut(code));
+            assertEquals(List.of(), PanelHeader.leftOut(root), "nothing for a code outside a title bar");
+            assertTrue(bar.menuItems().stream().noneMatch(item -> "103,42 EUR".equals(item.getText())));
             return null;
         });
     }
@@ -112,9 +164,10 @@ class PanelHeaderTest {
     @Test void whatHasNoRoomLeavesInAFixedOrder() throws Exception {
         onFx(() -> {
             fill();
-            List<Node> order = List.of(minimize, maximize, small, venue, price);
+            List<Node> order = List.of(refresh, maximize, small, venue, price);
             int gone = 0;
-            for (int width = 900; width >= 130; width--) {
+            size(900);
+            for (double width = 900; width >= bar.leastWidth(); width--) {
                 size(width);
                 int now = 0;
                 while (now < order.size() && !isShown(order.get(now))) now++;
@@ -122,7 +175,7 @@ class PanelHeaderTest {
                 assertTrue(now >= gone, width + ": something came back while the window got narrower");
                 gone = now;
             }
-            assertEquals(order.size(), gone, "at the least width only the code, the menu and closing are left");
+            assertEquals(order.size(), gone, "at the least width only the code, the menu, minimizing and closing are left");
             size(900);
             order.forEach(node -> assertTrue(isShown(node), "with enough room everything is back"));
             return null;
@@ -135,10 +188,10 @@ class PanelHeaderTest {
             size(900);
             assertEquals(List.of("Anheften"), texts(bar.menuItems()), "nothing stands there twice");
 
-            size(200);
+            size(210);
             assertFalse(isShown(venue) || isShown(small) || isShown(maximize));
             List<MenuItem> items = bar.menuItems();
-            assertEquals(List.of("Handelsplatz: Xetra", "Kleinere Umsätze ausblenden", "-", "Anheften", "-", "Minimieren", "Maximieren"), texts(items));
+            assertEquals(List.of("Handelsplatz: Xetra", "Kleinere Umsätze ausblenden", "-", "Aktualisieren", "Maximieren", "-", "Anheften"), texts(items));
 
             // The entries work the controls themselves, so whatever listens to those hears it.
             venue.valueProperty().addListener((observable, old, value) -> done.add(value));
@@ -150,7 +203,7 @@ class PanelHeaderTest {
             assertFalse(((CheckMenuItem) items.get(1)).isSelected());
             fire(items.get(1));
             assertTrue(small.isSelected());
-            fire(items.getLast());
+            fire(items.get(4));
             assertEquals(List.of("Tradegate", "Maximieren"), done);
 
             items = bar.menuItems();
@@ -178,7 +231,7 @@ class PanelHeaderTest {
             bar.setContent(null, List.of(), List.of(PanelHeader.alsoInMenu(venue), small));
             size(160);
             assertFalse(isShown(venue) || isShown(small));
-            assertEquals(List.of("Kleinere Umsätze ausblenden"), texts(bar.menuItems()).stream().filter(text -> !text.startsWith("M") && !text.equals("-")).toList());
+            assertEquals(List.of("Kleinere Umsätze ausblenden", "-", "Aktualisieren", "Maximieren"), texts(bar.menuItems()));
             return null;
         });
     }

@@ -6,7 +6,7 @@
   "needs": ["chart/kerzen"],
   "opening": "Der Kurs sagt dir, was passiert ist. Das Volumen sagt dir, wie viele es ernst gemeint haben.",
   "steps": [
-    {"say": "Unten im Chart siehst du für jede Kerze einen Balken, das sind die gehandelten Stücke.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}, {"set": {"window": "chart", "setting": "Analyse", "value": "aus"}}, {"set": {"window": "chart", "setting": "Zeitraum", "value": "6 Monate"}}, {"indicator": {"window": "chart", "name": "volume"}}]},
+    {"say": "Unten im Chart siehst du für jede Kerze einen Balken, das sind die gehandelten Stücke.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}, {"set": {"window": "chart", "setting": "Multi-Timeframe-Ansicht", "value": "aus"}}, {"set": {"window": "chart", "setting": "Zeitraum", "value": "6 Monate"}}, {"indicator": {"window": "chart", "name": "volume"}}]},
     {"say": "Hier war am meisten los. An solchen Tagen handeln nicht nur Leute wie du und ich, da kaufen oder verkaufen auch Fonds.", "do": [{"draw": {"window": "chart", "what": "hoechster-umsatz", "text": "Hier war viel los"}}]},
     {"say": "Vergleich einen Balken immer mit den Tagen davor und nie mit einer anderen Aktie. Das Dreifache des Üblichen ist viel, egal wie viele Stücke es sind.", "picture": "volumen.svg"},
     {"say": "Für heute nimmt dir das Programm den Vergleich ab. Hier steht, ob bis zu dieser Uhrzeit mehr oder weniger gehandelt wurde als an den letzten zwanzig Tagen.", "do": [{"open": {"window": "quote", "instrument": "aktie"}}, {"point": {"window": "quote", "target": "Volumen"}}]},

@@ -108,7 +108,7 @@
     "id": "zweiter-bildschirm",
     "question": "Wie bekomme ich ein Fenster auf den zweiten Bildschirm?",
     "also": ["Fenster abdocken", "zweiter Monitor", "Fenster herausziehen", "eigenes Fenster"],
-    "answer": "Klick in der Titelleiste des Fensters auf „Abdocken“. Dann ist es ein eigenes Fenster, und du ziehst es, wohin du willst.\nMit „Eindocken“ kommt es zurück.",
+    "answer": "Klick in der Titelleiste des Fensters auf „Abdocken“. Dann ist es ein eigenes Fenster, und du ziehst es, wohin du willst.\nMit „Eindocken“ kommt es zurück. In einem schmalen Fenster steht beides im Menü mit den drei Punkten.",
     "steps": [
       {"say": "Dieser Knopf löst das Fenster heraus.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Abdocken"}}]}
     ],

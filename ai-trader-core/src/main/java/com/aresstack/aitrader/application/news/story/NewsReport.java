@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.news.story;
 
 import com.aresstack.aitrader.application.news.NewsMerger;
 import com.aresstack.aitrader.application.news.PublicNews;
+import com.aresstack.aitrader.application.subscriptions.NewsSubscription;
 import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.news.NewsEntry;
 import com.aresstack.aitrader.domain.news.NewsEvidence;
@@ -137,6 +138,18 @@ public record NewsReport(String id, String title, String teaser, String language
     /** Whether it is known from the broker's public pages only. */
     public boolean fromPages() {
         return !carriers.isEmpty() && carriers.stream().allMatch(carrier -> carrier.provider().equals(PublicNews.PROVIDER));
+    }
+
+    /** The subscriptions it came through, each as {@link NewsSubscription#origin}, also those that were cancelled since. */
+    public Set<String> orders() {
+        Set<String> orders = new LinkedHashSet<>();
+        for (Carrier carrier : carriers) if (NewsSubscription.isOrigin(carrier.provider())) orders.add(carrier.provider());
+        return orders;
+    }
+
+    /** Whether nobody but subscriptions brought it, and none of them runs any more. */
+    boolean cancelled(Set<String> running) {
+        return !carriers.isEmpty() && carriers.stream().allMatch(carrier -> NewsSubscription.isOrigin(carrier.provider()) && !running.contains(carrier.provider()));
     }
 
     private static <T> List<T> union(List<T> one, List<T> other) {
