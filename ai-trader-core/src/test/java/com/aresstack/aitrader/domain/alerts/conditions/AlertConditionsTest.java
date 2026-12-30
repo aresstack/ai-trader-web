@@ -14,6 +14,7 @@ import com.aresstack.aitrader.domain.alerts.Finding;
 import com.aresstack.aitrader.domain.alerts.Happening;
 import com.aresstack.aitrader.domain.alerts.Situation;
 import com.aresstack.aitrader.domain.alerts.Spot;
+import com.aresstack.aitrader.domain.trading.Money;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -148,7 +149,8 @@ class AlertConditionsTest {
     @Test
     void aFurtherPurchaseMovesTheEntryAndIsNoLoss() {
         BigDecimal[] entry = {of(100)};
-        Watched watched = new Watched(new EntryCondition(true, of(5), instrument -> Optional.ofNullable(entry[0])), DEMO, 100);
+        Watched watched = new Watched(new EntryCondition(true, of(5), instrument -> Optional.ofNullable(entry[0]).map(paid -> new Money(paid, "EUR"))),
+                DEMO, 100);
         assertFalse(watched.price("2027-03-10T10:01", 98, null));
         assertEquals("5 % unter Einstand (95,00 €)", watched.alert.text());
         entry[0] = of(110);
@@ -157,6 +159,15 @@ class AlertConditionsTest {
         assertFalse(watched.price("2027-03-10T10:03", 106, null), "while the depot is not loaded the last known entry counts");
         assertTrue(watched.price("2027-03-10T10:04", 104, null));
         assertEquals("liegt 5,5 % unter deinem Einstandskurs von 110,00 €", watched.last.sentence());
+    }
+
+    @Test
+    void whatWasPaidInAnotherCurrencyIsNotCompared() {
+        Watched watched = new Watched(new EntryCondition(true, of(5), instrument -> Optional.of(new Money(of(110), "USD"))), DEMO, 100);
+        assertFalse(watched.price("2027-03-10T10:01", 120, null));
+        assertFalse(watched.price("2027-03-10T10:02", 90, null));
+        assertEquals("Einstand in USD, Kurs in EUR", watched.alert.condition().missing(watched.alert));
+        assertEquals("Einstandskurs fehlt", new EntryCondition(true, of(5), instrument -> Optional.empty()).missing(watched.alert));
     }
 
     @Test

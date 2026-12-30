@@ -65,6 +65,11 @@ public interface AlertCondition {
         return from == null || to == null ? 0 : to.compareTo(from);
     }
 
+    /** What is missing to judge it now, in a few words for the user, e.g. "Einstandskurs fehlt"; empty when nothing is. */
+    default String missing(Alert alert) {
+        return "";
+    }
+
     /**
      * The venue whose price it follows when that is not the alarm's own, e.g. the underlying of a knock-out
      * product. Null while it is not known yet.

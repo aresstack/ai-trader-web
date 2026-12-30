@@ -431,9 +431,12 @@ public final class Grid {
         return text == null || text.isBlank() ? NO_HEADING : text.replace('\n', ' ').strip();
     }
 
+    /** What a value says of itself; nothing for one that only describes itself to a programmer, e.g. a record with all its parts. */
     private static String plain(Object value) {
         if (value == null) return "";
         if (value instanceof Node node) return PanelReader.textOf(node);
-        return String.valueOf(value).replace('\n', ' ').strip();
+        String words = String.valueOf(value).replace('\n', ' ').strip();
+        Class<?> type = value.getClass();
+        return words.startsWith(type.getSimpleName() + "[") || words.startsWith(type.getName() + "@") ? "" : words;
     }
 }

@@ -79,6 +79,7 @@ public final class AlertDesk implements AutoCloseable {
     /** What went off in the missed time; told in one piece once everything has been looked at. */
     private final List<Alert> missed = new ArrayList<>();
     private boolean started;
+    private Instant begun = Instant.EPOCH;
     private boolean closed;
     private boolean connected = true;
     private long minute;
@@ -147,6 +148,7 @@ public final class AlertDesk implements AutoCloseable {
         step(step -> {
             if (started) return;
             started = true;
+            begun = clock.instant();
             for (AlertStore.Stored one : stored) {
                 try {
                     alerts.putIfAbsent(one.id(), one.alert(kinds));
@@ -511,8 +513,7 @@ public final class AlertDesk implements AutoCloseable {
         }
         if (feed != null && feed.spot != null) asked.put(alert.id(), now);
         if (finding.hit().isPresent()) {
-            boolean past = needsPrice(alert) ? late.contains(alert.id())
-                    : finding.hit().get().time() != null && Duration.between(finding.hit().get().time(), now).compareTo(GAP) > 0;
+            boolean past = needsPrice(alert) ? late.contains(alert.id()) : before(alert, finding.hit().get().time(), now);
             alert = alert.hit(AlertHit.of(finding.hit().get(), now, past), finding.memory());
             step.hits.add(alert);
             changed(step);
@@ -521,6 +522,16 @@ public final class AlertDesk implements AutoCloseable {
         }
         if (feed != null && feed.spot != null) late.remove(alert.id());
         if (alert != before) alerts.put(alert.id(), alert);
+    }
+
+    /**
+     * Whether something without a price happened while nobody watched. Sources are asked only every few minutes, so
+     * a headline is late by nature; it was missed when it is older than this run of the program.
+     */
+    private boolean before(Alert alert, Instant when, Instant now) {
+        if (when == null) return false;
+        boolean reported = alert.condition().needs().stream().anyMatch(AlertNeed.Happenings.class::isInstance);
+        return reported ? when.isBefore(begun) : Duration.between(when, now).compareTo(GAP) > 0;
     }
 
     private Moment moment(Alert alert, AlertFeed feed, Instant now, List<Happening> happened) {
@@ -837,9 +848,11 @@ public final class AlertDesk implements AutoCloseable {
         for (Poll poll : polls.values()) {
             if (waitsFor(alert, poll.source.name())) return poll.failed ? "Quelle antwortet nicht" : "";
         }
-        if (!needsPrice(alert)) return "";
+        String missing = alert.condition().missing(alert);
+        if (!needsPrice(alert)) return missing;
         if (!connected) return "Verbindung getrennt";
         if (alert.listing() == null && alert.instrument() != null) return "Handelsplatz wird gesucht";
+        if (!missing.isEmpty()) return missing;
         if (feed == null) return "Kurs wird gesucht";
         if (gap(alert, now)) return "prüft, was inzwischen war";
         if (feed.failed) return "kein Kurs von " + feed.listing.venue();
