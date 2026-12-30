@@ -92,6 +92,11 @@ public final class AccountOverviewController implements AutoCloseable {
                 : practice.accounts().stream().filter(account -> account.value().equals(last)).findFirst().orElse(null);
     }
 
+    /** The practice accounts among the depots; empty where there are none. */
+    public Optional<PracticeBroker> practice() {
+        return Optional.ofNullable(practice);
+    }
+
     /** Whether the chosen depot is one of the practice accounts. */
     public boolean practising() {
         return PracticeAccounts.isPractice(selected.get());

@@ -109,6 +109,12 @@ public record PracticeOrder(String id, String requestId, String parentId, String
                 expiresAt, fills, waitingFor);
     }
 
+    /** The same order over fewer pieces, because others of them were sold in the meantime; what it has reached stays. */
+    public PracticeOrder pieces(BigDecimal number, Instant at) {
+        return new PracticeOrder(id, requestId, parentId, origin, terms.pieces(number), state, trailingStop, triggered, created, at, since,
+                checkedUntil, expiresAt, fills, waitingFor);
+    }
+
     public PracticeOrder checkedUntil(Instant until) {
         return new PracticeOrder(id, requestId, parentId, origin, terms, state, trailingStop, triggered, created, modified, since, until,
                 expiresAt, fills, waitingFor);

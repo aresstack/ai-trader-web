@@ -2,6 +2,8 @@ package demo.ui.fx;
 
 import com.aresstack.aitrader.domain.BrokerOrder;
 import com.aresstack.aitrader.domain.OrderChange;
+import demo.ui.fx.practice.Numbers;
+import demo.ui.fx.ui.Dialogs;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.control.Alert;
@@ -55,6 +57,7 @@ final class FxOrderAsker implements OrderFlow.Asker {
             alert.getDialogPane().setContent(new VBox(12, overview, read));
             sending.disableProperty().bind(read.selectedProperty().not());
         }
+        Dialogs.decorate(alert);
         return alert.showAndWait().filter(yes::equals).isPresent();
     }
 
@@ -85,6 +88,7 @@ final class FxOrderAsker implements OrderFlow.Asker {
         Runnable check = () -> ok.setDisable(read(order, quantity, limit, stop).isEmpty());
         for (TextField field : new TextField[] {quantity, limit, stop}) field.textProperty().addListener((o, before, now) -> check.run());
         check.run();
+        Dialogs.decorate(dialog);
         return dialog.showAndWait().filter(ButtonType.OK::equals).flatMap(button -> read(order, quantity, limit, stop));
     }
 
@@ -101,11 +105,11 @@ final class FxOrderAsker implements OrderFlow.Asker {
     }
 
     private static BigDecimal changed(BigDecimal before, String entered) {
-        BigDecimal value = new BigDecimal(entered.trim().replace(',', '.'));
+        BigDecimal value = Numbers.read(entered).orElseThrow(() -> new IllegalArgumentException("empty"));
         return before != null && before.compareTo(value) == 0 ? null : value;
     }
 
     private static TextField field(BigDecimal value) {
-        return new TextField(value == null ? "" : value.stripTrailingZeros().toPlainString());
+        return new TextField(Numbers.plain(value));
     }
 }

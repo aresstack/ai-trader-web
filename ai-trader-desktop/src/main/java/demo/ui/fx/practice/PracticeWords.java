@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.practice.PracticeBroker;
 import com.aresstack.aitrader.application.practice.PracticeCheck;
 import com.aresstack.aitrader.application.practice.PracticeEvent;
 import com.aresstack.aitrader.application.practice.PracticeExit;
+import com.aresstack.aitrader.application.practice.PracticeReport;
 import com.aresstack.aitrader.application.trading.OrderOperation;
 import com.aresstack.aitrader.application.trading.OrderSubmission;
 import com.aresstack.aitrader.domain.AccountId;
@@ -22,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /** What the windows say about a practice account: short German sentences with all the figures a decision needs. */
 public final class PracticeWords {
@@ -75,6 +77,13 @@ public final class PracticeWords {
         };
     }
 
+    /** How an account stands in a few lines, e.g. for a tooltip. */
+    public static String standing(PracticeReport report) {
+        return "Gesamtwert " + euros(report.total()) + "\nHeute " + signed(report.todayResult()) + " (" + percent(report.todayPercent()) + ")"
+                + "\nSeit Beginn " + signed(report.result()) + " (" + percent(report.resultPercent()) + ")"
+                + "\nPositionen " + euros(report.positions()) + " zum Geldkurs, Guthaben " + euros(report.cash());
+    }
+
     /** Everything the user should see once more before the order goes: what, at which price, and what it costs. */
     public static String overview(OrderDraft draft, PracticeExit exit, String instrumentName, PracticeCheck check) {
         String currency = draft.listing().currency();
@@ -83,6 +92,7 @@ public final class PracticeWords {
         lines.add(conditions(draft.type(), draft.limit(), draft.stop(), draft.trailingOffset(), currency) + " · " + draft.listing().venue() + " · "
                 + validity(draft));
         lines.add(costs(draft.side(), check));
+        if (check != null && !check.replaced().isEmpty()) lines.add(replaced(check));
         if (exit != null && !exit.empty()) {
             List<String> parts = new ArrayList<>();
             if (exit.stop() != null) parts.add("Stopp " + price(exit.stop(), currency));
@@ -106,6 +116,16 @@ public final class PracticeWords {
         return side == OrderDraft.Side.BUY
                 ? euros(costs.value()) + " + " + fee + " = " + euros(costs.total())
                 : euros(costs.value()) + " − " + fee + " = " + euros(costs.value().subtract(costs.fee()));
+    }
+
+    /** What a sale takes from the sales that are still waiting; empty when enough pieces are free. */
+    static String replaced(PracticeCheck check) {
+        return check.replaced().stream().map(change -> {
+            PracticeOrder.Terms terms = change.order().terms();
+            String waiting = conditions(terms.type(), terms.limit(), terms.stop(), terms.trailingOffset(), terms.listing().currency());
+            return change.left().signum() == 0 ? "Ersetzt deinen offenen Verkauf: " + waiting + "."
+                    : "Dein offener Verkauf (" + waiting + ") läuft mit " + pieces(change.left()) + " weiter.";
+        }).collect(Collectors.joining("\n"));
     }
 
     /** What became of an order, a change or a cancellation the user has just sent. */

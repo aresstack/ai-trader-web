@@ -336,7 +336,12 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort, 
         return book(account).positions(pricing);
     }
 
-    /** Pieces that could be sold now. */
+    /** Pieces in the account, whether an open sale waits for them or not. */
+    public synchronized BigDecimal held(AccountId account, String instrumentId) {
+        return book(account).held(instrumentId);
+    }
+
+    /** Pieces no open sale is waiting for. */
     public synchronized BigDecimal free(AccountId account, String instrumentId) {
         return book(account).free(instrumentId, "").max(BigDecimal.ZERO);
     }
@@ -537,11 +542,13 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort, 
             BigDecimal available = book.available(pricing);
             BigDecimal held = book.held(listing.instrumentId());
             BigDecimal free = book.free(listing.instrumentId(), "").max(BigDecimal.ZERO);
-            if (expected == null) return new PracticeCheck(available, held, free, Optional.empty(), "Ohne Kurs lassen sich die Kosten nicht berechnen.");
+            List<PracticeCheck.Replaced> replaced = book.givingUp(PracticeOrder.Terms.of(draft));
+            if (expected == null) return new PracticeCheck(available, held, free, Optional.empty(), "Ohne Kurs lassen sich die Kosten nicht berechnen.", replaced);
             Optional<PracticeCheck.Costs> costs = book.charge(PracticeOrder.Terms.of(draft), instrument, expected.price(), clock.instant(), pricing)
                     .map(charge -> new PracticeCheck.Costs(charge.value(), charge.fee(), charge.assumed(), expected.price(), instrument.currency(),
                             expected.basis()));
-            return new PracticeCheck(available, held, free, costs, costs.isPresent() ? "" : "Der Wechselkurs für " + instrument.currency() + " fehlt noch.");
+            return new PracticeCheck(available, held, free, costs, costs.isPresent() ? "" : "Der Wechselkurs für " + instrument.currency() + " fehlt noch.",
+                    replaced);
         }
     }
 

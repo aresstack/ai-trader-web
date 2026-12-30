@@ -62,6 +62,7 @@ public final class OrderFlow {
     private final Executor window;
     private final Consumer<String> report;
     private Runnable accepted = () -> { };
+    private Consumer<String> refused = reason -> { };
 
     public OrderFlow(OrderDesk desk, Asker asker, Executor worker, Executor window, Consumer<String> report) {
         this.desk = desk;
@@ -75,6 +76,20 @@ public final class OrderFlow {
     public OrderFlow onAccepted(Runnable handler) {
         accepted = handler;
         return this;
+    }
+
+    /**
+     * Called on the window's thread when the operation ended without being accepted, with the reason in words;
+     * the reason is empty when the user said no.
+     */
+    public OrderFlow onRefused(Consumer<String> handler) {
+        refused = handler;
+        return this;
+    }
+
+    /** The usual questions as dialogs over the given window. */
+    public static Asker dialogs(Supplier<javafx.stage.Window> owner) {
+        return new FxOrderAsker(owner);
     }
 
     /** Place a new order from the ticket's draft; {@code description} is what the ticket shows for it. */
@@ -114,12 +129,14 @@ public final class OrderFlow {
 
     /** Ask for new values and change the order. */
     public void change(BrokerOrder order) {
-        Optional<OrderChange> change = asker.change(order, title(order) + " ändern");
-        if (change.isEmpty()) return;
+        asker.change(order, title(order) + " ändern").ifPresent(values -> change(order, values));
+    }
+
+    /** Change the order to values the user has already chosen, e.g. by moving its line in the chart. */
+    public void change(BrokerOrder order, OrderChange values) {
         run(account -> {
-            OrderPreview preview = desk.previewChange(account, order.id(), change.get());
+            OrderPreview preview = desk.previewChange(account, order.id(), values);
             List<String> lines = new ArrayList<>(List.of(title(order) + " ändern"));
-            OrderChange values = change.get();
             if (values.quantity() != null) lines.add("Menge: " + OrderText.quantity(order.quantity()) + " → " + OrderText.quantity(values.quantity()));
             if (values.limit() != null) lines.add("Limit: " + OrderText.price(order.limit()) + " → " + OrderText.price(values.limit()));
             if (values.stop() != null) lines.add("Stop: " + OrderText.price(order.stop()) + " → " + OrderText.price(values.stop()));
@@ -141,28 +158,34 @@ public final class OrderFlow {
 
     private void run(Function<AccountId, Prepared> preparing, String title) {
         if (!desk.open()) {
-            report.accept(desk.lockReason());
+            refuse(desk.lockReason());
             return;
         }
         AccountId account = desk.account();
         if (account == null) {
-            report.accept("Kein Depot ausgewählt.");
+            refuse("Kein Depot ausgewählt.");
             return;
         }
         worker.execute(guarded(() -> {
             Prepared prepared = preparing.apply(account);
             window.execute(guarded(() -> {
                 if (prepared.text() == null) {
-                    report.accept("Am Handelsplatz so nicht zulässig. Nichts gesendet.");
+                    refuse("Am Handelsplatz so nicht zulässig. Nichts gesendet.");
                     return;
                 }
                 if (!agreed(prepared, title)) {
                     report.accept("Abgebrochen. Nichts gesendet.");
+                    refused.accept("");
                     return;
                 }
                 worker.execute(guarded(() -> finish(desk.confirm(prepared.preview()))));
             }));
         }));
+    }
+
+    private void refuse(String reason) {
+        report.accept(reason);
+        refused.accept(reason);
     }
 
     private boolean agreed(Prepared prepared, String title) {
@@ -191,6 +214,7 @@ public final class OrderFlow {
         window.execute(() -> {
             report.accept(text);
             if (result.outcome() == OrderSubmission.Outcome.ACCEPTED) accepted.run();
+            else refused.accept(text);
         });
     }
 
@@ -201,7 +225,7 @@ public final class OrderFlow {
                 step.run();
             } catch (RuntimeException failure) {
                 String message = failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage();
-                window.execute(() -> report.accept(message));
+                window.execute(() -> refuse(message));
             }
         };
     }

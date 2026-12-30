@@ -126,6 +126,27 @@ final class PracticeBook {
         return held(instrumentId).subtract(claimed);
     }
 
+    /**
+     * What has to happen to the open sales so that a new one gets its pieces: the newest give theirs up first,
+     * and an order that keeps some goes on with those. Empty when enough pieces are free, or when the account
+     * does not hold as many at all.
+     */
+    List<PracticeCheck.Replaced> givingUp(PracticeOrder.Terms sale) {
+        String instrumentId = sale.listing().instrumentId();
+        if (sale.side() != OrderDraft.Side.SELL || sale.quantity().compareTo(held(instrumentId)) > 0) return List.of();
+        BigDecimal missing = sale.quantity().subtract(free(instrumentId, ""));
+        List<PracticeCheck.Replaced> result = new ArrayList<>();
+        List<PracticeOrder> open = workingOrders();
+        for (int i = open.size() - 1; i >= 0 && missing.signum() > 0; i--) {
+            PracticeOrder order = open.get(i);
+            if (order.terms().side() != OrderDraft.Side.SELL || !instrumentOf(order).equals(instrumentId)) continue;
+            BigDecimal given = missing.min(order.terms().quantity());
+            result.add(new PracticeCheck.Replaced(order, order.terms().quantity().subtract(given)));
+            missing = missing.subtract(given);
+        }
+        return result;
+    }
+
     /** Money the open purchases will need, fees included, as far as their price can be told. */
     BigDecimal reserved(Pricing pricing, String exceptOrder) {
         BigDecimal sum = BigDecimal.ZERO;
@@ -203,7 +224,8 @@ final class PracticeBook {
     // ── What the user does ──────────────────────────────────────
 
     /**
-     * Accept a new order.
+     * Accept a new order. A sale takes its pieces from the sales that are still open ({@link #givingUp}), so
+     * whoever wants to sell now need not cancel stop and target before.
      *
      * @param exit   where the pieces are to be sold again once this purchase is executed; {@code null} for none
      * @param market the price an execution now would have; {@code null} when none is known
@@ -224,6 +246,12 @@ final class PracticeBook {
         PracticeInstrument instrument = instruments.getOrDefault(known.instrument().id(), known);
         // The position is valued at the venue it was bought at; an order elsewhere does not move it yet.
         PracticeInstrument traded = instrument.at(terms.listing());
+        for (PracticeCheck.Replaced replaced : givingUp(terms)) {
+            PracticeOrder earlier = replaced.order();
+            put(replaced.left().signum() == 0 ? earlier.waitingFor("Durch einen neuen Verkauf ersetzt.").with(State.CANCELLED, now)
+                    : earlier.pieces(replaced.left(), now));
+            if (replaced.left().signum() == 0) dropFollowUps(earlier, now, "Die Order davor wurde ersetzt.");
+        }
         cover(terms, OrderConditions.of(draft), traded, market, now, pricing, "");
         PracticeOrder order = new PracticeOrder(nextId(), requestId, "", origin, terms, State.WORKING, null, false, now, now, now, now,
                 expiry(terms, now, calendar), List.of(), "");

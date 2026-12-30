@@ -168,13 +168,43 @@ class PracticeBrokerTest {
         same("1440", broker.report(account).available());
     }
 
-    @Test void onlyFreePiecesAreSold() {
+    @Test void onlyPiecesInTheAccountAreSold() {
         assertThrows(OrderRejectedException.class, () -> place(draft(SELL, OrderDraft.Type.MARKET, "1")));
         place(draft(BUY, OrderDraft.Type.MARKET, "10"));
-        place(draft(SELL, OrderDraft.Type.LIMIT, "8").limit(d("150")));
-        OrderRejectedException refused = assertThrows(OrderRejectedException.class, () -> place(draft(SELL, OrderDraft.Type.MARKET, "3")));
-        assertTrue(refused.getMessage().contains("2 Stück frei"), refused.getMessage());
+        BrokerOrder waiting = place(draft(SELL, OrderDraft.Type.LIMIT, "8").limit(d("150")));
         same("2", broker.free(account, "DEMO-A"));
+        OrderRejectedException refused = assertThrows(OrderRejectedException.class, () -> place(draft(SELL, OrderDraft.Type.MARKET, "11")));
+        assertTrue(refused.getMessage().contains("10 Stück"), refused.getMessage());
+        // A refused sale leaves the waiting one alone.
+        same("8", order(waiting).quantity());
+        assertThrows(OrderRejectedException.class, () -> broker.change(account, "more", waiting.id(), new OrderChange(d("11"), null, null, null)));
+    }
+
+    @Test void aNewSaleTakesItsPiecesFromTheSalesThatStillWait() {
+        place(draft(BUY, OrderDraft.Type.MARKET, "10"));
+        BrokerOrder stop = place(draft(SELL, OrderDraft.Type.STOP, "10").stop(d("90")).validity(OrderDraft.Validity.GOOD_TILL_CANCELLED));
+        PracticeCheck check = broker.check(account, draft(SELL, OrderDraft.Type.MARKET, "4").build());
+        same("0", check.free());
+        assertEquals(stop.id(), check.replaced().getFirst().order().id());
+        same("6", check.replaced().getFirst().left());
+        assertEquals(OrderLifecycleStatus.FILLED, place(draft(SELL, OrderDraft.Type.MARKET, "4")).status());
+        assertEquals(OrderLifecycleStatus.UNTRIGGERED, order(stop).status());
+        same("6", order(stop).quantity());
+        // Everything that is left: the stop has nothing to protect any more.
+        assertEquals(OrderLifecycleStatus.FILLED, place(draft(SELL, OrderDraft.Type.MARKET, "6")).status());
+        assertEquals(OrderLifecycleStatus.CANCELED, order(stop).status());
+        assertEquals("Durch einen neuen Verkauf ersetzt.", reason(stop));
+        assertTrue(broker.portfolio(account).positions().isEmpty());
+    }
+
+    @Test void theNewestWaitingSaleGivesUpItsPiecesFirst() {
+        place(draft(BUY, OrderDraft.Type.MARKET, "10"));
+        BrokerOrder stop = place(draft(SELL, OrderDraft.Type.STOP, "4").stop(d("90")));
+        BrokerOrder target = place(draft(SELL, OrderDraft.Type.LIMIT, "6").limit(d("130")));
+        place(draft(SELL, OrderDraft.Type.MARKET, "7"));
+        assertEquals(OrderLifecycleStatus.CANCELED, order(target).status());
+        same("3", order(stop).quantity());
+        same("0", broker.free(account, "DEMO-A"));
     }
 
     @Test void theSameRequestIsBookedOnce() {
@@ -356,6 +386,7 @@ class PracticeBrokerTest {
         same("10", check.costs().orElseThrow().fee());
         assertEquals("Geldkurs", check.costs().orElseThrow().basis());
         assertFalse(check.costs().orElseThrow().assumed());
+        assertTrue(check.replaced().isEmpty());
     }
 
     // ── Which prices count ──────────────────────────────────────
