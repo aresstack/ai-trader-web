@@ -88,6 +88,7 @@ final class ReplayStart extends ScrollPane {
             case PATTERN -> new String[] {"M0 8 L16 38 L32 18 L50 38 L66 18 L88 6", "M6 19 H80"};
             case BREAKOUT -> new String[] {"M0 34 L10 18 L22 34 L34 18 L46 33 L58 17 L70 9 L88 13", "M0 17 H88"};
             case SELLING -> new String[] {"M0 44 L14 36 L26 38 L42 20 L52 24 L62 8", "M62 8 L72 4 L88 2 M62 8 L74 22 L88 30"};
+            case WARRANT -> new String[] {"M0 28 L12 24 L22 27 L36 16 L48 19 L64 8 L74 11 L88 3", "M0 28 L16 26 L30 30 L46 25 L60 28 L88 21 M0 28 L12 31 L26 35 L40 42 L60 46 L88 48"};
         };
         SVGPath course = new SVGPath(), beside = new SVGPath();
         course.setContent(paths[0]);

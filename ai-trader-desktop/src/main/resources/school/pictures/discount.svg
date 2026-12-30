@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <line x1="40" y1="210" x2="334" y2="210" stroke-width="1" stroke-opacity="0.4"/>
+  <polyline points="40,210 334,24" fill="none" stroke="#3f8fd2" stroke-width="2" stroke-dasharray="2 5" stroke-linejoin="round" stroke-linecap="round"/>
+  <polyline points="40,210 229,90.4 334,90.4" fill="none" stroke="#d98a2b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <line x1="40" y1="156.9" x2="334" y2="156.9" stroke-width="1.5" stroke-dasharray="6 4" stroke-opacity="0.75"/>
+  <text x="464" y="161.9" font-size="15" text-anchor="end">bezahlt 90 €</text>
+  <circle cx="229" cy="90.4" r="5.5" fill="#2f9e6e" stroke="none"/>
+  <text x="229" y="230" font-size="15" text-anchor="middle">105</text>
+  <text x="217" y="84.4" font-size="15" text-anchor="end" font-weight="bold">+17 %</text>
+  <circle cx="194" cy="112.6" r="5.5" fill="#2f9e6e" stroke="none"/>
+  <text x="194" y="230" font-size="15" text-anchor="middle">100</text>
+  <text x="182" y="106.6" font-size="15" text-anchor="end" font-weight="bold">+11 %</text>
+  <circle cx="124" cy="156.9" r="5.5" stroke="none"/>
+  <text x="124" y="230" font-size="15" text-anchor="middle">90</text>
+  <text x="112" y="150.9" font-size="15" text-anchor="end" font-weight="bold">±0 %</text>
+  <text x="342" y="95.4" font-size="15">höchstens 105 €</text>
+  <text x="342" y="32" font-size="15">die Aktie selbst</text>
+  <text x="187" y="256" font-size="15" text-anchor="middle">Kurs der Aktie nach einem Jahr</text>
+</svg>

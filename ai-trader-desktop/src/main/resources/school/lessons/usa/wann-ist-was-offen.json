@@ -5,9 +5,9 @@
   "advisor": "handel",
   "opening": "New York macht auf, wenn du Feierabend hast. Das ist kein Zufall, sondern dein Vorteil.",
   "steps": [
-    {"say": "Der wichtigste Zeitraum ist von halb vier nachmittags bis zweiundzwanzig Uhr. Da ist New York voll geöffnet, und die Spannen sind klein."},
-    {"say": "Davor läuft ab zehn Uhr die Vorbörse, danach bis zwei Uhr nachts die Nachbörse. Dort gibt es weniger Käufer, größere Sprünge, und du brauchst immer ein Limit."},
-    {"say": "Seit Dezember zweitausendsechsundzwanzig gibt es an zwei großen US-Börsen sogar eine Nachtsitzung, bei uns von drei bis zehn Uhr. Es gelten nur Limit-Orders, und die Spannen sind oft dreimal so breit."},
+    {"say": "Der wichtigste Zeitraum ist von halb vier nachmittags bis zweiundzwanzig Uhr. Da ist New York voll geöffnet, und die Spannen sind klein.", "picture": "handelszeiten.svg"},
+    {"say": "Davor läuft ab zehn Uhr die Vorbörse, danach bis zwei Uhr nachts die Nachbörse. Dort gibt es weniger Käufer, größere Sprünge, und du brauchst immer ein Limit.", "picture": "handelszeiten.svg"},
+    {"say": "Seit Dezember zweitausendsechsundzwanzig gibt es an zwei großen US-Börsen sogar eine Nachtsitzung, bei uns von drei bis zehn Uhr. Es gelten nur Limit-Orders, und die Spannen sind oft dreimal so breit.", "picture": "handelszeiten.svg"},
     {"ask": "Es ist neun Uhr morgens, und du willst eine US-Aktie kaufen. Was ist jetzt anders als am Abend?", "choices": ["Es handeln wenige, die Spanne ist breit", "Nichts, die Aktie ist ja dieselbe", "Man kann gar nicht handeln"], "right": 0, "because": ["Genau. Wenn es nicht eilt, warte bis halb vier.", "Die Aktie schon, die Zahl der Käufer und Verkäufer nicht.", "Doch, an mehreren deutschen Plätzen und inzwischen sogar in den USA. Es ist nur teurer."]},
     {"say": "Zweimal im Jahr stellen Amerikaner und Europäer ihre Uhren an verschiedenen Tagen um. In diesen Wochen öffnet New York bei uns schon um halb drei."},
     {"say": "Im Jahr zweitausendsiebenundzwanzig ist das in der zweiten Märzhälfte so und noch einmal in der ersten Novemberwoche. Das Programm rechnet die Zeiten für dich um."},

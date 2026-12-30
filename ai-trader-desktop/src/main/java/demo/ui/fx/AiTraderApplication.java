@@ -69,6 +69,7 @@ public final class AiTraderApplication extends Application {
                 .log(java.util.logging.Level.WARNING, "While the program was ending, on " + thread.getName(), failure));
         // Before the stores are closed that a copy may just be made of.
         if (backups != null) backups.close();
+        demo.ui.fx.setup.access.Accesses.use(null);
         // The engine behind the advisors' figures runs a thread of its own that would keep the program alive.
         demo.ui.fx.assistant.AdvisorFigure.shutdown();
         if (toolServer != null) {
@@ -250,6 +251,9 @@ public final class AiTraderApplication extends Application {
         research.provide(com.aresstack.aitrader.application.tools.DeskToolbox.class, toolbox);
         demo.ui.fx.practice.PracticeFeature.install(context, practice, orderDesk, () -> fxPerspectives.active(), ChartPreferences::tradeLayers, practiceClock);
         ResearchAssembly.install(context, home.resolve("research"), sources.comdirect());
+        // The demo starts with what a program in use has long seen: how closely its venues quote while the home exchange trades.
+        if (demoMode) research.find(com.aresstack.aitrader.application.exchanges.SpreadMemory.class)
+                .ifPresent(memory -> memory.before(sources.demo().supply().market()::usualSpread));
         // "Handelsplan" and "Strategien prüfen" in the right-click menu of every security.
         demo.ui.fx.trading.TradingActions.install(context, fxPerspectives::active);
         // Index watchlists follow newly collected members; a fresh installation gets the presets.
@@ -265,6 +269,7 @@ public final class AiTraderApplication extends Application {
                         demo.ui.fx.connection.AccessKeys.shared(), demo.ui.fx.research.screener.ScreenerDesk.get().access(),
                         demo.ui.fx.assistant.Staff.settings(), worker);
         research.provide(demo.ui.fx.setup.access.Accesses.class, accesses);
+        demo.ui.fx.setup.access.Accesses.use(accesses);
         host = new PerspectiveHost(context, fxPerspectives);
         var shortcuts = new com.aresstack.aitrader.application.shortcut.Shortcuts(
                 com.aresstack.aitrader.application.shortcut.DeskShortcuts.catalog(
@@ -276,6 +281,7 @@ public final class AiTraderApplication extends Application {
         var settingsWindow = new demo.ui.fx.settings.SettingsWindow(settingsPages::create);
         // A window that needs a setting opens the page it is on.
         research.provide(demo.ui.fx.settings.SettingsWindow.class, settingsWindow);
+        accesses.openWith((owner, id) -> settingsWindow.show(owner, "access/access-" + id));
         research.find(demo.ui.fx.notify.NoticeCenter.class).ifPresent(notices -> {
             settingsPages.notices(demo.ui.fx.notify.NoticeSettings.get(), notices.systemProblem());
             notices.settings(() -> settingsWindow.show(stage, "notices"));
@@ -426,8 +432,7 @@ public final class AiTraderApplication extends Application {
                 } else if (oldState == ConnectionController.State.CONNECTING
                         && newState == ConnectionController.State.DISCONNECTED) {
                     String detail = connection.messageProperty().get();
-                    String category = detail != null && detail.contains("Headless") ? "headless"
-                            : detail != null && detail.contains("KeePass") ? "keepass"
+                    String category = detail != null && detail.contains("KeePass") ? "keepass"
                             : detail != null && detail.contains("Browser") ? "browser"
                             : detail != null && detail.contains("TBMX") ? "transport" : "other";
                     System.out.println("SANITIZED_SCHEMA_LOGIN_FAILED: " + category);

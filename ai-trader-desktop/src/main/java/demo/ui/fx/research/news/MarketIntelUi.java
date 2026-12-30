@@ -50,20 +50,6 @@ public final class MarketIntelUi {
         }
     }
 
-    /** Ask for the contact line the SEC wants in automated requests and store it. */
-    public static boolean askSecContact(javafx.stage.Window owner) {
-        TextInputDialog dialog = new TextInputDialog(MarketIntel.get().assignments().secContact());
-        dialog.initOwner(owner);
-        dialog.setTitle("SEC-Kontaktangabe");
-        dialog.setHeaderText("Die SEC bittet bei automatischen Abrufen um eine Kontaktangabe (Name und E-Mail-Adresse).\n"
-                + "Sie wird nur in den Abrufen an sec.gov mitgeschickt und lokal gespeichert.");
-        dialog.setContentText("Kontaktangabe:");
-        Optional<String> answer = dialog.showAndWait();
-        if (answer.isEmpty()) return false;
-        MarketIntel.get().assignments().setSecContact(answer.get());
-        return true;
-    }
-
     /** Let the user choose the feeds that are read automatically. True when the choice was stored. */
     public static boolean askFeeds(javafx.stage.Window owner) {
         FeedSettings settings = MarketIntel.get().feeds();

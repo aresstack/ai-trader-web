@@ -126,6 +126,16 @@ public final class NewsRanking {
         return null;
     }
 
+    /** Whether a headline is a notice the company had to publish at once. */
+    public static boolean mandatory(String headline) {
+        return MANDATORY.matcher(headline).find();
+    }
+
+    /** Whether a headline is an overview, chart commentary, product advertising or a routine notice. */
+    public static boolean routine(String headline) {
+        return NOISE.matcher(headline).find();
+    }
+
     private static boolean german(NewsEntry entry) {
         return entry.language().isBlank() ? german(entry.headline().headline()) : entry.language().toLowerCase(Locale.ROOT).startsWith("de");
     }

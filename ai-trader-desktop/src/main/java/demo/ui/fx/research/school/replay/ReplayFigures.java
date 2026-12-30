@@ -18,12 +18,22 @@ final class ReplayFigures extends ReplayGrid {
         super(230, 420, 28);
         getChildren().add(group("Richtig entschieden", List.of(
                 share("Du", figures.right(), true, "So oft lagst du richtig"),
-                share("Zufall", figures.chanceRight(), false, "So oft läge richtig, wer eine Münze wirft"))));
+                share("Zufall", figures.chanceRight(), false, "So oft läge richtig, wer nur rät"))));
         if (figures.trades() > 0) {
             getChildren().add(group("Ergebnis je Fall", List.of(
                     ReplaySide.bar("Du", figures.mean(), true, "Im Schnitt nach Gebühren; ausgelassene Fälle zählen als null"),
                     ReplaySide.bar("Zufall", figures.chance(), false, "Im Schnitt, wenn Münze und Würfel entscheiden, nach Gebühren"),
                     ReplaySide.bar("Immer kaufen", figures.always(), false, "Jedes Mal sofort gekauft und bis zum letzten Tag gehalten, nach Gebühren"))));
+        }
+        figures.warrants().ifPresent(chosen -> getChildren().add(group("Ergebnis je Schein", List.of(
+                ReplaySide.bar("Du", chosen.mean(), true, "Im Schnitt aller Scheine, die du genommen hast, nach Gebühren und Spanne"),
+                ReplaySide.bar("Passend", chosen.fitting(), false, "Im Schnitt der Scheine, die zum Plan passten, nach Gebühren und Spanne"),
+                ReplaySide.bar("Zufall", chosen.chance(), false, "Im Schnitt, wenn der Zufall wählt, nach Gebühren und Spanne")))));
+        // A mean of a few warrants hangs on the luckiest one; how often a good part of the money was gone says more.
+        if (figures.trades() == 0) {
+            figures.warrants().ifPresent(chosen -> getChildren().add(group("Mehr als die Hälfte verloren", List.of(
+                    share("Du", chosen.halved(), true, "So oft verlor der Schein, den du genommen hast, mehr als die Hälfte des Einsatzes"),
+                    share("Passend", chosen.fittingHalved(), false, "So oft verlor der Schein, der zum Plan passte, mehr als die Hälfte des Einsatzes")))));
         }
     }
 

@@ -80,7 +80,7 @@ final class DemoPaper implements DemoProducts.Product {
         InstrumentRef reference = new InstrumentRef(id, wkn, DemoCompanies.isin(wkn), "");
         DerivativeTerms made = terms(reference, base, grid, kind, issuer.title, volatility, level, since, last, course);
         this.instrument = new Instrument(id, name(base, kind, made, last), "Demo Stuttgart", "EUR", DemoCompanies.isin(wkn), wkn, BigDecimal.ONE,
-                List.of(TradingFixtures.VENUE), "", category(kind), issuer.title);
+                List.of(TradingFixtures.VENUE, DemoMarket.DIRECT_VENUE), "", category(kind), issuer.title);
         this.touched = touched(made, since, course);
         this.terms = made;
     }

@@ -2,6 +2,9 @@ package demo.ui.fx.assistant;
 
 import com.aresstack.aitrader.application.advisors.AdvisorAttachment;
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import javafx.beans.property.ReadOnlyStringProperty;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.StringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 
@@ -36,6 +39,7 @@ public final class AdvisorComposer {
 
     private final ObservableList<AdvisorAttachment> attached = FXCollections.observableArrayList();
     private final List<Runnable> viewListeners = new CopyOnWriteArrayList<>();
+    private final StringProperty asked = new SimpleStringProperty("");
     private Runnable opener = () -> { };
     private Function<String, Optional<View>> views = id -> Optional.empty();
     private String lastPanel;
@@ -59,8 +63,20 @@ public final class AdvisorComposer {
      * user takes it away, and the advisor window comes on screen. The same thing is attached once.
      */
     public void attach(AdvisorAttachment attachment) {
+        attach(attachment, "");
+    }
+
+    /** The same for a certain advisor, e.g. the one who gives the lesson the question is about: they come to the front. */
+    public void attach(AdvisorAttachment attachment, String advisorId) {
         if (!attached.contains(attachment)) attached.add(attachment);
+        asked.set("");
+        asked.set(advisorId);
         opener.run();
+    }
+
+    /** Id of the advisor something was attached for last; empty when it is for whoever is in front. */
+    public ReadOnlyStringProperty asked() {
+        return asked;
     }
 
     /** Brings the advisor window on screen without attaching anything; its questions fit the window worked in last. */

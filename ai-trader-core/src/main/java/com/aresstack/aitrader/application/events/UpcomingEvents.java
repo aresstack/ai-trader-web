@@ -35,6 +35,14 @@ public interface UpcomingEvents {
     default void prepare(Instrument instrument) {
     }
 
+    /**
+     * What the last reports of the company behind the security did to its price, as far as that has been read;
+     * {@link #prepare} reads it. For a derivative these are the reports of its underlying.
+     */
+    default Optional<EarningsRecord> history(Instrument instrument) {
+        return Optional.empty();
+    }
+
     /** Called on any thread after something may have changed. */
     AutoCloseable onChange(Runnable listener);
 
