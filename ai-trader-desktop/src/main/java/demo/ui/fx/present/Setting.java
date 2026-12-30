@@ -5,6 +5,7 @@ import demo.ui.fx.ui.InstrumentCodeLink;
 import demo.ui.fx.ui.ToggleSwitch;
 import demo.ui.fx.ui.ValueChip;
 import javafx.collections.FXCollections;
+import javafx.css.PseudoClass;
 import javafx.event.ActionEvent;
 import javafx.geometry.BoundingBox;
 import javafx.geometry.Bounds;
@@ -51,6 +52,8 @@ public final class Setting {
     /** The same in the words of a model or of a lesson from before. */
     private static final String INSTRUMENT_BEFORE = "Instrument";
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.GERMANY);
+    /** The marks by which the windows show that they do not take what stands in a field: a style class or a pseudo-class. */
+    private static final List<String> REFUSED = List.of("refused", "invalid", "wrong");
     /** Something a field shows that is a number, perhaps with its unit. */
     private static final Pattern NUMBER = Pattern.compile("[+-]?[0-9][0-9.,]*\\s?[%€$]?");
 
@@ -138,6 +141,27 @@ public final class Setting {
 
     boolean disabled() {
         return members.isEmpty() ? node.isDisabled() : members.stream().allMatch(Setting::disabled);
+    }
+
+    /** Whether one types into it, so that it may show something else than what was given: a field, a number, a day. */
+    boolean typed() {
+        return List.of("text", "number", "date").contains(kind()) || node instanceof ComboBox<?> combo && combo.isEditable();
+    }
+
+    /** What it stands on, in words also when it holds nothing. */
+    String shown() {
+        return value().isBlank() ? EMPTY : value();
+    }
+
+    /**
+     * Why the window does not take what stands here, in its own words, blank where it only marks the field; empty when
+     * there is nothing wrong.
+     */
+    Optional<String> refusal() {
+        String told = AdvisorMay.refusal(node);
+        if (told != null) return told.isBlank() ? Optional.empty() : Optional.of(told);
+        boolean marked = Stream.concat(node.getStyleClass().stream(), node.getPseudoClassStates().stream().map(PseudoClass::getPseudoClassName)).anyMatch(REFUSED::contains);
+        return marked ? Optional.of("") : Optional.empty();
     }
 
     /** Whether several of the choices can be on at once, e.g. the columns of a table. */

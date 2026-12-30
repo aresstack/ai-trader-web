@@ -69,6 +69,24 @@ class DeskToolboxTest {
         assertEquals("Es fehlt panel (The window.). Es nimmt: panel, rows.", assertThrows(IllegalArgumentException.class, () -> read.call(null)).getMessage());
     }
 
+    @Test void aToolThatAsksForAnIsinAlsoTakesTheName() throws Exception {
+        List<DeskTool.Parameter> isin = List.of(new DeskTool.Parameter("isin", "ISIN of the share.", DeskTool.Kind.TEXT, true));
+        DeskToolbox toolbox = new DeskToolbox()
+                .register(new DeskTool("statistics_security", "How much a share fluctuates.", isin, arguments -> DeskToolResult.text(arguments.toString())))
+                .isinByName(words -> switch (words) {
+                    case "Demo Chemie AG" -> "XX00DEMOS043";
+                    case "Demo" -> throw new IllegalArgumentException("Das können mehrere sein: Demo Chemie AG; Demo Bank AG.");
+                    default -> "";
+                });
+        DeskTool statistics = toolbox.find("statistics_security").orElseThrow();
+        assertEquals("{isin=XX00DEMOS043}", text(statistics.call(Map.of("isin", " Demo Chemie AG "))));
+        assertEquals("{isin=XX00DEMOS035}", text(statistics.call(Map.of("isin", "XX00DEMOS035"))));
+        // What nobody knows goes to the tool as it came: it says best what it cannot do with it.
+        assertEquals("{isin=Zeitmaschine}", text(statistics.call(Map.of("isin", "Zeitmaschine"))));
+        assertEquals("Das können mehrere sein: Demo Chemie AG; Demo Bank AG.",
+                assertThrows(IllegalArgumentException.class, () -> statistics.call(Map.of("isin", "Demo"))).getMessage());
+    }
+
     private static String text(DeskToolResult result) {
         return ((DeskToolResult.Text) result).text();
     }

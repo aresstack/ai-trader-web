@@ -113,6 +113,32 @@ class TableColumnsTest {
         }
     }
 
+    /** The rows push columns out and bring the upright scroll bar, both while the window is being arranged. */
+    @Test void rowsThatArriveLaterLeaveNothingToScrollSideways() throws Exception {
+        List<Quote> many = java.util.stream.IntStream.range(0, 30).mapToObj(k -> QUOTES.get(k % QUOTES.size())).toList();
+        for (double width : new double[]{238, 270, 360, 430, 565, 720}) {
+            width(width);
+            fx(() -> {
+                build();
+                javafx.scene.layout.VBox pane = new javafx.scene.layout.VBox(new javafx.scene.control.Label("Treffer"), table);
+                javafx.scene.layout.VBox.setVgrow(table, javafx.scene.layout.Priority.ALWAYS);
+                stage.getScene().setRoot(pane);
+                return null;
+            });
+            settle();
+            fx(() -> table.getItems().setAll(many));
+            settle();
+            assertFalse(fx(() -> table.lookupAll(".scroll-bar").stream().anyMatch(bar -> bar.isVisible()
+                    && ((javafx.scene.control.ScrollBar) bar).getOrientation() == javafx.geometry.Orientation.HORIZONTAL)), "a sideways bar at " + width);
+            double columns = fx(() -> shown().stream().mapToDouble(TableColumnBase::getWidth).sum());
+            for (Node row : fx(() -> List.copyOf(table.lookupAll(".table-row-cell")))) {
+                if (!fx(row::isVisible)) continue;
+                assertEquals(columns, fx(() -> ((javafx.scene.Parent) row).getChildrenUnmodifiable().stream().filter(cell -> cell instanceof TableCell<?, ?>)
+                        .mapToDouble(cell -> cell.getLayoutBounds().getWidth()).sum()), 1, "the entries stand below their titles at " + width);
+            }
+        }
+    }
+
     @Test void inAVeryNarrowWindowOnlyTheNameIsShortened() throws Exception {
         width(270);
         assertEquals(List.of(), fx(() -> cut(price)));

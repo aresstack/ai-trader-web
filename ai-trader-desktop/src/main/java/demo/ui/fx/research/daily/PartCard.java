@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.advisors.Advisor;
 import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
 import com.aresstack.aitrader.domain.briefing.daily.DailySection;
 import demo.ui.fx.assistant.AdvisorPortrait;
+import demo.ui.fx.setup.report.Confidential;
 import javafx.css.PseudoClass;
 import javafx.geometry.Bounds;
 import javafx.geometry.Pos;
@@ -38,7 +39,10 @@ final class PartCard extends VBox {
         names.setMinWidth(0);
         HBox head = new HBox(9, AdvisorPortrait.of(advisor, 34), names);
         head.setAlignment(Pos.CENTER_LEFT);
-        getChildren().addAll(head, new TextAndEvidence(text, evidence));
+        TextAndEvidence said = new TextAndEvidence(text, evidence);
+        // How the depot fares and what to do with it.
+        Confidential.mark(section == DailySection.MINE || section == DailySection.WATCH, said);
+        getChildren().addAll(head, said);
     }
 
     DailySection section() {

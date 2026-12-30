@@ -14,16 +14,16 @@ import java.nio.file.Path;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
 /**
- * Default criteria per finder and product type, e.g. "Emittent = Morgan Stanley, Restlaufzeit
- * ab 3 Monate" for warrants. Saved from a search tab ("Aktuelle Kriterien als Standard
- * speichern"), applied to every new tab, listed and resettable in the settings. Persisted as
- * {@code finder-defaults.json}; one instance for all panels like the other settings holders.
+ * The criteria "Alle Kriterien" begins with, per finder and product type, e.g. "Call · 3 Monate bis 1 Jahr" for
+ * warrants. Kept from the menu of the window ("Kriterien als Standard merken"), listed and forgotten in the settings.
+ * Persisted as {@code finder-defaults.json}; one instance for all panels like the other settings holders.
  */
 public final class FinderDefaults {
     private static final FinderDefaults INSTANCE = new FinderDefaults();
@@ -31,6 +31,8 @@ public final class FinderDefaults {
     private final ObjectMapper json = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
     private final List<Consumer<FinderDefaults>> listeners = new CopyOnWriteArrayList<>();
     private volatile Map<String, Map<String, String>> values = Map.of();
+    /** The same in the words of the form, which only the window knows. */
+    private volatile Map<String, String> words = Map.of();
     private volatile Path file;
 
     private FinderDefaults() {
@@ -43,6 +45,7 @@ public final class FinderDefaults {
     public synchronized void install(Path target) {
         file = target;
         values = load(target);
+        words = loadWords(target);
     }
 
     public Subscription onChange(Consumer<FinderDefaults> listener) {
@@ -60,24 +63,39 @@ public final class FinderDefaults {
         return values;
     }
 
-    public synchronized void save(FinderKind kind, String productType, Map<String, String> criteria) {
+    /** One line for the settings: "Zertifikate: Hebel (Knock-Out) · Bull · 3 Monate bis 1 Jahr". */
+    public String line(String key) {
+        String said = words.getOrDefault(key, "");
+        if (!said.isEmpty()) return kindLabel(key) + ": " + said;
+        int count = values.getOrDefault(key, Map.of()).size();
+        return describe(key) + ": " + (count == 1 ? "1 Kriterium" : count + " Kriterien");
+    }
+
+    /** @param said the criteria in the words of the form, without the name of the finder */
+    public synchronized void save(FinderKind kind, String productType, Map<String, String> criteria, String said) {
         Map<String, Map<String, String>> next = new TreeMap<>(values);
+        Map<String, String> phrases = new TreeMap<>(words);
         Map<String, String> cleaned = new LinkedHashMap<>();
         if (criteria != null) criteria.forEach((name, value) -> {
             if (name != null && value != null && !value.isBlank()) cleaned.put(name, value.strip());
         });
-        if (cleaned.isEmpty()) next.remove(key(kind, productType));
-        else next.put(key(kind, productType), Collections.unmodifiableMap(cleaned));
+        String key = key(kind, productType);
+        if (cleaned.isEmpty()) next.remove(key);
+        else next.put(key, Collections.unmodifiableMap(cleaned));
+        if (cleaned.isEmpty() || said == null || said.isBlank()) phrases.remove(key);
+        else phrases.put(key, said.strip());
         values = Collections.unmodifiableMap(next);
+        words = Collections.unmodifiableMap(phrases);
         persist();
     }
 
     public synchronized void clear(FinderKind kind, String productType) {
-        save(kind, productType, Map.of());
+        save(kind, productType, Map.of(), "");
     }
 
     public synchronized void clearAll() {
         values = Map.of();
+        words = Map.of();
         persist();
     }
 
@@ -85,22 +103,24 @@ public final class FinderDefaults {
         return kind.name() + "/" + (productType == null ? "" : productType);
     }
 
-    /** "Optionsscheine" or "Zertifikate · HEBEL" for a stored key. */
+    /** "Optionsscheine" or "Zertifikate · Hebel" for a stored key. */
     public static String describe(String key) {
+        String type = key.substring(key.indexOf('/') + 1);
+        return type.isEmpty() || type.equals(key) ? kindLabel(key) : kindLabel(key) + " · " + type.charAt(0) + type.substring(1).toLowerCase(Locale.GERMAN);
+    }
+
+    private static String kindLabel(String key) {
         int slash = key.indexOf('/');
-        String kindName = slash < 0 ? key : key.substring(0, slash);
-        String type = slash < 0 ? "" : key.substring(slash + 1);
-        String label;
+        String kind = slash < 0 ? key : key.substring(0, slash);
         try {
-            label = FinderKind.valueOf(kindName).label();
+            return FinderKind.valueOf(kind).label();
         } catch (IllegalArgumentException unknown) {
-            label = kindName;
+            return kind;
         }
-        return type.isEmpty() ? label : label + " · " + type;
     }
 
     private void persist() {
-        if (file != null) save(file, values);
+        if (file != null) save(file, values, words);
         for (Consumer<FinderDefaults> listener : listeners) listener.accept(this);
     }
 
@@ -120,7 +140,19 @@ public final class FinderDefaults {
         }
     }
 
-    private void save(Path target, Map<String, Map<String, String>> value) {
+    private static Map<String, String> loadWords(Path target) {
+        if (target == null || !Files.exists(target)) return Map.of();
+        try {
+            Map<String, String> result = new TreeMap<>();
+            new ObjectMapper().readTree(Files.readString(target)).path("words").fields()
+                    .forEachRemaining(entry -> result.put(entry.getKey(), entry.getValue().asText()));
+            return Collections.unmodifiableMap(result);
+        } catch (IOException | RuntimeException failure) {
+            return Map.of();
+        }
+    }
+
+    private void save(Path target, Map<String, Map<String, String>> value, Map<String, String> said) {
         ObjectNode node = json.createObjectNode();
         node.put("schemaVersion", 1);
         ObjectNode defaults = node.putObject("defaults");
@@ -128,6 +160,8 @@ public final class FinderDefaults {
             ObjectNode entry = defaults.putObject(key);
             criteria.forEach(entry::put);
         });
+        ObjectNode phrases = node.putObject("words");
+        said.forEach(phrases::put);
         try {
             Files.createDirectories(target.toAbsolutePath().getParent());
             Path temporary = target.resolveSibling(target.getFileName() + ".tmp");

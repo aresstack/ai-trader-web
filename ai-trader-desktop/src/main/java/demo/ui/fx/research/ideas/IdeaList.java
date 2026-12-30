@@ -16,6 +16,7 @@ import com.aresstack.aitrader.domain.ideas.WatchIdea;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import demo.ui.fx.assistant.AdvisorPortrait;
 import demo.ui.fx.assistant.Staff;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import javafx.beans.property.ReadOnlyObjectProperty;
@@ -413,7 +414,11 @@ final class IdeaList extends ListView<BoardLine> {
         HBox head = row(6, grows(sentence(advice.position().label(), "idea-name")));
         if (advice.position().practice()) head.getChildren().add(figure("Übung", "muted"));
         Double gain = advice.position().gainPercent();
-        if (gain != null) head.getChildren().add(figure(IdeaText.percent(gain), tone(gain)));
+        if (gain != null) {
+            Label own = figure(IdeaText.percent(gain), tone(gain));
+            Confidential.mark(own);
+            head.getChildren().add(own);
+        }
         return new VBox(2, head, label(advice.title(), "idea-strong"), sentence(advice.sentence()));
     }
 

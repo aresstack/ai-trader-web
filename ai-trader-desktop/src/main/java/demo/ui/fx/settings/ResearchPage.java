@@ -12,9 +12,8 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Spinner;
 
 import java.util.Map;
-import java.util.stream.Collectors;
 
-/** "Firmendaten und Derivate": how fresh company data is kept, which ratings of analysts step back, and the criteria new finder searches start with. */
+/** "Firmen und Derivate": how fresh company data is kept, which ratings of analysts step back, and the criteria new finder searches start with. */
 final class ResearchPage extends SettingsPage {
     private final BrokerLoginSettings settings;
     private final FinderDefaults finders;
@@ -25,7 +24,7 @@ final class ResearchPage extends SettingsPage {
 
     /** @param weight which ratings step back; null where nobody shows any */
     ResearchPage(BrokerLoginSettings settings, RatingWeight weight, FinderDefaults finders) {
-        super("research", "Firmendaten und Derivate", Icons.BUILDING);
+        super("research", "Firmen und Derivate", Icons.BUILDING);
         this.settings = settings;
         this.finders = finders;
         days = Controls.number(0, 365, settings.informerRefreshDays(), 1);
@@ -36,9 +35,9 @@ final class ResearchPage extends SettingsPage {
         ratings = weight == null ? null : new RatingLimitFields(weight);
         if (ratings != null) ratings.addTo(section("Blasse Zeilen bei Analysten"));
 
-        criteria = section("So beginnt eine Suche nach Derivaten").help("Für Optionsscheine und jede Art von Zertifikaten, z. B. mit "
-                + "Emittent oder Restlaufzeit. Speichern kannst du das im Fenster der Suche: "
-                + "⋯ → „Aktuelle Kriterien als Standard speichern“.");
+        criteria = section("Standardkriterien für Optionsscheine und Zertifikate").help("Womit die Suche über „Alle Kriterien“ beginnt, "
+                + "je Zertifikateart, z. B. mit einer bestimmten Restlaufzeit. Gemerkt werden sie in den Fenstern „Optionsscheine“ und "
+                + "„Zertifikate“ unter ⋯ → „Kriterien als Standard merken“.");
         list();
         changes = finders.onChange(ignored -> Platform.runLater(this::list));
     }
@@ -54,8 +53,7 @@ final class ResearchPage extends SettingsPage {
             criteria.wide(none);
         }
         stored.forEach((key, values) -> {
-            Label text = new Label(FinderDefaults.describe(key) + ": " + values.entrySet().stream()
-                    .map(entry -> entry.getKey() + " = " + entry.getValue()).collect(Collectors.joining("; ")));
+            Label text = new Label(finders.line(key));
             Button drop = new Button("Entfernen");
             int slash = key.indexOf('/');
             drop.setOnAction(event -> finders.clear(FinderKind.valueOf(key.substring(0, slash)), key.substring(slash + 1)));

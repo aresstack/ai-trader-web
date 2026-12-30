@@ -110,7 +110,7 @@ class WindowMenuTest {
 
     @Test void aRightClickOnTheFreeAreaOffersTheWindowsOfTheMainMenu() throws Exception {
         assertEquals(List.of(), onFx(() -> rightClick(widgets().getFirst())), "a window has its own menu, or none");
-        for (PanelKind kind : List.of(PanelKind.DEPTH, PanelKind.QUOTE, PanelKind.CHART)) close(kind);
+        for (PanelKind kind : List.of(PanelKind.DEPTH, PanelKind.EXCHANGES, PanelKind.CHART)) close(kind);
         await("the desk is empty", () -> places().isEmpty());
         List<MenuItem> entries = onFx(() -> rightClick(area()));
         List<String> groups = entries.stream().map(MenuItem::getText).filter(text -> text != null).toList();

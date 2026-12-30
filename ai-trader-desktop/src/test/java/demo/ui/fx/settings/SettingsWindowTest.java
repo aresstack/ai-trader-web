@@ -77,7 +77,7 @@ class SettingsWindowTest extends PagesOnScreen {
     @Test void everySettingHasItsPlace() throws Exception {
         onFx(() -> stores.profiles.create("Trend", List.of()));
         open(null, LARGE);
-        assertEquals(List.of("Allgemein", "Darstellung", "Chart", "Muster", "Handelsplatz", "Mein Handel", "Firmendaten und Derivate", "Ton",
+        assertEquals(List.of("Allgemein", "Darstellung", "Chart", "Muster", "Handelsplatz", "Mein Handel", "Firmen und Derivate", "Ton",
                 "Meldungen", "Berater", "Tagesberichte", "Tastenkombinationen", "Zugänge", "Anmeldung", "Sicherung"), pages().stream().map(SettingsPage::title).toList());
         Map<String, List<String>> expected = new LinkedHashMap<>();
         expected.put("general", List.of("search-field-grows", "tooltip-delay", "setup-again"));
@@ -136,8 +136,8 @@ class SettingsWindowTest extends PagesOnScreen {
 
     @Test void everyPageScrollsVerticallyAndOnlyWhenTheWindowIsTooLow() throws Exception {
         SnapSettings.get().setDefault("grid-3x3", 3, 3, 4);
-        FinderDefaults.get().save(FinderKind.WARRANTS, "", Map.of("Emittent", "Morgan Stanley", "Restlaufzeit ab", "3 Monate",
-                "Basispreis ab", "100", "Basispreis bis", "200"));
+        FinderDefaults.get().save(FinderKind.WARRANTS, "", Map.of("ID_GROUP_ISSUER", "4711", "STRIKE_ABS_FROM", "100"),
+                "Call · Basispreis 100–200 · 3 Monate bis 1 Jahr · Morgan Stanley");
         for (Rectangle2D screen : List.of(LARGE, SMALL)) {
             open(null, screen);
             assertTrue(stage().getWidth() <= screen.getWidth() && stage().getHeight() <= screen.getHeight(), "fits the screen");
@@ -157,7 +157,7 @@ class SettingsWindowTest extends PagesOnScreen {
         String profile = onFx(() -> stores.profiles.create("Trend", List.of()).id());
         TimeframePreferences layers = TimeframePreferences.defaults().withLayer(AnalysisLayer.FIGURES, false).withLayer(AnalysisLayer.EXTRA_AVERAGES, true);
         TimeframeSettings.get().update(layers);
-        FinderDefaults.get().save(FinderKind.WARRANTS, "", Map.of("Emittent", "Morgan Stanley"));
+        FinderDefaults.get().save(FinderKind.WARRANTS, "", Map.of("ID_GROUP_ISSUER", "4711"), "Morgan Stanley");
         open(null, LARGE);
         choose("general");
         onFx(() -> {

@@ -172,7 +172,6 @@ final class CaseView extends BorderPane {
         reportsTab = new Tab("Meldungen", reports);
         tabs = new TabPane(impactTab, reportsTab);
         tabs.setId("world-tabs");
-        tabs.getStyleClass().addAll("finder-tabs", "case-tabs");
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         tabs.setMinSize(0, 0);
         setTop(top);

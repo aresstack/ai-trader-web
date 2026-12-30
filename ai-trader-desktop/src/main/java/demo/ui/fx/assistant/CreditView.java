@@ -3,6 +3,7 @@ package demo.ui.fx.assistant;
 import com.aresstack.aitrader.adapter.models.OpenRouterCredits;
 import com.aresstack.aitrader.adapter.models.OpenRouterCredits.Reading;
 import com.aresstack.aitrader.adapter.models.OpenRouterCredits.State;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.ui.KeyPage;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -115,6 +116,7 @@ public final class CreditView extends Label {
     private void tell(Reading found) {
         reading = found;
         getStyleClass().removeAll("missing", "empty");
+        Confidential.mark(found.known(), this);
         if (found.known()) {
             setText(amount(found.remaining()));
             if (found.remaining() <= 0) getStyleClass().add("empty");
