@@ -138,9 +138,14 @@ public final class IdeaFollower {
         return null;
     }
 
-    /** Whether one can still follow the idea: it is young, the price has not run away and the chance is still worth the risk. */
+    /**
+     * Whether one can still follow the idea: it is young, the price has not run away, the chance is still worth the risk
+     * and the price has not come so close to the stop that the idea is as good as wrong.
+     */
     static boolean followable(TradeIdea idea, IdeaOutcome outcome, double ratio) {
         if (outcome.closed() || outcome.sessions() > idea.horizon().freshSessions()) return false;
+        double stop = idea.levels().stop().doubleValue(), room = Math.abs(idea.levels().entry().doubleValue() - stop);
+        if (Math.abs(outcome.price().doubleValue() - stop) < room / 2) return false;
         return idea.levels().from(outcome.price()).filter(levels -> levels.ratio() >= ratio).isPresent();
     }
 }

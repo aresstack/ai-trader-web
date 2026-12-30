@@ -95,16 +95,15 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
     private final Label name = IdeaList.sentence("", "title-large");
     private final Label what = IdeaList.sentence("", "muted");
     private final Label sentence = IdeaList.sentence("", "idea-summary");
-    private final Button practice = new Button("Üben"), order = new Button("Order"), sell = new Button("Verkaufen"), search = new Button("Suchen"),
-            alarm = new Button("Alarm");
-    private final Action mayPractice = new Action(practice), mayOrder = new Action(order), maySell = new Action(sell), maySearch = new Action(search),
-            mayAlarm = new Action(alarm);
+    private final Button practice = new Button("Üben"), order = new Button("Order"), sell = new Button("Verkaufen"), alarm = new Button("Alarm");
+    private final Action mayPractice = new Action(practice), mayOrder = new Action(order), maySell = new Action(sell), mayAlarm = new Action(alarm);
     private final IconButton chartButton = new IconButton(Icons.CANDLES, "Im Chart ansehen");
     private final MenuButton aside = new MenuButton();
     private final FlowPane buttons = new FlowPane(6, 4);
     private final IdeaChart chart = new IdeaChart(false);
     private final ProductTable products = new ProductTable();
     private final Label paper = IdeaList.sentence("", "muted");
+    private final Hyperlink search = new Hyperlink();
     private final VBox body = new VBox(8);
     private final ScrollPane scroll = new ScrollPane(body);
     private final Hyperlink why = new Hyperlink("Warum steht das hier?");
@@ -148,6 +147,7 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
         alarm.setId("idea-alarm");
         alarm.setOnAction(action -> setAlarm());
         search.setId("idea-search");
+        search.getStyleClass().add("idea-link");
         search.setOnAction(action -> idea().ifPresent(idea -> products.wanted().ifPresent(kind -> actions.search(idea.security(), kind))));
         chartButton.setId("idea-chart-open");
         chartButton.setOnAction(action -> {
@@ -162,7 +162,7 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
             aside.getItems().add(item);
         }
         buttons.setAlignment(Pos.CENTER_LEFT);
-        buttons.getChildren().addAll(mayPractice, mayOrder, maySell, maySearch, mayAlarm, chartButton, aside);
+        buttons.getChildren().addAll(mayPractice, mayOrder, maySell, mayAlarm, chartButton, aside);
         products.chosenProperty().addListener(observable -> chosen());
         products.setOnMenu((way, event) -> idea().ifPresent(idea -> actions.product(idea, way.product(), instrument -> InstrumentActions.show(services,
                 new InstrumentActions.Target(instrument, null, null, PanelKind.IDEAS, products), event.getScreenX(), event.getScreenY()))));
@@ -264,7 +264,7 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
 
         Label measured = IdeaList.sentence(IdeaText.brief(idea.record()), "muted");
         measured.setTooltip(IdeaList.tip(IdeaText.sentence(idea.record())));
-        body.getChildren().addAll(new VBox(3, products, paper), facts(idea.levels(), idea.security().currency(), IdeaText.ends(idea)), measured);
+        body.getChildren().addAll(new VBox(3, products, paper, search), facts(idea.levels(), idea.security().currency(), IdeaText.ends(idea)), measured);
         if (entry.outcome().sessions() > 0) body.getChildren().add(IdeaList.sentence("Seit dem Vorschlag: " + IdeaText.outcome(entry.outcome(), today.get())));
         body.getChildren().add(reasons(idea.reasons(), idea.objections()));
         dates(idea.dates());
@@ -479,7 +479,8 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
         maySell.allow(advice != null, advice == null || held.apply(advice.position()).isPresent() ? "" : "Zu dieser Position ist das Papier nicht bekannt.",
                 advice == null ? "" : "Füllt die Ordermaske mit dem Verkauf von " + pieces(advice) + (advice.position().practice() ? " in deinem Übungskonto aus" : " aus")
                         + ". Gesendet wird nichts, das entscheidest du dort.");
-        maySearch.allow(buying && products.wanted().isPresent(), "", products.wanted().map(kind -> "Zeigt alle " + kind.label() + ", die es auf diese Aktie gibt").orElse(""));
+        show(search, buying && products.wanted().isPresent());
+        products.wanted().ifPresent(kind -> search.setText("Alle " + kind.label() + " auf diese Aktie"));
         boolean set = switch (shown) {
             case BoardLine.Buy buy -> actions.alarmed(buy.entry().idea());
             case BoardLine.Held position -> actions.alarmed(position.advice());

@@ -154,7 +154,11 @@ final class IdeaList extends ListView<BoardLine> {
             }
             if (line instanceof BoardLine.Heading) getStyleClass().add("idea-heading");
             else if (!line.selectable()) getStyleClass().add("idea-quiet");
-            setGraphic(new Card(node(line)));
+            Card card = new Card(node(line));
+            setGraphic(card);
+            // Measured in the middle of a layout pass: a label that does not know its style yet would count as nothing,
+            // and the pass would not hear of it any more when it does.
+            card.applyCss();
         }
 
         private Node node(BoardLine line) {
