@@ -117,8 +117,11 @@ context.research().find(AlertActions.class).ifPresent(alarme ->
 ## Eingabe, Linie, Spalte
 
 Überall, wo ein Wert steht, setzt ein Rechtsklick den Alarm: `AlertActions` hängt „Alarm …“ in das gemeinsame Menü
-der Werte (`InstrumentActions`). Zeigt der Mauszeiger im Chart auf einen Kurs, steht darüber „Alarm bei 48,20 €“
-und setzt ihn sofort. Wer aus einem eigenen Fenster heraus fragen will:
+der Werte (`InstrumentActions`), auch bei den Treffern der Suche in der Titelleiste. Zeigt der Mauszeiger im Chart auf
+einen Kurs, steht darüber „Alarm bei 48,20 €“ und setzt ihn sofort. In einem Fenster, in dem es nur um eines geht, steht der
+passende Alarm fertig daneben (`AlertOccasion`): „Alarm bei Insiderkauf“, „Alarm bei neuer Analystenbewertung“, mit Häkchen,
+solange er gilt. Dafür reicht es, dass `Target.from` das Fenster nennt; einzeln liefert ihn `AlertActions.on(wert, anlass)`.
+Wer aus einem eigenen Fenster heraus fragen will:
 
 ```java
 context.research().find(AlertActions.class).ifPresent(alarme ->
