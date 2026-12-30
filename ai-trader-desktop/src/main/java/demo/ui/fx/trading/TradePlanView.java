@@ -80,7 +80,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -450,7 +449,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         if (request.idea() != null) {
             // An idea that was written down already is not replaced by a headline.
             if (editor.idea().isBlank()) taken(request.idea());
-            else if (request.idea().entry() != null) editor.entryRule(request.idea().entry());
+            else if (request.idea().entry() != null) editor.follow(request.idea());
         }
         if (request.exit() != null) {
             List<StrategySpec> exits = new ArrayList<>(editor.exitRules());

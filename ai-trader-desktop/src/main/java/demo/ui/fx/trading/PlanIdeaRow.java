@@ -251,7 +251,8 @@ final class PlanIdeaRow extends HBox {
             String when = basis == null ? "" : PlanIdeas.ago(idea.at(), basis);
             origin.setText(idea.kind() == PlanIdea.Kind.NEWS && !idea.source().isBlank() ? idea.source() + (when.isEmpty() ? "" : ", " + when) : when);
             setGraphic(row);
-            Tooltip tip = PlanPriceField.tip(idea.text() + (idea.prices() == null ? "" : "\nBringt Einstieg, Stopp und Ziel mit."));
+            Tooltip tip = PlanPriceField.tip(idea.text() + (idea.prices() != null ? "\nBringt Einstieg, Stopp und Ziel mit."
+                    : idea.usual() != null ? "\nBringt Stopp, Ziel und Haltedauer mit, so wie es bei dieser Strategie hier üblich war." : ""));
             setTooltip(tip);
         }
     }
