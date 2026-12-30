@@ -11,9 +11,11 @@ import com.aresstack.aitrader.application.events.ReminderTime;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand.PickInstrument.Chart;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.alerts.Alert;
 import com.aresstack.aitrader.domain.events.EventSubject;
+import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.Ui;
@@ -94,8 +96,22 @@ final class EventActions {
         return desk.companies().missing(item.entry().subject()) ? item.title() + " gibt es bei comdirect nicht, oder der Name ist nicht eindeutig." : "";
     }
 
-    /** Opens the chart of the security; an economic date has none. */
+    /** The security of a date for the windows that go by the calendar, as far as it is at hand; null for an economic date. */
+    InstrumentTransfer transfer(CalendarItem item) {
+        return item.group().security() ? known(item).map(InstrumentTransfer::of).orElse(null) : null;
+    }
+
+    /** Passes the security of a date on to the linked windows; an economic date has none. */
+    void pick(CalendarItem item, Chart chart) {
+        with(item, security -> workspace.pick(security, null, chart));
+    }
+
+    /** Opens another chart, for this security alone. */
     void openChart(CalendarItem item) {
+        with(item, security -> workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, security, null)));
+    }
+
+    private void with(CalendarItem item, Consumer<Instrument> then) {
         if (!item.group().security() || workspace == null) return;
         String gap = chartGap(item);
         if (!gap.isEmpty()) {
@@ -103,12 +119,8 @@ final class EventActions {
             return;
         }
         find(item, found -> {
-            if (found.isEmpty()) {
-                tell.accept(chartGap(item));
-                return;
-            }
-            tell.accept("");
-            workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, found.get(), null));
+            tell.accept(found.isEmpty() ? chartGap(item) : "");
+            found.ifPresent(then);
         });
     }
 
@@ -120,7 +132,7 @@ final class EventActions {
         boolean security = item.group().security();
         if (security) {
             String gap = chartGap(item);
-            MenuItem chart = gap.isEmpty() ? new MenuItem("Chart öffnen", Icons.of(Icons.CANDLES, Ui.ICON_SIZE)) : greyed("Chart öffnen", gap);
+            MenuItem chart = gap.isEmpty() ? new MenuItem("Im neuen Chart zeigen", Icons.of(Icons.CANDLES, Ui.ICON_SIZE)) : greyed("Im neuen Chart zeigen", gap);
             if (gap.isEmpty()) chart.setOnAction(event -> openChart(item));
             menu.getItems().add(chart);
         }

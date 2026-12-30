@@ -50,7 +50,9 @@ public final class LabFeature {
         setup.services().provide(Calculations.class, calculations);
         PythonTools.register(setup.tools(), calculations, LabFeature::show);
         LabMarkets markets = new LabMarkets(setup.services());
-        setup.views().panel(PanelKind.LAB, (state, context, workspace) -> new LabPanel(calculations, width::set, markets, context, workspace));
+        AskLab ask = new AskLab();
+        ask.register(setup.services());
+        setup.views().panel(PanelKind.LAB, (state, context, workspace) -> new LabPanel(calculations, width::set, markets, ask, context, workspace));
         return calculations;
     }
 

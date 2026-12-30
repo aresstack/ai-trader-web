@@ -82,7 +82,7 @@
     "question": "Wie sehe ich, ob nur meine Aktie fällt oder die ganze Branche?",
     "also": ["fällt der ganze Markt", "Aktie gegen Branche", "liegt es an der Firma", "Vergleich mit der Branche"],
     "window": "sectors",
-    "answer": "Klick die Aktie an und schau ins Fenster „Branchen“: Dort stehen sie, ihre Branche und der ganze Markt untereinander, für heute, die Woche, den Monat und das Quartal.\nFällt nur sie, steckt etwas in der Firma. Fallen alle, liegt es am Markt, und die Aktie kann mit ihm zurückkommen.",
+    "answer": "Klick die Aktie in einer Liste doppelt an und schau ins Fenster „Branchen“: Dort stehen sie, ihre Branche und der ganze Markt untereinander, für heute, die Woche, den Monat und das Quartal.\nFällt nur sie, steckt etwas in der Firma. Fallen alle, liegt es am Markt, und die Aktie kann mit ihm zurückkommen.",
     "steps": [
       {"say": "Dieses Fenster geht von selbst zu der Aktie, die du dir gerade ansiehst, und stellt sie neben ihre Branche.", "do": [{"open": {"window": "sectors"}}, {"point": {"window": "sectors", "target": "Branche"}}]},
       {"say": "In einem Satz steht es auch im Aktienüberblick, auf dieser Karte.", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}, {"point": {"window": "stock_briefing", "target": "Warum bewegt sie sich?"}}]}
@@ -94,7 +94,7 @@
     "question": "Wie sehe ich auf einen Blick, was heute fällt?",
     "also": ["Heatmap", "bunte Karte", "Verlierer des Tages", "welche Aktien fallen heute", "Marktkarte"],
     "window": "market_map",
-    "answer": "Die Marktkarte zeigt jede Aktie eines Index als Kachel: je größer die Firma, desto größer die Fläche, rot heißt gefallen.\nBleib mit der Maus auf einer Kachel, und du siehst den Kursverlauf. Ein Klick öffnet den Chart, ein Klick auf den Namen einer Branche holt sie groß heran.",
+    "answer": "Die Marktkarte zeigt jede Aktie eines Index als Kachel: je größer die Firma, desto größer die Fläche, rot heißt gefallen.\nBleib mit der Maus auf einer Kachel, und du siehst den Kursverlauf. Ein Doppelklick zeigt sie im Chart, ein Klick auf den Namen einer Branche holt sie groß heran.",
     "steps": [
       {"say": "Rot ist gefallen, grün ist gestiegen, und große Kacheln sind große Firmen.", "do": [{"open": {"window": "market_map"}}, {"point": {"window": "market_map", "target": "Marktkarte"}}]}
     ],

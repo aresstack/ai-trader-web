@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.trading.plan;
 
 import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.trading.cost.CostPlanning;
+import com.aresstack.aitrader.application.trading.cost.DirectTrading;
 import com.aresstack.aitrader.application.trading.desk.TypicalCosts;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.product.ProductSituation;
@@ -106,7 +107,7 @@ public final class PlanSizing {
 
     private PlanOutlook.Fees fees(Listing venue, String issuer, String group) {
         Instant now = clock.instant();
-        return (side, pieces, volume) -> TypicalCosts.fee(costs, venue == null ? "" : venue.exchangeId(), issuer, group, side, pieces, volume, now);
+        return (side, pieces, volume) -> TypicalCosts.fee(costs, DirectTrading.names(venue, issuer), issuer, group, side, pieces, volume, now);
     }
 
     private BigDecimal rate(String from, String to) {

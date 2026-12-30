@@ -4,104 +4,104 @@
   "data": {
     "version": "demo-2026-01",
     "zone": "Europe/Berlin",
-    "source": "Demo-Preisverzeichnis (synthetisch, kein echter Tarif)",
+    "source": "Demo-Preisliste (erfunden)",
     "verified": true,
     "rules": [
       {
-        "id": "sell-free", "broker": "demo-broker", "venue": "DEMO-STU", "issuer": "Demo Emittent", "productGroup": "WARRANT|CERTIFICATE",
+        "id": "sell-free", "broker": "demo-broker", "venue": "DEMO-STU", "issuer": "Demo Emittent", "productGroup": "WARRANT|KNOCK_OUT|CERTIFICATE",
         "side": "SELL", "validFrom": "2026-01-01", "currency": "EUR", "minVolume": 1000, "operator": "GTE",
         "basis": "ORDER_VOLUME", "feeSchedule": {"fixed": 0}, "thirdPartyCosts": 0, "partialFills": "ONCE_PER_ORDER",
-        "source": "Demo-Preisverzeichnis", "checkedAt": "2026-01-01T00:00:00Z"
+        "source": "Demo-Preisliste", "checkedAt": "2026-01-01T00:00:00Z"
       },
       {
-        "id": "sell-small", "broker": "demo-broker", "venue": "DEMO-STU", "issuer": "Demo Emittent", "productGroup": "WARRANT|CERTIFICATE",
+        "id": "sell-small", "broker": "demo-broker", "venue": "DEMO-STU", "issuer": "Demo Emittent", "productGroup": "WARRANT|KNOCK_OUT|CERTIFICATE",
         "side": "SELL", "validFrom": "2026-01-01", "currency": "EUR",
         "basis": "ORDER_VOLUME", "feeSchedule": {"fixed": 3.90}, "thirdPartyCosts": 0, "partialFills": "ONCE_PER_ORDER",
-        "source": "Demo-Preisverzeichnis", "checkedAt": "2026-01-01T00:00:00Z"
+        "source": "Demo-Preisliste", "checkedAt": "2026-01-01T00:00:00Z"
       },
       {
-        "id": "buy-flat", "broker": "demo-broker", "venue": "DEMO-STU", "issuer": "Demo Emittent", "productGroup": "WARRANT|CERTIFICATE",
+        "id": "buy-flat", "broker": "demo-broker", "venue": "DEMO-STU", "issuer": "Demo Emittent", "productGroup": "WARRANT|KNOCK_OUT|CERTIFICATE",
         "side": "BUY", "validFrom": "2026-01-01", "currency": "EUR",
         "basis": "ORDER_VOLUME", "feeSchedule": {"fixed": 3.90}, "thirdPartyCosts": 0, "partialFills": "ONCE_PER_ORDER",
-        "source": "Demo-Preisverzeichnis", "checkedAt": "2026-01-01T00:00:00Z"
+        "source": "Demo-Preisliste", "checkedAt": "2026-01-01T00:00:00Z"
       },
       {
-        "id": "other-buy", "broker": "demo-broker", "venue": "DEMO-STU", "issuer": "Musterbank|Beispiel Securities", "productGroup": "WARRANT|CERTIFICATE",
+        "id": "other-buy", "broker": "demo-broker", "venue": "DEMO-STU", "issuer": "Musterbank|Beispiel Securities", "productGroup": "WARRANT|KNOCK_OUT|CERTIFICATE",
         "side": "BUY", "validFrom": "2026-01-01", "currency": "EUR",
         "basis": "ORDER_VOLUME", "feeSchedule": {"fixed": 9.90}, "thirdPartyCosts": 0, "partialFills": "ONCE_PER_ORDER",
-        "source": "Demo-Preisverzeichnis", "checkedAt": "2026-01-01T00:00:00Z"
+        "source": "Demo-Preisliste", "checkedAt": "2026-01-01T00:00:00Z"
       },
       {
-        "id": "other-sell", "broker": "demo-broker", "venue": "DEMO-STU", "issuer": "Musterbank|Beispiel Securities", "productGroup": "WARRANT|CERTIFICATE",
+        "id": "other-sell", "broker": "demo-broker", "venue": "DEMO-STU", "issuer": "Musterbank|Beispiel Securities", "productGroup": "WARRANT|KNOCK_OUT|CERTIFICATE",
         "side": "SELL", "validFrom": "2026-01-01", "currency": "EUR",
         "basis": "ORDER_VOLUME", "feeSchedule": {"fixed": 9.90}, "thirdPartyCosts": 0, "partialFills": "ONCE_PER_ORDER",
-        "source": "Demo-Preisverzeichnis", "checkedAt": "2026-01-01T00:00:00Z"
+        "source": "Demo-Preisliste", "checkedAt": "2026-01-01T00:00:00Z"
       },
       {
         "id": "share-buy", "productGroup": "SHARE",
         "side": "BUY", "validFrom": "2026-01-01", "currency": "EUR",
         "basis": "ORDER_VOLUME", "feeSchedule": {"fixed": 4.90}, "thirdPartyCosts": 0, "partialFills": "ONCE_PER_ORDER",
-        "source": "Demo-Preisverzeichnis", "checkedAt": "2026-01-01T00:00:00Z"
+        "source": "Demo-Preisliste", "checkedAt": "2026-01-01T00:00:00Z"
       },
       {
         "id": "share-sell", "productGroup": "SHARE",
         "side": "SELL", "validFrom": "2026-01-01", "currency": "EUR",
         "basis": "ORDER_VOLUME", "feeSchedule": {"fixed": 4.90}, "thirdPartyCosts": 0, "partialFills": "ONCE_PER_ORDER",
-        "source": "Demo-Preisverzeichnis", "checkedAt": "2026-01-01T00:00:00Z"
+        "source": "Demo-Preisliste", "checkedAt": "2026-01-01T00:00:00Z"
       },
       {
         "id": "etf-buy", "productGroup": "ETF",
         "side": "BUY", "validFrom": "2026-01-01", "currency": "EUR",
         "basis": "ORDER_VOLUME", "feeSchedule": {"fixed": 1.90}, "thirdPartyCosts": 0, "partialFills": "ONCE_PER_ORDER",
-        "source": "Demo-Preisverzeichnis", "checkedAt": "2026-01-01T00:00:00Z"
+        "source": "Demo-Preisliste", "checkedAt": "2026-01-01T00:00:00Z"
       },
       {
         "id": "etf-sell", "productGroup": "ETF",
         "side": "SELL", "validFrom": "2026-01-01", "currency": "EUR",
         "basis": "ORDER_VOLUME", "feeSchedule": {"fixed": 1.90}, "thirdPartyCosts": 0, "partialFills": "ONCE_PER_ORDER",
-        "source": "Demo-Preisverzeichnis", "checkedAt": "2026-01-01T00:00:00Z"
+        "source": "Demo-Preisliste", "checkedAt": "2026-01-01T00:00:00Z"
       },
       {
-        "id": "direct-buy-free", "venue": "DEMO-LT", "productGroup": "WARRANT|CERTIFICATE",
+        "id": "direct-buy-free", "venue": "DEMO-LT", "productGroup": "WARRANT|KNOCK_OUT|CERTIFICATE",
         "side": "BUY", "validFrom": "2026-01-01", "currency": "EUR", "minVolume": 1000, "operator": "GTE",
         "basis": "ORDER_VOLUME", "feeSchedule": {"fixed": 0}, "thirdPartyCosts": 0, "partialFills": "ONCE_PER_ORDER",
-        "source": "Demo-Preisverzeichnis", "checkedAt": "2026-01-01T00:00:00Z"
+        "source": "Demo-Preisliste", "checkedAt": "2026-01-01T00:00:00Z"
       },
       {
-        "id": "direct-buy", "venue": "DEMO-LT", "productGroup": "WARRANT|CERTIFICATE",
+        "id": "direct-buy", "venue": "DEMO-LT", "productGroup": "WARRANT|KNOCK_OUT|CERTIFICATE",
         "side": "BUY", "validFrom": "2026-01-01", "currency": "EUR",
         "basis": "ORDER_VOLUME", "feeSchedule": {"fixed": 3.90}, "thirdPartyCosts": 0, "partialFills": "ONCE_PER_ORDER",
-        "source": "Demo-Preisverzeichnis", "checkedAt": "2026-01-01T00:00:00Z"
+        "source": "Demo-Preisliste", "checkedAt": "2026-01-01T00:00:00Z"
       },
       {
-        "id": "direct-sell", "venue": "DEMO-LT", "productGroup": "WARRANT|CERTIFICATE",
+        "id": "direct-sell", "venue": "DEMO-LT", "productGroup": "WARRANT|KNOCK_OUT|CERTIFICATE",
         "side": "SELL", "validFrom": "2026-01-01", "currency": "EUR",
         "basis": "ORDER_VOLUME", "feeSchedule": {"fixed": 3.90}, "thirdPartyCosts": 0, "partialFills": "ONCE_PER_ORDER",
-        "source": "Demo-Preisverzeichnis", "checkedAt": "2026-01-01T00:00:00Z"
+        "source": "Demo-Preisliste", "checkedAt": "2026-01-01T00:00:00Z"
       },
       {
         "id": "direct-share-buy", "venue": "DEMO-LT", "productGroup": "SHARE",
         "side": "BUY", "validFrom": "2026-01-01", "currency": "EUR",
         "basis": "ORDER_VOLUME", "feeSchedule": {"fixed": 3.90}, "thirdPartyCosts": 0, "partialFills": "ONCE_PER_ORDER",
-        "source": "Demo-Preisverzeichnis", "checkedAt": "2026-01-01T00:00:00Z"
+        "source": "Demo-Preisliste", "checkedAt": "2026-01-01T00:00:00Z"
       },
       {
         "id": "direct-share-sell", "venue": "DEMO-LT", "productGroup": "SHARE",
         "side": "SELL", "validFrom": "2026-01-01", "currency": "EUR",
         "basis": "ORDER_VOLUME", "feeSchedule": {"fixed": 3.90}, "thirdPartyCosts": 0, "partialFills": "ONCE_PER_ORDER",
-        "source": "Demo-Preisverzeichnis", "checkedAt": "2026-01-01T00:00:00Z"
+        "source": "Demo-Preisliste", "checkedAt": "2026-01-01T00:00:00Z"
       },
       {
         "id": "america-buy", "venue": "NYSE|NASDAQ|DEMO-NYS", "productGroup": "SHARE",
         "side": "BUY", "validFrom": "2026-01-01", "currency": "EUR",
         "basis": "ORDER_VOLUME", "feeSchedule": {"fixed": 12.90}, "thirdPartyCosts": 0, "partialFills": "ONCE_PER_ORDER",
-        "source": "Demo-Preisverzeichnis", "checkedAt": "2026-01-01T00:00:00Z"
+        "source": "Demo-Preisliste", "checkedAt": "2026-01-01T00:00:00Z"
       },
       {
         "id": "america-sell", "venue": "NYSE|NASDAQ|DEMO-NYS", "productGroup": "SHARE",
         "side": "SELL", "validFrom": "2026-01-01", "currency": "EUR",
         "basis": "ORDER_VOLUME", "feeSchedule": {"fixed": 12.90}, "thirdPartyCosts": 0, "partialFills": "ONCE_PER_ORDER",
-        "source": "Demo-Preisverzeichnis", "checkedAt": "2026-01-01T00:00:00Z"
+        "source": "Demo-Preisliste", "checkedAt": "2026-01-01T00:00:00Z"
       }
     ]
   }

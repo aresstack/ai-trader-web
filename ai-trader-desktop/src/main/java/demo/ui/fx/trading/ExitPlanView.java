@@ -7,7 +7,6 @@ import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.Sourced;
 import com.aresstack.aitrader.domain.trading.cost.BreakEven;
-import com.aresstack.aitrader.domain.trading.cost.FeeTariff;
 import com.aresstack.aitrader.domain.trading.cost.Holdings;
 import com.aresstack.aitrader.domain.trading.cost.OrderIntent;
 import com.aresstack.aitrader.domain.trading.cost.SaleLeg;
@@ -80,6 +79,8 @@ public final class ExitPlanView extends VBox implements AutoCloseable {
         }
     }
 
+    private static final String FEES_TIP = "Die Preisliste, mit der hier gerechnet wird. Dort stellst du auch ein, was du anders zahlst.";
+
     private final TradingDesk desk;
     private final ExitPlanModel model;
     private final ExitPlanStore store;
@@ -114,8 +115,7 @@ public final class ExitPlanView extends VBox implements AutoCloseable {
     private final HBox realisedLine = pair("Schon verdient", realised);
     private final Label kept = TradingUi.muted("");
     private final Label conflict = new Label();
-    private final Label tariff = new Label();
-    private final Hyperlink tariffLink = new Hyperlink("Gebühren deiner Bank");
+    private final Hyperlink fees = new Hyperlink("Gebühren deiner Bank");
     private final VBox alternatives = new VBox(2);
     private final VBox findings = TradingUi.findings("exit-findings");
     private final VBox result = new VBox(6);
@@ -144,7 +144,8 @@ public final class ExitPlanView extends VBox implements AutoCloseable {
     private Consumer<TicketRequest> onTicket;
     private ExitPlanModel.Result last;
 
-    public ExitPlanView(TradingDesk desk, ExitPlanStore store) {
+    /** @param feesPage shows the fees of the bank and then runs what it is given */
+    public ExitPlanView(TradingDesk desk, ExitPlanStore store, Consumer<Runnable> feesPage) {
         this.desk = desk;
         this.model = new ExitPlanModel(desk.costs());
         this.store = store;
@@ -193,23 +194,20 @@ public final class ExitPlanView extends VBox implements AutoCloseable {
         conflict.setId("exit-conflict");
         conflict.setWrapText(true);
         conflict.getStyleClass().add("trading-finding-warning");
-        tariff.setId("exit-tariff");
-        tariff.setWrapText(true);
         kept.setId("exit-remainder-worth");
-        for (Label label : List.of(conflict, tariff, kept, holdingsLine)) hideWhenEmpty(label);
+        for (Label label : List.of(conflict, kept, holdingsLine)) hideWhenEmpty(label);
         alternatives.setId("exit-alternatives");
         alternatives.managedProperty().bind(alternatives.visibleProperty());
-        tariffLink.setId("exit-tariff-open");
-        tariffLink.getStyleClass().add("quiet-link");
-        tariffLink.setTooltip(PlanPriceField.tip("Das Preisverzeichnis ansehen und bestätigen, mit dem hier gerechnet wird"));
-        tariffLink.setOnAction(event -> TariffView.open(getScene() == null ? null : getScene().getWindow(), desk.mode(),
-                desk.environment().clock(), this::recalculateNow));
+        fees.setId("exit-fees-open");
+        fees.getStyleClass().add("quiet-link");
+        fees.setTooltip(PlanPriceField.tip(FEES_TIP));
+        fees.setOnAction(event -> feesPage.accept(this::recalculateNow));
         venues.setId("exit-venues");
         venues.managedProperty().bind(venues.visibleProperty());
         venues.setVisible(false);
         HBox figures = new HBox(20, totalNet, remainder, breakEven);
         FlowPane gross = new FlowPane(16, 2, pair("Vor Gebühren", totalGross), realisedLine);
-        result.getChildren().addAll(figures, gross, kept, conflict, legs, alternatives, venues, findings, new FlowPane(10, 2, tariff, tariffLink));
+        result.getChildren().addAll(figures, gross, kept, conflict, legs, alternatives, venues, findings, fees);
         result.setId("exit-result");
         pending.setId("exit-pending");
 
@@ -648,17 +646,15 @@ public final class ExitPlanView extends VBox implements AutoCloseable {
         kept.setText(any ? remainderText(plan, left) : "");
         showBreakEven(value);
         showConflict(plan);
-        FeeTariff used = desk.costs().tariff();
-        tariff.setText(used.verified() ? "" : "Die Gebühren sind noch nicht bestätigt, deshalb fehlt das Ergebnis danach.");
         List<Finding> all = new ArrayList<>(plan.findings());
         for (SaleLeg leg : plan.legs()) all.addAll(leg.findings());
         value.breakEven().ifPresent(found -> all.addAll(found.findings()));
         all.addAll(value.problems());
         String asides = all.stream().filter(finding -> finding.severity() == Finding.Severity.INFO).map(Finding::message).distinct().collect(Collectors.joining("\n"));
-        tariffLink.setTooltip(PlanPriceField.tip("Das Preisverzeichnis ansehen und bestätigen, mit dem hier gerechnet wird." + (asides.isEmpty() ? "" : "\n" + asides)));
-        // What is said elsewhere on this page is not said again: the split above the table, the fee in it, the missing confirmation below.
+        fees.setTooltip(PlanPriceField.tip(FEES_TIP + (asides.isEmpty() ? "" : "\n" + asides)));
+        // What is said elsewhere on this page is not said again: the split above the table, the fee in it.
         all.removeIf(finding -> finding.severity() == Finding.Severity.INFO || finding.code().equals(Finding.Codes.SPLIT_IMPOSSIBLE)
-                || finding.code().equals(Finding.Codes.BELOW_VOLUME_TARGET) || finding.code().equals(Finding.Codes.FEE_UNKNOWN) && !used.verified());
+                || finding.code().equals(Finding.Codes.BELOW_VOLUME_TARGET));
         TradingUi.show(findings, all);
     }
 

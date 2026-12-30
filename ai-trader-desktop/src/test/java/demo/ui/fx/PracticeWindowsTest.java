@@ -60,8 +60,12 @@ class PracticeWindowsTest {
             await("the depot shows its positions", () -> onFx(() -> control("portfolio-positions", TableView.class).isPresent()
                     && depot().getItems().size() == 4 && row("Demo Chemie AG") != null));
 
-            // A click on a position shows it in the windows beside the depot.
-            click("Demo Chemie AG");
+            // A click on a position marks it, the double click shows it in the windows beside the depot.
+            String before = shown(desk);
+            click("Demo Chemie AG", 1);
+            Thread.sleep(300);
+            assertEquals(before, shown(desk), "one click only marks");
+            click("Demo Chemie AG", 2);
             await("the windows beside follow", () -> "DEMO-C".equals(shown(desk)));
             // While the prices run it stays marked, and nothing is taken away from the user again and again.
             Instrument software = desk.instrument("DEMO-J");
@@ -72,11 +76,11 @@ class PracticeWindowsTest {
             await("the new price is in the depot", () -> onFx(() -> row("Demo Software SE").getItem().marketValue().intValue() == 1400));
             assertEquals("Demo Chemie AG", onFx(() -> ((PositionValuation) depot().getSelectionModel().getSelectedItem()).displayName()));
             assertEquals("DEMO-J", shown(desk));
-            click("Demo Chemie AG");
-            await("a second click counts again", () -> "DEMO-C".equals(shown(desk)));
+            click("Demo Chemie AG", 2);
+            await("the same position counts again", () -> "DEMO-C".equals(shown(desk)));
             // A warrant says below the positions how it stands; a share leaves no gap.
             assertFalse(onFx(() -> depot().getScene().getRoot().lookup(".product-view").isVisible()));
-            click("Demo Discount-Call 1");
+            click("Demo Discount-Call 1", 1);
             await("the warrant explains itself", () -> onFx(() -> depot().getScene().getRoot().lookup(".product-view") instanceof ProductView view
                     && view.isVisible() && view.getHeight() > 60));
             // It speaks of the pieces in the practice account, not of those in the bank's depot.
@@ -128,14 +132,17 @@ class PracticeWindowsTest {
                 .filter(row -> !row.isEmpty() && row.getItem().displayName().equals(name)).findFirst().orElse(null);
     }
 
-    /** What a click with the left button does: it chooses the row, then the row hears of it. */
-    private static void click(String name) throws Exception {
+    /** What clicks with the left button do: they choose the row, then the row hears of each of them. */
+    private static void click(String name, int times) throws Exception {
+        await(name + " is in the depot", () -> onFx(() -> row(name) != null));
         onFx(() -> {
             TableRow<PositionValuation> row = row(name);
             depot().getSelectionModel().select(row.getIndex());
             Bounds at = row.localToScene(row.getBoundsInLocal());
-            Event.fireEvent(row, new MouseEvent(MouseEvent.MOUSE_CLICKED, at.getMinX() + 5, at.getMinY() + 5, 0, 0, MouseButton.PRIMARY, 1,
-                    false, false, false, false, true, false, false, true, false, true, null));
+            for (int count = 1; count <= times; count++) {
+                Event.fireEvent(row, new MouseEvent(MouseEvent.MOUSE_CLICKED, at.getMinX() + 5, at.getMinY() + 5, 0, 0, MouseButton.PRIMARY, count,
+                        false, false, false, false, true, false, false, true, false, true, null));
+            }
             return null;
         });
     }

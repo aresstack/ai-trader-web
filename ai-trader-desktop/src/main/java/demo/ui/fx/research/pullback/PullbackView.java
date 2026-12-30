@@ -20,6 +20,7 @@ import com.aresstack.aitrader.domain.pullback.PullbackStock;
 import com.aresstack.aitrader.domain.pullback.PullbackUniverse;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.panel.InstrumentActions;
+import demo.ui.fx.panel.ListPick;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.present.Presentable;
 import demo.ui.fx.research.news.MarketIntelUi;
@@ -138,15 +139,7 @@ final class PullbackView extends BorderPane implements AutoCloseable {
 
     private final ReasonWords words;
     private final PullbackTable table;
-    private final ReviewTable reviews = new ReviewTable(new ReviewTable.Acts() {
-        @Override public void open(PullbackMark mark) {
-            stock(mark).ifPresent(stock -> actions().open(PanelKind.CHART, stock));
-        }
-
-        @Override public ContextMenu menu(PullbackMark mark) {
-            return PullbackView.this.menu(mark);
-        }
-    });
+    private final ReviewTable reviews = new ReviewTable(this::menu);
     private final EmptyState empty = new EmptyState(Icons.PULLBACK, "");
     private final StackPane list;
     private final PullbackDetail detail;
@@ -181,21 +174,17 @@ final class PullbackView extends BorderPane implements AutoCloseable {
     private Long filledAt;
     private ContextMenu menu;
 
-    PullbackView(PullbackDesk desk, DesktopContext context, FxWorkspace workspace, String panel) {
+    PullbackView(PullbackDesk desk, DesktopContext context, FxWorkspace workspace) {
         this.desk = desk;
         this.context = context;
         radar = desk.radar();
-        actions = new PullbackActions(context, workspace, panel);
+        actions = new PullbackActions(context, workspace);
         login = new BankLogin(context.connection());
         NewsInGerman german = desk.services().findOr(NewsInGerman.class, NewsInGerman.none());
         words = new ReasonWords(german);
         getStyleClass().add("pullback");
         setId("pullback-view");
         table = new PullbackTable(words, new PullbackTable.Acts() {
-            @Override public void open(Pullback row) {
-                actions.chart(row);
-            }
-
             @Override public void dismiss(Pullback row) {
                 mark(row, row.dismissed() ? null : PullbackMark.Kind.DISMISSED);
             }
@@ -262,8 +251,11 @@ final class PullbackView extends BorderPane implements AutoCloseable {
         table.view().getSelectionModel().selectedItemProperty().addListener((observable, before, after) -> {
             if (filling || after == null) return;
             firstLook.decided();
-            pick(after, true);
+            tell(after, true);
         });
+        ListPick.in(table.view(), workspace, row -> PullbackActions.transfer(row.stock()));
+        // One share can have been marked more than once.
+        ListPick.in(reviews.view(), workspace, review -> stock(review.mark()).map(PullbackActions::transfer).orElse(null)).by(PullbackReview::mark);
         // While the user points at the table no row moves; what waited is done as soon as the mouse rests or leaves.
         table.view().hoverProperty().addListener((observable, before, over) -> {
             if (!over) refill();
@@ -489,7 +481,7 @@ final class PullbackView extends BorderPane implements AutoCloseable {
     private void choose() {
         choosing.stop();
         if (latest == null || reviewing.isSelected()) return;
-        firstLook.next(latest, table.view().getItems(), focus, System.nanoTime()).ifPresent(row -> pick(row, false));
+        firstLook.next(latest, table.view().getItems(), focus, System.nanoTime()).ifPresent(row -> tell(row, false));
         // Not one of the first rows is left, so there is nothing to look at.
         if (subject == null && asked == null && latest.progress().state() != PullbackList.State.LOADING) split.getItems().remove(detail);
     }
@@ -612,7 +604,8 @@ final class PullbackView extends BorderPane implements AutoCloseable {
 
     // ---- one stock
 
-    private void pick(Pullback row, boolean byUser) {
+    /** The detail tells about this fall. Which one the other windows show is another matter, see {@link ListPick}. */
+    private void tell(Pullback row, boolean byUser) {
         asked = null;
         asking = false;
         subject = new Subject(row.stock().instrument(), row.isin(), row.span());
@@ -628,8 +621,6 @@ final class PullbackView extends BorderPane implements AutoCloseable {
         }
         soon.playFromStart();
         seen.playFromStart();
-        focus = row.isin();
-        actions.follow(row.stock());
     }
 
     /** A fall that is not picked from the list, or another span of the one that is. */
@@ -729,7 +720,7 @@ final class PullbackView extends BorderPane implements AutoCloseable {
         Optional<Pullback> row = PullbackRows.find(table.view().getItems(), isin);
         if (row.isPresent()) {
             firstLook.decided();
-            pick(row.get(), false);
+            tell(row.get(), false);
             return;
         }
         boolean online = !login.missing();
@@ -783,7 +774,7 @@ final class PullbackView extends BorderPane implements AutoCloseable {
         }
         if (next.isPresent() && subject != null && subject.isin().equals(row.isin())) {
             firstLook.decided();
-            pick(next.get(), false);
+            tell(next.get(), false);
         }
         if (reviewing.isSelected()) readReviews();
     }
@@ -883,10 +874,6 @@ final class PullbackView extends BorderPane implements AutoCloseable {
         ContextMenu shown = new ContextMenu(MenuDividers.tidy(items).toArray(MenuItem[]::new));
         shown.setAutoHide(true);
         return shown;
-    }
-
-    private PullbackActions actions() {
-        return actions;
     }
 
     private void show(ContextMenu shown, double x, double y) {

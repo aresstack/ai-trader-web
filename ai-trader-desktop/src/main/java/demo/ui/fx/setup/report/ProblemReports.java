@@ -27,6 +27,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
+import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.prefs.Preferences;
@@ -107,11 +108,14 @@ public final class ProblemReports {
         return context.accountOverview().accounts().stream().filter(account -> !PracticeAccounts.isPractice(account)).map(AccountId::value).toList();
     }
 
-    /** From "Mein Handel". What the program proposes to everybody says nothing about the user. */
     private static List<BigDecimal> limits(DesktopContext context) {
-        TraderProfile usual = TraderProfile.standard(), own = context.research().find(TraderProfiles.class).map(TraderProfiles::current).orElse(usual);
-        return Stream.of(own.stakePerTrade(), own.lossPerTrade()).filter(limit -> !limit.sameValue(usual.stakePerTrade()) && !limit.sameValue(usual.lossPerTrade()))
-                .map(Money::amount).toList();
+        return context.research().find(TraderProfiles.class).map(profiles -> limits(profiles.current())).orElse(List.of());
+    }
+
+    /** From "Mein Handel". What the program proposes to everybody says nothing about the user. */
+    static List<BigDecimal> limits(TraderProfile own) {
+        return Stream.<Function<TraderProfile, Money>>of(TraderProfile::stakePerTrade, TraderProfile::lossPerTrade)
+                .filter(limit -> !limit.apply(own).sameValue(limit.apply(TraderProfile.standard()))).map(limit -> limit.apply(own).amount()).toList();
     }
 
     private final class Texts implements ReportWindow.Texts {

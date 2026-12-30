@@ -1,5 +1,6 @@
 package demo.ui.fx.ui;
 
+import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
 import javafx.beans.value.ChangeListener;
@@ -18,9 +19,9 @@ import javafx.stage.Popup;
 import java.util.function.Supplier;
 
 /**
- * The title in a window's bar: the window's name and, in a window that shows an instrument, what says which one
- * before it, e.g. {@code SAP – Chart}. When the window gets narrow the name is cut; what stands before it, and
- * lets the user change the instrument, always stays whole. With a warrant in front the window may show the share
+ * The title in a window's bar: the window's name and before it what the window shows, e.g. {@code SAP – Chart} or
+ * {@code Japan – Marktübersicht}. When the window gets narrow the name is cut; what stands before it, and lets the
+ * user change what is shown, keeps its room as long as there is any. With a warrant in front the window may show the share
  * behind it; then that share follows the name, e.g. {@code DEMO01 – Nachrichten: Demo AG}, and is cut first.
  */
 public final class WindowTitle extends Region {
@@ -31,6 +32,13 @@ public final class WindowTitle extends Region {
 
         /** Why it shows that, for the tooltip of the name; empty for none. */
         ObservableValue<String> explanation();
+
+        /** Whether the lead names something now; only then a dash sets it apart from the window's name. */
+        default ObservableValue<Boolean> naming() {
+            return ALWAYS;
+        }
+
+        ObservableValue<Boolean> ALWAYS = new ReadOnlyBooleanWrapper(true).getReadOnlyProperty();
     }
 
     /** Between the instrument and the name, also where a title is one text. */
@@ -47,6 +55,8 @@ public final class WindowTitle extends Region {
     private final ChangeListener<String> said = (observable, before, now) -> write();
     /** What stands in front outlives this bar when its window moves to another place. */
     private final WeakChangeListener<String> hearing = new WeakChangeListener<>(said);
+    private final ChangeListener<Boolean> named = (observable, before, now) -> requestLayout();
+    private final WeakChangeListener<Boolean> naming = new WeakChangeListener<>(named);
     private Node lead;
     private Supplier<? extends Node> card = () -> null;
     private HoverIntent resting;
@@ -72,16 +82,18 @@ public final class WindowTitle extends Region {
         return plain;
     }
 
-    /** What stands before the name, with a dash between the two; null for the name alone. */
+    /** What stands before the name, with a dash between the two unless it names nothing now; null for the name alone. */
     public void setLead(Node node) {
         if (lead instanceof Lead before) {
             before.subject().removeListener(hearing);
             before.explanation().removeListener(hearing);
+            before.naming().removeListener(naming);
         }
         lead = node;
         if (node instanceof Lead next) {
             next.subject().addListener(hearing);
             next.explanation().addListener(hearing);
+            next.naming().addListener(naming);
         }
         if (node == null) getChildren().setAll(name);
         else getChildren().setAll(node, dash, name);
@@ -157,7 +169,11 @@ public final class WindowTitle extends Region {
     }
 
     private double beforeName() {
-        return lead == null ? 0 : GAP + snapSizeX(dash.prefWidth(-1)) + GAP;
+        return lead == null ? 0 : names() ? GAP + snapSizeX(dash.prefWidth(-1)) + GAP : GAP;
+    }
+
+    private boolean names() {
+        return !(lead instanceof Lead known) || known.naming().getValue();
     }
 
     @Override protected double computePrefWidth(double height) {
@@ -180,10 +196,11 @@ public final class WindowTitle extends Region {
         }
         double before = beforeName(), room = getWidth() - x - before, wanted = snapSizeX(name.prefWidth(-1));
         boolean readable = lead == null || room + 0.5 >= Math.min(LEAST_NAME, wanted);
-        dash.setVisible(readable);
+        boolean apart = lead != null && names();
+        dash.setVisible(readable && apart);
         name.setVisible(readable);
         if (!readable) return;
-        if (lead != null) layoutInArea(dash, x + GAP, 0, before - 2 * GAP, height, 0, HPos.LEFT, VPos.CENTER);
+        if (apart) layoutInArea(dash, x + GAP, 0, before - 2 * GAP, height, 0, HPos.LEFT, VPos.CENTER);
         layoutInArea(name, x + before, 0, Math.max(0, Math.min(room, wanted)), height, 0, HPos.LEFT, VPos.CENTER);
     }
 

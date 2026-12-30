@@ -9,17 +9,26 @@ import com.aresstack.aitrader.domain.insider.InsiderTransaction;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 /**
  * Insider reports for the selected instrument. Purely additional information: a failing source
  * shows the last valid list with a warning and touches nothing else in the application.
  */
 public final class InsiderTrades {
+    /** So often the source is asked at most to reach back to a day, so that a company with very many reports ends as well. */
+    private static final int MOST_ROUNDS = 6;
+    /** Reports are filed in New York, their days are days there. */
+    static final ZoneId FILED = ZoneId.of("America/New_York");
+
     private final InsiderTradesPort port;
     private final InsiderStore store;
     private final SymbolLookup symbols;
@@ -44,6 +53,14 @@ public final class InsiderTrades {
      * @param source name of the source the list came from
      */
     public record Result(SymbolMatch symbol, InsiderLedger ledger, NewsSourceState state, String source) {
+        /** Whether nothing can be missing since this day: there is a report from before. */
+        public boolean reaches(LocalDate day) {
+            return ledger.lines().stream().anyMatch(line -> line.publishedAt().atZone(FILED).toLocalDate().isBefore(day));
+        }
+
+        private long reports() {
+            return ledger.lines().stream().map(InsiderTransaction::filingId).distinct().count();
+        }
     }
 
     public String sourceLabel() {
@@ -105,6 +122,28 @@ public final class InsiderTrades {
         }
         lastFailure.put(key, failure);
         return result(symbol, known, failure);
+    }
+
+    /**
+     * Asks the source again and again until the reports reach back to a day. It hands out only so many at a time, the
+     * newest first, and the insiders of some companies report every other day.
+     *
+     * @param wanted asked before every round; false ends the reading
+     * @param told   hears of every round that has brought further reports, also of the last one
+     * @return what is known afterwards; empty without a symbol
+     */
+    public Optional<Result> loadBackTo(Instrument instrument, LocalDate day, BooleanSupplier wanted, Consumer<Result> told) {
+        SymbolMatch symbol = symbolOf(instrument);
+        if (!symbol.known()) return Optional.empty();
+        Result known = load(symbol, false);
+        for (int round = 0; round < MOST_ROUNDS && known.state().ok() && !known.reaches(day) && wanted.getAsBoolean(); round++) {
+            Result next = load(symbol, true);
+            boolean further = next.reports() > known.reports();
+            known = next;
+            if (!further) break;
+            told.accept(next);
+        }
+        return Optional.of(known);
     }
 
     /** Take over lines the user imported by hand, e.g. a table copied from a website. */
