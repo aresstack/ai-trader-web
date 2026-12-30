@@ -134,3 +134,28 @@ wechselt dieses Fenster, aus einer Liste heraus die Auswahl für alle Fenster, d
 diese eine Stelle: `context.research().find(Holdings.class)`. Es ist immer das Konto, das der Nutzer in den Fenstern gewählt
 hat, also das Depot der Bank oder das [Übungskonto](uebungskonto.md). Beide werden nie zusammengezählt. Wechselt er das
 Konto, rechnet `follow` von selbst neu.
+`account()` sagt, welches Konto das ist, und ist leer, solange es noch nicht gelesen wurde.
+
+## Hinweise zu eigenen Scheinen
+
+`ProductWatch` (`application/product`) sieht einmal in der Minute nach, was nur bei Scheinen vorkommt, und meldet sich über
+`Notifications` ([Meldungen](kursalarme.md#meldungen)). Es zählt immer beides, das Depot der Bank und die eigenen
+Übungskonten, egal welches gerade gewählt ist; hinter einem Schein aus einem Übungskonto steht „(Übung)“.
+
+| Anlass | Karte | Einstellung, Vorgabe |
+|---|---|---|
+| Der letzte Tag rückt näher | „Noch 10 Tage: Call auf Demo Chemie AG“ mit dem Satz zur Lage | 30, 10 und 3 Tage vorher |
+| Der Zeitwert schmilzt schnell | „Zeitwert schmilzt: …“ mit dem Verlust je Tag in Euro und Prozent | ab 1,5 % am Tag |
+| Quartalszahlen vor dem letzten Tag | Termin, üblicher Kurssprung und was der Schein danach in beide Richtungen wert wäre | 3 Tage vorher |
+| Niemand stellt einen Geldkurs | „Kein Geldkurs: …“; bleibt stehen, bis es wieder einen gibt | an, nach 5 Minuten in der Handelszeit |
+| Der Knock-out ist nah | ein gewöhnlicher [Kursalarm](kursalarme.md) der Art `knock_out`, mit Linie im Chart der Aktie | ab 5 % Abstand |
+
+- Jeder Anlass kommt genau einmal, auch nach einem Neustart. Wer 30 Tage vorher nicht am Rechner war, hört es beim nächsten
+  Start. Betrifft ein Anlass mehr als zwei Scheine zugleich, steht alles auf einer Karte.
+- Ein Klick öffnet die Karte „Lage des Scheins“, bei mehreren Scheinen das Depot.
+- Alle Einstellungen stehen im Einstellungsfenster unter „Meldungen“, Karte „Deine Scheine“. Sie gelten ab dem nächsten Blick.
+- `KnockOutAlarms` setzt den Alarm einmal je Schein. Löscht ihn der Nutzer, bleibt er weg; ändert er ihn, gehört er ihm. Wird
+  der Schein verkauft, verschwindet der Alarm. Hat er ausgelöst und der Kurs sich wieder entfernt, wacht er erneut.
+- Was schon gesagt wurde, steht in `ProductMemory` (`research/product/settings.json`).
+
+In der Demo liegt dafür immer ein Call im Depot, der in knapp drei Wochen ausläuft (`DemoDerivatives.LAST_WEEKS`).
