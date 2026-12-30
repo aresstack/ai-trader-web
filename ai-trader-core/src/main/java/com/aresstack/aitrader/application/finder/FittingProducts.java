@@ -54,49 +54,62 @@ public interface FittingProducts {
     /**
      * What is looked for.
      *
-     * @param underlying  the share or index
-     * @param expectation {@code null} for what the user usually trades: the holding time, stake and loss from
-     *                    "Mein Handel" with a target the price often reaches in that time
-     * @param currency    currency of target and stop, e.g. that of the chart they were drawn in; empty for that of
-     *                    the {@link Result}
-     * @param families    kinds of products in the wanted order; empty for all that suit the expectation and
-     *                    what the user trades, the preferred ones first
-     * @param issuer      name of the issuer, empty for all; {@code null} for the one the user usually takes
+     * @param underlying the share or index
+     * @param opinion    what it is expected to do; what is left open follows "Mein Handel" and the share itself
+     * @param currency   currency of target and stop, e.g. that of the chart they were drawn in; empty for that of
+     *                   the {@link Result}
+     * @param families   kinds of products in the wanted order; empty for all that suit the expectation and
+     *                   what the user trades, the preferred ones first
+     * @param issuer     name of the issuer, empty for all; {@code null} for the one the user usually takes
      */
-    record Request(Instrument underlying, View view, Expectation expectation, String currency, List<ProductFamily> families, String issuer, Limits limits) {
+    record Request(Instrument underlying, Opinion opinion, String currency, List<ProductFamily> families, String issuer, Limits limits) {
         public Request {
             Objects.requireNonNull(underlying, "underlying");
-            view = expectation == null ? Objects.requireNonNull(view, "view") : expectation.view();
+            Objects.requireNonNull(opinion, "opinion");
             currency = currency == null ? "" : currency.strip();
             families = families == null ? List.of() : List.copyOf(families);
             limits = limits == null ? Limits.NONE : limits;
         }
 
-        /** An expectation with levels in the currency of the {@link Result}, which is usually that of the home exchange. */
+        /** Levels in the currency of the {@link Result}, which is usually that of the home exchange. */
+        public static Request of(Instrument underlying, Opinion opinion) {
+            return new Request(underlying, opinion, "", List.of(), null, Limits.NONE);
+        }
+
+        /** The same for somebody who said every part of it. */
         public static Request of(Instrument underlying, Expectation expectation) {
-            return new Request(underlying, null, expectation, "", List.of(), null, Limits.NONE);
+            return of(underlying, Opinion.of(expectation));
         }
 
         /** What the user usually trades, without any figure of their own. */
         public static Request usual(Instrument underlying, View view) {
-            return new Request(underlying, view, null, "", List.of(), null, Limits.NONE);
+            return of(underlying, Opinion.usual(view));
         }
 
         /** Target and stop are in this currency. */
         public Request in(String levels) {
-            return new Request(underlying, view, expectation, levels, families, issuer, limits);
+            return new Request(underlying, opinion, levels, families, issuer, limits);
         }
 
         public Request of(ProductFamily... wanted) {
-            return new Request(underlying, view, expectation, currency, List.of(wanted), issuer, limits);
+            return new Request(underlying, opinion, currency, List.of(wanted), issuer, limits);
         }
 
         public Request from(String wantedIssuer) {
-            return new Request(underlying, view, expectation, currency, families, wantedIssuer, limits);
+            return new Request(underlying, opinion, currency, families, wantedIssuer, limits);
         }
 
         public Request within(Limits wanted) {
-            return new Request(underlying, view, expectation, currency, families, issuer, wanted);
+            return new Request(underlying, opinion, currency, families, issuer, wanted);
+        }
+
+        public View view() {
+            return opinion.view();
+        }
+
+        /** What was asked for when every part of it was said, levels in {@link #currency}; {@code null} while something is open. */
+        public Expectation expectation() {
+            return opinion.exact().orElse(null);
         }
     }
 
