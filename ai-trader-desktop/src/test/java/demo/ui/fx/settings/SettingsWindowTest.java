@@ -8,6 +8,7 @@ import com.aresstack.aitrader.analysis.pattern.PatternTolerance;
 import com.aresstack.aitrader.analysis.reference.AnalysisLayer;
 import com.aresstack.aitrader.analysis.timeframe.Timeframe;
 import com.aresstack.aitrader.analysis.timeframe.TimeframePreferences;
+import com.aresstack.aitrader.application.advisors.Advisor;
 import com.aresstack.aitrader.application.background.BackgroundModel;
 import com.aresstack.aitrader.application.product.ProductReminders;
 import com.aresstack.aitrader.application.shortcut.DeskShortcuts;
@@ -31,11 +32,8 @@ import demo.ui.fx.ui.TooltipDelay;
 import demo.ui.fx.window.SnapSettings;
 import javafx.application.Platform;
 import javafx.event.EventType;
-import javafx.geometry.Bounds;
-import javafx.geometry.Orientation;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
-import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ColorPicker;
@@ -44,73 +42,30 @@ import javafx.scene.control.Dialog;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
-import javafx.scene.control.OverrunStyle;
-import javafx.scene.control.ScrollBar;
-import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.TextField;
-import javafx.scene.control.TextInputControl;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.paint.Color;
-import javafx.scene.text.Text;
 import javafx.stage.Stage;
 import javafx.stage.Window;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.junit.jupiter.api.io.TempDir;
 
-import java.nio.file.Path;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.Callable;
-import java.util.concurrent.FutureTask;
-import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /** The settings window as it is used: tabs on the left, one design for every page, every setting stored and found again. */
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
-class SettingsWindowTest {
-    static {
-        MemoryPreferences.use();
-    }
-
-    private static final Rectangle2D LARGE = new Rectangle2D(0, 0, 1920, 1040);
-    /** A laptop with 1366 × 768 pixels at a scale of 150 %, less the task bar. */
-    private static final Rectangle2D SMALL = new Rectangle2D(0, 0, 910, 472);
-
-    @TempDir Path directory;
-    private SettingsFixture stores;
-    private Dialog<Void> dialog;
-
-    @BeforeAll static void startToolkit() {
-        Platform.startup(() -> Platform.setImplicitExit(false));
-    }
-
-    @BeforeEach void freshStores() throws Exception {
-        MemoryPreferences.forget();
-        stores = onFx(() -> new SettingsFixture(directory));
-    }
-
-    @AfterEach void close() throws Exception {
-        onFx(() -> {
-            if (dialog != null && dialog.isShowing()) dialog.close();
-            ThemeManager.get().preview(Theme.METAL);
-            PatternRules.use(PatternSettings.defaults());
-            return null;
-        });
-    }
-
+class SettingsWindowTest extends PagesOnScreen {
     /** Whoever moves or adds a setting: this is the list of what the window offers, and where. */
     @Test void everySettingHasItsPlace() throws Exception {
         onFx(() -> stores.profiles.create("Trend", List.of()));
@@ -118,7 +73,7 @@ class SettingsWindowTest {
         assertEquals(List.of("Allgemein", "Darstellung", "Chart", "Muster", "Handelsplatz", "Mein Handel", "Informer und Finder", "Ton",
                 "Meldungen", "Berater", "Tastenkombinationen", "Zugänge", "Anmeldung", "Sicherung"), pages().stream().map(SettingsPage::title).toList());
         Map<String, List<String>> expected = new LinkedHashMap<>();
-        expected.put("general", List.of("search-field-grows", "tooltip-delay"));
+        expected.put("general", List.of("search-field-grows", "tooltip-delay", "setup-again"));
         expected.put("appearance", List.of("theme", "snap-layout", "snap-rows", "snap-columns", "snap-gap"));
         List<String> chart = new ArrayList<>(List.of("default-indicator-profile", "timeframe-reset"));
         for (Timeframe timeframe : Timeframe.values()) {
@@ -136,7 +91,13 @@ class SettingsWindowTest {
         expected.put("sound", List.of("sound-device"));
         expected.put("notices", List.of("notice-sound", "notice-repeat", "notice-speak", "notice-advisor", "notice-system", "notice-quiet",
                 "notice-quiet-from", "notice-quiet-until", "product-expiry", "product-decay", "product-barrier", "product-report", "product-quotes"));
-        expected.put("advisors", List.of("advisor-erase-drawings", "background-on", "background-cents"));
+        List<String> advisors = new ArrayList<>(List.of("model-name", "model-work-name", "model-address", "model-keepass-entry",
+                "model-outside-research"));
+        for (Advisor advisor : Advisor.staff()) {
+            for (String what : List.of("voice-aloud-", "voice-of-", "voice-hear-")) advisors.add(what + advisor.id());
+        }
+        advisors.addAll(List.of("call-manner", "voice-fetch-orpheus", "advisor-erase-drawings", "background-on", "background-cents"));
+        expected.put("advisors", advisors);
         List<String> keys = new ArrayList<>(List.of("shortcut-reset-all"));
         for (ShortcutAction action : DeskShortcuts.catalog()) keys.add("shortcut-" + action.id().replace('.', '-'));
         expected.put("shortcuts", keys);
@@ -163,10 +124,6 @@ class SettingsWindowTest {
         }
     }
 
-    /**
-     * The same scroll container on every page: vertical only, shown only where the window is too low, everything
-     * reachable, nothing cut off at the side.
-     */
     @Test void everyPageScrollsVerticallyAndOnlyWhenTheWindowIsTooLow() throws Exception {
         SnapSettings.get().setDefault("grid-3x3", 3, 3, 4);
         FinderDefaults.get().save(FinderKind.WARRANTS, "", Map.of("Emittent", "Morgan Stanley", "Restlaufzeit ab", "3 Monate",
@@ -183,54 +140,6 @@ class SettingsWindowTest {
             settle();
             checkEveryPage(false);
             close();
-        }
-    }
-
-    private void checkEveryPage(boolean roomForEverything) throws Exception {
-        for (SettingsPage page : pages()) {
-            choose(page.id());
-            for (int sheet = 0; sheet < page.sheets().size(); sheet++) {
-                select(page, sheet);
-                ScrollPane scroll = (ScrollPane) page.sheets().get(sheet).view();
-                String where = page.title() + " at " + stage().getWidth() + " x " + stage().getHeight();
-                onFx(() -> {
-                    assertEquals(1, below(scroll, ScrollPane.class).size(), where + ": one scroll container, not one inside another");
-                    for (ScrollBar bar : below(dialog.getDialogPane(), ScrollBar.class)) {
-                        if (bar.getOrientation() == Orientation.HORIZONTAL) assertFalse(shown(bar), where + ": no horizontal scroll bar");
-                    }
-                    Bounds port = scroll.localToScene(scroll.getLayoutBounds());
-                    Parent cards = (Parent) scroll.getContent();
-                    double needed = cards.getLayoutBounds().getHeight();
-                    boolean tooLow = needed > scroll.getViewportBounds().getHeight() + 0.5;
-                    boolean bar = scroll.lookupAll(".scroll-bar").stream().map(ScrollBar.class::cast)
-                            .anyMatch(each -> each.getOrientation() == Orientation.VERTICAL && shown(each));
-                    assertEquals(tooLow, bar, where + ": a vertical bar exactly when the page is taller than the window");
-                    if (roomForEverything && !page.longList()) assertFalse(bar, where + ": on a normal screen everything is in sight");
-                    double right = port.getMinX() + scroll.getViewportBounds().getWidth();
-                    for (Node node : below(cards, Node.class)) {
-                        // A text field shows as much of its text as fits.
-                        if (!shown(node) || node.getParent() != null && inside(node.getParent(), TextInputControl.class)) continue;
-                        Bounds bounds = node.localToScene(node.getLayoutBounds());
-                        assertTrue(bounds.getMaxX() <= right + 0.5, where + ": cut off at the side: " + node);
-                    }
-                    for (Labeled text : below(cards, Labeled.class)) {
-                        // A choice may shorten its entry, its list shows it whole.
-                        if (!shown(text) || text.getText() == null || inside(text, ComboBox.class) || inside(text, ColorPicker.class)) continue;
-                        // A path may be shortened in its middle, its tooltip shows it whole.
-                        if (text.getTextOverrun() == OverrunStyle.CENTER_ELLIPSIS && text.getTooltip() != null) continue;
-                        if (text.lookup(".text") instanceof Text drawn) {
-                            assertEquals(text.getText().replaceAll("\\s", ""), drawn.getText().replaceAll("\\s", ""), where + ": shortened");
-                        }
-                    }
-                    // The end of the page can be reached.
-                    scroll.setVvalue(scroll.getVmax());
-                    scroll.layout();
-                    double end = cards.localToScene(cards.getLayoutBounds()).getMaxY();
-                    assertTrue(end <= port.getMaxY() + 0.5, where + ": the last card is reachable");
-                    scroll.setVvalue(0);
-                    return null;
-                });
-            }
         }
     }
 
@@ -328,6 +237,7 @@ class SettingsWindowTest {
             return null;
         });
         choose("advisors");
+        select(page("advisors"), 2);
         onFx(() -> {
             this.<ComboBox<AdvisorRights.Level>>control("advisor-erase-drawings").setValue(AdvisorRights.Level.NEVER);
             this.<ComboBox<Integer>>control("background-cents").setValue(50);
@@ -487,8 +397,8 @@ class SettingsWindowTest {
 
     /** What the language models cost today stands below the limit, the dearest first, and follows while the window is open. */
     @Test void theCostsOfTheDayFollowWhileTheWindowIsOpen() throws Exception {
-        open("advisors", LARGE);
-        assertTrue(texts().contains("Heute wurde noch kein Sprachmodell gefragt."), texts().toString());
+        open("advisors/background-cents", LARGE);
+        assertTrue(texts(2).contains("Heute wurde noch kein Sprachmodell gefragt."), texts(2).toString());
         ComboBox<Integer> most = control("background-cents");
         assertEquals("höchstens 10 US-Cent am Tag", most.getConverter().toString(most.getValue()));
         assertEquals("höchstens 1,00 $ am Tag", most.getConverter().toString(100));
@@ -496,7 +406,7 @@ class SettingsWindowTest {
         stores.background.note("Gespräche mit den Beratern", 0.184, false);
         stores.background.note("Zeichnungen am Whiteboard", 0.012, true);
         settle();
-        List<String> shown = texts();
+        List<String> shown = texts(2);
         assertEquals(List.of("Gespräche mit den Beratern", "18 US-Cent", "Zeichnungen am Whiteboard", "etwa 1,2 US-Cent", "Zusammen", "20 US-Cent"),
                 shown.subList(shown.indexOf("Gespräche mit den Beratern"), shown.size()));
         onFx(() -> {
@@ -509,11 +419,6 @@ class SettingsWindowTest {
         assertEquals(new BackgroundModel.Limits(false, 10), stores.background.limits());
         stores.background.note("Gespräche mit den Beratern", 0.01, false);
         settle();
-    }
-
-    /** The texts of the page in front, from top to bottom. */
-    private List<String> texts() throws Exception {
-        return onFx(() -> below(nav().chosen().view(), Label.class).stream().map(Label::getText).toList());
     }
 
     /** What cannot work is grey: the automatic login needs the coupling, the last timeframe has to stay. */
@@ -620,18 +525,7 @@ class SettingsWindowTest {
                     return null;
                 });
                 open("general", screen);
-                for (SettingsPage page : pages()) {
-                    choose(page.id());
-                    for (int sheet = 0; sheet < page.sheets().size(); sheet++) {
-                        select(page, sheet);
-                        String name = "settings-" + theme.name().toLowerCase(Locale.ROOT) + (screen == LARGE ? "" : "-small") + "-" + page.id()
-                                + (page.sheets().size() > 1 ? "-" + (sheet + 1) : "") + ".png";
-                        onFx(() -> {
-                            UiPreview.write(dialog.getDialogPane(), name);
-                            return null;
-                        });
-                    }
-                }
+                pictures("settings-" + theme.name().toLowerCase(Locale.ROOT) + (screen == LARGE ? "" : "-small"));
                 close();
             }
         }
@@ -692,114 +586,5 @@ class SettingsWindowTest {
             return null;
         });
         settle();
-    }
-
-    private Button button(String text) {
-        return below(dialog.getDialogPane(), Button.class).stream().filter(button -> text.equals(button.getText())).findFirst().orElseThrow();
-    }
-
-    private Stage stage() {
-        return (Stage) dialog.getDialogPane().getScene().getWindow();
-    }
-
-    private SettingsNav nav() {
-        return (SettingsNav) dialog.getDialogPane().lookup("#settings-nav");
-    }
-
-    private List<SettingsPage> pages() {
-        return nav().getItems();
-    }
-
-    private SettingsPage page(String id) {
-        return pages().stream().filter(page -> page.id().equals(id)).findFirst().orElseThrow();
-    }
-
-    private void choose(String id) throws Exception {
-        onFx(() -> {
-            nav().choose(page(id));
-            return null;
-        });
-        settle();
-    }
-
-    private void select(SettingsPage page, int sheet) throws Exception {
-        onFx(() -> {
-            page.select(sheet);
-            return null;
-        });
-        settle();
-    }
-
-    private void press(KeyCode code, boolean control, boolean shift) throws Exception {
-        onFx(() -> {
-            Node focus = dialog.getDialogPane().getScene().getFocusOwner();
-            focus.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, shift, control, false, false));
-            return null;
-        });
-        settle();
-    }
-
-    private Node find(String id) {
-        return dialog.getDialogPane().lookup("#" + id);
-    }
-
-    @SuppressWarnings("unchecked")
-    private <T extends Node> T control(String id) {
-        Node node = find(id);
-        assertNotNull(node, id);
-        return (T) node;
-    }
-
-    private static boolean shown(Node node) {
-        for (Node at = node; at != null; at = at.getParent()) {
-            if (!at.isVisible()) return false;
-        }
-        return true;
-    }
-
-    private static boolean inside(Node node, Class<?> type) {
-        for (Node at = node; at != null; at = at.getParent()) {
-            if (type.isInstance(at)) return true;
-        }
-        return false;
-    }
-
-    /** The node itself and everything below it of this type. */
-    private static <T> List<T> below(Node node, Class<T> type) {
-        List<T> found = new ArrayList<>();
-        if (type.isInstance(node)) found.add(type.cast(node));
-        if (node instanceof Parent parent) {
-            for (Node child : parent.getChildrenUnmodifiable()) found.addAll(below(child, type));
-        }
-        return found;
-    }
-
-    /** Lets everything run that was put off, and two layout passes. */
-    private static void settle() throws Exception {
-        for (int i = 0; i < 2; i++) {
-            java.util.concurrent.CountDownLatch pulse = new java.util.concurrent.CountDownLatch(2);
-            onFx(() -> {
-                new javafx.animation.AnimationTimer() {
-                    @Override public void handle(long now) {
-                        pulse.countDown();
-                        if (pulse.getCount() == 0) stop();
-                    }
-                }.start();
-                Platform.requestNextPulse();
-                return null;
-            });
-            assertTrue(pulse.await(10, TimeUnit.SECONDS));
-        }
-    }
-
-    private static <T> T onFx(Callable<T> operation) throws Exception {
-        FutureTask<T> task = new FutureTask<>(operation);
-        Platform.runLater(task);
-        try {
-            return task.get(30, TimeUnit.SECONDS);
-        } catch (java.util.concurrent.ExecutionException failure) {
-            if (failure.getCause() instanceof AssertionError assertion) throw assertion;
-            throw failure;
-        }
     }
 }

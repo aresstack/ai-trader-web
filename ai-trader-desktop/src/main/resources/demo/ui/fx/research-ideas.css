@@ -43,3 +43,21 @@
 .ideas .mark.level { -fx-stroke: -at-text; -fx-stroke-dash-array: 4 3; }
 .ideas .mark.stop { -fx-stroke: -at-warn; }
 .ideas .mark.target { -fx-stroke: -at-accent; }
+.ideas .exit { -fx-stroke: -at-surface; -fx-stroke-width: 1; -fx-fill: -at-text-muted; }
+.ideas .exit.target { -fx-fill: -at-accent; }
+.ideas .exit.stop { -fx-fill: -at-warn; }
+
+/* How the ideas added up: the line that matters in front, what it is compared with behind it. */
+.ideas .course-chart .month { -fx-stroke: -at-border; -fx-stroke-width: 1; -fx-opacity: 0.7; }
+.ideas .course-chart .ground { -fx-stroke: -at-text-faint; -fx-stroke-dash-array: 4 3; }
+.ideas .course-chart .pointer { -fx-stroke: -at-text-faint; -fx-stroke-dash-array: 2 3; }
+.ideas .course-line { -fx-stroke-width: 1.4; -fx-fill: null; }
+.ideas .course-line.first { -fx-stroke: -at-accent; -fx-stroke-width: 2; }
+.ideas .course-line.second { -fx-stroke: -at-text-muted; }
+.ideas .course-line.shown { -fx-stroke-width: 4; }
+.ideas .course-name { -fx-font-size: 11px; }
+.ideas .course-name.first { -fx-text-fill: -at-accent; -fx-font-weight: bold; }
+.ideas .course-name.second { -fx-text-fill: -at-text-muted; }
+.ideas .idea-weight { -fx-font-size: 12px; -fx-padding: 0; }
+.ideas #ideas-sources .table-cell { -fx-alignment: center-left; }
+.ideas #ideas-sources .table-cell.number { -fx-alignment: center-right; }

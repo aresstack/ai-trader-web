@@ -69,6 +69,13 @@ public final class MarketOverview {
         return instruments.commonName(instrument).orElse(instrument.name());
     }
 
+    /** The instrument by the name and the short sign people know it by, for display only. */
+    public Instrument asKnown(Instrument instrument) {
+        String symbol = instrument.symbol().isBlank() ? instruments.commonSign(instrument).orElse("") : instrument.symbol();
+        return new Instrument(instrument.id(), commonName(instrument), instrument.venue(), instrument.currency(), instrument.isin(),
+                instrument.wkn(), instrument.priceFactor(), instrument.exchangeIds(), symbol, instrument.type(), instrument.issuer());
+    }
+
     /** Whether the search text leaves no doubt that this instrument is meant: its number, or the name everybody knows it by. */
     public boolean means(String text, Instrument instrument) {
         return instruments.means(text, instrument);

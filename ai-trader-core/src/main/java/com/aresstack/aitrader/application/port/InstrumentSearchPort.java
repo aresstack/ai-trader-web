@@ -24,6 +24,11 @@ public interface InstrumentSearchPort {
         return Optional.empty();
     }
 
+    /** The short sign people know an instrument by, such as DAX or Nikkei; empty when there is none that means it alone. */
+    default Optional<String> commonSign(Instrument instrument) {
+        return Optional.empty();
+    }
+
     /** Whether the text leaves no doubt that this instrument is meant, so that nobody has to choose it from a list. */
     default boolean means(String text, Instrument instrument) {
         return !text.isBlank() && Stream.of(instrument.id(), instrument.isin(), instrument.wkn(), instrument.symbol())

@@ -123,19 +123,26 @@ class CompanyToolsTest {
         assertFalse(text.contains("Trefferquote"), "nobody has read about these houses, and without a login nobody will: " + text);
     }
 
-    @Test void theHouseThatWasRightMostOftenComesFirstAndGivesItsReason() throws Exception {
+    @Test void aHouseSaysHowOftenItWasRightAndWhyItSaysSo() throws Exception {
         LocalDate day = LocalDate.now().minusDays(5);
         AnalystOpinions rated = new AnalystOpinions(ISIN, "Demo Chips", Instant.now(), "Comdirect Informer", "", DataAvailability.AVAILABLE, true, null,
                 List.of(new AnalystRating("Demo Bank", day, null, "Kaufen", null, new BigDecimal("250"), "USD", "Demo Bank hebt Demo Chips", null, null, null, null, "https://example.test/1"),
-                        new AnalystRating("Demo Haus", day.minusDays(9), null, "Halten", null, new BigDecimal("190"), "USD", "Demo Haus senkt Demo Chips", null, null, null, null, "https://example.test/2")), null);
+                        new AnalystRating("Demo Haus", day.minusDays(9), null, "Halten", null, new BigDecimal("190"), "USD", "Demo Haus senkt Demo Chips", null, null, null, null, "https://example.test/2"),
+                        new AnalystRating("Demo Bank", day.minusDays(30), null, "Halten", null, new BigDecimal("200"), "USD", "Demo Bank belässt Demo Chips", null, null, null, null, "https://example.test/3")), null);
         store.houses = new HouseComparison(List.of(new HouseRecord("Demo Bank", 99, new BigDecimal("51.51"), List.of(), Instant.now()), new HouseRecord("Demo Haus", 12, new BigDecimal("66.7"),
                 List.of(new OtherCall(day, "Muster", "DE0000000002", AnalystRating.Recommendation.SELL, new BigDecimal("12"), "EUR", "Demo Haus senkt Muster", ""),
                         new OtherCall(null, "", "", null, null, "", "Demo Haus sagt etwas", "")), Instant.now())), "");
         DeskToolbox tools = tools(isin -> filled(), isin -> rated);
         String text = call(tools, "data_analysts", Map.of("security", ISIN));
-        assertTrue(text.contains("das Haus mit der besten Trefferquote zuerst"), text);
-        assertTrue(text.indexOf(" | Demo Haus (66,70 % von 12 Prognosen eingetroffen) | Halten") < text.indexOf(" | Demo Bank (51,51 % von 99 Prognosen eingetroffen) | Kaufen"), text);
+        assertTrue(text.contains("Einzelne Bewertungen, die neueste zuerst"), text);
+        int newest = text.indexOf(" | Demo Bank (51,51 % von 99 Prognosen eingetroffen) | Kaufen");
+        assertTrue(newest > 0 && newest < text.indexOf(" | Demo Haus (66,70 % von 12 Prognosen eingetroffen) | Halten"), "the day decides, not the rate: " + text);
         assertTrue(text.contains("sag das, statt es zu vermuten"), "nobody invents what the rate counts: " + text);
+
+        String best = call(tools, "data_analysts", Map.of("security", ISIN, "best_houses", true));
+        assertTrue(best.contains("Je Haus seine neueste Bewertung, das Haus mit der besten Trefferquote zuerst"), best);
+        assertTrue(best.indexOf(" | Demo Haus (66,70 %") < best.indexOf(" | Demo Bank (51,51 %"), best);
+        assertFalse(best.contains("200,00 USD"), "every house once: " + best);
 
         report = call -> new AnalystReport(call.note(), "Die Nachfrage lässt nach.", "Rechtliches", "DEMO HAUS AG", call.date(), null, null, Instant.now());
         String reason = call(tools, "data_analysts", Map.of("security", ISIN, "house", "demo haus"));
@@ -143,6 +150,9 @@ class CompanyToolsTest {
         assertTrue(reason.contains("Demo Haus: 66,70 % von 12 Prognosen eingetroffen."), reason);
         assertTrue(reason.contains(" | Muster (DE0000000002) | Verkaufen | 12,00 EUR\n  – | Demo Haus sagt etwas | –"), reason);
         assertFalse(reason.contains("Rechtliches") || reason.contains("Demo Bank"), reason);
+        report = call -> new AnalystReport(call.note(), "", "", "", call.date(), null, new HouseRecord("Demo Bank", 99, new BigDecimal("51.51"), List.of(), Instant.now()), Instant.now());
+        String silent = call(tools, "data_analysts", Map.of("security", ISIN, "house", "Demo Bank"));
+        assertTrue(silent.contains("Keine Begründung: Auf der Seite stand kein Text") && silent.contains("Demo Bank: 51,51 %"), silent);
         report = call -> { throw new IllegalStateException("Dafür musst du bei comdirect angemeldet sein."); };
         assertTrue(call(tools, "data_analysts", Map.of("security", ISIN, "house", "Demo Bank")).contains("Keine Begründung: Dafür musst du bei comdirect angemeldet sein."));
         assertTrue(call(tools, "data_analysts", Map.of("security", ISIN, "house", "Fremd")).contains("„Fremd“ steht nicht in der Liste. Bewertet haben die Aktie: Demo Bank, Demo Haus"));

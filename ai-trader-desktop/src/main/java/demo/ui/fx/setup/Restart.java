@@ -38,6 +38,7 @@ public final class Restart {
     private static final int LONGEST_COMMAND = 30_000;
 
     private static volatile String[] arguments;
+    private static volatile boolean ending;
 
     private Restart() {
     }
@@ -121,12 +122,18 @@ public final class Restart {
      * cannot end while one of them is open. To be called on the thread of the user interface.
      */
     public static void end() {
+        ending = true;
         List<Window> open = new ArrayList<>(Window.getWindows());
         for (Window window : open.reversed()) {
             if (window instanceof Stage stage && stage.getModality() != Modality.NONE) stage.close();
         }
         // Their callers go on in between.
         Platform.runLater(() -> Platform.runLater(Platform::exit));
+    }
+
+    /** Whether the program closes only to start again. */
+    public static boolean ending() {
+        return ending;
     }
 
     /**

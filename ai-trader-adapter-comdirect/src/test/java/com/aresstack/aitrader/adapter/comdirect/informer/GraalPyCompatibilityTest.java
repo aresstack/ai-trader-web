@@ -11,8 +11,8 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Feasibility proof: the stock project's own unit tests for the collector scripts run unchanged
- * inside GraalPy on this JVM. If this test fails, the Python integration is not viable here.
+ * The collector scripts' own unit tests, most of them from the stock project, run inside GraalPy on
+ * this JVM. If this test fails, the Python integration is not viable here.
  *
  * <p>The comparison tests are left out on purpose: they spawn the script through
  * {@code subprocess} with {@code sys.executable}, which an embedded interpreter does not have.

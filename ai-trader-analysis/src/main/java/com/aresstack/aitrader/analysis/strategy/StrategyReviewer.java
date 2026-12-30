@@ -112,8 +112,20 @@ final class StrategyReviewer {
         }
     }
 
-    /** How a purchase ends: marks of the rule itself, or a stop that follows the highest close, and a target. */
-    private record Exit(StrategySignal[] marks, double[] trail, String markReason, String rule) {
+    /**
+     * How a purchase ends: marks of the rule itself, or a stop that follows the highest close, and a target.
+     *
+     * @param reason why it is sold; {@code null} when the marks say it themselves
+     * @param rule   the same as a sentence for all of its sales
+     */
+    private record Exit(StrategySignal[] marks, double[] trail, String reason, String rule) {
+        String because(int bar) {
+            return reason != null ? reason : why(marks[bar]);
+        }
+    }
+
+    private static String why(StrategySignal signal) {
+        return String.join(" ", signal.explanation());
     }
 
     StrategyReview review(ReviewRequest request) {
@@ -183,10 +195,11 @@ final class StrategyReviewer {
         Optional<StrategySignal> signal = now.signals().stream().filter(found -> found.type() == StrategySignal.Type.ENTRY).findFirst();
         if (signal.isPresent()) {
             int bar = market.byClose.getOrDefault(signal.get().confirmedAt(), market.n - 1);
-            return new StrategyTrial(definition, spec, StrategyTrial.State.BUY, market.at(bar), signal.get().referencePrice(), past, "", List.of(), 0, 0, 0);
+            return new StrategyTrial(definition, spec, StrategyTrial.State.BUY, market.at(bar), signal.get().referencePrice(), why(signal.get()), past, "",
+                    List.of(), 0, 0, 0);
         }
         boolean watching = now.observations().stream().anyMatch(observation -> observation.state() == Observation.State.WATCHING);
-        return new StrategyTrial(definition, spec, StrategyTrial.State.WAIT, null, null,
+        return new StrategyTrial(definition, spec, StrategyTrial.State.WAIT, null, null, "",
                 watching ? "Der Kurs ist weit genug gefallen, eine Erholung steht noch aus. " + past : past, "", List.of(), 0, 0, 0);
     }
 
@@ -202,7 +215,9 @@ final class StrategyReviewer {
     private Exit exit(ReviewRequest request, Market market, StrategyDefinition definition, StrategySpec spec, StrategyContext context) {
         if (CatalogStrategyIds.entries().contains(definition.id())) {
             String counter = StrategyNames.of(CatalogStrategyIds.exitOf(definition.id())).name();
-            return new Exit(marks(market, StrategyScan.sells(engine, spec, context).signals()), null, counter, "Verkauft wird beim Gegensignal „" + counter + "“.");
+            // The name of a rule says why it sold; of one that goes by patterns the reader wants to know which.
+            return new Exit(marks(market, StrategyScan.sells(engine, spec, context).signals()), null, CatalogStrategyIds.onPatterns(definition.id()) ? null : counter,
+                    "Verkauft wird beim Gegensignal „" + counter + "“.");
         }
         StrategyDefinition stop = engine.definition(StrategyIds.E4_ATR_TRAIL).orElseThrow();
         StrategySpec settings = request.specs().getOrDefault(stop.id(), engine.defaults(stop.id()).orElseThrow());
@@ -258,9 +273,9 @@ final class StrategyReviewer {
                     money *= 1 + trades.get(trades.size() - 1).result() / 100;
                     bought = -1;
                 } else {
-                    if (exit.marks()[i] != null) sell = exit.markReason();
+                    if (exit.marks()[i] != null) sell = exit.because(i);
                     if (exit.trail() != null) {
-                        if (!Double.isNaN(level) && market.close[i] < level) sell = exit.markReason();
+                        if (!Double.isNaN(level) && market.close[i] < level) sell = exit.reason();
                         highest = Math.max(highest, market.close[i]);
                         double next = highest - exit.trail()[i];
                         if (!Double.isNaN(next) && (Double.isNaN(level) || next > level)) level = next;
@@ -273,6 +288,7 @@ final class StrategyReviewer {
         StrategyTrial.State state = StrategyTrial.State.WAIT;
         Instant since = null;
         BigDecimal price = null;
+        String reason = "";
         if (bought >= 0) {
             state = sell != null ? StrategyTrial.State.SELL : StrategyTrial.State.HOLD;
             since = market.at(sell != null ? last : bought);
@@ -282,8 +298,9 @@ final class StrategyReviewer {
             state = StrategyTrial.State.BUY;
             since = market.at(last);
             price = Run.decimal(market.close[last]);
+            reason = why(buys[last]);
         }
-        return new StrategyTrial(definition, spec, state, since, price, "", exit.rule(), trades, (worth[worth.length - 1] - 1) * 100,
+        return new StrategyTrial(definition, spec, state, since, price, reason, "", exit.rule(), trades, (worth[worth.length - 1] - 1) * 100,
                 setback(worth), 100.0 * held / worth.length);
     }
 
@@ -291,7 +308,7 @@ final class StrategyReviewer {
     private static ReviewTrade trade(Market market, StrategySignal[] buys, int bought, int sold, double price, String reason) {
         StrategySignal signal = buys[bought - 1];
         return new ReviewTrade(market.at(bought - 1), market.at(bought), Run.decimal(market.open[bought]), sold < 0 ? null : market.at(sold), Run.decimal(price),
-                market.costs.result(market.open[bought], price), String.join(" ", signal.explanation()), reason);
+                market.costs.result(market.open[bought], price), why(signal), reason);
     }
 
     /** Largest fall from a high, in percent, as a positive number. */

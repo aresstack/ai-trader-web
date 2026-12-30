@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.evidence.Evidence;
 import com.aresstack.aitrader.application.evidence.EvidenceStatus;
 import com.aresstack.aitrader.application.ideas.IdeaSchedule;
 import com.aresstack.aitrader.application.ideas.IdeaStore;
+import com.aresstack.aitrader.application.ideas.IdeaText;
 import com.aresstack.aitrader.application.ideas.TradeIdeas;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.research.ResearchServices;
@@ -30,12 +31,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -77,12 +80,15 @@ public final class IdeasDesk implements AutoCloseable {
         return thread;
     });
     private final List<Subscription> subscriptions = new ArrayList<>();
+    private final List<Runnable> watchers = new CopyOnWriteArrayList<>();
     private final ReadOnlyStringWrapper wanted = new ReadOnlyStringWrapper("");
     private ScheduledFuture<?> next;
     private ScheduledFuture<?> positions;
     private long ranAt;
     /** Prices or measurements arrived since the last run looked at them. */
     private volatile boolean stale;
+    private volatile ResearchServices services;
+    private BooleanSupplier before = () -> true;
 
     IdeasDesk(TradeIdeas ideas, IdeaStore store, IdeaInstruments instruments, MarketShares shares, MarketFacts facts, HeldPositions held, Clock clock,
               Pace pace) {
@@ -152,7 +158,18 @@ public final class IdeasDesk implements AutoCloseable {
         }
     }
 
+    /** Something to do on the worker before a run, tried again each time until it says that it is through. */
+    void before(BooleanSupplier work) {
+        before = work;
+    }
+
     private void round() {
+        try {
+            if (before.getAsBoolean()) before = () -> true;
+        } catch (RuntimeException failure) {
+            before = () -> true;
+            LOG.log(Level.WARNING, "Die Handelsideen konnten nicht vorbereitet werden.", failure);
+        }
         try {
             stale = false;
             ranAt = System.nanoTime();
@@ -192,9 +209,13 @@ public final class IdeasDesk implements AutoCloseable {
 
     /** Begins to follow the time, the prices, the settings and the depot. JavaFX thread. */
     void start(DesktopContext context) {
-        ResearchServices services = context.research();
+        services = context.research();
         worker.scheduleWithFixedDelay(this::look, pace.start().toMillis(), 30_000, TimeUnit.MILLISECONDS);
         services.find(HistoryKeeper.class).ifPresent(keeper -> keeper.listen(new HistoryKeeper.Listener() {
+            @Override public void progressed(HistoryKeeper.Progress progress) {
+                watchers.forEach(Runnable::run);
+            }
+
             @Override public void updated(HistoryKeeper.Update update) {
                 if (update.newDays().isEmpty() && update.rewritten().isEmpty()) return;
                 stale = true;
@@ -222,6 +243,7 @@ public final class IdeasDesk implements AutoCloseable {
     private void follow(Evidence evidence) {
         AtomicBoolean ready = new AtomicBoolean(evidence.status().state() == EvidenceStatus.State.READY);
         subscriptions.add(evidence.observe(() -> {
+            watchers.forEach(Runnable::run);
             boolean now = evidence.status().state() == EvidenceStatus.State.READY;
             if (ready.getAndSet(now) || !now) return;
             stale = true;
@@ -243,6 +265,34 @@ public final class IdeasDesk implements AutoCloseable {
     /** Whether newer prices or measurements wait to be looked at. */
     boolean stale() {
         return stale;
+    }
+
+    /**
+     * What is still missing before the ideas rest on everything there is, as the end of a sentence; empty when nothing is.
+     * Until then other ideas may take the place of those on show.
+     */
+    String pending() {
+        if (services == null) return "";
+        HistoryKeeper keeper = services.find(HistoryKeeper.class).orElse(null);
+        int wanted = 0, there = 0;
+        boolean loading = false;
+        if (keeper != null) for (String market : ideas.preferences().markets()) {
+            HistoryKeeper.Progress progress = keeper.progress(market).orElse(null);
+            if (progress == null) continue;
+            wanted += progress.reachable();
+            there += progress.stored();
+            loading |= progress.state() == HistoryKeeper.State.LOADING;
+        }
+        if (loading && there < wanted * 0.95) return "Kurse von " + IdeaText.number(wanted - there, 0) + " weiteren werden noch geladen";
+        EvidenceStatus measured = services.find(Evidence.class).map(Evidence::status).orElse(EvidenceStatus.NOTHING);
+        if (measured.state() == EvidenceStatus.State.MEASURING) return "alte Kurse werden noch ausgewertet";
+        return stale ? "neue Kurse kommen gleich dazu" : "";
+    }
+
+    /** Called on any thread when {@link #pending} may have changed. Returns how to stop. */
+    Runnable watch(Runnable watcher) {
+        watchers.add(watcher);
+        return () -> watchers.remove(watcher);
     }
 
     @Override public void close() {

@@ -41,9 +41,11 @@ Muster werden mit denselben Toleranzen gesucht wie im Chart (`PatternRules`, sie
   Phase des Marktes, auch zusammen. `closest(…)` nimmt die engste Lage, die genug Fälle hat.
 - **Zufall.** Aktien bewegen sich gemeinsam, und Haltezeiten überlappen sich. Beides geht in den Fehlerbereich ein, sonst
   sähen 1.000 Fälle aus einer einzigen Woche wie 1.000 unabhängige Beobachtungen aus.
-- **Zweimal geprüft.** Die ersten zwei Drittel der Zeit dienen zum Finden, das letzte zum Prüfen. „Messbar“ heißt ein
-  Unterschied nur, wenn er in beiden auftritt. Weil viele Signale und Lagen versucht werden, liegt die Hürde so hoch, dass in
-  der ganzen Tabelle etwa ein Fehlalarm zu erwarten ist.
+- **Zweimal geprüft.** Die älteren zwei Drittel der Kurse dienen zum Finden, das jüngste Drittel zum Prüfen. „Messbar“ heißt
+  ein Unterschied nur, wenn er in beiden auftritt. Weil viele Signale und Lagen versucht werden, liegt die Hürde so hoch, dass
+  in der ganzen Tabelle etwa ein Fehlalarm zu erwarten ist. Gezählt werden Kurse und nicht Jahre, für jeden Markt für sich:
+  Solange erst wenige Aktien ihre zehn Jahre haben, lägen vor einer Grenze im Kalender kaum Fälle, und jede Aussage
+  verschwände, bis die übrigen nachgekommen sind.
 - **Zu wenige Fälle** gibt es unter 30 oder wenn sie aus zu wenigen getrennten Zeiträumen stammen. Dann steht das da, und
   keine Quote.
 - **Kosten**: 0,7 % für Kauf und Verkauf zusammen, zwei Orders zu je etwa 5.000 € bei comdirect. Ein messbarer Vorteil
@@ -77,6 +79,10 @@ Alles liegt in `research/evidence` in einer H2-Datei und ist nach einem Neustart
 Fingerabdruck der Regeln: Ändert sich ein Muster, ein Indikator, eine Strategie oder eine Toleranz, wird alles neu gemessen,
 ohne dass jemand daran denken muss. Bis dahin bleiben die alten Antworten stehen, und `status().message()` sagt es.
 
+Solange gerechnet wird, steht der Stand unten rechts in der Karte „Trefferquote“, daneben ein Knopf zum Anhalten und
+Fortsetzen (`Evidence.pause()`, `Evidence.resume()`). Angehalten bleibt die Messung bis zum nächsten Start; dann geht sie
+dort weiter, wo sie war. Was gemessen ist, bleibt lesbar.
+
 ## In einem Fenster verwenden
 
 Alle Antworten kommen aus dem Speicher und dürfen im UI-Thread gefragt werden. Fehlt der Dienst oder eine Messung, ist die
@@ -87,6 +93,9 @@ Evidence evidence = context.research().findOr(Evidence.class, Evidence.none());
 
 // "Nach 10 Tagen in 54 % höher (sonst 52 %), 214 Fälle", in der Lage dieser Aktie
 evidence.closest(PatternSubjects.of(match), evidence.situation(isin)).map(EvidenceText::brief);
+
+// Dasselbe für eine Strategie, wie der Nutzer sie eingestellt hat; asSet() sagt, ob sie genau so gemessen wurde
+StrategyRecord.of(strategy, spec).flatMap(signal -> evidence.closest(signal.id(), evidence.situation(isin)));
 
 // Welche Signale gaben Aktien eines Marktes in den letzten drei Tagen?
 List<SignalDay> found = evidence.signals(Situation.Market.US, 3);
@@ -112,7 +121,8 @@ Spalte setzt ihre Haltedauer in den Satz, die Auswahl darüber wechselt die Lage
 
 `evidence_ask` (ein Signal, auf Wunsch in der Lage einer Aktie), `evidence_share` (was eine Aktie gerade für Signale gibt und
 was daraus wurde), `evidence_ranking` (welche Signale etwas taugen), `evidence_found` (welche Aktien ein Signal zuletzt gaben),
-`evidence_status`, `evidence_show` (zeigt dem Nutzer die Karte). Jede längere Antwort endet mit den Grenzen.
+`evidence_status`, `evidence_pause` (hält die Messung an oder setzt sie fort), `evidence_show` (zeigt dem Nutzer die Karte).
+Jede längere Antwort endet mit den Grenzen.
 
 ## Ein Signal ergänzen
 

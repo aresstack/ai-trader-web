@@ -16,7 +16,7 @@
     {"ask": "Eine Regel kauft immer zum tiefsten Kurs des Tages. Was ist daran faul?", "choices": ["Den tiefsten Kurs kennt man erst am Abend", "Nichts, so soll man es ja machen", "Man sollte lieber zum Höchstkurs kaufen"], "right": 0, "because": ["Richtig. Mittags weiß niemand, ob es noch tiefer geht.", "Schön wäre es. Den Tiefstkurs erkennst du aber immer erst hinterher.", "Das schaffen manche von uns ganz ohne Regel."]},
     {"say": "Der vierte sind vergessene Kosten. Gebühr und Spanne fallen bei jedem Geschäft an, und eine Regel, die oft handelt, zahlt auch oft."},
     {"say": "In der Auswertung stehen deine echten Geschäfte und die Rückrechnungen getrennt. So verwechselt niemand Wunsch und Wirklichkeit.", "do": [{"open": {"window": "evaluation"}}, {"point": {"window": "evaluation", "target": "Rückrechnung und Simulation"}}]},
-    {"task": "Jetzt du: Öffne die Auswertung und finde die beiden Seiten, auf denen echte Geschäfte und Rückrechnungen stehen.", "until": {"opened": {"window": "evaluation"}}, "hint": "Die Auswertung steht im Menü unter Panel öffnen in der Gruppe Handel und Depot."}
+    {"task": "Jetzt du: Öffne die Auswertung und finde die beiden Seiten, auf denen echte Geschäfte und Rückrechnungen stehen.", "until": {"opened": {"window": "evaluation"}}, "hint": "Die Auswertung steht im Menü unter Fenster öffnen in der Gruppe Handel und Depot."}
   ],
   "remember": "Ein Rücktest zeigt, was gewesen wäre, und nicht, was kommt. Frag nach fremden Jahren, nach den Verschwundenen und nach den Kosten.",
   "next": ["pruefen/fallzahl-und-zufall", "pruefen/kosten"],

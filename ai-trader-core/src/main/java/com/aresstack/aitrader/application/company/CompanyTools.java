@@ -102,14 +102,16 @@ public final class CompanyTools {
                 arguments -> DeskToolResult.text(company(asked(arguments), number(arguments, "years", YEARS)))));
         toolbox.register(new DeskTool("data_analysts",
                 "What analysts say about a share: how many recommend buying, holding or selling, the single ratings with "
-                        + "house, day and price target, and the average target. Next to a house stands how many of its forecasts "
-                        + "for all shares came true so far, and the house that was right most often comes first; weigh the "
-                        + "opinions by that. Name a house to read why it says so. The single ratings come from the comdirect "
-                        + "customer area and need the user's login; without it you get the counts another source gives, or the "
-                        + "reason why there are none.",
+                        + "house, day and price target, and the average target. The newest call comes first, and next to a house "
+                        + "stands how many of its forecasts for all shares came true so far; say that rate when you quote a house. "
+                        + "Name a house to read why it says so. The single ratings come from the comdirect customer area and need "
+                        + "the user's login; without it you get the counts another source gives, or the reason why there are none.",
                 List.of(security, new DeskTool.Parameter("house", "A bank or research house from the list, e.g. RBC: gives the reason behind its newest "
-                        + "call, its hit rate and its latest calls on other shares.", DeskTool.Kind.TEXT, false)),
-                arguments -> DeskToolResult.text(analysts(asked(arguments), arguments.get("house") == null ? "" : arguments.get("house").toString().strip()))));
+                                + "call, its hit rate and its latest calls on other shares.", DeskTool.Kind.TEXT, false),
+                        new DeskTool.Parameter("best_houses", "True to see every house once with its newest call, the one that was right most often first. "
+                                + "Only for the question whose forecasts come true.", DeskTool.Kind.FLAG, false)),
+                arguments -> DeskToolResult.text(analysts(asked(arguments), arguments.get("house") == null ? "" : arguments.get("house").toString().strip(),
+                        "true".equalsIgnoreCase(String.valueOf(arguments.get("best_houses")))))));
     }
 
     /** Older conversations name the share by {@code symbol}. */
@@ -340,7 +342,8 @@ public final class CompanyTools {
 
     // ── Analysts ───────────────────────────────────────────────
 
-    String analysts(String asked, String house) {
+    /** @param best one line per house, ordered by how often it was right, instead of the newest calls */
+    String analysts(String asked, String house, boolean best) {
         SecurityLookup.Answer answer = lookup.find(asked);
         if (!answer.found()) return unknown(asked, answer);
         SecurityLookup.Security security = answer.security();
@@ -367,7 +370,7 @@ public final class CompanyTools {
                 if (snapshot.error() != null) text.append("Hinweis: ").append(snapshot.error()).append('\n');
                 snapshot.provider().ifPresent(consensus -> text.append("Urteil laut Quelle: ").append(consensus(consensus)).append('\n'));
                 snapshot.derived().ifPresent(consensus -> text.append("Aus den Einzelbewertungen berechnet: ").append(consensus(consensus)).append('\n'));
-                ratings(text, snapshot);
+                ratings(text, snapshot, best);
                 if (snapshot.ratings().isEmpty()) sections(text, snapshot.sections());
             }
         }
@@ -394,15 +397,21 @@ public final class CompanyTools {
         return String.join("; ", parts);
     }
 
-    private void ratings(StringBuilder text, AnalystOpinions snapshot) {
+    private void ratings(StringBuilder text, AnalystOpinions snapshot, boolean best) {
         if (snapshot.ratings().isEmpty()) return;
         information.houses().look(snapshot);
         lately(text, snapshot);
-        // The newest ones; among them the house that was right most often first, as in the window.
-        List<AnalystRating> shown = snapshot.ratings().stream().sorted(Comparator.comparing(AnalystRating::date, Comparator.nullsLast(Comparator.reverseOrder())))
-                .limit(RATINGS).sorted(information.houses().ranking()).toList();
+        List<AnalystRating> newest = snapshot.ratings().stream().sorted(Comparator.comparing(AnalystRating::date, Comparator.nullsLast(Comparator.reverseOrder()))
+                .thenComparing(AnalystRating::time, Comparator.nullsLast(Comparator.reverseOrder()))).toList();
+        if (best) {
+            Map<String, AnalystRating> houses = new LinkedHashMap<>();
+            newest.stream().filter(rating -> !rating.house().isEmpty()).forEach(rating -> houses.putIfAbsent(rating.house(), rating));
+            newest = houses.values().stream().sorted(information.houses().ranking()).toList();
+        }
+        List<AnalystRating> shown = newest.stream().limit(RATINGS).toList();
         boolean counted = shown.stream().anyMatch(rating -> rate(rating.house()) != null);
-        text.append("Einzelne Bewertungen").append(counted ? ", das Haus mit der besten Trefferquote zuerst" : "").append(": Tag | Haus | Urteil | Kursziel\n");
+        text.append(best ? "Je Haus seine neueste Bewertung" + (counted ? ", das Haus mit der besten Trefferquote zuerst" : ", noch ohne Trefferquoten")
+                : "Einzelne Bewertungen, die neueste zuerst").append(": Tag | Haus | Urteil | Kursziel\n");
         for (AnalystRating rating : shown) {
             String rate = rate(rating.house());
             text.append("  ").append(when(rating.date(), rating.time())).append(" | ").append(rating.house()).append(rate == null ? "" : " (" + rate + ")")
@@ -411,7 +420,7 @@ public final class CompanyTools {
             boolean said = rating.recommendation() != AnalystRating.Recommendation.OTHER && rating.targetPrice() != null && rating.ratingTrend() != Trend.UNKNOWN;
             text.append(rating.note().isEmpty() || said ? "" : " | " + rating.note()).append('\n');
         }
-        if (snapshot.ratings().size() > shown.size()) text.append("  (").append(snapshot.ratings().size() - shown.size()).append(" ältere nicht gezeigt)\n");
+        if (newest.size() > shown.size()) text.append("  (").append(newest.size() - shown.size()).append(best ? " Häuser nicht gezeigt)\n" : " ältere nicht gezeigt)\n");
         if (counted) text.append(meaning()).append('\n');
         if (snapshot.authenticated() && information.authenticated() && shown.stream().anyMatch(rating -> !rating.house().isEmpty() && rate(rating.house()) == null)) {
             text.append("Häuser ohne Trefferquote liest das Programm im Hintergrund nach.\n");
@@ -450,8 +459,8 @@ public final class CompanyTools {
         if (!call.note().isEmpty()) text.append("Schlagzeile: ").append(call.note()).append('\n');
         Read<AnalystReport> read = attempt(() -> information.report(isin, call), firstRead);
         AnalystReport report = read.value();
-        if (report == null) {
-            text.append("Keine Begründung: ").append(read.problem()).append('\n');
+        if (report == null || report.text().isEmpty()) {
+            text.append("Keine Begründung: ").append(report == null ? read.problem() : "Auf der Seite stand kein Text, den das Programm erkennt.").append('\n');
         } else {
             text.append("Begründung").append(report.source().isEmpty() ? "" : " (Quelle: " + report.source() + ")").append(": ").append(report.text()).append('\n');
         }

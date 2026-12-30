@@ -113,9 +113,11 @@ class JsonWorkspaceStoreTest {
         assertEquals(new PanelBounds(12.5, 20, 640, 400), chart.bounds());
         assertTrue(chart.maximized());
         assertEquals(ChartStyle.LINE, ((PanelSettings.ChartSettings) chart.settings()).style());
-        assertEquals(ChartRange.TODAY, ((PanelSettings.ChartSettings) chart.settings()).range(),
-                "for now every chart starts with today in one-minute candles, also a restored one");
-        assertEquals(AggregationPeriod.ONE_MINUTE, ((PanelSettings.ChartSettings) chart.settings()).period());
+        assertEquals(ChartRange.ONE_YEAR, ((PanelSettings.ChartSettings) chart.settings()).range(), "an open chart keeps its own range");
+        assertEquals(AggregationPeriod.ONE_DAY, ((PanelSettings.ChartSettings) chart.settings()).period());
+        PanelSettings.ChartSettings untouched = (PanelSettings.ChartSettings) loaded.perspectives().get(0).panels().get(3).settings();
+        assertEquals(ChartRange.TODAY, untouched.range());
+        assertEquals(AggregationPeriod.ONE_MINUTE, untouched.period());
         assertEquals(indicators, ((PanelSettings.ChartSettings) chart.settings()).overlays(), "indicators persist with parameters, hidden flag and colour");
         assertEquals(comparisons, ((PanelSettings.ChartSettings) chart.settings()).comparisons(), "comparisons persist with colour and hidden flag");
         assertEquals(List.of("DOJI"), ((PanelSettings.ChartSettings) chart.settings()).patterns());

@@ -52,6 +52,13 @@ public final class ModelSettings {
 
     /** What the file holds. */
     public record Choice(String address, String entry, String model, String workModel, boolean outsideResearch) {
+        /** The choice as it is kept: without a service or an entry it is the usual one. */
+        public static Choice of(String address, String entry, String model, String workModel, boolean outsideResearch) {
+            return new Choice(address == null || address.isBlank() ? DEFAULT_ADDRESS : address.strip(),
+                    entry == null || entry.isBlank() ? DEFAULT_ENTRY : entry.strip(), model == null ? "" : model.strip(),
+                    workModel == null ? "" : workModel.strip(), outsideResearch);
+        }
+
         public boolean complete() {
             return !address.isBlank() && !model.isBlank();
         }
@@ -181,17 +188,15 @@ public final class ModelSettings {
      *                               saved then
      */
     public void save(String address, String entry, String model, String workModel, boolean outsideResearch, String key) {
-        String where = address == null || address.isBlank() ? DEFAULT_ADDRESS : address.strip();
-        String title = entry == null || entry.isBlank() ? DEFAULT_ENTRY : entry.strip();
+        Choice choice = Choice.of(address, entry, model, workModel, outsideResearch);
         String secret = key == null ? "" : key.strip();
         synchronized (io) {
-            if (!secret.isEmpty()) vault.store(title, where, secret);
+            if (!secret.isEmpty()) vault.store(choice.entry(), choice.address(), secret);
             // The marked models are kept in the same file and are not part of this choice.
             ObjectNode document = document() instanceof ObjectNode stored ? stored : json.createObjectNode();
-            document.put("address", where).put("keePassEntry", title)
-                    .put("model", model == null ? "" : model.strip())
-                    .put("workModel", workModel == null ? "" : workModel.strip())
-                    .put(OUTSIDE, outsideResearch).remove("outsideResearch");
+            document.put("address", choice.address()).put("keePassEntry", choice.entry())
+                    .put("model", choice.model()).put("workModel", choice.workModel())
+                    .put(OUTSIDE, choice.outsideResearch()).remove("outsideResearch");
             write(document);
         }
     }

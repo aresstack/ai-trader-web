@@ -1,9 +1,12 @@
 package demo.ui.fx;
 
 import com.aresstack.aitrader.application.MarketOverview;
+import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.search.InstrumentSearchFilter;
+import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.InstrumentSearchResult;
+import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.search.FxSearchBar;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.CompactComboBox;
@@ -21,7 +24,6 @@ import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.ProgressIndicator;
-import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
@@ -41,6 +43,7 @@ import javafx.scene.text.TextFlow;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -65,6 +68,7 @@ public final class InstrumentSearchView extends BorderPane implements AutoClosea
 
     private final MarketOverview overview;
     private final Actions actions;
+    private ResearchServices services;
     private final FxSearchBar searchBar = new FxSearchBar("Instrument suchen…", "search-bar");
     private final FxSearchBar findBar = new FxSearchBar("Hervorheben…", "find-bar");
     private final TableView<Instrument> results = new TableView<>();
@@ -305,15 +309,21 @@ public final class InstrumentSearchView extends BorderPane implements AutoClosea
         });
     }
 
+    /** Offer in the menu of a hit what the program offers for every security: practise, alarm, trade plan, watchlist, advisor. */
+    public void attachActions(ResearchServices value) {
+        services = value;
+    }
+
     private TableRow<Instrument> row() {
         TableRow<Instrument> row = new TableRow<>();
         ContextMenu menu = new ContextMenu(
                 menuItem("Chart öffnen", () -> run(actions.openChart(), row.getItem())),
                 menuItem("Order vorbereiten", () -> run(actions.openOrder(), row.getItem())),
-                menuItem("Zur Watchlist hinzufügen", () -> run(actions.addToWatchlist(), row.getItem())),
-                new SeparatorMenuItem(),
+                InstrumentActions.place(),
                 menuItem("Kennung kopieren", () -> copy(row.getItem().id())),
                 menuItem("Details kopieren", () -> copy(InstrumentText.details(row.getItem()))));
+        InstrumentActions.attach(services, menu, () -> Optional.ofNullable(row.getItem())
+                .map(instrument -> new InstrumentActions.Target(instrument, null, null, PanelKind.SEARCH, this)));
         row.contextMenuProperty().bind(Bindings.when(row.emptyProperty())
                 .then((ContextMenu) null).otherwise(menu));
         row.itemProperty().addListener((observable, oldValue, value) ->

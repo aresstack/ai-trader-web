@@ -22,9 +22,12 @@ Unternehmenspanel; sie erscheint beim nächsten Start als eigener Reiter.
 
 ![Indizes](screenshots/app-metal-indices.png)
 
-Oben der Katalog mit Filter, unten die Mitglieder des gewählten Index mit Stand und Status.
-Das Aktualisieren-Symbol öffnet ein Menü (Katalog, gewählter Index, alle Indizes); die
-Erhebung läuft im Hintergrund und braucht keine Anmeldung. Doppelklick auf ein Mitglied löst
+Oben der Katalog mit Filter, unten die Mitglieder des gewählten Index. „Werte“ nennt, wie viele
+Mitglieder bekannt sind; „4 von 575“ steht dort nur, wenn Comdirect wirklich nur einen Teil
+nennt, und „–“, wenn Comdirect für diesen Index gar keine Mitglieder nennt (zum Beispiel MSCI
+World). Von welchem Tag die Liste ist, sagt der Hinweis an der Zeile. Alle Listen erneuern sich
+jede Woche von selbst, solange das Programm läuft, auch ohne dass jemand den Index öffnet; das
+Aktualisieren-Symbol liest nur früher. Die Erhebung braucht keine Anmeldung. Doppelklick auf ein Mitglied löst
 es über die Brokersuche auf und macht es zur Auswahl der Gruppe A (Chart, Nachrichten,
 Unternehmen, Analysten folgen). Der Stern legt eine Watchlist mit allen Mitgliedern an, die
 der Broker kennt; die Statuszeile nennt, wie viele aufgelöst wurden. Für beides ist die
@@ -73,23 +76,45 @@ den letzten gespeicherten Stand oder den Hinweis mit Verbinden-Knopf.
 
 ### Wie der Kundenbereich gelesen wird
 
-Die Seiten hinter der Anmeldung konnte bisher niemand ohne Zugang ansehen. Der Abruf setzt
-deshalb wenig voraus (`InformerAnalysis`):
+Wie die Seiten hinter der Anmeldung aussehen, ist seit dem 30.12.2026 aus Bildschirmfotos bekannt. In Repository und
+Tests stehen davon nur nachgebaute Seiten mit erfundenem Inhalt. Weil comdirect sie jederzeit ändern kann, erkennt der
+Abruf alles an seinen Worten und nicht an seinem Aufbau.
 
-1. Er beginnt auf der Seite der Aktie und folgt den Verweisen auf Analyseseiten derselben
-   Aktie, höchstens sechs Seiten. Die bekannte Adresse
-   `/inf/aktien/detail/analyse/analystenbewertung.html` ist nur der letzte Ausweg.
-2. Er wartet, bis nachgeladene Inhalte stehen, und liest eingebettete Rahmen mit.
-3. Einzelbewertungen und die Zusammenfassung des Anbieters erkennt er an ihren Worten
-   (Kaufen, Halten, Kursziel und so weiter), gleich ob sie in Zeilen, Spalten oder im Text
-   stehen. Was er nicht erkennt, bleibt als Tabelle oder Text wörtlich erhalten.
-4. Zeilen über den Kunden (Zugangsnummer, Konto, Depot, Anrede, IBAN, lange Ziffernfolgen)
-   fallen schon beim Lesen weg (`CustomerLines`).
+**Liste der Bewertungen** (`InformerAnalysis`, Seite `/inf/aktien/detail/analyse/analystenbewertung.html`):
 
-Im Protokoll steht danach je Aktie eine Zeile „comdirect-Kundenseiten <ISIN>: …“ mit Ort,
-Überschriften, Tabellen, Spalten und dem, was erkannt wurde. Adressparameter, Sitzung und
-Angaben über den Kunden stehen dort nicht. Damit lässt sich nach der nächsten Anmeldung
-sehen, ob die Seite so aussieht wie angenommen.
+1. Eine Seite enthält alles: die Zählung des Anbieters und eine Schlagzeile je Bewertung. Aus der Schlagzeile werden
+   Haus, Urteil, Kursziel und Richtung (`AnalystLists`, `AnalystWords`); was sie nicht sicher sagt, bleibt leer.
+2. Der Pfeil in der Spalte Trend ist das Urteil selbst (hoch, seitwärts, runter). `PageSigns` liest ihn aus dem Namen
+   des Symbols. Er zählt nur, wenn er zur Zählung des Anbieters passt oder keiner Schlagzeile widerspricht.
+3. Die Laufleiste der Indizes, der Kursblock, Werbung und Rechtshinweise bleiben draußen (`InformerPage`).
+4. Ist die Seite umgezogen oder leer, folgt der Abruf den Verweisen auf Analyseseiten derselben Aktie, höchstens sechs
+   Seiten, und behält wörtlich, was er nicht erkennt.
+5. Zu einem Index führt comdirect keine Analysen. Das steht dann so da und gilt nicht als Fehler.
+
+**Seite hinter einer Schlagzeile** (`InformerReports`, `ReportPage`): Sie wird erst geöffnet, wenn jemand die
+Bewertung öffnet oder ein Berater nach der Begründung fragt. Gelesen werden Text, Quelle, Zeitpunkt und aus „Analyst im
+Fokus“ die Zahl der Prognosen, der Anteil der eingetroffenen und die anderen Analysen des Hauses. Zeigt die Seite eine
+andere Bewertung, sucht der Abruf den Verweis noch einmal in der Liste. Die Texte gehören der Nachrichtenagentur: Sie
+stehen nur im Programm des Nutzers und weder im Protokoll noch im Repository.
+
+**Trefferquoten aller Häuser** (`HouseRecords`, `HousesPage`): Der Knopf „zum Analystenvergleich“ führt zu einer Liste
+der Häuser. Sie wird höchstens einmal in der Woche gelesen und nur verwendet, wenn sie für dasselbe Haus dieselben
+Werte nennt wie die Seite der Bewertung. Häuser, die dort fehlen, liest das Programm einzeln nach, eines nach dem
+anderen mit fünf Sekunden Pause. Was als „eingetroffen“ zählt, erklärt comdirect öffentlich nirgends. `Explanation`
+sucht die Erklärung auf den Seiten selbst, in Hinweisen und in der Hilfe; ohne Fund sagt das Programm, dass es sie
+nicht kennt.
+
+**Bilanzprognose**: Schätzungen je Jahr mit Herkunft, dazu als eigener Abschnitt, wie sie sich in einem und drei Monaten
+und in einem Jahr geändert haben. Aus der Übersicht kommen Aktionärsstruktur, Vorstand, Aufsichtsrat und Beteiligungen.
+
+Zeilen über den Kunden (Zugangsnummer, Konto, Depot, Anrede, IBAN, lange Ziffernfolgen) fallen schon beim Lesen weg
+(`CustomerLines`). Eine Adresse wird ohne alles gespeichert, was zur Sitzung oder zum Kunden gehört
+(`InformerHtml.shareable`).
+
+Im Protokoll steht danach je Seite eine Zeile „comdirect-Kundenseiten <ISIN>: …“: Ort, Überschriften, Tabellen,
+Spalten, die Namen der Symbole und Adressparameter, was erkannt wurde und was fehlt. Werte von Adressparametern, die
+Sitzung, Angaben über den Kunden und die Texte der Agentur stehen dort nicht. Damit lässt sich nach der nächsten
+Anmeldung sehen, ob eine Seite anders aussieht als angenommen.
 
 ## Optionsschein- und Zertifikatefinder
 

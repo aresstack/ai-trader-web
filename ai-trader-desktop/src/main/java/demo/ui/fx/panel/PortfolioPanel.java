@@ -38,23 +38,17 @@ final class PortfolioPanel implements WorkspacePanel {
     PortfolioPanel(DesktopContext context, FxWorkspace workspace) {
         this.workspace = workspace;
         valuation = new PositionValuationModel(context.accountOverview(), context.overview(),
-                context.listingPreference(), context.worker(), Clock.systemUTC(),
+                context.listingPreference(), context.worker(), demo.ui.fx.DemoMode.active() ? demo.ui.fx.DemoMode.clock() : Clock.systemUTC(),
                 context.research() == null ? CurrencyRates.none() : context.research().findOr(CurrencyRates.class, CurrencyRates.none()));
         view = new PortfolioView(context.accountOverview(), valuation, new PortfolioView.Actions(
-                this::openChart, this::openNews, this::addToWatchlist, this::prepareOrder, this::prepareSale));
+                this::openChart, this::openNews, this::prepareOrder, this::prepareSale));
         if (context.research() != null) {
+            view.attachActions(context.research());
             context.research().find(demo.ui.fx.practice.PracticeDesk.class).ifPresent(view::attachPractice);
             context.research().find(DepotCurrency.class).ifPresent(view::attachCurrency);
             view.attachProduct(demo.ui.fx.research.product.ProductView.of(context.research(), demo.ui.fx.research.product.ProductView.Size.SMALL));
         }
         view.setOnPosition(this::select);
-        view.setOnTradePlan(position -> {
-            if (position.instrument() != null) {
-                demo.ui.fx.trading.TradingActions.planFor(context, workspace, position.instrument(), position.listing(), "", "", null);
-            } else {
-                workspace.reportFailure(position.displayName() + " ist beim Broker noch nicht aufgelöst.");
-            }
-        });
     }
 
     /** Commands run independently; anything depending on the selection must wait for this result. */
@@ -76,14 +70,6 @@ final class PortfolioPanel implements WorkspacePanel {
     private void openNews(PositionValuation position) {
         select(position);
         workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.NEWS, true));
-    }
-
-    private void addToWatchlist(PositionValuation position) {
-        if (position.listing() == null) {
-            workspace.reportFailure("Kein Handelsplatz für " + position.displayName() + ".");
-            return;
-        }
-        workspace.execute(new WorkspaceCommand.AddToWatchlist(null, position.displayName(), position.listing()));
     }
 
     private void prepareOrder(PositionValuation position) {
