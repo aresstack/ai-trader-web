@@ -256,19 +256,21 @@ final class LessonStage {
 
     // ── As it was before ───────────────────────────────────────
 
-    /** Remembers how those windows are set that were not there the last time. Call it before something is changed. */
+    /**
+     * Remembers how those windows are set that were not there the last time, as far as the steps set something in them. What
+     * a window sets by itself while it is being built is nobody's change, and one the lesson does not touch is not even
+     * asked: a closed one would be built for that. Call it before something is changed.
+     */
     void look() {
         List<PanelState> panels = Fx.call(() -> perspectives.active().state().panels());
         for (PanelState panel : panels) {
-            if (before.containsKey(panel.panelId())) continue;
-            // Among the user's own windows only what the steps set is going to be put back.
             Set<String> scripted = script.getOrDefault(panel.kind(), Set.of());
-            if (!separate && scripted.isEmpty()) continue;
+            if (scripted.isEmpty() || before.containsKey(panel.panelId())) continue;
             Map<String, String> settings = new LinkedHashMap<>(hands.settings(panel.panelId()));
+            settings.keySet().removeIf(name -> !scripted.contains(name.toLowerCase()));
             // The depot is lent and given back for all windows at once.
             if (separate && orders) settings.remove(DEPOT);
             if (search != null && SEARCHES.contains(panel.kind())) settings.keySet().removeAll(FinderDesk.SETTINGS);
-            if (!separate) settings.keySet().removeIf(name -> !scripted.contains(name.toLowerCase()));
             before.put(panel.panelId(), settings);
         }
     }
@@ -288,13 +290,17 @@ final class LessonStage {
         List<String> windows = new ArrayList<>(before.keySet());
         Collections.reverse(windows);
         for (String window : windows) {
+            Set<String> tried = new HashSet<>();
             // Some settings can only be put back once others are.
-            for (int round = 0; round < 4 && restore(window); round++) pause(60);
+            for (int round = 0; round < 4 && restore(window, tried); round++) pause(60);
         }
     }
 
-    /** @return whether something was changed */
-    private boolean restore(String window) {
+    /**
+     * @param tried what was put back without success, so that it is not tried in vain again
+     * @return whether something was changed
+     */
+    private boolean restore(String window, Set<String> tried) {
         PanelKind kind = Fx.call(() -> perspectives.active().state().panel(window).map(PanelState::kind).orElse(null));
         if (kind == null) return false;
         Map<String, String> is = hands.settings(window);
@@ -308,15 +314,15 @@ final class LessonStage {
         for (String name : different) {
             String value = before.get(window).get(name);
             List<String> options = hands.options(window, name);
-            // Setting a text is like typing it with Enter, and that may do more than the lesson ever did.
-            if (options.isEmpty() && !script.getOrDefault(kind, Set.of()).contains(name.toLowerCase())) continue;
+            // Nothing was chosen yet when it was looked at, and nothing cannot be chosen.
+            if (value.isEmpty() && !options.isEmpty() || !tried.add(name + "=" + is.get(name))) continue;
             try {
                 Set<String> shall = chosen(value, options), are = chosen(is.get(name), options);
                 if (!options.isEmpty() && (are.size() > 1 || shall.size() != 1)) {
                     // A menu with several choices: each one is switched on its own.
-                    for (String option : options) if (shall.contains(option) != are.contains(option)) hands.set(window, name, option);
+                    for (String option : options) if (shall.contains(option) != are.contains(option)) hands.putBack(window, name, option);
                 } else {
-                    hands.set(window, name, value);
+                    hands.putBack(window, name, value);
                 }
                 changed = true;
             } catch (IllegalArgumentException notToBeHadAnyMore) {

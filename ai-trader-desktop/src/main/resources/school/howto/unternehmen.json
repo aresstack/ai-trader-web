@@ -319,7 +319,7 @@
     "question": "Wo notiere ich mir etwas zu einer Aktie?",
     "also": ["Notiz", "Merkzettel", "Gedanken festhalten", "Grund für den Kauf aufschreiben", "Kommentar zu einer Aktie"],
     "window": "stock_briefing",
-    "answer": "Der „Aktienüberblick“ hat eine Karte „Notizen“. Schreib einen Satz hinein und drück die Eingabetaste.\nAm meisten hilft dir später der Grund: warum du sie beobachtest und was passieren muss, damit du kaufst.",
+    "answer": "Der „Aktienüberblick“ hat eine Karte „Notizen“. Schreib einen Satz hinein und drück die Eingabetaste. In der Watchlist drückst du F2, dort steht dieselbe Notiz.\nAm meisten hilft dir später der Grund: warum du sie beobachtest und was passieren muss, damit du kaufst.",
     "steps": [
       {"say": "Hier schreibst du auf, was du dir zu dieser Aktie merken willst.", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}, {"point": {"window": "stock_briefing", "target": "Notiz schreiben"}}]}
     ],

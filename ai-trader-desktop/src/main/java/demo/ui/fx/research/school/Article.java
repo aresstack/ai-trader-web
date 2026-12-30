@@ -8,11 +8,11 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
-import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.text.TextAlignment;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -82,18 +82,27 @@ final class Article extends VBox {
         return add(box);
     }
 
+    /** Names to go on to, beside each other. */
     Article links(String heading, List<Link> links) {
+        return links.isEmpty() ? this : heading(heading).add(new ButtonRows(links.stream().map(Article::button).toArray(Node[]::new)));
+    }
+
+    /** Whole sentences to go on to, e.g. questions: one below the other, each easy to find. */
+    Article list(String heading, List<Link> links) {
         if (links.isEmpty()) return this;
-        heading(heading);
-        FlowPane flow = new FlowPane();
-        flow.getStyleClass().add("article-links");
-        for (Link link : links) flow.getChildren().add(button(link));
-        return add(flow);
+        VBox list = new VBox();
+        list.getStyleClass().add("article-list");
+        for (Link link : links) {
+            Button button = button(link);
+            button.setMaxWidth(Region.USE_PREF_SIZE);
+            list.getChildren().add(button);
+        }
+        return heading(heading).add(list);
     }
 
     /** What can be done with this page, below its text. */
     Article actions(Node... actions) {
-        FlowPane row = new FlowPane(actions);
+        ButtonRows row = new ButtonRows(actions);
         row.getStyleClass().add("article-actions");
         return add(row);
     }
@@ -123,6 +132,11 @@ final class Article extends VBox {
         button.getStyleClass().add("school-link");
         if (link.icon() != null) button.setGraphic(Icons.of(link.icon(), 13));
         button.setOnAction(event -> link.go().run());
+        // In a narrow window a long one goes on below instead of being cut.
+        button.setWrapText(true);
+        button.setTextAlignment(TextAlignment.LEFT);
+        button.setMinWidth(0);
+        button.setMinHeight(Region.USE_PREF_SIZE);
         return button;
     }
 

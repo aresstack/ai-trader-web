@@ -263,7 +263,7 @@
     "short": "Ein begründeter Vorschlag mit Einstieg, Stopp, Ziel und Frist. Ohne diese vier Dinge ist es nur eine Meinung.",
     "example": "„Nach dem Rücksetzer kaufen über 40 €, Stopp 38 €, Ziel 46 €, gilt zwei Wochen.“",
     "watch": "Lies zuerst, was dagegen spricht. Zwei passende Ideen sind besser als zehn schöne.",
-    "show": {"window": "ideas", "target": "Kaufen"},
+    "show": {"window": "ideas", "set": {"setting": "Was das Fenster zeigt", "value": "Ideen"}, "target": "Kaufen"},
     "related": ["Ideenbuch", "Trefferquote", "These"],
     "lesson": "pruefen/handelsideen"
   },

@@ -6,6 +6,7 @@ import com.aresstack.aitrader.domain.pullback.CauseKind;
 import com.aresstack.aitrader.domain.pullback.CauseReport;
 import com.aresstack.aitrader.domain.pullback.PriceAdjustment;
 import com.aresstack.aitrader.domain.pullback.Pullback;
+import com.aresstack.aitrader.domain.pullback.PullbackCause;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -36,6 +37,21 @@ class ReasonWordsTest {
     @Test void marketAndSectorNameWhoFellToo() {
         reads("mit dem Gesamtmarkt gefallen", "Demo-US-Index", fall("Halden Micro", -2, because(CauseKind.MARKET, "")));
         reads("mit der Branche gefallen", "Halbleiter", fall("Halden Micro", -4, because(CauseKind.SECTOR, "")));
+    }
+
+    @Test void whatOnlyAHeadlineSaysOfTheSectorIsNotSaidAsAFact() {
+        reads("Branche", "Chipwerte unter Druck",
+                fall("Halden Micro", -4, because(CauseKind.SECTOR, "", report("Halden Micro: Chipwerte unter Druck", "2026-03-16T07:30:00Z"))));
+        reads("mit der Branche gefallen", "Halbleiter",
+                fall("Halden Micro", -4, because(CauseKind.SECTOR, "mit der Branche gefallen (Halbleiter)", report("Chipwerte unter Druck", "2026-03-16T07:30:00Z"))));
+    }
+
+    @Test void theKindIsNotSaidTwice() {
+        PullbackCause named = because(CauseKind.SHORT_SELLER, "", report("Leerverkäufer greift Halden Micro an", "2026-03-16T07:30:00Z")).causes().getFirst();
+        assertEquals("Leerverkäufer greift Halden Micro an", words.cause(named));
+        PullbackCause unnamed = because(CauseKind.SHORT_SELLER, "", report("Schwere Vorwürfe gegen Halden Micro", "2026-03-16T07:30:00Z")).causes().getFirst();
+        assertEquals("Leerverkäufer: Schwere Vorwürfe gegen Halden Micro", words.cause(unnamed));
+        assertEquals("Lieferungen verzögern sich", words.cause(because(CauseKind.REPORT, "", report("Lieferungen verzögern sich", "2026-03-16T07:30:00Z")).causes().getFirst()));
     }
 
     @Test void aReportOfNoKnownKindSpeaksForItselfAndSaysWhoseItIs() {

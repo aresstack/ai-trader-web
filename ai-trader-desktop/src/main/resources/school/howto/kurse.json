@@ -431,6 +431,17 @@
     "lesson": "programm/watchlist"
   },
   {
+    "id": "wunschkurs",
+    "question": "Wie merke ich mir, zu welchem Kurs ich kaufen will?",
+    "also": ["Wunschkurs", "Wunschkurs eintragen", "Kaufkurs merken", "Notiz in der Watchlist", "auf einen Kurs warten", "Alarm auf den Wunschkurs", "Zielkurs eintragen"],
+    "window": "watchlist",
+    "answer": "Klick in der Watchlist mit der rechten Maustaste auf den Wert und wähl „Notiz und Wunschkurs …“, oder drück F2. Gute Kurse stehen schon zum Anklicken da, und für den Grund ist Platz in der Notiz.\nDie Liste zeigt dir dann, wie weit es noch ist. Ein Klick auf die Glocke daneben setzt einen Alarm auf den Wunschkurs.\nIn der breiten Ansicht klickst du zum Ändern einfach in die Spalte „Wunschkurs“ oder „Notiz“.",
+    "steps": [
+      {"say": "Ein Rechtsklick auf die Zeile, dann „Notiz und Wunschkurs“. Schneller geht es mit F2.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Zeile 1 > Rechtsklick > Notiz und Wunschkurs …"}}]}
+    ],
+    "lesson": "programm/watchlist"
+  },
+  {
     "id": "watchlist-anlegen",
     "question": "Wie lege ich eine zweite Watchlist an?",
     "also": ["neue Watchlist", "Watchlist umbenennen", "Watchlist löschen", "mehrere Listen"],

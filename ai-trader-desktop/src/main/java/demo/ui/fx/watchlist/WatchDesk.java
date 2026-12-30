@@ -1,10 +1,12 @@
 package demo.ui.fx.watchlist;
 
 import com.aresstack.aitrader.adapter.local.watchlist.JsonFiguresStore;
+import com.aresstack.aitrader.adapter.local.watchlist.JsonWatchMemory;
 import com.aresstack.aitrader.application.LiveNews;
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.briefing.NewsRanking;
+import com.aresstack.aitrader.application.briefing.SecurityNotes;
 import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.events.EventQuery;
@@ -17,12 +19,16 @@ import com.aresstack.aitrader.application.watchlist.FiguresBook;
 import com.aresstack.aitrader.application.watchlist.HoldingHints;
 import com.aresstack.aitrader.application.watchlist.IdeaHints;
 import com.aresstack.aitrader.application.watchlist.NextDate;
+import com.aresstack.aitrader.application.watchlist.PersonalBook;
 import com.aresstack.aitrader.application.watchlist.PriceHints;
 import com.aresstack.aitrader.application.watchlist.WatchDates;
 import com.aresstack.aitrader.application.watchlist.WatchFigures;
 import com.aresstack.aitrader.application.watchlist.WatchHints;
 import com.aresstack.aitrader.application.watchlist.WatchNews;
 import com.aresstack.aitrader.application.watchlist.Watched;
+import com.aresstack.aitrader.application.watchlist.WishAlarms;
+import com.aresstack.aitrader.application.watchlist.WishHints;
+import com.aresstack.aitrader.application.watchlist.WishPrices;
 import com.aresstack.aitrader.application.watchlist.smart.SmartLists;
 import com.aresstack.aitrader.domain.AccountPortfolio;
 import com.aresstack.aitrader.domain.AccountPosition;
@@ -56,10 +62,10 @@ import java.util.concurrent.Executor;
 import java.util.stream.Stream;
 
 /**
- * What all watchlist windows share: the daily figures and the small lines of the values, their dates and news, the hints
- * everybody contributes, and the lists that fill themselves. There is one for the whole program, so ten windows ask the broker
- * no more than one. The windows get it from {@link #of}; without the feature, e.g. in tests, they get one that knows nothing
- * and asks nobody.
+ * What all watchlist windows share: the daily figures and the small lines of the values, their dates and news, what the user has
+ * noted down about them, the hints everybody contributes, and the lists that fill themselves. There is one for the whole
+ * program, so ten windows ask the broker no more than one. The windows get it from {@link #of}; without the feature, e.g. in
+ * tests, they get one that knows nothing and asks nobody.
  */
 public final class WatchDesk implements AutoCloseable {
     /** The broker dates its daily candles in its own time zone, whatever the venue. */
@@ -75,19 +81,22 @@ public final class WatchDesk implements AutoCloseable {
     private final WatchHints hints;
     private final FiguresBook figures;
     private final DayLines lines;
+    private final WishPrices wishes;
     /** Null without the feature. */
     private final SmartDesk smart;
     private final SmartLists automatic;
+    private PersonalBook book;
     private WatchDates dates;
     private WatchNews news;
     private boolean opened;
 
-    private WatchDesk(DesktopContext context, Clock clock, WatchHints hints, FiguresBook figures, DayLines lines, SmartDesk smart) {
+    private WatchDesk(DesktopContext context, Clock clock, WatchHints hints, FiguresBook figures, DayLines lines, WishPrices wishes, SmartDesk smart) {
         this.context = context;
         this.clock = clock;
         this.hints = hints;
         this.figures = figures;
         this.lines = lines;
+        this.wishes = wishes;
         this.smart = smart;
         automatic = smart == null ? new SmartLists(SmartLists.Store.inMemory()) : smart.lists();
     }
@@ -102,7 +111,8 @@ public final class WatchDesk implements AutoCloseable {
         DayLines lines = new DayLines((listing, request) -> context.overview().history(listing, request).candles(), clock, context.worker(), PAUSE);
         WatchHints hints = setup.services().find(WatchHints.class).orElseGet(WatchHints::new);
         setup.services().provide(WatchHints.class, hints);
-        return new WatchDesk(context, clock, hints, figures, lines, SmartDesk.of(setup, PAUSE));
+        return new WatchDesk(context, clock, hints, figures, lines, new WishPrices(JsonWatchMemory.wishes(folder.resolve("wishes.json"))),
+                SmartDesk.of(setup, PAUSE));
     }
 
     /** What the windows of this program share. */
@@ -113,7 +123,7 @@ public final class WatchDesk implements AutoCloseable {
             Executor nobody = task -> { };
             desk = new WatchDesk(context, clock, context.research().find(WatchHints.class).orElseGet(WatchHints::new),
                     new FiguresBook((listing, from) -> List.of(), null, FiguresBook.Store.inMemory(), clock, nobody, Duration.ZERO),
-                    new DayLines((listing, request) -> List.of(), clock, nobody, Duration.ZERO), null);
+                    new DayLines((listing, request) -> List.of(), clock, nobody, Duration.ZERO), new WishPrices(WishPrices.Store.inMemory()), null);
         }
         desk.open();
         return desk;
@@ -126,9 +136,16 @@ public final class WatchDesk implements AutoCloseable {
 
     /** The first window finds every other part of the program installed, whatever the order they were started in. */
     private void open() {
-        if (opened || smart == null) return;
+        if (opened) return;
         opened = true;
+        if (smart == null) {
+            book = new PersonalBook(new SecurityNotes(SecurityNotes.Store.inMemory(), clock), wishes, null, clock);
+            return;
+        }
         smart.open();
+        book = new PersonalBook(context.research().find(SecurityNotes.class).orElseGet(() -> new SecurityNotes(SecurityNotes.Store.inMemory(), clock)),
+                wishes, context.research().find(AlertDesk.class).map(desk -> new WishAlarms(desk, clock)).orElse(null), clock);
+        hints.register(new WishHints(book));
         context.research().find(EventCalendar.class).ifPresent(calendar -> {
             dates = new WatchDates(calendar, context.worker());
             hints.register(dates);
@@ -222,6 +239,11 @@ public final class WatchDesk implements AutoCloseable {
         return lines;
     }
 
+    /** What the user has noted down about the values. */
+    PersonalBook book() {
+        return book;
+    }
+
     /** The dates of the values; empty without a calendar. */
     Optional<WatchDates> dates() {
         return Optional.ofNullable(dates);
@@ -262,7 +284,7 @@ public final class WatchDesk implements AutoCloseable {
         WatchFigures known = figures.of(entry.listing()).orElse(null);
         boolean delivered = before != null && before.price() != null && !before.remembered();
         MarketDataSnapshot price = delivered ? before.price() : known == null ? null : known.remembered(entry.listing());
-        Watched value = new Watched(entry, price, known, next, List.of(), now);
+        Watched value = new Watched(entry, price, known, next, book.of(entry), List.of(), now);
         return value.withHints(hints.of(value));
     }
 

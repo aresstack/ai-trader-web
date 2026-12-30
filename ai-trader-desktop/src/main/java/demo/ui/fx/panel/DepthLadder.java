@@ -44,7 +44,7 @@ final class DepthLadder extends Region implements Presentable {
     /** What a line can say beside price and pieces; the last one leaves first where it gets tight. */
     enum Extra {
         SUM("Summe", "So viele Stück gibt es vom besten Preis bis zu diesem."),
-        ORDERS("Aufträge", "So viele Aufträge warten zu diesem Preis."),
+        ORDERS("Orders", "So viele Orders warten zu diesem Preis."),
         TIME("Zeit", "Wann sich an diesem Preis zuletzt etwas geändert hat.");
 
         private final String caption, explained;
