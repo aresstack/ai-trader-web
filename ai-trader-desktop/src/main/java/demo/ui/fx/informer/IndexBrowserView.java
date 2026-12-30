@@ -12,6 +12,7 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.MarketGeography;
 import com.aresstack.aitrader.domain.MarketIndex;
 import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.IconButton;
@@ -139,7 +140,7 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
 
         IconButton refresh = new IconButton(Icons.REFRESH, "Jetzt aktualisieren (geschieht sonst automatisch im Hintergrund)");
         refresh.setId("market-refresh");
-        refresh.setOnAction(event -> {
+        AdvisorMay.press(refresh).setOnAction(event -> {
             if (updates != null) updates.refreshNow(mode == Mode.INDEXES ? selectedIndex().map(MarketIndex::isin).orElse(null) : null);
         });
         watchlist.setOnAction(event -> selectedIndex().ifPresent(this::createWatchlist));

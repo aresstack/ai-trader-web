@@ -42,8 +42,13 @@ public interface Presentable {
      * @param value   the choice in effect
      * @param options what can be chosen, in the words {@code choose} takes
      * @param choose  sets it as the user would; given one of the options
+     * @param where   what to point at when the user is shown where to set it, as a target of {@code view_point},
+     *                e.g. "Chart-Einstellungen > Intervall"; empty when it has no place of its own
      */
-    record Choice(String name, String value, List<String> options, java.util.function.Consumer<String> choose) {
+    record Choice(String name, String value, List<String> options, java.util.function.Consumer<String> choose, String where) {
+        public Choice(String name, String value, List<String> options, java.util.function.Consumer<String> choose) {
+            this(name, value, options, choose, "");
+        }
     }
 
     /** Settings of the window that are not controls on its surface; they come before those in what is read. */
