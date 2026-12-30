@@ -28,7 +28,12 @@ final class StrategyCatalog {
     private static final StrategyParameter ATR_PERIOD = p("atrPeriod", "ATR-Periode", "2", "100", "1", "14", "Kerzen");
     private static final StrategyParameter SWING = p("swingStrength", "Kerzen links und rechts eines Hoch- oder Tiefpunkts", "1", "10", "1", "2", "Kerzen");
 
+    /** The strategies under their plain names, see {@link StrategyNames}; the names below are the ones among traders. */
     static List<StrategyDefinition> definitions() {
+        return technical().stream().map(StrategyNames::plain).toList();
+    }
+
+    private static List<StrategyDefinition> technical() {
         return List.of(
                 new StrategyDefinition(StrategyIds.S1_EVENT_REBOUND, "S1 Ereignis-Rebound", Kind.ENTRY, RULE_VERSION,
                         "Erholung einer Aktie nach einem Ereignis, zu dem eine positive These dokumentiert ist. Eine negative Nachricht allein ist kein Kaufsignal.",
@@ -38,7 +43,7 @@ final class StrategyCatalog {
                         List.of("Handelsplan mit aktiver Long-These", "20 abgeschlossene Kerzen vor der These"), List.of(37, 50, 60, 53)),
                 new StrategyDefinition(StrategyIds.S2_TREND_PULLBACK, "S2 Rücksetzer im Aufwärtstrend", Kind.ENTRY, RULE_VERSION,
                         "Rücksetzer eines Index innerhalb eines übergeordneten Aufwärtstrends. Im Tagesintervall wird die mehrtägige Variante gerechnet; beide sind getrennt auszuwerten.",
-                        "Trend: letzter abgeschlossener Tagesschluss über dem EMA und EMA höher als einige Handelstage zuvor. Intraday beginnt die Beobachtung, wenn der Schluss mindestens das ATR-Vielfache unter dem bisherigen Sitzungshoch liegt; bestätigt wird wie bei S1 auf einer späteren Kerze, zum Sitzungsende verfällt die Beobachtung. Mehrtägig zählt der Abstand zum Hoch der letzten Tage und die Beobachtung verfällt nach einigen Tageskerzen.",
+                        "Trend: letzter abgeschlossener Tagesschluss über dem EMA und EMA höher als einige Handelstage zuvor. Intraday beginnt die Beobachtung, wenn der Schluss mindestens das ATR-Vielfache unter dem bisherigen Sitzungshoch liegt; bestätigt wird auf einer späteren Kerze, die über dem Hoch der Vorperiode und über ihrer eigenen Eröffnung schließt, zum Sitzungsende verfällt die Beobachtung. Mehrtägig zählt der Abstand zum Hoch der letzten Tage und die Beobachtung verfällt nach einigen Tageskerzen.",
                         "", List.of(p("emaPeriod", "EMA-Periode (Tage)", "5", "250", "1", "50", "Tage"),
                         p("slopeDays", "EMA-Vergleich zurück", "1", "30", "1", "5", "Handelstage"), ATR_PERIOD,
                         p("atrMultiple", "Mindestabstand zum Hoch", "0.1", "10", "0.1", "1", "ATR"),
@@ -65,8 +70,8 @@ final class StrategyCatalog {
                         List.of("15 abgeschlossene Kerzen", "mindestens ein bestätigter Hochpunkt"), List.of(37, 58)),
                 new StrategyDefinition(StrategyIds.S5_ENTRY_COMPARISON, "S5 Einstiegsvergleich", Kind.COMPARISON, RULE_VERSION,
                         "Drei getrennte Läufe für dieselbe zeitlich fixierte These. Ausgebliebene Signale und entgangene Bewegungen werden mitgezählt.",
-                        "Einstieg zum ersten ausführbaren Kurs nach der These, nach Chartbestätigung (Einstiegsstrategie des Plans, sonst S1 oder S2) oder nach Rücktest (S4).",
-                        "", List.of(p("confirmation", "Chartbestätigung (1 = S1, 2 = S2)", "1", "2", "1", "1", "")),
+                        "Einstieg zum ersten ausführbaren Kurs nach der These, nach Chartbestätigung (Einstiegsstrategie des Plans, sonst „Erholung nach einer Nachricht“ oder „Rücksetzer im Aufwärtstrend“) oder nach Rücktest („Ausbruch mit zweitem Anlauf“).",
+                        "", List.of(p("confirmation", "Bestätigung durch (1 Erholung nach Nachricht, 2 Rücksetzer)", "1", "2", "1", "1", "")),
                         List.of("Handelsplan mit These", "Daten der verglichenen Strategien"), List.of(37)),
                 new StrategyDefinition(StrategyIds.E1_PARTIAL_PROFIT, "E1 Teilgewinn", Kind.EXIT, RULE_VERSION,
                         "Teilgewinnmitnahme am ersten Ziel. Stückzahl, Volumen und Gebühren beider Verkäufe prüft die Kostenplanung; die Restplanung beginnt erst nach tatsächlicher Teilausführung.",
@@ -80,7 +85,7 @@ final class StrategyCatalog {
                         doubleTopParameters(), List.of("15 abgeschlossene Kerzen", "zwei bestätigte Hochpunkte"), List.of(37, 32)),
                 new StrategyDefinition(StrategyIds.E3_NECKLINE_BREAK, "E3 Bruch der Nackenlinie", Kind.EXIT, RULE_VERSION,
                         "Ausstieg, wenn das Doppeltop durch den Bruch der Nackenlinie bestätigt wird.",
-                        "", "Dieselbe Formation wie E2. Die Nackenlinie ist das tiefste Tief zwischen den Hochs; erst der erste bestätigte Schluss darunter liefert das Signal, nie rückdatiert.",
+                        "", "Dieselbe Formation wie bei „Zweiter Anlauf gescheitert“. Die Nackenlinie ist das tiefste Tief zwischen den Hochs; erst der erste bestätigte Schluss darunter liefert das Signal, nie rückdatiert.",
                         doubleTopParameters(), List.of("15 abgeschlossene Kerzen", "zwei bestätigte Hochpunkte"), List.of(37, 32)),
                 new StrategyDefinition(StrategyIds.E4_MONEY_STOP, "E4 Fester Euroverlust", Kind.EXIT, RULE_VERSION,
                         "Schutz über den Verlust der Gesamtposition nach Kosten.", "",
@@ -139,9 +144,9 @@ final class StrategyCatalog {
         String both = "Als Einstieg und als Ausstieg (Gegensignal) im Katalog, Entscheidung am Schluss der Kerze.";
         return List.of(
                 row(1, "Bar Up/Down", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.BAR_UP_DOWN, "Steigende bzw. fallende Kerze mit Eröffnung jenseits des Vorschlusses. " + both),
-                row(2, "Bollinger Bands", CoverageRow.Status.IMPLEMENTED, StrategyIds.S3_BAND_REVERSION, "Long-Seite als Rückkehr ins Band mit Mittelband als Ziel (S3); Bänder aus Ta4j."),
+                row(2, "Bollinger Bands", CoverageRow.Status.IMPLEMENTED, StrategyIds.S3_BAND_REVERSION, "Kaufseite als „Zurück in die übliche Spanne“ mit der Mitte der Spanne als Ziel; Bänder aus Ta4j."),
                 row(3, "Bollinger Bands Directed", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.BOLLINGER_DIRECTED, "Wie 2 mit wählbarer Richtung: Rückkehr über das untere bzw. unter das obere Band. " + both),
-                row(4, "Channel Breakout", CoverageRow.Status.IMPLEMENTED, StrategyIds.S4_BREAKOUT_RETEST, "Als Ausbruch über bestätigte Hochpunkte mit Rücktest (S4); der Einstieg ohne Rücktest ist die Sofortvariante im Vergleich S5."),
+                row(4, "Channel Breakout", CoverageRow.Status.IMPLEMENTED, StrategyIds.S4_BREAKOUT_RETEST, "Als „Ausbruch mit zweitem Anlauf“ über bestätigte Hochpunkte; der Einstieg ohne Rücktest ist die Sofortvariante in „Sofort kaufen oder warten?“."),
                 row(5, "Consecutive Up/Down", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.CONSECUTIVE_UP_DOWN, "n steigende bzw. fallende Schlusskurse in Folge. " + both),
                 row(6, "Greedy", CoverageRow.Status.NOT_DEFINABLE, "", "Herstellerspezifisches Skript ohne belastbare öffentliche Regel; Folgeaufgabe: eigene, gekennzeichnete Alternative (Eröffnungslücke mit Gewinnziel)."),
                 row(7, "Inside Bar", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.INSIDE_BAR, "Kerze innerhalb der Vorkerze, Richtung nach Schluss gegen Eröffnung. " + both),
@@ -151,7 +156,7 @@ final class StrategyCatalog {
                 row(11, "Moving Average Crossover", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.MA_CROSSOVER, "Schluss kreuzt den gleitenden Durchschnitt, mit einstellbaren Bestätigungskerzen. " + both),
                 row(12, "Outside Bar", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.OUTSIDE_BAR, "Kerze umschließt die Vorkerze, Richtung nach Schluss gegen Eröffnung. " + both),
                 row(13, "Parabolic SAR", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.PARABOLIC_SAR, "Seitenwechsel des Parabolic SAR. " + both),
-                row(14, "Pivot Extension", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.PIVOT_EXTENSION, "Bestätigter Tiefpunkt long, bestätigter Hochpunkt short; Kerzen links und rechts einstellbar. " + both),
+                row(14, "Pivot Extension", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.PIVOT_EXTENSION, "Bestätigter Tiefpunkt kauft, bestätigter Hochpunkt verkauft; Kerzen links und rechts einstellbar. " + both),
                 row(15, "Pivot Reversal", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.PIVOT_REVERSAL, "Erster Schluss über dem letzten bestätigten Hochpunkt bzw. unter dem letzten Tiefpunkt, statt Stopp-Order innerhalb der Kerze. " + both),
                 row(16, "Price Channel", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.PRICE_CHANNEL, "Schluss über dem Hoch bzw. unter dem Tief der vorangegangenen n Kerzen (Donchian). " + both),
                 row(17, "Rob Booker – ADX Breakout", CoverageRow.Status.NOT_DEFINABLE, "", "Namentlich herstellergebunden; Nutzungsrechte und Originalregel nicht belegt. Folgeaufgabe: eigene ADX-Ausbruchsregel, als eigene Variante gekennzeichnet."),
@@ -161,7 +166,7 @@ final class StrategyCatalog {
                 row(21, "Technical Ratings", CoverageRow.Status.NOT_DEFINABLE, "", "Herstellereigene Gewichtung vieler Indikatoren; keine öffentlich belegte Regel. Folgeaufgabe: eigene, offengelegte Gewichtung."),
                 row(22, "Two Moving Averages Crossover", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.TWO_MA_CROSSOVER, "Schneller kreuzt langsamen Durchschnitt. " + both),
                 row(23, "Volatility Expansion-Close", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.VOLATILITY_EXPANSION, "Schluss weiter als ein ATR-Vielfaches vom Vorschluss entfernt, statt Stopp-Order innerhalb der Kerze. " + both),
-                row(24, "Ereignis-Rebound", CoverageRow.Status.IMPLEMENTED, StrategyIds.S1_EVENT_REBOUND, "Nicht im Ticket; mit dokumentierter These (S1). Dazu S2 Rücksetzer im Aufwärtstrend und der Vergleich S5."));
+                row(24, "Ereignis-Rebound", CoverageRow.Status.IMPLEMENTED, StrategyIds.S1_EVENT_REBOUND, "Nicht im Ticket; mit dokumentierter These als „Erholung nach einer Nachricht“. Dazu „Rücksetzer im Aufwärtstrend“ und der Vergleich „Sofort kaufen oder warten?“."));
     }
 
     private static CoverageRow row(int number, String name, CoverageRow.Status status, String id, String note) {

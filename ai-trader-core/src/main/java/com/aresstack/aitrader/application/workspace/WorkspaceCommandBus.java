@@ -400,7 +400,7 @@ public final class WorkspaceCommandBus implements CommandBus {
      */
     private Instrument completeMasterData(Instrument instrument) {
         Instrument completed = masterData.complete(instrument);
-        if (watchlists != null && completed != instrument && !completed.isin().isEmpty()) {
+        if (watchlists != null && completed != null && !completed.isin().isEmpty()) {
             try {
                 watchlists.completeMasterData(completed.id(), completed.isin(), completed.wkn());
             } catch (RuntimeException ignored) {
