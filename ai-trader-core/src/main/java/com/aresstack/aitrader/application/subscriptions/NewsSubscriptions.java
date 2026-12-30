@@ -16,6 +16,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -31,6 +33,10 @@ public final class NewsSubscriptions {
     public static final String LABEL = "Abos";
     static final int MOST = 40;
     static final int KEPT = 300;
+    private static final int LONGEST_NAME = 40;
+    /** Where the name of a publisher ends and its motto begins. */
+    private static final Pattern MOTTO = Pattern.compile("\\s+[-–—|·•]\\s+|:\\s+");
+    private static final Pattern NO_NAME = Pattern.compile("(?iu)\\W*(rss|feed|rss[- ]?feed|news|home|startseite|nachrichten)?\\W*");
     /** Asked again and again, e.g. by an impatient click, an address is still not read more often than this. */
     private static final Duration AT_ONCE_AGAIN = Duration.ofMinutes(1);
 
@@ -145,8 +151,9 @@ public final class NewsSubscriptions {
     }
 
     /**
-     * Subscribe to a feed by its address.
+     * Subscribe to a feed by its address, or by that of a web page which names its feed.
      *
+     * @param label name in the lists; empty takes the feed's own title
      * @param by {@link NewsSubscription#USER} or the advisor's name; an advisor has to say what the news are for
      * @throws IllegalArgumentException when something is missing or the address is not acceptable
      * @throws AlreadyOrdered           when the same address is subscribed already
@@ -172,20 +179,18 @@ public final class NewsSubscriptions {
         if (!NewsSubscription.USER.equals(who) && (purpose == null || purpose.isBlank())) {
             throw new IllegalArgumentException("Ein Abo eines Beraters braucht eine Angabe, wofür es gut ist.");
         }
-        NewsSubscription wanted;
-        synchronized (this) {
-            if (subscriptions.size() >= MOST) {
-                throw new IllegalStateException("Es laufen schon " + MOST + " Abos; erst eines abbestellen.");
-            }
-            wanted = new NewsSubscription(nextId(), kind, label, address, query, engine, purpose, who, clock.instant());
-            for (NewsSubscription existing : subscriptions) {
-                if (existing.address().equalsIgnoreCase(wanted.address())) throw new AlreadyOrdered(existing);
-            }
-        }
+        NewsSubscription wanted = order(kind, label, address, query, engine, purpose, who);
         // Read once before anything is stored: an address that gives no feed never becomes a subscription.
         List<ExternalNewsItem> first;
         synchronized (reading) {
-            first = feeds.read(wanted, clock.instant());
+            if (kind == NewsSubscription.Kind.FEED) {
+                SubscriptionFeeds.Opened feed = feeds.open(wanted.address());
+                String name = label == null || label.isBlank() ? brief(feed.title()) : label;
+                wanted = order(kind, name, feed.address(), query, engine, purpose, who);
+                first = feed.items(wanted, clock.instant());
+            } else {
+                first = feeds.read(wanted, clock.instant());
+            }
         }
         synchronized (this) {
             subscriptions.add(wanted);
@@ -194,6 +199,31 @@ public final class NewsSubscriptions {
         keep(wanted, first);
         changed();
         return wanted;
+    }
+
+    /** The order as it would stand in the list; refused when nothing more fits in or the address is read already. */
+    private synchronized NewsSubscription order(NewsSubscription.Kind kind, String label, String address, String query, String engine,
+                                                String purpose, String who) {
+        if (subscriptions.size() >= MOST) {
+            throw new IllegalStateException("Es laufen schon " + MOST + " Abos; erst eines abbestellen.");
+        }
+        NewsSubscription wanted = new NewsSubscription(nextId(), kind, label, address, query, engine, purpose, who, clock.instant());
+        for (NewsSubscription existing : subscriptions) {
+            if (existing.address().equalsIgnoreCase(wanted.address())) throw new AlreadyOrdered(existing);
+        }
+        return wanted;
+    }
+
+    /** A feed's title as a name in a list: without the motto many publishers add. Empty when it tells nothing, e.g. "RSS". */
+    static String brief(String title) {
+        String name = title.strip();
+        if (NO_NAME.matcher(name).matches()) return "";
+        if (name.length() <= LONGEST_NAME) return name;
+        Matcher motto = MOTTO.matcher(name);
+        if (motto.find() && motto.start() >= 3) name = name.substring(0, motto.start()).strip();
+        if (name.length() <= LONGEST_NAME) return name;
+        int end = name.lastIndexOf(' ', LONGEST_NAME);
+        return name.substring(0, end < 3 ? LONGEST_NAME : end).strip() + "…";
     }
 
     /**
