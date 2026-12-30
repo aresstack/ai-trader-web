@@ -36,7 +36,17 @@ public interface AlertKind {
         return true;
     }
 
-    /** Why it cannot be had for this security, in a few words for the tooltip; empty when it can. */
+    /** Whether it can be about one security at all; the hits of a saved search are not. */
+    default boolean takesInstrument() {
+        return true;
+    }
+
+    /**
+     * Why it cannot be had for this security, in a few words that stand in brackets behind its name, e.g. "nichts im
+     * Depot"; empty when it can.
+     *
+     * @param instrument the security, or null where the kind needs none
+     */
     default Optional<String> unavailable(Instrument instrument) {
         return Optional.empty();
     }
