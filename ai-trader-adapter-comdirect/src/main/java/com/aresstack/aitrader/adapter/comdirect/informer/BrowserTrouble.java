@@ -8,12 +8,13 @@ import java.net.ConnectException;
 import java.net.SocketException;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
+import java.util.Optional;
 
 /**
  * What went wrong with the browser that reads the pages, in the user's words. The browser library's own texts are
  * several lines of English with the addresses in them; of those only the kind of failure goes to the log.
  */
-final class BrowserTrouble {
+public final class BrowserTrouble {
     private static final System.Logger LOG = System.getLogger("com.aresstack.aitrader.adapter.comdirect.informer");
 
     private BrowserTrouble() {
@@ -21,15 +22,28 @@ final class BrowserTrouble {
 
     /** @param browser the name the user knows it by */
     static IllegalStateException start(String browser, PlaywrightException failure) {
-        String text = text(failure);
-        LOG.log(System.Logger.Level.WARNING, "Browser für die comdirect-Seiten nicht gestartet: {0}", firstLine(text));
-        boolean missing = text.contains("is not found at") || text.contains("Executable doesn't exist");
-        return new IllegalStateException(browser + (missing ? " wurde nicht gefunden" : " ließ sich nicht starten")
+        LOG.log(System.Logger.Level.WARNING, "Browser für die comdirect-Seiten nicht gestartet: {0}", shortly(failure));
+        return new IllegalStateException(browser + (missing(failure) ? " wurde nicht gefunden" : " ließ sich nicht starten")
                 + ", damit liest das Programm die Seiten von comdirect. Einen anderen Browser wählst du in den Einstellungen unter „Anmeldung“.", failure);
     }
 
     static IllegalStateException open(PlaywrightException failure) {
         return new IllegalStateException(Unreached.describe("comdirect", network(text(failure))), failure);
+    }
+
+    /** Whether the browser is not installed at all. */
+    public static boolean missing(PlaywrightException failure) {
+        return holds(text(failure), "is not found at", "Executable doesn't exist");
+    }
+
+    /** Why comdirect did not answer the browser; empty when the failure is another one. */
+    public static Optional<String> unreached(PlaywrightException failure) {
+        return Optional.ofNullable(network(text(failure))).map(cause -> Unreached.describe("comdirect", cause));
+    }
+
+    /** The kind of failure for the log, without an address. */
+    public static String shortly(PlaywrightException failure) {
+        return firstLine(text(failure));
     }
 
     /** The browser's name of a failure as the Java failure everybody else reports it with; null when it says nothing known. */
