@@ -43,25 +43,26 @@ public final class CauseFinder {
     private record Rated(CauseCandidate candidate, CauseKind kind, double strength) { }
 
     /**
+     * @param company name of the company, so that it is not taken for a part of the news
      * @param days days that carry the fall, the heaviest first
      * @param parts market, sector and company; null when unknown
      * @param adjustment dividend or split within the fall; null when there is none
      * @param zone time zone of the home market
      */
-    public CauseFinding find(PullbackDrop drop, List<FallDay> days, PullbackParts parts, PriceAdjustment adjustment,
+    public CauseFinding find(String company, PullbackDrop drop, List<FallDay> days, PullbackParts parts, PriceAdjustment adjustment,
                              Collection<CauseCandidate> candidates, List<String> silent, ZoneId zone, Instant now) {
         List<PullbackCause> causes = new ArrayList<>();
         List<Rated> others = new ArrayList<>();
         double own = parts == null ? 1 : Math.max(parts.share(parts.company()), 0);
         // News of a company that fell no more than its market explains little of the fall.
-        double company = 0.45 + 0.55 * Math.min(1, own / 0.6);
+        double weight = 0.45 + 0.55 * Math.min(1, own / 0.6);
         Map<CauseKind, List<Rated>> byKind = new EnumMap<>(CauseKind.class);
         for (CauseCandidate candidate : candidates) {
             HeadlineRules.Reading reading = candidate.kind() != null ? new HeadlineRules.Reading(candidate.kind(), weight(candidate.kind()))
-                    : HeadlineRules.read(candidate.report().headline());
+                    : HeadlineRules.read(candidate.report().headline(), company);
             if (reading.weight() <= 0) continue;
             double strength = reading.weight() * timing(candidate.report(), days, zone) * (candidate.report().certain() ? 1 : 0.7);
-            if (reading.kind().reach() != CauseKind.Reach.PASSING && reading.kind() != CauseKind.DIVIDEND) strength *= company;
+            if (reading.kind().reach() != CauseKind.Reach.PASSING && reading.kind() != CauseKind.DIVIDEND) strength *= weight;
             if (strength <= 0) continue;
             if (strength < CONVINCING) {
                 others.add(new Rated(candidate, reading.kind(), strength));

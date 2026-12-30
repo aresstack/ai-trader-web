@@ -34,7 +34,7 @@ class CauseFinderTest {
     }
 
     private CauseFinding find(PullbackParts parts, CauseCandidate... candidates) {
-        return finder.find(DROP, List.of(FALL), parts, null, List.of(candidates), List.of(), NEW_YORK, NOW);
+        return finder.find("Halden Micro Inc.", DROP, List.of(FALL), parts, null, List.of(candidates), List.of(), NEW_YORK, NOW);
     }
 
     @Test
@@ -76,7 +76,7 @@ class CauseFinderTest {
     @Test
     void aStockThatFellWithTheMarketHasTheMarketAsItsReason() {
         PullbackParts market = new PullbackParts(-3, -2.7, "S&P 500", -0.2, "Software", -0.1, 1.2);
-        CauseFinding finding = finder.find(new PullbackDrop(-3, 97, null, 100, MONDAY, TUESDAY, TUESDAY, -3), List.of(FALL), market, null,
+        CauseFinding finding = finder.find("Halden Micro Inc.", new PullbackDrop(-3, 97, null, 100, MONDAY, TUESDAY, TUESDAY, -3), List.of(FALL), market, null,
                 List.of(headline("Halden Micro price target lowered at Sample Securities", "2026-03-10T12:00:00Z")), List.of(), NEW_YORK, NOW);
 
         assertEquals(CauseKind.MARKET, finding.causes().getFirst().kind());
@@ -87,7 +87,7 @@ class CauseFinderTest {
     @Test
     void theSectorIsTheReasonWhenItTookTheStockAlong() {
         PullbackParts sector = new PullbackParts(-6, -1, "S&P 500", -4.2, "Halbleiter", -0.8, 1.2);
-        CauseFinding finding = finder.find(new PullbackDrop(-6, 94, null, 100, MONDAY, TUESDAY, TUESDAY, -6), List.of(FALL), sector, null,
+        CauseFinding finding = finder.find("Halden Micro Inc.", new PullbackDrop(-6, 94, null, 100, MONDAY, TUESDAY, TUESDAY, -6), List.of(FALL), sector, null,
                 List.of(headline("Chip stocks tumble as demand worries spread", "2026-03-10T15:00:00Z")), List.of(), NEW_YORK, NOW);
 
         assertEquals(CauseKind.SECTOR, finding.causes().getFirst().kind());
@@ -98,7 +98,7 @@ class CauseFinderTest {
     @Test
     void aSplitExplainsTheWholeFallAndIsNoLoss() {
         PriceAdjustment split = new PriceAdjustment(PriceAdjustment.Kind.SPLIT, TUESDAY, -75, "4 : 1", false);
-        CauseFinding finding = finder.find(new PullbackDrop(-75, 25, null, 100, MONDAY, TUESDAY, TUESDAY, -75), List.of(FALL), null, split,
+        CauseFinding finding = finder.find("Halden Micro Inc.", new PullbackDrop(-75, 25, null, 100, MONDAY, TUESDAY, TUESDAY, -75), List.of(FALL), null, split,
                 List.of(headline("Halden Micro shares fall", "2026-03-10T15:00:00Z")), List.of(), NEW_YORK, NOW);
 
         assertEquals(CauseKind.SPLIT, finding.causes().getFirst().kind());

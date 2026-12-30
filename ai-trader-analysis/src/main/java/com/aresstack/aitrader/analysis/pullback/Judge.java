@@ -38,6 +38,8 @@ final class Judge {
     private static final double EDGE = 1;
     private static final double CLEARLY_WORSE = -2;
     private static final double SOLID = 40, INDEBTED = 20;
+    /** Change of the profit within a year in percent that says something about the business. */
+    private static final double GROWING = 10, SHRINKING = -15;
     private static final double RUSH = 2.5;
     private static final double WIDE_STOP = 12;
 
@@ -215,6 +217,7 @@ final class Judge {
             if (company.equityRatio() >= SOLID) points.add(PullbackPoint.pro(1, "Eigenkapitalquote " + whole(company.equityRatio()) + " %, solide finanziert", basis));
             else if (company.equityRatio() < INDEBTED) points.add(PullbackPoint.contra(2, "Eigenkapitalquote nur " + whole(company.equityRatio()) + " %, hoch verschuldet", basis));
         }
+        business(company.business(), points);
         PullbackFacts.Insiders insiders = company.insiders();
         if (insiders == null) return;
         String since = " seit " + PullbackText.day(insiders.since());
@@ -224,6 +227,19 @@ final class Judge {
         } else if (insiders.sellers() > 1 && insiders.sold() > insiders.bought()) {
             points.add(PullbackPoint.contra(1, people(insiders.sellers()) + " aus der Führung verkauften" + since
                     + (insiders.sold() > 0 ? " für " + PullbackText.amount(insiders.sold(), insiders.currency()) : ""), "Insidermeldungen"));
+        }
+    }
+
+    private static void business(PullbackFacts.Business business, List<PullbackPoint> points) {
+        if (business == null) return;
+        String basis = business.source() + (business.until() == null ? "" : ", bis " + PullbackText.date(business.until()));
+        if (business.profit() < 0) {
+            points.add(PullbackPoint.contra(2, "Macht Verlust: " + PullbackText.amount(-business.profit(), business.currency()) + " in zwölf Monaten", basis));
+        } else if (business.growth() != null && business.growth() >= GROWING) {
+            // After a year with hardly any profit a percentage says nothing any more.
+            points.add(PullbackPoint.pro(1, "Gewinn zuletzt " + (business.growth() >= 200 ? "mehr als dreimal so hoch wie" : whole(business.growth()) + " % höher als") + " ein Jahr davor", basis));
+        } else if (business.growth() != null && business.growth() <= SHRINKING) {
+            points.add(PullbackPoint.contra(1, "Gewinn zuletzt " + whole(-business.growth()) + " % niedriger als ein Jahr davor", basis));
         }
     }
 

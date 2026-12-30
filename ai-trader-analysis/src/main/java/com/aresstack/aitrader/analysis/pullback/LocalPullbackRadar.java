@@ -749,7 +749,7 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
         LocalDate day = reading.drop().worstDay();
         CauseResearch research = causes.research(isin, day);
         List<CauseCandidate> candidates = research == null ? List.of() : research.candidates();
-        CauseFinding found = finder.find(reading.drop(), reading.days(), reading.parts(), reading.adjustment(), candidates,
+        CauseFinding found = finder.find(reading.stock().stock.name(), reading.drop(), reading.days(), reading.parts(), reading.adjustment(), candidates,
                 research == null ? List.of() : research.silent(), board(reading).calendar().zone(), research == null ? null : research.at());
         if (research != null) found = research.write(found);
         if (causes.searching(isin, day)) return found.searching();
@@ -779,8 +779,12 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
         if (parts.keeper() == null) return false;
         // Right after the start the collector has not looked at the market yet; "there are no prices" would be a claim.
         boolean starting = System.nanoTime() - view.openedAt < COLLECTOR_STARTS;
-        return parts.markets().groups(view.universe).stream().map(parts.keeper()::progress).anyMatch(progress -> progress.isEmpty() ? starting
-                : progress.get().state() == HistoryKeeper.State.LOADING && progress.get().current() < progress.get().reachable());
+        return parts.markets().groups(view.universe).stream().map(parts.keeper()::progress).anyMatch(found -> found.map(LocalPullbackRadar::collecting).orElse(starting));
+    }
+
+    /** Asked while the broker can be reached: a collector that says otherwise has not noticed the connection yet and goes on in a moment. */
+    private static boolean collecting(HistoryKeeper.Progress progress) {
+        return (progress.state() == HistoryKeeper.State.LOADING || progress.state() == HistoryKeeper.State.OFFLINE) && progress.current() < progress.reachable();
     }
 
     private static boolean same(PullbackList one, PullbackList other) {
