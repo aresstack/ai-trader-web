@@ -72,6 +72,17 @@ final class OrderReviewText {
         };
     }
 
+    /** How the ticket names what follows a practice order: a purchase ends at a target or a stop. */
+    static String exitName(OrderDraft.Type value, OrderDraft.Side side) {
+        if (value == null || side != OrderDraft.Side.BUY) return typeName(value);
+        return switch (value) {
+            case OCO -> "Ziel oder Stopp";
+            case LIMIT -> "Nur Ziel";
+            case STOP -> "Nur Stopp";
+            default -> typeName(value);
+        };
+    }
+
     static String validityName(OrderDraft.Validity value) {
         if (value == null) return "Standard des Brokers";
         return switch (value) {

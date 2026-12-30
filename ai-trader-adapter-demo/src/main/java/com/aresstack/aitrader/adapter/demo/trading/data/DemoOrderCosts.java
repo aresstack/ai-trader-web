@@ -80,13 +80,18 @@ public final class DemoOrderCosts implements OrderCostPort {
         BigDecimal price = price(draft);
         if (price == null) throw new IllegalStateException("Ohne Limit und ohne Kurs lässt sich das Ordervolumen nicht bestimmen.");
         BigDecimal volume = price.multiply(draft.quantity());
-        boolean free = draft.side() == OrderDraft.Side.SELL && volume.compareTo(new BigDecimal(TradingFixtures.FEE_THRESHOLD)) >= 0;
-        BigDecimal fee = free ? new BigDecimal("0.00") : new BigDecimal(TradingFixtures.SMALL_ORDER_FEE);
+        BigDecimal fee = fee(draft.side(), volume);
         String basis = draft.limit() != null ? "Limit" : draft.side() == OrderDraft.Side.BUY ? "Demo-Briefkurs" : "Demo-Geldkurs";
         return new CostEstimate(draft, Optional.of(volume), "EUR", "EUR",
                 Optional.of(new CostEstimate.PriceBasis(price, "EUR", basis)),
                 List.of(new CostEstimate.Item(CostEstimate.Phase.TRANSACTION, "Demo-Orderentgelt (" + TradingFixtures.TARIFF_VERSION + ")", fee, "EUR")),
                 clock.instant());
+    }
+
+    /** What the demo tariff takes for an order of this volume. */
+    static BigDecimal fee(OrderDraft.Side side, BigDecimal volume) {
+        boolean free = side == OrderDraft.Side.SELL && volume.compareTo(new BigDecimal(TradingFixtures.FEE_THRESHOLD)) >= 0;
+        return free ? new BigDecimal("0.00") : new BigDecimal(TradingFixtures.SMALL_ORDER_FEE);
     }
 
     private BigDecimal price(OrderDraft draft) {
