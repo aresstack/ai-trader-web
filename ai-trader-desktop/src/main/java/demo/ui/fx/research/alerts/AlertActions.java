@@ -11,6 +11,8 @@ import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.alerts.Alert;
+import com.aresstack.aitrader.domain.alerts.AlertCondition;
+import com.aresstack.aitrader.domain.alerts.AlertKind;
 import com.aresstack.aitrader.domain.alerts.AlertText;
 import com.aresstack.aitrader.domain.alerts.conditions.PriceCondition;
 import demo.ui.fx.panel.InstrumentActions;
@@ -19,6 +21,7 @@ import javafx.application.Platform;
 import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
+import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
 import javafx.stage.Popup;
@@ -30,6 +33,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Consumer;
 
 /**
@@ -76,7 +80,30 @@ public final class AlertActions {
                     target.listing(), new PriceCondition(PriceCondition.Side.REACHED, target.price(), false)))));
         }
         items.add(item("Alarm …", target, (x, y) -> open(target.owner(), x, y, target.instrument(), target.listing(), target.price())));
+        AlertOccasion.of(target.from()).ifPresent(occasion -> items.add(on(target.instrument(), occasion)));
         return items;
+    }
+
+    /**
+     * The entry for what a window is all about, e.g. "Alarm bei Insiderkauf" where the reports of a share are listed: one
+     * click and it counts, a tick says that it does, another click takes it away. The common menu has it by itself where
+     * {@link InstrumentActions.Target#from()} is such a window; this is for any other place.
+     */
+    public MenuItem on(Instrument instrument, AlertOccasion occasion) {
+        AlertCondition condition = occasion.condition();
+        AlertKind kind = desk.kinds().find(condition.kind()).orElseThrow();
+        Optional<String> not = kind.unavailable(instrument, null);
+        List<Alert> there = desk.alerts(instrument).stream().filter(alert -> alert.condition().equals(condition)).toList();
+        boolean counts = there.stream().anyMatch(alert -> !alert.proposed());
+        CheckMenuItem item = new CheckMenuItem(occasion.label() + not.map(why -> " (" + why + ")").orElse(""));
+        item.setDisable(not.isPresent());
+        item.setSelected(counts);
+        item.setOnAction(event -> {
+            if (counts) there.forEach(alert -> desk.remove(alert.id()));
+            else if (!there.isEmpty()) desk.arm(there.getFirst().id());
+            else desk.add(AlertRequest.of(instrument, null, condition).repeating(kind.repeats()));
+        });
+        return item;
     }
 
     /** The alarms whose line was clicked on; the chart then names the very price of the line. */

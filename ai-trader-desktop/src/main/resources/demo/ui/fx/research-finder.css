@@ -3,12 +3,19 @@
 .finder .expectation .combo-box-base, .finder .expectation .text-field { -fx-font-size: 12px; }
 .finder .expectation .text-field.said { -fx-padding: 0 6; }
 .finder .expectation .text-field.usual { -fx-text-fill: -at-text-muted; }
-.finder .expectation .text-field.refused { -fx-border-color: -at-warn; }
-.finder .expectation .progress-indicator { -fx-progress-color: -at-accent; }
+.finder .text-field.refused { -fx-border-color: -at-warn; }
+.finder .expectation .progress-indicator, .finder .criteria-line .progress-indicator { -fx-progress-color: -at-accent; }
 .finder .expectation:disabled { -fx-opacity: 0.5; }
 .finder .expectation .value-chip { -fx-font-size: 12px; }
 .combo-box-popup .list-view .list-cell.kind-entry { -fx-padding: 5 10; }
 .combo-box-popup .list-view .list-cell.kind-entry:disabled { -fx-opacity: 0.55; }
+
+/* Every criterion of the provider: the fields in columns, one line about what was found, the list. */
+.finder .criteria-form { -fx-padding: 6 10 2 10; -fx-spacing: 4; }
+.finder .criteria-form .combo-box-base, .finder .criteria-form .text-field { -fx-font-size: 12px; }
+.finder .criteria-form .text-field { -fx-padding: 0 6; }
+.finder .criteria-line { -fx-padding: 0 6 0 10; }
+.finder .criteria-line .criteria-more { -fx-padding: 0; }
 
 .finder .tree-table-cell .good { -fx-stroke: -at-accent; }
 .finder .tree-table-cell .doubtful { -fx-stroke: -at-warn; }

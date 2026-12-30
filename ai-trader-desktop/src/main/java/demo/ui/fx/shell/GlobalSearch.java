@@ -99,6 +99,7 @@ public final class GlobalSearch extends Region {
         finder = new InstrumentFinder(field, context.overview(), context.worker(), this::place, this::open);
         finder.setOnCancelled(this::leave);
         context.research().find(ProgramSearch.class).ifPresent(program -> finder.alsoFind(program, this::open));
+        finder.offerActions(context.research());
         growth.addListener(observable -> requestLayout());
         // The search lives as long as the title bar; the subscription may stay for the session.
         widths.onChange(() -> {

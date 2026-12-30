@@ -3,6 +3,7 @@ package demo.ui.fx.watchlist;
 import com.aresstack.aitrader.application.briefing.BriefingText;
 import com.aresstack.aitrader.application.briefing.NewsRanking;
 import com.aresstack.aitrader.application.briefing.PriceRange;
+import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.watchlist.NextDate;
 import com.aresstack.aitrader.application.watchlist.QuoteColumn;
 import com.aresstack.aitrader.application.watchlist.WatchHint;
@@ -10,7 +11,9 @@ import com.aresstack.aitrader.application.watchlist.WatchNews;
 import com.aresstack.aitrader.application.watchlist.Watched;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.WatchlistEntry;
+import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import demo.ui.fx.InstrumentText;
+import demo.ui.fx.research.product.ProductView;
 import demo.ui.fx.ui.RangeBar;
 import demo.ui.fx.ui.Sparkline;
 import demo.ui.fx.ui.TooltipDelay;
@@ -67,6 +70,8 @@ final class WatchPreview {
     private final Function<WatchlistEntry, List<String>> memberships;
     private final Popup popup = new Popup();
     private final VBox card = new VBox();
+    /** How much time and movement a warrant still needs; no line at all for a share. */
+    private final ProductView product;
     private final PauseTransition opening = new PauseTransition();
     private WatchRow row;
     private Node at;
@@ -84,6 +89,11 @@ final class WatchPreview {
         card.setPrefWidth(WIDTH);
         card.setMaxWidth(WIDTH);
         card.setMouseTransparent(true);
+        product = desk.product();
+        // It comes a moment after the card, which grows with it and must not reach over the edge of the screen.
+        card.heightProperty().addListener((observable, before, height) -> {
+            if (popup.isShowing()) popup.setY(Math.max(EDGE, Math.min(popup.getY(), screen(popup.getX(), popup.getY()).getMaxY() - height.doubleValue() - EDGE)));
+        });
         popup.getContent().add(card);
         // It must not swallow the click on the row it belongs to.
         popup.setAutoHide(false);
@@ -124,6 +134,7 @@ final class WatchPreview {
         opening.stop();
         if (popup.isShowing()) left = System.currentTimeMillis();
         popup.hide();
+        product.show(null);
         row = null;
         at = null;
     }
@@ -153,8 +164,7 @@ final class WatchPreview {
         desk.wishGerman(row.entry());
         popup.show(at, frame.getMaxX() + GAP, place.getMinY());
         // Only now does the card know its size.
-        Rectangle2D screen = Screen.getScreensForRectangle(place.getMinX(), place.getMinY(), 1, 1).stream().findFirst()
-                .orElse(Screen.getPrimary()).getVisualBounds();
+        Rectangle2D screen = screen(place.getMinX(), place.getMinY());
         double width = popup.getWidth(), height = popup.getHeight();
         double x;
         if (frame.getWidth() <= BESIDE) {
@@ -168,13 +178,18 @@ final class WatchPreview {
         popup.setY(Math.max(screen.getMinY() + EDGE, Math.min(place.getMinY() - 4, screen.getMaxY() - height - EDGE)));
     }
 
+    private static Rectangle2D screen(double x, double y) {
+        return Screen.getScreensForRectangle(x, y, 1, 1).stream().findFirst().orElse(Screen.getPrimary()).getVisualBounds();
+    }
+
     // ── What the card says ─────────────────────────────────────
 
     /** Everything known about the value of a row; also the way tests and the documents see the card. */
     void fill(WatchRow shown) {
         Watched value = shown.value();
         WatchlistEntry entry = value.entry();
-        card.getChildren().setAll(head(value));
+        card.getChildren().setAll(head(value), product);
+        product.show(ProductLinks.instrument(new InstrumentRef(entry.listing().instrumentId(), entry.wkn(), entry.isin(), entry.instrumentName())));
         List<WatchHint> hints = value.hints().subList(0, Math.min(HINTS, value.hints().size()));
         if (!hints.isEmpty()) {
             VBox reasons = new VBox(3);

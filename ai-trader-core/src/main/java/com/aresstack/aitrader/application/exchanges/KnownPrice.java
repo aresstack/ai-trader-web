@@ -148,6 +148,15 @@ public record KnownPrice(String source, Optional<Listing> listing, boolean direc
         return remark.isEmpty() ? new KnownPrice(source, listing, direct, price, currency, traded, at, freshness, pieces, width, away, apart, words, details) : this;
     }
 
+    /** Everything about it, a line for each thing, for whoever points at it. */
+    public String more(Instant now, ZoneId zone) {
+        List<String> lines = new ArrayList<>();
+        lines.add(said(now, zone));
+        if (direct) lines.add("Handel direkt mit dem Emittenten oder einem Partner deiner Bank");
+        lines.addAll(details);
+        return String.join("\n", lines);
+    }
+
     /** Who says what and when, e.g. "Musterbank (Indikation): 50,06 €, von 12:34:05". */
     public String said(Instant now, ZoneId zone) {
         return source + ": " + price.map(value -> currency.isBlank() ? QuoteText.price(value) : VenueText.each(value, currency)).orElse("kein Kurs")
