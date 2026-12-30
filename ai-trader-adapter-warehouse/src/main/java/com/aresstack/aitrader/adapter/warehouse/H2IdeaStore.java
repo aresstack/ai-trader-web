@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.adapter.warehouse;
 
+import com.aresstack.aitrader.application.backup.LiveFiles;
 import com.aresstack.aitrader.application.ideas.IdeaStore;
 import com.aresstack.aitrader.domain.ideas.Dislike;
 import com.aresstack.aitrader.domain.ideas.IdeaEntry;
@@ -17,6 +18,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -31,6 +33,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.zip.CRC32;
 
 /**
  * The idea book in an H2 database file of its own: every idea ever written down, what became of it, and a few
@@ -42,7 +45,9 @@ import java.util.Optional;
  *
  * <p>One connection, used by one thread at a time; the ideas are read once and then answered from memory.
  */
-public final class H2IdeaStore implements IdeaStore, AutoCloseable {
+public final class H2IdeaStore implements IdeaStore, LiveFiles.LiveFile, AutoCloseable {
+    /** The database's file in the folder it was opened in. */
+    public static final String FILE = "ideas.mv.db";
     private static final int SCHEMA = 1;
     private static final int UNIQUE_VIOLATION = 23505;
     private static final ObjectMapper JSON = new ObjectMapper().registerModule(new JavaTimeModule()).registerModule(new Jdk8Module())
@@ -74,7 +79,7 @@ public final class H2IdeaStore implements IdeaStore, AutoCloseable {
         } catch (IOException failure) {
             throw new UncheckedIOException(failure);
         }
-        return connect("jdbc:h2:file:" + folder.toAbsolutePath().resolve("ideas").toString().replace('\\', '/') + ";CACHE_SIZE=4096");
+        return connect("jdbc:h2:file:" + folder.toAbsolutePath().resolve(FILE.replace(".mv.db", "")).toString().replace('\\', '/') + ";CACHE_SIZE=4096");
     }
 
     /** A book that lives in memory under the given name, for tests. */
@@ -252,6 +257,24 @@ public final class H2IdeaStore implements IdeaStore, AutoCloseable {
             }
         } catch (SQLException failure) {
             throw failed("Ein Wert der Handelsideen konnte nicht gespeichert werden", failure);
+        }
+    }
+
+    // ---- the copy of the day
+
+    @Override public synchronized void copyTo(Path target) throws IOException {
+        H2Copy.of(connection, FILE, target);
+    }
+
+    @Override public synchronized String fingerprint() throws IOException {
+        CRC32 content = new CRC32();
+        try (Statement statement = connection.createStatement();
+             ResultSet row = statement.executeQuery("SELECT idea_id, state, on_day, price, dislike, sessions, '' FROM idea_outcome UNION ALL "
+                     + "SELECT name, '', NULL, NULL, '', 0, body FROM named_value ORDER BY 1")) {
+            while (row.next()) for (int column = 1; column <= 7; column++) content.update(String.valueOf(row.getString(column)).getBytes(StandardCharsets.UTF_8));
+            return "ideas/" + SCHEMA + ":" + Long.toHexString(content.getValue());
+        } catch (SQLException failure) {
+            throw new IOException("Das Ideenbuch lässt sich nicht lesen.", failure);
         }
     }
 
