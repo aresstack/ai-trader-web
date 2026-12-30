@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.impact.IndustryChoice;
 import com.aresstack.aitrader.application.impact.IndustryGroup;
 import com.aresstack.aitrader.application.impact.IndustryGroups;
 import com.aresstack.aitrader.application.impact.WorldImpact.Own;
+import com.aresstack.aitrader.application.world.HeadlinePlaces;
 import com.aresstack.aitrader.application.world.WorldCountries;
 import com.aresstack.aitrader.domain.world.MarketRegion;
 import com.aresstack.aitrader.domain.world.WorldCase;
@@ -35,6 +36,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.text.Collator;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -98,6 +100,11 @@ final class WorldFilters extends FitRow {
         place.setId("world-place");
         industry.setId("world-industry");
         subject.setId("world-subject");
+        // By these names an advisor and a lesson set them.
+        theme.setAccessibleText("Thema");
+        place.setAccessibleText("Region oder Land");
+        industry.setAccessibleText("Branche");
+        subject.setAccessibleText("Betrifft");
         search.setId("world-search");
         search.textField().setAccessibleText("Vorgänge filtern");
         theme.setItems(this::themeItems);
@@ -182,9 +189,9 @@ final class WorldFilters extends FitRow {
         name();
     }
 
-    /** Narrows to one country; null for the whole world. */
-    void place(String code) {
-        filter = code == null ? filter.withPlace("", Set.of()) : filter.withPlace(countries.name(code), Set.of(code));
+    /** Narrows to a country or a part of the world; null for the whole world. */
+    void place(WorldCountries.Place wanted) {
+        filter = wanted == null || wanted.everywhere() ? filter.withPlace("", Set.of()) : filter.withPlace(wanted.label(), wanted.codes());
         name();
     }
 
@@ -311,11 +318,27 @@ final class WorldFilters extends FitRow {
         }
         items.add(new SeparatorMenuItem());
         Map<String, Integer> events = view.byCountry();
-        List<String> codes = new ArrayList<>(events.keySet().stream().filter(code -> countries.country(code).isPresent())
-                .sorted(Comparator.comparing((String code) -> events.get(code)).reversed().thenComparing(countries::name)).limit(MOST_COUNTRIES).toList());
-        if (filter.codes().size() == 1 && !codes.contains(filter.codes().iterator().next())) codes.add(0, filter.codes().iterator().next());
-        for (String code : codes) items.add(place(countries.name(code) + " (" + events.getOrDefault(code, 0) + ")", countries.name(code), Set.of(code), false));
+        // What concerns the euro area as a whole stands under its name and not once for each of its members.
+        Predicate<String> along = MapLayer.only(events);
+        List<Country> named = new ArrayList<>();
+        Set<String> euro = Set.copyOf(HeadlinePlaces.euroMembers());
+        if (euro.stream().anyMatch(along)) named.add(new Country(countries.name(HeadlinePlaces.EURO_AREA), euro, count(entry -> entry.concerns(euro))));
+        events.forEach((code, count) -> {
+            if (countries.country(code).isPresent() && !along.test(code)) named.add(new Country(countries.name(code), Set.of(code), count));
+        });
+        List<Country> shown = new ArrayList<>(named.stream().sorted(Comparator.comparing(Country::events).reversed().thenComparing(Country::name))
+                .limit(MOST_COUNTRIES).toList());
+        // Whatever is chosen stands there as well, e.g. a country without an event that was clicked on the globe.
+        if (!filter.place().isEmpty() && shown.stream().noneMatch(country -> country.name().equals(filter.place()))
+                && Arrays.stream(MarketRegion.values()).noneMatch(region -> region.label().equals(filter.place()))) {
+            shown.add(0, new Country(filter.place(), filter.codes(), count(entry -> entry.concerns(filter.codes()))));
+        }
+        for (Country country : shown) items.add(place(country.name() + " (" + country.events() + ")", country.name(), country.codes(), false));
         return items;
+    }
+
+    /** A line of the menu below the regions. */
+    private record Country(String name, Set<String> codes, long events) {
     }
 
     private MenuItem place(String text, String name, Set<String> codes, boolean none) {

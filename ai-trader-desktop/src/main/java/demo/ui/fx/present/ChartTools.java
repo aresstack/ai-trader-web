@@ -1,6 +1,7 @@
 package demo.ui.fx.present;
 
 import com.aresstack.aitrader.analysis.drawing.AttributePrompt;
+import com.aresstack.aitrader.analysis.drawing.ChanceRiskTool;
 import com.aresstack.aitrader.analysis.drawing.ChartPoint;
 import com.aresstack.aitrader.analysis.drawing.ChartProjection;
 import com.aresstack.aitrader.analysis.drawing.Drawing;
@@ -68,7 +69,8 @@ final class ChartTools {
         toolbox.topic(ToolTopic.of("chart", "work inside a chart: read its candles, draw lines, arrows and text, show or hide indicators, put an "
                         + "index or another share beside it in percent, let patterns glow",
                 "Im Chart erklärst du am Bild: chart_read nennt Kerzen, Indikatoren, Zeichnungen und Zeichenwerkzeuge, "
-                        + "chart_draw zeichnet (Trendlinie, waagerechte Linie, Pfeil, Text), chart_indicator blendet einen Indikator "
+                        + "chart_draw zeichnet (Trendlinie, waagerechte Linie, Pfeil, Text; mit chance-risk einen Kauf mit Einstieg, "
+                        + "Stopp und Ziel, dessen Karte Stückzahl, Risiko und Chance in Euro nennt), chart_indicator blendet einen Indikator "
                         + "ein oder aus, chart_compare stellt den Index, die Branche oder eine andere Aktie in Prozent daneben und sagt, "
                         + "wer besser lief, und chart_highlight lässt alle Muster einer Art in einer Neonfarbe leuchten, etwa alle "
                         + "Kopf-Schulter-Formationen; nenne dem Nutzer die Farbe (die türkisen). Nimm mit chart_highlight_end und "
@@ -76,8 +78,9 @@ final class ChartTools {
                         + "Nutzers löschst du nur, wenn er es verlangt.",
                 "chart", "charts", "kerze", "candle", "indikator", "rsi", "macd", "bollinger", "stochastik", "durchschnitt", "gleitend", "pivot",
                 "trendlinie", "trendkanal", "unterstützung", "widerstand", "muster", "formation", "doji", "hammer", "kopf schulter", "dreieck",
-                "fibonacci", "zeichne", "zeichnung", "einzeichnen", "kursverlauf", "im vergleich zu", "vergleich mit", "verglichen mit", "besser als der",
-                "schlechter als der", "stärker als der", "schwächer als der", "als der markt", "als der index", "mit dem index", "gegen den index"));
+                "fibonacci", "zeichne", "zeichnung", "einzeichnen", "kursverlauf", "chance", "risiko", "stückzahl", "einstieg", "stopp", "kursziel",
+                "im vergleich zu", "vergleich mit", "verglichen mit", "besser als der", "schlechter als der", "stärker als der", "schwächer als der",
+                "als der markt", "als der index", "mit dem index", "gegen den index"));
         DeskTool.Parameter panel = new DeskTool.Parameter("panel", "Id of the chart window as view_list and view_open give "
                 + "it, e.g. chart-3; chart means the one in front.", DeskTool.Kind.TEXT, true);
         toolbox.register(new DeskTool("chart_read",
@@ -223,12 +226,18 @@ final class ChartTools {
                 text.append(String.join("; ", anchors));
                 if (drawing.anchors().size() > 4) text.append("; …");
                 if (!drawing.attribute("text").isEmpty()) text.append(" · „").append(drawing.attribute("text")).append('“');
+                ChanceRiskTool.levels(drawing).ifPresent(levels -> text.append(" · Einstieg ").append(price(levels.entry())).append(", Stopp ")
+                        .append(price(levels.stop())).append(", Ziel ").append(price(levels.target())).append(", vor Gebühren ")
+                        .append(price(Math.round(levels.chancePerRisk() * 100) / 100.0)).append(" € Chance je Euro Risiko"));
+                String card = view.chart().companionWords(drawing);
+                if (!card.isEmpty()) text.append(" · ausgewählt, auf der Karte daneben: ").append(card);
                 text.append('\n');
             }
             List<String> tools = new ArrayList<>();
             for (DrawingTool tool : view.drawings().tools().all()) {
                 StringBuilder entry = new StringBuilder(tool.id()).append(" (").append(tool.label()).append(", ");
                 entry.append(tool.anchorCount() == 0 ? "beliebig viele Punkte" : tool.anchorCount() == 1 ? "1 Punkt" : tool.anchorCount() + " Punkte");
+                if (!tool.points().isEmpty()) entry.append(": ").append(tool.points());
                 if (tool.prompt().isPresent()) entry.append(", mit text");
                 if (tool.extendable()) entry.append(", extend möglich");
                 tools.add(entry.append(')').toString());
@@ -299,21 +308,26 @@ final class ChartTools {
             ChartProjection projection = view.chart().projection();
             if (projection != null) {
                 // As after the last click of the mouse: the tool settles its last anchor and tidies the drawing.
-                if (wanted > 1) {
+                if (wanted > 1 && !tool.oneGesture()) {
                     int last = anchors.size() - 1;
                     drawing = tool.moveAnchor(drawing, last, projection.x(anchors.get(last)), projection.y(anchors.get(last)), projection);
                 }
                 drawing = tool.finish(drawing, projection);
             }
-            layer.add(drawing);
-            view.chart().refresh();
+            // A drawn trade is taken in hand, so that the card beside it says what it comes to.
+            if (ChanceRiskTool.ID.equals(tool.id())) view.chart().addInHand(drawing);
+            else {
+                layer.add(drawing);
+                view.chart().refresh();
+            }
             DateTimeFormatter time = format(view);
             List<Candle> visible = view.chart().visibleCandles();
             boolean outside = !visible.isEmpty() && anchors.stream().allMatch(anchor -> anchor.time().isBefore(visible.getFirst().time())
                     || anchor.time().isAfter(visible.getLast().time()));
             return "Gezeichnet: " + tool.label() + " mit der Id " + drawing.id() + " (" + String.join("; ",
                     drawing.anchors().stream().limit(4).map(anchor -> time(time, anchor.time()) + " " + price(anchor.price())).toList()) + ")."
-                    + (outside ? " Sie liegt außerhalb des Ausschnitts, den der Nutzer gerade sieht." : "");
+                    + (outside ? " Sie liegt außerhalb des Ausschnitts, den der Nutzer gerade sieht." : "")
+                    + (ChanceRiskTool.ID.equals(tool.id()) ? " Eine Karte daneben nennt Papier, Stückzahl, Risiko und Chance in Euro; chart_read liest sie in einer Sekunde." : "");
         });
     }
 

@@ -22,7 +22,7 @@ class DrawingStoreTest {
 
     @Test void standardRegistryListsTheBasicToolsAndRejectsDuplicates() {
         DrawingTools tools = DrawingTools.standard();
-        assertEquals(List.of(TrendLineTool.ID, TrendChannelTool.ID, HorizontalLineTool.ID, VerticalLineTool.ID, RectangleTool.ID),
+        assertEquals(List.of(ChanceRiskTool.ID, TrendLineTool.ID, TrendChannelTool.ID, HorizontalLineTool.ID, VerticalLineTool.ID, RectangleTool.ID),
                 tools.all().stream().map(DrawingTool::id).toList());
         assertThrows(IllegalArgumentException.class, () -> tools.register(new TrendLineTool()));
     }

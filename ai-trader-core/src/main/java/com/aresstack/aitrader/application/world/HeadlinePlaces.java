@@ -26,8 +26,9 @@ import java.util.Set;
 public final class HeadlinePlaces {
     /** The euro area as a whole; {@link #countries} spreads it over its members. */
     public static final String EURO_AREA = "EU";
+    /** Since Bulgaria joined on 1 January 2026, see the press release of the European Central Bank of that day. */
     private static final List<String> EURO_MEMBERS = List.of(
-            "DE", "FR", "IT", "ES", "NL", "BE", "AT", "IE", "PT", "GR", "FI", "LU");
+            "DE", "FR", "IT", "ES", "NL", "BE", "AT", "IE", "PT", "GR", "FI", "LU", "SK", "SI", "HR", "BG", "LT", "LV", "EE", "CY", "MT");
     private static final String RESOURCE = "places.tsv";
 
     private final WordFinder finder = new WordFinder();
@@ -92,7 +93,7 @@ public final class HeadlinePlaces {
 
     /**
      * The places a headline names with where they stand in it, in the order of the headline. The euro area stays
-     * {@link #EURO_AREA} here: an event about Brussels is one event, not twelve.
+     * {@link #EURO_AREA} here: an event about Brussels is one event, not twenty-one.
      */
     public Map<String, List<WordFinder.Hit>> named(String headline) {
         Map<String, List<WordFinder.Hit>> found = new LinkedHashMap<>();
@@ -106,6 +107,15 @@ public final class HeadlinePlaces {
     public static Set<String> spread(Collection<String> codes) {
         Set<String> found = new LinkedHashSet<>(codes);
         if (found.remove(EURO_AREA)) found.addAll(EURO_MEMBERS);
+        return found;
+    }
+
+    /** The other way round, for whoever names or counts countries: where all members stand, the euro area stands for them. */
+    public static Set<String> gather(Collection<String> codes) {
+        Set<String> found = new LinkedHashSet<>(codes);
+        if (!found.containsAll(EURO_MEMBERS)) return found;
+        EURO_MEMBERS.forEach(found::remove);
+        found.add(EURO_AREA);
         return found;
     }
 

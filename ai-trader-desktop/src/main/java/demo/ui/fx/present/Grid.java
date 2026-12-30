@@ -194,13 +194,20 @@ public final class Grid {
             // Its own area, without what a cell in it draws beyond the row.
             Bounds row = control.sceneToLocal(cell.localToScene(cell.getLayoutBounds()));
             Bounds whole = control.getLayoutBounds();
-            // A row half scrolled out is framed only as far as the table reaches.
-            double top = Math.max(row.getMinY(), whole.getMinY());
+            // A row half scrolled out is framed only as far as the rows reach.
+            double top = Math.max(row.getMinY(), below(whole));
             double bottom = Math.min(row.getMaxY(), whole.getMaxY());
             if (bottom - top < 4) return null;
             return new BoundingBox(whole.getMinX() + 1, top, whole.getWidth() - 2, bottom - top);
         };
         return new Presentable.Spot(control, area);
+    }
+
+    /** Where the rows begin: below the headings, if there are any. */
+    private double below(Bounds whole) {
+        Node headings = control.lookup(".column-header-background");
+        return headings == null || !headings.isVisible() || headings.getScene() == null ? whole.getMinY()
+                : control.sceneToLocal(headings.localToScene(headings.getLayoutBounds())).getMaxY();
     }
 
     /** Whether a column or a sign in every row is called so. */
