@@ -140,7 +140,6 @@ final class StrategyDetail extends VBox implements AutoCloseable {
         ruleTab.setContent(TradingUi.scroll(rule));
         exactTab.setContent(TradingUi.scroll(exact));
         tabs.setId("strategy-tabs");
-        tabs.getStyleClass().add("finder-tabs");
         tabs.getTabs().setAll(entriesTab, ruleTab, exactTab);
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         tabs.getSelectionModel().selectedItemProperty().addListener((observable, before, after) -> {
