@@ -1,6 +1,7 @@
 package demo.ui.fx.settings;
 
 import com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings;
+import com.aresstack.aitrader.application.analysts.RatingWeight;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.finder.FinderKind;
 import demo.ui.fx.informer.FinderDefaults;
@@ -12,15 +13,17 @@ import javafx.scene.control.Spinner;
 
 import java.util.Map;
 
-/** "Informer und Finder": how fresh company data is kept, and the criteria new finder searches start with. */
+/** "Informer und Finder": how fresh company data is kept, which ratings of analysts step back, and the criteria new finder searches start with. */
 final class ResearchPage extends SettingsPage {
     private final BrokerLoginSettings settings;
     private final FinderDefaults finders;
     private final Spinner<Integer> days;
+    private final RatingLimitFields ratings;
     private final SettingsSection criteria;
     private final Subscription changes;
 
-    ResearchPage(BrokerLoginSettings settings, FinderDefaults finders) {
+    /** @param weight which ratings step back; null where nobody shows any */
+    ResearchPage(BrokerLoginSettings settings, RatingWeight weight, FinderDefaults finders) {
         super("research", "Informer und Finder", Icons.BUILDING);
         this.settings = settings;
         this.finders = finders;
@@ -29,6 +32,8 @@ final class ResearchPage extends SettingsPage {
         section("Fundamentaldaten und Analysten").row("Aktualisieren, wenn älter als", "0 = nur manuell über das "
                 + "Aktualisieren-Symbol im Fenster. Jede Erhebung wird als eigener Schnappschuss abgelegt, ältere bleiben vergleichbar.",
                 days, new Label("Tage"));
+        ratings = weight == null ? null : new RatingLimitFields(weight);
+        if (ratings != null) ratings.addTo(section("Blasse Zeilen bei Analysten"));
 
         criteria = section("Standardkriterien für Optionsscheine und Zertifikate").help("Womit die Suche über „Alle Kriterien“ beginnt, "
                 + "je Zertifikateart, z. B. mit einer bestimmten Restlaufzeit. Gemerkt werden sie in den Fenstern „Optionsscheine“ und "
@@ -66,5 +71,6 @@ final class ResearchPage extends SettingsPage {
 
     @Override protected void save() {
         settings.saveInformerRefreshDays(Controls.commit(days));
+        if (ratings != null) ratings.save();
     }
 }

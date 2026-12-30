@@ -15,7 +15,7 @@ public final class BetaMeasure {
     /** Trading days it is measured on. */
     public static final int SESSIONS = 250;
     /** Fewer common days say too little. */
-    private static final int ENOUGH = 60;
+    static final int ENOUGH = 60;
     /** A single jump of a share must not decide how it follows the market. */
     private static final double CLIP = 0.1;
     private static final double MOST = 3;
@@ -26,9 +26,19 @@ public final class BetaMeasure {
 
     /** Empty with too few common days, or when the index did not move at all. */
     public static Optional<MarketBeta> of(PriceHistory share, PriceHistory index) {
+        return of(share, index, SESSIONS, ENOUGH);
+    }
+
+    /**
+     * The same over another span.
+     *
+     * @param sessions trading days of the share it is measured on
+     * @param enough   empty with fewer common days than this
+     */
+    static Optional<MarketBeta> of(PriceHistory share, PriceHistory index, int sessions, int enough) {
         double sumX = 0, sumY = 0, sumXX = 0, sumYY = 0, sumXY = 0;
         int count = 0, before = -1, newest = 0;
-        int from = Math.max(0, share.size() - 1 - SESSIONS);
+        int from = Math.max(0, share.size() - 1 - sessions);
         for (int i = 0, at = -1; i < share.size(); i++) {
             while (at + 1 < index.size() && index.day(at + 1) <= share.day(i)) at++;
             if (i > from && before >= 0 && at != before) {
@@ -44,7 +54,7 @@ public final class BetaMeasure {
             }
             before = at;
         }
-        if (count < ENOUGH) return Optional.empty();
+        if (count < enough) return Optional.empty();
         double spreadX = sumXX - sumX * sumX / count, spreadY = sumYY - sumY * sumY / count, both = sumXY - sumX * sumY / count;
         if (!(spreadX > 0)) return Optional.empty();
         double beta = Math.max(0, Math.min(MOST, 1 - OWN + OWN * both / spreadX));

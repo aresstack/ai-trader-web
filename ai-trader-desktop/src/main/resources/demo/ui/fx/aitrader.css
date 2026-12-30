@@ -621,6 +621,10 @@
 .tab-pane > .tab-header-area > .control-buttons-tab > .container > .tab-down-button > .arrow { -fx-background-color: -at-text-muted; }
 .tab-pane > .tab-content-area { -fx-background-color: transparent; -fx-padding: 0; }
 .tab-row { -fx-background-color: transparent; }
+.tab-row > .toggle-button.tab-name { -fx-background-color: transparent; -fx-background-insets: 4 2 4 2; -fx-background-radius: 3; -fx-border-color: transparent; -fx-border-width: 0; -fx-padding: 0; -fx-text-fill: -at-text; -fx-font-size: 11px; }
+.tab-row > .toggle-button.tab-name:hover { -fx-background-color: -at-hover; }
+.tab-row > .toggle-button.tab-name:selected { -fx-background-color: -at-accent-soft; -fx-text-fill: -at-accent; }
+.tab-row > .toggle-button.tab-name:disabled { -fx-opacity: 0.45; }
 .tab-cell { -fx-background-radius: 3; }
 .tab-cell:front { -fx-background-color: -at-accent-soft; }
 .tab-cell > .toggle-button.pill { -fx-min-height: 24; -fx-pref-height: 24; -fx-max-height: 24; }

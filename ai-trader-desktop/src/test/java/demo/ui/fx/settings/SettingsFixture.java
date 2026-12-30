@@ -26,6 +26,7 @@ import demo.ui.fx.assistant.VoiceSettings;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.informer.FinderDefaults;
 import demo.ui.fx.notify.NoticeSettings;
+import demo.ui.fx.research.company.RatingSettings;
 import demo.ui.fx.research.daily.DailySettingsFile;
 import demo.ui.fx.research.evidence.PatternPreferences;
 import demo.ui.fx.research.sources.DemoSources;
@@ -55,6 +56,7 @@ final class SettingsFixture {
     final TraderProfiles trader;
     final BackgroundModel background;
     final ProductMemory products;
+    final RatingSettings ratings;
     final DailyPreferences daily;
     final BackupDesk backups;
     final Accesses accesses;
@@ -81,6 +83,7 @@ final class SettingsFixture {
         background = new BackgroundModel(PlainModel.none(""), new JsonSpendingStore(directory.resolve("spending.json")), BackgroundModel.Shelf.none(),
                 BackgroundModel.Teller.silent(), Clock.systemDefaultZone());
         products = new ProductMemory(new JsonProductMemoryStore(directory.resolve("products.json")), Runnable::run);
+        ratings = new RatingSettings(directory, Runnable::run);
         daily = new DailyPreferences(new DailySettingsFile(directory));
         backups = BackupDesk.open(directory, false);
         // Invented ones: no provider is asked and nobody's KeePass is touched.
@@ -94,7 +97,7 @@ final class SettingsFixture {
 
     SettingsPages pages() {
         return new SettingsPages(login, accesses, locators).defaults(defaults).indicatorProfiles(profiles).shortcuts(shortcuts).trader(trader)
-                .notices(NoticeSettings.get(), "").products(products).daily(daily, () -> new BackgroundModel.Quote("demo/schnell", ModelPrice.UNKNOWN, 0.8, "")).background(background).backups(backups).advisors(advisors).setUp(() -> setUps++)
+                .notices(NoticeSettings.get(), "").products(products).ratings(ratings.weight()).daily(daily, () -> new BackgroundModel.Quote("demo/schnell", ModelPrice.UNKNOWN, 0.8, "")).background(background).backups(backups).advisors(advisors).setUp(() -> setUps++)
                 .restart(() -> restarts++);
     }
 

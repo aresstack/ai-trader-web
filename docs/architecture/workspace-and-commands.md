@@ -873,11 +873,11 @@ Kriterienzeile; Basiswerte kommen aus dem Autocomplete-Snippet (`Name|ID_NOTATIO
 ISIN). Speicherung: `JsonSecurityInfoStore` unter `informer/fundamentals/<ISIN>/` und
 `informer/analysts/<ISIN>/`, je Erhebung eine Datei, nie überschrieben.
 
-**Desktop.** `PanelKind.COMPANY` („Unternehmen“: Pillen Profil · Bilanz · Dividende ·
-Prognose, Quelle/Stand/Sitzung in der Fußzeile, Aktualisieren-Symbol, Link zur Quelle),
-`PanelKind.ANALYSTS` („Analysten“: Konsens laut comdirect und von AiTrader berechnet, Tabelle
-der Einzelbewertungen, ohne Sitzung Hinweis mit Verbinden-Knopf), beide in Slot rechts unten
-jeder Vorlage und folgen dem Fenster mit dem Fokus; `PanelKind.WARRANTS`/`CERTIFICATES` (Fenster der Mitte,
+**Desktop.** `PanelKind.COMPANY` („Unternehmen“ mit den Reitern Profil · Bilanz · Prognose ·
+Dividende · Analysten · Kennzahlen, siehe [Unternehmen](../oberflaeche/unternehmen.md)) in Slot
+rechts unten jeder Vorlage, folgt dem Fenster mit dem Fokus. `PanelKind.ANALYSTS` und
+`PanelKind.FUNDAMENTAL_CHART` sind nur noch Einträge im Menü, die dieses Fenster im passenden
+Reiter öffnen (`PanelKind.window()`); `PanelKind.WARRANTS`/`CERTIFICATES` (Fenster der Mitte,
 mehrfach): Suche nach der eigenen Erwartung und, hinter dem Trichter „Alle Kriterien“, das Formular der Bank mit ihrer
 Trefferliste, beides beschrieben in [Optionsscheine und Zertifikate finden](../oberflaeche/derivate-finden.md).
 Standardkriterien je Finder und Zertifikatetyp: `FinderDefaults`, `finder-defaults.json`. Vorlage „Derivate“ (Chart, beide
@@ -887,7 +887,8 @@ Finder, Unternehmen offen). Einstellungen → Informer und Finder: automatische 
 im Aufbau der Anbieterseiten (`FixtureBrowser`), `SecurityInformationTest`,
 `DerivativeFinderTest`, `JsonSecurityInfoStoreTest`, `InformerPanelsRenderTest`
 (`build/ui-preview/company-*.png`, `analysts-*.png`, `finder-*.png`), `PerspectiveShellTest`
-(Unternehmen und Analysten im Slot, Vorlage „Derivate“ mit Auswahlübernahme und Suche).
+(Unternehmen im Slot, Vorlage „Derivate“ mit Auswahlübernahme und Suche),
+`demo.ui.fx.research.company.CompanyWindowTest` (alle Reiter in der Demo bedient).
 Live (`AITRADER_LIVE_INFORMER=1`): `InformerSecurityInfoLiveTest` (SAP: Portrait, 23 Kennzahlen
 über fünf Jahre, 22 Dividendenjahre, Prognose LOGIN_REQUIRED, 3,8 s) und
 `InformerDerivativeFinderLiveTest` (Optionsscheinformular 26 Felder, DAX-Calls 607 Treffer
