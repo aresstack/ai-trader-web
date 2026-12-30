@@ -36,7 +36,9 @@ import java.util.stream.IntStream;
  */
 final class HitRateTable {
     private static final PseudoClass QUIET = PseudoClass.getPseudoClass("quiet");
-    private static final double ROW = 40, SMALL_ROW = 36, NAME = 230;
+    private static final double ROW = 40, SMALL_ROW = 36;
+    /** Most names fit in so much; a second line of the name would take the place of the kind and the day. */
+    private static final double NAME = 275;
 
     private final TableView<HitRateLine> table = new TableView<>();
     private final TableColumns columns;

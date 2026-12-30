@@ -1,5 +1,6 @@
 package demo.ui.fx.research.evidence;
 
+import com.aresstack.aitrader.analysis.evidence.SignalTerms;
 import com.aresstack.aitrader.application.advisors.AdvisorAttachment;
 import com.aresstack.aitrader.application.evidence.Evidence;
 import com.aresstack.aitrader.application.evidence.EvidenceRanking;
@@ -22,6 +23,7 @@ import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.ui.Terms;
 import demo.ui.fx.ui.Ui;
 import demo.ui.fx.workspace.ActiveDesk;
 import javafx.application.Platform;
@@ -82,6 +84,8 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
     private static final double COLUMN = 62, NAMES = 62, KINDS = 52;
     /** Its width as part of a window, and when it stands for itself the least one. */
     static final double WIDTH = NAMES + KINDS + 5 * COLUMN + 28;
+    /** Longer lines than this are hard to read. */
+    static final double LINE = 560;
 
     /** Between the card and the list it stands beside. */
     private static final double BESIDE = 6;
@@ -109,7 +113,8 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
     private final Label basis = new Label();
     private final MeasureState state;
     private final EmptyState nothing = new EmptyState(null, "");
-    private final VBox measured;
+    /** What was measured, in words and in figures. */
+    private final VBox measured, figures;
     private final List<Region> columns = new ArrayList<>();
 
     private String subjectId = "";
@@ -128,7 +133,7 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
 
     /**
      * As a part of a window that has the choice of situation and days itself: the card shows what it is given with
-     * {@link #show(EvidenceRanking.Row, Situation, int)}.
+     * {@link #show(EvidenceRanking.Row, Situation, int)}, and {@link #figures()} stand where the window puts them.
      *
      * @param around told when the user picks other days in the card
      */
@@ -186,7 +191,13 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
         foot.setAlignment(Pos.CENTER_LEFT);
         // The card keeps its height when the button comes and goes.
         if (around == null) foot.setMinHeight(Ui.CONTROL_HEIGHT);
-        measured = new VBox(8, around == null ? situations : place, new VBox(2, verdict, sentence, warrant), table, foot);
+        figures = new VBox(8, table, foot);
+        VBox words = new VBox(2, verdict, sentence, warrant);
+        words.setMaxWidth(LINE);
+        measured = new VBox(8, around == null ? situations : place, words);
+        if (around == null) measured.getChildren().add(figures);
+        // The list the signal was picked from says what kind of signal it is.
+        show(family, around == null);
         nothing.setId("evidence-nothing");
         nothing.setPrefHeight(150);
         getChildren().addAll(head, measured, nothing);
@@ -313,6 +324,11 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
         refresh();
     }
 
+    /** The bars and the table under them, which a card in a window does not carry itself. */
+    Region figures() {
+        return figures;
+    }
+
     /** What else can be done with the signal, for the card's menu; asked each time it opens. */
     void offer(Supplier<List<MenuItem>> further) {
         this.further = further;
@@ -373,6 +389,7 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
             info.setVisible(subject != null);
             more.setVisible(subject != null);
             show(measured, report != null);
+            show(figures, report != null);
             show(nothing, report == null);
             if (report == null) nothing(subject);
             else fill(subject);
@@ -576,9 +593,16 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
         ask.setId("evidence-ask-advisor");
         ask.setOnAction(event -> ask());
         ContextMenu menu = new ContextMenu(ask);
+        evidence.subject(subjectId).flatMap(EvidenceCard::question).ifPresent(menu.getItems()::add);
         menu.getItems().addAll(further.get());
         menu.setId("evidence-commands");
         return menu;
+    }
+
+    /** "Was ist das?", which opens the glossary at the pattern, indicator or strategy behind a signal; empty where that has no entry. */
+    static Optional<MenuItem> question(EvidenceSubject signal) {
+        String term = SignalTerms.of(signal);
+        return Terms.of(term).map(known -> Terms.question(term));
     }
 
     /** Lays the shown record in front of the advisors, for a question about it. */

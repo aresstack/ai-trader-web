@@ -20,7 +20,7 @@ class ResearchPanelKindsTest {
             assertFalse(PerspectiveView.icon(kind).isBlank(), kind.name());
             assertNotNull(PerspectiveTemplates.defaultPlacement(kind), kind.name());
         }
-        assertEquals(19, handled);
+        assertEquals(20, handled);
     }
 
     /** A window that is still being built is offered nowhere, so nobody opens an empty one. */

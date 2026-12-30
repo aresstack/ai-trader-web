@@ -47,7 +47,6 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.RadioMenuItem;
-import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.ToggleGroup;
@@ -129,7 +128,7 @@ final class HitRateView extends BorderPane implements AutoCloseable {
     private final EmptyState none = new EmptyState(Icons.TARGET, "");
     private final EvidenceCard card;
     private final SignalShares shares;
-    private final ScrollPane detail;
+    private final HitRateDetail detail;
     private final SplitPane split = new SplitPane();
     private final SplitPlaces dividers;
     private final EmptyState empty = new EmptyState(Icons.FLASK, "");
@@ -202,12 +201,8 @@ final class HitRateView extends BorderPane implements AutoCloseable {
         });
         shares.onPhase(phase -> choose(choice.of(phase)));
 
-        detail = new ScrollPane(new HitRateDetail(card, shares));
+        detail = new HitRateDetail(card, card.figures(), shares);
         detail.setId("hit-rates-detail");
-        detail.getStyleClass().add("hit-rates-detail");
-        detail.setFitToWidth(true);
-        detail.setFitToHeight(true);
-        detail.setMinWidth(0);
         StackPane list = new StackPane(table.view());
         list.setMinWidth(0);
         split.setId("hit-rates-split");
@@ -268,12 +263,12 @@ final class HitRateView extends BorderPane implements AutoCloseable {
         search.textProperty().addListener((observable, before, text) -> refresh(true));
         summary.setId("hit-rates-summary");
         summary.getStyleClass().add("muted");
-        summary.setMinWidth(0);
         Region space = new Region();
         HBox.setHgrow(space, Priority.ALWAYS);
         FitRow row = new FitRow(Ui.GAP);
-        row.getChildren().addAll(held, kinds, row.givesWay(search, Ui.GAP), space, summary, row.givesWay(state, Ui.GAP));
-        row.shrinks(summary);
+        // The figures of the measurement say nothing one could do something with: they leave before anything else.
+        Node figures = row.givesWay(summary, Ui.GAP);
+        row.getChildren().addAll(held, kinds, row.givesWay(search, Ui.GAP), space, figures, row.givesWay(state, Ui.GAP));
         return new HitRateBar(List.of(places, trends, phases), row, List.of(held, kinds, search));
     }
 
@@ -506,7 +501,7 @@ final class HitRateView extends BorderPane implements AutoCloseable {
         EvidenceRanking ranking = ofShare() ? EvidenceRanking.given(evidence, shareNow.signals().keySet(), situation(), choice.days(), choice.families())
                 : EvidenceRanking.of(evidence, situation(), choice.days(), choice.families());
         summary.setText(EvidenceText.number(ranking.count(Verdict.BETTER)) + " besser, " + EvidenceText.number(ranking.count(Verdict.WORSE)) + " schlechter, "
-                + EvidenceText.number(ranking.count(Verdict.NO_DIFFERENCE) + ranking.count(Verdict.TOO_FEW)) + " ohne messbaren Unterschied");
+                + EvidenceText.number(ranking.count(Verdict.NO_DIFFERENCE) + ranking.count(Verdict.TOO_FEW)) + " weder noch");
         summary.setTooltip(MeasureState.tip(summary.getText() + ".\n\n" + MEASURABLE + EvidenceText.LIMITS));
         String text = search.getText() == null ? "" : search.getText().strip();
         table.show(lines(ranking, text), byUser);
@@ -587,6 +582,7 @@ final class HitRateView extends BorderPane implements AutoCloseable {
         detail(line);
         List<MenuItem> items = new ArrayList<>();
         items.add(item("Berater fragen", card::ask));
+        EvidenceCard.question(line.signal()).ifPresent(items::add);
         items.addAll(items(line));
         return new ContextMenu(items.toArray(MenuItem[]::new));
     }

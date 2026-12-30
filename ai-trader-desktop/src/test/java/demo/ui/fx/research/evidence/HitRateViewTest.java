@@ -210,7 +210,7 @@ class HitRateViewTest {
                     table(view).getItems().stream().map(line -> line.verdict().above()).toList());
             assertEquals(List.of("auch nach Kosten", "für einen Schein zu wenig", "weniger als die Kosten", "anders als erwartet", "wie erwartet", "messbar", "messbar", "bisher 12"),
                     table(view).getItems().stream().map(line -> line.verdict().below()).toList());
-            assertEquals("3 besser, 2 schlechter, 3 ohne messbaren Unterschied", text(view, "#hit-rates-summary"));
+            assertEquals("3 besser, 2 schlechter, 3 weder noch", text(view, "#hit-rates-summary"));
             assertEquals(DEAL, table(view).getSelectionModel().getSelectedItem().id());
             assertEquals("Rückgang um 10 % vom Hoch", text(view, "#evidence-title"));
             assertEquals("Alle gemessenen Aktien", text(view, "#evidence-place"));
@@ -377,6 +377,43 @@ class HitRateViewTest {
             return null;
         });
         assertEquals(FLAG, fx(() -> signals(view).getFirst()));
+    }
+
+    /** Upper and lower edge as somebody sees them in the window. */
+    private static double[] edges(Node node) {
+        var place = node.localToScene(node.getLayoutBounds());
+        return new double[] {place.getMinY(), place.getMaxY()};
+    }
+
+    @Test void beneathOtherWindowsTheSharesAreSeenWithoutScrolling() throws Exception {
+        // As large as a window that shares the desk with others.
+        HitRateView view = window("one", 660, 600);
+        Thread.sleep(300);
+        fx(() -> {
+            double[] room = edges(view.lookup("#hit-rates-detail")), list = edges(shares(view));
+            assertTrue(list[1] <= room[1] && list[1] - list[0] >= 120, "four shares have room: the list ends at " + list[1] + " of " + room[1] + " and is " + (list[1] - list[0]) + " high");
+            assertTrue(edges(view.lookup(".evidence-table"))[0] >= list[1], "the figures come after them");
+            return null;
+        });
+        pictures("niedrig");
+        double[] before = fx(() -> edges(shares(view)));
+        fx(() -> {
+            table(view).getSelectionModel().select(signals(view).indexOf(RSI));
+            return null;
+        });
+        Thread.sleep(200);
+        assertEquals(before[1] - before[0], fx(() -> edges(shares(view))[1] - edges(shares(view))[0]), 24, "the list keeps its size from one signal to the next");
+        fx(() -> {
+            stage.setHeight(1300);
+            return null;
+        });
+        Thread.sleep(300);
+        fx(() -> {
+            assertTrue(edges(view.lookup(".evidence-table"))[1] <= edges(shares(view))[0], "with more room the record stands in one piece, the shares below it");
+            assertTrue(edges(shares(view))[1] <= view.getHeight());
+            return null;
+        });
+        pictures("hoch");
     }
 
     @Test void inANarrowWindowEveryChoiceStaysInReach() throws Exception {
