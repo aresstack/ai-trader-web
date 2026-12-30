@@ -11,7 +11,7 @@ import demo.ui.fx.ui.StyleSwitch;
 import demo.ui.fx.ui.TableColumns;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.ListChangeListener;
-import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.control.Label;
 import javafx.scene.control.SelectionMode;
 import javafx.scene.control.TreeItem;
@@ -41,6 +41,7 @@ public final class WatchTable implements WatchView {
     private static final String COLUMN_ID = "quote-column-";
 
     private final TreeTableView<WatchRow> table = new TreeTableView<>();
+    private final WatchFlow flow = new WatchFlow(table);
     /** The column that is indented in a list without groups: none that is shown, so no room is lost to arrows nobody sees. */
     private final TreeTableColumn<WatchRow, String> nowhere = new TreeTableColumn<>();
     private final Map<QuoteColumn, TreeTableColumn<WatchRow, WatchRow.Cell>> columns = new EnumMap<>(QuoteColumn.class);
@@ -138,7 +139,7 @@ public final class WatchTable implements WatchView {
         return Arrays.stream(quotes).map(columns::get).filter(Objects::nonNull).toArray(TreeTableColumn[]::new);
     }
 
-    @Override public Node node() {
+    @Override public Parent node() {
         return table;
     }
 
@@ -297,6 +298,10 @@ public final class WatchTable implements WatchView {
         if (!table.getRoot().getChildren().isEmpty()) table.scrollTo(0);
     }
 
+    @Override public boolean atEnd() {
+        return table.getFocusModel().getFocusedIndex() >= table.getExpandedItemCount() - 1;
+    }
+
     @Override public void mark(Collection<WatchRow> rows, boolean intoView) {
         boolean before = following;
         following = true;
@@ -311,7 +316,7 @@ public final class WatchTable implements WatchView {
                 table.getSelectionModel().select(index);
                 if (first < 0) first = index;
             }
-            if (intoView && first >= 0 && !onScreen(first)) table.scrollTo(Math.max(0, first - 2));
+            if (intoView && first >= 0) flow.reveal(first);
         } finally {
             following = before;
         }
@@ -324,16 +329,6 @@ public final class WatchTable implements WatchView {
             parent = parent.getParent();
         }
         return parent == table.getRoot();
-    }
-
-    private boolean onScreen(int index) {
-        for (Node node : table.lookupAll(".tree-table-row-cell")) {
-            if (node instanceof TreeTableRow<?> row && !row.isEmpty() && row.getIndex() == index) {
-                return row.getBoundsInParent().getMinY() >= 0 && node.getParent() != null
-                        && table.sceneToLocal(node.localToScene(node.getBoundsInLocal())).getMaxY() <= table.getHeight();
-            }
-        }
-        return false;
     }
 
     @Override public boolean showsLines() {
