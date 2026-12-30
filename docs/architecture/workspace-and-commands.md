@@ -396,7 +396,7 @@ IntelliJ IDEA; die Web-MCP-App bleibt eine eigene Präsentationsschicht.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ ☰ AiTrader  [🔍 Suchen Strg+K]  Marktüberblick × | Analyse × | Trading × | +   _ □ ✕ │
+│ ☰ Marktüberblick × | Analyse × | Trading × | +   AiTrader  [🔍 Suchen Strg+K] 🕐 _ □ ✕ │
 ├──┬──────────────┬──────────────────────────────────────┬──────────────┬──┤
 │★ │ Watchlist  – │ Chart – GERMANY DAX(TR)               │ Order      – │💬│  oben
 │🔍│              │                                       │              │🎫│
@@ -407,8 +407,10 @@ IntelliJ IDEA; die Web-MCP-App bleibt eine eigene Präsentationsschicht.
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- Titelleiste: Menü, Name, globale Suche, Perspektiven-Tabs mit „+“, Fensterknöpfe. Keine
-  Umschaltbuttons für Seitenbereiche.
+- Titelleiste (`TitleBar`): links Menü und Perspektiven-Tabs mit „+“, rechts globale Suche, Zinsen
+  und Dollarkurs, Uhr, Fensterknöpfe; der Name steht nur bei genug Platz in der Mitte. Keine
+  Umschaltbuttons für Seitenbereiche. Uhr und Fensterknöpfe hängen am rechten Rand; in schmalen
+  Fenstern geben zuerst die freie Mitte, die Tabs, die Suche und die Kennzahlen Platz ab.
 - Linke und rechte Rail mit oberem und unterem Abschnitt; je Abschnitt ist ein Panel
   offen; Icons per Drag-and-drop zwischen allen vier Bereichen und auf die Mitte verschiebbar
   (`demo.ui.fx.toolwindow`, generisch, ohne Fachabhängigkeiten).
@@ -889,8 +891,13 @@ Analyse, Trading, Depot; sie sind Startpunkte, keine Programmfunktionen.
 
 ### Globale Suche
 
-`GlobalSearch`: kompakt (180 px), expandiert bei Fokus oder Strg+K, Treffer im Popup,
-Pfeiltasten, Enter = Chart, Umschalt+Enter = Order, Alt+Enter = Watchlist, Escape schließt.
+`GlobalSearch`: rechts in der Titelleiste, kompakt (180 px). Ein Klick hinein oder Strg+K dehnt sie
+über den Platz links von ihr aus (420 px), ein Klick woandershin, ein geöffneter Treffer oder Escape
+macht sie wieder klein; in der Leiste verschiebt sich dabei nichts. Beide Breiten zieht der Nutzer am
+linken Rand, das Ausdehnen lässt sich in den Einstellungen abschalten (`SearchFieldWidth`, gemerkt in
+den Preferences). Den Fokus, den JavaFX beim Start oder nach dem Schließen eines Fensters von selbst
+vergibt, nimmt die Titelleiste und nicht das Suchfeld.
+Treffer im Popup, Pfeiltasten, Enter = Chart, Umschalt+Enter = Order, Alt+Enter = Watchlist.
 Eindeutige Treffer (ein Ergebnis oder exakte WKN/ISIN/Kennung) öffnen den Chart sofort
 („Ergebnis zuerst“).
 

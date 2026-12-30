@@ -172,6 +172,6 @@ class DerivativeCarryTest {
     }
 
     @Test void theModelVersionChangedWithTheNewInputs() {
-        assertEquals("derivative-1.1.0", analysis.modelVersion());
+        assertEquals("derivative-1.2.0", analysis.modelVersion());
     }
 }
