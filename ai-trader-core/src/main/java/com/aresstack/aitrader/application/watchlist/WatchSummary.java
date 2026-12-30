@@ -59,13 +59,22 @@ public record WatchSummary(int values, int rising, int falling, int unchanged, d
 
     /** E.g. "12 steigen, 5 fallen, im Mittel +0,4 %"; how many values there are as long as no price has come. */
     public String text() {
+        return text("im Mittel ");
+    }
+
+    /** The same for a place that is too narrow for it: "12 steigen, 5 fallen, Ø +0,4 %". */
+    public String brief() {
+        return text("Ø ");
+    }
+
+    private String text(String average) {
         if (values == 0) return "Noch kein Wert auf der Liste";
         if (priced() == 0) return values == 1 ? "1 Wert" : values + " Werte";
         List<String> parts = new ArrayList<>();
         if (rising > 0) parts.add(rising == 1 ? "1 steigt" : rising + " steigen");
         if (falling > 0) parts.add(falling == 1 ? "1 fällt" : falling + " fallen");
         if (parts.isEmpty()) parts.add("alle unverändert");
-        if (priced() > 1) parts.add("im Mittel " + mean());
+        if (priced() > 1) parts.add(average + mean());
         return String.join(", ", parts);
     }
 

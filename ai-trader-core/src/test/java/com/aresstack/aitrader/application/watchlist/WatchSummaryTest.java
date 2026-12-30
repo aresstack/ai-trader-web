@@ -18,6 +18,7 @@ class WatchSummaryTest {
     @Test void countsBothSidesAndNamesTheirLeaders() {
         WatchSummary summary = of("103", "101", "100", "98", null);
         assertEquals("2 steigen, 1 fällt, im Mittel +0,5 %", summary.text());
+        assertEquals("2 steigen, 1 fällt, Ø +0,5 %", summary.brief());
         assertEquals(5, summary.values());
         assertEquals(4, summary.priced());
         assertEquals("Demo Corp +3 %", summary.strongest().text());
