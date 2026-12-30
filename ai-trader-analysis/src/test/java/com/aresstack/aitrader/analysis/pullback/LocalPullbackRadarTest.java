@@ -9,6 +9,7 @@ import com.aresstack.aitrader.application.pullback.PullbackList;
 import com.aresstack.aitrader.application.pullback.PullbackMarkets;
 import com.aresstack.aitrader.application.pullback.PullbackQuotes;
 import com.aresstack.aitrader.application.pullback.PullbackStore;
+import com.aresstack.aitrader.application.pullback.PullbackText;
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.research.history.DailySeries;
@@ -83,6 +84,8 @@ class LocalPullbackRadarTest {
     private final PullbackStore store = PullbackStore.inMemory();
     private List<PullbackMarkets.Member> own = List.of();
     private LocalDate newest = TODAY;
+    /** How far the index has come where it is not as new as the stocks. */
+    private LocalDate indexUntil;
     private CauseWriter writer = CauseWriter.none();
     private LocalPullbackRadar radar;
 
@@ -124,6 +127,7 @@ class LocalPullbackRadarTest {
             bars.add(Invented.bar(days.get(i), before, Math.max(before, close) * 1.004, Math.min(before, close) * 0.996, close, 1_000_000));
             before = close;
         }
+        if (isin.equals("INDEX") && indexUntil != null) bars.removeIf(bar -> bar.session().isAfter(indexUntil));
         Listing listing = new Listing(new ListingId("L-" + isin), "ID-" + isin, "NYSE", "Demo NYSE", "USD", BigDecimal.ONE);
         return Optional.of(new DailySeries(isin, "ID-" + isin, "", "Demo " + isin, "", listing, true, days.getFirst(), bars, now));
     }
@@ -304,6 +308,37 @@ class LocalPullbackRadarTest {
         assertEquals("Musterbank rät nicht mehr zum Kauf", later.rows().get(1).finding().brief(), "found once, kept over the restart");
     }
 
+    @Test void whatTheUserScrollsToIsLookedUpToo() {
+        for (int i = 8; i < 28; i++) changes.get(isin(i))[SIZE - 1] = -0.045 + i * 0.0005;
+        Pullback far = radar().await(PullbackUniverse.USA, PullbackSpan.TODAY, STOCKS, LONG).rows().get(15);
+        assertFalse(asked.contains(far.isin()), "only the largest falls are looked up unasked");
+        assertEquals(CauseFinding.State.OPEN, far.finding().state(), "nobody has looked, so nothing is claimed");
+
+        radar.wish(PullbackUniverse.USA, PullbackSpan.TODAY, List.of(far.isin()));
+        until(() -> radar.list(PullbackUniverse.USA, PullbackSpan.TODAY, STOCKS), list -> list.rows().get(15).finding().done());
+        assertTrue(asked.contains(far.isin()));
+        radar.wish(PullbackUniverse.GERMANY, PullbackSpan.WEEK, List.of(far.isin()));
+    }
+
+    @Test void anEverydayMoveIsNotExplainedByWhateverWasReported() {
+        report(20, "Vorstand von Demo 20 verkauft Aktien");
+        writer = new CauseWriter() {
+            @Override public boolean ready() {
+                return true;
+            }
+
+            @Override public String answer(String role, String question) {
+                return fail("nobody has to choose a reason for less than one percent");
+            }
+        };
+        PullbackCase found = radar().explain(new Instrument("ID-" + isin(20), "Demo 20", "NYSE", "USD", isin(20), "", BigDecimal.ONE, List.of()), PullbackSpan.TODAY).orElseThrow();
+        Pullback row = found.pullback();
+        assertTrue(row.slight(), row.drop().toString());
+        assertTrue(row.finding().causes().stream().allMatch(cause -> cause.reports().isEmpty()), row.finding().toString());
+        assertEquals("übliche Schwankung", PullbackText.reason(row));
+        assertEquals(List.of("Vorstand von Demo 20 verkauft Aktien"), row.finding().others().stream().map(CauseReport::headline).toList(), "it can still be read");
+    }
+
     @Test void aStockWithoutPricesIsSaidPlainly() {
         List<String> said = Collections.synchronizedList(new ArrayList<>());
         try (Subscription ignored = radar().examine(new Instrument("X", "Unbekannt AG", "", "EUR", "DE000DEMO999", "", BigDecimal.ONE, List.of()), PullbackSpan.WEEK, found -> fail("nothing to tell"), said::add);
@@ -325,6 +360,46 @@ class LocalPullbackRadarTest {
         assertEquals(TODAY, store.marks().getFirst().fallDay());
         radar.mark(worst, null);
         until(store::marks, List::isEmpty);
+    }
+
+    @Test void anIndexThatLacksTheDayIsNotAnIndexThatStoodStill() {
+        // The program was off for a week: the stocks have been read since, the index has not.
+        indexUntil = CALENDAR.plusTradingDays(TODAY.minusDays(8), 0);
+        Pullback worst = radar().await(PullbackUniverse.USA, PullbackSpan.TODAY, 5, LONG).rows().getFirst();
+        PullbackList behind = until(() -> radar.list(PullbackUniverse.USA, PullbackSpan.TODAY, 5), list -> list.change() != null);
+        assertEquals("Schnitt aller Werte", behind.market(), "the stocks themselves are the market");
+        assertEquals(-1.3, behind.change(), 0.3);
+        assertTrue(behind.rows().getFirst().parts().market() < -0.5, worst.parts().toString());
+
+        indexUntil = null;
+        now = now.plus(Duration.ofMinutes(6));
+        radar.lookAfter();
+        PullbackList caughtUp = until(() -> radar.list(PullbackUniverse.USA, PullbackSpan.TODAY, 5), list -> list.market().equals("Demo-Index"));
+        assertEquals(-1, caughtUp.change(), 0.05);
+    }
+
+    @Test void aRunningPriceDoesNotJumpOverADayThatIsMissing() {
+        own = List.of(new PullbackMarkets.Member(isin(3), "Demo 3", HOME, ""));
+        newest = CALENDAR.plusTradingDays(TODAY.minusDays(8), 0);
+        // Read in the evening of that day, a week ago.
+        now = CALENDAR.sessionEnd(newest).plusSeconds(3_600);
+        LocalDate tomorrow = CALENDAR.plusTradingDays(TODAY, 1);
+        MarketBoard board = new MarketBoard(HOME, clock);
+        DailySeries old = stored(isin(3), HOME).orElseThrow();
+        now = CALENDAR.sessionEnd(tomorrow).minusSeconds(3_600);
+        PullbackStock stock = new PullbackStock(isin(3), "Demo 3", new Instrument("ID", "Demo 3", "NYSE", "USD", isin(3), "", BigDecimal.ONE, List.of()), old.listing(), "", "us");
+        board.put(stock, PriceBars.of(old.bars()), old.checkedAt());
+        PriceBars.Running price = new PriceBars.Running(tomorrow, 90, 91, 89, 90, 1_000, 0);
+        assertFalse(board.quote(board.stock(isin(3)), price, now), "a week would pass for one day");
+        // Asked again since then: on the days without a bar nobody traded.
+        board.put(stock, PriceBars.of(old.bars()), now.minusSeconds(60));
+        assertTrue(board.quote(board.stock(isin(3)), price, now));
+        assertTrue(board.indexBehind(), "nobody has read an index");
+        board.index("Demo-Index", PriceBars.of(stored("INDEX", HOME).orElseThrow().bars()), old.checkedAt());
+        assertTrue(board.indexBehind());
+        newest = TODAY;
+        board.index("Demo-Index", PriceBars.of(stored("INDEX", HOME).orElseThrow().bars()), now);
+        assertFalse(board.indexBehind(), "tomorrow's session is not over yet");
     }
 
     @Test void afterTwentyDaysOneSeesWhatBecameOfIt() {

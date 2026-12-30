@@ -92,7 +92,7 @@ final class ReasonWords {
         return german.shown(report.headline());
     }
 
-    /** "Reuters, Mo 01.03., 22:10 Uhr". */
+    /** "Reuters, 01.03., 22:10 Uhr". */
     static String source(CauseReport report) {
         return report.source() + ", " + PullbackText.time(report);
     }

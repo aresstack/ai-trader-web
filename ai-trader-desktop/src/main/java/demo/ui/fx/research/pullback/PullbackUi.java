@@ -1,9 +1,13 @@
 package demo.ui.fx.research.pullback;
 
 import com.aresstack.aitrader.application.pullback.PullbackText;
+import javafx.application.Platform;
+import javafx.beans.InvalidationListener;
 import javafx.scene.Node;
+import javafx.scene.control.Control;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
+import javafx.scene.control.TableView;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -71,16 +75,40 @@ final class PullbackUi {
         return tip;
     }
 
-    /** A tooltip for any node; none for an empty text. */
+    /** A tooltip for any node; none for an empty text. The one a control has is used again, since the prices change every few seconds. */
     static <N extends Node> N tip(N node, String text) {
-        if (node instanceof javafx.scene.control.Control control) control.setTooltip(text == null || text.isBlank() ? null : tip(text));
-        else if (text != null && !text.isBlank()) Tooltip.install(node, tip(text));
+        boolean none = text == null || text.isBlank();
+        if (!(node instanceof Control control)) {
+            if (!none) Tooltip.install(node, tip(text));
+        } else if (none) {
+            control.setTooltip(null);
+        } else if (control.getTooltip() == null) {
+            control.setTooltip(tip(text));
+        } else if (!control.getTooltip().getText().equals(text)) {
+            control.getTooltip().setText(text);
+        }
         return node;
     }
 
     static void show(Node node, boolean shown) {
         node.setVisible(shown);
         node.setManaged(shown);
+    }
+
+    /**
+     * Rows of a fixed height are measured before they know which columns are left. Where columns have made room, the
+     * table would go on offering to scroll sideways to what is gone.
+     */
+    static void measureAgain(TableView<?> table) {
+        boolean[] waiting = {false};
+        table.getVisibleLeafColumns().addListener((InvalidationListener) shown -> {
+            if (waiting[0]) return;
+            waiting[0] = true;
+            Platform.runLater(() -> {
+                waiting[0] = false;
+                table.refresh();
+            });
+        });
     }
 
     /** Takes the room that is left in a line. */

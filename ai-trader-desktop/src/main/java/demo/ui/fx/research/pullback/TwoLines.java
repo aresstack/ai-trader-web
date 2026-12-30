@@ -10,6 +10,7 @@ final class TwoLines extends Region {
     final Label second = new Label();
     private final boolean right;
     private boolean onlyFirst;
+    private double most = Double.MAX_VALUE;
 
     /** @param right for figures, which end at the right edge */
     TwoLines(boolean right) {
@@ -34,8 +35,13 @@ final class TwoLines extends Region {
         onlyFirst = true;
     }
 
+    /** Long texts are happy with this width and are read as a whole elsewhere. */
+    void asksAtMost(double width) {
+        most = width;
+    }
+
     @Override protected double computePrefWidth(double height) {
-        return Math.ceil(Math.max(first.prefWidth(-1), second.isVisible() && !onlyFirst ? second.prefWidth(-1) : 0));
+        return Math.min(most, Math.ceil(Math.max(first.prefWidth(-1), second.isVisible() && !onlyFirst ? second.prefWidth(-1) : 0)));
     }
 
     @Override protected double computeMinWidth(double height) {

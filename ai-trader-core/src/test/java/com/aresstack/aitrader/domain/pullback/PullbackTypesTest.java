@@ -4,10 +4,13 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PullbackTypesTest {
@@ -66,5 +69,42 @@ class PullbackTypesTest {
         assertEquals(PullbackSpan.TODAY, PullbackSpan.notable(Map.of()));
         assertTrue(PullbackSpan.TODAY.slight(-0.9) && !PullbackSpan.TODAY.slight(-1.1));
         assertTrue(PullbackSpan.MONTH.slight(-2.9) && !PullbackSpan.MONTH.slight(-3.1), "what is much in a day is little in a month");
+    }
+
+    @Test
+    void whatIsNoLargerThanUsualIsNotWorthTheWay() {
+        assertTrue(PullbackSpan.TODAY.notable(-3));
+        assertFalse(PullbackSpan.TODAY.notable(-2.9));
+        assertTrue(PullbackSpan.MONTH.notable(-9.4));
+        assertFalse(PullbackSpan.MONTH.notable(4));
+        assertTrue(PullbackSpan.TODAY.slight(-0.9), "between slight and notable a fall is shown, but nobody is led to it");
+        assertFalse(PullbackSpan.TODAY.slight(-2));
+    }
+
+    @Test
+    void aWeakReportIsReadAsOneAndNotAsTheReason() {
+        CauseReport sale = report("Vorstand verkauft Aktien"), figures = report("Quartalszahlen enttäuschen"), other = report("Neues Werk eröffnet");
+        PullbackCause insider = new PullbackCause(CauseKind.INSIDER, "", List.of(sale), 0.3), earnings = new PullbackCause(CauseKind.EARNINGS, "", List.of(figures), 0.9);
+        PullbackCause market = new PullbackCause(CauseKind.MARKET, "", List.of(), 0.2);
+        Instant at = Instant.parse("2026-03-16T21:00:00Z");
+
+        CauseFinding both = CauseFinding.of(List.of(earnings, insider), List.of(other), List.of(), at).weighty(0.6);
+        assertEquals(List.of(earnings), both.causes());
+        assertEquals(List.of(sale, other), both.others());
+        assertEquals(CauseFinding.State.FOUND, both.state());
+
+        CauseFinding none = CauseFinding.of(List.of(insider), List.of(sale), List.of("Demo Wire: kein Schlüssel hinterlegt"), at).weighty(0.6);
+        assertEquals(CauseFinding.State.NONE, none.state());
+        assertEquals(List.of(sale), none.others(), "nothing is listed twice");
+        assertEquals(List.of("Demo Wire: kein Schlüssel hinterlegt"), none.silent());
+
+        CauseFinding withMarket = CauseFinding.of(List.of(insider, market), List.of(), List.of(), at).weighty(0.6);
+        assertEquals(List.of(market), withMarket.causes(), "what the prices show needs no weight");
+        CauseFinding strong = CauseFinding.of(List.of(earnings), List.of(), List.of(), at);
+        assertSame(strong, strong.weighty(0.6));
+    }
+
+    private static CauseReport report(String headline) {
+        return CauseReport.at("r-" + headline, headline, "Demo Wire", Instant.parse("2026-03-16T07:30:00Z"), ZoneId.of("Europe/Berlin"), "", "de", true);
     }
 }

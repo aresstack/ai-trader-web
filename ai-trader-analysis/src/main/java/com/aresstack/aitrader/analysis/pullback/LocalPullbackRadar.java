@@ -111,6 +111,8 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
     private static final long SOON = 150, CALM = 3_000;
     private static final int UPKEEP_SECONDS = 30;
     private static final Duration OWN_AGAIN = Duration.ofMinutes(15);
+    /** An index that lacks a finished day is asked for again; at some sources that day only comes in the evening. */
+    private static final Duration INDEX_AGAIN = Duration.ofMinutes(5);
     /** For so long a market the collector has said nothing about yet counts as being collected. */
     private static final long COLLECTOR_STARTS = Duration.ofSeconds(60).toNanos();
 
@@ -127,6 +129,8 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
 
     // Everything below is used on the radar's own thread only.
     private final Map<String, MarketBoard> boards = new HashMap<>();
+    /** When the source was last asked for the index of a market. */
+    private final Map<String, Instant> indexAsked = new HashMap<>();
     private final Map<String, Instant> boardUsed = new HashMap<>();
     private final Map<String, View> views = new LinkedHashMap<>();
     private final Set<Exam> exams = new LinkedHashSet<>();
@@ -338,30 +342,53 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
                 pullback.finding().done() ? pullback.finding().brief() : "", pullback.verdict() == null ? "" : pullback.verdict().text());
     }
 
+    /** What became of a marked stock until a day. */
+    private record Since(PullbackMark mark, HomeMarket home, int sessions, LocalDate day, double percent) { }
+
     @Override public List<PullbackReview> reviews() {
+        List<Since> all = new ArrayList<>();
+        for (PullbackMark mark : on(() -> List.copyOf(marks()))) since(mark, home(mark)).ifPresent(all::add);
+        Map<String, LocalDate> until = new HashMap<>();
+        for (Since each : all) until.merge(each.home.id(), each.day, (one, other) -> one.isAfter(other) ? one : other);
+        Map<String, Optional<PriceBars>> indexes = new HashMap<>();
         List<PullbackReview> reviews = new ArrayList<>();
-        for (PullbackMark mark : on(() -> List.copyOf(marks()))) {
-            HomeMarket home = home(mark);
-            Optional<PriceBars> bars = series(mark.isin(), mark.name(), home, HistoryKeeper.FIRST_SESSIONS).map(series -> PriceBars.of(series.bars()));
-            if (bars.isEmpty()) continue;
-            review(mark, bars.get(), home).ifPresent(reviews::add);
+        for (Since each : all) {
+            Double market = indexes.computeIfAbsent(each.home.id(), id -> index(each.home, until.get(id))).map(index -> MarketBoard.change(index, each.mark.markedDay(), each.day)).orElseGet(() -> on(() -> {
+                MarketBoard board = boards.get(each.home.id());
+                return board == null ? null : board.marketChange(each.mark.markedDay(), each.day);
+            }));
+            reviews.add(new PullbackReview(each.mark, each.sessions, each.day, each.percent, market));
         }
         reviews.sort(Comparator.comparing((PullbackReview review) -> review.mark().markedAt()).reversed());
         return reviews;
     }
 
-    private Optional<PullbackReview> review(PullbackMark mark, PriceBars bars, HomeMarket home) {
-        int then = bars.at(mark.markedDay());
-        int now = Math.min(bars.last(), then + PullbackReview.AFTER);
+    private Optional<Since> since(PullbackMark mark, HomeMarket home) {
+        PriceBars bars = bars(mark, home).orElse(null);
+        int then = bars == null ? -1 : bars.at(mark.markedDay());
+        int now = bars == null ? -1 : Math.min(bars.last(), then + PullbackReview.AFTER);
         if (then < 0 || now <= then) return Optional.empty();
         // What was paid then, in today's shares when they were split since.
         double paid = mark.price() * bars.close(then) / bars.rawClose(then);
-        LocalDate day = bars.day(now);
-        Double market = on(() -> {
-            MarketBoard board = boards.get(home.id());
-            return board == null ? null : board.marketChange(mark.markedDay(), day);
+        return Optional.of(new Since(mark, home, bars.last() - then, bars.day(now), (bars.close(now) / paid - 1) * 100));
+    }
+
+    /** The prices of a marked stock. The source is asked only while there is something to come that the user is waiting for. */
+    private Optional<PriceBars> bars(PullbackMark mark, HomeMarket home) {
+        Optional<PriceBars> stored = stored(new Member(mark.isin(), mark.name(), home, "")).map(series -> PriceBars.of(series.bars()));
+        boolean over = stored.filter(bars -> bars.at(mark.markedDay()) >= 0 && bars.last() - bars.at(mark.markedDay()) >= PullbackReview.AFTER).isPresent();
+        if (over || stored.isPresent() && mark.kind() == PullbackMark.Kind.SEEN) return stored;
+        return series(mark.isin(), mark.name(), home, HistoryKeeper.FIRST_SESSIONS).map(series -> PriceBars.of(series.bars())).or(() -> stored);
+    }
+
+    /** The index of a market, from the source when what is stored does not reach this day. */
+    private Optional<PriceBars> index(HomeMarket home, LocalDate day) {
+        return parts.markets().benchmark(home).flatMap(benchmark -> {
+            Member member = new Member(benchmark.isin(), benchmark.name(), benchmark.market(), "");
+            Optional<PriceBars> stored = stored(member).map(series -> PriceBars.of(series.bars()));
+            if (stored.filter(bars -> !bars.day(bars.last()).isBefore(day)).isPresent()) return stored;
+            return series(benchmark.isin(), benchmark.name(), benchmark.market(), HistoryKeeper.FIRST_SESSIONS).map(series -> PriceBars.of(series.bars())).or(() -> stored);
         });
-        return Optional.of(new PullbackReview(mark, bars.last() - then, day, (bars.close(now) / paid - 1) * 100, market));
     }
 
     private HomeMarket home(PullbackMark mark) {
@@ -379,6 +406,15 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
         own.shutdown();
         readers.shutdownNow();
         researchers.shutdownNow();
+    }
+
+    private boolean online() {
+        return parts.online() == null || parts.online().getAsBoolean();
+    }
+
+    /** What happens every half minute, now; for tests. */
+    void lookAfter() {
+        later(this::upkeep);
     }
 
     // ---- one thread
@@ -463,6 +499,10 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
             boards.remove(id);
             boardUsed.remove(id);
             regions.remove(id);
+            indexAsked.remove(id);
+        }
+        for (MarketBoard board : boards.values()) {
+            if (online() && board.indexBehind() && Duration.between(indexAsked.getOrDefault(board.home.id(), Instant.EPOCH), now).compareTo(INDEX_AGAIN) >= 0) index(board.home);
         }
         // What had no prices yesterday may have some today.
         missing.clear();
@@ -662,6 +702,8 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
 
     /** The index a market is measured by: what is stored at once, then what the source has. */
     private void index(HomeMarket home) {
+        // Without a connection only what is stored is read, and the first look after the login asks for the rest.
+        if (online()) indexAsked.put(home.id(), clock.instant());
         parts.markets().benchmark(home).ifPresent(benchmark -> readers.execute(() -> {
             Member member = new Member(benchmark.isin(), benchmark.name(), benchmark.market(), "");
             stored(member).ifPresent(series -> put(home, benchmark, series));
@@ -672,7 +714,7 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
     private void put(HomeMarket home, PullbackMarkets.Benchmark benchmark, DailySeries series) {
         PriceBars bars = PriceBars.of(series.bars());
         later(() -> {
-            board(home).index(benchmark.name(), bars);
+            board(home).index(benchmark.name(), bars, series.checkedAt());
             quotes.index(home.id(), series.listing());
             refresh(SOON);
         });
@@ -730,7 +772,7 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
         }
         MarketBoard main = byMarket.keySet().stream().max(Comparator.comparingInt(board -> byMarket.get(board).size())).orElse(null);
         PullbackList list = new PullbackList(view.universe, view.span, rows, fallen.size(), progress(view, readNow, pending, searched, toSearch, newest),
-                main == null ? "" : main.marketName(), main == null ? null : main.marketChange(view.span, main.day(byMarket.get(main))), newest, clock.instant());
+                main == null ? "" : main.marketName(main.day(byMarket.get(main))), main == null ? null : main.marketChange(view.span, main.day(byMarket.get(main))), newest, clock.instant());
         PullbackList before = view.latest;
         view.latest = list;
         told.put(key(view.universe, view.span), list);
@@ -784,7 +826,7 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
             return new Progress(PullbackList.State.UNKNOWN, 0, 0, 0, 0, view.universe.equals(PullbackUniverse.MINE) ? "Auf der Watchlist und im Depot liegt noch keine Aktie."
                     : "Welche Werte zu „" + view.universe.label() + "“ gehören, ist noch nicht geladen.");
         }
-        boolean online = parts.online() == null || parts.online().getAsBoolean();
+        boolean online = online();
         boolean loading = pending > 0 || online && collecting(view);
         if (loading) return new Progress(PullbackList.State.LOADING, members, readNow, searched, toSearch, "");
         if (!online) {
@@ -858,8 +900,7 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
                 if (exam.closed) return;
                 if (bars == null) {
                     exams.remove(exam);
-                    boolean online = parts.online() == null || parts.online().getAsBoolean();
-                    exam.nothing.accept("Zu „" + exam.instrument.name() + "“ gibt es " + (online ? "keine Tageskurse." : "noch keine Tageskurse. Nach der Anmeldung kommen sie von selbst."));
+                    exam.nothing.accept("Zu „" + exam.instrument.name() + "“ gibt es " + (online() ? "keine Tageskurse." : "noch keine Tageskurse. Nach der Anmeldung kommen sie von selbst."));
                     return;
                 }
                 put(member, series.get(), bars);
@@ -995,7 +1036,7 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
      * yesterday's falls all day, so every stock is asked once for its price, a few at a time.
      */
     private void sweep(View view, Instant now) {
-        if (!view.membersKnown || view.members.isEmpty() || collecting(view) || parts.online() != null && !parts.online().getAsBoolean()) return;
+        if (!view.membersKnown || view.members.isEmpty() || collecting(view) || !online()) return;
         Map<MarketBoard, List<MarketBoard.Stock>> behind = new LinkedHashMap<>();
         for (Member member : view.members) {
             MarketBoard board = boards.get(member.market().id());

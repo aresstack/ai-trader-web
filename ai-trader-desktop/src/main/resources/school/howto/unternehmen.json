@@ -25,12 +25,12 @@
     "id": "warum-faellt-die-aktie",
     "question": "Warum fällt meine Aktie heute?",
     "also": ["Kurssturz Grund", "warum ist der Kurs eingebrochen", "schlechte Nachricht", "was ist da los"],
-    "window": "news",
-    "answer": "Prüf vier Dinge in dieser Reihenfolge: Nachrichten zur Firma, Termine im Kalender, die Branche, der ganze Markt.\nAm Ex-Tag fehlt nur die Dividende im Kurs. Findest du gar nichts, warte lieber einen Tag.",
+    "window": "pullbacks",
+    "answer": "Klick sie mit der rechten Maustaste an und nimm „Warum gefallen?“, das geht in jedem Fenster. Dort steht der Grund mit Quelle und Uhrzeit, und wie viel davon Markt, Branche und Firma waren.\nAm Ex-Tag fehlt nur die Dividende im Kurs. Findet das Programm gar nichts, warte lieber einen Tag.",
     "steps": [
-      {"say": "Erst die Nachrichten zu genau dieser Aktie.", "do": [{"open": {"window": "news", "instrument": "aktie"}}]},
-      {"say": "Dann der Kalender: Vielleicht gab es Zahlen, oder die Dividende ist abgegangen.", "do": [{"open": {"window": "event_calendar"}}]},
-      {"say": "Und zum Schluss die Branche: Fallen alle, liegt es nicht an der Firma.", "do": [{"open": {"window": "sectors"}}]}
+      {"say": "Hier steht zu jeder gefallenen Aktie der Grund, und ein Klick darauf zeigt die Meldung dazu.", "do": [{"open": {"window": "pullbacks"}}, {"point": {"window": "pullbacks", "target": "Grund"}}]},
+      {"say": "Fallen alle, liegt es nicht an der Firma. Das siehst du hier.", "do": [{"point": {"window": "pullbacks", "target": "Woraus der Rückgang besteht"}}]},
+      {"say": "Und wenn du selbst nachlesen willst: Die Nachrichten zu genau dieser Aktie stehen hier.", "do": [{"open": {"window": "news", "instrument": "aktie"}}]}
     ],
     "lesson": "ruecksetzer/warum-faellt-sie"
   },

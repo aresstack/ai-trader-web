@@ -50,6 +50,7 @@ final class ReviewTable {
                 (lines, review) -> lines.show(review.mark().reason(), review.mark().verdict()), "figure", review -> review.mark().reason() + "\n" + review.mark().verdict());
         columns = TableColumns.of(table, "pullback-reviews").always(name, since).fills(reason, REASON).optional(market, then).numbers(since, market, then)
                 .explain(since, "Was aus dem Kurs wurde, nachdem du den Rücksetzer markiert hast").explain(reason, "Was das Programm damals als Grund und als Einschätzung gezeigt hat").install();
+        PullbackUi.measureAgain(table);
     }
 
     private TableColumn<PullbackReview, PullbackReview> column(String title, Comparator<PullbackReview> order, boolean right, BiConsumer<TwoLines, PullbackReview> fill, String style,
@@ -62,6 +63,7 @@ final class ReviewTable {
 
             {
                 lines.first.getStyleClass().add(style);
+                if (!right && !style.equals("stock-name")) lines.asksAtMost(REASON);
                 setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
             }
 
@@ -78,10 +80,6 @@ final class ReviewTable {
                 super.layoutChildren();
                 double left = snappedLeftInset(), top = snappedTopInset();
                 if (getGraphic() == lines) lines.resizeRelocate(left, top, Math.max(0, getWidth() - left - snappedRightInset()), Math.max(0, getHeight() - top - snappedBottomInset()));
-            }
-
-            @Override protected double computePrefWidth(double height) {
-                return right || style.equals("stock-name") ? super.computePrefWidth(height) : REASON;
             }
         });
         table.getColumns().add(column);
@@ -129,4 +127,5 @@ final class ReviewTable {
     /** How many are old enough to judge and came in since the user last looked. */
     static long fresh(List<PullbackReview> reviews, LocalDate reviewed) {
         return decided(reviews).stream().filter(PullbackReview::due).filter(review -> reviewed == null || review.day().isAfter(reviewed)).count();
-    }}
+    }
+}

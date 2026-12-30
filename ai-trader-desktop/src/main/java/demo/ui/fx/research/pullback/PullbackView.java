@@ -138,6 +138,8 @@ final class PullbackView extends BorderPane implements AutoCloseable {
     /** What the other windows show; it is looked at first when it is among the falls. */
     private volatile String focus = "";
     private Pullback undoable;
+    /** Trading day the reviews were read for. */
+    private LocalDate reviewedFor;
     private boolean filling, closed;
     private long chosenAt;
     private ContextMenu menu;
@@ -342,7 +344,7 @@ final class PullbackView extends BorderPane implements AutoCloseable {
         chosenAt = System.nanoTime();
         if (following != null) following.close();
         PullbackUi.show(busy, true);
-        busy.setTooltip(PullbackUi.tip("Kurse werden gelesen"));
+        PullbackUi.tip(busy, "Kurse werden gelesen");
         blank.playFromStart();
         following = Latest.of(this::heard, listener -> radar.follow(universe, span, ROWS, listener));
     }
@@ -355,6 +357,11 @@ final class PullbackView extends BorderPane implements AutoCloseable {
         blank.stop();
         refill();
         state();
+        // The first prices after the start, or those of another trading day: more falls may be old enough now.
+        if (told.progress().state() != PullbackList.State.LOADING && told.day() != null && !told.day().equals(reviewedFor)) {
+            reviewedFor = told.day();
+            readReviews();
+        }
         if (subject == null && !reviewing.isSelected()) {
             PullbackRows.first(told, table.view().getItems(), focus).ifPresent(row -> pick(row, false));
         }
@@ -426,10 +433,10 @@ final class PullbackView extends BorderPane implements AutoCloseable {
     private void state() {
         Progress progress = latest.progress();
         PullbackUi.show(busy, !progress.settled());
-        busy.setTooltip(PullbackUi.tip(progress.state() == PullbackList.State.LOADING ? counted(progress) : "Gründe werden gesucht: " + progress.searched() + " von " + progress.toSearch()));
+        PullbackUi.tip(busy, progress.state() == PullbackList.State.LOADING ? counted(progress) : "Gründe werden gesucht: " + progress.searched() + " von " + progress.toSearch());
         // Without rows the sentence stands in their place already.
         note.setText(latest.rows().isEmpty() ? "" : progress.note());
-        note.setTooltip(note.getText().isEmpty() ? null : PullbackUi.tip(note.getText()));
+        PullbackUi.tip(note, note.getText());
         PullbackUi.show(note, !note.getText().isEmpty() && !reviewing.isSelected());
         boolean measured = latest.change() != null && !latest.market().isEmpty();
         marketName.setText(measured ? latest.market() : "");
@@ -580,6 +587,7 @@ final class PullbackView extends BorderPane implements AutoCloseable {
             forget.playFromStart();
         }
         if (next.isPresent() && subject != null && subject.isin().equals(row.isin())) pick(next.get(), false);
+        if (reviewing.isSelected()) readReviews();
     }
 
     private void undo() {
@@ -639,7 +647,7 @@ final class PullbackView extends BorderPane implements AutoCloseable {
         PullbackUi.show(fresh, waiting > 0 && !reviewing.isSelected());
         if (!reviewing.isSelected()) return;
         note.setText(ReviewTable.summary(decided));
-        note.setTooltip(note.getText().isEmpty() ? null : PullbackUi.tip(note.getText()));
+        PullbackUi.tip(note, note.getText());
         PullbackUi.show(note, !note.getText().isEmpty());
         boolean none = decided.isEmpty();
         reviews.view().setVisible(!none);

@@ -82,6 +82,7 @@ final class PullbackTable {
                 .explain(alone, "Ob nur diese Aktie gefallen ist oder auch ihre Branche und der ganze Markt")
                 .explain(after, "Wie oft der Kurs nach ähnlichen Rückgängen " + AFTER + " Handelstage später höher stand, daneben der übliche Wert derselben Aktien")
                 .explain(verdict, "Aus den Zahlen errechnet, keine Empfehlung").install();
+        PullbackUi.measureAgain(table);
         table.setRowFactory(view -> new Row());
         table.setOnKeyPressed(event -> {
             Pullback row = table.getSelectionModel().getSelectedItem();
@@ -180,7 +181,7 @@ final class PullbackTable {
         }
 
         final void tip(String text) {
-            setTooltip(text.isBlank() ? null : PullbackUi.tip(text));
+            PullbackUi.tip(this, text);
         }
 
         /** The node takes the whole cell, so that right-aligned figures stand at its edge and texts are cut there. */
@@ -259,7 +260,6 @@ final class PullbackTable {
             // A little air above and below, or the lines of the rows run into each other.
             if (getGraphic() == node) node.resizeRelocate(node.getLayoutX(), node.getLayoutY() + 5, node.getWidth(), Math.max(0, node.getHeight() - 10));
         }
-
     }
 
     private final class ReasonCell extends NodeCell<TwoLines> {
@@ -274,7 +274,6 @@ final class PullbackTable {
             tip(ReasonWords.told(row) ? words.evidence(row) : "");
             words.wish(ReasonWords.shown(row));
         }
-
     }
 
     private static final class AloneCell extends NodeCell<Label> {
@@ -302,8 +301,8 @@ final class PullbackTable {
 
         @Override protected void updateItem(Pullback row, boolean empty) {
             super.updateItem(row, empty);
-            if (empty || row == null || row.cases() == null) return;
-            tip(outcome(row).map(found -> found.count() + " ähnliche Fälle: " + PullbackText.outcome(found) + ".\n").orElse(row.cases().count() + " ähnliche Fälle.\n") + row.cases().basis());
+            if (empty || row == null) return;
+            tip(row.cases() == null ? "" : outcome(row).map(found -> found.count() + " ähnliche Fälle: " + PullbackText.outcome(found) + ".\n").orElse(row.cases().count() + " ähnliche Fälle.\n") + row.cases().basis());
         }
     }
 
@@ -316,9 +315,8 @@ final class PullbackTable {
 
         @Override protected void updateItem(Pullback row, boolean empty) {
             super.updateItem(row, empty);
-            if (!empty && row != null && row.verdict() != null) tip(capital(row.verdict().text()));
+            if (!empty && row != null) tip(row.verdict() == null ? "" : capital(row.verdict().text()));
         }
-
     }
 
     private final class Row extends TableRow<Pullback> {
