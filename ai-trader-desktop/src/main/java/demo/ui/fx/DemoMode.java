@@ -177,6 +177,7 @@ public final class DemoMode {
             order(broker, depot, "DEMO-O1", share, OrderDraft.Side.SELL, 40, null, price(broker, share) * 0.97);
             Instrument wanted = DemoCompanies.byInstrumentId("DEMO-B").orElseThrow().instrument();
             order(broker, depot, "DEMO-O2", wanted, OrderDraft.Side.BUY, 25, price(broker, wanted) * 0.95, null);
+            broker.valueDepotAtMarket();
         } finally {
             broker.close();
         }

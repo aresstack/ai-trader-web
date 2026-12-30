@@ -70,10 +70,15 @@ public final class NewsCard implements TodayCard {
         List<Picked> mine = mine(recent, own.subjects(), moment.now());
         List<Picked> market = market(recent, mine, moment.now());
 
-        List<Picked> chosen = new ArrayList<>(mine.subList(0, Math.min(mine.size(), MOST - Math.min(MARKET_PLACES, market.size()))));
-        chosen.addAll(market.subList(0, Math.min(market.size(), MOST - chosen.size())));
+        // The weightiest are chosen, and then read as a list of news is read: the user's own first, each part from the newest down.
+        List<Picked> chosen = new ArrayList<>(newestFirst(mine, MOST - Math.min(MARKET_PLACES, market.size())));
+        chosen.addAll(newestFirst(market, MOST - chosen.size()));
         List<TodayLine> lines = chosen.stream().map(picked -> line(picked, moment.today())).toList();
         return TodayContent.of(lines).pending(own.pending());
+    }
+
+    private static List<Picked> newestFirst(List<Picked> weightiest, int most) {
+        return weightiest.stream().limit(most).sorted(Comparator.comparing((Picked picked) -> picked.entry().headline().time()).reversed()).toList();
     }
 
     private static List<Picked> mine(List<NewsEntry> recent, List<OwnValues.Own> own, Instant now) {

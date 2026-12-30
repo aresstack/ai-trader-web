@@ -47,7 +47,9 @@ public final class AlertsCard implements TodayCard {
     @Override public TodayContent load(TodayMoment moment) {
         List<AlertView> all = alerts.get().orElse(List.of());
         List<TodayLine> lines = all.stream().filter(view -> switch (view.state()) {
-            case FRESH, PROPOSED, ARMED, WAITING -> true;
+            case FRESH, PROPOSED -> true;
+            // What waits for something that has no distance, e.g. for any order to be filled, is never near.
+            case ARMED, WAITING -> view.distance() != null;
             case DONE, OFF, EXPIRED -> false;
         }).limit(MOST).map(view -> line(view, moment)).toList();
         return TodayContent.of(lines);
@@ -56,7 +58,7 @@ public final class AlertsCard implements TodayCard {
     private static TodayLine line(AlertView view, TodayMoment moment) {
         Alert alert = view.alert();
         String name = TodayText.name(alert.name());
-        TodayLine line = TodayLine.of(alert.id(), name.isEmpty() ? alert.text() : name).own(true).detail(detail(view, moment));
+        TodayLine line = TodayLine.of(alert.id(), name.isEmpty() ? TodayText.capital(alert.text()) : name).own(true).detail(detail(view, moment));
         line = switch (view.state()) {
             case FRESH -> line.lead(TodayText.moment(alert.last().time(), moment.today()).replace(" Uhr", ""))
                     .note(alert.last().headline().isEmpty() ? alert.text() : alert.last().headline()).value("ausgelöst");

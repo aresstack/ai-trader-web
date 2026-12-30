@@ -33,6 +33,7 @@ import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * The whole application without a broker: one object that offers every source the desktop
@@ -49,6 +50,9 @@ import java.util.concurrent.TimeUnit;
  * need; with a running clock {@link #start(Duration)} moves the quotes along.
  */
 public final class DemoBroker implements BrokerSessionPort {
+    /** The depot is valued anew after so many moves of the market. */
+    private static final int DEPOT_EVERY = 10;
+
     private final TradingEnvironment environment;
     private final DemoDataSupply supply;
     private final DemoAppMarket market;
@@ -130,9 +134,12 @@ public final class DemoBroker implements BrokerSessionPort {
             thread.setDaemon(true);
             return thread;
         });
+        AtomicInteger ticks = new AtomicInteger();
         clockwork.scheduleWithFixedDelay(() -> {
             try {
-                if (connected) market.tick();
+                if (!connected) return;
+                market.tick();
+                if (ticks.incrementAndGet() % DEPOT_EVERY == 0) supply.account().revalue();
             } catch (RuntimeException ignored) {
                 // A failing reader must not stop the demo market.
             }
@@ -177,6 +184,11 @@ public final class DemoBroker implements BrokerSessionPort {
     /** Follow the account the application shows, as its account selector does. */
     public void selectAccount(AccountId account) {
         if (account != null && connected) supply.selectAccount(account);
+    }
+
+    /** The depot is worth what the market says from now on, not what its positions cost. */
+    public void valueDepotAtMarket() {
+        supply.account().valuedAt(this::lastPrice);
     }
 
     private BigDecimal lastPrice(String instrumentId) {

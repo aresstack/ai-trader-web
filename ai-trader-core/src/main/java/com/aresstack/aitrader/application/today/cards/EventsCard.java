@@ -38,7 +38,7 @@ import java.util.function.Predicate;
 /**
  * The dates of the day by their time: reports of the user's own companies and of the large American ones, central
  * banks, economic figures, expiry days, dividends. In the evening the next trading day joins in, at the weekend the
- * card shows the week that comes.
+ * card shows the week that comes. What a quiet day leaves free is filled with what comes next.
  *
  * <p>What a date is called, when it happens here and how much it counts is said by the event calendar
  * ({@link CalendarReader}); this card chooses the few that fit on the page.
@@ -46,6 +46,9 @@ import java.util.function.Predicate;
 public final class EventsCard implements TodayCard {
     public static final String KEY = "events";
     private static final int MOST = 5;
+    private static final String QUIET = "Heute steht nichts Wichtiges an.";
+    /** So many days ahead the card looks for what comes next. */
+    private static final int AHEAD = 7;
     /** What the calendar's own scores are raised by: a holding comes before the central banks, a watched value beside them. */
     private static final double HELD = 100, WATCHED = 8;
     /** A day without trading changes every plan for it. */
@@ -112,19 +115,38 @@ public final class EventsCard implements TodayCard {
         LocalDate from = moment.weekend() ? today.plusDays(1) : today;
         LocalDate to = until(moment);
         OwnValues.Values own = values.values();
+        boolean pending = own.pending() || reading(TodayMoment.nextTradingDay(from.minusDays(1)));
+        List<TodayLine> lines = lines(dates(from, to, own, moment), MOST);
+        if (moment.weekend()) {
+            if (lines.isEmpty() && !pending) return TodayContent.nothing("Nichts Wichtiges im Kalender.").titled(title(moment, to));
+            return lines.isEmpty() ? TodayContent.PENDING : TodayContent.of(lines).titled(title(moment, to)).pending(pending);
+        }
+        if (lines.isEmpty() && pending) return TodayContent.PENDING;
+        int room = MOST - Math.max(1, lines.size());
+        List<TodayLine> next = room == 0 ? List.of() : lines(dates(to.plusDays(1), to.plusDays(AHEAD), own, moment), room);
+        if (lines.isEmpty() && next.isEmpty()) return TodayContent.nothing(QUIET).titled(title(moment, to));
+        List<TodayLine> all = new ArrayList<>(lines.isEmpty() ? List.of(TodayLine.of("quiet", QUIET)) : lines);
+        all.addAll(next);
+        return TodayContent.of(all).titled(next.isEmpty() ? title(moment, to) : "Heute und die nächsten Tage").pending(pending);
+    }
+
+    /** Everything that matters between two days, both included, in no order. */
+    private List<Date> dates(LocalDate from, LocalDate to, OwnValues.Values own, TodayMoment moment) {
         List<Date> dates = new ArrayList<>();
         for (CalendarItem item : calendar.between(from, to)) {
             if (CalendarSelection.IMPORTANT.shows(item)) dates.add(date(item, own.subjects(), moment));
         }
-        for (LocalDate day = today.plusDays(1); !day.isAfter(to); day = day.plusDays(1)) resting(day).ifPresent(dates::add);
+        for (LocalDate day = from; !day.isAfter(to); day = day.plusDays(1)) {
+            // What is different about today says the head of the page.
+            if (day.isAfter(moment.today())) resting(day).ifPresent(dates::add);
+        }
         for (OwnValues.Own value : own.own()) ending(value, from, to, moment).ifPresent(dates::add);
+        return dates;
+    }
 
-        List<TodayLine> lines = dates.stream().sorted(BY_WEIGHT).limit(MOST).sorted(Comparator.comparing(Date::day).thenComparing(Date::time)).map(Date::line).toList();
-        boolean pending = own.pending() || reading(TodayMoment.nextTradingDay(from.minusDays(1)));
-        String title = title(moment, to);
-        if (!lines.isEmpty()) return TodayContent.of(lines).titled(title).pending(pending);
-        if (pending) return TodayContent.PENDING;
-        return TodayContent.nothing(moment.weekend() ? "Nichts Wichtiges im Kalender." : "Heute steht nichts Wichtiges an.").titled(title);
+    /** The weightiest of them, in the order in which they happen. */
+    private static List<TodayLine> lines(List<Date> dates, int most) {
+        return dates.stream().sorted(BY_WEIGHT).limit(most).sorted(Comparator.comparing(Date::day).thenComparing(Date::time)).map(Date::line).toList();
     }
 
     /** True while the calendar may still be reading what it says about the first day on the card. */

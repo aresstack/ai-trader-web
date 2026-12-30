@@ -202,6 +202,18 @@ class EventsCardTest {
     }
 
     @Test
+    void whatAQuietDayLeavesFreeIsFilledWithWhatComesNext() {
+        figure("Fed Interest Rate Decision", "USA", "2026-03-06", LocalTime.of(14, 0), percent("3.75"), percent("3.75"), null);
+        TodayContent content = load();
+        assertEquals("Heute und die nächsten Tage", content.title());
+        assertEquals(List.of("Heute steht nichts Wichtiges an.", "Fr 20:00 | Zinsentscheid der Fed | erwartet 3,75 %"), texts(content));
+        figure("Inflation Rate YoY", "USA", "2026-03-04", LocalTime.of(8, 30), percent("2.7"), percent("2.6"), null);
+        content = load();
+        assertEquals("Heute und die nächsten Tage", content.title());
+        assertEquals(List.of("14:30 | US-Inflation | erwartet 2,6 %", "Fr 20:00 | Zinsentscheid der Fed | erwartet 3,75 %"), texts(content));
+    }
+
+    @Test
     void atTheWeekendTheNextWeekIsShownDayByDay() {
         market.now = TodayMarket.berlin("2026-03-14T11:00:00");
         figure("Fed Interest Rate Decision", "USA", "2026-03-18", LocalTime.of(14, 0), percent("3.75"), percent("3.75"), null);

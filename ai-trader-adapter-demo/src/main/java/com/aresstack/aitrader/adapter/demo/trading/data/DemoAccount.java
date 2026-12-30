@@ -15,6 +15,7 @@ import com.aresstack.aitrader.domain.OrderExecution;
 import com.aresstack.aitrader.domain.OrderLifecycleStatus;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -22,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * The synthetic depot of the demo data supply: two accounts, positions, own orders and their
@@ -46,6 +48,8 @@ public final class DemoAccount implements AccountDataPort {
     private final Map<String, Boolean> reportsCumulative = new LinkedHashMap<>();
     private final List<PortfolioReader> portfolioReaders = new CopyOnWriteArrayList<>();
     private final List<OrderReader> orderReaders = new CopyOnWriteArrayList<>();
+    /** Prices by the id of a security; null while positions stand at cost. */
+    private Function<String, BigDecimal> prices;
     private boolean down;
     private int portfolioReads;
 
@@ -247,8 +251,37 @@ public final class DemoAccount implements AccountDataPort {
                 cumulative ? executed : null, executions, order.created(), clock.instant()));
     }
 
+    /**
+     * Positions are worth what these prices say from now on, as a real broker values them; until then, and for a
+     * security without a price, a position is worth what it cost.
+     *
+     * @param prices the price of a security by its id; may give null
+     */
+    public void valuedAt(Function<String, BigDecimal> prices) {
+        synchronized (this) {
+            this.prices = prices;
+        }
+        revalue();
+    }
+
+    /** Tells every reader what the depot is worth now, unless it stands at cost. */
+    public void revalue() {
+        List<AccountId> accounts;
+        synchronized (this) {
+            if (prices == null) return;
+            accounts = List.copyOf(positions.keySet());
+        }
+        accounts.forEach(this::publishPortfolio);
+    }
+
+    private AccountPosition valued(AccountPosition position) {
+        BigDecimal price = prices == null ? null : prices.apply(position.instrumentId());
+        return price == null ? position : new AccountPosition(position.instrumentId(), position.quantity(), position.averageCost(),
+                position.quantity().multiply(price).setScale(2, RoundingMode.HALF_EVEN));
+    }
+
     private AccountPortfolio portfolioOf(AccountId account) {
-        List<AccountPosition> held = List.copyOf(positions.getOrDefault(account, Map.of()).values());
+        List<AccountPosition> held = positions.getOrDefault(account, Map.of()).values().stream().map(this::valued).toList();
         BigDecimal value = held.stream().map(AccountPosition::netValue).reduce(BigDecimal.ZERO, BigDecimal::add);
         return new AccountPortfolio(value, "EUR", held);
     }

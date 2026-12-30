@@ -116,7 +116,9 @@ class IdeaAlertPullbackCardTest {
     @Test
     void triggeredAlarmsAndTheNearestAreShownTheRestIsNot() {
         AlertHit hit = new AlertHit(TodayMarket.berlin("2026-03-04T11:12:00"), BigDecimal.valueOf(110.2), "über 110 €", "Demo Alpha steht über 110 €.", "Seit heute früh +4 %", false, false);
-        List<AlertView> all = List.of(alert("a", AlertView.State.FRESH, hit, null), alert("b", AlertView.State.ARMED, null, new Distance(1.8, "noch 1,8 %")), alert("c", AlertView.State.OFF, null, null));
+        List<AlertView> all = List.of(alert("a", AlertView.State.FRESH, hit, null), alert("b", AlertView.State.ARMED, null, new Distance(1.8, "noch 1,8 %")), alert("c", AlertView.State.OFF, null, null),
+                // It waits for something without a distance, so it is never near.
+                alert("d", AlertView.State.ARMED, null, null));
         TodayContent content = new AlertsCard(() -> Optional.of(all)).load(market.moment());
         assertEquals(2, content.lines().size());
         TodayLine fresh = content.lines().get(0);

@@ -51,8 +51,9 @@ class NewsCardTest {
         news("2026-03-04T09:05:00", "dpa-AFX: Demo Alpha hebt Prognose für das laufende Jahr an", ALPHA);
         news("2026-03-04T10:00:00", "EZB lässt Leitzins unverändert");
         TodayContent content = load();
-        assertEquals(List.of("9:05 | Demo Alpha hebt Prognose für das laufende Jahr an | Demo Alpha AG", "10:00 | EZB lässt Leitzins unverändert",
-                "12:10 | Aktien Frankfurt: Dax steigt nach starken Zahlen aus der Autobranche"), texts(content).stream().sorted((a, b) -> 0).toList());
+        assertEquals(List.of("9:05 | Demo Alpha hebt Prognose für das laufende Jahr an | Demo Alpha AG",
+                "12:10 | Aktien Frankfurt: Dax steigt nach starken Zahlen aus der Autobranche", "10:00 | EZB lässt Leitzins unverändert"), texts(content),
+                "the user's own first, each part from the newest down");
         TodayLine own = content.lines().get(0);
         assertTrue(own.own());
         assertEquals(PanelKind.NEWS, own.target().window());
