@@ -27,6 +27,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Trading-Schule: Aufbau, Dateiformat der Lektionen, des Lexikons und der Anleitungen](architecture/trading-schule.md)
 - [Zeitreise: üben an alten Kursen, Übungen, Regeln gegen den Blick in die Zukunft, neue Reihen](architecture/zeitreise.md)
 - [Tageskurse ganzer Märkte: ein Bestand, ein Abruf im Hintergrund](architecture/tageskurse.md)
+- [Von der Weltlage zur Aktie: Vorgänge, Wirkungskette, Kurse seit dem Ereignis](architecture/wirkungskette.md)
 - [Ganze Märkte: ein Datenstand für Screener, Branchen und Marktkarte, Suchen und ihre Kurzform](architecture/ganze-maerkte.md)
 - [Schwankung, Beta und Branchenverlauf je Aktie: ein Dienst für alle Fenster](architecture/statistik-je-aktie.md)
 - [Demo-Modus für die ganze Anwendung: Start ohne Anmeldung, Demo-Daten, Einschränkungen](demo-modus.md)
