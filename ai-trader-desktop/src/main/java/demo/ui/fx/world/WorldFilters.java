@@ -1,6 +1,10 @@
 package demo.ui.fx.world;
 
 import com.aresstack.aitrader.application.impact.Company;
+import com.aresstack.aitrader.application.impact.CountryIndustries;
+import com.aresstack.aitrader.application.impact.IndustryChoice;
+import com.aresstack.aitrader.application.impact.IndustryGroup;
+import com.aresstack.aitrader.application.impact.IndustryGroups;
 import com.aresstack.aitrader.application.impact.WorldImpact.Own;
 import com.aresstack.aitrader.application.world.WorldCountries;
 import com.aresstack.aitrader.domain.world.MarketRegion;
@@ -9,6 +13,7 @@ import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.FitRow;
 import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.ui.IndustryIcons;
 import demo.ui.fx.ui.SearchField;
 import demo.ui.fx.ui.Ui;
 import demo.ui.fx.ui.ValueChip;
@@ -28,12 +33,14 @@ import javafx.scene.layout.Priority;
 
 import java.time.Instant;
 import java.time.ZoneId;
+import java.text.Collator;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -56,6 +63,7 @@ final class WorldFilters extends FitRow {
     private final Runnable changed;
     private final ValueChip theme = new ValueChip("Worum es geht");
     private final ValueChip place = new ValueChip("Region oder Land. Ein Klick auf die Weltkugel wählt ebenfalls ein Land.");
+    private final ValueChip industry = new ValueChip("Branche: Die Weltkugel zeigt, wo sie zu Hause ist, die Liste nur Vorgänge, die sie treffen.");
     private final ValueChip subject = new ValueChip("Wen die Vorgänge betreffen: alle, deine Werte oder einen einzelnen Wert");
     private final SearchField search = new SearchField("Filtern …", Icons.FILTER);
     /** The events beside the globe, or the globe alone; in a window with room for one part only one or the other. */
@@ -69,6 +77,8 @@ final class WorldFilters extends FitRow {
     private Company focus;
     private WorldView view = WorldView.none();
     private List<Own> own = List.of();
+    /** Tells which industries of the events a choice means; null until it has been read. */
+    private CountryIndustries world;
     private boolean quiet;
 
     /** @param changed the user has chosen something else */
@@ -79,18 +89,20 @@ final class WorldFilters extends FitRow {
         this.zone = zone;
         this.changed = changed;
         getStyleClass().add("toolbar");
-        for (ValueChip chip : List.of(theme, place, subject)) chip.setMenuSide(Side.BOTTOM);
+        for (ValueChip chip : List.of(theme, place, industry, subject)) chip.setMenuSide(Side.BOTTOM);
         turn.setId("world-turn");
         turn.setVisible(false);
         turn.setManaged(false);
         AdvisorMay.press(turn);
         theme.setId("world-theme");
         place.setId("world-place");
+        industry.setId("world-industry");
         subject.setId("world-subject");
         search.setId("world-search");
         search.textField().setAccessibleText("Vorgänge filtern");
         theme.setItems(this::themeItems);
         place.setItems(this::placeItems);
+        industry.setItems(this::industryItems);
         subject.setItems(this::subjectItems);
         search.textProperty().addListener((observable, before, text) -> {
             filter = filter.withText(text);
@@ -113,11 +125,12 @@ final class WorldFilters extends FitRow {
         Node statusSlot = givesWay(status, Ui.GAP);
         Node themeSlot = givesWay(theme, Ui.GAP);
         Node placeSlot = givesWay(place, Ui.GAP);
+        Node industrySlot = givesWay(industry, Ui.GAP);
         search.setMinWidth(LEAST_SEARCH);
         search.setPrefWidth(LEAST_SEARCH);
         search.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(search, Priority.ALWAYS);
-        getChildren().addAll(turn, themeSlot, placeSlot, subject, search, statusSlot);
+        getChildren().addAll(turn, themeSlot, placeSlot, industrySlot, subject, search, statusSlot);
         name();
     }
 
@@ -175,6 +188,22 @@ final class WorldFilters extends FitRow {
         name();
     }
 
+    /** Narrows to one industry; null for all of them. */
+    void industry(IndustryChoice choice) {
+        filter = filter.withIndustry(trade(choice));
+        name();
+    }
+
+    private WorldFilter.Trade trade(IndustryChoice choice) {
+        return choice == null ? null : new WorldFilter.Trade(choice, world == null ? null : world.chain(choice));
+    }
+
+    /** From now on it is known which events an industry means, also the one that is chosen already. */
+    void know(CountryIndustries industries) {
+        world = industries;
+        if (filter.industry() != null) filter = filter.withIndustry(trade(filter.industry().choice()));
+    }
+
     void about(WorldSubject.Kind wanted, Company company) {
         kind = wanted;
         if (company != null) share = company;
@@ -227,6 +256,7 @@ final class WorldFilters extends FitRow {
         theme.setValue("Thema: " + (filter.themes().isEmpty() ? "Alle" : filter.themes().size() == 1 ? filter.themes().iterator().next()
                 : filter.themes().size() + " gewählt"));
         place.setValue("Region: " + (filter.place().isEmpty() ? "Alle" : filter.place()));
+        industry.setValue("Branche: " + (filter.industry() == null ? "Alle" : filter.industry().choice().label()));
         Company company = company();
         subject.setValue("Betrifft: " + switch (kind) {
             case ALL -> "Alle";
@@ -297,6 +327,39 @@ final class WorldFilters extends FitRow {
         return item;
     }
 
+    /** The industries in everyday words, each with the sign it has on the globe. One without a running event still has its countries. */
+    private List<MenuItem> industryItems() {
+        List<MenuItem> items = new ArrayList<>();
+        IndustryChoice chosen = filter.industry() == null ? null : filter.industry().choice();
+        MenuItem all = industry("Alle", null, chosen == null);
+        items.add(all);
+        items.add(new SeparatorMenuItem());
+        List<IndustryGroup> groups = IndustryGroups.bundled().all().stream().filter(group -> !group.rest())
+                .sorted(Comparator.comparing(IndustryGroup::label, Collator.getInstance(Locale.GERMAN))).toList();
+        // An advisor or another window may have asked for something finer or wider than what stands here.
+        if (chosen != null && groups.stream().noneMatch(group -> group.label().equals(chosen.label()))) {
+            items.add(industry(chosen.label(), chosen, true));
+            items.add(new SeparatorMenuItem());
+        }
+        for (IndustryGroup group : groups) {
+            IndustryChoice choice = IndustryChoice.of(group);
+            WorldFilter wanted = WorldFilter.ALL.withIndustry(trade(choice));
+            long count = world == null ? 0 : count(wanted::takes);
+            MenuItem item = industry(count == 0 ? group.label() : group.label() + " (" + count + ")", choice, chosen != null && chosen.label().equals(group.label()));
+            item.setGraphic(Icons.of(IndustryIcons.of(group), 14));
+            items.add(item);
+        }
+        return items;
+    }
+
+    private MenuItem industry(String text, IndustryChoice choice, boolean chosen) {
+        RadioMenuItem item = new RadioMenuItem(text);
+        item.setMnemonicParsing(false);
+        item.setSelected(chosen);
+        item.setOnAction(event -> choose(() -> industry(choice)));
+        return item;
+    }
+
     private List<MenuItem> subjectItems() {
         List<MenuItem> items = new ArrayList<>();
         items.add(subject("Alle Vorgänge (" + count(entry -> true) + ")", WorldSubject.Kind.ALL, null, false));
@@ -343,6 +406,10 @@ final class WorldFilters extends FitRow {
 
     ValueChip placeChip() {
         return place;
+    }
+
+    ValueChip industryChip() {
+        return industry;
     }
 
     ValueChip subjectChip() {

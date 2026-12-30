@@ -278,10 +278,10 @@
   {
     "term": "Weltlage",
     "also": ["Weltkugel", "Globus"],
-    "short": "Eine Weltkugel mit Börsen, Meldungen und Terminen. Du siehst, wo gerade gehandelt wird und wo etwas passiert ist.",
+    "short": "Das Fenster mit den laufenden Vorgängen der Welt und einer Kugel dazu. Du siehst, was wo passiert und welche deiner Werte es trifft.",
     "example": "Zeit auf morgen gestellt: In Washington leuchtet die Notenbanksitzung auf.",
     "watch": "Eine Meldung am anderen Ende der Welt betrifft dich erst, wenn eine deiner Firmen dort etwas zu tun hat.",
-    "show": {"window": "world", "target": "Meldungen"},
+    "show": {"window": "world", "target": "Vorgänge"},
     "related": ["Politikberater", "Handelszeiten", "Ereigniskalender"],
     "lesson": "nachrichten/weltlage-kugel"
   },
