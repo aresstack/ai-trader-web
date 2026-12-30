@@ -15,6 +15,8 @@ import java.util.Optional;
 final class TodayPresentation implements Presentable {
     /** Between the key of a card and that of its line. */
     private static final String OF = "/";
+    /** The head of the page, under the name of the window. */
+    private static final String HEAD = "heute";
 
     private final TodayPage page;
     private final TodayOverview overview;
@@ -62,6 +64,12 @@ final class TodayPresentation implements Presentable {
 
     @Override public List<Item> items() {
         List<Item> items = new ArrayList<>();
+        TodayOverview.Page now = overview.page();
+        List<String> head = new ArrayList<>();
+        head.add(now.header().date());
+        now.header().sessions().forEach(session -> head.add(session.text()));
+        if (!now.header().market().isEmpty()) head.add(now.header().market());
+        items.add(new Item(HEAD, "Heute · " + String.join(" ", head)));
         for (CardFrame card : page.frames()) {
             List<String> words = new ArrayList<>();
             for (TodayLine line : lines(card)) words.add(Lead.words(line));
@@ -86,6 +94,10 @@ final class TodayPresentation implements Presentable {
 
     @Override public Optional<Spot> show(String id) {
         release();
+        if (id.equals(HEAD)) {
+            page.reveal(page.header());
+            return Optional.of(new Spot(page.header(), () -> page.header().getLayoutBounds()));
+        }
         for (CardFrame card : page.frames()) {
             if (card.key().equals(id)) {
                 card.name(true);

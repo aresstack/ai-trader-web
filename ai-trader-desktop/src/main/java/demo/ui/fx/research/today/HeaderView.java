@@ -13,6 +13,7 @@ import javafx.scene.layout.Region;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * The head of the page: the day, what the exchanges do right now, and the markets in one sentence. Without a
@@ -106,7 +107,12 @@ final class HeaderView extends Region {
     }
 
     private boolean signing() {
-        return since.isVisible() || signIn.isVisible() || busy.isVisible() || problem.isVisible();
+        return !parts().isEmpty();
+    }
+
+    /** What tells about the connection right now. */
+    private List<Region> parts() {
+        return Stream.<Region>of(busy, since, signIn, problem).filter(Region::isVisible).toList();
     }
 
     @Override protected double computePrefHeight(double width) {
@@ -148,28 +154,31 @@ final class HeaderView extends Region {
             }
             y += row;
         }
+        double beside = signing() ? parts().stream().mapToDouble(HeaderView::width).sum() + (parts().size() - 1) * GAP : 0;
+        // Next to a short sentence there is room for it; a row of its own would push cards off the page.
+        boolean together = beside > 0 && market.isVisible() && width(market) + 3 * GAP + beside <= width;
+        double above = y;
         if (market.isVisible()) {
             double height = Math.ceil(market.prefHeight(width));
-            if (place) market.resizeRelocate(0, y + 2, width, height);
+            if (place) market.resizeRelocate(0, y + 2, together ? width(market) : width, height);
             y += 2 + height;
         }
-        if (signing()) {
-            y += ROW;
+        if (beside > 0) {
             double row = Math.max(signIn.isVisible() ? signIn.prefHeight(-1) : 0, Math.ceil(since.prefHeight(-1)));
-            double x = 0;
-            for (Region part : List.of(busy, since, signIn, problem)) {
-                if (!part.isVisible()) continue;
+            double top = together ? above + Math.max(ROW, (2 + y - above - row) / 2) : y + ROW;
+            double x = together ? width - beside : 0;
+            for (Region part : parts()) {
                 double height = Math.ceil(part.prefHeight(-1));
-                double each = Math.min(Math.ceil(part.prefWidth(-1)), Math.max(0, width - x));
-                if (place) part.resizeRelocate(snapPositionX(x), snapPositionY(y + (row - height) / 2), each, height);
+                double each = Math.min(width(part), Math.max(0, width - x));
+                if (place) part.resizeRelocate(snapPositionX(x), snapPositionY(top + (row - height) / 2), each, height);
                 x += each + GAP;
             }
-            y += row;
+            y = Math.max(y, top + row);
         }
         return Math.ceil(y);
     }
 
-    private static double width(Label label) {
-        return Math.ceil(label.prefWidth(-1));
+    private static double width(Region part) {
+        return Math.ceil(part.prefWidth(-1));
     }
 }

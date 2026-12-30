@@ -1,5 +1,12 @@
 [
   {
+    "window": "today",
+    "purpose": "Der Tag auf einer Seite: wie der Markt steht, was deine Werte machen und was heute ansteht.",
+    "howto": ["heute-lesen", "heute-anordnen", "heute-maerkte"],
+    "lesson": "programm/seite-heute",
+    "terms": ["Heute", "Index", "Quartalszahlen"]
+  },
+  {
     "window": "chart",
     "purpose": "Zeigt, wie sich ein Kurs bewegt hat, mit Linien, Mustern und deinen eigenen Zeichnungen.",
     "howto": ["chart-oeffnen", "wert-beobachten"],

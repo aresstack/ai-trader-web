@@ -315,6 +315,10 @@ final class TodayPage extends Region implements CardFrame.Host {
 
     // ── For the advisors ───────────────────────────────────────
 
+    HeaderView header() {
+        return header;
+    }
+
     /** Every card on the page, the markets first. */
     List<CardFrame> frames() {
         List<CardFrame> all = new ArrayList<>();

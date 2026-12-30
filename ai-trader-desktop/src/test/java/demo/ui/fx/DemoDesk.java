@@ -95,6 +95,11 @@ public final class DemoDesk implements AutoCloseable {
         return application.context();
     }
 
+    /** The perspectives of the running program with their windows. */
+    public demo.ui.fx.workspace.FxPerspectives perspectives() {
+        return application.workspaces();
+    }
+
     /** What the features of the running program offer each other. */
     public ResearchServices services() {
         return application.context().research();

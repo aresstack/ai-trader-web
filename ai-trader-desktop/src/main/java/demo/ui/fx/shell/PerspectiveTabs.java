@@ -84,8 +84,8 @@ public final class PerspectiveTabs extends HBox {
     }
 
     /**
-     * A tab whose name comes first. Where the names of many tabs do not fit, only the chosen one keeps its closing glyph;
-     * the others are closed in their right-click menu.
+     * A tab whose name comes first. Where the names of many tabs do not fit, only the chosen one keeps its width and its
+     * closing glyph; the others are closed in their right-click menu.
      */
     private static final class TabBox extends HBox {
         private final Label name;
@@ -100,6 +100,7 @@ public final class PerspectiveTabs extends HBox {
             this.closable = closable;
             this.active = active;
             close.setVisible(closable);
+            if (active) setMinWidth(USE_PREF_SIZE);
         }
 
         @Override protected void layoutChildren() {
