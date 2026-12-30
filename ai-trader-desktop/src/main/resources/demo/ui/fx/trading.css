@@ -131,6 +131,8 @@
 .plan-deed .icon { -fx-stroke: -at-text-muted; }
 .plan-deed:hover .icon { -fx-stroke: -at-text; }
 .plan-deed:selected .icon { -fx-stroke: -at-accent; }
+.plan-deed:advised { -fx-border-color: -at-accent; -fx-border-radius: 4; }
+.plan-deed:advised .icon { -fx-stroke: -at-accent; }
 
 /* A trade drawn in the chart: what it comes to, on a small card beside its box. */
 .trade-card { -fx-background-color: -at-border-strong, -at-surface-raised; -fx-background-insets: 0, 1; -fx-background-radius: 5, 4; -fx-padding: 7 9 8 9; -fx-spacing: 4;
@@ -158,6 +160,31 @@
 .practice-product-line, .practice-product-line:focused { -fx-background-color: transparent; }
 .menu-item .practice-product-heading { -fx-font-weight: bold; }
 .menu-item .practice-product-note { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
+
+/* Positions: a card for each, the most pressing first, and beside the list everything about the chosen one. */
+.position-card { -fx-padding: 8 10 9 10; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 3; -fx-cursor: hand; }
+.position-card:hover { -fx-background-color: -at-hover; }
+.position-card:chosen { -fx-background-color: -at-selection; }
+.position-card:pressing { -fx-border-color: transparent transparent -at-border -at-warn; }
+.position-card:focused { -fx-background-color: -at-hover; }
+.position-card:chosen:focused { -fx-background-color: -at-selection; }
+.position-name { -fx-font-weight: bold; -fx-text-fill: -at-text; }
+.position-about { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
+.position-percent { -fx-font-weight: bold; }
+.position-result { -fx-font-size: 11px; }
+.position-note-title { -fx-font-weight: bold; -fx-text-fill: -at-text; }
+.position-note-text { -fx-text-fill: -at-text-muted; }
+.position-act .icon { -fx-stroke: -at-warn; }
+.position-act .position-note-title { -fx-text-fill: -at-warn; }
+.position-look .icon { -fx-stroke: -at-accent; }
+.position-calm .icon, .position-hint .icon { -fx-stroke: -at-text-muted; }
+.position-calm .position-note-title, .position-hint .position-note-title { -fx-font-weight: normal; }
+.position-help { -fx-font-size: 11px; -fx-padding: 0 8 0 8; -fx-min-height: 22; -fx-pref-height: 22; }
+.position-bar { -fx-padding: 4 0 0 0; }
+.position-detail { -fx-padding: 10 12 10 12; }
+.position-detail > .product-view { -fx-padding: 4 0 0 0; }
+.position-judged .section-title { -fx-padding: 4 0 0 0; }
+.positions-unknown { -fx-padding: 8 13 8 13; }
 
 /* Depot head: the course beside an index, and what can go wrong. */
 .course-line { -fx-stroke: -at-text-muted; -fx-stroke-width: 1.6; -fx-fill: null; }

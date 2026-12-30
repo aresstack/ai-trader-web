@@ -87,7 +87,7 @@ final class ProductWhatIf extends FlowPane {
             if (!key.equals(about)) {
                 about = key;
                 given = underlying;
-                underlying.setText(next.underlying().map(now -> ProductFigures.number(now, 2)).orElse(""));
+                underlying.setText(next.underlying().map(ProductFigures::underlying).orElse(""));
             }
         } finally {
             writing = false;
@@ -108,7 +108,7 @@ final class ProductWhatIf extends FlowPane {
         boolean forwards = given == underlying;
         Optional<BigDecimal> asked = typed(given);
         Optional<BigDecimal> found = asked.flatMap(value -> forwards ? situation.priceAt(value, day.getValue()) : situation.underlyingAt(value, day.getValue()));
-        write(forwards ? price : underlying, found.map(value -> ProductFigures.number(value, forwards ? ProductFigures.digits(situation) : 2)).orElse(""));
+        write(forwards ? price : underlying, found.map(value -> forwards ? ProductFigures.number(value, ProductFigures.digits(situation)) : ProductFigures.underlying(value)).orElse(""));
         Optional<Figure> outcome = (forwards ? asked : found).flatMap(level -> situation.valueAt(level, day.getValue())).map(value -> ProductFigures.outcome(value, situation));
         result.setVisible(outcome.isPresent());
         outcome.ifPresent(figure -> ProductView.show(result, new Figure("", figure.explanation(), "", figure.tone(), false)));

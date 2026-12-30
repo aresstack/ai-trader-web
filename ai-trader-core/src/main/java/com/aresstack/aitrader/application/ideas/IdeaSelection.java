@@ -464,8 +464,9 @@ public final class IdeaSelection {
             return new Contender(IdeaEntry.open(idea), idea.points(), true);
         }
 
-        static Contender standing(IdeaEntry entry) {
-            return new Contender(entry, entry.idea().points() + STANDING - 2 * entry.outcome().sessions(), false);
+        /** @param early it came up when the rules were measured on far less than by now; then it has no lead */
+        static Contender standing(IdeaEntry entry, boolean early) {
+            return new Contender(entry, entry.idea().points() + (early ? 0 : STANDING) - 2 * entry.outcome().sessions(), false);
         }
     }
 

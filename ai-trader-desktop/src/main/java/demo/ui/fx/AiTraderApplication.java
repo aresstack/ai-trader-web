@@ -67,6 +67,8 @@ public final class AiTraderApplication extends Application {
         // An error can no longer be shown from here on: its dialog would keep the program from ending.
         Thread.setDefaultUncaughtExceptionHandler((thread, failure) -> java.util.logging.Logger.getLogger(AiTraderApplication.class.getName())
                 .log(java.util.logging.Level.WARNING, "While the program was ending, on " + thread.getName(), failure));
+        // A start from now on waits until this run has ended, instead of being sent to a window that is gone.
+        demo.ui.fx.setup.RunningCopy.current().ifPresent(demo.ui.fx.setup.RunningCopy::close);
         // Before the stores are closed that a copy may just be made of.
         if (backups != null) backups.close();
         demo.ui.fx.setup.access.Accesses.use(null);
@@ -320,6 +322,7 @@ public final class AiTraderApplication extends Application {
         var mainWindow = new MainWindow(context, fxPerspectives, host, () -> settingsWindow.show(stage), shortcuts)
                 .rememberPlacement(home.resolve("window.json"));
         mainWindow.show(stage);
+        demo.ui.fx.setup.SecondStart.watch(stage, research.find(demo.ui.fx.notify.NoticeCenter.class), java.time.Clock.systemUTC());
         backups.start(context, () -> Platform.runLater(() -> settingsWindow.show(stage, "backup")));
         // "Etwas stimmt nicht": what an unexpected error leads to, and what the menu offers.
         demo.ui.fx.setup.report.ProblemReports.attach(mainWindow, stage, context, fxPerspectives, intel.sources(), home, demoMode);
