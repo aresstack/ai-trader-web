@@ -404,7 +404,7 @@
     "question": "Wie führe ich ein Handelstagebuch?",
     "also": ["Trades aufschreiben", "Käufe dokumentieren", "Journal", "Gründe notieren"],
     "window": "journal",
-    "answer": "Käufe und Verkäufe trägt das Programm selbst ein. Von dir kommen nur zwei Sätze: vorher, warum du kaufst, und hinterher, was du gelernt hast.\nEhrlich ist wichtiger als schön, es liest ja keiner mit.",
+    "answer": "Käufe und Verkäufe trägt das Programm selbst ein. Von dir kommen nur zwei Sätze: vorher, warum du kaufst, und hinterher, was du gelernt hast.\nEhrlich ist wichtiger als schön.",
     "steps": [
       {"say": "Hier entsteht dein Tagebuch, Handel für Handel.", "do": [{"open": {"window": "journal"}}]}
     ],
@@ -415,7 +415,7 @@
     "question": "Was mache ich beim Handeln falsch?",
     "also": ["Fehler finden", "warum verliere ich Geld", "aus Verlusten lernen", "Gewohnheiten erkennen"],
     "window": "journal",
-    "answer": "Lies zehn abgeschlossene Käufe hintereinander und such das, was sich wiederholt. Meistens ist es eins von dreien: zu früh gekauft, Verlust zu lange gehalten, Gewinn zu früh mitgenommen.\nDu darfst auch den Handelsberater darüberschauen lassen.",
+    "answer": "Oben im Tagebuch steht, was sich bei dir wiederholt und was es gekostet hat. Lies die Geschäfte dazu hintereinander. Meistens ist es eins von dreien: zu früh gekauft, Verlust zu lange gehalten, Gewinn zu früh mitgenommen.\nDu darfst auch den Handelsberater darüberschauen lassen.",
     "steps": [
       {"say": "Nimm dir die letzten zehn vor.", "do": [{"open": {"window": "journal"}}]}
     ],

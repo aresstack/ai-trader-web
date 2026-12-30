@@ -4,6 +4,8 @@ import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.practice.PracticeBroker;
 import com.aresstack.aitrader.application.practice.PracticePosition;
 import com.aresstack.aitrader.application.practice.PracticeReport;
+import com.aresstack.aitrader.application.product.ProductLinks;
+import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.trading.OrderSubmission;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
@@ -41,6 +43,7 @@ public final class PracticeDesk implements AutoCloseable {
     private final PracticeBroker broker;
     private final AccountOverviewController accounts;
     private final Supplier<FxWorkspace> workspace;
+    private final ResearchServices services;
     private final ReadOnlyObjectWrapper<PracticeSettings> settings;
     private final ReadOnlyObjectWrapper<PracticeReport> report = new ReadOnlyObjectWrapper<>();
     private final List<Runnable> ticketReaders = new CopyOnWriteArrayList<>();
@@ -49,11 +52,15 @@ public final class PracticeDesk implements AutoCloseable {
     private Waiting waiting;
     private AccountId lastUsed;
 
-    /** @param workspace the workspace on screen, asked when a ticket is opened */
-    public PracticeDesk(PracticeBroker broker, AccountOverviewController accounts, Supplier<FxWorkspace> workspace) {
+    /**
+     * @param workspace the workspace on screen, asked when a ticket is opened
+     * @param services  what the other features offer; asked when it is needed
+     */
+    public PracticeDesk(PracticeBroker broker, AccountOverviewController accounts, Supplier<FxWorkspace> workspace, ResearchServices services) {
         this.broker = broker;
         this.accounts = accounts;
         this.workspace = workspace;
+        this.services = services;
         settings = new ReadOnlyObjectWrapper<>(broker.settings());
         subscriptions.add(broker.onReport(account -> Platform.runLater(() -> {
             if (account.equals(accounts.selectedProperty().get())) showReport(account);
@@ -75,6 +82,15 @@ public final class PracticeDesk implements AutoCloseable {
     /** The accounts themselves. Its methods may be called on any thread; its listeners do not run on the FX thread. */
     public PracticeBroker broker() {
         return broker;
+    }
+
+    ResearchServices services() {
+        return services;
+    }
+
+    /** What the warrants and certificates in the accounts refer to. Any thread. */
+    ProductLinks links() {
+        return services.findOr(ProductLinks.class, ProductLinks.none());
     }
 
     /** The open positions of every practice account, the model accounts included. Any thread. */
