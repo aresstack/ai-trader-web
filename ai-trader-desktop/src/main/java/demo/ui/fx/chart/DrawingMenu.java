@@ -1,10 +1,13 @@
 package demo.ui.fx.chart;
 
 import com.aresstack.aitrader.analysis.drawing.AttributeOption;
+import com.aresstack.aitrader.analysis.drawing.ChartPoint;
 import com.aresstack.aitrader.analysis.drawing.Drawing;
 import com.aresstack.aitrader.analysis.drawing.DrawingStyle;
 import com.aresstack.aitrader.analysis.drawing.DrawingTool;
+import com.aresstack.aitrader.analysis.drawing.HorizontalLineTool;
 import com.aresstack.aitrader.analysis.drawing.LineDash;
+import com.aresstack.aitrader.analysis.drawing.VerticalLineTool;
 import demo.ui.fx.toolwindow.Icons;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ContextMenu;
@@ -67,6 +70,37 @@ public final class DrawingMenu {
         ContextMenu menu = new ContextMenu();
         menu.getItems().setAll(styleItems());
         return menu;
+    }
+
+    /**
+     * Drawing from a right click into the chart: a level or a moment exactly there, drawn at once, and
+     * below them every tool.
+     */
+    public Menu here(CandleChart.Spot spot) {
+        Menu menu = new Menu("Zeichnen");
+        menu.setId("chart-draw-here");
+        java.time.Instant time = spot.candle() >= 0 && spot.candle() < chart.candles().size() ? chart.candles().get(spot.candle()).time() : null;
+        if (time != null && spot.price() != null) {
+            menu.getItems().add(hereItem(HorizontalLineTool.ID, "Linie bei " + spot.price().toPlainString().replace('.', ','), time, spot.price().doubleValue()));
+        }
+        if (time != null) {
+            double price = spot.price() != null ? spot.price().doubleValue() : chart.candles().get(spot.candle()).close().doubleValue();
+            menu.getItems().add(hereItem(VerticalLineTool.ID, "Linie am " + chart.nameOf(spot.candle()), time, price));
+        }
+        if (!menu.getItems().isEmpty()) menu.getItems().add(new SeparatorMenuItem());
+        menu.getItems().addAll(toolItems());
+        return menu;
+    }
+
+    private MenuItem hereItem(String tool, String label, java.time.Instant time, double price) {
+        DrawingLayer layer = chart.drawings();
+        MenuItem item = new MenuItem(label, layer.tools().find(tool).map(found -> Icons.of(found.icon(), 16)).orElse(null));
+        item.setId("drawing-here-" + tool);
+        item.setOnAction(event -> {
+            layer.add(Drawing.create(tool, List.of(new ChartPoint(time, price)), layer.defaultStyle()));
+            chart.refresh();
+        });
+        return item;
     }
 
     List<MenuItem> toolItems() {
