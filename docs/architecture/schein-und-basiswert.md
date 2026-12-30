@@ -200,6 +200,7 @@ In der Karte „Lage des Scheins“ steht das unter „Nachfolger“ (`ProductSu
 selbst auf und sucht, sonst mit einem Klick. Die Tabelle „was wäre, wenn“ bekommt dann die Spalte „mit Wechsel“; fett ist, was
 mehr bringt. „Verkaufen“ und „Kaufen“ füllen nur die Order aus, im Konto, das gerade gewählt ist (`ProductOrders`). Ist der
 alte Schein verkauft, bietet eine Meldung den Kauf des Nachfolgers an.
+„Mehr …“ öffnet das Fenster der [Suche](../oberflaeche/derivate-finden.md) mit denselben Grenzen (`ProductSuccessors.request`).
 
 ## Hinweise zu eigenen Scheinen
 
