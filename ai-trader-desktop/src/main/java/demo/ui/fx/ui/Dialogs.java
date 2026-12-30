@@ -1,7 +1,9 @@
 package demo.ui.fx.ui;
 
 import demo.ui.fx.toolwindow.Icons;
+import javafx.collections.ListChangeListener;
 import javafx.geometry.Pos;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
@@ -48,7 +50,16 @@ public final class Dialogs {
         bar.setMinHeight(Ui.HEADER_HEIGHT + 4);
         drag(bar);
         pane.setHeader(bar);
+        // What a button does is never cut, whatever the font: "Abbrechen", not "Abbrec…".
+        pane.getButtonTypes().addListener((ListChangeListener<ButtonType>) change -> wholeButtons(pane));
+        wholeButtons(pane);
         return dialog;
+    }
+
+    private static void wholeButtons(DialogPane pane) {
+        for (ButtonType type : pane.getButtonTypes()) {
+            if (pane.lookupButton(type) instanceof Region button) button.setMinWidth(Region.USE_PREF_SIZE);
+        }
     }
 
     /** The header moves the dialog, as the main window's title bar does. */

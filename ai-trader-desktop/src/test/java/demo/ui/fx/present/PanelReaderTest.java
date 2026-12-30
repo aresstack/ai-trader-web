@@ -139,6 +139,22 @@ class PanelReaderTest {
         assertTrue(text.contains("  2: TEST Beta | 3,40"), text);
     }
 
+    @Test void aNameWithoutRoomIsReadInFull() throws Exception {
+        Label narrow = new Label("TEST Vers.");
+        onFx(() -> {
+            ((VBox) search.getParent().getParent()).getChildren().add(narrow);
+            AdvisorMay.read(narrow, "TEST Versicherung AG");
+            return null;
+        });
+        assertTrue(onFx(() -> look(true).describe(10, 1, "")).contains("TEST Versicherung AG"));
+        onFx(() -> {
+            AdvisorMay.read(narrow, null);
+            return null;
+        });
+        String own = onFx(() -> look(true).describe(10, 1, ""));
+        assertTrue(own.contains("TEST Vers.") && !own.contains("TEST Versicherung AG"), own);
+    }
+
     @Test void whatIsTypedBlindIsNeitherReadNorSet() throws Exception {
         String text = onFx(() -> look(true).describe(10, 1, ""));
         assertFalse(text.contains("streng-geheim") || text.contains("Kennwort ="), text);
