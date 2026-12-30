@@ -63,6 +63,9 @@ Alle sind Dienste in `context.research()`, außer `Terms`, das direkt aufgerufen
 - **`application.chart.PriceLines`**: waagerechte Preislinien im Chart. Wer Linien hat (Alarm, Order, Stopp, Ziel,
   Knock-out), meldet eine `Source` an und ruft `changed()`, wenn sich etwas ändert. Der Chart fragt und zeichnet, eine
   verschobene Linie geht an ihre Quelle zurück (`moved`).
+- **`application.briefing.SecurityNotes`**: was der Nutzer und die Berater zu einem Wertpapier notiert haben, dauerhaft
+  gespeichert. `of(Subject.key(instrument))` liest, `add(key, name, SecurityNote.USER, text)` schreibt, `onChange(…)`
+  meldet Änderungen. Kein Fenster legt einen eigenen Speicher für Notizen an.
 - **`demo.ui.fx.ui.Terms`**: `Terms.explain(label, "Omega")` hängt an ein Feld die Erklärung des Fachbegriffs. Die
   Worte liefert das Lexikon, das sich mit `Terms.setGlossary` anmeldet.
 - **`application.trader.TraderProfiles`** („Mein Handel“): was der Nutzer handelt, einmal gesagt und überall gültig:
