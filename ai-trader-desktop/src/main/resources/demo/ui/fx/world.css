@@ -33,6 +33,16 @@
 .globe-card-session { -fx-text-fill: #c3cad4; -fx-font-size: 12px; }
 .globe-card-headline { -fx-text-fill: #e3e7ed; -fx-font-size: 12px; }
 .globe-card-note { -fx-text-fill: #8f9aa8; -fx-font-size: 11px; }
+/* An industry or a company on one line of the card. */
+.globe-card-line { -fx-padding: 1 2 1 2; }
+.globe-card-line .icon { -fx-stroke: #8f9aa8; }
+.globe-card-line.strong .icon { -fx-stroke: #a6e3ff; }
+.globe-card-line.strong .globe-card-headline { -fx-text-fill: #e8f7ff; -fx-font-weight: bold; }
+.globe-card-bar { -fx-background-color: #4f7f9e; -fx-background-radius: 2; }
+.globe-card-line.strong .globe-card-bar { -fx-background-color: #6cc4e6; }
+.globe-card-value { -fx-text-fill: #c3cad4; -fx-font-size: 12px; }
+.globe-card-value.up { -fx-text-fill: #57c794; }
+.globe-card-value.down { -fx-text-fill: #f0827c; }
 /* The small turning sign before a line that says something is still being read. */
 .globe-waiting { -fx-stroke: #aab4c0; -fx-stroke-line-cap: round; }
 .globe-label {
@@ -75,7 +85,9 @@
 .world-legend.moves { -fx-background-color: linear-gradient(to right, #d64c46, #5c6c7a, #26a66c); }
 .world-legend.heat { -fx-background-color: linear-gradient(to right, #2a4a63, #d66c2a); }
 
-/* How many running events a country is part of, on the country itself. */
+.world-legend.share { -fx-background-color: linear-gradient(to right, #2f5876, #a6e3ff); }
+
+/* What stands on the country itself: how many events or dates it has, what its prices did, the signs of its industries. */
 .globe-badge {
     -fx-text-fill: #1a1208;
     -fx-font-size: 10px;
@@ -84,6 +96,11 @@
     -fx-background-color: #e0a070;
     -fx-background-radius: 8;
 }
+.globe-badge.up, .globe-badge.down, .globe-badge.flat { -fx-text-fill: #f2f6fa; -fx-background-color: #4d5b69; -fx-padding: 1 5 1 5; }
+.globe-badge.up { -fx-background-color: #16754b; }
+.globe-badge.down { -fx-background-color: #a83a35; }
+.globe-badge.icons { -fx-background-color: rgba(10, 16, 23, 0.72); -fx-padding: 2 5 2 5; }
+.globe-badge.icons .icon { -fx-stroke: #d3ecf9; }
 
 /* The moment shown while it is not now, and the legend's two ends: white on the picture, no box, a dark contour keeps them readable on land and sea. */
 .globe-moment {
