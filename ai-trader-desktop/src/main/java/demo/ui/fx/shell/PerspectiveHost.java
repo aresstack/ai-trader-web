@@ -32,6 +32,11 @@ public final class PerspectiveHost extends StackPane implements AutoCloseable {
         return views.get(perspectives.activeId());
     }
 
+    /** Whether the program has a window of this kind to open; see {@link demo.ui.fx.research.ResearchPanels#offered}. */
+    public boolean offers(com.aresstack.aitrader.application.workspace.PanelKind kind) {
+        return demo.ui.fx.research.ResearchPanels.offered(context, kind);
+    }
+
     /** The perspective on screen; the status bar follows it with its minimized windows. */
     public javafx.beans.property.ReadOnlyObjectProperty<PerspectiveView> activeProperty() {
         return active.getReadOnlyProperty();
