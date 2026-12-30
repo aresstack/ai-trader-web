@@ -42,8 +42,6 @@ class LessonsFitTheProgramTest {
     /** Parts of what is to be played, e.g. {@code 2/3}, to spread it over several runs. */
     private static final String PART = wish("PART", "1/1"), ONLY = wish("ONLY", "");
     private static final boolean FRESH = !ONLY.isEmpty() || wish("FRESH", "").equals("1");
-    /** The figures of a product get a place of their own in these windows; until then their terms have none there. */
-    private static final Set<String> BEING_REBUILT = Set.of("warrants", "certificates");
 
     @TempDir static Path home;
     private static DemoDesk desk;
@@ -71,7 +69,7 @@ class LessonsFitTheProgramTest {
     }
 
     @Test void thePlaceOfEveryTerm() throws Exception {
-        looked("terms", school.schooling().library().terms().stream().filter(term -> term.show() != null && !BEING_REBUILT.contains(term.show().window())).toList(),
+        looked("terms", school.schooling().library().terms().stream().filter(term -> term.show() != null).toList(),
                 GlossaryTerm::term, LessonScript::of);
     }
 

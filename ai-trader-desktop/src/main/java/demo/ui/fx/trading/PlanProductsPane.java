@@ -15,12 +15,16 @@ import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.theme.ThemeManager;
 import demo.ui.fx.ui.ChoiceMenu;
 import demo.ui.fx.ui.TableColumns;
+import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
+import javafx.scene.control.ScrollBar;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
@@ -61,6 +65,7 @@ final class PlanProductsPane extends VBox {
     private final ProgressIndicator busy = new ProgressIndicator();
     private final Label message = new Label();
     private final Hyperlink more = new Hyperlink();
+    private ScrollBar sideways;
     private final TableView<Line> table = new TableView<>();
     private final TableColumns columns;
     private final ResearchServices services;
@@ -103,6 +108,7 @@ final class PlanProductsPane extends VBox {
         table.getStyleClass().add("plan-products");
         table.fixedCellSizeProperty().bind(ThemeManager.get().row(24));
         table.fixedCellSizeProperty().addListener((observable, before, height) -> lines(table.getItems().size()));
+        table.skinProperty().addListener((observable, before, drawn) -> Platform.runLater(this::followScrollBar));
         table.setPlaceholder(new Label(""));
         TableColumn<Line, Line> name = new TableColumn<>("Produkt");
         name.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(cell.getValue()));
@@ -144,7 +150,7 @@ final class PlanProductsPane extends VBox {
         table.getColumns().add(even);
         table.getColumns().add(wkn);
         table.getColumns().add(issuer);
-        columns = TableColumns.of(table, "plan-products").always(price, risk, chance).fills(name, 150).optional(pieces, until, leverage, even, level, wkn, issuer)
+        columns = TableColumns.of(table, "plan-products").names(name, wkn).scrolls().always(price, risk, chance).fills(name, 150).optional(pieces, until, leverage, even, level, wkn, issuer)
                 .numbers(price, pieces, risk, chance, leverage, level, even).offAtFirst(even, level, issuer)
                 .explain(price, "Was ein Stück jetzt kostet")
                 .explain(until, "Danach gibt es das Papier nicht mehr")
@@ -260,11 +266,22 @@ final class PlanProductsPane extends VBox {
     }
 
     private void lines(int count) {
-        double line = table.getFixedCellSize();
-        double height = HEADER + line * Math.max(LEAST_LINES, Math.min(MOST_LINES, count)) + 2;
+        double line = table.getFixedCellSize(), around = HEADER + 2 + (sideways != null && sideways.isVisible() ? sideways.prefHeight(-1) : 0);
+        double height = around + line * Math.max(LEAST_LINES, Math.min(MOST_LINES, count));
         table.setPrefHeight(height);
-        table.setMinHeight(HEADER + line * LEAST_LINES + 2);
+        table.setMinHeight(around + line * LEAST_LINES);
         table.setMaxHeight(height);
+    }
+
+    /** The bar for scrolling sideways comes and goes with the width of the window; it must not cover a line. */
+    private void followScrollBar() {
+        if (sideways != null) return;
+        for (Node node : table.lookupAll(".scroll-bar")) {
+            if (node instanceof ScrollBar bar && bar.getOrientation() == Orientation.HORIZONTAL) sideways = bar;
+        }
+        if (sideways == null) return;
+        sideways.visibleProperty().addListener((observable, before, visible) -> Platform.runLater(() -> lines(table.getItems().size())));
+        lines(table.getItems().size());
     }
 
     ChoiceMenu<TraderProfile.Product> kind() {

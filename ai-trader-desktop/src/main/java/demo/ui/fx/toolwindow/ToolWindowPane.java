@@ -24,7 +24,7 @@ final class ToolWindowPane extends BorderPane {
         if (onFloat != null) {
             IconButton floating = new IconButton(Icons.UNDOCK, "Als Fenster in die Mitte");
             floating.setOnAction(event -> onFloat.run());
-            header.addButton(floating, PanelHeader.Stays.SHORT);
+            header.addButton(floating, PanelHeader.Stays.WITH_ROOM);
         }
         IconButton hide = new IconButton(Icons.MINIMIZE, "Ausblenden");
         hide.setOnAction(event -> onHide.run());

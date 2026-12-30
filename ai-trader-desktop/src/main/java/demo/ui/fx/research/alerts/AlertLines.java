@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Predicate;
 
 /**
  * The alarms as lines in the charts: each at the price it goes off at, to be dragged to another one where it has a
@@ -31,14 +32,17 @@ final class AlertLines implements PriceLines.Source, AutoCloseable {
 
     private final AlertDesk desk;
     private final PriceLines charts;
+    private final Predicate<Alert> elsewhere;
     private final Clock clock;
     private final List<Subscription> subscriptions = new ArrayList<>();
     private volatile Entered entered;
     private volatile List<String> drawn = List.of();
 
-    AlertLines(AlertDesk desk, PriceLines charts, Clock clock) {
+    /** @param elsewhere alarms another line stands for already, e.g. the stop of a trade plan */
+    AlertLines(AlertDesk desk, PriceLines charts, Predicate<Alert> elsewhere, Clock clock) {
         this.desk = desk;
         this.charts = charts;
+        this.elsewhere = elsewhere;
         this.clock = clock;
         subscriptions.add(charts.register(this));
         subscriptions.add(desk.onChange(this::look));
@@ -47,7 +51,7 @@ final class AlertLines implements PriceLines.Source, AutoCloseable {
     @Override public List<PriceLines.Line> lines(Instrument instrument, Listing listing) {
         List<PriceLines.Line> lines = new ArrayList<>();
         for (AlertView view : desk.views()) {
-            if (view.mark() == null || !shown(view) || !fits(view.follows(), instrument, listing)) continue;
+            if (view.mark() == null || !shown(view) || !fits(view.follows(), instrument, listing) || elsewhere.test(view.alert())) continue;
             Alert alert = view.alert();
             boolean live = view.state() != AlertView.State.PROPOSED && alert.on();
             lines.add(new PriceLines.Line(alert.id(), view.state() == AlertView.State.PROPOSED ? PriceLines.Kind.IDEA : PriceLines.Kind.ALARM,
