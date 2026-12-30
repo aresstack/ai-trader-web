@@ -12,13 +12,16 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The economic releases of a period laid over the world: which country publishes what. Company dates are not
- * placed, because the calendar knows a company by its ticker and not by where it sits.
+ * The dates of a period laid over the world: which country publishes a figure, whose central bank decides, who votes.
+ * Company dates are not placed, because the calendar knows a company by its ticker and not by where it sits.
  *
- * @param byCountry ISO code to the country's releases, earliest first
- * @param total     economic releases of the period, placed or not
+ * @param byCountry ISO code to the country's dates, earliest first
+ * @param total     dates of the period, placed or not
  */
 public record WorldEvents(Map<String, List<CalendarEntry>> byCountry, int total) {
+    /** The dates that belong to a country rather than to a company. */
+    public static final Set<EventKind> KINDS = Set.of(EventKind.ECONOMIC_RELEASE, EventKind.CENTRAL_BANK, EventKind.POLITICS);
+
     private static final Comparator<CalendarEntry> EARLIEST_FIRST = Comparator
             .comparing((CalendarEntry entry) -> entry.timing().date())
             .thenComparing(entry -> entry.timing().exactTime(), Comparator.nullsLast(Comparator.naturalOrder()));
@@ -42,7 +45,7 @@ public record WorldEvents(Map<String, List<CalendarEntry>> byCountry, int total)
         Map<String, List<CalendarEntry>> byCountry = new LinkedHashMap<>();
         int total = 0;
         for (CalendarEntry entry : entries) {
-            if (entry.kind() != EventKind.ECONOMIC_RELEASE || !entry.timing().dated()) continue;
+            if (!KINDS.contains(entry.kind()) || !entry.timing().dated()) continue;
             LocalDate day = entry.timing().date();
             if (day.isBefore(from) || day.isAfter(to)) continue;
             total++;
@@ -52,14 +55,24 @@ public record WorldEvents(Map<String, List<CalendarEntry>> byCountry, int total)
         return new WorldEvents(byCountry, total);
     }
 
-    /** The countries a release belongs to. Sources name the country as a code ("US"), an abbreviation ("USA") or in words. */
+    /** The same from dates whose countries are known already. */
+    public static WorldEvents of(List<WorldSituation.Release> releases) {
+        Map<String, List<CalendarEntry>> byCountry = new LinkedHashMap<>();
+        for (WorldSituation.Release release : releases) {
+            for (String code : release.countries()) byCountry.computeIfAbsent(code, key -> new ArrayList<>()).add(release.entry());
+        }
+        byCountry.values().forEach(list -> list.sort(EARLIEST_FIRST));
+        return new WorldEvents(byCountry, releases.size());
+    }
+
+    /** The countries a date belongs to. Sources name the country as a code ("US"), an abbreviation ("USA") or in words. */
     public static Set<String> countries(CalendarEntry entry, HeadlinePlaces places) {
         String country = entry.subject().country();
         Set<String> codes = places.tagged(List.of(country));
         return codes.isEmpty() ? places.countries(country) : codes;
     }
 
-    /** The country's releases, earliest first; empty when it publishes nothing in the period. */
+    /** The country's dates, earliest first; empty when there are none in the period. */
     public List<CalendarEntry> of(String countryCode) {
         return byCountry.getOrDefault(countryCode, List.of());
     }
@@ -68,7 +81,7 @@ public record WorldEvents(Map<String, List<CalendarEntry>> byCountry, int total)
         return of(countryCode).size();
     }
 
-    /** The number of releases of the country with the most, 0 when nothing is placed. */
+    /** The number of dates of the country with the most, 0 when nothing is placed. */
     public int most() {
         return byCountry.values().stream().mapToInt(List::size).max().orElse(0);
     }

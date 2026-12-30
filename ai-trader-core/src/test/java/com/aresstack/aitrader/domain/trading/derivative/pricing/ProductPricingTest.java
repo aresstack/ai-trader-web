@@ -218,8 +218,33 @@ class ProductPricingTest {
         double calculated = ProductPricing.value(terms, new PricingPoint(100, YIELD, VOLATILITY, RATE, 4, false, TODAY), 4).orElseThrow();
         assertEquals(simulated, calculated, 1.5, "simulated " + simulated + ", calculated " + calculated);
         double[] together = ProductPricing.values(terms, new PricingPoint(100, YIELD, VOLATILITY, RATE, 4, false, TODAY), 4, new double[] {80, 100, 120}).orElseThrow();
-        assertEquals(calculated, together[1], 0.5);
+        assertEquals(calculated, together[1], 1e-9);
         assertTrue(together[0] < together[1] && together[1] < together[2]);
+    }
+
+    /** A level nobody reaches: the way back over all the days has to lead to the value the formula knows for the last one. */
+    @Test void observationDaysThatChangeNothingLeaveTheValueAsItIs() {
+        for (int apart : new int[] {365, 91, 30, 7}) {
+            List<LocalDate> days = java.util.stream.IntStream.range(1, 1095 / apart).mapToObj(day -> TODAY.plusDays((long) day * apart)).toList();
+            for (double spot : new double[] {25, 60, 100, 170}) {
+                PricingPoint at = new PricingPoint(spot, YIELD, VOLATILITY, RATE, 3, false, TODAY);
+                double plain = ProductPricing.value(express("1000", List.of()), at, 3).orElseThrow();
+                assertEquals(plain, ProductPricing.value(express("1000", days), at, 3).orElseThrow(), 0.02, "every " + apart + " days, at " + spot);
+            }
+        }
+    }
+
+    @Test void anExpressCertificateFarAboveItsLevelPaysBackOnTheNextDay() {
+        PricingPoint at = new PricingPoint(400, YIELD, VOLATILITY, RATE, 3, false, TODAY);
+        double value = ProductPricing.value(express("100", List.of(TODAY.plusDays(73), TODAY.plusDays(438))), at, 3).orElseThrow();
+        assertEquals(1000 * (1 + 0.07 * 0.2) * Math.exp(-RATE * 0.2), value, 1e-6);
+    }
+
+    /** Three years with the redemption level given. */
+    private static DerivativeTerms express(String level, List<LocalDate> days) {
+        return new DerivativeTerms(new InstrumentRef("", "DEMO", "", "Express"), ProductType.EXPRESS_CERTIFICATE, Optional.empty(), "EUR", "EUR",
+                n("100"), null, n("60"), null, TODAY.plusDays(1095), null, null, false, false, "", Set.of(), "", Instant.EPOCH,
+                CertificateTerms.NONE.withNominal(n("1000")).withCoupon(n("0.07")).withRedemption(n(level), TODAY, days));
     }
 
     @Test void aFactorProductLosesInAnUpAndDown() {

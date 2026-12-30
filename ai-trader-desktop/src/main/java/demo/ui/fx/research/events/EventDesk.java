@@ -43,6 +43,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * What the calendar window, the warnings of other windows and the advisors share about dates; built once for the
@@ -91,7 +92,7 @@ final class EventDesk implements CalendarReader {
     private final AtomicBoolean looking = new AtomicBoolean();
     private final AtomicLong asked = new AtomicLong();
     private long answered;
-    private volatile List<OwnValue> own = List.of();
+    private volatile OwnValues.Own own = OwnValues.Own.NOTHING;
     private volatile Set<String> leadingIsins = Set.of();
 
     EventDesk(DesktopContext context, EventCalendar calendar, Executor worker, Sources sources) {
@@ -182,7 +183,7 @@ final class EventDesk implements CalendarReader {
 
     private void ownChanged() {
         long number = asked.incrementAndGet();
-        List<OwnValue> fresh = ownValues.all();
+        OwnValues.Own fresh = ownValues.all();
         synchronized (this) {
             // Two changes at a time: the one that started later has seen both.
             if (number < answered) return;
@@ -239,7 +240,7 @@ final class EventDesk implements CalendarReader {
 
     /** Securities the user holds or watches; never blocks. */
     @Override public List<OwnValue> own() {
-        return own;
+        return own.values();
     }
 
     /** ISINs, identifiers and tickers of everything in the depot. */
@@ -270,13 +271,14 @@ final class EventDesk implements CalendarReader {
 
     /** One item per date from the calendar's rows, with own values and large names marked. */
     List<CalendarItem> items(Collection<CalendarEntry> entries) {
-        return new CalendarItems(EconomicTopics.standard(), own, leadingIsins).of(entries);
+        return new CalendarItems(EconomicTopics.standard(), own(), leadingIsins).of(entries);
     }
 
     @Override public List<CalendarItem> between(LocalDate from, LocalDate to) {
         // An event late in New York or early in Tokyo is another day here: read one day wider, then sort out by the German day.
-        return items(calendar.entries(EventQuery.between(from.minusDays(1), to.plusDays(1)))).stream()
-                .filter(item -> !item.day().isBefore(from) && !item.day().isAfter(to)).toList();
+        List<CalendarItem> dates = items(calendar.entries(EventQuery.between(from.minusDays(1), to.plusDays(1))));
+        return Stream.concat(dates.stream(), own.ends().stream()).filter(item -> !item.day().isBefore(from) && !item.day().isAfter(to))
+                .sorted(CalendarItems.BY_TIME).toList();
     }
 
     LocalDate today() {

@@ -228,6 +228,34 @@ class WorkspaceCommandBusTest {
                 && new PanelBounds(40, 30, 640, 420).equals(panel.bounds())), "geometry is part of the perspective");
     }
 
+    @Test void aMaximizedWindowMakesRoomForOneThatOpens() throws Exception {
+        WorkspaceCommandBus bus = bus(Runnable::run);
+        bus.execute(new PlaceWindows(bus.workspace().state().perspectiveId(), 1400, 900, 0, true)).get();
+        String chart = bus.execute(new OpenPanel(PanelKind.CHART, null, null, true)).get().reference();
+        String quote = bus.execute(new OpenPanel(PanelKind.QUOTE, null, null, true)).get().reference();
+        bus.execute(new MaximizePanel(chart, true)).get();
+        String news = bus.execute(new OpenPanel(PanelKind.NEWS, null, null, true)).get().reference();
+        WorkspaceState state = bus.workspace().state();
+        assertFalse(state.panel(chart).orElseThrow().maximized(), "es läge sonst unter dem neuen");
+        List<PanelBounds> places = java.util.stream.Stream.of(chart, quote, news)
+                .map(id -> bus.workspace().state().panel(id).orElseThrow().bounds().in(1400, 900)).toList();
+        for (int i = 0; i < places.size(); i++) for (int j = i + 1; j < places.size(); j++) {
+            assertFalse(places.get(i).overlaps(places.get(j)), places.toString());
+        }
+
+        // Taken away and brought back with Ctrl+Z is the same for the one that is large by now.
+        bus.execute(new ClosePanel(news)).get();
+        bus.execute(new MaximizePanel(chart, true)).get();
+        assertTrue(perspectives.history().undo().isPresent());
+        assertTrue(bus.workspace().state().panel(news).isPresent());
+        assertFalse(bus.workspace().state().panel(chart).orElseThrow().maximized());
+
+        // Only looking at another one leaves it as it is.
+        bus.execute(new MaximizePanel(chart, true)).get();
+        bus.execute(new FocusPanel(quote)).get();
+        assertTrue(bus.workspace().state().panel(chart).orElseThrow().maximized());
+    }
+
     @Test void centralWindowsMinimizeRestoreAndKeepTheirFrame() throws Exception {
         WorkspaceCommandBus bus = bus(Runnable::run);
         String first = bus.execute(new OpenPanel(PanelKind.CHART, "A", null, false)).get().reference();

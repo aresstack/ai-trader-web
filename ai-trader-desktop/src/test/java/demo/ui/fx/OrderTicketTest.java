@@ -82,6 +82,8 @@ class OrderTicketTest {
                 stage[0] = new Stage();
                 stage[0].setScene(new Scene(view[0], 900, 650));
                 stage[0].show();
+                ((Button) view[0].lookup("#order-preview")).fire();
+                assertEquals("Zuerst ein Wertpapier auswählen.", ((Label) view[0].lookup("#order-status")).getText());
                 view[0].openEntry(new WatchlistEntry("Synthetic AG", listing));
                 return null;
             });
