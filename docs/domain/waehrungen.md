@@ -39,6 +39,9 @@ Das gilt auch für eine US-Aktie, die in Euro an einer deutschen Börse gekauft 
 | Rücktest und Schattenlauf | jeder Kauf und Verkauf zum Kurs seines Tages, Ergebnis nach Kurs und Währung geteilt |
 | Verfallende Derivate | Auszahlung zum Kurs des Bewertungstags |
 | Handelshistorie | Umsätze in fremder Währung zum Kurs des Handelstags |
+| Gebühren und Ausstiegsvorschau | Beträge des Tarifs zum Kurs des Ordertags, Ziel in Euro gegen Ergebnis in Dollar |
+| Größte Stückzahl | Budget in Euro gegen einen Briefkurs in anderer Währung |
+| Grenze je Basiswert | Entwurf und Bestand in der Währung der Grenze, zum aktuellen Kurs |
 
 Die Sätze dazu kommen aus `CurrencyNotes`, damit überall dasselbe steht.
 

@@ -58,10 +58,11 @@ Rollbereich und Meldungen kommen aus der Elternklasse. Jedes Bedienelement bekom
 | Darstellung | Thema, Fensterraster | Preferences, `snap-layout.json` |
 | Chart | Standard-Indikatorprofil, Zeiträume und Farben | `indicator-profiles.json`, `timeframes.json` |
 | Muster | Strenge der Mustererkennung, was davon abweicht; eigene Reiter: jede Toleranz der Kerzenmuster und der Formationen | `patterns.json` |
-| Handelsplatz | bevorzugter Platz, Handelsplatz des Charts | Preferences, `defaults.json` |
+| Handelsplatz | bevorzugter Platz (sonst „Automatisch“ nach Art), Handelsplatz des Charts | `defaults.json` |
 | Mein Handel | Märkte, Haltedauer, Produkte, Bevorzugtes, höchster Verlust und Einsatz je Handel, Erfahrung | `research/trader/profile.json` |
 | Informer und Finder | Alter der Fundamentaldaten, Standardkriterien der Derivate-Finder | Preferences, `finder-defaults.json` |
 | Ton | Ausgabegerät | Preferences |
+| Meldungen | Ton und Ansage der Alarme, Klingeln bis zur Bestätigung, Windows-Benachrichtigung, Ruhezeit | `research/alerts/notice-settings.json` |
 | Berater | Rechte im Chart | Preferences |
 | Tastenkombinationen | Belegung aller Befehle | `shortcuts.json` |
 | Anmeldung / KeePass | Kopplung, automatische Anmeldung, Browser, Sitzung; eigener Reiter: Browser-Locatoren | Preferences, KeePass-Kopplung |

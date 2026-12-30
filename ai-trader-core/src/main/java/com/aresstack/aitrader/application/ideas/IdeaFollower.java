@@ -3,12 +3,15 @@ package com.aresstack.aitrader.application.ideas;
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.domain.ideas.IdeaDirection;
 import com.aresstack.aitrader.domain.ideas.IdeaOutcome;
+import com.aresstack.aitrader.domain.ideas.IdeaProduct;
 import com.aresstack.aitrader.domain.ideas.PriceLevels;
+import com.aresstack.aitrader.domain.ideas.ProductOutcome;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -63,10 +66,12 @@ public final class IdeaFollower {
      *
      * @param stock the security with its finished days and its newest price
      * @param index daily bars of the index to compare with; empty for no comparison
+     * @param euros euros for one unit of the security's currency now; {@code null} when unknown
      */
-    public static IdeaOutcome follow(TradeIdea idea, IdeaStock stock, List<DailyBar> index, double costs) {
+    public static IdeaOutcome follow(TradeIdea idea, IdeaStock stock, List<DailyBar> index, double costs, Double euros) {
         List<DailyBar> bars = stock.bars();
-        PriceLevels levels = adjusted(idea, bars);
+        double factor = factor(idea, bars);
+        PriceLevels levels = factor == 1 ? idea.levels() : scaled(idea.levels(), factor);
         int first = 0;
         while (first < bars.size() && !MarketDays.ahead(idea.security().market(), bars.get(first).session(), idea.createdAt())) first++;
         boolean rising = levels.direction() == IdeaDirection.RISING;
@@ -77,27 +82,43 @@ public final class IdeaFollower {
             // Nothing newer than the idea itself: it stands where it was written down.
             if (first >= bars.size() && !day.isAfter(idea.session())) return IdeaOutcome.fresh(idea);
             double percent = levels.resultPercent(price);
-            return new IdeaOutcome(IdeaOutcome.State.OPEN, day, price, percent, percent - costs, market(index, idea.session(), day), step.sessions());
+            return new IdeaOutcome(IdeaOutcome.State.OPEN, day, price, percent, percent - costs, market(index, idea.session(), day), step.sessions(),
+                    products(idea, price.doubleValue() / factor, day, euros));
         }
         BigDecimal price = PriceLevels.price(step.price());
         LocalDate day = bars.get(step.index()).session();
         double percent = levels.resultPercent(price);
-        return new IdeaOutcome(step.state(), day, price, percent, percent - costs, market(index, idea.session(), day), step.sessions());
+        return new IdeaOutcome(step.state(), day, price, percent, percent - costs, market(index, idea.session(), day), step.sessions(),
+                products(idea, step.price() / factor, day, euros));
     }
 
-    /** The levels in today's prices: a split changes the whole course, and with it the stop and the target. */
-    static PriceLevels adjusted(TradeIdea idea, List<DailyBar> bars) {
+    /** What the products written down with the idea bring at a price of the share, stated as it was before any split. */
+    private static List<ProductOutcome> products(TradeIdea idea, double share, LocalDate day, Double euros) {
+        List<ProductOutcome> outcomes = new ArrayList<>();
+        for (IdeaProduct product : idea.products()) {
+            // Without a rate at the purchase the prices are in the share's own currency, and stay in it.
+            double sale = product.sale(share, day, product.euros() == null ? null : euros);
+            outcomes.add(new ProductOutcome(product.kind(), product.terms().product().isin(), sale, (sale / product.price() - 1) * 100));
+        }
+        return outcomes;
+    }
+
+    /** What today's prices are of the prices the idea was written down with: 1, or e.g. 0.5 after a split into two. */
+    static double factor(TradeIdea idea, List<DailyBar> bars) {
         for (int i = bars.size() - 1; i >= 0; i--) {
             DailyBar bar = bars.get(i);
             if (bar.session().isBefore(idea.session())) break;
             if (!bar.session().equals(idea.session())) continue;
             double factor = bar.close().doubleValue() / idea.close().doubleValue();
-            if (Math.abs(factor - 1) <= ADJUSTED) return idea.levels();
-            BigDecimal by = BigDecimal.valueOf(factor);
-            return new PriceLevels(idea.levels().entry().multiply(by, MathContext.DECIMAL64), idea.levels().stop().multiply(by, MathContext.DECIMAL64),
-                    idea.levels().target().multiply(by, MathContext.DECIMAL64));
+            return Math.abs(factor - 1) <= ADJUSTED ? 1 : factor;
         }
-        return idea.levels();
+        return 1;
+    }
+
+    private static PriceLevels scaled(PriceLevels levels, double factor) {
+        BigDecimal by = BigDecimal.valueOf(factor);
+        return new PriceLevels(levels.entry().multiply(by, MathContext.DECIMAL64), levels.stop().multiply(by, MathContext.DECIMAL64),
+                levels.target().multiply(by, MathContext.DECIMAL64));
     }
 
     /** What the index did from the close of one day to the close of another, in percent; {@code null} when it does not reach that far. */

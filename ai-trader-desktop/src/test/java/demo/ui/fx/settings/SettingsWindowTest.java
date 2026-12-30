@@ -15,10 +15,10 @@ import com.aresstack.aitrader.application.workspace.SnapLayout;
 import com.aresstack.aitrader.domain.finder.FinderKind;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trading.Money;
-import demo.ui.fx.SelectionDefaults;
 import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
 import demo.ui.fx.informer.FinderDefaults;
+import demo.ui.fx.notify.NoticeSettings;
 import demo.ui.fx.present.AdvisorRights;
 import demo.ui.fx.research.evidence.StrictnessChoice;
 import demo.ui.fx.shell.SearchFieldWidth;
@@ -61,6 +61,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -110,7 +111,7 @@ class SettingsWindowTest {
         onFx(() -> stores.profiles.create("Trend", List.of()));
         open(null, LARGE);
         assertEquals(List.of("Allgemein", "Darstellung", "Chart", "Muster", "Handelsplatz", "Mein Handel", "Informer und Finder", "Ton",
-                "Berater", "Tastenkombinationen", "Anmeldung / KeePass"), pages().stream().map(SettingsPage::title).toList());
+                "Meldungen", "Berater", "Tastenkombinationen", "Anmeldung / KeePass"), pages().stream().map(SettingsPage::title).toList());
         Map<String, List<String>> expected = new LinkedHashMap<>();
         expected.put("general", List.of("search-field-grows", "tooltip-delay"));
         expected.put("appearance", List.of("theme", "snap-layout", "snap-rows", "snap-columns", "snap-gap"));
@@ -128,6 +129,8 @@ class SettingsWindowTest {
                 "trader-stake", "trader-rising", "trader-experience"));
         expected.put("research", List.of("informer-days", "finder-defaults-none"));
         expected.put("sound", List.of("sound-device"));
+        expected.put("notices", List.of("notice-sound", "notice-repeat", "notice-speak", "notice-advisor", "notice-system", "notice-quiet",
+                "notice-quiet-from", "notice-quiet-until"));
         expected.put("advisors", List.of("advisor-erase-drawings"));
         List<String> keys = new ArrayList<>(List.of("shortcut-reset-all"));
         for (ShortcutAction action : DeskShortcuts.catalog()) keys.add("shortcut-" + action.id().replace('.', '-'));
@@ -264,7 +267,11 @@ class SettingsWindowTest {
         });
         choose("venue");
         onFx(() -> {
-            this.<TextField>control("preferred-exchange").setText("xtr");
+            ComboBox<String> preferred = control("preferred-exchange");
+            assertEquals("Automatisch", preferred.getConverter().toString(preferred.getValue()), "nothing is preferred at first");
+            assertEquals(List.of("Automatisch", "Xetra", "Frankfurt", "Tradegate", "Stuttgart"), preferred.getItems().stream()
+                    .map(preferred.getConverter()::toString).limit(5).toList());
+            preferred.setValue("XTR");
             this.<TextField>control("chart-exchanges").setText("tdg; fra,  xtr");
             return null;
         });
@@ -290,6 +297,16 @@ class SettingsWindowTest {
         });
         settle();
         assertNotNull(find("finder-defaults-none"), "the list follows at once");
+        choose("notices");
+        onFx(() -> {
+            assertFalse(this.<ComboBox<String>>control("notice-advisor").isDisabled());
+            this.<ComboBox<String>>control("notice-sound").setValue(NoticeSettings.BELL);
+            this.<CheckBox>control("notice-speak").setSelected(false);
+            assertTrue(this.<ComboBox<String>>control("notice-advisor").isDisabled(), "nobody speaks, nobody to choose");
+            this.<ComboBox<LocalTime>>control("notice-quiet-from").setValue(LocalTime.of(21, 30));
+            assertEquals(NoticeSettings.Choice.STANDARD, NoticeSettings.get().current(), "heard at once, kept only on saving");
+            return null;
+        });
         choose("advisors");
         onFx(() -> {
             this.<ComboBox<AdvisorRights.Level>>control("advisor-erase-drawings").setValue(AdvisorRights.Level.NEVER);
@@ -329,7 +346,7 @@ class SettingsWindowTest {
         assertEquals("#00C853", timeframes.colour(Timeframe.ONE_DAY));
         assertEquals(layers.layers(), timeframes.layers(), "the reference layers chosen in the panels stay");
         assertEquals(PatternSettings.of(PatternStrictness.STRICT).with(PatternTolerance.DOJI_BODY, 0.12), PatternRules.inForce());
-        assertEquals("XTR", SelectionDefaults.preferredExchange());
+        assertEquals("XTR", restarted.defaults.policy().preferredExchange());
         assertTrue(restarted.defaults.policy().preselectChartVenue());
         assertEquals(List.of("TDG", "FRA", "XTR"), restarted.defaults.policy().chartExchanges());
         TraderProfile trader = restarted.trader.current();
@@ -338,6 +355,8 @@ class SettingsWindowTest {
         assertEquals(TraderProfile.standard().stakePerTrade(), trader.stakePerTrade(), "a word is no amount");
         assertFalse(trader.risingOnly());
         assertEquals(TraderProfile.Experience.BEGINNER, trader.experience(), "what was not touched here stays");
+        assertEquals(NoticeSettings.Choice.STANDARD.withSound(NoticeSettings.BELL).withSpeak(false).withQuiet(true, LocalTime.of(21, 30), LocalTime.of(7, 0)),
+                NoticeSettings.get().current());
         assertEquals(30, restarted.login.informerRefreshDays());
         assertTrue(FinderDefaults.get().all().isEmpty());
         assertEquals(AdvisorRights.Level.NEVER, AdvisorRights.eraseUserDrawings());
@@ -353,6 +372,7 @@ class SettingsWindowTest {
         assertEquals("Mein comdirect-Eintrag", this.<ComboBox<String>>control("keepass-entry").getEditor().getText());
         assertFalse(this.<CheckBox>control("keep-alive").isSelected());
         choose("venue");
+        assertEquals("XTR", this.<ComboBox<String>>control("preferred-exchange").getValue());
         assertEquals("TDG, FRA, XTR", this.<TextField>control("chart-exchanges").getText());
         choose("chart");
         assertFalse(this.<CheckBox>control("timeframe-enabled-FOUR_YEARS").isSelected());
@@ -363,7 +383,6 @@ class SettingsWindowTest {
 
     @Test void cancellingLeavesTheStoredValues() throws Exception {
         TimeframeSettings.get().update(TimeframePreferences.defaults());
-        SelectionDefaults.setPreferredExchange("FRA");
         BrokerLoginSettings login = stores.login;
         login.saveKeepAlive(true, 4);
         int[] reloads = new int[1];
@@ -376,7 +395,7 @@ class SettingsWindowTest {
         });
         choose("venue");
         onFx(() -> {
-            this.<TextField>control("preferred-exchange").setText("STU");
+            this.<ComboBox<String>>control("preferred-exchange").setValue("STG");
             return null;
         });
         choose("trader");
@@ -392,7 +411,7 @@ class SettingsWindowTest {
         });
         assertFalse(dialog.isShowing());
         assertTrue(SearchFieldWidth.get().grows());
-        assertEquals("FRA", SelectionDefaults.preferredExchange());
+        assertEquals("", stores.defaults.policy().preferredExchange());
         assertEquals(4, login.keepAliveMinutes());
         assertFalse(stores.trader.chosen());
 
@@ -405,7 +424,6 @@ class SettingsWindowTest {
     }
 
     @Test void aProblemKeepsTheWindowOpenAndShowsItsPage() throws Exception {
-        SelectionDefaults.setPreferredExchange("FRA");
         open("shortcuts", LARGE);
         onFx(() -> {
             this.<TextField>control("shortcut-chart-reset").fireEvent(
@@ -423,14 +441,14 @@ class SettingsWindowTest {
         choose("venue");
         assertFalse(message.isVisible(), "another page is not blamed");
         onFx(() -> {
-            this.<TextField>control("preferred-exchange").setText("STU");
+            this.<ComboBox<String>>control("preferred-exchange").setValue("STG");
             return null;
         });
         save();
         assertTrue(dialog.isShowing(), "nothing is lost");
         assertEquals("shortcuts", nav().chosen().id());
         assertTrue(message.isVisible());
-        assertEquals("FRA", SelectionDefaults.preferredExchange(), "nothing is stored by halves");
+        assertEquals("", stores.defaults.policy().preferredExchange(), "nothing is stored by halves");
 
         onFx(() -> {
             this.<TextField>control("shortcut-chart-reset").fireEvent(
@@ -439,7 +457,7 @@ class SettingsWindowTest {
         });
         save();
         assertFalse(dialog.isShowing());
-        assertEquals("STU", SelectionDefaults.preferredExchange());
+        assertEquals("STG", stores.defaults.policy().preferredExchange());
     }
 
     /** What cannot work is grey: the automatic login needs the coupling, the last timeframe has to stay. */

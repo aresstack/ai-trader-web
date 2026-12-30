@@ -1,6 +1,9 @@
 package com.aresstack.aitrader.application.context;
 
 import com.aresstack.aitrader.application.news.ExternalNewsPort;
+import com.aresstack.aitrader.application.sources.DataSource;
+import com.aresstack.aitrader.application.sources.DataSources;
+import com.aresstack.aitrader.application.sources.Watched;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
 import com.aresstack.aitrader.domain.context.RateQuote;
@@ -54,7 +57,7 @@ class ContextToolsTest {
             @Override public List<ExternalNewsItem> marketNews(Instant now) { return List.of(); }
             @Override public List<ExternalNewsItem> companyNews(String symbol, Instant now) { throw new SwitchedOff("nicht eingerichtet"); }
         };
-        MarketContext context = new MarketContext(() -> List.of(first, second, off), null, List.of(), null, List.of(),
+        MarketContext context = new MarketContext(() -> List.of(first, second, off), null, List.of(), null, null,
                 Clock.fixed(NOW, ZoneOffset.UTC));
         DeskToolbox toolbox = new DeskToolbox();
         ContextTools.register(toolbox, context);
@@ -76,7 +79,7 @@ class ContextToolsTest {
                 Instant.parse("2026-12-29T10:00:00Z"), null, NOW, List.of(NewsLink.company("DEMO", false)), "");
         ExternalNewsItem bySymbol = item("eins", "Demo warns", "https://a.example.com/x", "2026-12-29T09:00:00Z", "");
         MarketContext context = new MarketContext(() -> List.of(source("eins", "Quelle Eins", byName, bySymbol)), null, List.of(), null,
-                List.of(), Clock.fixed(NOW, ZoneOffset.UTC));
+                null, Clock.fixed(NOW, ZoneOffset.UTC));
         DeskToolbox toolbox = new DeskToolbox();
         ContextTools.register(toolbox, context);
 
@@ -97,9 +100,10 @@ class ContextToolsTest {
                 return List.of(new RateQuote("SOFR", "SOFR", "Tagesgeld", LocalDate.parse("2026-12-28"), 3.62, ""));
             }
         };
-        MarketContext context = new MarketContext(List::of, source("sec", "SEC-Pflichtmeldungen"), List.of(rates),
-                url -> new ArticleReader.Article(url, "Titel", "Text", "Hinweis"),
-                List.of(new MarketContext.Source("bank", "Bank", "Zinsen", "frei", () -> "")), Clock.fixed(NOW, ZoneOffset.UTC));
+        DataSources sources = new DataSources(Clock.fixed(NOW, ZoneOffset.UTC));
+        sources.add(new DataSource("bank", "Bank", DataSource.Group.RATES, "Zinsen", "frei"), null, null);
+        MarketContext context = new MarketContext(List::of, source("sec", "SEC-Pflichtmeldungen"), List.of(Watched.rates(sources, rates)),
+                url -> new ArticleReader.Article(url, "Titel", "Text", "Hinweis"), sources, Clock.fixed(NOW, ZoneOffset.UTC));
         DeskToolbox toolbox = new DeskToolbox();
         ContextTools.register(toolbox, context);
 
@@ -107,7 +111,8 @@ class ContextToolsTest {
         assertTrue(text.contains("2026-12-28 | SOFR [SOFR] | 3.62 %") && text.contains("Bedingungen der Bank gelten."), text);
         assertTrue(call(toolbox, "data_filings", Map.of("symbol", "")).contains("US-Symbol"));
         assertTrue(call(toolbox, "data_filings", Map.of("symbol", "DEMO")).contains("keine Meldungen"));
-        assertTrue(call(toolbox, "data_sources", Map.of()).contains("Bank [bank]: Zinsen | Bedingungen: frei | Stand: bereit"));
+        assertTrue(call(toolbox, "data_sources", Map.of()).contains("Bank [bank]: liefert | zuletzt: Zinssätze ("),
+                "asking for the rates told the register that the bank delivers: " + call(toolbox, "data_sources", Map.of()));
         assertTrue(call(toolbox, "data_article", Map.of("url", "https://a.example.com/x")).contains("Hinweis: Hinweis"));
         assertEquals("Keine Nachrichtenquelle eingeschaltet.", call(toolbox, "data_news", Map.of()));
     }

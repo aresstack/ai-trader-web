@@ -20,6 +20,7 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -32,6 +33,8 @@ public final class TradingText {
     private static final DecimalFormatSymbols SYMBOLS = DecimalFormatSymbols.getInstance(Locale.GERMANY);
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy");
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
+    private static final Pattern GROUPED = Pattern.compile("[+-]?[1-9]\\d{0,2}(\\.\\d{3})+(,\\d*)?");
+    private static final Pattern PLAIN = Pattern.compile("[+-]?(\\d{1,15}([.,]\\d*)?|[.,]\\d+)");
 
     private TradingText() {
     }
@@ -79,23 +82,36 @@ public final class TradingText {
         return value == null ? MISSING : format("#,##0.0#", value) + " %";
     }
 
+    /** A result in percent with its sign; decimals only where they still say something: "+4,3 %", "−28 %". */
+    public static String signedPercent(double value) {
+        double shown = Math.abs(value) < 9.95 ? Math.round(value * 10) / 10.0 : Math.round(value);
+        String text = format(Math.abs(shown) < 10 ? "#,##0.0" : "#,##0", BigDecimal.valueOf(Math.abs(shown))) + " %";
+        return shown == 0 ? "0,0 %" : (shown < 0 ? "−" : "+") + text;
+    }
+
+    /** A share or a size without its sign and without decimals: "43 %". */
+    public static String wholePercent(double value) {
+        return format("#,##0", BigDecimal.valueOf(Math.abs(value))) + " %";
+    }
+
     private static String format(String pattern, BigDecimal value) {
         DecimalFormat format = new DecimalFormat(pattern, SYMBOLS);
         format.setRoundingMode(RoundingMode.HALF_UP);
         return format.format(value);
     }
 
-    /** A number as the user typed it: German or plain notation; empty when blank or unreadable. */
+    /**
+     * A number as the user typed it: "1.234,56", "1234,56" or plain "1234.56"; empty when blank or
+     * unreadable. A dot before exactly three digits separates thousands, as it does everywhere this
+     * application writes numbers: "5.000" is five thousand. Only after a leading zero it is a decimal
+     * point, as in "0.125".
+     */
     public static Optional<BigDecimal> parse(String text) {
         if (text == null) return Optional.empty();
-        String cleaned = text.strip().replace("€", "").replace("%", "").replace(" ", "").replace("\u00a0", "");
-        if (cleaned.isEmpty()) return Optional.empty();
-        if (cleaned.contains(",")) cleaned = cleaned.replace(".", "").replace(',', '.');
-        try {
-            return Optional.of(new BigDecimal(cleaned));
-        } catch (NumberFormatException unreadable) {
-            return Optional.empty();
-        }
+        String cleaned = text.replaceAll("[€%\\s\\u00a0\\u202f]", "").replace('−', '-');
+        if (GROUPED.matcher(cleaned).matches()) cleaned = cleaned.replace(".", "");
+        else if (!PLAIN.matcher(cleaned).matches()) return Optional.empty();
+        return Optional.of(new BigDecimal(cleaned.replace(',', '.')));
     }
 
     /** A number for an input field: German decimal comma, no grouping, no trailing zeros beyond two decimals. */
