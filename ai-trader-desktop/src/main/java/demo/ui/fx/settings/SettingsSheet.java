@@ -12,6 +12,10 @@ import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 /**
  * One sheet of a settings page: its cards, one below the other, in the scroll container every sheet has. The
  * cards take the width of the window and wrap; only the vertical scroll bar exists, and only while it is needed.
@@ -21,6 +25,7 @@ final class SettingsSheet {
     private static final double MARGIN = 40;
 
     private final String title;
+    private final List<SettingsSection> sections = new ArrayList<>();
     private final VBox cards = new VBox();
     private final ScrollPane scroll = new ScrollPane(cards);
 
@@ -42,8 +47,14 @@ final class SettingsSheet {
 
     SettingsSection section(String heading) {
         SettingsSection section = new SettingsSection(heading);
+        sections.add(section);
         cards.getChildren().add(section.card());
         return section;
+    }
+
+    /** The cards, from top to bottom. */
+    List<SettingsSection> sections() {
+        return Collections.unmodifiableList(sections);
     }
 
     Region view() {

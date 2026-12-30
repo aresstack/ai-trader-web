@@ -4,6 +4,7 @@ import com.aresstack.aitrader.adapter.demo.app.DemoBroker;
 import com.aresstack.aitrader.adapter.demo.app.DemoIndexes;
 import com.aresstack.aitrader.adapter.demo.app.DemoStockFigures;
 import com.aresstack.aitrader.adapter.local.alerts.JsonAlertStore;
+import com.aresstack.aitrader.analysis.research.screener.MarketFacts;
 import com.aresstack.aitrader.application.IndexDirectory;
 import com.aresstack.aitrader.application.LiveNews;
 import com.aresstack.aitrader.application.MarketOverview;
@@ -32,10 +33,15 @@ import com.aresstack.aitrader.domain.trading.TradingMode;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.research.alerts.AlertSearches;
 import demo.ui.fx.workspace.DesktopContext;
+import demo.ui.fx.workspace.FxWorkspace;
+import demo.ui.fx.workspace.JsonWorkspaceStore;
 import com.aresstack.aitrader.application.workspace.ListingPreference;
+import com.aresstack.aitrader.application.workspace.Perspectives;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommandBus;
 
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -107,6 +113,7 @@ public final class DemoMarkets implements AutoCloseable {
     });
     public final DesktopContext context;
     public final StockServices stocks;
+    private final List<FxWorkspace> workspaces = new ArrayList<>();
     /** The program's alarms with the one kind the searches use. */
     public final AlertDesk alerts;
 
@@ -115,6 +122,12 @@ public final class DemoMarkets implements AutoCloseable {
      * @param connection null without a toolkit
      */
     public DemoMarkets(String instant, Path folder, ConnectionController connection) {
+        this(instant, folder, connection, true);
+    }
+
+    /** @param connected false for a program that has not been signed in yet: nothing can be read */
+    public DemoMarkets(String instant, Path folder, ConnectionController connection, boolean connected) {
+        online.set(connected);
         clock = new MovableClock(Instant.parse(instant));
         broker = DemoBroker.create(TradingEnvironment.forTest(TradingMode.DEMO, clock));
         broker.connect();
@@ -156,8 +169,32 @@ public final class DemoMarkets implements AutoCloseable {
         return stocks.searches().stocks();
     }
 
+    /** The state of a market once every share of it is there. */
+    public MarketFacts full(String market) throws InterruptedException {
+        for (long until = System.nanoTime() + Duration.ofSeconds(20).toNanos(); System.nanoTime() < until; Thread.sleep(20)) {
+            Optional<MarketFacts> facts = desk().await(market, Duration.ofSeconds(20)).filter(known -> known.members() > 0 && known.stocks().size() == known.members());
+            if (facts.isPresent()) return facts.get();
+        }
+        throw new AssertionError("Not every share of " + market + " has arrived");
+    }
+
     public Instrument instrument(String nameOrIsin) {
         return overview.findInstruments(nameOrIsin).instruments().getFirst();
+    }
+
+    /** A desk of windows around the markets, kept in this file; create it on the FX thread. */
+    public FxWorkspace workspace(Path file) {
+        Perspectives perspectives = new Perspectives(new JsonWorkspaceStore(file));
+        perspectives.load();
+        FxWorkspace workspace = new FxWorkspace(perspectives.active(),
+                new WorkspaceCommandBus(perspectives, overview, ListingPreference.first(), watchlists, null, worker));
+        workspaces.add(workspace);
+        return workspace;
+    }
+
+    /** What the linked windows of that desk show; empty while nobody has picked anything. */
+    public static String picked(FxWorkspace workspace) {
+        return workspace.focusSelection().map(selection -> selection.instrument().isin()).orElse("");
     }
 
     /** Puts these into a list of the user's; returns the id the list has as a market. */
@@ -171,6 +208,7 @@ public final class DemoMarkets implements AutoCloseable {
     }
 
     @Override public void close() {
+        workspaces.forEach(FxWorkspace::close);
         services.close();
         broker.shutdown();
         worker.shutdownNow();

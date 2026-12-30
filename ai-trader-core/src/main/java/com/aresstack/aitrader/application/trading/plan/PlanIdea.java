@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.trading.plan;
 
 import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
+import com.aresstack.aitrader.domain.trading.strategy.TypicalTrade;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -16,8 +17,9 @@ import java.util.Objects;
  * @param prices entry, stop and target it was thought up with; {@code null} without
  * @param entry  strategy that says to buy; {@code null} for none
  * @param exits  strategies that go with it to get out again
+ * @param usual  how purchases of that strategy usually went here, for stop, target and holding time; {@code null} when unknown
  */
-public record PlanIdea(Kind kind, String text, String source, Instant at, Prices prices, StrategySpec entry, List<StrategySpec> exits) {
+public record PlanIdea(Kind kind, String text, String source, Instant at, Prices prices, StrategySpec entry, List<StrategySpec> exits, TypicalTrade usual) {
     public enum Kind {
         TRADE_IDEA("Handelsidee"), PULLBACK("Rücksetzer"), STRATEGY("Kaufsignal"), COURSE("Kursverlauf"), NEWS("Nachricht");
 
@@ -32,7 +34,7 @@ public record PlanIdea(Kind kind, String text, String source, Instant at, Prices
         }
     }
 
-    /** Prices of the share in the currency of its home market. */
+    /** Prices of the share in this currency, which a plan takes over when it is its own. */
     public record Prices(BigDecimal entry, BigDecimal stop, BigDecimal target, String currency) {
     }
 
@@ -44,7 +46,12 @@ public record PlanIdea(Kind kind, String text, String source, Instant at, Prices
         exits = exits == null ? List.of() : List.copyOf(exits);
     }
 
+    /** An idea that rests on no strategy. */
+    public PlanIdea(Kind kind, String text, String source, Instant at, Prices prices) {
+        this(kind, text, source, at, prices, null, List.of(), null);
+    }
+
     static PlanIdea of(Kind kind, String text, String source, Instant at) {
-        return new PlanIdea(kind, text, source, at, null, null, List.of());
+        return new PlanIdea(kind, text, source, at, null);
     }
 }

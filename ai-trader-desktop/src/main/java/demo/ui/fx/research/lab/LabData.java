@@ -92,6 +92,7 @@ final class LabData implements PythonData {
             case "dividends" -> dividends(name);
             case "analysts" -> voices.analysts(name);
             case "insiders" -> voices.insiders(name, days);
+            case "earnings" -> voices.earnings(name);
             case "members" -> members(text(question, "index", ""));
             case "market" -> markets.market(text(question, "name", ""));
             case "news" -> news(text(question, "text", ""), days, number(question, "limit", 300));
@@ -117,12 +118,29 @@ final class LabData implements PythonData {
         return new PythonFrame(columns, Map.of(), "");
     }
 
+    /** Of an index, of a list the user named, or of the depot; whoever calls a list "DAX" means the list. */
     private PythonFrame members(String index) {
-        List<IndexMember> members = names.members(index);
         Map<String, List<?>> columns = new LinkedHashMap<>();
-        columns.put("name", members.stream().map(IndexMember::name).toList());
-        columns.put("isin", members.stream().map(IndexMember::isin).toList());
+        Optional<List<LabMarkets.Entry>> list = markets.list(index);
+        if (list.isPresent()) {
+            columns.put("name", list.get().stream().map(this::name).toList());
+            columns.put("isin", list.get().stream().map(LabMarkets.Entry::isin).toList());
+        } else {
+            List<IndexMember> members = names.members(index);
+            columns.put("name", members.stream().map(IndexMember::name).toList());
+            columns.put("isin", members.stream().map(IndexMember::isin).toList());
+        }
         return new PythonFrame(columns, Map.of("index", index), "");
+    }
+
+    /** The bank names what lies in a depot by its number only. */
+    private String name(LabMarkets.Entry entry) {
+        if (!entry.name().isBlank()) return entry.name();
+        try {
+            return names.find(entry.isin()).name();
+        } catch (Missing unknown) {
+            return entry.isin();
+        }
     }
 
     // ── Companies ───────────────────────────────────────────────

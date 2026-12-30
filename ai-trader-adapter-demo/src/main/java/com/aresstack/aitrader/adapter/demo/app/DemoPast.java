@@ -9,7 +9,9 @@ import com.aresstack.aitrader.domain.Listing;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
@@ -23,6 +25,7 @@ final class DemoPast {
     private static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
     /** Calendar days that are sure to hold thirty trading days. */
     private static final int REACH = 60;
+    private static final LocalTime HOUR = LocalTime.of(17, 0);
 
     private final DemoAppMarket market;
     private final LocalDate today;
@@ -47,7 +50,16 @@ final class DemoPast {
 
     /** What the instrument cost at the end of a trading day; 1 is the last one before today. */
     BigDecimal close(Instrument instrument, int tradingDaysAgo) {
+        return day(instrument, tradingDaysAgo).close();
+    }
+
+    /** The moment something was bought or sold on such a day, shortly before the exchange closes. */
+    Instant time(Instrument instrument, int tradingDaysAgo) {
+        return LocalDate.ofInstant(day(instrument, tradingDaysAgo).time(), ZONE).atTime(HOUR).atZone(ZONE).toInstant();
+    }
+
+    private Candle day(Instrument instrument, int tradingDaysAgo) {
         List<Candle> past = days(instrument);
-        return past.get(Math.max(0, past.size() - tradingDaysAgo)).close();
+        return past.get(Math.max(0, past.size() - tradingDaysAgo));
     }
 }

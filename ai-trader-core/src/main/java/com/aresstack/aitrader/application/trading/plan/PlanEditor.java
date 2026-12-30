@@ -12,11 +12,15 @@ import com.aresstack.aitrader.domain.trading.plan.Thesis;
 import com.aresstack.aitrader.domain.trading.plan.ThesisState;
 import com.aresstack.aitrader.domain.trading.plan.TradePlan;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
+import com.aresstack.aitrader.domain.trading.strategy.TypicalTrade;
 
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -60,6 +64,8 @@ public final class PlanEditor {
     private DerivativeTerms namedTerms;
     private StrategySpec entryRule;
     private List<StrategySpec> exitRules = List.of();
+    /** How purchases of the strategy behind the idea usually went; stop, target and holding time are proposed after it. */
+    private TypicalTrade usual;
     private PlanDraft.Reasoning reasoning = PlanDraft.Reasoning.NONE;
     private PlanMarks marks;
 
@@ -134,6 +140,7 @@ public final class PlanEditor {
         forgetProduct();
         entryRule = null;
         exitRules = List.of();
+        usual = null;
         reasoning = PlanDraft.Reasoning.NONE;
         marks = null;
     }
@@ -213,8 +220,7 @@ public final class PlanEditor {
         idea = suggestion.text();
         source = suggestion.source();
         publishedAt = suggestion.at();
-        if (suggestion.entry() != null) entryRule = suggestion.entry();
-        if (!suggestion.exits().isEmpty()) exitRules = suggestion.exits();
+        if (suggestion.entry() != null) follow(suggestion);
         PlanIdea.Prices prices = suggestion.prices();
         if (prices != null && prices.currency().equalsIgnoreCase(basis.currency()) && prices.stop().compareTo(prices.entry()) < 0 && prices.target().compareTo(prices.entry()) > 0) {
             entry = prices.entry();
@@ -223,6 +229,27 @@ public final class PlanEditor {
             keptPieces = null;
         }
         touched = true;
+    }
+
+    /** Let the plan go by the strategy of an idea, while the sentence and the prices the user has written stay. */
+    public void follow(PlanIdea strategy) {
+        entryRule = strategy.entry();
+        List<StrategySpec> exits = new ArrayList<>(exitRules);
+        for (StrategySpec exit : strategy.exits()) {
+            exits.removeIf(rule -> rule.strategyId().equals(exit.strategyId()));
+            exits.add(exit);
+        }
+        exitRules = List.copyOf(exits);
+        usual = strategy.usual();
+        marks = null;
+        if (usual != null && holdingDays == null) holdingDays = horizon(usual.days());
+        changedSize();
+    }
+
+    /** The usual holding time closest to a number of trading days. */
+    private static int horizon(int days) {
+        return Arrays.stream(TraderProfile.Horizon.values()).map(TraderProfile.Horizon::tradingDays)
+                .min(Comparator.comparingDouble(usual -> Math.abs(Math.log((double) usual / Math.max(1, days))))).orElseThrow();
     }
 
     /** The strategy the idea rests on; empty for none. */
@@ -234,7 +261,9 @@ public final class PlanEditor {
     public void entryRule(StrategySpec strategy) {
         if (Objects.equals(strategy, entryRule)) return;
         entryRule = strategy;
-        touched = true;
+        usual = null;
+        marks = null;
+        changedSize();
     }
 
     /** Strategies that say when to sell. */
@@ -270,7 +299,7 @@ public final class PlanEditor {
 
     /** Prices worth taking, for the holding time as it is now. */
     public PlanMarks marks() {
-        if (marks == null) marks = basis.marks(holdingDays());
+        if (marks == null) marks = basis.marks(holdingDays(), usual);
         return marks;
     }
 
@@ -480,7 +509,7 @@ public final class PlanEditor {
      */
     public record Entries(int version, String idea, String source, Instant publishedAt, Integer holdingDays, BigDecimal entry, BigDecimal stop, BigDecimal target,
                           Money risk, BigDecimal pieces, TraderProfile.Product kind, InstrumentRef product, DerivativeTerms terms, StrategySpec entryRule,
-                          List<StrategySpec> exitRules, PlanDraft.Reasoning reasoning) {
+                          List<StrategySpec> exitRules, TypicalTrade usual, PlanDraft.Reasoning reasoning) {
         public Entries {
             idea = idea == null ? "" : idea;
             source = source == null ? "" : source;
@@ -496,7 +525,7 @@ public final class PlanEditor {
 
     private Entries state() {
         return new Entries(version == null ? 0 : version.number(), idea, source, publishedAt, holdingDays, entry, stop, target, risk, pieces, kind,
-                named, namedTerms, entryRule, exitRules, reasoning);
+                named, namedTerms, entryRule, exitRules, usual, reasoning);
     }
 
     /**
@@ -510,6 +539,7 @@ public final class PlanEditor {
         source = kept.source();
         publishedAt = kept.publishedAt();
         holdingDays = kept.holdingDays();
+        usual = kept.usual();
         marks = null;
         entry = kept.entry();
         stop = kept.stop() != null && entry() != null && kept.stop().compareTo(entry()) < 0 ? kept.stop() : null;
@@ -549,7 +579,7 @@ public final class PlanEditor {
                 pick(mine.entry(), before.entry(), theirs.entry()), pick(mine.stop(), before.stop(), theirs.stop()), pick(mine.target(), before.target(), theirs.target()),
                 pick(mine.risk(), before.risk(), theirs.risk()), pick(mine.pieces(), before.pieces(), theirs.pieces()), other ? mine.kind() : pick(mine.kind(), before.kind(), theirs.kind()),
                 other ? mine.product() : theirs.product(), other ? mine.terms() : theirs.terms(), pick(mine.entryRule(), before.entryRule(), theirs.entryRule()),
-                pick(mine.exitRules(), before.exitRules(), theirs.exitRules()), pick(mine.reasoning(), before.reasoning(), theirs.reasoning())));
+                pick(mine.exitRules(), before.exitRules(), theirs.exitRules()), pick(mine.usual(), before.usual(), theirs.usual()), pick(mine.reasoning(), before.reasoning(), theirs.reasoning())));
     }
 
     private static <T> T pick(T mine, T before, T theirs) {

@@ -335,17 +335,14 @@ public final class AiTraderApplication extends Application {
                 com.aresstack.aitrader.application.subscriptions.SubscriptionTools.register(toolbox, subscriptions));
         // An advisor opens, reads and operates the windows and frames what it talks about.
         demo.ui.fx.present.ViewTools.register(toolbox, fxPerspectives, host, overview);
+        demo.ui.fx.present.Stagehand.get().guide(new demo.ui.fx.settings.SettingsGuide(settingsWindow, () -> stage));
         // The whiteboard: an advisor draws with SVG, and drawing brings its window on screen.
         demo.ui.fx.whiteboard.WhiteboardDesk.tools(toolbox, this::showWhiteboard);
         // Something attached for an advisor (right-click on a chart pattern) brings the advisor window on screen;
         // its suggestions name the window the user worked in last.
         var composer = demo.ui.fx.assistant.AdvisorComposer.get();
         composer.setOpener(() -> show(com.aresstack.aitrader.application.workspace.PanelKind.ASSISTANT));
-        composer.setViews(id -> {
-            var state = fxPerspectives.active().state();
-            return state.panel(id).map(panel -> new demo.ui.fx.assistant.AdvisorComposer.View(id, panel.kind(),
-                    state.selectionOf(id).map(selection -> selection.instrument().name()).orElse(null)));
-        });
+        composer.setViews(id -> demo.ui.fx.assistant.AskAboutInstrument.view(research, fxPerspectives.active().state(), id));
         // The trading school: help for each window, and lessons that are shown in the real windows.
         demo.ui.fx.research.school.SchoolFeature.attach(context, stage, fxPerspectives, host, mainWindow.shortcuts(),
                 () -> show(com.aresstack.aitrader.application.workspace.PanelKind.SCHOOL));

@@ -78,6 +78,14 @@ final class LabWords {
             role Funktion
             shares Aktien
             shares_after Aktien danach
+            eps Gewinn je Aktie
+            eps_forecast Erwarteter Gewinn je Aktie
+            revenue Umsatz
+            revenue_forecast Erwarteter Umsatz
+            surprise Über Erwartung %
+            session Reaktion am
+            move Reaktion %
+            two_days Zwei Handelstage
             actual Ergebnis
             forecast Erwartung
             previous Vorher

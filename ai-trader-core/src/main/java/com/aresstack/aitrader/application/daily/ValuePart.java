@@ -19,7 +19,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 /**
  * The user's own securities: how they stand, which ones moved out of the ordinary and why. A warrant is told by
@@ -36,11 +35,10 @@ final class ValuePart {
     /** A move below this is nothing to talk about, however quiet the share usually is. */
     private static final double NOTEWORTHY = 2;
     /** A day's loss of time value below this is nothing to talk about, in percent. */
-    private static final double SMALL_LOSS = 0.1;
-    /** An advice that says how far the underlying still has to go; the same figure is not told twice. */
-    private static final Pattern WAY_TO_GO = Pattern.compile("noch \\S+\\s% (steigen|fallen)");
+    private static final double SMALL_LOSS = 1;
     private static final int MOVERS = 3;
-    private static final int PRODUCTS = 3;
+    /** So many warrants are told at length; every other one with its underlying, its move and its time in two short sentences. */
+    private static final int PRODUCTS = 2;
 
     private final DailyInputs in;
     private final Map<String, List<String>> names;
@@ -72,7 +70,7 @@ final class ValuePart {
 
     private PartDraft draft() {
         List<DailyInputs.Value> products = in.values().stream().filter(DailyInputs.Value::derivative)
-                .sorted(Comparator.comparing((DailyInputs.Value value) -> !value.held()).thenComparing(ValuePart::daysLeft)).toList();
+                .sorted(Comparator.comparing((DailyInputs.Value value) -> !value.held()).thenComparing(value -> !pressing(value)).thenComparing(ValuePart::daysLeft)).toList();
         List<DailyInputs.Value> plain = in.values().stream().filter(value -> !value.derivative())
                 .filter(value -> in.kind() != DailyKind.BEFORE_NEW_YORK || home(value).equals("US")).toList();
         if (in.kind() == DailyKind.BEFORE_NEW_YORK && plain.isEmpty()) plain = in.values().stream().filter(value -> !value.derivative()).toList();
@@ -80,10 +78,14 @@ final class ValuePart {
         depot();
         Set<String> told = new LinkedHashSet<>();
         int read = 0;
+        int atLength = 0;
         for (DailyInputs.Value product : products) {
-            // Whatever the user holds is told, the first ones at length and the others in one sentence.
-            product(product, product.held(), read >= PRODUCTS, told);
-            if (product.held()) read++;
+            // Whatever the user holds is told, but only what asks for a decision with everything there is to it.
+            boolean brief = atLength >= PRODUCTS || atLength > 0 && !pressing(product);
+            product(product, product.held(), brief, told);
+            if (!product.held()) continue;
+            read++;
+            if (!brief) atLength++;
         }
         List<DailyInputs.Value> movers = plain.stream().filter(value -> value.move(in.kind()) != null)
                 .sorted(Comparator.comparingDouble(this::strength).reversed()).toList();
@@ -105,6 +107,16 @@ final class ValuePart {
 
     private static long daysLeft(DailyInputs.Value value) {
         return value.end() == null ? Long.MAX_VALUE : value.end().toEpochDay();
+    }
+
+    /** Whether a product asks for a decision: it ends soon, its knock-out is close, or the trade ideas advise to sell. */
+    private boolean pressing(DailyInputs.Value value) {
+        return !value.advice().isEmpty() || endangered(value) || value.end() != null && ending(ChronoUnit.DAYS.between(in.today(), value.end()), value.type());
+    }
+
+    /** Whether the whole stake is at risk within days, or lost already. */
+    private static boolean endangered(DailyInputs.Value value) {
+        return value.product().knockedOut() || value.toKnockOut() != null && value.toKnockOut() < CLOSE;
     }
 
     /** How far out of the ordinary a move is: against the usual move where that is known. */
@@ -253,14 +265,14 @@ final class ValuePart {
         List<DailyFact> behind = new ArrayList<>();
         StringBuilder line = new StringBuilder();
         if (under != null && under.move(in.kind()) != null) {
-            DailyFact moved = draft.fact(fact(on, names.getOrDefault(under.key(), List.of()), under, moved(on, under, true)));
+            DailyFact moved = draft.fact(fact(on, names.getOrDefault(under.key(), List.of()), under, moved(on, under, !brief)));
             behind.add(moved);
             // Two warrants on one share tell its story once.
             if (told.add(under.key())) line.append(moved.statement());
             DailyFact cause = cause(on, names.getOrDefault(under.key(), List.of()), under);
             if (cause != null && !line.isEmpty()) {
                 behind.add(cause);
-                if (!brief && telling(under)) line.append(' ').append(cause.statement());
+                if (telling(under) && (!brief || Math.abs(under.move(in.kind())) >= NOTEWORTHY)) line.append(' ').append(cause.statement());
             }
         }
         StringBuilder state = new StringBuilder(mine);
@@ -275,7 +287,7 @@ final class ValuePart {
         LocalDate end = value.end();
         long days = end == null ? Long.MAX_VALUE : ChronoUnit.DAYS.between(in.today(), end);
         if (end != null && days >= 0) {
-            state.append(days == 0 ? " und läuft heute ab" : " und läuft " + DailyText.left(days) + ", bis zum " + DailyText.date(end, in.today()));
+            state.append(days == 0 ? " und läuft heute ab" : " und läuft " + DailyText.left(days) + (days > CHANGE_AHEAD ? "" : ", bis zum " + DailyText.date(end, in.today())));
         }
         state.append('.');
         DailyFact stateFact = draft.fact(DailyFact.of(DailySection.MINE, kind + (on.isEmpty() ? "" : " auf " + on), state.toString(), weight--).named(called)
@@ -285,9 +297,11 @@ final class ValuePart {
         String levels = levels(value, on);
         if (!levels.isEmpty()) {
             behind.add(draft.fact(DailyFact.of(DailySection.MINE, stateFact.subject(), levels, weight--).named(called).from(value.source(), value.at(), "").shownIn(place)));
-            if (!brief) line.append(' ').append(levels);
+            // The knock-out is to a product without an end what the time left is to the others.
+            if (!brief || value.toKnockOut() != null) line.append(' ').append(levels);
         }
-        String due = value.advice().isEmpty() ? change(days, type) : sentence(value.advice());
+        // An advice brings its own reason; the loss per day is the reason for everything else.
+        String due = value.advice().isEmpty() ? time(days, type, brief ? null : loss(value)) : sentence(value.advice());
         if (!due.isEmpty()) {
             behind.add(draft.fact(DailyFact.of(DailySection.MINE, stateFact.subject(), due, weight--).named(called).from("eigene Auswertung", in.now(), "").shownIn(place)));
             line.append(' ').append(due);
@@ -295,18 +309,20 @@ final class ValuePart {
         if (aloud) draft.must(line.toString(), behind, stateFact);
     }
 
-    /** What still separates the product from a loss or a gain, in the words of the program's one calculation. */
+    /** What still separates the product from a loss or a gain, in the words of the program's one calculation; an advice to sell says it in its own. */
     private String levels(DailyInputs.Value value, String on) {
         ProductSituation product = value.product();
         if (product.knockedOut()) return "Die Knock-out-Schwelle ist erreicht, der Schein ist verfallen.";
         Double knockOut = value.toKnockOut();
         if (knockOut != null) return knockOut < CLOSE ? "Vorsicht: Bis zum Knock-out fehlen nur noch " + DailyText.percent(knockOut) + "." : "Bis zum Knock-out sind es " + DailyText.percent(knockOut) + ".";
-        if (!value.type().leveraged()) return "";
-        List<String> sentences = new ArrayList<>();
-        if (!WAY_TO_GO.matcher(value.advice()).find()) toProfit(value, on).or(() -> toStrike(value)).ifPresent(sentences::add);
-        product.lossPerDayShare().map(share -> share.doubleValue() * 100).filter(loss -> loss >= SMALL_LOSS)
-                .ifPresent(loss -> sentences.add("Jeder Tag ohne Bewegung kostet etwa " + DailyText.percent(loss) + " vom Wert."));
-        return String.join(" ", sentences);
+        if (!value.type().leveraged() || !value.advice().isEmpty()) return "";
+        return toProfit(value, on).or(() -> toStrike(value)).orElse("");
+    }
+
+    /** What a day without a move takes from the value, in percent; null when it is unknown or not worth a sentence. */
+    private static Double loss(DailyInputs.Value value) {
+        if (!value.type().leveraged() || value.toKnockOut() != null) return null;
+        return value.product().lossPerDayShare().map(share -> share.doubleValue() * 100).filter(loss -> loss >= SMALL_LOSS).orElse(null);
     }
 
     /** What the underlying has to do until the last day for the purchase to pay. */
@@ -330,13 +346,22 @@ final class ValuePart {
         });
     }
 
-    /** What the time left asks for; a product without an end has nothing to change. */
-    static String change(long daysLeft, ProductType type) {
-        if (!type.leveraged() || type.hasBarrier() && daysLeft > CHANGE_DUE) return "";
-        if (daysLeft < 0) return "Er ist abgelaufen.";
-        if (daysLeft <= CHANGE_DUE) return "Ein Wechsel in einen Schein mit längerer Laufzeit steht an, denn jetzt schmilzt der Zeitwert schnell.";
-        if (daysLeft <= CHANGE_AHEAD) return "Der Wechsel in einen Schein mit längerer Laufzeit rückt näher.";
-        return "";
+    /** Whether it is time to think about the next product; with a barrier only the last weeks count, a product without an end has none. */
+    private static boolean ending(long daysLeft, ProductType type) {
+        return type.leveraged() && daysLeft <= (type.hasBarrier() ? CHANGE_DUE : CHANGE_AHEAD);
+    }
+
+    /** What the time left costs and asks for, in one sentence; empty when it is nothing to talk about. */
+    private static String time(long daysLeft, ProductType type, Double loss) {
+        boolean ending = ending(daysLeft, type);
+        if (ending && daysLeft < 0) return "Er ist abgelaufen.";
+        String costs = loss == null ? "" : "Jeder Tag ohne Bewegung kostet etwa " + DailyText.percent(loss) + " vom Wert";
+        if (ending && daysLeft <= CHANGE_DUE) {
+            return costs.isEmpty() ? "Ein Wechsel in einen Schein mit längerer Laufzeit steht an, denn jetzt schmilzt der Zeitwert schnell."
+                    : costs + ", deshalb steht ein Wechsel in einen Schein mit längerer Laufzeit an.";
+        }
+        if (ending) return (costs.isEmpty() ? "Der" : costs + ", der") + " Wechsel in einen Schein mit längerer Laufzeit rückt näher.";
+        return costs.isEmpty() ? "" : costs + ".";
     }
 
     private void quiet(List<DailyInputs.Value> values) {

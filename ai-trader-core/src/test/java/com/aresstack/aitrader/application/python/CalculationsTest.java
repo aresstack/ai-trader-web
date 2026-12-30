@@ -12,6 +12,7 @@ import java.util.TreeMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CalculationsTest {
@@ -71,6 +72,32 @@ class CalculationsTest {
         assertEquals(again, store.kept.get(1));
         assertEquals(List.of(2, 1), calculations.list().stream().map(Calculation::number).toList());
         assertTrue(calculations.again(7).isEmpty());
+    }
+
+    @Test void aReadyQuestionAskedAgainReplacesItsAnswer() {
+        assertTrue(calculations.answered(ReadyQuestion.SETBACKS, "DE0007164600", "SAP SE").isEmpty());
+        Calculation first = calculations.answer(ReadyQuestion.SETBACKS, "DE0007164600", "SAP SE", "");
+        assertEquals("SAP SE: Wie tief fällt der Kurs, bevor er dreht?", first.title());
+        assertEquals(ReadyQuestion.SETBACKS.script("DE0007164600", "SAP SE"), room.last.code());
+        assertEquals(2, calculations.answer(ReadyQuestion.MOVES, "DE0007164600", "SAP SE", "").number());
+        assertEquals(3, calculations.answer(ReadyQuestion.SETBACKS, "DE0008404005", "Allianz SE", "").number());
+        room.answers.add(FakeRoom.ok(new PythonReport.Text("neu")));
+        assertEquals(1, calculations.answer(ReadyQuestion.SETBACKS, "DE0007164600", "SAP SE", "Berater").number());
+        assertEquals(3, calculations.list().size());
+        assertEquals(1, calculations.answered(ReadyQuestion.SETBACKS, "DE0007164600", "SAP SE").orElseThrow().report().parts().size());
+    }
+
+    /** Whoever looks when the calculation has ended finds its result; in between there is no moment with neither. */
+    @Test void theEndIsToldWithTheResult() {
+        List<String> seen = new ArrayList<>();
+        calculations.listen(() -> seen.add(calculations.running().isPresent() ? "läuft" : "fertig, " + calculations.list().size()));
+        calculations.run("Eins", "1", "");
+        assertEquals(List.of("läuft", "fertig, 1"), seen);
+        room.during = () -> {
+            throw new IllegalStateException("the room broke down");
+        };
+        assertThrows(IllegalStateException.class, () -> calculations.run("Zwei", "2", ""));
+        assertEquals("fertig, 1", seen.getLast(), "also without a result nobody waits any longer");
     }
 
     @Test void saysWhatIsRunningAndTellsWhoListens() {

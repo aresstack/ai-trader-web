@@ -54,14 +54,34 @@ Muster werden mit denselben Toleranzen gesucht wie im Chart (`PatternRules`, sie
 Geeicht ist das Messwerk an erfundenen Märkten ohne jede Gesetzmäßigkeit: 8 Fehlalarme in 258.000 Aussagen. Ein
 eingebauter Vorteil von 0,2 % je Tag wird in seiner Größe wiedergefunden (`MeasurementTest`).
 
+## Was ein Optionsschein daraus gemacht hätte
+
+> Mit einem Optionsschein im Mittel +3 % (sonst +1 %), in 44 % mit Gewinn (sonst 41 %).
+
+Jeder Kauf, nach einem Signal wie ohne, wird auch mit einem Schein auf steigende Kurse gerechnet (`TypicalWarrant`): Call,
+Basispreis in Höhe des Kurses, Restlaufzeit dreimal so lang wie die Haltedauer und mindestens 90 Tage länger
+(`ProductRules`). Alte Kurse von Scheinen gibt es nicht, der Preis kommt aus dem Modell von Black und Scholes.
+
+- **Schwankung.** Der Emittent verlangt 15 % mehr, als nach den Kursen bis dahin zu erwarten war (`ExpectedFluctuation`, ein
+  übliches GARCH-Modell). Nach einem Kurssturz ist ein Schein darum teuer, und während sich die Aktie beruhigt, verliert er an
+  Wert, auch wenn der Kurs sich erholt. Ein einzelner extremer Tag zählt nur bis zum Dreifachen des Erwarteten.
+- **Abgezogen** ist die Spanne von 1,5 %. Gebühren und Wechselkurs sind es nicht, Zinsen und Dividenden heben sich im Modell auf.
+  Bei Kursen ohne jede Richtung kostet ein Schein so in zehn Handelstagen rund 3 %.
+- **Kein eigenes Urteil.** Ob ein Signal etwas taugt, entscheidet allein die Aktie. Ist ein messbarer Vorteil so klein, dass der
+  Schein trotzdem im Mittel verliert, sagt die Karte „für einen Optionsschein zu wenig“.
+- Vor dem Signal müssen 60 Tage Kurse liegen, und auch hier gilt: unter 30 Fällen keine Aussage.
+
+Zeile, Tabelle und Tooltips erscheinen nur, wenn unter „Mein Handel“ Optionsscheine angekreuzt sind; am Anfang sind sie es.
+Berater bekommen die Zahlen immer, mit einem Satz dazu, wie sie gerechnet sind (`EvidenceText.WARRANT`).
+
 ## Grenzen
 
 - Gemessen wird an den **heutigen** Mitgliedern der Indizes. Wer abgestürzt und ausgeschieden ist, fehlt; Käufe nach großen
   Verlusten sehen darum eher zu gut aus. Ab jetzt behält eine Aktie ihren Platz, auch wenn sie den Index verlässt.
 - Splits werden erkannt und herausgerechnet. Dividenden nur, soweit sie bekannt sind; sonst sieht der Tag des
   Dividendenabschlags wie ein kleiner Verlust aus.
-- Die Zahlen gelten für Tageskerzen der Aktie. Für einen Optionsschein darauf sagen sie nur, was die Aktie tat, nicht was
-  Hebel, Zeitwert und Volatilität daraus machen. In anderen Intervallen sagen sie nichts.
+- Die Zahlen gelten für Tageskerzen der Aktie, in anderen Intervallen sagen sie nichts. Was ein Optionsschein gebracht hätte,
+  ist gerechnet und nicht gemessen; ein echter hat einen anderen Basispreis, eine andere Laufzeit und seinen eigenen Emittenten.
 - Sie beschreiben die Vergangenheit und versprechen nichts. Dieser Satz (`EvidenceText.LIMITS`) gehört unter jede längere
   Antwort.
 
@@ -75,10 +95,13 @@ Priorität auf höchstens der Hälfte der Kerne:
    40 Sekunden, danach nur noch die neuen.
 2. Alle Ergebnisse zusammenrechnen, sobald eine Weile keine neuen Kurse gekommen sind (wenige Sekunden).
 
-Alles liegt in `research/evidence` in einer H2-Datei und ist nach einem Neustart sofort da. Die Signale tragen einen
-Fingerabdruck der Regeln: Ändert sich ein Muster, ein Indikator, eine Strategie oder eine Toleranz, wird alles neu gemessen,
-ohne dass jemand daran denken muss. Bis dahin bleiben die alten Antworten stehen; `current()` ist so lange falsch, und
-`status().message()` sagt es dem Leser.
+Alles liegt in `research/evidence` in einer H2-Datei und ist nach einem Neustart sofort da. Ergebnisse aus der Zeit vor den
+Optionsscheinen (Aufbau 1 der Datei) bleiben lesbar und werden beim nächsten Start ergänzt, ohne dass die Aktien noch einmal
+durchsucht werden.
+
+Die Signale tragen einen Fingerabdruck der Regeln: Ändert sich ein Muster, ein Indikator, eine Strategie oder eine Toleranz,
+wird alles neu gemessen, ohne dass jemand daran denken muss. Bis dahin bleiben die alten Antworten stehen; `current()` ist so
+lange falsch, und `status().message()` sagt es dem Leser.
 
 Solange gerechnet wird, steht der Stand unten rechts in der Karte „Trefferquote“, daneben ein Knopf zum Anhalten und
 Fortsetzen (`Evidence.pause()`, `Evidence.resume()`). Angehalten bleibt die Messung bis zum nächsten Start; dann geht sie
@@ -94,6 +117,9 @@ Evidence evidence = context.research().findOr(Evidence.class, Evidence.none());
 
 // "Nach 10 Tagen in 54 % höher (sonst 52 %), 214 Fälle", in der Lage dieser Aktie
 evidence.closest(PatternSubjects.of(match), evidence.situation(isin)).map(EvidenceText::brief);
+
+// "Mit einem Optionsschein im Mittel +3 % (sonst +1 %), …"; leer, wo nichts gesagt werden kann. Die Zahlen: outcome.warrantIfEnough()
+evidence.closest(subjectId, evidence.situation(isin)).map(report -> EvidenceText.warrant(report, report.headline()));
 
 // Dasselbe für eine Strategie, wie der Nutzer sie eingestellt hat; asSet() sagt, ob sie genau so gemessen wurde
 StrategyRecord.of(strategy, spec).flatMap(signal -> evidence.closest(signal.id(), evidence.situation(isin)));
@@ -119,7 +145,8 @@ context.research().find(ShareReading.Reader.class).orElseThrow().read("SAP", 20)
 Kennungen baut `EvidenceIds`: `pattern("hammer")`, `breakout("triangle", true)`, `indicator("rsi", false)`,
 `strategyBuy("k09-macd")`, `pullback("day-loss-5")`.
 
-Die Karte zeigt einen Satz, je Haltedauer ein Balkenpaar (mit und ohne Signal) und die Zahlen darunter. Ein Klick auf eine
+Die Karte zeigt einen Satz zur Aktie und einen zum Optionsschein, je Haltedauer ein Balkenpaar (mit und ohne Signal) und die
+Zahlen darunter. Ein Klick auf eine
 Spalte setzt ihre Haltedauer in den Satz, die Auswahl darüber wechselt die Lage. Was die Zahlen bedeuten, steht hinter dem i.
 
 ## Werkzeuge der Berater
@@ -127,7 +154,7 @@ Spalte setzt ihre Haltedauer in den Satz, die Auswahl darüber wechselt die Lage
 `evidence_ask` (ein Signal, auf Wunsch in der Lage einer Aktie), `evidence_share` (was eine Aktie gerade für Signale gibt und
 was daraus wurde), `evidence_ranking` (welche Signale etwas taugen), `evidence_found` (welche Aktien ein Signal zuletzt gaben),
 `evidence_status`, `evidence_pause` (hält die Messung an oder setzt sie fort), `evidence_show` (zeigt dem Nutzer die Karte).
-Jede längere Antwort endet mit den Grenzen.
+Jede längere Antwort nennt auch, was ein Optionsschein gebracht hätte, und endet mit den Grenzen.
 
 ## Ein Signal ergänzen
 

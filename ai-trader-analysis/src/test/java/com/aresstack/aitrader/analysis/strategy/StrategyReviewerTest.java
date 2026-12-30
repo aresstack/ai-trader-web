@@ -129,6 +129,12 @@ class StrategyReviewerTest {
         assertEquals(date(bars.size() - 1), review.to());
         assertEquals((106.5 * 0.995 / (100 * 1.005) - 1) * 100, review.hold(), 1e-9);
         assertEquals(100 * (1 - 106.5 / 110), review.holdSetback(), 1e-9);
+
+        // In the first half it was bought later than holding, in the second nobody earned anything.
+        assertEquals((106.5 * 0.995 / (104 * 1.005) - 106.5 * 0.995 / (100 * 1.005)) * 100, trial.halves().first(), 1e-9);
+        assertEquals(0, trial.halves().second(), 1e-9);
+        assertEquals(Scenario.ENGINE.defaults(CatalogStrategyIds.exitOf(CatalogStrategyIds.CONSECUTIVE_UP_DOWN)), Scenario.ENGINE.exitFor(trial.spec()), "a plan sells like the check does");
+        assertEquals(StrategyIds.E4_ATR_TRAIL, Scenario.ENGINE.exitFor(Scenario.ENGINE.defaults(StrategyIds.S2_TREND_PULLBACK).orElseThrow()).orElseThrow().strategyId());
     }
 
     @Test void saysWhatTheLastDayMeans() {

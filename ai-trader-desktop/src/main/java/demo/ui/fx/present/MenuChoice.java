@@ -54,20 +54,31 @@ final class MenuChoice {
      * @throws IllegalArgumentException with the entries in its message when there is no such entry
      */
     Runnable ready(String name, String wanted) {
+        Map<MenuItem, Boolean> changes = changes(name, wanted);
+        return () -> changes.forEach(MenuChoice::turn);
+    }
+
+    /** Whether everything is chosen already that {@link #ready} would choose. */
+    boolean stands(String name, String wanted) {
+        return changes(name, wanted).entrySet().stream().allMatch(change -> on(change.getKey()) == change.getValue());
+    }
+
+    private Map<MenuItem, Boolean> changes(String name, String wanted) {
         String text = wanted.strip();
+        Map<MenuItem, Boolean> changes = new LinkedHashMap<>();
         if (!several()) {
             int index = Setting.match(options(), text);
             if (index < 0) throw unknown(name, text);
-            return () -> turn(items.get(index), true);
+            changes.put(items.get(index), true);
+            return changes;
         }
-        Map<MenuItem, Boolean> changes = new LinkedHashMap<>();
         boolean nothing = text.equalsIgnoreCase(NOTHING) || text.equalsIgnoreCase(Setting.EMPTY);
         boolean only = text.toLowerCase(Locale.ROOT).startsWith(ONLY);
         if (nothing || only) {
             for (MenuItem item : items) if (item instanceof CheckMenuItem) changes.put(item, false);
         }
         if (!nothing) read(name, only ? text.substring(ONLY.length()) : text, changes);
-        return () -> changes.forEach(MenuChoice::turn);
+        return changes;
     }
 
     /** One entry, or several apart by commas; a name may hold a comma itself. */

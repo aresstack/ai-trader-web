@@ -83,9 +83,10 @@
     "question": "Was ist mein Optionsschein wert, wenn die Aktie steigt?",
     "also": ["Schein durchrechnen", "Optionsscheinrechner", "Gewinn ausrechnen", "was passiert bei plus zehn Prozent", "Szenario"],
     "window": "warrants",
-    "answer": "Der Rechner in der Trading-Schule sagt es dir: Basispreis, Laufzeit und Schwankung eintragen, dann Kurs und Tage verschieben.\nRechne immer auch den schlechten Fall mit: Die Aktie steht einen Monat lang still.",
+    "answer": "Das Auszahlungsbild im Fenster „Optionsscheine“ zeigt es dir: Zieh dort den Kurs dahin, wo du die Aktie siehst, und darunter den Tag. Über dem Bild steht, was du dann gewinnst oder verlierst.\nSchau dir immer auch den schlechten Fall an: Die Aktie steht einen Monat lang still.",
     "steps": [
-      {"say": "Unter „Nachschlagen“ findest du die Rechner.", "do": [{"open": {"window": "school"}}, {"set": {"window": "school", "setting": "Reiter", "value": "Nachschlagen"}}]}
+      {"say": "Hier siehst du für jeden Kurs, was der Schein bringt. Fahr mit der Maus darüber oder klick auf einen Kurs.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Auszahlungsbild"}}]},
+      {"say": "Und hier verschiebst du den Tag, an dem du verkaufst. Je später, desto weniger Zeitwert ist noch da.", "do": [{"point": {"window": "warrants", "target": "Tag"}}]}
     ],
     "lesson": "derivate/durchrechnen"
   },
@@ -119,7 +120,7 @@
     "window": "certificates",
     "answer": "Wähl im Fenster „Zertifikate“ oben bei der Produktart die Knock-outs und nimm eine Schwelle, die weit genug weg liegt.\nFaustregel: mindestens doppelt so weit, wie sich die Aktie in deiner Haltedauer sonst bewegt. Berührt der Kurs die Schwelle, ist fast alles weg.",
     "steps": [
-      {"say": "Achte zuerst auf die Schwelle und erst danach auf den Hebel.", "do": [{"open": {"window": "certificates"}}, {"point": {"window": "certificates", "target": "Knock-Out"}}]}
+      {"say": "Achte zuerst auf die Schwelle und erst danach auf den Hebel.", "do": [{"open": {"window": "certificates"}}, {"point": {"window": "certificates", "target": "Knock-out-Schwelle"}}]}
     ],
     "lesson": "derivate/knock-out-auswaehlen"
   },
@@ -127,10 +128,10 @@
     "id": "produkte-vergleichen",
     "question": "Wie vergleiche ich mehrere Scheine?",
     "also": ["Optionsscheine nebeneinander", "welches Produkt ist besser", "Produktvergleich", "Zertifikate vergleichen"],
-    "window": "product_comparison",
-    "answer": "Klick einen Treffer in der Suche mit rechts an und nimm ihn in den Vergleich.\nSchau dort zuerst auf den schlechtesten Fall und erst danach auf den Gewinn.",
+    "window": "warrants",
+    "answer": "Klick in der Liste auf den Ring hinter einem Schein. Dann bleibt er im Auszahlungsbild, bis zu fünf nebeneinander, jeder in seiner Farbe.\nSchau dort zuerst links auf den schlechten Fall und erst danach auf den Gewinn.",
     "steps": [
-      {"say": "Hier stehen die Produkte nebeneinander.", "do": [{"open": {"window": "product_comparison"}}, {"point": {"window": "product_comparison", "target": "Schlechtester Fall"}}]}
+      {"say": "Hier liegen die Produkte übereinander, dazu in Grau die Aktie selbst. Wer links weniger tief liegt, verliert weniger.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Auszahlungsbild"}}]}
     ],
     "lesson": "derivate/produkt-waehlen"
   },
@@ -138,10 +139,11 @@
     "id": "aktie-oder-schein",
     "question": "Soll ich die Aktie kaufen oder einen Optionsschein?",
     "also": ["Aktie oder Derivat", "lohnt sich ein Schein", "mit oder ohne Hebel", "Direktanlage"],
-    "window": "product_comparison",
+    "window": "warrants",
     "answer": "Weißt du, wohin es geht, aber nicht wann, nimm die Aktie. Sie verfällt nicht.\nEin Schein lohnt nur, wenn du eine Bewegung in einer bestimmten Zeit erwartest und den ganzen Einsatz verlieren dürftest.",
     "steps": [
-      {"say": "Der Vergleich zeigt, was in jedem Fall herauskommt.", "do": [{"open": {"window": "product_comparison"}}, {"point": {"window": "product_comparison", "target": "Zielergebnis"}}]}
+      {"say": "Ganz unten in der Liste steht zum Vergleich die Aktie selbst.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Die Aktie selbst"}}]},
+      {"say": "Steht die Aktie am Ende da, wo sie heute steht, verliert der Schein trotzdem. Das zeigt diese Spalte.", "do": [{"point": {"window": "warrants", "target": "Nichts passiert"}}]}
     ],
     "lesson": "derivate/produkt-waehlen"
   },
@@ -149,10 +151,10 @@
     "id": "vergleich-schlechter-fall",
     "question": "Wie viel kann ich mit einem Schein höchstens verlieren?",
     "also": ["Totalverlust", "schlechtester Fall", "Risiko beim Optionsschein", "mehr als den Einsatz verlieren"],
-    "window": "product_comparison",
+    "window": "warrants",
     "answer": "Bei gekauften Optionsscheinen und Knock-outs den ganzen Einsatz, mehr nicht. Eine Nachschusspflicht gibt es dabei nicht.\nPlan deshalb so, dass dich dieser Verlust nur ärgert und nicht trifft.",
     "steps": [
-      {"say": "In dieser Spalte steht, was im schlechten Fall übrig bleibt.", "do": [{"open": {"window": "product_comparison"}}, {"point": {"window": "product_comparison", "target": "Schlechtester Fall"}}]}
+      {"say": "Diese Spalte zeigt, was du verlierst, wenn du am Stopp verkaufst. Ohne Stopp kann alles weg sein.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Schlechter Fall"}}]}
     ],
     "lesson": "derivate/durchrechnen"
   },
@@ -240,7 +242,10 @@
     "window": "pullbacks",
     "answer": "Öffne das Fenster „Rücksetzer“. Es zeigt, was gefallen ist, warum, und was aus ähnlichen Fällen früher geworden ist.\nOhne Grund im Text und ohne ein Zeichen der Wende heißt die richtige Antwort meistens: warten.",
     "steps": [
-      {"say": "Hier stehen die gefallenen Werte mit ihrem Grund.", "do": [{"open": {"window": "pullbacks"}}]}
+      {"say": "Hier stehen die gefallenen Werte mit ihrem Grund.", "do": [{"open": {"window": "pullbacks"}}, {"point": {"window": "pullbacks", "target": "Grund"}}]},
+      {"say": "Klickst du einen an, siehst du daneben, wie viel vom Rückgang der Markt war und wie viel die Firma selbst.", "do": [{"point": {"window": "pullbacks", "target": "Woraus der Rückgang besteht"}}]},
+      {"say": "Darunter steht, wie oft es nach ähnlichen Rückgängen wieder nach oben ging, und daneben, was sonst üblich ist.", "do": [{"point": {"window": "pullbacks", "target": "Danach meist"}}]},
+      {"say": "Und hier steht, wo ein Einstieg läge, wo Schluss wäre und worauf du noch warten könntest.", "do": [{"point": {"window": "pullbacks", "target": "Einstieg"}}]}
     ],
     "lesson": "ruecksetzer/worauf-warten"
   },
@@ -251,7 +256,8 @@
     "window": "pullbacks",
     "answer": "Warte, bis der Kurs einmal über dem Hoch des Vortags schließt oder ein höheres Tief bildet.\nDu verpasst damit die ersten paar Prozent. Dafür bist du nicht der, der auf dem Weg nach unten gekauft hat.",
     "steps": [
-      {"say": "Achte auf die letzten Kerzen: Werden die Tiefs noch immer tiefer?", "do": [{"open": {"window": "chart"}}]}
+      {"say": "Unter jedem Rückgang steht, ob die Aktie noch fällt, sich fängt oder schon gedreht hat.", "do": [{"open": {"window": "pullbacks"}}, {"point": {"window": "pullbacks", "target": "Rückgang"}}]},
+      {"say": "Im Chart achtest du auf die letzten Kerzen: Werden die Tiefs noch immer tiefer?", "do": [{"open": {"window": "chart"}}]}
     ],
     "lesson": "ruecksetzer/messer-oder-erholung"
   },
@@ -265,6 +271,17 @@
       {"say": "Zeichne dir die Stufen als Linien in den Chart.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Zeichenwerkzeuge"}}]}
     ],
     "lesson": "ruecksetzer/in-stufen"
+  },
+  {
+    "id": "fertige-frage",
+    "question": "Wie tief fällt eine Aktie, bevor sie dreht?",
+    "also": ["wie weit bewegt sich der Kurs in einem Monat", "was geschah nach den Quartalszahlen", "laufen meine Werte im Gleichschritt", "wann bewegt sich der Kurs am meisten", "fertige Fragen"],
+    "window": "lab",
+    "answer": "Klick im „Forschungslabor“ auf diese Frage. Das Programm rechnet sie für die Aktie, die du gerade ansiehst, und antwortet in ein paar Sätzen, mit Bild und Tabelle.\nDort stehen noch mehr fertige Fragen, etwa wie weit sie sich in einem Monat bewegt oder ob deine Werte alle gleich laufen.",
+    "steps": [
+      {"say": "Das Plus führt immer zu den fertigen Fragen. Klick auf eine, die Antwort kommt nach ein paar Sekunden.", "do": [{"open": {"window": "lab"}}, {"point": {"window": "lab", "target": "Neue Auswertung"}}]}
+    ],
+    "lesson": "ruecksetzer/worauf-warten"
   },
   {
     "id": "idee-nachrechnen",

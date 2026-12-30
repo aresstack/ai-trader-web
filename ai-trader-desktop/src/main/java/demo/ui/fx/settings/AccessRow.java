@@ -42,7 +42,7 @@ import java.util.List;
  * them what it is good for and what it costs, and while something is missing the field for it with the way to the
  * provider's page. What is pasted there is kept at once and tried.
  */
-final class AccessRow extends VBox {
+final class AccessRow extends VBox implements SettingsSection.Described {
     private final Access access;
     private final Accesses accesses;
     private final Label name = new Label();
@@ -114,6 +114,20 @@ final class AccessRow extends VBox {
 
     String title() {
         return name.getText();
+    }
+
+    /**
+     * What it is good for, what it costs, how one sets it up and whether it works. Of its state only the plain word is
+     * told: what stands in the row may name an amount.
+     */
+    @Override public SettingsSection.Entry entry() {
+        Access.Offer offer = access.offer();
+        List<String> help = new ArrayList<>(List.of(about.getText() + ".", offer.help()));
+        for (Page page : offer.pages()) help.add("Der Link „" + page.text() + "“ öffnet die Seite dafür.");
+        access.entry().ifPresent(entry -> help.add("In das Feld „" + entry.prompt() + "“ kommt, was fehlt; "
+                + (entry.secret() ? "ein eingefügter Schlüssel wird sofort in KeePass gespeichert und geprüft." : "es gilt, sobald man das Feld verlässt.")
+                + " Steht schon etwas da, kommt das Feld über „Mehr“ wieder."));
+        return new SettingsSection.Entry(title(), String.join(" ", help), this, List.of(), AccessState.of(access.state().kind()).text());
     }
 
     /** Whoever is led here wants to enter what is missing. */

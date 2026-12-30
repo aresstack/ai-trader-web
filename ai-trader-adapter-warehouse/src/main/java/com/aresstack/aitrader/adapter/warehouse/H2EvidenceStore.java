@@ -10,6 +10,7 @@ import com.aresstack.aitrader.domain.evidence.Expectation;
 import com.aresstack.aitrader.domain.evidence.Outcome;
 import com.aresstack.aitrader.domain.evidence.Situation;
 import com.aresstack.aitrader.domain.evidence.Verdict;
+import com.aresstack.aitrader.domain.evidence.WarrantOutcome;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -41,10 +42,13 @@ import java.util.function.Consumer;
  * the days of the signals are packed per share, because nobody but the measurement reads them.
  *
  * <p>One connection, used by one thread at a time. Everything in here can be computed again from the daily
- * prices, so a file of an older layout is emptied and not converted.
+ * prices, so a file of an unknown layout is emptied and not converted.
  */
 public final class H2EvidenceStore implements EvidenceStore {
-    private static final int SCHEMA = 1;
+    private static final int SCHEMA = 2;
+    /** What came with the second layout; empty until the next measurement. */
+    private static final String WARRANT = "warrant_cases INT, warrant_mean DOUBLE PRECISION, warrant_gains DOUBLE PRECISION, "
+            + "warrant_usual_mean DOUBLE PRECISION, warrant_usual_gains DOUBLE PRECISION";
 
     private final Connection connection;
 
@@ -92,6 +96,12 @@ public final class H2EvidenceStore implements EvidenceStore {
                 version = found.getInt(1);
             }
             if (version == SCHEMA) return;
+            if (version == 1) {
+                // Working through all shares again would take minutes, and the old results are good until the new ones are there.
+                statement.execute("ALTER TABLE outcome ADD (" + WARRANT + ")");
+                statement.execute("UPDATE schema_version SET version = " + SCHEMA);
+                return;
+            }
             for (String table : List.of("share", "measurement", "market_phase", "subject", "report", "outcome")) {
                 statement.execute("DROP TABLE IF EXISTS " + table);
             }
@@ -111,7 +121,7 @@ public final class H2EvidenceStore implements EvidenceStore {
                     + "median DOUBLE PRECISION NOT NULL, higher DOUBLE PRECISION NOT NULL, usual_mean DOUBLE PRECISION NOT NULL, "
                     + "usual_higher DOUBLE PRECISION NOT NULL, low DOUBLE PRECISION NOT NULL, high DOUBLE PRECISION NOT NULL, "
                     + "any_day DOUBLE PRECISION NOT NULL, check_cases INT NOT NULL, check_advantage DOUBLE PRECISION NOT NULL, "
-                    + "verdict VARCHAR(20) NOT NULL, PRIMARY KEY (subject_id, market, trend, phase, trading_days))");
+                    + "verdict VARCHAR(20) NOT NULL, " + WARRANT + ", PRIMARY KEY (subject_id, market, trend, phase, trading_days))");
             statement.execute("DELETE FROM schema_version");
             statement.execute("INSERT INTO schema_version VALUES (" + SCHEMA + ")");
         }
@@ -236,7 +246,7 @@ public final class H2EvidenceStore implements EvidenceStore {
                 insert.executeBatch();
             }
             try (PreparedStatement head = connection.prepareStatement("INSERT INTO report VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
-                 PreparedStatement row = connection.prepareStatement("INSERT INTO outcome VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+                 PreparedStatement row = connection.prepareStatement("INSERT INTO outcome VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
                 for (EvidenceReport report : results.reports()) {
                     situation(head, report);
                     head.setInt(5, report.securities());
@@ -261,6 +271,7 @@ public final class H2EvidenceStore implements EvidenceStore {
                         row.setInt(16, outcome.checkCases());
                         row.setDouble(17, outcome.checkAdvantage());
                         row.setString(18, outcome.verdict().name());
+                        warrant(row, outcome.warrant().orElse(null));
                         row.addBatch();
                     }
                 }
@@ -274,6 +285,20 @@ public final class H2EvidenceStore implements EvidenceStore {
         } finally {
             autoCommit();
         }
+    }
+
+    private static void warrant(PreparedStatement row, WarrantOutcome warrant) throws SQLException {
+        row.setObject(19, warrant == null ? null : warrant.cases());
+        row.setObject(20, warrant == null ? null : warrant.mean());
+        row.setObject(21, warrant == null ? null : warrant.gains());
+        row.setObject(22, warrant == null ? null : warrant.usualMean());
+        row.setObject(23, warrant == null ? null : warrant.usualGains());
+    }
+
+    private static Optional<WarrantOutcome> warrant(ResultSet row) throws SQLException {
+        int cases = row.getInt(19);
+        return row.wasNull() ? Optional.empty()
+                : Optional.of(new WarrantOutcome(cases, row.getDouble(20), row.getDouble(21), row.getDouble(22), row.getDouble(23)));
     }
 
     private static void situation(PreparedStatement insert, EvidenceReport report) throws SQLException {
@@ -309,12 +334,13 @@ public final class H2EvidenceStore implements EvidenceStore {
             }
             Map<String, Map<Situation, List<Outcome>>> outcomes = new HashMap<>();
             try (ResultSet row = statement.executeQuery("SELECT subject_id, market, trend, phase, trading_days, cases, dates, mean, median, higher, "
-                    + "usual_mean, usual_higher, low, high, any_day, check_cases, check_advantage, verdict FROM outcome")) {
+                    + "usual_mean, usual_higher, low, high, any_day, check_cases, check_advantage, verdict, warrant_cases, warrant_mean, warrant_gains, "
+                    + "warrant_usual_mean, warrant_usual_gains FROM outcome")) {
                 while (row.next()) {
                     outcomes.computeIfAbsent(row.getString(1), id -> new HashMap<>()).computeIfAbsent(situation(row), situation -> new ArrayList<>())
                             .add(new Outcome(row.getInt(5), row.getInt(6), row.getInt(7), row.getDouble(8), row.getDouble(9), row.getDouble(10),
                                     row.getDouble(11), row.getDouble(12), row.getDouble(13), row.getDouble(14), row.getDouble(15), row.getInt(16),
-                                    row.getDouble(17), Verdict.valueOf(row.getString(18))));
+                                    row.getDouble(17), Verdict.valueOf(row.getString(18)), warrant(row)));
                 }
             }
             List<EvidenceReport> reports = new ArrayList<>();

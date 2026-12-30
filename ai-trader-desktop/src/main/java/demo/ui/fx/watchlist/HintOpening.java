@@ -12,6 +12,7 @@ import com.aresstack.aitrader.domain.ChartRange;
 import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.research.ResearchPanels;
 import demo.ui.fx.research.ideas.IdeasDesk;
+import demo.ui.fx.research.pullback.PullbackDesk;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
@@ -55,7 +56,7 @@ final class HintOpening {
             return;
         }
         if (panel.kind() == PanelKind.PULLBACKS) {
-            workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.PULLBACKS));
+            fall(panel.instrument());
             return;
         }
         boolean years = panel.kind() == PanelKind.CHART && LONG_TERM.contains(hint.symbol());
@@ -66,6 +67,12 @@ final class HintOpening {
     private void idea(Instrument share) {
         context.research().find(IdeasDesk.class).ifPresentOrElse(desk -> desk.show(workspace, share.isin().isBlank() ? share.id() : share.isin()),
                 () -> workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.IDEAS)));
+    }
+
+    /** The window with the falls explains the one of this share. */
+    private void fall(Instrument share) {
+        context.research().find(PullbackDesk.class).ifPresentOrElse(desk -> desk.show(workspace, share),
+                () -> workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.PULLBACKS)));
     }
 
     private void open(WorkspaceCommand.OpenInstrumentPanel wanted, boolean years) {

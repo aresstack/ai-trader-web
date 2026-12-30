@@ -6,60 +6,104 @@ import demo.ui.fx.DemoDesk;
 import demo.ui.fx.Theme;
 import demo.ui.fx.present.Stagehand;
 import demo.ui.fx.theme.ThemeManager;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static demo.ui.fx.DemoDesk.await;
+import static demo.ui.fx.DemoDesk.control;
 import static demo.ui.fx.DemoDesk.onFx;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** An advisor calculates in the assembled application: real Python, the demo's data, and the user sees the result. */
+/** The user and an advisor calculate in the assembled application: real Python, the demo's data, and the user sees the result. */
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
 @EnabledIf("browser")
 class LabApplicationTest {
-    @TempDir Path home;
+    @TempDir static Path home;
+    private static DemoDesk desk;
 
     static boolean browser() {
         return BrowserChoice.get().current().installed();
     }
 
-    @Test void whatAnAdvisorCalculatesStandsInTheWindow() throws Exception {
-        try (DemoDesk desk = DemoDesk.open(home)) {
-            assertTrue(desk.call("python_help", Map.of()).contains("desk.prices("));
-            String answer = desk.call("python_run", Map.of("title", "Wer schwankt am meisten?", "code", """
-                    names = ["Demo Bank AG", "Demo Industrie AG", "Demo Chemie AG", "Demo Auto AG", "DEMO"]
-                    closes = desk.closes(names, days=365)
-                    daily = closes.pct_change(fill_method=None)
-                    table = pd.DataFrame({"Rendite %": (closes.ffill().iloc[-1] / closes.bfill().iloc[0] - 1) * 100,
-                                          "Schwankung % im Jahr": daily.std() * 252 ** 0.5 * 100,
-                                          "größter Rückgang %": (closes / closes.cummax() - 1).min() * 100})
-                    show(table.sort_values("Schwankung % im Jahr", ascending=False), "Rendite und Schwankung in zwölf Monaten")
-                    import matplotlib.pyplot as plt
-                    (closes / closes.bfill().iloc[0] * 100).plot(title="Kurse der letzten zwölf Monate")
-                    plt.ylabel("Start = 100")
-                    print("Gerechnet mit", len(closes), "Handelstagen.")
-                    """));
-            assertTrue(answer.contains("ist fertig"), answer);
-            assertTrue(answer.contains("[Tabelle „Rendite und Schwankung in zwölf Monaten“"), answer);
-            assertTrue(answer.contains("[Diagramm „Kurse der letzten zwölf Monate“]"), answer);
+    @BeforeAll static void open() throws Exception {
+        desk = DemoDesk.open(home);
+    }
 
-            await("the result is in the window", () -> desk.call("view_read", Map.of("panel", "lab")).contains("Rendite und Schwankung"));
-            String read = desk.call("view_read", Map.of("panel", "lab"));
-            assertTrue(read.contains("Kurse der letzten zwölf Monate"), read);
-            assertTrue(Stagehand.get().window(PanelKind.LAB.id()).isPresent());
-            for (Theme theme : Theme.values()) {
-                onFx(() -> {
-                    ThemeManager.get().preview(theme);
-                    return null;
-                });
-                Thread.sleep(400);
-                desk.shot("lab-" + theme.name().toLowerCase(java.util.Locale.ROOT) + ".png");
-            }
+    @AfterAll static void close() throws Exception {
+        desk.close();
+    }
+
+    /** What the window shows, as an advisor reads it. */
+    private static String shown() throws Exception {
+        return desk.call("view_read", Map.of("panel", "lab"));
+    }
+
+    /** No script, no advisor and no key: a click, and the first thing the user reads is a sentence with the answer. */
+    @Test void oneClickAnswersAQuestionAboutTheShareTheUserLooksAt() throws Exception {
+        Stagehand.get().open(PanelKind.CHART, desk.instrument("DEMO-A"));
+        Stagehand.get().open(PanelKind.LAB, null);
+        if (onFx(() -> control("lab-ask-moves", Button.class).isEmpty())) DemoDesk.press("lab-add");
+        await("the share of the chart", () -> onFx(() -> control("lab-subject", Label.class).map(Label::getText).filter("Demo Industrie AG"::equals).isPresent()));
+        DemoDesk.press("lab-ask-moves");
+        await("the answer", () -> shown().contains("Nach einem Monat stand Demo Industrie AG in 8 von 10 Fällen zwischen "));
+        assertTrue(shown().contains("Diagramm „Demo Industrie AG: So weit ging es bisher in 3 Monaten“"), shown());
+
+        // The index of the demo stands for the market here, as in the windows that compare a share with it.
+        DemoDesk.press("lab-add");
+        DemoDesk.press("lab-ask-market");
+        await("the comparison", () -> shown().contains("Bewegt sich der Demo-Index 12 in einer Woche um 1 %"));
+        // Behind the warrants in the depot stand shares; those are compared.
+        DemoDesk.press("lab-add");
+        await("the depot among the lists", () -> onFx(() -> control("lab-lists", ComboBox.class).map(ComboBox::getValue).filter("Mein Depot"::equals).isPresent()));
+        DemoDesk.press("lab-ask-together");
+        await("the depot", () -> shown().contains("Werte aus „Mein Depot“ laufen "));
+        assertFalse(shown().contains("(nan)"), shown());
+        // What the instructions of the trading school point at is there under these names.
+        for (String target : List.of("Neue Auswertung", "Forschungslabor")) assertEquals(Optional.empty(), Stagehand.get().missing("lab", target), target);
+    }
+
+    @Test void whatAnAdvisorCalculatesStandsInTheWindow() throws Exception {
+        assertTrue(desk.call("python_help", Map.of()).contains("desk.prices("));
+        String answer = desk.call("python_run", Map.of("title", "Wer schwankt am meisten?", "code", """
+                names = ["Demo Bank AG", "Demo Industrie AG", "Demo Chemie AG", "Demo Auto AG", "DEMO"]
+                closes = desk.closes(names, days=365)
+                daily = closes.pct_change(fill_method=None)
+                table = pd.DataFrame({"Rendite %": (closes.ffill().iloc[-1] / closes.bfill().iloc[0] - 1) * 100,
+                                      "Schwankung % im Jahr": daily.std() * 252 ** 0.5 * 100,
+                                      "größter Rückgang %": (closes / closes.cummax() - 1).min() * 100})
+                show(table.sort_values("Schwankung % im Jahr", ascending=False), "Rendite und Schwankung in zwölf Monaten")
+                import matplotlib.pyplot as plt
+                (closes / closes.bfill().iloc[0] * 100).plot(title="Kurse der letzten zwölf Monate")
+                plt.ylabel("Start = 100")
+                print("Gerechnet mit", len(closes), "Handelstagen.")
+                """));
+        assertTrue(answer.contains("ist fertig"), answer);
+        assertTrue(answer.contains("[Tabelle „Rendite und Schwankung in zwölf Monaten“"), answer);
+        assertTrue(answer.contains("[Diagramm „Kurse der letzten zwölf Monate“]"), answer);
+
+        await("the result is in the window", () -> shown().contains("Rendite und Schwankung"));
+        String read = shown();
+        assertTrue(read.contains("Kurse der letzten zwölf Monate"), read);
+        assertTrue(Stagehand.get().window(PanelKind.LAB.id()).isPresent());
+        for (Theme theme : Theme.values()) {
+            onFx(() -> {
+                ThemeManager.get().preview(theme);
+                return null;
+            });
+            Thread.sleep(400);
+            desk.shot("lab-" + theme.name().toLowerCase(java.util.Locale.ROOT) + ".png");
         }
     }
 }

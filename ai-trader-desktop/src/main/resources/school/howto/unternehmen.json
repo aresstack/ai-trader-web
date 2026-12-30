@@ -25,12 +25,12 @@
     "id": "warum-faellt-die-aktie",
     "question": "Warum fällt meine Aktie heute?",
     "also": ["Kurssturz Grund", "warum ist der Kurs eingebrochen", "schlechte Nachricht", "was ist da los", "warum steigt die Aktie"],
-    "window": "stock_briefing",
-    "answer": "Der „Aktienüberblick“ beantwortet genau das: Bewegt sie sich allein, mit ihrer Branche oder mit dem ganzen Markt? Darüber steht der Anlass, wenn es einen gibt.\nAm Ex-Tag fehlt nur die Dividende im Kurs. Findest du gar keinen Grund, warte lieber einen Tag.",
+    "window": "pullbacks",
+    "answer": "Klick sie mit der rechten Maustaste an und nimm „Warum gefallen?“, das geht in jedem Fenster. Dort steht der Grund mit Quelle und Uhrzeit, und wie viel davon Markt, Branche und Firma waren. Steigt sie, hilft der „Aktienüberblick“.\nAm Ex-Tag fehlt nur die Dividende im Kurs. Findet das Programm gar keinen Grund, warte lieber einen Tag.",
     "steps": [
-      {"say": "Hier siehst du, ob sie allein fällt oder mit allen anderen.", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}, {"point": {"window": "stock_briefing", "target": "Warum bewegt sie sich?"}}]},
-      {"say": "Dann die Nachrichten zu genau dieser Aktie.", "do": [{"open": {"window": "news", "instrument": "aktie"}}]},
-      {"say": "Und der Kalender: Vielleicht gab es Zahlen, oder die Dividende ist abgegangen.", "do": [{"open": {"window": "event_calendar"}}]}
+      {"say": "Hier steht zu jeder gefallenen Aktie der Grund, und ein Klick darauf zeigt die Meldung dazu.", "do": [{"open": {"window": "pullbacks"}}, {"point": {"window": "pullbacks", "target": "Grund"}}]},
+      {"say": "Fallen alle, liegt es nicht an der Firma. Das siehst du hier.", "do": [{"point": {"window": "pullbacks", "target": "Woraus der Rückgang besteht"}}]},
+      {"say": "Und wenn du selbst nachlesen willst: Die Nachrichten zu genau dieser Aktie stehen hier.", "do": [{"open": {"window": "news", "instrument": "aktie"}}]}
     ],
     "lesson": "ruecksetzer/warum-faellt-sie"
   },
@@ -330,7 +330,7 @@
     "question": "Wie höre ich mir den Bericht des Tages an?",
     "also": ["Tagesbericht vorlesen", "Morgenbericht anhören", "Abendbericht lesen", "Wochenbericht", "was war heute los"],
     "window": "insight",
-    "answer": "Öffne „Investmentanalyse“. Unter „Tagesberichte“ steht der Bericht, der gerade passt: am Morgen, vor New York, am Abend oder über die Woche.\nDer runde Knopf liest ihn mit den Stimmen deiner Berater vor. Mit einem Doppelklick auf einen Satz geht es dort weiter.",
+    "answer": "Am schnellsten auf der Seite „Heute“ mit einem Klick auf „Vorlesen“. Zum Mitlesen öffnest du „Investmentanalyse“: Unter „Tagesberichte“ steht der Bericht, der gerade passt.\nDer runde Knopf liest ihn mit den Stimmen deiner Berater vor. Mit einem Doppelklick auf einen Satz geht es dort weiter.",
     "steps": [
       {"say": "Hier startest du das Vorlesen, und derselbe Knopf hält es wieder an.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Tagesberichte"}}, {"point": {"window": "insight", "target": "Vorlesen"}}]}
     ],

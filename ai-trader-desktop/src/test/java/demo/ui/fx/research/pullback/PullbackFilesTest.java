@@ -36,7 +36,7 @@ class PullbackFilesTest {
     @Test void howTheWindowWasLeftIsFoundAgain() {
         PullbackFiles files = new PullbackFiles(folder);
         assertEquals(PullbackFiles.Choices.STANDARD, files.choices());
-        PullbackFiles.Choices chosen = files.choices().with(PullbackUniverse.of("dax")).with(PullbackSpan.WEEK).withSmallest(5).withDismissed(true).withDivider(0.4);
+        PullbackFiles.Choices chosen = files.choices().with(PullbackUniverse.of("dax")).with(PullbackSpan.WEEK).withSmallest(5).withDismissed(true).withBeside(0.4).withAbove(0.3).reviewed(java.time.LocalDate.of(2026, 3, 2));
         files.save(chosen);
         assertEquals(chosen, new PullbackFiles(folder).choices());
         assertEquals("dax", new PullbackFiles(folder).choices().universe().orElseThrow().id());

@@ -9,10 +9,15 @@ import com.aresstack.aitrader.domain.evidence.Expectation;
 import com.aresstack.aitrader.domain.evidence.Outcome;
 import com.aresstack.aitrader.domain.evidence.Situation;
 import com.aresstack.aitrader.domain.evidence.Verdict;
+import com.aresstack.aitrader.domain.evidence.WarrantOutcome;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -35,7 +40,8 @@ class H2EvidenceStoreTest {
     private static EvidenceResults results(int cases) {
         EvidenceSubject hammer = new EvidenceSubject("pattern/hammer", EvidenceFamily.CANDLE_PATTERN, "Hammer", Expectation.HIGHER, "Eine Regel.");
         List<Outcome> outcomes = List.of(
-                new Outcome(1, cases, 9, 0.1, 0.05, 51, 0.04, 50.5, -0.1, 0.22, 0.05, 20, 0.02, Verdict.NO_DIFFERENCE),
+                new Outcome(1, cases, 9, 0.1, 0.05, 51, 0.04, 50.5, -0.1, 0.22, 0.05, 20, 0.02, Verdict.NO_DIFFERENCE)
+                        .with(new WarrantOutcome(cases - 4, -1.8, 43.5, -3.1, 41)),
                 new Outcome(10, 1, 1, 1.5, 1.5, 100, 0.4, 52, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY, 0.3, 0, 0, Verdict.TOO_FEW));
         LocalDate day = LocalDate.of(2026, 12, 29);
         return new EvidenceResults("rules-1", Instant.parse("2026-12-30T04:00:00Z"), 12, day, Map.of(Situation.Market.US, Situation.Phase.RISING),
@@ -78,6 +84,27 @@ class H2EvidenceStoreTest {
             store.publish(results(100));
             store.publish(results(101));
             assertEquals(101, store.results().orElseThrow().reports().get(0).outcomes().get(0).cases());
+        }
+    }
+
+    /** A program from before the warrants left its file: its results are good until the new ones are there, and no share is lost. */
+    @Test void resultsWithoutWarrantsStayReadable() throws SQLException {
+        try (H2EvidenceStore store = H2EvidenceStore.open(folder)) {
+            store.save("rules-1", share("DEMO1", 7));
+            store.publish(results(214));
+        }
+        try (Connection older = DriverManager.getConnection("jdbc:h2:file:" + folder.toAbsolutePath().resolve("evidence"), "sa", "");
+             Statement statement = older.createStatement()) {
+            for (String column : List.of("cases", "mean", "gains", "usual_mean", "usual_gains")) statement.execute("ALTER TABLE outcome DROP COLUMN warrant_" + column);
+            statement.execute("UPDATE schema_version SET version = 1");
+        }
+        try (H2EvidenceStore store = H2EvidenceStore.open(folder)) {
+            assertEquals(Map.of("us/DEMO1", 7L), store.stamps("rules-1"));
+            Outcome before = store.results().orElseThrow().reports().get(0).outcomes().get(0);
+            assertEquals(214, before.cases());
+            assertTrue(before.warrant().isEmpty());
+            store.publish(results(215));
+            assertEquals(211, store.results().orElseThrow().reports().get(0).outcomes().get(0).warrant().orElseThrow().cases());
         }
     }
 

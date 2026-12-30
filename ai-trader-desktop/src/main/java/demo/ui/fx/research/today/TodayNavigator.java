@@ -1,5 +1,6 @@
 package demo.ui.fx.research.today;
 
+import com.aresstack.aitrader.application.daily.ReportWish;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.today.TodayTarget;
 import com.aresstack.aitrader.application.workspace.PanelKind;
@@ -9,8 +10,10 @@ import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import demo.ui.fx.present.Stagehand;
+import demo.ui.fx.research.daily.Newsroom;
 import demo.ui.fx.research.events.EventViews;
 import demo.ui.fx.research.ideas.IdeasDesk;
+import demo.ui.fx.research.pullback.PullbackDesk;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
 
@@ -116,7 +119,7 @@ final class TodayNavigator {
         boolean there = state.panelOfKind(kind).filter(panel -> state.inCenter(panel.panelId()) ? !panel.minimized() : state.tools().isOpen(panel.panelId())).isPresent();
         boolean depot = kind == PanelKind.PORTFOLIO || kind == PanelKind.ORDERS;
         if (depot && depots != null) depots.choose(place.reference());
-        boolean told = !place.reference().isEmpty() && tell(kind, place.reference());
+        boolean told = !place.reference().isEmpty() && tell(place);
         done(WorkspaceCommand.OpenPanel.of(kind), id -> {
             front(id);
             if (told) return;
@@ -129,14 +132,23 @@ final class TodayNavigator {
     }
 
     /** Some windows know their lines by the same names as the page and show the one they are told, now or as soon as they are open. */
-    private boolean tell(PanelKind kind, String reference) {
-        return switch (kind) {
+    private boolean tell(TodayTarget place) {
+        String reference = place.reference();
+        return switch (place.window()) {
             case IDEAS -> services.find(IdeasDesk.class).map(desk -> {
                 desk.show(null, reference);
                 return true;
             }).orElse(false);
             case EVENT_CALENDAR -> services.find(EventViews.class).map(calendar -> {
                 calendar.open(null, reference);
+                return true;
+            }).orElse(false);
+            case PULLBACKS -> place.instrument() != null && services.find(PullbackDesk.class).map(desk -> {
+                desk.ask(place.instrument());
+                return true;
+            }).orElse(false);
+            case INSIGHT -> services.find(Newsroom.class).map(room -> {
+                room.expect(ReportWish.of(reference));
                 return true;
             }).orElse(false);
             default -> false;

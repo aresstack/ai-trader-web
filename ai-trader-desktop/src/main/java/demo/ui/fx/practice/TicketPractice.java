@@ -13,6 +13,8 @@ import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import javafx.application.Platform;
+import javafx.beans.property.ReadOnlyStringProperty;
+import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.geometry.Side;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ContextMenu;
@@ -79,6 +81,9 @@ public final class TicketPractice implements AutoCloseable {
         thread.setDaemon(true);
         return thread;
     });
+    /** What the order comes to and what speaks against it, for a place too small for {@link #costs}. */
+    private final ReadOnlyStringWrapper total = new ReadOnlyStringWrapper("");
+    private final ReadOnlyStringWrapper problem = new ReadOnlyStringWrapper("");
     private boolean checking;
     private boolean checkAgain;
     private boolean closed;
@@ -137,6 +142,16 @@ public final class TicketPractice implements AutoCloseable {
         return List.of(origin, costs, money);
     }
 
+    /** What the order comes to with its fee; empty while that is not known. */
+    public ReadOnlyStringProperty totalProperty() {
+        return total.getReadOnlyProperty();
+    }
+
+    /** Why the order would be refused; empty while nothing speaks against it. */
+    public ReadOnlyStringProperty problemProperty() {
+        return problem.getReadOnlyProperty();
+    }
+
     /** Whether the ticket is for a practice account at the moment. */
     public boolean practising() {
         return accounts.practising();
@@ -155,6 +170,7 @@ public final class TicketPractice implements AutoCloseable {
         options.setVisible(practising);
         share.setVisible(practising);
         origin.setVisible(practising && !origin.getText().isBlank());
+        if (!practising) showCosts("", "", "");
         if (!practising || closed) return;
         AccountId account = accounts.selectedProperty().get();
         if (!broker.accounts().contains(account)) return;
@@ -164,8 +180,7 @@ public final class TicketPractice implements AutoCloseable {
                 + (held.signum() == 0 ? "" : " · im Depot " + PracticeWords.pieces(held)));
         Optional<OrderDraft> draft = entries.draft();
         if (draft.isEmpty()) {
-            showCosts("", false);
-            costs.setVisible(false);
+            showCosts("", "", "");
             return;
         }
         if (checking) {
@@ -175,22 +190,22 @@ public final class TicketPractice implements AutoCloseable {
         checking = true;
         worker.execute(() -> {
             String text;
-            boolean warning = false;
+            String sum = "";
+            String against = "";
             try {
                 PracticeCheck check = broker.check(account, draft.get());
-                String problem = problem(draft.get(), check);
-                warning = !problem.isEmpty();
-                String more = warning ? problem : PracticeWords.replaced(check);
+                against = problem(draft.get(), check);
+                sum = PracticeWords.total(draft.get().side(), check);
+                String more = against.isEmpty() ? PracticeWords.replaced(check) : against;
                 text = PracticeWords.costs(draft.get().side(), check) + (more.isEmpty() ? "" : "\n" + more);
             } catch (RuntimeException failure) {
                 text = failure.getMessage() == null ? "" : failure.getMessage();
             }
-            String shown = text;
-            boolean warned = warning;
+            String shown = text, comesTo = sum, refused = against;
             Platform.runLater(() -> {
                 checking = false;
                 if (closed) return;
-                if (practising() && entries.draft().isPresent()) showCosts(shown, warned);
+                if (practising() && entries.draft().isPresent()) showCosts(shown, comesTo, refused);
                 if (checkAgain) {
                     checkAgain = false;
                     refresh();
@@ -199,11 +214,13 @@ public final class TicketPractice implements AutoCloseable {
         });
     }
 
-    private void showCosts(String text, boolean warning) {
+    private void showCosts(String text, String sum, String against) {
         costs.setText(text);
         costs.setVisible(practising() && !text.isBlank());
         costs.getStyleClass().remove("trading-finding-warning");
-        if (warning) costs.getStyleClass().add("trading-finding-warning");
+        if (!against.isEmpty()) costs.getStyleClass().add("trading-finding-warning");
+        total.set(sum);
+        problem.set(against);
     }
 
     /** Why the order would be refused; said while the user can still change it. */

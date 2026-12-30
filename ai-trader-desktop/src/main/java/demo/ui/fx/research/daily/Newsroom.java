@@ -7,11 +7,13 @@ import com.aresstack.aitrader.application.daily.DailyReports;
 import com.aresstack.aitrader.application.daily.DailySchedule;
 import com.aresstack.aitrader.application.daily.DailySettings;
 import com.aresstack.aitrader.application.daily.DailyText;
+import com.aresstack.aitrader.application.daily.ReportWish;
 import com.aresstack.aitrader.application.notify.Notice;
 import com.aresstack.aitrader.application.notify.Notifications;
 import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
 import com.aresstack.aitrader.domain.briefing.daily.DailyReport;
 import demo.ui.fx.assistant.Staff;
+import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
@@ -21,11 +23,8 @@ import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleObjectProperty;
 
 import java.time.Clock;
-import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.temporal.TemporalAdjusters;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
@@ -48,6 +47,8 @@ public final class Newsroom implements AutoCloseable {
     private static final Duration FIRST_LOOK = Duration.ofSeconds(45), LOOK = Duration.ofSeconds(30);
     /** A report that could not be written is tried again this often, each time after a longer while. */
     private static final int TRIES = 3;
+    /** A window that is not there by then does not come any more, and a later one must not begin to speak. */
+    private static final javafx.util.Duration COMING = javafx.util.Duration.seconds(20);
 
     /**
      * What is being written right now.
@@ -55,10 +56,6 @@ public final class Newsroom implements AutoCloseable {
      * @param step what is going on, in a few words
      */
     public record Work(DailyKind kind, DailyReports.Words words, String step) {
-    }
-
-    /** A report somebody wants to see, e.g. after a click on its notice. */
-    public record Wanted(String report, boolean aloud) {
     }
 
     private record Failed(int times, Instant last) {
@@ -75,7 +72,8 @@ public final class Newsroom implements AutoCloseable {
     private Runnable before = () -> { };
     private final ReadOnlyObjectWrapper<Work> work = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyStringWrapper trouble = new ReadOnlyStringWrapper("");
-    private final ObjectProperty<Wanted> wanted = new SimpleObjectProperty<>();
+    private final ObjectProperty<ReportWish> wanted = new SimpleObjectProperty<>();
+    private volatile boolean writing;
     private final Map<DailySchedule.Due, Failed> failures = new ConcurrentHashMap<>();
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(task -> {
         Thread thread = new Thread(task, "Tagesberichte");
@@ -101,6 +99,13 @@ public final class Newsroom implements AutoCloseable {
     /** Something to do once before the first report is looked for, on the thread of whoever looks. */
     void before(Runnable first) {
         before = first;
+    }
+
+    /** The reports with everything the archive begins with. Waits for that, so not on the JavaFX thread. */
+    synchronized DailyReports begun() {
+        before.run();
+        before = () -> { };
+        return reports;
     }
 
     /** Says something about the reports as a whole. Any thread. */
@@ -129,6 +134,16 @@ public final class Newsroom implements AutoCloseable {
         return connected.getAsBoolean();
     }
 
+    /** Whether the report of now could be written: the exchanges trade that day, and the broker answers. Any thread. */
+    boolean possible() {
+        return schedule.belongsTo(reports.fitting(), reports.fittingDay()) && connected();
+    }
+
+    /** Whether a report is being written right now. Any thread. */
+    boolean writing() {
+        return writing;
+    }
+
     Instant now() {
         return clock.instant();
     }
@@ -152,9 +167,21 @@ public final class Newsroom implements AutoCloseable {
         return trouble.getReadOnlyProperty();
     }
 
-    /** The report somebody asked for from outside the page; whoever shows it sets this back to null. JavaFX thread. */
-    public ObjectProperty<Wanted> wantedProperty() {
+    /** The report somebody asked for from outside the page; the window that shows it sets this back to null. JavaFX thread. */
+    public ObjectProperty<ReportWish> wantedProperty() {
         return wanted;
+    }
+
+    /** Says what the window shows as soon as it is in front; whoever calls this brings it there. JavaFX thread. */
+    public void expect(ReportWish wish) {
+        // The same wish once more is a new one.
+        wanted.set(null);
+        wanted.set(wish);
+        PauseTransition over = new PauseTransition(COMING);
+        over.setOnFinished(event -> {
+            if (wanted.get() == wish) wanted.set(null);
+        });
+        over.play();
     }
 
     /** Writes a report in the background; a second wish for the same one while it is being written changes nothing. JavaFX thread. */
@@ -162,10 +189,12 @@ public final class Newsroom implements AutoCloseable {
         Work now = work.get();
         if (now != null && now.kind() == kind && now.words() == words) return;
         trouble.set("");
+        writing = true;
         work.set(new Work(kind, words, "Daten sammeln"));
         try {
             worker.execute(() -> make(kind, words));
         } catch (RejectedExecutionException closing) {
+            writing = false;
             work.set(null);
         }
     }
@@ -185,6 +214,7 @@ public final class Newsroom implements AutoCloseable {
     }
 
     private void tell(Work now, String problem) {
+        writing = now != null;
         Platform.runLater(() -> {
             work.set(now);
             trouble.set(problem);
@@ -194,21 +224,26 @@ public final class Newsroom implements AutoCloseable {
     /**
      * Sees to it that somebody who opens the page finds the report that fits the moment: it is written now, from data and free
      * of charge, when nobody has written it yet. Reads the archive, so not on the JavaFX thread.
+     *
+     * @return whether a new report is on its way
      */
-    synchronized void prepare() {
-        before.run();
-        before = () -> { };
+    synchronized boolean prepare() {
+        DailyReport there = begun().current().orElse(null);
+        if (there != null && !early(there) || !possible()) return false;
         DailyKind kind = reports.fitting();
-        LocalDate today = reports.today();
-        // The week is told on Saturday; on Sunday that report still fits, and one that was missed is made up for.
-        LocalDate first = kind == DailyKind.WEEK ? today.with(TemporalAdjusters.previousOrSame(DayOfWeek.SATURDAY)) : today;
-        if (!schedule.belongsTo(kind, first) || !connected() || !reports.list(new DailyReportStore.Query("", first, today, kind, 1)).isEmpty()) return;
         // Whoever has switched the advisors on and comes before the clock has looked gets theirs right away.
         boolean due = schedule.due(clock.instant(), preferences.current(), each -> settled(each, preferences.current())).filter(each -> each.kind() == kind).isPresent();
         DailyReports.Words words = due && preferences.current().automatic() == DailySettings.Automatic.ADVISORS ? DailyReports.Words.ADVISORS_WITHIN_LIMIT : DailyReports.Words.PROGRAM;
         Platform.runLater(() -> {
             if (work.get() == null) write(kind, words);
         });
+        return true;
+    }
+
+    /** One from before its time lacks what it is there for, e.g. the close in New York, once that time has come. What the advisors wrote stays. */
+    private boolean early(DailyReport report) {
+        Instant due = schedule.at(report.kind(), reports.fittingDay(), preferences.current().slot(report.kind()).time());
+        return !report.worded() && report.createdAt().isBefore(due) && !clock.instant().isBefore(due);
     }
 
     // ── By itself ───────────────────────────────────────────────
@@ -253,14 +288,14 @@ public final class Newsroom implements AutoCloseable {
 
     /** Brings the page on screen with this report. Any thread. */
     public void show(String report, boolean aloud) {
-        Platform.runLater(() -> wanted.set(new Wanted(report, aloud)));
+        Platform.runLater(() -> expect(new ReportWish(report, aloud, "")));
         Thread.ofVirtual().name("Tagesbericht zeigen").start(window);
     }
 
     /** Brings the page on screen with the newest report of this kind, or with the one that fits when there is none. Any thread. */
     public void show(DailyKind kind) {
         Thread.ofVirtual().name("Tagesbericht zeigen").start(() -> {
-            reports.list(DailyReportStore.Query.newest(1).with(kind)).stream().findFirst().ifPresent(report -> Platform.runLater(() -> wanted.set(new Wanted(report.id(), false))));
+            reports.list(DailyReportStore.Query.newest(1).with(kind)).stream().findFirst().ifPresent(report -> Platform.runLater(() -> expect(new ReportWish(report.id(), false, ""))));
             window.run();
         });
     }

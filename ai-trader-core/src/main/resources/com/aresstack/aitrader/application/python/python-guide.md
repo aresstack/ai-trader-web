@@ -2,8 +2,9 @@ PYTHON IN THE FORSCHUNGSLABOR
 
 python_run runs one script in CPython 3.14 with numpy, pandas 3, scipy, statsmodels, scikit-learn, lightgbm and
 matplotlib. Write it as in a notebook. It runs closed off: no network (no yfinance, no requests), no files, no pip,
-nothing of accounts and orders; the only way to data is the module desk. A script may calculate for 60 seconds, waiting
-for data not counted, and use 1.5 GB. Nothing is left over from earlier runs, so every script is complete in itself.
+nothing of accounts and orders but which shares are in the depot; the only way to data is the module desk. A script may
+calculate for 60 seconds, waiting for data not counted, and use 1.5 GB. Nothing is left over from earlier runs, so every
+script is complete in itself.
 np, pd, plt and desk are already imported. In pandas 3 resample takes "ME", "QE" and "YE" (not "M", "Q", "Y"), and
 df["a"][rows] = x changes nothing, df.loc[rows, "a"] = x does.
 
@@ -12,20 +13,23 @@ The window Forschungslabor opens by itself and shows, in the order in which they
 - the value of the last line, as in a notebook; a DataFrame or Series becomes a table
 - show(value, "title") for further ones, print() for text
 - every matplotlib chart, without plt.show()
+Print the answer first, in one or two sentences: the window shows them large, above everything else.
 Titles, column names, labels and printed text are for the user: German, in plain words. The window translates the column
 names of desk by itself, but strftime("%a"), day_name() and month_name() speak English: map them. Do not round or format
-numbers in tables, the window does that. Give shares as percent (12.3 in a column "Rendite %"), not as 0.123. Colours,
-fonts and sizes of charts are set to fit the program's light and dark theme: set none of them. A chart has one message,
-a title that says it, and the unit on the y axis. Never two y axes: set prices of different height to 100 at the start,
-or draw them below each other. Heat maps: imshow with a colour bar, cmap="desk_diverging" with vmin=-x, vmax=x when
-values go up and down around zero. seaborn, plotly and df.style are not there.
+numbers in tables, the window does that; round them in sentences (f"{x:.1f} %"), the decimal comma comes by itself. Give
+shares as percent (12.3 in a column "Rendite %"), not as 0.123. Colours, fonts and sizes of charts are set to fit the
+program's light and dark theme: set none of them. A chart has one message, a title that says it, and the unit on the y
+axis. Never two y axes: set prices of different height to 100 at the start, or draw them below each other. Heat maps:
+imshow with a colour bar, cmap="desk_diverging" with vmin=-x, vmax=x when values go up and down around zero. seaborn,
+plotly and df.style are not there.
 You get the same as text, tables with their first and last rows, charts as the numbers of their lines. So what you want
 to talk about must also be a number in a table or a printed line.
 
 DATA: the module desk, read only
 Everywhere, name is a company, an index, a currency pair, an ISIN, a WKN or a US symbol. Times are local, without zone.
 desk.search(text): name, isin, wkn, symbol, type. For names you are not sure of.
-desk.members(index): name, isin of the members as they are today, e.g. "DAX", "MDAX", "S&P 500", "Nasdaq 100", "Dow Jones".
+desk.members(name): name, isin of the members of an index as they are today, e.g. "DAX", "MDAX", "S&P 500", "Nasdaq 100",
+  "Dow Jones", or of the shares in one of the user's watchlists or in the depot ("Mein Depot", those behind warrants included).
 desk.market(name): the shares of an index or of one of the user's watchlists side by side, one row each, on the newest
   trading day: the figures of the screener, for comparisons across shares. name, isin, symbol, sector, industry,
   currency, price. In percent: change, change_week, change_month, change_quarter, change_year, gap, from_high (of three
@@ -36,7 +40,8 @@ desk.market(name): the shares of an index or of one of the user's watchlists sid
   table.rename(columns=...).
 desk.prices(name, days=365, period="1d", start=None): open, high, low, close, volume by time.
   period and how far it reaches back: 1m today, 5m 3 days, 15m and 30m 7 days, 1h 14 days, 1d 10 years (days=3650).
-  Adjusted for splits, not for dividends. attrs: name, isin, venue, currency, last_finished (False: the last candle still moves).
+  Adjusted for splits, not for dividends. attrs: name, isin, venue, currency, index (the one to compare a share with),
+  last_finished (False: the last candle still moves).
 desk.closes(names, days=365, period="1d", start=None): closing prices side by side, one column per name, each in its own
   currency. Whole indexes are fine: they come from the program's store. Without data: left out, reason in attrs["missing"].
 desk.patterns(name, days=365, period="1d"): chart and candlestick patterns: pattern, direction (bullish, bearish, neutral),
@@ -55,6 +60,10 @@ desk.fundamentals(name, by="year"): one row per business year, one column per fi
   True for years to come. by="quarter" for US companies, by="now" for the last twelve months. Which figures there are
   differs by company: look at the columns first. A company never looked at before takes up to a minute.
 desk.dividends(name): period, day, amount, currency, note.
+desk.earnings(name): the last quarterly reports, at most 8, newest first, with what the price made of each: day, period, eps,
+  eps_forecast, revenue, revenue_forecast, currency, surprise (percent), verdict (besser als erwartet, schlechter als
+  erwartet, wie erwartet, empty), session (the trading day that answered), move (percent on it), two_days (True: the hour
+  is unknown, move covers two days). attrs["next"]: the day of the next report, empty when unknown.
 desk.analysts(name): analysts' calls on a share, newest first: time, exact (False: only the day is known), house, advice
   (Kaufen, Halten, Verkaufen), before, change (up, same, down, new, empty when unknown), target, target_before,
   target_change, currency, headline. attrs["consensus"]: how many say buy, hold, sell.

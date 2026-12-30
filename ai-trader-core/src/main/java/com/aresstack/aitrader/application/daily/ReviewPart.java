@@ -9,12 +9,14 @@ import com.aresstack.aitrader.domain.briefing.daily.WatchOutcome;
 import com.aresstack.aitrader.domain.briefing.daily.WatchPoint;
 import com.aresstack.aitrader.domain.events.EventDetails;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** What became of the points earlier reports named, looked up in the data of now. */
 final class ReviewPart {
@@ -40,11 +42,10 @@ final class ReviewPart {
         if (in.kind() == DailyKind.WEEK) weight = balance(in, draft, all, weight);
         List<WatchOutcome> shown = in.kind() == DailyKind.WEEK ? all : outcomes;
         int read = 0;
-        // What came differently teaches more than what came true, and an open point is told last.
         for (WatchOutcome outcome : shown.stream().sorted(Comparator.comparingInt(ReviewPart::order)).toList()) {
             DailyFact fact = draft.fact(DailyFact.of(DailySection.REVIEW, outcome.point().subject(), in.kind() == DailyKind.WEEK ? withDay(outcome) : outcome.text(), weight--)
                     .named(outcome.point().names()).withFigures(outcome.state().label(), null).from("Vergleich mit dem früheren Bericht", in.now(), ""));
-            if (read++ < (in.kind() == DailyKind.WEEK ? READ - 1 : READ)) draft.line(fact.statement(), List.of(fact), outcome.state() == WatchOutcome.State.OPEN ? 5 : 9 - read);
+            if (read++ < (in.kind() == DailyKind.WEEK ? READ - 1 : READ)) draft.line(fact.statement(), List.of(fact), outcome.state() == WatchOutcome.State.OPEN ? 6 : 9 - read);
         }
         if (in.kind() == DailyKind.EVENING) published(in, draft, points);
         ideas(in, draft, weight);
@@ -57,7 +58,7 @@ final class ReviewPart {
         int left = Math.max(1, READ - 1 - draft.lines().size());
         for (DailyFact fact : Published.facts(in, ValuePart.names(in), DailySection.REVIEW, told)) {
             draft.fact(fact);
-            if (left-- > 0) draft.line(fact.statement(), List.of(fact), 7);
+            if (left-- > 0) draft.line(fact.statement(), List.of(fact), Published.rank(fact));
         }
     }
 
@@ -66,7 +67,8 @@ final class ReviewPart {
         return "Am " + DailyText.weekday(outcome.point().day()) + ": " + outcome.text().replace(" und steht bei ", " und stand bei ");
     }
 
-    private static int order(WatchOutcome outcome) {
+    /** What came differently teaches more than what came true, and an open point is told last. */
+    static int order(WatchOutcome outcome) {
         return switch (outcome.state()) {
             case CAME_DIFFERENTLY -> 0;
             case CAME_TRUE -> 1;
@@ -166,15 +168,29 @@ final class ReviewPart {
     }
 
     private static WatchOutcome level(DailyInputs in, WatchPoint point) {
-        DailyInputs.Value value = byKey(in, point).orElse(null);
-        if (value == null || value.price() == null || point.mark() == null) return open(point, point.subject() + ": Zum Vergleich fehlt ein Kurs.");
-        String mark = DailyText.price(point.mark(), value.currency());
-        // The mark was set in the currency of a barrier or of the home market; a price in another one says nothing about it.
-        if (!point.expected().contains(mark)) return open(point, point.subject() + ": Zum Vergleich fehlt ein Kurs in derselben Währung.");
-        String price = DailyText.at(value.price(), value.currency());
-        return value.price().compareTo(point.mark()) > 0
+        Price now = price(in, point).orElse(null);
+        if (now == null) return open(point, point.subject() + ": Zum Vergleich fehlt ein Kurs.");
+        String mark = DailyText.price(point.mark(), now.currency());
+        String price = DailyText.at(now.amount(), now.currency());
+        return now.amount().compareTo(point.mark()) > 0
                 ? new WatchOutcome(point, WatchOutcome.State.CAME_TRUE, point.subject() + " hat die Marke von " + mark + " gehalten und steht bei " + price + ".")
                 : new WatchOutcome(point, WatchOutcome.State.CAME_DIFFERENTLY, point.subject() + " ist unter die Marke von " + mark + " gefallen und steht bei " + price + ".");
+    }
+
+    private record Price(BigDecimal amount, String currency) {
+    }
+
+    /**
+     * What a security costs in the currency its mark is in. A barrier is in the one of the product's terms, which need
+     * not be the one of the home market; the product then knows the price in it.
+     */
+    private static Optional<Price> price(DailyInputs in, WatchPoint point) {
+        if (point.mark() == null) return Optional.empty();
+        Stream<Price> home = byKey(in, point).stream().map(value -> new Price(value.price(), value.currency()));
+        Stream<Price> products = in.values().stream().filter(value -> value.derivative() && value.underlying() != null && value.underlying().key().equals(point.key()))
+                .map(value -> new Price(value.product().underlying().orElse(null), value.product().underlyingCurrency()));
+        return Stream.concat(home, products)
+                .filter(price -> price.amount() != null && point.expected().contains(DailyText.price(point.mark(), price.currency()))).findFirst();
     }
 
     private static WatchOutcome recovery(DailyInputs in, WatchPoint point) {

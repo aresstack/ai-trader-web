@@ -1,1 +1,53 @@
 /* Styles of the package demo.ui.fx.research.pullback only; every rule starts below .pullback. */
+.pullback { -fx-background-color: -at-bg; }
+.pullback .quiet-link { -fx-padding: 0; -fx-border-width: 0; -fx-text-fill: -at-accent; }
+.pullback .progress-indicator { -fx-progress-color: -at-text-muted; }
+.pullback > .split-pane { -fx-background-color: transparent; -fx-padding: 0; -fx-border-width: 0; }
+
+/* The list */
+.pullback .table-row-cell .stock-name { -fx-font-size: 12.5px; }
+.pullback .table-row-cell:unseen .stock-name { -fx-font-weight: bold; }
+.pullback .table-row-cell .move { -fx-font-weight: bold; -fx-font-size: 12.5px; }
+.pullback .two-lines .second-line { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
+.pullback .table-row-cell .label:quiet { -fx-text-fill: -at-text-muted; }
+.pullback .table-row-cell:dismissed .label, .pullback .table-row-cell:dismissed .sparkline { -fx-opacity: 0.55; }
+
+/* The detail */
+.pullback .detail-scroll { -fx-background-color: -at-surface; -fx-background: -at-surface; -fx-padding: 0; -fx-border-width: 0; }
+.pullback .detail-scroll > .viewport { -fx-background-color: transparent; }
+.pullback .detail-page { -fx-background-color: -at-surface; }
+.pullback .detail-head { -fx-padding: 10 14 11 14; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 1; }
+.pullback .detail-parts { -fx-padding: 11 14 14 14; }
+.pullback .detail-name { -fx-font-size: 19px; -fx-font-weight: bold; }
+.pullback .detail-price { -fx-font-size: 20px; -fx-font-weight: bold; }
+.pullback .portrait { -fx-text-fill: -at-text-muted; }
+.pullback .verdict { -fx-font-size: 13.5px; -fx-font-weight: bold; }
+.pullback .part-title { -fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; }
+.pullback .strong { -fx-font-weight: bold; }
+.pullback .span-move { -fx-background-color: transparent; -fx-background-radius: 5; -fx-border-color: transparent; -fx-border-radius: 5; -fx-padding: 2 8 3 8; -fx-font-size: 11px; -fx-text-fill: -at-text-muted; -fx-graphic-text-gap: 0; -fx-alignment: center-left; -fx-cursor: hand; }
+.pullback .span-move:hover { -fx-background-color: -at-hover; }
+.pullback .span-move:chosen { -fx-background-color: -at-accent-soft; -fx-text-fill: -at-text; }
+.pullback .span-move .figure { -fx-font-size: 12.5px; -fx-font-weight: bold; }
+
+/* Reasons */
+.pullback .lead { -fx-font-size: 13.5px; -fx-font-weight: bold; }
+.pullback .headline { -fx-font-size: 12.5px; }
+.pullback .source-link { -fx-padding: 0; -fx-border-width: 0; -fx-font-size: 11px; -fx-text-fill: -at-accent; }
+.pullback .number-disc { -fx-background-color: -at-hover; -fx-border-color: -at-border-strong; -fx-background-radius: 8; -fx-border-radius: 8; -fx-font-size: 10px; -fx-padding: 0; }
+.pullback .number-disc:pointed { -fx-background-color: -at-accent-soft; -fx-border-color: -at-accent; }
+.pullback .article-text { -fx-padding: 4 0 6 0; -fx-font-size: 12.5px; }
+
+/* What the fall is made of */
+.pullback .part-bars .zero { -fx-background-color: -at-border-strong; }
+.pullback .part-bars .bar { -fx-background-radius: 3; }
+.pullback .part-bars .bar.up { -fx-background-color: -at-up; }
+.pullback .part-bars .bar.down { -fx-background-color: -at-down; }
+.pullback .part-bars .bar.neutral { -fx-background-color: -at-text-faint; }
+.pullback .part-bars .main { -fx-font-weight: bold; }
+
+/* For and against */
+.pullback .point .icon { -fx-stroke: -at-text-muted; }
+.pullback .point > HBox { -fx-padding: 4 0 0 0; }
+
+.pullback .product-name { -fx-padding: 0; -fx-border-width: 0; -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: -at-text; }
+.pullback .product-name:hover { -fx-text-fill: -at-accent; }

@@ -4,9 +4,13 @@ import com.aresstack.aitrader.application.finder.AnswerText;
 import com.aresstack.aitrader.application.finder.FittingProduct;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.finder.ProductFamily;
+import demo.ui.fx.dnd.InstrumentTransfer;
+import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.ui.FitRow;
 import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.Ui;
+import demo.ui.fx.watchlist.StarButton;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -30,20 +34,25 @@ final class ProductPane extends VBox {
     private final Label name = new Label(), number = new Label(), brief = new Label(), story = new Label();
     private final VBox doubts = new VBox(1);
     private final Button buy = new Button("Kaufen"), practise = new Button("Üben");
-    private final IconButton alarm = new IconButton(Icons.BELL, "Alarm"), watch = new IconButton(Icons.STAR, "Zur Watchlist"), chart = new IconButton(Icons.CANDLES, "Chart öffnen"),
-            page = new IconButton(Icons.GLOBE, "Seite des Produkts bei comdirect");
-    private final HBox actions = new HBox(2, practise, buy, alarm, watch, chart, page);
+    private final IconButton alarm = new IconButton(Icons.BELL, "Alarm"), chart = new IconButton(Icons.CANDLES, "Chart öffnen"),
+            page = new IconButton(Icons.GLOBE, "Seite des Produkts bei comdirect"),
+            more = new IconButton(Icons.AREA_CHART, "Auszahlungsbild und Kennzahlen");
+    private final StarButton watch;
+    private final FitRow head = new FitRow(8);
+    private final HBox actions = new HBox(2);
     private ProductRow row;
     private Instrument underlying;
     private boolean low;
 
-    ProductPane(HandOver hand) {
+    /** @param opened the payoff picture and the key figures are wanted; they open beside the button */
+    ProductPane(HandOver hand, java.util.function.Consumer<Node> opened) {
         super(3);
         this.hand = hand;
+        watch = hand.star(() -> row == null || row.product() == null ? null : InstrumentTransfer.of(hand.instrument(row.product(), underlying)));
         setId("finder-chosen");
         getStyleClass().add("chosen-product");
         name.getStyleClass().add("heading");
-        name.setMinWidth(Region.USE_PREF_SIZE);
+        name.setMinWidth(0);
         number.getStyleClass().add("caption");
         number.setMinWidth(0);
         brief.getStyleClass().add("muted");
@@ -69,19 +78,40 @@ final class ProductPane extends VBox {
         buy.setOnAction(event -> hand.order(row.product(), underlying));
         practise.setOnAction(event -> hand.practise(row.product(), underlying));
         alarm.setOnAction(event -> hand.alarm(row.product(), underlying, alarm));
-        watch.setOnAction(event -> hand.watch(row.product(), underlying));
         chart.setOnAction(event -> hand.chart(row.product(), underlying));
         page.setOnAction(event -> hand.page(row.product()));
+        more.setId("finder-more");
+        more.setOnAction(event -> opened.accept(more));
+        AdvisorMay.press(more);
+        offerMore(false);
+        // The menu of the list offers these as well: in a narrow window they leave, the page first.
+        Node toPage = head.givesWay(page, 2), toChart = head.givesWay(chart, 2), toWatch = head.givesWay(watch, 2), toAlarm = head.givesWay(alarm, 2);
+        actions.getChildren().setAll(practise, buy, toAlarm, toWatch, toChart, toPage);
         actions.setAlignment(Pos.CENTER_RIGHT);
         actions.setMinWidth(Region.USE_PREF_SIZE);
         HBox.setHgrow(brief, Priority.ALWAYS);
         brief.setMaxWidth(Double.MAX_VALUE);
-        HBox head = new HBox(8, name, number, brief, actions);
+        HBox tools = new HBox(2, more, actions);
+        tools.setAlignment(Pos.CENTER_RIGHT);
+        tools.setMinWidth(Region.USE_PREF_SIZE);
+        head.getChildren().addAll(name, number, brief, tools);
         head.setAlignment(Pos.CENTER_LEFT);
-        head.setMinWidth(0);
+        head.shrinks(brief);
+        head.shrinks(number);
+        head.shrinksLast(name);
         doubts.getStyleClass().add("doubts");
         getChildren().addAll(head, story, doubts);
         clear();
+    }
+
+    /** Whether picture and figures are offered behind a button, because the window has no room for all of it. */
+    void offerMore(boolean offered) {
+        more.setVisible(offered);
+        more.setManaged(offered);
+    }
+
+    Node moreButton() {
+        return more;
     }
 
     /** In a low window only the first line is there. */
@@ -122,7 +152,9 @@ final class ProductPane extends VBox {
     /** What cannot be done right now is greyed out and says why. */
     private void offer(FittingProduct product) {
         boolean online = hand.online();
-        for (Button button : List.of(buy, practise, watch, chart)) button.setDisable(!online);
+        for (Button button : List.of(buy, practise, chart)) button.setDisable(!online);
+        watch.refresh();
+        if (!online) watch.setDisable(true);
         alarm.setDisable(!online || !hand.alarms());
         practise.setVisible(hand.practice());
         practise.setManaged(hand.practice());
@@ -163,5 +195,9 @@ final class ProductPane extends VBox {
 
     ProductRow row() {
         return row;
+    }
+
+    void close() {
+        watch.close();
     }
 }
