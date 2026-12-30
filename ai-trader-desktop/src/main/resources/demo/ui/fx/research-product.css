@@ -1,1 +1,5 @@
 /* Schein und Basiswert: classes start with "product-". */
+.product-view { -fx-padding: 8 10; }
+.product-sentence { -fx-font-size: 13px; }
+.product-view .label:missing { -fx-text-fill: -at-text-faint; }
+.product-outlook { -fx-hgap: 14; -fx-vgap: 3; -fx-padding: 4 0; }
