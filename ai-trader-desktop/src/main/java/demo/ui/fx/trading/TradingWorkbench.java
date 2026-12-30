@@ -53,15 +53,18 @@ public final class TradingWorkbench {
     private final ObjectProperty<Offer> offer = new SimpleObjectProperty<>();
     private final ExitPlanStore exitPlans;
     private final PlanObservationStore observations;
+    private final WindowMemory windows;
 
-    private TradingWorkbench(ExitPlanStore exitPlans, PlanObservationStore observations) {
+    private TradingWorkbench(ExitPlanStore exitPlans, PlanObservationStore observations, WindowMemory windows) {
         this.exitPlans = exitPlans;
         this.observations = observations;
+        this.windows = windows;
     }
 
     public static synchronized TradingWorkbench of(DesktopContext context) {
         return INSTANCES.computeIfAbsent(context.trading(), desk -> new TradingWorkbench(
-                new ExitPlanStore(storeFile(desk, "exit-previews")), new PlanObservationStore(storeFile(desk, "plan-observations"))));
+                new ExitPlanStore(storeFile(desk, "exit-previews")), new PlanObservationStore(storeFile(desk, "plan-observations")),
+                new WindowMemory(storeFile(desk, "windows"), context.worker())));
     }
 
     /** Demo inputs stay apart from the user's own; a test without a home directory keeps them in memory. */
@@ -88,6 +91,11 @@ public final class TradingWorkbench {
 
     public ExitPlanStore exitPlans() {
         return exitPlans;
+    }
+
+    /** What the trading windows were set to the last time. */
+    WindowMemory windows() {
+        return windows;
     }
 
     /** What each plan rests on, as it was known when it was recorded. */

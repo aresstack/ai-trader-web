@@ -29,6 +29,7 @@ public final class OrderPanel implements AutoCloseable {
                 desk(context).map(demo.ui.fx.OrderDesk::costs).orElse(null), context.orderCapabilities());
         desk(context).ifPresent(view::attachOrderDesk);
         view.setLinked(true);
+        view.setListingPreference(context.listingPreference());
         view.attachLiveTrading(context.liveTrading());
         if (context.trading() != null) view.attachTrading(context.trading());
         view.attachAccounts(context.accountOverview());

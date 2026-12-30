@@ -171,7 +171,7 @@ class InstrumentPanelInteractionTest {
             onFx(() -> {
                 CompactInstrumentSearch box = secondFrame.emptySearch();
                 box.field().setText("E.ON");
-                box.search(true);
+                box.finder().search();
                 return null;
             });
             awaitTrue(() -> workspace[0].state().selectionOf(first).isPresent() && workspace[0].state().selectionOf(second).isPresent());

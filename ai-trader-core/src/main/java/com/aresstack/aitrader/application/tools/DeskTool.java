@@ -27,14 +27,30 @@ public record DeskTool(String name, String description, List<Parameter> paramete
         return new DeskTool(name, description, List.of(), handler);
     }
 
-    public enum Kind { TEXT, NUMBER, FLAG }
+    /** A LIST holds one map per entry, with the fields its parameter names. */
+    public enum Kind { TEXT, NUMBER, FLAG, LIST }
 
-    /** One named argument; optional ones may be missing from the call. */
-    public record Parameter(String name, String description, Kind kind, boolean required) {
+    /**
+     * One named argument; optional ones may be missing from the call.
+     *
+     * @param fields what every entry of a {@link Kind#LIST} holds; empty for every other kind
+     */
+    public record Parameter(String name, String description, Kind kind, boolean required, List<Parameter> fields) {
         public Parameter {
             Objects.requireNonNull(name, "name");
             Objects.requireNonNull(description, "description");
             Objects.requireNonNull(kind, "kind");
+            fields = fields == null ? List.of() : List.copyOf(fields);
+            if ((kind == Kind.LIST) == fields.isEmpty()) throw new IllegalArgumentException("Only a list has fields, and it needs them: " + name);
+        }
+
+        public Parameter(String name, String description, Kind kind, boolean required) {
+            this(name, description, kind, required, List.of());
+        }
+
+        /** A list of entries with these fields. */
+        public static Parameter list(String name, String description, boolean required, List<Parameter> fields) {
+            return new Parameter(name, description, Kind.LIST, required, fields);
         }
     }
 

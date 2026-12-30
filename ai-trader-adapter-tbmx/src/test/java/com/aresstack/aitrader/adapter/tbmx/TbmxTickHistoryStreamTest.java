@@ -5,7 +5,6 @@ import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.TickHistoryRequest;
 import com.aresstack.aitrader.domain.TickHistorySnapshot;
-import java.net.InetSocketAddress;
 import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -17,7 +16,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.java_websocket.WebSocket;
 import org.java_websocket.handshake.ClientHandshake;
-import org.java_websocket.server.WebSocketServer;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -33,7 +31,7 @@ class TbmxTickHistoryStreamTest {
         AtomicReference<Throwable> error = new AtomicReference<>();
         String trade = "{\"time\":1000,\"price\":10.5,\"size\":5}";
         String base = "{\"ticks\":[" + trade + "]}";
-        WebSocketServer server = new WebSocketServer(new InetSocketAddress("127.0.0.1", 0)) {
+        LoopbackServer server = new LoopbackServer() {
             @Override public void onStart() { started.countDown(); }
             @Override public void onOpen(WebSocket ws, ClientHandshake handshake) { }
             @Override public void onMessage(WebSocket ws, String message) {
@@ -87,7 +85,7 @@ class TbmxTickHistoryStreamTest {
         AtomicReference<Throwable> error = new AtomicReference<>();
         String first = "{\"time\":1000,\"price\":10.5,\"size\":5}";
         String second = "{\"time\":2000,\"price\":10.6,\"size\":5}";
-        WebSocketServer server = new WebSocketServer(new InetSocketAddress("127.0.0.1", 0)) {
+        LoopbackServer server = new LoopbackServer() {
             @Override public void onStart() { started.countDown(); }
             @Override public void onOpen(WebSocket ws, ClientHandshake handshake) { }
             @Override public void onMessage(WebSocket ws, String message) {

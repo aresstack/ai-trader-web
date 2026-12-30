@@ -5,6 +5,20 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
 final class TbmxRequestRegistry {
+    /** The server refused a request. What it says about it may name an account and is therefore not part of the message. */
+    static final class Refused extends IllegalStateException {
+        private final String answer;
+
+        Refused(String answer) {
+            super("TBMX-Abonnement vom Server abgelehnt.");
+            this.answer = answer;
+        }
+
+        String answer() {
+            return answer;
+        }
+    }
+
     private final ConcurrentMap<Long, CompletableFuture<String>> requests = new ConcurrentHashMap<>();
     private final ConcurrentMap<Long, TbmxLiveSubscription> streams = new ConcurrentHashMap<>();
     private boolean closed;
@@ -42,7 +56,7 @@ final class TbmxRequestRegistry {
                     request.completeExceptionally(new IllegalStateException("Abonnement ohne Daten beendet."));
                     break;
                 case "E":
-                    request.completeExceptionally(new IllegalStateException("TBMX-Abonnement vom Server abgelehnt."));
+                    request.completeExceptionally(new Refused(frame.payload()));
                     break;
                 case "D":
                     request.completeExceptionally(new IllegalStateException("Snapshot fehlt vor Delta."));

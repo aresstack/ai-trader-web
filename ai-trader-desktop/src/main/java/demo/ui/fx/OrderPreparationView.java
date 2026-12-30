@@ -300,6 +300,11 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         picker.setOnUserListingChange(handler);
     }
 
+    /** See {@link InstrumentPicker#setListingPreference}. */
+    public void setListingPreference(com.aresstack.aitrader.application.workspace.ListingPreference preference) {
+        picker.setListingPreference(preference);
+    }
+
     /** Fill the ticket from a command; null fields keep their current value. */
     public void applyDraft(OrderDraft.Side draftSide, OrderDraft.Type draftType, BigDecimal draftQuantity,
                            BigDecimal draftLimit, BigDecimal draftStop, LocalDate draftValidUntil) {
