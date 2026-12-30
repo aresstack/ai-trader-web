@@ -84,6 +84,7 @@ final class DepthLadder extends Region implements Presentable {
     DepthLadder(ZoneId zone, ContextMenu menu) {
         this.zone = zone;
         setId("market-depth");
+        setAccessibleText("Orderbuch");
         getStyleClass().add("depth-ladder");
         middle.getStyleClass().add("depth-middle");
         getChildren().add(middle);
