@@ -157,8 +157,7 @@ final class Valuer {
             return OptionalDouble.of(inner.getAsDouble() + basis.premium() * left);
         }
         double perPiece = terms.strike().doubleValue() * terms.ratio().doubleValue() / (PricingModel.converts(terms) ? fxRate.doubleValue() : 1);
-        double cost = terms.type() == ProductType.TURBO_LONG ? basis.rate() + FINANCING_MARGIN : FINANCING_MARGIN - basis.rate();
-        return OptionalDouble.of(Math.max(0, inner.getAsDouble() + basis.premium() - perPiece * cost * afterDays / 365.0));
+        return OptionalDouble.of(Math.max(0, inner.getAsDouble() + basis.premium() - perPiece * financing(terms, basis) * afterDays / 365.0));
     }
 
     /** The value at several prices of the underlying at once, for kinds whose calculation yields them together. */
@@ -236,7 +235,7 @@ final class Valuer {
     }
 
     /**
-     * What a knock-out product costs above its intrinsic value. A small premium is normal; a price
+     * What a knock-out product costs above its intrinsic value. A usual premium is kept; a price
      * below that value or far above it does not fit the terms and counts as none.
      */
     private static double premium(DerivativeTerms terms, Basis basis) {
@@ -244,8 +243,23 @@ final class Valuer {
         OptionalDouble inner = PricingModel.value(terms, point(basis, basis.underlying(), 0, 0, null, false, 0), basis.fxRate(), 0);
         if (inner.isEmpty() || inner.getAsDouble() <= 0) return 0;
         double premium = basis.mid().get().doubleValue() - inner.getAsDouble();
-        double usual = 0.05 * basis.underlying() * terms.ratio().doubleValue() / (PricingModel.converts(terms) ? basis.fxRate().doubleValue() : 1);
-        return premium < 0 || premium > usual ? 0 : premium;
+        return premium < 0 || premium > usualPremium(terms, basis) ? 0 : premium;
+    }
+
+    /**
+     * How much one knock-out product may cost above its intrinsic value: the issuer's risk of a price
+     * jump, and with a last day the financing until then, which is paid at the purchase.
+     */
+    static double usualPremium(DerivativeTerms terms, Basis basis) {
+        double jump = 0.05 * basis.underlying();
+        double years = basis.daysToValuation() == null ? 0 : Math.max(0, basis.daysToValuation()) / 365.0;
+        double financing = terms.strike().doubleValue() * Math.max(0, financing(terms, basis)) * years;
+        return (jump + financing) * terms.ratio().doubleValue() / (PricingModel.converts(terms) ? basis.fxRate().doubleValue() : 1);
+    }
+
+    /** The annual rate the issuer charges for the part of the underlying it pays. */
+    private static double financing(DerivativeTerms terms, Basis basis) {
+        return terms.type() == ProductType.TURBO_LONG ? basis.rate() + FINANCING_MARGIN : FINANCING_MARGIN - basis.rate();
     }
 
     /** Take the delivered rate, else the reference rate for the product's term; without both use zero and say so. */
