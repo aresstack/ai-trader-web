@@ -352,6 +352,17 @@ class UndoTest {
         assertEquals("FD", names("banks"), "what had been there before stays");
     }
 
+    @Test void aValueThatWasMovedToWhereItStoodAlreadyReturnsOnBothLists() {
+        watchlists.add("banks", entry("B"));
+        assertEquals("FB", names("banks"));
+        move("tech", "banks", new WatchlistPlace("", new ListingId("F.ETR")), "A", "B");
+        assertEquals("CDE", names("tech"));
+        assertEquals("ABF", names("banks"));
+        run(new Undo());
+        assertEquals("ABCDE", names("tech"));
+        assertEquals("FB", names("banks"));
+    }
+
     @Test void aValueComesBackOutOfAGroup() {
         move("tech", "tech", WatchlistPlace.in("Chips"), "C");
         assertEquals("CABDE", names("tech"));

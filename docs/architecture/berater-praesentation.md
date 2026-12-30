@@ -259,7 +259,7 @@ Was die malenden Fenster nennen und zeigen:
 | Chart | erkannte Muster | Linien des Musters, Rahmen um seine Fläche |
 | Marktkarte (`MapPanel`) | Branchen, Teilbranchen, die 150 größten Kacheln mit ihrer Veränderung | Rahmen um die Kachel oder das Feld |
 | Branchen (`SectorsPanel`) | Verlauf der ausgewählten Branche neben dem Markt | Rahmen um den Verlauf |
-| Kennzahlen-Chart (`FundamentalChartView.presentation`) | Geschäftsjahre mit ihren Werten | Rahmen um die Spalte des Jahres |
+| Unternehmen (`CompanyPresentation`) | jede Zeile aller sechs Reiter, im Reiter Kennzahlen auch die Geschäftsjahre des Charts | Reiter kommt nach vorn, Rahmen um die aufgeklappte Zeile oder die Spalte des Jahres |
 | Multi-Timeframe (`MultiTimeframeView.presentation`) | Zeiträume mit ihrer Veränderung | Linie des Zeitraums kräftiger, Rahmen um seinen Eintrag in der Legende |
 | Handelstagebuch (`TradeChart.presentation`) | Käufe und Verkäufe des gezeigten Trades mit Tag und Kurs, Stopp, Ziel | Rahmen um die Marke im Chart oder das Schild der Linie |
 | Weltlage (`GlobeView.presentation`) | Handelsplätze mit ihrer Sitzung | dreht zum Ort, öffnet die Karte des Landes und rahmt sie; danach gilt wieder die vorige Auswahl |

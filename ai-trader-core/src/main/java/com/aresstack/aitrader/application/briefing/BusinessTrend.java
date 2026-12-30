@@ -215,6 +215,12 @@ public record BusinessTrend(List<Row> rows, String answer) {
         return ratio >= 50 ? "gering" : ratio >= 30 ? "tragbar" : ratio >= 15 ? "hoch" : "sehr hoch";
     }
 
+    /** The answer as a statement of its own, for a place that does not ask the question. */
+    public String finding() {
+        for (String word : List.of("Ja, ", "Nein, ", "Nein: ")) if (answer.startsWith(word)) return answer.substring(word.length());
+        return answer;
+    }
+
     private static String answer(List<Row> rows) {
         Row revenue = rows.stream().filter(row -> row.kind() == Kind.REVENUE).findFirst().orElse(null);
         Row profit = rows.stream().filter(row -> row.kind() == Kind.PROFIT).findFirst().orElse(null);

@@ -80,7 +80,7 @@ public final class Perspectives implements AutoCloseable {
                 .flatMap(configuration -> StartInstrument.of(configuration).stream()).findFirst().orElse(first);
         boolean renew = !fresh && !stored.introduced().contains(FormerLayouts.DONE);
         for (WorkspaceConfiguration configuration : configurations) {
-            add(renew ? FormerLayouts.renewed(configuration) : configuration, workspaces.size(), false);
+            add(FormerLayouts.joined(renew ? FormerLayouts.renewed(configuration) : configuration), workspaces.size(), false);
         }
         activeId = lastActive != null && workspaces.containsKey(lastActive) ? lastActive : configurations.get(0).id();
         introduced.addAll(stored.introduced());
@@ -393,7 +393,7 @@ public final class Perspectives implements AutoCloseable {
      * windows of group A follow the focus now, and so does a side window without a mark and one that never
      * got an instrument.
      */
-    private static String loadedGroup(WorkspaceConfiguration.PanelConfiguration panel) {
+    static String loadedGroup(WorkspaceConfiguration.PanelConfiguration panel) {
         String group = ColourGroup.current(panel.group());
         if (WorkspaceConfiguration.PanelConfiguration.PINNED.equals(group)) return null;
         if (!panel.kind().instrumentBound()) return group;

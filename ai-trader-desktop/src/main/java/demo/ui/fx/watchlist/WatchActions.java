@@ -2,7 +2,10 @@ package demo.ui.fx.watchlist;
 
 import com.aresstack.aitrader.application.watchlist.QuoteColumn;
 import com.aresstack.aitrader.application.watchlist.WatchHint;
+import demo.ui.fx.dnd.InstrumentLoad;
 import javafx.scene.Node;
+
+import java.util.Optional;
 
 /** What the views of a watchlist tell their window: they show rows, the window knows what is done with them. */
 interface WatchActions {
@@ -25,6 +28,9 @@ interface WatchActions {
 
     /** The marked rows shall leave the list. */
     void remove();
+
+    /** The mouse takes this row along, and with it all marked ones if it is one of them; nothing for the head of a group. */
+    Optional<InstrumentLoad> taken(WatchRow row);
 
     void folded(WatchRow head, boolean folded);
 
