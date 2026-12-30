@@ -122,6 +122,7 @@ public final class InstrumentActions {
      * @param target what the menu is for right now; empty when it is for no single security
      */
     public static void attach(ResearchServices services, ContextMenu menu, Supplier<Optional<Target>> target) {
+        menu.getProperties().put(CONTRIBUTED, true);
         menu.addEventHandler(WindowEvent.WINDOW_SHOWING, event -> {
             List<MenuItem> there = new ArrayList<>(menu.getItems());
             there.removeIf(item -> item.getProperties().containsKey(CONTRIBUTED));
@@ -135,6 +136,11 @@ public final class InstrumentActions {
             there.addAll(at, added);
             menu.getItems().setAll(there);
         });
+    }
+
+    /** Whether the common entries join this menu when it opens, so that it has more to choose from than it holds before. */
+    public static boolean join(ContextMenu menu) {
+        return menu.getProperties().containsKey(CONTRIBUTED);
     }
 
     /** Opens a menu of the common entries alone, for a window that has none of its own. */

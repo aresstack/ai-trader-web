@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.ideas;
 
 import com.aresstack.aitrader.application.research.history.DailyBar;
+import com.aresstack.aitrader.domain.evidence.WarrantOutcome;
 import com.aresstack.aitrader.domain.ideas.Dislike;
 import com.aresstack.aitrader.domain.ideas.Horizon;
 import com.aresstack.aitrader.domain.ideas.IdeaDate;
@@ -100,6 +101,20 @@ class IdeaSelectionTest {
         assertNotNull(idea);
         assertEquals(proven, idea.record());
         assertTrue(idea.score().stream().anyMatch(line -> line.text().startsWith("Gemessen: +1,4 %") && line.points() > 0), idea.score().toString());
+    }
+
+    /** A rule can be right about the share and still leave nothing for whoever buys warrants. */
+    @Test void whoeverTradesWarrantsHearsThatTheyDidNotPayOff() {
+        TrackRecord record = new TrackRecord(214, 90, 110, 1.4, 0.4, 0.2, 0, 40, LocalDate.of(2020, 1, 2), TODAY, "a", new WarrantOutcome(200, -3.6, 41, -6, 38));
+        Candidate measured = Candidate.lead("a", SHARE, IdeaDirection.RISING, Horizon.WEEKS).levels(GOOD).lapses("x")
+                .because(IdeaFixtures.reason("a", ReasonOrigin.CHART, "Grund", 30)).measured(record).build();
+
+        assertEquals("Für einen Optionsschein reichte die Regel bisher nicht: im Mittel −4 % je Fall. Zeitwert und Spanne kosteten mehr, als die Aktie brachte.",
+                decide(at(100), measured).idea().objections().getFirst().text());
+        TrackRecord good = new TrackRecord(214, 90, 110, 1.4, 0.4, 0.2, 0, 40, LocalDate.of(2020, 1, 2), TODAY, "a", new WarrantOutcome(200, 6, 48, -6, 38));
+        Candidate better = Candidate.lead("a", SHARE, IdeaDirection.RISING, Horizon.WEEKS).levels(GOOD).lapses("x")
+                .because(IdeaFixtures.reason("a", ReasonOrigin.CHART, "Grund", 30)).measured(good).build();
+        assertTrue(decide(at(100), better).idea().objections().stream().noneMatch(one -> one.text().contains("Optionsschein")));
     }
 
     @Test void anAdvantageThatChanceExplainsIsNone() {

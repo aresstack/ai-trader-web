@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -164,8 +165,8 @@ class CompanyWindowTest {
         assertEquals(List.of("RIGHT_BOTTOM open BALANCE", "RIGHT_BOTTOM ANALYSTS"), restored(first, second));
     }
 
-    @Test void theAnalysisPerspectiveOpensOnTheAnalysts() {
-        PanelConfiguration window = PerspectiveTemplates.byId("analysis").orElseThrow().panels().stream()
+    @Test void aTemplateThatNamesTheAnalystsOpensTheWindowOnTheirTab() {
+        PanelConfiguration window = PerspectiveTemplates.panels(Set.of(PanelKind.ANALYSTS), List.of()).stream()
                 .filter(panel -> panel.kind() == PanelKind.COMPANY).findFirst().orElseThrow();
         assertTrue(window.open());
         assertEquals(new CompanySettings(CompanyTab.ANALYSTS), window.settings());

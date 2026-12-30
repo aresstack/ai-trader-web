@@ -3,6 +3,7 @@ package demo.ui.fx.research.school;
 import com.aresstack.aitrader.domain.school.Goal;
 import com.aresstack.aitrader.domain.school.Lesson;
 import com.aresstack.aitrader.domain.school.LessonStep;
+import demo.ui.fx.assistant.AdvisorPortrait;
 import demo.ui.fx.present.WalkthroughPlayer;
 import demo.ui.fx.toolwindow.Icons;
 import javafx.application.Platform;
@@ -10,6 +11,8 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -26,6 +29,8 @@ final class LessonCard {
 
     private final LessonRun run;
     private final Random order = new Random();
+    /** The advisor who explains, large, for a step without any window; null when there is no such picture. */
+    private final ImageView speaker;
     private LessonRun.Turn turn;
     private Node node;
     private String picture = "";
@@ -36,6 +41,15 @@ final class LessonCard {
 
     LessonCard(LessonRun run) {
         this.run = run;
+        Image picture = AdvisorPortrait.large(LearnPage.advisor(run.script().advisor()));
+        speaker = picture == null ? null : new ImageView(picture);
+        if (speaker != null) speaker.setSmooth(true);
+    }
+
+    /** Who stands beside the words while no window is open; nobody while an exercise fills the desk. */
+    ImageView speaker(WalkthroughPlayer.Now now) {
+        LessonRun.Turn at = run.turn();
+        return at != null && at.part.from() instanceof LessonStep.Replay ? null : speaker;
     }
 
     /** The addition for the step that runs, or null; the same node as long as the step is the same. */

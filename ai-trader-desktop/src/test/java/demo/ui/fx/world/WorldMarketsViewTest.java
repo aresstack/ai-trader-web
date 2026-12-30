@@ -112,7 +112,7 @@ class WorldMarketsViewTest {
         DailyHistory history = new DailyHistory() {
             @Override public Optional<DailySeries> series(String isin, String name, HomeMarket market, int sessions) {
                 asked[0]++;
-                throw new IllegalStateException("Suchtreffer vorhanden, aber keine Instrumentdetails verfügbar.");
+                throw new IllegalStateException("Näheres zu diesem Wertpapier ist gerade nicht zu bekommen.");
             }
 
             @Override public Optional<DailySeries> stored(String isin, HomeMarket market) {

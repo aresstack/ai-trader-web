@@ -75,6 +75,22 @@ class H2WarehouseTest {
         }
     }
 
+    /** Whoever closes a window or a report calls off what still reads for it. */
+    @Test void aReaderThatIsCalledOffLeavesTheStoreUsable(@TempDir Path folder) {
+        try (H2Warehouse store = H2Warehouse.open(folder)) {
+            for (int i = 0; i < 300; i++) store.save(draft("Fassung " + i + ". " + "Der Kurs liegt über dem Durchschnitt. ".repeat(40), List.of()));
+        }
+        try (H2Warehouse store = H2Warehouse.open(folder)) {
+            Thread.currentThread().interrupt();
+            try {
+                assertEquals(300, store.latest("technical/isin:DEMO00000001").orElseThrow().version());
+            } finally {
+                assertTrue(Thread.interrupted(), "whoever called the reader off is still heard");
+            }
+            assertEquals(301, store.save(draft("weiter", List.of())).version());
+        }
+    }
+
     @Test void twoStoresWithEquallyManyRowsAreToldApart(@TempDir Path folder) throws Exception {
         try (H2Warehouse here = H2Warehouse.open(folder.resolve("here")); H2Warehouse there = H2Warehouse.open(folder.resolve("there"))) {
             assertEquals(here.fingerprint(), there.fingerprint());

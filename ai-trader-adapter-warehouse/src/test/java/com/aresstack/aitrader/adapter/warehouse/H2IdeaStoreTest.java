@@ -2,6 +2,7 @@ package com.aresstack.aitrader.adapter.warehouse;
 
 import com.aresstack.aitrader.application.ideas.TradeIdeas;
 import com.aresstack.aitrader.application.ideas.TypicalProducts;
+import com.aresstack.aitrader.domain.evidence.WarrantOutcome;
 import com.aresstack.aitrader.domain.ideas.Dislike;
 import com.aresstack.aitrader.domain.ideas.HeldPosition;
 import com.aresstack.aitrader.domain.ideas.HeldProduct;
@@ -48,7 +49,9 @@ class H2IdeaStoreTest {
 
     private static TradeIdea idea(String id, Instant at) {
         PriceLevels levels = PriceLevels.of(103, 98, 115);
-        TrackRecord record = new TrackRecord(214, null, 120, 1.2, 0.4, 0.3, 10, 80, DAY.minusYears(3), DAY, "Regel");
+        // Ideas from the time before warrants were reckoned have no such result.
+        WarrantOutcome warrant = id.equals("a") ? new WarrantOutcome(200, 3.5, 44, -1.5, 41) : null;
+        TrackRecord record = new TrackRecord(214, null, 120, 1.2, 0.4, 0.3, 10, 80, DAY.minusYears(3), DAY, "Regel", warrant);
         return new TradeIdea(id, SHARE, Horizon.WEEKS, at, DAY, new BigDecimal("103.0"), levels, "Der Kurs dreht.",
                 List.of(new IdeaReason("pullback", ReasonOrigin.CHART, "Der Kurs dreht.", "Tageskurse", 30)),
                 List.of(new IdeaReason("news", ReasonOrigin.NEWS, "Ein Großkunde ist weg.", "Demo-Nachrichten", 5)), "Schluss unter 98 $",
@@ -76,6 +79,7 @@ class H2IdeaStoreTest {
         try (H2IdeaStore store = H2IdeaStore.open(folder)) {
             assertEquals(List.of("b", "a"), store.entries().stream().map(entry -> entry.idea().id()).toList(), "newest first");
             assertEquals(first.with(won).aside(Dislike.NOT_NOW, WRITTEN.plusSeconds(60)), store.entries().get(1));
+            assertEquals(idea("b", WRITTEN.plusSeconds(90)), store.entries().getFirst().idea());
             assertEquals(board, store.value("board", IdeaBoard.class).orElseThrow());
             assertTrue(store.value("nothing", IdeaBoard.class).isEmpty());
         }

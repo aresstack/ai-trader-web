@@ -341,7 +341,7 @@ final class ExitRules {
                 watch.level("daysToValuation", left).say(ended
                         ? "Der Bewertungstag (" + valuation + ") ist erreicht; das Produkt endet."
                         : "Noch " + left + " Kalendertage bis zum Bewertungstag (" + valuation
-                        + "): Geldkurs, Break-even und Auszahlung bei mehreren Basiswertständen gegenüberstellen.");
+                        + "): Geldkurs, Gewinnschwelle und Auszahlung bei mehreren Basiswertständen gegenüberstellen.");
                 run.confirm(watch, ended ? StrategySignal.Type.EXIT : StrategySignal.Type.WARNING, version.thesis().direction(),
                         OrderIntent.PRODUCT_TERMINATION, from, last, null);
             }

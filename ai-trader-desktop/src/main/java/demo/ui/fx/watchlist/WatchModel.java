@@ -114,6 +114,12 @@ final class WatchModel implements AutoCloseable {
         return rows.get(id);
     }
 
+    /** The row of a value on this venue, or else on another one; null when it is not on the list. */
+    WatchRow row(Listing listing) {
+        WatchRow row = rows.get(listing.id());
+        return row != null ? row : rows.values().stream().filter(each -> each.entry().listing().instrumentId().equals(listing.instrumentId())).findFirst().orElse(null);
+    }
+
     WatchSummary summary() {
         return WatchSummary.of(rows.values().stream().map(WatchRow::value).toList());
     }

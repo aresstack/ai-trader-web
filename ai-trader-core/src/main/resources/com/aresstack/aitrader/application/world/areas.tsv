@@ -1,0 +1,61 @@
+# Parts of the world by name: name <tab> other names, apart by | <tab> ISO codes of the countries <tab> latitude,longitude.
+# The last column stands only where the name means a spot on the map and not its countries: straits, canals and seas that
+# trade passes through. Its countries are then the ones that lie beside it.
+# Only geography and unions whose members seldom change; groups such as BRICS or OPEC are named country by country.
+# EU: https://european-union.europa.eu/principles-countries-history/eu-countries_en (27). Euro area: HeadlinePlaces.
+# Russia and Türkiye are not part of "Europa" here, because on the globe they would fill half of Asia.
+Europa	Europe	AD AL AT BA BE BG BY CH CY CZ DE DK EE ES FI FR GB GR HR HU IE IS IT LI LT LU LV MD ME MK MT NL NO PL PT RO RS SE SI SK SM UA Kosovo
+Europäische Union	EU|EU-Länder|EU-Staaten|European Union	AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK
+Westeuropa		AT BE CH DE FR GB IE LI LU NL
+Osteuropa	Ost-Europa|Eastern Europe	BG BY CZ EE HU LT LV MD PL RO SK UA
+Mitteleuropa		AT CH CZ DE HU LI PL SI SK
+Südeuropa		AD CY ES GR IT MT PT SM
+Nordeuropa		DK EE FI IS LT LV NO SE
+Skandinavien	Scandinavia	DK NO SE
+Nordische Länder	Nordics	DK FI IS NO SE
+Baltikum	Baltische Staaten|Baltenstaaten	EE LT LV
+Benelux	Benelux-Länder	BE LU NL
+Balkan	Balkanländer	AL BA BG GR HR ME MK RO RS SI Kosovo
+Kaukasus		AM AZ GE
+Naher Osten	Nahost|Mittlerer Osten|Naher und Mittlerer Osten|Middle East	AE BH EG IL IQ IR JO KW LB OM PS QA SA SY YE
+Golfstaaten	Golfregion|Golf-Staaten	AE BH KW OM QA SA
+Afrika	Africa	AO BF BI BJ BW CD CF CG CI CM DJ DZ EG EH ER ET GA GH GM GN GQ GW KE LR LS LY MA MG ML MR MW MZ NA NE NG RW SD SL SN SO SS SZ TD TG TN TZ UG ZA ZM ZW Somaliland
+Nordafrika	North Africa	DZ EG EH LY MA TN
+Westafrika		BF BJ CI GH GM GN GW LR ML MR NE NG SL SN TG
+Ostafrika		BI DJ ER ET KE RW SO SS TZ UG Somaliland
+Südliches Afrika		AO BW LS MW MZ NA SZ ZA ZM ZW
+Sahelzone	Sahel	BF ML MR NE SD SN TD
+Nordamerika	North America	US CA MX
+Mittelamerika	Zentralamerika|Central America	BZ CR GT HN NI PA SV
+Karibik	Caribbean	BS CU DO HT JM PR TT
+Südamerika	South America	AR BO BR CL CO EC GY PE PY SR UY VE
+Lateinamerika	Latin America	AR BO BR BZ CL CO CR CU DO EC GT GY HN HT MX NI PA PE PY SR SV UY VE
+Asien	Asia	AF BD BN BT CN HK ID IN JP KG KH KP KR KZ LA LK MM MN MY NP PH PK SG TH TJ TL TM TW UZ VN
+Ostasien	Fernost|Ferner Osten	CN HK JP KP KR MN TW
+Südostasien	Südost-Asien|Southeast Asia	BN ID KH LA MM MY PH SG TH TL VN
+Südasien		BD BT IN LK NP PK
+Zentralasien	Mittelasien|Central Asia	KG KZ TJ TM UZ
+Ozeanien	Oceania	AU FJ NC NZ PG SB VU
+G7	G-7|Gruppe der Sieben	CA DE FR GB IT JP US
+Straße von Hormus	Hormus|Hormuz|Strait of Hormuz|Meerenge von Hormus	IR OM AE	26.57,56.25
+Persischer Golf	Arabischer Golf|Persian Gulf	IR IQ KW SA BH QA AE	27.0,51.5
+Rotes Meer	Red Sea	EG SD ER DJ YE SA	20.0,38.5
+Bab al-Mandab	Bab el-Mandeb|Bab al-Mandeb|Tor der Tränen	YE DJ ER	12.6,43.35
+Suezkanal	Suez-Kanal|Sueskanal|Suez|Suez Canal	EG	30.45,32.35
+Panamakanal	Panama-Kanal|Panama Canal	PA	9.1,-79.7
+Straße von Malakka	Malakka|Malakkastraße|Strait of Malacca	MY ID SG	3.0,100.8
+Südchinesisches Meer	South China Sea	CN TW VN PH MY BN	13.5,114.0
+Ostchinesisches Meer	East China Sea	CN JP TW KR	29.0,125.0
+Taiwanstraße	Straße von Taiwan|Formosastraße|Taiwan Strait	TW CN	24.5,119.5
+Schwarzes Meer	Black Sea	UA RU GE TR BG RO	43.4,34.3
+Bosporus	Bosphorus|Türkische Meerengen	TR	41.1,29.05
+Dardanellen		TR	40.2,26.4
+Straße von Gibraltar	Gibraltar	ES MA	35.95,-5.6
+Ärmelkanal	Kanaltunnel|English Channel	GB FR	50.2,-0.5
+Nordsee	North Sea	GB NO DK DE NL BE	56.0,3.5
+Ostsee	Baltic Sea	SE FI EE LV LT PL DE DK	58.0,19.8
+Mittelmeer	Mediterranean	ES FR IT GR TR EG LY TN DZ MA MT CY	35.5,18.0
+Kap der Guten Hoffnung	Kap der guten Hoffnung|Cape of Good Hope	ZA	-34.4,18.5
+Golf von Mexiko	Golf von Amerika|Gulf of Mexico	US MX CU	25.3,-90.0
+Golf von Aden	Gulf of Aden	YE SO DJ Somaliland	12.0,47.5
+Silicon Valley		US	37.4,-122.1

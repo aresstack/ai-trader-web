@@ -162,6 +162,6 @@ public final class SignalSource implements IdeaSource {
         Outcome outcome = report.headline();
         return new TrackRecord(outcome.cases(), null, (int) Math.round(outcome.cases() * outcome.higher() / 100), report.afterCosts(outcome),
                 (outcome.high() - outcome.low()) / (2 * RANGE), outcome.usualMean() - report.costs(), outcome.days(), report.securities(), report.from(),
-                report.to(), report.subject().label());
+                report.to(), report.subject().label(), outcome.warrantIfEnough().orElse(null));
     }
 }

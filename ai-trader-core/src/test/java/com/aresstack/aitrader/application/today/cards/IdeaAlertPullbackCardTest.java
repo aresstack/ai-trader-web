@@ -155,7 +155,12 @@ class IdeaAlertPullbackCardTest {
     @Test
     void beforeTheFirstRunTheCardWaitsAndWithoutTheServiceItIsMissing() {
         assertTrue(ideas(IdeaBoard.empty(), true).pending());
-        assertFalse(ideas(IdeaBoard.empty(), false).visible());
+        assertEquals(TodayContent.PENDING, ideas(IdeaBoard.empty(), false), "the first run comes by itself, so the card is asked again at once and not half a minute later");
+        // The first run judges what is held before it looks for something to buy.
+        TodayContent judged = ideas(new IdeaBoard(null, null, List.of(), List.of(advice(ALPHA, "Demo Alpha AG", "", false, PositionAdvice.Action.EXIT)), List.of(), List.of(), 0, 0, List.of()), true);
+        assertEquals(List.of("Demo Alpha AG"), judged.lines().stream().map(TodayLine::text).toList());
+        assertTrue(judged.pending());
+        assertFalse(ideas(board(List.of(IdeaEntry.open(idea("idee-1"))), List.of()), true).pending(), "what stands there stays while a later run looks again");
         assertFalse(new IdeasCard(Optional::empty, market.instruments()).load(market.moment()).visible());
     }
 

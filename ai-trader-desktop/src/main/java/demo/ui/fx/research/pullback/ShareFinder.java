@@ -12,6 +12,7 @@ import com.aresstack.aitrader.domain.product.ProductLink;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 /** Finds the share an advisor names. A warrant or certificate leads to the share it is written on. */
@@ -21,12 +22,17 @@ final class ShareFinder implements PullbackTools.Finder {
     private final MarketOverview overview;
     private final ResearchServices services;
     private final Supplier<Optional<Instrument>> viewed;
+    private final BooleanSupplier online;
 
-    /** @param viewed the stock the user has open in the window of the radar */
-    ShareFinder(MarketOverview overview, ResearchServices services, Supplier<Optional<Instrument>> viewed) {
+    /**
+     * @param viewed the stock the user has open in the window of the radar
+     * @param online whether the provider can be asked
+     */
+    ShareFinder(MarketOverview overview, ResearchServices services, Supplier<Optional<Instrument>> viewed, BooleanSupplier online) {
         this.overview = overview;
         this.services = services;
         this.viewed = viewed;
+        this.online = online;
     }
 
     @Override public PullbackTools.Found find(String text) {
@@ -42,7 +48,7 @@ final class ShareFinder implements PullbackTools.Finder {
     /** What a security is about: a share itself, a product its underlying. */
     private PullbackTools.Found about(Instrument instrument) {
         if (instrument.isIndex()) throw new IllegalArgumentException("„" + instrument.name() + "“ ist ein Index. pullback_list zeigt, welche seiner Werte gefallen sind.");
-        Subject subject = subject(instrument, services);
+        Subject subject = subject(instrument, services, online.getAsBoolean());
         if (subject.unknown()) throw new IllegalArgumentException("„" + instrument.name() + "“ ist ein Schein oder Zertifikat, und worauf es sich bezieht, ist nicht bekannt. Welche Aktie steht dahinter?");
         if (!subject.product()) return new PullbackTools.Found(instrument, "");
         Instrument base = subject.instrument();
@@ -58,10 +64,15 @@ final class ShareFinder implements PullbackTools.Finder {
     record Subject(Instrument instrument, boolean product, boolean unknown) {
     }
 
-    /** Whose fall is meant by a security. Asks the provider about a product nobody has looked up yet. Blocking. */
-    static Subject subject(Instrument instrument, ResearchServices services) {
+    /**
+     * Whose fall is meant by a security. Asks the provider about a product nobody has looked up yet. Blocking.
+     *
+     * @param online without a connection nobody answers, so there is nothing to wait for: what is known has to do
+     */
+    static Subject subject(Instrument instrument, ResearchServices services, boolean online) {
         if (instrument.isIndex() || DeskMarkets.company(instrument.isin())) return new Subject(instrument, false, false);
-        ProductLink link = services.findOr(ProductLinks.class, ProductLinks.none()).await(instrument, PATIENCE);
+        ProductLinks links = services.findOr(ProductLinks.class, ProductLinks.none());
+        ProductLink link = online ? links.await(instrument, PATIENCE) : links.focus(instrument);
         return link.underlying().map(base -> new Subject(DeskMarkets.identified(base), true, false)).orElseGet(() -> new Subject(instrument, link.product(), link.product()));
     }
 }

@@ -71,7 +71,7 @@ final class ImpactTable {
         root.setExpanded(true);
         view.setPlaceholder(new EmptyState(Icons.SECTOR, "Zu diesem Vorgang ist noch keine Wirkung hinterlegt."));
 
-        name = column("name", "Wert", ImpactRow::name, row -> row.name().toLowerCase(Locale.GERMANY), null, null);
+        name = column("name", "Name", ImpactRow::name, row -> row.name().toLowerCase(Locale.GERMANY), null, null);
         TreeTableColumn<ImpactRow, ImpactRow> effect = column("effect", "Wirkung", row -> row.effect() == null ? "" : CaseText.effect(row.effect()),
                 row -> row.effect() == null ? null : row.effect().ordinal(), null, row -> row.effect() == null ? null : CaseReasons.meaning(row.effect()));
         TreeTableColumn<ImpactRow, ImpactRow> price = column("price", "Kurs", ImpactRow::price, row -> row.move() == null ? null : row.move().price(), null, null);
