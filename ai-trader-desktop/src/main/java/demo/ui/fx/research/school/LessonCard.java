@@ -1,5 +1,6 @@
 package demo.ui.fx.research.school;
 
+import com.aresstack.aitrader.domain.school.Goal;
 import com.aresstack.aitrader.domain.school.Lesson;
 import com.aresstack.aitrader.domain.school.LessonStep;
 import demo.ui.fx.present.WalkthroughPlayer;
@@ -108,6 +109,9 @@ final class LessonCard {
         }
         LessonStep.Task task = (LessonStep.Task) turn.part.from();
         if (given != LessonRun.Help.NONE && !task.hint().isEmpty()) help.getChildren().add(Article.words(task.hint(), "article-note"));
+        if (given == LessonRun.Help.SHOWN && task.goal() instanceof Goal.PracticeOrder) {
+            help.getChildren().add(Article.words("Die Order ist ausgefüllt. Senden musst du sie selbst.", "article-note"));
+        }
         LessonRun.Help more = turn.more();
         if (more == null) return;
         Button button = Article.button(new Article.Link(switch (more) {
