@@ -1,6 +1,8 @@
 package com.aresstack.aitrader.application.ideas;
 
 import com.aresstack.aitrader.application.advisors.Advisor;
+import com.aresstack.aitrader.application.ideas.depots.AdvisorDepot;
+import com.aresstack.aitrader.application.ideas.depots.AdvisorDepots;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
@@ -41,6 +43,8 @@ public final class IdeaTools {
     /** What a reason of an advisor is worth. The advisor does not choose it; two of different origin are just enough. */
     static final int REASON = 20;
     private static final int EARLIER = 3, CHOICES = 8, LONGEST_NAME = 24;
+    /** The window finds the practice depot of an advisor by this and the id of the advisor; alone it means the one in the lead. */
+    public static final String DEPOT = "depot:";
 
     /** What the tools need from the program around them. */
     public interface Desk {
@@ -55,7 +59,10 @@ public final class IdeaTools {
         /** What the user has in front in the window: the id of an idea, the name of a position, or the ISIN of a share; empty when there is nothing. */
         String viewed();
 
-        /** Opens the window with this idea, this position, or whatever is about this share, in front; named like {@link #viewed()}. */
+        /**
+         * Opens the window with this idea, this position, or whatever is about this share, in front; named like {@link #viewed()}. An advisor's
+         * practice depot is named by {@link IdeaTools#DEPOT} and the advisor.
+         */
         void show(String wanted);
 
         /** What is still missing before the ideas rest on everything there is, as the end of a sentence; empty when nothing is. */
@@ -87,13 +94,16 @@ public final class IdeaTools {
     public static void register(DeskToolbox toolbox, TradeIdeas ideas, IdeaDebates debates, Desk desk, Clock clock, ZoneId zone) {
         IdeaTools tools = new IdeaTools(ideas, debates, desk, clock, zone);
         toolbox.topic(ToolTopic.of("ideas", "what to buy or sell right now: today's trade ideas with stop, target, warrant and objections, whether to keep "
-                        + "a position, and how earlier ideas turned out",
+                        + "a position, how earlier ideas turned out, and which of the three advisors leads with its practice depot",
                 "Fragt der Nutzer, was er kaufen oder verkaufen könnte, lies ideas_today und nenn ihm höchstens die zwei oder drei besten: den Grund, "
                         + "Stopp, Ziel, den passenden Schein, wenn er Scheine handelt, und immer auch, was am stärksten dagegen spricht. Drängt sich nichts "
                         + "auf, sag genau das. Erfinde keinen Kurs, keine Marke und keine Quote, jede Zahl steht in den Werkzeugen. Eine Idee ist ein "
-                        + "Vorschlag; entscheiden und handeln tut der Nutzer. Will er eine ausprobieren, füllst du die Ordermaske des Übungskontos aus.",
+                        + "Vorschlag; entscheiden und handeln tut der Nutzer. Will er eine ausprobieren, füllst du die Ordermaske des Übungskontos aus. "
+                        + "Jeder von euch dreien führt ein Übungsdepot mit Spielgeld: ideas_depots sagt, wer vorn liegt. Red deine eigenen Verluste nicht schön.",
                 "handelsidee", "idee", "kaufen", "kauf", "verkaufen", "verkauf", "vorschlag", "vorschläg", "schlag mir", "einsteigen", "aussteigen",
-                "position halten", "positionen halten", "aktie halten", "schein halten", "weiter halten", "noch halten", "ideenbuch", "drängt sich"));
+                "position halten", "positionen halten", "aktie halten", "schein halten", "weiter halten", "noch halten", "ideenbuch", "drängt sich",
+                "musterdepot", "beraterdepot", "übungsdepot", "dein depot", "deinem depot", "euer depot", "eure depots", "euren depots", "depots der berater",
+                "von euch", "wer führt", "liegt vorn", "euch trauen", "kann ich trauen", "trauen kann"));
         toolbox.register(DeskTool.of("ideas_today",
                 "What the user could buy or sell right now, worked out by rules from prices and measured evidence: at most five ideas to buy with entry, stop, "
                         + "target, the fitting warrant and the main objection, what to do with each position held, what to watch, and what was left out and why. "
@@ -142,6 +152,14 @@ public final class IdeaTools {
                 List.of(new DeskTool.Parameter("of", "Only the ideas of one source, e.g. Rücksetzer, or of one advisor, e.g. handel, or regeln. All when left out.",
                         DeskTool.Kind.TEXT, false)),
                 arguments -> DeskToolResult.text(tools.results(ToolArguments.of(arguments).text("of")))));
+        toolbox.register(new DeskTool("ideas_depots",
+                "How the practice depots of the three advisors stand. Each began with the same play money and buys from the ideas what suits its own field; it is worked "
+                        + "out from the idea book, no order was ever placed for it. Who is ahead, what each holds and why, what it sold last, next to the index. Ask this "
+                        + "for 'who of you is ahead?', 'whom can I trust?' and 'what would you buy yourself?'.",
+                List.of(new DeskTool.Parameter("advisor", "Only one of them in full, with its last sales: politik, handel or forschung. All three in short when left out.",
+                                DeskTool.Kind.TEXT, false),
+                        new DeskTool.Parameter("show", "true opens the window with it, when the user wants to see it.", DeskTool.Kind.FLAG, false)),
+                arguments -> DeskToolResult.text(tools.depots(ToolArguments.of(arguments), zone))));
     }
 
     /** The first ideas after the installation need a while; whoever asks then waits a little instead of hearing that there are none. */
@@ -330,6 +348,16 @@ public final class IdeaTools {
         }
         throw new IllegalArgumentException("Von „" + of + "“ steht keine Idee im Buch. Es gibt Ideen von: "
                 + String.join(", ", java.util.stream.Stream.concat(results.authors().stream(), results.sources().stream()).map(IdeaResults.Line::name).toList()) + ".");
+    }
+
+    private String depots(ToolArguments arguments, ZoneId zone) {
+        String asked = arguments.text("advisor").toLowerCase(Locale.GERMAN);
+        AdvisorDepots all = ideas.depots(zone);
+        AdvisorDepot only = asked.isEmpty() ? null : all.depots().stream().filter(depot -> asked.contains(depot.advisor())).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("„" + arguments.text("advisor") + "“ führt kein Depot. Es gibt die Depots von: "
+                        + String.join(", ", all.depots().stream().map(AdvisorDepot::advisor).sorted().toList()) + "."));
+        if (arguments.flag("show")) desk.show(DEPOT + (only == null ? "" : only.advisor()));
+        return report.depots(all, only);
     }
 
     private static boolean named(IdeaResults.Line line, String wanted) {

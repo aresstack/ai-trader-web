@@ -13,6 +13,7 @@ import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.WatchlistEntry;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -191,6 +192,7 @@ public final class WorkspaceCommandBus implements CommandBus {
             case ConfigureWatchlist configure -> updatePanel(workspace(), configure.panelId(),
                     panel -> panel.kind() == PanelKind.WATCHLIST ? panel.withSettings(configure.settings()) : panel,
                     (version, panel) -> new PanelConfigured(version, panel));
+            case ConfigureCompany configure -> turnTo(workspace(), configure.panelId(), new PanelSettings.CompanySettings(configure.tab()));
             case ShowTool show -> showTool(workspace(), show);
             case MoveTool move -> moveTool(workspace(), move);
             case ArrangeTools arrange -> tools(workspace(), tools -> arrange.tools());
@@ -668,10 +670,12 @@ public final class WorkspaceCommandBus implements CommandBus {
 
     /**
      * The open panel that is the view a group asks for: one linked to it. The main view, the one of a plain
-     * open, is also shown by a window with an instrument of its own, and if need be by one with a colour.
+     * open, is also shown by a window with an instrument of its own, and if need be by one with a colour. Among
+     * several of the same link, the one that stands as the command asks for already is meant.
      */
-    private static Optional<PanelState> existingView(WorkspaceState state, PanelKind kind, String group) {
-        List<PanelState> candidates = state.panels().stream().filter(panel -> panel.kind() == kind).toList();
+    private static Optional<PanelState> existingView(WorkspaceState state, OpenPanel command, String group) {
+        List<PanelState> candidates = state.panels().stream().filter(panel -> panel.kind() == command.kind())
+                .sorted(Comparator.comparing(panel -> !panel.settings().equals(command.settings()))).toList();
         Optional<PanelState> linked = candidates.stream().filter(panel -> Objects.equals(panel.group(), group)).findFirst();
         if (!WorkspaceState.DEFAULT_GROUP.equals(group) && !WorkspaceState.FOCUS_GROUP.equals(group)) return linked;
         return linked.or(() -> candidates.stream().filter(panel -> !panel.linked()).findFirst())
@@ -690,7 +694,7 @@ public final class WorkspaceCommandBus implements CommandBus {
         String group = linkOf(command.kind(), command.group());
         WorkspaceState next = workspace.update(current -> {
             Optional<PanelState> existing = command.kind().multiInstance()
-                    ? (command.focusExisting() ? existingView(current, command.kind(), group) : Optional.empty())
+                    ? (command.focusExisting() ? existingView(current, command, group) : Optional.empty())
                     : current.panelOfKind(command.kind());
             if (existing.isPresent()) {
                 String id = existing.get().panelId();
@@ -724,7 +728,14 @@ public final class WorkspaceCommandBus implements CommandBus {
             if (area != null) updated = CentralWindows.placeNew(updated, area, events);
             return new Workspace.Transition(updated, events);
         });
-        return CommandResult.ok(next, reference[0]);
+        boolean tab = command.settings() instanceof PanelSettings.CompanySettings;
+        return CommandResult.ok(tab ? turnTo(workspace, reference[0], command.settings()).state() : next, reference[0]);
+    }
+
+    /** An entry such as "Analysten" leads to its tab, also in a window that is open already; other settings are not touched. */
+    private CommandResult turnTo(Workspace workspace, String panelId, PanelSettings wanted) {
+        return updatePanel(workspace, panelId, panel -> panel.kind() == PanelKind.COMPANY && wanted instanceof PanelSettings.CompanySettings
+                ? panel.withSettings(wanted) : panel, (version, panel) -> new PanelConfigured(version, panel));
     }
 
     /** Explicit settings win; a failing profile store never blocks opening a chart. */
@@ -778,6 +789,10 @@ public final class WorkspaceCommandBus implements CommandBus {
             return CommandResult.failed(workspace.state(), "Panel nicht gefunden: " + command.toolId());
         }
         String id = panel.get().panelId();
+        if (command.visible()) {
+            PanelKind.parse(command.toolId()).filter(entry -> entry != entry.window())
+                    .ifPresent(entry -> turnTo(workspace, id, PanelSettings.defaultsFor(entry)));
+        }
         if (workspace.state().inCenter(id)) {
             return command.visible()
                     ? focusWindow(workspace, id)

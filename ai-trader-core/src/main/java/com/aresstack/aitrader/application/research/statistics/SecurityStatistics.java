@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.research.statistics;
 import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.domain.statistics.IndustryCourse;
 import com.aresstack.aitrader.domain.statistics.MarketBeta;
+import com.aresstack.aitrader.domain.statistics.SpanRisk;
 import com.aresstack.aitrader.domain.statistics.VolatilityPoint;
 import com.aresstack.aitrader.domain.statistics.VolatilityProfile;
 
@@ -39,6 +40,14 @@ public interface SecurityStatistics {
 
     /** The course of the companies of the same industry at the same market; empty with fewer than three of them. */
     Optional<IndustryCourse> industry(String isin, HomeMarket market);
+
+    /**
+     * Fluctuation and beta over a week, a month, a quarter, one, three and five years, as far as the stored days reach;
+     * the shortest span first. May read five years of the market's index from the broker once.
+     */
+    default List<SpanRisk> risks(String isin, HomeMarket market) {
+        return List.of();
+    }
 
     default Optional<VolatilityProfile> volatility(String isin) {
         return home(isin).flatMap(market -> volatility(isin, market));

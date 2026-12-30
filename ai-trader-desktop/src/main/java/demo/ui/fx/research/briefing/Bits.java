@@ -14,19 +14,19 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 
-/** The small building blocks of the cards, so that they all look and answer alike. */
-final class Bits {
+/** The small building blocks of the pages about a security, so that they all look and answer alike. */
+public final class Bits {
     private Bits() {
     }
 
-    static Label text(String text, String... styles) {
+    public static Label text(String text, String... styles) {
         Label label = new Label(text);
         label.getStyleClass().addAll(styles);
         return label;
     }
 
     /** A text that takes as many lines as it needs. */
-    static Label wrapped(String text, String... styles) {
+    public static Label wrapped(String text, String... styles) {
         Label label = text(text, styles);
         label.setWrapText(true);
         label.setMinHeight(Region.USE_PREF_SIZE);
@@ -34,46 +34,46 @@ final class Bits {
     }
 
     /** A number or a short word that is never cut. */
-    static Label whole(String text, String... styles) {
+    public static Label whole(String text, String... styles) {
         Label label = text(text, styles);
         label.setMinWidth(Region.USE_PREF_SIZE);
         return label;
     }
 
     /** A move with its sign, in the colour of its direction; a dash when it is not known. */
-    static Label move(Double percent) {
+    public static Label move(Double percent) {
         Label label = whole("", "figure");
         move(label, percent);
         return label;
     }
 
-    static void move(Label label, Double percent) {
+    public static void move(Label label, Double percent) {
         label.setText(percent == null ? "–" : BriefingText.signed(percent));
         boolean moved = percent != null && Math.abs(percent) >= 0.05;
         StyleSwitch.move(label, moved ? percent : 0);
     }
 
-    static HBox line(double gap, Node... nodes) {
+    public static HBox line(double gap, Node... nodes) {
         HBox line = new HBox(gap, nodes);
         line.setAlignment(Pos.CENTER_LEFT);
         return line;
     }
 
     /** Takes the room that is left in a line. */
-    static Region space() {
+    public static Region space() {
         Region space = new Region();
         HBox.setHgrow(space, Priority.ALWAYS);
         return space;
     }
 
-    static <N extends Node> N wide(N node) {
+    public static <N extends Node> N wide(N node) {
         HBox.setHgrow(node, Priority.ALWAYS);
         if (node instanceof Region region) region.setMaxWidth(Double.MAX_VALUE);
         return node;
     }
 
     /** A small symbol in front of a line. */
-    static StackPane symbol(String icon) {
+    public static StackPane symbol(String icon) {
         StackPane box = new StackPane(Icons.of(icon, 13));
         box.getStyleClass().add("symbol");
         box.setMinSize(16, 16);
@@ -82,7 +82,7 @@ final class Bits {
     }
 
     /** Makes a line answer a click like a button. */
-    static <N extends Node> N click(N node, Runnable run) {
+    public static <N extends Node> N click(N node, Runnable run) {
         node.getStyleClass().add("clickable");
         node.setAccessibleRole(AccessibleRole.BUTTON);
         node.setOnMouseClicked(event -> {
@@ -93,17 +93,27 @@ final class Bits {
         return node;
     }
 
-    static <N extends Node> N tip(N node, String text) {
+    public static <N extends Node> N tip(N node, String text) {
         if (text == null || text.isBlank()) return node;
         Tooltip.install(node, Card.tip(text));
         return node;
     }
 
-    static String capital(String text) {
+    /** A tooltip that wraps longer explanations. */
+    public static Tooltip tooltip(String text) {
+        return Card.tip(text);
+    }
+
+    /** Shows a part or takes it away together with its place. */
+    public static void show(Node node, boolean visible) {
+        Card.show(node, visible);
+    }
+
+    public static String capital(String text) {
         return text.isEmpty() ? text : text.substring(0, 1).toUpperCase(java.util.Locale.GERMAN) + text.substring(1);
     }
 
-    static String small(String text) {
+    public static String small(String text) {
         return text.isEmpty() ? text : text.substring(0, 1).toLowerCase(java.util.Locale.GERMAN) + text.substring(1);
     }
 }

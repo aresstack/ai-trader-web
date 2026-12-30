@@ -39,8 +39,8 @@ public final class PerspectiveTemplates {
             case WATCHLIST, SEARCH -> "LEFT_TOP";
             case PORTFOLIO, INDICES, POSITIONS -> "LEFT_BOTTOM";
             case ASSISTANT, ORDER -> "RIGHT_TOP";
-            case NEWS, ORDERS, COMPANY, ANALYSTS, INSIDER_TRADES, ALERTS, VOLATILITY -> "RIGHT_BOTTOM";
-            case CHART, FUNDAMENTAL_CHART, QUOTE, TIMEFRAMES, EXCHANGES, TIME_AND_SALES, DEPTH, WARRANTS, CERTIFICATES,
+            case NEWS, ORDERS, COMPANY, ANALYSTS, FUNDAMENTAL_CHART, INSIDER_TRADES, ALERTS, VOLATILITY -> "RIGHT_BOTTOM";
+            case CHART, QUOTE, TIMEFRAMES, EXCHANGES, TIME_AND_SALES, DEPTH, WARRANTS, CERTIFICATES,
                  PRODUCT_COMPARISON, STRATEGIES, EVALUATION, SCREENER, SECTORS, MARKET_MAP, EVENT_CALENDAR,
                  ETF_SCREENER, QUOTE_SOURCES, STOCK_BRIEFING, WORLD, INSIGHT, WHITEBOARD, DATA_SOURCES,
                  TODAY, PULLBACKS, IDEAS, JOURNAL, LAB, SCHOOL, TRADE_PLAN -> null;
@@ -56,9 +56,9 @@ public final class PerspectiveTemplates {
     }
 
     /**
-     * The six side panels in their default slots plus the given central panels.
+     * The side panels in their default slots plus the given central panels.
      *
-     * @param open    kinds that start open in their slot
+     * @param open    kinds that start open in their slot; an entry such as "Analysten" opens its window on that tab
      * @param central panels for the central area; a kind listed here is left out of the side
      */
     public static List<PanelConfiguration> panels(Set<PanelKind> open, List<PanelConfiguration> central) {
@@ -66,13 +66,13 @@ public final class PerspectiveTemplates {
         Set<PanelKind> centralKinds = new java.util.HashSet<>();
         for (PanelConfiguration panel : central) centralKinds.add(panel.kind());
         for (PanelKind kind : List.of(PanelKind.WATCHLIST, PanelKind.SEARCH, PanelKind.PORTFOLIO, PanelKind.INDICES,
-                PanelKind.ASSISTANT, PanelKind.ORDER, PanelKind.NEWS, PanelKind.COMPANY, PanelKind.ANALYSTS)) {
+                PanelKind.ASSISTANT, PanelKind.ORDER, PanelKind.NEWS, PanelKind.COMPANY)) {
             if (centralKinds.contains(kind)) continue;
-            // News, the order ticket and the security information follow group A like the chart; the others are independent.
-            String group = kind == PanelKind.NEWS || kind == PanelKind.ORDER || kind == PanelKind.COMPANY || kind == PanelKind.ANALYSTS
-                    ? WorkspaceState.DEFAULT_GROUP : null;
-            result.add(new PanelConfiguration(kind, group, null, 0, 0, null, false,
-                    defaultPlacement(kind).orElseThrow(), open.contains(kind)));
+            // News, the order ticket and the company follow group A like the chart; the others are independent.
+            String group = kind == PanelKind.NEWS || kind == PanelKind.ORDER || kind == PanelKind.COMPANY ? WorkspaceState.DEFAULT_GROUP : null;
+            Optional<PanelKind> entry = open.stream().filter(wanted -> wanted.window() == kind).findFirst();
+            result.add(new PanelConfiguration(kind, group, entry.map(PanelSettings::defaultsFor).orElse(null), 0, 0, null, false,
+                    defaultPlacement(kind).orElseThrow(), entry.isPresent()));
         }
         result.addAll(central);
         return result;

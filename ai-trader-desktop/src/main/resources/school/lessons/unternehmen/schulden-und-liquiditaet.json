@@ -6,7 +6,7 @@
   "opening": "Firmen gehen selten pleite, weil ihnen der Gewinn fehlt. Sie gehen pleite, weil sie eine Rechnung nicht bezahlen können.",
   "steps": [
     {"say": "Schulden sind an sich nichts Schlimmes. Fast jede Firma leiht sich Geld, um zu wachsen, wichtig ist nur, ob sie es bequem zurückzahlen kann."},
-    {"say": "Die erste Zahl dafür ist die Eigenkapitalquote. Sie sagt, welcher Teil der Firma ihr selbst gehört und nicht geliehen ist.", "do": [{"open": {"window": "company", "instrument": "aktie"}}, {"set": {"window": "company", "setting": "Bilanz", "value": "an"}}, {"point": {"window": "company", "target": "Eigenkapitalquote"}}]},
+    {"say": "Die erste Zahl dafür ist die Eigenkapitalquote. Sie sagt, welcher Teil der Firma ihr selbst gehört und nicht geliehen ist.", "do": [{"open": {"window": "company", "instrument": "aktie"}}, {"set": {"window": "company", "setting": "Reiter", "value": "Bilanz"}}, {"point": {"window": "company", "target": "Eigenkapitalquote"}}]},
     {"say": "Gehören von hundert Euro vierzig der Firma selbst, sind das vierzig Prozent. Bei Industriefirmen gelten dreißig Prozent als grobe Faustregel für solide.", "picture": "eigenkapital.svg"},
     {"ask": "Eine Bank hat eine Eigenkapitalquote von sechs Prozent. Ist das ein Alarm?", "choices": ["Nein, bei Banken ist das normal", "Ja, dreißig müssen es sein", "Ja, sofort verkaufen"], "right": 0, "because": ["Genau. Banken arbeiten mit dem Geld anderer Leute, deshalb gilt die Faustregel dort nicht.", "Für eine Maschinenfabrik vielleicht. Banken arbeiten immer mit fremdem Geld.", "Vergleich erst mit anderen Banken, dann siehst du, dass es üblich ist."]},
     {"say": "Die zweite Zahl ist die Nettoverschuldung. Das sind alle Kredite minus das Geld, das auf dem Konto liegt."},
@@ -16,7 +16,7 @@
     {"ask": "Eine Firma meldet jedes Jahr Gewinn, aber seit drei Jahren fließt mehr Geld hinaus als herein. Was heißt das?", "choices": ["Das will ich genauer wissen", "Egal, Gewinn ist Gewinn", "Sie ist pleite"], "right": 0, "because": ["Richtig. Vielleicht wächst sie nur schnell, vielleicht zahlen ihre Kunden nicht, und das ist ein großer Unterschied.", "Mit einem Gewinn auf dem Papier kann man keine Löhne bezahlen.", "Noch nicht. Aber viele Pleiten haben genau so angefangen."]},
     {"say": "Und schau, wann die Kredite fällig sind. Wer nächstes Jahr alles neu und zu höheren Zinsen leihen muss, hat es schwerer als jemand mit zehn Jahren Ruhe."},
     {"say": "Für dich ist das besonders wichtig, wenn du gefallene Aktien kaufst. Eine solide Firma sitzt eine Flaute aus, eine überschuldete muss im dümmsten Moment neue Aktien verkaufen."},
-    {"task": "Jetzt du: Such bei einer gefallenen Aktie die Eigenkapitalquote. Ist sie in den letzten Jahren gestiegen oder gefallen?", "until": {"opened": {"window": "company"}}, "hint": "Öffne das Fenster Unternehmen und such im Bereich Bilanz nach der Eigenkapitalquote."}
+    {"task": "Jetzt du: Such bei einer gefallenen Aktie die Eigenkapitalquote. Ist sie in den letzten Jahren gestiegen oder gefallen?", "until": {"opened": {"window": "company"}}, "hint": "Öffne das Fenster Unternehmen und such unter Bilanz nach der Eigenkapitalquote."}
   ],
   "remember": "Wie viel gehört der Firma selbst, wie viel schuldet sie, und kommt wirklich Geld herein? Drei Fragen, und du weißt, ob sie eine Flaute aushält.",
   "next": ["unternehmen/falle-erkennen"],
