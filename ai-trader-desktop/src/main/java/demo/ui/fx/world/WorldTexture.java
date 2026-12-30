@@ -34,10 +34,14 @@ final class WorldTexture {
                     new Color(0x2c, 0x6f, 0x8f), 0.25);
         }
 
-        /** For the evenly lit globe, which shows every colour as it is painted; a chosen country keeps its own, because the colour says something. */
+        /**
+         * For the evenly lit globe, which shows every colour as it is painted. A chosen country keeps its own, plain land too:
+         * the colour says something, and the bright border alone marks the choice.
+         */
         static Palette atlas() {
-            return new Palette(new Color(0x0f, 0x1b, 0x29), new Color(0x23, 0x3a, 0x4d), new Color(0x4b, 0x93, 0xb2),
-                    new Color(0x6c, 0xc4, 0xe6, 0x18), new Color(0x35, 0x74, 0x9b), new Color(0xe8, 0xf7, 0xff), Color.BLACK, 0);
+            Color land = new Color(0x23, 0x3a, 0x4d);
+            return new Palette(new Color(0x0f, 0x1b, 0x29), land, new Color(0x4b, 0x93, 0xb2),
+                    new Color(0x6c, 0xc4, 0xe6, 0x18), land, new Color(0xe8, 0xf7, 0xff), Color.BLACK, 0);
         }
     }
 
@@ -50,7 +54,7 @@ final class WorldTexture {
      * @param width       pixel width; the height is half of it
      * @param fill        colour per country for a map mode; null or a null result keeps the land colour
      * @param selectedKey key of the highlighted country, or null
-     * @param marked      codes of countries that are marked together, such as those of a region
+     * @param marked      keys of countries that are marked together, such as those of a region; while there are any, all others step back
      */
     static BufferedImage surface(WorldShapes shapes, int width, Palette palette, Function<WorldShapes.Country, Color> fill,
                                  String selectedKey, Set<String> marked) {
@@ -80,12 +84,14 @@ final class WorldTexture {
                 }
                 Path2D path = outline(country, width, height);
                 Color own = fill == null ? null : fill.apply(country);
-                graphics.setColor(own == null ? palette.land() : own);
+                Color shown = own == null ? palette.land() : own;
+                boolean back = !marked.isEmpty() && !marked.contains(country.key());
+                graphics.setColor(back ? mixed(shown, palette.sea(), BACK) : shown);
                 graphics.fill(path);
                 graphics.setStroke(new BasicStroke(line, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                graphics.setColor(palette.border());
+                graphics.setColor(back ? mixed(palette.border(), palette.sea(), BACK) : palette.border());
                 graphics.draw(path);
-                if (marked.contains(country.code())) together.add(country);
+                if (marked.contains(country.key())) together.add(country);
             }
             // Many countries at once are marked by a finer line than a single one, or it would hide the small ones.
             graphics.setStroke(new BasicStroke(line * (together.size() > 6 ? 1.7f : 2.4f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
@@ -109,10 +115,19 @@ final class WorldTexture {
         return image;
     }
 
+    /** How far the other countries step back into the sea while some are marked together. */
+    private static final double BACK = 0.6;
+
     /** The same colour so much of the way to white. */
     static Color lighter(Color color, double share) {
-        return new Color((int) (color.getRed() + (255 - color.getRed()) * share), (int) (color.getGreen() + (255 - color.getGreen()) * share),
-                (int) (color.getBlue() + (255 - color.getBlue()) * share));
+        return mixed(color, Color.WHITE, share);
+    }
+
+    /** The first colour so much of the way to the other. */
+    private static Color mixed(Color color, Color other, double share) {
+        return new Color((int) (color.getRed() + (other.getRed() - color.getRed()) * share),
+                (int) (color.getGreen() + (other.getGreen() - color.getGreen()) * share),
+                (int) (color.getBlue() + (other.getBlue() - color.getBlue()) * share));
     }
 
     /** Where much is reported: the land colour warmed towards this one. */
@@ -154,19 +169,23 @@ final class WorldTexture {
 
     /** The unlit glow: outlines on black, where black adds nothing. */
     static BufferedImage glow(WorldShapes shapes, int width, Palette palette) {
-        return glow(shapes, width, palette, null);
+        return glow(shapes, width, palette, null, null, Set.of());
     }
 
-    /** How much of a map mode's colour shines on the night side. */
-    private static final double NIGHT_SHARE = 0.5;
+    /** How much of a map mode's colour shines on the night side, and how much of the border of a chosen country. */
+    private static final double NIGHT_SHARE = 0.5, NIGHT_CHOICE = 0.8;
 
     /**
      * The glow with the map mode's colours shining through at reduced strength, so a country in the dark still
-     * shows what the mode says about it: Asia's markets are read during the European day, when Asia has night.
+     * shows what the mode says about it: Asia's markets are read during the European day, when Asia has night. For the
+     * same reason a chosen country, and those marked together, have a bright border there too.
      *
-     * @param fill colour per country as for {@link #surface}; null or a null result adds nothing
+     * @param fill        colour per country as for {@link #surface}; null or a null result adds nothing
+     * @param selectedKey as for {@link #surface}
+     * @param marked      as for {@link #surface}
      */
-    static BufferedImage glow(WorldShapes shapes, int width, Palette palette, Function<WorldShapes.Country, Color> fill) {
+    static BufferedImage glow(WorldShapes shapes, int width, Palette palette, Function<WorldShapes.Country, Color> fill,
+                              String selectedKey, Set<String> marked) {
         int height = width / 2;
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB_PRE);
         Graphics2D graphics = graphics(image);
@@ -177,18 +196,30 @@ final class WorldTexture {
                 for (WorldShapes.Country country : shapes.countries()) {
                     Color own = fill.apply(country);
                     if (own == null) continue;
-                    graphics.setColor(new Color((int) (own.getRed() * NIGHT_SHARE), (int) (own.getGreen() * NIGHT_SHARE),
-                            (int) (own.getBlue() * NIGHT_SHARE)));
+                    graphics.setColor(mixed(Color.BLACK, own, NIGHT_SHARE * strength(country, marked)));
                     graphics.fill(outline(country, width, height));
                 }
             }
-            graphics.setStroke(new BasicStroke(Math.max(1f, width / 2048f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            graphics.setColor(palette.glow());
-            for (WorldShapes.Country country : shapes.countries()) graphics.draw(outline(country, width, height));
+            float line = Math.max(1f, width / 2048f);
+            graphics.setStroke(new BasicStroke(line, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            List<WorldShapes.Country> bright = new ArrayList<>();
+            for (WorldShapes.Country country : shapes.countries()) {
+                graphics.setColor(mixed(Color.BLACK, palette.glow(), strength(country, marked)));
+                graphics.draw(outline(country, width, height));
+                if (country.key().equals(selectedKey) || marked.contains(country.key())) bright.add(country);
+            }
+            graphics.setStroke(new BasicStroke(line * (bright.size() > 6 ? 1.1f : 1.6f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            graphics.setColor(mixed(Color.BLACK, palette.selectedBorder(), NIGHT_CHOICE));
+            for (WorldShapes.Country country : bright) graphics.draw(outline(country, width, height));
         } finally {
             graphics.dispose();
         }
         return image;
+    }
+
+    /** How strongly a country shines: all alike, or only those marked together at their full strength. */
+    private static double strength(WorldShapes.Country country, Set<String> marked) {
+        return marked.isEmpty() || marked.contains(country.key()) ? 1 : 1 - BACK;
     }
 
     /** The pixels of an image from this class as premultiplied ARGB, row by row. */
