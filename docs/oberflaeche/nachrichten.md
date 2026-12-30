@@ -34,9 +34,10 @@ Anmeldung bei comdirect, und was schon da steht, bleibt stehen, bis etwas Neuere
 ## Suchen
 
 Gesucht wird in allem, was das Programm in den letzten 90 Tagen gesammelt hat: in der Überschrift auf Deutsch und im
-Original, in den Namen der Werte, der Quelle und dem Thema. Was in der gewählten Liste steht, kommt zuerst. Darunter folgen
-unter „Weitere Treffer“ alle anderen, denn wer etwas sucht, weiß meistens nicht, unter welcher Auswahl es steht. Themen,
-Regionen, Quellen und Zeitraum gelten auch für die Suche. Bleibt sie leer, nennt der Tooltip, wie weit zurück gesucht wurde.
+Original, in den Namen der Werte, der Quelle und dem Thema. Treffer aus der gewählten Liste kommen zuerst, etwa „Wichtige
+Treffer“. Darunter folgen unter „Weitere Treffer“ alle anderen, denn wer etwas sucht, weiß meistens nicht, unter welcher
+Auswahl es steht. Beide stehen nach dem Datum, das neueste oben. Themen, Regionen, Quellen und Zeitraum gelten auch für die
+Suche. Bleibt sie leer, nennt der Tooltip, wie weit zurück gesucht wurde.
 
 | Eingabe | findet |
 | --- | --- |

@@ -21,7 +21,7 @@ import java.util.Set;
  * what came in since the user last looked. "Alles", "Meine Werte" and "Abos" go by day. "Dieser Wert" shows what is
  * about the security itself, then what only mentions it, and below that what else matters, so the window of a security
  * nobody writes about still tells something. A search finds everything: the hits among the news the window shows come
- * first, the others below them.
+ * first, the others below them, each the newest first; with a caption for every day most captions would have one hit.
  */
 public record StoryPage(List<Section> sections) {
     /** What else matters stays a glance beside the security the window is about. */
@@ -59,9 +59,11 @@ public record StoryPage(List<Section> sections) {
         boolean security = filter.scope() == Scope.THIS && focus.set();
         // Without a security in the window there is nothing to narrow to; what matters is the better answer than everything.
         Scope scope = filter.scope() == Scope.THIS && !security ? Scope.IMPORTANT : filter.scope();
+        boolean searching = !said.words(filter.text()).none();
         List<NewsStory> found = filter.with(scope).apply(stories, focus, said, now, zone);
-        List<Section> sections = new ArrayList<>(security ? security(found, focus) : scope == Scope.IMPORTANT ? byLook(found, look, now, zone) : byDay(found, now, zone));
-        if (!said.words(filter.text()).none()) {
+        List<Section> sections = new ArrayList<>(security ? security(found, focus) : searching ? List.of(new Section(hits(scope), false, false, found))
+                : scope == Scope.IMPORTANT ? byLook(found, look, now, zone) : byDay(found, now, zone));
+        if (searching) {
             List<NewsStory> others = scope == Scope.ALL ? List.of() : without(found, filter.with(Scope.ALL).apply(stories, focus, said, now, zone));
             sections.add(new Section(found.isEmpty() ? ELSEWHERE : FURTHER, false, false, others));
         } else if (security) {
@@ -70,6 +72,16 @@ public record StoryPage(List<Section> sections) {
                     others.subList(0, Math.min(BESIDES, others.size()))));
         }
         return new StoryPage(sections);
+    }
+
+    /** What the hits among the news of the window are called. */
+    private static String hits(Scope scope) {
+        return switch (scope) {
+            case IMPORTANT -> "Wichtige Treffer";
+            case MINE -> "Treffer zu deinen Werten";
+            case FOLLOWED -> "Treffer in deinen Abos";
+            case ALL, THIS -> "";
+        };
     }
 
     private static List<NewsStory> without(List<NewsStory> shown, List<NewsStory> stories) {

@@ -187,7 +187,8 @@ public record StoryFilter(Scope scope, Set<String> themes, Set<StoryRegion> regi
     }
 
     /**
-     * The stories that pass, the most important first under "Wichtiges" and the newest first everywhere else.
+     * The stories that pass, the most important first under "Wichtiges" and the newest first everywhere else, also among
+     * the hits of a search: whoever looks for something remembers when it was, not how much it mattered.
      *
      * @param said what a story can be found by
      */
@@ -204,7 +205,7 @@ public record StoryFilter(Scope scope, Set<String> themes, Set<StoryRegion> regi
             found.add(story);
         }
         Comparator<NewsStory> newest = Comparator.comparing(NewsStory::time).reversed();
-        found.sort(scope == Scope.IMPORTANT ? Comparator.comparingDouble((NewsStory story) -> standing(story, now)).reversed().thenComparing(newest) : newest);
+        found.sort(scope == Scope.IMPORTANT && words.none() ? Comparator.comparingDouble((NewsStory story) -> standing(story, now)).reversed().thenComparing(newest) : newest);
         return found;
     }
 

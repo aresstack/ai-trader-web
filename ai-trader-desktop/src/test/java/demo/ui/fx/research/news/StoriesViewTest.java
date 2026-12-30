@@ -324,7 +324,7 @@ class StoriesViewTest {
         search(view, "Mustermotoren");
         await("the reason", () -> text(empty(view)).contains("Zu „Mustermotoren“ passt mit diesen Filtern keine Meldung."));
         press(empty(view), "Filter löschen");
-        await("the hits", () -> rows(view).equals(List.of("[Heute]", OUTLOOK, "[Donnerstag, 24. Dezember]", PLANT)));
+        await("the hits", () -> rows(view).equals(List.of(OUTLOOK, PLANT)));
         assertEquals("Mustermotoren", onFx(() -> ((SearchField) view.lookup("#news-search")).getText()), "the question stays");
 
         search(view, "");
@@ -358,7 +358,7 @@ class StoriesViewTest {
         search(view, "mustermotoren");
         await("the oldest report", () -> rows(view).contains(record));
         // The one from two months ago does not name the company; it is about it all the same.
-        assertEquals(List.of("[Neu seit gestern, 22:00]", OUTLOOK, "[Weitere Treffer]", PLANT, museum, record), rows(view));
+        assertEquals(List.of("[Wichtige Treffer]", OUTLOOK, "[Weitere Treffer]", PLANT, museum, record), rows(view));
         assertTrue(status(view).startsWith("4 Meldungen seit 31.10."), status(view));
         assertContains(onFx(() -> ((Label) view.lookup("#news-status")).getTooltip().getText()),
                 "Durchsucht sind alle gespeicherten Nachrichten seit Samstag, 31. Oktober.");

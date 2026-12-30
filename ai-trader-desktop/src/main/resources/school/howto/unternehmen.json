@@ -17,7 +17,7 @@
     "window": "news",
     "answer": "Über der Liste wählst du Themen, Regionen und Zeitraum. Ist das Fenster schmal, stecken die drei hinter dem Trichter. Quellen wählst du im Menü „…“.\nKommt gar nichts mehr, nimmt der Knopf in der leeren Liste jeden Filter weg.",
     "steps": [
-      {"say": "Hier wählst du, worum es gehen soll, daneben Regionen und Zeitraum.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Nur bestimmte Themen"}}]}
+      {"say": "Zuerst wählst du hier, welche Nachrichten du sehen willst. Themen, Regionen und Zeitraum stehen rechts davon oder hinter dem Trichter.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Welche Nachrichten"}}]}
     ],
     "lesson": "nachrichten/geruecht-oder-meldung"
   },
