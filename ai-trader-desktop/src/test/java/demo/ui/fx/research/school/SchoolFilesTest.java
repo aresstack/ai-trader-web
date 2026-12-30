@@ -1,5 +1,6 @@
 package demo.ui.fx.research.school;
 
+import com.aresstack.aitrader.analysis.evidence.SignalCatalog;
 import com.aresstack.aitrader.analysis.indicator.IndicatorType;
 import com.aresstack.aitrader.application.school.SchoolContentCheck;
 import com.aresstack.aitrader.application.school.SchoolLibrary;
@@ -32,6 +33,7 @@ class SchoolFilesTest {
     /** Every lesson is written, so a reference to one that does not exist is a mistake as well. */
     private static final boolean COMPLETE = true;
     private static final Path FILES = Path.of("src/main/resources/school");
+    private static final SignalCatalog MEASURED = SignalCatalog.standard();
 
     @Test void everyFileCanBeRead() {
         assertEquals(List.of(), SchoolFiles.bundled().problems());
@@ -40,7 +42,7 @@ class SchoolFilesTest {
     @Test void nothingContradictsAnything() {
         List<String> wrong = new ArrayList<>(), open = new ArrayList<>();
         for (SchoolContentCheck.Problem problem : new SchoolContentCheck(SchoolFiles.bundled().content(), SchoolFilesTest::window,
-                SchoolFilesTest::indicator).problems()) {
+                SchoolFilesTest::indicator, id -> MEASURED.subject(id).isPresent()).problems()) {
             (problem.open() ? open : wrong).add(problem.toString());
         }
         if (!open.isEmpty()) System.out.println("Noch nicht geschrieben (" + open.size() + "):\n  " + String.join("\n  ", open));

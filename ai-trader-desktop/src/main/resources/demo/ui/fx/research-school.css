@@ -24,6 +24,11 @@
 .school .article-actions { -fx-padding: 4 0 2 0; }
 .school .article-sources { -fx-padding: 12 0 0 0; -fx-spacing: 1; }
 .school .article-sources .hyperlink { -fx-padding: 0; -fx-font-size: 11px; -fx-text-fill: -at-accent; -fx-border-color: transparent; }
+/* How often a pattern was right: its name, and the figures that open the card with all of them. */
+.school .measured { -fx-spacing: 6; }
+.school .measured > .box-heading { -fx-padding: 0 0 -3 0; }
+.school .measured .hyperlink { -fx-padding: 0; -fx-border-width: 0; -fx-font-size: 12px; -fx-text-fill: -at-accent; -fx-underline: false; }
+.school .measured .hyperlink:hover { -fx-underline: true; }
 .school .article-steps { -fx-spacing: 7; }
 .school .article-step { -fx-spacing: 9; }
 .school .step-number { -fx-min-width: 20; -fx-min-height: 20; -fx-max-height: 20; -fx-alignment: center; -fx-background-color: -at-accent-soft; -fx-background-radius: 10; -fx-font-size: 11px; -fx-font-weight: bold; }
