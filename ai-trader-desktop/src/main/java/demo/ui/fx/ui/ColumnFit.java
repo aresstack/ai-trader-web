@@ -46,7 +46,10 @@ final class ColumnFit {
         }
     }
 
-    /** Which of the columns have room, in the same order: {@code true} stays, {@code false} leaves for now. */
+    /**
+     * Which of the columns have room, in the same order: {@code true} stays, {@code false} leaves for now. Columns of the
+     * same rank belong together, e.g. the ones of the bid and the ask side, and leave together.
+     */
     static boolean[] staying(List<Column> columns, double room) {
         boolean[] stays = new boolean[columns.size()];
         double needed = 0;
@@ -55,13 +58,14 @@ final class ColumnFit {
             needed += columns.get(k).need();
         }
         while (needed > room + 0.5) {
-            int leaves = -1;
+            int leaves = 0;
+            for (int k = 0; k < stays.length; k++) if (stays[k]) leaves = Math.max(leaves, columns.get(k).rank());
+            if (leaves == 0) break;
             for (int k = 0; k < stays.length; k++) {
-                if (stays[k] && columns.get(k).rank() > 0 && (leaves < 0 || columns.get(k).rank() >= columns.get(leaves).rank())) leaves = k;
+                if (!stays[k] || columns.get(k).rank() != leaves) continue;
+                stays[k] = false;
+                needed -= columns.get(k).need();
             }
-            if (leaves < 0) break;
-            stays[leaves] = false;
-            needed -= columns.get(leaves).need();
         }
         return stays;
     }
