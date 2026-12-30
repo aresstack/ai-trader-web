@@ -129,8 +129,8 @@ public final class AiTraderApplication extends Application {
         trades = new demo.ui.fx.account.TradeActivityController(accountOverview, ownOrders.tradeActivity());
         // The broker lists its hits in no order and leaves well-known instruments out; the demo's are all invented.
         var instruments = new com.aresstack.aitrader.application.search.RankedInstrumentSearch(sources.instruments(), demoMode
-                ? com.aresstack.aitrader.application.search.InstrumentDirectory.empty()
-                : com.aresstack.aitrader.application.search.InstrumentDirectory.bundled());
+                ? com.aresstack.aitrader.application.search.InstrumentDirectory::empty
+                : com.aresstack.aitrader.application.search.InstrumentDirectory::bundled);
         var overview = new MarketOverview(instruments, sources.listings(),
                 demoMode ? sources.history() : new com.aresstack.aitrader.application.chart.IntradayHistory(
                         sources.history(), sources.ticks()), sources.quotes(), sources.news());

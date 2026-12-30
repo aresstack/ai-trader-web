@@ -113,8 +113,24 @@ public final class InstrumentDirectory {
                 : Optional.ofNullable(byIsin.get(isin.strip().toUpperCase(Locale.ROOT)));
     }
 
+    /**
+     * The instrument everybody means with this text because it is one of its names: "dax" is the index, although an
+     * indication goes by that name, too. Empty when another one is just as well known by it: "Porsche".
+     */
+    Optional<KnownInstrument> named(SearchQuery query) {
+        List<KnownInstrument> named = matches(query, Integer.MAX_VALUE).stream()
+                .filter(match -> match.fit().atLeast(SearchFit.Tier.NAME)).map(match -> match.entry().instrument()).toList();
+        if (named.isEmpty()) return Optional.empty();
+        KnownInstrument best = named.getFirst();
+        return named.stream().skip(1).anyMatch(other -> other.rank() >= best.rank()) ? Optional.empty() : Optional.of(best);
+    }
+
     /** The known instruments somebody may mean with this text, the most likely first. */
     List<KnownInstrument> candidates(SearchQuery query, int limit) {
+        return matches(query, limit).stream().map(match -> match.entry().instrument()).toList();
+    }
+
+    private List<Match> matches(SearchQuery query, int limit) {
         List<Match> found = new ArrayList<>();
         List<Match> partly = new ArrayList<>();
         for (Entry entry : entries) {
@@ -140,6 +156,6 @@ public final class InstrumentDirectory {
                 .sorted(Comparator.comparingInt((Match match) -> InstrumentRanking.place(match.fit(), match.entry().instrument().wellKnown()))
                         .thenComparing(Match::fit)
                         .thenComparingInt(match -> match.entry().position()))
-                .limit(limit).map(match -> match.entry().instrument()).toList();
+                .limit(limit).toList();
     }
 }

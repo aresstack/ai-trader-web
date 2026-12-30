@@ -72,7 +72,7 @@ class TbmxInstrumentSearchPortTest {
                 assertEquals(List.of("VALID", "SECOND"), results.stream().map(i -> i.id()).toList());
                 assertEquals("SYN123", results.getFirst().wkn());
                 assertEquals(List.of("IX"), results.getFirst().exchangeIds());
-                assertEquals(4, details.get());
+                assertEquals(6, details.get(), "what stayed without details is asked for a second time");
                 assertEquals("SYX", results.getFirst().symbol());
                 assertEquals("Index", results.getFirst().type());
                 assertEquals("", results.get(1).type());
@@ -81,7 +81,7 @@ class TbmxInstrumentSearchPortTest {
                 assertEquals(List.of("MISSING", "MISSING_OBJECT"), detailed.unresolvedIds());
                 assertFalse(detailed.complete());
                 // Resolved details are cached; only unavailable hits are requested again.
-                assertEquals(6, details.get());
+                assertEquals(10, details.get());
                 assertEquals("", results.getFirst().isin(), "an id of the broker's own is no ISIN");
                 assertEquals("DE000DEMO015", search.search("share").getFirst().isin(), "the id of a security is its ISIN");
                 assertTrue(search.search("empty").isEmpty());
@@ -90,6 +90,70 @@ class TbmxInstrumentSearchPortTest {
         } finally {
             server.stop(1000);
         }
+    }
+
+    /** The broker listed the hit itself, so its first "nothing" is not the last word. */
+    @Test
+    void aHitWithoutDetailsGetsASecondChance() throws Exception {
+        CountDownLatch started = new CountDownLatch(1);
+        Map<String, Integer> asked = new java.util.concurrent.ConcurrentHashMap<>();
+        ObjectMapper json = new ObjectMapper();
+        WebSocketServer server = new WebSocketServer(new InetSocketAddress("127.0.0.1", 0)) {
+            @Override public void onStart() { started.countDown(); }
+            @Override public void onOpen(WebSocket ws, ClientHandshake handshake) {}
+            @Override public void onClose(WebSocket ws, int code, String reason, boolean remote) {}
+            @Override public void onError(WebSocket ws, Exception error) {}
+
+            @Override public void onMessage(WebSocket ws, String message) {
+                if (message.equals("connect 79")) {
+                    ws.send("connected");
+                    return;
+                }
+                if (!message.startsWith("sub ")) return;
+                String[] parts = message.split(" ", 3);
+                try {
+                    var request = json.readTree(parts[2]);
+                    if ("simpleSearch".equals(request.path("type").asText())) {
+                        ws.send(parts[1] + " A [\"EMPTY\",\"SURE\",\"REFUSED\",\"ENDED\",\"NEVER\"]");
+                        return;
+                    }
+                    String id = request.path("id").asText();
+                    boolean again = asked.merge(id, 1, Integer::sum) > 1;
+                    ws.send(parts[1] + (again && !id.equals("NEVER") || id.equals("SURE") ? " A {\"id\":\"" + id + "\",\"name\":\"" + id + "\"}"
+                            : switch (id) {
+                                case "REFUSED" -> " E {\"errorId\":\"busy\",\"errorText\":\"Synthetic refusal\"}";
+                                case "ENDED" -> " C";
+                                default -> " A null";
+                            }));
+                } catch (Exception failure) {
+                    ws.close();
+                }
+            }
+        };
+        server.start();
+        try {
+            assertTrue(started.await(5, TimeUnit.SECONDS));
+            try (TbmxSnapshotClient client = new TbmxSnapshotClient(URI.create("ws://127.0.0.1:" + server.getPort()))) {
+                client.connect(Map.of());
+                var hits = new TbmxInstrumentSearchPort(client).find("anything");
+                assertEquals(List.of("EMPTY", "SURE", "REFUSED", "ENDED"), hits.instruments().stream().map(i -> i.id()).toList(), "in the order of the broker");
+                assertEquals(List.of("NEVER"), hits.unresolvedIds());
+                assertEquals(Map.of("EMPTY", 2, "SURE", 1, "REFUSED", 2, "ENDED", 2, "NEVER", 2), asked);
+            }
+        } finally {
+            server.stop(1000);
+        }
+    }
+
+    @Test
+    void theLogNamesTheReasonForMissingDetails() {
+        assertEquals("leere Antwort", TbmxInstrumentSearchPort.reason(null));
+        var refused = new TbmxRequestRegistry.Refused("{\"errorText\":\"Synthetic refusal\"}");
+        assertEquals("TBMX-Abonnement vom Server abgelehnt.", refused.getMessage(), "the answer stays out of the message");
+        assertEquals("TBMX-Abonnement vom Server abgelehnt. {\"errorText\":\"Synthetic refusal\"}", TbmxInstrumentSearchPort.reason(refused));
+        assertEquals("Zeitüberschreitung beim TBMX-Abruf.", TbmxInstrumentSearchPort.reason(
+                new IllegalStateException("Zeitüberschreitung beim TBMX-Abruf.", new java.util.concurrent.TimeoutException())));
+        assertEquals(201, TbmxInstrumentSearchPort.reason(new TbmxRequestRegistry.Refused("x".repeat(500))).length());
     }
 
     /** One hit that is answered late must not hold up the others; the late answer serves the next search. */

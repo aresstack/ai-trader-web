@@ -36,7 +36,7 @@ import java.util.concurrent.Executor;
  * <p>The keyboard stays in the field: up and down move through the hits, Enter takes the selected one, Escape ends the
  * search. Enter never takes a hit that was found for another text than the one in the field. Pressed before there are
  * hits it searches at once and takes the hit by itself when there is no doubt: the only one, or the one whose number
- * was typed.
+ * or name was typed, "846900" as well as "dax".
  */
 public final class InstrumentFinder {
     /** Shows the popup at its place below the field. */
@@ -192,21 +192,22 @@ public final class InstrumentFinder {
         worker.execute(() -> {
             try {
                 InstrumentSearchResult result = overview.findInstruments(text);
-                Platform.runLater(() -> { if (request == version) found(text, result); });
+                Instrument best = SelectionDefaults.instrument(result.instruments(), text).orElse(null);
+                boolean noDoubt = best != null && (result.instruments().size() == 1 || overview.means(text, best));
+                Platform.runLater(() -> { if (request == version) found(text, result, best, noDoubt); });
             } catch (RuntimeException failure) {
                 Platform.runLater(() -> { if (request == version) failed(failure); });
             }
         });
     }
 
-    private void found(String text, InstrumentSearchResult result) {
+    private void found(String text, InstrumentSearchResult result, Instrument best, boolean noDoubt) {
         Keys keys = wanted;
         forget();
         list(text, result.instruments());
         say(InstrumentText.hitCount(result), InstrumentText.missingHits(result));
-        Optional<Instrument> best = SelectionDefaults.instrument(result.instruments(), text);
-        best.ifPresent(hits.getSelectionModel()::select);
-        if (keys != null && best.isPresent() && (result.instruments().size() == 1 || named(best.get(), text))) choose(best.get(), keys);
+        if (best != null) hits.getSelectionModel().select(best);
+        if (keys != null && noDoubt) choose(best, keys);
         else show();
     }
 
@@ -215,11 +216,6 @@ public final class InstrumentFinder {
         list(null, List.of());
         say(InstrumentText.failure(failure), "");
         show();
-    }
-
-    private static boolean named(Instrument instrument, String text) {
-        return text.equalsIgnoreCase(instrument.id()) || text.equalsIgnoreCase(instrument.wkn())
-                || text.equalsIgnoreCase(instrument.isin()) || text.equalsIgnoreCase(instrument.symbol());
     }
 
     private void choose(Instrument instrument, Keys keys) {

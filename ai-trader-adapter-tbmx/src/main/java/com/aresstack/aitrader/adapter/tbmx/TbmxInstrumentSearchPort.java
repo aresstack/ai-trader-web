@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -61,7 +62,7 @@ public final class TbmxInstrumentSearchPort implements InstrumentSearchPort {
                 continue;
             }
             unresolved.add(lookup.id);
-            reasons.add(lookup.id + " (" + (lookup.failure == null ? "leere Antwort" : lookup.failure.getMessage()) + ")");
+            reasons.add(lookup.id + " (" + reason(lookup.failure) + ")");
             if (firstFailure == null) firstFailure = lookup.failure;
         }
         if (!reasons.isEmpty()) {
@@ -95,17 +96,31 @@ public final class TbmxInstrumentSearchPort implements InstrumentSearchPort {
     }
 
     private List<Lookup> resolve(List<String> ids) {
-        Semaphore permits = new Semaphore(PARALLEL_DETAIL_REQUESTS);
-        List<CompletableFuture<Lookup>> pending = new ArrayList<>();
-        // Never interrupted: a late answer is kept for the next search, and an interrupted request can end the connection.
-        for (String id : ids) pending.add(CompletableFuture.supplyAsync(() -> lookupWithPermit(id, permits), Thread::startVirtualThread));
-        List<Lookup> result = new ArrayList<>();
         long deadline = System.nanoTime() + patience.toNanos();
-        for (int i = 0; i < pending.size(); i++) result.add(await(ids.get(i), pending.get(i), deadline));
-        if (result.stream().anyMatch(lookup -> lookup.instrument != null)) return result;
-        // Nothing to show yet, so the slow answers are worth waiting for.
-        result.clear();
-        for (int i = 0; i < pending.size(); i++) result.add(await(ids.get(i), pending.get(i), Long.MAX_VALUE));
+        Map<String, CompletableFuture<Lookup>> pending = ask(ids);
+        List<Lookup> result = await(pending, deadline);
+        List<String> missing = result.stream().filter(lookup -> lookup.instrument == null).map(Lookup::id).toList();
+        if (!missing.isEmpty() && System.nanoTime() < deadline) {
+            // The broker listed them itself, so an empty or refused answer is only believed the second time.
+            pending.putAll(ask(missing));
+            result = await(pending, deadline);
+        }
+        // With nothing to show yet, the slow answers are worth waiting for.
+        return result.stream().anyMatch(lookup -> lookup.instrument != null) ? result : await(pending, Long.MAX_VALUE);
+    }
+
+    /** Asks for the details of all ids at once, in their order. */
+    private Map<String, CompletableFuture<Lookup>> ask(List<String> ids) {
+        Semaphore permits = new Semaphore(PARALLEL_DETAIL_REQUESTS);
+        Map<String, CompletableFuture<Lookup>> pending = new LinkedHashMap<>();
+        // Never interrupted: a late answer is kept for the next search, and an interrupted request can end the connection.
+        for (String id : ids) pending.put(id, CompletableFuture.supplyAsync(() -> lookupWithPermit(id, permits), Thread::startVirtualThread));
+        return pending;
+    }
+
+    private List<Lookup> await(Map<String, CompletableFuture<Lookup>> pending, long deadline) {
+        List<Lookup> result = new ArrayList<>();
+        pending.forEach((id, lookup) -> result.add(await(id, lookup, deadline)));
         return result;
     }
 
@@ -137,6 +152,15 @@ public final class TbmxInstrumentSearchPort implements InstrumentSearchPort {
         }
     }
 
+    /** Why a hit has no details, for the log only. */
+    static String reason(RuntimeException failure) {
+        if (failure == null) return "leere Antwort";
+        String more = failure instanceof TbmxRequestRegistry.Refused refused ? refused.answer()
+                : failure.getCause() == null ? null : failure.getCause().getMessage();
+        String text = failure.getMessage() + (more == null || more.isBlank() ? "" : " " + more.strip());
+        return text.length() > 200 ? text.substring(0, 200) + "…" : text;
+    }
+
     private Instrument remember(Instrument instrument) {
         if (details.size() >= MAX_CACHED_INSTRUMENTS) details.clear();
         details.put(instrument.id(), instrument);
@@ -151,8 +175,9 @@ public final class TbmxInstrumentSearchPort implements InstrumentSearchPort {
         if (node == null || node.isNull() || (node.isObject() && !node.path("id").isTextual())) {
             return Optional.empty();
         }
-        if (!node.isObject() || !id.equals(node.path("id").asText())) {
-            throw new IllegalStateException("Ungültige Instrumentdetails.");
+        if (!node.isObject()) throw new IllegalStateException("Ungültige Instrumentdetails.");
+        if (!id.equals(node.path("id").asText())) {
+            throw new IllegalStateException("Ungültige Instrumentdetails.", new IllegalStateException("Angaben zu " + node.path("id").asText()));
         }
         List<String> exchanges = new ArrayList<>();
         JsonNode exchangeIds = node.path("exchangeIds");

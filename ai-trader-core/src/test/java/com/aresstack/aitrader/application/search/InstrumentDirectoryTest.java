@@ -100,6 +100,8 @@ class InstrumentDirectoryTest {
             johnson and johnson   | Johnson & Johnson
             at&t                  | AT&T
             h&m                   | H&M
+            m&s                   | Marks & Spencer
+            ms                    | Morgan Stanley
             gold                  | Gold (Unze in US-Dollar)
             öl                    | Brent-Öl (Barrel in US-Dollar)
             eur/usd               | Euro in US-Dollar (EUR/USD)

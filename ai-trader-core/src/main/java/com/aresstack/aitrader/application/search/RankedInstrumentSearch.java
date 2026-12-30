@@ -17,6 +17,7 @@ import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Supplier;
 
 /**
  * A provider's instrument search with the right hits first.
@@ -34,22 +35,30 @@ public final class RankedInstrumentSearch implements InstrumentSearchPort {
     static final int MAX_KNOWN = 8;
     /** How long the provider's own hits wait for known instruments that are still being asked for. */
     private static final Duration PATIENCE = Duration.ofSeconds(2);
-    /** How long an ISIN counts as unknown to the provider before it is asked for again. */
-    private static final Duration UNKNOWN_FOR = Duration.ofMinutes(10);
+    /** How long an ISIN counts as unknown to the provider; long enough for typing on, short if it was a slip. */
+    private static final Duration UNKNOWN_FOR = Duration.ofMinutes(1);
 
     private final InstrumentSearchPort provider;
-    private final InstrumentDirectory directory;
+    private final CompletableFuture<InstrumentDirectory> directory;
     private final Duration patience;
     private final ConcurrentMap<String, CompletableFuture<Optional<Instrument>>> asked = new ConcurrentHashMap<>();
     private final Map<String, Long> unknown = new ConcurrentHashMap<>();
 
-    public RankedInstrumentSearch(InstrumentSearchPort provider, InstrumentDirectory directory) {
-        this(provider, directory, PATIENCE);
+    /** @param directory read in the background right away, so that nobody waits for a long list at the start */
+    public RankedInstrumentSearch(InstrumentSearchPort provider, Supplier<InstrumentDirectory> directory) {
+        this(provider, CompletableFuture.supplyAsync(directory).exceptionally(failure -> {
+            LOG.log(System.Logger.Level.ERROR, "Bekannte Werte nicht lesbar; die Suche zeigt nur die Treffer des Brokers", failure);
+            return InstrumentDirectory.empty();
+        }), PATIENCE);
     }
 
     RankedInstrumentSearch(InstrumentSearchPort provider, InstrumentDirectory directory, Duration patience) {
+        this(provider, CompletableFuture.completedFuture(directory), patience);
+    }
+
+    private RankedInstrumentSearch(InstrumentSearchPort provider, CompletableFuture<InstrumentDirectory> directory, Duration patience) {
         this.provider = Objects.requireNonNull(provider, "provider");
-        this.directory = Objects.requireNonNull(directory, "directory");
+        this.directory = directory;
         this.patience = Objects.requireNonNull(patience, "patience");
     }
 
@@ -68,8 +77,15 @@ public final class RankedInstrumentSearch implements InstrumentSearchPort {
     }
 
     @Override public Optional<String> commonName(Instrument instrument) {
-        return directory.byIsin(instrument.isin()).or(() -> directory.byIsin(instrument.id()))
+        InstrumentDirectory known = directory.join();
+        return known.byIsin(instrument.isin()).or(() -> known.byIsin(instrument.id()))
                 .filter(KnownInstrument::wellNamed).map(KnownInstrument::name);
+    }
+
+    @Override public boolean means(String text, Instrument instrument) {
+        SearchQuery query = SearchQuery.of(text);
+        return query.isNumberOf(instrument) || InstrumentSearchPort.super.means(text, instrument)
+                || directory.join().named(query).filter(known -> is(instrument, known.isin())).isPresent();
     }
 
     /** The provider finds an ISIN or WKN itself; only when it does not, the number is asked for directly. */
@@ -106,7 +122,7 @@ public final class RankedInstrumentSearch implements InstrumentSearchPort {
     }
 
     private List<KnownInstrument> candidates(SearchQuery query) {
-        return directory.candidates(query, MAX_KNOWN);
+        return directory.join().candidates(query, MAX_KNOWN);
     }
 
     private Map<String, CompletableFuture<Optional<Instrument>>> askFor(List<KnownInstrument> candidates) {
@@ -131,7 +147,7 @@ public final class RankedInstrumentSearch implements InstrumentSearchPort {
         if (running != null) return running;
         Thread.startVirtualThread(() -> {
             try {
-                Optional<Instrument> instrument = provider.resolve(isin);
+                Optional<Instrument> instrument = details(isin);
                 if (instrument.isEmpty()) unknown.put(isin, System.nanoTime() + UNKNOWN_FOR.toNanos());
                 asked.remove(isin);
                 answer.complete(instrument);
@@ -141,6 +157,15 @@ public final class RankedInstrumentSearch implements InstrumentSearchPort {
             }
         });
         return answer;
+    }
+
+    private Optional<Instrument> details(String isin) {
+        try {
+            return provider.resolve(isin);
+        } catch (RuntimeException failure) {
+            // A failure says nothing about the instrument.
+            return provider.resolve(isin);
+        }
     }
 
     /** The provider's hits together with the known instruments it did not list itself, best first. */
@@ -175,7 +200,7 @@ public final class RankedInstrumentSearch implements InstrumentSearchPort {
         // What the provider listed without details may be among the instruments asked for directly.
         List<String> unresolved = listed.unresolvedIds().stream().filter(id -> !added.containsKey(id)).toList();
         int alreadyCounted = listed.unresolvedIds().size() - unresolved.size();
-        return new InstrumentSearchResult(InstrumentRanking.order(query, instruments, directory),
+        return new InstrumentSearchResult(InstrumentRanking.order(query, instruments, directory.join()),
                 listed.totalHits() + added.size() - alreadyCounted, unresolved, listed.omittedHits());
     }
 

@@ -19,6 +19,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -72,7 +73,7 @@ class RankedInstrumentSearchTest {
     }
 
     private static RankedInstrumentSearch over(InstrumentSearchPort broker) {
-        return new RankedInstrumentSearch(broker, InstrumentDirectory.bundled());
+        return new RankedInstrumentSearch(broker, InstrumentDirectory::bundled);
     }
 
     private static List<String> names(InstrumentSearchResult result) {
@@ -151,6 +152,20 @@ class RankedInstrumentSearchTest {
         assertTrue(asked > 0);
         search.find("volkswagen");
         assertEquals(asked, broker.resolved.size());
+    }
+
+    @Test
+    void aFailedDirectRequestIsMadeASecondTime() {
+        var broker = new Broker() {
+            @Override public Optional<Instrument> resolve(String instrumentId) {
+                boolean first = !resolved.contains(instrumentId);
+                super.resolve(instrumentId);
+                if (first) throw new IllegalStateException("TBMX-Abonnement vom Server abgelehnt.");
+                return super.resolve(instrumentId);
+            }
+        };
+        broker.lists("dax", strangeHits()).knows(STANDARD_DAX);
+        assertEquals("GERMANY DAX(TR)", names(over(broker).find("dax")).getFirst());
     }
 
     @Test
@@ -239,7 +254,7 @@ class RankedInstrumentSearchTest {
         Instrument other = demo(8, "Nebel", "Aktie");
         var broker = new Broker().lists("wolkenbau", other, misspelt, inside, certificate, bond, contains, begins, named);
         assertEquals(List.of(named, contains, bond, certificate, begins, inside, misspelt, other),
-                new RankedInstrumentSearch(broker, InstrumentDirectory.empty()).search("wolkenbau"));
+                new RankedInstrumentSearch(broker, InstrumentDirectory::empty).search("wolkenbau"));
         assertEquals(List.of(), broker.resolved, "without a directory nothing is asked for besides the search");
     }
 
@@ -257,7 +272,37 @@ class RankedInstrumentSearchTest {
         Instrument named = demo(1, "Nebula Something", "Aktie");
         Instrument ticker = new Instrument("DEMO2", "Wolkenbau AG", "", "", "", "DEMO02", BigDecimal.ONE, List.of(), "NEB", "Aktie");
         assertEquals(List.of(ticker, named), new RankedInstrumentSearch(new Broker().lists("neb", named, ticker),
-                InstrumentDirectory.empty()).search("neb"));
+                InstrumentDirectory::empty).search("neb"));
+    }
+
+    @Test
+    void withoutTheListTheBrokersHitsAreStillThere() {
+        var search = new RankedInstrumentSearch(new Broker().lists("daxor", strangeHits()), () -> {
+            throw new IllegalStateException("damaged");
+        });
+        assertEquals("Daxor Beispiel Corp.", names(search.find("daxor")).getFirst());
+        assertEquals(Optional.empty(), search.commonName(STANDARD_DAX));
+    }
+
+    @Test
+    void knowsWhenATextLeavesNoDoubt() {
+        var search = over(new Broker());
+        for (String text : List.of("dax", "DAX", " Dax ", "DAX 40", "dax index", "846900", "WKN 846900", "DE0008469008", "GERMANY DAX")) {
+            assertTrue(search.means(text, STANDARD_DAX), text);
+        }
+        for (String text : List.of("da", "dax 4", "mdax", "germany", "", "  ")) assertFalse(search.means(text, STANDARD_DAX), text);
+        assertFalse(search.means("dax", INDICATION), "the index is better known by this name");
+        assertTrue(search.means("DAX Indikation", INDICATION));
+        assertTrue(search.means("mdax", MDAX));
+
+        Instrument siemens = instrument("DE0007236101", "SIEMENS AG NA O.N.", "723610", "Aktie");
+        assertTrue(search.means("Siemens", siemens));
+        assertTrue(search.means("siemens ag", siemens));
+        Instrument common = instrument("DE000PAG9113", "DR.ING.H.C.F.PORSCHE VZ", "PAG911", "Aktie");
+        assertFalse(search.means("porsche", common), "the holding is just as well known by this name");
+        assertTrue(search.means("P911", common));
+        assertFalse(search.means("wolkenbau", demo(1, "Wolkenbau N.V.", "Aktie")), "nothing is known about it");
+        assertTrue(search.means("demo01", demo(1, "Wolkenbau N.V.", "Aktie")));
     }
 
     @Test
@@ -275,6 +320,6 @@ class RankedInstrumentSearchTest {
         assertEquals(Optional.of("Apple"), search.commonName(new Instrument("DEMO1", "APPLE INC.", "", "", "US0378331005", "",
                 BigDecimal.ONE, List.of())));
         assertEquals(Optional.empty(), search.commonName(demo(1, "Wolkenbau N.V.", "Aktie")));
-        assertEquals(Optional.empty(), new RankedInstrumentSearch(new Broker(), InstrumentDirectory.empty()).commonName(STANDARD_DAX));
+        assertEquals(Optional.empty(), new RankedInstrumentSearch(new Broker(), InstrumentDirectory::empty).commonName(STANDARD_DAX));
     }
 }

@@ -33,10 +33,11 @@ final class VenuePage extends SettingsPage {
         Controls.named(preferred, code -> code.equals(AUTOMATIC) ? "Automatisch" : TradingVenue.nameOf(code));
         preferred.getItems().setAll(venues(policy.preferredExchange()));
         preferred.setValue(stored(policy.preferredExchange()));
-        section("Auswahl").row("Bevorzugter Handelsplatz", "Mit diesem Handelsplatz öffnet sich ein Wertpapier, egal ob aus der "
-                + "Suche, einer Liste oder einem Fenster. Wird es dort nicht gehandelt, gilt „Automatisch“.\n\n"
+        section("Auswahl").row("Bevorzugter Handelsplatz", "An diesem Handelsplatz öffnet sich ein Wertpapier, das du oben oder in "
+                + "einem Fenster suchst. Wird es dort nicht gehandelt, gilt „Automatisch“.\n\n"
                 + "„Automatisch“ richtet sich nach der Art des Wertpapiers: " + rules(policy) + "\n\n"
-                + "Hast du bei einem Wertpapier den Handelsplatz von Hand gewechselt, bleibt es außerhalb des Charts dabei.", preferred);
+                + "Einträge der Watchlist behalten ihren Handelsplatz, ebenso ein Wertpapier, bei dem du ihn von Hand gewechselt "
+                + "hast. Für den Chart gelten zusätzlich die Regeln unten.", preferred);
 
         chartVenue.setId("chart-venue-preselect");
         chartVenue.setSelected(policy.preselectChartVenue());

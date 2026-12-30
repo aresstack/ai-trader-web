@@ -64,10 +64,12 @@ public final class InstrumentText {
                 : count + " von " + result.totalHits() + " Treffern · Suchbegriff genauer eingeben";
     }
 
-    /** The same after a filter took some of them away. */
+    /** The same after a filter took some of them away; it cannot say anything about hits that were cut off. */
     public static String hitCount(InstrumentSearchFilter.Outcome outcome) {
         if (!outcome.filter().isActive()) return hitCount(outcome.source());
-        return outcome.instruments().size() + " von " + outcome.checked() + " Treffern";
+        int omitted = outcome.source().omittedHits();
+        return outcome.instruments().size() + " von " + outcome.checked() + " Treffern"
+                + (omitted == 0 ? "" : " · " + omitted + " weitere nicht geladen");
     }
 
     /** Which hits are missing because the broker says nothing about them, for a tooltip; empty when none is. */

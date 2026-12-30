@@ -56,6 +56,7 @@ class InstrumentFinderTest {
     private final Map<String, InstrumentSearchResult> answers = new ConcurrentHashMap<>();
     private final Map<String, CountDownLatch> held = new ConcurrentHashMap<>();
     private final List<String> asked = Collections.synchronizedList(new ArrayList<>());
+    private final List<Instrument> missing = Collections.synchronizedList(new ArrayList<>());
     private final ExecutorService worker = Executors.newCachedThreadPool();
     private final List<String> chosen = Collections.synchronizedList(new ArrayList<>());
     private int cancelled;
@@ -98,7 +99,7 @@ class InstrumentFinderTest {
             }
 
             @Override public Optional<Instrument> resolve(String instrumentId) {
-                return List.of(DAX, MDAX).stream().filter(instrument -> instrument.id().equals(instrumentId)).findFirst();
+                return List.of(DAX, MDAX).stream().filter(instrument -> !missing.contains(instrument) && instrument.id().equals(instrumentId)).findFirst();
             }
         };
         answers.put("dax", new InstrumentSearchResult(List.of(demo(1, "WOLKENBAU N.V.", "Aktie"), demo(2, "DAXOR BEISPIEL CORP. DL-,01", "Aktie"),
@@ -108,7 +109,7 @@ class InstrumentFinderTest {
         answers.put("daxor", InstrumentSearchResult.of(List.of(demo(11, "DAXOR BEISPIEL VORZÜGE", "Aktie"), demo(2, "DAXOR BEISPIEL CORP. DL-,01", "Aktie"))));
         answers.put("DEMO02", InstrumentSearchResult.of(List.of(demo(2, "DAXOR BEISPIEL CORP. DL-,01", "Aktie"))));
         answers.put("nichts", InstrumentSearchResult.of(List.of()));
-        MarketOverview overview = new MarketOverview(new RankedInstrumentSearch(broker, InstrumentDirectory.bundled()),
+        MarketOverview overview = new MarketOverview(new RankedInstrumentSearch(broker, InstrumentDirectory::bundled),
                 instrument -> List.of(), null, null, List::of);
         fx(() -> {
             field = new TextField();
@@ -164,6 +165,31 @@ class InstrumentFinderTest {
         assertEquals(List.of("GERMANY DAX(TR)"), chosen);
         assertFalse(fx(finder::isShowing));
         assertEquals("", fx(field::getText));
+    }
+
+    /** The way most people do it: the short name and Enter in one go, long before any hit is listed. */
+    @Test void daxAndEnterOpenTheDaxAtOnce() throws Exception {
+        held.put("dax", new CountDownLatch(1));
+        type("dax");
+        press(KeyCode.ENTER);
+        assertEquals(List.of(), chosen);
+        held.get("dax").countDown();
+        await(() -> !chosen.isEmpty());
+        assertEquals(List.of("GERMANY DAX(TR)"), chosen);
+        assertFalse(fx(finder::isShowing));
+        assertEquals("", fx(field::getText));
+        assertEquals(List.of("dax"), asked, "asked for once");
+    }
+
+    /** The indication goes by the name "DAX", too; without the index itself nobody can tell whether it is meant. */
+    @Test void theIndicationIsNotTakenForTheDax() throws Exception {
+        missing.add(DAX);
+        answers.put("dax", InstrumentSearchResult.of(List.of(demo(1, "WOLKENBAU N.V.", "Aktie"), instrument("DE000GVEDAX4", "DAX", "GVEDAX", "Index"))));
+        type("dax");
+        press(KeyCode.ENTER);
+        await(() -> finder.isShowing() && !finder.hits().isEmpty());
+        assertEquals("DAX", fx(() -> finder.hits().getFirst().name()));
+        assertEquals(List.of(), chosen);
     }
 
     @Test void theKeyboardMovesThroughTheHitsAndStaysInTheField() throws Exception {

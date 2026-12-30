@@ -33,7 +33,6 @@ import javafx.scene.input.MouseButton;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
@@ -218,15 +217,10 @@ public final class InstrumentSearchView extends BorderPane implements AutoClosea
         });
         resetFilter.setFocusTraversable(false);
         resetFilter.setOnAction(event -> resetFilters());
-        Label scope = new Label("wirkt lokal auf geladene Treffer");
-        scope.getStyleClass().add("search-filter-scope");
-        scope.setTooltip(new Tooltip("Die Brokersuche bleibt ungefiltert. Filter prüfen nur die bereits "
-                + "geladenen Treffer;\nnicht geladene Treffer werden in der Statuszeile gezählt."));
-        scope.setMinWidth(Region.USE_PREF_SIZE);
         filterBar.setId("search-filter-bar");
         filterBar.getStyleClass().addAll("panel-toolbar", "search-filter-bar");
         filterBar.setAlignment(Pos.CENTER_LEFT);
-        filterBar.getChildren().setAll(fieldBox, typeBox, exchangeBox, resetFilter, scope);
+        filterBar.getChildren().setAll(fieldBox, typeBox, exchangeBox, resetFilter);
         // Filters open only on demand; direct input keeps working without them.
         filterBar.visibleProperty().bind(filterToggle.selectedProperty());
         filterBar.managedProperty().bind(filterToggle.selectedProperty());

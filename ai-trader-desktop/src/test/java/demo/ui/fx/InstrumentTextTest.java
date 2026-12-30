@@ -43,6 +43,7 @@ class InstrumentTextTest {
         assertEquals("100 von 250 Treffern · Suchbegriff genauer eingeben", InstrumentText.hitCount(result(100, 250, List.of(), 150)));
         InstrumentSearchFilter funds = InstrumentSearchFilter.NONE.withType("Fonds");
         assertEquals("0 von 3 Treffern", InstrumentText.hitCount(funds.apply(result(3, 3, List.of(), 0), "demo")));
+        assertEquals("0 von 100 Treffern · 150 weitere nicht geladen", InstrumentText.hitCount(funds.apply(result(100, 250, List.of(), 150), "demo")));
         assertEquals("3 Treffer", InstrumentText.hitCount(InstrumentSearchFilter.NONE.apply(result(3, 3, List.of(), 0), "demo")));
     }
 

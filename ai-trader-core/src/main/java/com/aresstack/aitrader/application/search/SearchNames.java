@@ -65,7 +65,8 @@ final class SearchNames {
     }
 
     private static SearchFit compare(SearchQuery.Form typed, Name name, boolean prominent) {
-        if (name.compact().equals(typed.compact())) return SearchFit.of(SearchFit.Tier.FULL);
+        // "MS" is no worse a way to write "M&S", but Morgan Stanley is really called that.
+        if (name.compact().equals(typed.compact())) return new SearchFit(SearchFit.Tier.FULL, name.words().equals(typed.core()) ? 0 : 1);
         String wanted = typed.coreCompact();
         if (name.core().equals(wanted)) return SearchFit.of(SearchFit.Tier.NAME);
         int missing = 0;
