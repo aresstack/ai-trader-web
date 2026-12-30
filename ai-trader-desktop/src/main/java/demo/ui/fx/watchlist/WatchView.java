@@ -18,8 +18,15 @@ interface WatchView {
     /** The marked rows, without heads. */
     List<WatchRow> marked();
 
-    /** Mark these rows without telling the window, and bring the first one into view. */
-    void mark(Collection<WatchRow> rows);
+    /**
+     * Mark these rows without telling the window.
+     *
+     * @param intoView whether the first one has to be seen, wherever the view stands
+     */
+    void mark(Collection<WatchRow> rows, boolean intoView);
+
+    /** Begin with the first row, as another list does. */
+    void toTop();
 
     /** Whether the small lines are on screen, so that their prices are needed. */
     boolean showsLines();

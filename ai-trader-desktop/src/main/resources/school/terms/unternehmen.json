@@ -298,7 +298,7 @@
     "short": "Am Tag nach dem Anspruch auf die Dividende startet der Kurs ungefähr um diesen Betrag tiefer.",
     "example": "Schluss bei 100 €, Dividende 4 €: Am nächsten Morgen geht es bei etwa 96 € los.",
     "watch": "Im Chart sieht das aus wie ein Sturz. Schau in den Kalender, bevor du einen „Rücksetzer“ kaufst.",
-    "show": {"window": "event_calendar", "target": "Dividenden"},
+    "show": {"window": "event_calendar", "target": "Welche Termine"},
     "related": ["Ex-Tag", "Dividende", "Rücksetzer"],
     "lesson": "ruecksetzer/abschlag-und-split"
   },
@@ -308,7 +308,7 @@
     "short": "Ab diesem Tag wird die Aktie ohne Anspruch auf die nächste Dividende gehandelt. Wer sie am Tag davor hatte, bekommt das Geld.",
     "example": "Hauptversammlung am Dienstag, Ex-Tag am Mittwoch: Wer am Dienstagabend Aktionär ist, bekommt die Dividende, auch wenn er am Mittwoch verkauft.",
     "watch": "Nur wegen der Dividende kurz vorher zu kaufen lohnt sich nicht. Der Kurs fällt mit, und die Steuer geht auch noch ab.",
-    "show": {"window": "event_calendar", "target": "Dividenden"},
+    "show": {"window": "event_calendar", "target": "Welche Termine"},
     "related": ["Dividendenabschlag", "Zahltag", "Hauptversammlung"],
     "lesson": "ruecksetzer/abschlag-und-split"
   },
@@ -318,7 +318,7 @@
     "short": "Der Tag, an dem die Dividende auf deinem Konto landet.",
     "example": "Hauptversammlung am Dienstag, Geld am Freitag: In Deutschland ist es der dritte Geschäftstag danach.",
     "watch": "In den USA liegen zwischen Ex-Tag und Zahltag oft mehrere Wochen.",
-    "show": {"window": "event_calendar", "target": "Dividenden"},
+    "show": {"window": "event_calendar", "target": "Welche Termine"},
     "related": ["Ex-Tag", "Dividende"],
     "sources": [
       {"title": "Wann wird die Dividende ausgezahlt?", "url": "https://aktiencheck.de/artikel/dividende-wann-auszahlung-wer-hat-anspruch"}
@@ -343,7 +343,7 @@
     "short": "Einmal im Jahr stimmen die Aktionäre ab, zum Beispiel über die Dividende und den Aufsichtsrat.",
     "example": "100 Stammaktien sind 100 Stimmen. Bei 10 Millionen Aktien ist das nicht viel, aber du darfst mitreden.",
     "watch": "Am Tag danach fehlt bei deutschen Aktien meistens die Dividende im Kurs. Das ist kein Kurssturz.",
-    "show": {"window": "event_calendar", "target": "Hauptversammlungen"},
+    "show": {"window": "event_calendar", "target": "Welche Termine"},
     "related": ["Dividende", "Ex-Tag", "Stammaktie"],
     "lesson": "ruecksetzer/abschlag-und-split"
   },
@@ -423,7 +423,7 @@
     "short": "Alle drei Monate berichtet die Firma über Umsatz, Gewinn und Ausblick. An diesem Tag sind große Sprünge normal.",
     "example": "Erwartet waren 1,20 € je Aktie, gemeldet werden 1,10 €: Der Kurs fällt, obwohl es im Vorjahr nur 1,00 € waren.",
     "watch": "Kaufst du am Tag davor, ist es eine Wette. US-Firmen melden meistens vor Handelsbeginn oder nach Handelsschluss.",
-    "show": {"window": "event_calendar", "target": "Zahlen"},
+    "show": {"window": "event_calendar", "target": "Welche Termine"},
     "related": ["Konsens", "Ausblick", "Berichtssaison", "Implizite Volatilität"],
     "lesson": "usa/quartalszahlen"
   },
@@ -433,8 +433,18 @@
     "short": "Die Wochen, in denen fast alle Firmen ihre Quartalszahlen vorlegen, ab Mitte Januar, April, Juli und Oktober.",
     "example": "Mitte Januar beginnen die großen US-Banken, Ende Januar folgen die meisten Technologiefirmen.",
     "watch": "Auch die Zahlen einer Konkurrentin bewegen deine Aktie. Schau, wer in der Branche zuerst dran ist.",
-    "show": {"window": "event_calendar", "target": "Zahlen"},
+    "show": {"window": "event_calendar", "target": "Welche Termine"},
     "related": ["Quartalszahlen", "Branche"],
+    "lesson": "usa/quartalszahlen"
+  },
+  {
+    "term": "Übliche Bewegung nach Zahlen",
+    "also": ["Übliche Bewegung", "Kurssprung nach Zahlen", "Earnings Move"],
+    "short": "Wie weit der Kurs nach den letzten Quartalszahlen meistens gesprungen ist, egal ob nach oben oder nach unten.",
+    "example": "Nach fünf Berichten waren es 2, 3, 4, 6 und 15 %. Üblich sind also 4 %, der Wert in der Mitte.",
+    "watch": "Üblich heißt nicht höchstens. Der nächste Sprung kann auch dreimal so groß sein.",
+    "show": {"window": "event_calendar", "target": "Welche Termine"},
+    "related": ["Quartalszahlen", "Implizite Volatilität", "Kurslücke"],
     "lesson": "usa/quartalszahlen"
   },
   {
@@ -476,6 +486,16 @@
     "lesson": "nachrichten/insider-und-analysten"
   },
   {
+    "term": "Hochstufung",
+    "also": ["Abstufung", "Heraufstufung", "Herabstufung", "Upgrade", "Downgrade", "Vorher"],
+    "short": "Ein Analysehaus ändert sein Urteil über eine Aktie: nach oben heißt es Hochstufung, nach unten Abstufung.",
+    "example": "Gestern „Halten“, heute „Kaufen“: Das ist eine Hochstufung.",
+    "watch": "Meistens steckt die Änderung nach wenigen Minuten im Kurs. Interessanter ist, ob mehrere Häuser in dieselbe Richtung gehen.",
+    "show": {"window": "analysts", "target": "Vorher"},
+    "related": ["Analystenbewertung", "Kursziel", "Konsens"],
+    "lesson": "nachrichten/insider-und-analysten"
+  },
+  {
     "term": "Analyst",
     "also": ["Analysten", "Analysehaus"],
     "short": "Jemand, der bei einer Bank oder einem Analysehaus Firmen untersucht und ein Kursziel nennt.",
@@ -487,7 +507,7 @@
   },
   {
     "term": "Analystenbewertung",
-    "also": ["Bewertung", "Einstufung", "Rating", "Buy", "Sell", "Übergewichten", "Untergewichten", "Overweight", "Underweight", "Upgrade", "Downgrade"],
+    "also": ["Bewertung", "Einstufung", "Rating", "Buy", "Sell", "Übergewichten", "Untergewichten", "Overweight", "Underweight"],
     "short": "Die Empfehlung eines Analysten in einem Wort: kaufen, halten oder verkaufen.",
     "example": "Wird eine Aktie von „Halten“ auf „Kaufen“ hochgestuft, steigt sie an dem Tag oft um ein paar Prozent.",
     "watch": "„Halten“ ist oft eine höfliche Art, verkaufen zu sagen. Achte auf Änderungen und nicht auf das Wort selbst.",
