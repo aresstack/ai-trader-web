@@ -1,529 +1,874 @@
 package demo.ui.fx.trading;
 
+import com.aresstack.aitrader.application.events.UpcomingEvent;
+import com.aresstack.aitrader.application.events.UpcomingEvents;
+import com.aresstack.aitrader.application.finder.FittingProducts;
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.product.ProductLinks;
+import com.aresstack.aitrader.application.research.history.DailyHistory;
+import com.aresstack.aitrader.application.trader.TraderProfiles;
+import com.aresstack.aitrader.application.trading.desk.PastOfSecurity;
 import com.aresstack.aitrader.application.trading.desk.TradingDesk;
+import com.aresstack.aitrader.application.trading.plan.PlanBasis;
+import com.aresstack.aitrader.application.trading.plan.PlanEditor;
+import com.aresstack.aitrader.application.trading.plan.PlanHints;
+import com.aresstack.aitrader.application.trading.plan.PlanIdea;
+import com.aresstack.aitrader.application.trading.plan.PlanMarks;
+import com.aresstack.aitrader.application.trading.plan.PlanOutlook;
+import com.aresstack.aitrader.application.trading.plan.PlanProducts;
 import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
+import com.aresstack.aitrader.domain.AccountPortfolio;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.product.ProductLink;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
+import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.PlanId;
-import com.aresstack.aitrader.domain.trading.cost.PriceGrid;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
-import com.aresstack.aitrader.domain.trading.plan.Direction;
 import com.aresstack.aitrader.domain.trading.plan.PlanChange;
+import com.aresstack.aitrader.domain.trading.plan.PlanLevels;
 import com.aresstack.aitrader.domain.trading.plan.PlanVersion;
-import com.aresstack.aitrader.domain.trading.plan.Thesis;
 import com.aresstack.aitrader.domain.trading.plan.ThesisState;
 import com.aresstack.aitrader.domain.trading.plan.TradePlan;
+import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
 import demo.ui.fx.dnd.InstrumentDrag;
+import demo.ui.fx.dnd.InstrumentTransfer;
+import demo.ui.fx.present.Presentable;
+import demo.ui.fx.research.product.ProductView;
+import demo.ui.fx.research.trader.TraderProfilePane;
+import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.Toolbar;
+import demo.ui.fx.ui.Ui;
 import demo.ui.fx.ui.ValueChip;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
+import javafx.animation.PauseTransition;
+import javafx.animation.Timeline;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
-import javafx.geometry.Insets;
-import javafx.scene.control.Button;
-import javafx.scene.control.ComboBox;
+import javafx.geometry.Pos;
+import javafx.geometry.Side;
+import javafx.scene.Node;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.ProgressIndicator;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SeparatorMenuItem;
-import javafx.scene.control.TextArea;
-import javafx.scene.control.TextField;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.GridPane;
-import javafx.scene.layout.HBox;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.util.Duration;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
-import java.util.Objects;
+import java.util.Locale;
 import java.util.Optional;
 
 /**
- * The versioned trade plan of one underlying: the thesis written down before the chart confirms
- * anything, the chosen product and the exit preview. A new window takes over the instrument in
- * focus and shows its plan, or an empty thesis for it. Saving appends a version with its reason;
- * earlier versions stay readable and are never overwritten.
+ * A trade from the idea to the number of pieces, in four steps on one page: why, at which prices, how much, with
+ * what. Everything is filled in with something sensible from the start, so there is a complete plan as soon as the
+ * idea is written down; what comes of it stands beside the steps all the time. The reasoning and the history are one
+ * click away. Saving appends a version, earlier ones stay readable. Nothing here sends an order.
  */
 public final class TradePlanView extends BorderPane implements AutoCloseable {
+    private static final String UNIT = "plan.risk-unit", PAGE = "plan.page";
+    /** From this width on the summary stands beside the steps. */
+    private static final double BESIDE = 860;
+    private static final double SUMMARY = 264;
+    /** Below this width the steps show only their number. */
+    private static final double NARROW = 560;
+    private static final java.time.Duration PATIENCE = java.time.Duration.ofSeconds(8);
+    private static final Duration REFRESH = Duration.seconds(60);
+    /** A price that moved less than this part of itself changes nothing about which product fits. */
+    private static final double NOTICEABLE = 0.003;
+    private static final int OTHER_PLANS = 12;
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d. MMMM", Locale.GERMANY);
+    private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("d. MMMM, HH:mm", Locale.GERMANY);
+
     private final DesktopContext context;
     private final FxWorkspace workspace;
     private final TradingDesk desk;
     private final TradingWorkbench workbench;
-    private final Async async;
+    private final WindowMemory memory;
+    private final WindowMemory drafts;
+    private final Async reading;
+    private final Async refreshing;
+    private final Async looking;
+    private final PlanEditor editor;
+    private final PlanProducts products;
+    private final PlanIdeaSources sources;
+    private final UpcomingEvents events;
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Handelsplan");
-    private final Subscription planChanges;
 
-    private final ValueChip planChip = new ValueChip("Plan wählen oder neuen Plan beginnen");
-    private final ValueChip versionChip = new ValueChip("Frühere Versionen ansehen");
-    private final ValueChip stateChip = new ValueChip("Stand der These ändern");
-    private final Label status = new Label();
+    private final ValueChip planChip = new ValueChip("Anderen Plan öffnen oder einen neuen beginnen");
+    private final ValueChip stateChip = new ValueChip("Gilt die Idee noch?");
+    private final Hyperlink back = new Hyperlink("Zurück zum aktuellen Stand");
+    private final ProgressIndicator busy = new ProgressIndicator();
+    private final PlanIdeaRow idea = new PlanIdeaRow();
+    private final Label now = new Label();
+    private final PlanPriceField entry = new PlanPriceField("plan-entry", "Einstieg", 0);
+    private final PlanPriceField stop = new PlanPriceField("plan-stop", "Stopp", -1);
+    private final PlanPriceField target = new PlanPriceField("plan-target", "Ziel", 1);
+    private final PlanChart chart = new PlanChart("plan-chart");
+    private final PlanSizeRow size;
+    private final PlanProductsPane offered;
+    private final PlanDetails details;
+    private final PlanSummary summary = new PlanSummary();
+    private final List<PlanStep> steps;
+    private final ScrollPane scroll;
+    private final BorderPane body = new BorderPane();
+    private final EmptyState empty = new EmptyState(Icons.TICKET, "Noch kein Wert gewählt.");
+    /** Asks for the underlying of a product when nobody could tell it. */
+    private final ProductView underlying;
+    private Boolean beside;
 
-    private final TextArea event = area("plan-event", "Was ist passiert?");
-    private final TextField source = TradingUi.field("plan-source", "Quelle, z. B. Meldung oder Link", 260);
-    private final TextField published = TradingUi.field("plan-published", "TT.MM.JJJJ", 110);
-    private final ComboBox<Direction> direction = new ComboBox<>();
-    private final TextField move = TradingUi.field("plan-move", "%", 70);
-    private final TextField targetPrice = TradingUi.field("plan-target", "Kursziel", 90);
-    private final TextField deadline = TradingUi.field("plan-deadline", "TT.MM.JJJJ", 110);
-    private final TextField holdingDays = TradingUi.field("plan-holding-days", "Handelstage", 70);
-    private final TextField regime = TradingUi.field("plan-regime", "z. B. Seitwärts", 180);
-    private final TextArea overreaction = area("plan-overreaction", "Weshalb könnte die Reaktion überzogen sein?");
-    private final TextArea assumption = area("plan-assumption", "Welche fundamentale Annahme bleibt bestehen?");
-    private final TextArea invalidation = area("plan-invalidation", "Was würde die These entkräften?");
-    private final TextArea counter = area("plan-counter", "Gegenargumente, eines je Zeile");
-    private final TextField deviation = TradingUi.field("plan-deviation", "Wo widerspricht der Chart der These?", 320);
-    private final TextField reason = TradingUi.field("plan-reason", "Grund der Änderung", 320);
-    private final Button save = new Button("Plan anlegen");
-    private final Label versionNote = TradingUi.muted("");
-    private final Label productLine = new Label();
-    private final ValueChip venueChip = new ValueChip("Handelsplatz für die Vorschau");
-    private final ExitPlanView exit;
-    private final EntrySizingView entry;
-    private final PlanObservationsView observations;
+    private final PauseTransition searchSoon = new PauseTransition(Duration.millis(500));
+    private final PauseTransition keepSoon = new PauseTransition(Duration.millis(700));
+    private final PauseTransition quiet = new PauseTransition(Duration.seconds(4));
+    private final Timeline prices = new Timeline(new KeyFrame(REFRESH, event -> refreshPrice()));
+    private final List<AutoCloseable> subscriptions = new ArrayList<>();
+    private final ChangeListener<PlanId> planChosen = (observable, before, after) -> openChosen(after);
+    private final ChangeListener<TradingWorkbench.PlanRequest> planWanted = (observable, before, after) -> {
+        if (after != null) take(after);
+    };
+    private final ChangeListener<AccountPortfolio> depotChanged;
+
+    /** What the frame or the focus named last; the same one again changes nothing. */
+    private Instrument asked;
+    private Wanted wanted;
+    private PastOfSecurity past;
+    private PlanProducts.Offer offer;
+    private Subscription searching;
+    private int round;
+    /** Price of the share at the last search. */
+    private BigDecimal searchedAt;
+    /** A product nobody knows the underlying of, while the window waits for the user to name it. */
+    private Instrument nameless;
+    /** The report the idea came from, kept with a new plan. */
     private PlanObservation.Candidate trigger;
-    private final VBox form = new VBox(10);
-
-    private Instrument instrument;
-    private Listing instrumentListing;
-    private TradePlan plan;
-    private int shownVersion;
-    private List<Listing> productListings = List.of();
-    private Listing productListing;
+    private TradePlan.OpenedFrom from = TradePlan.OpenedFrom.OTHER;
+    private boolean saving;
     private boolean closed;
+
+    /**
+     * What the window is to show.
+     *
+     * @param active the plan the trading windows work on right now
+     * @param plan   exactly this one; {@code null} for the one that is about the instrument
+     * @param fresh  whether a new plan is wanted although there is one
+     */
+    private record Wanted(Instrument instrument, Listing listing, PlanId active, TradePlan plan, boolean fresh, TradingWorkbench.PlanRequest request) {
+    }
+
+    /** Nobody could tell what moves this product, so there is nothing to plan with until somebody says it. */
+    private static final class UnknownUnderlying extends IllegalStateException {
+        private final transient Instrument product;
+
+        UnknownUnderlying(Instrument product) {
+            super("Worauf sich " + product.name() + " bezieht, ist noch nicht bekannt.");
+            this.product = product;
+        }
+    }
+
+    /** @param product what is to be bought because it was asked for; {@code null} to look for it */
+    private record Loaded(PastOfSecurity past, PlanBasis basis, TradePlan plan, InstrumentRef product, DerivativeTerms terms) {
+    }
 
     public TradePlanView(DesktopContext context, FxWorkspace workspace) {
         this.context = context;
         this.workspace = workspace;
-        this.desk = context.trading();
-        this.workbench = TradingWorkbench.of(context);
-        this.async = new Async(context.worker());
-        this.exit = new ExitPlanView(desk, workbench.exitPlans());
-        this.entry = new EntrySizingView(desk);
-        this.observations = new PlanObservationsView(workbench.observations(), context.research(), desk.environment().clock(),
-                context.worker(), desk.data()::instrument);
+        desk = context.trading();
+        workbench = TradingWorkbench.of(context);
+        memory = workbench.windows();
+        drafts = workbench.drafts();
+        reading = new Async(context.worker());
+        refreshing = new Async(context.worker());
+        looking = new Async(context.worker());
+        editor = new PlanEditor(desk.plans(), desk.environment().clock());
+        products = new PlanProducts(desk, () -> context.research().findOr(FittingProducts.class, FittingProducts.none()), this::links);
+        events = context.research().findOr(UpcomingEvents.class, UpcomingEvents.none());
+        sources = new PlanIdeaSources(context, found -> idea.ideas(found.ideas(), found.further()));
+        size = new PlanSizeRow(this::depot, memory.read(UNIT, PlanSizeRow.Unit.class).orElse(PlanSizeRow.Unit.EURO), chosen -> memory.keep(UNIT, chosen), this::openProfile);
+        offered = new PlanProductsPane(context.research());
+        details = new PlanDetails(context, workbench, memory.read(PAGE, PlanDetails.Page.class).orElse(null), page -> memory.keep(PAGE, page));
         getStyleClass().add("trade-plan");
         setId("trade-plan");
 
+        setTop(toolbar());
+        now.setId("plan-now");
+        now.setMinWidth(Region.USE_PREF_SIZE);
+        now.setMinHeight(Ui.CONTROL_HEIGHT);
+        Label current = new Label("Kurs jetzt");
+        current.getStyleClass().add("muted");
+        FlowPane row = new FlowPane(16, 4, new VBox(1, current, now), entry, stop, target);
+        row.setAlignment(Pos.CENTER_LEFT);
+        VBox priced = new VBox(6, row, chart);
+        VBox.setVgrow(chart, Priority.ALWAYS);
+        chart.setMinHeight(150);
+        steps = List.of(new PlanStep(1, "Idee", idea), new PlanStep(2, "Kurse", priced), new PlanStep(3, "Stückzahl", size), new PlanStep(4, "Produkt", offered));
+        VBox.setVgrow(steps.get(1), Priority.ALWAYS);
+        VBox column = new VBox(10);
+        column.getStyleClass().add("plan-steps");
+        column.getChildren().addAll(steps);
+        column.getChildren().add(details);
+        scroll = TradingUi.scroll(column);
+        scroll.setFitToHeight(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        body.setCenter(scroll);
+        underlying = ProductView.of(context.research(), ProductView.Size.SMALL);
+        underlying.setMaxWidth(420);
+        empty.setId("plan-empty");
+        empty.getChildren().add(underlying);
+        setCenter(new StackPane(body, empty));
+        show(false);
+        widthProperty().addListener(observable -> turn());
+
+        connect();
+        subscriptions.add(desk.plans().onChange(changed -> Async.onFx(() -> planChanged(changed)))::close);
+        subscriptions.add(events.onChange(() -> Async.onFx(this::fill)));
+        subscriptions.add(links().onChange(link -> Async.onFx(() -> {
+            if (nameless != null && link.known() && InstrumentRef.of(link.instrument()).sameInstrument(InstrumentRef.of(nameless)) && wanted != null) load(wanted);
+        }))::close);
+        context.research().find(TraderProfiles.class).ifPresent(profiles -> subscriptions.add(profiles.onChange(profile -> Async.onFx(this::profileChanged))::close));
+        depotChanged = (observable, before, after) -> size.depotChanged();
+        if (context.accountOverview() != null) context.accountOverview().portfolioProperty().addListener(depotChanged);
+        workbench.activePlanProperty().addListener(planChosen);
+        workbench.planRequestProperty().addListener(planWanted);
+        prices.setCycleCount(Animation.INDEFINITE);
+        prices.play();
+        start();
+    }
+
+    /** What the user just asked for in another window comes first, then the plan in work, then the security in focus. */
+    private void start() {
+        Selection focus = workspace == null ? null : workspace.focusSelection().orElse(null);
+        asked = focus == null ? null : focus.instrument();
+        TradingWorkbench.PlanRequest request = workbench.planRequestProperty().get();
+        PlanId active = workbench.activePlanProperty().get();
+        Optional<TradePlan> working = active == null ? Optional.empty() : desk.plans().plan(active);
+        if (request != null) take(request);
+        else if (working.isPresent()) open(working.get());
+        else if (focus != null && focus.instrument() != null) load(new Wanted(focus.instrument(), focus.listing(), null, null, false, null));
+        else newest().ifPresentOrElse(this::open, () -> empty.show(Icons.TICKET, "Noch kein Wert gewählt."));
+    }
+
+    private Toolbar toolbar() {
         planChip.setId("plan-chip");
-        planChip.setMenuSide(javafx.geometry.Side.BOTTOM);
+        planChip.setMenuSide(Side.BOTTOM);
         planChip.setItems(this::planMenu);
-        versionChip.setId("plan-version-chip");
-        versionChip.setMenuSide(javafx.geometry.Side.BOTTOM);
-        versionChip.setItems(this::versionMenu);
         stateChip.setId("plan-state-chip");
-        stateChip.setMenuSide(javafx.geometry.Side.BOTTOM);
+        stateChip.setMenuSide(Side.BOTTOM);
         stateChip.setItems(this::stateMenu);
-        Toolbar bar = new Toolbar(planChip, versionChip, stateChip);
+        back.setId("plan-back");
+        back.getStyleClass().add("quiet-link");
+        back.setMinWidth(Region.USE_PREF_SIZE);
+        back.setOnAction(event -> editor.plan().ifPresent(plan -> showVersion(plan.current())));
+        busy.setId("plan-busy");
+        busy.setPrefSize(14, 14);
+        busy.setMaxSize(14, 14);
+        busy.setMinSize(14, 14);
+        busy.setVisible(false);
+        Toolbar bar = new Toolbar(planChip, stateChip, back, busy);
         bar.spacer();
         bar.getChildren().add(TradingUi.modeBadge(desk.mode()));
-        setTop(bar);
-
-        direction.getItems().setAll(Direction.LONG, Direction.SHORT);
-        direction.setValue(Direction.LONG);
-        direction.setId("plan-direction");
-        GridPane thesis = TradingUi.form();
-        TradingUi.row(thesis, "Ereignis", event);
-        TradingUi.row(thesis, "Quelle", source);
-        TradingUi.row(thesis, "Veröffentlicht am", published);
-        TradingUi.row(thesis, "Richtung", direction);
-        TradingUi.row(thesis, "Erwartete Bewegung", new HBox(6, move, new Label("%, Kursziel"), targetPrice));
-        TradingUi.row(thesis, "Frist bis", new HBox(6, deadline, new Label("höchstens"), holdingDays, new Label("Handelstage halten")));
-        TradingUi.row(thesis, "Marktumfeld", regime);
-        TradingUi.row(thesis, "Reaktion überzogen, weil", overreaction);
-        TradingUi.row(thesis, "Bleibt bestehen", assumption);
-        TradingUi.row(thesis, "Widerlegt, wenn", invalidation);
-        TradingUi.row(thesis, "Gegenargumente", counter);
-        TradingUi.row(thesis, "Abweichung im Chart", deviation);
-        TradingUi.row(thesis, "Grund der Änderung", reason);
-        save.setId("plan-save");
-        save.setOnAction(action -> save());
-        versionNote.setId("plan-version-note");
-
-        productLine.setId("plan-product");
-        productLine.setWrapText(true);
-        venueChip.setId("plan-venue-chip");
-        venueChip.setItems(this::venueMenu);
-        Label productHint = TradingUi.muted("Produkt aus einem Finder oder dem Produktvergleich übernehmen, oder ein Instrument hierher ziehen.");
-        VBox product = TradingUi.section("Produkt", new HBox(8, productLine, venueChip), productHint);
-        InstrumentDrag.target(product, transfer -> {
-            if (transfer.resolved()) chooseProduct(InstrumentRef.of(transfer.instrument()), null);
-            else chooseProduct(InstrumentRef.ofWkn(transfer.instrumentId(), transfer.label()), null);
-        });
-        exit.setOnTicket(this::prepareSale);
-
-        form.getChildren().addAll(TradingUi.section("These", thesis, new HBox(8, save, versionNote)),
-                TradingUi.section("Herangezogene Beobachtungen", observations), product,
-                TradingUi.section("Einstieg dimensionieren", entry),
-                TradingUi.section("Ausstieg, Gebühren und Restbestand", exit));
-        form.setPadding(new Insets(8));
-        setCenter(TradingUi.scroll(form));
-        status.getStyleClass().add("panel-status");
-        status.setId("plan-status");
-        status.setMaxWidth(Double.MAX_VALUE);
-        status.setWrapText(true);
-        setBottom(status);
         InstrumentDrag.target(bar, transfer -> {
             if (transfer.resolved()) showInstrument(transfer.instrument(), transfer.listing());
         });
+        return bar;
+    }
 
-        planChanges = desk.plans().onChange(changed -> Async.onFx(() -> {
-            if (!closed && plan != null && plan.id().equals(changed.id())) showPlan(changed, changed.current().number());
+    /** Every part tells the editor what was decided; {@link #changed} then shows what that means for the others. */
+    private void connect() {
+        idea.setOnTyped(text -> {
+            editor.idea(text);
+            changed(false);
+        });
+        idea.setOnTaken(this::takeIdea);
+        idea.setOnTime(days -> {
+            editor.holdingDays(days);
+            changed(true);
+        });
+        entry.setOnEntered(price -> priced(editor.entry(price)));
+        stop.setOnEntered(price -> priced(editor.stop(price)));
+        target.setOnEntered(price -> priced(editor.target(price)));
+        chart.setOnMoved((line, price) -> priced(switch (line) {
+            case PlanChart.ENTRY -> editor.entry(price);
+            case PlanChart.STOP -> editor.stop(price);
+            default -> editor.target(price);
         }));
-        workbench.activePlanProperty().addListener((observable, before, after) -> {
-            if (!closed && after != null && (plan == null || !plan.id().equals(after))) {
-                desk.plans().plan(after).ifPresent(found -> showPlan(found, found.current().number()));
-            }
+        chart.setLoading(() -> busy.isVisible() || offer != null && offer.searching());
+        size.setOnRisk(amount -> {
+            editor.risk(amount);
+            changed(true);
         });
-        workbench.planRequestProperty().addListener((observable, before, after) -> {
-            if (!closed && after != null) take(after);
+        size.setOnPieces(number -> {
+            editor.pieces(number);
+            changed(false);
         });
-        PlanId active = workbench.activePlanProperty().get();
-        Optional<TradePlan> activePlan = active == null ? Optional.empty() : desk.plans().plan(active);
-        if (workbench.planRequestProperty().get() != null) {
-            take(workbench.planRequestProperty().get());
-        } else if (activePlan.isPresent()) {
-            showPlan(activePlan.get(), activePlan.get().current().number());
-        } else {
-            Selection focus = workspace == null ? null : workspace.focusSelection().orElse(null);
-            showInstrument(focus == null ? null : focus.instrument(), focus == null ? null : focus.listing());
-        }
+        offered.setOnKind(kind -> {
+            editor.kind(kind);
+            offer = null;
+            offered.clear();
+            changed(true);
+        });
+        offered.setOnChosen(product -> {
+            editor.choose(product);
+            changed(false);
+        });
+        InstrumentDrag.target(offered, this::dropped);
+        details.setOnReasoning(written -> {
+            editor.reasoning(written);
+            changed(false);
+        });
+        details.setOnSource((text, published) -> {
+            editor.source(text, published);
+            changed(false);
+        });
+        details.setOnBuySignal(strategy -> {
+            editor.entryRule(strategy);
+            changed(false);
+        });
+        details.setOnSaleSignals(strategies -> {
+            editor.exitRules(strategies);
+            changed(false);
+        });
+        details.setOnVersion(this::showVersion);
+        details.setOnOpened(() -> javafx.application.Platform.runLater(() -> scroll.setVvalue(scroll.getVmax())));
+        details.sale().setOnTicket(this::prepareSale);
+        details.amount().setOnTake(number -> {
+            editor.pieces(number);
+            changed(false);
+        });
+        summary.save().setOnAction(event -> save());
+        searchSoon.setOnFinished(event -> search());
+        keepSoon.setOnFinished(event -> keep());
+        quiet.setOnFinished(event -> summary.say("", false));
     }
 
-    private static TextArea area(String id, String prompt) {
-        TextArea area = new TextArea();
-        area.setId(id);
-        area.setPromptText(prompt);
-        area.setPrefRowCount(2);
-        area.setWrapText(true);
-        return area;
-    }
+    // ---- what the window is about ----
 
     public ObservableValue<String> titleProperty() {
         return title.getReadOnlyProperty();
     }
 
-    /** The plan on screen; empty while the thesis of a new plan is still being written. */
+    /** The plan on screen; empty while a new one has not been saved. */
     public Optional<TradePlan> plan() {
-        return Optional.ofNullable(plan);
+        return editor.basis() == null ? Optional.empty() : editor.plan();
+    }
+
+    /** What belongs into the menu of the window. */
+    public List<MenuItem> options() {
+        List<MenuItem> items = new ArrayList<>();
+        items.add(offered.columns().menu());
+        if (context.research().find(TraderProfiles.class).isPresent()) items.add(TraderProfilePane.menuItem(context.research(), this));
+        return items;
+    }
+
+    /** The prices in the chart, for an advisor. */
+    Presentable presentable() {
+        return chart.presentation();
     }
 
     public ExitPlanView exitPlan() {
-        return exit;
+        return details.sale();
     }
 
     public PlanObservationsView observations() {
-        return observations;
+        return details.observations();
+    }
+
+    PlanDetails details() {
+        return details;
+    }
+
+    PlanChart chart() {
+        return chart;
+    }
+
+    PlanEditor editor() {
+        return editor;
     }
 
     /**
-     * Show the newest plan of an instrument, or an empty thesis for it. Without an instrument the
-     * newest plan of all is shown, so the window is never empty when there is something to see.
+     * Plan for another security: the plan that is about it already, otherwise a new one. The one the window was told
+     * about last changes nothing, so that a plan opened from elsewhere stays. Without a security the newest plan is
+     * shown, if nothing is yet.
      */
     public void showInstrument(Instrument selected, Listing listing) {
-        instrument = selected;
-        instrumentListing = listing;
-        List<TradePlan> plans = desk.plans().plans();
-        Optional<TradePlan> match = selected == null ? plans.stream().findFirst()
-                : plans.stream().filter(candidate -> candidate.underlyingInstrument().sameInstrument(InstrumentRef.of(selected))).findFirst();
-        if (match.isPresent()) showPlan(match.get(), match.get().current().number());
-        else showDraft();
+        if (selected == null || selected.equals(asked) && editor.basis() != null) return;
+        asked = selected;
+        load(new Wanted(selected, listing, workbench.activePlanProperty().get(), null, false, null));
     }
 
-    /** Another window asked for a thesis on an instrument; a triggering message prefills a new draft only. */
+    private void open(TradePlan plan) {
+        load(new Wanted(null, null, plan.id(), plan, false, null));
+    }
+
+    private void openChosen(PlanId chosen) {
+        if (chosen == null || plan().map(plan -> plan.id().equals(chosen)).orElse(false)) return;
+        if (wanted != null && busy.isVisible() && wanted.plan() != null && wanted.plan().id().equals(chosen)) return;
+        desk.plans().plan(chosen).ifPresent(this::open);
+    }
+
+    /** Another window wants to plan for a security; if it is the one on screen, what it brings joins what is here. */
     private void take(TradingWorkbench.PlanRequest request) {
         workbench.planRequestProperty().set(null);
-        showInstrument(request.instrument(), request.listing());
-        if (plan == null && !request.event().isBlank()) {
-            event.setText(request.event());
-            source.setText(request.source());
-            published.setText(request.published() == null ? ""
-                    : TradingText.date(request.published().atZone(java.time.ZoneId.systemDefault()).toLocalDate()));
-            trigger = new PlanObservation.Candidate(PlanObservation.Kind.NEWS,
-                    "news:" + Integer.toHexString((request.event() + "|" + request.published()).hashCode()), request.event(),
-                    request.source(), request.published(), "", "");
+        asked = request.instrument();
+        boolean here = editor.basis() != null && !busy.isVisible() && !editor.readOnly() && request.product() != null
+                && editor.basis().share().equals(request.instrument());
+        if (!here) {
+            load(new Wanted(request.instrument(), request.listing(), workbench.activePlanProperty().get(), null, false, request));
+            return;
+        }
+        join(request);
+        if (request.terms() != null) editor.buy(request.product(), request.terms());
+        else lookUp(ProductLinks.instrument(request.product()), request.product());
+        changed(true);
+    }
+
+    private void join(TradingWorkbench.PlanRequest request) {
+        if (request.product() != null) from = TradePlan.OpenedFrom.FINDER;
+        if (request.idea() != null) {
+            // An idea that was written down already is not replaced by a headline.
+            if (editor.idea().isBlank()) taken(request.idea());
+            else if (request.idea().entry() != null) editor.follow(request.idea());
+        }
+        if (request.exit() != null) {
+            List<StrategySpec> exits = new ArrayList<>(editor.exitRules());
+            exits.removeIf(rule -> rule.strategyId().equals(request.exit().strategyId()));
+            exits.add(request.exit());
+            editor.exitRules(exits);
         }
     }
 
-    private void showDraft() {
-        // A message belongs to the draft it started; a new draft begins without one.
-        trigger = null;
-        plan = null;
-        shownVersion = 0;
-        workbench.activePlanProperty().set(null);
-        fill(null, "");
-        setEditable(true);
-        save.setText("Plan anlegen");
-        save.setDisable(instrument == null);
-        reason.setDisable(true);
-        deviation.setDisable(true);
-        versionNote.setText("");
-        planChip.setValue(instrument == null ? "Kein Instrument" : "Neuer Plan · " + instrument.name());
-        versionChip.setValue("neu");
-        stateChip.setValue(TradingText.MISSING);
-        stateChip.setDisable(true);
-        versionChip.setDisable(true);
-        title.set(instrument == null ? "Handelsplan" : "Handelsplan · " + instrument.name());
-        productLine.setText("Noch kein Plan. Erst die These festhalten, dann das Produkt wählen.");
-        venueChip.setVisible(false);
-        exit.show(null, null, "");
-        entry.show(null, null);
-        observations.show(null, null, false);
-        status.setText(instrument == null
-                ? "Kein Instrument im Fokus. Ein Instrument im Chart oder in der Watchlist wählen oder hierher ziehen."
-                : "Neue These für " + instrument.name() + ". Eine negative Nachricht allein ist kein Kaufsignal: bitte begründen.");
+    private ProductLinks links() {
+        return context.research().findOr(ProductLinks.class, ProductLinks.none());
     }
 
-    private void showPlan(TradePlan shown, int number) {
-        trigger = null;
-        plan = shown;
-        shownVersion = number;
-        if (!Objects.equals(workbench.activePlanProperty().get(), shown.id())) workbench.activePlanProperty().set(shown.id());
-        PlanVersion version = shown.version(number).orElse(shown.current());
-        boolean current = version.number() == shown.current().number();
-        fill(version.thesis(), version.chartDeviation());
-        setEditable(current);
-        save.setText("Neue Version speichern");
-        save.setDisable(!current);
-        reason.setDisable(!current);
-        deviation.setDisable(!current);
-        reason.clear();
-        planChip.setValue(shown.underlyingInstrument().label());
-        versionChip.setValue("Version " + version.number() + " von " + shown.versions().size());
-        versionChip.setDisable(false);
-        stateChip.setValue("These " + version.state().label());
-        stateChip.setDisable(!current);
-        versionNote.setText((current ? "Aktuelle Version " : "Frühere Version, nur lesbar: ") + version.number() + " vom "
-                + TradingText.stamp(version.createdAt()) + (version.reason().isEmpty() ? "" : " · " + version.reason()));
-        title.set("Handelsplan · " + shown.underlyingInstrument().label());
-        status.setText(shown.underlying().isEmpty()
-                ? "Der Basiswert ist nicht eindeutig zugeordnet. Bis dahin wird nichts auf andere Produkte desselben Basiswerts angerechnet."
-                : "");
-        observations.show(shown, instrument != null && InstrumentRef.of(instrument).sameInstrument(shown.underlyingInstrument())
-                ? instrument : null, current);
-        resolveProduct(shown, version);
+    private TraderProfile profile() {
+        return context.research().find(TraderProfiles.class).map(TraderProfiles::current).orElseGet(TraderProfile::standard);
     }
 
-    private void fill(Thesis thesis, String chartDeviation) {
-        event.setText(thesis == null ? "" : thesis.event());
-        source.setText(thesis == null ? "" : thesis.source());
-        published.setText(thesis == null || thesis.publishedAt() == null ? ""
-                : TradingText.date(thesis.publishedAt().atZone(java.time.ZoneId.systemDefault()).toLocalDate()));
-        direction.setValue(thesis == null ? Direction.LONG : thesis.direction());
-        move.setText(thesis == null ? "" : TradingText.input(thesis.expectedMovePercent()));
-        targetPrice.setText(thesis == null ? "" : TradingText.input(thesis.targetPrice()));
-        deadline.setText(thesis == null || thesis.deadline() == null ? "" : TradingText.date(thesis.deadline()));
-        holdingDays.setText(thesis == null || thesis.maxHoldingDays() <= 0 ? "" : String.valueOf(thesis.maxHoldingDays()));
-        regime.setText(thesis == null ? "" : thesis.marketRegime());
-        overreaction.setText(thesis == null ? "" : thesis.overreaction());
-        assumption.setText(thesis == null ? "" : thesis.persistingAssumption());
-        invalidation.setText(thesis == null ? "" : thesis.invalidation());
-        counter.setText(thesis == null ? "" : String.join("\n", thesis.counterArguments()));
-        deviation.setText(chartDeviation);
+    /** What the chosen depot is worth in euro; empty while nobody knows. */
+    private Optional<Money> depot() {
+        AccountPortfolio portfolio = context.accountOverview() == null ? null : context.accountOverview().portfolioProperty().get();
+        if (portfolio == null || portfolio.netValue() == null) return Optional.empty();
+        String currency = portfolio.currency();
+        return currency == null || currency.isBlank() || currency.equalsIgnoreCase(TraderProfile.CURRENCY) ? Optional.of(new Money(portfolio.netValue(), TraderProfile.CURRENCY))
+                : Optional.empty();
     }
 
-    private void setEditable(boolean editable) {
-        for (javafx.scene.control.TextInputControl control : List.of(event, source, published, move, targetPrice, deadline,
-                holdingDays, regime, overreaction, assumption, invalidation, counter)) {
-            control.setEditable(editable);
+    private void openProfile(Node anchor) {
+        context.research().find(TraderProfiles.class).ifPresent(profiles -> TraderProfilePane.open(anchor, profiles));
+    }
+
+    // ---- reading ----
+
+    private void load(Wanted next) {
+        keep();
+        nameless = null;
+        underlying.show(null);
+        searchSoon.stop();
+        stopSearching();
+        sources.nothing();
+        wanted = next;
+        if (next.instrument() == null && next.plan() != null && past != null && about(next.plan(), editor.basis().share()) && sameVenue(next.plan())) {
+            reading.invalidate();
+            show(next, new Loaded(past, editor.basis(), next.plan(), null, null));
+            return;
         }
-        direction.setDisable(!editable);
+        busy.setVisible(true);
+        if (editor.basis() == null) empty.action(null, null).loading("Kurse werden gelesen …");
+        reading.run(() -> read(next), loaded -> show(next, loaded), failure -> failed(next, failure));
     }
 
-    /** The thesis as it stands in the form; the moment of notice stays that of the first version. */
-    private Thesis thesisFromForm(Thesis previous) {
-        Instant now = desk.environment().clock().instant();
-        Instant publishedAt = TradingText.parseDate(published.getText())
-                .map(day -> day.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant()).orElse(null);
-        List<String> arguments = Arrays.stream(counter.getText().split("\\R")).map(String::strip).filter(line -> !line.isEmpty()).toList();
-        int days = TradingText.parse(holdingDays.getText()).map(BigDecimal::intValue).orElse(0);
-        return new Thesis(event.getText().strip(), publishedAt, previous == null ? now : previous.noticedAt(), source.getText().strip(),
-                overreaction.getText().strip(), assumption.getText().strip(), invalidation.getText().strip(), arguments,
-                direction.getValue(), TradingText.parse(move.getText()).orElse(null), TradingText.parse(targetPrice.getText()).orElse(null),
-                TradingText.parseDate(deadline.getText()).orElse(null), regime.getText().strip(), days,
-                previous == null ? Thesis.Origin.MANUAL : previous.origin());
+    private boolean sameVenue(TradePlan plan) {
+        return plan.current().levels().map(levels -> levels.listingId().equals(editor.basis().listing().exchangeId())).orElse(true);
     }
 
-    /** What is still missing before the thesis may be stored; empty when it is complete. */
-    private List<String> missing(Thesis thesis) {
-        List<String> missing = new ArrayList<>();
-        if (thesis.event().isEmpty()) missing.add("das Ereignis");
-        if (thesis.overreaction().isEmpty()) missing.add("weshalb die Reaktion überzogen sein könnte");
-        if (thesis.persistingAssumption().isEmpty()) missing.add("welche Annahme bestehen bleibt");
-        if (thesis.invalidation().isEmpty()) missing.add("was die These entkräftet");
-        if (thesis.expectedMovePercent() == null && thesis.targetPrice() == null) missing.add("die erwartete Bewegung oder ein Kursziel");
-        if (thesis.deadline() == null) missing.add("die Frist");
-        return missing;
+    /** Blocking. */
+    private Loaded read(Wanted next) {
+        TradingWorkbench.PlanRequest request = next.request();
+        InstrumentRef product = request == null ? null : request.product();
+        DerivativeTerms terms = request == null ? null : request.terms();
+        TradePlan plan = next.plan();
+        Instrument share = next.instrument();
+        Listing venue = next.listing();
+        if (plan == null) {
+            ProductLink link = links().await(share, PATIENCE);
+            if (link.product()) {
+                if (!link.known()) throw new UnknownUnderlying(link.instrument());
+                if (product == null) product = InstrumentRef.of(share);
+                if (terms == null) terms = link.terms().orElse(null);
+                venue = link.listing().orElse(null);
+                share = link.subject();
+            }
+            if (!next.fresh()) plan = kept(share, product, next.active()).orElse(null);
+        }
+        if (product != null && terms == null) terms = links().await(ProductLinks.instrument(product), PATIENCE).terms().orElse(null);
+        if (plan != null) {
+            InstrumentRef about = plan.underlyingInstrument();
+            if (share == null || !InstrumentRef.of(share).sameInstrument(about)) {
+                share = desk.data().instrument(about).orElseGet(() -> ProductLinks.instrument(about));
+                venue = null;
+            }
+            venue = venue(plan, desk.data().listings(about)).orElse(venue);
+        }
+        if (venue == null) venue = context.listingPreference().choose(share, desk.data().listings(InstrumentRef.of(share))).orElse(null);
+        PastOfSecurity read = PlanBasis.past(desk, share, venue, context.research().find(DailyHistory.class).orElse(null));
+        return new Loaded(read, PlanBasis.of(desk, read), plan, product, terms);
+    }
+
+    /** Where the prices of a kept plan come from, or at least another venue in the same currency. */
+    private static Optional<Listing> venue(TradePlan plan, List<Listing> listings) {
+        return plan.current().levels().flatMap(levels -> listings.stream().filter(listing -> listing.exchangeId().equals(levels.listingId())).findFirst()
+                .or(() -> listings.stream().filter(listing -> listing.currency().equalsIgnoreCase(levels.currency())).findFirst()));
+    }
+
+    /** With a product the plan that buys it, without one the plan in work, else the newest that still counts. */
+    private Optional<TradePlan> kept(Instrument share, InstrumentRef product, PlanId active) {
+        List<TradePlan> plans = plansNewestFirst().stream().filter(plan -> about(plan, share) && plan.current().state() != ThesisState.CLOSED).toList();
+        if (product != null) {
+            return plans.stream().filter(plan -> plan.current().product().map(product::sameInstrument).orElse(false)).findFirst();
+        }
+        return plans.stream().filter(plan -> plan.id().equals(active)).findFirst()
+                .or(() -> plans.stream().filter(plan -> plan.current().state() == ThesisState.ACTIVE).findFirst());
+    }
+
+    private static boolean about(TradePlan plan, Instrument share) {
+        return plan.underlyingInstrument().sameInstrument(InstrumentRef.of(share));
+    }
+
+    private List<TradePlan> plansNewestFirst() {
+        return desk.plans().plans().stream().sorted(Comparator.comparing((TradePlan plan) -> plan.current().createdAt()).reversed()).toList();
+    }
+
+    private Optional<TradePlan> newest() {
+        return plansNewestFirst().stream().filter(plan -> plan.current().state() != ThesisState.CLOSED).findFirst();
+    }
+
+    private void show(Wanted next, Loaded loaded) {
+        busy.setVisible(false);
+        past = loaded.past();
+        offer = null;
+        trigger = null;
+        from = TradePlan.OpenedFrom.OTHER;
+        summary.say("", false);
+        // Somebody may have written another version while the prices were read.
+        TradePlan plan = loaded.plan() == null ? null : desk.plans().plan(loaded.plan().id()).orElse(loaded.plan());
+        if (plan == null) editor.begin(loaded.basis(), profile());
+        else editor.open(loaded.basis(), profile(), plan);
+        drafts.read(draftKey(), PlanEditor.Entries.class).ifPresent(entries -> {
+            if (!editor.enter(entries)) drafts.keep(draftKey(), null);
+        });
+        if (next.request() != null) join(next.request());
+        if (loaded.product() != null) editor.buy(loaded.product(), loaded.terms());
+        workbench.activePlanProperty().set(editor.plan().map(TradePlan::id).orElse(null));
+        chart.course(loaded.basis());
+        chart.placeholder(loaded.basis().candles().isEmpty() ? "Keine Tageskurse" : "");
+        offered.clear();
+        show(true);
+        fill();
+        sources.about(loaded.basis(), loaded.past());
+        events.prepare(loaded.basis().share());
+        search();
+    }
+
+    private void failed(Wanted next, Throwable failure) {
+        busy.setVisible(false);
+        show(false);
+        if (failure instanceof UnknownUnderlying unknown) {
+            // The user names it right here; as soon as it is known the plan goes on by itself.
+            nameless = unknown.product;
+            underlying.show(nameless);
+            empty.show(Icons.SEARCH, failure.getMessage()).action(null, null);
+            return;
+        }
+        empty.show(Icons.ALERT, failure.getMessage() == null ? "Die Kurse konnten nicht gelesen werden." : failure.getMessage()).action("Erneut versuchen", () -> load(next));
+    }
+
+    /** Whether there is something to plan with; otherwise a sentence says why not. */
+    private void show(boolean there) {
+        body.setVisible(there);
+        empty.setVisible(!there);
+        planChip.setDisable(!there && desk.plans().plans().isEmpty());
+        if (!there) {
+            planChip.setValue("Neuer Plan");
+            for (Node node : List.of(stateChip, back)) {
+                node.setVisible(false);
+                node.setManaged(false);
+            }
+        }
+    }
+
+    private void refreshPrice() {
+        if (closed || editor.basis() == null || busy.isVisible() || getScene() == null || getScene().getWindow() == null || !getScene().getWindow().isShowing()) return;
+        PlanBasis before = editor.basis();
+        refreshing.run(() -> before.now(desk), latest -> {
+            if (latest == before || editor.basis() != before) return;
+            editor.refresh(latest, profile());
+            chart.course(latest);
+            fill();
+            if (searchedAt == null || latest.price() == null || Math.abs(latest.price().doubleValue() / searchedAt.doubleValue() - 1) > NOTICEABLE) search();
+        }, failure -> { });
+    }
+
+    private void profileChanged() {
+        if (closed || editor.basis() == null) return;
+        editor.refresh(editor.basis(), profile());
+        fill();
+        search();
+    }
+
+    // ---- which product fits ----
+
+    private void stopSearching() {
+        round++;
+        if (searching != null) searching.close();
+        searching = null;
+    }
+
+    private void search() {
+        searchSoon.stop();
+        stopSearching();
+        Optional<PlanProducts.Wish> wish = editor.wish();
+        if (closed || wish.isEmpty()) {
+            offer = null;
+            if (editor.basis() != null) fill();
+            return;
+        }
+        int mine = round;
+        searchedAt = editor.basis().price();
+        searching = products.find(wish.get(), found -> Async.onFx(() -> {
+            if (closed || mine != round) return;
+            offer = found;
+            editor.offer(found);
+            fill();
+        }));
+    }
+
+    /** A product was put onto the plan. */
+    private void dropped(InstrumentTransfer transfer) {
+        InstrumentRef product = transfer.resolved() ? InstrumentRef.of(transfer.instrument()) : InstrumentRef.ofWkn(transfer.instrumentId(), transfer.label());
+        lookUp(transfer.resolved() ? transfer.instrument() : ProductLinks.instrument(product), product);
+    }
+
+    /** It is taken when it is about the same share. */
+    private void lookUp(Instrument asProduct, InstrumentRef product) {
+        if (editor.basis() == null || editor.readOnly()) return;
+        Instrument share = editor.basis().share();
+        InstrumentRef about = InstrumentRef.of(share);
+        if (product.sameInstrument(about)) {
+            chooseProduct(product, null);
+            return;
+        }
+        looking.run(() -> links().await(asProduct, PATIENCE), link -> {
+            if (editor.basis() == null || !editor.basis().share().equals(share)) return;
+            if (!link.product()) say(product.label() + " ist kein Papier auf " + share.name() + ".", true);
+            else if (link.known() && !InstrumentRef.of(link.subject()).sameInstrument(about)) say(product.label() + " bezieht sich auf " + link.subject().name() + ".", true);
+            else chooseProduct(product, link.terms().orElse(null));
+        }, failure -> say("Über " + product.label() + " war nichts zu erfahren.", true));
+    }
+
+    /** Buy exactly this one. */
+    public void chooseProduct(InstrumentRef product, DerivativeTerms terms) {
+        if (editor.basis() == null || editor.readOnly()) return;
+        editor.buy(product, terms);
+        changed(true);
+    }
+
+    // ---- what the user decides ----
+
+    private void takeIdea(PlanIdea chosen) {
+        taken(chosen);
+        changed(true);
+    }
+
+    private void taken(PlanIdea chosen) {
+        editor.take(chosen);
+        trigger = null;
+        if (chosen.kind() == PlanIdea.Kind.NEWS) {
+            from = TradePlan.OpenedFrom.NEWS;
+            trigger = new PlanObservation.Candidate(PlanObservation.Kind.NEWS, "news:" + Integer.toHexString((chosen.text() + "|" + chosen.at()).hashCode()), chosen.text(),
+                    chosen.source(), chosen.at(), "", "");
+        }
+    }
+
+    /** A refused price goes back to where it was, and a sentence says why. */
+    private Optional<String> priced(Optional<String> refused) {
+        if (refused.isPresent()) {
+            say(refused.get(), true);
+            fill();
+        } else {
+            changed(true);
+        }
+        return refused;
+    }
+
+    /** @param search whether another product may fit now */
+    private void changed(boolean search) {
+        if (editor.basis() == null) return;
+        if (!summary.said().isEmpty()) summary.say("", false);
+        fill();
+        keepSoon.playFromStart();
+        if (search) searchSoon.playFromStart();
+    }
+
+    private void say(String text, boolean problem) {
+        summary.say(text, problem);
+        quiet.playFromStart();
     }
 
     private void save() {
-        Thesis previous = plan == null ? null : plan.current().thesis();
-        Thesis thesis = thesisFromForm(previous);
-        List<String> missing = missing(thesis);
-        if (!missing.isEmpty()) {
-            status.setText("Es fehlt noch: " + String.join(", ", missing) + ".");
+        if (editor.basis() == null) return;
+        Optional<String> missing = editor.missing();
+        if (missing.isPresent()) {
+            if (editor.idea().isBlank()) idea.focusSentence();
+            say(missing.get(), true);
             return;
         }
+        boolean first = editor.plan().isEmpty();
+        String key = draftKey();
+        saving = true;
         try {
-            if (plan == null) {
-                if (instrument == null) return;
-                TradePlan opened = desk.plans().open(InstrumentRef.of(instrument), thesis, TradePlan.OpenedFrom.OTHER);
-                observations.planCreated(opened, instrument, trigger);
-                trigger = null;
-                showPlan(opened, opened.current().number());
-                status.setText("Plan angelegt. Die These bleibt in Version 1 unverändert erhalten.");
-                return;
-            }
-            String current = plan.current().chartDeviation();
-            boolean thesisChanged = !thesis.equals(previous);
-            boolean deviationChanged = !deviation.getText().strip().equals(current);
-            if (!thesisChanged && !deviationChanged) {
-                status.setText("Nichts geändert.");
-                return;
-            }
-            if (reason.getText().isBlank()) {
-                status.setText("Bitte den Grund der Änderung angeben. Die frühere Version bleibt erhalten.");
-                reason.requestFocus();
-                return;
-            }
-            PlanChange change = new PlanChange(thesisChanged ? thesis : null, null, deviationChanged ? deviation.getText().strip() : null,
-                    null, null, null, null, null, null);
-            TradePlan revised = desk.plans().revise(plan.id(), change, reason.getText().strip());
-            showPlan(revised, revised.current().number());
-            status.setText("Version " + revised.current().number() + " gespeichert.");
+            TradePlan kept = editor.save(from);
+            keepSoon.stop();
+            drafts.keep(key, null);
+            if (first) details.observations().planCreated(kept, editor.basis().share(), trigger);
+            trigger = null;
+            workbench.activePlanProperty().set(kept.id());
+            // The button itself says that it is saved.
+            say("", false);
         } catch (RuntimeException failure) {
-            status.setText(failure.getMessage() == null ? "Der Plan konnte nicht gespeichert werden." : failure.getMessage());
+            say(failure.getMessage() == null ? "Der Plan konnte nicht gespeichert werden." : failure.getMessage(), true);
+        } finally {
+            saving = false;
         }
+        fill();
     }
 
-    /** Take a product into the plan as a new version; the terms are frozen as they were read. */
-    public void chooseProduct(InstrumentRef product, DerivativeTerms terms) {
-        if (plan == null) {
-            status.setText("Erst die These festhalten, dann das Produkt wählen.");
+    // ---- entries that are not saved yet ----
+
+    private String draftKey() {
+        return editor.plan().map(plan -> "plan:" + plan.id().value()).orElseGet(() -> "new:" + InstrumentRef.of(editor.basis().share()).key());
+    }
+
+    private void keep() {
+        boolean waiting = keepSoon.getStatus() == Animation.Status.RUNNING;
+        keepSoon.stop();
+        if (editor.basis() == null || editor.readOnly() || !waiting && editor.entries().isEmpty()) return;
+        drafts.keep(draftKey(), editor.entries().orElse(null));
+    }
+
+    private MenuItem discard() {
+        MenuItem item = new MenuItem("Eingaben verwerfen");
+        item.setId("plan-discard");
+        item.setDisable(editor.basis() == null || editor.entries().isEmpty());
+        item.setOnAction(event -> {
+            keepSoon.stop();
+            drafts.keep(draftKey(), null);
+            trigger = null;
+            Optional<TradePlan> plan = editor.plan();
+            if (plan.isPresent()) editor.open(editor.basis(), profile(), plan.get());
+            else editor.begin(editor.basis(), profile());
+            fill();
+            search();
+        });
+        return item;
+    }
+
+    /** Another window, an advisor or this one has kept a new version. */
+    private void planChanged(TradePlan changed) {
+        if (closed || saving || editor.basis() == null) return;
+        if (editor.plan().isEmpty()) {
+            // An advisor has just written the plan for this security: it takes the place of the proposals, never of the user's own entries.
+            if (changed.versions().size() > 1 || !about(changed, editor.basis().share())) return;
+            if (editor.touched()) say("Zu diesem Wert wurde gerade ein Plan angelegt. Du findest ihn oben in der Auswahl.", false);
+            else open(changed);
             return;
         }
-        try {
-            TradePlan revised = desk.plans().revise(plan.id(), PlanChange.product(product, terms, null),
-                    "Produkt gewählt: " + product.label());
-            showPlan(revised, revised.current().number());
-        } catch (RuntimeException failure) {
-            status.setText(failure.getMessage() == null ? "Das Produkt konnte nicht übernommen werden." : failure.getMessage());
-        }
+        if (!editor.plan().get().id().equals(changed.id())) return;
+        boolean older = editor.readOnly() && editor.version().map(PlanVersion::state).orElse(null) != ThesisState.CLOSED;
+        // Whoever reads an earlier version goes on reading it.
+        if (older) editor.show(editor.basis(), profile(), changed, editor.version().orElseThrow());
+        else editor.follow(changed);
+        fill();
+        search();
+    }
+
+    // ---- versions and state ----
+
+    private void showVersion(PlanVersion version) {
+        TradePlan plan = editor.plan().orElse(null);
+        if (plan == null) return;
+        keep();
+        editor.show(editor.basis(), profile(), plan, version);
+        if (!editor.readOnly()) drafts.read(draftKey(), PlanEditor.Entries.class).ifPresent(editor::enter);
+        offer = null;
+        offered.clear();
+        fill();
+        search();
     }
 
     private void changeState(ThesisState state) {
+        TradePlan plan = editor.plan().orElse(null);
         if (plan == null) return;
-        if (reason.getText().isBlank()) {
-            status.setText("Bitte zuerst den Grund angeben (Feld „Grund der Änderung“).");
-            reason.requestFocus();
-            return;
-        }
         try {
-            TradePlan revised = desk.plans().revise(plan.id(), PlanChange.state(state), reason.getText().strip());
-            showPlan(revised, revised.current().number());
-            status.setText("These " + state.label() + ". Ein Verkauf wird dadurch nur vorgeschlagen, nie gesendet.");
+            desk.plans().revise(plan.id(), PlanChange.state(state), switch (state) {
+                case ACTIVE -> "Die Idee gilt wieder";
+                case REFUTED -> "Die Idee ist widerlegt";
+                case EXPIRED -> "Die Zeit ist abgelaufen";
+                case CLOSED -> "Plan abgeschlossen";
+            });
         } catch (RuntimeException failure) {
-            status.setText(failure.getMessage() == null ? "Der Stand konnte nicht geändert werden." : failure.getMessage());
+            say(failure.getMessage() == null ? "Das ließ sich nicht ändern." : failure.getMessage(), true);
         }
     }
 
-    private record Resolved(InstrumentRef reference, List<Listing> listings, String issuer, String group, String instrumentId) {
+    private static String label(ThesisState state) {
+        return switch (state) {
+            case ACTIVE -> "aktiv";
+            case REFUTED -> "Idee widerlegt";
+            case EXPIRED -> "Zeit abgelaufen";
+            case CLOSED -> "abgeschlossen";
+        };
     }
 
-    private void resolveProduct(TradePlan shown, PlanVersion version) {
-        InstrumentRef reference = version.product().orElse(shown.underlyingInstrument());
-        boolean own = version.product().isPresent();
-        productLine.setText(own ? reference.label() + (reference.wkn().isEmpty() ? "" : " · WKN " + reference.wkn())
-                : "Kein Produkt gewählt. Die Vorschau rechnet mit dem Basiswert " + reference.label() + ".");
-        Optional<DerivativeTerms> terms = version.productTerms();
-        Listing fallback = !own && instrument != null && InstrumentRef.of(instrument).sameInstrument(reference) ? instrumentListing : null;
-        String issuerHint = !own && instrument != null ? instrument.issuer() : "";
-        async.run(() -> {
-            Optional<Instrument> found = desk.data().instrument(reference);
-            List<Listing> listings = new ArrayList<>(desk.data().listings(reference));
-            if (listings.isEmpty() && fallback != null) listings.add(fallback);
-            String issuer = terms.map(DerivativeTerms::issuer).filter(text -> text != null && !text.isEmpty())
-                    .orElse(found.map(Instrument::issuer).filter(text -> !text.isEmpty()).orElse(issuerHint));
-            String group = ProductGroups.of(terms.orElse(null), found.orElse(own ? null : instrument));
-            String id = found.map(Instrument::id).orElse(reference.instrumentId());
-            return new Resolved(reference, listings, issuer, group, id);
-        }, resolved -> {
-            if (plan == null || !plan.id().equals(shown.id())) return;
-            productListings = resolved.listings();
-            if (productListings.isEmpty()) {
-                venueChip.setVisible(false);
-                exit.show(null, null, "");
-                entry.show(null, null);
-                status.setText("Für " + reference.label() + " ist kein Handelsplatz bekannt. Ohne Handelsplatz gibt es keine Kostenvorschau.");
-                return;
-            }
-            productListing = productListings.stream().filter(listing -> listing.equals(productListing)).findFirst().orElse(productListings.get(0));
-            showExit(resolved);
-        }, failure -> status.setText(failure.getMessage() == null ? "Das Produkt konnte nicht geladen werden." : failure.getMessage()));
-    }
-
-    private Resolved lastResolved;
-
-    private void showExit(Resolved resolved) {
-        lastResolved = resolved;
-        venueChip.setVisible(productListings.size() > 1);
-        venueChip.setValue(productListing.venue());
-        Listing listing = productListing;
-        PlanId id = plan.id();
-        exit.setVenues(productListings);
-        async.run(() -> desk.data().priceGrid(listing), grid -> {
-            if (plan == null || !plan.id().equals(id)) return;
-            entry.show(plan, new ExitPlanModel.Product(listing, resolved.issuer(), resolved.group(), grid));
-            exit.show(new ExitPlanModel.Product(listing, resolved.issuer(), resolved.group(), grid),
-                    id.value() + "|" + resolved.reference().key() + "|" + listing.exchangeId(), resolved.instrumentId());
-        }, failure -> exit.show(new ExitPlanModel.Product(listing, resolved.issuer(), resolved.group(), PriceGrid.unknown()),
-                id.value() + "|" + resolved.reference().key() + "|" + listing.exchangeId(), resolved.instrumentId()));
-    }
-
-    /** Fill the order ticket with a planned sale. Nothing is sent; the user decides there. */
-    private void prepareSale(ExitPlanView.TicketRequest request) {
-        if (workspace == null || lastResolved == null || lastResolved.instrumentId().isEmpty()) {
-            status.setText("Das Produkt ist beim Broker nicht gefunden; die Ordermaske kann nicht vorbelegt werden.");
-            return;
+    private List<MenuItem> stateMenu() {
+        List<MenuItem> items = new ArrayList<>();
+        ThesisState current = editor.plan().map(plan -> plan.current().state()).orElse(null);
+        if (current == null) return items;
+        for (ThesisState state : ThesisState.values()) {
+            if (state == current) continue;
+            MenuItem item = new MenuItem(switch (state) {
+                case ACTIVE -> "Idee gilt wieder";
+                case REFUTED -> "Idee ist widerlegt";
+                case EXPIRED -> "Zeit ist abgelaufen";
+                case CLOSED -> "Plan abschließen";
+            });
+            item.setId("plan-state-" + state.name().toLowerCase(Locale.ROOT));
+            item.setOnAction(event -> changeState(state));
+            items.add(item);
         }
-        workspace.execute(WorkspaceCommand.SelectInstrument.byId(WorkspaceState.DEFAULT_GROUP, lastResolved.instrumentId()))
-                .thenAccept(selected -> {
-                    if (!selected.ok()) return;
-                    workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
-                    workspace.execute(new WorkspaceCommand.PrepareOrder(WorkspaceState.DEFAULT_GROUP, OrderDraft.Side.SELL,
-                            OrderDraft.Type.LIMIT, request.quantity(), request.limit(), null, null));
-                });
-    }
-
-    /**
-     * In demo mode the broker's search knows none of the demo instruments, so the demo underlying
-     * and its reference product are offered here; with them the whole path can be walked offline.
-     */
-    private void addDemoEntries(List<MenuItem> items) {
-        var demoMarket = com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket.UNDERLYING;
-        if (!items.isEmpty()) items.add(new SeparatorMenuItem());
-        MenuItem underlying = new MenuItem("Neuer Plan für " + demoMarket.name() + " (Demo)");
-        underlying.setId("plan-demo-underlying");
-        underlying.setOnAction(action -> {
-            instrument = demoMarket;
-            instrumentListing = desk.data().listings(InstrumentRef.of(demoMarket)).stream().findFirst().orElse(null);
-            showDraft();
-        });
-        items.add(underlying);
-        MenuItem product = new MenuItem("Demo-Produkt in den Plan übernehmen (Demo Discount-Call 1)");
-        product.setId("plan-demo-product");
-        product.setDisable(plan == null);
-        product.setOnAction(action -> chooseProduct(com.aresstack.aitrader.adapter.demo.trading.TradingFixtures.PRODUCT,
-                com.aresstack.aitrader.adapter.demo.trading.TradingFixtures.referenceTerms()));
-        items.add(product);
+        return items;
     }
 
     /** The entries of the plan selector, as its menu shows them. */
@@ -533,81 +878,146 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
 
     private List<MenuItem> planMenu() {
         List<MenuItem> items = new ArrayList<>();
-        for (TradePlan candidate : desk.plans().plans()) {
-            MenuItem item = new MenuItem(candidate.underlyingInstrument().label() + " · These " + candidate.current().state().label()
-                    + " · " + TradingText.stamp(candidate.current().createdAt()));
-            item.setOnAction(action -> showPlan(candidate, candidate.current().number()));
-            items.add(item);
-        }
-        Selection focus = workspace == null ? null : workspace.focusSelection().orElse(null);
-        if (focus != null) {
-            if (!items.isEmpty()) items.add(new SeparatorMenuItem());
-            MenuItem fresh = new MenuItem("Neuer Plan für " + focus.instrument().name());
-            fresh.setOnAction(action -> {
-                instrument = focus.instrument();
-                instrumentListing = focus.listing();
-                showDraft();
-            });
-            items.add(fresh);
-        }
-        if (desk.mode() == com.aresstack.aitrader.domain.trading.TradingMode.DEMO) addDemoEntries(items);
-        if (items.isEmpty()) {
-            MenuItem none = new MenuItem("Noch keine Pläne");
-            none.setDisable(true);
-            items.add(none);
-        }
+        Instrument share = editor.basis() == null ? null : editor.basis().share();
+        MenuItem fresh = new MenuItem(share == null ? "Neuer Plan" : "Neuer Plan für " + share.name());
+        fresh.setId("plan-new");
+        fresh.setMnemonicParsing(false);
+        fresh.setDisable(share == null || editor.plan().isEmpty());
+        fresh.setOnAction(event -> {
+            keep();
+            show(new Wanted(share, null, null, null, true, null), new Loaded(past, editor.basis(), null, null, null));
+        });
+        items.add(fresh);
+        List<TradePlan> plans = plansNewestFirst(), own = plans.stream().filter(plan -> share != null && about(plan, share)).toList();
+        if (!own.isEmpty()) items.add(new SeparatorMenuItem());
+        own.forEach(plan -> items.add(item(plan, "Plan vom " + day(plan.versions().get(0).createdAt()))));
+        List<TradePlan> others = plans.stream().filter(plan -> !own.contains(plan)).limit(OTHER_PLANS).toList();
+        if (!others.isEmpty()) items.add(new SeparatorMenuItem());
+        others.forEach(plan -> items.add(item(plan, plan.underlyingInstrument().label() + ", " + day(plan.versions().get(0).createdAt()))));
+        items.add(new SeparatorMenuItem());
+        items.add(discard());
         return items;
     }
 
-    private List<MenuItem> versionMenu() {
-        List<MenuItem> items = new ArrayList<>();
-        if (plan == null) return items;
-        for (PlanVersion version : plan.versions()) {
-            MenuItem item = new MenuItem("Version " + version.number() + " · " + TradingText.stamp(version.createdAt())
-                    + (version.reason().isEmpty() ? "" : " · " + version.reason()));
-            item.setOnAction(action -> showPlan(plan, version.number()));
-            items.add(item);
-        }
-        return items;
+    private MenuItem item(TradePlan plan, String name) {
+        String sentence = plan.current().thesis().event().strip().replaceAll("\\s+", " ");
+        ThesisState state = plan.current().state();
+        MenuItem item = new MenuItem(name + (state == ThesisState.ACTIVE ? "" : " (" + label(state) + ")") + ": " + (sentence.length() > 60 ? sentence.substring(0, 58) + " …" : sentence));
+        item.setMnemonicParsing(false);
+        item.setOnAction(event -> open(plan));
+        return item;
     }
 
-    private List<MenuItem> stateMenu() {
-        List<MenuItem> items = new ArrayList<>();
-        if (plan == null) return items;
-        ThesisState current = plan.current().state();
-        for (ThesisState state : ThesisState.values()) {
-            if (state == current) continue;
-            MenuItem item = new MenuItem(switch (state) {
-                case ACTIVE -> "These wieder aktiv";
-                case REFUTED -> "These ist widerlegt";
-                case EXPIRED -> "Frist ist abgelaufen";
-                case CLOSED -> "Plan abschließen";
-            });
-            item.setOnAction(action -> changeState(state));
-            items.add(item);
-        }
-        return items;
+    private static String day(Instant at) {
+        return DAY.format(at.atZone(ZoneId.systemDefault()));
     }
 
-    private List<MenuItem> venueMenu() {
-        List<MenuItem> items = new ArrayList<>();
-        for (Listing listing : productListings) {
-            MenuItem item = new MenuItem(listing.venue());
-            item.setOnAction(action -> {
-                productListing = listing;
-                if (lastResolved != null && plan != null) showExit(lastResolved);
-            });
-            items.add(item);
+    // ---- what is on screen ----
+
+    /** Everything from the editor; called after every change, so it only sets what differs. */
+    private void fill() {
+        PlanBasis basis = editor.basis();
+        if (closed || basis == null) return;
+        String unit = basis.currency();
+        title.set(basis.share().name() + " – Handelsplan");
+        PlanMarks marks = editor.marks();
+        BigDecimal in = editor.entry(), out = editor.stop(), goal = editor.target();
+        boolean usable = !editor.readOnly() && !editor.falling();
+        idea.show(editor);
+        now.setText(basis.price() == null ? "unbekannt" : (TradingText.price(basis.price()) + " " + TradingText.symbol(unit)).strip());
+        entry.show(in, editor.ownEntry(), in, basis.price() == null ? List.of() : marks.entries(basis.price()), unit);
+        stop.show(out, editor.ownStop(), in, in == null ? List.of() : marks.stops(in), unit);
+        target.show(goal, editor.ownTarget(), in, in == null ? List.of() : marks.targets(in, out), unit);
+        for (PlanPriceField field : List.of(entry, stop, target)) field.usable(usable);
+        Optional<PlanOutlook> outlook = editor.outlook();
+        Optional<PlanLevels> levels = editor.prices();
+        chart.prices(levels.orElse(null), outlook.flatMap(PlanOutlook::breakEven).orElse(null), editor.holdingDays(), usable);
+        size.show(editor);
+        offered.show(editor, offer);
+        List<UpcomingEvent> coming = events.warnings(basis.share(), basis.today(), editor.until());
+        summary.show(editor, editor.readOnly() ? List.of() : PlanHints.of(editor, coming));
+        details.show(editor);
+
+        boolean[] done = {!editor.idea().isBlank(), levels.isPresent(), outlook.filter(found -> !found.none()).isPresent(),
+                editor.named().isPresent() || editor.product().filter(product -> product.real()).isPresent()};
+        int open = 0;
+        while (open < done.length && done[open]) open++;
+        for (int i = 0; i < done.length; i++) steps.get(i).show(done[i], i == open);
+
+        PlanVersion version = editor.version().orElse(null);
+        boolean earlier = editor.plan().map(plan -> plan.current().number() != version.number()).orElse(false);
+        planChip.setValue(version == null ? "Neuer Plan" : earlier ? "Stand vom " + STAMP.format(version.createdAt().atZone(ZoneId.systemDefault()))
+                : "Plan vom " + day(editor.plan().orElseThrow().versions().get(0).createdAt()));
+        stateChip.setVisible(version != null && !earlier);
+        stateChip.setManaged(version != null && !earlier);
+        if (version != null) stateChip.setValue(label(version.state()));
+        back.setVisible(earlier);
+        back.setManaged(earlier);
+        boolean changed = editor.changed();
+        summary.save().setText(changed ? "Speichern" : "Gespeichert");
+        summary.save().setDisable(!changed);
+        summary.save().setVisible(!editor.readOnly());
+    }
+
+    private void turn() {
+        double width = getWidth();
+        if (width <= 0) return;
+        steps.forEach(step -> step.narrow(width < NARROW));
+        boolean side = width >= BESIDE;
+        if (beside != null && beside == side) return;
+        beside = side;
+        body.setRight(null);
+        body.setBottom(null);
+        summary.arrange(side);
+        summary.setPrefWidth(side ? SUMMARY : Region.USE_COMPUTED_SIZE);
+        summary.setMinWidth(side ? SUMMARY : 0);
+        summary.setMaxWidth(side ? SUMMARY : Double.MAX_VALUE);
+        if (side) body.setRight(summary);
+        else body.setBottom(summary);
+    }
+
+    // ---- selling in parts ----
+
+    /** Fill the order ticket with a planned sale. Nothing is sent; the user decides there. */
+    private void prepareSale(ExitPlanView.TicketRequest request) {
+        String product = details.instrumentId().orElse("");
+        if (workspace == null || product.isEmpty()) {
+            say("Das Papier ist bei deiner Bank nicht gefunden, deshalb lässt sich die Order nicht vorbereiten.", true);
+            return;
         }
-        return items;
+        workspace.execute(WorkspaceCommand.SelectInstrument.byId(WorkspaceState.DEFAULT_GROUP, product)).thenAccept(selected -> {
+            if (!selected.ok()) return;
+            workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
+            workspace.execute(new WorkspaceCommand.PrepareOrder(WorkspaceState.DEFAULT_GROUP, OrderDraft.Side.SELL,
+                    OrderDraft.Type.LIMIT, request.quantity(), request.limit(), null, null));
+        });
     }
 
     @Override public void close() {
+        if (closed) return;
+        keep();
         closed = true;
-        planChanges.close();
-        async.close();
-        exit.close();
-        entry.close();
-        observations.close();
+        prices.stop();
+        searchSoon.stop();
+        keepSoon.stop();
+        quiet.stop();
+        stopSearching();
+        workbench.activePlanProperty().removeListener(planChosen);
+        workbench.planRequestProperty().removeListener(planWanted);
+        if (context.accountOverview() != null) context.accountOverview().portfolioProperty().removeListener(depotChanged);
+        for (AutoCloseable subscription : subscriptions) {
+            try {
+                subscription.close();
+            } catch (Exception gone) {
+                // Closing is best effort.
+            }
+        }
+        reading.close();
+        refreshing.close();
+        looking.close();
+        sources.close();
+        chart.close();
+        details.close();
+        underlying.close();
     }
 }

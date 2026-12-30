@@ -44,6 +44,7 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import javafx.stage.Window;
 import javafx.util.Duration;
 
@@ -55,6 +56,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Executor;
@@ -62,13 +64,16 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Predicate;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
 
 /**
  * What happens in the world and which shares it reaches: the running events on the left, the globe that shows where, and
  * the chosen event with the user's shares, the industries and the reasons. A click on a country narrows the events to
- * it; asked for one share, the list holds what reaches this share.
+ * it; asked for one share, the list holds what reaches this share. The headlines run along the top. The globe can have
+ * the window to itself; the card of a country then names its events, and a chosen one opens its page beside the globe.
  *
  * <p>Everything slow happens elsewhere, and what is on the screen stays there until something newer is known.
  */
@@ -79,6 +84,13 @@ public final class WorldPanel implements WorkspacePanel {
     /** Shares named in the reports whose prices are read from the broker when they are not stored. */
     private static final int READ_NAMED = 12;
     private static final String LINE = "timeline";
+    /** So many events the card of a country names while the map shows events, and otherwise; a click on the rest leads to the list. */
+    private static final int CARD_EVENTS = 5, CARD_EVENTS_ASIDE = 2;
+    private static final String MORE = "more";
+    /** So many headlines run by that belong to no event. */
+    private static final int LOOSE_HEADLINES = 15;
+    /** In a lower window every line counts for the globe and the events, so no headlines run there. */
+    private static final double LOW = 400;
 
     private final WorldDesk desk;
     private final WorldImpact impact;
@@ -90,6 +102,7 @@ public final class WorldPanel implements WorkspacePanel {
     private final ZoneId zone;
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper(PanelKind.WORLD.label());
     private final BorderPane root = new BorderPane();
+    private final NewsTicker ticker;
     private final WorldFilters filters;
     private final CaseList list;
     private final GlobePane globe;
@@ -97,9 +110,12 @@ public final class WorldPanel implements WorkspacePanel {
     private final CaseView caseView;
     private final ShareView shareView;
     private final LooseView looseView;
+    private final NewsInGerman german;
     private final EmptyState nothing = new EmptyState(Icons.GLOBE, "");
     private final WorldLayout layout;
+    private final WorldStatus status;
     private final CheckMenuItem globeItem = new CheckMenuItem("Weltkugel zeigen");
+    private final CheckMenuItem tickerItem = new CheckMenuItem("Schlagzeilen oben durchlaufen lassen");
     private final Timeline newsTimer;
     private final PauseTransition ownChanged = new PauseTransition(Duration.millis(400));
     private final PauseTransition pricesChanged = new PauseTransition(Duration.seconds(3));
@@ -118,6 +134,8 @@ public final class WorldPanel implements WorkspacePanel {
     /** What the user chose last; the chosen line is another one while the filters hide it. */
     private String wish;
     private String chosen = "";
+    /** The report behind each headline at the top, by the event's id and its own. */
+    private Map<String, CaseReport> reports = Map.of();
     private String shownPlace = "";
     /** The globe has been turned to something once; from then on only the user turns it. */
     private boolean turned;
@@ -175,8 +193,17 @@ public final class WorldPanel implements WorkspacePanel {
             @Override public void mapped(GlobePane.Mode mode) {
                 desk.memory().change(state -> state.withMap(mode));
             }
+
+            @Override public void learnt() {
+                // The first word comes while the globe is still being built.
+                if (WorldPanel.this.globe != null && !closed) state();
+            }
         });
-        NewsInGerman german = services == null ? NewsInGerman.none() : services.findOr(NewsInGerman.class, NewsInGerman.none());
+        globe.globe().fold(memory.look().folded());
+        globe.globe().onFold(folded -> desk.memory().change(state -> state.withLook(look -> look.withFolded(folded))));
+        globe.globe().onRow(this::open);
+        status = new WorldStatus(globe.centres(), zone, globe.globe()::flyToRegion);
+        german = services == null ? NewsInGerman.none() : services.findOr(NewsInGerman.class, NewsInGerman.none());
         ContextMenu shareMenu = new ContextMenu();
         caseView = new CaseView(impact.companies(), zone, german, shareMenu, new CaseActions());
         shares.attach(shareMenu, () -> caseView.table().company(), caseView.table().node());
@@ -189,28 +216,35 @@ public final class WorldPanel implements WorkspacePanel {
 
         layout = new WorldLayout(list, globe, detail);
         layout.setBorders(memory.borders());
-        layout.showGlobe(memory.globe());
-        layout.showList(memory.list());
-        filters.onTurn(() -> {
-            layout.openDetail(false);
-            list(!layout.listWanted());
-        });
+        layout.showGlobe(memory.look().globe());
+        layout.showAlone(memory.look().alone());
+        layout.showList(memory.look().list());
+        globe.showEvents(this::events);
+        filters.onTurn(this::turn);
+        ticker = new NewsTicker(this::headline, coming -> german.wish(coming.stream().map(item -> reports.get(item.key())).filter(Objects::nonNull)
+                .map(CaseReport::headline).toList()));
+        ticker.managedProperty().bind(ticker.visibleProperty());
+        ticker.visibleProperty().bind(tickerItem.selectedProperty().and(root.heightProperty().greaterThan(LOW).or(root.heightProperty().isEqualTo(0))));
         layout.onMoved(borders -> desk.memory().change(state -> state.withBorders(borders)));
         layout.onArranged(this::arranged);
         arranged(layout.arrangement());
-        root.setTop(filters);
+        root.setTop(new VBox(ticker, filters));
         root.setCenter(layout);
         root.getStyleClass().add("world-panel");
         root.setUserData(this);
         root.getStylesheets().add(WorldPanel.class.getResource("/demo/ui/fx/world.css").toExternalForm());
 
-        globeItem.setSelected(memory.globe());
+        globeItem.setSelected(memory.look().globe());
         globeItem.selectedProperty().addListener((observable, before, wanted) -> {
             layout.showGlobe(wanted);
+            arranged(layout.arrangement());
             // Without the globe there is no line to come back to now with.
             if (!wanted) globe.time().showDay(0);
-            desk.memory().change(state -> state.withGlobe(wanted));
+            desk.memory().change(state -> state.withLook(look -> look.withGlobe(wanted)));
         });
+        tickerItem.setSelected(memory.look().ticker());
+        tickerItem.selectedProperty().addListener((observable, before, wanted) ->
+                desk.memory().change(state -> state.withLook(look -> look.withTicker(wanted))));
 
         // Whoever opened the window for a share sees that share; otherwise it stands as it was left.
         Optional<Company> wanted = desk.asked();
@@ -224,7 +258,9 @@ public final class WorldPanel implements WorkspacePanel {
         }
         subscriptions.add(desk.onAsk(this::ask));
         subscriptions.add(german.onChange(() -> Platform.runLater(() -> {
-            if (!closed) showDetail();
+            if (closed) return;
+            showDetail();
+            headlines();
         })));
 
         ownChanged.setOnFinished(event -> recompute());
@@ -297,9 +333,15 @@ public final class WorldPanel implements WorkspacePanel {
 
     /** Whether the sources are being read, and what they delivered. */
     private void state() {
+        List<WorldStatus.Line> known = new ArrayList<>(globe.status());
         List<String> lines = new ArrayList<>(board.sources());
-        lines.addAll(globe.status());
+        for (WorldStatus.Line line : known) lines.add(line.name() + ": " + line.text());
         filters.state(reading.get(), board.readAt(), lines);
+        int running = (int) view.entries().stream().filter(entry -> entry.worldCase().state(view.moment()) != WorldCase.State.QUIET).count();
+        String text = running == 0 && reading.get() ? "Meldungen werden gelesen"
+                : WorldText.events(running) + (board.readAt() == null ? "" : " · Stand " + CaseText.time(board.readAt(), zone)) + (reading.get() ? ", wird erneuert" : "");
+        known.add(0, new WorldStatus.Line(GlobePane.Mode.CASES.icon(), "Vorgänge aus den Meldungen", text, String.join("\n", board.sources())));
+        status.show(globe.time().moment(), known);
     }
 
     /** The timeline stands before now. */
@@ -387,7 +429,7 @@ public final class WorldPanel implements WorkspacePanel {
 
     /** @param events the events are what the user wants to see now, also where there is room for one part only */
     private void filtered(boolean events) {
-        if (events) list(true);
+        if (events && layout.arrangement() == WorldLayout.Arrangement.ONE_AT_A_TIME) list(true);
         WorldFilter filter = filters.filter();
         Company company = filters.company();
         desk.memory().change(state -> state.withFilter(filter.themes(), filter.place(), filters.kind(),
@@ -408,6 +450,10 @@ public final class WorldPanel implements WorkspacePanel {
     private void ask(Company company) {
         about(company);
         layout.openDetail(false);
+        // The answer is the list of what reaches the share; the globe has the window to itself again next time.
+        layout.showAlone(false);
+        arranged(layout.arrangement());
+        globe.showEvents(this::events);
         resubject();
     }
 
@@ -431,7 +477,7 @@ public final class WorldPanel implements WorkspacePanel {
     }
 
     /** A click on a country, on the globe or in a list of countries: its events. */
-    private void country(String code) {
+    void country(String code) {
         filters.place(code);
         filtered(code != null && view.byCountry().containsKey(code));
     }
@@ -443,6 +489,34 @@ public final class WorldPanel implements WorkspacePanel {
         desk.memory().change(state -> state.withEvent(chosen));
         fly(row);
         showDetail();
+    }
+
+    /** Opens an event from elsewhere in the window: its page and its countries. */
+    private void open(String key) {
+        if (key.equals(MORE)) {
+            turn();
+            return;
+        }
+        list.select(key);
+        list.reveal();
+        CaseRow row = list.selected();
+        if (row == null) return;
+        chosen(row);
+        opened(row);
+    }
+
+    /** A headline that ran by was clicked: the event it belongs to with its reports, and the globe turned there. */
+    private void headline(String key) {
+        CaseReport report = reports.get(key);
+        String event = key.substring(0, key.indexOf('|'));
+        open(event);
+        if (report == null || list.selected() == null || !list.selected().key().equals(event)) return;
+        if (event.equals(CaseRow.Loose.KEY)) {
+            if (!report.countries().isEmpty()) globe.globe().flyToCountry(first(report));
+            looseView.reports().reveal(report.id());
+        } else {
+            caseView.showReport(report.id());
+        }
     }
 
     /** A click on a line opens its page also where the page stands in place of the list. */
@@ -457,8 +531,91 @@ public final class WorldPanel implements WorkspacePanel {
     /** Where there is room for either: the events, or the globe. */
     private void list(boolean wanted) {
         layout.showList(wanted);
-        filters.showTurn(layout.arrangement() == WorldLayout.Arrangement.ONE_AT_A_TIME, layout.listWanted());
-        desk.memory().change(state -> state.withList(wanted));
+        arranged(layout.arrangement());
+        desk.memory().change(state -> state.withLook(look -> look.withList(wanted)));
+    }
+
+    /** The other of the two: the events beside the globe, or the globe alone. */
+    private void turn() {
+        layout.openDetail(false);
+        if (layout.arrangement() == WorldLayout.Arrangement.ONE_AT_A_TIME) {
+            list(!layout.listWanted());
+            return;
+        }
+        boolean alone = !layout.alone();
+        layout.showAlone(alone);
+        arranged(layout.arrangement());
+        globe.showEvents(this::events);
+        desk.memory().change(state -> state.withLook(look -> look.withAlone(alone)));
+    }
+
+    /** With the globe alone the card of a country names its events, which otherwise stand in the list beside it. */
+    private List<GlobeView.CardRow> events(String code) {
+        if (!layout.alone()) return List.of();
+        List<WorldView.Entry> running = view.entries().stream().filter(passing()).filter(entry -> entry.places().contains(code)
+                && entry.worldCase().state(view.moment()) != WorldCase.State.QUIET).toList();
+        List<GlobeView.CardRow> rows = new ArrayList<>();
+        int named = globe.mode() == GlobePane.Mode.CASES ? CARD_EVENTS : CARD_EVENTS_ASIDE;
+        for (WorldView.Entry entry : running.subList(0, Math.min(named, running.size()))) {
+            WorldCase worldCase = entry.worldCase();
+            String own = entry.own().isEmpty() ? "" : " · trifft " + CaseText.own(entry.own().size());
+            rows.add(new GlobeView.CardRow(worldCase.title(), CaseText.state(worldCase, view.moment(), zone) + own, worldCase.id()));
+        }
+        if (running.size() > named) rows.add(new GlobeView.CardRow(running.size() - named == 1 ? "und ein weiterer" : "und " + (running.size() - named) + " weitere", "", MORE));
+        return rows;
+    }
+
+    /** What passes the filters anywhere in the world. */
+    private Predicate<WorldView.Entry> passing() {
+        WorldFilter filter = filters.filter().anywhere();
+        WorldSubject about = subject;
+        return entry -> filter.takes(entry) && about.takes(entry);
+    }
+
+    /** The headlines for the top: of each event the newest one, the most reported event first, then what belongs to no event. */
+    private void headlines() {
+        WorldFilter filter = filters.filter();
+        Map<String, CaseReport> next = new LinkedHashMap<>();
+        Set<String> named = new HashSet<>();
+        for (WorldView.Entry entry : view.entries()) {
+            WorldCase worldCase = entry.worldCase();
+            if (worldCase.state(view.moment()) == WorldCase.State.QUIET || !filter.takes(entry) || !subject.takes(entry)) continue;
+            // For a chosen country what is said about that very country.
+            CaseReport report = worldCase.reports().stream().filter(candidate -> filter.codes().isEmpty()
+                    || candidate.countries().stream().anyMatch(filter.codes()::contains)).findFirst().orElse(worldCase.reports().get(0));
+            if (named.add(report.id())) next.put(worldCase.id() + "|" + report.id(), report);
+        }
+        if (subject.kind() == WorldSubject.Kind.ALL) {
+            view.board().others().stream().filter(filter::takes).filter(report -> named.add(report.id())).limit(LOOSE_HEADLINES)
+                    .forEach(report -> next.put(CaseRow.Loose.KEY + "|" + report.id(), report));
+        }
+        reports = next;
+        List<NewsTicker.Item> items = new ArrayList<>();
+        next.forEach((key, report) -> items.add(item(key, report)));
+        String about = filter + "|" + subject.kind() + "|" + (subject.company() == null ? "" : subject.company().isin()) + "|" + past();
+        ticker.show(about, items, !readOnce && view.entries().isEmpty() ? "Meldungen werden gelesen" : "Keine Meldungen zu dieser Auswahl");
+    }
+
+    private NewsTicker.Item item(String key, CaseReport report) {
+        String headline = german.shown(report.headline());
+        String day = report.time() == null ? "" : report.time().atZone(zone).toLocalDate().equals(view.moment().atZone(zone).toLocalDate())
+                ? CaseText.time(report.time(), zone) : CaseText.day(report.time(), zone);
+        String tip = headline + (headline.equals(report.headline()) ? "" : "\nIm Original: " + report.headline())
+                + "\n" + (report.origin().isEmpty() ? "" : report.origin() + ", ") + (report.time() == null ? "ohne Datum" : CaseText.ago(report.time(), view.moment(), zone));
+        return new NewsTicker.Item(key, day, place(report), headline, tip);
+    }
+
+    /** Where it happens, in front of a headline: the country asked for, else one or two countries; more say nothing. */
+    private String place(CaseReport report) {
+        var countries = impact.cases().countries();
+        if (report.countries().stream().anyMatch(filters.filter().codes()::contains)) return countries.brief(first(report));
+        return report.countries().size() > 2 ? "" : report.countries().stream().map(countries::brief).sorted().collect(Collectors.joining(", "));
+    }
+
+    /** The country a report is told under: of several the one the filter asks for, else the first by name. */
+    private String first(CaseReport report) {
+        Set<String> wanted = filters.filter().codes();
+        return report.countries().stream().filter(wanted::contains).sorted().findFirst().or(() -> report.countries().stream().sorted().findFirst()).orElse("");
     }
 
     /** Turns the globe to where it happens: the partner country says more than the one that is in half of all events. */
@@ -536,6 +693,7 @@ public final class WorldPanel implements WorkspacePanel {
         }
         showDetail();
         state();
+        headlines();
     }
 
     private List<CaseRow> rows() {
@@ -602,7 +760,7 @@ public final class WorldPanel implements WorkspacePanel {
             });
         }
         if (row == null) layout.openDetail(false);
-        globe.show(CaseMarks.of(view, row, subject));
+        globe.show(CaseMarks.of(view.byCountry(passing()), row, subject));
     }
 
     /** How many of the events that reach the share run in each country. */
@@ -725,10 +883,19 @@ public final class WorldPanel implements WorkspacePanel {
     }
 
     private void arranged(WorldLayout.Arrangement arrangement) {
-        caseView.showBack(arrangement.narrow());
-        shareView.showBack(arrangement.narrow());
-        looseView.showBack(arrangement.narrow());
-        filters.showTurn(arrangement == WorldLayout.Arrangement.ONE_AT_A_TIME, layout.listWanted());
+        boolean one = arrangement == WorldLayout.Arrangement.ONE_AT_A_TIME;
+        boolean events = one ? layout.listWanted() : !layout.alone();
+        String back = events ? "Zurück zu den Vorgängen" : "Zurück zur Weltkugel";
+        caseView.showBack(layout.closable(), back);
+        shareView.showBack(layout.closable(), back);
+        looseView.showBack(layout.closable(), back);
+        filters.showTurn(globeItem.isSelected(), events, !one);
+    }
+
+    /** Date, open exchanges and what the window knows, for whoever rests the mouse on the window's name. */
+    @Override public Node titleCard() {
+        state();
+        return status;
     }
 
     /** The choice of the map mode, for the middle of the window's title bar. */
@@ -739,6 +906,8 @@ public final class WorldPanel implements WorkspacePanel {
     @Override public List<MenuItem> options() {
         List<MenuItem> items = new ArrayList<>();
         items.add(globeItem);
+        items.add(tickerItem);
+        items.add(new SeparatorMenuItem());
         items.addAll(globe.modeItems());
         items.add(new SeparatorMenuItem());
         items.add(caseView.table().columns());
@@ -778,6 +947,7 @@ public final class WorldPanel implements WorkspacePanel {
         ownChanged.stop();
         pricesChanged.stop();
         subscriptions.forEach(Subscription::close);
+        ticker.close();
         globe.close();
         newsReader.shutdownNow();
         priceReader.shutdownNow();
@@ -815,5 +985,13 @@ public final class WorldPanel implements WorkspacePanel {
 
     WorldLayout layout() {
         return layout;
+    }
+
+    NewsTicker ticker() {
+        return ticker;
+    }
+
+    WorldStatus status() {
+        return status;
     }
 }

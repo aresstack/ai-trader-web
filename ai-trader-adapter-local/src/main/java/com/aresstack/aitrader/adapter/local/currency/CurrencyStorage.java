@@ -3,6 +3,7 @@ package com.aresstack.aitrader.adapter.local.currency;
 import com.aresstack.aitrader.application.currency.ReferenceRateSource;
 import com.aresstack.aitrader.application.currency.ReferenceRateTable;
 import com.aresstack.aitrader.application.currency.SharedCurrencyRates;
+import com.aresstack.aitrader.application.sources.RequestReport;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.domain.trading.TradingMode;
 
@@ -31,10 +32,12 @@ public final class CurrencyStorage {
      * The service without a connection; {@link SharedCurrencyRates#complete} adds the pairs a connection
      * quotes. In demo mode an invented course without network access; otherwise the reference rates of the
      * European Central Bank, kept in the directory.
+     *
+     * @param bank told how every request to the bank went
      */
-    public static SharedCurrencyRates rates(Path directory, TradingEnvironment environment) {
+    public static SharedCurrencyRates rates(Path directory, TradingEnvironment environment, RequestReport bank) {
         ReferenceRateSource references = environment.mode() == TradingMode.DEMO ? demo(LocalDate.now(environment.clock()))
-                : new EcbExchangeRates(directory, environment.clock(), environment.worker());
+                : new EcbExchangeRates(directory, environment.clock(), environment.worker(), bank);
         return new SharedCurrencyRates(references, environment.clock(), environment.worker());
     }
 

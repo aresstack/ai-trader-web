@@ -37,6 +37,8 @@ final class MarketBoard {
         final PullbackStock stock;
         /** The finished days and, during trading, the day as it was when it was read last. */
         PriceBars stored;
+        /** When the source was last asked for them. */
+        private Instant checkedAt = Instant.EPOCH;
         /** The same with the running price. */
         PriceBars bars;
         /** Time of the newest price while its day is still traded; null for a close. */
@@ -72,8 +74,10 @@ final class MarketBoard {
     private final Map<String, Stock> stocks = new LinkedHashMap<>();
     private PriceBars indexStored;
     private PriceBars index;
+    private Instant indexCheckedAt = Instant.EPOCH;
     private String indexName = "";
-    private Decomposer decomposer;
+    /** Falls measured by the index, and by the average of all stocks. */
+    private Decomposer byIndex, byStocks;
     private List<Decomposer.Peer> peers;
     private CaseHistory cases;
     private Instant casesAt;
@@ -105,6 +109,7 @@ final class MarketBoard {
         Stock known = stocks.get(stock.isin());
         if (known == null) stocks.put(stock.isin(), known = new Stock(stock));
         known.stored = bars;
+        known.checkedAt = checkedAt;
         known.bars = bars;
         known.priceAt = running(bars, checkedAt) ? checkedAt : null;
         if (known.live != null && known.liveAt.isAfter(checkedAt)) quote(known, known.live, known.liveAt);
@@ -113,8 +118,7 @@ final class MarketBoard {
 
     private void moved() {
         peers = null;
-        // Without an index the stocks themselves are the market.
-        if (index == null) decomposer = null;
+        byStocks = null;
     }
 
     /** The newest bar belongs to a day that was still traded when the bars were read. */
@@ -124,20 +128,35 @@ final class MarketBoard {
         return calendar.tradingDay(day) && checkedAt.isBefore(calendar.sessionEnd(day));
     }
 
-    void index(String name, PriceBars bars) {
+    /** @param checkedAt when the bars were read */
+    void index(String name, PriceBars bars, Instant checkedAt) {
+        if (bars.size() == 0) return;
+        // The earlier falls of the last weeks were compared with an index that had not come so far.
+        if (index != null && index.day(index.last()).plusDays(STALE_DAYS).isBefore(bars.day(bars.last()))) cases = null;
         indexName = name;
         indexStored = bars;
+        indexCheckedAt = checkedAt;
         index = bars;
-        decomposer = null;
+        byIndex = null;
     }
 
-    boolean hasIndex() {
-        return index != null;
+    /** Whether the index lacks a day that is over, because the program was off for some days or has been running over night. */
+    boolean indexBehind() {
+        Instant now = clock.instant();
+        LocalDate finished = calendar.dayOf(now);
+        if (calendar.tradingDay(finished) && now.isBefore(calendar.sessionEnd(finished))) finished = finished.minusDays(1);
+        return indexStored == null || indexStored.day(indexStored.last()).isBefore(tradingDay(finished));
+    }
+
+    /** This day, or the last trading day before it. */
+    private LocalDate tradingDay(LocalDate day) {
+        while (!calendar.tradingDay(day)) day = day.minusDays(1);
+        return day;
     }
 
     /** A running price; one of an earlier day, or from outside the trading hours, changes nothing. */
     boolean quote(Stock stock, PriceBars.Running price, Instant at) {
-        if (!fits(price, at)) return false;
+        if (!fits(price, at) || !follows(stock.stored, stock.checkedAt, price.day())) return false;
         PriceBars moved = stock.stored.with(price);
         if (moved == stock.stored) return false;
         stock.live = price;
@@ -149,12 +168,20 @@ final class MarketBoard {
     }
 
     boolean quoteIndex(PriceBars.Running price, Instant at) {
-        if (indexStored == null || !fits(price, at)) return false;
+        if (indexStored == null || !fits(price, at) || !follows(indexStored, indexCheckedAt, price.day())) return false;
         PriceBars moved = indexStored.with(price);
         if (moved == indexStored) return false;
         index = moved;
-        decomposer = null;
+        byIndex = null;
         return true;
+    }
+
+    /** Whether no trading day is missing between the stored bars and this one. Several days would otherwise pass for the change of one. */
+    private boolean follows(PriceBars stored, Instant checkedAt, LocalDate day) {
+        if (stored.size() == 0) return false;
+        LocalDate before = tradingDay(day.minusDays(1));
+        // Of a day without any trade there is no bar, however often one asks.
+        return !stored.day(stored.last()).isBefore(before) || !checkedAt.isBefore(calendar.sessionEnd(before));
     }
 
     /** Prices from before the opening or late in the evening belong to no trading day; the closing auction still does. */
@@ -197,7 +224,7 @@ final class MarketBoard {
         PullbackDrop drop = drop(bars, fall, bars == stock.bars ? stock.priceAt : null);
         PriceAdjustment adjustment = Adjustments.of(bars, fall, companies.dividends(stock.stock, drop.since().plusDays(1), drop.until()), stock.stock.currency());
         double withheld = adjustment != null && adjustment.kind() == PriceAdjustment.Kind.DIVIDEND ? adjustment.percent() : 0;
-        Decomposer market = market();
+        Decomposer market = market(day);
         PullbackParts parts = market == null ? null : market.split(bars, fall, stock.stock.sector(), peers(), withheld);
         PullbackTrend trend = TrendReader.read(bars, fall, drop.running());
         SimilarCases similar = !compare || market == null || adjustment != null && adjustment.explains(drop.percent()) ? null : similar(bars, fall, span, parts);
@@ -211,28 +238,45 @@ final class MarketBoard {
 
     /** What the market did over the span up to the day of the list, in percent; null while it is unknown. */
     Double marketChange(PullbackSpan span, LocalDate day) {
-        Decomposer market = market();
-        return market == null || day == null ? null : Fall.of(market.market().until(day), span).map(Fall::percent).orElse(null);
+        Decomposer market = day == null ? null : market(day);
+        return market == null ? null : Fall.of(market.market().until(day), span).map(Fall::percent).orElse(null);
     }
 
     /** Change of the market between two days in percent; null while it is unknown. */
     Double marketChange(LocalDate from, LocalDate to) {
-        Decomposer market = market();
-        if (market == null) return null;
-        int first = market.market().at(from), last = market.market().at(to);
-        return first < 0 || last < first ? null : market.market().change(first, last) * 100;
+        Decomposer market = market(to);
+        return market == null ? null : change(market.market(), from, to);
     }
 
-    String marketName() {
-        Decomposer market = market();
+    /** What these bars did between two days in percent; null where they do not reach that far. */
+    static Double change(PriceBars bars, LocalDate from, LocalDate to) {
+        if (!reaches(bars, to)) return null;
+        int first = bars.at(from), last = bars.at(to);
+        return first < 0 || last < first ? null : bars.change(first, last) * 100;
+    }
+
+    /** What the falls up to this day are measured by; empty while it is unknown. */
+    String marketName(LocalDate day) {
+        Decomposer market = day == null ? null : market(day);
         return market == null ? "" : market.marketName();
     }
 
-    private Decomposer market() {
-        if (decomposer != null) return decomposer;
-        if (index != null) return decomposer = new Decomposer(index, indexName);
+    /** The index when it has come as far as the stocks, else their average: an index that lacks the day of a fall would seem not to have moved. */
+    private Decomposer market(LocalDate day) {
+        return index != null && reaches(index, day) ? byIndex() : byStocks();
+    }
+
+    private static boolean reaches(PriceBars bars, LocalDate day) {
+        return bars.size() > 0 && !bars.day(bars.last()).isBefore(day);
+    }
+
+    private Decomposer byIndex() {
+        return byIndex != null ? byIndex : (byIndex = new Decomposer(index, indexName));
+    }
+
+    private Decomposer byStocks() {
         if (stocks.size() < FEWEST) return null;
-        return decomposer = new Decomposer(PriceBars.mean(stocks.values().stream().map(stock -> stock.bars).toList()), "Schnitt aller Werte");
+        return byStocks != null ? byStocks : (byStocks = new Decomposer(PriceBars.mean(stocks.values().stream().map(stock -> stock.bars).toList()), "Schnitt aller Werte"));
     }
 
     private List<Decomposer.Peer> peers() {
@@ -247,7 +291,7 @@ final class MarketBoard {
         Instant now = clock.instant();
         boolean grown = stocks.size() > casesOf * 1.05;
         if (cases == null || grown || Duration.between(casesAt, now).compareTo(CASES_KEPT) > 0) {
-            cases = new CaseHistory(stocks.values().stream().map(stock -> stock.stored).toList(), market());
+            cases = new CaseHistory(stocks.values().stream().map(stock -> stock.stored).toList(), index != null ? byIndex() : byStocks());
             casesAt = now;
             casesOf = stocks.size();
             answered.clear();

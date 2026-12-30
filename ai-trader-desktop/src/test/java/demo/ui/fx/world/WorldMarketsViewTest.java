@@ -3,6 +3,7 @@ package demo.ui.fx.world;
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.research.history.DailySeries;
+import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.application.world.WorldMarkets;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
@@ -11,9 +12,11 @@ import org.junit.jupiter.api.Test;
 
 import java.awt.Color;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -42,17 +45,17 @@ class WorldMarketsViewTest {
     }
 
     @Test void theStatusSaysHowManyIndexesMovedAndOfWhichDay() {
-        assertEquals("Kurse · 1 von 33 Leitindizes · Stand Mo. 28.12.", WorldText.markets(markets(), MONDAY, 33, false, false));
+        assertEquals("1 von 33 Leitindizes · Stand Mo. 28.12.", WorldText.markets(markets(), MONDAY, 33, false, false));
         // A Sunday shows the last trading day and names it.
-        assertEquals("Kurse · 1 von 33 Leitindizes · Stand Mi. 23.12.",
+        assertEquals("1 von 33 Leitindizes · Stand Mi. 23.12.",
                 WorldText.markets(WorldMarkets.read(List.of(DAX), (index, sessions) -> Optional.of(new WorldMarkets.Series(index, "", List.of(
                         new WorldMarkets.DayClose(LocalDate.parse("2026-12-22"), BigDecimal.TEN),
                         new WorldMarkets.DayClose(LocalDate.parse("2026-12-23"), BigDecimal.TEN)))), 30, null),
                         LocalDate.parse("2026-12-27"), 33, false, false));
-        assertEquals("Kurse · werden geladen", WorldText.markets(WorldMarkets.none(), MONDAY, 33, true, false));
-        assertEquals("Kurse · keine geladen (nicht verbunden?)", WorldText.markets(WorldMarkets.none(), MONDAY, 33, false, false));
-        assertEquals("Kurse · reichen nicht bis Di. 01.12.", WorldText.markets(markets(), LocalDate.parse("2026-12-01"), 33, false, false));
-        assertEquals("Kurse · für die Zukunft gibt es keine", WorldText.markets(markets(), MONDAY.plusDays(3), 33, false, true));
+        assertEquals("Leitindizes werden geladen", WorldText.markets(WorldMarkets.none(), MONDAY, 33, true, false));
+        assertEquals("Keine Kurse der Leitindizes", WorldText.markets(WorldMarkets.none(), MONDAY, 33, false, false));
+        assertEquals("Die Kurse reichen nicht bis Di. 01.12.", WorldText.markets(markets(), LocalDate.parse("2026-12-01"), 33, false, false));
+        assertEquals("Für die Zukunft gibt es keine Kurse", WorldText.markets(markets(), MONDAY.plusDays(3), 33, false, true));
     }
 
     @Test void aMoveReadsAsLevelAndChangeWithItsDay() {
@@ -81,10 +84,55 @@ class WorldMarketsViewTest {
                     List.of(new DailyBar(MONDAY, null, null, null, new BigDecimal("20402.10"), null)), Instant.EPOCH)) : Optional.empty();
         };
 
-        WorldMarkets.Series series = new HistoryWorldMarkets(() -> Optional.of(history)).closes(DAX, 30).orElseThrow();
+        Clock clock = Clock.systemUTC();
+        WorldMarkets.Series series = new HistoryWorldMarkets(() -> Optional.of(history), clock).closes(DAX, 30).orElseThrow();
         assertEquals(List.of(new WorldMarkets.DayClose(MONDAY, new BigDecimal("20402.10"))), series.closes());
         assertEquals("PKT", series.currency());
-        assertTrue(new HistoryWorldMarkets(() -> Optional.of(history)).closes(new LeadIndex("FR", "CAC 40", "FR0003500008", ""), 30).isEmpty());
-        assertThrows(IllegalStateException.class, () -> new HistoryWorldMarkets(Optional::empty).closes(DAX, 30));
+        assertTrue(new HistoryWorldMarkets(() -> Optional.of(history), clock).closes(new LeadIndex("FR", "CAC 40", "FR0003500008", ""), 30).isEmpty());
+        assertThrows(IllegalStateException.class, () -> new HistoryWorldMarkets(Optional::empty, clock).closes(DAX, 30));
+    }
+
+    @Test void anIndexTheBrokerCannotPriceIsAskedForLessAndLessOftenAndKeepsItsStoredCloses() {
+        Instant[] now = {Instant.parse("2026-12-29T08:00:00Z")};
+        Clock clock = new Clock() {
+            @Override public ZoneId getZone() {
+                return ZoneId.of("UTC");
+            }
+
+            @Override public Clock withZone(ZoneId zone) {
+                return this;
+            }
+
+            @Override public Instant instant() {
+                return now[0];
+            }
+        };
+        int[] asked = {0};
+        List<DailySeries> stored = new ArrayList<>();
+        DailyHistory history = new DailyHistory() {
+            @Override public Optional<DailySeries> series(String isin, String name, HomeMarket market, int sessions) {
+                asked[0]++;
+                throw new IllegalStateException("Suchtreffer vorhanden, aber keine Instrumentdetails verfügbar.");
+            }
+
+            @Override public Optional<DailySeries> stored(String isin, HomeMarket market) {
+                return stored.stream().findFirst();
+            }
+        };
+        HistoryWorldMarkets markets = new HistoryWorldMarkets(() -> Optional.of(history), clock);
+        for (int read = 0; read < 5; read++) assertThrows(IllegalStateException.class, () -> markets.closes(DAX, 30));
+        assertEquals(1, asked[0], "asked once, not with every read");
+        now[0] = now[0].plusSeconds(5 * 60);
+        assertThrows(IllegalStateException.class, () -> markets.closes(DAX, 30));
+        assertEquals(2, asked[0], "asked again after a few minutes");
+        now[0] = now[0].plusSeconds(5 * 60);
+        assertThrows(IllegalStateException.class, () -> markets.closes(DAX, 30));
+        assertEquals(2, asked[0], "then after a longer while");
+        // What was read on another day is shown all the same.
+        Listing listing = new Listing(new ListingId("L"), "I", "XXX", "Index", "PKT", BigDecimal.ONE);
+        stored.add(new DailySeries(DAX.isin(), "I", "DAX", DAX.name(), "", listing, false, MONDAY.minusDays(40),
+                List.of(new DailyBar(MONDAY, null, null, null, new BigDecimal("20402.10"), null)), Instant.EPOCH));
+        assertEquals(1, markets.closes(DAX, 30).orElseThrow().closes().size());
+        assertEquals(2, asked[0]);
     }
 }

@@ -21,9 +21,22 @@ import java.util.Optional;
  * @param result   in percent of the starting money, after costs, everything put in each time
  * @param setback  largest fall from a high on the way, in percent, as a positive number
  * @param invested share of the trading days on which something was held, in percent
+ * @param halves   how it did against holding in each half of the period
  */
 public record StrategyTrial(StrategyDefinition strategy, StrategySpec spec, State state, Instant since, BigDecimal price, String reason,
-                            String note, String sellRule, List<ReviewTrade> trades, double result, double setback, double invested) {
+                            String note, String sellRule, List<ReviewTrade> trades, double result, double setback, double invested,
+                            Halves halves) {
+    /** Fewer finished purchases than this prove nothing. */
+    public static final int FEW = 10;
+
+    /**
+     * How far the strategy was ahead of holding in each half of the period, in percentage points. A lead that comes from
+     * one of them only was luck, or belongs to a time that is over.
+     */
+    public record Halves(double first, double second) {
+        public static final Halves NONE = new Halves(0, 0);
+    }
+
     public enum State {
         /** The last finished bar gave a buy signal. */
         BUY,
@@ -44,10 +57,11 @@ public record StrategyTrial(StrategyDefinition strategy, StrategySpec spec, Stat
         note = note == null ? "" : note;
         sellRule = sellRule == null ? "" : sellRule;
         trades = trades == null ? List.of() : List.copyOf(trades);
+        halves = halves == null ? Halves.NONE : halves;
     }
 
     public static StrategyTrial notChecked(StrategyDefinition strategy, StrategySpec spec, String reason) {
-        return new StrategyTrial(strategy, spec, State.NOT_CHECKED, null, null, "", reason, "", List.of(), 0, 0, 0);
+        return new StrategyTrial(strategy, spec, State.NOT_CHECKED, null, null, "", reason, "", List.of(), 0, 0, 0, Halves.NONE);
     }
 
     /** Whether there is a past to look at; false for a strategy that needs a plan or more bars than there are. */
@@ -58,6 +72,11 @@ public record StrategyTrial(StrategyDefinition strategy, StrategySpec spec, Stat
     /** Purchases that were sold again. */
     public int closed() {
         return (int) trades.stream().filter(trade -> !trade.open()).count();
+    }
+
+    /** Whether there were enough finished purchases to judge by. */
+    public boolean enough() {
+        return closed() >= FEW;
     }
 
     /** Purchases that were sold with a gain after costs. */

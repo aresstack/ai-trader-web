@@ -20,7 +20,7 @@ public final class MemoryPreferences implements PreferencesFactory {
     }
 
     /** Call first thing in a test class, in a static initializer. */
-    static void use() {
+    public static void use() {
         System.setProperty("java.util.prefs.PreferencesFactory", MemoryPreferences.class.getName());
         if (Preferences.userRoot() != Roots.USER) throw new IllegalStateException("The computer's own preferences are already in use.");
     }

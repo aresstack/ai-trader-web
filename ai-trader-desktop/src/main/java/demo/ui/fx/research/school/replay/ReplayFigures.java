@@ -1,10 +1,14 @@
 package demo.ui.fx.research.school.replay;
 
 import com.aresstack.aitrader.domain.replay.ReplayBalance;
+import com.aresstack.aitrader.domain.replay.ReplayExercise;
+import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -14,6 +18,14 @@ import java.util.List;
 
 /** The player beside somebody who decides by chance and somebody who always buys: how often right, and how much on average. */
 final class ReplayFigures extends ReplayGrid {
+    /** What helps against a weakness. */
+    interface Remedies {
+        void practise(ReplayExercise exercise);
+
+        /** Null while there is no school that could give a lesson. */
+        Runnable lesson(ReplayExercise exercise);
+    }
+
     ReplayFigures(ReplayBalance figures) {
         super(230, 420, 28);
         getChildren().add(group("Richtig entschieden", List.of(
@@ -47,23 +59,52 @@ final class ReplayFigures extends ReplayGrid {
         return new VBox(4, name, new ReplayBars(rows));
     }
 
-    /** One strength and one weakness, as far as the cases say. */
-    static List<Node> habits(ReplayBalance figures) {
+    /**
+     * One strength and one weakness, as far as the cases say, and below the weakness what helps against it.
+     *
+     * @param next the exercise the page goes on with anyway; null when it does with none
+     */
+    static List<Node> habits(ReplayBalance figures, ReplayExercise next, Remedies remedies) {
         List<Node> habits = new ArrayList<>();
-        figures.strength().ifPresent(text -> habits.add(habit(Icons.CHECK, "right", text)));
-        figures.weakness().ifPresent(text -> habits.add(habit(Icons.BULB, "hint", text)));
+        figures.strength().ifPresent(text -> habits.add(habit(Icons.CHECK, "right", text, null)));
+        figures.weakness().ifPresent(text -> habits.add(habit(Icons.BULB, "hint", text, figures.practise().map(exercise -> links(exercise, next, remedies)).orElse(null))));
         return habits;
     }
 
-    private static Node habit(String icon, String style, String text) {
+    private static Node links(ReplayExercise exercise, ReplayExercise next, Remedies remedies) {
+        HBox links = new HBox(16);
+        links.getStyleClass().add("replay-links");
+        if (exercise != next) links.getChildren().add(link("Üben", "Zehn Fälle „" + exercise.title() + "“", () -> remedies.practise(exercise)));
+        Runnable lesson = remedies.lesson(exercise);
+        if (lesson != null) links.getChildren().add(link("Lektion", "Die Trading-Schule erklärt es und zeigt es im Programm", lesson));
+        return links.getChildren().isEmpty() ? null : links;
+    }
+
+    private static Hyperlink link(String text, String tip, Runnable action) {
+        Hyperlink link = AdvisorMay.press(new Hyperlink(text));
+        link.setTooltip(new Tooltip(tip));
+        link.setMinWidth(USE_PREF_SIZE);
+        link.setOnAction(event -> {
+            link.setVisited(false);
+            action.run();
+        });
+        return link;
+    }
+
+    private static Node habit(String icon, String style, String text, Node links) {
         StackPane mark = new StackPane(Icons.of(icon, 12));
         mark.getStyleClass().addAll("replay-mark", style);
         Label words = new Label(ReplaySide.bound(text));
         words.setWrapText(true);
         words.getStyleClass().add("replay-words");
         words.setMinHeight(USE_PREF_SIZE);
-        HBox line = new HBox(10, mark, words);
-        line.setAlignment(Pos.CENTER_LEFT);
+        if (links == null) {
+            HBox line = new HBox(10, mark, words);
+            line.setAlignment(Pos.CENTER_LEFT);
+            return line;
+        }
+        HBox line = new HBox(10, mark, new VBox(2, words, links));
+        line.setAlignment(Pos.TOP_LEFT);
         return line;
     }
 }

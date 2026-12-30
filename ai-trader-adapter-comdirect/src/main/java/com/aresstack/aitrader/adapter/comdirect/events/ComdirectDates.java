@@ -1,6 +1,9 @@
 package com.aresstack.aitrader.adapter.comdirect.events;
 
 import com.aresstack.aitrader.adapter.comdirect.events.ComdirectCalendarPage.Row;
+import com.aresstack.aitrader.application.events.EventCountries;
+import com.aresstack.aitrader.application.events.ExchangeCities;
+import com.aresstack.aitrader.application.trading.data.VenueCalendars;
 import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.events.EventKind;
 import com.aresstack.aitrader.domain.events.EventSource;
@@ -31,6 +34,14 @@ final class ComdirectDates {
             "Frankreich", "Italien", "Spanien", "Niederlande", "Österreich", "Schweiz", "Großbritannien", "Japan", "China");
     private static final Set<String> USA = Set.of("USA", "Vereinigte Staaten");
 
+    /** The provider's page of all kinds has boxes for these, but nobody has written down how it words them. */
+    private static final Pattern SPLIT = Pattern.compile("split|zusammenlegung");
+    private static final Pattern CAPITAL = Pattern.compile("kapitalerhöhung|kapitalherabsetzung|kapitalschnitt|kapitalmaßnahme|bezugsrecht|abspaltung|spin-?off"
+            + "|gratisaktie|berichtigungsaktie|neue aktien");
+    private static final Pattern LISTING = Pattern.compile("neuemission|börsengang|börseneinführung|erstnotiz|erstnotierung|handelsaufnahme|\\bipo\\b");
+    private static final Pattern EX_DAY = Pattern.compile("\\bex\\b|dividendenabschlag"), PAY_DAY = Pattern.compile("zahltag|zahlung|zahlbar");
+    private static final Pattern CLOSED = Pattern.compile("^Börsen? (?:bleibt |bleiben )?geschlossen(?:\\s*\\((.+)\\))?$");
+
     private ComdirectDates() {
     }
 
@@ -55,14 +66,22 @@ final class ComdirectDates {
         return Wording.of(row.text()).what();
     }
 
-    /** The kind of a company row; null for rows that are not taken (dividends, conferences, board meetings). */
+    /**
+     * The kind of a company row; null for rows that are not taken: conferences, meetings of a board or with investors,
+     * and a dividend that does not say whether its day is the ex day or the payment day.
+     */
     static EventKind kindOf(Row row) {
-        String what = what(row);
-        if (what.startsWith("Bericht")) return EventKind.EARNINGS_RELEASE;
-        if (what.toLowerCase(Locale.ROOT).contains("hauptversammlung")) return EventKind.GENERAL_MEETING;
-        return null;
+        String what = what(row).toLowerCase(Locale.GERMAN);
+        if (what.startsWith("bericht")) return EventKind.EARNINGS_RELEASE;
+        if (what.contains("hauptversammlung")) return EventKind.GENERAL_MEETING;
+        if (SPLIT.matcher(what).find()) return EventKind.STOCK_SPLIT;
+        if (CAPITAL.matcher(what).find()) return EventKind.CAPITAL_MEASURE;
+        if (LISTING.matcher(what).find()) return EventKind.LISTING;
+        if (!what.contains("dividende")) return null;
+        return EX_DAY.matcher(what).find() ? EventKind.EX_DIVIDEND : PAY_DAY.matcher(what).find() ? EventKind.DIVIDEND_PAYMENT : null;
     }
 
+    /** @param isin empty for a company that has no share yet; it is known by its name then */
     static Optional<MarketEvent> company(Row row, String isin, EventSource source) {
         EventKind kind = kindOf(row);
         if (kind == null) return Optional.empty();
@@ -73,9 +92,32 @@ final class ComdirectDates {
             return Optional.of(new MarketEvent(kind, subject, timing, wording.status(), source,
                     wording.what().substring("Bericht".length()).strip(), EventDetails.NONE));
         }
-        // An extraordinary meeting is said in the source's words; two of them are two events, so no period is set.
-        if (!wording.what().equalsIgnoreCase("Hauptversammlung")) timing = timing.withRawText(wording.what());
+        // An extraordinary meeting or the kind of new shares is said in the source's words; two of them are two events, so no period is set.
+        if (!wording.what().equalsIgnoreCase(kind.label())) timing = timing.withRawText(wording.what());
         return Optional.of(MarketEvent.of(kind, subject, timing, wording.status(), source));
+    }
+
+    /**
+     * A day on which the exchanges of a country stay closed, for the countries whose exchange is worth a word. New York and
+     * Frankfurt are only told where the program's own calendar expects trading.
+     */
+    static Optional<MarketEvent> holiday(Row row, EventSource source) {
+        Wording wording = Wording.of(row.text());
+        Matcher closed = CLOSED.matcher(wording.what());
+        String city = ExchangeCities.of(wording.name()).orElse("");
+        if (!closed.find() || city.isEmpty()) return Optional.empty();
+        String country = EventCountries.name(wording.name());
+        boolean known = country.equals(EventCountries.USA) ? !VenueCalendars.newYork().tradingDay(row.day())
+                : country.equals(EventCountries.GERMANY) && !VenueCalendars.of("ETR").tradingDay(row.day());
+        if (known) return Optional.empty();
+        EventTiming timing = EventTiming.on(row.day(), MarketPhase.UNKNOWN, MarketSession.BERLIN).withRawText(closed.group(1));
+        return Optional.of(new MarketEvent(EventKind.EXCHANGE_HOLIDAY, EventSubject.country(country), timing, wording.status(), source, "",
+                new EventDetails.Economic(EventKind.EXCHANGE_HOLIDAY.label(), null, null, null)));
+    }
+
+    /** Whether the row is about a closed exchange, taken or not. */
+    static boolean closed(Row row) {
+        return CLOSED.matcher(what(row)).find();
     }
 
     /** @param includeUs whether American figures are taken as well */

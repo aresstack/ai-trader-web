@@ -4,6 +4,8 @@ import com.aresstack.aitrader.analysis.pattern.PatternCategory;
 import com.aresstack.aitrader.analysis.pattern.PatternKind;
 import com.aresstack.aitrader.analysis.pattern.PatternMatch;
 import com.aresstack.aitrader.analysis.pattern.PatternQuality;
+import com.aresstack.aitrader.application.chart.ChartEvents;
+import com.aresstack.aitrader.application.chart.ChartEvents.Event;
 import com.aresstack.aitrader.domain.Candle;
 import demo.ui.fx.HistoricalChartView;
 import demo.ui.fx.chart.CandleChart;
@@ -20,13 +22,16 @@ import java.util.Optional;
 import java.util.OptionalInt;
 
 /**
- * The patterns a chart has recognised, for an advisor to name and to show: the chart moves to the pattern and
- * draws its lines, as it does for the mouse. Which patterns the chart looks for and whether the user hid them is
- * left alone, so a chart with hidden patterns has none to show.
+ * The patterns a chart has recognised and what happened to its security, for an advisor to name and to show: the
+ * chart moves to the pattern and draws its lines, as it does for the mouse. Which patterns the chart looks for and
+ * whether the user hid them is left alone, so a chart with hidden patterns has none to show; the same holds for the
+ * kinds of events at its time axis.
  */
 public final class ChartPresentation implements Presentable {
     /** So many of the newest candlestick patterns are listed; a day of minutes has hundreds. */
     private static final int CANDLE_PATTERNS = 25;
+    /** So many of the latest events at the time axis are listed. */
+    private static final int EVENTS = 25;
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm", Locale.GERMANY)
             .withZone(ZoneId.systemDefault());
 
@@ -51,7 +56,7 @@ public final class ChartPresentation implements Presentable {
     }
 
     @Override public String heading() {
-        return "Erkannte Muster im Chart";
+        return "Erkannte Muster und Ereignisse im Chart";
     }
 
     @Override public boolean loading() {
@@ -98,7 +103,22 @@ public final class ChartPresentation implements Presentable {
         for (PatternMatch match : everything ? marks : marks.subList(0, Math.min(most, marks.size()))) {
             items.add(item(match, candles, glowing));
         }
+        List<Event> events = events();
+        for (Event event : events.reversed().subList(0, everything ? events.size() : Math.min(EVENTS, events.size()))) {
+            items.add(new Item(id(event), event.kind().label() + " · " + chart.describe(event)));
+        }
         return items;
+    }
+
+    /** What the marks at the time axis stand for, earliest first. */
+    private List<Event> events() {
+        return view.chart().eventMarks().stream().flatMap(mark -> mark.events().stream()).map(ChartEvents.Shown::event)
+                .sorted(Comparator.comparing(Event::at)).toList();
+    }
+
+    /** The name an advisor uses for an event of the chart. */
+    public static String id(Event event) {
+        return "ereignis:" + event.id();
     }
 
     private static Item item(PatternMatch match, List<Candle> candles, Map<String, String> glowing) {
@@ -133,6 +153,11 @@ public final class ChartPresentation implements Presentable {
 
     @Override public Optional<Spot> show(String id) {
         CandleChart chart = view.chart();
+        Optional<Event> event = events().stream().filter(known -> id(known).equals(id)).findFirst();
+        if (event.isPresent()) {
+            chart.presentEvent(event.get().id());
+            return Optional.of(new Spot(chart, () -> chart.eventMark(event.get().id())));
+        }
         Optional<PatternMatch> match = byId(id);
         if (match.isEmpty()) return Optional.empty();
         chart.presentPattern(match.get());
@@ -142,6 +167,7 @@ public final class ChartPresentation implements Presentable {
 
     @Override public void release() {
         view.chart().presentPattern(null);
+        view.chart().presentEvent(null);
     }
 
     /** A pattern in words, with its span and values, as an advisor reads it. */

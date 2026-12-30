@@ -274,10 +274,18 @@ final class ReplaySide extends Region {
             button.getStyleClass().addAll("replay-button", "replay-choice");
             button.setMaxWidth(Double.MAX_VALUE);
             button.setFocusTraversable(false);
-            button.setTooltip(new Tooltip(choice.label() + "  (" + (i + 1) + ")"));
+            // A tooltip and not the lexicon's card: that one stays when the mouse gets onto it, and here it would lie on the other answers.
+            String name = choice.label() + "  (" + (i + 1) + ")";
+            button.setTooltip(tip(Terms.of(term(choice)).map(meaning -> name + "\n" + meaning).orElse(name)));
             button.setOnAction(event -> hands.answer(choice.id()));
             choices.getChildren().add(button);
         }
+    }
+
+    /** What the lexicon has this answer under; null for one there is nothing to say about. */
+    private static String term(ReplayChoice answer) {
+        return answer.equals(ReplayChoice.NONE) ? null : answer.equals(ReplayChoice.UP) ? "Aufwärtstrend" : answer.equals(ReplayChoice.DOWN) ? "Abwärtstrend"
+                : answer.equals(ReplayChoice.SIDEWAYS) ? "Seitwärtsphase" : answer.label();
     }
 
     // ---- what came of it
@@ -290,6 +298,8 @@ final class ReplaySide extends Region {
         StackPane mark = new StackPane(Icons.of(right ? Icons.CHECK : Icons.CLOSE, 12));
         mark.getStyleClass().addAll("replay-mark", right ? "right" : "wrong");
         verdict.setGraphic(mark);
+        // Whoever did not see it wants to know now what it looks like.
+        if (reveal.result().ending() == ReplayResult.Ending.ANSWERED && term(reveal.answer()) != null) Terms.explain(verdict, term(reveal.answer()));
         return verdict;
     }
 

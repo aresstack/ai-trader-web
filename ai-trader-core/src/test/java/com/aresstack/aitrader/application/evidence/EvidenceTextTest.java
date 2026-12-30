@@ -34,6 +34,10 @@ class EvidenceTextTest {
                 EvidenceText.sentence(report));
         assertEquals("Nach 10 Tagen in 54 % höher (sonst 52 %), 214 Fälle", EvidenceText.brief(report));
         assertEquals("US-Aktien im Aufwärtstrend, 1.512 Werte, 03/2017 bis 12/2026", EvidenceText.basis(report));
+        EvidenceReport german = new EvidenceReport(report.subject(), new Situation(Situation.Market.GERMANY, Situation.Trend.DOWN, Situation.Phase.ANY), 1,
+                report.from(), report.checkFrom(), report.to(), report.costs(), report.outcomes());
+        assertEquals("deutsche Aktien im Abwärtstrend, 1 Wert, 03/2017 bis 12/2026", EvidenceText.basis(german));
+        assertEquals("Deutsche Aktien im Abwärtstrend, 1 Wert, 03/2017 bis 12/2026", EvidenceText.basisLine(german), "as a line of its own");
     }
 
     @Test
@@ -47,9 +51,9 @@ class EvidenceTextTest {
 
     @Test
     void atTheMouseOneShortLineIsEnough() {
-        assertEquals("Trefferquote 54 % (sonst 52 %)",
+        assertEquals("Trefferquote 54% (sonst 52%)",
                 EvidenceText.hitRate(report(Expectation.HIGHER, 0.7, outcome(10, 214, 1.1, 54.2, 0.6, 51.9, Verdict.NO_DIFFERENCE))));
-        assertEquals("Trefferquote 46 % (sonst 48 %)",
+        assertEquals("Trefferquote 46% (sonst 48%)",
                 EvidenceText.hitRate(report(Expectation.LOWER, 0.7, outcome(10, 214, 0.9, 54.2, 0.6, 51.9, Verdict.NO_DIFFERENCE))), "a warning is right when the price falls");
         assertEquals("", EvidenceText.hitRate(report(Expectation.HIGHER, 0.7, outcome(10, 12, 4.8, 83, 0.6, 52, Verdict.TOO_FEW))));
         assertEquals("", EvidenceText.hitRate(report(Expectation.OPEN, 0.7, outcome(10, 214, 1.1, 54.2, 0.6, 51.9, Verdict.NO_DIFFERENCE))), "it foretells nothing");

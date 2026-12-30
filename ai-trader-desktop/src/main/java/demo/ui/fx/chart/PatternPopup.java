@@ -3,10 +3,15 @@ package demo.ui.fx.chart;
 import com.aresstack.aitrader.analysis.pattern.PatternCategory;
 import com.aresstack.aitrader.analysis.pattern.PatternDirection;
 import com.aresstack.aitrader.analysis.pattern.PatternKind;
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.domain.AggregationPeriod;
+import demo.ui.fx.research.evidence.PatternPreferences;
+import demo.ui.fx.research.evidence.PatternRecords;
 import demo.ui.fx.research.evidence.StrictnessChoice;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.SearchField;
+import javafx.css.PseudoClass;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -21,25 +26,34 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Popup;
+import javafx.stage.WindowEvent;
 import javafx.util.StringConverter;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Which patterns a chart recognises: a search field over the catalogue and three groups (chart
  * formations, candlestick patterns, trend), each with one box for the whole group and one box
  * per pattern. Every change is reported as the complete selection. How strictly patterns are
  * recognised holds for the whole application and is changed here as well as in the settings.
+ *
+ * <p>Behind every pattern stands how often it was right, where that was measured; a click on the
+ * figure shows all of them, a click on their caption puts the best ones first in every group.
  */
 public final class PatternPopup extends Popup {
     /** A zigzag over a base line: two tops and the level between them. */
     public static final String ICON = "M3 17 L7.5 7 L12 13 L16.5 7 L21 17 M3 20 H21";
+    private static final PseudoClass MEASURABLE = PseudoClass.getPseudoClass("measurable");
+    private static final PseudoClass RESERVED = PseudoClass.getPseudoClass("reserved");
+    private static final double WIDTH = 392;
 
     private final SearchField search = new SearchField("Muster suchen …");
     private final VBox list = new VBox(1);
@@ -59,13 +73,22 @@ public final class PatternPopup extends Popup {
     private final IconButton tolerances = new IconButton(Icons.GEAR, "Toleranzen je Muster einstellen");
     private Runnable onSettings;
     private boolean updating;
+    private PatternRecords records;
+    private Supplier<AggregationPeriod> candles;
+    private Map<PatternKind, PatternRecords.Rate> rates = Map.of();
+    private final Map<PatternKind, Label> figures = new EnumMap<>(PatternKind.class);
+    private Subscription following;
+    /** The card with all figures of one pattern, beside the list. */
+    private Popup card;
+    private PatternKind carded;
 
     public PatternPopup() {
         setAutoHide(true);
         setAutoFix(true);
         VBox content = new VBox(6);
         content.getStyleClass().addAll("search-popup", "pattern-popup");
-        content.setPrefWidth(340);
+        content.getStylesheets().add(demo.ui.fx.Theme.class.getResource("research-evidence.css").toExternalForm());
+        content.setPrefWidth(WIDTH);
         content.setPadding(new Insets(8));
         ScrollPane scroll = new ScrollPane(list);
         scroll.setFitToWidth(true);
@@ -137,6 +160,13 @@ public final class PatternPopup extends Popup {
         rules.setAlignment(Pos.CENTER_LEFT);
         content.getChildren().addAll(top, states, rules, scroll);
         getContent().add(content);
+        addEventHandler(WindowEvent.WINDOW_HIDDEN, event -> follow(false));
+    }
+
+    /** Who knows how often the patterns were right, and what candles the chart has; without it the list has no figures. */
+    public void setRecords(PatternRecords records, Supplier<AggregationPeriod> candles) {
+        this.records = records;
+        this.candles = candles;
     }
 
     /** What shows the settings of the recognition; null takes the button away. */
@@ -211,9 +241,11 @@ public final class PatternPopup extends Popup {
         selected.addAll(current);
         shown.setSelected(!hidden);
         list.setDisable(hidden);
+        rates = rates();
         search.setText("");
         rebuild();
-        demo.ui.fx.ui.Ui.showUnder(this, anchor, 340, 504);
+        follow(true);
+        demo.ui.fx.ui.Ui.showUnder(this, anchor, WIDTH, 504);
         search.textField().requestFocus();
     }
 
@@ -246,11 +278,31 @@ public final class PatternPopup extends Popup {
         onChange.accept(selection());
     }
 
+    private Map<PatternKind, PatternRecords.Rate> rates() {
+        return records == null ? Map.of() : records.rates(candles.get());
+    }
+
+    private void follow(boolean on) {
+        if (following != null) following.close();
+        following = on && records != null ? records.observe(this::measured) : null;
+    }
+
+    /** New figures go into the rows as they stand; they change places only while nobody is about to click. */
+    private void measured() {
+        Map<PatternKind, PatternRecords.Rate> now = rates();
+        if (following == null || now.equals(rates)) return;
+        boolean first = rates.isEmpty();
+        rates = now;
+        if (first || PatternPreferences.get().bestFirst() && !list.isHover()) rebuild();
+        else figures.forEach((kind, figure) -> show(figure, rates.get(kind)));
+    }
+
     private void rebuild() {
         updating = true;
         try {
             list.getChildren().clear();
             groupBoxes.clear();
+            figures.clear();
             List<PatternKind> hits = PatternKind.search(search.getText());
             for (PatternCategory category : PatternCategory.values()) {
                 List<PatternKind> kinds = new ArrayList<>();
@@ -258,6 +310,9 @@ public final class PatternPopup extends Popup {
                     if (kind.category() == category) kinds.add(kind);
                 }
                 if (kinds.isEmpty()) continue;
+                if (PatternPreferences.get().bestFirst()) {
+                    kinds.sort(Comparator.comparing(rates::get, Comparator.nullsLast(PatternRecords.Rate.BEST_FIRST)));
+                }
                 list.getChildren().add(groupRow(category));
                 for (PatternKind kind : kinds) list.getChildren().add(row(kind));
             }
@@ -286,10 +341,65 @@ public final class PatternPopup extends Popup {
         count.getStyleClass().add("caption");
         Region grow = new Region();
         HBox.setHgrow(grow, Priority.ALWAYS);
-        HBox row = new HBox(6, box, grow, count);
+        HBox row = new HBox(6, box, count, grow);
         row.setAlignment(Pos.CENTER_LEFT);
-        row.setPadding(new Insets(6, 4, 2, 2));
+        // The caption ends where the figures below it end, its arrow stands above their icons.
+        row.setPadding(new Insets(6, 13, 2, 2));
+        if (all.stream().anyMatch(rates::containsKey)) row.getChildren().addAll(caption(), arrow());
         return row;
+    }
+
+    private Label caption() {
+        boolean bestFirst = PatternPreferences.get().bestFirst();
+        Label caption = new Label("Trefferquote (sonst)");
+        caption.setId("pattern-order");
+        caption.getStyleClass().addAll("caption", "pattern-order");
+        caption.setMinWidth(Region.USE_PREF_SIZE);
+        caption.setTooltip(new Tooltip("In Klammern vergleichbare Aktien ohne das Muster; fett: ein messbarer Unterschied\n"
+                + (bestFirst ? "Klick stellt die übliche Reihenfolge wieder her" : "Klick stellt die besten Muster nach oben")));
+        caption.setOnMouseClicked(event -> {
+            PatternPreferences.get().bestFirst(!bestFirst);
+            rebuild();
+        });
+        return caption;
+    }
+
+    private static Node arrow() {
+        Region arrow = new Region();
+        arrow.getStyleClass().add("pattern-order-arrow");
+        arrow.setVisible(PatternPreferences.get().bestFirst());
+        return arrow;
+    }
+
+    private Label figure(PatternKind kind) {
+        Label figure = new Label();
+        figure.setId("pattern-rate-" + kind.id());
+        figure.getStyleClass().add("pattern-rate");
+        figure.setMinWidth(Region.USE_PREF_SIZE);
+        figure.setOnMouseClicked(event -> open(kind));
+        show(figure, rates.get(kind));
+        figures.put(kind, figure);
+        return figure;
+    }
+
+    /** One card at a time: the next pattern takes its place, a second click on the same figure closes it. */
+    private void open(PatternKind kind) {
+        boolean again = card != null && card.isShowing() && kind == carded;
+        if (card != null) card.hide();
+        carded = kind;
+        card = again || !rates.containsKey(kind) ? null : records.open(kind, getContent().getFirst()).orElse(null);
+    }
+
+    private static void show(Label figure, PatternRecords.Rate rate) {
+        figure.setText(rate == null ? "" : rate.text());
+        figure.pseudoClassStateChanged(MEASURABLE, rate != null && rate.measurable());
+        figure.pseudoClassStateChanged(RESERVED, rate != null && !rate.fits());
+        Tooltip more = rate == null ? null : new Tooltip(rate.more() + "\nKlick zeigt alle Zahlen");
+        if (more != null) {
+            more.setWrapText(true);
+            more.setMaxWidth(420);
+        }
+        figure.setTooltip(more);
     }
 
     private Node row(PatternKind kind) {
@@ -331,7 +441,7 @@ public final class PatternPopup extends Popup {
         }
         Region grow = new Region();
         HBox.setHgrow(grow, Priority.ALWAYS);
-        HBox row = new HBox(6, box, grow, reading);
+        HBox row = new HBox(6, box, grow, figure(kind), reading);
         row.setAlignment(Pos.CENTER_LEFT);
         row.setPadding(new Insets(1, 4, 1, 18));
         return row;

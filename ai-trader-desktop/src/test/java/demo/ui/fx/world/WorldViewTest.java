@@ -91,7 +91,7 @@ class WorldViewTest {
     }
 
     @Test void theGlobeShowsTheChosenEventStronglyAndTheOthersFaintly() {
-        GlobePane.Marks marks = CaseMarks.of(view, row("Halbleiter"), WorldSubject.EVERYBODY);
+        GlobePane.Marks marks = CaseMarks.of(view.byCountry(), row("Halbleiter"), WorldSubject.EVERYBODY);
         assertEquals("Länder des Vorgangs „US-Zölle auf Halbleiter“", marks.about());
         assertEquals(1.0, marks.strength().get("US"), 1e-9, "it plays there");
         assertTrue(marks.strength().get("TW") > 0.5 && marks.strength().get("TW") < 1, "named: " + marks.strength());
@@ -99,7 +99,7 @@ class WorldViewTest {
         assertNull(marks.counts().get("FR"));
         assertEquals(WorldCase.State.QUIET, entry("Wahl").worldCase().state(NOW));
 
-        GlobePane.Marks nothing = CaseMarks.of(view, null, WorldSubject.EVERYBODY);
+        GlobePane.Marks nothing = CaseMarks.of(view.byCountry(), null, WorldSubject.EVERYBODY);
         assertEquals("", nothing.about());
         assertTrue(nothing.strength().values().stream().allMatch(value -> value <= 0.3), "without a choice all are faint: " + nothing.strength());
     }
@@ -112,7 +112,7 @@ class WorldViewTest {
         CaseRow.Share row = new CaseRow.Share(subject.company(), 2, 0);
         assertEquals(List.of("Umsatz- und Lieferländer (2)", "Kein laufender Vorgang trifft sie."), row.lines());
 
-        GlobePane.Marks marks = CaseMarks.of(view, row, subject);
+        GlobePane.Marks marks = CaseMarks.of(view.byCountry(), row, subject);
         assertEquals(1.0, marks.strength().get("US"), 1e-9);
         assertTrue(marks.strength().get("TW") < 0.8, marks.strength().toString());
         assertEquals("Umsatz- und Lieferländer von Nvidia", marks.about());

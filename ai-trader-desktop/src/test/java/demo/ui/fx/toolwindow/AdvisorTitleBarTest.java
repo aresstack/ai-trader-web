@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.advisors.Advisor;
 import com.aresstack.aitrader.application.advisors.AdvisorDesk;
 import demo.ui.fx.assistant.AdvisorStack;
 import demo.ui.fx.tool.AssistantTool;
+import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.PanelHeader;
 import demo.ui.fx.window.DockWidget;
 import javafx.application.Platform;
@@ -11,6 +12,7 @@ import javafx.event.Event;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.control.Label;
 import javafx.scene.image.WritableImage;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
@@ -75,6 +77,11 @@ class AdvisorTitleBarTest {
         });
         onFx(() -> null);
         onFx(() -> {
+            // No service is set up here that tells a credit.
+            Label credit = (Label) root.lookup("#advisor-credit");
+            credit.setText("74,75 $");
+            credit.setManaged(true);
+            credit.setVisible(true);
             size(412);
             PanelHeader header = (PanelHeader) root.lookup(".tool-header");
             AdvisorStack stack = (AdvisorStack) root.lookup("#advisor-stack");
@@ -93,7 +100,10 @@ class AdvisorTitleBarTest {
 
             double placeOfTrade = root.lookup("#advisor-card-" + Advisor.TRADE).getBoundsInParent().getCenterX();
             click(root.lookup("#advisor-card-" + Advisor.RESEARCH));
+            size(412);
             assertEquals("Forschungsberater", header.titleLabel().getText());
+            assertTrue(header.titleLabel().getWidth() >= header.titleLabel().prefWidth(-1) - 0.5, "the longest name is whole");
+            assertTrue(root.lookup("#advisor-credit").getParent().isVisible());
             assertEquals(placeOfTrade, root.lookup("#advisor-card-" + Advisor.TRADE).getBoundsInParent().getCenterX(), 0.5,
                     "every card keeps its place");
             desk.say(Advisor.POLITICS, "Nachtrag: die Gegenzölle sind vom Tisch.");
@@ -124,8 +134,8 @@ class AdvisorTitleBarTest {
             key(stack, KeyCode.END);
             assertEquals("Forschungsberater", header.titleLabel().getText());
 
-            // The same from the options menu, which stays when the buttons give way.
-            assertEquals(3, tool.options().size());
+            // The same from the options menu, which stays when the buttons give way; the credit is one of them.
+            assertEquals(4, tool.options().size());
             return null;
         });
         Thread.sleep(400);
@@ -139,7 +149,8 @@ class AdvisorTitleBarTest {
             size(170);
             assertTrue(header.titleLabel().getWidth() < header.titleLabel().prefWidth(-1), "then the name is cut");
             Bounds cards = stack.localToScene(stack.getLayoutBounds());
-            Node hide = header.controls().getChildren().get(header.controls().getChildren().size() - 1);
+            Node hide = header.lookupAll(".icon-button").stream()
+                    .filter(node -> "Ausblenden".equals(((IconButton) node).getTooltip().getText())).findFirst().orElseThrow();
             assertTrue(cards.getMaxX() <= hide.localToScene(hide.getBoundsInLocal()).getMinX() - 20,
                     "the stack does not lie over the window buttons");
             snapshot("advisor-titlebar-very-narrow");
@@ -151,7 +162,7 @@ class AdvisorTitleBarTest {
             pane.release();
             DockWidget widget = new DockWidget(tool.title().getValue(), tool.node());
             tool.title().addListener((observable, old, value) -> widget.setTitle(value));
-            widget.setHeaderCentre(tool.headerCentre(), tool.titleControls(), tool.headerControls());
+            widget.setHeaderContent(tool.headerCentre(), tool.titleControls(), tool.headerControls());
             root.getChildren().setAll(widget);
             widget.resizeRelocate(0, 0, 560, 300);
             root.applyCss();
@@ -160,7 +171,7 @@ class AdvisorTitleBarTest {
             assertEquals(bar.localToScene(bar.getLayoutBounds()).getCenterX(),
                     stack.localToScene(stack.getLayoutBounds()).getCenterX(), 1.0);
             click(root.lookup("#advisor-card-" + Advisor.POLITICS));
-            assertEquals("Politikberater", ((javafx.scene.control.Label) bar.lookup(".title")).getText());
+            assertEquals("Politikberater", ((Label) bar.lookup(".title")).getText());
             return null;
         });
         Thread.sleep(400);

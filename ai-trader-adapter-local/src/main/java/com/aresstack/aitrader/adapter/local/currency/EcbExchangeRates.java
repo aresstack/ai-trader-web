@@ -4,6 +4,8 @@ import com.aresstack.aitrader.adapter.local.VersionedJsonFile;
 import com.aresstack.aitrader.application.currency.ReferenceRateSource;
 import com.aresstack.aitrader.application.currency.ReferenceRateTable;
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.sources.RequestReport;
+import com.aresstack.aitrader.application.sources.Unreached;
 import com.aresstack.aitrader.domain.trading.TradingContracts;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -67,6 +69,7 @@ public final class EcbExchangeRates implements ReferenceRateSource {
     private final VersionedJsonFile file;
     private final Clock clock;
     private final Executor worker;
+    private final RequestReport requests;
     private final Transport transport;
     private final AtomicBoolean busy = new AtomicBoolean();
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
@@ -75,14 +78,16 @@ public final class EcbExchangeRates implements ReferenceRateSource {
     private volatile String problem = "";
     private volatile boolean loaded;
 
-    public EcbExchangeRates(Path directory, Clock clock, Executor worker) {
-        this(directory, clock, worker, EcbExchangeRates::download);
+    /** @param requests told how every request to the bank went */
+    public EcbExchangeRates(Path directory, Clock clock, Executor worker, RequestReport requests) {
+        this(directory, clock, worker, requests, EcbExchangeRates::download);
     }
 
-    EcbExchangeRates(Path directory, Clock clock, Executor worker, Transport transport) {
+    EcbExchangeRates(Path directory, Clock clock, Executor worker, RequestReport requests, Transport transport) {
         this.file = new VersionedJsonFile(directory.resolve(FILE), SCHEMA, TradingContracts.VERSION, null);
         this.clock = clock;
         this.worker = worker;
+        this.requests = requests;
         this.transport = transport;
         refreshIfDue();
     }
@@ -94,6 +99,12 @@ public final class EcbExchangeRates implements ReferenceRateSource {
 
     @Override public String problem() {
         return problem;
+    }
+
+    @Override public void readAgain() {
+        if (problem.isEmpty()) return;
+        nextAttempt = Instant.MIN;
+        refreshIfDue();
     }
 
     @Override public Subscription onChange(Runnable listener) {
@@ -139,17 +150,24 @@ public final class EcbExchangeRates implements ReferenceRateSource {
         LocalDate newest = table.lastDay().orElse(null);
         String address = newest == null ? ADDRESS : ADDRESS + "&startPeriod=" + newest.minusDays(OVERLAP_DAYS);
         PublishedExchangeRates rates = copy(table);
+        long asked = System.nanoTime();
         try (BufferedReader csv = transport.get(URI.create(address))) {
-            if (rates.read(csv) == 0) throw new IOException("Antwort ohne Kurse");
-        } catch (IOException | RuntimeException failure) {
-            problem = "Die Wechselkurse der EZB sind gerade nicht erreichbar.";
-            LOG.log(System.Logger.Level.WARNING, "Referenzkurse der EZB nicht abgerufen: " + failure.getMessage());
+            if (rates.read(csv) == 0) {
+                failed("Die Antwort der EZB enthält keine Wechselkurse.", asked);
+                return;
+            }
+        } catch (IOException unreachable) {
+            failed(Unreached.describe("Die EZB", unreachable), asked);
+            return;
+        } catch (RuntimeException unreadable) {
+            failed("Die Antwort der EZB war nicht lesbar.", asked);
             return;
         } catch (InterruptedException stopped) {
             Thread.currentThread().interrupt();
             return;
         }
         problem = "";
+        requests.answered(rates.rows().size(), Duration.ofNanos(System.nanoTime() - asked));
         if (rates.lastDay().equals(newest)) {
             // A correction of an earlier day comes along with the next new day.
             nextAttempt = clock.instant().plus(RETRY_AFTER_NOTHING_NEW);
@@ -157,6 +175,11 @@ public final class EcbExchangeRates implements ReferenceRateSource {
         }
         publish(rates);
         save(rates);
+    }
+
+    private void failed(String reason, long asked) {
+        problem = "Die Wechselkurse der EZB sind gerade nicht erreichbar.";
+        requests.failed(reason, Duration.ofNanos(System.nanoTime() - asked));
     }
 
     private void publish(PublishedExchangeRates rates) {
@@ -226,7 +249,7 @@ public final class EcbExchangeRates implements ReferenceRateSource {
         InputStream body = response.body();
         if (response.statusCode() != 200) {
             body.close();
-            throw new IOException("HTTP " + response.statusCode());
+            throw new Unreached.Refused(response.statusCode());
         }
         boolean packed = response.headers().firstValue("Content-Encoding").map(encoding -> encoding.toLowerCase().contains("gzip")).orElse(false);
         return new BufferedReader(new InputStreamReader(packed ? new GZIPInputStream(body) : body, StandardCharsets.UTF_8));

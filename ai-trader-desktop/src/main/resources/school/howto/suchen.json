@@ -242,7 +242,10 @@
     "window": "pullbacks",
     "answer": "Öffne das Fenster „Rücksetzer“. Es zeigt, was gefallen ist, warum, und was aus ähnlichen Fällen früher geworden ist.\nOhne Grund im Text und ohne ein Zeichen der Wende heißt die richtige Antwort meistens: warten.",
     "steps": [
-      {"say": "Hier stehen die gefallenen Werte mit ihrem Grund.", "do": [{"open": {"window": "pullbacks"}}]}
+      {"say": "Hier stehen die gefallenen Werte mit ihrem Grund.", "do": [{"open": {"window": "pullbacks"}}, {"point": {"window": "pullbacks", "target": "Grund"}}]},
+      {"say": "Klickst du einen an, siehst du daneben, wie viel vom Rückgang der Markt war und wie viel die Firma selbst.", "do": [{"point": {"window": "pullbacks", "target": "Woraus der Rückgang besteht"}}]},
+      {"say": "Darunter steht, wie oft es nach ähnlichen Rückgängen wieder nach oben ging, und daneben, was sonst üblich ist.", "do": [{"point": {"window": "pullbacks", "target": "Danach meist"}}]},
+      {"say": "Und hier steht, wo ein Einstieg läge, wo Schluss wäre und worauf du noch warten könntest.", "do": [{"point": {"window": "pullbacks", "target": "Einstieg"}}]}
     ],
     "lesson": "ruecksetzer/worauf-warten"
   },
@@ -253,7 +256,8 @@
     "window": "pullbacks",
     "answer": "Warte, bis der Kurs einmal über dem Hoch des Vortags schließt oder ein höheres Tief bildet.\nDu verpasst damit die ersten paar Prozent. Dafür bist du nicht der, der auf dem Weg nach unten gekauft hat.",
     "steps": [
-      {"say": "Achte auf die letzten Kerzen: Werden die Tiefs noch immer tiefer?", "do": [{"open": {"window": "chart"}}]}
+      {"say": "Unter jedem Rückgang steht, ob die Aktie noch fällt, sich fängt oder schon gedreht hat.", "do": [{"open": {"window": "pullbacks"}}, {"point": {"window": "pullbacks", "target": "Rückgang"}}]},
+      {"say": "Im Chart achtest du auf die letzten Kerzen: Werden die Tiefs noch immer tiefer?", "do": [{"open": {"window": "chart"}}]}
     ],
     "lesson": "ruecksetzer/messer-oder-erholung"
   },

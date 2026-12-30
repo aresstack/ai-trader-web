@@ -141,10 +141,10 @@ final class StrategyReviewer {
         if (days < FEWEST_DAYS) {
             findings.add(Finding.warning(Finding.Codes.HISTORY_TOO_SHORT, "Es gibt erst " + days + " Handelstage mit Kursen. Das ist zu wenig, um eine Strategie zu beurteilen."));
         }
-        List<StrategyTrial> trials = new ArrayList<>();
-        for (StrategyDefinition definition : strategies) trials.add(trial(request, market, definition));
         double[] hold = new double[days];
         for (int i = 0; i < days; i++) hold[i] = 1 + market.costs.result(market.open[market.first], market.close[market.first + i]) / 100;
+        List<StrategyTrial> trials = new ArrayList<>();
+        for (StrategyDefinition definition : strategies) trials.add(trial(request, market, hold, definition));
         return new StrategyReview(market.day(market.first), market.day(market.n - 1), (hold[days - 1] - 1) * 100, setback(hold), market.costs, trials,
                 sells(request, market), findings);
     }
@@ -169,14 +169,14 @@ final class StrategyReviewer {
         return new StrategySpec(spec.strategyId(), spec.ruleVersion(), spec.parameters(), AggregationPeriod.ONE_DAY, spec.priceKind());
     }
 
-    private StrategyTrial trial(ReviewRequest request, Market market, StrategyDefinition definition) {
+    private StrategyTrial trial(ReviewRequest request, Market market, double[] hold, StrategyDefinition definition) {
         StrategySpec spec = spec(request, definition);
         if (definition.id().equals(StrategyIds.S1_EVENT_REBOUND)) return withPlan(request, market, definition, spec);
         StrategyContext context = context(market, Optional.empty());
         StrategyEvaluation buys = StrategyScan.all(engine, spec, context);
         Optional<Finding> blocked = buys.findings().stream().filter(Finding::blocks).findFirst();
         if (blocked.isPresent()) return StrategyTrial.notChecked(definition, spec, blocked.get().message());
-        return simulate(market, definition, spec, marks(market, buys.signals()), exit(request, market, definition, spec, context));
+        return simulate(market, hold, definition, spec, marks(market, buys.signals()), exit(request, market, definition, spec, context));
     }
 
     private static StrategyContext context(Market market, Optional<TradePlan> plan) {
@@ -196,11 +196,11 @@ final class StrategyReviewer {
         if (signal.isPresent()) {
             int bar = market.byClose.getOrDefault(signal.get().confirmedAt(), market.n - 1);
             return new StrategyTrial(definition, spec, StrategyTrial.State.BUY, market.at(bar), signal.get().referencePrice(), why(signal.get()), past, "",
-                    List.of(), 0, 0, 0);
+                    List.of(), 0, 0, 0, null);
         }
         boolean watching = now.observations().stream().anyMatch(observation -> observation.state() == Observation.State.WATCHING);
         return new StrategyTrial(definition, spec, StrategyTrial.State.WAIT, null, null, "",
-                watching ? "Der Kurs ist weit genug gefallen, eine Erholung steht noch aus. " + past : past, "", List.of(), 0, 0, 0);
+                watching ? "Der Kurs ist weit genug gefallen, eine Erholung steht noch aus. " + past : past, "", List.of(), 0, 0, 0, null);
     }
 
     private static StrategySignal[] marks(Market market, List<StrategySignal> signals) {
@@ -240,7 +240,7 @@ final class StrategyReviewer {
                 .findFirst().orElseThrow().defaultValue().doubleValue();
     }
 
-    private StrategyTrial simulate(Market market, StrategyDefinition definition, StrategySpec spec, StrategySignal[] buys, Exit exit) {
+    private StrategyTrial simulate(Market market, double[] hold, StrategyDefinition definition, StrategySpec spec, StrategySignal[] buys, Exit exit) {
         List<ReviewTrade> trades = new ArrayList<>();
         double[] worth = new double[market.n - market.first];
         double money = 1;
@@ -301,7 +301,13 @@ final class StrategyReviewer {
             reason = why(buys[last]);
         }
         return new StrategyTrial(definition, spec, state, since, price, reason, "", exit.rule(), trades, (worth[worth.length - 1] - 1) * 100,
-                setback(worth), 100.0 * held / worth.length);
+                setback(worth), 100.0 * held / worth.length, halves(worth, hold));
+    }
+
+    /** How far the money put into the strategy got ahead of the held one in each half of the period, in percentage points. */
+    private static StrategyTrial.Halves halves(double[] worth, double[] hold) {
+        int middle = worth.length / 2, last = worth.length - 1;
+        return new StrategyTrial.Halves((worth[middle] - hold[middle]) * 100, (worth[last] / worth[middle] - hold[last] / hold[middle]) * 100);
     }
 
     /** @param sold bar of the sale, -1 while the purchase is open */

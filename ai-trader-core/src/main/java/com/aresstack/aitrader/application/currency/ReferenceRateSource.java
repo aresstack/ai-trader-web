@@ -13,6 +13,10 @@ public interface ReferenceRateSource {
     /** Why there are no rates or no newer ones, for the user; empty when all is well. */
     String problem();
 
+    /** Asks again at once if the last attempt failed. A source that asks nobody has nothing to do. */
+    default void readAgain() {
+    }
+
     /** Told after a new table, on the thread that fetched it. */
     Subscription onChange(Runnable listener);
 

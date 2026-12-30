@@ -1,9 +1,12 @@
 package com.aresstack.aitrader.domain;
 
+import com.aresstack.aitrader.domain.trading.Money;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.BiFunction;
 
 /**
  * Immutable snapshot of the analyst ratings of one security from one source. The provider's
@@ -44,8 +47,18 @@ public record AnalystOpinions(String isin, String name, Instant collectedAt, Str
         return Optional.ofNullable(providerConsensus);
     }
 
-    /** AiTrader's own aggregation of the single ratings; empty without ratings. */
+    /** AiTrader's own aggregation of the single ratings; a price target in another currency than most of them is left out. */
     public Optional<AnalystConsensus> derived() {
-        return ratings.isEmpty() ? Optional.empty() : Optional.of(AnalystConsensus.derive(ratings));
+        return derived((target, currency) -> Optional.empty());
+    }
+
+    /**
+     * AiTrader's own aggregation of the single ratings, with every price target in the currency most of them are in.
+     *
+     * @param exchange an amount in another currency; empty without a rate, that target is left out then
+     * @return empty without ratings
+     */
+    public Optional<AnalystConsensus> derived(BiFunction<Money, String, Optional<Money>> exchange) {
+        return ratings.isEmpty() ? Optional.empty() : Optional.of(AnalystConsensus.derive(ratings, exchange));
     }
 }

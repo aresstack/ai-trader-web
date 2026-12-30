@@ -107,7 +107,7 @@ class StrategiesViewTest {
     @Test void looksRightInBothThemesAndSizes() throws Exception {
         withDesk((fx, desk) -> {
             for (Theme theme : List.of(Theme.METAL, Theme.DARK)) {
-                for (double[] size : new double[][] {{1500, 860}, {1000, 600}, {640, 820}}) {
+                for (double[] size : new double[][] {{1500, 860}, {1000, 600}, {640, 820}, {575, 430}}) {
                     StrategiesView view = opened(fx, theme, size[0], size[1]);
                     Thread.sleep(700);
                     onFx(() -> {
@@ -173,11 +173,52 @@ class StrategiesViewTest {
                 ((ButtonBase) view.lookup("#strategy-to-plan")).fire();
                 TradingWorkbench.PlanRequest request = TradingWorkbench.of(fx.context).planRequestProperty().get();
                 assertEquals(TradingTestDesk.UNDERLYING, request.instrument());
-                assertTrue(request.event().startsWith(row.name()), request.event());
+                assertTrue(request.idea().text().startsWith(row.name()), request.idea().text());
+                assertEquals(row.strategy().id(), request.idea().entry().strategyId());
                 view.close();
                 return null;
             });
         });
+    }
+
+    /** A changed number sorts the list anew; the strategy it belongs to stays in sight, also in a small window whose list shows a few lines only. */
+    @Test void aChangedNumberKeepsTheStrategyInSight() throws Exception {
+        withDesk((fx, desk) -> {
+            StrategiesView view = opened(fx, Theme.METAL, 575, 430);
+            onFx(() -> {
+                assertEquals(javafx.geometry.Orientation.VERTICAL, ((javafx.scene.control.SplitPane) view.lookup("#strategies-split")).getOrientation(),
+                        "in a narrow window the list has the whole width");
+                TableView<StrategyRow> table = table(view, "#strategies-buy");
+                StrategyRow row = table.getItems().stream().filter(candidate -> !candidate.holding() && candidate.result() != null
+                        && candidate.strategy().parameters().stream().anyMatch(parameter -> parameter.choices().isEmpty())).findFirst().orElseThrow();
+                table.getSelectionModel().select(row);
+                table.scrollTo(table.getItems().size() - 1);
+                view.applyCss();
+                view.layout();
+                return null;
+            });
+            Thread.sleep(200);
+            onFx(() -> {
+                TableView<StrategyRow> table = table(view, "#strategies-buy");
+                assertFalse(inSight(table), "the chosen line was scrolled out of sight");
+                var parameter = table.getSelectionModel().getSelectedItem().strategy().parameters().stream().filter(each -> each.choices().isEmpty()).findFirst().orElseThrow();
+                TextInputControl field = (TextInputControl) view.lookup("#strategy-parameter-" + parameter.key());
+                field.setText(TradingText.input(parameter.defaultValue().add(parameter.step() == null ? java.math.BigDecimal.ONE : parameter.step())));
+                view.evaluateNow();
+                return null;
+            });
+            awaitTrue(() -> onFx(() -> !busy(view) && inSight(table(view, "#strategies-buy"))));
+            onFx(() -> {
+                view.close();
+                return null;
+            });
+        });
+    }
+
+    private static boolean inSight(TableView<StrategyRow> table) {
+        var flow = (javafx.scene.control.skin.VirtualFlow<?>) table.lookup(".virtual-flow");
+        int index = table.getSelectionModel().getSelectedIndex();
+        return flow.getFirstVisibleCell() != null && index >= flow.getFirstVisibleCell().getIndex() && index <= flow.getLastVisibleCell().getIndex();
     }
 
     @Test void remembersAChangedNumberThePeriodAndTheSideAfterReopening() throws Exception {

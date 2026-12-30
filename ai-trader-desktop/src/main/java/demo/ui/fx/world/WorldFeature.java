@@ -64,7 +64,7 @@ public final class WorldFeature {
         WorldCountries countries = WorldCountries.bundled(places);
 
         // One reading of the world for the window, the advisors and every other feature.
-        WorldMarketSource markets = demo ? new DemoWorldMarkets(clock) : new HistoryWorldMarkets(() -> services.find(DailyHistory.class));
+        WorldMarketSource markets = demo ? new DemoWorldMarkets(clock) : new HistoryWorldMarkets(() -> services.find(DailyHistory.class), clock);
         WorldSituation situation = new WorldSituation(clock, LeadIndexes.bundled(), places, markets,
                 since -> context.news() == null ? List.of() : context.news().load(since),
                 () -> MarketIntel.get().news(), () -> services.find(EventCalendar.class));

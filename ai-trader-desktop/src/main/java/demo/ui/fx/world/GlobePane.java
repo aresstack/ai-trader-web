@@ -16,17 +16,20 @@ import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
+import javafx.beans.property.SimpleIntegerProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableSet;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
 import javafx.util.Duration;
 
 import java.time.Clock;
@@ -43,7 +46,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * The globe with the one clock of the window below it. The map mode chooses what the countries are coloured by, the
@@ -55,7 +58,8 @@ final class GlobePane extends BorderPane {
     static final int EVENT_DAYS = 7;
     /** Trading days asked of the price source: the days back, with room for holidays. */
     private static final int SESSIONS = 30;
-    private static final int CARD_DATES = 3;
+    /** So many dates the card of a country names while the map shows dates, and otherwise. */
+    private static final int CARD_DATES = 5, CARD_DATES_ASIDE = 2;
     private static final ZoneId MARKET_DAY = ZoneId.of("Europe/Berlin");
     /** While the indexes are read one after the other, the globe is brought up to date at most this often. */
     private static final long STEP_PAUSE_NANOS = 1_500_000_000L;
@@ -74,6 +78,10 @@ final class GlobePane extends BorderPane {
             this.label = label;
             this.hint = hint;
             this.icon = icon;
+        }
+
+        String icon() {
+            return icon;
         }
     }
 
@@ -96,6 +104,9 @@ final class GlobePane extends BorderPane {
         void moment();
 
         void mapped(Mode mode);
+
+        /** The globe knows more than before, or that something cannot be had. */
+        void learnt();
     }
 
     private final WorldSituation situation;
@@ -113,8 +124,13 @@ final class GlobePane extends BorderPane {
     /** One square button per map mode, for the middle of the window's title bar; exactly one is down. */
     private final HBox modes = new HBox(2);
     private final Map<Mode, ToggleButton> modeButtons = new EnumMap<>(Mode.class);
+    /** What lies around a mode's button: it says why the button is grey, which the button itself cannot. */
+    private final Map<Mode, StackPane> modePlaces = new EnumMap<>(Mode.class);
+    private final Map<Mode, Tooltip> modeReasons = new EnumMap<>(Mode.class);
     private final Map<Mode, RadioMenuItem> modeItems = new EnumMap<>(Mode.class);
     private final ObservableSet<Mode> available = FXCollections.observableSet(EnumSet.of(Mode.CASES));
+    /** Changes with every step of what is being read, for whatever shows that something is under way. */
+    private final SimpleIntegerProperty reads = new SimpleIntegerProperty();
     private final AtomicBoolean loadingMarkets = new AtomicBoolean();
     private final AtomicBoolean loadingDates = new AtomicBoolean();
     private volatile WorldMarkets markets = WorldMarkets.none();
@@ -124,6 +140,8 @@ final class GlobePane extends BorderPane {
     /** What the user wants to see; while there is no data for it the events are shown, and it comes back by itself. */
     private Mode wanted;
     private Marks marks = Marks.NONE;
+    /** The events of a country for its card, when they stand nowhere else. */
+    private Function<String, List<GlobeView.CardRow>> events = code -> List.of();
     private WorldSituation.Releases releases = new WorldSituation.Releases(List.of(), true, List.of());
     private WorldEvents dates = WorldEvents.none();
     private LocalDate datesOf;
@@ -173,7 +191,23 @@ final class GlobePane extends BorderPane {
             button.disableProperty().bind(Bindings.createBooleanBinding(() -> !available.contains(value), available));
             button.setOnAction(event -> choose(value));
             modeButtons.put(value, button);
-            modes.getChildren().add(button);
+            // Turns around the sign of a mode whose data are on their way.
+            ProgressIndicator reading = new ProgressIndicator();
+            reading.getStyleClass().add("world-mode-reading");
+            reading.setMouseTransparent(true);
+            reading.visibleProperty().bind(Bindings.createBooleanBinding(() -> reading(value), available, reads));
+            StackPane place = new StackPane(button, reading);
+            Tooltip reason = new Tooltip();
+            reason.setWrapText(true);
+            reason.setMaxWidth(360);
+            modePlaces.put(value, place);
+            modeReasons.put(value, reason);
+            button.disabledProperty().addListener((observable, before, grey) -> {
+                if (grey) Tooltip.install(place, reason);
+                else Tooltip.uninstall(place, reason);
+            });
+            if (button.isDisabled()) Tooltip.install(place, reason);
+            modes.getChildren().add(place);
             // The same choice in the window's menu, for a window too narrow to show the buttons well.
             RadioMenuItem item = new RadioMenuItem("Karte: " + value.label);
             item.setToggleGroup(menuGroup);
@@ -184,6 +218,12 @@ final class GlobePane extends BorderPane {
         modes.setAlignment(Pos.CENTER);
         modes.getStyleClass().add("world-modes");
         mark();
+    }
+
+    /** Whether the data of a mode that cannot be chosen yet are being read right now. */
+    private boolean reading(Mode value) {
+        if (available.contains(value)) return false;
+        return value == Mode.MARKETS && loading() && !time.future() || value == Mode.EVENTS && datesOf == null;
     }
 
     /** One of the buttons is always down: the mode that is shown. */
@@ -206,6 +246,11 @@ final class GlobePane extends BorderPane {
 
     ToggleButton modeButton(Mode value) {
         return modeButtons.get(value);
+    }
+
+    /** For tests: what the tooltip of a grey button says. */
+    String reason(Mode value) {
+        return modeReasons.get(value).getText();
     }
 
     /** The mode that is shown. */
@@ -234,6 +279,12 @@ final class GlobePane extends BorderPane {
         paint();
     }
 
+    /** @param byCode the running events of a country as rows of its card; none where they stand beside the globe anyway */
+    void showEvents(Function<String, List<GlobeView.CardRow>> byCode) {
+        events = byCode;
+        globe.refresh();
+    }
+
     /** Turns to a country and opens its card. */
     void visit(String code) {
         globe.select(code);
@@ -241,8 +292,21 @@ final class GlobePane extends BorderPane {
     }
 
     /** What the globe knows about the moment shown, one line per kind of data. */
-    List<String> status() {
-        return List.of(WorldText.markets(markets, day(), indexes.size(), loading(), time.future()), WorldText.events(dates, EVENT_DAYS, releases.calendar()));
+    List<WorldStatus.Line> status() {
+        return List.of(new WorldStatus.Line(Mode.MARKETS.icon, "Kurse der Leitindizes", WorldText.markets(markets, day(), indexes.size(), loading(), time.future()), missing()),
+                new WorldStatus.Line(Mode.EVENTS.icon, "Termine der nächsten Tage", WorldText.events(dates, EVENT_DAYS, releases.calendar()), String.join(" ", releases.problems())));
+    }
+
+    /** Which indexes have no price although the others do; empty while they are read. */
+    private String missing() {
+        WorldMarkets prices = markets;
+        if (loading() || prices.byCountry().isEmpty()) return "";
+        List<String> names = indexes.stream().filter(index -> !prices.byCountry().containsKey(index.countryCode())).map(LeadIndex::name).toList();
+        return names.isEmpty() ? "" : "Ohne Kurs: " + String.join(", ", names) + ".";
+    }
+
+    List<MarketCentre> centres() {
+        return centres;
     }
 
     void refresh() {
@@ -370,7 +434,11 @@ final class GlobePane extends BorderPane {
         if (!events.byCountry().isEmpty()) now.add(Mode.EVENTS);
         available.retainAll(now);
         available.addAll(now);
+        reads.set(reads.get() + 1);
+        modeReasons.get(Mode.MARKETS).setText(Mode.MARKETS.label + ": " + WorldText.markets(prices, day, indexes.size(), loading(), future));
+        modeReasons.get(Mode.EVENTS).setText(Mode.EVENTS.label + ": " + (datesOf == null ? "werden gelesen" : WorldText.events(events, EVENT_DAYS, releases.calendar())));
         mark();
+        listener.learnt();
         WorldTexture.Palette palette = WorldTexture.Palette.dark();
         Marks shown = marks;
         int most = events.most();
@@ -409,14 +477,17 @@ final class GlobePane extends BorderPane {
         if (index.isPresent() && !future) {
             GlobeView.CardRow row = prices.move(code, day)
                     .map(move -> new GlobeView.CardRow(WorldText.move(move), WorldText.moveNote(move, dayState(code, move))))
-                    .orElseGet(() -> new GlobeView.CardRow(index.get().name(), noPrice(prices)));
+                    .orElseGet(() -> new GlobeView.CardRow(index.get().name(), noPrice(code, prices)));
             sections.add(new GlobeView.CardSection("Leitindex", List.of(row)));
         }
+        List<GlobeView.CardRow> running = this.events.apply(code);
+        if (!running.isEmpty()) sections.add(new GlobeView.CardSection(WorldText.events(marks.counts().getOrDefault(code, running.size())), running));
         List<CalendarEntry> found = events.of(code);
         if (!found.isEmpty()) {
             List<GlobeView.CardRow> rows = new ArrayList<>();
-            for (CalendarEntry entry : found.subList(0, Math.min(CARD_DATES, found.size()))) rows.add(new GlobeView.CardRow(WorldText.release(entry), ""));
-            if (found.size() > CARD_DATES) rows.add(new GlobeView.CardRow("und " + (found.size() - CARD_DATES) + " weitere", ""));
+            int shown = mode() == Mode.EVENTS ? CARD_DATES : CARD_DATES_ASIDE;
+            for (CalendarEntry entry : found.subList(0, Math.min(shown, found.size()))) rows.add(new GlobeView.CardRow(WorldText.release(entry), ""));
+            if (found.size() > shown) rows.add(new GlobeView.CardRow(found.size() - shown == 1 ? "und ein weiterer" : "und " + (found.size() - shown) + " weitere", ""));
             sections.add(new GlobeView.CardSection(found.size() == 1 ? "1 Termin" : found.size() + " Termine", rows));
         }
         return sections;
@@ -424,11 +495,12 @@ final class GlobePane extends BorderPane {
 
     /**
      * What stands in place of an index figure: that it is on its way while the indexes are still read, why
-     * there is none when reading failed, and only otherwise that there is none.
+     * this very index has none when it could not be had, and only otherwise that there is none.
      */
-    private String noPrice(WorldMarkets prices) {
-        if (loading()) return "Kurs wird geladen …";
-        return prices.failure().isEmpty() ? "kein Kurs" : "kein Kurs: " + prices.failure();
+    private String noPrice(String code, WorldMarkets prices) {
+        String reason = prices.missing().get(code);
+        if (reason == null && loading()) return "Kurs wird geladen …";
+        return reason == null ? "kein Kurs für diesen Tag" : "kein Kurs: " + WorldText.noPrice(reason);
     }
 
     /**

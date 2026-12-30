@@ -10,11 +10,13 @@ import com.aresstack.aitrader.analysis.timeframe.Timeframe;
 import com.aresstack.aitrader.analysis.timeframe.TimeframePreferences;
 import com.aresstack.aitrader.application.advisors.Advisor;
 import com.aresstack.aitrader.application.background.BackgroundModel;
+import com.aresstack.aitrader.application.daily.DailySettings;
 import com.aresstack.aitrader.application.product.ProductReminders;
 import com.aresstack.aitrader.application.shortcut.DeskShortcuts;
 import com.aresstack.aitrader.application.shortcut.KeyChord;
 import com.aresstack.aitrader.application.shortcut.ShortcutAction;
 import com.aresstack.aitrader.application.workspace.SnapLayout;
+import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
 import com.aresstack.aitrader.domain.finder.FinderKind;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trading.Money;
@@ -26,6 +28,8 @@ import demo.ui.fx.present.AdvisorRights;
 import demo.ui.fx.research.evidence.StrictnessChoice;
 import demo.ui.fx.setup.access.KeePassAccess;
 import demo.ui.fx.shell.SearchFieldWidth;
+import demo.ui.fx.theme.ProgramSize;
+import demo.ui.fx.theme.RowHeight;
 import demo.ui.fx.theme.ThemeManager;
 import demo.ui.fx.timeframe.TimeframeSettings;
 import demo.ui.fx.ui.TooltipDelay;
@@ -34,6 +38,7 @@ import javafx.application.Platform;
 import javafx.event.EventType;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ColorPicker;
@@ -71,10 +76,10 @@ class SettingsWindowTest extends PagesOnScreen {
         onFx(() -> stores.profiles.create("Trend", List.of()));
         open(null, LARGE);
         assertEquals(List.of("Allgemein", "Darstellung", "Chart", "Muster", "Handelsplatz", "Mein Handel", "Informer und Finder", "Ton",
-                "Meldungen", "Berater", "Tastenkombinationen", "Zugänge", "Anmeldung", "Sicherung"), pages().stream().map(SettingsPage::title).toList());
+                "Meldungen", "Berater", "Tagesberichte", "Tastenkombinationen", "Zugänge", "Anmeldung", "Sicherung"), pages().stream().map(SettingsPage::title).toList());
         Map<String, List<String>> expected = new LinkedHashMap<>();
         expected.put("general", List.of("search-field-grows", "tooltip-delay", "setup-again"));
-        expected.put("appearance", List.of("theme", "snap-layout", "snap-rows", "snap-columns", "snap-gap"));
+        expected.put("appearance", List.of("theme", "program-size", "row-height", "snap-layout", "snap-rows", "snap-columns", "snap-gap"));
         List<String> chart = new ArrayList<>(List.of("default-indicator-profile", "timeframe-reset"));
         for (Timeframe timeframe : Timeframe.values()) {
             chart.add("timeframe-enabled-" + timeframe.name());
@@ -98,6 +103,9 @@ class SettingsWindowTest extends PagesOnScreen {
         }
         advisors.addAll(List.of("call-manner", "voice-fetch-orpheus", "advisor-erase-drawings", "background-on", "background-cents"));
         expected.put("advisors", advisors);
+        List<String> daily = new ArrayList<>(List.of("daily-automatic", "daily-windows-too"));
+        for (DailyKind kind : DailyKind.values()) daily.addAll(List.of("daily-on-" + kind.id(), "daily-time-" + kind.id()));
+        expected.put("daily", daily);
         List<String> keys = new ArrayList<>(List.of("shortcut-reset-all"));
         for (ShortcutAction action : DeskShortcuts.catalog()) keys.add("shortcut-" + action.id().replace('.', '-'));
         expected.put("shortcuts", keys);
@@ -244,6 +252,15 @@ class SettingsWindowTest extends PagesOnScreen {
             assertEquals(BackgroundModel.Limits.STANDARD, stores.background.limits(), "kept only on saving");
             return null;
         });
+        choose("daily");
+        onFx(() -> {
+            this.<ComboBox<DailySettings.Automatic>>control("daily-automatic").setValue(DailySettings.Automatic.DATA);
+            this.<ComboBox<LocalTime>>control("daily-time-morgen").setValue(LocalTime.of(6, 45));
+            this.<CheckBox>control("daily-on-woche").setSelected(false);
+            this.<CheckBox>control("daily-windows-too").setSelected(true);
+            assertEquals(DailySettings.standard(), stores.daily.current(), "nothing comes by itself before it is saved");
+            return null;
+        });
         choose("shortcuts");
         onFx(() -> {
             this.<TextField>control("shortcut-chart-reset").fireEvent(
@@ -295,6 +312,8 @@ class SettingsWindowTest extends PagesOnScreen {
         assertTrue(FinderDefaults.get().all().isEmpty());
         assertEquals(AdvisorRights.Level.NEVER, AdvisorRights.eraseUserDrawings());
         assertEquals(new BackgroundModel.Limits(true, 50), restarted.background.limits());
+        assertEquals(DailySettings.standard().withAutomatic(DailySettings.Automatic.DATA).withWindows(true).withSlot(DailyKind.MORNING, new DailySettings.Slot(true, LocalTime.of(6, 45)))
+                .withSlot(DailyKind.WEEK, new DailySettings.Slot(false, DailyKind.WEEK.usual())), restarted.daily.current());
         assertEquals(KeyChord.parse("Ctrl+Alt+R"), restarted.shortcuts.binding(DeskShortcuts.CHART_RESET).orElseThrow());
         assertEquals("Mein comdirect-Eintrag", restarted.login.entryTitle());
         assertFalse(restarted.login.automatic());
@@ -464,6 +483,40 @@ class SettingsWindowTest extends PagesOnScreen {
         save();
         assertTrue(dialog.isShowing());
         assertTrue(this.<Label>control("settings-message").getText().contains("mindestens einen Zeitraum"));
+    }
+
+    @Test void aNewSizeWaitsForTheNextStartAndRowsChangeAtOnce() throws Exception {
+        open("appearance", LARGE);
+        ComboBox<Integer> size = control("program-size");
+        assertEquals(ProgramSize.USUAL, size.getValue());
+        assertFalse(shown(control("size-restart")), "there is nothing to start again for");
+        act(() -> size.setValue(125));
+        assertTrue(shown(control("size-restart")));
+        picture("settings-size");
+        act(() -> size.setValue(ProgramSize.USUAL));
+        assertFalse(shown(control("size-restart")));
+        act(() -> size.setValue(125));
+        act(() -> this.<ComboBox<RowHeight>>control("row-height").setValue(RowHeight.WIDE));
+        assertEquals(RowHeight.WIDE, ThemeManager.get().rows(), "seen at once in every window");
+        close();
+        assertEquals(ProgramSize.USUAL, ProgramSize.chosen(), "cancelled");
+
+        // As the menu does it: the call waits until the window is closed.
+        Platform.runLater(() -> new SettingsWindow(stores.pages()::create).show(null, "appearance"));
+        settle();
+        Parent settings = onFx(() -> Window.getWindows().getFirst().getScene().getRoot());
+        assertEquals(RowHeight.WIDE, ((ComboBox<?>) settings.lookup("#row-height")).getValue());
+        @SuppressWarnings("unchecked") ComboBox<Integer> again = (ComboBox<Integer>) settings.lookup("#program-size");
+        act(() -> again.setValue(110));
+        act(((Hyperlink) settings.lookup("#size-restart"))::fire);
+        assertEquals(1, stores.restarts);
+        assertEquals(110, ProgramSize.chosen(), "stored before the program starts again");
+        assertEquals(ProgramSize.USUAL, ProgramSize.running());
+
+        open("appearance", LARGE);
+        assertEquals(110, this.<ComboBox<Integer>>control("program-size").getValue());
+        assertTrue(shown(control("size-restart")), "still waits for the next start");
+        act(() -> ThemeManager.get().selectRows(RowHeight.NORMAL));
     }
 
     @Test void theTabsAreReachableByKeyAndThePageIsRemembered() throws Exception {

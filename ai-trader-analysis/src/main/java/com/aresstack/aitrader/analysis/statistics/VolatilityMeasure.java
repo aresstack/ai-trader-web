@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.analysis.statistics;
 
 import com.aresstack.aitrader.analysis.evidence.PriceHistory;
+import com.aresstack.aitrader.domain.statistics.VolatilityPoint;
 import com.aresstack.aitrader.domain.statistics.VolatilityProfile;
 import com.aresstack.aitrader.domain.statistics.VolatilityProfile.Span;
 
@@ -24,8 +25,7 @@ public final class VolatilityMeasure {
 
     /** Empty with less than a month of days. */
     public static Optional<VolatilityProfile> of(PriceHistory prices) {
-        double[] changes = new double[Math.max(0, prices.size() - 1)];
-        for (int i = 0; i < changes.length; i++) changes[i] = Math.log(prices.close(i + 1) / prices.close(i));
+        double[] changes = changes(prices);
         List<Span> spans = new ArrayList<>();
         for (int sessions : SPANS) {
             int count = Math.min(COMPARED, changes.length - sessions + 1);
@@ -36,6 +36,23 @@ public final class VolatilityMeasure {
         }
         return spans.isEmpty() ? Optional.empty()
                 : Optional.of(new VolatilityProfile(prices.isin(), LocalDate.ofEpochDay(prices.day(prices.size() - 1)), spans));
+    }
+
+    /** The fluctuation over the shortest span as it stood on each day of the last twelve months, the oldest first. */
+    public static List<VolatilityPoint> course(PriceHistory prices) {
+        double[] changes = changes(prices);
+        int sessions = SPANS[0];
+        List<VolatilityPoint> course = new ArrayList<>();
+        for (int end = Math.max(sessions, changes.length - COMPARED + 1); end <= changes.length; end++) {
+            course.add(new VolatilityPoint(LocalDate.ofEpochDay(prices.day(end)), yearly(changes, end - sessions, sessions)));
+        }
+        return course;
+    }
+
+    private static double[] changes(PriceHistory prices) {
+        double[] changes = new double[Math.max(0, prices.size() - 1)];
+        for (int i = 0; i < changes.length; i++) changes[i] = Math.log(prices.close(i + 1) / prices.close(i));
+        return changes;
     }
 
     /** @param past the newest first */

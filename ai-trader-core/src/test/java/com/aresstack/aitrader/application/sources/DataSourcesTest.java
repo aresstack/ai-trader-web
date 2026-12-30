@@ -19,6 +19,12 @@ import com.aresstack.aitrader.domain.DataAvailability;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
+import com.aresstack.aitrader.domain.events.EventSource;
+import com.aresstack.aitrader.domain.events.EventStatus;
+import com.aresstack.aitrader.domain.events.EventSubject;
+import com.aresstack.aitrader.domain.events.EventTiming;
+import com.aresstack.aitrader.domain.events.MarketEvent;
+import com.aresstack.aitrader.domain.events.MarketPhase;
 import com.aresstack.aitrader.domain.finder.FinderForm;
 import com.aresstack.aitrader.domain.finder.FinderKind;
 import com.aresstack.aitrader.domain.finder.FinderOption;
@@ -352,6 +358,10 @@ class DataSourcesTest {
         assertEquals("die sichere Verbindung kam nicht zustande", Unreached.cause(new javax.net.ssl.SSLHandshakeException("PKIX")));
     }
 
+    @Test void aRefusedRequestNamesTheAnswersStatus() {
+        assertEquals("Die Bank hat den Abruf abgelehnt (HTTP 503).", Unreached.describe("Die Bank", new Unreached.Refused(503)));
+    }
+
     @Test void theLastDeliveryIsKnownAfterARestart() {
         Map<String, Instant> file = new HashMap<>();
         DataSources.History history = new DataSources.History() {
@@ -452,11 +462,53 @@ class DataSourcesTest {
                 return feed[0];
             }
         });
-        calendar.load(EventQuery.between(LocalDate.of(2026, 12, 30), LocalDate.of(2026, 12, 31)));
+        EventQuery days = EventQuery.between(LocalDate.of(2026, 12, 30), LocalDate.of(2026, 12, 31));
+        EventFeed nothingDue = feed[0];
+        calendar.load(days);
         assertEquals(State.EMPTY, sources.of("termine").orElseThrow().state());
         feed[0] = null;
-        assertThrows(IllegalStateException.class, () -> calendar.load(EventQuery.between(LocalDate.of(2026, 12, 30), LocalDate.of(2026, 12, 31))));
+        assertThrows(IllegalStateException.class, () -> calendar.load(days));
         assertEquals("liefert nicht: HTTP 403", sources.of("termine").orElseThrow().text());
+
+        // Too soon after that the calendar asks nobody and gives an empty answer; the provider is still not there.
+        feed[0] = nothingDue;
+        calendar.load(days);
+        assertEquals("liefert nicht: HTTP 403", sources.of("termine").orElseThrow().text());
+        feed[0] = EventFeed.of(List.of(MarketEvent.earnings(EventSubject.ofSymbol("DEMO"), EventTiming.us(LocalDate.of(2026, 12, 31), MarketPhase.BEFORE_OPEN),
+                EventStatus.CONFIRMED, EventSource.of("Termine", NOW))));
+        calendar.load(days);
+        assertEquals(State.DELIVERS, sources.of("termine").orElseThrow().state());
+        feed[0] = nothingDue;
+        calendar.load(days);
+        assertEquals(State.DELIVERS, sources.of("termine").orElseThrow().state());
+    }
+
+    /** The exchange rates are read while the program is still being put together, before anybody knows the bank. */
+    @Test void aReaderMayBeginBeforeItsProviderIsKnown() {
+        RequestReport rates = Watched.requests(sources, "bank", Watched.EXCHANGE);
+        rates.answered(30, Duration.ofSeconds(1));
+        rates.failed("Die Bank ist nicht erreichbar.", Duration.ofSeconds(2));
+        assertTrue(sources.all().isEmpty() && log.isEmpty());
+
+        List<String> asked = new ArrayList<>();
+        sources.add(source("bank", DataSource.Group.RATES), null, () -> asked.add("Zinssätze"));
+        assertEquals("liefert nicht: Die Bank ist nicht erreichbar.", sources.of("bank").orElseThrow().text());
+        assertEquals(List.of("WARNING Datenquelle Anbieter bank: liefert nicht: Die Bank ist nicht erreichbar."), log);
+
+        // Whoever checks the bank means everything that is read there.
+        sources.alsoCheck("bank", () -> {
+            asked.add("Wechselkurse");
+            rates.answered(30, Duration.ofSeconds(1));
+        });
+        sources.alsoCheck("bank", () -> {
+            throw new IllegalStateException("eine Frage scheitert, die anderen nicht");
+        });
+        assertEquals(State.DELIVERS, sources.check("bank").orElseThrow().state());
+        assertEquals(List.of("Zinssätze", "Wechselkurse"), asked);
+
+        sources.add(source("emittent", DataSource.Group.PRICES), null, null);
+        assertTrue(sources.canCheck("bank"));
+        assertFalse(sources.canCheck("emittent") || sources.canCheck("unbekannt"));
     }
 
     @Test void checksRunSideBySideAndNeverTwiceAtOnce() throws Exception {

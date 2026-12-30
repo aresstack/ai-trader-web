@@ -3,6 +3,8 @@ package com.aresstack.aitrader.domain.trading.strategy;
 import com.aresstack.aitrader.domain.trading.Finding;
 
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -51,5 +53,28 @@ public record StrategyReview(LocalDate from, LocalDate to, double hold, double h
     /** The strategies whose last finished bar gave a buy signal. */
     public List<StrategyTrial> buying() {
         return trials.stream().filter(trial -> trial.state() == StrategyTrial.State.BUY).toList();
+    }
+
+    /** The day between the two halves of the period; only when it is {@link #complete()}. */
+    public LocalDate middle() {
+        return from.plusDays(ChronoUnit.DAYS.between(from, to) / 2);
+    }
+
+    /**
+     * Whether a strategy has proven itself at this security: better than holding after costs, in the first half of the
+     * period as well as in the second, and with enough purchases to judge by.
+     */
+    public boolean proven(StrategyTrial trial) {
+        return better(trial) && trial.enough() && trial.halves().first() > 0 && trial.halves().second() > 0;
+    }
+
+    /** Whether a strategy brought more than holding, however often it bought. */
+    public boolean better(StrategyTrial trial) {
+        return complete() && trial.checked() && trial.closed() > 0 && trial.result() > hold;
+    }
+
+    /** The buy signals worth looking at: only of strategies that have proven themselves here, the best first. */
+    public List<StrategyTrial> convincing() {
+        return buying().stream().filter(this::proven).sorted(Comparator.comparingDouble(trial -> -trial.result())).toList();
     }
 }
