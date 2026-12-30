@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.application.research.statistics.SecurityStatistics;
 import com.aresstack.aitrader.domain.statistics.IndustryCourse;
 import com.aresstack.aitrader.domain.statistics.MarketBeta;
+import com.aresstack.aitrader.domain.statistics.SpanRisk;
 import com.aresstack.aitrader.domain.statistics.VolatilityPoint;
 import com.aresstack.aitrader.domain.statistics.VolatilityProfile;
 
@@ -86,6 +87,16 @@ public final class LocalSecurityStatistics implements SecurityStatistics {
     /** Read once for all shares of the market; a few days more than a share needs, because the holidays differ. */
     private Optional<PriceHistory> index(HomeMarket market) {
         return keep("index", market.id(), "", () -> source.index(market, BetaMeasure.SESSIONS + 20));
+    }
+
+    @Override public List<SpanRisk> risks(String isin, HomeMarket market) {
+        return keep("risks", market.id(), isin, () -> source.days(isin, market, SpanMeasure.SESSIONS + 1)
+                .map(days -> SpanMeasure.of(days, fiveYears(market).filter(index -> !index.isin().equalsIgnoreCase(isin)).orElse(null)))).orElse(List.of());
+    }
+
+    /** Kept apart from {@link #index(HomeMarket)}: a year of days is enough for the lists, five years only serve a share somebody looks at. */
+    private Optional<PriceHistory> fiveYears(HomeMarket market) {
+        return keep("five years", market.id(), "", () -> source.index(market, SpanMeasure.SESSIONS + 60)).or(() -> index(market));
     }
 
     @Override public Optional<IndustryCourse> industry(String isin, HomeMarket market) {

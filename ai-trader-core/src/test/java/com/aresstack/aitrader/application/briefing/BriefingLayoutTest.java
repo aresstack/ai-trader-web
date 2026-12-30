@@ -70,6 +70,8 @@ class BriefingLayoutTest {
         assertEquals(SecurityForm.FUND, SecurityForm.of(instrument("ETF")));
         assertEquals(SecurityForm.DERIVATIVE, SecurityForm.of(instrument("Optionsschein")));
         assertEquals(SecurityForm.DERIVATIVE, SecurityForm.of(instrument("Indexzertifikat")));
+        assertEquals(SecurityForm.DERIVATIVE, SecurityForm.of(instrument("Aktienanleihe")));
+        assertEquals(SecurityForm.STOCK, SecurityForm.of(instrument("Genussschein")), "a piece of the company, not a product on it");
         assertEquals(SecurityForm.OTHER, SecurityForm.of(instrument("Anleihe")));
         assertEquals(SecurityForm.OTHER, SecurityForm.of(null));
     }

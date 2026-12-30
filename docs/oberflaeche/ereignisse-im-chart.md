@@ -8,7 +8,7 @@ ob hinter einem Sprung Quartalszahlen, ein Analyst oder eine Notenbank steckt, u
 | Q | Quartalszahlen mit Ergebnis gegen Erwartung | den Termin im Kalender, den Bericht oder das Unternehmen |
 | K, V | eigener Kauf, eigener Verkauf im gewählten Konto | das Orderfenster |
 | D | Dividende | den Termin im Kalender oder das Unternehmen |
-| A | Analysten | das Fenster Analysten |
+| A | Analysten | das Fenster Unternehmen im Reiter Analysten |
 | N | Nachrichten, die von dem Wert selbst handeln | die Nachricht |
 | W | Wirtschaftsdaten und Notenbanken | den Termin im Kalender |
 

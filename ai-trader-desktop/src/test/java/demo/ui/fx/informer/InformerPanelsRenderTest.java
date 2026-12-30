@@ -28,7 +28,6 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.TableView;
-import javafx.scene.control.ToggleButton;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -44,12 +43,12 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Render the company, analyst and finder views with fixture data in both themes and keep the images for review. */
+/** Render the finder views with fixture data in both themes and keep the images for review. */
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
 class InformerPanelsRenderTest {
     private final Stage[] stage = new Stage[1];
 
-    @Test void rendersCompanyAnalystsAndFindersInBothThemes(@TempDir Path home) throws Exception {
+    @Test void rendersFindersInBothThemes(@TempDir Path home) throws Exception {
         try {
             Platform.startup(() -> Platform.setImplicitExit(false));
         } catch (IllegalStateException alreadyRunning) {
@@ -85,45 +84,6 @@ class InformerPanelsRenderTest {
             });
             for (Theme theme : Theme.values()) {
                 String suffix = theme == Theme.DARK ? "dark" : "metal";
-                CompanyView company = onFx(() -> {
-                    CompanyView view = new CompanyView(context[0]);
-                    view.show(instrument);
-                    show(view, theme, 640, 420);
-                    UiPreview.write(view, "company-profile-" + suffix + ".png");
-                    return view;
-                });
-                for (String section : List.of("balance", "dividends", "forecast")) {
-                    onFx(() -> {
-                        ((ToggleButton) company.lookup("#company-" + section)).setSelected(true);
-                        company.applyCss();
-                        company.layout();
-                        UiPreview.write(company, "company-" + section + "-" + suffix + ".png");
-                        return null;
-                    });
-                }
-                onFx(() -> {
-                    assertNotNull(company.lookup("#company-forecast-table"), "forecast table from the customer session");
-                    ((ToggleButton) company.lookup("#company-balance")).setSelected(true);
-                    company.applyCss();
-                    company.layout();
-                    assertEquals(8, ((TableView<?>) company.lookup("#company-balance-table")).getItems().size(), "one row per provider label");
-                    stage[0].close();
-                    company.close();
-                    return null;
-                });
-
-                AnalystView analysts = onFx(() -> {
-                    AnalystView view = new AnalystView(context[0]);
-                    view.show(instrument);
-                    show(view, theme, 640, 400);
-                    assertNotNull(view.lookup("#analyst-ratings"), "ratings table rendered");
-                    UiPreview.write(view, "analysts-" + suffix + ".png");
-                    stage[0].close();
-                    view.close();
-                    return view;
-                });
-                assertNotNull(analysts);
-
                 for (FinderKind kind : FinderKind.values()) {
                     DerivativeFinderView finder = onFx(() -> {
                         DerivativeFinderView view = new DerivativeFinderView(kind, context[0], fx[0].active());

@@ -17,6 +17,7 @@ import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.RadioMenuItem;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
@@ -221,6 +222,31 @@ class PanelReaderTest {
         assertTrue(cell.getWidth() < row.getWidth() / 2, "one cell, not the row: " + cell + " in " + row);
         assertTrue(onFx(() -> look(true).point("Zeile 1 > Im Chart ansehen", "")).startsWith("Hervorgehoben: „Im Chart ansehen“ in Zeile 1"));
         assertThrows(IllegalArgumentException.class, () -> onFx(() -> look(true).point("Hebel", "")));
+    }
+
+    @Test void theFrameGoesRoundWhatWasScrolledTo() throws Exception {
+        List<Label> lines = new ArrayList<>();
+        ScrollPane sheet = onFx(() -> {
+            VBox all = new VBox();
+            for (int i = 0; i < 60; i++) lines.add(new Label("TEST " + i));
+            all.getChildren().setAll(lines);
+            ScrollPane pane = new ScrollPane(all);
+            stage.getScene().setRoot(new StackPane(pane));
+            pane.applyCss();
+            pane.layout();
+            pane.setVvalue(1);
+            Spotlight.get().show(lines.get(59), lines.get(59)::getLayoutBounds, null);
+            return pane;
+        });
+        Bounds last = framed(lines.get(59));
+        onFx(() -> {
+            Bounds line = lines.get(59).localToScene(lines.get(59).getLayoutBounds()), view = sheet.localToScene(sheet.getLayoutBounds());
+            assertTrue(view.contains(line), "the end of the sheet is in sight: " + line + " in " + view);
+            assertEquals(line.getHeight() + 6, last.getHeight(), 1.5, "the whole line is framed");
+            Spotlight.get().show(lines.get(0), lines.get(0)::getLayoutBounds, null);
+            assertNull(Spotlight.get().bounds(), "the first line is scrolled out");
+            return null;
+        });
     }
 
     @Test void rowsScrolledOutAndColumnsWithoutRoomReadAsTheyWouldLook() throws Exception {
