@@ -110,7 +110,7 @@ final class Look {
         for (Grid grid : reader.grids()) describe(grid, text, most, from, needle);
         // Headings, figures and status lines; all of them where the window has no table to read instead.
         boolean rows = reader.grids().stream().anyMatch(grid -> grid.rows() > 0);
-        String words = reader.text(rows ? 900 : 4000, presentable == null ? "" : String.join("\n", presentable.items().stream().map(Presentable.Item::text).toList()));
+        String words = reader.text(rows ? 900 : 4000, presentable == null ? List.of() : presentable.items().stream().map(Presentable.Item::text).toList());
         if (!words.isEmpty()) text.append("Text im Fenster (view_point zeigt auch auf ein Wort daraus): ").append(words).append('\n');
         for (TextInputControl passage : reader.passages()) {
             text.append("Zum Lesen: ").append(shorten(passage.getText().strip(), 4000)).append('\n');
@@ -142,19 +142,14 @@ final class Look {
 
     private void describePresses(StringBuilder text) {
         List<String> open = new ArrayList<>();
-        // Several alike, e.g. a delete button per line, are named once.
-        Map<String, Integer> alike = new LinkedHashMap<>();
+        // Several alike, e.g. the menu on every card, are named once.
+        Map<String, List<Press>> alike = new LinkedHashMap<>();
         for (Press press : reader.presses()) {
             if (operable && press.allowed()) open.add(press.name() + (press.ready() ? "" : " (gerade ausgegraut)"));
-            else {
-                List<String> entries = press.entries();
-                String name = press.name() + (entries.isEmpty() ? "" : " (Menü: " + String.join(", ", entries) + ")")
-                        + (press.ready() ? "" : " (ausgegraut)");
-                alike.merge(name.replaceFirst(" \\d+$", ""), 1, Integer::sum);
-            }
+            else alike.computeIfAbsent(press.named().plain() + ungreyed(press.entries()), key -> new ArrayList<>()).add(press);
         }
         if (!open.isEmpty()) text.append("Knöpfe, die du drücken darfst (view_press): ").append(String.join(" · ", open)).append('\n');
-        List<String> names = alike.entrySet().stream().map(entry -> entry.getKey() + (entry.getValue() > 1 ? " (" + entry.getValue() + "×)" : "")).toList();
+        List<String> names = alike.values().stream().map(Look::together).toList();
         if (!names.isEmpty()) {
             text.append("Knöpfe, die der Nutzer drückt (zeigen mit view_point): ")
                     .append(String.join(" · ", names.subList(0, Math.min(MOST_PRESSES, names.size()))));
@@ -164,6 +159,20 @@ final class Look {
         // The buttons of the frame are the same around every window, so view_list names them once for all.
         List<String> entries = Press.commands(menu).stream().filter(entry -> !entry.startsWith("Anheften")).toList();
         if (!entries.isEmpty()) text.append("Im Menü „" + OPTIONS + "“ am Fensterrahmen: ").append(String.join(", ", entries)).append('\n');
+    }
+
+    /** "Löschen (5×)", or "Karte ausblenden (Märkte), (Ideen)" where each stands in a part of the window with a heading of its own. */
+    private static String together(List<Press> alike) {
+        Press first = alike.get(0);
+        List<String> entries = alike.size() == 1 ? first.entries() : ungreyed(first.entries());
+        String behind = (entries.isEmpty() ? "" : " (Menü: " + String.join(", ", entries) + ")") + (alike.stream().anyMatch(Press::ready) ? "" : Press.GREYED);
+        if (alike.size() == 1) return first.name() + behind;
+        List<String> parts = alike.stream().map(press -> press.named().part()).filter(part -> !part.isEmpty()).toList();
+        return first.named().plain() + " (" + (parts.size() < alike.size() ? alike.size() + "×" : String.join("), (", parts)) + ")" + behind;
+    }
+
+    private static List<String> ungreyed(List<String> entries) {
+        return entries.stream().map(entry -> entry.replace(Press.GREYED, "")).toList();
     }
 
     private static void describe(Grid grid, StringBuilder text, int most, int from, String needle) {
@@ -187,9 +196,8 @@ final class Look {
         }
         if (index < rows) text.append("  … weiter mit from=").append(index + 1).append('\n');
         ContextMenu menu = grid.menu();
-        if (menu != null && rows > 0) {
-            text.append("  ").append(RIGHT_CLICK).append(" auf eine Zeile: ").append(String.join(", ", Press.entries(menu.getItems()))).append('\n');
-        }
+        List<String> commands = menu == null || rows == 0 ? List.of() : Press.entries(menu.getItems());
+        if (!commands.isEmpty()) text.append("  ").append(RIGHT_CLICK).append(" auf eine Zeile: ").append(String.join(", ", commands)).append('\n');
     }
 
     private void describePainted(StringBuilder text, String needle, String containing) {

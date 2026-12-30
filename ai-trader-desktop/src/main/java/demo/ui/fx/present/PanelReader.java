@@ -15,6 +15,7 @@ import javafx.scene.control.ChoiceBox;
 import javafx.scene.control.ColorPicker;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.ComboBoxBase;
+import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Control;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
@@ -42,6 +43,7 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.control.TreeTableView;
 import javafx.scene.control.TreeView;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 
@@ -54,6 +56,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -141,13 +144,13 @@ public final class PanelReader {
 
     /** What the window says outside its tables: headings, figures, status lines; at most so many characters. */
     public String text(int most) {
-        return text(most, "");
+        return text(most, List.of());
     }
 
-    /** @param told what is read anyway, e.g. the items of a picture: labels that only repeat it are left out */
-    String text(int most, String told) {
+    /** @param told what is read anyway, e.g. the items of a picture: labels that only repeat one of them are left out */
+    String text(int most, List<String> told) {
         StringBuilder text = new StringBuilder();
-        Set<Node> repeating = told.isBlank() ? Set.of() : repeating(told.toLowerCase(Locale.ROOT));
+        Set<Node> repeating = repeating(told.stream().map(item -> item.toLowerCase(Locale.ROOT)).toList());
         Node before = null;
         for (Node node : words) {
             if (captions.contains(node) || repeating.contains(node)) continue;
@@ -164,22 +167,37 @@ public final class PanelReader {
         return text.toString();
     }
 
-    /** The labels that say nothing beyond this text. What stands together goes together, so no figure loses its name. */
-    private Set<Node> repeating(String told) {
-        Map<Node, Boolean> groups = new IdentityHashMap<>();
-        for (Node node : words) groups.merge(together(node), within(told, own(node).toLowerCase(Locale.ROOT)), Boolean::logicalAnd);
+    /**
+     * The labels that say nothing beyond one of these texts. What stands together goes together, so no figure loses
+     * its name; a single word such as "Dienstag" stands in many a text by chance and goes only with its neighbours.
+     */
+    private Set<Node> repeating(List<String> told) {
+        if (told.isEmpty()) return Set.of();
+        Map<Node, List<String>> groups = new IdentityHashMap<>();
+        for (Node node : words) {
+            if (captions.contains(node)) continue;
+            for (Node at = node.getParent(); at != null; at = at.getParent()) groups.computeIfAbsent(at, key -> new ArrayList<>()).add(own(node).toLowerCase(Locale.ROOT));
+        }
+        Map<Node, Boolean> known = new IdentityHashMap<>();
         Set<Node> repeating = Collections.newSetFromMap(new IdentityHashMap<>());
-        for (Node node : words) if (groups.get(together(node))) repeating.add(node);
+        for (Node node : words) {
+            Node together = node.getParent();
+            while (together != null && groups.containsKey(together) && few(groups.get(together))) together = together.getParent();
+            List<String> group = together == null ? null : groups.get(together);
+            if (group != null && known.computeIfAbsent(together, key -> told.stream().anyMatch(item -> group.stream().allMatch(own -> within(item, own))))) {
+                repeating.add(node);
+            }
+        }
         return repeating;
     }
 
-    private static Node together(Node node) {
-        return node.getParent() == null ? node : node.getParent();
+    private static boolean few(List<String> group) {
+        return group.size() == 1 && !group.get(0).contains(" ");
     }
 
     /** Whether the words stand in the text as they are: "9,5" is neither in "19,5" nor in "9,50". */
     private static boolean within(String text, String words) {
-        return Pattern.compile("(?<![\\p{L}\\p{N}]|\\d[.,])" + Pattern.quote(words) + "(?![\\p{L}\\p{N}]|[.,]\\d)").matcher(text).find();
+        return text.contains(words) && Pattern.compile("(?<![\\p{L}\\p{N}]|\\d[.,])" + Pattern.quote(words) + "(?![\\p{L}\\p{N}]|[.,]\\d)").matcher(text).find();
     }
 
     /** The label or text that contains the words, the shortest such; for pointing at a figure or a heading. */
@@ -343,8 +361,8 @@ public final class PanelReader {
             if (caption != null) captions.addAll(caption.labels());
             nodes.add(grid.control());
         }
-        List<String> unique = unique(nodes, names);
-        for (int i = 0; i < grids.size(); i++) grids.get(i).name(unique.get(i));
+        List<Named> unique = unique(nodes, names);
+        for (int i = 0; i < grids.size(); i++) grids.get(i).name(unique.get(i).whole());
 
         nodes.clear();
         names.clear();
@@ -353,7 +371,7 @@ public final class PanelReader {
             nodes.add(setting.node());
         }
         unique = unique(nodes, names);
-        for (int i = 0; i < settings.size(); i++) settings.get(i).name(unique.get(i));
+        for (int i = 0; i < settings.size(); i++) settings.get(i).name(unique.get(i).whole());
         join();
 
         nodes.clear();
@@ -392,8 +410,8 @@ public final class PanelReader {
             nodes.add(setting.node());
             names.add(setting.name());
         }
-        List<String> unique = unique(nodes, names);
-        for (int i = 0; i < settings.size(); i++) settings.get(i).name(unique.get(i));
+        List<Named> unique = unique(nodes, names);
+        for (int i = 0; i < settings.size(); i++) settings.get(i).name(unique.get(i).whole());
     }
 
     /** What is chosen with a row of buttons: as the window or the label before it says, or else what the buttons have in common. */
@@ -461,37 +479,54 @@ public final class PanelReader {
         return id == null || id.isBlank() ? null : id.replace('-', ' ').replace('_', ' ').strip();
     }
 
+    /**
+     * What something is called.
+     *
+     * @param plain without what tells it apart
+     * @param part  the part of the window that tells it apart from others called the same; empty when none does
+     */
+    record Named(String plain, String part, String whole) {
+    }
+
     /** The same name twice is told apart by the part of the window it stands in, or else numbered. */
-    private static List<String> unique(List<Node> nodes, List<String> names) {
+    private static List<Named> unique(List<Node> nodes, List<String> names) {
         Map<String, List<Integer>> same = new LinkedHashMap<>();
-        List<String> clean = new ArrayList<>();
+        List<Named> told = new ArrayList<>();
         for (int i = 0; i < names.size(); i++) {
             String name = names.get(i).replace('\n', ' ').strip();
-            clean.add(name);
+            told.add(new Named(name, "", name));
             same.computeIfAbsent(name.toLowerCase(Locale.ROOT), key -> new ArrayList<>()).add(i);
         }
         for (List<Integer> group : same.values()) {
             if (group.size() < 2) continue;
             List<String> parts = group.stream().map(i -> section(nodes.get(i))).toList();
-            boolean apart = parts.stream().noneMatch(part -> part == null) && new HashSet<>(parts).size() == parts.size();
+            int numbered = 0;
             for (int n = 0; n < group.size(); n++) {
-                int i = group.get(n);
-                if (apart) clean.set(i, clean.get(i) + " (" + parts.get(n) + ")");
-                else if (n > 0) clean.set(i, clean.get(i) + " " + (n + 1));
+                String part = parts.get(n), name = told.get(group.get(n)).plain();
+                if (part != null && Collections.frequency(parts, part) == 1) told.set(group.get(n), new Named(name, part, name + " (" + part + ")"));
+                else if (++numbered > 1) told.set(group.get(n), new Named(name, "", name + " " + numbered));
             }
         }
-        return clean;
+        return told;
     }
 
     /** The heading of the part of a window a control stands in, or null. */
     private static String section(Node node) {
-        for (Node at = node.getParent(); at != null; at = at.getParent()) {
+        for (Parent at = node.getParent(); at != null; at = at.getParent()) {
             if (at instanceof TitledPane pane && pane.getText() != null && !pane.getText().isBlank()) return pane.getText().strip();
-            if (at instanceof VBox box && !box.getChildren().isEmpty() && box.getChildren().get(0) instanceof Label head
-                    && head.getStyleClass().stream().anyMatch(style -> style.contains("title") || style.contains("heading"))
-                    && head.getText() != null && !head.getText().isBlank()) return head.getText().strip();
+            if (at instanceof Control || at.getChildrenUnmodifiable().isEmpty()) continue;
+            Node first = at.getChildrenUnmodifiable().get(0);
+            // The heading stands first, alone or in a row with what belongs to it, e.g. a card's menu.
+            Stream<Node> row = first instanceof HBox header ? Stream.concat(Stream.of(first), header.getChildren().stream()) : Stream.of(first);
+            Optional<String> heading = row.filter(PanelReader::heading).map(label -> ((Label) label).getText().strip()).findFirst();
+            if (heading.isPresent()) return heading.get();
         }
         return null;
+    }
+
+    private static boolean heading(Node node) {
+        return node instanceof Label label && label.isVisible() && label.getText() != null && !label.getText().isBlank()
+                && label.getStyleClass().stream().anyMatch(style -> style.contains("title") || style.contains("heading"));
     }
 
     static String firstNonBlank(String... candidates) {
@@ -569,21 +604,28 @@ public final class PanelReader {
 
     private static void collect(Node node, StringBuilder words) {
         if (!node.isVisible()) return;
-        String own = null;
-        if (node instanceof Labeled labeled) own = AdvisorMay.words(labeled);
-        else if (node instanceof Text text) own = text.getText();
-        else if (node instanceof TextInputControl field && !(field instanceof TextArea) && !(field instanceof PasswordField)) own = field.getText();
-        if (own != null && !own.isBlank()) {
-            if (words.length() > 0) words.append(' ');
-            words.append(own.strip());
-        }
         if (node instanceof Labeled labeled) {
             // The text of a label is drawn by a Text node of its skin; only its graphic can add words.
-            if (labeled.getGraphic() != null) collect(labeled.getGraphic(), words);
-            return;
-        }
-        if (node instanceof Parent parent) {
+            String own = Objects.requireNonNullElse(AdvisorMay.words(labeled), "").strip();
+            String drawn = labeled.getGraphic() == null || labeled.getContentDisplay() == ContentDisplay.TEXT_ONLY ? "" : textOf(labeled.getGraphic());
+            // A cell that draws its words itself keeps them as its text too, for sorting and copying: they are read once.
+            if (!drawn.isEmpty() && (labeled.getContentDisplay() == ContentDisplay.GRAPHIC_ONLY || drawn.contains(own))) add(drawn, words);
+            else {
+                add(own, words);
+                if (!own.contains(drawn)) add(drawn, words);
+            }
+        } else if (node instanceof Text text) {
+            add(text.getText(), words);
+        } else if (node instanceof TextInputControl field) {
+            if (!(field instanceof TextArea) && !(field instanceof PasswordField)) add(field.getText(), words);
+        } else if (node instanceof Parent parent) {
             for (Node child : parent.getChildrenUnmodifiable()) collect(child, words);
         }
+    }
+
+    private static void add(String own, StringBuilder words) {
+        if (own == null || own.isBlank()) return;
+        if (words.length() > 0) words.append(' ');
+        words.append(own.strip());
     }
 }

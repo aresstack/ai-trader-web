@@ -247,22 +247,32 @@ class PanelReaderTest {
                     setText(empty || item == null || item.number() % 2 == 0 ? null : "ungerade");
                 }
             });
+            // Here every cell gets the row's own value and leaves it to others to show it.
+            TableColumn<Integer, Integer> hint = new TableColumn<>("Hinweis");
+            hint.setCellValueFactory(row -> new javafx.beans.property.SimpleObjectProperty<>(row.getValue()));
+            hint.setCellFactory(unused -> new TableCell<>() {
+                @Override protected void updateItem(Integer item, boolean empty) {
+                    super.updateItem(item, empty);
+                    setText(empty || item == null || item != 151 ? null : "auffällig");
+                }
+            });
             many.getColumns().add(name);
             many.getColumns().add(longer);
             many.getColumns().add(change);
             many.getColumns().add(mark);
-            demo.ui.fx.ui.TableColumns.of(many, null).always(name).fills(longer).optional(change, mark).install();
+            many.getColumns().add(hint);
+            demo.ui.fx.ui.TableColumns.of(many, null).always(name).fills(longer).optional(change, mark, hint).install();
             for (int i = 1; i <= 200; i++) many.getItems().add(i);
             stage.getScene().setRoot(new StackPane(many));
             stage.setWidth(170);
             stage.setHeight(300);
             return null;
         });
-        await("the columns without room are out", () -> onFx(() -> !look(true).reader().grids().get(0).columns().equals(List.of("Name", "Beschreibung", "Veränderung", "Signal"))));
+        await("the columns without room are out", () -> onFx(() -> !look(true).reader().grids().get(0).columns().equals(List.of("Name", "Beschreibung", "Veränderung", "Signal", "Hinweis"))));
         String text = onFx(() -> look(true).describe(3, 150, ""));
-        assertTrue(text.contains("Spalten: Name | Beschreibung | Veränderung (gerade kein Platz) | Signal (gerade kein Platz)"), text);
-        assertTrue(text.contains("  150: TEST 150 | Ein langer Text zum Wert Nummer 150 | +1,50 % | \n"), "An empty cell is empty: " + text);
-        assertTrue(text.contains("  151: TEST 151 | Ein langer Text zum Wert Nummer 151 | +1,51 % | ungerade\n"), text);
+        assertTrue(text.contains("Spalten: Name | Beschreibung | Veränderung (gerade kein Platz) | Signal (gerade kein Platz) | Hinweis (gerade kein Platz)"), text);
+        assertTrue(text.contains("  150: TEST 150 | Ein langer Text zum Wert Nummer 150 | +1,50 % |  | \n"), "An empty cell is empty: " + text);
+        assertTrue(text.contains("  151: TEST 151 | Ein langer Text zum Wert Nummer 151 | +1,51 % | ungerade | auffällig\n"), text);
         IllegalArgumentException noRoom = assertThrows(IllegalArgumentException.class, () -> onFx(() -> look(true).point("Veränderung", "")));
         assertTrue(noRoom.getMessage().contains("kein Platz"), noRoom.getMessage());
     }
@@ -412,7 +422,7 @@ class PanelReaderTest {
     /** The rows of an order book stand on labels and are items as well: they are read once. What belongs to a kept figure stays with it. */
     @Test void whatThePictureSaysIsNotReadASecondTimeFromItsLabels() throws Exception {
         beside(new HBox(new Label("Geld"), new Label("63,34"), new Label("95")), new HBox(new Label("Geld"), new Label("63,3"), new Label("95")),
-                new HBox(new Label("Spanne"), new Label("63,34"), new Label("0,06 %")));
+                new HBox(new Label("Spanne"), new Label("63,34"), new Label("0,06 %")), new HBox(new VBox(new Label("Stück"))));
         Presentable book = new Presentable() {
             @Override public String heading() {
                 return "Orderbuch";
@@ -430,9 +440,63 @@ class PanelReaderTest {
             }
         };
         String text = onFx(() -> new Look("Probe", true, new PanelReader(List.of(stage.getScene().getRoot())), null, book, menu).describe(10, 1, ""));
-        assertTrue(text.contains("Geld · 63,3 · 95 · Spanne · 63,34 · 0,06 %") && !text.contains("Geld · 63,34"), text);
+        assertTrue(text.contains("Geld · 63,3 · 95 · Spanne · 63,34 · 0,06 % · Stück") && !text.contains("Geld · 63,34"), text);
         assertTrue(text.contains("BID-1 — Geld 63,34 €: 95 Stück"), text);
         assertTrue(onFx(() -> look(true).describe(10, 1, "")).contains("Geld · 63,34 · 95 · Geld · 63,3 · 95"), text);
+    }
+
+    @Test void buttonsAlikeAreToldApartByTheHeadingTheyStandUnder() throws Exception {
+        List<Node> cards = onFx(() -> List.of(card("Märkte"), card("Ideen"), card("Alarme")));
+        beside(cards.toArray(Node[]::new));
+        String text = onFx(() -> look(true).describe(10, 1, ""));
+        assertTrue(text.contains("Karte verschieben (Märkte), (Ideen), (Alarme) (Menü: Nach vorn, Ausblenden)"), text);
+        assertEquals("Karte verschieben (Ideen)", onFx(() -> look(true).reader().press("Karte verschieben (Ideen)").orElseThrow().name()));
+        beside(card("Ideen"));
+        text = onFx(() -> look(true).describe(10, 1, ""));
+        assertTrue(text.contains("Karte verschieben (4×) (Menü: Nach vorn, Ausblenden)"), "two cards called the same are counted: " + text);
+        assertTrue(onFx(() -> look(true).reader().press("Karte verschieben (Märkte)").isPresent() && look(true).reader().press("Karte verschieben 2").isPresent()));
+    }
+
+    /** A part of the window with its heading in a row with a button. */
+    private static Node card(String title) {
+        Label heading = new Label(title);
+        heading.getStyleClass().add("card-title");
+        MenuButton menu = new MenuButton("Karte verschieben");
+        menu.getItems().setAll(new MenuItem("Nach vorn"), new MenuItem("Ausblenden"));
+        return new VBox(new HBox(heading, menu), new Label("Inhalt"));
+    }
+
+    /** Words a cell draws itself are its text as well, for sorting; a sign that says how things are is read as such. */
+    @Test void aCellIsReadOnceHoweverItIsDrawn() throws Exception {
+        TableView<String[]> products = new TableView<>();
+        TableColumn<String[], String> state = column("", 0), name = column("Produkt", 0);
+        state.setCellFactory(unused -> new TableCell<>() {
+            @Override protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                Button sign = new Button("", new HBox());
+                sign.setTooltip(new Tooltip("Wird beobachtet\nKlick: ausschalten"));
+                setGraphic(empty ? null : sign);
+            }
+        });
+        name.setCellFactory(unused -> new TableCell<>() {
+            @Override protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(item);
+                setGraphic(empty ? null : new HBox(new Label("Call 62"), new Label("bis 18.09.")));
+                setContentDisplay(javafx.scene.control.ContentDisplay.GRAPHIC_ONLY);
+            }
+        });
+        onFx(() -> {
+            products.getColumns().add(state);
+            products.getColumns().add(name);
+            products.getItems().setAll(List.<String[]>of(new String[] {"Call 62 bis 18.09."}));
+            stage.getScene().setRoot(new StackPane(products));
+            return null;
+        });
+        Thread.sleep(200);
+        String text = onFx(() -> look(true).describe(10, 1, ""));
+        assertTrue(text.contains("(1 Zeile) · Spalten: Zeichen | Produkt\n  1: Wird beobachtet | Call 62 bis 18.09.\n"), text);
+        assertTrue(onFx(() -> look(true).point("Zeile 1 > Zeichen", "")).startsWith("Hervorgehoben: „Zeichen“ in Zeile 1"));
     }
 
     /** Puts these below the form. */
