@@ -6,7 +6,7 @@
   "opening": "Eine Watchlist mit hundert Werten ist keine Liste, sondern ein Friedhof. Wir bauen eine, die dir jeden Tag etwas sagt.",
   "steps": [
     {"say": "Hier steht alles, was du beobachtest: der Name, der Kurs, und dazwischen als kleine Linie der Tag bis jetzt.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Zeile 1"}}]},
-    {"say": "Unter manchen Namen steht ein Grund, heute hinzuschauen, zum Beispiel „Zahlen heute Abend“ oder „neues Jahrestief“. Was wichtig ist, steht fett und ganz oben, und ein Klick darauf führt dich hin."},
+    {"say": "Unter manchen Namen steht ein Grund, heute hinzuschauen, zum Beispiel „Zahlen heute Abend“ oder „neues Jahrestief“. Was wichtig ist, steht fett und ganz oben, und ein Klick darauf führt dich hin.", "do": [{"point": {"window": "watchlist", "target": "Zeile 1"}}]},
     {"say": "Dafür sorgt die Reihenfolge „Wichtiges zuerst“. Du kannst auch nach der größten Bewegung oder nach dem nächsten Termin ordnen, deine eigene Reihenfolge geht dabei nie verloren.", "do": [{"point": {"window": "watchlist", "target": "Reihenfolge"}}]},
     {"say": "Oben wählst du die Liste. Unter deinen eigenen stehen fünf, die sich selbst füllen, zum Beispiel „Mein Depot“ oder „Zahlen diese Woche“.", "do": [{"point": {"window": "watchlist", "target": "Watchlist"}}]},
     {"say": "Lass die Maus einen Moment auf einem Wert ruhen: Eine Karte zeigt dir den Chart, den nächsten Termin und die letzte Meldung. Sie geht von allein wieder weg."},

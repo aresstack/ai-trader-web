@@ -5,7 +5,7 @@
   "advisor": "handel",
   "opening": "Du kannst zwei Fenster nebeneinanderstellen oder zwanzig. Zwei sind meistens besser, und ich zeige dir, wie du sie festhältst.",
   "steps": [
-    {"say": "Fenster ziehst du an der Titelleiste dorthin, wo du sie haben willst. An den Rändern machst du sie größer oder kleiner."},
+    {"say": "Fenster ziehst du an der Titelleiste dorthin, wo du sie haben willst. An den Rändern machst du sie größer oder kleiner.", "do": [{"open": {"window": "watchlist"}}, {"open": {"window": "chart"}}]},
     {"say": "Links und rechts gibt es schmale Leisten mit Zeichen. Ein Klick klappt das Fenster dahinter auf, ein zweiter wieder zu."},
     {"say": "Manche Fenster willst du immer griffbereit haben. Über ihr Menü mit den drei Punkten kannst du sie dort anheften."},
     {"say": "Ganz oben siehst du Reiter, die heißen Perspektiven. Jede ist eine eigene Anordnung von Fenstern, und du wechselst mit einem Klick.", "do": [{"point": {"window": "main", "target": "Neue Perspektive"}}]},
@@ -14,7 +14,7 @@
     {"say": "Jetzt der beste Trick: Fenster sind von allein verknüpft und zeigen das Wertpapier, mit dem du gerade arbeitest. Das sagt dir die kleine Kette im Titel.", "do": [{"point": {"window": "chart", "target": "Verknüpfung"}}]},
     {"task": "Jetzt du: Klick in der Watchlist auf einen anderen Wert und schau, was der Chart macht.", "until": {"selected": {"window": "watchlist"}}, "hint": "Ein einfacher Klick auf eine Zeile reicht. Ist deine Watchlist noch leer, geh unten mit dem Pfeil weiter."},
     {"say": "Er springt mit, und jedes andere Fenster mit so einer Kette auch. Soll eins etwas anderes zeigen, klick auf das Kürzel neben der Kette und gib das Wertpapier ein.", "do": [{"point": {"window": "chart", "target": "Instrument"}}]},
-    {"say": "Dann gehört es nur diesem Fenster, und die Kette ist durchgestrichen. In ihrem Menü findest du auch Farben: Fenster mit derselben Farbe bleiben zusammen, egal womit du gerade arbeitest."},
+    {"say": "Dann gehört es nur diesem Fenster, und die Kette ist durchgestrichen. In ihrem Menü findest du auch Farben: Fenster mit derselben Farbe bleiben zusammen, egal womit du gerade arbeitest.", "do": [{"point": {"window": "chart", "target": "Verknüpfung"}}]},
     {"ask": "Du klickst in der Watchlist auf eine Aktie, aber dein Chart bleibt beim alten Wert. Woran liegt das meistens?", "choices": ["Die Kette am Chart ist durchgestrichen", "Der Chart ist kaputt", "Es dauert nur einen Moment"], "right": 0, "because": ["Richtig. Er hat ein eigenes Wertpapier. Wähl im Menü der Kette die ohne Strich, dann folgt er wieder.", "Selten. Meistens hat er einfach sein eigenes Wertpapier behalten.", "Ein Moment reicht, danach ist es wirklich die Verknüpfung."]},
     {"say": "Beim nächsten Start steht alles wieder so da, wie du es verlassen hast. Speichern musst du nichts."},
     {"task": "Jetzt du: Leg einen neuen Reiter an und stell zwei Fenster nebeneinander, die du oft zusammen brauchst."}
