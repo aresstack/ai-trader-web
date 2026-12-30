@@ -2,6 +2,8 @@ package demo.ui.fx.informer;
 
 import com.aresstack.aitrader.domain.DataAvailability;
 import com.aresstack.aitrader.domain.InfoSection;
+import demo.ui.fx.theme.ThemeManager;
+import javafx.beans.binding.Bindings;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Insets;
 import javafx.scene.control.Label;
@@ -54,7 +56,7 @@ final class InformerUi {
             table.getColumns().add(column);
         }
         table.getItems().setAll(section.rows());
-        table.setPrefHeight(Math.min(320, 28 + section.rows().size() * 24.0 + 4));
+        table.prefHeightProperty().bind(Bindings.min(320, ThemeManager.get().row(24).multiply(section.rows().size()).add(32)));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         VBox box = new VBox(2);
         if (!section.title().isEmpty()) {

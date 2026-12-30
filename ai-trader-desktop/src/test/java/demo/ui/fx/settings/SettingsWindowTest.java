@@ -28,6 +28,8 @@ import demo.ui.fx.present.AdvisorRights;
 import demo.ui.fx.research.evidence.StrictnessChoice;
 import demo.ui.fx.setup.access.KeePassAccess;
 import demo.ui.fx.shell.SearchFieldWidth;
+import demo.ui.fx.theme.ProgramSize;
+import demo.ui.fx.theme.RowHeight;
 import demo.ui.fx.theme.ThemeManager;
 import demo.ui.fx.timeframe.TimeframeSettings;
 import demo.ui.fx.ui.TooltipDelay;
@@ -36,6 +38,7 @@ import javafx.application.Platform;
 import javafx.event.EventType;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ColorPicker;
@@ -76,7 +79,7 @@ class SettingsWindowTest extends PagesOnScreen {
                 "Meldungen", "Berater", "Tagesberichte", "Tastenkombinationen", "Zugänge", "Anmeldung", "Sicherung"), pages().stream().map(SettingsPage::title).toList());
         Map<String, List<String>> expected = new LinkedHashMap<>();
         expected.put("general", List.of("search-field-grows", "tooltip-delay", "setup-again"));
-        expected.put("appearance", List.of("theme", "snap-layout", "snap-rows", "snap-columns", "snap-gap"));
+        expected.put("appearance", List.of("theme", "program-size", "row-height", "snap-layout", "snap-rows", "snap-columns", "snap-gap"));
         List<String> chart = new ArrayList<>(List.of("default-indicator-profile", "timeframe-reset"));
         for (Timeframe timeframe : Timeframe.values()) {
             chart.add("timeframe-enabled-" + timeframe.name());
@@ -480,6 +483,40 @@ class SettingsWindowTest extends PagesOnScreen {
         save();
         assertTrue(dialog.isShowing());
         assertTrue(this.<Label>control("settings-message").getText().contains("mindestens einen Zeitraum"));
+    }
+
+    @Test void aNewSizeWaitsForTheNextStartAndRowsChangeAtOnce() throws Exception {
+        open("appearance", LARGE);
+        ComboBox<Integer> size = control("program-size");
+        assertEquals(ProgramSize.USUAL, size.getValue());
+        assertFalse(shown(control("size-restart")), "there is nothing to start again for");
+        act(() -> size.setValue(125));
+        assertTrue(shown(control("size-restart")));
+        picture("settings-size");
+        act(() -> size.setValue(ProgramSize.USUAL));
+        assertFalse(shown(control("size-restart")));
+        act(() -> size.setValue(125));
+        act(() -> this.<ComboBox<RowHeight>>control("row-height").setValue(RowHeight.WIDE));
+        assertEquals(RowHeight.WIDE, ThemeManager.get().rows(), "seen at once in every window");
+        close();
+        assertEquals(ProgramSize.USUAL, ProgramSize.chosen(), "cancelled");
+
+        // As the menu does it: the call waits until the window is closed.
+        Platform.runLater(() -> new SettingsWindow(stores.pages()::create).show(null, "appearance"));
+        settle();
+        Parent settings = onFx(() -> Window.getWindows().getFirst().getScene().getRoot());
+        assertEquals(RowHeight.WIDE, ((ComboBox<?>) settings.lookup("#row-height")).getValue());
+        @SuppressWarnings("unchecked") ComboBox<Integer> again = (ComboBox<Integer>) settings.lookup("#program-size");
+        act(() -> again.setValue(110));
+        act(((Hyperlink) settings.lookup("#size-restart"))::fire);
+        assertEquals(1, stores.restarts);
+        assertEquals(110, ProgramSize.chosen(), "stored before the program starts again");
+        assertEquals(ProgramSize.USUAL, ProgramSize.running());
+
+        open("appearance", LARGE);
+        assertEquals(110, this.<ComboBox<Integer>>control("program-size").getValue());
+        assertTrue(shown(control("size-restart")), "still waits for the next start");
+        act(() -> ThemeManager.get().selectRows(RowHeight.NORMAL));
     }
 
     @Test void theTabsAreReachableByKeyAndThePageIsRemembered() throws Exception {
