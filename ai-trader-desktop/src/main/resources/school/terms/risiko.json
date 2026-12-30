@@ -243,7 +243,7 @@
     "short": "Der geplante Verkauf, und zwar für jeden Fall: Ziel erreicht, falschgelegen, Zeit abgelaufen oder Grund weggefallen.",
     "example": "Verkauf bei 46 €, bei 38 € oder spätestens am 30. Tag, je nachdem, was zuerst kommt.",
     "watch": "Der Zeitausstieg wird am häufigsten vergessen. Geld, das wochenlang seitwärts liegt, fehlt für bessere Ideen.",
-    "show": {"window": "trade_plan", "target": "Verkauf in Teilen"},
+    "show": {"window": "trade_plan", "target": "Ziel"},
     "related": ["Stopp", "Kursziel", "Haltedauer", "Teilverkauf"],
     "lesson": "ruecksetzer/plan-vor-dem-kauf"
   },
