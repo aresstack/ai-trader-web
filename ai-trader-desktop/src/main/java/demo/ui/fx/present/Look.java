@@ -38,6 +38,8 @@ final class Look {
     private static final int MOST_TEXT = 11_000;
     private static final String STEP = "\\s*[>›→▸]\\s*";
     private static final String RIGHT_CLICK = "Rechtsklick";
+    /** The menu in the frame of every window. */
+    private static final String OPTIONS = "Optionen";
 
     private final String label;
     private final boolean operable;
@@ -156,7 +158,7 @@ final class Look {
         }
         // The buttons of the frame are the same around every window, so view_list names them once for all.
         List<String> entries = Press.commands(menu).stream().filter(entry -> !entry.startsWith("Anheften")).toList();
-        if (!entries.isEmpty()) text.append("Im Menü „Optionen“ am Fensterrahmen: ").append(String.join(", ", entries)).append('\n');
+        if (!entries.isEmpty()) text.append("Im Menü „" + OPTIONS + "“ am Fensterrahmen: ").append(String.join(", ", entries)).append('\n');
     }
 
     private static void describe(Grid grid, StringBuilder text, int most, int from, String needle) {
@@ -247,9 +249,9 @@ final class Look {
             List<String> names = Setting.choices(sub.getItems());
             if (names.isEmpty()) continue;
             String chosen = String.join(", ", sub.getItems().stream().filter(inside -> inside instanceof RadioMenuItem radio && radio.isSelected()
-                    || inside instanceof javafx.scene.control.CheckMenuItem check && check.isSelected()).map(MenuItem::getText).toList());
+                    || inside instanceof javafx.scene.control.CheckMenuItem check && check.isSelected()).map(Press::textOf).toList());
             choices.add(new Presentable.Choice(Press.textOf(sub), chosen.isEmpty() ? "nichts" : chosen, names,
-                    name -> Setting.choose(sub.getItems(), name)));
+                    name -> Setting.choose(sub.getItems(), name), OPTIONS + " > " + Press.textOf(sub)));
         }
         for (MenuItem item : items) {
             if (!(item instanceof javafx.scene.control.CheckMenuItem check) || check.isDisable()) continue;
@@ -257,7 +259,7 @@ final class Look {
                 if (check.isSelected() == wanted.equals("an")) return;
                 check.setSelected(!check.isSelected());
                 check.fire();
-            }));
+            }, OPTIONS + " > " + Press.textOf(check)));
         }
         return choices;
     }
@@ -303,8 +305,10 @@ final class Look {
                 .or(() -> reader.pressNamed(wanted).map(Look::frame))
                 .or(() -> tab(wanted))
                 .or(() -> column(wanted))
+                .or(() -> choices.stream().filter(choice -> choice.name().equalsIgnoreCase(wanted) && !choice.where().isBlank()).findFirst()
+                        .map(choice -> point(choice.where(), "", false)))
                 .or(() -> menu.stream().filter(item -> Press.textOf(item).equalsIgnoreCase(wanted)).findFirst()
-                        .map(item -> pointIntoMenu(List.of("Optionen", Press.textOf(item)))))
+                        .map(item -> pointIntoMenu(List.of(OPTIONS, Press.textOf(item)))))
                 .or(() -> frame == null ? Optional.empty() : frame.pressNamed(wanted).map(Look::frame));
     }
 
@@ -426,8 +430,9 @@ final class Look {
             Spotlight.get().show(spot.node(), spot.area(), guide::close);
             from = "Rechtsklick auf Zeile " + (row + 1) + " in " + grid.name();
         } else {
+            // Of the frame's buttons only this one opens a menu; the others close or minimise the window when pressed.
             Press press = reader.press(first).filter(Press::opensMenu)
-                    .or(() -> frame == null ? Optional.empty() : frame.press(first))
+                    .or(() -> frame == null ? Optional.empty() : frame.pressNamed(first).filter(button -> button.name().equals(OPTIONS)))
                     .orElseThrow(() -> new IllegalArgumentException("Ein Menü „" + first + "“ finde ich in diesem Fenster nicht."));
             Node node = press.node();
             way = guide.open((ButtonBase) node, rest);

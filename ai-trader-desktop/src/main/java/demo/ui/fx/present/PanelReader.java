@@ -329,6 +329,8 @@ public final class PanelReader {
                 ? spoken(((Labeled) node).getText()) : null;
         if (own != null && !own.isBlank()) return own;
         if (node.getAccessibleText() != null && !node.getAccessibleText().isBlank()) return node.getAccessibleText();
+        // A chip shows its value and says in its tooltip what it chooses; the words before it are about something else.
+        if (node instanceof ValueChip && tip(node) != null) return tip(node);
         Captions.Caption caption = node instanceof TabPane ? null : Captions.of(node);
         // "Demo AG" before the drop-down that stands on "Demo AG (DEMO1)" is a title and names nothing.
         if (caption != null && !(node instanceof ComboBoxBase && new Setting(node, "", List.of()).value().startsWith(caption.text()))) {
@@ -470,7 +472,7 @@ public final class PanelReader {
         String own = null;
         if (node instanceof Labeled labeled) own = labeled.getText();
         else if (node instanceof Text text) own = text.getText();
-        else if (node instanceof TextInputControl field && !(field instanceof TextArea)) own = field.getText();
+        else if (node instanceof TextInputControl field && !(field instanceof TextArea) && !(field instanceof PasswordField)) own = field.getText();
         if (own != null && !own.isBlank()) {
             if (words.length() > 0) words.append(' ');
             words.append(own.strip());

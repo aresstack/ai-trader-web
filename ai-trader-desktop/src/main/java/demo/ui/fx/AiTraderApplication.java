@@ -203,7 +203,8 @@ public final class AiTraderApplication extends Application {
         if (!demoMode) demo.ui.fx.assistant.Staff.install(home);
         host = new PerspectiveHost(context, fxPerspectives);
         var shortcuts = new com.aresstack.aitrader.application.shortcut.Shortcuts(
-                com.aresstack.aitrader.application.shortcut.DeskShortcuts.catalog(),
+                com.aresstack.aitrader.application.shortcut.DeskShortcuts.catalog(
+                        kind -> demo.ui.fx.research.ResearchPanels.offered(context, kind)),
                 new demo.ui.fx.workspace.JsonShortcutStore(home.resolve("shortcuts.json")));
         settingsDialog.withShortcuts(shortcuts);
         new MainWindow(context, fxPerspectives, host, () -> settingsDialog.show(stage), shortcuts)

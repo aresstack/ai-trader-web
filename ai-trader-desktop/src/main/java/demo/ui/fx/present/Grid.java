@@ -64,8 +64,10 @@ public final class Grid {
 
     public List<String> columns() {
         List<String> names = new ArrayList<>();
+        // An empty table has nobody to say what a column without a heading is for.
+        boolean empty = rows() == 0;
         for (TableColumnBase<?, ?> column : leaves()) {
-            if (action(column).isEmpty()) names.add(header(column));
+            if (action(column).isEmpty() && !(empty && header(column).equals(NO_HEADING))) names.add(header(column));
         }
         return names;
     }

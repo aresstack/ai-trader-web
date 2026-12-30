@@ -163,7 +163,7 @@ public final class ViewTools {
             }
             text.append("Zu öffnen mit view_open (kind · Name):\n");
             for (PanelKind kind : PanelKind.values()) {
-                if (!kind.inMenu()) continue;
+                if (!kind.inMenu() || !host.offers(kind)) continue;
                 text.append("  ").append(kind.id()).append(" · ").append(kind.label());
                 if (kind.instrumentBound()) text.append(" · zeigt ein Wertpapier");
                 text.append('\n');
@@ -177,7 +177,7 @@ public final class ViewTools {
     }
 
     private String open(String kindText, String instrumentText) throws Exception {
-        Optional<PanelKind> known = kind(kindText);
+        Optional<PanelKind> known = kind(kindText).filter(host::offers);
         if (known.isEmpty()) {
             Optional<FxPerspectives.Tab> tab = onFx(() -> perspectives.tabs().stream()
                     .filter(candidate -> candidate.name().equalsIgnoreCase(kindText.strip())).findFirst());
@@ -283,6 +283,7 @@ public final class ViewTools {
 
     /** Frames a button the window handed over and presses it, so the user sees what is being done. */
     private String press(String panelText, String button) throws Exception {
+        if (program(panelText)) throw new IllegalArgumentException("Im Hauptfenster drückt nur der Nutzer selbst; zeig ihm den Knopf mit view_point.");
         String id = panelId(panelText);
         onFx(() -> {
             requireOperable(id);
@@ -459,16 +460,17 @@ public final class ViewTools {
         PanelReader reader = new PanelReader(List.of(root), node -> node instanceof DockWidget || node.getStyleClass().contains("tool-window")
                 || AdvisorMark.is(node));
         Look look = new Look("Hauptfenster", true, reader, null, null, List.of());
-        look.offer(new Presentable.Choice("Perspektive", perspectives.tabs().stream().filter(tab -> tab.id().equals(perspectives.activeId()))
-                .map(FxPerspectives.Tab::name).findFirst().orElse(""), perspectives.tabs().stream().map(FxPerspectives.Tab::name).toList(),
+        String active = perspectives.tabs().stream().filter(tab -> tab.id().equals(perspectives.activeId())).map(FxPerspectives.Tab::name)
+                .findFirst().orElse("");
+        look.offer(new Presentable.Choice("Perspektive", active, perspectives.tabs().stream().map(FxPerspectives.Tab::name).toList(),
                 name -> perspectives.tabs().stream().filter(tab -> tab.name().equals(name)).findFirst()
-                        .ifPresent(tab -> perspectives.execute(new WorkspaceCommand.ActivatePerspective(tab.id())))));
+                        .ifPresent(tab -> perspectives.execute(new WorkspaceCommand.ActivatePerspective(tab.id()))), active));
         return look;
     }
 
     static boolean program(String panelText) {
         String wanted = panelText == null ? "" : panelText.strip().toLowerCase(Locale.ROOT);
-        return wanted.equals(PROGRAM) || wanted.equals("program") || wanted.equals("hauptfenster") || wanted.equals("aitrader");
+        return wanted.equals(PROGRAM) || wanted.equals("program") || wanted.equals("main") || wanted.equals("hauptfenster") || wanted.equals("aitrader");
     }
 
     private static boolean onScreen(WorkspaceState state, PanelState panel) {

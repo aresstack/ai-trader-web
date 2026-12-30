@@ -4,7 +4,6 @@ import demo.ui.fx.ui.ValueChip;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.CheckMenuItem;
-import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuButton;
@@ -23,6 +22,8 @@ import java.util.List;
 public final class Press {
     /** So many entries of a menu are named; the rest is counted. */
     private static final int MOST_ENTRIES = 14;
+    /** So many of a submenu, which is read in full once it was opened. */
+    private static final int MOST_INSIDE = 6;
 
     private final ButtonBase node;
     private final String help;
@@ -57,15 +58,15 @@ public final class Press {
 
     /** Whether pressing it only opens a menu. */
     boolean opensMenu() {
-        return node instanceof MenuButton || node instanceof ValueChip || AdvisorMay.menu(node) != null;
+        return node instanceof MenuButton || node instanceof ValueChip || AdvisorMay.opensMenu(node);
     }
 
     /** The commands behind a menu, as they stand there now. */
     public List<String> entries() {
         if (node instanceof MenuButton menu) return entries(menu.getItems());
         if (node instanceof ValueChip chip) return entries(chip.items());
-        ContextMenu behind = AdvisorMay.menu(node);
-        return behind == null ? List.of() : entries(behind.getItems());
+        List<MenuItem> behind = AdvisorMay.menu(node);
+        return behind == null ? List.of() : entries(behind);
     }
 
     /** Whether an advisor may press it. */
@@ -90,15 +91,15 @@ public final class Press {
 
     /** The entries of a menu by name, submenus with what is in them. */
     static List<String> entries(List<MenuItem> items) {
-        return entries(items, false);
+        return entries(items, false, MOST_ENTRIES);
     }
 
     /** The commands of a menu: what is a choice there is read as a setting. */
     static List<String> commands(List<MenuItem> items) {
-        return entries(items, true);
+        return entries(items, true, MOST_ENTRIES);
     }
 
-    private static List<String> entries(List<MenuItem> items, boolean commands) {
+    private static List<String> entries(List<MenuItem> items, boolean commands, int most) {
         List<String> names = new ArrayList<>();
         int left = 0;
         for (MenuItem item : items) {
@@ -106,13 +107,14 @@ public final class Press {
             if (commands && (item instanceof RadioMenuItem || item instanceof CheckMenuItem)) continue;
             if (commands && item instanceof Menu menu && !Setting.choices(menu.getItems()).isEmpty()) continue;
             String text = textOf(item);
-            if (text.isEmpty()) continue;
-            if (names.size() >= MOST_ENTRIES) {
+            // An entry such as "…" stands in for what is only known once the menu opens.
+            if (text.codePoints().noneMatch(Character::isLetterOrDigit)) continue;
+            if (names.size() >= most) {
                 left++;
                 continue;
             }
             if (item instanceof Menu menu) {
-                List<String> inside = entries(menu.getItems(), commands);
+                List<String> inside = entries(menu.getItems(), commands, MOST_INSIDE);
                 names.add(text + (inside.isEmpty() ? " ▸" : " ▸ (" + String.join(", ", inside) + ")"));
             } else names.add(text + (item.isDisable() ? " (ausgegraut)" : ""));
         }

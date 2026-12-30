@@ -3,6 +3,10 @@ package demo.ui.fx.present;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ContextMenu;
+import javafx.scene.control.MenuItem;
+
+import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * What a window tells about its buttons so that an advisor can work with them.
@@ -31,7 +35,12 @@ public final class AdvisorMay {
 
     /** Says that pressing this button opens this menu and does nothing else. */
     public static <B extends ButtonBase> B open(B button, ContextMenu menu) {
-        button.getProperties().put(MENU, menu);
+        return open(button, menu::getItems);
+    }
+
+    /** As {@link #open(ButtonBase, ContextMenu)} for a menu that is filled when it opens: what it would hold now. */
+    public static <B extends ButtonBase> B open(B button, Supplier<List<MenuItem>> entries) {
+        button.getProperties().put(MENU, entries);
         return button;
     }
 
@@ -39,8 +48,13 @@ public final class AdvisorMay {
         return node.hasProperties() && Boolean.TRUE.equals(node.getProperties().get(PRESS));
     }
 
-    /** The menu a button opens as far as its window told, or null. */
-    static ContextMenu menu(Node node) {
-        return node.hasProperties() && node.getProperties().get(MENU) instanceof ContextMenu menu ? menu : null;
+    /** What is in the menu a button opens as far as its window told, or null. */
+    @SuppressWarnings("unchecked")
+    static List<MenuItem> menu(Node node) {
+        return node.hasProperties() && node.getProperties().get(MENU) instanceof Supplier<?> entries ? ((Supplier<List<MenuItem>>) entries).get() : null;
+    }
+
+    static boolean opensMenu(Node node) {
+        return node.hasProperties() && node.getProperties().get(MENU) != null;
     }
 }

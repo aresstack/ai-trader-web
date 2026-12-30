@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import demo.ui.fx.panel.WorkspacePanel;
+import demo.ui.fx.present.Presentable;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
@@ -37,8 +38,24 @@ public final class ResearchPanels {
         return switch (kind) {
             case SCREENER, SECTORS, MARKET_MAP, EVENT_CALENDAR, ETF_SCREENER, INSIDER_TRADES, QUOTE_SOURCES,
                  STOCK_BRIEFING, INSIGHT, NEWS_SUBSCRIPTIONS -> true;
+            default -> slot(kind);
+        };
+    }
+
+    /** Windows that have their place in the program before their feature is built. */
+    private static boolean slot(PanelKind kind) {
+        return switch (kind) {
+            case TODAY, ALERTS, PULLBACKS, IDEAS, JOURNAL, LAB, SCHOOL -> true;
             default -> false;
         };
+    }
+
+    /**
+     * Whether the program offers this window: a slot only once its feature has registered a view, so
+     * that menu, shortcuts and advisors never lead to an empty window.
+     */
+    public static boolean offered(DesktopContext context, PanelKind kind) {
+        return !slot(kind) || views(context).panel(kind).isPresent();
     }
 
     public static String icon(PanelKind kind) {
@@ -51,7 +68,13 @@ public final class ResearchPanels {
             case QUOTE_SOURCES -> Icons.EXCHANGE;
             case STOCK_BRIEFING -> Icons.BUILDING;
             case INSIGHT -> Icons.INDICATORS;
-            case NEWS_SUBSCRIPTIONS -> Icons.BELL;
+            case NEWS_SUBSCRIPTIONS, ALERTS -> Icons.BELL;
+            case TODAY -> Icons.HOME;
+            case PULLBACKS -> Icons.PULLBACK;
+            case IDEAS -> Icons.BULB;
+            case JOURNAL -> Icons.BOOK;
+            case LAB -> Icons.FLASK;
+            case SCHOOL -> Icons.SCHOOL;
             default -> Icons.LIST;
         };
     }
@@ -85,6 +108,7 @@ public final class ResearchPanels {
     /** Index view plus one lazily built tab per registered overview kind. */
     private static final class Overview implements WorkspacePanel {
         private final WorkspacePanel indices;
+        private final List<PanelKind> kinds;
         private final TabPane tabs = new TabPane();
         private final Map<PanelKind, WorkspacePanel> built = new EnumMap<>(PanelKind.class);
         private Selection selection;
@@ -92,6 +116,7 @@ public final class ResearchPanels {
         Overview(WorkspacePanel indices, List<PanelKind> kinds, ResearchViews views, PanelState state,
                  DesktopContext context, FxWorkspace workspace) {
             this.indices = indices;
+            this.kinds = List.copyOf(kinds);
             tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
             tabs.getStyleClass().add("research-overview");
             Tab first = new Tab("Indizes", indices.node());
@@ -122,6 +147,13 @@ public final class ResearchPanels {
         @Override public List<MenuItem> options() { return indices.options(); }
         @Override public List<Node> headerControls() { return indices.headerControls(); }
         @Override public boolean needsInstrument() { return false; }
+
+        /** What the chosen tab paints, e.g. the market map: an advisor names and frames it here as in its own window. */
+        @Override public Presentable presentable() {
+            int chosen = tabs.getSelectionModel().getSelectedIndex() - 1;
+            WorkspacePanel panel = chosen < 0 ? indices : built.get(kinds.get(chosen));
+            return panel == null ? null : panel.presentable();
+        }
 
         @Override public void refresh() {
             indices.refresh();

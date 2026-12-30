@@ -109,6 +109,15 @@ class AdvisorPresentationTest {
             // The chart's range is a setting like any other.
             assertTrue(chart.contains("Zeitraum = 1 Jahr"), chart);
 
+            // Where it is set: the menu opens with the entry marked, and closes again with the frame.
+            String where = call(tools, "view_point", Map.of("panel", chartId, "target", "Zeitraum"));
+            log.append(where).append("\n\n");
+            assertTrue(where.startsWith("Geöffnet: das Menü „Chart-Einstellungen“, hervorgehoben darin: Zeitraum: 1 Jahr"), where);
+            shot(stage, "advisor-opens-chart-settings.png");
+            String keys = call(tools, "view_point", Map.of("panel", chartId, "target", "Chart-Einstellungen > Maus und Tasten"));
+            log.append(keys).append("\n\n");
+            assertTrue(keys.contains("Darin steht: "), keys);
+
             // The user clicks: the frame goes.
             call(tools, "view_point", Map.of("panel", chartId, "target", "Analyse"));
             assertTrue(onFx(() -> Spotlight.get().showing()));
@@ -208,6 +217,15 @@ class AdvisorPresentationTest {
             IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
                     () -> call(tools, "view_set", Map.of("panel", "order", "setting", "Stück", "value", "10")));
             assertTrue(refused.getMessage().contains("nur"), refused.getMessage());
+            for (String button : List.of("Senden", "Prüfen", "Aktualisieren")) {
+                refused = assertThrows(IllegalArgumentException.class, () -> call(tools, "view_press", Map.of("panel", "order", "button", button)));
+                assertTrue(refused.getMessage().contains("nur"), refused.getMessage());
+            }
+            // Its buttons are named all the same, so an advisor can show where they are.
+            assertTrue(order.contains("Knöpfe, die der Nutzer drückt") && order.contains("Senden"), order);
+            assertTrue(call(tools, "view_point", Map.of("panel", "order", "target", "Senden")).contains("Knopf „Senden“"));
+
+            theProgramItself(tools, application, log);
         } finally {
             Files.createDirectories(Path.of("build", "ui-preview"));
             Files.writeString(Path.of("build", "ui-preview", "advisor-view-read.txt").toAbsolutePath(), log.toString());
@@ -220,6 +238,44 @@ class AdvisorPresentationTest {
             demo.ui.fx.research.news.MarketIntel.get().uninstall();
             System.setProperties(before);
         }
+    }
+
+    /** The main window around the windows, how windows are arranged, and which buttons an advisor may press. */
+    private static void theProgramItself(DeskToolbox tools, AiTraderApplication application, StringBuilder log) throws Exception {
+        String program = call(tools, "view_read", Map.of("panel", "programm"));
+        log.append("── Programm\n").append(program).append("\n\n");
+        assertTrue(program.contains("Perspektive = ") && program.contains("Knöpfe, die der Nutzer drückt"), program);
+        assertTrue(call(tools, "view_point", Map.of("panel", "programm", "target", "Perspektive")).startsWith("Hervorgehoben: "));
+        assertThrows(IllegalArgumentException.class, () -> call(tools, "view_press", Map.of("panel", "programm", "button", "Schließen")));
+
+        // A window is maximised, put back and closed again.
+        String opened = call(tools, "view_open", Map.of("kind", "event_calendar"));
+        String calendar = opened.split(" ")[1];
+        call(tools, "view_window", Map.of("panel", calendar, "action", "maximieren"));
+        assertTrue(onFx(() -> application.workspaces().active().state().panel(calendar).orElseThrow().maximized()));
+        call(tools, "view_window", Map.of("panel", calendar, "action", "wiederherstellen"));
+        assertFalse(onFx(() -> application.workspaces().active().state().panel(calendar).orElseThrow().maximized()));
+
+        // The globe hands its buttons for the day over; "Schließen" of the frame it does not.
+        call(tools, "view_open", Map.of("kind", "world"));
+        String day = call(tools, "view_press", Map.of("panel", "world", "button", "Einen Tag voraus"));
+        assertTrue(day.contains("ist gedrückt"), day);
+        assertTrue(call(tools, "view_read", Map.of("panel", "world")).contains("Zeitpunkt in Tagen ab heute = 1"));
+        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+                () -> call(tools, "view_press", Map.of("panel", "world", "button", "Schließen")));
+        assertTrue(refused.getMessage().contains("Drücken darfst du"), refused.getMessage());
+        assertThrows(IllegalArgumentException.class, () -> call(tools, "view_point", Map.of("panel", "world", "target", "Schließen > Ja")));
+        assertTrue(onFx(() -> application.workspaces().active().state().panelOfKind(PanelKind.WORLD).isPresent()), "pointing closes no window");
+
+        assertTrue(call(tools, "view_window", Map.of("panel", calendar, "action", "schließen")).contains("geschlossen"));
+        assertTrue(onFx(() -> application.workspaces().active().state().panel(calendar).isEmpty()));
+
+        // A perspective is a choice of the program.
+        String before = onFx(() -> application.workspaces().active().state().name());
+        assertTrue(call(tools, "view_open", Map.of("kind", "Weltlage")).startsWith("Die Perspektive „Weltlage“")
+                || call(tools, "view_open", Map.of("kind", "Depot")).startsWith("Fenster "));
+        call(tools, "view_set", Map.of("panel", "programm", "setting", "Perspektive", "value", before));
+        await("back in the first perspective", () -> onFx(() -> application.workspaces().active().state().name().equals(before)));
     }
 
     private static String call(DeskToolbox tools, String name, Map<String, Object> arguments) throws Exception {
