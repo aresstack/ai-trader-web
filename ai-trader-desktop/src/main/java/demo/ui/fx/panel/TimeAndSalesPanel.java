@@ -7,13 +7,17 @@ import com.aresstack.aitrader.application.workspace.PanelSettings;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
-import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.TickHistorySnapshot;
 import com.aresstack.aitrader.domain.TimeAndSalesWindow;
 import demo.ui.fx.InstrumentText;
 import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.connection.Offline;
+import demo.ui.fx.connection.StaleData;
+import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.CompactComboBox;
+import demo.ui.fx.ui.EmptyState;
+import demo.ui.fx.ui.TableColumns;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
@@ -28,6 +32,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
@@ -63,25 +68,24 @@ final class TimeAndSalesPanel implements WorkspacePanel {
     private final VBox root = new VBox();
     private final Label notice = new Label();
     private final Label status = new Label();
-    private final Label placeholder = new Label();
+    private final Tooltip details = new Tooltip();
+    private final EmptyState empty = new EmptyState(Icons.CLOCK, "Noch kein Wert gewählt.");
     private final TableView<TimeAndSalesView.Row> table = new TableView<>();
     private final CompactComboBox<TimeAndSalesWindow> windowChoice = new CompactComboBox<>(TimeAndSalesWindow::label);
     private final CompactComboBox<BigDecimal> sizeChoice = new CompactComboBox<>(TimeAndSalesPanel::sizeLabel);
-    private final CompactComboBox<Listing> venueChoice = new CompactComboBox<>(InstrumentText::listing);
+    private final VenueChoice venueChoice;
     private final ReadOnlyObjectWrapper<TimeAndSalesView> view = new ReadOnlyObjectWrapper<>();
     private final ChangeListener<ConnectionController.State> connectionListener =
             (observable, oldValue, state) -> connectionChanged(state);
     private PanelState state;
-    private Instrument instrument;
     private Listing listing;
     private TimeAndSalesWindow window = TimeAndSalesWindow.TODAY;
     private BigDecimal minimumSize = BigDecimal.ZERO;
     private TickHistorySnapshot latest;
     private Subscription subscription;
     private long version;
-    private long venueVersion;
+    private boolean chosen;
     private boolean updatingControls;
-    private boolean venuesLoaded;
     private String staleReason;
     private boolean closed;
 
@@ -89,12 +93,14 @@ final class TimeAndSalesPanel implements WorkspacePanel {
         this.state = state;
         this.context = context;
         this.workspace = workspace;
+        venueChoice = new VenueChoice(context, workspace, () -> this.state, venue -> {
+            listing = venue;
+            resubscribe();
+        });
         windowChoice.getItems().setAll(TimeAndSalesWindow.values());
         sizeChoice.getItems().setAll(MINIMUM_SIZES);
-        windowChoice.setTooltip(new javafx.scene.control.Tooltip("Zeitraum"));
-        sizeChoice.setTooltip(new javafx.scene.control.Tooltip("Mindeststückzahl"));
-        venueChoice.setTooltip(new javafx.scene.control.Tooltip("Handelsplatz"));
-        venueChoice.setDisable(true);
+        windowChoice.setTooltip(new Tooltip("Zeitraum"));
+        sizeChoice.setTooltip(new Tooltip("Kleinere Umsätze ausblenden"));
         windowChoice.valueProperty().addListener((observable, oldValue, value) -> {
             if (!updatingControls && value != null && value != window) {
                 workspace.execute(new WorkspaceCommand.ConfigureTimeAndSales(this.state.panelId(), value, null));
@@ -104,9 +110,6 @@ final class TimeAndSalesPanel implements WorkspacePanel {
             if (!updatingControls && value != null && value.compareTo(minimumSize) != 0) {
                 workspace.execute(new WorkspaceCommand.ConfigureTimeAndSales(this.state.panelId(), null, value));
             }
-        });
-        venueChoice.valueProperty().addListener((observable, oldValue, value) -> {
-            if (!updatingControls && value != null && !value.equals(listing)) chooseVenue(value);
         });
         buildTable();
         notice.getStyleClass().add("caption");
@@ -118,39 +121,36 @@ final class TimeAndSalesPanel implements WorkspacePanel {
         status.setPadding(new Insets(3, 8, 3, 8));
         status.setMaxWidth(Double.MAX_VALUE);
         status.setAlignment(Pos.CENTER_LEFT);
+        details.setWrapText(true);
+        details.setMaxWidth(420);
         VBox.setVgrow(table, Priority.ALWAYS);
         root.getChildren().addAll(notice, table, status);
         context.connection().stateProperty().addListener(connectionListener);
         apply(state);
-        showEmpty("Kein Instrument ausgewählt.");
     }
 
     private void buildTable() {
-        placeholder.getStyleClass().add("placeholder");
-        placeholder.setWrapText(true);
-        table.setPlaceholder(placeholder);
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        TableColumn<TimeAndSalesView.Row, TimeAndSalesView.Row> time = column("Zeit", 90, row ->
+        table.setPlaceholder(empty);
+        TableColumn<TimeAndSalesView.Row, TimeAndSalesView.Row> time = column("Zeit", false, row ->
                 time(row.time()) + (row.outOfOrder() ? " *" : ""));
-        TableColumn<TimeAndSalesView.Row, TimeAndSalesView.Row> price = column("Kurs", 80, row -> price(row.price()));
-        TableColumn<TimeAndSalesView.Row, TimeAndSalesView.Row> change = column("Änderung", 80, TimeAndSalesPanel::change);
-        TableColumn<TimeAndSalesView.Row, TimeAndSalesView.Row> size = column("Stück", 70,
+        TableColumn<TimeAndSalesView.Row, TimeAndSalesView.Row> price = column("Kurs", true, row -> price(row.price()));
+        TableColumn<TimeAndSalesView.Row, TimeAndSalesView.Row> change = column("Änderung", true, TimeAndSalesPanel::change);
+        TableColumn<TimeAndSalesView.Row, TimeAndSalesView.Row> size = column("Stück", false,
                 row -> row.size() == null ? "–" : size(row.size()));
-        TableColumn<TimeAndSalesView.Row, TimeAndSalesView.Row> vwap = column("VWAP", 80,
+        TableColumn<TimeAndSalesView.Row, TimeAndSalesView.Row> vwap = column("VWAP", false,
                 row -> row.vwap() == null ? "–" : price(row.vwap()));
-        for (TableColumn<TimeAndSalesView.Row, TimeAndSalesView.Row> numeric : List.of(price, change, size, vwap)) {
-            numeric.setStyle("-fx-alignment: CENTER-RIGHT;");
-        }
         table.getColumns().setAll(List.of(time, price, change, size, vwap));
         table.setSortPolicy(ignored -> false);
+        TableColumns.of(table, "time-and-sales").always(time, price, size).optional(change, vwap).numbers(price, change, size, vwap)
+                .explain(change, "Veränderung gegenüber dem Umsatz davor")
+                .explain(vwap, "Durchschnittskurs aller Umsätze bis hierher, nach Stückzahl gewichtet")
+                .install();
     }
 
     private static TableColumn<TimeAndSalesView.Row, TimeAndSalesView.Row> column(
-            String name, double width, Function<TimeAndSalesView.Row, String> text) {
+            String name, boolean coloured, Function<TimeAndSalesView.Row, String> text) {
         TableColumn<TimeAndSalesView.Row, TimeAndSalesView.Row> column = new TableColumn<>(name);
-        column.setPrefWidth(width);
         column.setSortable(false);
-        column.setReorderable(false);
         column.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(cell.getValue()));
         column.setCellFactory(ignored -> new TableCell<>() {
             @Override protected void updateItem(TimeAndSalesView.Row row, boolean empty) {
@@ -161,7 +161,7 @@ final class TimeAndSalesPanel implements WorkspacePanel {
                     return;
                 }
                 setText(text.apply(row));
-                if (!"Zeit".equals(name) && !"Stück".equals(name) && !"VWAP".equals(name)) {
+                if (coloured) {
                     if (row.direction() == TimeAndSalesView.Direction.UP) getStyleClass().add("price-up");
                     if (row.direction() == TimeAndSalesView.Direction.DOWN) getStyleClass().add("price-down");
                 }
@@ -213,17 +213,13 @@ final class TimeAndSalesPanel implements WorkspacePanel {
     }
 
     @Override public void selectionChanged(Selection selection) {
-        Instrument nextInstrument = selection == null ? null : selection.instrument();
-        Listing nextListing = selection == null ? null : selection.listing();
-        boolean instrumentChanged = !Objects.equals(instrumentId(nextInstrument), instrumentId(instrument));
-        instrument = nextInstrument;
-        title.set(instrument == null ? "Time & Sales" : "Time & Sales – " + instrument.name());
-        if (instrumentChanged) loadVenues();
-        if (instrumentChanged || !Objects.equals(nextListing, listing)) {
-            listing = nextListing;
-            selectVenue(listing);
-            resubscribe();
-        }
+        title.set(selection == null ? "Time & Sales" : "Time & Sales – " + selection.instrument().name());
+        Listing next = selection == null ? null : selection.listing();
+        boolean other = chosen != (selection != null) || !Objects.equals(next, listing);
+        chosen = selection != null;
+        listing = next;
+        venueChoice.show(selection);
+        if (other) resubscribe();
     }
 
     /** Current projection, for tests and diagnostics. */
@@ -244,89 +240,42 @@ final class TimeAndSalesPanel implements WorkspacePanel {
     }
 
     String placeholderText() {
-        return placeholder.getText();
-    }
-
-    private void chooseVenue(Listing chosen) {
-        listing = chosen;
-        resubscribe();
-        // The venue belongs to the window's instrument: its own, or its linked group's, like the chart.
-        workspace.execute(new WorkspaceCommand.SelectListing(state.selectionGroup(), chosen, null, state.panelId()));
-    }
-
-    private void loadVenues() {
-        long request = ++venueVersion;
-        venuesLoaded = false;
-        updatingControls = true;
-        try {
-            venueChoice.getItems().clear();
-            venueChoice.setDisable(true);
-        } finally {
-            updatingControls = false;
-        }
-        Instrument target = instrument;
-        if (target == null || context.connection().state() != ConnectionController.State.CONNECTED) return;
-        context.worker().execute(() -> {
-            List<Listing> listings;
-            try {
-                listings = context.overview().listings(target);
-            } catch (RuntimeException unavailable) {
-                listings = List.of();
-            }
-            List<Listing> result = listings;
-            Platform.runLater(() -> {
-                if (closed || venueVersion != request) return;
-                venuesLoaded = true;
-                updatingControls = true;
-                try {
-                    venueChoice.getItems().setAll(result);
-                    if (listing != null && !result.contains(listing)) venueChoice.getItems().add(0, listing);
-                    venueChoice.setDisable(venueChoice.getItems().size() < 2);
-                    venueChoice.setValue(listing);
-                } finally {
-                    updatingControls = false;
-                }
-            });
-        });
-    }
-
-    private void selectVenue(Listing value) {
-        updatingControls = true;
-        try {
-            if (value != null && !venueChoice.getItems().contains(value)) venueChoice.getItems().add(0, value);
-            venueChoice.setValue(value);
-        } finally {
-            updatingControls = false;
-        }
+        return empty.text();
     }
 
     private void resubscribe() {
         retire();
         long request = ++version;
-        latest = null;
-        staleReason = null;
-        view.set(null);
-        table.getItems().clear();
-        setNotice("");
-        status.setText("");
-        if (instrument == null) {
-            showEmpty("Kein Instrument ausgewählt.");
-            return;
+        // What was there of the same listing stays, greyed, until the new list has arrived.
+        boolean kept = latest != null && latest.listing().equals(listing);
+        if (!kept) {
+            latest = null;
+            staleReason = null;
+            view.set(null);
+            table.getItems().clear();
+            setNotice("");
+            setStatus("", "");
         }
-        if (listing == null) {
-            showEmpty("Handelsplatz wird ermittelt …");
+        StaleData.mark(table, kept);
+        empty.action(null, null);
+        if (!chosen) {
+            empty.show(Icons.CLOCK, "Noch kein Wert gewählt.");
             return;
         }
         if (context.timeAndSales() == null) {
-            showEmpty("Time & Sales ist für diese Datenquelle nicht verfügbar.");
+            empty.show(Icons.CLOCK, "Diese Datenquelle liefert keine einzelnen Umsätze.");
             return;
         }
-        if (context.connection().state() != ConnectionController.State.CONNECTED) {
-            showEmpty("Für Time & Sales mit dem Broker verbinden.");
+        if (Offline.is(context.connection())) {
+            Offline.show(empty, context.connection(), "Umsätze");
+            if (kept) outdated("Nicht verbunden");
             return;
         }
-        if (!venuesLoaded) loadVenues();
-        showEmpty("Umsätze werden geladen …");
+        if (listing == null) {
+            empty.loading("Handelsplatz wird ermittelt …");
+            return;
+        }
+        empty.loading("Umsätze werden geladen …");
         Listing target = listing;
         TimeAndSalesWindow range = window;
         context.worker().execute(() -> {
@@ -362,40 +311,41 @@ final class TimeAndSalesPanel implements WorkspacePanel {
         TimeAndSalesView projected = TimeAndSalesProjection.project(snapshot, minimumSize);
         view.set(projected);
         table.getItems().setAll(projected.rows());
+        StaleData.mark(table, staleReason != null);
         if (projected.received() == 0) {
-            placeholder.setText("Keine Umsätze im Zeitraum „" + window.label() + "“.");
+            empty.show(Icons.CLOCK, "Keine Umsätze im Zeitraum „" + window.label() + "“.").action(null, null);
         } else if (projected.rows().isEmpty()) {
-            placeholder.setText("Keine Umsätze ab " + size(minimumSize) + " Stück – "
-                    + projected.filtered() + " kleinere ausgeblendet.");
+            empty.show(Icons.FILTER, "Keine Umsätze ab " + size(minimumSize) + " Stück.")
+                    .action("Alle zeigen", () -> sizeChoice.setValue(sizeChoice.getItems().get(0)));
         }
+        setNotice(staleReason == null ? "" : "Die Anzeige ist veraltet: " + staleReason);
         List<String> notes = new ArrayList<>();
-        if (staleReason != null) notes.add("Aktualisierung unterbrochen, Anzeige veraltet: " + staleReason + ".");
+        projected.lastTrade().ifPresent(value -> notes.add("Letzter Umsatz " + time(value) + ", aktualisiert " + TIME.format(projected.receivedAt()) + "."));
         if (projected.limitReached()) {
-            notes.add("Abfragegrenze von " + snapshot.request().limit()
-                    + " Einträgen erreicht – ältere Umsätze im Zeitraum fehlen möglicherweise.");
+            notes.add("Es werden höchstens " + snapshot.request().limit() + " Umsätze geladen, ältere fehlen.");
         }
-        if (projected.incomplete() > 0) {
-            notes.add(projected.incomplete() + " Einträge ohne Zeit oder Kurs ausgelassen.");
-        }
-        if (projected.withoutSize() > 0) {
-            notes.add(projected.withoutSize() + " Umsätze ohne Stückzahl, nicht im Volumen enthalten.");
-        }
+        if (projected.filtered() > 0) notes.add(projected.filtered() + " kleinere Umsätze sind ausgeblendet.");
+        if (projected.incomplete() > 0) notes.add(projected.incomplete() + " Einträge kamen ohne Zeit oder Kurs und fehlen.");
+        if (projected.withoutSize() > 0) notes.add(projected.withoutSize() + " Umsätze kamen ohne Stückzahl und zählen nicht zum Volumen.");
         if (projected.rows().stream().anyMatch(TimeAndSalesView.Row::outOfOrder)) {
-            notes.add("* nach einem jüngeren Umsatz geliefert.");
+            notes.add("Ein * hinter der Zeit heißt: erst nach einem jüngeren Umsatz geliefert.");
         }
-        setNotice(String.join(" ", notes));
-        status.setText(summary(projected));
+        setStatus(projected.received() == 0 ? "" : summary(projected), String.join("\n", notes));
     }
 
     private void failed(Throwable failure) {
         String message = InstrumentText.failure(failure);
         if (latest == null) {
-            showEmpty(message);
+            empty.show(Icons.ALERT, "Die Umsätze konnten nicht geladen werden.").reason(message).action("Erneut versuchen", this::resubscribe);
         } else {
-            // Keep the last list but say plainly that it no longer updates.
-            staleReason = message;
-            render();
+            outdated(message);
         }
+    }
+
+    /** The last list stays, but it says plainly that it no longer updates. */
+    private void outdated(String reason) {
+        staleReason = reason;
+        render();
     }
 
     /** A lost connection keeps the last list as outdated; any other change subscribes anew. */
@@ -403,10 +353,7 @@ final class TimeAndSalesPanel implements WorkspacePanel {
         if (connection != ConnectionController.State.CONNECTED && latest != null && latest.listing().equals(listing)) {
             retire();
             version++;
-            if (staleReason == null) {
-                staleReason = "Nicht verbunden";
-                render();
-            }
+            if (staleReason == null) outdated("Nicht verbunden");
             return;
         }
         resubscribe();
@@ -414,17 +361,17 @@ final class TimeAndSalesPanel implements WorkspacePanel {
 
     private String summary(TimeAndSalesView projected) {
         List<String> parts = new ArrayList<>();
-        parts.add(projected.received() + " Umsätze");
-        if (projected.filtered() > 0) parts.add(projected.rows().size() + " angezeigt");
+        parts.add(projected.filtered() > 0 ? projected.rows().size() + " von " + projected.received() + " Umsätzen"
+                : projected.received() == 1 ? "1 Umsatz" : projected.received() + " Umsätze");
         parts.add("Volumen " + size(projected.volume()));
         projected.vwap().ifPresent(value -> parts.add("VWAP " + price(value)));
-        projected.lastTrade().ifPresent(value -> parts.add("letzter Umsatz " + time(value)));
-        parts.add("aktualisiert " + TIME.format(projected.receivedAt()));
         return String.join(" · ", parts);
     }
 
-    private void showEmpty(String text) {
-        placeholder.setText(text);
+    private void setStatus(String text, String explained) {
+        status.setText(text);
+        details.setText(explained);
+        status.setTooltip(explained.isEmpty() ? null : details);
     }
 
     private void setNotice(String text) {
@@ -432,10 +379,6 @@ final class TimeAndSalesPanel implements WorkspacePanel {
         boolean visible = text != null && !text.isBlank();
         notice.setVisible(visible);
         notice.setManaged(visible);
-    }
-
-    private static String instrumentId(Instrument value) {
-        return value == null ? null : value.id();
     }
 
     private static String time(Instant value) {
@@ -472,7 +415,7 @@ final class TimeAndSalesPanel implements WorkspacePanel {
     @Override public void close() {
         closed = true;
         version++;
-        venueVersion++;
+        venueChoice.close();
         context.connection().stateProperty().removeListener(connectionListener);
         retire();
     }
