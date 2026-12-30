@@ -6,6 +6,7 @@ import com.aresstack.aitrader.domain.pullback.CauseKind;
 import com.aresstack.aitrader.domain.pullback.CauseReport;
 import com.aresstack.aitrader.domain.pullback.FallDay;
 import com.aresstack.aitrader.domain.pullback.PriceAdjustment;
+import com.aresstack.aitrader.domain.pullback.PullbackCause;
 import com.aresstack.aitrader.domain.pullback.PullbackDrop;
 import com.aresstack.aitrader.domain.pullback.PullbackParts;
 import org.junit.jupiter.api.Test;
@@ -102,6 +103,27 @@ class CauseFinderTest {
                 List.of(headline("Halden Micro shares fall", "2026-03-10T15:00:00Z")), List.of(), NEW_YORK, NOW);
 
         assertEquals(CauseKind.SPLIT, finding.causes().getFirst().kind());
+    }
+
+    @Test
+    void aDividendExplainsWhatThePriceShowsOfItAndNothingMore() {
+        CauseCandidate exDay = new CauseCandidate(new CauseReport("d", "Ex-Tag der Dividende: 2,00 $ je Aktie", "Demo", TUESDAY, null, MarketPhase.BEFORE_OPEN, "", "de", true), CauseKind.DIVIDEND, "Dividendenabschlag 2,00 $ je Aktie");
+        CauseCandidate news = headline("Halden Micro sued over patents", "2026-03-10T12:00:00Z");
+        PriceAdjustment dividend = new PriceAdjustment(PriceAdjustment.Kind.DIVIDEND, TUESDAY, -2, "2,00 $ je Aktie", true);
+
+        PullbackDrop small = new PullbackDrop(-2.4, 97.6, null, 100, MONDAY, TUESDAY, TUESDAY, -2.4);
+        CauseFinding whole = finder.find("Halden Micro Inc.", small, List.of(FALL), null, dividend, List.of(exDay, news), List.of(), NEW_YORK, NOW);
+        assertEquals(CauseKind.DIVIDEND, whole.causes().getFirst().kind());
+        assertEquals("Dividendenabschlag 2,00 $ je Aktie", whole.brief());
+
+        CauseFinding part = finder.find("Halden Micro Inc.", DROP, List.of(FALL), ALONE, dividend, List.of(exDay, news), List.of(), NEW_YORK, NOW);
+        assertEquals(List.of(CauseKind.LEGAL, CauseKind.DIVIDEND), part.causes().stream().map(PullbackCause::kind).toList());
+        assertEquals("Dividendenabschlag 2,00 $ je Aktie, das ist nur ein Teil des Rückgangs", part.causes().getLast().sentence());
+
+        // The price did not open lower on that day, so the dividend is a date and no reason.
+        CauseFinding unseen = find(ALONE, exDay);
+        assertEquals(CauseFinding.State.NONE, unseen.state());
+        assertEquals("Ex-Tag der Dividende: 2,00 $ je Aktie", unseen.others().getFirst().headline());
     }
 
     @Test

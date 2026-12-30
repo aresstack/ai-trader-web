@@ -105,6 +105,20 @@ class JudgeTest {
         assertNull(verdict());
     }
 
+    private List<String> about(double profit, Double growth) {
+        company = new PullbackFacts(null, false, null, "", null, new PullbackFacts.Business(profit, "USD", growth, LocalDate.of(2025, 12, 31), "Demo-Daten"));
+        return Judge.points(facts()).stream().filter(point -> point.basis().equals("Demo-Daten, bis 31.12.2025")).map(point -> (point.speaksFor() ? "+ " : "- ") + point.text()).toList();
+    }
+
+    @Test void whatTheCompanyEarnsSpeaksForOrAgainstIt() {
+        assertEquals(List.of("- Macht Verlust: 40,0 Mio. $ in zwölf Monaten"), about(-40e6, 30.0));
+        assertEquals(List.of("+ Gewinn zuletzt 18 % höher als ein Jahr davor"), about(70e6, 18.0));
+        assertEquals(List.of("+ Gewinn zuletzt mehr als dreimal so hoch wie ein Jahr davor"), about(70e6, 900.0));
+        assertEquals(List.of("- Gewinn zuletzt 25 % niedriger als ein Jahr davor"), about(70e6, -25.0));
+        assertEquals(List.of(), about(70e6, 3.0), "as good as unchanged");
+        assertEquals(List.of(), about(70e6, null));
+    }
+
     @Test void withoutPricesThereIsNoVerdict() {
         assertNull(Judge.verdict(new Judge.Facts(PullbackSpan.TODAY, DROP, "USD", null, null, null, null, null, null, null, TODAY)));
         assertTrue(Judge.points(new Judge.Facts(PullbackSpan.TODAY, DROP, "USD", null, null, null, null, null, null, null, TODAY)).isEmpty());

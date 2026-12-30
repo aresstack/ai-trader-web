@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.pullback;
 
 import com.aresstack.aitrader.application.evidence.EvidenceText;
 import com.aresstack.aitrader.domain.pullback.CauseFinding;
+import com.aresstack.aitrader.domain.pullback.CauseKind;
 import com.aresstack.aitrader.domain.pullback.CauseReport;
 import com.aresstack.aitrader.domain.pullback.Pullback;
 import com.aresstack.aitrader.domain.pullback.PullbackCase;
@@ -141,10 +142,10 @@ public final class PullbackReport {
     }
 
     private static String cause(PullbackCause cause) {
-        // "Mit dem Gesamtmarkt gefallen" needs no heading.
-        if (cause.reports().isEmpty() && !cause.sentence().isEmpty()) return cause.sentence();
-        StringBuilder text = new StringBuilder(cause.kind().label());
-        if (!cause.sentence().isEmpty()) text.append(": ").append(cause.sentence());
+        // "Mit dem Gesamtmarkt gefallen" and "Dividendenabschlag" need no heading.
+        boolean plain = !cause.sentence().isEmpty() && (cause.reports().isEmpty() || cause.kind().reach() == CauseKind.Reach.NONE);
+        StringBuilder text = new StringBuilder(plain ? cause.sentence() : cause.kind().label());
+        if (!plain && !cause.sentence().isEmpty()) text.append(": ").append(cause.sentence());
         cause.reports().stream().limit(EVIDENCE).forEach(report -> text.append("; ").append(evidence(report)));
         return text.toString();
     }

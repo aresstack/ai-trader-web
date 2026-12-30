@@ -39,11 +39,10 @@ final class PullbackFiles implements PullbackStore {
      * @param universe  the user's choice; empty follows the time of day
      * @param smallest  falls smaller than this many percent are not listed
      * @param dismissed whether dismissed falls stay in the list
-     * @param sentence  whether the language model may say the reason in half a sentence
      * @param divider   share of the window the list takes beside the detail
      */
-    record Choices(Optional<PullbackUniverse> universe, PullbackSpan span, double smallest, boolean dismissed, boolean sentence, double divider) {
-        static final Choices STANDARD = new Choices(Optional.empty(), PullbackSpan.TODAY, 0, false, true, 0.56);
+    record Choices(Optional<PullbackUniverse> universe, PullbackSpan span, double smallest, boolean dismissed, double divider) {
+        static final Choices STANDARD = new Choices(Optional.empty(), PullbackSpan.TODAY, 0, false, 0.56);
 
         Choices {
             smallest = Math.max(0, Math.min(50, smallest));
@@ -51,27 +50,23 @@ final class PullbackFiles implements PullbackStore {
         }
 
         Choices with(Optional<PullbackUniverse> chosen) {
-            return new Choices(chosen, span, smallest, dismissed, sentence, divider);
+            return new Choices(chosen, span, smallest, dismissed, divider);
         }
 
         Choices with(PullbackSpan chosen) {
-            return new Choices(universe, chosen, smallest, dismissed, sentence, divider);
+            return new Choices(universe, chosen, smallest, dismissed, divider);
         }
 
         Choices withSmallest(double chosen) {
-            return new Choices(universe, span, chosen, dismissed, sentence, divider);
+            return new Choices(universe, span, chosen, dismissed, divider);
         }
 
         Choices withDismissed(boolean chosen) {
-            return new Choices(universe, span, smallest, chosen, sentence, divider);
-        }
-
-        Choices withSentence(boolean chosen) {
-            return new Choices(universe, span, smallest, dismissed, chosen, divider);
+            return new Choices(universe, span, smallest, chosen, divider);
         }
 
         Choices withDivider(double chosen) {
-            return new Choices(universe, span, smallest, dismissed, sentence, chosen);
+            return new Choices(universe, span, smallest, dismissed, chosen);
         }
     }
 
@@ -136,7 +131,7 @@ final class PullbackFiles implements PullbackStore {
         if (current == null) {
             current = choices.read().map(data -> new Choices(PullbackUniverse.of(data.path("universe").asText("")),
                     PullbackSpan.of(data.path("span").asText("")).orElse(PullbackSpan.TODAY), data.path("smallest").asDouble(0), data.path("dismissed").asBoolean(false),
-                    data.path("sentence").asBoolean(true), data.path("divider").asDouble(0))).orElse(Choices.STANDARD);
+                    data.path("divider").asDouble(0))).orElse(Choices.STANDARD);
         }
         return current;
     }
@@ -145,7 +140,7 @@ final class PullbackFiles implements PullbackStore {
         if (changed.equals(choices())) return;
         current = changed;
         write(choices, mapper().createObjectNode().put("universe", changed.universe().map(PullbackUniverse::id).orElse("")).put("span", changed.span().id())
-                .put("smallest", changed.smallest()).put("dismissed", changed.dismissed()).put("sentence", changed.sentence()).put("divider", changed.divider()));
+                .put("smallest", changed.smallest()).put("dismissed", changed.dismissed()).put("divider", changed.divider()));
     }
 
     // ---- reading and writing

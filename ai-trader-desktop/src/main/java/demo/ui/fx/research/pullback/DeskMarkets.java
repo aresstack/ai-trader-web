@@ -19,13 +19,11 @@ import com.aresstack.aitrader.domain.IndexCatalog;
 import com.aresstack.aitrader.domain.IndexMember;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.WatchlistEntry;
-import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.pullback.PullbackUniverse;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.data.AccountState;
 import demo.ui.fx.workspace.DesktopContext;
 
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -128,7 +126,7 @@ final class DeskMarkets implements PullbackMarkets {
         }
         // Answers at once; a product nobody has looked up yet joins with one of the next readings.
         ProductLinks links = services.findOr(ProductLinks.class, ProductLinks.none());
-        known.map(links::find).orElseGet(() -> links.find(reference)).underlying().filter(base -> !base.isin().isBlank() && share(base, base.isin()))
+        known.map(links::find).orElseGet(() -> links.find(reference)).underlying().map(DeskMarkets::identified).filter(base -> !base.isin().isBlank() && share(base, base.isin()))
                 .ifPresent(base -> add(members, base.isin(), base.name(), base.currency()));
     }
 
@@ -137,16 +135,16 @@ final class DeskMarkets implements PullbackMarkets {
         members.putIfAbsent(wanted, new Member(wanted, name, market(wanted, currency), ""));
     }
 
-    /** What moves an instrument: itself, or what a warrant or certificate is written on. Blocking, for at most the given time. */
-    ProductLink link(Instrument instrument, Duration patience) {
-        return services.findOr(ProductLinks.class, ProductLinks.none()).await(instrument, patience);
+    /** With the ISIN, which the broker states as its id and the demo only knows of its companies. */
+    static Instrument identified(Instrument instrument) {
+        return DemoCompanies.withIsin(InstrumentMasterData.withIsinFromId(instrument));
     }
 
     private Optional<Instrument> instrument(String id) {
         Optional<Instrument> known = instruments.get(id);
         if (known != null) return known;
         try {
-            Optional<Instrument> found = context.overview().instrument(id).map(InstrumentMasterData::withIsinFromId);
+            Optional<Instrument> found = context.overview().instrument(id).map(DeskMarkets::identified);
             instruments.put(id, found);
             return found;
         } catch (RuntimeException unavailable) {

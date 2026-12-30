@@ -84,21 +84,27 @@ class DemoSetbacksTest {
         for (String id : new String[] {null, "", "DEMO-S-", "DEMO-S-ARVX-2026-13-45", "DEMO-S-NONE-2026-03-16", "DEMO-N-2026-03-16-1"}) assertTrue(DemoSetbacks.byId(id).isEmpty(), id);
     }
 
-    @Test void aShareThatPaysWellGoesExDividendOnceAQuarterOnAFallOfThatSize() {
-        DemoUsCompanies.Share share = DemoUsCompanies.shares().stream().filter(each -> each.yield() > 6).findFirst().orElseThrow();
-        List<DemoSetbacks.ExDay> days = DemoSetbacks.dividends(share.company().isin(), LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
-        assertEquals(4, days.size(), days.toString());
+    @Test void aShareIsCheaperByItsDividendFromTheOpeningOfTheExDayOnAndNoStoryIsMadeOfIt() {
+        List<DemoUsCompanies.Share> shares = DemoUsCompanies.shares();
         int visible = 0, all = 0;
-        for (DemoUsCompanies.Share paying : DemoUsCompanies.shares()) {
-            for (DemoSetbacks.ExDay day : DemoSetbacks.dividends(paying.company().isin(), LocalDate.of(2025, 1, 1), LocalDate.of(2026, 12, 31))) {
-                double before = DemoUsPrices.course(paying).days(day.day().minusDays(10), day.day().minusDays(1)).getLast().close();
+        for (DemoUsCompanies.Share share : shares) {
+            List<LocalDate> days = DemoEventCalendar.exDays(shares.indexOf(share), LocalDate.of(2025, 1, 1), LocalDate.of(2026, 12, 31));
+            if (share.yield() < 4) continue;
+            assertEquals(8, days.size(), 1, share.company().instrument().name());
+            for (LocalDate day : days) {
+                var around = DemoUsPrices.course(share).days(day.minusDays(10), day);
+                assertEquals(day, around.getLast().day());
+                double before = around.get(around.size() - 2).close(), paid = share.dividend(day.getYear()).doubleValue() / 4;
                 all++;
-                if (Math.abs(change(paying.company(), day.day()) + day.amount() / before * 100) < 0.4) visible++;
+                if (before - around.getLast().open() >= paid / 2) visible++;
             }
         }
         assertTrue(all >= 60 && visible > all * 0.7, visible + " of " + all);
-        assertEquals(List.of(days.get(1)), DemoSetbacks.dividends(share.company().isin(), days.get(1).day(), days.get(1).day()));
-        DemoUsCompanies.Share without = DemoUsCompanies.shares().stream().filter(each -> each.yield() == 0).findFirst().orElseThrow();
-        assertTrue(DemoSetbacks.dividends(without.company().isin(), LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31)).isEmpty());
+        // Without the dividend most of these days would have been quiet ones.
+        long told = SETBACKS.between(NOW.minusSeconds(365 * 86_400L), NOW).stream().filter(story -> {
+            DemoUsCompanies.Share share = DemoUsCompanies.byIsin(story.company().isin()).orElse(null);
+            return share != null && !DemoEventCalendar.exDays(shares.indexOf(share), story.day(), story.day()).isEmpty();
+        }).count();
+        assertTrue(told < 60, "stories on ex days: " + told);
     }
 }

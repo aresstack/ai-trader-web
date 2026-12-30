@@ -779,11 +779,16 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
         if (parts.keeper() == null) return false;
         // Right after the start the collector has not looked at the market yet; "there are no prices" would be a claim.
         boolean starting = System.nanoTime() - view.openedAt < COLLECTOR_STARTS;
-        return parts.markets().groups(view.universe).stream().map(parts.keeper()::progress).anyMatch(found -> found.map(LocalPullbackRadar::collecting).orElse(starting));
+        return parts.markets().groups(view.universe).stream().map(parts.keeper()::progress).anyMatch(progress -> collecting(progress.orElse(null), starting));
     }
 
-    /** Asked while the broker can be reached: a collector that says otherwise has not noticed the connection yet and goes on in a moment. */
-    private static boolean collecting(HistoryKeeper.Progress progress) {
+    /**
+     * Asked while the broker can be reached: a collector that says otherwise has not noticed the connection yet and goes on in a moment.
+     *
+     * @param progress what the collector says about a market; null while it says nothing
+     */
+    static boolean collecting(HistoryKeeper.Progress progress, boolean starting) {
+        if (progress == null) return starting;
         return (progress.state() == HistoryKeeper.State.LOADING || progress.state() == HistoryKeeper.State.OFFLINE) && progress.current() < progress.reachable();
     }
 

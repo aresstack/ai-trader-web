@@ -59,12 +59,12 @@ public final class PullbackFeature {
         PullbackCompanies companies = new KnownCompanies(() -> services.find(EventCalendar.class).orElse(null), context::securityInfo,
                 () -> services.find(InsiderTrades.class).orElse(null), figures(services, demo, clock), clock);
         LocalPullbackRadar radar = new LocalPullbackRadar(new LocalPullbackRadar.Parts(markets, history(services), services.find(HistoryKeeper.class).orElse(null),
-                new DeskQuotes(context.overview()), demo ? invented(services, clock) : sources(context, services, clock), demo ? DemoCases.companies(companies, clock) : companies,
-                new ModelSentence(() -> files.choices().sentence()), files, online, clock));
+                new DeskQuotes(context.overview()), demo ? invented(services, clock) : sources(context, services, clock), companies,
+                new ModelSentence(services), files, online, clock));
         // Closed with the other research services when the application ends.
         services.provide(PullbackRadar.class, radar);
         PullbackDesk desk = new PullbackDesk(radar, files, markets, services, clock);
-        PullbackTools.register(setup.tools(), radar, new ShareFinder(context, markets, desk::viewed), desk::open, desk::product);
+        PullbackTools.register(setup.tools(), radar, new ShareFinder(context.overview(), services, desk::viewed), desk::open, desk::product);
         setup.environment().worker().execute(() -> files.forgetOld(clock.instant()));
     }
 
@@ -77,7 +77,8 @@ public final class PullbackFeature {
 
     /** In the demo mode only the stories of the invented market count; its other headlines speak of days that are not in its prices. */
     private static List<CauseSource> invented(ResearchServices services, Clock clock) {
-        return List.of(DemoCases.stories(clock), CauseSources.insiders(() -> services.find(InsiderTrades.class).orElse(null)));
+        return List.of(CauseSources.calendar(() -> services.find(EventCalendar.class).orElse(null), instrument -> SymbolMatch.none("")), DemoCases.stories(clock),
+                CauseSources.insiders(() -> services.find(InsiderTrades.class).orElse(null)));
     }
 
     /** Profits as the screener knows them; for a company it has not loaded yet, those shipped with the program. */

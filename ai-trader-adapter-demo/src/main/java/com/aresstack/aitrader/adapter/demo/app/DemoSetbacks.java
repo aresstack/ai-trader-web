@@ -19,7 +19,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * Why the invented shares fell. Every sharp fall of the American demo market (see {@link DemoUsPrices}) has a story:
  * a lowered outlook, a downgrade, a lawsuit, tariffs, new shares, a merger that came to nothing, a change at the top,
  * insiders who sell, disappointing figures. The kinds take turns, so the falls of a week show most of them, and now and
- * then a fall has no story at all, as in real life. Shares that pay well also go ex dividend once a quarter.
+ * then a fall has no story at all, as in real life. A share that is cheaper by its dividend has none either; the day is
+ * in the {@link DemoEventCalendar}.
  *
  * <p>A story depends on the share and the day alone. Only the one German share that falls on every "today" of the demo
  * ({@link DemoPullback}) has its story on that day. Nothing here is a real company or a real event.
@@ -38,16 +39,11 @@ public final class DemoSetbacks {
      */
     public record Story(String id, DemoCompanies.Company company, LocalDate day, Instant at, String headline, String text) { }
 
-    /** @param amount per share, in the currency of the share */
-    public record ExDay(LocalDate day, double amount) { }
-
     /** From here on a fall is sharp and nearly always has a reason. */
     private static final double SHARP = -0.048;
     /** Smaller moves are the usual up and down. */
     private static final double NOTICEABLE = -0.019;
     private static final double DISAPPOINTING = -0.01;
-    /** Yield in percent from which on a quarterly dividend can be seen in the price. */
-    private static final double HIGH_YIELD = 4;
     private static final ZoneId GERMANY = ZoneId.of("Europe/Berlin");
 
     private enum Kind {
@@ -164,7 +160,7 @@ public final class DemoSetbacks {
         for (DemoUsCompanies.Share share : DemoUsCompanies.shares()) {
             List<DemoMarket.Course.Day> days = DemoUsPrices.course(share).days(before, day);
             if (days.size() < 2) continue;
-            double change = days.getLast().close() / days.getFirst().close() - 1;
+            double change = (days.getLast().close() + paid(share, day)) / days.getFirst().close() - 1;
             if (change <= DISAPPOINTING) falls.add(new Move(share, change));
         }
         falls.sort(Comparator.comparingDouble(Move::change));
@@ -184,6 +180,12 @@ public final class DemoSetbacks {
             stories.add(story(fall.share().company(), day, at, kind, chance));
         }
         return List.copyOf(stories);
+    }
+
+    /** The dividend without which the share trades from this day on; 0 on every other day. */
+    private static double paid(DemoUsCompanies.Share share, LocalDate day) {
+        if (share.yield() <= 0 || DemoEventCalendar.exDays(DemoUsCompanies.shares().indexOf(share), day, day).isEmpty()) return 0;
+        return share.dividend(day.getYear()).doubleValue() / 4;
     }
 
     /** Counts trading days closely enough to let the kinds take turns. */
@@ -214,38 +216,5 @@ public final class DemoSetbacks {
     private static Story german(DemoCompanies.Company company, LocalDate day) {
         int number = number(day);
         return story(company, day, day.atTime(LocalTime.of(7, 35)).atZone(GERMANY).toInstant(), GERMAN_FALLS[number % GERMAN_FALLS.length], number);
-    }
-
-    // ── Dividends ───────────────────────────────────────────────
-
-    /**
-     * The days on which a share trades without its dividend, both ends included. Of each quarter it is the day on which
-     * the price came down by about that much, so that the demo has falls that are none.
-     */
-    public static List<ExDay> dividends(String isin, LocalDate from, LocalDate to) {
-        DemoUsCompanies.Share share = DemoUsCompanies.byIsin(isin).orElse(null);
-        if (share == null || share.yield() < HIGH_YIELD || from.isAfter(to)) return List.of();
-        List<ExDay> days = new ArrayList<>();
-        for (LocalDate quarter = LocalDate.of(from.getYear(), (from.getMonthValue() - 1) / 3 * 3 + 1, 1); !quarter.isAfter(to); quarter = quarter.plusMonths(3)) {
-            exDay(share, quarter).filter(day -> !day.day().isBefore(from) && !day.day().isAfter(to)).ifPresent(days::add);
-        }
-        return days;
-    }
-
-    private static Optional<ExDay> exDay(DemoUsCompanies.Share share, LocalDate quarter) {
-        double amount = Math.round(share.dividend(quarter.getYear()).doubleValue() / 4 * 100) / 100.0;
-        List<DemoMarket.Course.Day> days = DemoUsPrices.course(share).days(quarter.minusDays(6), quarter.plusMonths(3).minusDays(1));
-        ExDay best = null;
-        double nearest = Double.MAX_VALUE;
-        for (int i = 1; i < days.size(); i++) {
-            DemoMarket.Course.Day day = days.get(i);
-            if (day.day().isBefore(quarter)) continue;
-            double before = days.get(i - 1).close();
-            double away = Math.abs(day.close() / before - 1 + amount / before);
-            if (away >= nearest || !DemoUsPrices.reports(share, day.day(), day.day()).isEmpty()) continue;
-            nearest = away;
-            best = new ExDay(day.day(), amount);
-        }
-        return Optional.ofNullable(best);
     }
 }
