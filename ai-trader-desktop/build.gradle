@@ -132,5 +132,8 @@ tasks.withType(Test).configureEach {
         systemProperty 'aitrader.fx.own-screen', maxParallelForks > 1
         // Some classes start the whole application several times; Gradle's 512 MB made them collect garbage for minutes.
         maxHeapSize = '2g'
+        // Each Java lives for seconds only: the big compiler and a thread per core for the garbage never pay off, they
+        // take the cores from the neighbours. Without them the classes need little more than half the time.
+        jvmArgs '-XX:TieredStopAtLevel=1', '-XX:+UseSerialGC'
     }
 }

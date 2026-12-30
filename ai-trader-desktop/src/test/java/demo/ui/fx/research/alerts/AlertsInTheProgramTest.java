@@ -128,11 +128,11 @@ class AlertsInTheProgramTest {
         assertTrue(cards().isEmpty(), "what the program brings along is no news: " + cards());
         assertEquals(List.of("eine Order wird ausgeführt"), desk().all().stream().map(Alert::text).toList());
         AccountId depot = program.context().accountOverview().selectedProperty().get();
-        program.account().workingOrder(depot, "DEMO-1", share.id(), OrderDraft.Side.BUY, "10", price.toPlainString());
+        program.account().workingOrder(depot, "DEMO-OWN", share.id(), OrderDraft.Side.BUY, "10", price.toPlainString());
         await("the order is known", () -> program.context().orders().feed().state().orders().stream()
-                .anyMatch(order -> order.id().equals("DEMO-1")));
+                .anyMatch(order -> order.id().equals("DEMO-OWN")));
         assertTrue(offered(NearOrderCondition.KIND, share), "there is an order now that the price can come close to");
-        program.account().fill(depot, "DEMO-1", "10", price.toPlainString());
+        program.account().fill(depot, "DEMO-OWN", "10", price.toPlainString());
         await("the card is up", () -> cards().stream().anyMatch(card -> card.startsWith("Order ausgeführt")));
         String said = cards().stream().filter(card -> card.startsWith("Order ausgeführt")).findFirst().orElseThrow();
         assertTrue(said.contains("Kauf 10 Stück " + share.name() + " zu "), said);

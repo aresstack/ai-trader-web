@@ -60,8 +60,7 @@ public final class ContextSettings {
         save(new LinkedHashMap<>(enabled), address);
     }
 
-    /** @throws IllegalArgumentException when the Argos address is neither empty nor an http(s) address */
-    public synchronized void save(Map<String, Boolean> providers, String argosAddress) {
+    private void save(Map<String, Boolean> providers, String argosAddress) {
         String address = argosAddress == null ? "" : argosAddress.strip();
         if (!address.isEmpty() && !address.matches("(?i)https?://[^\\s/]+(/\\S*)?")) {
             throw new IllegalArgumentException("Die Adresse von Argos muss mit http:// oder https:// beginnen.");
