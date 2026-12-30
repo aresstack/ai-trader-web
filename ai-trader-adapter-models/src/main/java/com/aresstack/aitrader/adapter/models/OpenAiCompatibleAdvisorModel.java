@@ -138,7 +138,7 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
             messages.set(0, ModelMessage.system(brief + "\n" + "Du führst das Gespräch und antwortest schnell. "
                     + "Einfache Fragen beantwortest du selbst, und was sich mit deinen Werkzeugen schnell nachsehen lässt, "
                     + "siehst du selbst nach. Braucht eine Frage gründliches Nachdenken, eine "
-                    + "Abwägung oder eine Analyse, dann sag zuerst einen einzigen kurzen Satz, dass du das genauer "
+                    + "Abwägung, eine Analyse oder eine Auswertung in Python, dann sag zuerst einen einzigen kurzen Satz, dass du das genauer "
                     + "prüfst, und rufe danach das Werkzeug " + HAND_OVER + " auf."
                     + " Sein Ergebnis gibst du in deinen eigenen, kurzen Worten wieder."));
             ProviderCompletion first = converse(now, now.model(), messages, tools, List.of(HAND_OVER_TOOL), onText, abort, said);

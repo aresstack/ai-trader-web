@@ -109,6 +109,8 @@ class PythonToolsTest {
         String one = call("python_results", Map.of("number", 1.0));
         assertTrue(one.startsWith("Das Skript:\nprint(42)\n") && one.endsWith("42"), one);
         assertThrows(IllegalArgumentException.class, () -> call("python_results", Map.of("number", 9)));
+        assertEquals(one, call("python_results", Map.of("number", "1")), "some models write numbers as texts");
+        assertThrows(IllegalArgumentException.class, () -> call("python_results", Map.of("number", "die letzte")));
     }
 
     @Test void theGuideFitsIntoOneAnswer() {

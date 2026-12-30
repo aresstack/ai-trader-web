@@ -35,7 +35,8 @@ public final class PythonTools {
         toolbox.register(new DeskTool("python_run",
                         "Calculate with Python on the program's own data, as a data scientist does in a notebook: pandas, numpy, scipy, "
                                 + "statsmodels, scikit-learn and matplotlib are there, and the module desk hands you prices, company figures, "
-                                + "dividends, news, chart patterns, index members, dates and interest rates, e.g. "
+                                + "dividends, news, chart patterns, the measured track record of every signal, index members, dates and "
+                                + "interest rates, e.g. "
                                 + "closes = desk.closes([\"SAP\", \"Siemens\"], days=365). Give one complete script; nothing is left over from "
                                 + "earlier runs. The value of the last line, print(), show(table, \"title\") and every matplotlib chart appear in "
                                 + "the window Forschungslabor, which opens by itself, and you get them as text. Use it whenever a question can be "
@@ -93,12 +94,21 @@ public final class PythonTools {
             if (kept.size() > LISTED) text.append("\n… und ").append(kept.size() - LISTED).append(" ältere");
             return text.toString();
         }
-        int wanted = number instanceof Number value ? value.intValue() : Integer.parseInt(number.toString().strip());
+        int wanted = number(number);
         Calculation found = calculations.find(wanted).orElseThrow(() -> new IllegalArgumentException("Eine Auswertung " + wanted + " gibt es nicht."));
         String script = found.code().length() <= SCRIPT ? found.code() : found.code().substring(0, SCRIPT) + "\n# … gekürzt";
         String result = CalculationText.of(found);
         int room = CalculationText.MOST - script.length() - 40;
         return "Das Skript:\n" + script + "\n\n" + (result.length() <= room ? result : result.substring(0, room) + " … (gekürzt)");
+    }
+
+    /** Models give a number as 3, 3.0 or "3". */
+    private static int number(Object value) {
+        try {
+            return value instanceof Number number ? number.intValue() : (int) Double.parseDouble(value.toString().strip());
+        } catch (NumberFormatException none) {
+            throw new IllegalArgumentException("number muss die Nummer einer Auswertung sein, nicht „" + value + "“.");
+        }
     }
 
     private static String text(Map<String, Object> arguments, String name) {
