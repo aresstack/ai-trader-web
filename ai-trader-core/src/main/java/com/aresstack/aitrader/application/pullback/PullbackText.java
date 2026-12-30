@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.pullback;
 
 import com.aresstack.aitrader.domain.pullback.CauseReport;
 import com.aresstack.aitrader.domain.pullback.PriceAdjustment;
+import com.aresstack.aitrader.domain.pullback.Pullback;
 import com.aresstack.aitrader.domain.pullback.PullbackDrop;
 import com.aresstack.aitrader.domain.pullback.PullbackParts;
 import com.aresstack.aitrader.domain.pullback.SimilarCases;
@@ -109,6 +110,15 @@ public final class PullbackText {
                 : adjustment.kind().label() + detail;
         return text + " am " + date(adjustment.day()) + ": " + points(adjustment.percent()) + " Punkte, kein echter Verlust"
                 + (adjustment.certain() ? "" : " (aus den Kursen erkannt)");
+    }
+
+    /**
+     * The reason in half a sentence, as the list shows it. A price that moved no more than usual needs none, as
+     * long as nobody reported one.
+     */
+    public static String reason(Pullback row) {
+        if (row.slight() && row.finding().leading().filter(cause -> !cause.reports().isEmpty()).isEmpty()) return "übliche Schwankung";
+        return row.finding().brief();
     }
 
     /** "von 92,00 $ auf 84,27 $". */

@@ -1,5 +1,7 @@
 package com.aresstack.aitrader.domain.pullback;
 
+import com.aresstack.aitrader.domain.finder.ProductRules;
+
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -52,19 +54,17 @@ public record SimilarCases(int count, int stocks, LocalDate from, LocalDate to, 
         /** Trading days of a year; a loss that takes longer to make up counts as not made up. */
         public static final int WITHIN = 250;
         private static final int MONTH = 21;
-        /** The rule of thumb the whole application teaches: a warrant should live three times as long as it is held. */
-        private static final int TIMES = 3;
 
         public boolean enough() {
             return count >= ENOUGH;
         }
 
         /**
-         * How many months a warrant should still have when it is bought for the recovery: three times as long as
-         * half of the cases needed, because its time value melts fastest at the end. Empty when less than half recovered.
+         * How many months a warrant should still have when it is bought for the recovery: the rule of thumb counts
+         * from the time half of the cases needed. Empty when less than half recovered.
          */
         public Optional<Integer> months() {
-            return !enough() || sessions <= 0 ? Optional.empty() : Optional.of(Math.max(2, (int) Math.ceil((double) TIMES * sessions / MONTH)));
+            return !enough() || sessions <= 0 ? Optional.empty() : Optional.of(Math.max(2, (int) Math.ceil((double) ProductRules.TERM_PER_HOLDING_TIME * sessions / MONTH)));
         }
     }
 

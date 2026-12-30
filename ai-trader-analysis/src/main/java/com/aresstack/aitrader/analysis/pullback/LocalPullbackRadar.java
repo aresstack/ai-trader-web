@@ -24,6 +24,7 @@ import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.pullback.CauseFinding;
 import com.aresstack.aitrader.domain.pullback.Pullback;
 import com.aresstack.aitrader.domain.pullback.PullbackCase;
+import com.aresstack.aitrader.domain.pullback.PullbackDrop;
 import com.aresstack.aitrader.domain.pullback.PullbackFacts;
 import com.aresstack.aitrader.domain.pullback.PullbackMark;
 import com.aresstack.aitrader.domain.pullback.PullbackReview;
@@ -40,6 +41,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -95,8 +97,6 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
 
     /** Rows whose reason is looked for although nobody opened them. */
     static final int SEARCHED = 12;
-    /** Smaller falls need no reason. */
-    private static final double WORTH_A_SEARCH = -1;
     private static final int MOST_ROWS = 100;
     private static final int MOST_QUOTES = 40;
     private static final int MOST_MARKS = 500;
@@ -107,6 +107,8 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
     private static final long SOON = 150, CALM = 3_000;
     private static final int UPKEEP_SECONDS = 30;
     private static final Duration OWN_AGAIN = Duration.ofMinutes(15);
+    /** For so long a market the collector has said nothing about yet counts as being collected. */
+    private static final long COLLECTOR_STARTS = Duration.ofSeconds(60).toNanos();
 
     private final Parts parts;
     private final Clock clock;
@@ -149,8 +151,10 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
         private List<Member> members = List.of();
         private boolean membersKnown;
         private boolean asking;
+        private final long openedAt = System.nanoTime();
         private Instant ownReadAt = Instant.EPOCH;
         private Instant keptUntil = Instant.EPOCH;
+        /** The most rows anybody wanted; kept as long as the view, so that whoever comes back finds all of them. */
         private int asked;
         private PullbackList latest;
 
@@ -159,8 +163,8 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
             this.span = span;
         }
 
-        private int limit() {
-            return Math.min(MOST_ROWS, Math.max(asked, followers.stream().mapToInt(Follower::limit).max().orElse(0)));
+        private void ask(int limit) {
+            asked = Math.min(MOST_ROWS, Math.max(asked, limit));
         }
     }
 
@@ -220,7 +224,7 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
     @Override public PullbackList list(PullbackUniverse universe, PullbackSpan span, int limit) {
         later(() -> {
             View view = view(universe, span);
-            view.asked = Math.max(view.asked, limit);
+            view.ask(limit);
             view.keptUntil = clock.instant().plus(LINGER);
             refresh(SOON);
         });
@@ -248,6 +252,7 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
         Follower follower = new Follower(limit, listener);
         later(() -> {
             View view = view(universe, span);
+            view.ask(limit);
             view.followers.add(follower);
             show(view);
             tell(follower, view.latest == null ? empty(universe, span, view.members.size()) : view.latest);
@@ -277,6 +282,15 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
             later(() -> end(exam));
         }
         return Optional.ofNullable(latest[0]);
+    }
+
+    @Override public Map<PullbackSpan, Double> changes(Instrument instrument) {
+        String isin = instrument.isin().strip().toUpperCase(java.util.Locale.ROOT);
+        if (isin.isEmpty()) return Map.of();
+        PriceBars known = on(() -> boards.values().stream().map(board -> board.stock(isin)).filter(Objects::nonNull).map(stock -> stock.bars).findFirst().orElse(null));
+        if (known != null) return changes(known);
+        HomeMarket home = parts.markets().market(isin, instrument.currency());
+        return series(isin, instrument.name(), home, HistoryKeeper.FIRST_SESSIONS).map(series -> changes(PriceBars.of(series.bars()))).orElse(Map.of());
     }
 
     @Override public Subscription examine(Instrument instrument, PullbackSpan span, Consumer<PullbackCase> listener, Consumer<String> nothing) {
@@ -675,15 +689,16 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
                 Fall fall = market.getKey().fall(stock, view.span, day);
                 if (fall == null) continue;
                 readNow++;
-                if (fall.raw() <= -0.05) fallen.add(new Fallen(market.getKey(), stock, fall, day));
+                if (fall.raw() <= PullbackDrop.LEAST) fallen.add(new Fallen(market.getKey(), stock, fall, day));
             }
         }
         fallen.sort(Comparator.comparingDouble(each -> each.fall().raw()));
         List<Pullback> rows = new ArrayList<>();
         int searched = 0, toSearch = 0;
-        for (Fallen each : fallen.subList(0, Math.min(view.limit(), fallen.size()))) {
+        for (Fallen each : fallen.subList(0, Math.min(view.asked, fallen.size()))) {
             MarketBoard.Reading reading = each.board().read(each.stock(), view.span, each.fall(), each.day(), parts.companies(), complete(each.board().home));
-            boolean worth = !noLoss(reading) && reading.drop().percent() <= WORTH_A_SEARCH;
+            // What moves every other day anyway needs no reason.
+            boolean worth = !noLoss(reading) && !view.span.slight(reading.drop().percent());
             boolean counted = worth && toSearch < SEARCHED;
             CauseDesk.Depth depth = counted ? CauseDesk.Depth.LIGHT : CauseDesk.Depth.MEMORY;
             // The first list is told before anybody is asked, so it stands at once.
@@ -721,7 +736,7 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
 
     private Judge.Facts facts(MarketBoard.Reading reading, CauseFinding finding, PullbackFacts company) {
         LocalDate today = LocalDate.ofInstant(clock.instant(), board(reading).calendar().zone());
-        return new Judge.Facts(reading.drop(), reading.stock().stock.currency(), reading.parts(), reading.adjustment(), reading.trend(), reading.plan(), reading.cases(), finding, company, today);
+        return new Judge.Facts(reading.span(), reading.drop(), reading.stock().stock.currency(), reading.parts(), reading.adjustment(), reading.trend(), reading.plan(), reading.cases(), finding, company, today);
     }
 
     private MarketBoard board(MarketBoard.Reading reading) {
@@ -734,7 +749,7 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
         LocalDate day = reading.drop().worstDay();
         CauseResearch research = causes.research(isin, day);
         List<CauseCandidate> candidates = research == null ? List.of() : research.candidates();
-        CauseFinding found = finder.find(reading.drop(), reading.days(), reading.parts(), reading.adjustment(), candidates,
+        CauseFinding found = finder.find(reading.stock().stock.name(), reading.drop(), reading.days(), reading.parts(), reading.adjustment(), candidates,
                 research == null ? List.of() : research.silent(), board(reading).calendar().zone(), research == null ? null : research.at());
         if (research != null) found = research.write(found);
         if (causes.searching(isin, day)) return found.searching();
@@ -762,8 +777,19 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
 
     private boolean collecting(View view) {
         if (parts.keeper() == null) return false;
-        return parts.markets().groups(view.universe).stream().map(group -> parts.keeper().progress(group).orElse(null)).filter(Objects::nonNull)
-                .anyMatch(progress -> progress.state() == HistoryKeeper.State.LOADING && progress.current() < progress.reachable());
+        // Right after the start the collector has not looked at the market yet; "there are no prices" would be a claim.
+        boolean starting = System.nanoTime() - view.openedAt < COLLECTOR_STARTS;
+        return parts.markets().groups(view.universe).stream().map(parts.keeper()::progress).anyMatch(progress -> collecting(progress.orElse(null), starting));
+    }
+
+    /**
+     * Asked while the broker can be reached: a collector that says otherwise has not noticed the connection yet and goes on in a moment.
+     *
+     * @param progress what the collector says about a market; null while it says nothing
+     */
+    static boolean collecting(HistoryKeeper.Progress progress, boolean starting) {
+        if (progress == null) return starting;
+        return (progress.state() == HistoryKeeper.State.LOADING || progress.state() == HistoryKeeper.State.OFFLINE) && progress.current() < progress.reachable();
     }
 
     private static boolean same(PullbackList one, PullbackList other) {
@@ -771,9 +797,13 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
                 && Objects.equals(one.change(), other.change()) && Objects.equals(one.day(), other.day());
     }
 
+    /** As many rows as somebody wants. A list worked out for fewer than that is not finished for them: the others follow. */
     private static PullbackList cut(PullbackList list, int limit) {
-        if (list.rows().size() <= limit) return list;
-        return new PullbackList(list.universe(), list.span(), list.rows().subList(0, Math.max(0, limit)), list.fallen(), list.progress(), list.market(), list.change(), list.day(), list.at());
+        if (list.rows().size() > limit) return list.with(list.rows().subList(0, Math.max(0, limit)));
+        if (list.rows().size() >= Math.min(Math.min(limit, MOST_ROWS), list.fallen())) return list;
+        Progress known = list.progress();
+        return new PullbackList(list.universe(), list.span(), list.rows(), list.fallen(), new Progress(PullbackList.State.LOADING, known.members(), known.read(), known.searched(), known.toSearch(), ""),
+                list.market(), list.change(), list.day(), list.at());
     }
 
     private static void tell(Follower follower, PullbackList list) {
@@ -854,7 +884,7 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
         MarketBoard.Reading reading = exam.board.read(exam.stock, exam.span, fall, until, parts.companies(), complete);
         PullbackStock stock = exam.stock.stock;
         LocalDate worst = reading.drop().worstDay();
-        boolean fell = reading.drop().percent() < 0;
+        boolean fell = reading.drop().fell();
         if (fell) causes.search(stock, worst, reading.days(), CauseDesk.Depth.FULL, () -> refresh(0));
         if (!exam.factsAsked) ask(exam);
         CauseFinding finding = finding(reading);
@@ -870,9 +900,9 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
         Pullback pullback = row(reading, finding, facts);
         Instant at = exam.told == null ? clock.instant() : exam.told.at();
         PullbackCase found = new PullbackCase(pullback, MarketBoard.days(reading.bars(), fall.from()), reading.trend(), reading.plan(),
-                Judge.points(facts(reading, finding, facts)), notes(finding), at);
+                Judge.points(facts(reading, finding, facts)), notes(finding), changes(exam.stock.bars.until(until)), at);
         if (!found.equals(exam.told)) {
-            exam.told = new PullbackCase(pullback, found.days(), found.trend(), found.plan(), found.points(), found.notes(), clock.instant());
+            exam.told = new PullbackCase(pullback, found.days(), found.trend(), found.plan(), found.points(), found.notes(), found.changes(), clock.instant());
             exam.listener.accept(exam.told);
         }
         if (!exam.complete && researched && complete && exam.factsDone && exam.writerDone) {
@@ -907,6 +937,12 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
                 refresh(0);
             });
         });
+    }
+
+    private static Map<PullbackSpan, Double> changes(PriceBars bars) {
+        Map<PullbackSpan, Double> changes = new EnumMap<>(PullbackSpan.class);
+        for (PullbackSpan span : PullbackSpan.values()) Fall.of(bars, span).ifPresent(fall -> changes.put(span, fall.raw()));
+        return changes;
     }
 
     private static List<String> notes(CauseFinding finding) {

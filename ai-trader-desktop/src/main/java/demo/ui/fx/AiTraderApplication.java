@@ -224,7 +224,7 @@ public final class AiTraderApplication extends Application {
                     () -> accountOverview.bankAccountProperty().get(), ownOrders.feed(), securityReader, derivativePort, securityInfo);
         }
         practice.attach(new com.aresstack.aitrader.application.practice.DeskPracticeMarket(trading.data(), trading.costs(), trading.derivatives(),
-                TradingDeskAssembly.dividends(securityInfo), practiceClock, demoMode ? exchange -> DemoMode.tradingHours() : null));
+                TradingDeskAssembly.dividends(securityInfo, rates), practiceClock, demoMode ? exchange -> DemoMode.tradingHours() : null));
         context = new DesktopContext(overview, new LiveNews(sources.news()),
                 new ReadNewsArticle(sources.articles()), watchlists, accountOverview, connection, preference, worker, indices,
                 sources.orderCapabilities(), liveTrading(sources, worker), ownOrders, trades, indicatorProfiles,
@@ -237,6 +237,7 @@ public final class AiTraderApplication extends Application {
         research = context.research();
         backups.provide(research);
         research.provide(com.aresstack.aitrader.application.currency.CurrencyRates.class, rates);
+        research.provide(demo.ui.fx.workspace.ActiveDesk.class, fxPerspectives::active);
         // Orders: the demo sends to its simulated order book; a real connection reads costs and stays locked.
         // A practice account has a counter of its own at this desk, which reaches the practice broker alone.
         java.util.function.Supplier<com.aresstack.aitrader.domain.AccountId> depot = () -> accountOverview.selectedProperty().get();

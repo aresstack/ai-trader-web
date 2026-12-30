@@ -1,6 +1,8 @@
 package demo.ui.fx;
 
 import com.aresstack.aitrader.application.LiveNews;
+import com.aresstack.aitrader.application.news.NewsInGerman;
+import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.NewsFilter;
 import com.aresstack.aitrader.application.NewsSelection;
 import com.aresstack.aitrader.domain.NewsHistoryMode;
@@ -9,6 +11,7 @@ import com.aresstack.aitrader.application.ReadNewsArticle;
 import javafx.geometry.Orientation;
 import com.aresstack.aitrader.domain.NewsHeadline;
 import demo.ui.fx.connection.ConnectionController;
+import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
@@ -78,6 +81,8 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
             com.aresstack.aitrader.application.news.NewsSourceState.off("");
     private String brokerFailure;
     private boolean recombinePending;
+    private NewsInGerman german = NewsInGerman.none();
+    private Subscription translated;
 
     public LiveNewsView(LiveNews news, ReadNewsArticle articles, ConnectionController connection) {
         this(news, articles, connection, demo.ui.fx.research.news.MarketIntel.get().news());
@@ -118,6 +123,26 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
         sessionListener = (observable, previous, next) -> sessionChanged(next);
         connection.stateProperty().addListener(sessionListener);
         sessionChanged(connection.state());
+    }
+
+    /** Shows foreign headlines in German as far as they are translated. */
+    public void setGerman(NewsInGerman service) {
+        if (translated != null) translated.close();
+        german = service;
+        translated = service.onChange(() -> Platform.runLater(table::refresh));
+        table.refresh();
+    }
+
+    /** Menu entry that shows foreign headlines in German or as they were written; it holds for every window. */
+    public List<MenuItem> languageOptions() {
+        CheckMenuItem item = new CheckMenuItem("Überschriften auf Deutsch");
+        item.setSelected(german.on());
+        item.setOnAction(event -> german.on(item.isSelected()));
+        String hint = german.obstacle().isEmpty() ? german.spentToday().map(cost -> "Heute " + cost).orElse("") : german.obstacle();
+        if (hint.isEmpty()) return List.of(item);
+        MenuItem note = new MenuItem(hint);
+        note.setDisable(true);
+        return List.of(item, note);
     }
 
     /** Restrict the list to headlines the provider tagged with the given instrument. */
@@ -280,6 +305,16 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
         source.setCellValueFactory(value -> new ReadOnlyStringWrapper(value.getValue().source()));
         TableColumn<NewsHeadline, String> headline = new TableColumn<>("Überschrift");
         headline.setCellValueFactory(value -> new ReadOnlyStringWrapper(value.getValue().headline()));
+        headline.setCellFactory(column -> new TableCell<>() {
+            @Override protected void updateItem(String text, boolean empty) {
+                super.updateItem(text, empty);
+                java.util.Optional<String> translated = empty || text == null ? java.util.Optional.empty() : german.headline(text);
+                setText(empty ? null : translated.orElse(text));
+                setTooltip(translated.map(ignored -> new Tooltip("Original: " + text)).orElse(null));
+                // Only what is on screen is translated.
+                if (!empty && text != null && translated.isEmpty()) german.wish(List.of(text));
+            }
+        });
         table.getColumns().setAll(List.of(time, source, headline));
         demo.ui.fx.ui.TableColumns columns = demo.ui.fx.ui.TableColumns.of(table, "news").always(time).fills(headline).optional(source);
         if (combined != null) {
@@ -765,6 +800,7 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
         if (feedTimer != null) feedTimer.stop();
         cancelLoad();
         connection.stateProperty().removeListener(sessionListener);
+        if (translated != null) translated.close();
         reader.close();
     }
 }

@@ -10,6 +10,7 @@ import com.aresstack.aitrader.domain.pullback.PullbackNature;
 import com.aresstack.aitrader.domain.pullback.PullbackParts;
 import com.aresstack.aitrader.domain.pullback.PullbackPlan;
 import com.aresstack.aitrader.domain.pullback.PullbackPoint;
+import com.aresstack.aitrader.domain.pullback.PullbackSpan;
 import com.aresstack.aitrader.domain.pullback.PullbackTrend;
 import com.aresstack.aitrader.domain.pullback.PullbackTrend.Turn;
 import com.aresstack.aitrader.domain.pullback.PullbackVerdict;
@@ -37,13 +38,15 @@ final class Judge {
     private static final double EDGE = 1;
     private static final double CLEARLY_WORSE = -2;
     private static final double SOLID = 40, INDEBTED = 20;
+    /** Change of the profit within a year in percent that says something about the business. */
+    private static final double GROWING = 10, SHRINKING = -15;
     private static final double RUSH = 2.5;
     private static final double WIDE_STOP = 12;
 
     private static final String PRICES = "Tageskurse";
 
-    /** Everything a judgement can rest on; each part but the fall may be null while it is not known. */
-    record Facts(PullbackDrop drop, String currency, PullbackParts parts, PriceAdjustment adjustment, PullbackTrend trend, PullbackPlan plan,
+    /** Everything a judgement can rest on; each part but the fall and its span may be null while it is not known. */
+    record Facts(PullbackSpan span, PullbackDrop drop, String currency, PullbackParts parts, PriceAdjustment adjustment, PullbackTrend trend, PullbackPlan plan,
                  SimilarCases cases, CauseFinding finding, PullbackFacts company, LocalDate today) {
         CauseKind cause() {
             return finding == null ? null : finding.leading().map(cause -> cause.kind()).orElse(null);
@@ -76,7 +79,9 @@ final class Judge {
     private Judge() {
     }
 
+    /** @return null when the price is not lower or when too little is known */
     static PullbackVerdict verdict(Facts facts) {
+        if (!facts.drop().fell()) return null;
         if (facts.adjustment() != null && facts.adjustment().explains(facts.drop().percent())) {
             return new PullbackVerdict(Stance.NO_LOSS, facts.adjustment().kind().label());
         }
@@ -93,6 +98,8 @@ final class Judge {
         Long report = facts.untilReport();
         if (report != null && report <= REPORT_SOON) return wait("Quartalszahlen " + in(report));
         if (lasting != null) return wait(lasting.label() + (turn == Turn.FALLING ? ", fällt noch" : ", das wirkt länger nach"));
+        // It neither got cheap nor needs a reason, however good the chart looks.
+        if (facts.span().slight(facts.drop().percent())) return wait("nur ein kleiner Rückgang");
         boolean supported = facts.trend().support() != null;
         if (turn != Turn.FALLING && (!below || supported)) {
             return look((turn == Turn.TURNED ? "hat gedreht" : "fängt sich") + (below ? " an einer Unterstützung" : distance == null ? "" : ", Aufwärtstrend hält"));
@@ -210,6 +217,7 @@ final class Judge {
             if (company.equityRatio() >= SOLID) points.add(PullbackPoint.pro(1, "Eigenkapitalquote " + whole(company.equityRatio()) + " %, solide finanziert", basis));
             else if (company.equityRatio() < INDEBTED) points.add(PullbackPoint.contra(2, "Eigenkapitalquote nur " + whole(company.equityRatio()) + " %, hoch verschuldet", basis));
         }
+        business(company.business(), points);
         PullbackFacts.Insiders insiders = company.insiders();
         if (insiders == null) return;
         String since = " seit " + PullbackText.day(insiders.since());
@@ -219,6 +227,19 @@ final class Judge {
         } else if (insiders.sellers() > 1 && insiders.sold() > insiders.bought()) {
             points.add(PullbackPoint.contra(1, people(insiders.sellers()) + " aus der Führung verkauften" + since
                     + (insiders.sold() > 0 ? " für " + PullbackText.amount(insiders.sold(), insiders.currency()) : ""), "Insidermeldungen"));
+        }
+    }
+
+    private static void business(PullbackFacts.Business business, List<PullbackPoint> points) {
+        if (business == null) return;
+        String basis = business.source() + (business.until() == null ? "" : ", bis " + PullbackText.date(business.until()));
+        if (business.profit() < 0) {
+            points.add(PullbackPoint.contra(2, "Macht Verlust: " + PullbackText.amount(-business.profit(), business.currency()) + " in zwölf Monaten", basis));
+        } else if (business.growth() != null && business.growth() >= GROWING) {
+            // After a year with hardly any profit a percentage says nothing any more.
+            points.add(PullbackPoint.pro(1, "Gewinn zuletzt " + (business.growth() >= 200 ? "mehr als dreimal so hoch wie" : whole(business.growth()) + " % höher als") + " ein Jahr davor", basis));
+        } else if (business.growth() != null && business.growth() <= SHRINKING) {
+            points.add(PullbackPoint.contra(1, "Gewinn zuletzt " + whole(-business.growth()) + " % niedriger als ein Jahr davor", basis));
         }
     }
 

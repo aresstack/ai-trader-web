@@ -34,6 +34,8 @@ public final class ProductRules {
     public static final double DEAREST_VOLATILITY = 1.10;
     /** A knock-out barrier is never closer than this part of the price, however calm the underlying. */
     public static final double CLOSEST_BARRIER = 0.05;
+    /** What the ups and downs until the day of the target may cost a factor certificate at most, as a part of its price. */
+    public static final double DEAREST_SWINGS = 0.05;
 
     public enum Rule {
         TERM("Restlaufzeit", "Mindestens dreimal so lang wie die geplante Haltedauer. Kurz vor dem Ende schmilzt der Zeitwert am schnellsten."),
@@ -41,7 +43,8 @@ public final class ProductRules {
         SPREAD("Spanne", "Nur wenige Prozent zwischen Kauf- und Verkaufskurs. So viel verliert man in dem Moment, in dem man kauft."),
         PRICE("Preis je Stück", "Nicht unter etwa 50 Cent. Bei sehr billigen Scheinen ist schon ein Cent Spanne viel Geld."),
         VOLATILITY("Erwartete Schwankung", "Nicht deutlich höher als bei vergleichbaren Scheinen anderer Herausgeber, sonst ist der Schein zu teuer."),
-        BARRIER("Abstand zur Schwelle", "Weiter weg, als der Kurs bis zum Zieltag üblicherweise schwankt.");
+        BARRIER("Abstand zur Schwelle", "Weiter weg, als der Kurs bis zum Zieltag üblicherweise schwankt."),
+        SWINGS("Auf und Ab", "Ein Faktor-Zertifikat verliert mit jedem Hin und Her des Kurses. Bis zum Zieltag soll das höchstens etwa 5 Prozent kosten, sonst ist der Faktor zu hoch.");
 
         private final String label;
         private final String reason;
@@ -97,6 +100,12 @@ public final class ProductRules {
         return Math.max(CLOSEST_BARRIER, usualMove(annualVolatility, days));
     }
 
+    /** What a constant daily leverage loses by the usual ups and downs in some days, as a part of the price. */
+    public static double swingCost(double factor, boolean rising, double annualVolatility, int days) {
+        double signed = rising ? factor : -factor;
+        return 1 - Math.exp(-signed * (signed - 1) / 2 * annualVolatility * annualVolatility * Math.max(1, days) / 365.0);
+    }
+
     public static double widestSpread(ProductType type) {
         return type.leveraged() ? WIDEST_SPREAD : WIDEST_SPREAD_CERTIFICATE;
     }
@@ -108,7 +117,8 @@ public final class ProductRules {
         List<Check> checks = new ArrayList<>();
         if (type == ProductType.UNDERLYING) return checks;
         LocalDate end = answer.terms().valuationDate();
-        if ((warrant || type.capped()) && end != null) {
+        // A warrant with a cap reaches its highest value only on its last day, so for it a long rest is no advantage.
+        if (warrant && end != null) {
             checks.add(new Check(Rule.TERM, !end.isBefore(earliestEnd(setting.today(), setting.holdingDays())),
                     "läuft " + span(ChronoUnit.DAYS.between(setting.today(), end)) + ", gehalten wird " + span(setting.holdingDays())));
         }
@@ -120,6 +130,11 @@ public final class ProductRules {
             double distance = answer.barrierDistance().get().doubleValue();
             double needed = barrierDistance(setting.volatility().orElse(0.30), setting.holdingDays());
             checks.add(new Check(Rule.BARRIER, distance >= needed, number(distance * 100, 1) + " % entfernt, üblich sind bis dahin Bewegungen um " + number(needed * 100, 1) + " %"));
+        }
+        BigDecimal factor = answer.terms().certificate().factor();
+        if ((type == ProductType.FACTOR_LONG || type == ProductType.FACTOR_SHORT) && factor != null) {
+            double cost = swingCost(factor.doubleValue(), type == ProductType.FACTOR_LONG, setting.volatility().orElse(0.30), setting.holdingDays());
+            checks.add(new Check(Rule.SWINGS, cost <= DEAREST_SWINGS, "kostet in " + span(setting.holdingDays()).replaceFirst("Tage$", "Tagen").replaceFirst("Monate$", "Monaten").replaceFirst("Jahre$", "Jahren") + " etwa " + number(cost * 100, 1) + " %"));
         }
         if (answer.ask() != null && answer.ask().signum() > 0 && answer.bid() != null) {
             double spread = answer.ask().subtract(answer.bid()).doubleValue() / answer.ask().doubleValue();
