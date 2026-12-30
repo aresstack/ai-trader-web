@@ -1,8 +1,13 @@
 package demo.ui.fx.research.alerts;
 
+import com.aresstack.aitrader.analysis.alerts.DrawingCondition;
+import com.aresstack.aitrader.analysis.alerts.DrawnLines;
+import com.aresstack.aitrader.analysis.drawing.Drawing;
+import com.aresstack.aitrader.analysis.drawing.DrawingScope;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.alerts.AlertRequest;
 import com.aresstack.aitrader.application.alerts.AlertView;
+import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.alerts.Alert;
@@ -22,7 +27,9 @@ import javafx.stage.Window;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
@@ -114,6 +121,26 @@ public final class AlertActions {
      */
     public void open(Node owner, double screenX, double screenY, Instrument instrument, Listing listing, BigDecimal price) {
         open(owner, screenX, screenY, strip -> strip.create(instrument, listing, price));
+    }
+
+    /** Whether a price can come to this drawing; a note or a circle has no line for it. */
+    public static boolean touchable(Drawing drawing) {
+        return DrawnLines.touchable(drawing);
+    }
+
+    /**
+     * Opens the strip for an alarm on a line the user has drawn into the chart. On the JavaFX thread.
+     *
+     * @param price  where on the drawing the user pointed, so that the nearest of its lines is taken; or null
+     * @param period the candles the chart shows: between them the line runs straight, in every chart a little differently
+     */
+    public void onDrawing(Node owner, double screenX, double screenY, Instrument instrument, Listing listing, Drawing drawing, BigDecimal price, AggregationPeriod period) {
+        List<DrawnLines.Line> lines = DrawnLines.of(DrawingScope.of(listing), drawing);
+        if (lines.isEmpty()) throw new IllegalArgumentException("Diese Zeichnung hat keine Linie, die ein Kurs berühren kann.");
+        DrawnLines.Line line = price == null ? lines.getFirst() : DrawnLines.nearest(lines, price);
+        Map<String, String> settings = new HashMap<>(Map.of("line", line.reference()));
+        if (period != AggregationPeriod.ONE_DAY) settings.put("bars", "intraday");
+        open(owner, screenX, screenY, strip -> strip.create(instrument, listing, DrawingCondition.KIND, settings));
     }
 
     /** Opens the strip with an alarm that is there, to change it. On the JavaFX thread. */
