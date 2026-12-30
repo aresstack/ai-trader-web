@@ -13,6 +13,7 @@ import com.aresstack.aitrader.application.trading.plan.PlanProduct;
 import com.aresstack.aitrader.application.trading.plan.PlanProducts;
 import com.aresstack.aitrader.application.trading.plan.PlanProducts.Offer;
 import com.aresstack.aitrader.application.trading.plan.PlanProducts.Wish;
+import com.aresstack.aitrader.application.workspace.ListingPreference;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.finder.ProductFamily;
 import com.aresstack.aitrader.domain.product.ProductLink;
@@ -77,7 +78,7 @@ class PlanProductsTest {
     }
 
     private PlanProducts products() {
-        return new PlanProducts(assembled.desk(), () -> search, () -> links);
+        return new PlanProducts(assembled.desk(), () -> search, () -> links, ListingPreference.first());
     }
 
     private static ProductLinks known(ProductLink... all) {
@@ -181,7 +182,12 @@ class PlanProductsTest {
         assertEquals(List.of(PlanProduct.Source.CALCULATED, PlanProduct.Source.CALCULATED, PlanProduct.Source.FOUND, PlanProduct.Source.FOUND),
                 heard.stream().map(offer -> offer.products().get(0).source()).toList());
         assertEquals(List.of(true, true, true, false), heard.stream().map(Offer::searching).toList());
-        assertEquals(new BigDecimal("1.06"), last.products().get(0).ask());
+        PlanProduct found = last.products().get(0);
+        assertEquals(new BigDecimal("1.06"), found.ask());
+        // Bought where the user buys, so the tariff knows the fee.
+        PlanOutlook outlook = found.outlook(wish(TraderProfile.Product.WARRANT).levels(), 28, TraderProfile.standard(), null);
+        assertFalse(outlook.costsAssumed());
+        assertEquals(0, outlook.costs().amount().compareTo(new BigDecimal("7.80")), outlook.toString());
     }
 
     @Test void aSearchThatCountsInDollarsKnowsThatThePlanIsInEuros() {

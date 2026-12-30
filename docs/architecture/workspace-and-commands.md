@@ -516,7 +516,7 @@ Außerhalb der Ziele bleibt das freie Verschieben mit Einrasten unverändert.
 
 Kopfzeile je Fenster: Kette und Kürzel (nur bei Fenstern mit Instrument, siehe
 [Verknüpfung der Fenster](#verknüpfung-der-fenster)), Name der Fensterart, panel-eigene Bedienelemente, dann Optionen (mit
-„Anheften“ in einen Slot), Aktualisieren, Minimieren, Maximieren, Abdocken, Schließen – alle als Icons mit Tooltip.
+„Anheften“ in einen Slot), Aktualisieren, Abdocken, Maximieren, Minimieren, Schließen – alle als Icons mit Tooltip.
 Slot-Kopfzeilen beginnen ebenso mit Kette und Kürzel und zeigen die panel-eigenen Bedienelemente, Optionen (nur wenn
 vorhanden), „Als Fenster in die Mitte“ und Ausblenden. Was in einem schmalen Fenster keinen Platz hat, steht im Menü „⋯“,
 siehe [Titelleiste eines Fensters](../oberflaeche/bausteine.md#titelleiste-eines-fensters-panelheader).
@@ -708,7 +708,9 @@ bleibt für gespeicherte Perspektiven lesbar, wird aber nicht mehr angeboten; di
 „Analyse“ enthält stattdessen ein zweites Chartfenster im Analysemodus.
 `MultiTimeframeView` folgt der Auswahlgruppe, lädt je Zeitraum eine Historie
 (`Timeframe.request`) und zeigt unten die Legende (längster links), die Veränderung je
-Zeitraum, den Modus als `ValueChip` und die Flächenoption im Zahnrad. Panel-Art
+Zeitraum, den Modus als `ValueChip` und die Flächenoption unter „Darstellung“. In schmalen Fenstern verlassen
+ganze Teile die Leiste, nichts wird abgeschnitten: erst die Referenzebenen, dann die Veränderungen (sie stehen im
+Tooltip), Modus und Plus, zuletzt die kürzesten Zeiträume. Alles davon steht auch im Menü „Darstellung“. Panel-Art
 `PanelKind.TIMEFRAMES` (mehrfach erlaubt), in der Vorlage „Analyse“ enthalten.
 Kreuzungen der Linien sind keine zeitgleichen Ereignisse; der Crosshair macht das sichtbar.
 

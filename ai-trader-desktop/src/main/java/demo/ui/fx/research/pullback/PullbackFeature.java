@@ -23,6 +23,7 @@ import com.aresstack.aitrader.application.research.history.DailySeries;
 import com.aresstack.aitrader.application.research.history.HistoryKeeper;
 import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.application.research.screener.StockFiguresPort;
+import com.aresstack.aitrader.application.trading.derivative.DerivativeAnalysis;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.research.screener.StockFigures;
 import demo.ui.fx.DemoMode;
@@ -65,7 +66,8 @@ public final class PullbackFeature {
                 new ModelSentence(services), files, online, clock));
         // Closed with the other research services when the application ends.
         services.provide(PullbackRadar.class, radar);
-        PullbackDesk desk = new PullbackDesk(radar, files, markets, services, clock);
+        DerivativeAnalysis valuation = context.trading() == null ? DerivativeAnalysis.unavailable("Ohne Broker keine Berechnung.") : context.trading().derivatives();
+        PullbackDesk desk = new PullbackDesk(radar, files, markets, services, valuation, clock);
         services.provide(PullbackDesk.class, desk);
         setup.views().panel(PanelKind.PULLBACKS, (state, shared, workspace) -> new PullbackPanel(desk, state, shared, workspace));
         PullbackActions.register(desk, services);

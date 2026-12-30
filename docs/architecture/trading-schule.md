@@ -112,10 +112,14 @@ Schritt in der Fehlermeldung und in `ai-trader-desktop/build/school-check/`:
 
     AITRADER_FX_TEST=1 bash gradlew :ai-trader-desktop:test --tests demo.ui.fx.research.school.LessonsFitTheProgramTest
 
-Der ganze Lauf dauert einige Minuten. Vorweg `AITRADER_SCHOOL_ONLY=derivate/optionsschein-auswaehlen` (auch mehrere, mit
-Komma; bei Begriffen das Wort) spielt nur diese, und zwar so, wie der Nutzer sie bekommt, in frischen Fenstern; der Bericht
-nennt dann auch, was bei welchem Satz umrandet war. Ein Fenster, das es noch nicht gibt, ist kein Fehler; es zählt, sobald es
-da ist.
+Der ganze Lauf dauert einige Minuten. **Wer ein Fenster umgebaut hat**, spielt nur, was dieses Fenster betrifft; das dauert
+meist keine Minute. Mehrere stehen mit Komma nebeneinander, die Kennungen sind die aus `PanelKind`:
+
+    AITRADER_SCHOOL_WINDOW=quote AITRADER_FX_TEST=1 bash gradlew :ai-trader-desktop:test --tests demo.ui.fx.research.school.LessonsFitTheProgramTest
+
+`AITRADER_SCHOOL_ONLY=derivate/optionsschein-auswaehlen` (auch mehrere, mit Komma; bei Begriffen das Wort) spielt nur diese,
+und zwar so, wie der Nutzer sie bekommt, in frischen Fenstern; der Bericht nennt dann auch, was bei welchem Satz umrandet
+war. Ein Fenster, das es noch nicht gibt, ist kein Fehler; es zählt, sobald es da ist.
 
 **Wer etwas umbenennt**, ändert den Namen in den JSON-Dateien mit; meistens ist es ein Wort in `do`, `until` oder `show`.
 Stimmt danach auch der Satz nicht mehr, gehört er mit angepasst.
@@ -241,7 +245,8 @@ Alles, was eine Lektion zeichnet, einstellt oder öffnet, räumt die Schule am E
 Pflicht sind `term`, `short` und `example`. `short` ist zugleich der Tooltip im Programm: ein bis zwei Sätze, höchstens 220
 Zeichen, beginnt nicht mit dem Begriff. `also` enthält auch die Schreibweise, wie sie im Programm als Spalte oder Feld steht
 („Impl. Vola“, „Bid“), sonst findet das Programm die Erklärung dort nicht. Kein Name darf zweimal vorkommen, auch nicht in
-`also`. `related` nennt vorhandene Begriffe. Freiwillig `sources` und `asOf`.
+`also`. `related` nennt vorhandene Begriffe. Freiwillig `sources` und `asOf`. Gibt es die Stelle nicht bei jedem Wert,
+steht in `show` freiwillig `instrument` wie bei `open`: `{"window":"certificates","instrument":"us-aktie","target":"…"}`.
 
 ### Anleitungen
 

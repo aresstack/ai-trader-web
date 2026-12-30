@@ -126,6 +126,11 @@
 .plan-hint-grave .icon { -fx-stroke: -at-warn; }
 .plan-hint-grave .label { -fx-text-fill: -at-warn; }
 .plan-status-problem { -fx-text-fill: -at-warn; }
+/* What can be done with the plan: three small buttons in one row of the summary. */
+.plan-deed { -fx-padding: 0 8 0 8; -fx-min-height: 24; -fx-pref-height: 24; }
+.plan-deed .icon { -fx-stroke: -at-text-muted; }
+.plan-deed:hover .icon { -fx-stroke: -at-text; }
+.plan-deed:selected .icon { -fx-stroke: -at-accent; }
 
 /* The words of the second level: the open one is underlined, one without content is pale. */
 .plan-page {

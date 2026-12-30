@@ -117,7 +117,7 @@ final class OrderReviewText {
     static String capabilities(OrderFormRules.Options options) {
         String note = options.note().isBlank() ? "" : " " + options.note();
         if (options.source() == OrderCapabilities.Source.UNKNOWN) {
-            return "Ordermöglichkeiten unbekannt: Basistypen ungeprüft, erweiterte Ordertypen werden nicht angeboten." + note;
+            return "Welche Ordertypen dieser Handelsplatz annimmt, ist nicht bekannt. Angeboten werden nur die üblichen." + note;
         }
         String origin = options.source() == OrderCapabilities.Source.SYNTHETIC ? "Demo-Ordermöglichkeiten" : "Ordermöglichkeiten des Handelsplatzes";
         if (options.types().isEmpty()) return origin + ": keine Orderaufgabe an diesem Handelsplatz." + note;
@@ -126,7 +126,7 @@ final class OrderReviewText {
 
     static String violation(OrderFormRules.Violation violation) {
         return switch (violation) {
-            case CAPABILITIES_UNKNOWN -> "Ordermöglichkeiten des Handelsplatzes unbekannt; erweiterte Orderformen werden nicht angenommen.";
+            case CAPABILITIES_UNKNOWN -> "Ob dieser Handelsplatz diese Orderform annimmt, ist nicht bekannt. Bitte eine übliche wählen.";
             case TYPE_NOT_SUPPORTED -> "Ordertyp wird an diesem Handelsplatz nicht angeboten.";
             case VALIDITY_NOT_SUPPORTED -> "Gültigkeit wird an diesem Handelsplatz nicht angeboten.";
             case RESTRICTION_NOT_SUPPORTED -> "Ausführungszusatz wird an diesem Handelsplatz nicht angeboten.";

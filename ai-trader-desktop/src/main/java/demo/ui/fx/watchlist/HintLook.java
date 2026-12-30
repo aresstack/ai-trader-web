@@ -10,6 +10,7 @@ import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * How a hint looks wherever a watchlist shows one: its symbol and its few words. What needs attention today stands out, the
@@ -67,12 +68,18 @@ final class HintLook {
         field.setCursor(hint.open() == null ? null : Cursor.HAND);
     }
 
-    /** A click on the hint opens what it is about, and nothing else happens with the row. */
+    /** A click on a hint that was {@link #put} somewhere opens what it is about, and nothing else happens with the row. */
     static void follow(Labeled field, Consumer<WatchHint> open) {
-        field.addEventHandler(MouseEvent.MOUSE_CLICKED, event -> {
+        follow(field, () -> field.getProperties().get(KEY) instanceof WatchHint hint ? hint : null, open);
+    }
+
+    /** @param shown the hint this place speaks of at the moment, or null */
+    static void follow(Node place, Supplier<WatchHint> shown, Consumer<WatchHint> open) {
+        place.addEventHandler(MouseEvent.MOUSE_CLICKED, event -> {
             if (event.getButton() != MouseButton.PRIMARY || !event.isStillSincePress()) return;
             if (event.isControlDown() || event.isShiftDown() || event.isShortcutDown()) return;
-            if (!(field.getProperties().get(KEY) instanceof WatchHint hint) || hint.open() == null) return;
+            WatchHint hint = shown.get();
+            if (hint == null || hint.open() == null) return;
             // The second click of a double click belongs to the first: the window is already open.
             event.consume();
             if (event.getClickCount() == 1) open.accept(hint);

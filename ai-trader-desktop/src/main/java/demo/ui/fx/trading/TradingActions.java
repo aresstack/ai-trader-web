@@ -11,8 +11,10 @@ import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.finder.DerivativeHit;
 import com.aresstack.aitrader.domain.finder.FinderKind;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
+import com.aresstack.aitrader.domain.trading.PlanId;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import demo.ui.fx.panel.InstrumentActions;
+import demo.ui.fx.workspace.ActiveDesk;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.scene.control.MenuItem;
@@ -85,6 +87,14 @@ public final class TradingActions {
         PlanIdea idea = event == null || event.isBlank() ? null : new PlanIdea(PlanIdea.Kind.NEWS, event, source, published, null);
         if (instrument == null) openPlan(workspace);
         else plan(context, workspace, TradingWorkbench.PlanRequest.about(instrument, listing).with(idea));
+    }
+
+    /** What opens this plan on the desk in front, e.g. from the notice of its alarm; any thread. */
+    public static Runnable opening(DesktopContext context, PlanId plan) {
+        return () -> Async.onFx(() -> context.research().find(ActiveDesk.class).map(ActiveDesk::get).ifPresent(workspace -> {
+            TradingWorkbench.of(context).activePlanProperty().set(plan);
+            openPlan(workspace);
+        }));
     }
 
     /** Open the trade plan with everything another window has to give it. */

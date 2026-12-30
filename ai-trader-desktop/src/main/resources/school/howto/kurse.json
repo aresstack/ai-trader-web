@@ -264,9 +264,20 @@
     "question": "Wie blende ich Spalten ein oder aus?",
     "also": ["Spalten ändern", "WKN anzeigen", "mehr Spalten", "Tabelle anpassen", "Hoch und Tief anzeigen"],
     "window": "watchlist",
-    "answer": "Schmal zeigt die Watchlist zwei Zeilen je Wert, breit eine Tabelle. In der Tabelle sitzt oben das Symbol „Spalten ein- und ausblenden“. In vielen anderen Tabellen geht es mit einem Rechtsklick auf die Kopfzeile.\nWas eine Spalte bedeutet, erfährst du, wenn die Maus einen Moment auf ihrem Titel ruht.",
+    "answer": "Schmal zeigt die Watchlist zwei Zeilen je Wert, breit eine Tabelle. In der Tabelle sitzt oben das Symbol „Spalten ein- und ausblenden“. In vielen anderen Tabellen geht es mit einem Rechtsklick auf die Kopfzeile.\nName, WKN und ISIN kannst du einzeln ausblenden, nur eine davon bleibt immer da. Was eine Spalte bedeutet, erfährst du, wenn die Maus einen Moment auf ihrem Titel ruht.",
     "steps": [
       {"say": "Hier suchst du dir aus, welche Spalten du sehen willst.", "do": [{"open": {"window": "watchlist"}}, {"set": {"window": "watchlist", "setting": "Ansicht", "value": "Tabelle"}}, {"point": {"window": "watchlist", "target": "Spalten ein- und ausblenden"}}]}
+    ],
+    "lesson": "programm/watchlist"
+  },
+  {
+    "id": "graues-kaestchen",
+    "question": "Was bedeutet das graue Kästchen vor einem Wert in der Watchlist?",
+    "also": ["Hinweis in der Watchlist", "Spalte Hinweis", "orange Glühbirne", "Symbol vor dem Namen", "warum steht ein Wert oben"],
+    "window": "watchlist",
+    "answer": "Zu diesem Wert gibt es einen Grund hinzuschauen, zum Beispiel „Zahlen heute Abend“ oder „neues Jahrestief“. Lass die Maus auf dem Kästchen ruhen, dann liest du ihn.\nIst das Bild darin orange, ist es heute wichtig. Ein Klick öffnet das Fenster, um das es geht.",
+    "steps": [
+      {"say": "In der Tabelle stehen die Kästchen am Anfang der Zeile, in der schmalen Ansicht steht der Grund gleich unter dem Namen.", "do": [{"open": {"window": "watchlist"}}]}
     ],
     "lesson": "programm/watchlist"
   },

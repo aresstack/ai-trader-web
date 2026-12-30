@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.trading.history;
 
+import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.trading.PlanId;
 import com.aresstack.aitrader.domain.trading.history.ImportPreview;
 import com.aresstack.aitrader.domain.trading.history.ImportedTrade;
@@ -19,6 +20,11 @@ public interface TradeHistory {
 
     /** Store the previewed rows; rows of the same file content already stored are skipped. Returns the number added. */
     int commit(ImportPreview preview);
+
+    /** Told after new rows were stored, on any thread, until closed. One import is enough for every window. */
+    default Subscription onChange(Runnable listener) {
+        return () -> { };
+    }
 
     List<ImportedTrade> trades();
 
