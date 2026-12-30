@@ -31,19 +31,23 @@ import java.util.stream.Stream;
  * <p>Nothing ever sticks out of a narrow window. What has no room leaves the bar, always in this order, and is
  * found in the menu "⋯" instead ({@link ControlMenu}):
  * <ol>
- * <li>the window's buttons that are needed least,</li>
- * <li>choices get narrower, then maximizing goes,</li>
+ * <li>the window's buttons but the last two, from left to right; they go while there is still some air in the bar,</li>
+ * <li>choices get narrower,</li>
  * <li>what the window's name says about its content is cut, e.g. the share behind a warrant,</li>
  * <li>the window's own controls, the last one first,</li>
  * <li>the window's name is cut and goes at last,</li>
- * <li>figures, which no menu can stand in for, e.g. the price of a chart.</li>
+ * <li>figures, e.g. the price of a chart. No menu can stand in for them, so the card of the instrument's code
+ *     has them ({@link #orInCard}).</li>
  * </ol>
- * The instrument's code, the menu and closing always stay. A right click on the bar opens the same menu.
+ * The instrument's code, the menu, minimizing and closing always stay, and a window gets no narrower than these need
+ * ({@link #leastWidth}). A right click on the bar opens the same menu.
  */
 public final class PanelHeader extends Region {
-    /** How long a button of the window stays in the bar when the window gets narrow. */
-    public enum Stays { SHORT, LONG, ALWAYS }
+    /** Whether a button of the window stays in the bar when the window gets narrow. */
+    public enum Stays { WITH_ROOM, ALWAYS }
 
+    /** Free room between what the window shows in its bar and its buttons, as long as some of these can leave. */
+    private static final double AIR = 24;
     /** Between the parts of the bar, between the window's own controls, between its buttons, around the middle. */
     private static final double GAP = 4, OWN_GAP = 6, BUTTON_GAP = 2, CENTRE_GAP = 8;
     /** As narrow as a choice may get: it still shows the beginning of its value. */
@@ -53,7 +57,7 @@ public final class PanelHeader extends Region {
      * with the chosen advisor, and the buttons are not to come and go with its length.
      */
     private static final double NAME_ROOM = 112;
-    private static final String IN_MENU = "aitrader.panel-header.in-menu";
+    private static final String IN_MENU = "aitrader.panel-header.in-menu", COPY = "aitrader.panel-header.copy";
 
     private final WindowTitle title;
     private final List<Slot> beside = new ArrayList<>(), own = new ArrayList<>(), buttons = new ArrayList<>();
@@ -116,7 +120,7 @@ public final class PanelHeader extends Region {
         title.setCard(card);
     }
 
-    /** A button of the window itself, at the right end; the first one added stands leftmost. */
+    /** A button of the window itself, at the right end; the first one added stands leftmost and is the first to leave. */
     public void addButton(IconButton button, Stays stays) {
         buttons.add(slot(button, stays));
     }
@@ -158,6 +162,27 @@ public final class PanelHeader extends Region {
         return control;
     }
 
+    /**
+     * Marks something that only shows and that no menu can stand in for, e.g. a price. While the bar has no room for it,
+     * the card of the instrument's code has it instead ({@link InstrumentCard}).
+     *
+     * @param copy the same once more, for the card
+     */
+    public static <N extends Node> N orInCard(N figures, Supplier<? extends Node> copy) {
+        figures.getProperties().put(COPY, copy);
+        return figures;
+    }
+
+    /** What the bar around this node has no room for and what therefore belongs into the card of the instrument's code. */
+    static List<Node> leftOut(Node inside) {
+        Node at = inside;
+        while (at != null && !(at instanceof PanelHeader)) at = at.getParent();
+        if (!(at instanceof PanelHeader bar)) return List.of();
+        List<Node> copies = new ArrayList<>();
+        for (Slot slot : bar.own) if (slot.out && slot.control.getProperties().get(COPY) instanceof Supplier<?> copy) copies.add((Node) copy.get());
+        return copies;
+    }
+
     /** What the menu "⋯" offers; asked every time it opens, because it depends on what the window shows. */
     public void setOptions(Supplier<List<MenuItem>> entries) {
         this.entries = entries;
@@ -165,14 +190,14 @@ public final class PanelHeader extends Region {
         requestLayout();
     }
 
-    /** The menu as it opens now: first the controls that have no room in the bar, last the window's buttons that have none. */
+    /** The menu as it opens now: first what has no room in the bar, so that nobody has to look for it, then the window's own entries. */
     List<MenuItem> menuItems() {
         List<MenuItem> items = new ArrayList<>();
         for (Slot slot : own) if (slot.out && !slot.control.getProperties().containsKey(IN_MENU)) items.addAll(ControlMenu.items(slot.control));
         items.add(new SeparatorMenuItem());
-        items.addAll(entries.get());
-        items.add(new SeparatorMenuItem());
         for (Slot slot : buttons) if (slot.out) items.addAll(ControlMenu.items(slot.control));
+        items.add(new SeparatorMenuItem());
+        items.addAll(entries.get());
         return MenuDividers.tidy(items);
     }
 
@@ -211,6 +236,13 @@ public final class PanelHeader extends Region {
 
     @Override protected double computeMinWidth(double height) {
         return 0;
+    }
+
+    /** The room for what always stays in the bar; a narrower window could not be recognized, moved or closed any more. */
+    public double leastWidth() {
+        double width = snappedLeftInset() + (title.lead() == null ? title.leastNameWidth() : title.leadWidth()) + GAP + snappedRightInset();
+        for (Slot slot : buttons) if (slot.stays == Stays.ALWAYS && slot.control.isManaged()) width += BUTTON_GAP + slot.wantedWidth();
+        return width + (centre == null ? 0 : 2 * CENTRE_GAP + centre.prefWidth(-1));
     }
 
     @Override protected void layoutChildren() {
@@ -268,10 +300,10 @@ public final class PanelHeader extends Region {
         for (Slot slot : buttons) parts.add(slot.measure(BUTTON_GAP));
         // The gap between the controls and the buttons, and what the middle and the line before the buttons need.
         double fixed = GAP - BUTTON_GAP + (centre == null ? 0 : 2 * CENTRE_GAP + centre.prefWidth(-1) + 1 + GAP);
-        BarFit fit = new BarFit(Math.max(0, room - fixed), parts);
-        for (Slot slot : buttons) if (slot.stays == Stays.SHORT) fit.leave(slot.part);
+        BarFit fit = new BarFit(Math.max(0, room - fixed) - AIR, parts);
+        for (Slot slot : buttons) if (slot.stays == Stays.WITH_ROOM) fit.leave(slot.part);
+        fit.more(AIR);
         fit.narrow(own.stream().map(slot -> slot.part).toList());
-        for (Slot slot : buttons) if (slot.stays == Stays.LONG) fit.leave(slot.part);
         fit.narrow(List.of(about));
         for (Slot slot : own.reversed()) if (slot.inMenu()) fit.leave(slot.part);
         fit.narrow(List.of(name));

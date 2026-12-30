@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.sources.SourceStatus;
 import com.aresstack.aitrader.application.sources.SourceStatus.Part;
 import com.aresstack.aitrader.application.sources.SourceStatus.State;
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.PanelSettings.NewsSettings;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
@@ -203,7 +204,7 @@ final class DataSourcesPanel implements WorkspacePanel {
         }
 
         @Override public void subscriptions() {
-            workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.NEWS_SUBSCRIPTIONS));
+            topics();
         }
 
         @Override public void work(Runnable doing) {
@@ -404,9 +405,14 @@ final class DataSourcesPanel implements WorkspacePanel {
         if (steps.entered(row.id)) items.add(item("Zugang einrichten …", () -> access(row.id)));
         if (row.id.equals(SourceCatalog.FEEDS.id())) items.add(item("Feeds wählen …", () -> MarketIntelUi.askFeeds(window())));
         if (row.id.equals(SourceCatalog.SUBSCRIPTIONS.id())) {
-            items.add(item("Nachrichten-Abos öffnen", () -> workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.NEWS_SUBSCRIPTIONS))));
+            items.add(item("Abos öffnen", this::topics));
         }
         return items;
+    }
+
+    /** The news window with what the user and the advisors follow; there it is also cancelled. */
+    private void topics() {
+        workspace.execute(new WorkspaceCommand.ShowNews(NewsSettings.following("")));
     }
 
     private static MenuItem item(String text, Runnable run) {

@@ -16,9 +16,9 @@ import java.util.Set;
 
 /**
  * What a news window shows, in the order it is read: stories in sections, each with a caption. "Wichtiges" begins with
- * what came in since the user last looked. "Alles" and "Meine Werte" go by day. "Dieser Wert" shows what is about the
- * security itself, then what only mentions it, and below that what else matters, so the window of a security nobody
- * writes about still tells something.
+ * what came in since the user last looked. "Alles", "Meine Werte" and "Abos" go by day. "Dieser Wert" shows what is
+ * about the security itself, then what only mentions it, and below that what else matters, so the window of a security
+ * nobody writes about still tells something.
  */
 public record StoryPage(List<Section> sections) {
     /** What else matters stays a glance beside the security the window is about. */

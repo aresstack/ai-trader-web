@@ -423,6 +423,13 @@ public sealed interface WorkspaceCommand {
         }
     }
 
+    /** Shows these news in the news window, which is opened or brought to the front for it, e.g. what a subscription brought. */
+    record ShowNews(PanelSettings.NewsSettings settings) implements WorkspaceCommand {
+        public ShowNews {
+            Objects.requireNonNull(settings, "settings");
+        }
+    }
+
     /** Shows a report for reading in the news window, which is opened or brought to the front for it. */
     record OpenNewsArticle(String articleId) implements WorkspaceCommand { }
 

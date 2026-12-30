@@ -2,6 +2,7 @@ package com.aresstack.aitrader.analysis.evaluation;
 
 import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.currency.CurrencySplit;
+import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.trading.history.TradeExportReader;
 import com.aresstack.aitrader.application.trading.history.TradeHistory;
 import com.aresstack.aitrader.application.trading.history.TradeHistoryStore;
@@ -26,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * The real trades from imported export files. Importing is idempotent in two ways: the same file
@@ -45,6 +47,7 @@ final class ImportedHistory implements TradeHistory {
     private final List<TradeExportReader> readers;
     private final TradeHistoryStore store;
     private final CurrencyRates rates;
+    private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
 
     ImportedHistory(List<TradeExportReader> readers, TradeHistoryStore store, CurrencyRates rates) {
         this.readers = List.copyOf(readers);
@@ -72,11 +75,21 @@ final class ImportedHistory implements TradeHistory {
         throw new IllegalArgumentException("Kein Leser für diese Datei.");
     }
 
-    @Override public synchronized int commit(ImportPreview preview) {
+    @Override public int commit(ImportPreview preview) {
         if (!preview.committable()) {
             throw new IllegalArgumentException("Die Datei hat blockierende Befunde und wird nicht importiert.");
         }
-        return store.append(fresh(preview.rows()));
+        int added;
+        synchronized (this) {
+            added = store.append(fresh(preview.rows()));
+        }
+        if (added > 0) listeners.forEach(Runnable::run);
+        return added;
+    }
+
+    @Override public Subscription onChange(Runnable listener) {
+        listeners.add(listener);
+        return () -> listeners.remove(listener);
     }
 
     /** The rows that are neither stored under their id nor delivered before by another file of the same type. */
