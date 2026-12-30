@@ -418,7 +418,8 @@ final class EtfDesk {
     }
 
     private Compared compared(Fund fund) {
-        FundCourse deep = whole.get(fund.isin()), course = deep == null || deep.size() < fund.course().size() ? fund.course() : deep;
+        // The table shows the newest prices; read minutes apart, the two would give different figures for the same fund.
+        FundCourse deep = whole.get(fund.isin()), course = deep == null ? fund.course() : deep.continued(fund.course());
         IndexGap gap = null;
         String noGap = "";
         if (fund.about().distribution() == Distribution.DISTRIBUTING) {
@@ -454,10 +455,7 @@ final class EtfDesk {
     }
 
     private void deepen(String isin, String name, HomeMarket market, int sessions) {
-        FundCourse before = whole.get(isin);
-        Fund now = known.get(isin);
-        boolean behind = before != null && now != null && !now.course().isEmpty() && before.last().isBefore(now.course().last());
-        if (!behind && !asked.add(isin)) return;
+        if (!asked.add(isin)) return;
         later(() -> {
             // What is on disk is there at once; the rest may take the broker a moment.
             boolean shown = history.stored(isin, market).filter(series -> keep(isin, FundCourse.of(series))).isPresent();

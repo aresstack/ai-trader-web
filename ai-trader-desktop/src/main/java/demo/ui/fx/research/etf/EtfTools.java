@@ -28,7 +28,7 @@ import java.util.stream.Collectors;
 final class EtfTools {
     static final ToolTopic TOPIC = ToolTopic.of("etf", "exchange-traded funds: which ETFs there are on a region, an industry, a theme or an index, what they cost, how large they are, "
                     + "whether they pay dividends, what they earned, and several of them side by side with their distance to the index and the companies inside",
-            "", "etf", "etfs", "indexfonds", "sparplan", "ausschüttend", "thesaurierend");
+            "", "etf", "etfs", "=fonds", "indexfonds", "sparplan", "geld anlegen", "altersvorsorge", "ausschüttend", "thesaurierend");
     /** Prices nobody has looked at yet are read from disk or from the broker within this time; what is missing then is left out. */
     private static final Duration PATIENCE = Duration.ofSeconds(8);
     private static final int MOST = 20, LARGEST = 5;

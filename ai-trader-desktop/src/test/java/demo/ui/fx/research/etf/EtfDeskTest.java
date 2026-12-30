@@ -90,6 +90,16 @@ class EtfDeskTest {
         assertTrue(comparison.positions().shared() >= 5, "world indexes hold the same large companies");
     }
 
+    @Test void theTableAndTheComparisonSayTheSame(@TempDir Path folder) {
+        EtfDesk desk = EtfFixtures.desk(demo, folder);
+        List<String> all = DemoEtfs.catalog().all().stream().map(EtfFund::isin).toList();
+        List<Compared> compared = desk.await(all, PATIENCE).funds().stream().filter(one -> one.fund().priced()).toList();
+        assertEquals(all.size(), compared.size());
+        for (Compared one : compared) {
+            for (Span span : List.of(Span.MONTH, Span.YEAR)) assertEquals(one.fund().change(span), one.course().change(span), one.fund().about().name() + ", " + span);
+        }
+    }
+
     @Test void aFundOnAnIndexWithItsOwnCourseIsMeasuredByIt(@TempDir Path folder) {
         EtfCatalog catalog = new EtfCatalog(DemoEtfs.catalog().all(), Map.of(DemoIndexes.US_NAME, demo.instrument(DemoIndexes.US_NAME).isin()));
         EtfDesk desk = EtfFixtures.desk(demo, folder, catalog, CurrencyRates.none());
