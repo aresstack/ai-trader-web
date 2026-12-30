@@ -42,11 +42,12 @@ public record PanelAbout(String sentence, List<String> words) {
             case DEPTH -> about("Das Orderbuch: wie viele Stück zu welchem Kurs gesucht und angeboten werden.", "Orderbuch", "Level 2", "Geld und Brief");
             case VOLATILITY -> about("Wie stark der Kurs schwankt, womit der Markt rechnet und ob Optionsscheine gerade teuer sind.",
                     "Vola", "Schwankung", "VIX", "VDAX", "Implizite Volatilität", "Risiko");
-            case COMPANY -> about("Die Firma hinter der Aktie: Geschäft, Zahlen und Dividenden.",
-                    "Firma", "Profil", "Bilanz", "Dividende", "Kennzahlen", "Fundamentaldaten");
-            case ANALYSTS -> about("Was Banken und Analysten raten und welche Kursziele sie nennen.", "Kursziel", "Empfehlung", "Rating", "Einstufung");
-            case FUNDAMENTAL_CHART -> about("Umsatz, Gewinn und andere Zahlen einer Firma über die Jahre, zusammen mit dem Kurs.",
-                    "Umsatz", "Gewinn", "KGV", "Geschäftszahlen");
+            case COMPANY -> about("Was die Firma macht, verdient und ausschüttet, und was für die nächsten Jahre erwartet wird.",
+                    "Firma", "Profil", "Bilanz", "Prognose", "Dividende", "Fundamentaldaten", "Vorstand", "Aktionäre");
+            case ANALYSTS -> about("Wer zum Kaufen, Halten oder Verkaufen rät, mit Kursziel, Begründung und Trefferquote.",
+                    "Kursziel", "Empfehlung", "Rating", "Einstufung", "Analysen");
+            case FUNDAMENTAL_CHART -> about("Wie weit der Kurs in einer Woche bis fünf Jahren gekommen ist, dazu Umsatz und Gewinn als Chart.",
+                    "Kennzahlen-Chart", "Performance", "Umsatz", "Gewinn", "KGV", "Geschäftszahlen");
             case WARRANTS -> about("Findet Optionsscheine zu einer Aktie oder einem Index.", "Call", "Put", "Hebel", "Derivate", "Scheine");
             case CERTIFICATES -> about("Findet Zertifikate zu einer Aktie oder einem Index.", "Knock-out", "Turbo", "Discount", "Bonus", "Derivate");
             case TRADE_PLAN -> about("Hält fest, warum du einen Handel eingehst und wann du wieder aussteigst.", "Plan", "Stop", "Ziel", "Risiko");
@@ -74,7 +75,7 @@ public record PanelAbout(String sentence, List<String> words) {
             case ALERTS -> about("Sagt Bescheid, wenn ein Kurs, ein Indikator oder ein Termin erreicht ist.", "Alarm", "Benachrichtigung", "Limit", "Wecker");
             case PULLBACKS -> about("Aktien, die stark gefallen sind: warum, und wie es nach ähnlichen Rückgängen weiterging.",
                     "Dip", "Kursrutsch", "Einbruch", "Gelegenheit");
-            case IDEAS -> about("Was sich gerade kaufen oder verkaufen ließe, jede Idee mit ihren Gründen.", "Vorschläge", "Chancen", "Tipps");
+            case IDEAS -> about("Was sich gerade kaufen oder verkaufen ließe, jede Idee mit ihren Gründen.", "Vorschläge", "Chancen", "Tipps", "Musterdepot", "Beraterdepot");
             case JOURNAL -> about("Jedes Geschäft mit seinem Grund und seinem Ergebnis, damit du daraus lernst.", "Tagebuch", "Notizen", "Fehler");
             case LAB -> about("Was der Forschungsberater gerechnet hat, mit den Ergebnissen.", "Python", "Berechnung", "Forschung");
             case SCHOOL -> about("Lektionen, Begriffe und Hilfe zu jedem Fenster.", "Hilfe", "Lernen", "Lexikon", "Glossar", "Anleitung");

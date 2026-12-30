@@ -1,35 +1,24 @@
 package demo.ui.fx.research.ideas;
 
-import com.aresstack.aitrader.application.advisors.Advisor;
 import com.aresstack.aitrader.application.ideas.IdeaText;
 import com.aresstack.aitrader.domain.ideas.IdeaDebate;
 import com.aresstack.aitrader.domain.ideas.IdeaDebate.Speech;
 import demo.ui.fx.assistant.AdvisorHabits;
-import demo.ui.fx.assistant.AdvisorPortrait;
-import demo.ui.fx.assistant.Staff;
 import demo.ui.fx.setup.access.Accesses;
 import demo.ui.fx.setup.access.ModelAccess;
 import demo.ui.fx.sound.SoundSwitch;
-import demo.ui.fx.sound.VoiceActivity;
-import demo.ui.fx.toolwindow.Icons;
-import demo.ui.fx.ui.IconButton;
-import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
-import javafx.scene.control.ProgressIndicator;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -46,7 +35,7 @@ final class DebateView implements AutoCloseable {
     private final Supplier<LocalDate> today;
     private final Runnable changed;
     private final Runnable reveal;
-    private final DebateVoice voice;
+    private final ReadAloud voice;
     private final Runnable unwatch;
     private final Button ask = new Button("Abwägen");
     private final IdeaDetail.Action mayAsk = new IdeaDetail.Action(ask);
@@ -55,15 +44,17 @@ final class DebateView implements AutoCloseable {
     private String awaited = "";
 
     /**
+     * @param voice   the one voice of the window
      * @param changed told when what {@link #speech} returns is another
      * @param reveal  brings that into view
      */
-    DebateView(DebateDesk desk, Supplier<LocalDate> today, Runnable changed, Runnable reveal) {
+    DebateView(DebateDesk desk, ReadAloud voice, Supplier<LocalDate> today, Runnable changed, Runnable reveal) {
         this.desk = desk;
+        this.voice = voice;
         this.today = today;
         this.changed = changed;
         this.reveal = reveal;
-        voice = new DebateVoice(Staff::voice, VoiceActivity.get(), Platform::runLater, changed);
+        voice.watch(changed);
         ask.setId("idea-weigh");
         ask.setOnAction(action -> ask());
         // What it costs is looked up when somebody seems to want it.
@@ -130,66 +121,33 @@ final class DebateView implements AutoCloseable {
         IdeaDebate debate = now.debate();
         Speech speech = pro ? debate.pro() : debate.contra();
         LocalDate day = LocalDate.ofInstant(debate.at(), IdeasView.ZONE);
-        HBox head = head(speech.advisor(), day.equals(today.get()) ? "" : IdeaText.day(day, today.get()));
-        if (now.running()) head.getChildren().add(busy());
-        else head.getChildren().add(speaker(pro ? BOTH : CONTRA, pro ? List.of(debate.pro(), debate.contra()) : List.of(debate.contra())));
+        HBox head = SpeechCard.head(speech.advisor(), day.equals(today.get()) ? "" : IdeaText.day(day, today.get()), now.running() ? SpeechCard.busy() : speaker(debate, pro));
         Label words = IdeaList.sentence(IdeaList.glue(speech.text()));
         words.setTooltip(IdeaList.tip("Gesagt am " + IdeaText.day(day, today.get()) + " um " + TIME.format(debate.at().atZone(IdeasView.ZONE))
                 + " Uhr, gestützt auf die Gründe und Zahlen von da"));
         words.setId(pro ? "idea-speech-pro" : "idea-speech-contra");
-        return card(head, words);
+        return new SpeechCard(head, words);
     }
 
     private static Node thinking(boolean pro) {
         // Who speaks for an idea of an advisor is only known with the answer; until then nobody is named.
-        HBox line = new HBox(6, busy(), IdeaList.label(pro ? "Ein Berater sucht, was dafür spricht …" : "Einer sucht, was dagegen spricht …", "muted"));
+        HBox line = new HBox(6, SpeechCard.busy(), IdeaList.label(pro ? "Ein Berater sucht, was dafür spricht …" : "Einer sucht, was dagegen spricht …", "muted"));
         line.setAlignment(Pos.CENTER_LEFT);
-        return card(line);
+        return new SpeechCard(line);
     }
 
-    private static Node card(Node... parts) {
-        VBox card = new VBox(4, parts);
-        card.getStyleClass().add("idea-speech");
-        return card;
-    }
-
-    private static HBox head(String id, String day) {
-        Optional<Advisor> advisor = Staff.desk().advisor(id);
-        HBox head = new HBox(6);
-        head.setAlignment(Pos.CENTER_LEFT);
-        advisor.ifPresent(one -> head.getChildren().add(AdvisorPortrait.of(one, 24)));
-        head.getChildren().add(IdeaList.label(advisor.map(Advisor::title).orElse(id), "idea-strong"));
-        if (!day.isEmpty()) head.getChildren().add(IdeaList.figure(day, "muted"));
-        Region gap = new Region();
-        HBox.setHgrow(gap, Priority.ALWAYS);
-        head.getChildren().add(gap);
-        return head;
-    }
-
-    private static Node busy() {
-        ProgressIndicator busy = new ProgressIndicator();
-        busy.setMinSize(14, 14);
-        busy.setPrefSize(14, 14);
-        busy.setMaxSize(14, 14);
-        return busy;
-    }
-
-    private Node speaker(String place, List<Speech> speeches) {
-        boolean reading = voice.reading(place);
-        IconButton button = new IconButton(reading ? Icons.STOP : Icons.SPEAKER, reading ? "Vorlesen beenden" : speeches.size() > 1 ? "Beide vorlesen" : "Vorlesen");
-        button.setId(place.equals(BOTH) ? "idea-read-both" : "idea-read-contra");
-        button.setOnAction(action -> {
-            if (voice.reading(place)) voice.stop();
-            else voice.read(place, speeches);
-        });
-        return button;
+    /** The one beside what speaks for it reads both, the other only what speaks against it. */
+    private Node speaker(IdeaDebate debate, boolean pro) {
+        Speaker speaker = new Speaker(voice, pro ? BOTH : CONTRA, pro ? List.of(debate.pro(), debate.contra()) : List.of(debate.contra()));
+        speaker.setId(pro ? "idea-read-both" : "idea-read-contra");
+        return speaker;
     }
 
     /** One quiet line on why there is nothing to read or to hear; {@code null} when all is well. */
     Node problem() {
         if (about == null) return null;
         DebateDesk.Shown now = desk.shown(about);
-        String text = now.problem().isEmpty() ? voice.problem() : now.problem();
+        String text = now.problem().isEmpty() ? voice.problem(BOTH) + voice.problem(CONTRA) : now.problem();
         if (text.isEmpty()) return null;
         Label line = IdeaList.sentence(text, "idea-critical");
         line.setId("idea-weigh-problem");
@@ -203,6 +161,5 @@ final class DebateView implements AutoCloseable {
 
     @Override public void close() {
         unwatch.run();
-        voice.stop();
     }
 }

@@ -218,8 +218,11 @@ class PanelHeaderTest {
             fill();
             size(900);
             assertSame(venue, PanelHeader.whereToFind(venue));
+            assertEquals(List.of(), PanelHeader.buttonsInMenu(bar));
             size(200);
             assertSame(options(), PanelHeader.whereToFind(venue));
+            assertEquals(List.of("Aktualisieren", "Maximieren"), PanelHeader.buttonsInMenu(bar).stream().map(button -> ((IconButton) button).getTooltip().getText()).toList());
+            assertEquals(List.of(), PanelHeader.buttonsInMenu(root), "only a title bar has a menu to look in");
             assertSame(close, PanelHeader.whereToFind(close));
             assertSame(root, PanelHeader.whereToFind(root), "anything outside a title bar is where it is");
             return null;

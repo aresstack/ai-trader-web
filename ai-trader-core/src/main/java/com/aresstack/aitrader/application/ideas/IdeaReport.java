@@ -1,5 +1,9 @@
 package com.aresstack.aitrader.application.ideas;
 
+import com.aresstack.aitrader.application.ideas.depots.AdvisorDepot;
+import com.aresstack.aitrader.application.ideas.depots.AdvisorDepots;
+import com.aresstack.aitrader.application.ideas.depots.DepotText;
+import com.aresstack.aitrader.application.ideas.depots.DepotTrade;
 import com.aresstack.aitrader.domain.ideas.IdeaBoard;
 import com.aresstack.aitrader.domain.ideas.IdeaDate;
 import com.aresstack.aitrader.domain.ideas.IdeaEntry;
@@ -275,6 +279,50 @@ final class IdeaReport {
         return String.join("\n", lines);
     }
 
+    // ---- the practice depots of the advisors
+
+    /**
+     * What each advisor made of the same play money, the best first.
+     *
+     * @param only the one that is told in full; {@code null} for a short word on each
+     */
+    String depots(AdvisorDepots all, AdvisorDepot only) {
+        List<String> lines = new ArrayList<>();
+        lines.add("Übungsdepots der Berater" + (all.since() == null ? "" : " seit dem " + day(all.since())) + ". " + DepotText.MEANING);
+        if (only == null) {
+            for (AdvisorDepot depot : all.depots()) {
+                lines.add(standing(all, depot));
+                depot.open().forEach(trade -> lines.add("  Hält " + told(trade)));
+            }
+            lines.add("Mit advisor nennt ideas_depots auch, was einer zuletzt verkauft hat und warum er es gekauft hatte.");
+        } else {
+            lines.add(standing(all, only) + " Guthaben " + DepotText.euros(only.cash()) + ".");
+            lines.add("So kauft dieser Berater: " + DepotText.habit(only.advisor()));
+            if (!only.open().isEmpty()) lines.add("Hält gerade:");
+            only.open().forEach(trade -> lines.add("- " + told(trade)));
+            if (!only.sold().isEmpty()) lines.add("Zuletzt verkauft:");
+            only.sold().stream().limit(ENDED).forEach(trade -> lines.add("- " + told(trade)));
+            only.best().ifPresent(trade -> lines.add("Am meisten brachte " + trade.security().name() + ", " + DepotText.gain(trade.result()) + "."));
+            only.worst().ifPresent(trade -> lines.add("Am meisten kostete " + trade.security().name() + ", " + DepotText.gain(trade.result()) + "."));
+        }
+        all.marketPercent().ifPresent(percent -> lines.add("Der " + all.marketName() + " brachte in derselben Zeit " + IdeaText.percent(percent) + "."));
+        if (all.depots().stream().anyMatch(depot -> !depot.trades().isEmpty() && depot.sold().size() < IdeaResults.Line.ENOUGH)) {
+            lines.add("Unter " + IdeaResults.Line.ENOUGH + " Verkäufen sagt ein Vorsprung noch wenig, das kann Glück sein.");
+        }
+        return String.join("\n", lines);
+    }
+
+    private String standing(AdvisorDepots all, AdvisorDepot depot) {
+        String place = DepotText.place(all, depot);
+        return ideas.authorName(depot.advisor()) + (place.isEmpty() ? "" : ", " + place) + ": " + DepotText.euros(depot.value()) + ", " + IdeaText.percent(depot.percent()) + ". "
+                + DepotText.counts(depot) + ".";
+    }
+
+    private String told(DepotTrade trade) {
+        return trade.security().name() + " (" + DepotText.paper(trade) + "), " + DepotText.standing(trade, today()) + ", " + DepotText.gain(trade.result()) + " ("
+                + IdeaText.whole(trade.percent()) + "). Grund: " + sentence(trade.why().text());
+    }
+
     private static String balance(IdeaResults.Line line) {
         String running = line.open() == 0 ? "" : IdeaText.count(line.open(), "läuft noch", "laufen noch");
         if (line.closed() == 0) return running + ", beendet ist noch keine.";
@@ -377,6 +425,10 @@ final class IdeaReport {
     }
 
     private String day(LocalDate day) {
-        return IdeaText.day(day, LocalDate.ofInstant(clock.instant(), zone));
+        return IdeaText.day(day, today());
+    }
+
+    private LocalDate today() {
+        return LocalDate.ofInstant(clock.instant(), zone);
     }
 }
