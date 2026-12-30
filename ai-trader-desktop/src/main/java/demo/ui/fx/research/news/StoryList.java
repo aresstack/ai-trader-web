@@ -56,6 +56,7 @@ final class StoryList extends ListView<StoryList.Row> {
         this.voice = voice;
         this.onSeen = onSeen;
         setId("news-list");
+        setAccessibleText("Meldungen");
         getStyleClass().add("story-list");
         setMinSize(0, 0);
         setCellFactory(list -> new Cell());

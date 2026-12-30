@@ -3,6 +3,9 @@ package demo.ui.fx.research.news;
 import com.aresstack.aitrader.application.news.story.StoryFilter.Scope;
 import com.aresstack.aitrader.application.workspace.PanelSettings.NewsSettings;
 import com.aresstack.aitrader.domain.NewsPeriod;
+import demo.ui.fx.present.Grid;
+import demo.ui.fx.present.PanelReader;
+import demo.ui.fx.present.Setting;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.SearchField;
 import javafx.scene.Node;
@@ -253,6 +256,28 @@ class StoriesViewTest {
         assertContains(reader, "Quellen\n");
         assertContains(reader, "Agentur\n");
         assertContains(reader, "Beispielblatt\n");
+    }
+
+    @Test void anAdvisorReadsAndSetsTheWindowByItsWords() throws Exception {
+        StoriesView view = bench.open(1300, 700);
+        List<NewsSettings> told = new ArrayList<>();
+        onFx(() -> {
+            view.setOnSettings(told::add);
+            PanelReader reader = new PanelReader(List.of(view));
+            // The instructions of the school point at these names.
+            assertEquals(List.of("Meldungen"), reader.grids().stream().map(Grid::name).toList());
+            assertEquals(List.of("Welche Nachrichten", "Nur bestimmte Themen", "Nur bestimmte Regionen", "Zeitraum", "Suchen"),
+                    reader.settings().stream().map(Setting::name).toList());
+            assertEquals("Alle Themen", reader.setting("Nur bestimmte Themen").orElseThrow().value());
+            reader.setting("Nur bestimmte Themen").orElseThrow().set("Zinsen, Unternehmen");
+            assertEquals(Set.of("Zinsen", "Unternehmen"), told.getLast().themes());
+            new PanelReader(List.of(view)).setting("Nur bestimmte Themen").orElseThrow().set("nur Unternehmen");
+            assertEquals(Set.of("Unternehmen"), told.getLast().themes());
+            new PanelReader(List.of(view)).setting("Welche Nachrichten").orElseThrow().set("Alles");
+            assertEquals(Scope.ALL, told.getLast().scope());
+            return null;
+        });
+        await("the chosen theme", () -> rows(view).contains(PLANT) && !rows(view).contains(MARKET));
     }
 
     /** Chooses an entry of a drop-down as an advisor would. */
