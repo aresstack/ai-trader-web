@@ -39,14 +39,13 @@ final class ReplayStakes extends GridPane {
     private final Tooltip about = ReplaySide.tip("");
     /** Which rows and columns there are, to lay them out anew only when that changes. */
     private String arranged = "";
+    private boolean up, down, beside, close;
     private ReplaySnapshot measured;
     /** Distance the share usually goes on a day, in percent. */
     private double usual;
 
     ReplayStakes() {
         getStyleClass().add("replay-figures");
-        setHgap(9);
-        setVgap(7);
         warrant.setTooltip(about);
     }
 
@@ -78,8 +77,10 @@ final class ReplayStakes extends GridPane {
      */
     void show(ReplaySnapshot seen, double stop, double target, boolean warrants) {
         Stake stake = seen.stake();
-        boolean beside = warrants && stake.warrant() != null, up = !Double.isNaN(target), down = !Double.isNaN(stop);
-        arrange(up, down, beside);
+        beside = warrants && stake.warrant() != null;
+        up = !Double.isNaN(target);
+        down = !Double.isNaN(stop);
+        arrange();
         if (up) fill(this.target, stake, target);
         if (down) {
             fill(this.stop, stake, stop);
@@ -111,12 +112,18 @@ final class ReplayStakes extends GridPane {
                 + ReplayWords.weeks(warrant.left()) + " Wochen, Omega " + price(warrant.leverage()) + ". Ein gerechneter Wert nach Gebühren und Spanne.";
     }
 
-    private void arrange(boolean up, boolean down, boolean beside) {
-        String wanted = up + " " + down + " " + beside;
+    /** Narrower where there is little room. */
+    void setClose(boolean close) {
+        this.close = close;
+        arrange();
+    }
+
+    private void arrange() {
+        String wanted = up + " " + down + " " + beside + " " + close;
         if (wanted.equals(arranged)) return;
         arranged = wanted;
         getChildren().clear();
-        getColumnConstraints().setAll(names(), figures(44), figures(50));
+        getColumnConstraints().setAll(names(), figures(44), figures(close ? 46 : 50));
         if (beside) getColumnConstraints().add(figures(44));
         int row = 0;
         if (beside) {

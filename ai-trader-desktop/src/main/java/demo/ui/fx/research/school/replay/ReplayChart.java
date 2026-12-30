@@ -59,6 +59,9 @@ final class ReplayChart extends Pane {
     private static final int LEAST_PAST = 45, MOST_PAST = 120;
     /** The chart keeps this much at its right edge for the prices. */
     private static final double PRICES = 64;
+    /** Lower than this there is no picture at all; below the other height it is a low one. */
+    static final double LOWEST = 124;
+    private static final double LOW = 170;
     /** Until a case is over its candles carry days nobody can take for real ones. */
     private static final LocalDate NOWHEN = LocalDate.of(1970, 1, 1);
     private static final int BETWEEN_CASES = 2_000;
@@ -93,6 +96,9 @@ final class ReplayChart extends Pane {
     private boolean uncovered = true;
     private int first, slots;
 
+    /** Whether the turnover is wanted, and whether it is there. */
+    private boolean volume = true, turnover;
+
     ReplayChart() {
         getStyleClass().add("replay-chart");
         cover.setMouseTransparent(true);
@@ -102,7 +108,6 @@ final class ReplayChart extends Pane {
         hint.setManaged(false);
         hint.setVisible(false);
         chart.setPeriod(AggregationPeriod.ONE_DAY);
-        chart.setShowVolume(true);
         chart.setPlaceholder("");
         chart.setDark(ThemeManager.get().dark());
         chart.setTimeNames(names());
@@ -167,6 +172,17 @@ final class ReplayChart extends Pane {
         if (seen != null) computeIndicators();
     }
 
+    void setVolume(boolean wanted) {
+        volume = wanted;
+        turnover();
+    }
+
+    /** In a low picture of warrants to choose from the prices have all the room: the turnover says nothing about them. */
+    private void turnover() {
+        boolean shown = volume && (getHeight() >= LOW || seen == null || seen.offers().isEmpty());
+        if (shown != turnover) chart.setShowVolume(turnover = shown);
+    }
+
     CandleChart chart() {
         return chart;
     }
@@ -195,6 +211,7 @@ final class ReplayChart extends Pane {
             dated = date;
             chart.setTimeNames(date ? null : names());
         }
+        turnover();
         List<Candle> candles = candles();
         chart.setCandles(candles);
         if (another) frame();
@@ -269,6 +286,7 @@ final class ReplayChart extends Pane {
     @Override protected void layoutChildren() {
         boolean wider = Math.abs(chart.getWidth() - getWidth()) > 0.5;
         boolean follow = wider && seen != null && (chart.getWidth() <= 0 || !moved());
+        turnover();
         chart.resizeRelocate(0, 0, getWidth(), getHeight());
         if (cover.getWidth() != getWidth() || cover.getHeight() != getHeight()) {
             cover.setWidth(getWidth());

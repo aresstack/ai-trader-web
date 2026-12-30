@@ -69,14 +69,16 @@ final class ReplaySide extends Region {
     }
 
     static final double WIDTH = 288;
+    /** Below the picture: so wide are the figures about stop and target, and so wide are three warrants, without cutting anything. */
+    private static final double STAKES = 246, OFFERS = 252;
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d. MMMM yyyy", Locale.GERMANY);
     private static final DateTimeFormatter SHORT_DAY = DateTimeFormatter.ofPattern("d. MMMM", Locale.GERMANY);
     private static final DateTimeFormatter FIGURES_DAY = DateTimeFormatter.ofPattern("dd.MM.", Locale.GERMANY);
 
     private final Hands hands;
-    private final VBox details = new VBox(12);
+    private final VBox details = new VBox();
     private final ScrollPane scroll = new ScrollPane(details);
-    private final VBox actions = new VBox(8);
+    private final VBox actions = new VBox();
 
     private final Label question = label("replay-question");
     private final Label event = label("replay-event");
@@ -85,12 +87,19 @@ final class ReplaySide extends Region {
     private final Label standingWarrant = label("caption");
     private final HBox stands = new HBox(10, standing, standingEuros, standingWarrant);
     private final ReplayStakes stakes = new ReplayStakes();
-    private final VBox choices = new VBox(6);
+    /** As many beside each other as there is room for without cutting a name. */
+    private final ReplayGrid choices = new ReplayGrid(120, Double.MAX_VALUE, 6) {
+        @Override double least() {
+            return getManagedChildren().stream().mapToDouble(node -> Math.ceil(node.prefWidth(-1))).max().orElse(super.least());
+        }
+    };
     /** The verdict with its figure, above what is still there from before. */
-    private final VBox verdict = new VBox(12);
+    private final ReplayHeadline verdict = new ReplayHeadline();
     private final ReplayOffers offers;
     private final ReplayRace race = new ReplayRace();
     private final VBox result = new VBox(12);
+    /** Below the picture and with warrants: what stands across the whole width, over the table and the button. */
+    private final VBox above = new VBox();
     private ReplayReveal revealed;
     private List<ReplayChoice> offered = List.of();
 
@@ -98,7 +107,7 @@ final class ReplaySide extends Region {
     private final Button wait = new Button();
     private final IconButton run = new IconButton(Icons.PLAY, "Die Tage laufen lassen", "L");
     private final IconButton seek = new IconButton(Icons.SKIP_END, "Weiter, bis etwas passiert", "E");
-    private final HBox time = new HBox(6, wait, run, seek);
+    private final HBox time = new HBox(wait, run, seek);
     private final Button skip = new Button("Überspringen");
     private final Label passed = label("caption");
     private final ProgressBar progress = new ProgressBar(0);
@@ -117,7 +126,7 @@ final class ReplaySide extends Region {
         standingWarrant.setTooltip(tip(""));
 
         details.getStyleClass().add("replay-details");
-        details.getChildren().addAll(question, stands, event, stakes, choices, verdict, offers, race, result);
+        arrange();
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.getStyleClass().add("replay-scroll");
@@ -144,9 +153,12 @@ final class ReplaySide extends Region {
         progress.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(progress, Priority.ALWAYS);
         clock.setAlignment(Pos.CENTER);
+        passed.setMinWidth(USE_PREF_SIZE);
+        progress.setMinWidth(20);
+        time.getStyleClass().add("replay-times");
         actions.getStyleClass().add("replay-actions");
         actions.getChildren().addAll(main, time, skip, clock);
-        getChildren().addAll(scroll, actions);
+        getChildren().addAll(above, scroll, actions);
         setMinSize(0, 0);
     }
 
@@ -213,7 +225,7 @@ final class ReplaySide extends Region {
         show(result, over);
         if (over && revealed != seen.reveal()) {
             revealed = seen.reveal();
-            verdict.getChildren().setAll(verdict(revealed), outcome(seen, revealed.result()));
+            verdict.show(verdict(revealed), outcome(seen, revealed.result()));
             result.getChildren().setAll(result(seen));
             scroll.setVvalue(0);
         }
@@ -233,6 +245,7 @@ final class ReplaySide extends Region {
         show(skip, asking && play == Play.TRADE);
         show(clock, trading || running);
         day(reached, seen.days());
+        arrange();
         requestLayout();
     }
 
@@ -269,7 +282,7 @@ final class ReplaySide extends Region {
 
     // ---- what came of it
 
-    private static Node verdict(ReplayReveal reveal) {
+    private static Label verdict(ReplayReveal reveal) {
         boolean right = reveal.result().right();
         Label verdict = label("replay-verdict");
         verdict.setText(reveal.verdict());
@@ -299,7 +312,7 @@ final class ReplaySide extends Region {
     }
 
     /** The figure the case ends with: the result of the trade, or what the price did where there was none. */
-    private static Node outcome(ReplaySnapshot seen, ReplayResult result) {
+    private static HBox outcome(ReplaySnapshot seen, ReplayResult result) {
         Label big = label("replay-outcome");
         Label beside = label("replay-euros");
         HBox line = new HBox(10, big, beside);
@@ -320,6 +333,7 @@ final class ReplaySide extends Region {
             coloured(big, change);
             beside.setText("bis Tag " + seen.days());
         }
+        line.getChildren().forEach(figure -> ((Label) figure).setMinWidth(USE_PREF_SIZE));
         return line;
     }
 
@@ -362,9 +376,9 @@ final class ReplaySide extends Region {
         return new ReplayBars.Row(name, value, signed(value), own, tip);
     }
 
-    private static Node warrant(ReplayWarrant warrant, ReplaySnapshot.Stake stake) {
+    private Node warrant(ReplayWarrant warrant, ReplaySnapshot.Stake stake) {
         Label name = label("replay-name");
-        name.setText("Mit Optionsschein");
+        name.setText(flat ? "Mit Schein" : "Mit Optionsschein");
         Node icon = Icons.of(Icons.WARRANT, 13);
         StackPane place = new StackPane(icon);
         place.setMinWidth(16);
@@ -436,21 +450,36 @@ final class ReplaySide extends Region {
 
     // ---- layout
 
-    /** Below the picture instead of beside it: the buttons then stand to the right of the rest. */
+    /** Below the picture instead of beside it: the buttons then stand to the right of the rest, and all of it a little closer. */
     void setFlat(boolean flat) {
         if (this.flat == flat) return;
         this.flat = flat;
         pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("flat"), flat);
-        // Below the picture the race runs where there is room for it, under the button.
-        details.getChildren().remove(race);
-        actions.getChildren().remove(race);
-        if (flat) actions.getChildren().add(race);
-        else details.getChildren().add(details.getChildren().indexOf(offers) + 1, race);
+        stakes.setClose(flat);
+        arrange();
         requestLayout();
+    }
+
+    /**
+     * Puts every part where the layout has it. Below the picture the race runs where there is room for it, under the button,
+     * and with warrants question and verdict stand across the whole width.
+     */
+    private void arrange() {
+        List<Node> across = flat && offers.isVisible() ? List.of(question, verdict) : List.of(), beside = flat ? List.of(race) : List.of();
+        List<Node> rest = new ArrayList<>(List.of(question, stands, event, stakes, choices, verdict, offers, race, result));
+        rest.removeAll(across);
+        rest.removeAll(beside);
+        if (rest.equals(details.getChildren())) return;
+        details.getChildren().clear();
+        actions.getChildren().remove(race);
+        above.getChildren().setAll(across);
+        actions.getChildren().addAll(beside);
+        details.getChildren().setAll(rest);
     }
 
     @Override public void resize(double width, double height) {
         race.setLow(flat || height < 620);
+        pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("low"), height < 230);
         super.resize(width, height);
     }
 
@@ -458,10 +487,18 @@ final class ReplaySide extends Region {
         double left = snappedLeftInset(), top = snappedTopInset();
         double width = getWidth() - left - snappedRightInset(), height = getHeight() - top - snappedBottomInset();
         if (flat) {
-            double buttons = Math.min(190, width * 0.42);
-            double needed = Math.min(height, actions.prefHeight(buttons));
-            scroll.resizeRelocate(left, top, Math.max(0, width - buttons - 12), Math.max(0, height));
-            actions.resizeRelocate(left + width - buttons, top, buttons, needed);
+            if (!above.getChildren().isEmpty()) {
+                // As high for the verdict as for a question of two lines, so the table stays where it is.
+                double head = Math.max(38, Math.ceil(above.prefHeight(width)) + 4);
+                above.resizeRelocate(left, top, width, head);
+                top += head;
+                height -= head;
+            }
+            // With nothing to press the rest has the whole width.
+            boolean alone = actions.getChildren().stream().noneMatch(Node::isManaged);
+            double needed = offers.isVisible() ? OFFERS : STAKES, buttons = Math.max(120, Math.min(190, width - needed - 12));
+            scroll.resizeRelocate(left, top, Math.max(0, alone && !offers.isVisible() ? width : width - buttons - 12), Math.max(0, height));
+            actions.resizeRelocate(left + width - buttons, top, buttons, Math.max(0, Math.min(height, actions.prefHeight(buttons))));
         } else {
             double needed = Math.min(height, actions.prefHeight(width));
             scroll.resizeRelocate(left, top, width, Math.max(0, height - needed));

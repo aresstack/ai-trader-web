@@ -32,7 +32,6 @@ import java.util.function.Function;
 final class ReplayOffers extends HBox {
     private static final PseudoClass OPEN = PseudoClass.getPseudoClass("open"), CHOSEN = PseudoClass.getPseudoClass("chosen"),
             FLAW = PseudoClass.getPseudoClass("flaw");
-    private static final double HEAD = 28, ROW = 19, EDGE = 4;
 
     /** @param rules what this figure is measured by */
     private record Figure(String name, String tip, Function<SeenWarrant, String> text, Set<Rule> rules) {
@@ -60,10 +59,9 @@ final class ReplayOffers extends HBox {
 
     /** @param taken hears the id of the warrant the user takes */
     ReplayOffers(Consumer<String> taken) {
-        super(5);
         this.taken = taken;
         getStyleClass().add("replay-offers");
-        names.setPadding(new javafx.geometry.Insets(HEAD + 1, 3, EDGE, 0));
+        names.getStyleClass().add("replay-offer-names");
         names.setMinWidth(Region.USE_PREF_SIZE);
         for (Figure figure : FIGURES) {
             Label name = cell("replay-name", figure.name());
@@ -76,8 +74,7 @@ final class ReplayOffers extends HBox {
     private static Label cell(String style, String text) {
         Label cell = ReplaySide.label(style);
         cell.setText(text);
-        cell.setMinHeight(ROW);
-        cell.setPrefHeight(ROW);
+        cell.getStyleClass().add("replay-offer-row");
         return cell;
     }
 
@@ -107,12 +104,10 @@ final class ReplayOffers extends HBox {
         Label name = ReplaySide.label("replay-offer-name");
         name.setText(offer.name());
         name.setContentDisplay(ContentDisplay.RIGHT);
-        name.setMinHeight(HEAD);
-        name.setPrefHeight(HEAD);
         name.setMaxWidth(Double.MAX_VALUE);
         VBox lines = new VBox(name);
         lines.setAlignment(Pos.TOP_CENTER);
-        lines.setPadding(new javafx.geometry.Insets(0, 0, EDGE, 0));
+        lines.getStyleClass().add("replay-offer-lines");
         List<Label> cells = new ArrayList<>();
         for (Figure figure : FIGURES) {
             Label cell = cell("replay-offer-figure", figure.text().apply(offer));

@@ -543,7 +543,7 @@ final class ReplayView implements SchoolReplay.View {
 
     private void look(ReplayFiles.Look look) {
         IndicatorSpec volume = IndicatorSpec.of(IndicatorType.VOLUME);
-        chart.chart().setShowVolume(look.indicators().contains(volume));
+        chart.setVolume(look.indicators().contains(volume));
         chart.setIndicators(look.indicators().stream().filter(spec -> !spec.equals(volume)).toList());
         if (page == Page.START) start.show(desk, !look.welcomed() && desk.records().isEmpty());
         else if (look.welcomed()) chart.hint(null);
@@ -582,7 +582,9 @@ final class ReplayView implements SchoolReplay.View {
             if (narrow) {
                 // Three warrants side by side need more room than a question.
                 boolean listed = drawn() != null && !drawn().offers().isEmpty();
-                double below = Math.round(listed ? Math.max(180, Math.min(330, height * 0.56)) : Math.max(150, Math.min(230, height * 0.42)));
+                double below = listed ? Math.max(200, Math.min(330, height * 0.56)) : Math.max(150, Math.min(230, height * 0.42));
+                // The picture is what it is all about, and lower than this it would not be painted.
+                below = Math.round(Math.min(below, Math.max(height / 3, height - ReplayChart.LOWEST)));
                 chart.resizeRelocate(0, 0, width, Math.max(0, height - below));
                 side().resizeRelocate(0, height - below, width, below);
             } else {

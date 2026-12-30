@@ -385,8 +385,9 @@ class ReplayViewTest {
     @Test void everythingCanBeReadInEverySize() throws Exception {
         start(1080, 700, Theme.DARK);
         for (Theme theme : Theme.values()) {
-            // What fits in one theme fits in the other; the second one is only looked at.
-            for (double[] size : theme.dark() ? new double[][] {{1080, 700}, {700, 470}, {520, 560}} : new double[][] {{1080, 700}}) {
+            // What fits in one theme fits in the other; the second one is only looked at. The smallest size is what is left for
+            // the exercise when the school stands among other windows on a screen of 1366 by 768.
+            for (double[] size : theme.dark() ? new double[][] {{1080, 700}, {700, 470}, {520, 560}, {415, 365}} : new double[][] {{1080, 700}}) {
                 onFx(() -> {
                     ThemeManager.get().preview(theme);
                     stage.setWidth(size[0]);
