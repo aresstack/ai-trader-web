@@ -66,7 +66,7 @@ Rahmen, Beschriftungsspalte, Rollbereich und Meldungen kommen aus der Elternklas
 | Mein Handel | Märkte, Haltedauer, Produkte, Bevorzugtes, höchster Verlust und Einsatz je Handel, Erfahrung | `research/trader/profile.json` |
 | Informer und Finder | Alter der Fundamentaldaten, Standardkriterien der Derivate-Finder | Preferences, `finder-defaults.json` |
 | Ton | Ausgabegerät | Preferences |
-| Meldungen | Ton und Ansage der Alarme, Klingeln bis zur Bestätigung, Windows-Benachrichtigung, Ruhezeit; wann sich Scheine melden | `research/alerts/notice-settings.json`, `research/product/settings.json` |
+| Meldungen | Ton und Ansage der Alarme, Klingeln bis zur Bestätigung, Windows-Benachrichtigung, Frage nach Stopp und Ziel, Ruhezeit; wann sich Scheine melden | `research/alerts/notice-settings.json`, `research/product/settings.json` |
 | Berater | drei Reiter. Modelle: Sprachmodelle, Dienst, Forschung durch Claude. Stimmen: wer vorliest, mit welcher Stimme (der Lautsprecher spielt sie vor), Telefon, weitere Stimmen laden. Rechte und Kosten: was ein Berater löschen darf, [Tagesgrenze und Kosten](ki-im-hintergrund.md) | `assistant/models.json`, `assistant/voices.json`, Preferences |
 | Tagesberichte | ob Berichte von selbst kommen und wer sie schreibt (vorgegeben: aus), jeder Bericht mit Haken und Uhrzeit, höchster Preis je Bericht, Fenster beim Vorlesen ([mehr](../research/tagesberichte.md)) | `research/daily/settings.json` |
 | Tastenkombinationen | Belegung aller Befehle | `shortcuts.json` |
