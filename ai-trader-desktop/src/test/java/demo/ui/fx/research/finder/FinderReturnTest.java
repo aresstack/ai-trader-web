@@ -9,6 +9,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 
 import static demo.ui.fx.DemoDesk.await;
@@ -87,10 +88,13 @@ class FinderReturnTest extends FinderProgram {
     @Test void goingThroughTheWatchlistAsksOnlyWhereTheUserStays() throws Exception {
         String panel = open(PanelKind.WARRANTS, desk.instrument(SHARE));
         found(panel);
-        for (String id : WATCHED) {
-            follow(panel, desk.instrument(id));
-            Thread.sleep(120);
-        }
+        List<Instrument> watched = new ArrayList<>();
+        for (String id : WATCHED) watched.add(desk.instrument(id));
+        // As fast as the arrow keys go; in one turn, so that a busy machine makes no stop of its own on the way.
+        in(panel, view -> {
+            watched.forEach(view::follow);
+            return null;
+        });
         found(panel);
         Instrument last = desk.instrument(WATCHED.getLast());
         assertEquals(last.name(), in(panel, view -> view.share().name()));
