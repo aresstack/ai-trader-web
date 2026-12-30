@@ -10,7 +10,6 @@ import com.aresstack.aitrader.domain.trading.cost.FeeRule;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.derivative.MarketInputs;
 import com.aresstack.aitrader.domain.trading.derivative.ProductCandidate;
-import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import com.aresstack.aitrader.domain.trading.derivative.Scenario;
 import com.aresstack.aitrader.domain.trading.derivative.ScenarioResult;
 import com.aresstack.aitrader.domain.trading.derivative.ValuationProfile;
@@ -85,7 +84,7 @@ final class ScenarioEngine {
         Optional<Valuer.Basis> resolved = valuer.basis(terms, inputs, candidate.quote(), findings);
         if (resolved.isEmpty()) return Optional.empty();
         Valuer.Basis basis = resolved.get();
-        if (terms.needsFx() && basis.fxRate() == null) return Optional.empty();
+        if (PricingModel.converts(terms) && basis.fxRate() == null) return Optional.empty();
 
         BigDecimal fx = basis.fxRate();
         if (scenario.fxShiftPercent() != null) {
@@ -124,6 +123,7 @@ final class ScenarioEngine {
         int settledFrom = -1;
         Double settledValue = null;
         boolean terminated = false;
+        boolean touched = false;
         for (int day = 0; day <= lastDay; day++) {
             if (settledFrom >= 0) {
                 bid[day] = settledValue;
@@ -138,15 +138,20 @@ final class ScenarioEngine {
                         + terms.barrier().toPlainString() + ". Das Produkt endet; eine spätere Erholung zählt nicht mehr."));
                 continue;
             }
+            if (!touched && FittedCurve.beyondWatchedBarrier(terms, underlying[day])) {
+                touched = true;
+                findings.add(Finding.warning(DerivativeCodes.BARRIER_TOUCHED, "Tag " + day + ": Basiswert erreicht die Barriere "
+                        + terms.barrier().toPlainString() + ". Der Schutz entfällt; das Produkt läuft weiter."));
+            }
             if (basis.daysToValuation() != null && day >= basis.daysToValuation()) {
                 settledFrom = day;
-                BigDecimal payout = PricingModel.payout(terms, BigDecimal.valueOf(underlying[day]), fx).orElse(null);
+                BigDecimal payout = PricingModel.payout(terms, BigDecimal.valueOf(underlying[day]), fx, touched, basis.interestYears()).orElse(null);
                 settledValue = payout == null ? null : payout.doubleValue();
                 bid[day] = settledValue;
                 findings.add(Finding.info(DerivativeCodes.SETTLED_ON_PATH, "Tag " + day + ": Bewertungstag erreicht; ab hier gilt die Auszahlung."));
                 continue;
             }
-            OptionalDouble value = Valuer.model(terms, basis, underlying[day], volatility, fx, day);
+            OptionalDouble value = Valuer.model(terms, basis, underlying[day], volatility, fx, day, touched);
             bid[day] = value.isPresent() ? Math.max(0, value.getAsDouble() - halfSpread) : null;
         }
 
@@ -157,10 +162,10 @@ final class ScenarioEngine {
             stayAtLow = settledValue;
             stayAtLowSettled = true;
         } else if (basis.daysToValuation() != null && lastDay >= basis.daysToValuation()) {
-            stayAtLow = PricingModel.payout(terms, BigDecimal.valueOf(underlying[lowDay]), fx).map(BigDecimal::doubleValue).orElse(null);
+            stayAtLow = PricingModel.payout(terms, BigDecimal.valueOf(underlying[lowDay]), fx, touched, basis.interestYears()).map(BigDecimal::doubleValue).orElse(null);
             stayAtLowSettled = true;
         } else {
-            OptionalDouble value = Valuer.model(terms, basis, underlying[lowDay], volatility, fx, lastDay);
+            OptionalDouble value = Valuer.model(terms, basis, underlying[lowDay], volatility, fx, lastDay, touched);
             stayAtLow = value.isPresent() ? Math.max(0, value.getAsDouble() - halfSpread) : null;
         }
         return Optional.of(new PiecePath(scenario, underlying, bid, lowDay, settledFrom, terminated, stayAtLow, stayAtLowSettled, findings));
@@ -252,23 +257,51 @@ final class ScenarioEngine {
     }
 
     FeeQuote feeQuote(ProductCandidate candidate, MarketInputs inputs, OrderDraft.Side side, BigDecimal quantity, BigDecimal volume, String currency) {
+        return feeQuote(candidate.terms(), candidate.quote().listing().exchangeId(), inputs, side, quantity, volume, currency);
+    }
+
+    /** @param exchangeId trading venue; empty when it is not chosen yet, as for a finder row */
+    FeeQuote feeQuote(DerivativeTerms terms, String exchangeId, MarketInputs inputs, OrderDraft.Side side, BigDecimal quantity, BigDecimal volume, String currency) {
         try {
             Set<String> brokers = costs.tariff().rules().stream().map(FeeRule::broker).filter(broker -> !broker.isEmpty()).collect(Collectors.toSet());
             String broker = brokers.size() == 1 ? brokers.iterator().next() : "";
-            FeeRequest request = new FeeRequest(broker, "", candidate.quote().listing().exchangeId(), candidate.terms().issuer(),
-                    productGroup(candidate.terms().type()), side, OrderDraft.Type.LIMIT, quantity, new Money(volume, currency), inputs.at(), 1);
+            FeeRequest request = new FeeRequest(broker, "", exchangeId, terms.issuer(), terms.type().tariffGroup(), side, OrderDraft.Type.LIMIT,
+                    quantity, new Money(volume, currency), inputs.at(), 1);
             return costs.fee(request);
         } catch (RuntimeException e) {
             return FeeQuote.unknown("", "Kostenplanung nicht verfügbar.");
         }
     }
 
-    static String productGroup(ProductType type) {
-        return switch (type) {
-            case CLASSIC_CALL, CLASSIC_PUT, DISCOUNT_CALL, DISCOUNT_PUT -> "WARRANT";
-            case UNDERLYING -> "SHARE";
-            default -> "CERTIFICATE";
-        };
+    /**
+     * Where an order for a product is taken to go when no venue is chosen yet, as for a finder row:
+     * nowhere in particular when the tariff charges the same everywhere, otherwise the venue it names
+     * with the lowest fee for a purchase and its sale. Empty when the tariff answers neither way.
+     */
+    String usualVenue(DerivativeTerms terms, MarketInputs inputs, BigDecimal quantity, BigDecimal volume, String currency) {
+        if (roundTrip(terms, "", inputs, quantity, volume, currency).isPresent()) return "";
+        List<String> venues;
+        try {
+            venues = costs.tariff().rules().stream().map(FeeRule::venue).filter(venue -> !venue.isBlank()).distinct().toList();
+        } catch (RuntimeException e) {
+            return "";
+        }
+        String best = "";
+        BigDecimal lowest = null;
+        for (String venue : venues) {
+            Optional<BigDecimal> fees = roundTrip(terms, venue, inputs, quantity, volume, currency);
+            if (fees.isPresent() && (lowest == null || fees.get().compareTo(lowest) < 0)) {
+                lowest = fees.get();
+                best = venue;
+            }
+        }
+        return best;
+    }
+
+    private Optional<BigDecimal> roundTrip(DerivativeTerms terms, String venue, MarketInputs inputs, BigDecimal quantity, BigDecimal volume, String currency) {
+        Optional<Money> buy = feeQuote(terms, venue, inputs, OrderDraft.Side.BUY, quantity, volume, currency).total();
+        Optional<Money> sell = feeQuote(terms, venue, inputs, OrderDraft.Side.SELL, quantity, volume, currency).total();
+        return buy.isEmpty() || sell.isEmpty() ? Optional.empty() : Optional.of(buy.get().amount().add(sell.get().amount()));
     }
 
     static String currency(ProductCandidate candidate) {
