@@ -1,6 +1,7 @@
 package demo.ui.fx.informer;
 
 import com.aresstack.aitrader.application.SecurityInformation;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.AnalystConsensus;
 import com.aresstack.aitrader.domain.AnalystOpinions;
@@ -213,7 +214,9 @@ public final class AnalystView extends BorderPane implements AutoCloseable {
         VBox box = new VBox(8);
         box.setPadding(new Insets(6, 8, 6, 8));
         snapshot.provider().ifPresent(consensus -> box.getChildren().add(consensusBox("Konsens laut comdirect", consensus)));
-        snapshot.derived().ifPresent(consensus -> box.getChildren().add(consensusBox("Von AiTrader aus den Einzelbewertungen berechnet", consensus)));
+        // Houses name their targets in pence, euros or dollars; an average needs one currency.
+        CurrencyRates rates = context.research() == null ? CurrencyRates.none() : context.research().findOr(CurrencyRates.class, CurrencyRates.none());
+        snapshot.derived(rates::convert).ifPresent(consensus -> box.getChildren().add(consensusBox("Von AiTrader aus den Einzelbewertungen berechnet", consensus)));
         if (!snapshot.ratings().isEmpty()) box.getChildren().add(ratingTable());
         for (InfoSection section : snapshot.sections()) {
             // Tables the reader already interpreted would only repeat the rating table; others stay verbatim.

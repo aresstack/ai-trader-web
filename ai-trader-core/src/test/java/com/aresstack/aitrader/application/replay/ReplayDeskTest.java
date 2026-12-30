@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.replay;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
 import com.aresstack.aitrader.domain.replay.Courses;
+import com.aresstack.aitrader.domain.replay.ReplayChoice;
 import com.aresstack.aitrader.domain.replay.ReplayCosts;
 import com.aresstack.aitrader.domain.replay.ReplayExercise;
 import com.aresstack.aitrader.domain.replay.ReplayRecord;
@@ -73,6 +74,7 @@ class ReplayDeskTest {
         assertEquals(1, desk.table().number());
         assertFalse(desk.table().roundOver());
         assertEquals(memory.kept, desk.table().before(), "the round before, to compare with");
+        assertEquals(memory.kept, desk.latestRound(ReplayExercise.FALLING_KNIFE), "and still the latest with a result");
         assertEquals(10, memory.kept.size());
         assertEquals(10, memory.kept.stream().map(ReplayRecord::key).distinct().count());
         assertTrue(changes.get() > 20);
@@ -201,6 +203,25 @@ class ReplayDeskTest {
         desk.open(ReplayExercise.FALLING_KNIFE);
         String trading = call(toolbox, "replay_state", Map.of());
         assertTrue(trading.contains("Dasselbe Geld in einem üblichen Optionsschein (Modellwert, Basispreis 100,0, 24 Wochen Restlaufzeit"), trading);
+    }
+
+    @Test void anAdvisorHearsWhatToPractiseAndWhichLessonFits() throws Exception {
+        ReplayDesk desk = desk();
+        DeskToolbox toolbox = new DeskToolbox();
+        ReplayTools.register(toolbox, desk, Runnable::run, exercise -> { });
+        desk.open(ReplayExercise.TREND);
+        for (int i = 0; i < 10; i++) {
+            desk.answer(ReplayChoice.UP.id());
+            desk.next();
+        }
+        for (ReplayRecord record : memory.kept) {
+            assertEquals(ReplayChoice.UP.id(), record.answer().given());
+            assertEquals(record.result().right(), record.answer().correct());
+            assertFalse(record.answer().label().isBlank());
+        }
+        String state = call(toolbox, "replay_state", Map.of());
+        assertTrue(state.contains("\nSchwäche: "), state);
+        assertTrue(state.contains(" Dazu passen die Übung „Trend oder Seitwärts?“ (replay_start mit trend-oder-seitwaerts) und die Lektion chart/trend (school_start)."), state);
     }
 
     private static String call(DeskToolbox toolbox, String name, Map<String, Object> arguments) throws Exception {

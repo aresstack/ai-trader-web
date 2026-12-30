@@ -15,6 +15,7 @@ import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.research.product.UnderlyingQuestion;
 import demo.ui.fx.setup.access.AccessHint;
 import demo.ui.fx.setup.access.BrokerAccess;
+import demo.ui.fx.ui.PanelHeader;
 import demo.ui.fx.ui.WindowTitle;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
@@ -188,7 +189,7 @@ final class InstrumentPanelFrame implements WorkspacePanel {
 
     @Override public List<Node> headerControls() {
         List<Node> controls = new ArrayList<>();
-        if (state.kind() == PanelKind.CHART) controls.add(star.button());
+        if (state.kind() == PanelKind.CHART) controls.add(PanelHeader.alsoInMenu(star.button()));
         controls.addAll(panel.headerControls());
         return controls;
     }

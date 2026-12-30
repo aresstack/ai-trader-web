@@ -122,7 +122,10 @@ public final class ReplayDesk implements AutoCloseable {
 
     /** The results of the user's newest round of an exercise, oldest first. */
     public List<ReplayRecord> latestRound(ReplayExercise exercise) {
-        return round(exercise, round(exercise));
+        int latest = round(exercise);
+        List<ReplayRecord> begun = round(exercise, latest);
+        // What the last ten said stays until there is something new to tell.
+        return begun.isEmpty() && latest > 1 ? round(exercise, latest - 1) : begun;
     }
 
     /** Whether a case of this exercise was left in the middle. */

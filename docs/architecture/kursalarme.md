@@ -20,8 +20,11 @@ alarme.add(AlertRequest.at(zeitpunkt).title("Demo US legt Zahlen vor").key("even
 - `note` steht in der Meldung, `by` sagt, wer den Alarm wollte. Leer heißt: der Benutzer selbst.
 - `key` ist ein eigener Name, unter dem man den Alarm wiederfindet (`find`, `remove`). Ein zweiter Alarm mit
   demselben Schlüssel ersetzt den ersten.
-- `propose` statt `add`: ein Vorschlag, der erst nach dem Klick des Benutzers zählt. Berater nehmen diesen Weg.
+- `propose` statt `add`: ein Vorschlag, der erst nach dem Klick des Benutzers zählt. Wer von sich aus eine Idee hat, nimmt diesen Weg.
 - Kein Aufruf blockiert, alle dürfen aus dem Oberflächen-Thread kommen.
+
+`change` beginnt die Beobachtung neu, außer wenn sich nur Notiz, Ende oder „jedes Mal“ ändern. `preview` sagt, was ein Alarm
+täte, ohne ihn zu setzen; es blockiert, die Eingabe nimmt deshalb `outlook`.
 
 `alerts(wert)` liefert die offenen Alarme eines Werts, `views()` alle mit Stand, Kurs und Abstand, der nächste
 zuerst. `onChange` meldet jede Änderung, `onHit` jeden ausgelösten Alarm, `onAdded` jeden neuen.
@@ -158,6 +161,32 @@ Im Demo-Modus legt `DemoAlerts` beim ersten Start von jeder Sorte einen Alarm an
 `demo-…`). „Jetzt auslösen (Demo)“ im Menü einer Zeile schickt den erfundenen Kurs für 25 Sekunden über die Marke
 (`DemoMarket.quote`, danach `release`) oder erfindet eine passende Nachricht. So lässt sich der ganze Weg bis zu Karte,
 Ton und Ansage ansehen. Geprüft wird das Fenster mit `AlertsWindowTest`.
+
+## Werkzeuge der Berater
+
+„Sag Bescheid, wenn SAP unter 200 fällt“ genügt. Das Thema `alarm` (`AlertTools`) öffnet sich bei Wörtern wie „Alarm“,
+„Bescheid“ oder „erinner“.
+
+| Werkzeug | Aufgabe |
+| --- | --- |
+| `alarm_list` | alle Alarme mit Kennung, Stand, Abstand und Kurs, oder nur die eines Werts |
+| `alarm_kinds` | worauf ein Alarm warten kann, mit den Angaben jeder Art, und was für einen Wert nicht geht und warum |
+| `alarm_create` | setzt einen Alarm oder schlägt ihn vor |
+| `alarm_change` | ändert, schaltet, nimmt einen Vorschlag im Namen des Nutzers an, vermerkt „gesehen“ |
+| `alarm_delete` | löscht oder zieht einen Vorschlag zurück |
+
+- **`asked` entscheidet.** Hat der Nutzer den Alarm verlangt, gilt er sofort und gehört ihm; die Karte nimmt ihn mit „Rückgängig“
+  zurück. Ohne `asked` ist er ein Vorschlag des Beraters mit eigener Karte und zählt erst nach „Setzen“. Seine eigenen Vorschläge
+  ändert ein Berater frei, alles andere nur mit `asked`. Auch Ändern und Löschen lässt sich auf der Karte zurücknehmen (`AlertUndo`).
+- **Ohne Wert** ist der gemeint, den der Nutzer vor sich hat, am Handelsplatz, den er sieht. `venue` nimmt einen Handelsplatz oder
+  eine Währung.
+- **Die Antwort** nennt, worauf der Alarm wartet, wie weit es noch ist und zu welchem Kurs. Sie warnt, wenn der Kurs schon jenseits
+  steht oder die Marke so weit weg ist, dass Wert oder Währung verwechselt sein könnte. Denselben Alarm setzt sie nicht zweimal.
+- **`settings`** liest `AlertSettings`, so wie Modelle schreiben: `percent=5; direction=down`, dasselbe als JSON, mit dem Wert oder
+  mit den Worten der Liste. Ein Dezimalpunkt ist nie ein Tausenderpunkt. Was nicht passt, beantwortet der Fehler mit dem, was es gibt.
+  Eine neue Art ist damit von selbst auch für die Berater da.
+
+Geprüft mit `AlertToolsTest` im laufenden Programm und `AlertSettingsTest`.
 
 ## Regeln der Überwachung
 

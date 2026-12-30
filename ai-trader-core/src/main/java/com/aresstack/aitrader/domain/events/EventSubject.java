@@ -55,6 +55,11 @@ public record EventSubject(String symbol, String isin, String name, String secto
         return !symbol.isEmpty() || !isin.isEmpty();
     }
 
+    /** A company known by its name only, because it has no share yet when its first day at an exchange is announced. */
+    public boolean named() {
+        return !company() && country.isEmpty() && !name.isEmpty();
+    }
+
     /** Symbol, else ISIN, else name, else country: what a list shows first. */
     public String display() {
         return !symbol.isEmpty() ? symbol : !isin.isEmpty() ? isin : !name.isEmpty() ? name : country;
@@ -69,13 +74,14 @@ public record EventSubject(String symbol, String isin, String name, String secto
 
     /**
      * The same company or country as far as both sides can tell: equal ISIN when both know one,
-     * otherwise equal symbol. A symbol alone can be ambiguous across markets; callers that need
-     * certainty compare ISINs.
+     * otherwise equal symbol, for companies without either the equal name. A symbol alone can be
+     * ambiguous across markets; callers that need certainty compare ISINs.
      */
     public boolean sameAs(EventSubject other) {
         if (other == null) return false;
         if (!isin.isEmpty() && !other.isin.isEmpty()) return isin.equals(other.isin);
         if (!symbol.isEmpty() && !other.symbol.isEmpty()) return symbol.equals(other.symbol);
+        if (named() || other.named()) return named() && other.named() && name.equalsIgnoreCase(other.name);
         return !company() && !other.company() && country.equalsIgnoreCase(other.country);
     }
 

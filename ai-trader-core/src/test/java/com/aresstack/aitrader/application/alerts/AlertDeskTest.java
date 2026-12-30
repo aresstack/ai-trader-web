@@ -4,10 +4,12 @@ import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.alerts.Alert;
 import com.aresstack.aitrader.domain.alerts.Happening;
+import com.aresstack.aitrader.domain.alerts.Spot;
 import com.aresstack.aitrader.domain.alerts.conditions.ChangeCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.ExtremeCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.NewsCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.PriceCondition;
+import com.aresstack.aitrader.domain.alerts.conditions.TrailingCondition;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -512,5 +514,42 @@ class AlertDeskTest {
         desk.tick();
         bench.price(201);
         assertEquals(before + 1, bench.market.requests.size(), "once is enough");
+    }
+
+    /** The high a price has fallen from since the alarm was set is not forgotten because of another note. */
+    @Test
+    void anotherNoteDoesNotBeginTheWatchAnew() {
+        AlertDesk desk = bench.start();
+        Alert alert = desk.add(AlertRequest.of(DEMO, VENUE, new TrailingCondition(of(5))));
+        bench.price(200);
+        bench.price(220);
+        Alert noted = desk.change(alert.id(), AlertRequest.of(DEMO, VENUE, new TrailingCondition(new BigDecimal("5.00"))).note("Gewinn absichern.").repeating())
+                .orElseThrow();
+        assertEquals("Gewinn absichern.", noted.note());
+        assertTrue(noted.repeating());
+        assertEquals(alert.created(), noted.created());
+        bench.price(210);
+        assertTrue(bench.hits.isEmpty(), "209 is five percent below the high");
+        bench.price(208.9);
+        assertEquals(1, bench.hits.size());
+
+        bench.price(230);
+        desk.change(alert.id(), AlertRequest.of(DEMO, VENUE, new TrailingCondition(of(10))).repeating());
+        bench.price(208);
+        assertEquals(1, bench.hits.size(), "207 is ten percent below the price at which it was changed");
+        bench.price(206);
+        assertEquals(2, bench.hits.size());
+    }
+
+    @Test
+    void whoeverMayWaitHearsAtOnceWhatAnAlarmWouldDo() {
+        AlertDesk desk = bench.start();
+        bench.market.candles(AggregationPeriod.ONE_DAY, "2027-03-08T09:00", new double[]{200, 212, 198, 205}, new double[]{205, 208, 201, 204});
+        AlertPreview high = desk.preview(AlertRequest.of(DEMO, VENUE, new ExtremeCondition(true)), Spot.of(of(200), bench.clock.instant()));
+        assertEquals(0, of(212).compareTo(high.mark()));
+        assertEquals("noch 6,0 %", high.way());
+        AlertPreview below = desk.preview(AlertRequest.below(DEMO, VENUE, of(210)), Spot.of(of(200), bench.clock.instant()));
+        assertTrue(below.already(), "the price is there already");
+        assertTrue(desk.all().isEmpty(), "nothing was set");
     }
 }
