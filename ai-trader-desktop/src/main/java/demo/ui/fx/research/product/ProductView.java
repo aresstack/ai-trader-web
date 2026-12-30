@@ -9,6 +9,7 @@ import com.aresstack.aitrader.domain.product.ProductSituation;
 import com.aresstack.aitrader.domain.product.ProductSwitch;
 import com.aresstack.aitrader.domain.product.ProductText;
 import demo.ui.fx.research.product.ProductPicture.Figure;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.Facts;
 import demo.ui.fx.ui.IconButton;
@@ -173,6 +174,9 @@ public final class ProductView extends VBox implements AutoCloseable {
         ProductLink link = next.situation().link();
         visible(this, link.product());
         if (!link.product()) return;
+        // Of something in the depot they tell its value, what it has brought and what it costs each day.
+        Confidential.mark(next.situation().holding().isPresent(), sentence, figures, outlook, whatIf);
+        if (succession != null) Confidential.mark(next.situation().holding().isPresent(), succession);
         text(title, next.title(), next.description());
         text(sentence, next.sentence().isEmpty() ? next.situation().gap() : next.sentence(), "");
         // Nobody could tell what moves it: the user is asked at once. A wrong answer is changed on the full view.

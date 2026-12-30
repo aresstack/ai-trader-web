@@ -2,6 +2,7 @@ package demo.ui.fx.setup.report;
 
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.Instrument;
+import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.setup.report.WindowPicture.Cover;
 import demo.ui.fx.setup.report.WindowPicture.Why;
 import demo.ui.fx.window.DockWidget;
@@ -33,6 +34,7 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
 
@@ -82,6 +84,25 @@ class WindowPicturesTest {
         return picture.covers().stream().filter(cover -> cover.area().contains(place.getCenterX(), place.getCenterY())).map(Cover::why).findFirst().orElse(null);
     }
 
+    private static TableView<String[]> table(List<String> columns, String[]... rows) {
+        TableView<String[]> table = new TableView<>(FXCollections.observableArrayList(rows));
+        for (int i = 0; i < columns.size(); i++) {
+            int column = i;
+            TableColumn<String[], String> shown = new TableColumn<>(columns.get(i));
+            shown.setPrefWidth(160);
+            shown.setCellValueFactory(row -> new SimpleStringProperty(row.getValue()[column]));
+            table.getColumns().add(shown);
+        }
+        return table;
+    }
+
+    /** The cells something is written in. */
+    private static List<TableCell<?, ?>> cells(TableView<?> table) {
+        List<TableCell<?, ?>> cells = new ArrayList<>();
+        for (Node found : table.lookupAll(".table-cell")) if (found instanceof TableCell<?, ?> cell && cell.getText() != null && !cell.getText().isEmpty()) cells.add(cell);
+        return cells;
+    }
+
     @Test void inAnOrdinaryWindowOnlyWhatIsRecognisedIsCovered() throws Exception {
         Label account = new Label("Depot 7000123456"), name = new Label("Demo Industrie AG"), price = new Label("97,02 €"), heading = new Label("Watchlist");
         WindowPicture picture = picture(() -> new VBox(10, account, name, price, heading));
@@ -93,13 +114,7 @@ class WindowPicturesTest {
     }
 
     @Test void inTheWindowsAboutMoneyEveryNumberAndEveryRowIsCovered() throws Exception {
-        TableView<String[]> positions = new TableView<>(FXCollections.observableArrayList(new String[] {"Unbekannter Schein", "1.760,00"}, new String[] {"Noch einer", "354,50"}));
-        for (int i = 0; i < 2; i++) {
-            int column = i;
-            TableColumn<String[], String> shown = new TableColumn<>(i == 0 ? "Instrument" : "Wert");
-            shown.setCellValueFactory(row -> new SimpleStringProperty(row.getValue()[column]));
-            positions.getColumns().add(shown);
-        }
+        TableView<String[]> positions = table(List.of("Instrument", "Wert"), new String[] {"Unbekannter Schein", "1.760,00"}, new String[] {"Noch einer", "354,50"});
         Label heading = new Label("Positionswert"), value = new Label("6.948,30 EUR");
         TitledPane more = new TitledPane("2 weitere", new Label("Ohne Zahl"));
         VBox depot = new VBox(6, heading, value, positions, more);
@@ -107,16 +122,19 @@ class WindowPicturesTest {
         WindowPicture picture = picture(() -> depot);
         assertNull(cover(picture, heading));
         assertEquals(Why.MONEY, cover(picture, value));
-        int cells = 0;
-        for (Node found : positions.lookupAll(".table-cell")) {
-            if (!(found instanceof TableCell<?, ?> cell) || cell.getText() == null || cell.getText().isEmpty()) continue;
-            cells++;
-            Node words = cell.lookup(".text");
-            assertEquals(cell.getText().contains(",") ? Why.MONEY : Why.SECURITY, cover(picture, words), cell.getText());
-        }
-        assertEquals(4, cells);
+        List<TableCell<?, ?>> cells = cells(positions);
+        assertEquals(4, cells.size());
+        for (TableCell<?, ?> cell : cells) assertEquals(cell.getText().contains(",") ? Why.MONEY : Why.SECURITY, cover(picture, cell.lookup(".text")), cell.getText());
         // The part below a heading is judged by itself.
         assertNull(cover(picture, more.getContent()));
+    }
+
+    @Test void aNameTheWindowHasShortenedIsRecognised() throws Exception {
+        Label name = new Label("Demo Ind."), other = new Label("Dt. Demo");
+        AdvisorMay.read(name, "Demo Industrie AG");
+        WindowPicture picture = picture(() -> new VBox(10, name, other));
+        assertEquals(Why.SECURITY, cover(picture, name));
+        assertNull(cover(picture, other));
     }
 
     @Test void aConversationIsCoveredWordByWord() throws Exception {
@@ -132,13 +150,32 @@ class WindowPicturesTest {
         assertNull(cover(picture, beside));
     }
 
+    @Test void oneColumnOfATableMayConcernTheUserAlone() throws Exception {
+        TableView<String[]> table = table(List.of("Name", "Wofür"), new String[] {"Zölle", "Du hältst Chipwerte"}, new String[] {"Zinsen", "Für den Kredit"});
+        Confidential.mark(table.getColumns().getLast());
+        WindowPicture picture = picture(() -> new VBox(table));
+        List<TableCell<?, ?>> cells = cells(table);
+        assertEquals(4, cells.size());
+        for (TableCell<?, ?> cell : cells) assertEquals(cell.getText().contains(" ") ? Why.PRIVATE : null, cover(picture, cell.lookup(".text")), cell.getText());
+    }
+
+    @Test void whatConcernsTheUserOnlyAtTimesIsReadableOtherwise() throws Exception {
+        Label held = new Label("Der Schein verliert jeden Tag"), other = new Label("Dieser auch"), never = new Label("Und der");
+        Confidential.mark(true, held, other);
+        Confidential.mark(false, other, never);
+        WindowPicture picture = picture(() -> new VBox(10, held, other, never));
+        assertEquals(Why.PRIVATE, cover(picture, held));
+        assertNull(cover(picture, other));
+        assertNull(cover(picture, never));
+    }
+
     @Test void whatIsPaintedIsCoveredWhereItsOwnerSays() throws Exception {
         Canvas chart = new Canvas(400, 200);
         Confidential.painted(chart, () -> List.of(new BoundingBox(300, 20, 90, 15)));
+        Confidential.names(chart, () -> List.of(new BoundingBox(10, 20, 60, 15)));
         chart.relocate(50, 60);
         WindowPicture picture = picture(() -> new Pane(chart));
-        assertEquals(1, picture.covers().size());
-        assertEquals(new Rectangle2D(349, 80, 92, 15), picture.covers().getFirst().area());
+        assertEquals(List.of(new Cover(new Rectangle2D(349, 80, 92, 15), Why.MONEY), new Cover(new Rectangle2D(59, 80, 62, 15), Why.SECURITY)), List.copyOf(picture.covers()));
     }
 
     @Test void whatCannotBeSeenCoversNothing() throws Exception {

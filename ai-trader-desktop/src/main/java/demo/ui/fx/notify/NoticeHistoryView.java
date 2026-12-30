@@ -107,6 +107,7 @@ final class NoticeHistoryView extends BorderPane {
         title.setMinHeight(Region.USE_PREF_SIZE);
         title.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(title, Priority.ALWAYS);
+        NoticeCard.keep(notice, title);
         Label time = new Label(NoticeTimes.clock(notice.time(), clock.getZone()));
         time.getStyleClass().add("notice-time");
         time.setMinWidth(Region.USE_PREF_SIZE);
@@ -118,6 +119,7 @@ final class NoticeHistoryView extends BorderPane {
             text.getStyleClass().add("notice-text");
             text.setWrapText(true);
             text.setMinHeight(Region.USE_PREF_SIZE);
+            NoticeCard.keep(notice, text);
             words.getChildren().add(text);
         }
         HBox row = new HBox(8, NoticeCard.symbol(notice.kind(), 14), words);

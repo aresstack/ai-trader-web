@@ -31,6 +31,20 @@ public final class ShortName {
     }
 
     public static String of(String name) {
+        String text = whole(name);
+        if (text.length() <= LONGEST) return text;
+        // Whole words first; a single long one is cut.
+        StringBuilder shorter = new StringBuilder();
+        for (String word : text.split(" ")) {
+            if (!shorter.isEmpty() && shorter.length() + 1 + word.length() > LONGEST) break;
+            if (!shorter.isEmpty()) shorter.append(' ');
+            shorter.append(word);
+        }
+        return shorter.length() <= LONGEST ? shorter.toString() : shorter.substring(0, LONGEST - 1) + "…";
+    }
+
+    /** What is left without all that, however long it is. */
+    public static String whole(String name) {
         if (name == null || name.isBlank()) return "";
         List<String> kept = new ArrayList<>();
         for (String word : NOMINAL.matcher(name.strip()).replaceFirst("").split("[\\s,()]+")) {
@@ -42,15 +56,6 @@ public final class ShortName {
             kept.add(word);
         }
         while (kept.size() > 1 && kept.getLast().equals("&")) kept.removeLast();
-        String text = String.join(" ", kept);
-        if (text.length() <= LONGEST) return text;
-        // Whole words first; a single long one is cut.
-        StringBuilder shorter = new StringBuilder();
-        for (String word : kept) {
-            if (!shorter.isEmpty() && shorter.length() + 1 + word.length() > LONGEST) break;
-            if (!shorter.isEmpty()) shorter.append(' ');
-            shorter.append(word);
-        }
-        return shorter.length() <= LONGEST ? shorter.toString() : shorter.substring(0, LONGEST - 1) + "…";
+        return String.join(" ", kept);
     }
 }

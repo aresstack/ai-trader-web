@@ -24,6 +24,7 @@ class ShortNameTest {
     @Test void aLongNameEndsWithAWholeWord() {
         assertEquals("First Interstate", ShortName.of("First Interstate Bancsystem of Montana Inc."));
         assertEquals("MUENCHENER.RUECKV…", ShortName.of("MUENCHENER.RUECKVERSICHERUNGS"));
+        assertEquals("First Interstate Bancsystem of Montana", ShortName.whole("First Interstate Bancsystem of Montana Inc."));
     }
 
     @Test void withoutANameTheSymbolStandsForIt() {

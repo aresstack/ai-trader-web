@@ -1,6 +1,7 @@
 package demo.ui.fx.notify;
 
 import com.aresstack.aitrader.application.notify.Notice;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.Ui;
@@ -51,6 +52,7 @@ final class NoticeCard extends HBox {
         title.setMinHeight(Region.USE_PREF_SIZE);
         title.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(title, Priority.ALWAYS);
+        keep(notice, title);
         Label clock = new Label(time);
         clock.getStyleClass().add("notice-time");
         clock.setMinWidth(Region.USE_PREF_SIZE);
@@ -67,6 +69,7 @@ final class NoticeCard extends HBox {
             text.getStyleClass().add("notice-text");
             text.setWrapText(true);
             text.setMinHeight(Region.USE_PREF_SIZE);
+            keep(notice, text);
             words.getChildren().add(text);
         }
         if (!notice.actions().isEmpty()) {
@@ -90,6 +93,11 @@ final class NoticeCard extends HBox {
 
     Notice notice() {
         return notice;
+    }
+
+    /** What becomes of the user's orders, alarms and values is not shown in a problem report; what does not work is. */
+    static void keep(Notice notice, Label words) {
+        if (notice.kind() != Notice.Kind.PROBLEM) Confidential.mark(words);
     }
 
     /** The symbol of this sort of notice, in its colour. */

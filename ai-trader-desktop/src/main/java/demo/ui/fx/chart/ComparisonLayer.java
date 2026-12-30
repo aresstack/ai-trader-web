@@ -89,6 +89,8 @@ final class ComparisonLayer {
     private final List<Shown> shown = new ArrayList<>();
     private double ownBase = Double.NaN;
     private String since = "";
+    /** Where the last pass wrote names beside the axis and in the legend: left, top, right, bottom. */
+    private final List<double[]> named = new ArrayList<>(), listed = new ArrayList<>();
 
     void set(Group next) {
         group = next == null ? Group.NONE : next;
@@ -254,18 +256,20 @@ final class ComparisonLayer {
      * @param axis middles of the labels already on the axis; the new ones are added
      */
     void drawLabels(GraphicsContext graphics, ChartPlot plot, List<Double> axis) {
+        named.clear();
         if (shown.isEmpty()) return;
         List<double[]> taken = new ArrayList<>();
         for (double middle : axis) taken.add(new double[] {middle - 8, middle + 8});
-        boolean named = plot.priceBottom() - plot.top() >= (shown.size() + 3) * LABEL_HEIGHT;
-        double height = named ? LABEL_HEIGHT : FLAT_LABEL_HEIGHT;
+        boolean withName = plot.priceBottom() - plot.top() >= (shown.size() + 3) * LABEL_HEIGHT;
+        double height = withName ? LABEL_HEIGHT : FLAT_LABEL_HEIGHT;
         for (Shown line : shown) {
             double percent = line.percent(plot.last());
             if (Double.isNaN(percent)) continue;
             double middle = free(plot.y(place(line, plot.last())), height, taken, plot.top(), plot.priceBottom());
             taken.add(new double[] {middle - height / 2, middle + height / 2});
-            label(graphics, plot, line.line(), percent, middle, height, named);
-            if (named) axis.addAll(List.of(middle - height / 4, middle + height / 4));
+            label(graphics, plot, line.line(), percent, middle, height, withName);
+            if (withName) named.add(new double[] {plot.right() + 6, middle - height / 2 + 1, plot.right() + CandleChart.RIGHT - 3, middle - height / 2 + 13});
+            if (withName) axis.addAll(List.of(middle - height / 4, middle + height / 4));
             else axis.add(middle);
         }
         graphics.setTextBaseline(VPos.BASELINE);
@@ -291,6 +295,13 @@ final class ComparisonLayer {
         }
         graphics.setFont(CandleChart.LABEL);
         graphics.fillText(percent(percent), left + 8, named ? top + 18 : middle);
+    }
+
+    /** Where the names stand, beside the axis and in the legend: left, top, right, bottom. */
+    List<double[]> names() {
+        List<double[]> all = new ArrayList<>(named);
+        if (!shown.isEmpty()) all.addAll(listed);
+        return all;
     }
 
     /** The free height nearest to the wanted one; where everything is taken, the wanted one. */
@@ -329,6 +340,7 @@ final class ComparisonLayer {
      */
     double drawLegend(GraphicsContext graphics, ChartPlot plot, int index, double x, double y) {
         List<Reading> readings = readings(plot.candles(), index);
+        listed.clear();
         if (readings.isEmpty()) return 0;
         graphics.setFont(CandleChart.LABEL);
         graphics.setTextBaseline(VPos.TOP);
@@ -357,6 +369,7 @@ final class ComparisonLayer {
             }
             graphics.setFill(plot.colours().text());
             graphics.fillText(text, at + mark, line);
+            if (!reading.label().isEmpty()) listed.add(new double[] {at + mark, line - 1, at + mark + width(reading.label()), line - 1 + LINE_HEIGHT});
             at += width + 14;
         }
         graphics.setTextBaseline(VPos.BASELINE);

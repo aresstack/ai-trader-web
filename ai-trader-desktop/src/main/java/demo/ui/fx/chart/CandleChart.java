@@ -233,6 +233,7 @@ public final class CandleChart extends Region {
         patternCanvas.setMouseTransparent(true);
         getChildren().addAll(canvas, patternCanvas, overlay, painter, lowerFold);
         demo.ui.fx.setup.report.Confidential.painted(this, this::ownTags);
+        demo.ui.fx.setup.report.Confidential.names(this, this::namesPainted);
         setMinSize(220, 150);
         setFocusTraversable(true);
         canvas.setOnMouseMoved(this::track);
@@ -2243,6 +2244,16 @@ public final class CandleChart extends Region {
         if (ownDetails != null) boxes.add(ownDetails);
         double[] told = eventLayer.ownBox();
         if (told != null) boxes.add(told);
+        return bounds(boxes);
+    }
+
+    /** Where the names of the securities compared with this one stand in the picture. */
+    List<javafx.geometry.Bounds> namesPainted() {
+        current();
+        return frame == null ? List.of() : bounds(comparisonLayer.names());
+    }
+
+    private static List<javafx.geometry.Bounds> bounds(List<double[]> boxes) {
         return boxes.stream().map(box -> (javafx.geometry.Bounds) new javafx.geometry.BoundingBox(box[0], box[1], box[2] - box[0], box[3] - box[1])).toList();
     }
 

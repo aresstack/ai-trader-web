@@ -1,5 +1,6 @@
 package demo.ui.fx.setup.report;
 
+import com.aresstack.aitrader.application.chart.ShortName;
 import com.aresstack.aitrader.application.events.CompanyNames;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.InstrumentCode;
@@ -50,8 +51,9 @@ final class StandIns {
             Object security = key(InstrumentCode.isin(instrument), InstrumentCode.wkn(instrument), instrument.id());
             String name = instrument.name() == null ? "" : instrument.name().strip();
             called(name, security);
-            // Headlines and dates speak of "Demo Industrie", not of the "Demo Industrie AG".
+            // Headlines and dates speak of "Demo Industrie", not of the "Demo Industrie AG" or, as the broker does, of "DEMO INDUSTRIE AG NA O.N.".
             called(CompanyNames.shortName(name), security);
+            called(ShortName.whole(name), security);
             name(instrument.id(), Spelling.EXACT, security);
             name(instrument.isin(), Spelling.EXACT, security);
             name(InstrumentCode.wkn(instrument), Spelling.EXACT, security);

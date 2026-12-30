@@ -1,6 +1,7 @@
 package demo.ui.fx.setup.report;
 
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.setup.report.WindowPicture.Cover;
 import demo.ui.fx.setup.report.WindowPicture.Why;
 import demo.ui.fx.window.DockWidget;
@@ -104,6 +105,7 @@ final class WindowPictures {
         if (node instanceof DockWidget) behind(node, seen);
         Reading reading = reading(node, around);
         for (Bounds place : Confidential.places(node)) cover(node.localToScene(place), seen, Why.MONEY);
+        for (Bounds place : Confidential.names(node)) cover(node.localToScene(place), seen, Why.SECURITY);
         if ((node instanceof Canvas || node instanceof ImageView) && reading != Reading.ORDINARY) {
             Bounds drawing = node.localToScene(node.getLayoutBounds());
             if (drawing.getWidth() >= DRAWING_WIDTH && drawing.getHeight() >= DRAWING_HEIGHT) cover(drawing, seen, Why.MONEY);
@@ -116,7 +118,10 @@ final class WindowPictures {
         } else if (node instanceof Labeled label) {
             Bounds words = words(label);
             // The field of a closed drop-down is made of a cell, too.
-            Why why = words == null ? null : why(label.getText(), reading, node instanceof IndexedCell<?> && !(node.getParent() instanceof ComboBoxBase<?>));
+            boolean row = node instanceof IndexedCell<?> && !(node.getParent() instanceof ComboBoxBase<?>);
+            Why why = words == null ? null : why(label.getText(), reading, row);
+            // "Demo Ind." in a narrow list is not to be found among the names, the window tells what it stands for.
+            if (why == null && words != null) why = why(AdvisorMay.words(label), reading, row);
             if (why != null) cover(words, seen, why);
             // Its own words may be cut and say less than the label; the row of a table is a label without any, made of cells.
             for (Node child : label.getChildrenUnmodifiable()) if (!(child instanceof Text)) look(child, reading, seen);

@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.subscriptions.NewsSubscriptions;
 import com.aresstack.aitrader.application.subscriptions.SubscriptionFeeds;
 import com.aresstack.aitrader.domain.news.ExternalNewsItem;
 import demo.ui.fx.present.AdvisorMay;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.IconButton;
@@ -111,7 +112,10 @@ public final class SubscriptionsView extends BorderPane implements AutoCloseable
             return state.failure().isEmpty() ? time(state.lastRead()) : "gescheitert";
         }));
         table.getColumns().add(column("Meldungen", 80, subscription -> String.valueOf(subscriptions.state(subscription.id()).items())));
-        table.getColumns().add(column("Wofür", 220, NewsSubscription::purpose));
+        TableColumn<NewsSubscription, String> purpose = column("Wofür", 220, NewsSubscription::purpose);
+        // An advisor gives the user's own securities as the reason.
+        Confidential.mark(purpose);
+        table.getColumns().add(purpose);
         table.setRowFactory(view -> new TableRow<>() {
             @Override protected void updateItem(NewsSubscription subscription, boolean empty) {
                 super.updateItem(subscription, empty);

@@ -88,6 +88,8 @@ class PersonalDataTest {
         assertEquals("the block now holds DEMOCRACY", clean("the block now holds DEMOCRACY"));
         // Headlines leave out what lawyers add to a name.
         assertEquals("Wertpapier 1 legt Zahlen vor", clean("Demo Industrie legt Zahlen vor"));
+        PersonalData broker = new PersonalData(new Known(List.of(), List.of(new Instrument("8", "DEMO ENERGIE AG NA O.N.", "", "EUR")), "", "", ""));
+        assertEquals("Wertpapier 1 steigt, Demo Energiewende nicht", broker.clean("Demo Energie steigt, Demo Energiewende nicht", true));
         assertEquals("Wertpapier 2 81 mal", clean("NOW 81 mal"));
         // One the program does not know is recognised by its number.
         assertEquals("Wertpapier 3: keine Seite", clean(isin("DE000DEMZ77") + ": keine Seite"));

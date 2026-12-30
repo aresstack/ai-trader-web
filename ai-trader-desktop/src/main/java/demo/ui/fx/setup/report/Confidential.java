@@ -2,6 +2,9 @@ package demo.ui.fx.setup.report;
 
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
+import javafx.scene.control.TableCell;
+import javafx.scene.control.TableColumn;
+import javafx.util.Callback;
 
 import java.util.List;
 import java.util.function.Supplier;
@@ -12,14 +15,32 @@ import java.util.function.Supplier;
  * money need not say it, there every number is covered anyway ({@link WindowPictures}).
  */
 public final class Confidential {
-    private static final Object WORDS = new Object(), PAINTED = new Object();
+    private static final Object WORDS = new Object(), PAINTED = new Object(), NAMES = new Object();
 
     private Confidential() {
     }
 
     /** Every text in these parts is covered, now and whatever they show later. */
     public static void mark(Node... parts) {
-        for (Node part : parts) part.getProperties().put(WORDS, true);
+        mark(true, parts);
+    }
+
+    /** The same for parts that concern the user only at times, e.g. while they are about something in the depot. */
+    public static void mark(boolean concerns, Node... parts) {
+        for (Node part : parts) {
+            if (concerns) part.getProperties().put(WORDS, true);
+            else if (part.hasProperties()) part.getProperties().remove(WORDS);
+        }
+    }
+
+    /** The same for one column of a table; call after its cells have got their look. */
+    public static <S, T> void mark(TableColumn<S, T> column) {
+        Callback<TableColumn<S, T>, TableCell<S, T>> usual = column.getCellFactory();
+        column.setCellFactory(shown -> {
+            TableCell<S, T> cell = usual.call(shown);
+            mark(cell);
+            return cell;
+        });
     }
 
     /**
@@ -31,13 +52,26 @@ public final class Confidential {
         canvas.getProperties().put(PAINTED, places);
     }
 
+    /** As {@link #painted} for the places that name a security. */
+    public static void names(Node canvas, Supplier<List<Bounds>> places) {
+        canvas.getProperties().put(NAMES, places);
+    }
+
     static boolean marked(Node node) {
         return node.hasProperties() && node.getProperties().containsKey(WORDS);
     }
 
-    @SuppressWarnings("unchecked")
     static List<Bounds> places(Node node) {
-        if (!node.hasProperties() || !(node.getProperties().get(PAINTED) instanceof Supplier<?> places)) return List.of();
+        return places(node, PAINTED);
+    }
+
+    static List<Bounds> names(Node node) {
+        return places(node, NAMES);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Bounds> places(Node node, Object which) {
+        if (!node.hasProperties() || !(node.getProperties().get(which) instanceof Supplier<?> places)) return List.of();
         return ((Supplier<List<Bounds>>) places).get();
     }
 }
