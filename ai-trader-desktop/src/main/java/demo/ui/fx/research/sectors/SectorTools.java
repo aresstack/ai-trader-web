@@ -10,6 +10,7 @@ import com.aresstack.aitrader.application.briefing.BriefingText;
 import com.aresstack.aitrader.application.research.sectors.SectorFunds;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
+import com.aresstack.aitrader.application.tools.ToolTopic;
 import demo.ui.fx.research.screener.StockMarkets;
 import demo.ui.fx.research.screener.ViewMemory;
 
@@ -27,6 +28,10 @@ import java.util.stream.Collectors;
  * weakest shares, or one share beside its industry, its sector and the market.
  */
 final class SectorTools {
+    static final ToolTopic TOPIC = ToolTopic.of("sector", "how the industries of a market do against the whole market over a day, a week, a month and three months, "
+                    + "which shares lead them and which lag behind, and whether a share falls alone or with its industry",
+            "Fällt oder steigt eine Aktie, sagst du dazu, ob ihre Branche dasselbe tut.",
+            "branche", "sektor", "marktkarte", "marktbreite", "einzelfall", "ganze markt", "ganzen markt");
     /** A market nobody has looked at yet is read from the stored prices within a few seconds. */
     private static final Duration PATIENCE = Duration.ofSeconds(8);
     private static final int MOST = 8;
