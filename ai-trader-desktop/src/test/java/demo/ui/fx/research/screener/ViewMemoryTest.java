@@ -25,6 +25,24 @@ class ViewMemoryTest {
         assertEquals(Optional.of("dax"), after.window("three").get("market"));
     }
 
+    @Test void aWindowFindsItsOwnChoicesAfterARestartAlthoughItsIdIsAnotherOne(@TempDir Path folder) {
+        Path file = folder.resolve("views.json");
+        ViewMemory memory = new ViewMemory(file, Runnable::run);
+        memory.window("sectors-3").keep("row", "ENERGY");
+        memory.window("sectors-8").keep("row", "HEALTH");
+        memory.window("market_map-9").keep("row", "UTILITIES");
+
+        ViewMemory after = new ViewMemory(file, Runnable::run);
+        assertEquals(Optional.of("HEALTH"), after.window("sectors-100001").own("row"), "the window of this kind that was used last");
+        assertEquals(Optional.of("ENERGY"), after.window("sectors-100002").own("row"));
+        assertEquals(Optional.empty(), after.window("sectors-100003").own("row"), "there were two only");
+        assertEquals(Optional.of("UTILITIES"), after.window("market_map-100004:tab").own("row"));
+
+        ViewMemory again = new ViewMemory(file, Runnable::run);
+        assertEquals(Optional.of("HEALTH"), again.window("sectors-100001").own("row"), "with the same windows the ids are the same");
+        assertEquals(Optional.of("ENERGY"), again.window("sectors-100002").own("row"));
+    }
+
     @Test void theTabsOfAWindowShareTheirChoicesAndHearOfThem() {
         ViewMemory memory = new ViewMemory(null, Runnable::run);
         assertSame(memory.window("overview"), memory.window("overview:sectors"));

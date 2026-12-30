@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.present.Presentable;
+import demo.ui.fx.research.screener.Change;
 import demo.ui.fx.research.screener.DetailPresentation;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.value.ObservableValue;
@@ -67,8 +68,8 @@ final class SectorsPanel implements WorkspacePanel {
         @Override public List<Item> items() {
             GroupChart.Course course = view.group().chart().course();
             if (!course.drawn() || !view.group().isVisible()) return List.of();
-            return List.of(new Item(ID, course.name() + " über " + view.group().range().value().label() + ": " + Texts.percent(course.last(), 1)
-                    + (course.compared() ? ", " + course.against() + " in derselben Zeit " + Texts.percent(course.lastOfMarket(), 1) : "")));
+            return List.of(new Item(ID, course.name() + " über " + view.group().range().value().label() + ": " + Change.percent(course.last(), 1)
+                    + (course.compared() ? ", " + course.against() + " in derselben Zeit " + Change.percent(course.lastOfMarket(), 1) : "")));
         }
 
         @Override public Optional<Spot> show(String id) {
