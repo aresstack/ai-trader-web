@@ -83,7 +83,7 @@ public final class MarketCentres {
     }
 
     /** NYSE: fixed days move to Friday or Monday when they fall on a weekend, except New Year on a Saturday. */
-    static Set<LocalDate> newYork(int year) {
+    public static Set<LocalDate> newYork(int year) {
         Set<LocalDate> days = new HashSet<>();
         LocalDate newYear = LocalDate.of(year, 1, 1);
         if (newYear.getDayOfWeek() != DayOfWeek.SATURDAY) days.add(observed(newYear));
