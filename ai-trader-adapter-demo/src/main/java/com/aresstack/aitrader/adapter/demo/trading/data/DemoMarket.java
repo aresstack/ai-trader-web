@@ -373,18 +373,30 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
         DemoSession session = course == null ? null : DemoSession.last(course, shapes.get(listing.instrumentId()), seen);
         BigDecimal middle = session == null ? priceAt(listing.instrumentId(), hours, seen) : scaled(session.price(seen), 2);
         BigDecimal half = new BigDecimal(base(listing.instrumentId())[1]);
-        Instant time = session != null && seen.isAfter(session.closes()) ? session.closes() : seen;
+        // After the last bell nobody quotes any more: at night bid and ask are those of the evening before.
+        Instant time = session == null ? quoted(listing.exchangeId(), seen) : seen.isAfter(session.closes()) ? session.closes() : seen;
         boolean quiet = listing.exchangeId().equals(QUIET_VENUE), delayed = listing.exchangeId().equals(DELAYED_VENUE);
         String quality = delayed ? "delayed" : "realtime";
         // Away from the home exchange fewer pieces wait, and further apart.
         if (delayed || quiet) half = half.multiply(BigDecimal.valueOf(delayed ? 3 : 2));
         BigDecimal size = BigDecimal.valueOf(delayed ? 800 : quiet ? 1_500 : 5_000);
-        // Bid and ask go on; the last trade is one of the session, at night that of the evening before.
         return new MarketDataSnapshot(listing, quality,
                 Optional.of(new MarketDataSnapshot.Quote(middle, BigDecimal.valueOf(100), session == null ? lastTrade(hours, time) : time)),
                 Optional.of(new MarketDataSnapshot.Quote(middle.subtract(half), size, time)),
                 Optional.of(new MarketDataSnapshot.Quote(middle.add(half), size, time)),
                 Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), now);
+    }
+
+    /**
+     * When a venue last quoted, seen from a moment. The venues beside the home exchange go on until the late evening although hardly
+     * anybody trades there then, and currencies are quoted around the clock.
+     */
+    private static Instant quoted(String exchangeId, Instant now) {
+        return switch (exchangeId) {
+            case FX_VENUE -> now;
+            case DELAYED_VENUE, QUIET_VENUE -> lastTrade(LONG_DAY, now);
+            default -> lastTrade(session(exchangeId), now);
+        };
     }
 
     /** How old the prices and trades of a venue are when they arrive: one tells of them later, at another one nobody has dealt for a while. */
@@ -400,14 +412,13 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
 
     private MarketDataSnapshot followed(DemoProducts.Product product, Listing listing, Instant now) {
         DemoProducts.End end = product.end().filter(moment -> !moment.at().isAfter(now)).orElse(null);
-        // The issuer goes home in the evening, and his own prices are a little closer than those at an exchange.
+        // The issuer goes home in the evening, and with it the exchange that lives on its prices. Its own are a little closer than those there.
         boolean direct = listing.exchangeId().equals(DIRECT_VENUE);
-        Instant time = end != null ? end.at() : direct ? lastTrade(LONG_DAY, now) : now;
+        Instant time = end != null ? end.at() : lastTrade(LONG_DAY, now);
         double middle = end != null ? end.price() : product.prices(new double[] {level(product.parts(), time)}, tradingDay(product.parts(), time))[0];
         double half = end != null ? -1 : halfSpread(product, middle, time) * (direct ? 0.75 : 1);
-        // Nobody deals at night: the last trade is one of the day before, so a chart keeps showing that day.
-        Instant dealt = end != null ? end.at() : lastTrade(LONG_DAY, now);
-        Optional<MarketDataSnapshot.Quote> last = Optional.of(new MarketDataSnapshot.Quote(onGrid(middle), BigDecimal.valueOf(100), dealt));
+        // Nobody deals at night either: the last trade is one of the day before, so a chart keeps showing that day.
+        Optional<MarketDataSnapshot.Quote> last = Optional.of(new MarketDataSnapshot.Quote(onGrid(middle), BigDecimal.valueOf(100), time));
         Optional<MarketDataSnapshot.Quote> bid = Optional.empty();
         Optional<MarketDataSnapshot.Quote> ask = Optional.empty();
         if (half >= 0) {

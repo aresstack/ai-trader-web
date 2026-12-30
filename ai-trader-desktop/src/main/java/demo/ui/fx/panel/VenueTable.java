@@ -76,8 +76,10 @@ final class VenueTable {
                     marked(cell, "price-up", sign > 0);
                     marked(cell, "price-down", sign < 0);
                 });
-        Function<VenueOffer, Optional<BigDecimal>> traded = offer -> offer.quote().snapshot().flatMap(snapshot -> snapshot.dayVolume());
-        TableColumn<VenueOffer, String> volume = SteadyRows.column("volume", "Umsatz", offer -> text(traded.apply(offer), QuoteText::volume), traded, null);
+        // Nobody counts what is traded with a bank; its zero would look as if nobody wanted to trade there.
+        Function<VenueOffer, Optional<BigDecimal>> traded = offer -> offer.quote().snapshot().flatMap(snapshot -> snapshot.dayVolume())
+                .filter(pieces -> pieces.signum() > 0 || !offer.direct());
+        TableColumn<VenueOffer, String> volume = SteadyRows.column("volume", "Volumen", offer -> text(traded.apply(offer), QuoteText::volume), traded, null);
         Function<VenueOffer, Optional<Money>> fees = offer -> offer.value().flatMap(value -> value.fee().total());
         TableColumn<VenueOffer, String> fee = SteadyRows.column("fee", "Gebühr", offer -> text(fees.apply(offer), QuoteText::money), offer -> fees.apply(offer).map(Money::amount), null);
         TableColumn<VenueOffer, String> bidSize = SteadyRows.column("bid-size", "Stück Geld", offer -> text(size(offer.quote().bid()), QuoteText::volume), offer -> size(offer.quote().bid()), null);
@@ -94,7 +96,7 @@ final class VenueTable {
                 .explain(bid, "Zu diesem Kurs kannst du verkaufen").explain(ask, "Zu diesem Kurs kannst du kaufen")
                 .explain(spread, "Abstand zwischen Geld und Brief in Prozent. So viel verlierst du, wenn du sofort wieder verkaufst.")
                 .explain(session, "Bis wann dort gehandelt wird oder ab wann wieder").explain(age, "Wie alt der Kurs ist")
-                .explain(volume, "Heute dort gehandelte Stücke").explain(change, "Veränderung seit dem Schluss des Vortags")
+                .explain(volume, "Heute dort gehandelte Stücke. Im Direkthandel zählt sie niemand.").explain(change, "Veränderung seit dem Schluss des Vortags")
                 .explain(fee, "Gebühr dieser Order nach der Preisliste deiner Bank").explain(last, "Kurs des letzten Umsatzes")
                 .explain(bidSize, "Stückzahl zum Geldkurs").explain(askSize, "Stückzahl zum Briefkurs")
                 .install();

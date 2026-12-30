@@ -74,7 +74,7 @@ class MarketDepthPanelTest {
         // What an advisor can name and point at.
         Presentable read = onFx(() -> bench.panel.presentable());
         List<Presentable.Item> items = onFx(read::items);
-        assertTrue(items.contains(new Presentable.Item("BID-25.1", "Geld 25,10 €: 2.400 Stück, 3 Aufträge, auffällig groß")), items.toString());
+        assertTrue(items.contains(new Presentable.Item("BID-25.1", "Geld 25,10 €: 2.400 Stück, 3 Orders, auffällig groß")), items.toString());
         assertTrue(onFx(() -> read.show("BID-25.1").orElseThrow().area().get()).getWidth() > 200);
         bench.shot("depth-620.png");
         onFx(() -> { read.release(); return null; });

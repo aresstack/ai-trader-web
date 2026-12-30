@@ -108,7 +108,7 @@ final class MarketDepthPanel implements WorkspacePanel {
     private final QuestionLine below;
     private final Label status = new Label();
     private final CheckMenuItem sums = extra("Summe bis zum Preis anzeigen", (values, on) -> values.withDepthSums(on)),
-            orders = extra("Zahl der Aufträge anzeigen", (values, on) -> values.withDepthOrders(on)),
+            orders = extra("Zahl der Orders anzeigen", (values, on) -> values.withDepthOrders(on)),
             times = extra("Uhrzeit anzeigen", (values, on) -> values.withDepthTimes(on));
     private final VenueChoice venueChoice;
     private final CalmPicture screen = new CalmPicture(this::render);
@@ -358,7 +358,7 @@ final class MarketDepthPanel implements WorkspacePanel {
         if (book) renderBook();
         else if (single) renderQuote();
         else if (picture == null && !stale && following && trouble.isEmpty()) {
-            empty.show(Icons.LAYERS, noBook ? "Für diesen Handelsplatz gibt es kein Orderbuch." : "Im Moment liegen hier keine Aufträge.");
+            empty.show(Icons.LAYERS, noBook ? "Für diesen Handelsplatz gibt es kein Orderbuch." : "Im Moment liegen hier keine Orders.");
         }
         say(there ? state() : "");
     }
@@ -382,7 +382,7 @@ final class MarketDepthPanel implements WorkspacePanel {
 
     private String hint(Step step, Side side) {
         String upTo = DepthText.upTo(step, currency());
-        return step.price().isEmpty() ? "Aufträge ohne Preisgrenze. Sie kommen als Erste dran.\n" + upTo
+        return step.price().isEmpty() ? "Orders ohne Preisgrenze. Sie kommen als Erste dran.\n" + upTo
                 : "Klick: " + (side == Side.BUY ? "Kauf" : "Verkauf") + " mit Limit " + VenueText.each(step.price().get(), currency()) + " vorbereiten\n" + upTo;
     }
 
@@ -400,7 +400,7 @@ final class MarketDepthPanel implements WorkspacePanel {
         band.show(listing, quote.bid(), quote.ask());
         balance.clear();
         alone.show(said);
-        bookless.setText(!noBook && picture == null ? "Im Moment liegen hier keine Aufträge." : DepthText.bookless(said.direct(), about.product(), listing.venue()));
+        bookless.setText(!noBook && picture == null ? "Im Moment liegen hier keine Orders." : DepthText.bookless(said.direct(), about.product(), listing.venue()));
         bookless.setTooltip(new Tooltip(said.direct() ? "Du handelst hier direkt mit " + (about.product() ? "dem Emittenten" : listing.venue()) + ", nicht mit anderen Anlegern."
                 : "Dein Broker liefert es hier nicht. Oft hilft ein anderer Handelsplatz oben im Fenster."));
         Side side = question.side();

@@ -95,7 +95,9 @@ empty.show(Icons.PLUG, "Keine Verbindung.").reason("Die Sitzung ist um 22:00 Uhr
 
 - Der Satz spricht den Nutzer in seinen Worten an: keine Technik, keine Punkte am Ende einer Aufzählung von
   Fehlern. Ein längerer Grund gehört in `reason` und erscheint als Tooltip.
-- In einem niedrigen Fenster verschwindet zuerst das Symbol, Satz und Knopf bleiben.
+- Ein Knopf sagt ein oder zwei Wörter. Ein Weg woandershin, der mehr braucht („Umsätze von Demo Industrie zeigen“), steht als
+  Link darunter: `empty.getChildren().add(link)`.
+- In einem niedrigen Fenster verschwindet zuerst das Symbol. Der Satz und was darunter steht bleiben.
 - Ein leeres Fenster ist die Ausnahme. Beim Nachladen bleibt der alte Inhalt stehen.
 
 ## Titelleiste eines Fensters: `PanelHeader`
