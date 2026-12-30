@@ -26,8 +26,14 @@ nicht, entsteht er in diesem Moment aus den Daten; das kostet nichts.
 | Liste links | alle Berichte nach Tagen, darüber die Suche: „Zölle letzte Woche“, „29.12.“, „Abendbericht vom Freitag“ |
 | Zahnrad über der Liste | die Einstellungen der Berichte |
 
+Auf der Seite [„Heute“](../architecture/startseite-heute.md) genügt ein Klick auf „Vorlesen“. Gibt es den Bericht noch nicht,
+schreibt ihn dieser Klick aus Daten und liest ihn gleich vor; die Karte selbst schreibt nie etwas. Darunter steht, worauf der
+Bericht zu achten rät, und jede Zeile führt zu ihrem Satz. Was der Morgen genannt hat, bleibt dort, bis sein Tag vorbei ist.
+
 Neben jedem Abschnitt steht, worauf er sich stützt: Name, Kurs und Veränderung, mit Quelle und Uhrzeit im Tooltip. Fehlt eine
 Quelle, sagt ein Warnzeichen im Kopf, welche. Ein Bericht wird nie geändert; „neu schreiben“ legt eine weitere Fassung ab.
+Das geschieht von selbst, wenn ein Bericht aus Daten vor seiner Uhrzeit entstand, etwa der Abendbericht um 18 Uhr: Wer danach
+hineinsieht, bekommt eine neue Fassung mit dem Handelsschluss. Einer von den Beratern hat etwas gekostet und bleibt.
 
 ## Zahlen aus Daten, Worte vom Modell
 
@@ -43,6 +49,12 @@ Quelle, sagt ein Warnzeichen im Kopf, welche. Ein Bericht wird nie geändert; �
    durchfällt, fällt weg und wird nie berichtigt. Wie viele Sätze das waren, steht im Tooltip des Verfassers, die Gründe hebt der
    Bericht auf (`DailyAuthor.dropped`).
 5. Bleibt von einem Abschnitt weniger als die Hälfte, steht dort der Text aus den Daten.
+
+## Zwei Minuten
+
+Ein Bericht hat höchstens etwa 275 Wörter (`DailyDraft`). Jede Zeile trägt einen Rang; wird es zu lang, geht zuerst, was am
+wenigsten fehlt. Die Märkte und die Folgen der Weltlage bleiben immer, ebenso jeder Schein im Depot. Alles Weggelassene steht
+weiter als Beleg neben dem Abschnitt.
 
 ## Kosten
 
@@ -67,8 +79,11 @@ Morgen nicht mehr verbessern (`WatchBook`).
 
 ## Optionsscheine
 
-Zu jedem Schein im Depot nennt der Bericht den Basiswert und was ihn bewegt hat, den Kurs des Scheins, die Zeit bis zum Ende und
-ob ein Wechsel ansteht (`ProductLinks`, `ProductSituations`, siehe [Schein und Basiswert](../architecture/schein-und-basiswert.md)).
+Zu jedem Schein im Depot nennt der Bericht den Basiswert und was ihn bewegt hat, die Bewegung des Scheins, die Zeit bis zum Ende
+oder den Abstand zum Knock-out und ob ein Wechsel ansteht (`ProductLinks`, `ProductSituations`, siehe
+[Schein und Basiswert](../architecture/schein-und-basiswert.md)). Ausführlich, mit Gewinnschwelle und Wertverlust je Tag, stehen
+höchstens zwei darin, zuerst die, bei denen etwas zu entscheiden ist: kurze Restlaufzeit, naher Knock-out oder der Rat der
+Handelsideen, zu verkaufen.
 Das gilt auch, wenn die Berater schreiben: Lässt das Modell einen Schein weg, setzt das Programm den Satz dazu ein.
 
 ## Aufbau
@@ -85,7 +100,9 @@ Das gilt auch, wenn die Berater schreiben: Lässt das Modell einen Schein weg, s
 `PartDraft` zu einem Satz machen. Zahlen und Tage schreibt nur `DailyText`; dann erkennt die Prüfung sie in jeder Schreibweise
 wieder. Was fehlt, bleibt leer, nichts wird geraten.
 
-**Einen Bericht zeigen:** `newsroom.show(DailyKind.EVENING)` oder, mit Vorlesen, `newsroom.show(id, true)`.
+**Einen Bericht zeigen:** `newsroom.show(DailyKind.EVENING)` oder, mit Vorlesen, `newsroom.show(id, true)`. Wer das Fenster selbst
+nach vorn holt, sagt mit `newsroom.expect(new ReportWish(id, vorlesen, aussage))`, was es zeigen soll. Es antwortet nur das
+Fenster, das man gerade sieht.
 
 ## Werkzeuge der Berater
 
