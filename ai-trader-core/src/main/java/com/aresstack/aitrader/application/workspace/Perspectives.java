@@ -306,17 +306,28 @@ public final class Perspectives implements AutoCloseable {
 
     /**
      * The link of a stored window. Templates and files from before the colours need a translation: their
-     * windows of group A follow the focus now, only a chart keeps the instrument the group had as its own;
-     * a side window without a mark follows the focus as well, and so does one that never got an instrument.
+     * windows of group A follow the focus now, and so does a side window without a mark and one that never
+     * got an instrument.
      */
-    private static String loadedGroup(WorkspaceConfiguration.PanelConfiguration panel, java.util.Set<String> known) {
+    private static String loadedGroup(WorkspaceConfiguration.PanelConfiguration panel) {
         String group = ColourGroup.current(panel.group());
         if (WorkspaceConfiguration.PanelConfiguration.PINNED.equals(group)) return null;
         if (!panel.kind().instrumentBound()) return group;
         if (group == null) return panel.inCenter() && panel.selection() != null ? null : WorkspaceState.FOCUS_GROUP;
-        if (!WorkspaceState.DEFAULT_GROUP.equals(group)) return group;
-        boolean chart = panel.kind() == PanelKind.CHART || panel.kind() == PanelKind.TIMEFRAMES;
-        return chart && panel.inCenter() && known.contains(group) ? null : WorkspaceState.FOCUS_GROUP;
+        return WorkspaceState.DEFAULT_GROUP.equals(group) ? WorkspaceState.FOCUS_GROUP : group;
+    }
+
+    /** A chart in the middle that belonged to group A, in a template or a file from before the colours. */
+    private static boolean mainChart(WorkspaceConfiguration.PanelConfiguration panel) {
+        return (panel.kind() == PanelKind.CHART || panel.kind() == PanelKind.TIMEFRAMES) && panel.inCenter()
+                && WorkspaceState.DEFAULT_GROUP.equals(panel.group());
+    }
+
+    /** A window of the middle with an instrument of its own or a colour: the linked ones follow it. */
+    private static boolean leads(WorkspaceConfiguration.PanelConfiguration panel, java.util.Set<String> known) {
+        if (!panel.inCenter() || !panel.kind().instrumentBound()) return false;
+        String group = loadedGroup(panel);
+        return group == null ? panel.selection() != null : ColourGroup.of(group).isPresent() && known.contains(group);
     }
 
     private void add(WorkspaceConfiguration stored, int index, boolean announce) {
@@ -327,11 +338,18 @@ public final class Perspectives implements AutoCloseable {
         Map<String, WorkspaceConfiguration.SelectionReference> pending = new LinkedHashMap<>();
         configuration.selections().forEach((group, reference) -> pending.put(ColourGroup.current(group), reference));
         java.util.Set<String> known = java.util.Set.copyOf(pending.keySet());
+        boolean led = configuration.panels().stream().anyMatch(panel -> leads(panel, known));
         for (WorkspaceConfiguration.PanelConfiguration panel : configuration.panels()) {
-            String group = loadedGroup(panel, known);
-            // A chart that was linked to group A keeps the instrument of the group as its own.
-            WorkspaceConfiguration.SelectionReference own = group == null && WorkspaceState.DEFAULT_GROUP.equals(panel.group())
-                    ? pending.get(WorkspaceState.DEFAULT_GROUP) : panel.selection();
+            String group = loadedGroup(panel);
+            WorkspaceConfiguration.SelectionReference own = panel.selection();
+            if (mainChart(panel) && known.contains(WorkspaceState.DEFAULT_GROUP)) {
+                // It goes on showing what it showed: with all the linked windows, or beside a window they follow as its own.
+                WorkspaceConfiguration.SelectionReference shown = pending.get(WorkspaceState.DEFAULT_GROUP);
+                if (led) {
+                    group = null;
+                    own = shown;
+                } else pending.put(WorkspaceState.FOCUS_GROUP, shown);
+            }
             if (emptyChart(panel, group, own != null, known)) continue;
             String id = panel.kind().id() + "-" + panelIds.incrementAndGet();
             // Panel ids are new on every load: a panel's own instrument moves to its new key.

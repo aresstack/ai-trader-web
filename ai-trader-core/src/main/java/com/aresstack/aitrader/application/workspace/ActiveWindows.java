@@ -13,9 +13,12 @@ import java.util.Set;
  * closed, parked, hidden or starts to follow itself, the one worked in before takes over; of the windows
  * nobody has worked in yet, the topmost of the centre counts.
  *
- * <p>The followers get a new instrument only when there is a reason: another window got the focus, its
- * instrument changed, or, while no window leads, the user picked one in a list. So a venue chosen in a
- * follower stays, and after a start the followers show what they showed before.
+ * <p>A list shows many instruments and never leads by itself. One picked in it does: the followers show it
+ * until the user turns to a window that leads.
+ *
+ * <p>The followers get a new instrument only when there is a reason: one was picked in a list, another window
+ * got the focus, or its instrument changed. So a venue chosen in a follower stays, and after a start the
+ * followers show what they showed before.
  *
  * <p>Kept in memory only, for every perspective on its own.
  */
@@ -32,6 +35,8 @@ final class ActiveWindows {
         private Lead handed;
         /** {@link #handed} only says what led after a start; the followers kept what was stored. */
         private boolean assumed;
+        /** The followers show what was picked in a list; the user has not turned to a leading window since. */
+        private boolean picked;
     }
 
     private final Map<String, Trail> trails = new HashMap<>();
@@ -46,11 +51,14 @@ final class ActiveWindows {
         Trail trail = trail(state.perspectiveId());
         // A window without an instrument does not take the focus away from the last one that has one.
         if (state.selection(key).isPresent()) trail.key = key;
-        if (panelId == null || state.panel(panelId).filter(panel -> panel.kind().instrumentBound()).isEmpty()) return;
+        PanelState panel = panelId == null ? null : state.panel(panelId).orElse(null);
+        if (panel == null || !panel.kind().instrumentBound()) return;
         trail.windows.remove(panelId);
         trail.windows.addFirst(panelId);
         if (trail.assumed) trail.handed = null;
         trail.assumed = false;
+        // A click into one of the followers changes nothing: they still show what was picked.
+        if (leads(state, panel) && state.selection(panel.selectionGroup()).isPresent()) trail.picked = false;
     }
 
     /** The instrument came along from another perspective and is what the followers show now. */
@@ -72,13 +80,15 @@ final class ActiveWindows {
     }
 
     /**
-     * The window the linked ones follow; empty while none leads.
+     * The window the linked ones follow; empty while none leads, also because the last instrument was picked in
+     * a list.
      *
      * @param waiting selection keys whose stored instrument is not resolved yet: a window waiting for its
      *                instrument leads as soon as it is there
      */
     synchronized Optional<PanelState> leader(WorkspaceState state, Set<String> waiting) {
-        return leader(state, trail(state.perspectiveId()), waiting);
+        Trail trail = trail(state.perspectiveId());
+        return trail.picked ? Optional.empty() : leader(state, trail, waiting);
     }
 
     /**
@@ -88,9 +98,10 @@ final class ActiveWindows {
      */
     synchronized Optional<Selection> handOver(WorkspaceState state, boolean picked, Set<String> waiting) {
         Trail trail = trail(state.perspectiveId());
+        if (picked) trail.picked = true;
         Selection shown = state.selection(WorkspaceState.FOCUS_GROUP).orElse(null);
         boolean settled = shown != null || waiting.contains(WorkspaceState.FOCUS_GROUP);
-        PanelState leader = leader(state, trail, waiting).orElse(null);
+        PanelState leader = leader(state, waiting).orElse(null);
         Selection leading = leader == null ? null : state.selection(leader.selectionGroup()).orElse(null);
         if (leading == null) {
             trail.handed = null;

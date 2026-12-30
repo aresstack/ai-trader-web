@@ -106,12 +106,12 @@ class PanelInstrumentTest {
         assertEquals(eonFra, bus.workspace().state().selectionOf(quote).orElseThrow().listing());
     }
 
-    @Test void aClickInAListLeavesTheWindowsWithTheirChart() throws Exception {
+    @Test void aWatchlistClickMovesTheFocus() throws Exception {
         WorkspaceCommandBus bus = bus();
         open(bus, OpenInstrumentPanel.of(PanelKind.CHART, sap, sapTgt));
         bus.execute(SelectInstrument.of("A", eon, eonFra)).get();
         String sales = open(bus, OpenPanel.fresh(PanelKind.TIME_AND_SALES));
-        assertEquals(sapTgt, bus.workspace().state().selectionOf(sales).orElseThrow().listing(), "a list has no instrument of its own");
+        assertEquals(eonFra, bus.workspace().state().selectionOf(sales).orElseThrow().listing());
     }
 
     @Test void aFreshChartShowsWhatWasPickedInAListWhileNoWindowLeads() throws Exception {

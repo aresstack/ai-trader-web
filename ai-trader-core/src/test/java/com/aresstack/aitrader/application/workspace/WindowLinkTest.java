@@ -186,20 +186,35 @@ class WindowLinkTest {
         assertEquals("SAP", shown(company), "without any window to follow the last instrument stays");
     }
 
-    @Test void aListReachesTheLinkedWindowsOnlyWhileNoWindowLeads() {
+    @Test void anInstrumentPickedInAListLeadsUntilTheUserTurnsToAWindow() {
         start();
-        String company = of(PanelKind.COMPANY);
-        run(SelectInstrument.of("A", sap, sapEtr));
-        assertEquals("SAP", shown(company), "only lists and linked windows: the list leads");
-        String chart = chart(eon, eonEtr);
-        run(SelectInstrument.of("A", bmw, bmwEtr));
-        assertEquals("EOAN", shown(company), "the chart leads");
-        run(new MinimizePanel(chart, true));
-        assertEquals("EOAN", shown(company), "parking the chart changes nothing by itself");
+        String company = side(PanelKind.COMPANY);
         run(SelectInstrument.of("A", sap, sapEtr));
         assertEquals("SAP", shown(company));
-        run(new FocusPanel(chart));
+        String chart = chart(eon, eonEtr);
         assertEquals("EOAN", shown(company));
+        run(SelectInstrument.of("A", bmw, bmwEtr));
+        assertEquals("BMW", shown(company), "as if the user had turned to a window with it");
+        assertEquals("EOAN", shown(chart), "a window with an instrument of its own keeps it");
+        assertTrue(bus.leadingWindow(state()).isEmpty());
+        click(company);
+        assertEquals("BMW", shown(company), "a linked window does not lead");
+        run(new MovePanel(chart, new PanelBounds(10, 10, 400, 300)));
+        assertEquals("BMW", shown(company), "pushing a window aside is not turning to its instrument");
+        click(chart);
+        assertEquals("EOAN", shown(company));
+        assertEquals(chart, bus.leadingWindow(state()).orElseThrow().panelId());
+    }
+
+    @Test void anotherVenueInTheOrderTicketReachesTheLinkedWindowsOnlyWhileTheyShowThatInstrument() {
+        start();
+        String company = side(PanelKind.COMPANY);
+        run(SelectInstrument.of("A", eon, eonEtr));
+        run(new SelectListing("A", eonFra, null, null));
+        assertEquals(eonFra, state().selectionOf(company).orElseThrow().listing());
+        chart(sap, sapEtr);
+        run(new SelectListing("A", eonEtr, null, null));
+        assertEquals("SAP", shown(company), "the chart leads");
     }
 
     @Test void aVenueChosenInALinkedWindowStaysUntilTheLeaderChanges() {
@@ -266,9 +281,9 @@ class WindowLinkTest {
 
     @Test void everyFreshWindowFollowsUntilTheUserNamesAnInstrumentInIt() {
         start();
+        run(SelectInstrument.of("A", bmw, bmwEtr));
         String chart = chart(sap, sapEtr);
         assertFalse(panel(chart).linked(), "a chart opened for an instrument keeps it");
-        run(SelectInstrument.of("A", bmw, bmwEtr));
         for (PanelKind kind : List.of(PanelKind.CHART, PanelKind.DEPTH, PanelKind.DEPTH, PanelKind.COMPANY)) {
             String fresh = run(OpenPanel.fresh(kind)).reference();
             assertTrue(panel(fresh).followsFocus(), "linked is where every window starts, " + kind + " as well");
@@ -471,7 +486,7 @@ class WindowLinkTest {
         start();
         bus.connectionChanged(ConnectionState.CONNECTED);
         List<PanelState> charts = state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART).toList();
-        assertFalse(charts.get(0).linked(), "a chart of the main group keeps its instrument as its own");
+        assertFalse(charts.get(0).linked(), "beside other charts the one of the main group keeps its instrument as its own");
         assertEquals("SAP", shown(charts.get(0).panelId()));
         assertEquals(YELLOW, charts.get(1).colour().orElseThrow());
         assertEquals("EOAN", shown(charts.get(1).panelId()));
@@ -483,6 +498,23 @@ class WindowLinkTest {
         }
         assertEquals("A", panel(of(PanelKind.ORDER)).group(), "the order ticket stays with what was picked in a list");
         assertEquals("SAP", shown(of(PanelKind.ORDER)));
+    }
+
+    @Test void theChartOfATemplateIsLinkedLikeTheRest() {
+        SelectionReference sapStored = new SelectionReference(sap.id(), "SAP SE", sapEtr.id().value());
+        WorkspaceConfiguration template = PerspectiveTemplates.byId("portfolio").orElseThrow();
+        saved.set(new PerspectiveSet(List.of(new WorkspaceConfiguration(template.id(), template.name(), template.tools(), template.panels(),
+                Map.of("A", sapStored))), template.id()));
+        start();
+        bus.connectionChanged(ConnectionState.CONNECTED);
+        String chart = of(PanelKind.CHART), news = of(PanelKind.NEWS);
+        assertTrue(panel(chart).followsFocus());
+        assertEquals("SAP", shown(chart));
+        run(SelectInstrument.of("A", bmw, bmwEtr));
+        assertEquals("BMW", shown(chart), "the holding chosen in the depot");
+        assertEquals("BMW", shown(news));
+        run(AssignInstrument.of(chart, eon, eonFra));
+        assertEquals("EOAN", shown(news), "unlinked, the chart leads");
     }
 
     @Test void aCopyOfAPerspectiveKeepsWhatIsStillWaiting() {

@@ -144,8 +144,10 @@ public final class WorkspaceCommandBus implements CommandBus {
             if (shown != before) takeAlong(before, shown);
             if (command instanceof ClosePerspective close) activeWindows.forget(close.perspectiveId());
         }
+        // Another venue for the picked one, e.g. in the order ticket, reaches the followers only while they show it.
         boolean picked = command instanceof SelectInstrument select && WorkspaceState.DEFAULT_GROUP.equals(select.group())
-                || command instanceof SelectListing choice && WorkspaceState.DEFAULT_GROUP.equals(choice.group());
+                || command instanceof SelectListing choice && WorkspaceState.DEFAULT_GROUP.equals(choice.group())
+                && leadingWindow(shown.state()).isEmpty();
         followFocus(shown, picked);
         if (shown == before) spreadColours(shown, colours);
         return CommandResult.ok(shown.state(), result.reference());
@@ -332,7 +334,7 @@ public final class WorkspaceCommandBus implements CommandBus {
     /**
      * Show the instrument of the leading window in the ones that follow it.
      *
-     * @param picked the user just picked an instrument in a list; it reaches the followers while no window leads
+     * @param picked the user just picked an instrument in a list: the followers show it, whichever window led
      */
     private void followFocus(Workspace workspace, boolean picked) {
         java.util.Set<String> waiting = perspectives.pendingSelections(workspace.state().perspectiveId()).keySet();

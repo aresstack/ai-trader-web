@@ -577,8 +577,8 @@ public final class WatchlistExplorer implements ExplorerView {
     }
 
     /**
-     * A click hands the entry to the windows explicitly linked to group A (e.g. the order ticket of
-     * a template); windows with their own instrument stay as they are.
+     * A click hands the entry to the linked windows and to the order ticket; windows with an instrument of
+     * their own or a colour stay as they are.
      */
     private void select(Row row) {
         demo.ui.fx.dnd.InstrumentTransfer entry = transfer(row);

@@ -86,7 +86,7 @@ class AskAdvisorFromChartTest {
             CandleChart chart = onFx(() -> {
                 stage.getScene().getRoot().applyCss();
                 stage.getScene().getRoot().layout();
-                return charts(stage.getScene().getRoot()).stream().filter(one -> !one.patterns().isEmpty()).findFirst().orElseThrow();
+                return charts(stage.getScene().lookup("#instrument-panel-" + chartId)).stream().filter(one -> !one.patterns().isEmpty()).findFirst().orElseThrow();
             });
             double[] symbol = onFx(() -> {
                 for (PatternKind kind : PatternKind.of(PatternCategory.CHART)) {

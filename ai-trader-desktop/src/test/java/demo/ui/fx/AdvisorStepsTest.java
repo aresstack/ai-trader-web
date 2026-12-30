@@ -114,8 +114,9 @@ class AdvisorStepsTest {
         Node waiting = card();
         assertTrue(onFx(() -> waiting.lookup(".step-turn").isVisible()));
         desk.shot("steps-3");
-        assertEquals(Optional.of("6 Monate"), Stagehand.get().value("chart", "Zeitraum"));
-        Stagehand.get().set("chart", "Zeitraum", "1 Jahr");
+        String chart = Stagehand.get().window("chart").orElseThrow();
+        assertEquals(Optional.of("6 Monate"), Stagehand.get().value(chart, "Zeitraum"));
+        Stagehand.get().set(chart, "Zeitraum", "1 Jahr");
 
         assertEquals("Ich zeige es dir.\nDas ist der Chart der Demo Bank.\nHier stelle ich ein halbes Jahr ein.\nUnd jetzt du: Nimm ein Jahr.\n\nDas war es.",
                 answer.get(20, TimeUnit.SECONDS).text());
