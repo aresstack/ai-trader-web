@@ -1,6 +1,10 @@
 package com.aresstack.aitrader.analysis.research.etf;
 
+import com.aresstack.aitrader.analysis.TestRates;
+import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.currency.CurrencyNotes;
 import com.aresstack.aitrader.domain.research.etf.EtfCostComparison;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.Money;
@@ -10,6 +14,8 @@ import com.aresstack.aitrader.domain.trading.cost.PriceGrid;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.function.Function;
 
@@ -120,11 +126,50 @@ class EtfTradeCostsTest {
         assertTrue(Finding.contains(comparison.breakEven().fee().notes(), Finding.Codes.FEE_ESTIMATED));
     }
 
-    @Test void aTradingCurrencyOtherThanTheSettlementCurrencyIsNotConvertedSilently() {
-        var usd = new com.aresstack.aitrader.domain.Listing(new com.aresstack.aitrader.domain.ListingId("DEMO-USD"), "DEMO-1", "NYS", "NYSE", "USD", BigDecimal.ONE);
-        EtfCostComparison comparison = new EtfTradeCosts(costs(EtfTradeCostsTest::sample), List::of).compare(new EtfTradeCosts.Request(
-                product(WORLD_ACC, "Demo Core MSCI World UCITS ETF USD (Acc)"), usd, new BigDecimal("100.00"), new BigDecimal("99.90"),
-                Money.eur("2000"), TARGETS, PriceGrid.uniform("0.01"), "comdirect", "", NOW, null, null, null));
+    private static final Listing NEW_YORK = new Listing(new ListingId("DEMO-USD"), "DEMO-1", "NYS", "NYSE", "USD", BigDecimal.ONE);
+
+    private static EtfCostComparison abroad(EtfTradeCosts costs, Listing listing, String ask, String bid) {
+        return costs.compare(new EtfTradeCosts.Request(product(WORLD_ACC, "Demo Core MSCI World UCITS ETF USD (Acc)"), listing, new BigDecimal(ask),
+                new BigDecimal(bid), Money.eur("2000"), TARGETS, PriceGrid.uniform("0.01"), "comdirect", "", NOW, null, null, null));
+    }
+
+    @Test void aVenueInDollarsIsComparedInEurosAtThePresentRate() {
+        var rates = TestRates.constant(Clock.fixed(NOW, ZoneOffset.UTC), "USD", 1.25);
+        EtfCostComparison comparison = abroad(new EtfTradeCosts(costs(request -> {
+            assertEquals("EUR", request.volume().currency(), "the tariff sees the volume in the settlement currency");
+            return sample(request);
+        }), List::of, rates), NEW_YORK, "100.00", "99.90");
+
+        // One piece costs 80 euros: 25 pieces for 2,000 euros. A step of a dollar is worth 25 × 0.80 = 20 euros.
+        assertEquals(0, new BigDecimal("25").compareTo(comparison.quantity()));
+        assertTrue(Money.eur("2000").sameValue(comparison.purchaseVolume()));
+        assertTrue(Money.eur("-14.40").sameValue(comparison.immediateExit().orElseThrow()), "25 × (99.90 − 100.00) × 0.80 − 12.40");
+        assertPrice("100.62", comparison.breakEven().bid());
+        assertPrice("101.12", comparison.target("10").orElseThrow().bid());
+        assertPrice("103.12", comparison.target("50").orElseThrow().bid());
+        assertTrue(comparison.findings().stream().anyMatch(finding -> finding.code().equals(CurrencyNotes.CONVERTED)
+                && finding.message().contains("1 EUR = 1,2500 USD")), comparison.findings().toString());
+        assertFalse(Finding.contains(comparison.findings(), Finding.Codes.FX_MISSING));
+    }
+
+    @Test void withoutAnyFeeTheBreakEvenIsThePurchasePriceAlsoAcrossCurrencies() {
+        // 1.0662 dollars per euro: the euro price of a piece has no finite decimals.
+        var rates = TestRates.constant(Clock.fixed(NOW, ZoneOffset.UTC), "USD", 1.0662);
+        EtfCostComparison comparison = abroad(new EtfTradeCosts(costs(request -> flat("0")), List::of, rates), NEW_YORK, "103.37", "103.36");
+        assertPrice("103.37", comparison.breakEven().bid());
+        assertEquals(0, new BigDecimal("20").compareTo(comparison.quantity()), "2,000 / 96.95 = 20.6");
+    }
+
+    @Test void penceAreHundredthsOfAPound() {
+        var rates = TestRates.constant(Clock.fixed(NOW, ZoneOffset.UTC), "GBP", 0.80);
+        Listing london = new Listing(new ListingId("DEMO-GBX"), "DEMO-1", "LSE", "London", "GBp", BigDecimal.ONE);
+        EtfCostComparison comparison = abroad(new EtfTradeCosts(costs(EtfTradeCostsTest::sample), List::of, rates), london, "8000", "7990");
+        assertEquals(0, new BigDecimal("20").compareTo(comparison.quantity()), "80 pounds are 100 euros");
+        assertTrue(Money.eur("-14.90").sameValue(comparison.immediateExit().orElseThrow()), "10 pence are 0.125 euros: 20 × 0.125 and the sale fee");
+    }
+
+    @Test void withoutARateNothingIsConvertedSilently() {
+        EtfCostComparison comparison = abroad(new EtfTradeCosts(costs(EtfTradeCostsTest::sample), List::of), NEW_YORK, "100.00", "99.90");
         assertTrue(Finding.contains(comparison.findings(), Finding.Codes.FX_MISSING));
         assertTrue(comparison.immediateExit().isEmpty());
         assertEquals(0, comparison.quantity().signum());

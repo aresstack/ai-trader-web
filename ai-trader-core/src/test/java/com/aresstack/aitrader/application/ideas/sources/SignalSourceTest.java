@@ -1,0 +1,138 @@
+package com.aresstack.aitrader.application.ideas.sources;
+
+import com.aresstack.aitrader.application.evidence.Evidence;
+import com.aresstack.aitrader.application.evidence.EvidenceStatus;
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.ideas.Candidate;
+import com.aresstack.aitrader.application.ideas.IdeaFixtures;
+import com.aresstack.aitrader.application.ideas.IdeaText;
+import com.aresstack.aitrader.domain.evidence.EvidenceFamily;
+import com.aresstack.aitrader.domain.evidence.EvidenceReport;
+import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
+import com.aresstack.aitrader.domain.evidence.Expectation;
+import com.aresstack.aitrader.domain.evidence.Outcome;
+import com.aresstack.aitrader.domain.evidence.SignalDay;
+import com.aresstack.aitrader.domain.evidence.Situation;
+import com.aresstack.aitrader.domain.evidence.Verdict;
+import com.aresstack.aitrader.domain.ideas.Horizon;
+import com.aresstack.aitrader.domain.ideas.TrackRecord;
+import org.junit.jupiter.api.Test;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class SignalSourceTest {
+    private static final LocalDate YESTERDAY = IdeaFixtures.TODAY.minusDays(1);
+
+    /** Measured by hand: what each signal was worth, and which ones a share gave. */
+    private static final class Measured implements Evidence {
+        private final Map<String, EvidenceReport> reports = new HashMap<>();
+        private final List<SignalDay> days = new ArrayList<>();
+        private EvidenceStatus status = new EvidenceStatus(EvidenceStatus.State.READY, 0, 0, 38, YESTERDAY, Instant.parse("2026-03-10T05:00:00Z"), "");
+
+        Measured signal(String label, Verdict verdict, double mean, double usual, double range) {
+            EvidenceSubject subject = new EvidenceSubject("pattern/" + label, EvidenceFamily.CHART_PATTERN, label, Expectation.HIGHER, "");
+            double advantage = mean - usual;
+            Outcome outcome = new Outcome(10, verdict == Verdict.TOO_FEW ? 7 : 214, 180, mean, mean, 54, usual, 52, advantage - range, advantage + range, usual, 60, advantage, verdict);
+            reports.put(subject.id(), new EvidenceReport(subject, new Situation(Situation.Market.GERMANY, Situation.Trend.UP, Situation.Phase.ANY), 38,
+                    LocalDate.of(2017, 3, 1), LocalDate.of(2023, 1, 2), LocalDate.of(2026, 3, 1), 0.5, List.of(outcome)));
+            days.add(new SignalDay(SourceFixtures.GERMAN.isin(), "", Situation.Market.GERMANY, subject.id(), YESTERDAY));
+            return this;
+        }
+
+        @Override public List<EvidenceSubject> subjects() {
+            return reports.values().stream().map(EvidenceReport::subject).toList();
+        }
+
+        @Override public Optional<EvidenceReport> report(String subjectId, Situation situation) {
+            return Optional.ofNullable(reports.get(subjectId));
+        }
+
+        @Override public Situation situation(String isin) {
+            return new Situation(Situation.Market.GERMANY, Situation.Trend.UP, Situation.Phase.RISING);
+        }
+
+        @Override public List<SignalDay> signals(String isin, int tradingDays) {
+            return days;
+        }
+
+        @Override public List<SignalDay> signals(Situation.Market market, int tradingDays) {
+            return market == Situation.Market.GERMANY ? days : List.of();
+        }
+
+        @Override public EvidenceStatus status() {
+            return status;
+        }
+
+        @Override public Subscription observe(Runnable changed) {
+            return () -> { };
+        }
+    }
+
+    private static List<Candidate> find(Measured measured) {
+        return SourceFixtures.find(new SignalSource(() -> measured), SourceFixtures.stock(SourceFixtures.GERMAN, 101), SourceFixtures.stock(SourceFixtures.AMERICAN, 101));
+    }
+
+    @Test void aSignalThatWasBetterThanUsualCarriesAnIdeaWithItsMeasurement() {
+        List<Candidate> found = find(new Measured().signal("Doppelboden, Ausbruch", Verdict.BETTER, 1.9, 0.6, 0.8));
+        assertEquals(1, found.size(), "die andere Aktie gab kein Signal");
+        Candidate idea = found.getFirst();
+        assertEquals(Candidate.Role.LEAD, idea.role());
+        assertEquals(Horizon.DAYS, idea.horizon());
+        assertNull(idea.levels(), "Stopp und Ziel kommen aus dem Kursverlauf");
+        assertEquals("Signal „Doppelboden, Ausbruch“ vom 9. März: Danach standen Kurse nach zehn Handelstagen im Mittel +1,9 %, vergleichbare Aktien +0,6 %.",
+                idea.reasons().getFirst().text());
+        assertEquals("214 frühere Fälle, deutsche Aktien im Aufwärtstrend, 38 Werte, 03/2017 bis 03/2026", idea.reasons().getFirst().basis());
+        assertEquals(19, idea.points(), "gezählt wird, was mit Sicherheit bleibt: 0,5 Punkte");
+
+        TrackRecord record = idea.record();
+        assertFalse(record.followed());
+        assertTrue(record.proven());
+        assertEquals(1.4, record.mean(), 1e-9, "nach Kosten");
+        assertEquals(1.3, record.advantage(), 1e-9);
+        assertEquals("54 % von 214 Fällen nach 10 Tagen höher, im Mittel +1,4 %", IdeaText.brief(record));
+        assertEquals("Dieselbe Regel schlug von 03/2017 bis 03/2026 bei 38 Werten 214-mal an. Nach 10 Handelstagen standen 54 % höher, im Mittel blieben nach Kosten +1,4 %"
+                + ", vergleichbare Werte brachten in derselben Zeit +0,1 %. Das ist ein messbarer Vorteil.", IdeaText.sentence(record));
+    }
+
+    @Test void theSurestSignalComesFirst() {
+        Candidate idea = find(new Measured().signal("Schwankt stark", Verdict.BETTER, 3.0, 0.5, 2.4).signal("Verlässlich", Verdict.BETTER, 1.6, 0.5, 0.2)).getFirst();
+        assertEquals(2, idea.reasons().size());
+        assertTrue(idea.reasons().getFirst().text().contains("„Verlässlich“"), idea.reasons().toString());
+        assertEquals("Verlässlich", idea.record().rule());
+    }
+
+    @Test void aSignalWithoutADifferenceSaysNothing() {
+        assertEquals(List.of(), find(new Measured().signal("Hammer", Verdict.NO_DIFFERENCE, 0.7, 0.6, 0.5).signal("Selten", Verdict.TOO_FEW, 9, 0.6, 0.5)));
+        assertEquals(List.of(), find(new Measured().signal("Frisst die Kosten auf", Verdict.BETTER, 0.4, 0.1, 0.1)), "nach Kosten bleibt nichts");
+    }
+
+    @Test void aSignalThatWasWorseThanUsualIsAnObjection() {
+        Candidate warning = find(new Measured().signal("Schulter-Kopf-Schulter", Verdict.WORSE, -1.2, 0.6, 0.6)).getFirst();
+        assertEquals(Candidate.Role.SUPPORT, warning.role());
+        assertEquals(List.of(), warning.reasons());
+        assertTrue(warning.objections().getFirst().text().contains("im Mittel −1,2 %, vergleichbare Aktien +0,6 %"), warning.objections().toString());
+    }
+
+    @Test void whileNothingIsMeasuredYetTheUserIsTold() {
+        Measured measured = new Measured().signal("Hammer", Verdict.BETTER, 2, 0.5, 0.2);
+        measured.status = new EvidenceStatus(EvidenceStatus.State.MEASURING, 12, 500, 0, null, null, "");
+        measured.days.clear();
+        List<String> notes = new ArrayList<>();
+        assertEquals(List.of(), SourceFixtures.find(new SignalSource(() -> measured), notes, SourceFixtures.stock(SourceFixtures.GERMAN, 101)));
+        assertEquals(List.of("Muster und Signale werden noch an früheren Kursen gemessen, sie fehlen dieses Mal."), notes);
+        notes.clear();
+        SourceFixtures.find(new SignalSource(Evidence::none), notes, SourceFixtures.stock(SourceFixtures.GERMAN, 101));
+        assertEquals(List.of(), notes, "ohne den Dienst gibt es nichts anzukündigen");
+    }
+}

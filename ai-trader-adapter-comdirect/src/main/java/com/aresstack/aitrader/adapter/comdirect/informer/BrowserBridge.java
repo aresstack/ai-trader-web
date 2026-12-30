@@ -1,5 +1,8 @@
 package com.aresstack.aitrader.adapter.comdirect.informer;
 
+import java.time.Duration;
+import java.util.List;
+
 /**
  * The browser as the collectors see it: navigate to a URL, evaluate a read-only JavaScript
  * expression whose JSON result comes back as text, or take the rendered HTML to parse it
@@ -7,7 +10,19 @@ package com.aresstack.aitrader.adapter.comdirect.informer;
  * readers use the same seam, so there is one browser for everything.
  */
 public interface BrowserBridge extends AutoCloseable {
+    /** A part of the page that comes from an address of its own. */
+    record Frame(String url, String html) { }
+
     void navigate(String url);
+
+    /** Give the page's scripts time to fill it: returns once its text stands still, at the latest after the given time. */
+    default void settle(Duration most) {
+    }
+
+    /** The frames inside the current page, for content the provider embeds. */
+    default List<Frame> frames() {
+        return List.of();
+    }
 
     /** Evaluate an expression such as {@code async () => {...}} and return its result as JSON. */
     String evaluate(String expression);

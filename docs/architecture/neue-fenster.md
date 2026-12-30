@@ -18,7 +18,9 @@ gibt es vorbereitete Steckplätze und fünf gemeinsame Anschlüsse.
 | Belege (nur Dienst) | – | `research.evidence.EvidenceFeature` | – |
 | Schein und Basiswert (nur Dienst und kleine Ansicht) | – | `research.product.ProductFeature` | `research-product.css` |
 
-Symbol, Platz, Größe, Menügruppe und die Schnellfrage an die Berater sind schon da. In `install(ResearchSetup setup)`
+Symbol, Platz, Größe, Menügruppe und die Schnellfrage an die Berater sind schon da. Passt die Größe nicht zum
+fertigen Inhalt, ändert man die eine Zeile in `PanelSize` (Kern, `application/workspace`), siehe
+[Wo Fenster stehen](../oberflaeche/fensterplaetze.md). In `install(ResearchSetup setup)`
 meldet das Feature sein Fenster an:
 
 ```java
@@ -63,6 +65,9 @@ Alle sind Dienste in `context.research()`, außer `Terms`, das direkt aufgerufen
 - **`application.chart.PriceLines`**: waagerechte Preislinien im Chart. Wer Linien hat (Alarm, Order, Stopp, Ziel,
   Knock-out), meldet eine `Source` an und ruft `changed()`, wenn sich etwas ändert. Der Chart fragt und zeichnet, eine
   verschobene Linie geht an ihre Quelle zurück (`moved`).
+- **`application.briefing.SecurityNotes`**: was der Nutzer und die Berater zu einem Wertpapier notiert haben, dauerhaft
+  gespeichert. `of(Subject.key(instrument))` liest, `add(key, name, SecurityNote.USER, text)` schreibt, `onChange(…)`
+  meldet Änderungen. Kein Fenster legt einen eigenen Speicher für Notizen an.
 - **`demo.ui.fx.ui.Terms`**: `Terms.explain(label, "Omega")` hängt an ein Feld die Erklärung des Fachbegriffs. Die
   Worte liefert das Lexikon, das sich mit `Terms.setGlossary` anmeldet.
 - **`application.trader.TraderProfiles`** („Mein Handel“): was der Nutzer handelt, einmal gesagt und überall gültig:
