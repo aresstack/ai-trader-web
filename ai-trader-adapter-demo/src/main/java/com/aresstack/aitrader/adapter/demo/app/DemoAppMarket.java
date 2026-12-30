@@ -22,6 +22,7 @@ import com.aresstack.aitrader.domain.TradeTick;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -318,20 +319,21 @@ public final class DemoAppMarket implements InstrumentSearchPort, ListingPort, M
         return () -> tickReaders.remove(reader);
     }
 
-    /** One trade per minute of the session, oldest first, as far back as the minute history reaches. */
+    /** The trades of a venue as {@link DemoMarket#trades} invents them, the newest ones if there are more than asked for. */
     private TickHistorySnapshot ticks(TickReader reader) {
         Instant now = clock.instant();
-        LocalDate from = reader.request().start().atZone(ZONE).toLocalDate();
-        List<Candle> minutes = market.load(reader.listing(), new HistoryRequest(from, AggregationPeriod.ONE_MINUTE)).candles();
-        List<TradeTick> ticks = new ArrayList<>();
-        for (Candle minute : minutes) {
-            if (minute.time().isBefore(reader.request().start()) || minute.time().isAfter(now)) continue;
-            long size = 10L * (1 + Math.floorMod(minute.time().getEpochSecond() / 60 * 7 + reader.listing().id().value().hashCode(), 40));
-            ticks.add(new TradeTick(minute.time(), minute.close(), BigDecimal.valueOf(size)));
-        }
+        List<TradeTick> ticks = isIndex(reader.listing()) ? List.of() : market.trades(reader.listing(), reader.request().start(), now.minus(late(reader.listing())));
         int limit = reader.request().limit();
-        if (ticks.size() > limit) ticks = ticks.subList(ticks.size() - limit, ticks.size());
-        return new TickHistorySnapshot(reader.listing(), reader.request(), ticks, 0, now);
+        return new TickHistorySnapshot(reader.listing(), reader.request(), ticks.size() > limit ? ticks.subList(ticks.size() - limit, ticks.size()) : ticks, 0, now);
+    }
+
+    /** How long after a trade a venue tells of it. */
+    private static Duration late(Listing listing) {
+        return switch (listing.exchangeId()) {
+            case DemoMarket.DELAYED_VENUE -> Duration.ofMinutes(15);
+            case DemoMarket.QUIET_VENUE -> Duration.ofMinutes(30);
+            default -> Duration.ZERO;
+        };
     }
 
     // ── Clockwork ───────────────────────────────────────────────
