@@ -113,6 +113,26 @@ class TableColumnsTest {
         }
     }
 
+    /** By itself JavaFX builds the cells of thirty rows for every column when a table is first shown, for widths that are replaced at once. */
+    @Test void aTableThatOpensIsNotMeasuredTwice() throws Exception {
+        java.util.concurrent.atomic.AtomicInteger needless = new java.util.concurrent.atomic.AtomicInteger();
+        fx(() -> {
+            build();
+            for (TableColumn<Quote, String> column : List.of(name, price, change, venue, volume, time)) {
+                column.setCellFactory(ignored -> {
+                    if (StackWalker.getInstance().walk(frames -> frames.anyMatch(frame -> frame.getClassName().endsWith(".TableColumnHeader")))) needless.incrementAndGet();
+                    return new TableCell<>();
+                });
+            }
+            table.getItems().setAll(QUOTES);
+            stage.getScene().setRoot(new StackPane(table));
+            return null;
+        });
+        settle();
+        assertEquals(0, needless.get());
+        assertEquals(700, fx(() -> shown().stream().mapToDouble(TableColumnBase::getWidth).sum()), 12, "the widths are there all the same");
+    }
+
     /** The rows push columns out and bring the upright scroll bar, both while the window is being arranged. */
     @Test void rowsThatArriveLaterLeaveNothingToScrollSideways() throws Exception {
         List<Quote> many = java.util.stream.IntStream.range(0, 30).mapToObj(k -> QUOTES.get(k % QUOTES.size())).toList();

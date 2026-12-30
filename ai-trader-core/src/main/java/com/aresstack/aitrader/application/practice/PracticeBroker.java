@@ -135,7 +135,7 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort.P
 
         @Override public FeeQuote fee(FeeRequest request) {
             PracticeMarket current = market;
-            return current == null ? FeeQuote.unknown("", "Noch kein Tarif geladen.") : current.fee(request);
+            return current == null ? FeeQuote.unknown("", "Die Preisliste ist noch nicht geladen.") : current.fee(request);
         }
 
         @Override public String feeGroup(Instrument instrument) {
@@ -561,7 +561,7 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort.P
         PracticeCheck.Costs costs = check.costs().orElseThrow(() -> new IllegalStateException(check.missing()));
         return new CostEstimate(draft, Optional.of(costs.value()), "EUR", "EUR",
                 Optional.of(new CostEstimate.PriceBasis(costs.price(), costs.currency(), costs.basis())),
-                List.of(new CostEstimate.Item(CostEstimate.Phase.TRANSACTION, costs.assumed() ? "Ordergebühr (angenommen)" : "Ordergebühr laut Tarif",
+                List.of(new CostEstimate.Item(CostEstimate.Phase.TRANSACTION, costs.assumed() ? "Ordergebühr (angenommen)" : "Ordergebühr laut Preisliste",
                         costs.fee(), "EUR")), clock.instant());
     }
 

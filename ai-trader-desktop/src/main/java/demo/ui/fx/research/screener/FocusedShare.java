@@ -3,7 +3,6 @@ package demo.ui.fx.research.screener;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.workspace.Selection;
-import com.aresstack.aitrader.application.workspace.WorkspaceEvent;
 import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
@@ -14,8 +13,9 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 /**
- * The share the security in focus is about: the security itself, or what a warrant refers to. For windows about whole
- * markets, which show no single security but mark the one the user is busy with.
+ * The share the linked windows show: the security itself, or what a warrant refers to. For windows about whole markets,
+ * which show no single security but mark the one the user is busy with. For a window with a coloured chain these are the
+ * windows of its colour, see {@link FxWorkspace#shown}.
  */
 public final class FocusedShare implements AutoCloseable {
     private final ProductLinks links;
@@ -29,10 +29,7 @@ public final class FocusedShare implements AutoCloseable {
         this.links = links(context);
         this.workspace = workspace;
         this.changed = changed;
-        events = workspace == null ? () -> { } : workspace.onEvent(event -> {
-            if (event instanceof WorkspaceEvent.InstrumentSelected || event instanceof WorkspaceEvent.ListingSelected
-                    || event instanceof WorkspaceEvent.PanelFocused || event instanceof WorkspaceEvent.LayoutReplaced) follow();
-        });
+        events = workspace == null ? () -> { } : workspace.onEvent(event -> follow());
         // What a warrant refers to may only become known after it was picked.
         terms = links.onChange(link -> Platform.runLater(this::follow));
         isin = current();
@@ -53,7 +50,7 @@ public final class FocusedShare implements AutoCloseable {
     }
 
     private String current() {
-        return (workspace == null ? Optional.<Selection>empty() : workspace.focusSelection()).map(Selection::instrument).map(links::subject)
+        return (workspace == null ? Optional.<Selection>empty() : workspace.shown()).map(Selection::instrument).map(links::subject)
                 .map(Instrument::isin).filter(code -> !code.isBlank()).orElse(null);
     }
 

@@ -66,7 +66,7 @@ public record NewsCondition(List<String> words) implements AlertCondition {
         return Finding.hit(new Finding.Hit(now.price().map(spot -> spot.price()).orElse(null),
                 now.alert().instrument() == null ? "Nachricht zu „" + String.join(", ", words) + "“" : "in den Nachrichten",
                 now.alert().instrument() == null ? "Neue Nachricht zu " + String.join(" oder ", words) + ": " + title
-                        : "ist in den Nachrichten: " + title, title + news.more(), news.newest().time()), news.memory());
+                        : "ist in den Nachrichten: " + title, title + news.more(), news.time()), news.memory());
     }
 
     /** "Nachricht" in the list of kinds. */

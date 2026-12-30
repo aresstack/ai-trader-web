@@ -63,7 +63,8 @@ desk.dividends(name): period, day, amount, currency, note.
 desk.earnings(name): the last quarterly reports, at most 8, newest first, with what the price made of each: day, period, eps,
   eps_forecast, revenue, revenue_forecast, currency, surprise (percent), verdict (besser als erwartet, schlechter als
   erwartet, wie erwartet, empty), session (the trading day that answered), move (percent on it), two_days (True: the hour
-  is unknown, move covers two days). attrs["next"]: the day of the next report, empty when unknown.
+  is unknown, move covers two days). attrs["next"]: the day of the next report, empty when unknown;
+  attrs["next_estimated"]: True while the company has not announced that day, it can be off by a week.
 desk.analysts(name): analysts' calls on a share, newest first: time, exact (False: only the day is known), house, advice
   (Kaufen, Halten, Verkaufen), before, change (up, same, down, new, empty when unknown), target, target_before,
   target_change, currency, headline. attrs["consensus"]: how many say buy, hold, sell.
@@ -71,6 +72,12 @@ desk.insiders(name, days=365): what managers and large owners of a company liste
   newest first: time (when the report became public, days after the trade), day (of the trade), person, role, kind (Kauf,
   Verkauf, Geplanter Verkauf, Optionsausübung, Zuteilung ...), shares, price, value, currency, shares_after. Only Kauf and
   Verkauf are trades at the exchange. attrs["since"]: the first report there is.
+desk.product(name, days=None, touched=False): what the sale of a warrant, knock-out or certificate (WKN or ISIN) brings: one row
+  per price of the share behind it, one column per number of days from now, e.g. days=[30, 60], otherwise 0, 7, 30, 91; its
+  last day is always there. np.interp(price, t.index, t[30]) reads it. touched=True: after its barrier was touched. attrs:
+  name, kind, rises (False: gains when prices fall), underlying (for desk.prices), price (of the underlying now), bid, ask,
+  currency, strike, cap, barrier, watched (the barrier counts on the way, too), factor, break_even, last_day, days (until
+  then), volatility (percent).
 desk.news(text="", days=3, limit=300): time, headline, source, isins, countries. text: words that must all be in the
   headline, alternatives after a comma, or an ISIN.
 desk.events(days=14, text=""): dates to come, with negative days past ones: time, exact, kind, title, name, isin, country,

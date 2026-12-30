@@ -517,6 +517,16 @@ class PracticeBrokerTest {
         assertTrue(broker.affordable(account, now, d("1000")).isEmpty());
     }
 
+    /** The warrants of some banks cost no fee from 1,000 euros on. */
+    @Test void anAmountThatSavesTheFeeBuysForAllOfIt() {
+        market.quote(XETRA, "0.82", "0.83");
+        market.freeFrom = d("1000");
+        OrderDraft now = draft(BUY, OrderDraft.Type.MARKET, "1").build();
+        same("1206", broker.affordable(account, now, d("1001")).orElseThrow());
+        same("1192", broker.affordable(account, now, d("1000")).orElseThrow());
+        same("0", broker.affordable(account, now, d("0.80")).orElseThrow());
+    }
+
     /** A purchase that waits for a higher price has to have the money for that one, not for the present one. */
     @Test void theWholeMoneyIsEnoughForThePriceThePurchaseWaitsFor() {
         for (OrderDraft.Builder waiting : List.of(draft(BUY, OrderDraft.Type.STOP, "1").stop(d("125")),

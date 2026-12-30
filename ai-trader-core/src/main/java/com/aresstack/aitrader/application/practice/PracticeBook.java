@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.practice;
 
 import com.aresstack.aitrader.application.port.OrderTradingPort.OrderRejectedException;
+import com.aresstack.aitrader.application.trading.cost.DirectTrading;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.OrderChange;
 import com.aresstack.aitrader.domain.OrderDraft;
@@ -185,7 +186,7 @@ final class PracticeBook {
         if (perEuro == null || perEuro.signum() <= 0) return Optional.empty();
         BigDecimal volume = terms.quantity().multiply(price).multiply(instrument.factor());
         BigDecimal value = euros(volume, perEuro);
-        FeeQuote quote = pricing.fee(new FeeRequest("", "", terms.listing().exchangeId(), instrument.instrument().issuer(),
+        FeeQuote quote = pricing.fee(new FeeRequest("", "", DirectTrading.names(terms.listing(), instrument.instrument().issuer()), instrument.instrument().issuer(),
                 pricing.feeGroup(instrument.instrument()), terms.side(), terms.type(), terms.quantity(), new Money(volume, currency), at, 1));
         Money stated = quote.total().orElse(null);
         if (stated == null) return Optional.of(new Charge(value, fees.of(value), true, perEuro));
@@ -205,16 +206,24 @@ final class PracticeBook {
         if (perEuro == null || perEuro.signum() <= 0) return Optional.empty();
         BigDecimal piece = price.multiply(instrument.factor()).divide(perEuro, MathContext.DECIMAL64);
         if (piece.signum() <= 0 || amount.signum() <= 0) return Optional.of(BigDecimal.ZERO);
-        // The fee grows with the order, so the largest number of pieces that still fits is found by halving.
         BigInteger none = BigInteger.ZERO;
         BigInteger most = amount.divide(piece, 0, RoundingMode.DOWN).toBigInteger();
+        // From a certain amount on some orders cost no fee, so all of it may fit where a little less would not.
+        if (most.signum() == 0 || fits(purchase, most, instrument, price, amount, at, pricing)) return Optional.of(new BigDecimal(most));
+        // Otherwise the fee grows with the order, and the largest number of pieces that still fits is found by halving.
         while (none.compareTo(most) < 0) {
             BigInteger middle = none.add(most).add(BigInteger.ONE).shiftRight(1);
-            Optional<Charge> charge = charge(purchase.pieces(new BigDecimal(middle)), instrument, price, at, pricing);
-            if (charge.isPresent() && charge.get().value().add(charge.get().fee()).compareTo(amount) <= 0) none = middle;
+            if (fits(purchase, middle, instrument, price, amount, at, pricing)) none = middle;
             else most = middle.subtract(BigInteger.ONE);
         }
         return Optional.of(new BigDecimal(none));
+    }
+
+    /** Whether an amount in euros pays for so many pieces with their fee. */
+    private boolean fits(PracticeOrder.Terms purchase, BigInteger pieces, PracticeInstrument instrument, BigDecimal price, BigDecimal amount,
+                         Instant at, Pricing pricing) {
+        return charge(purchase.pieces(new BigDecimal(pieces)), instrument, price, at, pricing)
+                .filter(charge -> charge.value().add(charge.fee()).compareTo(amount) <= 0).isPresent();
     }
 
     static BigDecimal euros(BigDecimal amount, BigDecimal perEuro) {

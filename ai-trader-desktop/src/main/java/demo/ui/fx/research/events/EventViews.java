@@ -9,6 +9,7 @@ import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
 
 import java.time.LocalDate;
+import java.util.List;
 
 /**
  * What the calendar offers other windows to show: the strip with what lies ahead for a security somebody is about to
@@ -31,7 +32,9 @@ public final class EventViews {
 
     /** Opens the calendar with this date chosen. The end of a product is no date of the calendar, so its week is all there is. */
     public void open(FxWorkspace workspace, UpcomingEvent date) {
-        open(workspace, new EventDesk.Wanted(date.day(), date.entry().map(CalendarEntry::id).orElse("")));
+        // The board shows estimated reports of the own values only, but this one is asked for.
+        CalendarItem guessed = date.guessed() ? desk.items(List.of(date.entry().orElseThrow())).get(0) : null;
+        open(workspace, new EventDesk.Wanted(date.day(), date.entry().map(CalendarEntry::id).orElse(""), guessed));
     }
 
     /** The same by the {@link CalendarItem#key()} a reminder has kept; without the date any more the calendar opens as it is. */

@@ -2,6 +2,7 @@ package com.aresstack.aitrader.analysis.evaluation;
 
 import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.trading.cost.CostPlanning;
+import com.aresstack.aitrader.application.trading.cost.DirectTrading;
 import com.aresstack.aitrader.application.trading.data.TradingData;
 import com.aresstack.aitrader.application.trading.derivative.DerivativeAnalysis;
 import com.aresstack.aitrader.domain.AggregationPeriod;
@@ -34,6 +35,7 @@ import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -59,12 +61,14 @@ final class ReplayMarket {
     private final CostPlanning costs;
     private final DerivativeAnalysis derivatives;
     private final CurrencyRates rates;
+    private final Clock clock;
 
-    ReplayMarket(TradingData data, CostPlanning costs, DerivativeAnalysis derivatives, CurrencyRates rates) {
+    ReplayMarket(TradingData data, CostPlanning costs, DerivativeAnalysis derivatives, CurrencyRates rates, Clock clock) {
         this.data = data;
         this.costs = costs;
         this.derivatives = derivatives;
         this.rates = rates;
+        this.clock = clock;
     }
 
     TradingData data() {
@@ -233,7 +237,9 @@ final class ReplayMarket {
         if (price == null || price.signum() <= 0 || stress == null || stress.signum() <= 0) return new Partial(half, null);
         Product product = product(listing);
         try {
-            SalePlan plan = costs.planExit(exit(listing, product, lots, half, price, stress, at));
+            boolean listed = quote(listing, product, OrderDraft.Side.SELL, OrderDraft.Type.LIMIT, half, price, at).total().isPresent();
+            Instant day = listed || !at.isBefore(clock.instant()) ? at : clock.instant();
+            SalePlan plan = costs.planExit(exit(listing, product, lots, half, price, stress, day));
             Optional<Finding> impossible = plan.findings().stream().filter(finding -> finding.code().equals(Finding.Codes.SPLIT_IMPOSSIBLE)).findFirst();
             if (!plan.splitFeasible()) {
                 return new Partial(null, impossible.orElse(Finding.warning(Finding.Codes.SPLIT_IMPOSSIBLE, "Keine zulässige Staffelung.")));
@@ -245,13 +251,13 @@ final class ReplayMarket {
             for (int extra = 0; extra <= 1; extra++) {
                 BigDecimal candidate = needed.add(BigDecimal.valueOf(extra));
                 if (candidate.compareTo(open) >= 0) break;
-                SalePlan checked = costs.planExit(exit(listing, product, lots, candidate, price, stress, at));
+                SalePlan checked = costs.planExit(exit(listing, product, lots, candidate, price, stress, day));
                 if (checked.splitFeasible() && !checked.legs().isEmpty() && checked.legs().get(0).meetsTariff().orElse(false)) {
                     return new Partial(candidate, Finding.info(SPLIT_ADJUSTED, "Der Anteil der Regel (" + half.toPlainString()
-                            + " Stück) verfehlt das Volumen des Tarifs; verkauft werden " + candidate.toPlainString() + " Stück."));
+                            + " Stück) verfehlt den Mindestbetrag der Preisliste; verkauft werden " + candidate.toPlainString() + " Stück."));
                 }
             }
-            return new Partial(null, Finding.warning(Finding.Codes.SPLIT_IMPOSSIBLE, "Keine Stückzahl erreicht mit beiden Verkäufen das Volumen des Tarifs."));
+            return new Partial(null, Finding.warning(Finding.Codes.SPLIT_IMPOSSIBLE, "Keine Stückzahl bringt beide Verkäufe auf den Mindestbetrag der Preisliste."));
         } catch (RuntimeException unavailable) {
             return new Partial(half, null);
         }
@@ -261,17 +267,29 @@ final class ReplayMarket {
                                         BigDecimal stress, Instant at) {
         return new SalePlanRequest(listing, product.issuer(), product.group(), lots, List.of(),
                 List.of(new SalePlanRequest.Leg(quantity, price, OrderIntent.PARTIAL_PROFIT)), stress, null, null, null, null, null,
-                listing.exchangeId(), null, at);
+                DirectTrading.names(listing, product.issuer()), null, at);
     }
 
-    /** Fee of one virtual execution from the tariff in force; unknown stays unknown. */
+    /**
+     * Fee of one virtual execution. A price list hardly ever reaches back to the days of a replay: where it names no
+     * fee for the day, the question is what the trade would cost today. What is unknown then too stays unknown.
+     */
     FeeQuote fee(Listing listing, OrderDraft.Side side, boolean limit, BigDecimal quantity, BigDecimal price, Instant at) {
+        Product product = product(listing);
+        OrderDraft.Type type = limit ? OrderDraft.Type.LIMIT : OrderDraft.Type.MARKET;
+        FeeQuote quote = quote(listing, product, side, type, quantity, price, at);
+        if (quote.total().isEmpty() && at.isBefore(clock.instant())) {
+            quote = quote(listing, product, side, type, quantity, price, clock.instant());
+        }
+        return counted(quote, currency(listing), at);
+    }
+
+    private FeeQuote quote(Listing listing, Product product, OrderDraft.Side side, OrderDraft.Type type, BigDecimal quantity, BigDecimal price,
+                           Instant at) {
         Set<String> brokers = costs.tariff().rules().stream().map(FeeRule::broker).filter(broker -> !broker.isEmpty())
                 .collect(Collectors.toSet());
-        Product product = product(listing);
-        String currency = currency(listing);
-        return counted(costs.fee(new FeeRequest(brokers.size() == 1 ? brokers.iterator().next() : "", "", listing.exchangeId(), product.issuer(), product.group(),
-                side, limit ? OrderDraft.Type.LIMIT : OrderDraft.Type.MARKET, quantity, new Money(quantity.multiply(price), currency), at, 1)), currency, at);
+        return costs.fee(new FeeRequest(brokers.size() == 1 ? brokers.iterator().next() : "", "", DirectTrading.names(listing, product.issuer()),
+                product.issuer(), product.group(), side, type, quantity, new Money(quantity.multiply(price), currency(listing)), at, 1));
     }
 
     /** A fee in the currency of the prices it is combined with; one that cannot be converted counts as unknown. */

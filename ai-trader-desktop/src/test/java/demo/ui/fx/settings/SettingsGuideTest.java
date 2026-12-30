@@ -153,6 +153,9 @@ class SettingsGuideTest extends PagesOnScreen {
         assertTrue(all.contains("Ton = Glocke") || all.contains("Ton = "), all);
         assertTrue(all.length() < 6_000, all.length() + " characters");
         assertTrue(all.endsWith("Unten: Speichern · Abbrechen"), all);
+        // A whole table is told with its page.
+        assertTrue(all.contains("Übliche Orders\n"), all);
+        assertTrue(read("Übliche Orders").contains("Turbo, Knock-out oder Mini-Future: 9,90 €, Kauf und Verkauf 19,80 €"), read("Übliche Orders"));
 
         String one = read("Meldungen > Ton");
         assertTrue(one.contains("Meldungen > Alarme > Ton = "), one);

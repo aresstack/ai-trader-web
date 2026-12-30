@@ -19,6 +19,11 @@ public final class EventPhrases {
         return days == 0 ? "heute" : days == 1 ? "morgen" : days == -1 ? "gestern" : "am " + dayName(day, today);
     }
 
+    /** "um den 28. Januar" for a day nobody has announced, "in diesen Tagen" once it is near. */
+    public static String around(LocalDate day, LocalDate today) {
+        return Math.abs(ChronoUnit.DAYS.between(today, day)) <= 3 ? "in diesen Tagen" : "um den " + BriefingText.day(day, today);
+    }
+
     /** "Donnerstag, 15. Januar"; the year only when it is another one. */
     public static String dayName(LocalDate day, LocalDate today) {
         return weekday(day) + ", " + BriefingText.day(day, today);

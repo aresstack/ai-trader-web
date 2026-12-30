@@ -287,7 +287,7 @@ class PullbackWindowTest {
             trade.hide();
             return found;
         });
-        for (String offer : List.of("Optionsscheine suchen", "Chart", "hinzufügen", "Alarm", "Im Übungskonto kaufen", "Berater fragen")) {
+        for (String offer : List.of("Optionsscheine suchen", "Im neuen Chart zeigen", "hinzufügen", "Alarm", "Im Übungskonto kaufen", "Berater fragen")) {
             assertTrue(offers.stream().anyMatch(text -> text.contains(offer)) || offer.equals("hinzufügen") && offers.stream().anyMatch(text -> text.contains("entfernen")), offer + " in " + offers);
         }
 
@@ -318,7 +318,7 @@ class PullbackWindowTest {
 
         // The window is closed and opened again: it stands there as it was left.
         choose("pullback-universe", "Deutschland");
-        await("Germany's falls", () -> onFx(() -> view.titleProperty().get()).equals("Rücksetzer – Deutschland") && !rows().isEmpty() && rows().getFirst().stock().market().equals("de"));
+        await("Germany's falls", () -> onFx(() -> view.titleProperty().get()).equals("Rücksetzer – Deutschland") && rows().stream().findFirst().filter(row -> row.stock().market().equals("de")).isPresent());
         desk.run(new WorkspaceCommand.ClosePanel(panel));
         await("it is closed", () -> onFx(() -> control("pullback-view", PullbackView.class).isEmpty()));
         open();
@@ -490,7 +490,7 @@ class PullbackWindowTest {
         logOut();
         PullbackDesk fresh = onFx(() -> new PullbackDesk(new NothingStored(real.radar()), real.files(), real.markets(), real.services(), real.valuation(), real.clock()));
         Stage stage = onFx(() -> {
-            PullbackView view = new PullbackView(fresh, desk.context(), desk.workspace(), "alone");
+            PullbackView view = new PullbackView(fresh, desk.context(), desk.workspace());
             view.setId("pullback-alone");
             Stage created = new Stage();
             created.setScene(new Scene(view, 700, 500));
@@ -599,7 +599,7 @@ class PullbackWindowTest {
         // Forgotten, it is no longer reviewed; the line above goes on speaking about the review and not about the list behind it.
         assertEquals(PullbackMark.Kind.DISMISSED, reviews.getFirst().mark().kind(), "what was decided last stands on top");
         List<String> offers = rightClick(control("pullback-reviews", TableView.class).orElseThrow(), 0, "Aus dem Rückblick entfernen");
-        assertTrue(offers.containsAll(List.of("Optionsscheine suchen", "Chart", "Berater fragen")), offers.toString());
+        assertTrue(offers.containsAll(List.of("Optionsscheine suchen", "Im neuen Chart zeigen", "Berater fragen")), offers.toString());
         await("only what is watched", () -> onFx(() -> control("pullback-reviews", TableView.class).filter(table -> table.getItems().size() == 1).isPresent()));
         await("and its line", () -> text("pullback-note").matches("Nach 20 Tagen 1 beobachtet: [+−]?\\d+,\\d %"));
         press("pullback-review");

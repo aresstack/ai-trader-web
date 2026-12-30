@@ -17,7 +17,7 @@ gibt es vorbereitete Steckplätze und gemeinsame Anschlüsse.
 | Aktienüberblick als Seite | `STOCK_BRIEFING` | `research.briefing.BriefingFeature` | `research-briefing.css` |
 | [Datenquellen](datenquellen.md) | `DATA_SOURCES` | `research.sources.DataSourcesFeature` | `research-sources.css` |
 | [Volatilität](volatilitaet.md) | `VOLATILITY` | `research.volatility.VolatilityFeature` | `research-volatility.css` |
-| Trefferquoten (nur Dienst und kleine Karte) | – | `research.evidence.EvidenceFeature` | `research-evidence.css` |
+| [Trefferquoten](../domain/trefferquoten.md#das-fenster-trefferquoten) | `HIT_RATES` | `research.evidence.EvidenceFeature` | `research-evidence.css` |
 | Schein und Basiswert (nur Dienst und kleine Ansicht) | – | `research.product.ProductFeature` | `research-product.css` |
 | Tagesberichte (erster Reiter von „Investmentanalyse“) | `INSIGHT` | `research.daily.DailyFeature` | `research-daily.css` |
 
@@ -41,6 +41,15 @@ Zeigt das Fenster ein einzelnes Wertpapier, steht seine Art in `PanelKind.instru
 Suche, Drop-Ziel und das Merken über Neustarts erbt es dann vom gemeinsamen Rahmen (`InstrumentPanelFrame`), und sein Inhalt reagiert nur auf
 `selectionChanged(…)`. Kein Fenster baut dafür eine eigene Auswahl ein. Die Kette ist als Symbol für diese
 [Verknüpfung](workspace-and-commands.md#verknüpfung-der-fenster) reserviert; ein Link auf eine Webseite bekommt ein anderes.
+
+Hat das Fenster eine Liste, aus der ein Wertpapier in andere Fenster geht, steht seine Art in `PanelKind.lists()`, und die Liste
+bekommt [`ListPick`](../oberflaeche/bausteine.md#listen-die-andere-fenster-steuern-listpick): Ein Klick markiert nur, ein Doppelklick oder
+Enter gibt den Wert weiter, ein gepunkteter Rahmen zeigt ihn. Die Kette im Titel erbt es ebenfalls.
+
+Lässt sich diese Liste nach Land, Region, Index oder Branche eingrenzen, steht in `PanelKind.narrowedBy()`, wonach. Es meldet jede Wahl
+des Nutzers mit `workspace.showPlace(…)` und `workspace.showBranch(…)` und übernimmt in `scopeChanged(scope)`, was in den verknüpften
+Fenstern gewählt wurde. Das Kästchen „Japan ×“ in der Titelleiste macht der gemeinsame Rahmen. Fehlen für die Wahl gerade die Daten,
+nennt `outOfScope()` den Grund, und das Kästchen wird grau.
 
 Erzählt das Fenster über das Unternehmen und nicht über den Kurs, steht seine Art auch in `PanelKind.aboutUnderlying()`. Bei einem
 Optionsschein bekommt es dann in `selectionChanged(…)` gleich die Aktie dahinter, siehe

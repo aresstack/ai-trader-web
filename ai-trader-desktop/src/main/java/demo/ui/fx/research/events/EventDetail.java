@@ -10,6 +10,7 @@ import com.aresstack.aitrader.application.events.PastReport;
 import com.aresstack.aitrader.application.trading.data.VenueCalendars;
 import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.events.EventSubject;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand.PickInstrument.Chart;
 import demo.ui.fx.research.product.ProductView;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
@@ -79,7 +80,7 @@ final class EventDetail extends VBox implements AutoCloseable {
         own.setWrapText(true);
         own.setMinHeight(Region.USE_PREF_SIZE);
         chart.setId("events-chart");
-        chart.setOnAction(event -> actions.openChart(item));
+        chart.setOnAction(event -> actions.pick(item, Chart.IN_FRONT));
         chart.setTooltip(null);
         Tooltip.install(chartPlace, chartTip);
         bell.setId("events-remind");
@@ -194,9 +195,9 @@ final class EventDetail extends VBox implements AutoCloseable {
     }
 
     private Node when() {
-        String on = EventPhrases.on(item.day(), desk.today());
+        String on = CalendarText.on(item, desk.today());
         // "heute" and "morgen" alone leave the reader counting.
-        if (!on.startsWith("am ")) on += ", " + BriefingText.day(item.day(), desk.today());
+        if (!CalendarText.guessed(item) && !on.startsWith("am ")) on += ", " + BriefingText.day(item.day(), desk.today());
         Label day = text(item.group().security() ? item.group().label() + " " + on : EventTile.first(on));
         day.getStyleClass().add("event-detail-when");
         VBox box = new VBox(1, day);

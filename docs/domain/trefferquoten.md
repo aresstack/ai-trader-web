@@ -14,7 +14,7 @@ Markt steigt nach fast jedem Signal die Mehrheit der Aktien.
 
 ## Was gemessen wird
 
-189 Signale auf Tageskerzen. Jedes hat eine feste Kennung, einen Namen, eine Regel in einem Satz und eine übliche Lesart
+195 Signale auf Tageskerzen. Jedes hat eine feste Kennung, einen Namen, eine Regel in einem Satz und eine übliche Lesart
 (höher, tiefer, offen).
 
 | Gruppe | Zahl | Beispiele | Quelle |
@@ -22,7 +22,7 @@ Markt steigt nach fast jedem Signal die Mehrheit der Aktien.
 | Rücksetzer | 15 | Tagesverlust ab 3, 5 und 8 %, 10 bis 30 % unter dem Jahreshoch, Ausverkauf mit hohem Umsatz, erste Erholung | `PriceSubjects` |
 | Chartmuster | 52 | jede Formation erkannt, bestätigt und gescheitert; bei offener Richtung Ausbruch nach oben und unten | `PatternSubjects` |
 | Kerzenmuster | 44 | der ganze Katalog | `PatternSubjects` |
-| Indikatorsignale | 35 | RSI unter 30, MACD über seiner Signallinie, Kurs über dem 200-Tage-Durchschnitt | `IndicatorSubjects`, `PriceSubjects` |
+| Indikatorsignale | 41 | RSI unter 30, MACD über seiner Signallinie, Kurs über dem 200-Tage-Durchschnitt, Beginn eines [Trends](trend-in-worten.md) | `IndicatorSubjects`, `PriceSubjects`, `TrendSubjects` |
 | Strategien | 43 | Kauf- und Verkaufssignale der eingebauten Strategien, auch der beiden auf Muster | `StrategySubjects` |
 
 Muster werden mit denselben Toleranzen gesucht wie im Chart (`PatternRules`, siehe
@@ -107,6 +107,33 @@ Solange gerechnet wird, steht der Stand unten rechts in der Karte „Trefferquot
 Fortsetzen (`Evidence.pause()`, `Evidence.resume()`). Angehalten bleibt die Messung bis zum nächsten Start; dann geht sie
 dort weiter, wo sie war. Was gemessen ist, bleibt lesbar.
 
+## Das Fenster „Trefferquoten“
+
+![Trefferquoten](../screenshots/trefferquoten-dark.png)
+
+Das Bild stammt aus dem Demo-Modus mit erfundenen Unternehmen und Kursen.
+
+`PanelKind.HIT_RATES`, `HitRateView`. Zwei Fragen, ein Fenster: Welche Signale taugen etwas, und welche Aktien zeigen sie
+gerade?
+
+- **Liste.** Alle Signale untereinander (`EvidenceRanking`): zuerst die mit messbarem Vorteil, dann die mit messbarem Nachteil,
+  danach die vielen ohne Unterschied. Oben steht nicht der höchste Mittelwert, sondern der Unterschied, der am sichersten ist;
+  sonst stünden dort seltene Signale mit ein paar Glückstreffern. Unter jeder Quote steht die übliche, unter jedem Urteil, was
+  daraus folgt („auch nach Kosten“, „für einen Schein zu wenig“). „Gerade bei“ zählt die Aktien, die das Signal in den letzten
+  Handelstagen gaben; wie viele das sind, steht im Menü des Fensters.
+- **Leiste.** Markt, Trend der Aktie, Marktphase, Haltedauer, Art der Signale und eine Suche. Unter „Markt“ steht auch die Aktie im
+  Fokus: Dann bleiben nur die Signale, die sie gerade zeigt, gemessen in ihrer Lage. Bei einem Optionsschein zählt die Aktie
+  dahinter.
+- **Daneben** die Karte des gewählten Signals und die Aktien, die es zeigen, mit dem Kurs seitdem. Zeigt es gerade keine, stehen
+  dort die der letzten 60 Handelstage. Ein Klick gibt die Aktie an die verknüpften Fenster, ein Doppelklick öffnet ihren Chart.
+- **Wege dorthin.** Das Menü, die Suche in der Titelleiste und in jeder Karte „Trefferquote“ unter ⋯ „Alle Signale im Vergleich“.
+- **„Was ist das?“** im Rechtsklick und in jeder Karte schlägt das Signal in der Trading-Schule nach. `SignalTerms` nennt das
+  Wort dazu; `SignalTermsTest` wird rot, wenn das Lexikon ein Signal nicht erklärt.
+
+Die Worte sind in allen Fenstern dieselben: „messbar besser als sonst“, „messbar schlechter als sonst“, „kein messbarer Vorteil“,
+„zu wenige Fälle“ (unter 30). „Bewährt“ gehört dem Fenster „Strategien“: Dort geht es um eine einzelne Aktie und ihre eigenen
+Käufe, hier um alle Aktien zusammen.
+
 ## In einem Fenster verwenden
 
 Alle Antworten kommen aus dem Speicher und dürfen im UI-Thread gefragt werden. Fehlt der Dienst oder eine Messung, ist die
@@ -126,6 +153,15 @@ StrategyRecord.of(strategy, spec).flatMap(signal -> evidence.closest(signal.id()
 
 // Welche Signale gaben Aktien eines Marktes in den letzten drei Tagen?
 List<SignalDay> found = evidence.signals(Situation.Market.US, 3);
+
+// Welche Aktien zeigen gerade welches Signal? Jede einmal, nach der Kennung des Signals
+Map<String, List<SignalDay>> showing = evidence.showing(Situation.ANY, 3);
+
+// Alle Signale nach dem, was sie taugen; hier nur die Kerzenmuster, nach zehn Handelstagen
+EvidenceRanking.of(evidence, Situation.ANY, 10, Set.of(EvidenceFamily.CANDLE_PATTERN)).rows(Verdict.BETTER);
+
+// Das Fenster „Trefferquoten“ mit diesem Signal öffnen
+context.research().find(HitRateDesk.class).ifPresent(desk -> desk.show(workspace, new HitRateDesk.Wish(subjectId, Situation.ANY, 10)));
 
 // Die Karte „Trefferquote“ mit Grafik als Eintrag im Rechtsklick-Menü oder unter einem Bedienelement
 menu.getItems().add(EvidenceCard.menuItem(context.research(), owner, subjectId, isin));
@@ -160,4 +196,5 @@ Jede längere Antwort nennt auch, was ein Optionsschein gebracht hätte, und end
 
 Eine Zeile in der passenden Quelle (`PriceSubjects`, `IndicatorSubjects`): Kennung, Name, Regel, Lesart, und im `find` der
 Tag, dessen Schluss es ergibt. Neue Muster und Strategien aus ihren Katalogen kommen von selbst dazu. Der Fingerabdruck ändert
-sich mit, die nächste Messung enthält das Signal.
+sich mit, die nächste Messung enthält das Signal. Steht es unter einem Wort, das das Lexikon noch nicht kennt, sagt
+`SignalTermsTest` es: dann den Begriff ergänzen oder in `SignalTerms` auf einen vorhandenen zeigen.

@@ -30,10 +30,12 @@ nie unwissend am Abend vor den Zahlen kaufen. Woher die Termine kommen und wie Q
 - **Dividenden:** Der Zahltag erscheint nur bei Aktien im Depot, denn für alle anderen zählt der Ex-Tag. Ausschüttungen von Fonds
   und Vorzugsaktien erscheinen nur, wenn man sie besitzt oder beobachtet.
 - **Geschätzte Tage** heißen auch so: „Tag geschätzt“. Ist die Uhrzeit offen, steht daneben, wann die Firma sonst berichtet
-  („bisher meist nach Börsenschluss“), wenn ihre letzten Berichte eindeutig sind.
+  („bisher meist nach Börsenschluss“), wenn ihre letzten Berichte eindeutig sind. Das Programm schätzt den Tag auch selbst
+  und meist genauer als die Quelle, siehe [Wenn noch niemand den Tag kennt](#wenn-noch-niemand-den-tag-kennt).
 - **Ein Eintrag je Termin.** Zwölf Zeilen eines Arbeitsmarktberichts sind ein Termin, ebenso Bericht und Telefonkonferenz.
   Nennen zwei Quellen für denselben Bericht verschiedene Tage, steht er einmal da, am bestätigten Tag, mit dem Hinweis „Die
-  Quellen sind sich nicht einig“. Gleichnamige Firmen hält ihre Rechtsform auseinander.
+  Quellen sind sich nicht einig“. Schätzt die eine nur und kennt die andere den angekündigten Tag, gilt der angekündigte, ohne
+  Hinweis. Gleichnamige Firmen hält ihre Rechtsform auseinander.
 - **Herkunft:** Die Quelle steht im Tooltip, unten in den Einzelheiten und als Spalte der Liste. Das Zeichen „i“ oben sagt je
   Quelle, wie viele Termine ab heute sie nennt und wann sie gelesen wurde.
 - Ansicht, Auswahl, Spalten und Breiten bleiben über einen Neustart erhalten (`research/events/view.properties`).
@@ -68,11 +70,33 @@ Beim Turbo ohne Laufzeit gibt es keinen. Die Einzelheiten zeigen daneben, wie de
 braucht (`ProductView`). Der Tag kommt aus den Bedingungen des Scheins, nicht aus einer Kalenderquelle, und wird deshalb nicht
 gespeichert.
 
+### Wenn noch niemand den Tag kennt
+
+Die Kalenderseiten reichen fünf Wochen voraus. Wer heute einen Schein mit drei Monaten Laufzeit kauft, will trotzdem wissen,
+dass Zahlen dazwischenliegen. Und auch innerhalb der fünf Wochen haben die meisten Firmen ihren Tag noch nicht angekündigt;
+Finviz rät dann ein Vierteljahr nach dem letzten Bericht. Bei Jahreszahlen ist das zwei bis vier Wochen zu früh, denn die
+brauchen länger als die eines Quartals.
+
+Das Programm schätzt deshalb selbst, aus den früheren Berichten der Firma (`ReportRhythm`): Firmen berichten jedes Jahr in
+denselben Wochen, also zählt, was vor einem Jahr auf den damaligen Bericht folgte. An den echten Meldungen von 100 US-Firmen
+aus fünf Jahren gemessen liegen 98 von 100 Schätzungen höchstens zehn Tage daneben und drei von vier höchstens drei Tage.
+Geschätzt wird für eigene Werte und für jede Firma ab 10 Mrd. $ Börsenwert, deren Tag die Quelle nur rät.
+
+- Der Satz nennt immer den Grund: „Quartalszahlen voraussichtlich um den 29. Januar, vor einem Jahr kamen sie am 30. Januar.“
+- Gewarnt wird auch, wenn der geschätzte Tag bis zu zehn Tage hinter dem geplanten Ausstieg liegt.
+- Sobald eine Quelle den Tag angekündigt nennt, ist die Schätzung weg. Das zählt nicht als Verschiebung: „Verschoben“ steht nur
+  da, wenn die Firma selbst einen anderen Tag genannt hatte.
+- Ein überfälliger Bericht eines eigenen Werts wandert zwei Wochen lang mit dem heutigen Tag mit und verschwindet dann. Ein
+  geratener Tag, an dem nichts kam, verschwindet am übernächsten Morgen.
+- „Erinnere mich“ gibt es für eine Schätzung nicht, denn an dem Tag geschieht meist nichts.
+- Ohne frühere Meldungen gibt es keine Schätzung. Das betrifft Firmen, die nicht bei der US-Börsenaufsicht berichten, solange der
+  Kalender ihre Berichte nicht ein Jahr lang selbst gesehen hat.
+
 ### Handeln aus dem Kalender
 
 Rechtsklick auf einen Namen öffnet dasselbe Menü wie überall (`InstrumentActions`), dazu „Erinnere mich“ (ein Kursalarm mit
 Zeit, `ReminderTime`) und „Als Kalenderdatei speichern“ (`CalendarFile`, für Outlook oder das Handy). Das Menü „…“ speichert
-alle gezeigten Termine. Doppelklick öffnet den Chart.
+alle gezeigten Termine. Ein Doppelklick auf einen Termin zeigt die Firma in allen verknüpften Fenstern, ein Klick nur die Einzelheiten.
 
 ## Warnen, bevor es weh tut
 
@@ -82,7 +106,7 @@ nennen dieselben Termine mit denselben Worten.
 
 | Wertpapier | Gewarnt wird vor |
 | --- | --- |
-| Aktie | Quartalszahlen in der Haltedauer, mit der üblichen Bewegung danach, Splits und neue Aktien |
+| Aktie | Quartalszahlen in der Haltedauer, angekündigt oder geschätzt, mit der üblichen Bewegung danach, Splits und neue Aktien |
 | Schein auf eine Aktie | den Zahlen der Firma dahinter, ihren Splits und neuen Aktien, dem letzten Tag des Scheins |
 | Schein auf Index, Gold, Währung | dem letzten Tag des Scheins, dazu Notenbanken und großen Konjunkturdaten bis zum nächsten Werktag |
 | Index, Fonds | Notenbanken und großen Konjunkturdaten bis zum nächsten Werktag |

@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.trading.desk;
 
 import com.aresstack.aitrader.application.trading.cost.CostPlanning;
+import com.aresstack.aitrader.application.trading.cost.DirectTrading;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.cost.FeeRequest;
@@ -18,7 +19,7 @@ import java.util.Optional;
  * is called one. For figures that look ahead or back; an order itself shows the broker's costs.
  */
 public final class TypicalCosts {
-    /** For one order where no confirmed tariff answers. */
+    /** For one order where the price list has no answer. */
     public static final Money ASSUMED = Money.eur("10");
     /** Half the usual gap between the two sides of a share's price, in percent. */
     public static final double HALF_SPREAD = 0.05;
@@ -32,14 +33,16 @@ public final class TypicalCosts {
     }
 
     /**
+     * @param venue        the venue as {@link DirectTrading#names} calls it; empty when none is chosen yet, which counts
+     *                     as trading with the bank itself
      * @param productGroup as the tariff names it, see {@link #SHARE}
      * @param volume       quantity times price in euro
      */
-    public static Fee fee(CostPlanning costs, String exchangeId, String issuer, String productGroup, OrderDraft.Side side,
+    public static Fee fee(CostPlanning costs, String venue, String issuer, String productGroup, OrderDraft.Side side,
                           BigDecimal quantity, Money volume, Instant at) {
         Optional<Money> known;
         try {
-            known = costs.fee(new FeeRequest("", "", exchangeId, issuer, productGroup, side, OrderDraft.Type.LIMIT, quantity, volume, at, 1)).total()
+            known = costs.fee(new FeeRequest("", "", venue.isBlank() ? DirectTrading.NAME : venue, issuer, productGroup, side, OrderDraft.Type.LIMIT, quantity, volume, at, 1)).total()
                     .filter(total -> total.currency().equals(volume.currency()));
         } catch (RuntimeException unavailable) {
             known = Optional.empty();
@@ -50,16 +53,17 @@ public final class TypicalCosts {
     /**
      * Costs of buying and selling a share again and again with the same stake.
      *
+     * @param venue as in {@link #fee}
      * @param price in euro, for the number of pieces the tariff may ask for
      */
-    public static ReviewCosts review(CostPlanning costs, String exchangeId, BigDecimal price, Money stake, Instant at) {
+    public static ReviewCosts review(CostPlanning costs, String venue, BigDecimal price, Money stake, Instant at) {
         BigDecimal pieces = price == null || price.signum() <= 0 ? BigDecimal.ONE
                 : stake.amount().divide(price, 0, RoundingMode.DOWN).max(BigDecimal.ONE);
-        Fee buy = fee(costs, exchangeId, "", SHARE, OrderDraft.Side.BUY, pieces, stake, at);
-        Fee sell = fee(costs, exchangeId, "", SHARE, OrderDraft.Side.SELL, pieces, stake, at);
+        Fee buy = fee(costs, venue, "", SHARE, OrderDraft.Side.BUY, pieces, stake, at);
+        Fee sell = fee(costs, venue, "", SHARE, OrderDraft.Side.SELL, pieces, stake, at);
         boolean assumed = buy.assumed() || sell.assumed();
         String basis = "Bei " + euro(stake) + " Einsatz " + euro(buy.amount()) + " für den Kauf und " + euro(sell.amount())
-                + " für den Verkauf" + (assumed ? " (angenommen, weil kein bestätigtes Preisverzeichnis vorliegt)" : "")
+                + " für den Verkauf" + (assumed ? " (angenommen, weil die Preisliste dazu nichts sagt)" : "")
                 + ", dazu der Abstand zwischen Kauf- und Verkaufskurs.";
         return new ReviewCosts(percent(buy.amount(), stake) + HALF_SPREAD, percent(sell.amount(), stake) + HALF_SPREAD, assumed, basis);
     }

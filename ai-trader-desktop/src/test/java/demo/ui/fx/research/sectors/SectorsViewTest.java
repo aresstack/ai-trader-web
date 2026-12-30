@@ -19,6 +19,8 @@ import javafx.scene.control.Hyperlink;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeTableColumn;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -119,6 +121,13 @@ class SectorsViewTest {
         menu.getItems().stream().filter(item -> label.equals(item.getText())).findFirst().orElseThrow(() -> new AssertionError(label + " in " + menu.getId())).fire();
     }
 
+    private static void enter(SectorsView view) throws Exception {
+        fx(() -> {
+            view.table().fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
+            return null;
+        });
+    }
+
     /** Selects a row as a click does. */
     private static void click(SectorsView view, String... path) throws Exception {
         fx(() -> {
@@ -171,9 +180,13 @@ class SectorsViewTest {
         assertEquals(List.of(share.name(), "Halbleiter", "Technologie", "Demo-US-Index"), fx(() -> view.compared().getChildren().stream()
                 .filter(node -> node.getStyleClass().contains("period-main") || node.getStyleClass().contains("period-name"))
                 .map(node -> ((javafx.scene.control.Label) node).getText()).toList()));
+        Thread.sleep(400);
+        assertEquals("", fx(() -> DemoMarkets.picked(workspace)), "a click only marks the share, as walking through the rows with the arrow keys does");
+        enter(view);
         await("the linked windows", () -> share.key().equals(DemoMarkets.picked(workspace)));
         // A sector has nothing the other windows could show: they stay with the share.
         click(view, "Energie");
+        enter(view);
         Thread.sleep(400);
         assertEquals(share.key(), fx(() -> DemoMarkets.picked(workspace)));
     }
@@ -193,6 +206,7 @@ class SectorsViewTest {
             return null;
         });
         assertEquals(best.key(), fx(() -> view.table().selected().orElseThrow().key()));
+        enter(view);
         await("the linked windows", () -> best.key().equals(DemoMarkets.picked(workspace)));
     }
 

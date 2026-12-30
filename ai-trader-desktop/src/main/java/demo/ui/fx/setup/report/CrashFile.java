@@ -10,8 +10,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
@@ -25,6 +28,8 @@ record CrashFile(Instant time, List<String> lines) {
     /** Longer ago it has been told or does not matter. */
     static final Duration BACK = Duration.ofDays(7);
     private static final int MOST = 250;
+    /** How a command line names this program: by its first class, by its jar, or by what its launcher adds. */
+    private static final Pattern OURS = Pattern.compile("(?i)AiTraderDesktop|ai-?trader[\\w.() -]*\\.jar|ai-trader\\.relaunched");
     /** From here on the file lists every thread, the memory and the environment. */
     private static final String REST = "P R O C E S S";
 
@@ -37,28 +42,34 @@ record CrashFile(Instant time, List<String> lines) {
         return List.of(Path.of("").toAbsolutePath(), Path.of(System.getProperty("java.io.tmpdir")));
     }
 
-    /** The last one written since then. A file nobody can read is none. */
+    /** The last one this program has written since then. A file nobody can read is none. */
     static Optional<CrashFile> newest(Collection<Path> folders, Instant since) {
-        Path newest = null;
-        Instant written = since;
+        Map<Path, Instant> written = new HashMap<>();
         for (Path folder : folders) {
             try (Stream<Path> files = Files.list(folder)) {
                 for (Path file : files.filter(path -> path.getFileName().toString().matches("hs_err_pid\\d+\\.log")).toList()) {
                     Instant time = Files.getLastModifiedTime(file).toInstant();
-                    if (time.isBefore(written)) continue;
-                    newest = file;
-                    written = time;
+                    if (!time.isBefore(since)) written.put(file, time);
                 }
             } catch (IOException | RuntimeException unreadable) {
                 // Then there is nothing to tell from this folder.
             }
         }
-        if (newest == null) return Optional.empty();
+        return written.entrySet().stream().sorted(Map.Entry.<Path, Instant>comparingByValue().reversed())
+                .map(file -> read(file.getKey(), file.getValue())).flatMap(Optional::stream).filter(CrashFile::ours).findFirst();
+    }
+
+    private static Optional<CrashFile> read(Path file, Instant time) {
         try {
-            return Optional.of(new CrashFile(written, beginning(newest)));
+            return Optional.of(new CrashFile(time, beginning(file)));
         } catch (IOException | RuntimeException unreadable) {
             return Optional.empty();
         }
+    }
+
+    /** Any other program in Java leaves its file in the folder for temporary files as well. */
+    private boolean ours() {
+        return lines.stream().anyMatch(line -> line.startsWith("Command Line:") && OURS.matcher(line).find());
     }
 
     private static List<String> beginning(Path file) throws IOException {
