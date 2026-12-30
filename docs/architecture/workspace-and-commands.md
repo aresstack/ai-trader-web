@@ -88,7 +88,7 @@ demo.ui.fx
 ├── panel/
 │   ├── WorkspacePanel          Interface: Node content(), PanelKind kind(), optionsMenu(), titleProperty(), close()
 │   ├── ChartPanel              aus HistoricalChartView; reagiert auf Gruppenauswahl
-│   ├── NewsPanel               aus LiveNewsView; Filter nach Instrument der Gruppe
+│   ├── NewsPanel               zeigt StoriesView; „Dieser Wert“ folgt dem Instrument der Gruppe
 │   ├── QuotePanel              Kursübersicht (Last, Bid, Ask, Tagesdaten) für die Gruppe
 │   ├── OrderPanel              aus OrderPreparationView; übernimmt Gruppenauswahl
 │   └── PortfolioPanel          aus PortfolioView
@@ -107,7 +107,7 @@ Bestehende Views bleiben erhalten und werden eingebettet. Was sich an ihnen änd
 | `OrderPreparationView` → `OrderPanel` | Picker entfällt; Kopfzeile zeigt Instrument/Handelsplatz der Gruppe, Handelsplatz bleibt wählbar |
 | `WatchlistView` → `WatchlistExplorer` | Picker und Suchzeile entfallen (Hinzufügen über Suche/Explorer-Kontextmenü); Zeilenauswahl löst `SelectInstrument` aus |
 | `InstrumentSearchView` → `SearchExplorer` | Spalten und Aktionen bleiben; Enter/Doppelklick löst `SelectInstrument` aus, Aktionsspalten rufen Commands |
-| `LiveNewsView` → `NewsPanel` | zusätzlich Filter „nur ausgewähltes Instrument“; benötigt `instrumentIds` in `NewsHeadline` (§10) |
+| `LiveNewsView` → `NewsPanel` | seit 30.12.2026 durch `StoriesView` ersetzt, siehe [Nachrichten](../oberflaeche/nachrichten.md) |
 | `PortfolioView` | unverändert, zweifach verwendbar (Explorer und Panel) |
 | `InstrumentPicker` | bleibt als Komponente für unverknüpfte Panels (Gruppe „keine“) und Dialoge |
 

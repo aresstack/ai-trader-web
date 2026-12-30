@@ -5,14 +5,11 @@ laufen die comdirect-Nachrichten und alle übrigen Fenster unverändert weiter.
 
 ## Bedienung
 
-- **Nachrichten** (Menü „Fenster öffnen“ → „Nachrichten“): neuer Filter „Alle“, „Zusätzlich über
-  Finviz“, „comdirect“ links in der Filterzeile, neue Spalte „Herkunft“. Ein Artikel, den nur die
-  Zusatzquelle führt, zeigt beim Anklicken seine Nachweise mit Link; der Link öffnet den Artikel
-  beim Herausgeber im Browser. Ist „Nur Nachrichten zum ausgewählten Instrument“ aktiv, lassen sich
-  Branchen- und Marktmeldungen über zwei Schalter rechts getrennt zuschalten.
-  Fenstermenü: „Finviz-Marktnachrichten aus der Zwischenablage einfügen“, „Finviz-Nachrichten zu
-  SYMBOL … einfügen“, „Finviz-Seite im Browser öffnen“, „US-Symbol zuordnen …“, „Abgleich mit
-  Finviz anzeigen …“.
+- **Nachrichten** (Menü „Fenster öffnen“ → „Nachrichten“): Meldungen aller Quellen stehen in einer
+  Liste, das Fenster beschreibt [Nachrichten](../oberflaeche/nachrichten.md). Melden mehrere Quellen
+  dasselbe, steht es einmal da, und der Artikel nennt jede mit ihrem Link. Fenstermenü „…“ →
+  „Quellen“: die eigenen Feeds, das Einfügen kopierter Finviz-Listen, „US-Symbol zuordnen …“ und der
+  Abgleich der Quellen.
 - **Insidergeschäfte** (Menü „Fenster öffnen“ → „Insidergeschäfte“, außerdem Abschnitt im Fenster
   „Aktienüberblick“): Meldungen zur ausgewählten Aktie, lädt von selbst. Zeitraum 30 Tage, 90 Tage,
   1 Jahr, Alle. Doppelklick auf eine Zeile öffnet die Originalmeldung. Fenstermenü:
@@ -104,17 +101,14 @@ selben Ereignis gilt in diesem Sinn als zusätzlich.
 
 | Test | Nachweis |
 |---|---|
-| T06 | `NewsMergerTest.sameArticleThroughTwoSourcesAppearsOnceWithBothProofs`, `NewsSourcesInteractionTest` (Fenster) |
-| T07 | `NewsMergerTest.comdirectOutageProducesNoExclusiveArticles`, `…anEmptyComdirectAnswerIsNoProofOfExclusivityEither`, `…outageOfTheAdditionalSourceLeavesComdirectUntouchedAndClaimsNothing`, `NewsSourcesInteractionTest` |
+| T06 | `NewsMergerTest.sameArticleThroughTwoSourcesAppearsOnceWithBothProofs`, `StoriesViewTest` (Fenster) |
+| T07 | `NewsMergerTest.comdirectOutageProducesNoExclusiveArticles`, `…anEmptyComdirectAnswerIsNoProofOfExclusivityEither`, `…outageOfTheAdditionalSourceLeavesComdirectUntouchedAndClaimsNothing`, `StoriesViewTest` |
 | T12 | `InsiderLedgerTest.twoPurchasesOfOnePersonAnExerciseAndAPlannedSaleGiveOneBuyerAndNoSale`, `SecReportsTest.readsPurchasesExerciseAndProposedSaleFromTheOriginalForms`, `FinvizInsiderTableTest`, `InsiderViewInteractionTest` |
 | T13 | `InsiderLedgerTest.aReportPublishedThreeDaysLaterIsMissingOnTheTransactionDay` |
-| T14 | `CombinedNewsTest.failingSourceLeavesTheBrokerHeadlinesUntouched`, `NewsSourcesInteractionTest`, `InsiderViewInteractionTest`; zusätzlich fängt `ResearchAssembly` einen Startfehler des Pakets ab |
+| T14 | `CombinedNewsTest.failingSourceLeavesTheBrokerHeadlinesUntouched`, `StoriesViewTest`, `InsiderViewInteractionTest`; zusätzlich fängt `ResearchAssembly` einen Startfehler des Pakets ab |
 
 ## Offene Datenlücken
 
-- Branchenmeldungen: Finviz ordnet Nachrichten keiner Branche zu. Der Schalter ist vorhanden und
-  zeigt Meldungen, sobald eine Quelle Branchenbezüge liefert.
-- Der Quellenfilter des Nachrichtenfensters wird noch nicht mit dem Arbeitsbereich gespeichert.
 - Korrekturen sind nur über die SEC erkennbar (Form 4/A mit Einreichungstag des Originals), nicht
   aus der Finviz-Tabelle.
 - Insidermeldungen nach deutschem Recht (Directors' Dealings) sind nicht angebunden.
@@ -132,4 +126,4 @@ selben Ereignis gilt in diesem Sinn als zusätzlich.
 | `ai-trader-adapter-feeds` | RSS- und Atom-Leser, mitgelieferte Feed-Liste, `FeedNews` |
 | `ai-trader-adapter-sec` | EDGAR-Abruf und Formularleser, Symbolvorschlag über den Firmennamen |
 | desktop `research/news` | `NewsFeature`, Insider-Fenster, Nachweisbereich, lokale Ablage unter `~/.ai-trader/research/news/` |
-| desktop `LiveNewsView` | Quellenfilter, Spalte „Herkunft“, Menüeinträge |
+| desktop `research/news/StoriesView` | das Nachrichtenfenster, siehe [Nachrichten](../oberflaeche/nachrichten.md) |
