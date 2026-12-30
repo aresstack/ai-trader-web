@@ -10,11 +10,12 @@ import java.util.Set;
 /**
  * Which window the linked ones follow: the one with the focus, as long as it is on screen and has an
  * instrument of its own or a colour. Any such window can lead, in the centre and at the sides. When it is
- * closed, parked, hidden or starts to follow itself, the one worked in before takes over; of the windows
- * nobody has worked in yet, the topmost of the centre counts.
+ * closed, parked or hidden, the one worked in before takes over; of the windows nobody has worked in yet,
+ * the topmost of the centre counts.
  *
  * <p>A list shows many instruments and never leads by itself. One picked in it does: the followers show it
- * until the user turns to a window that leads.
+ * until the user turns to a window that leads. The same holds for the instrument of a leading window that
+ * follows from now on: linking it changes nothing, whichever window lies behind it.
  *
  * <p>The followers get a new instrument only when there is a reason: one was picked in a list, another window
  * got the focus, or its instrument changed. So a venue chosen in a follower stays, and after a start the
@@ -35,8 +36,11 @@ final class ActiveWindows {
         private Lead handed;
         /** {@link #handed} only says what led after a start; the followers kept what was stored. */
         private boolean assumed;
-        /** The followers show what was picked in a list; the user has not turned to a leading window since. */
-        private boolean picked;
+        /**
+         * No window leads. The followers show what was picked in a list, or what the window showed that led and
+         * follows now; the user has not turned to a leading window since.
+         */
+        private boolean held;
     }
 
     private final Map<String, Trail> trails = new HashMap<>();
@@ -57,8 +61,14 @@ final class ActiveWindows {
         trail.windows.addFirst(panelId);
         if (trail.assumed) trail.handed = null;
         trail.assumed = false;
-        // A click into one of the followers changes nothing: they still show what was picked.
-        if (leads(state, panel) && state.selection(panel.selectionGroup()).isPresent()) trail.picked = false;
+        // A click into one of the followers changes nothing: they keep what they show.
+        if (leads(state, panel) && state.selection(panel.selectionGroup()).isPresent()) trail.held = false;
+    }
+
+    /** A window follows from now on. If it was the one that led, none takes its place: its instrument stays. */
+    synchronized void follows(String perspectiveId, String panelId) {
+        Trail trail = trail(perspectiveId);
+        if (trail.handed != null && trail.handed.panelId().equals(panelId)) trail.held = true;
     }
 
     /** The instrument came along from another perspective and is what the followers show now. */
@@ -81,14 +91,14 @@ final class ActiveWindows {
 
     /**
      * The window the linked ones follow; empty while none leads, also because the last instrument was picked in
-     * a list.
+     * a list, or because the window that led is linked itself now.
      *
      * @param waiting selection keys whose stored instrument is not resolved yet: a window waiting for its
      *                instrument leads as soon as it is there
      */
     synchronized Optional<PanelState> leader(WorkspaceState state, Set<String> waiting) {
         Trail trail = trail(state.perspectiveId());
-        return trail.picked ? Optional.empty() : leader(state, trail, waiting);
+        return trail.held ? Optional.empty() : leader(state, trail, waiting);
     }
 
     /**
@@ -98,7 +108,7 @@ final class ActiveWindows {
      */
     synchronized Optional<Selection> handOver(WorkspaceState state, boolean picked, Set<String> waiting) {
         Trail trail = trail(state.perspectiveId());
-        if (picked) trail.picked = true;
+        if (picked) trail.held = true;
         Selection shown = state.selection(WorkspaceState.FOCUS_GROUP).orElse(null);
         boolean settled = shown != null || waiting.contains(WorkspaceState.FOCUS_GROUP);
         PanelState leader = leader(state, waiting).orElse(null);

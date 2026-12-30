@@ -25,6 +25,7 @@ import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.shell.PanelHost;
 import demo.ui.fx.shell.PanelRegistry;
 import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.watchlist.StarButton;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import demo.ui.fx.workspace.JsonWorkspaceStore;
@@ -129,13 +130,12 @@ class WatchlistStarTest {
             IconButton star = (IconButton) onFx(() -> host[0].widget(chart).lookup("#instrument-star-" + chart));
             WatchlistStar model = ((InstrumentPanelFrame) registry[0].existing(chart).orElseThrow()).star();
             awaitTrue(() -> !star.isDisable());
-            assertFalse(onFx(model::contained), "a hit from the search is not in the watchlist yet");
-            assertFalse(star.getStyleClass().contains(WatchlistStar.ON_CLASS));
+            assertFalse(star.getStyleClass().contains(StarButton.FULL), "a hit from the search is not in the watchlist yet");
             assertEquals("Zu „Meine Watchlist“ hinzufügen", onFx(() -> star.getTooltip().getText()));
             picture(stage[0], "watchlist-star-off-dark.png");
 
             onFx(() -> { star.fire(); return null; });
-            awaitTrue(() -> star.getStyleClass().contains(WatchlistStar.ON_CLASS));
+            awaitTrue(() -> star.getStyleClass().contains(StarButton.FULL));
             assertEquals(List.of("SAP.ETR"), listingIds(watchlists));
             assertEquals("DE0007164600", watchlists.all().get(0).entries().get(0).isin(), "master data travels along");
             assertEquals("Aus „Meine Watchlist“ entfernen", onFx(() -> star.getTooltip().getText()));
@@ -148,14 +148,14 @@ class WatchlistStarTest {
             MenuItem item = onFx(model::menuItem);
             assertEquals("Aus „Meine Watchlist“ entfernen", item.getText());
             onFx(() -> { item.fire(); return null; });
-            awaitTrue(() -> !star.getStyleClass().contains(WatchlistStar.ON_CLASS));
+            awaitTrue(() -> !star.getStyleClass().contains(StarButton.FULL));
             assertEquals(List.of(), listingIds(watchlists));
 
             // Added elsewhere with another venue, e.g. from the watchlist window: the star follows.
             bus.execute(new WorkspaceCommand.AddToWatchlist(null, "SAP SE", sapFra)).get(5, TimeUnit.SECONDS);
-            awaitTrue(() -> star.getStyleClass().contains(WatchlistStar.ON_CLASS));
+            awaitTrue(() -> star.getStyleClass().contains(StarButton.FULL));
             onFx(() -> { star.fire(); return null; });
-            awaitTrue(() -> !star.getStyleClass().contains(WatchlistStar.ON_CLASS));
+            awaitTrue(() -> !star.getStyleClass().contains(StarButton.FULL));
             assertEquals(List.of(), listingIds(watchlists));
 
             // The chart switched its venue itself: the star adds the venue shown now, not the first one.
@@ -163,7 +163,7 @@ class WatchlistStarTest {
             bus.execute(new WorkspaceCommand.SelectListing(group, sapFra, null, chart)).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> workspace[0].selection(group).map(current -> sapFra.equals(current.listing())).orElse(false));
             onFx(() -> { star.fire(); return null; });
-            awaitTrue(() -> star.getStyleClass().contains(WatchlistStar.ON_CLASS));
+            awaitTrue(() -> star.getStyleClass().contains(StarButton.FULL));
             assertEquals(List.of("SAP.FRA"), listingIds(watchlists));
         } finally {
             onFx(() -> {

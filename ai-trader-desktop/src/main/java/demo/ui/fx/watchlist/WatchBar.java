@@ -151,7 +151,13 @@ final class WatchBar extends VBox {
 
     /** What is on a list that fills itself is told by its tooltip, also where only a short form of its name fits. */
     private void explain(ListChoice shown) {
-        lists.getTooltip().setText(shown == null || shown.automatic() == null ? "Watchlist wählen" : shown.name() + ": " + shown.automatic().about());
+        String about = shown == null ? null : about(shown);
+        lists.getTooltip().setText(about == null ? "Watchlist wählen" : shown.name() + ": " + about);
+    }
+
+    /** What is special about a list; null for one of the user that is like the others. */
+    private static String about(ListChoice list) {
+        return list.automatic() != null ? list.automatic().about() : list.standard() ? "Standardliste, jeder Stern legt seinen Wert hierher" : null;
     }
 
     /**
@@ -176,8 +182,8 @@ final class WatchBar extends VBox {
     }
 
     /**
-     * A list with the picture of its kind. In the closed control only the lists that fill themselves have one, and only where
-     * it does not take the room of the name; where that does not fit either, a short form of it stands there.
+     * A list with the picture of its kind. In the closed control only the standard list and those that fill themselves have one,
+     * and only where it does not take the room of the name; where that does not fit either, a short form of it stands there.
      */
     private static final class Entry extends ListCell<ListChoice> {
         private final boolean open;
@@ -189,20 +195,22 @@ final class WatchBar extends VBox {
 
         @Override protected void updateItem(ListChoice list, boolean empty) {
             super.updateItem(list, empty);
-            boolean automatic = !empty && list != null && list.automatic() != null;
+            boolean known = !empty && list != null;
+            boolean automatic = known && list.automatic() != null, standard = known && list.standard();
             getStyleClass().remove("first-automatic");
             if (open && automatic && getIndex() > 0 && getListView().getItems().get(getIndex() - 1).automatic() == null) getStyleClass().add("first-automatic");
-            setText(empty || list == null ? null : list.name());
-            picture = automatic ? Icons.of(list.icon(), PICTURE) : open && !empty && list != null ? Icons.of(Icons.STAR, PICTURE) : null;
+            setText(known ? list.name() : null);
+            picture = standard ? Stars.standardStar() : known && (open || automatic) ? Icons.of(list.icon(), PICTURE) : null;
             setGraphic(picture);
-            setTooltip(open && automatic ? new Tooltip(list.automatic().about()) : null);
+            setAccessibleText(standard ? list.name() + ", Standardliste" : null);
+            setTooltip(open && known && about(list) != null ? new Tooltip(about(list)) : null);
         }
 
         @Override protected void layoutChildren() {
             if (!open && picture != null) {
                 double room = getWidth() - snappedLeftInset() - snappedRightInset();
                 String name = getItem().name();
-                if (!fits(name, room)) name = getItem().automatic().brief();
+                if (!fits(name, room) && getItem().automatic() != null) name = getItem().automatic().brief();
                 Node fitting = fits(name, room - PICTURED) ? picture : null;
                 if (!name.equals(getText())) setText(name);
                 if (fitting != getGraphic()) setGraphic(fitting);
