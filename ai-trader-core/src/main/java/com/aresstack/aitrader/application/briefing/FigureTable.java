@@ -20,7 +20,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Yearly figures of a company as a table, the newest year first. The rows have the names and the explanations of
+ * Yearly figures of a company as a table, the newest year first; quarters where it has not reported a whole year so far. The rows have the names and the explanations of
  * {@link CompanyFigure}, whatever the provider calls them, and the numbers are rounded the way they are said. A row the
  * application does not know keeps the provider's name, a year without a value stays empty.
  *
@@ -33,7 +33,8 @@ public record FigureTable(List<Year> years, String currency, List<Block> blocks)
     public static final String MISSING = "–";
 
     /**
-     * @param label    the fiscal year, e.g. "2025" or "2024/25"
+     * @param year     counts up from column to column
+     * @param label    the fiscal year, e.g. "2025" or "2024/25", or a quarter such as "Q3 2026"
      * @param expected true for a year that is only estimated so far
      */
     public record Year(int year, String label, boolean expected) {
@@ -61,9 +62,10 @@ public record FigureTable(List<Year> years, String currency, List<Block> blocks)
 
     public static final FigureTable EMPTY = new FigureTable(List.of(), "", List.of());
 
-    /** Every reported year with everything the provider states about it. */
+    /** Every reported year with everything the provider states about it, or the quarters of a company without a whole year. */
     public static FigureTable reported(CompanyFigures figures) {
-        List<Series> series = figures.history().series().stream().filter(entry -> entry.points().stream().anyMatch(point -> !point.estimate())).toList();
+        FundamentalHistory told = figures.quarters().isEmpty() ? figures.history() : figures.quarters();
+        List<Series> series = told.series().stream().filter(entry -> entry.points().stream().anyMatch(point -> !point.estimate())).toList();
         return of(series, point -> !point.estimate());
     }
 
@@ -137,6 +139,11 @@ public record FigureTable(List<Year> years, String currency, List<Block> blocks)
 
     public boolean isEmpty() {
         return blocks.isEmpty();
+    }
+
+    /** Whether the columns are quarters. */
+    public boolean quarters() {
+        return !years.isEmpty() && years.getFirst().label().startsWith("Q");
     }
 
     public Optional<Row> row(CompanyFigure figure) {

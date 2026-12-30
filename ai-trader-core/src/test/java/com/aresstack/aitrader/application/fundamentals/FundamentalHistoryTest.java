@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -51,6 +52,14 @@ class FundamentalHistoryTest {
         assertEquals(EARLY, series.point(2024).orElseThrow().knownSince(), "the older snapshot already had it");
         assertTrue(series.point(2026).orElseThrow().estimate());
         assertEquals(FundamentalHistory.Group.VALUATION, series.group());
+    }
+
+    @Test void quartersAndYearsFollowEachOtherInTime() {
+        assertEquals(List.of("2024", "Q3 2025", "2025", "Q1 2026", "Q3 2026", "2026e", "letzte 12 Monate"),
+                List.of("letzte 12 Monate", "2026e", "Q3 2026", "2025", "Q1 2026", "2024", "Q3 2025").stream()
+                        .sorted(Comparator.comparingInt(FundamentalHistory::order)).toList());
+        assertEquals(FundamentalHistory.order("2025"), FundamentalHistory.order("Q4 2025"), "a year ends with its fourth quarter");
+        assertEquals(FundamentalHistory.order(""), FundamentalHistory.order(null));
     }
 
     @Test void unusableSnapshotsAndSingleValuesAreNotCharted() {
