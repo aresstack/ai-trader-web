@@ -884,7 +884,8 @@ Abonnements am Leben (`PerspectiveHost`); der Wechsel baut nichts neu auf.
 Commands: `CreatePerspective(name, templateId)`, `RenamePerspective`, `DuplicatePerspective`,
 `ClosePerspective`, `ActivatePerspective`, `ReorderPerspectives`; Tool Windows: `ShowTool`,
 `MoveTool`, `ArrangeTools`, `ResizeTools`. Vorlagen (`PerspectiveTemplates`): Marktüberblick,
-Analyse, Trading, Depot; sie sind Startpunkte, keine Programmfunktionen.
+Analyse, Trading, Depot, Einzelwert, Derivate, Weltlage; sie sind Startpunkte, keine
+Programmfunktionen. Anordnung und erster Wert: `docs/oberflaeche/fensterplaetze.md`.
 
 `WorkspaceState` je Perspektive: `tools: ToolArrangement`, `selections`, `panels`,
 `connection`; `WorkspaceConfiguration` ist der persistierte Teil ohne Laufzeitdaten.
@@ -923,6 +924,5 @@ Ladezustände als kurze Zustandsworte („Nicht verbunden“, „Lädt …“); 
 ### Offen
 
 - Einstellungsdialog für `SelectionPolicy` (Regeln editieren); bisher nur Datei.
-- Vorgabe-Anordnungen je Vorlage (Chart groß, Nachrichten darunter) statt Kaskade.
 - Indikator-Menü im Chart, sobald Indikatoren vorhanden sind.
 - Rail-Icons für Branchen, Indizes, Screener, Verlauf erst mit Datenquelle.
