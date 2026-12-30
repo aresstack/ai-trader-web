@@ -13,6 +13,10 @@
 .notice-card.opens:hover { -fx-background-color: -at-border-strong, -at-accent, -at-surface-raised; }
 .notice-title { -fx-font-size: 12px; -fx-font-weight: bold; }
 .notice-text { -fx-text-fill: -at-text-muted; -fx-font-size: 12px; }
+.notice-text .notice-words { -fx-fill: -at-text-muted; }
+.notice-text .notice-up { -fx-fill: -at-up; }
+.notice-text .notice-down { -fx-fill: -at-down; }
+.notice-text .notice-gap { -fx-font-size: 5px; }
 .notice-time { -fx-text-fill: -at-text-faint; -fx-font-size: 11px; -fx-padding: 1 0 0 0; }
 .notice-alarm .notice-symbol .icon, .notice-problem .notice-symbol .icon { -fx-stroke: -at-warn; }
 .notice-card .notice-close { -fx-min-width: 18; -fx-pref-width: 18; -fx-max-width: 18; -fx-min-height: 18; -fx-pref-height: 18; -fx-max-height: 18; }

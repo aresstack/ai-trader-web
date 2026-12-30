@@ -241,6 +241,19 @@ public final class Grid {
                 .or(() -> leaves.stream().filter(column -> own(column).equalsIgnoreCase(wanted)).findFirst());
     }
 
+    /**
+     * Gives a column the room the window has none for, at the cost of less important ones.
+     *
+     * @return takes it back; null when the column is on screen anyway
+     */
+    Runnable lend(String heading) {
+        TableColumnBase<?, ?> column = named(heading).orElse(null);
+        TableColumns arranged = TableColumns.on(control);
+        if (column == null || arranged == null || shows(column)) return null;
+        arranged.prefer(column, true);
+        return () -> arranged.prefer(column, false);
+    }
+
     /** Where a column is, from its heading down to the end of the table; it is scrolled into view. */
     Presentable.Spot spot(TableColumnBase<?, ?> column) {
         scrollTo(column);
@@ -298,7 +311,7 @@ public final class Grid {
         return leaves;
     }
 
-    /** Whether a column is on screen; one without room can be read but not pointed at. */
+    /** Whether a column is on screen; one without room can be read, and gets some while it is pointed at. */
     boolean shows(TableColumnBase<?, ?> column) {
         return control instanceof TableView<?> table ? table.getVisibleLeafColumns().contains(column)
                 : control instanceof TreeTableView<?> tree && tree.getVisibleLeafColumns().contains(column);

@@ -20,9 +20,9 @@ final class IdeasPanel implements WorkspacePanel {
     private final IdeasDesk desk;
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Handelsideen");
 
-    IdeasPanel(DesktopContext context, FxWorkspace workspace, IdeasDesk desk, Clock clock) {
+    IdeasPanel(DesktopContext context, FxWorkspace workspace, IdeasDesk desk, DebateDesk debates, Clock clock) {
         this.desk = desk;
-        view = new IdeasView(context, workspace, desk, clock);
+        view = new IdeasView(context, workspace, desk, debates, clock);
     }
 
     @Override public Node node() {

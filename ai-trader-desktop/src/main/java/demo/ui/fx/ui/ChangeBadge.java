@@ -34,8 +34,7 @@ public final class ChangeBadge extends HBox {
 
     /** @param direction above zero for up, below for down, zero for no change */
     public void show(int direction) {
-        getStyleClass().removeAll("up", "down", "flat");
-        getStyleClass().add(direction > 0 ? "up" : direction < 0 ? "down" : "flat");
+        StyleSwitch.choose(this, direction > 0 ? "up" : direction < 0 ? "down" : "flat", "up", "down", "flat");
         arrow.setContent(direction > 0 ? "M-3.2 1.4 L0 -2.2 L3.2 1.4" : direction < 0 ? "M-3.2 -1.4 L0 2.2 L3.2 -1.4" : "M-3 0 L3 0");
     }
 }

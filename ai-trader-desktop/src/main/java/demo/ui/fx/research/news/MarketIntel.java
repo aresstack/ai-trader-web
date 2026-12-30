@@ -376,11 +376,11 @@ public final class MarketIntel {
         assignments = new SymbolAssignments(null);
         feeds = null;
         SymbolLookup symbols = lookup(proposals == null ? SymbolLookup.none() : proposals);
-        news = newsSource == null ? null : new CombinedNews(newsSource, null, symbols, clock, Duration.ofMinutes(5));
         providers = null;
         stopReading();
         // Invented feeds: subscribing, reading and cancelling work as usual, nothing is requested outside or stored.
         subscriptions = newsSource == null ? null : demoSubscriptions(clock);
+        news = newsSource == null ? null : new CombinedNews(newsSource, List.of(subscriptions.asSource()), null, symbols, clock, Duration.ofMinutes(5));
         // Synthetic sources, e.g. the demo: the advisors read the same invented headlines and no outside service.
         sources.clear();
         if (newsSource != null) DemoSources.fill(sources);

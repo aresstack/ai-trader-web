@@ -74,8 +74,6 @@ public enum PanelKind {
     INSIGHT("Investmentanalyse", false, PanelGroup.ANALYSIS),
     /** The sheet advisors and the user draw on together; everything on it is SVG. */
     WHITEBOARD("Whiteboard", false, PanelGroup.ANALYSIS),
-    /** The standing news subscriptions of the user and the advisors: what runs, what for, and cancelling. */
-    NEWS_SUBSCRIPTIONS("Nachrichten-Abos", false, PanelGroup.ANALYSIS),
     /** Every outside provider: whether it delivers right now, why not, and the step that helps. */
     DATA_SOURCES("Datenquellen", false, PanelGroup.ANALYSIS),
     /** Alarms on prices, moves, indicators, news and dates, and what they reported. */

@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.depth.DepthText;
 import com.aresstack.aitrader.application.exchanges.QuoteText;
 import com.aresstack.aitrader.domain.depth.BookSide;
 import demo.ui.fx.present.Presentable;
+import demo.ui.fx.ui.StyleSwitch;
 import javafx.geometry.BoundingBox;
 import javafx.geometry.Pos;
 import javafx.scene.Cursor;
@@ -264,8 +265,7 @@ final class DepthLadder extends Region implements Presentable {
             price.setText(now.price().map(value -> QuoteText.price(value, decimals)).orElse(DepthText.NO_LIMIT));
             size.setText(QuoteText.volume(now.size()));
             extras.forEach((extra, label) -> label.setText(extra.text(now, zone)));
-            getStyleClass().remove("depth-large");
-            if (now.large()) getStyleClass().add("depth-large");
+            StyleSwitch.set(this, "depth-large", now.large());
             Optional<String> belongs = mark.apply(now);
             own.setVisible(belongs.isPresent());
             tip.setText(belongs.map(text -> text + "\n").orElse("") + hint.apply(now));

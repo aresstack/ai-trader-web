@@ -12,7 +12,6 @@ import com.aresstack.aitrader.application.workspace.CommandResult;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
-import com.aresstack.aitrader.application.workspace.ToolArrangement;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.school.Act;
@@ -23,6 +22,7 @@ import demo.ui.fx.HistoricalChartView;
 import demo.ui.fx.chart.DrawingLayer;
 import demo.ui.fx.present.Move;
 import demo.ui.fx.present.Stagehand;
+import demo.ui.fx.research.finder.FinderDesk;
 import demo.ui.fx.workspace.FxPerspectives;
 
 import java.util.ArrayList;
@@ -57,12 +57,11 @@ final class LessonStage {
             Act.Example.SHARE, "DEMOA1", Act.Example.US_SHARE, "DEMOU1", Act.Example.INDEX, "Demo-Index 12");
     /** The windows orders are given and watched in. */
     private static final Set<String> ORDERS = Set.of("order", "orders");
+    private static final Set<PanelKind> SEARCHES = Set.of(PanelKind.WARRANTS, PanelKind.CERTIFICATES);
     /** What the choice of the depot is called in every window that has it. */
     private static final String DEPOT = "Depot";
     /** The colour of the frame an advisor points with, so that what is drawn reads as pointing too. */
     private static final DrawingStyle STYLE = DrawingStyle.DEFAULT.withColour("#f5a623").withWidth(2);
-    /** The width of the windows at the side as long as nobody changes it, and the one with room for a table. */
-    private static final double USUAL_SIDE = 300, WIDE_SIDE = 560;
 
     private final SchoolStore store;
     private final FxPerspectives perspectives;
@@ -74,13 +73,14 @@ final class LessonStage {
     /** How the windows were set when the lesson first saw them, by their id. */
     private final Map<String, Map<String, String>> before = new LinkedHashMap<>();
     private final Map<Act.Draw, List<String>> drawn = new HashMap<>();
-    /** The user's own windows that fill the desk while something is shown in them. */
-    private final Set<String> widened = new java.util.LinkedHashSet<>();
     /** Puts back what was changed besides settings, such as an indicator in a chart of the user's; on the JavaFX thread. */
     private final List<Runnable> undo = new ArrayList<>();
     private final Instrument worksWith;
     /** Whether the lesson is about orders and is therefore given in the practice account. */
     private boolean orders;
+    /** Turns the product search from what the user has said there to what the lesson says, and back; null while it is not shown. */
+    private Runnable search;
+    private boolean searching;
     private String home;
     private String own;
 
@@ -100,7 +100,7 @@ final class LessonStage {
             if (step instanceof LessonStep.Task task) {
                 task.shown().forEach(this::note);
                 if (task.goal() instanceof Goal.Setting goal) note(new Act.Put(goal.window(), goal.setting(), goal.value()));
-                orders |= task.goal() instanceof Goal.PracticeOrder;
+                orders |= task.goal() instanceof Goal.PracticeOrder || task.goal() instanceof Goal.Opened opened && ORDERS.contains(opened.window().toLowerCase());
             }
         }
     }
@@ -119,6 +119,7 @@ final class LessonStage {
 
     /** Opens the lesson's own perspective; what the user has open stays in theirs just as it is. */
     void enter() {
+        borrow();
         if (!separate) return;
         back();
         home = Fx.call(perspectives::activeId);
@@ -134,8 +135,25 @@ final class LessonStage {
 
     /** Takes a perspective that is there already and stays when the lesson leaves it: for many lessons in a row. */
     void enter(String perspective) {
+        borrow();
         own = perspective;
         comeBack();
+    }
+
+    /** What is said in the product search belongs to the whole program. A lesson begins it anew and leaves the user's own alone. */
+    private void borrow() {
+        if (!separate && SEARCHES.stream().noneMatch(script::containsKey)) return;
+        goals.finder().ifPresent(finder -> {
+            search = Fx.call(() -> finder.rehearse(separate));
+            searching = true;
+        });
+    }
+
+    /** @param lesson whether what the lesson says there applies from now on, or what the user has said */
+    private void search(boolean lesson) {
+        if (search == null || searching == lesson) return;
+        searching = lesson;
+        Fx.run(search);
     }
 
     /** The lesson's perspective; null while the steps are shown among the user's own windows. */
@@ -150,14 +168,16 @@ final class LessonStage {
         waitFor(own);
     }
 
-    /** The user goes to their own windows in the middle of the lesson: there it is their own depot. */
+    /** The user goes to their own windows in the middle of the lesson: there it is their own depot, and what they said themselves. */
     void away() {
         goals.depot().ifPresent(depot -> depot.giveBack(store));
+        search(false);
     }
 
     /** The lesson's windows are in front, and those of a lesson about orders show the practice account. */
     void back() {
         if (orders) goals.depot().ifPresent(depot -> depot.take(store));
+        search(true);
     }
 
     /** Whether the lesson's perspective is still there; the user may have closed it. */
@@ -246,26 +266,10 @@ final class LessonStage {
             Map<String, String> settings = new LinkedHashMap<>(hands.settings(panel.panelId()));
             // The depot is lent and given back for all windows at once.
             if (separate && orders) settings.remove(DEPOT);
+            if (search != null && SEARCHES.contains(panel.kind())) settings.keySet().removeAll(FinderDesk.SETTINGS);
             if (!separate) settings.keySet().removeIf(name -> !scripted.contains(name.toLowerCase()));
             before.put(panel.panelId(), settings);
         }
-    }
-
-    /** A narrow window leaves columns out. Before one of them is pointed at, its window fills the desk or its side gets wider. */
-    void makeRoom(Act.Point point) {
-        String window = hands.window(point.window()).orElse("");
-        if (window.isEmpty() || !hands.cramped(window, point.target())) return;
-        ToolArrangement tools = Fx.call(() -> perspectives.active().state().tools());
-        String side = tools.slotOf(window).map(ToolArrangement::side).orElse(null);
-        if (side == null) {
-            hands.maximise(window, true);
-            if (!separate) widened.add(window);
-            return;
-        }
-        double width = tools.width(side, USUAL_SIDE);
-        if (width >= WIDE_SIDE) return;
-        execute(new WorkspaceCommand.ResizeTools(side, WIDE_SIDE, null));
-        undo.add(() -> perspectives.execute(new WorkspaceCommand.ResizeTools(side, width, null)));
     }
 
     /**
@@ -280,7 +284,6 @@ final class LessonStage {
     }
 
     private void restore() {
-        for (String window : widened) if (hands.isOpen(window)) hands.maximise(window, false);
         List<String> windows = new ArrayList<>(before.keySet());
         Collections.reverse(windows);
         for (String window : windows) {
@@ -351,6 +354,7 @@ final class LessonStage {
             case Act.Put put -> Move.set(put.window(), put.setting(), put.value());
             case Act.Point point -> Move.point(point.window(), point.target(), point.table());
             case Act.Select select -> Move.select(select.window(), select.row(), select.table());
+            case Act.Press press -> Move.press(press.window(), press.button());
             case Act.Draw draw -> Move.run("In den Chart zeichnen", () -> {
                 draw(draw);
                 return null;
@@ -367,11 +371,9 @@ final class LessonStage {
         Act.Point place = task.place();
         if (task.goal() instanceof Goal.Setting setting && !setting.anyChange() && place != null && place.target().equals(setting.setting())) {
             // Some choices have a button of their own beside the menu, as the time spans of a chart do.
-            Move own = Move.point(setting.window(), setting.value());
-            if (hands.missing(own).isEmpty()) return own;
+            if (hands.window(setting.window()).filter(window -> hands.hasButton(window, setting.value())).isPresent()) return Move.point(setting.window(), setting.value());
         }
         if (place == null) return null;
-        makeRoom(place);
         return move(place);
     }
 
