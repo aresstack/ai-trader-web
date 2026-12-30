@@ -330,6 +330,7 @@ public final class AiTraderApplication extends Application {
                 com.aresstack.aitrader.application.subscriptions.SubscriptionTools.register(toolbox, subscriptions));
         // An advisor opens, reads and operates the windows and frames what it talks about.
         demo.ui.fx.present.ViewTools.register(toolbox, fxPerspectives, host, overview);
+        demo.ui.fx.present.Stagehand.get().guide(new demo.ui.fx.settings.SettingsGuide(settingsWindow, () -> stage));
         // The whiteboard: an advisor draws with SVG, and drawing brings its window on screen.
         demo.ui.fx.whiteboard.WhiteboardDesk.tools(toolbox, this::showWhiteboard);
         // Something attached for an advisor (right-click on a chart pattern) brings the advisor window on screen;

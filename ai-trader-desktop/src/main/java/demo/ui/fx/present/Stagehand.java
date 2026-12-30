@@ -38,6 +38,7 @@ import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -48,7 +49,8 @@ import java.util.concurrent.TimeoutException;
  *
  * <p>A window is meant by its id or by its kind, e.g. {@code chart}; of several of that kind it is the one in front. The main
  * window itself is {@link #PROGRAM}. Settings, buttons and targets are called as the user reads them, see
- * {@link PanelReader}. What does not work is said in an {@link IllegalArgumentException} in words for the user.</p>
+ * {@link PanelReader}. What does not work is said in an {@link IllegalArgumentException} in words for the user. A
+ * {@link GuidedWindow}, e.g. the settings, is opened, read and pointed into by its name, and nothing in it is set.</p>
  *
  * <p>Whatever opens, changes or frames something waits until it can be seen. Call it from a thread of your own, never
  * from the JavaFX thread. Looking something up ({@link #value}, {@link #selected}, {@link #missing}, {@link #window})
@@ -71,6 +73,8 @@ public final class Stagehand {
     private final FxPerspectives perspectives;
     private final PerspectiveHost host;
     private final MarketOverview overview;
+    /** Windows beside those of the desk that are only explained and pointed into, e.g. the settings. */
+    private final List<GuidedWindow> guided = new CopyOnWriteArrayList<>();
 
     private Stagehand(DeskToolbox toolbox, FxPerspectives perspectives, PerspectiveHost host, MarketOverview overview) {
         this.toolbox = toolbox;
@@ -93,9 +97,23 @@ public final class Stagehand {
         return running;
     }
 
+    /** Makes a window known that is no window of the desk, from now on by its name. */
+    public void guide(GuidedWindow window) {
+        guided.add(window);
+    }
+
+    /** The windows beside those of the desk. */
+    List<GuidedWindow> guided() {
+        return List.copyOf(guided);
+    }
+
+    Optional<GuidedWindow> guided(String window) {
+        return guided.stream().filter(known -> known.called(window)).findFirst();
+    }
+
     /** Whether the program has a window of this kind; the main window is always there. */
     public boolean offers(String kind) {
-        return program(kind) || kind(kind).filter(host::offers).isPresent();
+        return program(kind) || guided(kind).isPresent() || kind(kind).filter(host::offers).isPresent();
     }
 
     /** Whether controls may be set, rows selected and buttons pressed in windows of this kind. */
@@ -113,6 +131,8 @@ public final class Stagehand {
      * @return the window's id
      */
     public String open(String kind, String instrument) {
+        Optional<GuidedWindow> beside = guided(kind);
+        if (beside.isPresent()) return bring(beside.get(), "").name();
         PanelKind known = kind(kind).filter(host::offers).orElseThrow(() -> new IllegalArgumentException("Kein Fenster heißt „" + kind + "“."));
         return open(known, instrument != null && !instrument.isBlank() && known.instrumentBound() ? instrument(instrument) : null);
     }
@@ -153,9 +173,37 @@ public final class Stagehand {
         return onFx(() -> perspectives.tabs().stream().map(FxPerspectives.Tab::name).toList());
     }
 
+    /** Opens a window beside those of the desk, or turns it to what is about to be framed. */
+    private GuidedWindow bring(GuidedWindow window, String target) {
+        off();
+        onFx(() -> {
+            window.open(target, talk());
+            return null;
+        });
+        // It lays out its page first; what is on it has no place before.
+        pause(250);
+        return window;
+    }
+
+    /** Where on the screen the user talks with the advisors; null while that is not to be seen. */
+    private Bounds talk() {
+        Node advisors = scene() == null ? null : scene().getRoot().lookup(".advisors");
+        return advisors == null || !StepCard.seen(advisors) ? null : advisors.localToScreen(advisors.getLayoutBounds());
+    }
+
+    /** Something on the desk is shown now: what was opened over it only to be pointed into makes room. */
+    private void leaveGuided() {
+        if (guided.isEmpty()) return;
+        onFx(() -> {
+            guided.forEach(GuidedWindow::leave);
+            return null;
+        });
+    }
+
     /** Switches to the perspective with this name. */
     public void perspective(String name) {
         off();
+        leaveGuided();
         String id = onFx(() -> perspectives.tabs().stream().filter(tab -> tab.name().equalsIgnoreCase(name.strip())).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Keine Perspektive heißt „" + name + "“."))).id();
         done(new WorkspaceCommand.ActivatePerspective(id));
@@ -163,6 +211,12 @@ public final class Stagehand {
 
     public void close(String window) {
         off();
+        Optional<GuidedWindow> beside = guided(window);
+        if (beside.isPresent()) {
+            if (!onFx(beside.get()::close)) throw new IllegalArgumentException("In „" + beside.get().title() + "“ hat der Nutzer schon etwas getan; "
+                    + "das Fenster schließt er selbst.");
+            return;
+        }
         done(new WorkspaceCommand.ClosePanel(panelId(window)));
     }
 
@@ -192,6 +246,8 @@ public final class Stagehand {
      */
     public Optional<String> window(String kind) {
         String wanted = kind == null ? "" : kind.strip();
+        Optional<GuidedWindow> beside = guided(wanted);
+        if (beside.isPresent()) return onFx(() -> beside.filter(GuidedWindow::showing).map(GuidedWindow::name));
         return onFx(() -> {
             WorkspaceState state = perspectives.active().state();
             Optional<PanelKind> known = kind(wanted);
@@ -206,12 +262,15 @@ public final class Stagehand {
 
     /** Whether a window with this id is there, also one that is put away. */
     public boolean isOpen(String id) {
-        return onFx(() -> perspectives.active().state().panel(id).isPresent());
+        Optional<GuidedWindow> beside = guided(id);
+        return onFx(() -> beside.map(GuidedWindow::showing).orElseGet(() -> perspectives.active().state().panel(id).isPresent()));
     }
 
     /** What the user calls a window, e.g. "Optionsscheine". */
     public String title(String window) {
         if (program(window)) return "AiTrader";
+        Optional<GuidedWindow> beside = guided(window);
+        if (beside.isPresent()) return beside.get().title();
         String id = panelId(window);
         return onFx(() -> perspectives.active().state().panel(id).orElseThrow().kind().label());
     }
@@ -227,6 +286,8 @@ public final class Stagehand {
      */
     public String read(String window, int rows, int from, String containing) {
         if (program(window)) return "Das Hauptfenster von AiTrader\n" + onFx(() -> lookAtProgram().describe(rows, from, containing)).stripTrailing();
+        Optional<GuidedWindow> beside = guided(window);
+        if (beside.isPresent()) return onFx(() -> beside.get().read(containing));
         String id = panelId(window);
         settle(id);
         return onFx(() -> {
@@ -253,6 +314,8 @@ public final class Stagehand {
 
     /** What a setting stands on; empty when the window is not open or has no such setting. */
     public Optional<String> value(String window, String setting) {
+        Optional<GuidedWindow> beside = guided(window);
+        if (beside.isPresent()) return onFx(() -> beside.get().showing() ? beside.get().value(setting) : Optional.empty());
         return quietly(() -> Optional.ofNullable(lookAt(window).valueOf(setting)));
     }
 
@@ -400,7 +463,8 @@ public final class Stagehand {
      */
     public AutoCloseable onPressed(String window, String button, Runnable then) {
         return onFx(() -> {
-            Node node = lookAt(window).button(button).node();
+            Optional<GuidedWindow> beside = guided(window);
+            Node node = beside.isPresent() ? beside.get().spot(button).node() : lookAt(window).button(button).node();
             EventHandler<ActionEvent> pressed = event -> then.run();
             node.addEventHandler(ActionEvent.ACTION, pressed);
             return () -> onFx(() -> {
@@ -465,6 +529,16 @@ public final class Stagehand {
 
     String point(String window, String target, String table, boolean select) {
         if (target == null || target.isBlank()) throw new IllegalArgumentException("Worauf soll ich zeigen? target fehlt.");
+        Optional<GuidedWindow> beside = guided(window);
+        if (beside.isPresent()) {
+            bring(beside.get(), target);
+            return onFx(() -> {
+                GuidedWindow.Spot spot = beside.get().spot(target);
+                Spotlight.get().show(spot.node(), spot.node()::getLayoutBounds, null);
+                return spot.said();
+            });
+        }
+        leaveGuided();
         if (program(window)) return onFx(() -> lookAtProgram().point(target, text(table)));
         off();
         String id = panelId(window);
@@ -494,7 +568,12 @@ public final class Stagehand {
     }
 
     public Optional<String> missing(String window, String target, String table) {
-        return reason(() -> lookAt(window).find(target, text(table)));
+        Optional<GuidedWindow> beside = guided(window);
+        return reason(() -> {
+            if (beside.isPresent()) beside.get().check(target);
+            else lookAt(window).find(target, text(table));
+            return null;
+        });
     }
 
     /** Whether a window has a column of this name but is too narrow to show it; {@link #maximise} makes room. */
@@ -568,6 +647,9 @@ public final class Stagehand {
 
     /** The id of the window meant: its id, or its kind; of several of that kind the one in front is meant. */
     String panelId(String text) {
+        guided(text).ifPresent(beside -> {
+            throw new IllegalArgumentException("In „" + beside.title() + "“ stellt nur der Nutzer selbst etwas ein; zeig ihm die Stelle mit view_point.");
+        });
         return onFx(() -> {
             WorkspaceState state = perspectives.active().state();
             String wanted = text == null ? "" : text.strip();
@@ -635,6 +717,7 @@ public final class Stagehand {
 
     /** Where a window the user sees lies in this scene; null when it is not in it. On the JavaFX thread. */
     Bounds place(String window, Scene scene) {
+        if (guided(window).isPresent()) return null;
         Node frame = window(window).map(id -> frame(panel(id).node())).orElse(null);
         return frame == null || frame.getScene() != scene ? null : frame.localToScene(frame.getLayoutBounds());
     }
@@ -679,6 +762,7 @@ public final class Stagehand {
     }
 
     void toFront(String id) {
+        leaveGuided();
         WorkspaceState state = onFx(() -> perspectives.active().state());
         PanelState panel = state.panel(id).orElseThrow();
         if (state.inCenter(id)) {

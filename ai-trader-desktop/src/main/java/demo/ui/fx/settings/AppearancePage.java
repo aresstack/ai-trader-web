@@ -60,6 +60,10 @@ final class AppearancePage extends SettingsPage {
         if (chosen) layout.setValue(own);
     }
 
+    @Override protected boolean told() {
+        return true;
+    }
+
     @Override protected void save() {
         snap.setDefault(layout.getValue() == null ? null : layout.getValue().id(),
                 Controls.commit(rows), Controls.commit(columns), Controls.commit(gap));

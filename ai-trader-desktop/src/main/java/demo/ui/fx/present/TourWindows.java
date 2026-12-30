@@ -24,6 +24,9 @@ final class TourWindows {
     String window(String name) {
         String wanted = name == null ? "" : name.strip();
         if (Stagehand.program(wanted)) return Stagehand.PROGRAM;
+        // Pointing into it opens it at the right page by itself.
+        Optional<GuidedWindow> beside = hands.guided(wanted);
+        if (beside.isPresent()) return beside.get().name();
         PanelKind kind = Stagehand.kind(wanted).orElse(null);
         if (kind == null) return hands.panelId(wanted);
         String known = opened.get(kind);
@@ -47,6 +50,10 @@ final class TourWindows {
         switch (move) {
             case Move.Open open -> {
                 if (Stagehand.program(open.window())) return;
+                if (hands.guided(open.window()).isPresent()) {
+                    hands.open(open.window(), "");
+                    return;
+                }
                 PanelKind kind = Stagehand.kind(open.window()).orElse(null);
                 if (kind == null) {
                     hands.toFront(hands.panelId(open.window()));
@@ -111,7 +118,8 @@ final class TourWindows {
     Optional<String> missing(Move move) {
         try {
             return switch (move) {
-                case Move.Open open -> Stagehand.program(open.window()) || Stagehand.kind(open.window()).isPresent() || hands.isOpen(open.window())
+                case Move.Open open -> Stagehand.program(open.window()) || Stagehand.kind(open.window()).isPresent()
+                        || hands.guided(open.window()).isPresent() || hands.isOpen(open.window())
                         ? Optional.empty() : Optional.of("Kein Fenster heißt „" + open.window() + "“.");
                 case Move.Close close -> Optional.empty();
                 case Move.Set set -> hands.missingSetting(window(set.window()), set.setting(), set.value());

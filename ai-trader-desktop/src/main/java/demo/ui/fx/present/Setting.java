@@ -70,6 +70,17 @@ public final class Setting {
         this.members = List.copyOf(members);
     }
 
+    /**
+     * A switch, a choice or a number that stands in no window of the desk, e.g. in the settings. Empty for everything else,
+     * above all for a field to type into: what the user wrote there is not read.
+     */
+    public static Optional<Setting> readable(Node control) {
+        boolean known = control instanceof CheckBox || control instanceof ToggleButton || control instanceof ToggleSwitch
+                || control instanceof ComboBox<?> combo && !combo.isEditable() || control instanceof ChoiceBox || control instanceof Spinner
+                || control instanceof Slider || control instanceof MenuButton;
+        return known ? Optional.of(new Setting(control, "", List.of())) : Optional.empty();
+    }
+
     void name(String name) {
         this.name = name;
     }

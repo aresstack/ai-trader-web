@@ -11,6 +11,7 @@ import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -77,6 +78,9 @@ abstract class PagesDialog {
         content.setBottom(message);
         pane.setContent(content);
         pane.addEventHandler(KeyEvent.KEY_PRESSED, this::switchByKey);
+        // Whatever the user does on a page begins with a press in it, also a choice from a list that opens above it.
+        deck.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> handled(nav.chosen()));
+        deck.addEventFilter(KeyEvent.KEY_PRESSED, event -> handled(nav.chosen()));
     }
 
     /** Puts something below the tabs, at the bottom of their column. */
@@ -85,6 +89,10 @@ abstract class PagesDialog {
         VBox.setVgrow(nav, Priority.ALWAYS);
         column.getStyleClass().add("settings-side");
         content.setLeft(column);
+    }
+
+    /** Called when the user presses something on a page. */
+    void handled(SettingsPage page) {
     }
 
     /** Called when another page is chosen, for the one that was in front until now. */
@@ -99,6 +107,10 @@ abstract class PagesDialog {
     }
 
     /** Goes to a page, and with "/" and the id of one of its controls to exactly that one. */
+    final void go(String place) {
+        go(place, nav.chosen());
+    }
+
     private void go(String place, SettingsPage otherwise) {
         int slash = place.indexOf('/');
         nav.choose(find(slash < 0 ? place : place.substring(0, slash), otherwise));

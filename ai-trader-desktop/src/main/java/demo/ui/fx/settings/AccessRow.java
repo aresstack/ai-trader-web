@@ -42,7 +42,7 @@ import java.util.List;
  * them what it is good for and what it costs, and while something is missing the field for it with the way to the
  * provider's page. What is pasted there is kept at once and tried.
  */
-final class AccessRow extends VBox {
+final class AccessRow extends VBox implements SettingsSection.Described {
     private final Access access;
     private final Accesses accesses;
     private final Label name = new Label();
@@ -114,6 +114,12 @@ final class AccessRow extends VBox {
 
     String title() {
         return name.getText();
+    }
+
+    /** What it is good for, what it costs and whether it works; the words of the state alone, for they may name an amount. */
+    @Override public SettingsSection.Entry entry() {
+        return new SettingsSection.Entry(title(), access.offer().help() + "\n" + about.getText(), this, List.of(),
+                AccessState.of(access.state().kind()).text());
     }
 
     /** Whoever is led here wants to enter what is missing. */

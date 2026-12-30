@@ -294,7 +294,7 @@ public final class StepCard {
         return menus;
     }
 
-    private static boolean seen(Node node) {
+    static boolean seen(Node node) {
         for (Node at = node; at != null; at = at.getParent()) {
             if (!at.isVisible()) return false;
         }
