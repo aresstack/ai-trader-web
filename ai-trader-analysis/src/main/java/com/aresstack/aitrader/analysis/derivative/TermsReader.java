@@ -73,9 +73,22 @@ final class TermsReader {
         boolean capped = !cell(cells, CAP).isBlank();
         if (type == ProductType.CLASSIC_CALL && capped) type = ProductType.DISCOUNT_CALL;
         if (type == ProductType.CLASSIC_PUT && capped) type = ProductType.DISCOUNT_PUT;
+        if (type == ProductType.BONUS_CERTIFICATE && againstTheRise(cells)) type = ProductType.REVERSE_BONUS_CERTIFICATE;
+        if (type.hasBarrier() && cell(cells, BARRIER).isBlank() && cell(cells, STRIKE).isBlank() && !cell(cells, CertificateReader.FACTOR).isBlank()) {
+            // The leverage search lists factor certificates among the knock-out products; they have a leverage but no level.
+            type = type == ProductType.TURBO_LONG ? ProductType.FACTOR_LONG : ProductType.FACTOR_SHORT;
+        }
         if (type == ProductType.UNKNOWN) return Optional.empty();
         InstrumentRef product = new InstrumentRef("", hit.wkn(), hit.isin(), hit.name());
         return Optional.of(build(product, type, cells, "Finder", collectedAt, typeCell.isBlank()));
+    }
+
+    /** A bonus certificate for falling prices names a reverse level, and its barrier lies above the bonus level. */
+    private static boolean againstTheRise(Map<String, String> cells) {
+        if (!cell(cells, REVERSE_LEVEL).isBlank()) return true;
+        Optional<BigDecimal> bonus = GermanCells.number(cell(cells, CertificateReader.BONUS));
+        Optional<BigDecimal> barrier = GermanCells.number(cell(cells, BARRIER));
+        return bonus.isPresent() && barrier.isPresent() && barrier.get().compareTo(bonus.get()) > 0;
     }
 
     private static DerivativeTerms build(InstrumentRef product, ProductType type, Map<String, String> cells, String source,
@@ -141,7 +154,8 @@ final class TermsReader {
         boolean put = lower.contains("put") || lower.contains("bear") || lower.contains("short");
         if (call && put) return ProductType.UNKNOWN;
         if (lower.contains("faktor")) return call ? ProductType.FACTOR_LONG : put ? ProductType.FACTOR_SHORT : ProductType.OTHER_CERTIFICATE;
-        boolean knockOut = lower.contains("turbo") || lower.contains("knock") || lower.contains("mini future") || lower.contains("hebel");
+        boolean knockOut = lower.contains("turbo") || lower.contains("knock") || lower.contains("mini future") || lower.contains("mini-future")
+                || lower.contains("hebel");
         if (knockOut) return call ? ProductType.TURBO_LONG : put ? ProductType.TURBO_SHORT : ProductType.UNKNOWN;
         if (lower.contains("discount")) {
             return call ? ProductType.DISCOUNT_CALL : put ? ProductType.DISCOUNT_PUT : ProductType.DISCOUNT_CERTIFICATE;
