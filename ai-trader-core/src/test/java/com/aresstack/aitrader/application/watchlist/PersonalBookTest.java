@@ -38,6 +38,7 @@ import static com.aresstack.aitrader.application.watchlist.Watching.d;
 import static com.aresstack.aitrader.application.watchlist.Watching.price;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PersonalBookTest {
@@ -173,6 +174,19 @@ class PersonalBookTest {
                 ISIN.toLowerCase(java.util.Locale.ROOT), "");
         assertEquals(own(), book.of(elsewhere));
         assertEquals(Personal.NOTHING, book.of(new WatchlistEntry("Demo Other", elsewhere.listing(), "", "XX0000000001", "")));
+    }
+
+    @Test void anAlarmOnlyGoesWithAPriceInTheSameCurrency() {
+        book.write(value, "", book.wish(value, d("98.5")), false);
+        Listing xetra = new Listing(new ListingId("DEMO.ETR"), "DEMO", "ETR", "Xetra", "EUR", null);
+        Watched elsewhere = Watched.of(new WatchlistEntry("Demo Corp", xetra, "", ISIN, ""), null).noted(own());
+        assertEquals("Der Wunschkurs steht in $, dieser Eintrag rechnet in €.",
+                assertThrows(IllegalArgumentException.class, () -> book.alarm(elsewhere, true)).getMessage());
+        assertEquals(List.of(), alarms());
+        book.alarm(value, true);
+        book.write(elsewhere, "Auch in Xetra", own().wish(), true);
+        assertEquals(1, alarms().size(), "what stays as it is can be written from anywhere");
+        assertEquals("Auch in Xetra", own().note());
     }
 
     /** Wednesday evening, until the test lets time pass. */

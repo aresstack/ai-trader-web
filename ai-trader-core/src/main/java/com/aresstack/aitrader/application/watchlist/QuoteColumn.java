@@ -50,8 +50,8 @@ public enum QuoteColumn {
     CURRENCY("Währung", "Handelswährung", Kind.TEXT, false, 60, value -> text(value.entry().listing().currency())),
     ALERT("Alarm", "Nächste Kursmarke mit Alarm", Kind.TEXT, false, 90, value -> null),
     WISH("Wunschkurs", "Der Kurs, auf den du wartest, und wie weit es bis dahin noch ist. Ein Klick trägt ihn ein, die Glocke setzt einen Alarm darauf",
-            Kind.PRICE, false, 112, value -> value.wish().orElse(null)),
-    NOTE("Notiz", "Deine Notiz zu dem Wert. Ein Klick schreibt oder ändert sie", Kind.TEXT, false, 150, value -> text(value.own().note())),
+            Kind.PRICE, true, 112, value -> value.wish().orElse(null)),
+    NOTE("Notiz", "Deine Notiz zu dem Wert. Ein Klick schreibt oder ändert sie", Kind.TEXT, true, 150, value -> text(value.own().note())),
     /** Only to sort by, never shown: how far a price moved, whatever the direction. */
     MOVE("Bewegung", "Veränderung zum Vortag, egal in welche Richtung", Kind.PERCENT, false, 60, value -> {
         BigDecimal change = changePercent(value.price());
@@ -90,6 +90,14 @@ public enum QuoteColumn {
     /** Whether it tells which value a row is about; one of these columns always stays, whatever the user hides. */
     public boolean names() {
         return this == NAME || this == WKN || this == ISIN;
+    }
+
+    /**
+     * Whether it is for what the user writes himself. As long as he has written nothing it takes no room; then it is there by
+     * itself, unless he has switched it off.
+     */
+    public boolean personal() {
+        return this == WISH || this == NOTE;
     }
 
     /** Whether a table can show it; the others only decide an order. */

@@ -59,6 +59,11 @@ public record Watched(WatchlistEntry entry, MarketDataSnapshot price, WatchFigur
         return new Watched(entry, latest, figures, next, own, hints, moment);
     }
 
+    /** The same value as if the user had noted this down about it. */
+    public Watched noted(Personal other) {
+        return new Watched(entry, price, figures, next, other, hints, now);
+    }
+
     /** The same value with hints of these kinds before the others; what needs attention today stays in front. */
     public Watched led(Set<WatchHint.Symbol> kinds) {
         if (kinds.isEmpty() || hints.size() < 2 || hints.getFirst().attention()) return this;

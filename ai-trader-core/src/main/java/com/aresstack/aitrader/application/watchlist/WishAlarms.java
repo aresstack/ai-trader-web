@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.alerts.AlertRequest;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.alerts.Alert;
+import com.aresstack.aitrader.domain.alerts.AlertText;
 import com.aresstack.aitrader.domain.alerts.conditions.PriceCondition;
 
 import java.math.BigDecimal;
@@ -35,8 +36,15 @@ public final class WishAlarms {
         return waiting(key).isPresent();
     }
 
-    /** @param value where the wish is watched, on the venue the user sees it on */
+    /**
+     * @param value where the wish is watched, on the venue the user sees it on
+     * @throws IllegalArgumentException with a message for the user, when that venue has another currency than the wish
+     */
     void set(WishPrice wish, Watched value) {
+        String currency = value.entry().listing().currency();
+        if (!wish.in(currency)) {
+            throw new IllegalArgumentException("Der Wunschkurs steht in " + AlertText.unit(wish.currency()) + ", dieser Eintrag rechnet in " + AlertText.unit(currency) + ".");
+        }
         BigDecimal before = value.price() == null ? null : value.price().previousClose().orElse(null);
         PriceCondition condition = new PriceCondition(wish.side(value.last().orElse(before)), wish.price(), false);
         AlertRequest request = AlertRequest.of(value.instrument(), value.entry().listing(), condition).note(NOTE).key(KEY + wish.key());

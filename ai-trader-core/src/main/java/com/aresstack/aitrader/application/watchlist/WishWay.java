@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.watchlist;
 
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
+import com.aresstack.aitrader.domain.alerts.AlertText;
 import com.aresstack.aitrader.domain.alerts.conditions.PriceCondition.Side;
 
 import java.math.BigDecimal;
@@ -57,6 +58,18 @@ public record WishWay(WishPrice wish, boolean alarm, Side side, Double percent, 
 
     public boolean there() {
         return reached == Reached.TODAY || reached == Reached.EARLIER;
+    }
+
+    /** How far it still is, as a figure beside a price: "−8,3 %"; empty while no price is known. */
+    public String brief() {
+        return there() ? "erreicht" : percent == null ? "" : AlertText.signedPercent(percent);
+    }
+
+    /** The same in words: "8,3 % tiefer". */
+    public String words() {
+        if (there() || percent == null) return brief();
+        String size = AlertText.percent(percent);
+        return size.equals(AlertText.percent(0)) ? "fast erreicht" : size + (percent < 0 ? " tiefer" : " höher");
     }
 
     private double left() {
