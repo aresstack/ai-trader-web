@@ -62,6 +62,8 @@ public final class H2IdeaStore implements IdeaStore, LiveFiles.LiveFile, AutoClo
 
     private final Connection connection;
     private List<IdeaEntry> entries;
+    /** The program ends while ideas are being worked out: what they still want to write comes too late, and the next run finds it again. */
+    private boolean closed;
 
     private H2IdeaStore(Connection connection) {
         this.connection = connection;
@@ -125,7 +127,7 @@ public final class H2IdeaStore implements IdeaStore, LiveFiles.LiveFile, AutoClo
     // ---- ideas
 
     @Override public synchronized List<IdeaEntry> entries() {
-        if (entries == null) entries = List.copyOf(read());
+        if (entries == null) entries = closed ? List.of() : List.copyOf(read());
         return entries;
     }
 
@@ -153,6 +155,7 @@ public final class H2IdeaStore implements IdeaStore, LiveFiles.LiveFile, AutoClo
     }
 
     @Override public synchronized boolean add(IdeaEntry entry) {
+        if (closed) return false;
         TradeIdea idea = entry.idea();
         String body = write(idea);
         try {
@@ -185,6 +188,7 @@ public final class H2IdeaStore implements IdeaStore, LiveFiles.LiveFile, AutoClo
     }
 
     @Override public synchronized void update(IdeaEntry entry) {
+        if (closed) return;
         try {
             connection.setAutoCommit(false);
             // An idea that has ended makes room for a new one about the same security.
@@ -231,6 +235,7 @@ public final class H2IdeaStore implements IdeaStore, LiveFiles.LiveFile, AutoClo
     // ---- values
 
     @Override public synchronized <T> Optional<T> value(String name, Class<T> type) {
+        if (closed) return Optional.empty();
         try (PreparedStatement select = connection.prepareStatement("SELECT body FROM named_value WHERE name = ?")) {
             select.setString(1, name);
             try (ResultSet row = select.executeQuery()) {
@@ -242,6 +247,7 @@ public final class H2IdeaStore implements IdeaStore, LiveFiles.LiveFile, AutoClo
     }
 
     @Override public synchronized void keep(String name, Object value) {
+        if (closed) return;
         try {
             if (value == null) {
                 try (PreparedStatement delete = connection.prepareStatement("DELETE FROM named_value WHERE name = ?")) {
@@ -279,6 +285,7 @@ public final class H2IdeaStore implements IdeaStore, LiveFiles.LiveFile, AutoClo
     }
 
     @Override public synchronized void close() {
+        closed = true;
         try {
             connection.close();
         } catch (SQLException alreadyClosed) {

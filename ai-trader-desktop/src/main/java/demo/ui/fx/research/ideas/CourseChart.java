@@ -4,12 +4,14 @@ import demo.ui.fx.present.Presentable;
 import javafx.geometry.BoundingBox;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
+import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.layout.Region;
 import javafx.scene.shape.Line;
 import javafx.scene.shape.LineTo;
 import javafx.scene.shape.MoveTo;
 import javafx.scene.shape.Path;
+import javafx.scene.text.Font;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -57,16 +59,15 @@ final class CourseChart extends Region implements Presentable {
     private DoubleFunction<String> words = String::valueOf;
     private Scale scale;
     private String pointed;
+    private Painted painted;
 
     /** @param heading what the lines are, for the advisors */
     CourseChart(String heading) {
         this.heading = heading;
         getStyleClass().add("course-chart");
         pointer.getStyleClass().add("pointer");
-        pointer.setManaged(false);
         pointer.setVisible(false);
         told.getStyleClass().add("caption");
-        told.setManaged(false);
         told.setVisible(false);
         setMinSize(160, 90);
         setPrefHeight(150);
@@ -87,6 +88,14 @@ final class CourseChart extends Region implements Presentable {
         requestLayout();
     }
 
+    /** Everything the picture depends on. The labels are measured in it, so the font counts, and in another scene they get another style. */
+    private record Painted(double width, double height, List<Course> courses, double ground, DoubleFunction<String> words, String pointed, Scene scene, Font font) {
+    }
+
+    private Painted now() {
+        return new Painted(getWidth(), getHeight(), courses, ground, words, pointed, getScene(), told.getFont());
+    }
+
     private record Scale(LocalDate first, long days, double width, double low, double high, double height) {
         double x(LocalDate day) {
             return 2 + (days == 0 ? width : (day.toEpochDay() - first.toEpochDay()) * width / days);
@@ -98,6 +107,13 @@ final class CourseChart extends Region implements Presentable {
     }
 
     @Override protected void layoutChildren() {
+        // The window around is laid out again and again; that alone changes nothing here.
+        if (now().equals(painted)) return;
+        paint();
+        painted = now();
+    }
+
+    private void paint() {
         getChildren().clear();
         double height = getHeight() - TOP - BOTTOM;
         if (courses.isEmpty() || getWidth() <= 0 || height <= 0) return;
@@ -128,7 +144,8 @@ final class CourseChart extends Region implements Presentable {
         names(names, getWidth() - right + GAP);
         pointer.setStartY(TOP);
         pointer.setEndY(TOP + height);
-        getChildren().addAll(pointer, told);
+        add(pointer);
+        add(told);
     }
 
     private Path path(Course course) {

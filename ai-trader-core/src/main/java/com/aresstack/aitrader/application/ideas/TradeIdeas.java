@@ -32,12 +32,14 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 /**
  * "What could I buy or sell right now?" The one answer for the window, the start page and the advisors.
@@ -110,6 +112,9 @@ public final class TradeIdeas {
     private final IdeaBook book;
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
     private final ReentrantLock run = new ReentrantLock();
+    private final Object changing = new Object();
+    /** Ideas the user brought back since the last run began. */
+    private final Set<String> wantedBack = ConcurrentHashMap.newKeySet();
     private volatile IdeaBoard board;
     private volatile Progress progress = Progress.IDLE;
     /** What the last run found, so that an advisor's proposal meets what the rules know about the same security. */
@@ -192,20 +197,17 @@ public final class TradeIdeas {
 
     public Optional<IdeaEntry> putAside(String id, Dislike reason) {
         Optional<IdeaEntry> changed = book.putAside(id, reason);
-        changed.ifPresent(entry -> show(withoutHidden(board, entry)));
+        changed.ifPresent(entry -> change(now -> withoutHidden(now, entry)));
         return changed;
     }
 
     /** Takes a {@link #putAside} back; the idea returns to the board when it still fits there. */
     public Optional<IdeaEntry> showAgain(String id) {
         Optional<IdeaEntry> changed = book.showAgain(id);
-        changed.filter(entry -> IdeaFollower.followable(entry.idea(), entry.outcome(), IdeaSelection.RATIO) && !held(board.positions(), entry)).ifPresent(entry -> {
-            List<IdeaEntry> buy = new ArrayList<>(board.buy());
-            if (buy.stream().noneMatch(known -> known.idea().id().equals(id))) buy.add(entry);
-            buy.sort(Comparator.comparingInt((IdeaEntry one) -> one.idea().points()).reversed());
-            show(with(board, buy.subList(0, Math.min(IdeaSelection.MOST, buy.size()))));
+        changed.ifPresent(entry -> {
+            wantedBack.add(id);
+            change(now -> withBack(now, entry));
         });
-        changed.ifPresent(entry -> tell());
         return changed;
     }
 
@@ -240,7 +242,9 @@ public final class TradeIdeas {
         if (!run.tryLock()) return board;
         try {
             step("Depot ansehen", 0, 0);
-            show(compute());
+            wantedBack.clear();
+            IdeaBoard next = compute();
+            change(before -> decided(next, before));
         } finally {
             progress = Progress.IDLE;
             run.unlock();
@@ -253,7 +257,8 @@ public final class TradeIdeas {
     public IdeaBoard refreshPositions() {
         if (!run.tryLock()) return board;
         try {
-            show(withPositions(board, advise(parts.positions().get())));
+            List<PositionAdvice> positions = advise(parts.positions().get());
+            change(now -> withPositions(now, positions));
         } finally {
             run.unlock();
         }
@@ -266,7 +271,7 @@ public final class TradeIdeas {
         List<String> notes = new ArrayList<>();
         List<HeldPosition> held = held(notes);
         List<PositionAdvice> positions = advise(held);
-        show(withPositions(board, positions));
+        change(before -> withPositions(before, positions));
 
         step("Frühere Ideen verfolgen", 0, 0);
         book.follow(parts.markets(), parts.facts());
@@ -540,18 +545,46 @@ public final class TradeIdeas {
         TradeIdea idea = withProducts(List.of(written), Map.of(security.key(), stock.get()), preferences).get(written.id());
         if (!book.write(idea)) return new Verdict(null, "Zu " + security.name() + " läuft schon eine Idee.");
         IdeaEntry entry = book.entry(idea.id()).orElseThrow();
-        List<IdeaSelection.Contender> contenders = new ArrayList<>(board.buy().stream().map(IdeaSelection.Contender::standing).toList());
-        contenders.add(IdeaSelection.Contender.standing(entry));
-        show(with(board, IdeaSelection.choose(contenders).stream().map(IdeaSelection.Contender::entry).toList()));
+        change(now -> {
+            List<IdeaSelection.Contender> contenders = new ArrayList<>(now.buy().stream().map(IdeaSelection.Contender::standing).toList());
+            contenders.add(IdeaSelection.Contender.standing(entry));
+            return with(now, IdeaSelection.choose(contenders).stream().map(IdeaSelection.Contender::entry).toList());
+        });
         return new Verdict(entry, "");
     }
 
     // ---- the board
 
-    private void show(IdeaBoard next) {
-        board = next;
-        if (next.computed()) parts.store().keep(BOARD, next);
+    /**
+     * Makes the next board out of the one that stands at this very moment. Working one out takes a while, and what the user decides
+     * meanwhile must not be lost.
+     */
+    private void change(UnaryOperator<IdeaBoard> how) {
+        synchronized (changing) {
+            IdeaBoard next = how.apply(board);
+            board = next;
+            if (next.computed()) parts.store().keep(BOARD, next);
+        }
         tell();
+    }
+
+    /** A board that was just worked out, with what the user has put aside or brought back since that began. */
+    private IdeaBoard decided(IdeaBoard next, IdeaBoard before) {
+        Set<String> hidden = new HashSet<>();
+        for (IdeaEntry entry : book.entries()) if (entry.hidden()) hidden.add(entry.idea().id());
+        IdeaBoard decided = with(next, next.buy().stream().filter(entry -> !hidden.contains(entry.idea().id())).toList());
+        for (IdeaEntry entry : before.buy()) if (wantedBack.contains(entry.idea().id())) decided = withBack(decided, entry);
+        return decided;
+    }
+
+    /** With an idea in its place again, unless it no longer fits there. */
+    private static IdeaBoard withBack(IdeaBoard board, IdeaEntry entry) {
+        if (entry.hidden() || held(board.positions(), entry) || !IdeaFollower.followable(entry.idea(), entry.outcome(), IdeaSelection.RATIO)) return board;
+        List<IdeaEntry> buy = new ArrayList<>(board.buy());
+        if (buy.stream().anyMatch(known -> known.idea().id().equals(entry.idea().id()))) return board;
+        buy.add(entry);
+        buy.sort(Comparator.comparingInt((IdeaEntry one) -> one.idea().points()).reversed());
+        return with(board, buy.subList(0, Math.min(IdeaSelection.MOST, buy.size())));
     }
 
     private static IdeaBoard with(IdeaBoard board, List<IdeaEntry> buy) {
