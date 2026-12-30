@@ -8,6 +8,7 @@ import com.aresstack.aitrader.domain.trading.strategy.StrategyTrial;
 import demo.ui.fx.AssembledDesk;
 import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
+import demo.ui.fx.present.Presentable;
 import demo.ui.fx.ui.ChoiceMenu;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
@@ -29,6 +30,7 @@ import static demo.ui.fx.trading.FxHarness.awaitTrue;
 import static demo.ui.fx.trading.FxHarness.onFx;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -129,6 +131,16 @@ class StrategiesViewTest {
                 SignalChart chart = view.detail().chart();
                 int made = row.trial().orElseThrow().trades().size();
                 assertEquals(made, purchases.getItems().size());
+
+                // An advisor names the purchases and frames one; afterwards the picture is what it was.
+                Presentable picture = view.presentable();
+                assertFalse(picture.loading());
+                List<Presentable.Item> buys = picture.all().stream().filter(item -> item.text().startsWith("Kauf am ")).toList();
+                assertEquals(made, buys.size());
+                assertNotNull(picture.show(buys.get(buys.size() - 1).id()).orElseThrow().area().get());
+                assertTrue(picture.show("purchase-" + made).isEmpty());
+                picture.release();
+                assertTrue(purchases.getSelectionModel().isEmpty());
                 assertEquals(made, chart.chart().drawings().drawings().size());
                 purchases.getSelectionModel().select(0);
                 assertEquals("purchase-" + (made - 1), chart.chart().drawings().selected().orElseThrow().id());
