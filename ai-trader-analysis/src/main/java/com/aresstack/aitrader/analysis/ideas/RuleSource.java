@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -44,6 +45,7 @@ final class RuleSource implements IdeaSource {
     private final String description;
     private final List<ChartRule> rules;
     private final Map<String, Known> known = new ConcurrentHashMap<>();
+    private volatile TrackRecord measured;
 
     RuleSource(String id, String name, String description, List<ChartRule> rules) {
         this.id = id;
@@ -62,6 +64,11 @@ final class RuleSource implements IdeaSource {
 
     @Override public String description() {
         return description;
+    }
+
+    /** Of its first rule, which gives the source its name. */
+    @Override public Optional<TrackRecord> record() {
+        return Optional.ofNullable(measured);
     }
 
     @Override public Search begin(IdeaRun run) {
@@ -84,6 +91,8 @@ final class RuleSource implements IdeaSource {
 
             @Override public List<Candidate> finish() {
                 List<Candidate> all = new ArrayList<>(waiting);
+                Tally first = totals.get(rules.getFirst().id());
+                if (first != null) measured = first.record(rules.getFirst().name());
                 for (Found one : found) {
                     Tally tally = totals.get(one.rule().id());
                     all.add(one.idea().measured(tally == null ? null : tally.record(one.rule().name())).build());

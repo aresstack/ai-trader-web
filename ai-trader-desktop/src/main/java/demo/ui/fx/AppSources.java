@@ -59,9 +59,9 @@ record AppSources(BrokerSessionPort session, AccountDataPort accounts, Instrumen
         InformerCollector informer = new InformerCollector(informerHome.resolve("python"), () -> new PlaywrightBrowserBridge(true));
         MarketIntel outside = MarketIntel.get();
         DataSources told = outside.sources();
+        InformerSecurityInfo company = new InformerSecurityInfo(session -> new PlaywrightBrowserBridge(true, session), broker::webSession);
         SecurityInfoPort securityInfo = new JoinedSecurityInfo(
-                Watched.pages(told, SourceCatalog.INFORMER.id(), SourceCatalog.CUSTOMER.id(),
-                        new InformerSecurityInfo(session -> new PlaywrightBrowserBridge(true, session), broker::webSession)),
+                Watched.pages(told, SourceCatalog.INFORMER.id(), SourceCatalog.CUSTOMER.id(), company),
                 Watched.reports(told, SourceCatalog.SEC.id(), outside.companyReports()),
                 Watched.ratings(told, SourceCatalog.FINNHUB.id(), outside.analystRatings()), java.time.Clock.systemUTC());
         String pages = SourceCatalog.INFORMER.id();
@@ -77,6 +77,7 @@ record AppSources(BrokerSessionPort session, AccountDataPort accounts, Instrumen
                 broker.orderCapabilitiesPort(), broker.orderCostPort(), broker.orderTradingPort(), Watched.indexes(told, pages, informer),
                 Watched.members(told, pages, informer), securityInfo, finders, broker, null, () -> {
                     finder.close();
+                    company.close();
                     informer.close();
                 });
     }
