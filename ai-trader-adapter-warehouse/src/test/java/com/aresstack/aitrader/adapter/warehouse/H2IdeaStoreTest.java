@@ -63,7 +63,7 @@ class H2IdeaStoreTest {
                 List.of(new ProductOutcome(TraderProfile.Product.WARRANT, "", 1.61, 58.5)));
         IdeaBoard board = new IdeaBoard(WRITTEN, DAY, List.of(first), List.of(new PositionAdvice(new HeldPosition(SHARE, "Demo-Call", new BigDecimal("400"), -3.5,
                 new BigDecimal("96.5"), null, DAY.minusDays(4), true, "Übungskonto", new HeldProduct(true, "der Call", DAY.plusDays(60), 60L, 0.8, 4.2, 1.5, null, false,
-                "Läuft noch 60 Tage.")), PositionAdvice.Action.LET_RUN, "Der Trend trägt.", List.of(), List.of(), null, new BigDecimal("103"), DAY,
+                "Läuft noch 60 Tage."), new BigDecimal("102.9")), PositionAdvice.Action.LET_RUN, "Der Trend trägt.", List.of(), List.of(), null, new BigDecimal("103"), DAY,
                 List.of())), List.of(), List.of(new RefusedIdea(SHARE, "Pennystock", "Zu billig", List.of("pullback"))), 500, 12, List.of("Ein Hinweis"));
         try (H2IdeaStore store = H2IdeaStore.open(folder)) {
             assertTrue(store.entries().isEmpty());
