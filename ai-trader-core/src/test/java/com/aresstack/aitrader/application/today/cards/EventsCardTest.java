@@ -74,7 +74,7 @@ class EventsCardTest {
                 return mine;
             }
         };
-        OwnValues values = new OwnValues(() -> List.of(market.watchlist("Meine", ALPHA, CALL)), DepotSource.none(), market.instruments(),
+        OwnValues values = new OwnValues(() -> List.of(market.watchlist("Meine", ALPHA, CALL)), DepotSource.none(), DepotSource.none(), market.instruments(),
                 (Instrument security) -> Optional.ofNullable(behind.get(security.isin())));
         return new EventsCard(reader, day -> read, reports, values, market.nanos::get);
     }

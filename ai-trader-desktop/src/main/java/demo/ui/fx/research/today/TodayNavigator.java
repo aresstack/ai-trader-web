@@ -36,15 +36,20 @@ final class TodayNavigator {
     private final ResearchServices services;
     private final Executor worker;
     private final FxWorkspace workspace;
+    private final Depots depots;
     private String chart;
     private Instrument charted;
 
-    /** @param offered whether the program has a window of this kind already */
-    TodayNavigator(Predicate<PanelKind> offered, ResearchServices services, Executor worker, FxWorkspace workspace) {
+    /**
+     * @param offered whether the program has a window of this kind already
+     * @param depots  chooses the depot a line speaks of; null without any
+     */
+    TodayNavigator(Predicate<PanelKind> offered, ResearchServices services, Executor worker, FxWorkspace workspace, Depots depots) {
         this.offered = offered;
         this.services = services;
         this.worker = worker;
         this.workspace = workspace;
+        this.depots = depots;
     }
 
     /** Where a click really leads: into the window meant, else into the chart of the security; empty when neither is there. */
@@ -99,11 +104,13 @@ final class TodayNavigator {
     private void window(TodayTarget place, String words) {
         PanelKind kind = place.window();
         boolean there = workspace.state().panelOfKind(kind).isPresent();
+        boolean depot = kind == PanelKind.PORTFOLIO || kind == PanelKind.ORDERS;
+        if (depot && depots != null) depots.choose(place.reference());
         done(WorkspaceCommand.OpenPanel.of(kind), id -> {
             front(id);
             if (kind == PanelKind.NEWS && !place.reference().isEmpty()) {
                 article(id, place.reference(), there);
-            } else if (!place.reference().isEmpty() || place.instrument() != null) {
+            } else if (!depot && !place.reference().isEmpty() || place.instrument() != null) {
                 select(id, row(place, words), there ? 2 : TRIES);
             }
         });

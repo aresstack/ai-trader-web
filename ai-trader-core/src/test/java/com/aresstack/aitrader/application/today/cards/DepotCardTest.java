@@ -1,7 +1,9 @@
 package com.aresstack.aitrader.application.today.cards;
 
+import com.aresstack.aitrader.application.today.DayPhase;
 import com.aresstack.aitrader.application.today.TodayContent;
 import com.aresstack.aitrader.application.today.TodayLine;
+import com.aresstack.aitrader.application.today.TodayTarget;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.AccountPosition;
 import com.aresstack.aitrader.domain.BrokerOrder;
@@ -9,6 +11,7 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.OrderActionState;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.OrderLifecycleStatus;
+import com.aresstack.aitrader.domain.practice.PracticeDay;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -42,7 +45,7 @@ class DepotCardTest {
     }
 
     private static DepotSource.Depot depot(List<AccountPosition> positions, BrokerOrder... orders) {
-        return new DepotSource.Depot("Depot", "EUR", null, positions, List.of(orders), List.of());
+        return new DepotSource.Depot("Depot", "EUR", null, positions, List.of(orders), List.of(), null);
     }
 
     private static BrokerOrder order(String isin, OrderDraft.Side side, Double limit, Double stop) {
@@ -64,7 +67,7 @@ class DepotCardTest {
         assertEquals("−10,00 € (−0,50 %)", head.change());
         assertEquals(TodayLine.Trend.DOWN, head.trend());
         assertEquals("Gesamt −10,00 € (−0,50 %)", head.note());
-        assertEquals(PanelKind.PORTFOLIO, head.target().window());
+        assertEquals(TodayTarget.in(PanelKind.PORTFOLIO, DepotCard.KEY), head.target());
         TodayLine best = line(content, "best");
         assertEquals("Stärkster", best.lead());
         assertEquals("Demo Alpha AG", best.text());
@@ -128,6 +131,53 @@ class DepotCardTest {
         TodayContent content = card(depot(List.of(TodayMarket.position(ALPHA, 10, 90)))).load(market.moment());
         assertEquals("gestern", content.head().lead());
         assertEquals("", line(content, "best").lead());
+    }
+
+    /** A practice account that began with 10,000, was worth 10,200 on Tuesday and holds ten shares now. */
+    private DepotCard practice(double now) {
+        DepotSource.Course course = new DepotSource.Course(new BigDecimal("10000"), List.of(new PracticeDay(LocalDate.of(2026, 3, 3), new BigDecimal("10200")),
+                new PracticeDay(LocalDate.of(2026, 3, 4), BigDecimal.valueOf(now))));
+        DepotSource.Depot depot = new DepotSource.Depot("Spielgeld", "EUR", BigDecimal.valueOf(now), List.of(TodayMarket.position(ALPHA, 10, 90)),
+                List.of(order(BETA, OrderDraft.Side.BUY, 45.0, null)), List.of(new TodayInstruments.Found(market.instrument(ALPHA), market.listings.get(ALPHA))), course);
+        return DepotCard.practice(() -> Optional.of(depot), market.instruments(), market.quotes(), Underlyings.none());
+    }
+
+    @Test
+    void thePracticeAccountIsACardOfItsOwnThatCountsItsCash() {
+        DepotCard card = practice(10149);
+        TodayContent content = card.load(market.moment());
+        TodayLine head = content.head();
+        assertEquals("Übungskonto", card.title());
+        assertEquals("Spielgeld", head.text());
+        assertEquals("10.149,00 €", head.value());
+        assertEquals("heute", head.lead());
+        assertEquals("−51,00 € (−0,50 %)", head.change());
+        assertEquals("Seit Beginn +149,00 € (+1,49 %)", head.note());
+        assertEquals("Demo Alpha AG", line(content, "best").text());
+        assertEquals("Kauf Demo Beta AG", line(content, "orders").note());
+        // Neither its key nor its targets are those of the real depot, and it stands behind it all day long.
+        DepotCard real = card(null);
+        assertEquals(TodayTarget.in(PanelKind.PORTFOLIO, DepotCard.PRACTICE), card.target());
+        assertEquals(TodayTarget.in(PanelKind.ORDERS, DepotCard.PRACTICE), line(content, "orders").target());
+        for (DayPhase phase : DayPhase.values()) assertTrue(card.rank(phase) > real.rank(phase));
+    }
+
+    @Test
+    void onTheWeekendThePracticeAccountTellsTheLastTradingDay() {
+        market.now = TodayMarket.berlin("2026-03-05T07:30:00");
+        assertEquals("gestern", practice(10149).load(market.moment()).head().lead());
+        // The program did not run on Friday: there is no figure for that day, so none is made up.
+        market.now = TodayMarket.berlin("2026-03-08T11:00:00");
+        TodayLine head = practice(10149).load(market.moment()).head();
+        assertEquals("", head.change());
+        assertEquals("Seit Beginn +149,00 € (+1,49 %)", head.note());
+    }
+
+    @Test
+    void aPracticeAccountNobodyUsesHasNoCard() {
+        TodayContent content = DepotCard.practice(() -> Optional.of(DepotSource.Depot.UNUSED), market.instruments(), market.quotes(), Underlyings.none()).load(market.moment());
+        assertFalse(content.visible());
+        assertFalse(content.pending());
     }
 
     @Test

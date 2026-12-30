@@ -86,7 +86,8 @@ final class LineView extends Lead {
             double top = stack(height, value, change);
             place(value, right - width(value), top);
             place(change, right - width(change), top + height(value) + (value.isVisible() ? ROW_GAP : 0));
-            right -= numbers + GAP;
+            // A line without a number uses the place of the others' for its words.
+            if (value.isVisible() || change.isVisible()) right -= numbers + GAP;
         }
         if (courseColumn > 0) {
             double tall = Math.min(height - 12, 34);

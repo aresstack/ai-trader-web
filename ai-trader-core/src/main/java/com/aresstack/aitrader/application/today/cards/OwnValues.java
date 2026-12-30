@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.today.cards;
 
+import com.aresstack.aitrader.domain.AccountPosition;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.Watchlist;
@@ -16,8 +17,8 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 /**
- * The securities the user holds or watches: what is in the depot and in the watchlists kept by hand. Behind a warrant
- * stands a share, and that share is the user's own value just as much.
+ * The securities the user holds or watches: what is in the depot, in the practice account and in the watchlists kept by
+ * hand. Behind a warrant stands a share, and that share is the user's own value just as much.
  */
 public final class OwnValues {
     /** So many are followed at the same time; more would only cost streams. */
@@ -25,7 +26,7 @@ public final class OwnValues {
 
     /**
      * @param listing the venue the user watches it at, or the usual one for a holding; null when none is known
-     * @param held    it is in the depot
+     * @param held    it is in the depot; what is only in the practice account counts as watched
      * @param behind  what a derivative follows; null for a share, and as long as it is not known
      */
     public record Own(Instrument instrument, Listing listing, boolean held, Underlyings.Behind behind) {
@@ -74,30 +75,46 @@ public final class OwnValues {
 
     private final Supplier<List<Watchlist>> watchlists;
     private final DepotSource depot;
+    private final DepotSource practice;
     private final TodayInstruments instruments;
     private final Underlyings underlyings;
 
-    public OwnValues(Supplier<List<Watchlist>> watchlists, DepotSource depot, TodayInstruments instruments, Underlyings underlyings) {
+    public OwnValues(Supplier<List<Watchlist>> watchlists, DepotSource depot, DepotSource practice, TodayInstruments instruments, Underlyings underlyings) {
         this.watchlists = Objects.requireNonNull(watchlists, "watchlists");
         this.depot = Objects.requireNonNull(depot, "depot");
+        this.practice = Objects.requireNonNull(practice, "practice");
         this.instruments = Objects.requireNonNull(instruments, "instruments");
         this.underlyings = Objects.requireNonNull(underlyings, "underlyings");
     }
 
     public Values values() {
         Map<String, Own> own = new LinkedHashMap<>();
-        boolean[] pending = {false};
-        depot.read().ifPresent(held -> held.positions().forEach(position -> {
-            if (position.instrumentId() == null || position.instrumentId().isBlank() || position.quantity() != null && position.quantity().signum() == 0) return;
-            var found = instruments.byIds(List.of(position.instrumentId()));
-            found.get().ifPresent(value -> own.put(key(value.instrument()), own(value.instrument(), value.listing(), true)));
-            pending[0] |= found.pending();
-        }));
+        boolean pending = add(own, depot, true);
+        pending |= add(own, practice, false);
         for (Watchlist list : watchlists.get()) {
             if (list.index().isPresent()) continue;
             for (WatchlistEntry entry : list.entries()) add(own, entry);
         }
-        return new Values(own.values().stream().limit(MOST).toList(), pending[0]);
+        return new Values(own.values().stream().limit(MOST).toList(), pending);
+    }
+
+    /** @return whether one of the holdings is still being looked up */
+    private boolean add(Map<String, Own> own, DepotSource source, boolean held) {
+        DepotSource.Depot depot = source.read().orElse(null);
+        if (depot == null) return false;
+        boolean pending = false;
+        for (AccountPosition position : depot.positions()) {
+            String id = position.instrumentId();
+            if (id == null || id.isBlank() || position.quantity() != null && position.quantity().signum() == 0) continue;
+            Optional<TodayInstruments.Found> found = depot.known(id);
+            if (found.isEmpty()) {
+                var looked = instruments.byIds(List.of(id));
+                found = looked.get();
+                pending |= looked.pending();
+            }
+            found.ifPresent(value -> own.computeIfAbsent(key(value.instrument()), ignored -> own(value.instrument(), value.listing(), held)));
+        }
+        return pending;
     }
 
     /** The first watchlist that mirrors an index. */

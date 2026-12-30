@@ -3,7 +3,6 @@ package com.aresstack.aitrader.application.today.cards;
 import com.aresstack.aitrader.application.OrderFilter;
 import com.aresstack.aitrader.application.ValueAccountPositions;
 import com.aresstack.aitrader.application.today.DayPhase;
-import com.aresstack.aitrader.application.today.Kept;
 import com.aresstack.aitrader.application.today.TodayCard;
 import com.aresstack.aitrader.application.today.TodayContent;
 import com.aresstack.aitrader.application.today.TodayLine;
@@ -20,6 +19,7 @@ import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.PortfolioSummary;
 import com.aresstack.aitrader.domain.PositionValuation;
+import com.aresstack.aitrader.domain.practice.PracticeDay;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -40,6 +40,8 @@ import java.util.OptionalDouble;
  */
 public final class DepotCard implements TodayCard {
     public static final String KEY = "depot";
+    /** The key of the practice account's card. Both keys also name the depot in the targets of their lines. */
+    public static final String PRACTICE = "practice";
     /** A stop this close, in percent of the price, is worth a word. */
     private static final double NEAR = 5;
     /** A knock-out ends the holding for good, so the warning comes earlier. */
@@ -51,8 +53,6 @@ public final class DepotCard implements TodayCard {
     private final String title;
     private final String meaning;
     private final int behind;
-    private final boolean broker;
-    private final PanelKind window;
     private final DepotSource source;
     private final TodayInstruments instruments;
     private final TodayQuotes quotes;
@@ -61,23 +61,21 @@ public final class DepotCard implements TodayCard {
 
     /** The user's own depot at the broker. */
     public DepotCard(DepotSource source, TodayInstruments instruments, TodayQuotes quotes, Underlyings underlyings) {
-        this(KEY, "Mein Depot", "Dein echtes Depot beim Broker: Wert der Wertpapiere ohne das Guthaben auf dem Konto.", 0, true, PanelKind.PORTFOLIO,
+        this(KEY, "Mein Depot", "Dein echtes Depot beim Broker: Wert der Wertpapiere ohne das Guthaben auf dem Konto.", 0, source, instruments, quotes, underlyings);
+    }
+
+    /** The practice account, right behind the own depot. */
+    public static DepotCard practice(DepotSource source, TodayInstruments instruments, TodayQuotes quotes, Underlyings underlyings) {
+        return new DepotCard(PRACTICE, "Übungskonto", "Handeln mit Spielgeld: Guthaben und Werte des Übungskontos zusammen. Nichts davon ist echtes Geld.", 1,
                 source, instruments, quotes, underlyings);
     }
 
-    /**
-     * @param behind so many places behind the own depot
-     * @param broker the depot itself comes from the broker; the prices always do
-     * @param window where its heading leads
-     */
-    public DepotCard(String key, String title, String meaning, int behind, boolean broker, PanelKind window, DepotSource source,
-                     TodayInstruments instruments, TodayQuotes quotes, Underlyings underlyings) {
-        this.key = Objects.requireNonNull(key, "key");
-        this.title = Objects.requireNonNull(title, "title");
+    private DepotCard(String key, String title, String meaning, int behind, DepotSource source, TodayInstruments instruments, TodayQuotes quotes,
+                      Underlyings underlyings) {
+        this.key = key;
+        this.title = title;
         this.meaning = meaning;
         this.behind = behind;
-        this.broker = broker;
-        this.window = window;
         this.source = Objects.requireNonNull(source, "source");
         this.instruments = Objects.requireNonNull(instruments, "instruments");
         this.quotes = Objects.requireNonNull(quotes, "quotes");
@@ -87,8 +85,9 @@ public final class DepotCard implements TodayCard {
     @Override public String key() { return key; }
     @Override public String title() { return title; }
     @Override public String meaning() { return meaning; }
-    @Override public TodayTarget target() { return TodayTarget.window(window); }
-    @Override public boolean needsBroker() { return broker; }
+    /** The depot window shows one depot at a time; the reference says which. */
+    @Override public TodayTarget target() { return TodayTarget.in(PanelKind.PORTFOLIO, key); }
+    @Override public boolean needsBroker() { return true; }
     @Override public Duration every(DayPhase phase) { return Duration.ofSeconds(phase == DayPhase.WEEKEND ? 20 : 3); }
     @Override public void watched(boolean open) { quotes.watched(key, open); }
 
@@ -122,24 +121,23 @@ public final class DepotCard implements TodayCard {
     @Override public TodayContent load(TodayMoment moment) {
         DepotSource.Depot depot = source.read().orElse(null);
         if (depot == null) return TodayContent.PENDING;
+        if (depot == DepotSource.Depot.UNUSED) return TodayContent.NOTHING;
         List<AccountPosition> held = depot.positions().stream().filter(position -> position.quantity() != null && position.quantity().signum() != 0).toList();
         List<Listing> listings = new ArrayList<>();
         boolean pending = false;
         for (AccountPosition position : held) {
-            Kept<TodayInstruments.Found> found = instruments.byIds(List.of(position.instrumentId()));
-            found.get().ifPresent(value -> {
+            find(depot, position.instrumentId()).ifPresent(value -> {
                 listings.add(value.listing());
                 underlyings.of(value.instrument()).map(Underlyings.Behind::listing).ifPresent(listings::add);
             });
-            pending |= found.pending();
+            pending |= depot.known(position.instrumentId()).isEmpty() && instruments.byIds(List.of(position.instrumentId())).pending();
         }
-        depot.levels().stream().map(DepotSource.Level::measured).filter(Objects::nonNull).forEach(listings::add);
         Map<ListingId, MarketDataSnapshot> prices = quotes.want(key, listings);
         pending |= quotes.pending(listings);
 
         List<Holding> holdings = new ArrayList<>();
         for (AccountPosition position : held) {
-            TodayInstruments.Found found = instruments.byIds(List.of(position.instrumentId())).get().orElse(null);
+            TodayInstruments.Found found = find(depot, position.instrumentId()).orElse(null);
             holdings.add(holding(position, depot.currency(), found, found == null ? null : prices.get(found.listing().id()), moment.now()));
         }
         List<TodayLine> lines = new ArrayList<>();
@@ -151,6 +149,11 @@ public final class DepotCard implements TodayCard {
             return TodayContent.nothing("Noch keine Werte im Depot.").pending(pending);
         }
         return TodayContent.of(lines).head(head(depot, holdings, moment)).pending(pending);
+    }
+
+    private Optional<TodayInstruments.Found> find(DepotSource.Depot depot, String instrumentId) {
+        Optional<TodayInstruments.Found> known = depot.known(instrumentId);
+        return known.isPresent() ? known : instruments.byIds(List.of(instrumentId)).get();
     }
 
     private Holding holding(AccountPosition position, String currency, TodayInstruments.Found found, MarketDataSnapshot quote, Instant now) {
@@ -172,7 +175,8 @@ public final class DepotCard implements TodayCard {
         if (value == null && !holdings.isEmpty() && holdings.stream().allMatch(holding -> holding.value().marketValue() != null)) {
             value = holdings.stream().mapToDouble(holding -> holding.value().marketValue().doubleValue()).sum();
         }
-        TodayLine head = TodayLine.of("value", depot.name()).value(value == null ? "" : TodayText.money(value, depot.currency())).to(TodayTarget.window(window));
+        TodayLine head = TodayLine.of("value", depot.name()).value(value == null ? "" : TodayText.money(value, depot.currency())).to(target());
+        if (depot.course() != null) return told(head, depot, moment);
         List<String> detail = new ArrayList<>();
         List<Holding> moved = holdings.stream().filter(holding -> holding.gained() != null).toList();
         if (!moved.isEmpty()) {
@@ -193,6 +197,45 @@ public final class DepotCard implements TodayCard {
             detail.add("Gesamt: Gewinn oder Verlust seit dem Kauf der Werte, die noch im Depot sind.");
         }
         return head.detail(String.join("\n", detail));
+    }
+
+    /** The head of a depot that keeps its own record: what the last trading day and the whole time have brought, costs included. */
+    private static TodayLine told(TodayLine head, DepotSource.Depot depot, TodayMoment moment) {
+        List<String> detail = new ArrayList<>(List.of("Guthaben und Werte zusammen. Die Werte zählen so viel, wie ein Verkauf jetzt brächte."));
+        LocalDate day = moment.lastTradingDay();
+        Optional<BigDecimal> change = change(depot.course(), day);
+        // Before the exchanges open nothing has moved yet, and what the day before has brought is the news.
+        if (moment.phase() == DayPhase.MORNING && (change.isEmpty() || change.get().signum() == 0)) {
+            day = TodayMoment.previousTradingDay(moment.today());
+            change = change(depot.course(), day);
+        }
+        if (change.isPresent()) {
+            String word = TodayText.ago(day, moment.today());
+            BigDecimal end = value(depot.course(), day).orElseThrow();
+            head = head.change(gain(change.get(), end.subtract(change.get()), depot.currency()), Trend.of(change.get().doubleValue())).lead(word);
+            detail.add(TodayText.capital(word) + ": gegenüber dem Tag davor, nach Gebühren.");
+        }
+        BigDecimal start = depot.course().start();
+        if (start != null && start.signum() > 0 && depot.value() != null) {
+            head = head.note("Seit Beginn " + gain(depot.value().subtract(start), start, depot.currency()));
+            detail.add("Seit Beginn: gegenüber dem Startguthaben von " + TodayText.money(start.doubleValue(), depot.currency()) + ".");
+        }
+        return head.detail(String.join("\n", detail));
+    }
+
+    private static Optional<BigDecimal> value(DepotSource.Course course, LocalDate day) {
+        return course.days().stream().filter(value -> value.day().equals(day)).map(PracticeDay::value).findFirst();
+    }
+
+    /** What a day has brought; empty when its end or the one before it is not known. */
+    private static Optional<BigDecimal> change(DepotSource.Course course, LocalDate day) {
+        Optional<BigDecimal> before = course.days().stream().filter(value -> value.day().isBefore(day)).map(PracticeDay::value).reduce((first, second) -> second);
+        return value(course, day).flatMap(end -> before.map(end::subtract));
+    }
+
+    private static String gain(BigDecimal amount, BigDecimal of, String currency) {
+        return TodayText.gain(amount.doubleValue(), currency)
+                + (of.signum() > 0 ? " (" + TodayText.percent(amount.doubleValue() / of.doubleValue() * 100) + ")" : "");
     }
 
     /** "heute", or the day the prices are from. */
@@ -270,18 +313,14 @@ public final class DepotCard implements TodayCard {
                         "Dein Verkauf wird bei " + TodayText.price(order.stop(), currency) + " ausgelöst, der Kurs steht bei "
                                 + TodayText.price(holding.value().lastPrice(), currency) + ".", NEAR));
             }
-            List<DepotSource.Level> levels = new ArrayList<>(depot.levels());
             Underlyings.Behind behind = holding.behind();
-            if (behind != null && behind.barrier() != null && behind.listing() != null) levels.add(new DepotSource.Level(id, "Knock-out", behind.barrier(), behind.listing()));
-            for (DepotSource.Level level : levels) {
-                if (!id.equals(level.instrumentId()) || level.price() == null) continue;
-                Double measured = level.measured() == null ? price : TodayQuotes.price(prices.get(level.measured().id())).map(BigDecimal::doubleValue).orElse(null);
-                if (measured == null || measured <= 0) continue;
-                String unit = level.measured() == null ? currency : level.measured().currency();
-                all.add(new Close(holding, level.word(), Math.abs(measured - level.price().doubleValue()) / measured * 100,
-                        level.word() + " bei " + TodayText.price(level.price(), unit) + ", " + (level.measured() == null ? "der Kurs" : "der Basiswert") + " steht bei "
-                                + TodayText.price(BigDecimal.valueOf(measured), unit) + ".", NEAR_KNOCK_OUT));
-            }
+            if (behind == null || behind.barrier() == null || behind.listing() == null) continue;
+            Double measured = TodayQuotes.price(prices.get(behind.listing().id())).map(BigDecimal::doubleValue).orElse(null);
+            if (measured == null || measured <= 0) continue;
+            String unit = behind.listing().currency();
+            all.add(new Close(holding, "Knock-out", Math.abs(measured - behind.barrier().doubleValue()) / measured * 100,
+                    "Knock-out bei " + TodayText.price(behind.barrier(), unit) + ", der Basiswert steht bei " + TodayText.price(BigDecimal.valueOf(measured), unit) + ".",
+                    NEAR_KNOCK_OUT));
         }
         return all.stream().filter(close -> close.left() <= close.limit()).min(Comparator.comparingDouble(close -> close.left() / close.limit())).map(close -> {
             PositionValuation value = close.holding().value();
@@ -297,11 +336,11 @@ public final class DepotCard implements TodayCard {
         List<String> words = new ArrayList<>();
         for (BrokerOrder order : open) {
             if (order.instrumentId() == null) continue;
-            String name = instruments.byIds(List.of(order.instrumentId())).get().map(found -> TodayText.name(found.instrument().name())).orElse(order.instrumentId());
+            String name = find(depot, order.instrumentId()).map(found -> TodayText.name(found.instrument().name())).orElse(order.instrumentId());
             words.add((order.side() == OrderDraft.Side.SELL ? "Verkauf " : order.side() == OrderDraft.Side.BUY ? "Kauf " : "") + name);
         }
         return Optional.of(TodayLine.of("orders", open.size() == 1 ? "Eine offene Order" : open.size() + " offene Orders").own(true)
                 .note(words.isEmpty() ? "" : words.get(0) + (words.size() > 1 ? " und " + (words.size() - 1) + " weitere" : "")).detail(String.join("\n", words))
-                .to(TodayTarget.window(window == PanelKind.PORTFOLIO ? PanelKind.ORDERS : window)));
+                .to(TodayTarget.in(PanelKind.ORDERS, key)));
     }
 }

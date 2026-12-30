@@ -36,6 +36,13 @@ public record TodayMoment(Instant now, DayPhase phase) {
         return day;
     }
 
+    /** The last day before {@code day} on which Xetra or New York traded. */
+    public static LocalDate previousTradingDay(LocalDate day) {
+        LocalDate previous = day.minusDays(1);
+        while (!trades(previous)) previous = previous.minusDays(1);
+        return previous;
+    }
+
     /** The first day after {@code day} on which Xetra or New York trades. */
     public static LocalDate nextTradingDay(LocalDate day) {
         LocalDate next = day.plusDays(1);

@@ -37,7 +37,7 @@ class NewsCardTest {
     }
 
     private TodayContent load() {
-        OwnValues values = new OwnValues(() -> lists, DepotSource.none(), market.instruments(), (Instrument security) -> Optional.ofNullable(behind.get(security.isin())));
+        OwnValues values = new OwnValues(() -> lists, DepotSource.none(), DepotSource.none(), market.instruments(), (Instrument security) -> Optional.ofNullable(behind.get(security.isin())));
         return new NewsCard(new Headlines(new LiveNews(market), () -> null, () -> market.now, TodayMarket.AT_ONCE, market.nanos::get), values).load(market.moment());
     }
 
@@ -110,7 +110,7 @@ class NewsCardTest {
 
     @Test
     void whileTheFirstAnswerIsMissingTheCardWaits() {
-        OwnValues values = new OwnValues(() -> lists, DepotSource.none(), market.instruments(), Underlyings.none());
+        OwnValues values = new OwnValues(() -> lists, DepotSource.none(), DepotSource.none(), market.instruments(), Underlyings.none());
         NewsCard card = new NewsCard(new Headlines(new LiveNews(market), () -> null, () -> market.now, task -> { }, market.nanos::get), values);
         assertTrue(card.load(market.moment()).pending());
     }

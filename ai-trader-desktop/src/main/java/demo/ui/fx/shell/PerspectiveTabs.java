@@ -69,8 +69,7 @@ public final class PerspectiveTabs extends HBox {
         close.setFocusTraversable(false);
         close.setTooltip(new Tooltip("Perspektive schließen"));
         close.setOnAction(event -> perspectives.execute(new WorkspaceCommand.ClosePerspective(tab.id())));
-        close.setVisible(perspectives.tabs().size() > 1);
-        HBox box = new HBox(4, name, close);
+        HBox box = new TabBox(name, close, perspectives.tabs().size() > 1, active);
         box.getStyleClass().add("perspective-tab");
         if (active) box.getStyleClass().add("active");
         box.setAlignment(Pos.CENTER_LEFT);
@@ -82,6 +81,33 @@ public final class PerspectiveTabs extends HBox {
         box.setOnContextMenuRequested(event -> contextMenu(tab, box, name).show(box, event.getScreenX(), event.getScreenY()));
         installDrag(box, tab);
         return box;
+    }
+
+    /**
+     * A tab whose name comes first. Where the names of many tabs do not fit, only the chosen one keeps its closing glyph;
+     * the others are closed in their right-click menu.
+     */
+    private static final class TabBox extends HBox {
+        private final Label name;
+        private final Button close;
+        private final boolean closable;
+        private final boolean active;
+
+        TabBox(Label name, Button close, boolean closable, boolean active) {
+            super(4, name, close);
+            this.name = name;
+            this.close = close;
+            this.closable = closable;
+            this.active = active;
+            close.setVisible(closable);
+        }
+
+        @Override protected void layoutChildren() {
+            super.layoutChildren();
+            boolean cut = !active && name.getParent() == this && name.getWidth() < name.prefWidth(-1);
+            close.setVisible(closable && !cut);
+            if (cut) name.resize(getWidth() - snappedLeftInset() - snappedRightInset(), name.getHeight());
+        }
     }
 
     private void rename(HBox box, Label name, FxPerspectives.Tab tab) {

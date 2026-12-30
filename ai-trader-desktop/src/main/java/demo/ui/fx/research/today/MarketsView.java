@@ -74,6 +74,11 @@ final class MarketsView extends CardFrame {
     @Override protected void layoutChildren() {
         super.layoutChildren();
         double inner = getWidth() - 4;
+        // All tiles look alike: as soon as one name would be cut off beside its change, the changes stand beside the prices.
+        double width = Math.floor(inner / columns);
+        List<MarketTile> shown = tiles.subList(0, lines.size());
+        boolean below = height >= MarketTile.TALL && shown.stream().anyMatch(tile -> !tile.fits(width)) && shown.stream().allMatch(tile -> tile.fitsBelow(width));
+        shown.forEach(tile -> tile.changeBelow(below));
         for (int i = 0; i < lines.size(); i++) {
             int row = i / columns;
             int inRow = Math.min(columns, lines.size() - row * columns);

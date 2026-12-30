@@ -54,7 +54,7 @@ class MoversCardTest {
     }
 
     private MoversCard card() {
-        OwnValues values = new OwnValues(() -> lists, depot, market.instruments(), (Instrument security) -> Optional.ofNullable(behind.get(security.isin())));
+        OwnValues values = new OwnValues(() -> lists, depot, DepotSource.none(), market.instruments(), (Instrument security) -> Optional.ofNullable(behind.get(security.isin())));
         return new MoversCard(values, market.quotes(), market.courses(), new Headlines(new LiveNews(market), () -> null, () -> market.now, TodayMarket.AT_ONCE, market.nanos::get), calendar);
     }
 
@@ -91,7 +91,7 @@ class MoversCardTest {
         behind = Map.of(CALL, new Underlyings.Behind(market.instrument(SHARE), market.listings.get(SHARE), LocalDate.of(2026, 9, 18), null));
         market.price(CALL, 1.5, 1.25, "2026-03-04T13:29:00");
         market.price(SHARE, 121, 118, "2026-03-04T13:29:00");
-        depot = () -> Optional.of(new DepotSource.Depot("", "EUR", null, List.of(TodayMarket.position(CALL, 100, 1)), List.of(), List.of()));
+        depot = () -> Optional.of(new DepotSource.Depot("", "EUR", null, List.of(TodayMarket.position(CALL, 100, 1)), List.of(), List.of(), null));
         market.news.add(new NewsHeadline("9", TodayMarket.berlin("2026-03-04T08:00:00"), "Demo Chip hebt Prognose für das Jahr an", "dpa-AFX", List.of("I-" + SHARE)));
         TodayLine line = card().load(market.moment()).lines().get(0);
         assertEquals("Demo Call 120", line.text());

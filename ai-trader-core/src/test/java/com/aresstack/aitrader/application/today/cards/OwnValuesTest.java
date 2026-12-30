@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class OwnValuesTest {
@@ -31,10 +32,10 @@ class OwnValuesTest {
     @Test
     void theDepotComesFirstAndEachSecurityOnce() {
         DepotSource depot = () -> Optional.of(new DepotSource.Depot("", "EUR", null, List.of(TodayMarket.position(BETA, 5, 10), TodayMarket.position(CALL, 5, 1),
-                TodayMarket.position(ALPHA, 0, 10)), List.of(), List.of()));
+                TodayMarket.position(ALPHA, 0, 10)), List.of(), List.of(), null));
         Watchlist index = new Watchlist("i", "DAX", market.watchlist("x", ALPHA).entries(), new IndexWatchlistLink("DE0008469008", "DAX", market.now, market.now));
         Map<String, Underlyings.Behind> behind = Map.of(CALL, new Underlyings.Behind(market.instrument(SHARE), market.listings.get(SHARE), null, null));
-        OwnValues own = new OwnValues(() -> List.of(index, market.watchlist("Meine", SHARE, BETA)), depot, market.instruments(),
+        OwnValues own = new OwnValues(() -> List.of(index, market.watchlist("Meine", SHARE, BETA)), depot, DepotSource.none(), market.instruments(),
                 (Instrument security) -> Optional.ofNullable(behind.get(security.isin())));
         OwnValues.Values values = own.values();
         // A sold position is none any more, and the shares of an index are not the user's own.
@@ -46,12 +47,25 @@ class OwnValuesTest {
     }
 
     @Test
+    void whatIsPractisedWithIsFollowedButNotCalledADepotsOwn() {
+        DepotSource depot = () -> Optional.of(new DepotSource.Depot("", "EUR", null, List.of(TodayMarket.position(BETA, 5, 10)), List.of(), List.of(), null));
+        // The practice account names its securities itself; the broker need not know them.
+        Instrument unknown = new Instrument("I-XX0000009999", "Demo Übung AG", "", "EUR", "XX0000009999", "", null, List.of("ETR"));
+        DepotSource practice = () -> Optional.of(new DepotSource.Depot("", "EUR", null, List.of(TodayMarket.position("XX0000009999", 5, 10), TodayMarket.position(BETA, 1, 10)),
+                List.of(), List.of(new TodayInstruments.Found(unknown, market.listings.get(ALPHA))), null));
+        OwnValues.Values values = new OwnValues(() -> List.of(market.watchlist("Meine", ALPHA)), depot, practice, market.instruments(), Underlyings.none()).values();
+        assertEquals(List.of("Demo Beta AG", "Demo Übung AG", "Demo Alpha AG"), names(values.own()));
+        assertEquals(List.of(true, false, false), values.own().stream().map(OwnValues.Own::held).toList());
+        assertFalse(values.pending());
+    }
+
+    @Test
     void anUnknownPositionIsLeftOutUntilItIsFound() {
-        DepotSource depot = () -> Optional.of(new DepotSource.Depot("", "EUR", null, List.of(TodayMarket.position("XX0000009999", 5, 10)), List.of(), List.of()));
-        assertTrue(new OwnValues(List::of, depot, market.instruments(), Underlyings.none()).values().own().isEmpty());
+        DepotSource depot = () -> Optional.of(new DepotSource.Depot("", "EUR", null, List.of(TodayMarket.position("XX0000009999", 5, 10)), List.of(), List.of(), null));
+        assertTrue(new OwnValues(List::of, depot, DepotSource.none(), market.instruments(), Underlyings.none()).values().own().isEmpty());
         List<Runnable> waiting = new ArrayList<>();
-        OwnValues later = new OwnValues(List::of, () -> Optional.of(new DepotSource.Depot("", "EUR", null, List.of(TodayMarket.position(ALPHA, 5, 10)), List.of(), List.of())),
-                new TodayInstruments(market.overview, null, waiting::add, market.nanos::get), Underlyings.none());
+        OwnValues later = new OwnValues(List::of, () -> Optional.of(new DepotSource.Depot("", "EUR", null, List.of(TodayMarket.position(ALPHA, 5, 10)), List.of(), List.of(), null)),
+                DepotSource.none(), new TodayInstruments(market.overview, null, waiting::add, market.nanos::get), Underlyings.none());
         assertTrue(later.values().pending());
         List.copyOf(waiting).forEach(Runnable::run);
         assertEquals(List.of("Demo Alpha AG"), names(later.values().own()));
