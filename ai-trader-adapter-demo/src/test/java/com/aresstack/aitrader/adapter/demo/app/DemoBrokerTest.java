@@ -197,8 +197,8 @@ class DemoBrokerTest {
         assertTrue(fundamentals.available());
         assertTrue(fundamentals.profile().description().contains("frei erfunden"));
         assertTrue(fundamentals.labels().containsAll(List.of("Umsatz", "Ergebnis je Aktie", "KGV", "Dividendenrendite")));
-        assertEquals(5, fundamentals.periods().size());
-        assertEquals(3, fundamentals.dividends().size());
+        assertEquals(7, fundamentals.periods().size(), "five reported years, the running one and the next");
+        assertEquals(5, fundamentals.dividends().size());
         AnalystOpinions analysts = broker.securityInfoPort().collectAnalysts(company.isin());
         assertTrue(analysts.available());
         assertEquals(5, analysts.ratings().size());

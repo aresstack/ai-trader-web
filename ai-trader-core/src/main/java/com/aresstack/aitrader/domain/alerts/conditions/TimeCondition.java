@@ -110,10 +110,14 @@ public record TimeCondition(Instant when, String title) implements AlertConditio
         }
 
         @Override public List<AlertField> fields() {
-            return List.of(AlertField.text("when", "Wann, z. B. 14:30", ""), AlertField.text("title", "Woran", ""));
+            return List.of(AlertField.time("when", "Wann, z. B. 14:30"), AlertField.text("title", "Woran", ""));
         }
 
         @Override public boolean needsInstrument() {
+            return false;
+        }
+
+        @Override public boolean takesNote() {
             return false;
         }
 

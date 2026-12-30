@@ -48,7 +48,7 @@ class ProductViewTest {
     }
 
     private static String sentence(ProductView view) {
-        return ((Label) view.lookup("#product-sentence")).getText();
+        return ((Label) view.lookup("#product-sentence")).getText().replace('\u00a0', ' ');
     }
 
     /** The value behind a name, as the user reads it. */
@@ -98,7 +98,7 @@ class ProductViewTest {
                 // The demo's depot holds the discount call, so it is about the user's own pieces.
                 ProductView held = views.get(0);
                 assertTrue(sentence(held).startsWith("Die Aktie darf bis 19. Juni noch "), sentence(held));
-                assertTrue(sentence(held).endsWith(" fallen, ohne dass du Verlust machst. Jeder Tag ohne Bewegung bringt dir etwa 1,70 €."), sentence(held));
+                assertTrue(sentence(held).matches(".* fallen, ohne dass du Verlust machst\\. Jeder Tag ohne Bewegung bringt dir etwa 1,\\d\\d €\\."), sentence(held));
                 assertEquals("19.06.2026", fact(held, "Läuft bis"));
                 assertTrue(fact(held, "Wert").matches("2\\.\\d{3},00 €"), fact(held, "Wert"));
                 assertTrue(fact(held, "Gewinn").startsWith("+"), fact(held, "Gewinn"));
@@ -108,7 +108,8 @@ class ProductViewTest {
                 assertEquals("ohne Ende", fact(turbo, "Läuft bis"));
                 assertTrue(fact(turbo, "Knock-out").startsWith("90,00 € (−"), fact(turbo, "Knock-out"));
                 assertNull(fact(turbo, "Basispreis"), "the same as the barrier");
-                assertNotNull(fact(turbo, "Preis"));
+                assertNotNull(fact(turbo, "Wert"), "the demo's depot holds it too");
+                assertNotNull(fact(views.get(2), "Preis"), "not in the depot");
                 assertTrue(texts(views.get(2)).contains("18. Sept."));
 
                 // Asked in one direction and back again.

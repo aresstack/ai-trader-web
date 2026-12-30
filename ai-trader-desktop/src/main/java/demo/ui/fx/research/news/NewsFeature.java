@@ -1,7 +1,9 @@
 package demo.ui.fx.research.news;
 
+import com.aresstack.aitrader.application.background.BackgroundModel;
 import com.aresstack.aitrader.application.insider.InsiderTrades;
 import com.aresstack.aitrader.application.news.CombinedNews;
+import com.aresstack.aitrader.application.news.NewsInGerman;
 import com.aresstack.aitrader.application.news.SymbolLookup;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
@@ -40,7 +42,7 @@ public final class NewsFeature {
         if (demo.ui.fx.DemoMode.active()) {
             // The demo asks no outside source: invented insider reports and invented international headlines.
             intel.install(new com.aresstack.aitrader.adapter.demo.app.DemoWorldNews(setup.environment().clock()), new com.aresstack.aitrader.adapter.demo.app.DemoInsiderTrades(setup.environment().clock()),
-                    com.aresstack.aitrader.adapter.demo.app.DemoInsiderTrades.symbols());
+                    com.aresstack.aitrader.adapter.demo.app.DemoInsiderTrades.symbols(), setup.environment().clock());
         } else {
             intel.install(setup.folder("news"));
         }
@@ -52,6 +54,10 @@ public final class NewsFeature {
         if (intel.subscriptions() != null) {
             setup.services().provide(com.aresstack.aitrader.application.subscriptions.NewsSubscriptions.class, intel.subscriptions());
         }
+        // German versions of foreign headlines, for every window that shows news.
+        setup.services().provide(NewsInGerman.class, new NewsInGerman(() -> setup.services().find(BackgroundModel.class).orElse(null),
+                demo.ui.fx.DemoMode.active() ? new DemoTranslations(setup.environment().clock().instant()) : new GermanNewsFiles(setup.folder("news")),
+                setup.environment().clock().withZone(java.time.ZoneId.systemDefault())));
         setup.views().panel(PanelKind.NEWS_SUBSCRIPTIONS, (state, context, workspace) ->
                 new SubscriptionsPanel(new SubscriptionsView(MarketIntel.get().subscriptions())));
         setup.services().provide(SymbolLookup.class, instrument -> intel.insider().symbolOf(instrument));
@@ -59,6 +65,7 @@ public final class NewsFeature {
         setup.views().section("news", "Nachrichten", 100, (context, workspace) -> {
             LiveNewsView view = new LiveNewsView(context.news(), context.articles(), context.connection());
             view.setOnlySelectedInstrument(true);
+            setup.services().find(NewsInGerman.class).ifPresent(view::setGerman);
             view.setPrefHeight(320);
             return new ResearchViews.Section() {
                 @Override public Node node() { return view; }

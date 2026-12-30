@@ -5,7 +5,7 @@ geprüft, das Ergebnis als versionierter Bericht gespeichert und vom Fenster wie
 
 ## Bedienung
 
-Fenster „Investmentanalyse“ (Panel öffnen → Analyse und Nachrichten).
+Fenster „Investmentanalyse“ (Fenster öffnen → Analyse und Nachrichten).
 
 | Element | Wirkung |
 |---|---|
