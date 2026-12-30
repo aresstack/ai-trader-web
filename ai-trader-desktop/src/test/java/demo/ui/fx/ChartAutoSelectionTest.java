@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.port.BrokerSessionPort;
 import com.aresstack.aitrader.application.port.HistoricalDataPort;
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.workspace.ListingPreference;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.HistoricalDataSnapshot;
 import com.aresstack.aitrader.domain.HistoryRequest;
@@ -37,11 +38,8 @@ class ChartAutoSelectionTest {
         Instrument other = new Instrument("OTHER", "Other", "", "", "", "OTHER", null, Collections.emptyList());
         Instrument exact = new Instrument("SYNTH", "Synthetic", "", "", "", "WKN123", null,
                 Arrays.asList("IX", "FRA"));
-        String preferred = SelectionDefaults.preferredExchange();
-        String otherCode = preferred.equalsIgnoreCase("IX") ? "ALT" : "IX";
-        String chosenCode = preferred.trim().isEmpty() ? "FRA" : preferred;
-        Listing ix = new Listing(new ListingId("SYNTH." + otherCode), "SYNTH", otherCode, "", "", null);
-        Listing fra = new Listing(new ListingId("SYNTH." + chosenCode), "SYNTH", chosenCode, "", "", null);
+        Listing ix = new Listing(new ListingId("SYNTH.IX"), "SYNTH", "IX", "", "", null);
+        Listing fra = new Listing(new ListingId("SYNTH.FRA"), "SYNTH", "FRA", "", "", null);
         HistoricalDataPort history = new HistoricalDataPort() {
             @Override public HistoricalDataSnapshot load(Listing listing, HistoryRequest request) {
                 throw new UnsupportedOperationException();
@@ -66,6 +64,7 @@ class ChartAutoSelectionTest {
             onFx(() -> {
                 connection[0] = new ConnectionController(broker);
                 view[0] = new HistoricalChartView(overview, connection[0]);
+                view[0].setListingPreference(ListingPreference.exchange("FRA"));
                 stage[0] = new Stage();
                 stage[0].setScene(new Scene(view[0], 900, 600));
                 stage[0].show();
@@ -76,7 +75,7 @@ class ChartAutoSelectionTest {
             assertTrue(subscribed.await(5, TimeUnit.SECONDS));
             onFx(() -> {
                 assertSame(exact, ((ComboBox<?>) view[0].lookup("#chart-instruments")).getValue());
-                assertSame(preferred.trim().isEmpty() ? ix : fra, ((ComboBox<?>) view[0].lookup("#chart-listings")).getValue());
+                assertSame(fra, ((ComboBox<?>) view[0].lookup("#chart-listings")).getValue());
                 OrderPreparationView order = new OrderPreparationView(overview, connection[0]);
                 stage[0].getScene().setRoot(order);
                 order.openEntry(new com.aresstack.aitrader.domain.WatchlistEntry("Synthetic", fra));

@@ -40,6 +40,8 @@ public final class Perspectives implements AutoCloseable {
     private String activeId;
     /** Templates this user already got; a new one is opened once and then listed here. */
     private final java.util.Set<String> introduced = new java.util.LinkedHashSet<>();
+    /** What a perspective shows in which no instrument was chosen yet; null while none is known. */
+    private WorkspaceConfiguration.SelectionReference start;
     private volatile java.util.function.UnaryOperator<PanelSettings.ChartSettings> freshChart = java.util.function.UnaryOperator.identity();
     private ScheduledFuture<?> pendingSave;
     private boolean closed;
@@ -48,12 +50,20 @@ public final class Perspectives implements AutoCloseable {
         this.store = Objects.requireNonNull(store, "store");
     }
 
+    /** Load the stored set as it is; charts without any instrument are left out. */
+    public synchronized void load() {
+        load(null);
+    }
+
     /**
      * Load the stored set, falling back to the templates; restore the last active perspective. A
      * built-in template this user has not met yet is opened once, at its place among the others,
      * and is the one to look at in this start.
+     *
+     * @param first what a perspective shows in which no instrument was chosen yet and none was in use
+     *              before, e.g. the first entry of the watchlist; null leaves such a perspective empty
      */
-    public synchronized void load() {
+    public synchronized void load(WorkspaceConfiguration.SelectionReference first) {
         PerspectiveSet stored;
         try {
             stored = store.load();
@@ -63,12 +73,21 @@ public final class Perspectives implements AutoCloseable {
         List<WorkspaceConfiguration> templates = PerspectiveTemplates.all();
         boolean fresh = stored.perspectives().isEmpty();
         List<WorkspaceConfiguration> configurations = fresh ? templates : stored.perspectives();
-        for (WorkspaceConfiguration configuration : configurations) add(configuration, workspaces.size(), false);
-        activeId = stored.activeId() != null && workspaces.containsKey(stored.activeId())
-                ? stored.activeId() : configurations.get(0).id();
+        String lastActive = stored.activeId();
+        // What the user looked at last goes along into perspectives that have nothing to show yet.
+        start = first == null ? null : configurations.stream().filter(configuration -> configuration.id().equals(lastActive))
+                .flatMap(configuration -> StartInstrument.of(configuration).stream()).findFirst().orElse(first);
+        boolean renew = !fresh && !stored.introduced().contains(FormerLayouts.DONE);
+        for (WorkspaceConfiguration configuration : configurations) {
+            add(renew ? FormerLayouts.renewed(configuration) : configuration, workspaces.size(), false);
+        }
+        activeId = lastActive != null && workspaces.containsKey(lastActive) ? lastActive : configurations.get(0).id();
         introduced.addAll(stored.introduced());
+        introduced.add(FormerLayouts.DONE);
         if (!fresh) introduce(templates);
         for (WorkspaceConfiguration template : templates) introduced.add(template.id());
+        // Recorded right away: a start that changes nothing else must not renew a layout a second time.
+        if (renew) scheduleSave();
     }
 
     /** Opens the templates that came with an update, each behind the templates that stand before it. */
@@ -97,13 +116,13 @@ public final class Perspectives implements AutoCloseable {
 
     public synchronized List<WorkspaceConfiguration> perspectives() {
         List<WorkspaceConfiguration> result = new ArrayList<>();
-        for (Workspace workspace : workspaces.values()) {
-            WorkspaceState state = workspace.state();
-            // References still being resolved after a load must not be lost by a save in between.
-            Map<String, WorkspaceConfiguration.SelectionReference> pending = pendingSelections.get(state.perspectiveId());
-            result.add(WorkspaceConfiguration.capture(state, pending == null ? Map.of() : pending));
-        }
+        for (Workspace workspace : workspaces.values()) result.add(capture(workspace.state()));
         return result;
+    }
+
+    /** What is stored of a perspective; references still being resolved after a load are part of it. */
+    private WorkspaceConfiguration capture(WorkspaceState state) {
+        return WorkspaceConfiguration.capture(state, pendingSelections(state.perspectiveId()));
     }
 
     public synchronized List<String> ids() {
@@ -136,6 +155,8 @@ public final class Perspectives implements AutoCloseable {
         WorkspaceConfiguration configuration = template == null ? PerspectiveTemplates.blank(id, name)
                 : template.withIdAndName(id, name == null || name.isBlank() ? template.name() : name);
         if (builtIn) configuration = withFreshCharts(configuration);
+        // A new perspective opens with what the user is looking at.
+        if (start != null) StartInstrument.of(capture(active().state())).ifPresent(shown -> start = shown);
         add(configuration, workspaces.size(), true);
         scheduleSave();
         return id;
@@ -270,6 +291,7 @@ public final class Perspectives implements AutoCloseable {
      */
     private static boolean emptyChart(WorkspaceConfiguration configuration, WorkspaceConfiguration.PanelConfiguration panel) {
         if (panel.kind() != PanelKind.CHART || !panel.inCenter()) return false;
+        if (WorkspaceState.FOCUS_GROUP.equals(panel.group()) && configuration.selections().containsKey(WorkspaceState.DEFAULT_GROUP)) return false;
         return panel.group() == null ? panel.selection() == null : !configuration.selections().containsKey(panel.group());
     }
 
@@ -286,7 +308,8 @@ public final class Perspectives implements AutoCloseable {
         return group;
     }
 
-    private void add(WorkspaceConfiguration configuration, int index, boolean announce) {
+    private void add(WorkspaceConfiguration stored, int index, boolean announce) {
+        WorkspaceConfiguration configuration = StartInstrument.in(stored, start);
         List<PanelState> panels = new ArrayList<>();
         ToolArrangement tools = new ToolArrangement(Map.of(), Map.of(), configuration.tools().widths(),
                 configuration.tools().topShares());

@@ -1,16 +1,21 @@
 package com.aresstack.aitrader.application.trading.cost;
 
+import com.aresstack.aitrader.application.currency.CurrencyRates;
+import com.aresstack.aitrader.domain.currency.CurrencyNotes;
+import com.aresstack.aitrader.domain.currency.ExchangeRate;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.cost.FeeQuote;
 import com.aresstack.aitrader.domain.trading.cost.FeeRequest;
 import com.aresstack.aitrader.domain.trading.cost.FeeRule;
+import com.aresstack.aitrader.domain.trading.cost.FeeSchedule;
 import com.aresstack.aitrader.domain.trading.cost.FeeStatus;
 import com.aresstack.aitrader.domain.trading.cost.FeeTariff;
 import com.aresstack.aitrader.domain.trading.cost.VolumeOperator;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
@@ -22,8 +27,12 @@ import java.util.Optional;
 
 /**
  * Select the rule of one tariff for one order and price it. A fee is stated only when exactly one
- * answer is possible: an unverified tariff, no rule in force, contradicting rules or a missing
- * fact the answer depends on all yield an unknown fee, never a free one.
+ * answer is possible: an unverified tariff, no rule in force, contradicting rules, a missing exchange
+ * rate or a missing fact the answer depends on all yield an unknown fee, never a free one.
+ *
+ * <p>Every amount is given in the currency of the order. A rule written in that currency is meant for the
+ * order; only without one do the rules of another currency apply, converted at the rate of the order's day.
+ * For one calculation on one thread, so that it uses one rate throughout.
  */
 public final class TariffFees {
     /** A volume threshold with the way the order volume compares with it. */
@@ -32,16 +41,38 @@ public final class TariffFees {
 
     private enum Match { YES, MAYBE, NO }
 
-    private record Candidate(FeeRule rule, Match match) {
+    /**
+     * A rule that fits an order.
+     *
+     * @param rule    the rule with its amounts in the currency of the order
+     * @param written the rule as the tariff states it
+     * @param rate    from the currency of the tariff's rule to the one of the order
+     */
+    private record Candidate(FeeRule rule, FeeRule written, ExchangeRate rate, Match match) {
+    }
+
+    /** @param missing why a rule that fits cannot be applied for want of an exchange rate; empty when all can */
+    private record InForce(List<Candidate> candidates, String missing) {
     }
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
     private static final int ENDING_SOON_DAYS = 31;
 
     private final FeeTariff tariff;
+    private final Exchange exchange;
 
     public TariffFees(FeeTariff tariff) {
+        this(tariff, CurrencyRates.none());
+    }
+
+    /** @param rates converts the rules of a tariff for an order in another currency */
+    public TariffFees(FeeTariff tariff, CurrencyRates rates) {
+        this(tariff, new Exchange(rates));
+    }
+
+    TariffFees(FeeTariff tariff, Exchange exchange) {
         this.tariff = tariff == null ? FeeTariff.none() : tariff;
+        this.exchange = exchange;
     }
 
     public FeeTariff tariff() {
@@ -53,8 +84,14 @@ public final class TariffFees {
         if (!tariff.verified()) {
             return FeeQuote.unknown(tariff.version(), "Tarif nicht geprüft; Gebühr unbekannt. Kosteninformation des Brokers abgleichen.");
         }
-        LocalDate day = day(request);
-        List<Candidate> inForce = inForce(request);
+        LocalDate day = day(request.at());
+        InForce found = inForce(request);
+        if (!found.missing().isEmpty()) {
+            return new FeeQuote(FeeStatus.UNKNOWN, Optional.empty(), Optional.empty(), tariff.version(), "", List.of(
+                    Finding.warning(Finding.Codes.FEE_UNKNOWN, "Der Tarif nennt keinen Betrag in " + request.volume().currency() + "; Gebühr unbekannt."),
+                    CurrencyNotes.missing(found.missing())));
+        }
+        List<Candidate> inForce = found.candidates();
         if (inForce.isEmpty()) {
             boolean other = tariff.rules().stream().anyMatch(rule -> match(rule, request) != Match.NO);
             return FeeQuote.unknown(tariff.version(), other
@@ -82,38 +119,70 @@ public final class TariffFees {
                         : "Regeln " + best.rule().id() + " und " + rival.rule().id() + " widersprechen sich; Gebühr unbekannt.");
             }
         }
-        return price(best.rule(), request, day);
+        return price(best, request, day);
     }
 
-    /** The volume threshold an order of this kind is measured against; empty when the tariff has none. */
+    /** The volume threshold an order of this kind is measured against, in the order's currency; empty when the tariff has none. */
     public Optional<Threshold> threshold(FeeRequest request) {
-        return inForce(request).stream().map(Candidate::rule).filter(rule -> rule.minVolume() != null)
+        return rulesInForce(request).stream().filter(rule -> rule.minVolume() != null)
                 .max(Comparator.comparing(TariffFees::specificity).thenComparing(FeeRule::minVolume, Comparator.reverseOrder()))
                 .map(rule -> new Threshold(rule.minVolume(), rule.operator()));
     }
 
-    /** Rules that are in force for an order of this kind, whatever its volume. */
+    /** Rules that are in force for an order of this kind, whatever its volume, with their amounts in the order's currency. */
     public List<FeeRule> rulesInForce(FeeRequest request) {
-        return inForce(request).stream().map(Candidate::rule).toList();
+        return inForce(request).candidates().stream().map(Candidate::rule).toList();
     }
 
-    private List<Candidate> inForce(FeeRequest request) {
-        LocalDate day = day(request);
+    private InForce inForce(FeeRequest request) {
+        LocalDate day = day(request.at());
+        String currency = request.volume().currency();
+        List<FeeRule> fitting = tariff.rules().stream().filter(rule -> match(rule, request) != Match.NO && rule.validOn(day)).toList();
+        List<FeeRule> own = fitting.stream().filter(rule -> rule.currency().equalsIgnoreCase(currency)).toList();
         List<Candidate> result = new ArrayList<>();
-        for (FeeRule rule : tariff.rules()) {
+        for (FeeRule rule : own.isEmpty() ? fitting : own) {
             Match match = match(rule, request);
-            if (match == Match.NO || !rule.validOn(day)) continue;
-            if (!rule.currency().equalsIgnoreCase(request.volume().currency())) continue;
-            result.add(new Candidate(rule, match));
+            if (!own.isEmpty()) {
+                result.add(new Candidate(rule, rule, null, match));
+                continue;
+            }
+            Optional<ExchangeRate> rate = exchange.rate(rule.currency(), currency, day);
+            if (rate.isEmpty()) return new InForce(List.of(), exchange.missing(rule.currency(), currency, day));
+            result.add(new Candidate(converted(rule, currency, rate.get()), rule, rate.get(), match));
         }
-        return result;
+        return new InForce(result, "");
     }
 
-    private LocalDate day(FeeRequest request) {
-        return request.at().atZone(tariff.zone()).toLocalDate();
+    /** The rule with every amount in the currency of the order. */
+    private static FeeRule converted(FeeRule rule, String currency, ExchangeRate rate) {
+        FeeSchedule schedule = rule.feeSchedule();
+        // A volume that reaches the converted threshold reaches the written one too, hence up to the next cent.
+        BigDecimal threshold = rule.minVolume() == null ? null
+                : rate.convert(rule.minVolume()).setScale(6, RoundingMode.HALF_UP).setScale(2, RoundingMode.CEILING);
+        return new FeeRule(rule.id(), rule.broker(), rule.depotModel(), rule.venue(), rule.issuer(), rule.productGroup(), rule.side(),
+                rule.orderType(), rule.validFrom(), rule.validTo(), currency, threshold, rule.operator(), rule.basis(),
+                new FeeSchedule(converted(schedule.fixed(), rate), schedule.percent(), converted(schedule.minimum(), rate),
+                        converted(schedule.maximum(), rate)),
+                rule.thirdPartyCosts() == null ? null : rate.convert(rule.thirdPartyCosts()).setScale(2, RoundingMode.HALF_UP),
+                rule.partialFills(), rule.source(), rule.checkedAt());
     }
 
-    private FeeQuote price(FeeRule rule, FeeRequest request, LocalDate day) {
+    private static BigDecimal converted(BigDecimal amount, ExchangeRate rate) {
+        return amount == null ? null : rate.convert(amount);
+    }
+
+    /** The day of a moment as the tariff counts days. */
+    LocalDate day(Instant at) {
+        return at.atZone(tariff.zone()).toLocalDate();
+    }
+
+    /** The exchange rates of this calculation. */
+    Exchange exchange() {
+        return exchange;
+    }
+
+    private FeeQuote price(Candidate best, FeeRequest request, LocalDate day) {
+        FeeRule rule = best.rule();
         String currency = request.volume().currency();
         List<Finding> notes = new ArrayList<>();
         BigDecimal fee = rule.feeSchedule().feeFor(base(rule, request.volume().amount())).setScale(2, RoundingMode.HALF_UP);
@@ -136,9 +205,13 @@ public final class TariffFees {
         if (rule.checkedAt() == null) {
             notes.add(Finding.warning(CostCodes.RULE_UNCHECKED, "Regel " + rule.id() + " wurde noch nie mit der Quelle abgeglichen."));
         }
-        if (rule.validTo() != null && ChronoUnit.DAYS.between(day, rule.validTo()) <= ENDING_SOON_DAYS && !continues(rule, request)) {
+        if (rule.validTo() != null && ChronoUnit.DAYS.between(day, rule.validTo()) <= ENDING_SOON_DAYS && !continues(best.written(), request)) {
             notes.add(Finding.info(CostCodes.TARIFF_ENDS, "Regel gilt bis einschließlich " + DAY.format(rule.validTo())
                     + "; eine darüber hinaus offene Order kann anders abgerechnet werden."));
+        }
+        if (best.rate() != null && !best.rate().same()) {
+            notes.add(Finding.info(CurrencyNotes.CONVERTED, "Der Tarif rechnet in " + best.written().currency().toUpperCase(Locale.ROOT)
+                    + ": umgerechnet mit " + best.rate().describe() + ". Ein Aufschlag der Bank auf den Wechselkurs ist nicht enthalten."));
         }
         notes.add(Finding.info(Finding.Codes.FEE_ESTIMATED, "Gebühr aus Tarifregel " + rule.id() + " geschätzt; verbindlich ist die Kosteninformation des Brokers."));
         return new FeeQuote(FeeStatus.ESTIMATED, Optional.of(new Money(fee, currency)),

@@ -37,7 +37,7 @@ public final class InMemoryIdeaStore implements IdeaStore {
         return Optional.ofNullable(values.get(name)).filter(type::isInstance).map(type::cast);
     }
 
-    @Override public synchronized void value(String name, Object value) {
+    @Override public synchronized void keep(String name, Object value) {
         if (value == null) values.remove(name);
         else values.put(name, value);
     }

@@ -1,6 +1,9 @@
 package com.aresstack.aitrader.adapter.context;
 
 import com.aresstack.aitrader.application.context.ArticleReader;
+import com.aresstack.aitrader.application.sources.NotCovered;
+import com.aresstack.aitrader.application.sources.SourceNeed;
+import com.aresstack.aitrader.application.sources.SourceTrouble;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -58,16 +61,52 @@ public final class ArgosArticles implements ArticleReader {
         URI page = page(url);
         String server = address.get();
         if (server == null || server.isBlank()) {
-            throw new IllegalStateException("Argos ist nicht eingerichtet: unter „Nachrichtenquellen“ fehlt die Adresse, unter der Argos läuft");
+            throw SourceTrouble.waiting(SourceNeed.Kind.SETUP, "Argos ist nicht eingerichtet: unter „Nachrichtenquellen“ fehlt die Adresse, unter der Argos läuft");
         }
         // Before this program asks the host for anything: its name must lead to the public internet.
         publicHost(page.getHost());
         robots.check(page);
+        Session session = open(server);
+        ObjectNode call = json.createObjectNode();
+        call.put("name", session.tool());
+        call.putObject("arguments").put("url", page.toString());
+        JsonNode answer = result(send(session.endpoint(), session.headers(), request("tools/call", call)));
+        StringBuilder text = new StringBuilder();
+        for (JsonNode part : answer.path("content")) {
+            if ("text".equals(part.path("type").asText(""))) text.append(part.path("text").asText("")).append('\n');
+        }
+        String read = text.toString().strip();
+        if (answer.path("isError").asBoolean(false)) {
+            throw new IllegalStateException("Argos konnte die Seite nicht lesen: " + (read.length() > 200 ? read.substring(0, 200) + " …" : read));
+        }
+        if (read.isEmpty()) throw new IllegalStateException("Argos hat auf der Seite keinen lesbaren Text gefunden");
+        boolean cut = read.length() > MAX_CHARS;
+        return new Article(page.toString(), "", cut ? read.substring(0, MAX_CHARS) : read,
+                "Text so, wie die Seite ihn frei zeigt; hinter einer Bezahlschranke steht nur der Anfang. Nichts davon wird gespeichert."
+                        + (cut ? " Gekürzt auf die ersten " + MAX_CHARS + " Zeichen." : ""));
+    }
+
+    /**
+     * Whether Argos answers and can open a page, without opening one.
+     *
+     * @throws IllegalStateException with the reason when it does not
+     */
+    public synchronized boolean reachable() {
+        String server = address.get();
+        if (server == null || server.isBlank()) throw SourceTrouble.waiting(SourceNeed.Kind.SETUP, "Argos ist nicht eingerichtet");
+        return !open(server).tool().isEmpty();
+    }
+
+    /** @param tool the tool that opens a page */
+    private record Session(URI endpoint, Map<String, String> headers, String tool) {
+    }
+
+    private Session open(String server) {
         URI endpoint;
         try {
             endpoint = URI.create(server.strip());
         } catch (IllegalArgumentException malformed) {
-            throw new IllegalStateException("Die Adresse von Argos ist keine gültige Adresse");
+            throw SourceTrouble.waiting(SourceNeed.Kind.SETUP, "Die Adresse von Argos ist keine gültige Adresse");
         }
         Map<String, String> headers = new LinkedHashMap<>();
         headers.put("Content-Type", "application/json");
@@ -95,23 +134,7 @@ public final class ArgosArticles implements ArticleReader {
             else if (name.equals("web_open_url") && tool == null) tool = name;
         }
         if (tool == null) throw new IllegalStateException("Dieses Argos bietet kein Werkzeug zum Öffnen einer Seite an");
-        ObjectNode call = json.createObjectNode();
-        call.put("name", tool);
-        call.putObject("arguments").put("url", page.toString());
-        JsonNode answer = result(send(endpoint, headers, request("tools/call", call)));
-        StringBuilder text = new StringBuilder();
-        for (JsonNode part : answer.path("content")) {
-            if ("text".equals(part.path("type").asText(""))) text.append(part.path("text").asText("")).append('\n');
-        }
-        String read = text.toString().strip();
-        if (answer.path("isError").asBoolean(false)) {
-            throw new IllegalStateException("Argos konnte die Seite nicht lesen: " + (read.length() > 200 ? read.substring(0, 200) + " …" : read));
-        }
-        if (read.isEmpty()) throw new IllegalStateException("Argos hat auf der Seite keinen lesbaren Text gefunden");
-        boolean cut = read.length() > MAX_CHARS;
-        return new Article(page.toString(), "", cut ? read.substring(0, MAX_CHARS) : read,
-                "Text so, wie die Seite ihn frei zeigt; hinter einer Bezahlschranke steht nur der Anfang. Nichts davon wird gespeichert."
-                        + (cut ? " Gekürzt auf die ersten " + MAX_CHARS + " Zeichen." : ""));
+        return new Session(endpoint, headers, tool);
     }
 
     /** Only public https pages: an advisor passes on a link it read somewhere, and that must not reach a local service. */
@@ -120,13 +143,13 @@ public final class ArgosArticles implements ArticleReader {
         try {
             page = URI.create(url == null ? "" : url.strip());
         } catch (IllegalArgumentException malformed) {
-            throw new IllegalStateException("Das ist keine gültige Adresse");
+            throw new NotCovered("Das ist keine gültige Adresse");
         }
         String host = page.getHost() == null ? "" : page.getHost().toLowerCase(Locale.ROOT);
-        if (!"https".equalsIgnoreCase(page.getScheme()) || host.isEmpty()) throw new IllegalStateException("Gelesen werden nur https-Adressen");
+        if (!"https".equalsIgnoreCase(page.getScheme()) || host.isEmpty()) throw new NotCovered("Gelesen werden nur https-Adressen");
         if (page.getUserInfo() != null || host.equals("localhost") || host.endsWith(".local") || host.endsWith(".internal")
                 || host.matches("[0-9.]+") || host.contains(":") || !host.contains(".")) {
-            throw new IllegalStateException("Gelesen werden nur öffentliche Seiten von Verlagen");
+            throw new NotCovered("Gelesen werden nur öffentliche Seiten von Verlagen");
         }
         return page;
     }
@@ -140,11 +163,11 @@ public final class ArgosArticles implements ArticleReader {
         try {
             found = resolver.resolve(host);
         } catch (java.net.UnknownHostException | RuntimeException unknown) {
-            throw new IllegalStateException("Die Adresse der Seite ist nicht auffindbar");
+            throw new NotCovered("Die Adresse der Seite ist nicht auffindbar");
         }
-        if (found == null || found.length == 0) throw new IllegalStateException("Die Adresse der Seite ist nicht auffindbar");
+        if (found == null || found.length == 0) throw new NotCovered("Die Adresse der Seite ist nicht auffindbar");
         for (java.net.InetAddress target : found) {
-            if (!publicAddress(target)) throw new IllegalStateException("Gelesen werden nur öffentliche Seiten von Verlagen");
+            if (!publicAddress(target)) throw new NotCovered("Gelesen werden nur öffentliche Seiten von Verlagen");
         }
     }
 
@@ -185,7 +208,7 @@ public final class ArgosArticles implements ArticleReader {
     private ContextHttp.Response send(URI endpoint, Map<String, String> headers, ObjectNode body) {
         ContextHttp.Response response = ContextHttp.ask(transport, new ContextHttp.Request(endpoint, headers, body.toString()), "Argos");
         if (response.status() == 401 || response.status() == 403) {
-            throw new IllegalStateException("Argos verlangt eine Anmeldung: im KeePass fehlt der Eintrag „" + KEY_ENTRY
+            throw SourceTrouble.refused(SourceNeed.Kind.KEY, "Argos verlangt eine Anmeldung: im KeePass fehlt der Eintrag „" + KEY_ENTRY
                     + "“ mit einem gültigen Zugangstoken, oder das Token ist abgelaufen");
         }
         if (response.status() >= 400) throw new IllegalStateException("Argos antwortet mit Status " + response.status());

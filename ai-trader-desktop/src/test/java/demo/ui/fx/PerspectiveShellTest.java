@@ -284,9 +284,9 @@ class PerspectiveShellTest {
             int railButtons = onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size());
             fx[0].execute(new WorkspaceCommand.MoveTool(PerspectiveTemplates.NEWS,
                     com.aresstack.aitrader.application.workspace.ToolArrangement.CENTER, 0)).get(5, TimeUnit.SECONDS);
-            // The market overview starts with the quote in the centre (its chart has no instrument and is not opened),
-            // plus the chart from the search; the news window joins them.
-            awaitTrue(() -> host[0].active().panels().openPanelCount() == 3);
+            // The market overview starts with the quote and the calendar in the centre (its chart has no instrument
+            // here and is not opened), plus the chart from the search; the news window joins them.
+            awaitTrue(() -> host[0].active().panels().openPanelCount() == 4);
             assertEquals(railButtons - 1, onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size()),
                     "a floating panel has no rail button");
             assertSame(newsNode, onFx(() -> stage[0].getScene().lookup("#news-table")), "same instance re-parented");
@@ -298,7 +298,7 @@ class PerspectiveShellTest {
                 return null;
             });
             fx[0].execute(new WorkspaceCommand.MoveTool(PerspectiveTemplates.NEWS, "RIGHT_BOTTOM", 0)).get(5, TimeUnit.SECONDS);
-            awaitTrue(() -> host[0].active().panels().openPanelCount() == 2);
+            awaitTrue(() -> host[0].active().panels().openPanelCount() == 3);
             assertSame(newsNode, onFx(() -> stage[0].getScene().lookup("#news-table")), "docking keeps the instance");
             assertEquals(railButtons, onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size()));
 

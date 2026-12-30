@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.trading.cost;
 
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.Money;
@@ -25,15 +26,23 @@ import java.util.function.Supplier;
 
 /**
  * Cost planning on a tariff. Every call reads the tariff once, so one result never mixes two
- * versions, and a changed tariff file applies from the next call. Pure arithmetic: no broker is
- * contacted and no order is created.
+ * versions, and a changed tariff file applies from the next call. The same holds for the exchange
+ * rates of an order in another currency than the tariff, the budget or the account. Pure arithmetic:
+ * no broker is contacted and no order is created.
  */
 public final class TariffCostPlanning implements CostPlanning {
     private final Supplier<FeeTariff> tariff;
+    private final CurrencyRates rates;
     private final AccountChecks account = new AccountChecks();
 
+    /** A planning for orders in the currency of the tariff alone. */
     public TariffCostPlanning(Supplier<FeeTariff> tariff) {
+        this(tariff, CurrencyRates.none());
+    }
+
+    public TariffCostPlanning(Supplier<FeeTariff> tariff, CurrencyRates rates) {
         this.tariff = Objects.requireNonNull(tariff, "tariff");
+        this.rates = Objects.requireNonNull(rates, "rates");
     }
 
     /** A planning on one fixed tariff, e.g. in a test or a replay that pins the tariff version. */
@@ -43,7 +52,7 @@ public final class TariffCostPlanning implements CostPlanning {
 
     private TariffFees fees() {
         FeeTariff current = tariff.get();
-        return new TariffFees(current == null ? FeeTariff.none() : current);
+        return new TariffFees(current == null ? FeeTariff.none() : current, rates);
     }
 
     @Override public FeeTariff tariff() {
@@ -65,7 +74,7 @@ public final class TariffCostPlanning implements CostPlanning {
     @Override public EntrySizing sizeEntry(Listing listing, FeeRequest purchase, BigDecimal ask, Money budget, BigDecimal minimumQuantity,
                                            BigDecimal quantityStep, SalePlanRequest exits) {
         TariffFees fees = fees();
-        return new EntrySizer(fees, new ExitPlanner(fees)).size(purchase, ask, budget, minimumQuantity, quantityStep, exits);
+        return new EntrySizer(fees, new ExitPlanner(fees)).size(listing, purchase, ask, budget, minimumQuantity, quantityStep, exits);
     }
 
     @Override public Holdings holdings(AccountState state, String instrumentId) {
@@ -73,7 +82,7 @@ public final class TariffCostPlanning implements CostPlanning {
     }
 
     @Override public Exposure check(PlannedOrder draft, AccountState state, List<UnderlyingLink> links, RiskLimits limits) {
-        return account.check(draft, state, links, limits);
+        return account.check(draft, state, links, limits, new Exchange(rates));
     }
 
     @Override public List<Finding> checkLimit(BigDecimal limit, PriceGrid grid) {

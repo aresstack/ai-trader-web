@@ -884,7 +884,8 @@ Abonnements am Leben (`PerspectiveHost`); der Wechsel baut nichts neu auf.
 Commands: `CreatePerspective(name, templateId)`, `RenamePerspective`, `DuplicatePerspective`,
 `ClosePerspective`, `ActivatePerspective`, `ReorderPerspectives`; Tool Windows: `ShowTool`,
 `MoveTool`, `ArrangeTools`, `ResizeTools`. Vorlagen (`PerspectiveTemplates`): Marktüberblick,
-Analyse, Trading, Depot; sie sind Startpunkte, keine Programmfunktionen.
+Analyse, Trading, Depot, Einzelwert, Derivate, Weltlage; sie sind Startpunkte, keine
+Programmfunktionen. Anordnung und erster Wert: `docs/oberflaeche/fensterplaetze.md`.
 
 `WorkspaceState` je Perspektive: `tools: ToolArrangement`, `selections`, `panels`,
 `connection`; `WorkspaceConfiguration` ist der persistierte Teil ohne Laufzeitdaten.
@@ -897,17 +898,18 @@ macht sie wieder klein; in der Leiste verschiebt sich dabei nichts. Beide Breite
 linken Rand, das Ausdehnen lässt sich in den Einstellungen abschalten (`SearchFieldWidth`, gemerkt in
 den Preferences). Den Fokus, den JavaFX beim Start oder nach dem Schließen eines Fensters von selbst
 vergibt, nimmt die Titelleiste und nicht das Suchfeld.
-Treffer im Popup, Pfeiltasten, Enter = Chart, Umschalt+Enter = Order, Alt+Enter = Watchlist.
-Eindeutige Treffer (ein Ergebnis oder exakte WKN/ISIN/Kennung) öffnen den Chart sofort
-(„Ergebnis zuerst“).
+Treffer im Popup schon beim Tippen, Pfeiltasten, Enter = Chart, Umschalt+Enter = Order,
+Alt+Enter = Watchlist. Eindeutige Treffer (ein Ergebnis, exakte WKN/ISIN/Kennung oder ein Name wie „dax“)
+öffnet Enter sofort („Ergebnis zuerst“). Dieselbe Trefferliste (`InstrumentFinder`) steht hinter den
+Suchfeldern der Fenster; Reihenfolge der Treffer: [Instrumentensuche](../domain/instrumentensuche.md).
 
 ### Regelbasierte Standardwerte
 
 `application.defaults`: `SelectionPolicy` mit `ListingRule`s (Typ, Emittent, Zweck Kurs
 oder Handel), perspektivenspezifischer Überschreibung, globalem Handelsplatz, optionalem
 Merken manueller Wahl und `ChartRule`s (Zeitraum, Intervall, Darstellung je Typ).
-Priorität: Nutzerwahl → gemerkt → Typ+Emittent → Emittent → Typ → Perspektive → global →
-erstes verfügbares Listing. Nur verfügbare Listings werden gewählt. `Defaults` implementiert
+Priorität: Nutzerwahl → gemerkt → bevorzugter Handelsplatz der Einstellungen → Typ+Emittent →
+Emittent → Typ → Perspektive → global → erstes verfügbares Listing. Nur verfügbare Listings werden gewählt. `Defaults` implementiert
 `ListingPreference`, persistiert über `SelectionPolicyStore` (`defaults.json`). Der Bus merkt
 sich manuelle Handelsplatzwechsel und wendet Chart-Regeln beim Öffnen neuer Charts an.
 Emittentenregeln greifen erst, wenn der Anbieter einen Emittenten liefert (Feld
@@ -922,6 +924,5 @@ Ladezustände als kurze Zustandsworte („Nicht verbunden“, „Lädt …“); 
 ### Offen
 
 - Einstellungsdialog für `SelectionPolicy` (Regeln editieren); bisher nur Datei.
-- Vorgabe-Anordnungen je Vorlage (Chart groß, Nachrichten darunter) statt Kaskade.
 - Indikator-Menü im Chart, sobald Indikatoren vorhanden sind.
 - Rail-Icons für Branchen, Indizes, Screener, Verlauf erst mit Datenquelle.

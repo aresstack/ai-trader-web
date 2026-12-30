@@ -25,6 +25,7 @@ public final class OrderPanel implements AutoCloseable {
                 desk(context).map(demo.ui.fx.OrderDesk::costs).orElse(null), context.orderCapabilities());
         desk(context).ifPresent(view::attachOrderDesk);
         view.setLinked(true);
+        view.setListingPreference(context.listingPreference());
         view.attachLiveTrading(context.liveTrading());
         if (context.trading() != null) view.attachTrading(context.trading());
         // A venue picked in the ticket stays local: the chart of the group keeps its own venue.

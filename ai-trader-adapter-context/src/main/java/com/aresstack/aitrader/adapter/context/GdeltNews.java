@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.adapter.context;
 
 import com.aresstack.aitrader.application.news.ExternalNewsPort;
+import com.aresstack.aitrader.application.sources.NotCovered;
 import com.aresstack.aitrader.domain.news.ExternalNewsItem;
 import com.aresstack.aitrader.domain.news.NewsKind;
 import com.aresstack.aitrader.domain.news.NewsLink;
@@ -68,7 +69,7 @@ public final class GdeltNews implements ExternalNewsPort {
     @Override public List<ExternalNewsItem> companyNews(String symbol, Instant now) {
         String ticker = symbol.strip().toUpperCase(Locale.ROOT);
         String name = nameOf.apply(ticker).map(GdeltNews::searchName).filter(value -> !value.isBlank())
-                .orElseThrow(() -> new IllegalStateException("zu " + ticker + " ist kein Firmenname bekannt, nach dem GDELT suchen könnte"));
+                .orElseThrow(() -> new NotCovered("zu " + ticker + " ist kein Firmenname bekannt, nach dem GDELT suchen könnte"));
         return search("\"" + name + "\" (shares OR stock OR earnings OR investors) sourcelang:english", "3d", now, ticker);
     }
 
@@ -84,7 +85,9 @@ public final class GdeltNews implements ExternalNewsPort {
         String text = body.strip();
         // GDELT answers a refused query with a plain sentence instead of JSON, and an empty search with "{}".
         if (!text.startsWith("{")) {
-            throw new IllegalStateException("GDELT meldet: " + (text.length() > 160 ? text.substring(0, 160) + " …" : text));
+            String refusal = "GDELT meldet: " + (text.length() > 160 ? text.substring(0, 160) + " …" : text);
+            // The question about the market is always the same and known to work; a company's name may be too short or too common.
+            throw ticker.isEmpty() ? new IllegalStateException(refusal) : new NotCovered(refusal);
         }
         JsonNode articles;
         try {
