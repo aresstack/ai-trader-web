@@ -17,6 +17,7 @@ import com.aresstack.aitrader.application.world.WorldCases;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
+import com.aresstack.aitrader.domain.briefing.daily.DailySection;
 import com.aresstack.aitrader.domain.world.LeadIndex;
 import org.junit.jupiter.api.Test;
 
@@ -71,6 +72,17 @@ class DeskDailySourcesTest {
         assertEquals(3, chip.percent(), 1e-9);
         assertEquals(TUESDAY, chip.session());
         assertFalse(chip.running());
+    }
+
+    @Test void aReportWrittenLaterKnowsNothingThatCameAfterItsMoment() {
+        market.prices(CHIP, at(TUESDAY.plusDays(1), 12, 0), bar(THURSDAY, "98"), bar(FRIDAY, "100"), bar(MONDAY, "97"), bar(TUESDAY, "120"));
+        market.watches(CHIP);
+        for (Instant moment : List.of(at(MONDAY, 22, 15), MORNING)) {
+            DailyInputs.Value chip = only(read(moment.equals(MORNING) ? DailyKind.MORNING : DailyKind.EVENING, moment));
+            assertEquals(MONDAY, chip.session());
+            assertEquals(-3, chip.percent(), 1e-9);
+            assertFalse(chip.at().isAfter(moment));
+        }
     }
 
     @Test void anOldPriceIsNone() {
@@ -139,6 +151,16 @@ class DeskDailySourcesTest {
         assertEquals(108, call.product().daysLeft().orElseThrow());
     }
 
+    @Test void anAdviceOfTheIdeasIsToldOnceWithWhatItMeans() {
+        DailyInputs.Value call = DailyFixtures.values().get(2);
+        String advice = "Die Handelsideen raten, auszusteigen: In den 45 Tagen, die bleiben, müsste die Aktie noch 9,8 % steigen, üblich sind in dieser Zeit etwa 6,1 %.";
+        DailyInputs.Value advised = new DailyInputs.Value(call.key(), call.name(), call.isin(), call.symbol(), call.country(), true, call.price(), call.currency(), call.session(), false, false,
+                call.percent(), call.week(), null, null, List.of(), call.product(), call.underlying(), advice, call.source(), call.at());
+        String mine = DailyText.plain(DailyFixtures.draft(DailyFixtures.with(DailyFixtures.morning(), List.of(advised))).part(DailySection.MINE).text());
+        assertTrue(mine.contains("Jeder Tag ohne Bewegung kostet etwa 2,2 % vom Wert. " + advice), mine);
+        assertFalse(mine.contains("damit du im Plus bist"), mine);
+    }
+
     @Test void aWarrantNobodyTradedSinceSaysNothingAboutToday() {
         market.prices(CHIP, EVENING, bar(MONDAY, "100"), bar(TUESDAY, "104"));
         market.call(MONDAY, "1.50", "1.00");
@@ -167,6 +189,15 @@ class DeskDailySourcesTest {
         assertTrue(read(DailyKind.EVENING, EVENING).depot().practice());
         DailyInputs.Depot week = read(DailyKind.WEEK, at(TUESDAY.plusDays(4), 10, 0)).depot();
         assertNull(week.amount(), "Käufe der Woche zählen nicht als Gewinn der Woche");
+    }
+
+    @Test void onMondayMorningTheDepotNamesTheDayItTellsOf() {
+        market.prices(CAR, at(MONDAY, 7, 30), bar(THURSDAY, "50"), bar(FRIDAY, "51"));
+        market.holds(CAR, "10");
+        DailyInputs in = read(DailyKind.MORNING, at(MONDAY, 7, 30));
+        assertEquals(FRIDAY, in.depot().day());
+        String text = DailyFixtures.text(DailyFixtures.draft(in));
+        assertTrue(text.contains("Die Werte in deinem Depot haben am Freitag zusammen 2 % gewonnen, das sind 10,00 €."), text);
     }
 
     @Test void aDepotNamesWhatItCannotCount() {

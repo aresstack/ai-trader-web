@@ -50,8 +50,10 @@ final class EvidenceRows extends VBox {
 
     /** Everything a report knows about one subject. */
     private record Line(String subject, List<DailyFact> facts) {
-        Optional<DailyFact> priced() {
-            return facts.stream().filter(fact -> !fact.level().isEmpty() || fact.change() != null).findFirst();
+        /** The figures to show: those the text speaks of, for an index may have closed and be quoted for the next opening too. */
+        Optional<DailyFact> priced(List<String> cited) {
+            Comparator<DailyFact> read = Comparator.comparingInt(fact -> cited.contains(fact.id()) ? cited.indexOf(fact.id()) : Integer.MAX_VALUE);
+            return facts.stream().filter(fact -> !fact.level().isEmpty() || fact.change() != null).min(read);
         }
     }
 
@@ -73,8 +75,9 @@ final class EvidenceRows extends VBox {
 
     /** Null when the part has nothing to show beside its text. */
     static EvidenceRows of(DailyReport report, DailySection section, ZoneId zone, Clicks clicks) {
+        List<String> cited = report.part(section).stream().flatMap(part -> part.sentences().stream()).flatMap(sentence -> sentence.facts().stream()).distinct().toList();
         List<? extends Node> rows = switch (section) {
-            case MARKETS, MINE -> lines(report.facts(section)).stream().filter(line -> line.priced().isPresent()).map(line -> priced(line, zone, clicks)).toList();
+            case MARKETS, MINE -> lines(report.facts(section)).stream().flatMap(line -> line.priced(cited).map(price -> priced(line, price, zone, clicks)).stream()).toList();
             case WORLD -> lines(report.facts(section)).stream().map(line -> topic(line, zone, clicks)).toList();
             case DATES -> report.facts(section).stream().filter(fact -> fact.day() != null).sorted(Comparator.comparing(DailyFact::day).thenComparing(fact -> fact.time() == null ? LocalTime.MAX : fact.time()))
                     .map(fact -> date(fact, report, zone, clicks)).toList();
@@ -97,8 +100,7 @@ final class EvidenceRows extends VBox {
         return bySubject.entrySet().stream().map(entry -> new Line(entry.getKey(), entry.getValue())).toList();
     }
 
-    private static Node priced(Line line, ZoneId zone, Clicks clicks) {
-        DailyFact price = line.priced().orElseThrow();
+    private static Node priced(Line line, DailyFact price, ZoneId zone, Clicks clicks) {
         Label level = cell(price.level(), "evidence-level");
         Label change = cell(price.change() == null ? "" : DailyText.signed(price.change()), "evidence-change");
         if (price.change() != null && !change.getText().startsWith("±")) change.getStyleClass().add(price.change() > 0 ? "up" : "down");
@@ -179,6 +181,9 @@ final class EvidenceRows extends VBox {
         Label name = new Label(text);
         name.getStyleClass().add("evidence-name");
         name.setMinWidth(0);
+        // "Discount-Call auf …" says nothing without its end, so a long name takes a second line.
+        name.setWrapText(true);
+        name.setMinHeight(Region.USE_PREF_SIZE);
         name.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(name, Priority.ALWAYS);
         return name;

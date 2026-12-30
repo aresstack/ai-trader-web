@@ -64,7 +64,7 @@ final class WorldPart {
         List<DailyFact> behind = new ArrayList<>(List.of(topic));
         String text = topic.statement();
         if (!affair.course().isEmpty()) {
-            DailyFact course = draft.fact(fact(affair, affair.reported() ? "Die Meldungen deuten darauf hin: " + affair.course() + "." : "Wohin es geht, ist offen.")
+            DailyFact course = draft.fact(fact(affair, affair.reported() ? (affair.reports() == 1 ? "Die Meldung deutet" : "Die Meldungen deuten") + " darauf hin: " + affair.course() + "." : "Wohin es geht, ist offen.")
                     .from("eigene Auswertung der Meldungen", in.now(), ""));
             behind.add(course);
             text += " " + course.statement();

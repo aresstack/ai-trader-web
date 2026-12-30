@@ -31,41 +31,46 @@ final class ReportText extends Region {
 
     private final TextFlow flow = new TextFlow();
     private final Path mark = new Path();
-    private final String text;
-    /** Where each sentence begins; one more entry for the end. */
+    private final StringBuilder text = new StringBuilder();
+    /** Where each sentence begins and ends. */
     private final int[] begins;
+    private final int[] ends;
     private int marked = -1;
 
     /**
-     * @param facts the statements of the report, by id
-     * @param open  a name was clicked
-     * @param begin the number of the sentence to read from
+     * @param paragraphs the sentences in the order they are read
+     * @param facts      the statements of the report, by id
+     * @param open       a name was clicked
+     * @param begin      the number of the sentence to read from
      */
-    ReportText(List<DailySentence> sentences, Function<String, Optional<DailyFact>> facts, Consumer<DailyFact> open, IntConsumer begin) {
+    ReportText(List<List<DailySentence>> paragraphs, Function<String, Optional<DailyFact>> facts, Consumer<DailyFact> open, IntConsumer begin) {
         getStyleClass().add("report-text");
         setMinWidth(0);
+        flow.getStyleClass().add("report-flow");
         mark.getStyleClass().add("reading-now");
         mark.setStroke(null);
         mark.setManaged(false);
         mark.setMouseTransparent(true);
-        begins = new int[sentences.size() + 1];
-        StringBuilder whole = new StringBuilder();
-        for (int at = 0; at < sentences.size(); at++) {
-            DailySentence sentence = sentences.get(at);
-            begins[at] = whole.length();
-            List<Name> names = names(sentence, facts);
-            int from = 0;
-            for (Name name : names) {
-                plain(sentence.text().substring(from, name.from()));
-                flow.getChildren().add(link(sentence.text().substring(name.from(), name.to()), name.fact(), open));
-                from = name.to();
+        int count = paragraphs.stream().mapToInt(List::size).sum();
+        begins = new int[count];
+        ends = new int[count];
+        int at = 0;
+        for (List<DailySentence> paragraph : paragraphs) {
+            if (at > 0) gap();
+            for (int i = 0; i < paragraph.size(); i++) {
+                DailySentence sentence = paragraph.get(i);
+                begins[at] = text.length();
+                int from = 0;
+                for (Name name : names(sentence, facts)) {
+                    add(plain(sentence.text().substring(from, name.from())));
+                    add(link(sentence.text().substring(name.from(), name.to()), name.fact(), open));
+                    from = name.to();
+                }
+                add(plain(sentence.text().substring(from)));
+                ends[at++] = text.length();
+                if (i < paragraph.size() - 1) add(plain(" "));
             }
-            String rest = sentence.text().substring(from) + (at < sentences.size() - 1 ? " " : "");
-            plain(rest);
-            whole.append(sentence.text()).append(at < sentences.size() - 1 ? " " : "");
         }
-        text = whole.toString();
-        begins[sentences.size()] = text.length();
         getChildren().addAll(mark, flow);
         flow.setOnMouseClicked(event -> {
             if (event.getButton() != MouseButton.PRIMARY || event.getClickCount() != 2) return;
@@ -74,11 +79,24 @@ final class ReportText extends Region {
         });
     }
 
-    private void plain(String words) {
-        if (words.isEmpty()) return;
+    private void add(Text letters) {
+        if (letters.getText().isEmpty()) return;
+        flow.getChildren().add(letters);
+        text.append(letters.getText());
+    }
+
+    /** The end of a line and a low empty one, which is what sets two paragraphs apart. */
+    private void gap() {
+        add(plain("\n"));
+        Text low = new Text("\n");
+        low.getStyleClass().add("report-gap");
+        add(low);
+    }
+
+    private static Text plain(String words) {
         Text letters = new Text(words);
         letters.getStyleClass().add("report-letters");
-        flow.getChildren().add(letters);
+        return letters;
     }
 
     private static Text link(String words, DailyFact fact, Consumer<DailyFact> open) {
@@ -119,7 +137,7 @@ final class ReportText extends Region {
 
     /** The whole text, for copying and for tests. */
     String text() {
-        return text;
+        return text.toString();
     }
 
     /** Marks the sentence that is being read; -1 takes the mark away. */
@@ -135,14 +153,9 @@ final class ReportText extends Region {
 
     /** Where a sentence lies in this node, for scrolling to it. */
     Bounds place(int sentence) {
-        if (sentence < 0 || sentence >= begins.length - 1) return getLayoutBounds();
-        Path shape = new Path(flow.rangeShape(begins[sentence], end(sentence)));
+        if (sentence < 0 || sentence >= begins.length) return getLayoutBounds();
+        Path shape = new Path(flow.rangeShape(begins[sentence], ends[sentence]));
         return flow.localToParent(shape.getLayoutBounds());
-    }
-
-    private int end(int sentence) {
-        // Without the space behind the full stop.
-        return sentence == begins.length - 2 ? begins[sentence + 1] : begins[sentence + 1] - 1;
     }
 
     /** The number of the sentence under this point of the scene; -1 beside the text. */
@@ -153,7 +166,7 @@ final class ReportText extends Region {
 
     private int sentenceAt(Point2D point) {
         int letter = flow.hitTest(point).getCharIndex();
-        for (int at = begins.length - 2; at >= 0; at--) if (letter >= begins[at]) return at;
+        for (int at = begins.length - 1; at >= 0; at--) if (letter >= begins[at]) return at;
         return -1;
     }
 
@@ -175,7 +188,7 @@ final class ReportText extends Region {
 
     @Override protected void layoutChildren() {
         flow.resizeRelocate(0, 0, getWidth(), getHeight());
-        if (marked >= 0 && marked < begins.length - 1) mark.getElements().setAll(flow.rangeShape(begins[marked], end(marked)));
+        if (marked >= 0 && marked < begins.length) mark.getElements().setAll(flow.rangeShape(begins[marked], ends[marked]));
         else mark.getElements().clear();
     }
 }

@@ -9,7 +9,6 @@ import com.aresstack.aitrader.domain.briefing.daily.WatchOutcome;
 import com.aresstack.aitrader.domain.briefing.daily.WatchPoint;
 import com.aresstack.aitrader.domain.events.EventDetails;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -43,7 +42,7 @@ final class ReviewPart {
         int read = 0;
         // What came differently teaches more than what came true, and an open point is told last.
         for (WatchOutcome outcome : shown.stream().sorted(Comparator.comparingInt(ReviewPart::order)).toList()) {
-            DailyFact fact = draft.fact(DailyFact.of(DailySection.REVIEW, outcome.point().subject(), outcome.text(), weight--)
+            DailyFact fact = draft.fact(DailyFact.of(DailySection.REVIEW, outcome.point().subject(), in.kind() == DailyKind.WEEK ? withDay(outcome) : outcome.text(), weight--)
                     .named(outcome.point().names()).withFigures(outcome.state().label(), null).from("Vergleich mit dem früheren Bericht", in.now(), ""));
             if (read++ < (in.kind() == DailyKind.WEEK ? READ - 1 : READ)) draft.line(fact.statement(), List.of(fact), outcome.state() == WatchOutcome.State.OPEN ? 5 : 9 - read);
         }
@@ -60,6 +59,11 @@ final class ReviewPart {
             draft.fact(fact);
             if (left-- > 0) draft.line(fact.statement(), List.of(fact), 7);
         }
+    }
+
+    /** Looking back at a week, a point belongs to its day, and a price of that day is no longer the present one. */
+    private static String withDay(WatchOutcome outcome) {
+        return "Am " + DailyText.weekday(outcome.point().day()) + ": " + outcome.text().replace(" und steht bei ", " und stand bei ");
     }
 
     private static int order(WatchOutcome outcome) {
@@ -118,12 +122,12 @@ final class ReviewPart {
         if (actual == null) return open(point, point.subject() + ": Im Kalender steht noch kein Ergebnis.");
         EventDetails.Reading expected = figure.consensus();
         String value = DatePart.value(actual);
-        if (point.mark() == null && expected == null) return new WatchOutcome(point, WatchOutcome.State.CAME_TRUE, point.subject() + ": Gemeldet wurden " + value + ".");
+        if (point.mark() == null && expected == null) return new WatchOutcome(point, WatchOutcome.State.CAME_TRUE, DailyText.ended(point.subject() + ": Gemeldet wurden " + value));
         String wanted = expected != null ? DatePart.value(expected) : point.expected();
         int side = actual.value().compareTo(expected != null ? expected.value() : point.mark());
-        if (side == 0) return new WatchOutcome(point, WatchOutcome.State.CAME_TRUE, point.subject() + ": Es kam wie erwartet, gemeldet wurden " + value + ".");
-        return new WatchOutcome(point, WatchOutcome.State.CAME_DIFFERENTLY, point.subject() + ": Gemeldet wurden " + value + ", " + (side > 0 ? "mehr" : "weniger")
-                + " als die erwarteten " + wanted + "." + Published.meaning(item));
+        if (side == 0) return new WatchOutcome(point, WatchOutcome.State.CAME_TRUE, DailyText.ended(point.subject() + ": Es kam wie erwartet, gemeldet wurden " + value));
+        return new WatchOutcome(point, WatchOutcome.State.CAME_DIFFERENTLY, DailyText.ended(point.subject() + ": Gemeldet wurden " + value + ", " + (side > 0 ? "mehr" : "weniger")
+                + " als die erwarteten " + wanted) + Published.meaning(item));
     }
 
     private static WatchOutcome results(DailyInputs in, WatchPoint point) {

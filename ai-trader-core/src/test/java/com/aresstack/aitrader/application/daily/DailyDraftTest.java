@@ -4,11 +4,19 @@ import com.aresstack.aitrader.application.advisors.Advisor;
 import com.aresstack.aitrader.domain.briefing.daily.DailyFact;
 import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
 import com.aresstack.aitrader.domain.briefing.daily.DailyPart;
+import com.aresstack.aitrader.domain.briefing.daily.DailyReport;
 import com.aresstack.aitrader.domain.briefing.daily.DailySection;
 import com.aresstack.aitrader.domain.briefing.daily.WatchOutcome;
 import com.aresstack.aitrader.domain.briefing.daily.WatchPoint;
+import com.aresstack.aitrader.domain.events.EventDetails;
+import com.aresstack.aitrader.domain.events.EventKind;
+import com.aresstack.aitrader.domain.events.EventSubject;
+import com.aresstack.aitrader.domain.events.EventTiming;
+import com.aresstack.aitrader.domain.events.MarketSession;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -51,6 +59,40 @@ class DailyDraftTest {
                 "Bis zum letzten Tag muss Demo Industrie noch 9,8 % steigen, damit du im Plus bist. Jeder Tag ohne Bewegung kostet etwa 2,2 % vom Wert.",
                 "Der Wechsel in einen Schein mit längerer Laufzeit rückt näher.");
         assertTrue(mine.indexOf("Demo Industrie hat gestern") < mine.indexOf("Dein Call"), mine);
+    }
+
+    @Test
+    void everyValueHasItsParagraphAndAWarrantStaysWithItsUnderlying() {
+        DailyReport morning = DailyFixtures.report(DailyFixtures.morning());
+        List<String> mine = paragraphs(morning, DailySection.MINE);
+        assertEquals(2, mine.size(), mine.toString());
+        says(mine.getFirst(), "Demo Industrie hat gestern 4,2 % verloren", "Dein Call auf Demo Industrie hat gestern 18,5 % verloren", "Der Wechsel in einen Schein");
+        assertTrue(mine.getLast().startsWith("Demo Halbleiter hat gestern"), mine.toString());
+        // What all of them did stands before the first one.
+        DailyReport evening = DailyFixtures.report(DailyFixtures.evening());
+        assertEquals("Die Werte in deinem Depot haben heute zusammen 0,8 % gewonnen, das sind 96,40 €.", paragraphs(evening, DailySection.MINE).getFirst());
+        // The markets are read as one, dates and points to watch one by one.
+        assertEquals(1, paragraphs(morning, DailySection.MARKETS).size());
+        for (DailySection section : List.of(DailySection.DATES, DailySection.WATCH)) {
+            for (String paragraph : paragraphs(morning, section)) assertTrue(paragraph.matches("(Um|Heute|Nach|Auf|Außerdem) .*"), paragraph);
+        }
+        assertTrue(paragraphs(morning, DailySection.WATCH).size() > 1);
+        String written = DailyText.plain(morning.text());
+        assertTrue(written.contains("\nDemo Industrie hat gestern"), written);
+    }
+
+    private static List<String> paragraphs(DailyReport report, DailySection section) {
+        return DailyText.plain(report.text(report.part(section).orElseThrow())).lines().toList();
+    }
+
+    @Test
+    void aSentenceEndsOnceAlsoBehindAnAbbreviation() {
+        EventDetails.Reading before = new EventDetails.Reading(new BigDecimal("128"), "Tsd.", "Jan");
+        DailyInputs in = DailyFixtures.withDates(DailyFixtures.morning(), DailyFixtures.appointments(DailyFixtures.entry("jobs", EventKind.ECONOMIC_RELEASE, EventSubject.country("US"),
+                EventTiming.at(DailyFixtures.TUESDAY, LocalTime.of(8, 30), MarketSession.NEW_YORK), new EventDetails.Economic("Nonfarm Payrolls", before, null, null))));
+        String text = DailyFixtures.text(DailyFixtures.draft(in));
+        says(text, "beim letzten Mal waren es 128 Tsd.".replace("beim", "Beim"));
+        silent(text, "..");
     }
 
     @Test
@@ -122,7 +164,7 @@ class DailyDraftTest {
         DailyDraft week = DailyFixtures.draft(DailyFixtures.week(), List.of(), DailyFixtures.draft(DailyFixtures.evening(), DailyFixtures.draft(DailyFixtures.morning()).points(), List.of()).outcomes()
                 .stream().filter(outcome -> outcome.state() != WatchOutcome.State.OPEN).toList());
         String text = DailyFixtures.text(week);
-        says(text, "Der DAX hat in dieser Woche 1,7 % verloren", "Was aus der Woche wurde\nVon 3 Punkten, auf die wir geachtet haben: 2 sind eingetreten und 1 kam anders.",
+        says(text, "Der DAX hat in dieser Woche 1,7 % verloren", "Am Dienstag: US-Inflation: Gemeldet wurden 3,3 %", "Was aus der Woche wurde\nVon 3 Punkten, auf die wir geachtet haben: 2 sind eingetreten und 1 kam anders.",
                 "Wegen der Zeitumstellung öffnet die Wall Street am Montag schon um 14:30 Uhr.", "Am Mittwoch nach Börsenschluss in New York legt Demo Halbleiter Quartalszahlen vor", "Worauf ich nächste Woche achten würde");
         silent(text, "gestern", "heute");
     }

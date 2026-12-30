@@ -33,13 +33,18 @@ final class DailyDesks {
     /** The reader lives here, whatever zone the computer is set to. */
     static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
 
-    private DailyDesks() {
+    private final ResearchSetup setup;
+    private final Companies companies;
+
+    DailyDesks(ResearchSetup setup) {
+        this.setup = setup;
+        companies = new Companies(setup.context().indices());
     }
 
-    static DailyDesk of(ResearchSetup setup) {
+    /** @param clock the moment a report is written for; the demo mode writes some for the days before */
+    DailyDesk at(Clock clock) {
         DesktopContext context = setup.context();
         ResearchServices services = setup.services();
-        Clock clock = setup.environment().clock();
         Supplier<List<Watchlist>> watchlists = () -> context.watchlists() == null ? List.of() : context.watchlists().all();
         Function<Instant, List<NewsHeadline>> headlines = since -> context.news() == null ? List.of() : context.news().load(since);
         Function<String, List<AnalystRating>> ratings = isin -> context.securityInfo() == null ? List.of()
@@ -48,7 +53,7 @@ final class DailyDesks {
         InventedMarkets invented = demo ? new InventedMarkets(services, clock) : null;
         return new DailyDesk(context.overview(), context.listingPreference(), watchlists,
                 () -> context.accountOverview() != null && context.accountOverview().practising(), () -> connected(context),
-                new Companies(context.indices()), demo ? InventedMarkets.INDEXES : DailyDesk.worldIndexes(),
+                companies, demo ? InventedMarkets.INDEXES : DailyDesk.worldIndexes(),
                 demo ? invented : (index, sessions) -> services.find(DailyHistory.class).flatMap(history -> history.series(index.isin(), index.name(), Subject.INDEXES, sessions)),
                 demo ? invented : new EarlyQuotes(context.overview(), context.listingPreference(), services, clock), headlines, ratings, DailyDesks::identified,
                 () -> services.find(IdeasDesk.class).map(IdeasDesk::ideas), demo ? "Demo-Daten" : "comdirect", services, ZONE);

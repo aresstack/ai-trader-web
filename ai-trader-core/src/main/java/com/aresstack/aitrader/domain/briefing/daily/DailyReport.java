@@ -57,9 +57,19 @@ public record DailyReport(String id, DailyKind kind, LocalDate day, Instant crea
         return parts.stream().anyMatch(DailyPart::worded);
     }
 
+    /** The sentences of a part, one paragraph for every security, topic or date. */
+    public List<List<DailySentence>> paragraphs(DailyPart part) {
+        return Paragraphs.of(this, part);
+    }
+
+    /** A part as it is written down, with a line for every paragraph. */
+    public String text(DailyPart part) {
+        return paragraphs(part).stream().map(paragraph -> paragraph.stream().map(DailySentence::text).collect(Collectors.joining(" "))).collect(Collectors.joining("\n"));
+    }
+
     /** The whole report with its headings, e.g. for copying. */
     public String text() {
-        return parts.stream().map(part -> part.section().title(kind) + "\n" + part.text()).collect(Collectors.joining("\n\n"));
+        return parts.stream().map(part -> part.section().title(kind) + "\n" + text(part)).collect(Collectors.joining("\n\n"));
     }
 
     /** The sentences in which all of the words stand, or else any of them, each with its part; for looking something up. */

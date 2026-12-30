@@ -5,7 +5,9 @@ import com.aresstack.aitrader.application.events.CalendarItems;
 import com.aresstack.aitrader.application.events.EconomicTopics;
 import com.aresstack.aitrader.application.world.HeadlinePlaces;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.briefing.daily.DailyAuthor;
 import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
+import com.aresstack.aitrader.domain.briefing.daily.DailyReport;
 import com.aresstack.aitrader.domain.briefing.daily.WatchOutcome;
 import com.aresstack.aitrader.domain.briefing.daily.WatchPoint;
 import com.aresstack.aitrader.domain.events.EventDetails;
@@ -188,7 +190,7 @@ final class DailyFixtures {
         DailyInputs.Value industrie = new DailyInputs.Value("i1", "Demo Industrie AG", "DE000DEMO018", "DMI", "DE", true, new BigDecimal("130.10"), "EUR", TUESDAY,
                 false, false, 1.32, -5.0, 1.4, new BigDecimal("126.10"), List.of(), null, null, "", "comdirect", at(TUESDAY, 22, 0));
         List<DailyInputs.Value> values = List.of(industrie, chips(), warrant(industrie, 45, null));
-        return new DailyInputs(DailyKind.EVENING, at(TUESDAY, 22, 15), BERLIN, markets, rates(), values, new DailyInputs.Depot(false, 0.8, new BigDecimal("96.40"), "EUR", List.of()), world(),
+        return new DailyInputs(DailyKind.EVENING, at(TUESDAY, 22, 15), BERLIN, markets, rates(), values, new DailyInputs.Depot(false, TUESDAY, 0.8, new BigDecimal("96.40"), "EUR", List.of()), world(),
                 appointments(prices(TUESDAY, "3.3"), results(TUESDAY, null), entry("ifo2", EventKind.ECONOMIC_RELEASE, EventSubject.country("DE"),
                         EventTiming.at(TUESDAY.plusDays(1), LocalTime.of(10, 0), MarketSession.BERLIN), new EventDetails.Economic("ifo Geschäftsklimaindex", new EventDetails.Reading(new BigDecimal("88.4"), "Punkte", ""), null, null))),
                 List.of(new DailyInputs.Idea("Demo Versand AG", DailyInputs.Idea.State.TARGET, "Die Idee zu Demo Versand hat ihr Ziel bei 44,00 € erreicht.")), List.of());
@@ -243,6 +245,12 @@ final class DailyFixtures {
 
     static DailyDraft draft(DailyInputs in, List<WatchPoint> due, List<WatchOutcome> settled) {
         return DailyDraft.of(in, due, settled);
+    }
+
+    /** The report as it is kept when nobody words it. */
+    static DailyReport report(DailyInputs in) {
+        DailyDraft draft = draft(in);
+        return new DailyReport("r1", in.kind(), in.today(), in.now(), draft.parts(), draft.facts(), draft.points(), draft.outcomes(), DailyAuthor.program(), in.gaps());
     }
 
     static String text(DailyDraft draft) {

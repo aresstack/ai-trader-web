@@ -46,8 +46,9 @@ record DayMove(LocalDate session, LocalDate previous, boolean running, BigDecima
      * @return empty when there is no price that still says something
      */
     static Optional<DayMove> of(DailySeries series, MarketDataSnapshot quote, TradingCalendar calendar, Instant now) {
-        List<DailyBar> bars = series.bars();
-        MarketDataSnapshot.Quote trade = quote == null ? null : quote.last().filter(last -> last.time() != null && last.price().signum() > 0).orElse(null);
+        LocalDate today = calendar.dayOf(now);
+        List<DailyBar> bars = until(series.bars(), opensLater(calendar, now) ? today.minusDays(1) : today);
+        MarketDataSnapshot.Quote trade = quote == null ? null : quote.last().filter(last -> last.time() != null && last.price().signum() > 0 && !calendar.dayOf(last.time()).isAfter(today)).orElse(null);
         if (bars.isEmpty() && trade == null) return Optional.empty();
         LocalDate session = bars.isEmpty() ? calendar.dayOf(trade.time()) : bars.getLast().session();
         BigDecimal price = bars.isEmpty() ? trade.price() : bars.getLast().close();
@@ -58,8 +59,7 @@ record DayMove(LocalDate session, LocalDate previous, boolean running, BigDecima
             price = trade.price();
             at = trade.time();
         }
-        LocalDate today = calendar.dayOf(now);
-        if (session.isBefore(today.minusDays(STALE_DAYS)) || session.isAfter(today)) return Optional.empty();
+        if (session.isBefore(today.minusDays(STALE_DAYS))) return Optional.empty();
         DailyBar base = before(bars, session);
         BigDecimal before = base == null ? null : base.close();
         LocalDate previous = base == null ? null : base.session();
@@ -76,10 +76,20 @@ record DayMove(LocalDate session, LocalDate previous, boolean running, BigDecima
         BigDecimal low = null;
         if (bars.size() >= NEARLY_A_YEAR) {
             low = price;
-            for (DailyBar bar : series.recent(YEAR)) low = low.min(bar.low());
+            for (DailyBar bar : bars.subList(Math.max(0, bars.size() - YEAR), bars.size())) low = low.min(bar.low());
         }
         return Optional.of(new DayMove(session, previous, calendar.inSession(now) && session.equals(today), price, before, week == null ? null : week.close(),
-                week == null ? null : week.session(), usual.isPresent() ? usual.getAsDouble() : null, low, at));
+                week == null ? null : week.session(), usual.isPresent() ? usual.getAsDouble() : null, low, at.isAfter(now) ? now : at));
+    }
+
+    /**
+     * A report tells what was known at its moment, also when it is written later. A bar of a day whose market has not opened
+     * yet comes from the thin trade before; until then the day before is the one to tell of.
+     */
+    private static List<DailyBar> until(List<DailyBar> bars, LocalDate last) {
+        int end = bars.size();
+        while (end > 0 && bars.get(end - 1).session().isAfter(last)) end--;
+        return bars.subList(0, end);
     }
 
     private static DailyBar before(List<DailyBar> bars, LocalDate day) {

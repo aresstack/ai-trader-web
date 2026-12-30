@@ -182,6 +182,7 @@ public final class DailyArea extends StackPane implements AutoCloseable {
             room.prepare();
             return newest();
         }, report -> {
+            list();
             if (page.shown() == null && report == null) missing();
             else if (report != null && (page.shown() == null || newest && page.reader().state() == ReportReader.State.SILENT)) show(report, null, false);
         });

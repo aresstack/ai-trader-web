@@ -243,9 +243,10 @@ final class DatePart {
             EventDetails.Economic figure = CalendarText.keyFigure(item);
             String text = when + ": " + item.title() + ".";
             if (figure == null) return text;
-            String before = figure.previous() == null ? "" : "beim letzten Mal waren es " + value(figure.previous()) + ".";
+            String before = figure.previous() == null ? "" : DailyText.ended("beim letzten Mal waren es " + value(figure.previous()));
             if (figure.consensus() == null) return before.isEmpty() ? text : text + " " + DailyText.upper(before);
-            return text + " Erwartet werden " + value(figure.consensus()) + (before.isEmpty() ? "." : ", " + before);
+            String expected = text + " Erwartet werden " + value(figure.consensus());
+            return before.isEmpty() ? DailyText.ended(expected) : expected + ", " + before;
         }
         String name = ValuePart.spoken(names, due.own());
         return switch (item.group()) {

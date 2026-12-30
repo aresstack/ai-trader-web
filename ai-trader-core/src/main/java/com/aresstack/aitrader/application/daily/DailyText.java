@@ -115,6 +115,11 @@ public final class DailyText {
         return text.isEmpty() ? text : text.substring(0, 1).toUpperCase(Locale.GERMAN) + text.substring(1);
     }
 
+    /** The sentence with its full stop; an abbreviation at the end brings its own, as in "128 Tsd." */
+    static String ended(String sentence) {
+        return sentence.endsWith(".") ? sentence : sentence + ".";
+    }
+
     /** Ties numbers to their units in a text written elsewhere. */
     static String tied(String text) {
         return text == null ? "" : NUMBER_AND_UNIT.matcher(text).replaceAll(TIED);

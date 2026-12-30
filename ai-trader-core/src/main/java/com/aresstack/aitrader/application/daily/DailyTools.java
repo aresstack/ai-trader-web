@@ -104,7 +104,7 @@ public final class DailyTools {
     static String text(DailyReport report, ZoneId zone) {
         StringBuilder text = new StringBuilder(head(report, zone)).append(report.worded() ? ", von den Beratern geschrieben" : ", aus Daten geschrieben").append('\n');
         for (DailyPart part : report.parts()) {
-            text.append('\n').append(part.section().title(report.kind())).append(" (").append(advisor(part.section())).append(")\n").append(DailyText.plain(part.text())).append('\n');
+            text.append('\n').append(part.section().title(report.kind())).append(" (").append(advisor(part.section())).append(")\n").append(DailyText.plain(report.text(part))).append('\n');
         }
         List<WatchOutcome> open = report.outcomes().stream().filter(outcome -> outcome.state() == WatchOutcome.State.OPEN).toList();
         if (!open.isEmpty()) text.append("\nNoch offen: ").append(open.stream().map(outcome -> outcome.point().subject()).distinct().collect(Collectors.joining(", "))).append('\n');

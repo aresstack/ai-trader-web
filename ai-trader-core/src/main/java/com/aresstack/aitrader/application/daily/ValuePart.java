@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * The user's own securities: how they stand, which ones moved out of the ordinary and why. A warrant is told by
@@ -36,6 +37,8 @@ final class ValuePart {
     private static final double NOTEWORTHY = 2;
     /** A day's loss of time value below this is nothing to talk about, in percent. */
     private static final double SMALL_LOSS = 0.1;
+    /** An advice that says how far the underlying still has to go; the same figure is not told twice. */
+    private static final Pattern WAY_TO_GO = Pattern.compile("noch \\S+\\s% (steigen|fallen)");
     private static final int MOVERS = 3;
     private static final int PRODUCTS = 3;
 
@@ -149,7 +152,7 @@ final class ValuePart {
     private void depot() {
         DailyInputs.Depot depot = in.depot();
         if (depot == null) return;
-        String when = DailyText.period(in.kind());
+        String when = in.kind() == DailyKind.WEEK || depot.day() == null ? DailyText.period(in.kind()) : DailyText.past(depot.day(), in.today());
         String where = depot.practice() ? "Übungskonto" : "Depot";
         String amount = depot.amount() == null ? "" : ", das sind " + DailyText.price(depot.amount().abs(), depot.currency());
         String without = depot.without().isEmpty() ? "" : ", ohne " + DailyText.list(depot.without().stream().map(DailyNames::brief).toList());
@@ -300,7 +303,7 @@ final class ValuePart {
         if (knockOut != null) return knockOut < CLOSE ? "Vorsicht: Bis zum Knock-out fehlen nur noch " + DailyText.percent(knockOut) + "." : "Bis zum Knock-out sind es " + DailyText.percent(knockOut) + ".";
         if (!value.type().leveraged()) return "";
         List<String> sentences = new ArrayList<>();
-        toProfit(value, on).or(() -> toStrike(value)).ifPresent(sentences::add);
+        if (!WAY_TO_GO.matcher(value.advice()).find()) toProfit(value, on).or(() -> toStrike(value)).ifPresent(sentences::add);
         product.lossPerDayShare().map(share -> share.doubleValue() * 100).filter(loss -> loss >= SMALL_LOSS)
                 .ifPresent(loss -> sentences.add("Jeder Tag ohne Bewegung kostet etwa " + DailyText.percent(loss) + " vom Wert."));
         return String.join(" ", sentences);

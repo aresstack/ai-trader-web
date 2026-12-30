@@ -50,14 +50,14 @@ final class Published {
             if (figure.actual() == null) {
                 return due.weight() >= AWAITED && in.kind() == DailyKind.BEFORE_NEW_YORK && !time.isEmpty() ? subject + " kam " + time + ", das Ergebnis steht noch nicht im Kalender." : "";
             }
-            return subject + (time.isEmpty() ? ": " : ", veröffentlicht " + time + ": ") + DatePart.value(figure.actual())
-                    + against(figure.actual().value(), figure.consensus() == null ? null : figure.consensus().value(), DatePart.value(figure.consensus()), DatePart.value(figure.previous()))
+            return DailyText.ended(subject + (time.isEmpty() ? ": " : ", veröffentlicht " + time + ": ") + DatePart.value(figure.actual())
+                    + against(figure.actual().value(), figure.consensus() == null ? null : figure.consensus().value(), DatePart.value(figure.consensus()), DatePart.value(figure.previous())))
                     + meaning(item);
         }
         EventDetails.Earnings earnings = CalendarText.earnings(item);
         if (earnings == null || earnings.epsActual() == null) return "";
-        return subject + " hat heute Zahlen vorgelegt: " + DailyText.price(earnings.epsActual(), earnings.currency()) + " Gewinn je Aktie"
-                + against(earnings.epsActual(), earnings.epsEstimate(), DailyText.price(earnings.epsEstimate(), earnings.currency()), "");
+        return DailyText.ended(subject + " hat heute Zahlen vorgelegt: " + DailyText.price(earnings.epsActual(), earnings.currency()) + " Gewinn je Aktie"
+                + against(earnings.epsActual(), earnings.epsEstimate(), DailyText.price(earnings.epsEstimate(), earnings.currency()), ""));
     }
 
     /** What a figure off the expectation means, as the calendar explains it; empty when it came as expected. */
@@ -69,8 +69,8 @@ final class Published {
     }
 
     private static String against(BigDecimal actual, BigDecimal expected, String wanted, String before) {
-        if (expected == null) return before.isEmpty() ? "." : " nach " + before + " beim letzten Mal.";
+        if (expected == null) return before.isEmpty() ? "" : " nach " + before + " beim letzten Mal";
         int side = actual.compareTo(expected);
-        return side == 0 ? ", genau wie erwartet." : ", " + (side > 0 ? "mehr" : "weniger") + " als die erwarteten " + wanted + ".";
+        return side == 0 ? ", genau wie erwartet" : ", " + (side > 0 ? "mehr" : "weniger") + " als die erwarteten " + wanted;
     }
 }

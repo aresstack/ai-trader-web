@@ -357,7 +357,7 @@ final class ValueReader {
     private static String advice(DailyInputs.Value product, DailyInputs.Value share, List<PositionAdvice> advice) {
         return advice.stream().filter(each -> each.action() == PositionAdvice.Action.EXIT || each.action() == PositionAdvice.Action.TAKE_PARTIAL)
                 .filter(each -> each.position().derivative() && share != null && each.position().security().isin().equals(share.isin()) && product.name().equals(each.position().product()))
-                .findFirst().map(PositionAdvice::sentence).orElse("");
+                .findFirst().map(each -> "Die Handelsideen raten, " + (each.action() == PositionAdvice.Action.EXIT ? "auszusteigen" : "einen Teil zu verkaufen") + ": " + each.sentence()).orElse("");
     }
 
     // ── The depot as a whole ────────────────────────────────────
@@ -386,7 +386,7 @@ final class ValueReader {
         double percent = DayMove.percent(before, after);
         // What was bought within the week did not win what the week won: only a day's move is told in money.
         BigDecimal amount = kind == DailyKind.WEEK ? null : after.subtract(before).setScale(2, RoundingMode.HALF_UP);
-        return Optional.of(new DailyInputs.Depot(desk.practising().getAsBoolean(), percent, amount, EURO, without));
+        return Optional.of(new DailyInputs.Depot(desk.practising().getAsBoolean(), day, percent, amount, EURO, without));
     }
 
     /** What a holding was worth at the close before and what it is worth now, in euros; null when either is unknown. */

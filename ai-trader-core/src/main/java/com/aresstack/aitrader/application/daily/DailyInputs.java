@@ -129,10 +129,11 @@ public record DailyInputs(DailyKind kind, Instant now, ZoneId zone, List<Market>
      * What everything in the depot together won or lost, counted with the pieces held now.
      *
      * @param practice true for the practice account
+     * @param day      the day it happened on; what did not trade then counts as unchanged. For a week its last day
      * @param amount   the same in money; null where only the percentage is worth telling
      * @param without  names of what has no price and is left out; empty when the figures cover everything
      */
-    public record Depot(boolean practice, double percent, BigDecimal amount, String currency, List<String> without) {
+    public record Depot(boolean practice, LocalDate day, double percent, BigDecimal amount, String currency, List<String> without) {
         public Depot {
             currency = text(currency);
             without = copy(without);

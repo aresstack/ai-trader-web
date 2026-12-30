@@ -21,6 +21,7 @@ import com.aresstack.aitrader.domain.world.MarketCentre;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -33,6 +34,8 @@ import java.util.Random;
  */
 final class InventedMarkets implements DailyDesk.IndexCloses, DailyDesk.Early {
     private static final String SOURCE = "Demo-Daten";
+    /** Nobody has a running price for the markets of the globe: their closes count as read after the day has settled. */
+    private static final Duration LAST_WORD = Duration.ofDays(1);
     static final List<LeadIndex> INDEXES = List.of(new LeadIndex("US", DemoIndexes.US_NAME, DemoIndexes.US_ISIN, ""), new LeadIndex("DE", "Demo-Index 12", DemoIndexes.ALL_ISIN, ""),
             new LeadIndex("JP", "Nikkei 225", "JP9010C00002", ""), new LeadIndex("HK", "Hang Seng", "HK0000004322", ""));
 
@@ -58,7 +61,7 @@ final class InventedMarkets implements DailyDesk.IndexCloses, DailyDesk.Early {
                     .map(day -> new DailyBar(day.session(), null, null, null, day.close(), null)).toList();
             String id = "DEMO-" + index.countryCode();
             return new DailySeries(index.isin(), id, "", index.name(), "", new Listing(new ListingId(id), id, id, index.name(), "PKT", BigDecimal.ONE), true,
-                    bars.isEmpty() ? LocalDate.now(clock) : bars.getFirst().session(), bars, clock.instant());
+                    bars.isEmpty() ? LocalDate.now(clock) : bars.getFirst().session(), bars, clock.instant().plus(LAST_WORD));
         });
     }
 

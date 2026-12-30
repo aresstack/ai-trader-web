@@ -34,7 +34,8 @@ public final class DailyFeature {
         ResearchServices services = setup.services();
         DesktopContext context = setup.context();
         Clock clock = setup.environment().clock();
-        DailySources sources = new DeskDailySources(DailyDesks.of(setup));
+        DailyDesks desks = new DailyDesks(setup);
+        DailySources sources = new DeskDailySources(desks.at(clock));
         Newsroom[] room = new Newsroom[1];
         LateArchive archive = new LateArchive(setup.folder(FOLDER), setup.environment().worker(),
                 store -> services.find(LiveFiles.class).ifPresent(live -> live.add("research/" + FOLDER + "/" + H2DailyReports.FILE, store)),
@@ -43,7 +44,7 @@ public final class DailyFeature {
         DailySchedule schedule = new DailySchedule(DailyDesks.ZONE);
         room[0] = new Newsroom(reports, new DailyPreferences(new DailySettingsFile(setup.folder(FOLDER))), schedule, services.findOr(Notifications.class, new Notifications()),
                 () -> DailyDesks.connected(context), () -> Stagehand.get().open(PanelKind.INSIGHT.label(), ""), clock);
-        if (DemoMode.active()) room[0].before(() -> EarlierDays.write(sources, archive, schedule, clock.instant()));
+        if (DemoMode.active()) room[0].before(() -> EarlierDays.write(moment -> new DeskDailySources(desks.at(moment)), archive, schedule, clock.instant()));
         services.provide(LateArchive.class, archive);
         services.provide(Newsroom.class, room[0]);
         DailyTools.register(setup.tools(), reports, DailyDesks.ZONE);

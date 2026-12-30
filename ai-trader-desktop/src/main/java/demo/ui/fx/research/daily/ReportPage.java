@@ -170,6 +170,10 @@ final class ReportPage extends BorderPane implements Presentable {
         scroll.addEventFilter(MouseEvent.MOUSE_DRAGGED, event -> scrolledAt = System.nanoTime());
         empty.setId("daily-empty");
         setCenter(empty);
+        title.setText(room.reports().fitting().title());
+        there(about, false);
+        there(gaps, false);
+        play.setDisable(true);
         room.workProperty().addListener(weak(this::working));
         room.troubleProperty().addListener(weak(() -> trouble(room.troubleProperty().get())));
         working();
@@ -291,7 +295,8 @@ final class ReportPage extends BorderPane implements Presentable {
 
     private void working() {
         Newsroom.Work work = room.workProperty().get();
-        there(status, work != null);
+        // Without a report on the page its middle says how far the first one is.
+        there(status, work != null && shown != null);
         about.setVisible(work == null);
         write.setDisable(work != null);
         if (work != null) {
@@ -326,9 +331,6 @@ final class ReportPage extends BorderPane implements Presentable {
     void nothing(String sentence, String action, Runnable run) {
         if (shown != null) return;
         title.setText(room.reports().fitting().title());
-        there(about, false);
-        there(gaps, false);
-        play.setDisable(true);
         empty.show(Icons.NEWS, sentence).action(action, run);
         setCenter(empty);
     }
@@ -353,7 +355,7 @@ final class ReportPage extends BorderPane implements Presentable {
         ZoneId zone = DailyDesks.ZONE;
         for (DailyPart part : report.parts()) {
             DailySection section = part.section();
-            ReportText text = new ReportText(part.sentences(), report::fact, this::open, sentence -> readFrom(section, sentence));
+            ReportText text = new ReportText(report.paragraphs(part), report::fact, this::open, sentence -> readFrom(section, sentence));
             EvidenceRows evidence = section == DailySection.WATCH ? EvidenceRows.became(next.became()) : EvidenceRows.of(report, section, zone, new EvidenceRows.Clicks() {
                 @Override public void open(DailyFact fact) {
                     ReportPage.this.open(fact);
