@@ -1,39 +1,32 @@
 package com.aresstack.aitrader.adapter.comdirect.events;
 
 import com.aresstack.aitrader.adapter.comdirect.events.ComdirectCalendarPage.Row;
+import com.aresstack.aitrader.adapter.comdirect.informer.InformerPages;
 import com.aresstack.aitrader.application.events.EventCalendarSource;
 import com.aresstack.aitrader.application.events.EventFeed;
 import com.aresstack.aitrader.application.events.EventQuery;
-import com.aresstack.aitrader.application.sources.Unreached;
-import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.events.EventKind;
 import com.aresstack.aitrader.domain.events.EventSource;
-import com.aresstack.aitrader.domain.events.EventStatus;
-import com.aresstack.aitrader.domain.events.EventSubject;
-import com.aresstack.aitrader.domain.events.EventTiming;
 import com.aresstack.aitrader.domain.events.MarketEvent;
-import com.aresstack.aitrader.domain.events.MarketPhase;
-import com.aresstack.aitrader.domain.events.MarketSession;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
-import java.util.Optional;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Properties;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Fills the event calendar from the public comdirect "Börsenkalender": report dates and general
@@ -42,13 +35,13 @@ import java.util.regex.Pattern;
  *
  * <p>comdirect's terms of use allow retrieving and storing the pages for private, non-commercial
  * use as long as other visitors are not impaired, and its robots.txt leaves the calendar and the
- * overview page of a security open. So the pages are read sparingly:
+ * overview page of a security open. So the pages are read sparingly, one at a time and with a pause
+ * ({@link InformerPages}), and:
  * <ul>
- *   <li>one request at a time with a pause in between, at most {@link #MAX_REQUESTS} per run;</li>
- *   <li>a list page is read again after {@link #REREAD} at the earliest;</li>
+ *   <li>at most {@link #MAX_REQUESTS} pages per run;</li>
+ *   <li>a list page is read again after hours, the later pages of a list after a day or more;</li>
  *   <li>the calendar names a company by comdirect's own number only. Its ISIN is read once from
- *       the company's overview page and kept for good, so each company costs one request ever;</li>
- *   <li>a refusal by the site (403, 429) stops every request for {@link #BACK_OFF}.</li>
+ *       the company's overview page and kept for good, so each company costs one request ever.</li>
  * </ul>
  * A row is only passed on when the company's ISIN is known: without it two companies could not be
  * told apart. Dividend rows are left out because the provider does not say whether the day is the
@@ -59,64 +52,54 @@ public final class ComdirectCalendar implements EventCalendarSource {
     static final String BASE = "https://www.comdirect.de/inf/boersentermine/";
     static final String COMPANY_PAGE = "https://www.comdirect.de/inf/aktien/detail/uebersicht.html?ID_COMPANY=";
     static final int MAX_REQUESTS = 14;
-    /** Pages of one list; the busiest weeks of the reporting season stay well below this. */
-    static final int MAX_PAGES = 10;
-    static final Duration PAUSE = Duration.ofSeconds(2);
-    static final Duration REREAD = Duration.ofHours(6);
-    static final Duration BACK_OFF = Duration.ofMinutes(30);
-
-    /** One GET request that follows redirects. */
-    public interface Transport {
-        Response get(URI address) throws IOException, InterruptedException;
-    }
-
-    /** @param address the address the answer finally came from, after redirects */
-    public record Response(int status, String body, URI address) {
-    }
-
-    /** Waits between two requests; replaced in tests. */
-    public interface Pause {
-        void await(Duration time) throws InterruptedException;
-    }
+    /** A company whose page gave no proper answer is asked for again after this. */
+    static final Duration SKIP = Duration.ofHours(24);
+    /** So many company pages in a row without a proper answer, and the site has a problem of its own. */
+    static final int FAILURES = 3;
+    /** The first pages of a list hold the coming days. */
+    private static final int NEAR_PAGES = 3;
+    private static final int WORDINGS_LOGGED = 12;
+    private static final Pattern ISIN = Pattern.compile("[A-Z]{2}[A-Z0-9]{9}\\d");
+    private static final System.Logger LOG = System.getLogger(ComdirectCalendar.class.getName());
 
     private enum Listing {
         /** Every kind of company date for companies based in Germany. */
-        COMPANIES("deutschland.html"),
-        /** Economic figures; the list covers all countries, {@link #COUNTRIES} are taken. */
-        ECONOMY("konjunkturtermine.html");
+        COMPANIES("deutschland.html", 20, Duration.ofHours(6), Duration.ofHours(24)),
+        /** Economic figures; the list covers all countries, the large ones are taken. */
+        ECONOMY("konjunkturtermine.html", 12, Duration.ofHours(6), Duration.ofHours(24));
 
         final String path;
+        /** More than the busiest weeks fill; keeps a page that always names a successor from being followed for ever. */
+        final int maxPages;
+        final Duration near;
+        final Duration later;
 
-        Listing(String path) {
+        Listing(String path, int maxPages, Duration near, Duration later) {
             this.path = path;
+            this.maxPages = maxPages;
+            this.near = near;
+            this.later = later;
+        }
+
+        Duration reread(int offset) {
+            return offset < NEAR_PAGES ? near : later;
         }
     }
 
-    private final Transport transport;
+    private final InformerPages pages;
     private final Clock clock;
     private final Path stateFile;
-    private final Pause pause;
     private final boolean includeUs;
     private final Properties state = new Properties();
-    private Instant refusedUntil;
-    private boolean requested;
-    private int requests;
 
     /**
-     * Reads the public pages over the network.
-     *
      * @param includeUs whether US economic figures are taken as well; false when another source
      *                  already delivers them with times and expectations
      */
-    public ComdirectCalendar(Clock clock, Path stateFile, boolean includeUs) {
-        this(ComdirectCalendar::get, clock, stateFile, time -> Thread.sleep(time.toMillis()), includeUs);
-    }
-
-    public ComdirectCalendar(Transport transport, Clock clock, Path stateFile, Pause pause, boolean includeUs) {
-        this.transport = java.util.Objects.requireNonNull(transport, "transport");
-        this.clock = java.util.Objects.requireNonNull(clock, "clock");
+    public ComdirectCalendar(InformerPages pages, Clock clock, Path stateFile, boolean includeUs) {
+        this.pages = Objects.requireNonNull(pages, "pages");
+        this.clock = Objects.requireNonNull(clock, "clock");
         this.stateFile = stateFile;
-        this.pause = pause == null ? time -> { } : pause;
         this.includeUs = includeUs;
         if (stateFile != null && Files.isRegularFile(stateFile)) {
             try (InputStream in = Files.newInputStream(stateFile)) {
@@ -131,77 +114,48 @@ public final class ComdirectCalendar implements EventCalendarSource {
         return NAME;
     }
 
-    @Override public synchronized EventFeed load(EventQuery query) {
-        Instant now = clock.instant();
-        if (refusedUntil != null && now.isBefore(refusedUntil)) {
-            throw new IllegalStateException("comdirect hat den Abruf abgelehnt; der nächste Versuch folgt frühestens in "
-                    + Math.max(1, Duration.between(now, refusedUntil).toMinutes()) + " Minuten.");
+    /** What one call has read so far. */
+    private static final class Run {
+        final Instant now;
+        final List<MarketEvent> events = new ArrayList<>();
+        final List<String> read = new ArrayList<>();
+        /** Rows that were not taken, by the provider's words. */
+        final Map<String, Integer> left = new LinkedHashMap<>();
+        int requests;
+        int unread;
+        int unnamed;
+        int failures;
+        /** The requests of this run are used up with something still to read. */
+        boolean open;
+
+        Run(Instant now) {
+            this.now = now;
         }
-        List<MarketEvent> events = new ArrayList<>();
-        List<String> warnings = new ArrayList<>();
-        boolean open = false;
-        int unread = 0;
-        int unnamed = 0;
+
+        boolean spent() {
+            return requests >= MAX_REQUESTS;
+        }
+    }
+
+    @Override public synchronized EventFeed load(EventQuery query) {
+        Run run = new Run(clock.instant());
         String failure = null;
-        requested = false;
-        requests = 0;
         try {
-            for (Listing listing : Listing.values()) {
-                if (!wanted(listing, query)) continue;
-                int pages = known(listing);
-                for (int offset = 0; offset < pages && offset < MAX_PAGES; offset++) {
-                    String key = "page|" + listing.path + "|" + offset;
-                    if (!due(key, now)) continue;
-                    if (requests >= MAX_REQUESTS) {
-                        open = true;
-                        break;
-                    }
-                    URI address = URI.create(BASE + listing.path + (offset > 0 ? "?OFFSET=" + offset : ""));
-                    ComdirectCalendarPage page = ComdirectCalendarPage.read(fetch(address, now).body(), offset);
-                    unread += page.skipped();
-                    if (page.nextPage() && offset + 1 == pages && pages < MAX_PAGES) pages++;
-                    if (!page.nextPage()) pages = offset + 1;
-                    state.setProperty("pages|" + listing.path, Integer.toString(pages));
-                    EventSource source = new EventSource(NAME, address.toString(), now);
-                    boolean whole = true;
-                    for (Row row : page.rows()) {
-                        if (row.companyId().isEmpty()) {
-                            economic(row, source).ifPresent(events::add);
-                            continue;
-                        }
-                        if (kindOf(row) == null) continue;
-                        String isin = state.getProperty("company|" + row.companyId());
-                        if (isin == null) {
-                            if (requests >= MAX_REQUESTS) {
-                                whole = false;
-                                open = true;
-                                continue;
-                            }
-                            isin = lookUp(row.companyId(), now);
-                            state.setProperty("company|" + row.companyId(), isin);
-                        }
-                        if (isin.equals("-")) {
-                            unnamed++;
-                            continue;
-                        }
-                        company(row, isin, source).ifPresent(events::add);
-                    }
-                    // A page with companies still to be looked up stays due, so its remaining rows follow with the next run.
-                    if (whole) state.setProperty(key, Long.toString(now.toEpochMilli()));
-                }
-            }
+            for (Listing listing : Listing.values()) if (wanted(listing, query)) list(listing, run);
         } catch (RuntimeException problem) {
             failure = problem.getMessage() == null ? problem.getClass().getSimpleName() : problem.getMessage();
         }
         save();
-        if (failure != null && events.isEmpty()) throw new IllegalStateException(failure);
-        if (unread > 0) warnings.add(unread + (unread == 1 ? " Zeile war" : " Zeilen waren") + " nicht lesbar und fehlen.");
-        if (unnamed > 0) {
-            warnings.add(unnamed + (unnamed == 1 ? " Termin fehlt, weil comdirect zum Unternehmen keine ISIN zeigt."
+        log(run, failure);
+        if (failure != null && run.events.isEmpty()) throw new IllegalStateException(failure);
+        List<String> warnings = new ArrayList<>();
+        if (run.unread > 0) warnings.add(run.unread + (run.unread == 1 ? " Zeile war" : " Zeilen waren") + " nicht lesbar und fehlen.");
+        if (run.unnamed > 0) {
+            warnings.add(run.unnamed + (run.unnamed == 1 ? " Termin fehlt, weil comdirect zum Unternehmen keine ISIN zeigt."
                     : " Termine fehlen, weil comdirect zu den Unternehmen keine ISIN zeigt."));
         }
-        if (open) warnings.add("Weitere Unternehmen folgen mit dem nächsten Abruf.");
-        return new EventFeed(events, List.of(), warnings, failure == null, open, failure);
+        if (run.open) warnings.add("Weitere Unternehmen folgen mit dem nächsten Abruf.");
+        return new EventFeed(run.events, List.of(), warnings, failure == null, run.open, failure);
     }
 
     private static boolean wanted(Listing listing, EventQuery query) {
@@ -211,141 +165,122 @@ public final class ComdirectCalendar implements EventCalendarSource {
         };
     }
 
-    private int known(Listing listing) {
-        try {
-            return Math.max(1, Math.min(MAX_PAGES, Integer.parseInt(state.getProperty("pages|" + listing.path, "1"))));
-        } catch (NumberFormatException unreadable) {
-            return 1;
-        }
-    }
-
-    private boolean due(String key, Instant now) {
-        String stamp = state.getProperty(key);
-        if (stamp == null) return true;
-        try {
-            return Duration.between(Instant.ofEpochMilli(Long.parseLong(stamp)), now).compareTo(REREAD) >= 0;
-        } catch (NumberFormatException unreadable) {
-            return true;
-        }
-    }
-
-    // --- Rows ------------------------------------------------------------------------------------
-
-    private static final Pattern STATUS = Pattern.compile("\\s*\\((bestätigt|unbestätigt)\\)\\s*$");
-    private static final Pattern PERIOD = Pattern.compile("\\s+((?:(?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)"
-            + "|Q[1-4]|[1-4]\\. Quartal|[12]\\. Halbjahr|Jahr)\\s+\\d{4}|\\d{4})$");
-    private static final Pattern ISIN = Pattern.compile("[A-Z]{2}[A-Z0-9]{9}\\d");
-
-    /** What follows the name: the event in the provider's words without its status. */
-    private record Wording(String name, String what, EventStatus status) {
-        static Wording of(String text) {
-            Matcher marker = STATUS.matcher(text);
-            EventStatus status = EventStatus.UNKNOWN;
-            String rest = text;
-            if (marker.find()) {
-                status = marker.group(1).equals("bestätigt") ? EventStatus.CONFIRMED : EventStatus.ESTIMATED;
-                rest = text.substring(0, marker.start());
+    /** Reads the pages of a list that are due, as far as the requests of this run reach. */
+    private void list(Listing listing, Run run) {
+        int known = number("pages|" + listing.path, 1, listing.maxPages);
+        for (int offset = 0; offset < known; offset++) {
+            String key = "page|" + listing.path + "|" + offset;
+            if (!due(key, listing.reread(offset), run.now)) continue;
+            if (run.spent()) {
+                run.open = true;
+                return;
             }
-            int colon = rest.indexOf(": ");
-            return colon < 0 ? new Wording("", rest.strip(), status)
-                    : new Wording(rest.substring(0, colon).strip(), rest.substring(colon + 2).strip(), status);
+            URI address = URI.create(BASE + listing.path + (offset > 0 ? "?OFFSET=" + offset : ""));
+            ComdirectCalendarPage page = calendarPage(address, offset, run);
+            if (!page.nextPage()) known = offset + 1;
+            else if (offset + 1 == known && known < listing.maxPages) known++;
+            state.setProperty("pages|" + listing.path, Integer.toString(known));
+            run.read.add(listing.path + " " + (offset + 1) + "/" + known);
+            // A page with companies still to be looked up stays due, so its remaining rows follow with the next run.
+            if (rows(page.rows(), address, run)) state.setProperty(key, Long.toString(run.now.toEpochMilli()));
         }
     }
 
-    /** The kind of a company row; null for rows that are not taken (dividends, conferences, board meetings). */
-    static EventKind kindOf(Row row) {
-        String what = Wording.of(row.text()).what();
-        if (what.startsWith("Bericht")) return EventKind.EARNINGS_RELEASE;
-        if (what.toLowerCase(Locale.ROOT).contains("hauptversammlung")) return EventKind.GENERAL_MEETING;
-        return null;
-    }
-
-    static Optional<MarketEvent> company(Row row, String isin, EventSource source) {
-        EventKind kind = kindOf(row);
-        if (kind == null) return Optional.empty();
-        Wording wording = Wording.of(row.text());
-        EventSubject subject = EventSubject.company("", isin, wording.name().isEmpty() ? row.company() : wording.name());
-        EventTiming timing = EventTiming.on(row.day(), MarketPhase.UNKNOWN, MarketSession.BERLIN);
-        if (kind == EventKind.EARNINGS_RELEASE) {
-            return Optional.of(new MarketEvent(kind, subject, timing, wording.status(), source,
-                    wording.what().substring("Bericht".length()).strip(), EventDetails.NONE));
+    /** A page of the calendar; anything else is a failure, because an empty calendar would look as if nothing was due. */
+    private ComdirectCalendarPage calendarPage(URI address, int offset, Run run) {
+        run.requests++;
+        InformerPages.Page answer = pages.read(address);
+        if (!answer.found()) throw new IllegalStateException("comdirect antwortet mit HTTP " + answer.status() + ".");
+        ComdirectCalendarPage page = ComdirectCalendarPage.read(answer.body(), offset);
+        if (page.content() == ComdirectCalendarPage.Content.OTHER) {
+            LOG.log(System.Logger.Level.WARNING, "comdirect-Kalender: {0} zeigt keine Termine, sondern „{1}“ ({2} Zeichen, Adresse {3}).",
+                    address, page.title(), answer.body().length(), answer.address());
+            throw new IllegalStateException("comdirect zeigt an der Stelle des Börsenkalenders eine andere Seite"
+                    + (page.title().isEmpty() ? "." : ": „" + page.title() + "“."));
         }
-        // An extraordinary meeting is said in the source's words; two of them are two events, so no period is set.
-        if (!wording.what().equalsIgnoreCase("Hauptversammlung")) timing = timing.withRawText(wording.what());
-        return Optional.of(MarketEvent.of(kind, subject, timing, wording.status(), source));
+        run.unread += page.skipped();
+        return page;
     }
 
-    /**
-     * Countries whose figures are taken, in the provider's spelling. The list covers every country
-     * of the world; figures of small economies would bury the ones that move the markets traded here.
-     */
-    static final java.util.Set<String> COUNTRIES = java.util.Set.of("Deutschland", "Eurozone", "Euroraum", "Euroland", "Europäische Union", "EU",
-            "Frankreich", "Italien", "Spanien", "Niederlande", "Österreich", "Schweiz", "Großbritannien", "Japan", "China");
-
-    Optional<MarketEvent> economic(Row row, EventSource source) {
-        Wording wording = Wording.of(row.text());
-        if (wording.name().isEmpty() || wording.what().isEmpty()) return Optional.empty();
-        String country = switch (wording.name()) {
-            case "Deutschland" -> "DE";
-            case "USA", "Vereinigte Staaten" -> "USA";
-            default -> wording.name();
-        };
-        if (country.equals("USA") ? !includeUs : !COUNTRIES.contains(wording.name())) return Optional.empty();
-        String title = wording.what();
-        String period = "";
-        Matcher tail = PERIOD.matcher(title);
-        if (tail.find()) {
-            period = tail.group(1);
-            title = title.substring(0, tail.start()).strip();
+    /** True when every row was dealt with; false when companies still have to be looked up. */
+    private boolean rows(List<Row> rows, URI address, Run run) {
+        EventSource source = new EventSource(NAME, address.toString(), run.now);
+        boolean whole = true;
+        for (Row row : rows) {
+            if (row.companyId().isEmpty()) {
+                ComdirectDates.economic(row, source, includeUs).ifPresent(run.events::add);
+                continue;
+            }
+            if (ComdirectDates.kindOf(row) == null) {
+                run.left.merge(ComdirectDates.what(row), 1, Integer::sum);
+                continue;
+            }
+            String isin = isin(row.companyId(), run);
+            if (isin == null) whole = false;
+            else if (isin.equals("-")) run.unnamed++;
+            else ComdirectDates.company(row, isin, source).ifPresent(run.events::add);
         }
-        return Optional.of(new MarketEvent(EventKind.ECONOMIC_RELEASE, EventSubject.country(country),
-                EventTiming.on(row.day(), MarketPhase.UNKNOWN, MarketSession.BERLIN), wording.status(), source, period,
-                new EventDetails.Economic(title, null, null, null)));
+        return whole;
     }
 
-    // --- Requests --------------------------------------------------------------------------------
+    // --- Companies -------------------------------------------------------------------------------
 
-    /** The ISIN of a company, read from the address its overview page is forwarded to; "-" when the page names none. */
-    private String lookUp(String companyId, Instant now) {
-        Response response = fetch(URI.create(COMPANY_PAGE + companyId), now);
+    /** The ISIN of a company; "-" when the site names none or did not answer properly lately, null when this run may not ask any more. */
+    private String isin(String companyId, Run run) {
+        String known = state.getProperty("company|" + companyId);
+        if (known != null) return known;
+        if (!due("skip|" + companyId, SKIP, run.now)) return "-";
+        if (run.spent()) {
+            run.open = true;
+            return null;
+        }
+        run.requests++;
+        InformerPages.Page page = pages.read(URI.create(COMPANY_PAGE + companyId));
+        if (!page.found()) {
+            // One company without a page must not keep all others from being read.
+            state.setProperty("skip|" + companyId, Long.toString(run.now.toEpochMilli()));
+            LOG.log(System.Logger.Level.INFO, "comdirect-Kalender: Unternehmen {0} antwortet mit HTTP {1}.", companyId, Integer.toString(page.status()));
+            if (++run.failures >= FAILURES) throw new IllegalStateException("comdirect antwortet mit HTTP " + page.status() + ".");
+            return "-";
+        }
+        run.failures = 0;
+        state.remove("skip|" + companyId);
+        String isin = isinOn(page);
+        state.setProperty("company|" + companyId, isin);
+        return isin;
+    }
+
+    /** Read from the address the overview page is forwarded to; "-" when the page names none. */
+    private static String isinOn(InformerPages.Page page) {
         // The page of the company's share: …/inf/aktien/deutsche-bank-aktie-DE0005140008
-        String path = response.address() == null ? "" : response.address().getPath();
+        String path = page.address() == null ? "" : page.address().getPath();
         Matcher inAddress = ISIN.matcher(path == null ? "" : path.substring(path.lastIndexOf('/') + 1));
         String found = null;
         while (inAddress.find()) found = inAddress.group();
         if (found != null) return found;
-        Matcher described = Pattern.compile("ISIN:\\s*(" + ISIN.pattern() + ")").matcher(response.body() == null ? "" : response.body());
+        Matcher described = Pattern.compile("ISIN:\\s*(" + ISIN.pattern() + ")").matcher(page.body());
         return described.find() ? described.group(1) : "-";
     }
 
-    private Response fetch(URI address, Instant now) {
+    // --- What is kept between two runs -----------------------------------------------------------
+
+    private int number(String key, int least, int most) {
         try {
-            if (requested) pause.await(PAUSE);
-            requested = true;
-            requests++;
-            Response response = transport.get(address);
-            if (response.status() == 403 || response.status() == 429) {
-                refusedUntil = now.plus(BACK_OFF);
-                throw new IllegalStateException("comdirect lehnt den Abruf ab (HTTP " + response.status() + ").");
-            }
-            if (response.status() != 200) {
-                throw new IllegalStateException("comdirect antwortet mit HTTP " + response.status() + ".");
-            }
-            return response;
-        } catch (IOException unreachable) {
-            throw new IllegalStateException(Unreached.describe("comdirect", unreachable));
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Der Abruf wurde abgebrochen.");
+            return Math.max(least, Math.min(most, Integer.parseInt(state.getProperty(key, Integer.toString(least)))));
+        } catch (NumberFormatException unreadable) {
+            return least;
         }
     }
 
-    private static Response get(URI address) throws IOException, InterruptedException {
-        HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).followRedirects(HttpClient.Redirect.NORMAL).build();
-        HttpRequest request = HttpRequest.newBuilder(address).timeout(Duration.ofSeconds(45)).header("User-Agent", "AiTrader")
-                .header("Accept", "text/html").header("Accept-Language", "de").GET().build();
-        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
-        return new Response(response.statusCode(), response.body(), response.uri());
+    /** Whether so much time has passed since the moment kept under this key. */
+    private boolean due(String key, Duration after, Instant now) {
+        String stamp = state.getProperty(key);
+        if (stamp == null) return true;
+        try {
+            return Duration.between(Instant.ofEpochMilli(Long.parseLong(stamp)), now).compareTo(after) >= 0;
+        } catch (NumberFormatException unreadable) {
+            return true;
+        }
     }
 
     private void save() {
@@ -358,5 +293,27 @@ public final class ComdirectCalendar implements EventCalendarSource {
         } catch (IOException ignored) {
             // Without the file the pages are read again after a restart; nothing else is lost.
         }
+    }
+
+    /** One line per run that asked for something: what came, and which words of the provider nobody understood. */
+    private static void log(Run run, String failure) {
+        if (run.requests == 0 && failure == null) return;
+        StringBuilder text = new StringBuilder("comdirect-Kalender: ").append(run.requests).append(run.requests == 1 ? " Abruf" : " Abrufe");
+        if (!run.read.isEmpty()) text.append(" (").append(String.join(", ", run.read)).append(')');
+        Map<EventKind, Long> kinds = run.events.stream().collect(Collectors.groupingBy(MarketEvent::kind, () -> new java.util.EnumMap<>(EventKind.class), Collectors.counting()));
+        text.append(", übernommen: ").append(kinds.isEmpty() ? "nichts" : counted(kinds.entrySet().stream()
+                .collect(Collectors.toMap(entry -> entry.getKey().label(), entry -> entry.getValue().intValue(), Integer::sum, LinkedHashMap::new))));
+        if (!run.left.isEmpty()) text.append(", nicht übernommen: ").append(counted(run.left));
+        if (run.unnamed > 0) text.append(", ohne ISIN: ").append(run.unnamed);
+        if (run.unread > 0) text.append(", unlesbar: ").append(run.unread);
+        if (run.open) text.append(", weitere Seiten folgen");
+        if (failure != null) text.append(". Abbruch: ").append(failure);
+        LOG.log(failure == null ? System.Logger.Level.INFO : System.Logger.Level.WARNING, text.toString());
+    }
+
+    private static String counted(Map<String, Integer> words) {
+        String text = words.entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).limit(WORDINGS_LOGGED)
+                .map(entry -> entry.getValue() + " × " + entry.getKey()).collect(Collectors.joining(", "));
+        return words.size() > WORDINGS_LOGGED ? text + " …" : text;
     }
 }

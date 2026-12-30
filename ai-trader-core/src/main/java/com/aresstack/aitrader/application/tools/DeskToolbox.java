@@ -10,10 +10,16 @@ import java.util.Optional;
 public final class DeskToolbox {
     private final Map<String, DeskTool> tools = new LinkedHashMap<>();
     private final Map<String, ToolTopic> topics = new LinkedHashMap<>();
+    private final Discretion discretion = new Discretion();
+
+    /** What no tool of this box says, whoever wrote the tool. */
+    public Discretion discretion() {
+        return discretion;
+    }
 
     /** Adds a tool; a second tool of the same name is a programming error. */
     public synchronized DeskToolbox register(DeskTool tool) {
-        if (tools.putIfAbsent(tool.name(), tool) != null) {
+        if (tools.putIfAbsent(tool.name(), discretion.over(tool)) != null) {
             throw new IllegalArgumentException("Tool registered twice: " + tool.name());
         }
         return this;
