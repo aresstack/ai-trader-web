@@ -43,8 +43,9 @@ plant.
 | Suche, Watchlist | 12 erfundene Aktien („Demo Industrie AG“ bis „Demo Logistik AG“), 60 erfundene US-Aktien in Dollar, Optionsscheine und Zertifikate auf jede davon, EUR/USD; Suche nach Name, WKN, Symbol und ISIN. Beim ersten Start legt die Demo die Watchlists „Demo-Werte“ und „Demo-US-Werte“ (nach Branchen gruppiert) an, jeder Wert seit einer bis elf Wochen beobachtet, und stellt Demo Industrie AG in den Fokus. |
 | Chart, Multi-Timeframe | Tageskerzen seit Januar 2025, bei den US-Aktien seit 2015; Intraday-Kerzen der letzten zwei Wochen; bei laufender Uhr alle zwei Sekunden ein neuer Stand. Die US-Aktien handeln nur von 15:30 bis 22:00 Uhr und nicht an New Yorker Feiertagen; davor gilt wie an einer echten Börse der letzte Schlusskurs. |
 | Kurse, Börsenplätze | je Demo-Aktie mehrere Handelsplätze mit eigenen Kursen, Spannen und Handelszeiten: Heimatbörse, Demo gettex, Demo Frankfurt (verzögert), Demo Tradegate (alter Kurs), bei US-Aktien auch die Musterbank im Direkthandel. Optionsscheine gibt es beim Emittenten und in Demo Stuttgart; ihre Spanne wächst, solange die Heimatbörse der Aktie geschlossen ist |
-| Markttiefe, Time & Sales | Orderbuch und Einzelumsätze aus demselben Kursverlauf; ein Handelsplatz meldet bewusst „kein Orderbuch“ |
-| Depot, Orders, Statuszeile | zwei Demo-Depots, im ersten die Referenzposition, ein Turbo und zwei Aktien; bewertet zum laufenden Geldkurs |
+| Markttiefe | ein Orderbuch, das sich mit dem Kurs bewegt, je Handelsplatz anders dicht, mit einzelnen großen Aufträgen an runden Preisen (`DemoBook`); ein Handelsplatz meldet bewusst „kein Orderbuch“, ebenso der Emittent der Optionsscheine |
+| Time & Sales | Einzelumsätze aus demselben Kursverlauf |
+| Depot, Orders, Statuszeile | zwei Demo-Depots, im ersten die Referenzposition, ein Turbo, ein Call in seinen letzten Wochen und zwei Aktien; bewertet zum laufenden Geldkurs |
 | Übungskonto | beginnt mit sechs Wochen Handel: Positionen, offene Orders, Buchungen und ein Verlauf, gerechnet mit den Kursen, die der Chart für diese Tage zeigt (`DemoPractice`) |
 | Nachrichten | erfundene Meldungen der letzten zwei Wochen, jede beginnt mit „Simulierte Meldung“ |
 | Unternehmen, Analysten | erfundene Kennzahlen, Dividenden und Einstufungen für alle Demo-Aktien; für jedes andere Wertpapier „nicht verfügbar“ |

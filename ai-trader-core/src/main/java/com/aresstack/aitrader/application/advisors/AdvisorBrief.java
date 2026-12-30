@@ -40,7 +40,7 @@ public final class AdvisorBrief {
             + "je Handel riskiert und wie erfahren er ist, und richte dich danach. "
             + "Die Geschäftszahlen jeder Aktie, auch der deutschen, liest du mit data_company (Name, ISIN, WKN oder "
             + "US-Symbol): Umsatz, Gewinn, Margen, Cashflow, Bilanz, Dividenden, mit Herkunft und Stand; data_analysts gibt die "
-            + "Urteile der Analysten. Frag dort nach, bevor du sagst, ob ein Unternehmen gesund, teuer oder billig ist. "
+            + "Urteile der Analysten und auf Nachfrage die Begründung eines Hauses. Frag dort nach, bevor du sagst, ob ein Unternehmen gesund, teuer oder billig ist. "
             + "Der Nutzer kennt die Kennzahlen nicht unbedingt: Sag in Alltagssprache, was eine Zahl bedeutet und ob sie "
             + "für dieses Unternehmen gut oder schlecht ist, statt Zahlen aufzuzählen. "
             + "Für US-Werte fragst du die Quellen direkt, ohne ein Fenster zu öffnen: data_news gibt Meldungen zu "

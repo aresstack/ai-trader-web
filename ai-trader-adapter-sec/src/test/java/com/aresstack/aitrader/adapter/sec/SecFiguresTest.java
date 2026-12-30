@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.adapter.sec;
 
+import com.aresstack.aitrader.application.company.QuarterResults;
 import com.aresstack.aitrader.domain.FundamentalFigure;
 import org.junit.jupiter.api.Test;
 
@@ -104,6 +105,24 @@ class SecFiguresTest {
         assertEquals("2026", revenue.period(), "the newest year stands first");
         assertEquals("Mrd. USD", revenue.unit());
         assertEquals(0, new java.math.BigDecimal("52000000000").compareTo(revenue.baseValue()));
+    }
+
+    @Test void theLastQuartersNameTheirRealEndAndTheCompanysOwnCounting() {
+        Facts facts = twoYears()
+                .flow("EarningsPerShareDiluted", "USD/shares", "2025-01-27", "2026-01-25", "1.30", "10-K", 2026, "FY", "2026-02-25")
+                .flow("EarningsPerShareDiluted", "USD/shares", "2025-01-27", "2025-10-26", "0.90", "10-Q", 2026, "Q3", "2025-11-19")
+                .flow("EarningsPerShareDiluted", "USD/shares", "2026-01-26", "2026-04-26", "0.45", "10-Q", 2027, "Q1", "2026-05-20");
+        List<QuarterResults.Reported> quarters = new SecFigures().add(facts.body()).results(4);
+        assertEquals(4, quarters.size());
+        QuarterResults.Reported newest = quarters.getFirst();
+        assertEquals(List.of(2027, 1, LocalDate.of(2026, 4, 26), "USD"), List.of(newest.year(), newest.quarter(), newest.end(), newest.currency()));
+        assertEquals(0, new java.math.BigDecimal("0.45").compareTo(newest.earningsPerShare()));
+        assertEquals(0, new java.math.BigDecimal("17000000000").compareTo(newest.revenue()));
+        QuarterResults.Reported fourth = quarters.get(1);
+        assertEquals(List.of(2026, 4, LocalDate.of(2026, 1, 25)), List.of(fourth.year(), fourth.quarter(), fourth.end()));
+        assertEquals(0, new java.math.BigDecimal("0.40").compareTo(fourth.earningsPerShare()), "the year less its first nine months");
+        assertNull(quarters.get(3).earningsPerShare(), "nothing is made up where the company states nothing");
+        assertEquals(List.of(), new SecFigures().add("{\"entityName\":\"Demo\",\"facts\":{}}").results(4));
     }
 
     @Test void aLaterCorrectionOfTheSamePeriodCounts() {

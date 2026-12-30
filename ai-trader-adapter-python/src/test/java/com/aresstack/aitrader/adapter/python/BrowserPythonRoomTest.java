@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.adapter.python;
 
+import com.aresstack.aitrader.application.python.PythonLook;
 import com.aresstack.aitrader.application.python.PythonReport;
 import com.aresstack.aitrader.application.python.PythonTools;
 import org.junit.jupiter.api.AfterAll;
@@ -106,10 +107,105 @@ class BrowserPythonRoomTest {
                 same = LinearRegression().fit(x, y).coef_[0]
                 print(abs(model.params.iloc[1] - same) < 1e-9)
                 print(RandomForestRegressor(20, random_state=1).fit(x, y).score(x, y) > 0)
+                assert len(lightgbm.LGBMRegressor(n_estimators=5).fit(x, y).predict(x)) == len(y)
                 print(round(scipy.stats.norm.cdf(0), 3))
                 """);
         assertEquals(PythonReport.End.OK, report.end(), report.error() + report.place());
         assertEquals("True\nTrue\n0.5\n", text(report));
+    }
+
+    /** Models draw for a wide sheet of paper out of habit, and call for a layout that the page undoes. */
+    @Test void aChartFitsItsPageWhateverSizeWasAskedFor() throws IOException {
+        PythonReport report = run(room, """
+                import room
+                plt.style.use("ggplot")
+                p = desk.prices("Siemens", days=400)
+                fig, ax = plt.subplots(figsize=(12, 6))
+                ax.bar([f"Eine lange Bezeichnung {n}" for n in range(9)], range(9))
+                ax.set_title("Eine Überschrift, die sagt, was man sieht, und deshalb länger ist, als das Fenster breit ist, in dem sie steht")
+                ax.set_ylabel("Rendite in Prozent")
+                plt.tight_layout()
+                plt.subplots_adjust(bottom=0.1)
+                plt.show()
+                fig.draw_without_rendering()
+                sheet = fig.bbox
+                assert "\\n" in ax.get_title(loc="left")
+                for text in (ax._left_title, ax.yaxis.label, *ax.get_xticklabels()):
+                    box = text.get_window_extent()
+                    assert box.x0 >= 0 and box.y0 >= 0 and box.x1 <= sheet.x1 and box.y1 <= sheet.y1, (text, box, sheet)
+                assert ax.get_xticklabels()[0].get_rotation() == 45
+                plt.figure().gca().plot(p.index, p["close"])
+                """);
+        assertEquals(PythonReport.End.OK, report.end(), report.error() + report.place());
+        assertEquals(List.of(), report.notes(), "nothing a reader could do anything about");
+        PythonReport.Picture picture = TestRoom.picture(report);
+        assertEquals("Eine Überschrift, die sagt, was man sieht, und deshalb länger ist, als das Fenster breit ist, in dem sie steht", picture.title());
+        assertEquals(PythonLook.DARK.width() * 2, ImageIO.read(new ByteArrayInputStream(picture.png())).getWidth(), 2, "as wide as the page, two dots each");
+    }
+
+    @Test void smallChartsNameFewerDatesAndHeatMapsNoFiguresNobodyCanRead() {
+        PythonReport report = run(room, """
+                p = desk.prices("Siemens", days=1500)["close"]
+                fig, all = plt.subplots(2, 3, figsize=(16, 9))
+                for ax in all.flat: ax.plot(p.index, p)
+                heat, ax = plt.subplots(figsize=(6, 5))
+                ax.imshow(np.zeros((40, 40)))
+                for n in range(40): ax.text(n, n, "0.00")
+                plt.show()
+                fig.draw_without_rendering()
+                for ax in all.flat:
+                    labels = [label.get_window_extent() for label in ax.get_xticklabels() if label.get_text()]
+                    assert len(labels) >= 2 and all_apart(labels), labels
+                print(len(ax.texts), len(heat.axes[0].texts))
+                """.replace("p = desk", "all_apart = lambda boxes: __builtins__.all(a.x1 < b.x0 for a, b in zip(boxes, boxes[1:]))\np = desk"));
+        assertEquals(PythonReport.End.OK, report.end(), report.error() + report.place());
+        assertEquals("0 0\n", text(report));
+        assertEquals(List.of(), report.notes());
+    }
+
+    @Test void aForecastContinuesTheLineOfThePrices() {
+        PythonReport report = run(room, """
+                p = desk.prices("Siemens", days=200)["close"]
+                p = p[p.index.dayofweek < 5]
+                axes = p.plot(label="Kurs", title="Prognose")
+                days = pd.bdate_range(p.index[-1], periods=20)
+                axes.plot(days, [p.iloc[-1]] * 20, label="Prognose")
+                axes.plot(days + pd.Timedelta(days=900), [p.iloc[-1]] * 20, label="Zu weit weg")
+                axes.set_xlim(p.index[0], days[-1])
+                """);
+        assertEquals(PythonReport.End.OK, report.end(), report.error() + report.place());
+        List<String> lines = TestRoom.picture(report).about().lines().filter(line -> line.startsWith("  ")).toList();
+        assertEquals(List.of(false, false, true), lines.stream().map(line -> line.endsWith("außerhalb des Ausschnitts")).toList(), lines.toString());
+    }
+
+    @Test void whatIsPrintedAsATableBecomesOne() {
+        PythonReport report = run(room, """
+                from scipy import stats
+                p = desk.prices("Siemens", days=60)
+                print("Die letzten Tage:", p.tail(2))
+                ranked = pd.DataFrame({"Wert": ["A", "B", "C"], "Rendite %": [1.5, 3.0, 2.25]}).sort_values("Rendite %")
+                show(ranked)
+                print(stats.linregress([1, 2, 3], [2, 4, 6]))
+                print(np.float64(0.5), [np.float64(0.25)])
+                {"Rendite %": 12.3456, "Trades": 14, "Zeitraum": "2024 bis 2026", "Jahr": 2025}
+                """);
+        assertEquals(PythonReport.End.OK, report.end(), report.error() + report.place());
+        assertEquals("Die letzten Tage:\n0.5 [0.25]\n", text(report));
+        List<PythonReport.Table> tables = report.parts().stream().filter(PythonReport.Table.class::isInstance).map(PythonReport.Table.class::cast).toList();
+        assertEquals(2, tables.get(0).rows().size());
+        assertEquals(List.of(List.of("A", 1.5), List.of("C", 2.25), List.of("B", 3.0)), tables.get(1).rows(), "row numbers out of order say nothing");
+        assertEquals(List.of("slope", 2.0), tables.get(2).rows().getFirst());
+        assertEquals(List.of(List.of("Rendite %", "12,35"), List.of("Trades", "14"), List.of("Zeitraum", "2024 bis 2026"), List.of("Jahr", "2025")), tables.get(3).rows());
+    }
+
+    @Test void aWrongNameIsAnsweredWithTheRightOnes() {
+        String columns = "\nDie Tabelle hat die Spalten: open, high, low, close, volume";
+        assertTrue(run(room, "desk.prices('SAP')['Close']").error().endsWith(columns));
+        assertTrue(run(room, "desk.prices('SAP').Close").error().endsWith(columns));
+        assertTrue(run(room, "desk.prices('SAP').groupby('Sektor').sum()").error().endsWith(columns));
+        assertTrue(run(room, "desk.quotes('SAP')").error().contains("\ndesk hat: search, members, market, prices, closes, "));
+        assertTrue(run(room, "desk.prices('SAP', start_date='2024-01-01')").error().endsWith("\nEs heißt desk.prices(name, days=365, period='1d', start=None)."));
+        assertEquals("KeyError: 'x'", run(room, "{}['x']").error());
     }
 
     @Test void namesTheLineOfAMistake() {
@@ -156,7 +252,7 @@ class BrowserPythonRoomTest {
         assertEquals(Set.of("Siemens", "SAP", "Allianz"), tables.getLast().rows().stream().map(row -> row.get(0)).collect(Collectors.toSet()));
         PythonReport.Table purchases = tables.get(1);
         assertEquals("Rendite % nach 20 Tagen", purchases.title());
-        assertEquals(List.of("count", 2.0), purchases.rows().getFirst().subList(0, 2), "two reports of one day are one entry, the youngest is too young");
+        assertEquals(List.of("count", 2L), purchases.rows().getFirst().subList(0, 2), "two reports of one day are one entry, the youngest is too young");
         assertEquals("SAP und Siemens gegen den DAX", TestRoom.picture(report).title());
         assertTrue(TestRoom.text(report).contains("Ohne Unbekannt: Zu „Unbekannt“ gibt es keinen Wert."), TestRoom.text(report));
         assertTrue(TestRoom.text(report).endsWith("3649 True (1, 8)\n"), TestRoom.text(report));

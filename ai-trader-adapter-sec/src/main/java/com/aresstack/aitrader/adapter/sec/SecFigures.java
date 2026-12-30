@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.adapter.sec;
 
+import com.aresstack.aitrader.application.company.QuarterResults;
 import com.aresstack.aitrader.domain.FundamentalFigure;
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonParser;
@@ -252,10 +253,7 @@ final class SecFigures {
         List<Period> columns = new ArrayList<>();
         List<Period> allYears = new ArrayList<>(years.values());
         columns.addAll(allYears.subList(Math.max(0, allYears.size() - YEARS), allYears.size()));
-        if (!quarters.isEmpty()) {
-            List<Period> recent = new ArrayList<>(quarters.tailMap(quarters.lastKey().minusDays(TWO_YEARS)).values());
-            columns.addAll(recent.subList(Math.max(0, recent.size() - QUARTERS), recent.size()));
-        }
+        columns.addAll(lastQuarters(QUARTERS, TWO_YEARS));
 
         List<FundamentalFigure> rows = new ArrayList<>();
         Map<Period, Value> revenue = flow(columns, REVENUE, currency);
@@ -297,6 +295,34 @@ final class SecFigures {
         money(rows, "Liquide Mittel", columns, liquid(columns), false);
         shares(rows, columns);
         return newestFirst(current(rows, columns));
+    }
+
+    /** The last quarters with what a share earned and what was sold, newest first; empty for a company that reports no quarters. */
+    List<QuarterResults.Reported> results(int most) {
+        currency = currency();
+        if (currency.isEmpty()) return List.of();
+        splits = splits();
+        findPeriods();
+        List<Period> columns = lastQuarters(most, most * 95);
+        Map<Period, Value> earnings = flow(columns, EPS, currency + "/shares");
+        Map<Period, Value> revenue = flow(columns, REVENUE, currency);
+        List<QuarterResults.Reported> results = new ArrayList<>();
+        for (Period column : columns) {
+            Value earned = earnings.get(column);
+            Value sold = revenue.get(column);
+            if (earned == null && sold == null) continue;
+            results.add(new QuarterResults.Reported(Integer.parseInt(column.label().substring(column.label().indexOf(' ') + 1)), column.quarter(), column.end(),
+                    earned == null ? null : earned.amount(), sold == null ? null : sold.amount(), currency));
+        }
+        Collections.reverse(results);
+        return results;
+    }
+
+    /** Oldest first. */
+    private List<Period> lastQuarters(int most, int days) {
+        if (quarters.isEmpty()) return List.of();
+        List<Period> recent = new ArrayList<>(quarters.tailMap(quarters.lastKey().minusDays(days)).values());
+        return recent.subList(Math.max(0, recent.size() - most), recent.size());
     }
 
     /** As every information page shows it: the newest year stands next to the row's name. */

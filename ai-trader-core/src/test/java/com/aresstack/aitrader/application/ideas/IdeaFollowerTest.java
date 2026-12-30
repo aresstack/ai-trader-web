@@ -146,5 +146,7 @@ class IdeaFollowerTest {
         assertFalse(IdeaFollower.followable(idea, new IdeaOutcome(IdeaOutcome.State.OPEN, TODAY, d(105), 5, 4.5, null, 1), 2), "ran away");
         assertFalse(IdeaFollower.followable(idea, new IdeaOutcome(IdeaOutcome.State.OPEN, TODAY, d(100), 0, 0, null, 8), 2), "too old");
         assertFalse(IdeaFollower.followable(idea, new IdeaOutcome(IdeaOutcome.State.STOP, TODAY, d(95), -5, -5.5, null, 1), 2), "over");
+        assertTrue(IdeaFollower.followable(idea, new IdeaOutcome(IdeaOutcome.State.OPEN, TODAY, d(98), -2, -2.5, null, 1), 2), "a little cheaper is only better");
+        assertFalse(IdeaFollower.followable(idea, new IdeaOutcome(IdeaOutcome.State.OPEN, TODAY, d(96), -4, -4.5, null, 1), 2), "as good as wrong");
     }
 }

@@ -261,6 +261,11 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
     }
 
     /** The product with exactly this id; a key that merely names its WKN or ISIN is none. */
+    /** Whether an instrument is a product that follows another one; its issuer quotes it, no order of another investor waits there. */
+    public boolean quotedByIssuer(String instrumentId) {
+        return product(instrumentId).isPresent() || List.of(PRODUCT, SECOND_PRODUCT, USD_PRODUCT, TURBO, TWIN_PRODUCT).stream().anyMatch(known -> known.id().equals(instrumentId));
+    }
+
     private Optional<DemoProducts.Product> product(String instrumentId) {
         return products.find(instrumentId).filter(product -> product.instrument().id().equals(instrumentId));
     }
@@ -318,12 +323,26 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
                 Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), now));
     }
 
+    /** Let the invented course of a listing go on after a scripted quote. */
+    public void release(Listing listing) {
+        if (scriptedQuotes.remove(listing.id().value()) == null || down) return;
+        MarketDataSnapshot goesOn = generated(listing, clock.instant());
+        for (QuoteReader reader : quoteReaders) {
+            if (reader.listing().id().equals(listing.id())) reader.onSnapshot().accept(goesOn);
+        }
+    }
+
     /** Script a complete quote and deliver it. */
     public void quote(MarketDataSnapshot snapshot) {
         scriptedQuotes.put(snapshot.listing().id().value(), snapshot);
         for (QuoteReader reader : quoteReaders) {
             if (reader.listing().id().equals(snapshot.listing().id())) reader.onSnapshot().accept(snapshot);
         }
+    }
+
+    /** Whether the quote of a listing was scripted instead of made up. */
+    public boolean scripted(Listing listing) {
+        return scriptedQuotes.containsKey(listing.id().value());
     }
 
     /** Deliver the current quotes and histories again, e.g. after the clock moved. */
@@ -608,6 +627,11 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
         // Twelve digits first, so 0.3 stays 0.3 and is not rounded to the next step by its last binary digits.
         BigDecimal steps = BigDecimal.valueOf(price).round(new java.math.MathContext(12)).divide(step, 0, mode);
         return steps.multiply(step).setScale(step.scale(), RoundingMode.UNNECESSARY);
+    }
+
+    /** The distance between two prices next to each other on the grid of the demo venues. */
+    public static BigDecimal step(BigDecimal price) {
+        return step(price.doubleValue());
     }
 
     private static BigDecimal step(double price) {

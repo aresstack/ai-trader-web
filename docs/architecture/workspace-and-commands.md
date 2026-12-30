@@ -916,6 +916,8 @@ Treffer im Popup schon beim Tippen, Pfeiltasten, Enter = Chart, Umschalt+Enter =
 Alt+Enter = Watchlist. Eindeutige Treffer (ein Ergebnis, exakte WKN/ISIN/Kennung oder ein Name wie „dax“)
 öffnet Enter sofort („Ergebnis zuerst“). Dieselbe Trefferliste (`InstrumentFinder`) steht hinter den
 Suchfeldern der Fenster; Reihenfolge der Treffer: [Instrumentensuche](../domain/instrumentensuche.md).
+Nur hier stehen auch Fenster, Perspektiven, Befehle, Einstellungen, Anleitungen und Fachbegriffe darin, gesammelt auf dem
+Reiter „Programm“ (`ProgramSearch`).
 
 ### Regelbasierte Standardwerte
 
