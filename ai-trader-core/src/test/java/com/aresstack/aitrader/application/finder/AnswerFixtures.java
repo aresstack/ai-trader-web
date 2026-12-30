@@ -35,6 +35,18 @@ public final class AnswerFixtures {
                 Optional.empty(), fit, score, List.of());
     }
 
+    /** A purchase of 1,000 EUR with these results: the target reached, nothing happened, the bad case. */
+    public static ProductAnswer results(String target, String quiet, String bad, Fit fit) {
+        ProductAnswer plain = answer(ProductType.CLASSIC_CALL, "DEMO01", TODAY.plusDays(200), "0.99", "1.00", 0.6, 0.3, null, fit, 1);
+        return new ProductAnswer(plain.terms(), plain.bid(), plain.ask(), plain.quantity(), Money.eur("1000"), outcome(target), outcome(quiet), outcome(bad), outcome(bad), Optional.of(outcome(bad)),
+                plain.breakEven(), plain.lossPerDay(), plain.barrierDistance(), plain.spreadCost(), plain.fees(), plain.largestLoss(), plain.leverage(), plain.delta(),
+                plain.impliedVolatility(), false, plain.greeks(), fit, 1, List.of());
+    }
+
+    private static Outcome outcome(String result) {
+        return new Outcome(new BigDecimal("100"), BigDecimal.ONE, Money.eur(result), new BigDecimal(result).movePointLeft(3), false);
+    }
+
     public static FittingProduct product(String wkn, Fit fit, int broken, double score) {
         ProductAnswer answer = answer(ProductType.CLASSIC_CALL, wkn, TODAY.plusDays(200), "0.99", "1.00", 0.6, 0.3, null, fit, score);
         List<ProductRules.Check> checks = java.util.stream.IntStream.range(0, 3)

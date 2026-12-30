@@ -65,8 +65,6 @@
 .finder .payoff-legend .result { -fx-font-weight: bold; }
 .finder .payoff-legend .swatch { -fx-stroke: -slot; -fx-stroke-width: 2; -fx-stroke-line-cap: butt; }
 .finder .payoff-legend .swatch.chosen { -fx-stroke-width: 4; }
-.finder .payoff-legend .away { -fx-padding: 0; -fx-background-color: transparent; -fx-cursor: hand; }
-.finder .payoff-legend .away:hover { -fx-background-color: -at-hover; }
 .finder .payoff-chart .grid { -fx-stroke: -at-border; -fx-stroke-width: 0.7; }
 .finder .payoff-chart .zero { -fx-stroke: -at-text-muted; -fx-stroke-width: 1.2; }
 .finder .payoff-chart .curve { -fx-stroke: -slot; -fx-stroke-width: 2; -fx-fill: null; -fx-stroke-line-join: round; }
@@ -94,6 +92,34 @@
 .finder .ring-button .ring { -fx-fill: transparent; -fx-stroke: -at-border-strong; -fx-stroke-width: 1.2; }
 .finder .ring-button .ring.shown { -fx-stroke: -slot; -fx-stroke-width: 2.2; }
 .finder .ring-button .ring.held { -fx-fill: -slot; }
+
+/* Products beside each other: a column for each, a line for every question. */
+.finder .comparison-verdict { -fx-padding: 5 10 5 10; -fx-font-size: 12px; -fx-text-fill: -at-text; -fx-background-color: -at-surface; }
+.finder .comparison { -fx-background-color: -at-surface; -fx-border-color: -at-border transparent transparent transparent; -fx-border-width: 1 0 0 0; }
+.finder .comparison .label { -fx-font-size: 12px; -fx-padding: 0; }
+.finder .comparison .scroll-pane, .finder .comparison .scroll-pane > .viewport { -fx-background-color: transparent; -fx-background: -at-surface; -fx-padding: 0; -fx-background-insets: 0; -fx-border-width: 0; }
+.finder .comparison .comparison-head .bar { -fx-background-color: -slot; }
+.finder .comparison .comparison-head .kind { -fx-font-weight: bold; -fx-text-fill: -at-text; }
+.finder .comparison .comparison-head .name { -fx-text-fill: -at-text; }
+.finder .comparison .comparison-head .caption { -fx-font-size: 10.5px; -fx-text-fill: -at-text-muted; }
+.finder .comparison .comparison-head.unfit .kind, .finder .comparison .comparison-head.unfit .name { -fx-text-fill: -at-text-faint; }
+.finder .comparison .doubtful { -fx-stroke: -at-warn; }
+.finder .payoff-legend .away, .finder .comparison .away { -fx-padding: 0; -fx-background-color: transparent; -fx-background-radius: 3; -fx-border-color: transparent; -fx-effect: null; -fx-cursor: hand; }
+.finder .payoff-legend .away:hover, .finder .comparison .away:hover { -fx-background-color: -at-hover; }
+.finder .comparison .chosen-column { -fx-background-color: -at-accent-soft; -fx-opacity: 0.45; }
+.finder .comparison .hovered-line { -fx-background-color: -at-hover; -fx-opacity: 0.6; }
+.finder .comparison .names { -fx-background-color: -at-surface; }
+.finder .comparison .rule { -fx-background-color: -at-border-strong; }
+.finder .comparison .hairline { -fx-background-color: -at-border; -fx-opacity: 0.55; }
+.finder .comparison .question { -fx-text-fill: -at-text-muted; }
+.finder .comparison .heading { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; }
+.finder .comparison .figure { -fx-text-fill: -at-text; }
+.finder .comparison .figure.best { -fx-font-weight: bold; }
+.finder .comparison .figure.share { -fx-text-fill: -at-text-muted; }
+.finder .comparison .figure.unfit { -fx-text-fill: -at-text-faint; }
+.finder .comparison .more { -fx-font-size: 10.5px; -fx-text-fill: -at-text-muted; }
+.finder .comparison .remark { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
+.finder .comparison .progress-indicator { -fx-progress-color: -at-accent; }
 
 .finder-chart-popup { -fx-padding: 6; }
 .finder-chart-popup .target-chart { -fx-background-color: transparent; }

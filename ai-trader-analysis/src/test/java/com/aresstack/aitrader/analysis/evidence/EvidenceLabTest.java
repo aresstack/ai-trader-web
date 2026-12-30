@@ -89,11 +89,18 @@ class EvidenceLabTest {
         volatile java.util.function.LongSupplier slowness = () -> 0;
         /** Writers that were interrupted in the middle of it: many a database closes its file then. */
         final AtomicInteger disturbed = new AtomicInteger();
-        /** What happens when the stored signals are read, which is where the outcomes begin to be put together. */
-        volatile Runnable reading = () -> { };
+        /** So often somebody has asked for the stored signals; he gets them when the gate is open. */
+        final AtomicInteger readers = new AtomicInteger();
+        volatile CountDownLatch gate = new CountDownLatch(0);
 
         @Override public void read(String rules, java.util.function.Consumer<ShareSignals> reader) {
-            reading.run();
+            CountDownLatch closed = gate;
+            readers.incrementAndGet();
+            try {
+                closed.await();
+            } catch (InterruptedException interrupted) {
+                throw new IllegalStateException(interrupted);
+            }
             if (damaged.getAndUpdate(left -> Math.max(0, left - 1)) > 0) throw new IllegalStateException("damaged");
             super.read(rules, reader);
         }
@@ -287,6 +294,27 @@ class EvidenceLabTest {
         assertTrue(found > 0, "something was compared");
     }
 
+    /** Others wait for the end of the measurement before they say that there is nothing to tell. */
+    @Test void itIsNotDoneBeforeTheOutcomesArePutTogether() throws InterruptedException {
+        Archive archive = new Archive(8, DAYS);
+        archive.gate = new CountDownLatch(1);
+        EvidenceLab lab = lab(archive);
+        while (store.readers.get() < 1) Thread.sleep(2);
+        // From here on whatever is worked through can be stored, but not be read again.
+        store.gate = new CountDownLatch(1);
+        List<EvidenceStatus.State> told = new CopyOnWriteArrayList<>();
+        lab.observe(() -> told.add(lab.status().state()));
+        archive.gate.countDown();
+        while (store.readers.get() < 2) Thread.sleep(2);
+        assertEquals(EvidenceStatus.State.MEASURING, lab.status().state());
+        assertFalse(lab.status().hasResults());
+        store.gate.countDown();
+        assertTrue(lab.settled(LONG));
+        assertEquals(EvidenceStatus.State.READY, told.getLast());
+        assertEquals(Set.of(EvidenceStatus.State.MEASURING), Set.copyOf(told.subList(0, told.size() - 1)), told.toString());
+        assertEquals(EvidenceStatus.State.READY, lab.status().state());
+    }
+
     @Test void aPausedMeasurementStandsStillAndGoesOnLater() throws InterruptedException {
         Archive archive = new Archive(8, DAYS);
         archive.gate = new CountDownLatch(1);
@@ -318,20 +346,6 @@ class EvidenceLabTest {
         assertEquals(EvidenceStatus.State.READY, lab.status().state());
         assertEquals(8, lab.status().securities());
         assertEquals("", lab.status().message());
-    }
-
-    @Test void whileTheOutcomesArePutTogetherItIsNotThroughYet() throws InterruptedException {
-        Archive archive = new Archive(8, DAYS);
-        EvidenceLab lab = lab(archive);
-        assertTrue(lab.settled(LONG));
-        List<String> during = new CopyOnWriteArrayList<>();
-        store.reading = () -> during.add(lab.status().state() + " with results of " + lab.status().securities());
-        archive.add(8, DAYS);
-        lab.changed();
-        assertTrue(lab.settled(LONG));
-        assertEquals(List.of("MEASURING with results of 8"), during);
-        assertEquals(EvidenceStatus.State.READY, lab.status().state());
-        assertEquals(9, lab.status().securities());
     }
 
     @Test void aShareCountsOnceEvenWhenItsHomeChanges() throws InterruptedException {
