@@ -240,6 +240,9 @@ context.research().find(Notifications.class).ifPresent(meldungen -> meldungen.te
 ```
 
 - Dieselbe `id` ersetzt die frühere Karte. `settle(id)` räumt sie weg, wenn die Sache anderswo erledigt wurde.
+- `amend(notice)` ergänzt, was inzwischen bekannt ist: Der Text ändert sich auf derselben Karte und im Verlauf, ohne Ton
+  und ohne dass die Meldung wieder als neu gilt.
+- Eine leere Zeile im Text beginnt einen Absatz. „−3,1 %“ und „+2,4 %“ stehen in Rot und Grün (`NoticeText`).
 - `open` ist der Ort, zu dem ein Klick auf die Karte führt. Er darf Zeit brauchen, der Aufruf kommt nicht aus
   dem Oberflächen-Thread.
 - `saying` nennt die Sätze, die ein Berater ansagt, `moving` die Richtung des Kurses für den Ton, `offering`
@@ -257,7 +260,32 @@ Ton, Ansage, Meldung des Betriebssystems, Wiederholen bis zur Bestätigung und R
 `AlertNotices` macht aus Alarmen Meldungen: ausgelöst, verpasst („während du weg warst“, alle auf einer Karte),
 gesetzt (mit „Rückgängig“), vorgeschlagen (mit „Setzen“ und „Ablehnen“). Karte und Alarm werden gemeinsam
 bestätigt. `AlertPlaces` weiß, wohin ein Alarm führt: zum Chart, zu den Nachrichten, zum Ereigniskalender.
-Warum ein Kurs sich bewegt, sagt `AlertReason` nur, wenn es im Ereigniskalender steht.
 
-Im ganzen Programm prüft das `AlertsInTheProgramTest`, die Karten einzeln `NoticeCenterTest` und
+### Was auf der Karte eines Alarms steht
+
+```text
+Demo Chemie AG unter 69,35 €                    11:30
+68,31 €, −6,0 % heute
+
+06:35 gemeldet: Gewinnwarnung bei Demo Chemie AG
+
+Deine Positionen seit dem Kauf:
+Demo Chemie AG: −9,1 %
+Call 70,00 €: 0,148 €, −83 %
+```
+
+Die Karte steht sofort da. Was erst gelesen werden muss, sucht `AlertBackground` danach und trägt es mit `amend` nach.
+
+- **Der Grund** (`AlertReason`): „nach den Zahlen von heute Morgen“ steht neben dem Kurs, wenn es im Ereigniskalender steht.
+  Darunter kommt die wichtigste Nachricht über den Wert selbst seit dem letzten Börsenschluss (`NewsDesk`). Dass sie der
+  Grund ist, behauptet die Karte nicht, sie sagt nur, was wann gemeldet wurde. Eine fremdsprachige Schlagzeile wechselt auf
+  Deutsch, sobald sie übersetzt ist.
+- **„Grund: …“** gibt es nur vom Rücksetzer-Radar, und nur wenn ein Wert ohne solche Nachricht deutlich gefallen ist. So
+  fragt nicht jeder Alarm die Quellen und das Sprachmodell.
+- **Die eigenen Positionen** (`OwnPositions`): die Aktie selbst und jeder Schein darauf, im Depot der Bank und im
+  Übungskonto. Scheine folgen ihrer Aktie erst einen Moment später, deshalb werden ihre Kurse nach zwei Sekunden gelesen.
+- **Beim Alarm auf einen Schein** steht unter seinem Kurs, was die Aktie dahinter macht.
+- Verpasste Alarme bekommen nichts davon: Was damals galt, weiß niemand mehr, und was jetzt gilt, passt nicht dazu.
+
+Im ganzen Programm prüfen das `AlertsInTheProgramTest` und `AlertCardTest`, die Karten einzeln `NoticeCenterTest` und
 `AlertNoticesTest`.
