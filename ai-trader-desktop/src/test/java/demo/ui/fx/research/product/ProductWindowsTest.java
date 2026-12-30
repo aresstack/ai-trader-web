@@ -80,7 +80,16 @@ class ProductWindowsTest {
 
     /** The marks of the warrant, which belong to the prices of the share. */
     private boolean marked() throws Exception {
-        return onFx(() -> chart(panel(PanelKind.CHART)).priceLines().stream().map(PriceLines.Shown::line).map(PriceLines.Line::label).anyMatch(label -> label.contains("Basispreis")));
+        return marked("Basispreis");
+    }
+
+    private boolean marked(String text) throws Exception {
+        return onFx(() -> chart(panel(PanelKind.CHART)).priceLines().stream().map(PriceLines.Shown::line).map(PriceLines.Line::label).anyMatch(label -> label.contains(text)));
+    }
+
+    /** What an advisor reads in the window. */
+    private String read(PanelKind kind) throws Exception {
+        return desk.call("view_read", Map.of("panel", windows.get(kind)));
     }
 
     private void size(double width, double height) throws Exception {
@@ -198,6 +207,35 @@ class ProductWindowsTest {
             menu.hide();
             return items;
         });
+    }
+
+    @Test void aSecondWarrantOnTheShareChangesOnlyTheMarks() throws Exception {
+        desk = DemoDesk.open(home);
+        try {
+            size(1920, 1080);
+            open(PanelKind.CHART, PanelKind.ANALYSTS, PanelKind.COMPANY);
+            click(desk.instrument("DEMO-DC1"));
+            await("the marks of the one held", () -> marked("DEMO01: "));
+            assertFalse(marked("DEMO02: "));
+            await("ratings, which are found by the ISIN of the share", () -> read(PanelKind.ANALYSTS).contains("Musterbank"));
+            click(desk.instrument("DEMO-DC2"));
+            await("the marks of the one looked at", () -> marked("DEMO02: "));
+            assertEquals("Chart: Demo Industrie AG", name(PanelKind.CHART));
+
+            // The multi-timeframe view in the same window has the prices of the share too.
+            desk.run(new WorkspaceCommand.ConfigureChart(windows.get(PanelKind.CHART), null, null, null, null, null, null, true));
+            await("the times compared", this::compared);
+            both("product-windows-analysis");
+            click(desk.instrument("DEMO-OC1"));
+            await("the other share", () -> name(PanelKind.CHART).equals("Chart: Demo Chemie AG"));
+            await("its times compared", this::compared);
+        } finally {
+            desk.close();
+        }
+    }
+
+    private boolean compared() throws Exception {
+        return read(PanelKind.CHART).matches("(?s).*Zeiträume im Vergleich.*1 Jahr: [+-]\\d.*");
     }
 
     @Test void whereSeveralSharesFitTheUserIsAskedOnce() throws Exception {

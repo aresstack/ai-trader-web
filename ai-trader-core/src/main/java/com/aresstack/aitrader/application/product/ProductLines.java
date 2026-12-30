@@ -77,8 +77,8 @@ public final class ProductLines implements PriceLines.Source, AutoCloseable {
         }
     }
 
-    /** The products drawn into the charts of one underlying, as long as nothing has changed since. */
-    private record Drawn(long version, List<ProductLink> products) {
+    /** The products drawn into the charts of one underlying, as long as nothing has changed since; with a day a product may end. */
+    private record Drawn(long version, LocalDate day, List<ProductLink> products) {
     }
 
     private final ProductLinks links;
@@ -157,14 +157,15 @@ public final class ProductLines implements PriceLines.Source, AutoCloseable {
     /** The products whose marks are in the charts of this underlying. */
     public List<ProductLink> shown(Instrument underlying) {
         long now = version.get();
+        LocalDate today = today();
         String key = key(underlying);
         Drawn before = drawn.get(key);
-        if (before != null && before.version() == now) return before.products();
+        if (before != null && before.version() == now && before.day().equals(today)) return before.products();
         List<ProductLink> all = running(underlying);
         Map<String, Boolean> chosen = memory.current().marks();
         Predicate<ProductLink> own = own(all);
         List<ProductLink> products = all.stream().filter(link -> chosen.getOrDefault(key(link.instrument()), own.test(link))).toList();
-        drawn.put(key, new Drawn(now, products));
+        drawn.put(key, new Drawn(now, today, products));
         return products;
     }
 
