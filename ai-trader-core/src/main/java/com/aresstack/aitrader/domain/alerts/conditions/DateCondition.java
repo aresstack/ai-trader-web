@@ -92,6 +92,11 @@ public record DateCondition(String what, int days, Dates dates) implements Alert
         return Set.of(AlertNeed.TIME);
     }
 
+    @Override public String missing(Alert alert) {
+        return alert.instrument() == null || dates.dates(alert.instrument()).stream().noneMatch(due -> what.isEmpty() || what.equals(due.what()))
+                ? "noch kein Termin bekannt" : "";
+    }
+
     private List<Due> coming(Situation now) {
         if (now.alert().instrument() == null) return List.of();
         LocalDate today = now.time().atZone(now.zone()).toLocalDate();

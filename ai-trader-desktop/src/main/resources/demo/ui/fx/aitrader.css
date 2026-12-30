@@ -517,6 +517,15 @@
 .search-popup .list-view { -fx-background-color: transparent; }
 .search-popup .list-cell { -fx-cell-size: 36; -fx-padding: 0 8; }
 .search-popup .caption { -fx-padding: 3 8 2 8; }
+/* The kinds of the hits above them: how many there are, below it what they are. */
+.hit-tabs { -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
+.hit-tab { -fx-padding: 4 4 3 4; -fx-graphic-text-gap: 1; -fx-alignment: center; -fx-text-fill: -at-text-muted; -fx-border-color: transparent; -fx-border-width: 0 0 2 0; }
+.hit-tab:hover { -fx-background-color: -at-hover; }
+.hit-tab:selected { -fx-text-fill: -at-text; -fx-border-color: transparent transparent -at-accent transparent; }
+.hit-tab:empty { -fx-text-fill: -at-text-faint; -fx-background-color: transparent; }
+.hit-tab .hit-tab-count { -fx-font-size: 10px; -fx-padding: 0 5 0 5; -fx-background-color: -at-active; -fx-background-radius: 7; -fx-text-fill: -at-text-muted; }
+.hit-tab:selected .hit-tab-count { -fx-background-color: -at-accent; -fx-text-fill: white; }
+.hit-tab:empty .hit-tab-count { -fx-background-color: transparent; -fx-text-fill: -at-text-faint; }
 /* A search hit: its name, below it what tells it from the others. */
 .search-popup .search-hit { -fx-alignment: center-left; }
 .search-hit .search-hit-details { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
