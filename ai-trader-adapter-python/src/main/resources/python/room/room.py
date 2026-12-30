@@ -8,6 +8,7 @@ import ast
 import base64
 import builtins
 import datetime
+import decimal
 import gc
 import io
 import json
@@ -48,6 +49,10 @@ CODE = re.compile(r"['\"]: |\d\.\d+, ?[+\-]?\d")
 
 # The page the running script writes on.
 _page = None
+
+# How numpy, decimal, desk and the interpreter are before any script has touched them.
+_ERRORS, _DECIMAL, _DEPTH = np.geterr(), decimal.getcontext().copy(), sys.getrecursionlimit()
+_DESK = {name: getattr(desk, name) for name in desk.__all__}
 
 
 class _Page:
@@ -124,7 +129,7 @@ def _plain(value):
         return bool(value)
     if isinstance(value, numbers.Integral):
         return int(value)
-    if isinstance(value, numbers.Real):
+    if isinstance(value, (numbers.Real, decimal.Decimal)):
         value = float(value)
         return value if math.isfinite(value) else None
     if isinstance(value, (pd.Timestamp, datetime.datetime)):
@@ -167,10 +172,15 @@ def _kind(series):
         return "number"
     if pd.api.types.is_datetime64_any_dtype(kind):
         return "time"
-    values = [v for v in series.head(200) if v is not None and v is not pd.NaT and v == v]
-    if values and all(isinstance(v, numbers.Real) and not isinstance(v, bool) for v in values):
+    values = [v for v in series.head(200) if not _missing(v)]
+    if values and all(isinstance(v, (numbers.Real, decimal.Decimal)) and not isinstance(v, bool) for v in values):
         return "number"
     return "text"
+
+
+def _missing(value):
+    """Whether a cell holds nothing. Never by comparing whatever is in it: pd.NA and an array have no answer to that."""
+    return value is None or value is pd.NaT or value is pd.NA or isinstance(value, (numbers.Real, decimal.Decimal)) and value != value
 
 
 def _digits(values):
@@ -632,6 +642,23 @@ def _namespace():
     return space
 
 
+def _fresh():
+    """What a script can change beyond its own names is as it was: a result never depends on what ran before."""
+    warnings.resetwarnings()
+    for boring in (DeprecationWarning, FutureWarning, PendingDeprecationWarning):
+        warnings.simplefilter("ignore", boring)
+    warnings.filterwarnings("ignore", message=".*layout engine")
+    random.seed(1)
+    np.random.seed(1)
+    np.seterr(**_ERRORS)
+    np.set_printoptions(legacy="1.25")  # 0.5 and not np.float64(0.5)
+    decimal.setcontext(_DECIMAL.copy())
+    sys.setrecursionlimit(_DEPTH)
+    vars(desk).update(_DESK)
+    pd.reset_option("all")
+    pd.set_option("display.width", 160, "display.max_columns", 20, "display.max_rows", 60)
+
+
 def _uses(tree, package):
     for node in ast.walk(tree):
         if isinstance(node, ast.Import) and any(a.name.split(".")[0] == package for a in node.names):
@@ -715,18 +742,10 @@ def run(code, settings):
     out, err = sys.stdout, sys.stderr
     started = time.perf_counter()
     space = _namespace()
-    warnings.resetwarnings()
-    for boring in (DeprecationWarning, FutureWarning, PendingDeprecationWarning):
-        warnings.simplefilter("ignore", boring)
-    warnings.filterwarnings("ignore", message=".*layout engine")
+    _fresh()
     warnings.showwarning = lambda message, category, *_: page.note(f"{category.__name__}: {message}")
-    random.seed(1)
-    np.random.seed(1)
     try:
         sys.stdout, sys.stderr = _Out(False), _Out(True)
-        pd.reset_option("^display")
-        pd.set_option("display.width", 160, "display.max_columns", 20, "display.max_rows", 60)
-        np.set_printoptions(legacy="1.25")  # 0.5 and not np.float64(0.5)
         linecache.cache[SCRIPT] = (len(code), None, [line + "\n" for line in code.splitlines()], SCRIPT)
         tree = ast.parse(code, SCRIPT)
         if _uses(tree, "matplotlib"):
