@@ -55,6 +55,7 @@ final class CauseDesk {
         private Depth done;
         private Instant at;
         private int open;
+        private int round;
 
         private CauseResearch research() {
             return new CauseResearch(List.copyOf(candidates.values()), silent.values().stream().flatMap(List::stream).distinct().toList(), written, about,
@@ -73,6 +74,8 @@ final class CauseDesk {
     private final Executor own;
     private final Executor workers;
     private final Map<Key, File> files = new HashMap<>();
+    /** Goes up whenever other sources can answer than before; what was asked in an earlier round is asked again. */
+    private int round;
 
     /**
      * @param own     the radar's thread
@@ -131,6 +134,7 @@ final class CauseDesk {
         Instant from = days.stream().map(FallDay::from).min(Instant::compareTo).orElse(now).minus(BEFORE);
         Instant latest = days.stream().map(FallDay::until).max(Instant::compareTo).orElse(now).plus(AFTERWARDS);
         Instant until = latest.isAfter(now) ? now : latest;
+        file.round = round;
         List<CauseSource> asked = sources.stream().filter(source -> depth.covers(source.effort())).toList();
         file.open = asked.size();
         if (asked.isEmpty()) finish(file, stock.isin(), day, depth, now);
@@ -158,6 +162,11 @@ final class CauseDesk {
         }
     }
 
+    /** The sources have changed: whatever is looked at next is asked about anew, however short ago the last answer was. */
+    void askAgain() {
+        round++;
+    }
+
     private void finish(File file, String isin, LocalDate day, Depth depth, Instant at) {
         if (file.done == null || file.done.compareTo(depth) < 0) file.done = depth;
         file.at = at;
@@ -166,7 +175,7 @@ final class CauseDesk {
     }
 
     private boolean fresh(File file, LocalDate day, Depth depth) {
-        if (file.done == null || file.done.compareTo(depth) < 0) return false;
+        if (file.round < round || file.done == null || file.done.compareTo(depth) < 0) return false;
         long age = ChronoUnit.DAYS.between(day, LocalDate.now(clock));
         Duration kept = age <= 1 ? FRESH : age <= 4 ? RECENT : OLD;
         return Duration.between(file.at, clock.instant()).compareTo(kept) < 0;

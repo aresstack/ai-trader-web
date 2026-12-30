@@ -36,7 +36,7 @@
   },
   {
     "window": "time_and_sales",
-    "purpose": "Jeder einzelne Umsatz der letzten Minuten, mit Uhrzeit, Kurs und Stückzahl.",
+    "purpose": "Wer gerade kauft und verkauft: jeder einzelne Umsatz, und was in den letzten Minuten zusammenkam.",
     "howto": ["letzte-umsaetze", "orderbuch-lesen", "kurs-alter"],
     "lesson": "chart/volumen",
     "terms": ["Time & Sales", "Volumen", "Umsatz in Geld"]
@@ -124,6 +124,13 @@
     "howto": ["was-verdient-die-firma", "kgv-finden", "dividende-finden", "firmen-vergleichen"],
     "lesson": "unternehmen/umsatz-gewinn-marge",
     "terms": ["Umsatz", "Gewinn", "KGV", "Bilanz", "Dividende"]
+  },
+  {
+    "window": "volatility",
+    "purpose": "Zeigt, wie stark ein Kurs schwankt, womit der Markt rechnet und ob Optionsscheine gerade teuer oder günstig sind.",
+    "howto": ["volatilitaet-ansehen"],
+    "lesson": "derivate/erwartete-schwankung",
+    "terms": ["Volatilität", "Implizite Volatilität", "Historische Volatilität", "VIX"]
   },
   {
     "window": "analysts",

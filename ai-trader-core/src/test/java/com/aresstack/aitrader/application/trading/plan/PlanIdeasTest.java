@@ -2,8 +2,19 @@ package com.aresstack.aitrader.application.trading.plan;
 
 import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
 import com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
+import com.aresstack.aitrader.application.currency.ReferenceRateSource;
+import com.aresstack.aitrader.application.currency.ReferenceRateTable;
+import com.aresstack.aitrader.application.currency.SharedCurrencyRates;
 import com.aresstack.aitrader.domain.Candle;
 import com.aresstack.aitrader.domain.NewsHeadline;
+import com.aresstack.aitrader.domain.ideas.PriceLevels;
+import com.aresstack.aitrader.domain.ideas.Horizon;
+import com.aresstack.aitrader.domain.ideas.IdeaEntry;
+import com.aresstack.aitrader.domain.ideas.IdeaReason;
+import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
+import com.aresstack.aitrader.domain.ideas.ReasonOrigin;
+import com.aresstack.aitrader.domain.ideas.TradeIdea;
 import com.aresstack.aitrader.domain.pullback.CauseFinding;
 import com.aresstack.aitrader.domain.pullback.CauseKind;
 import com.aresstack.aitrader.domain.pullback.Pullback;
@@ -14,14 +25,17 @@ import com.aresstack.aitrader.domain.pullback.PullbackStock;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.IntToDoubleFunction;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The sentences a plan can start with. */
@@ -75,6 +89,26 @@ class PlanIdeasTest {
 
     private static PullbackStock stock() {
         return new PullbackStock("DE0000000001", "Demo Industrie AG", DemoMarket.UNDERLYING, TradingFixtures.UNDERLYING_LISTING, "", "DE");
+    }
+
+    /** An idea about the share, with its prices as its home market has them. */
+    private static IdeaEntry idea(String currency) {
+        IdeaSecurity share = new IdeaSecurity(DemoMarket.UNDERLYING.isin(), DemoMarket.UNDERLYING.id(), "DEMO", "Demo Industrie", currency, "", "");
+        return IdeaEntry.open(new TradeIdea("one", share, Horizon.DAYS, TradingFixtures.NOW, TODAY, null, PriceLevels.of(125, 120, 140), "Dreht am Jahrestief",
+                List.of(new IdeaReason("test", ReasonOrigin.CHART, "Dreht am Jahrestief", "Tageskurse", 30)), List.of(), "", List.of(), null, List.of("test"),
+                TradeIdea.RULES, List.of(), List.of()));
+    }
+
+    @Test void anIdeaInDollarsBringsItsPricesInTheCurrencyOfThePlan() {
+        PlanBasis basis = basis(80, ago -> 100, 100);
+        CurrencyRates rates = new SharedCurrencyRates(ReferenceRateSource.fixed(ReferenceRateTable.of("Referenzkurs der EZB", List.of(TODAY),
+                Map.of("USD", new double[] {1.25}))), Clock.fixed(TODAY.atTime(12, 0).atZone(TradingFixtures.ZONE).toInstant(), TradingFixtures.ZONE), Runnable::run);
+        PlanIdea converted = PlanIdeas.ideas(List.of(idea("USD")), basis, rates).get(0);
+        assertEquals("Dreht am Jahrestief.", converted.text());
+        assertEquals(new PlanIdea.Prices(new BigDecimal("100.00"), new BigDecimal("96.00"), new BigDecimal("112.00"), "EUR"), converted.prices());
+        assertEquals(new PlanIdea.Prices(new BigDecimal("125.00"), new BigDecimal("120.00"), new BigDecimal("140.00"), "EUR"),
+                PlanIdeas.ideas(List.of(idea("EUR")), basis, rates).get(0).prices(), "prices of the same money stay to the cent");
+        assertNull(PlanIdeas.ideas(List.of(idea("USD")), basis, CurrencyRates.none()).get(0).prices(), "without a rate the sentence remains, the prices do not");
     }
 
     @Test void reportsAreOfferedNewestFirst() {

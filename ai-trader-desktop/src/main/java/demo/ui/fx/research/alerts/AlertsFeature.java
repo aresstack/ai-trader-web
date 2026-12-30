@@ -7,12 +7,17 @@ import com.aresstack.aitrader.application.alerts.AlertMarket;
 import com.aresstack.aitrader.application.alerts.AlertReason;
 import com.aresstack.aitrader.application.alerts.AlertRequest;
 import com.aresstack.aitrader.application.chart.PriceLines;
+import com.aresstack.aitrader.application.company.SecurityLookup;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.notify.Notice;
 import com.aresstack.aitrader.application.notify.Notifications;
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.timesales.TimeAndSales;
+import com.aresstack.aitrader.application.tools.data.NamedSecurities;
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.Selection;
+import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.TickHistorySnapshot;
@@ -27,13 +32,18 @@ import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.research.ResearchPanels;
 import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.research.events.EventViews;
+import demo.ui.fx.workspace.ActiveDesk;
 import demo.ui.fx.workspace.DesktopContext;
+import demo.ui.fx.workspace.FxWorkspace;
+import javafx.application.Platform;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -47,7 +57,7 @@ import java.util.concurrent.TimeoutException;
  * {@link AlertDesk}, where any part sets alarms. See docs/architecture/kursalarme.md.</p>
  */
 public final class AlertsFeature {
-    /** The last trades of a venue come within a moment or not at all; seconds. */
+    /** The last trades of a venue, or an answer of the windows, come within a moment or not at all; seconds. */
     private static final int PATIENCE = 5;
 
     private AlertsFeature() {
@@ -99,7 +109,32 @@ public final class AlertsFeature {
             column.look();
         }, context.connection());
         setup.services().provide(AlertWatch.class, watch);
+        new AlertTools(desk, new AlertUndo(desk, center::mention, clock), world(context, setup.services(), supplies), context.overview(),
+                context.listingPreference(), setup.environment().worker(), clock).register(setup.tools());
         watch.start();
+    }
+
+    /** What the advisors' tools ask the rest of the program. */
+    private static AlertTools.World world(DesktopContext context, ResearchServices services, AlertSupplies supplies) {
+        return new AlertTools.World() {
+            @Override public NamedSecurities.Found find(String words) {
+                return new NamedSecurities(context.overview(), services.findOr(SecurityLookup.class, new SecurityLookup(List.of(), null))).find(words);
+            }
+
+            @Override public Optional<Selection> front() {
+                CompletableFuture<Optional<Selection>> front = new CompletableFuture<>();
+                Platform.runLater(() -> front.complete(services.find(ActiveDesk.class).map(ActiveDesk::get).flatMap(FxWorkspace::focusSelection)));
+                return now(front).orElse(Optional.empty());
+            }
+
+            @Override public Instrument subject(Instrument instrument) {
+                return supplies.subject(instrument);
+            }
+
+            @Override public Optional<LocalDate> lastDay(Instrument instrument) {
+                return supplies.links().find(instrument).lastDay();
+            }
+        };
     }
 
     /** Where a notice of an earlier run leads: to the place of its alarm while there is one, else to its security. */
@@ -114,8 +149,15 @@ public final class AlertsFeature {
         if (trades == null) return Optional.empty();
         CompletableFuture<TickHistorySnapshot> first = new CompletableFuture<>();
         try (Subscription following = trades.follow(listing, TimeAndSalesWindow.TEN_MINUTES, first::complete, first::completeExceptionally)) {
-            return first.get(PATIENCE, TimeUnit.SECONDS).ticks().stream().max(Comparator.comparing(TradeTick::time))
+            return now(first).flatMap(found -> found.ticks().stream().max(Comparator.comparing(TradeTick::time)))
                     .map(trade -> new MarketDataSnapshot.Quote(trade.price(), trade.size(), trade.time()));
+        }
+    }
+
+    /** What is there within a moment. */
+    private static <T> Optional<T> now(CompletableFuture<T> coming) {
+        try {
+            return Optional.ofNullable(coming.get(PATIENCE, TimeUnit.SECONDS));
         } catch (ExecutionException | TimeoutException none) {
             return Optional.empty();
         } catch (InterruptedException ending) {

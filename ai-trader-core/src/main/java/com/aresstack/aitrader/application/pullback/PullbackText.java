@@ -117,6 +117,7 @@ public final class PullbackText {
      * long as nobody reported one.
      */
     public static String reason(Pullback row) {
+        if (row.noLoss() && row.finding().causes().isEmpty()) return row.adjustment().kind().label() + (row.adjustment().detail().isEmpty() ? "" : " " + row.adjustment().detail());
         if (row.slight() && row.finding().leading().filter(cause -> !cause.reports().isEmpty()).isEmpty()) return "übliche Schwankung";
         return row.finding().brief();
     }

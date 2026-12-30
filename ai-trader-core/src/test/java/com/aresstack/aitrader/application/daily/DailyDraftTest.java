@@ -12,6 +12,7 @@ import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.events.EventKind;
 import com.aresstack.aitrader.domain.events.EventSubject;
 import com.aresstack.aitrader.domain.events.EventTiming;
+import com.aresstack.aitrader.domain.events.MarketPhase;
 import com.aresstack.aitrader.domain.events.MarketSession;
 import org.junit.jupiter.api.Test;
 
@@ -189,6 +190,18 @@ class DailyDraftTest {
     void aDateSaysHowFarThePriceUsuallyJumps() {
         says(DailyFixtures.text(DailyFixtures.draft(DailyFixtures.morning())), "Auf die Zahlen von Demo Halbleiter: Der Kurs springt danach meist um 6,2 %, nach oben oder nach unten.",
                 "Auf „US-Inflation“ um 14:30 Uhr: Steigen die Preise schneller als erwartet, hält die Notenbank die Zinsen eher hoch.");
+    }
+
+    @Test
+    void whatACompanyDoesWithItsSharesIsToldForTheOwnValuesOnly() {
+        EventSubject own = EventSubject.company("DMI", "DE000DEMO018", "Demo Industrie AG");
+        EventSubject other = EventSubject.company("DEMOX", "", "Demo Großkonzern Inc.");
+        EventTiming today = EventTiming.on(DailyFixtures.TUESDAY, MarketPhase.UNKNOWN, MarketSession.BERLIN).withRawText("Aktiensplit 1:4");
+        String text = DailyFixtures.text(DailyFixtures.draft(DailyFixtures.withDates(DailyFixtures.morning(), DailyFixtures.appointments(
+                DailyFixtures.entry("s1", EventKind.STOCK_SPLIT, own, today, EventDetails.NONE), DailyFixtures.entry("s2", EventKind.STOCK_SPLIT, other, today, EventDetails.NONE),
+                DailyFixtures.entry("l1", EventKind.LISTING, EventSubject.company("", "", "Demo Neuland AG"), today, EventDetails.NONE)))));
+        says(text, "Heute wird die Aktie von Demo Industrie geteilt, der Kurs sinkt dabei im selben Verhältnis.");
+        silent(text, "Demo Großkonzern", "Demo Neuland");
     }
 
     @Test

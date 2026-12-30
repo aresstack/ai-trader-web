@@ -28,6 +28,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * A trading week at a glance: the days side by side and in every day what comes before New York opens, while it
@@ -184,15 +186,22 @@ final class WeekBoard extends Region {
             exchange.getStyleClass().add("event-day-exchange");
             exchange.setWrapText(true);
             exchange.setMinHeight(Region.USE_PREF_SIZE);
-            if (!day.exchange().reason().isEmpty()) exchange.setTooltip(new Tooltip(day.exchange().reason()));
         }
         VBox box = new VBox();
+        String more = closed(day);
+        if (!more.isEmpty()) Tooltip.install(box, new Tooltip(more));
         box.getStyleClass().add("event-day");
         if (today) box.getStyleClass().add("today");
         else if (day.day().isBefore(page.today())) box.getStyleClass().add("past");
         Head head = new Head(day.day(), box, name, date, exchange, column);
         head.arrange(false, false);
         return head;
+    }
+
+    /** Why an exchange is closed, and which others are; empty on an ordinary day. */
+    static String closed(EventPage.Day day) {
+        String others = day.abroad().isEmpty() ? "" : (day.exchange().closed() ? "Auch geschlossen: " : "Geschlossen: ") + String.join(", ", day.abroad());
+        return Stream.of(day.exchange().reason(), others).filter(line -> !line.isEmpty()).collect(Collectors.joining("\n"));
     }
 
     /** "Nach Schluss (ab 22:00 Uhr)"; for a few weeks a year New York opens and closes an hour earlier here. */

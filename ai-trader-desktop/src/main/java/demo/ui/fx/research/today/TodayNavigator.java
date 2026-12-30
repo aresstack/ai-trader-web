@@ -13,6 +13,7 @@ import demo.ui.fx.present.Stagehand;
 import demo.ui.fx.research.daily.Newsroom;
 import demo.ui.fx.research.events.EventViews;
 import demo.ui.fx.research.ideas.IdeasDesk;
+import demo.ui.fx.research.pullback.PullbackDesk;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
 
@@ -35,8 +36,6 @@ import java.util.stream.Stream;
 final class TodayNavigator {
     /** So often a window that has just been opened is asked for the row; it may still be loading. */
     private static final int TRIES = 6;
-    /** News come from several sources; a quarter of a minute is not unusual for the first list. */
-    private static final int TRIES_FOR_NEWS = 25;
     private static final long PAUSE = 600;
 
     private final Predicate<PanelKind> offered;
@@ -120,7 +119,7 @@ final class TodayNavigator {
         boolean there = state.panelOfKind(kind).filter(panel -> state.inCenter(panel.panelId()) ? !panel.minimized() : state.tools().isOpen(panel.panelId())).isPresent();
         boolean depot = kind == PanelKind.PORTFOLIO || kind == PanelKind.ORDERS;
         if (depot && depots != null) depots.choose(place.reference());
-        boolean told = !place.reference().isEmpty() && tell(kind, place.reference());
+        boolean told = !place.reference().isEmpty() && tell(place);
         done(WorkspaceCommand.OpenPanel.of(kind), id -> {
             front(id);
             if (told) return;
@@ -133,14 +132,19 @@ final class TodayNavigator {
     }
 
     /** Some windows know their lines by the same names as the page and show the one they are told, now or as soon as they are open. */
-    private boolean tell(PanelKind kind, String reference) {
-        return switch (kind) {
+    private boolean tell(TodayTarget place) {
+        String reference = place.reference();
+        return switch (place.window()) {
             case IDEAS -> services.find(IdeasDesk.class).map(desk -> {
                 desk.show(null, reference);
                 return true;
             }).orElse(false);
             case EVENT_CALENDAR -> services.find(EventViews.class).map(calendar -> {
                 calendar.open(null, reference);
+                return true;
+            }).orElse(false);
+            case PULLBACKS -> place.instrument() != null && services.find(PullbackDesk.class).map(desk -> {
+                desk.ask(place.instrument());
                 return true;
             }).orElse(false);
             case INSIGHT -> services.find(Newsroom.class).map(room -> {
@@ -151,20 +155,10 @@ final class TodayNavigator {
         };
     }
 
-    /**
-     * The article appears for reading and is selected in the list. A list that is still loading does not know it yet; it
-     * is asked again until it does, or until the user has chosen another one.
-     */
+    /** The window opens the article for reading by itself, now or as soon as its news are loaded. */
     private void article(String window, TodayTarget place) {
         about(window, place);
-        String[] before = {null};
-        repeat(attempt -> {
-            String chosen = Stagehand.get().selected(window, "").orElse("");
-            if (before[0] == null) before[0] = chosen;
-            else if (!chosen.isEmpty() && (!chosen.equals(before[0]) || attempt > 1)) return true;
-            workspace.execute(new WorkspaceCommand.OpenNewsArticle(place.reference()));
-            return false;
-        }, TRIES_FOR_NEWS);
+        workspace.execute(new WorkspaceCommand.OpenNewsArticle(place.reference()));
     }
 
     /** A window that shows another security only, e.g. the one of the chart in front, has nothing about this one: it changes over. */

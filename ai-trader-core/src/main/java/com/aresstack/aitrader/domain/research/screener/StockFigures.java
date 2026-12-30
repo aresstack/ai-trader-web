@@ -28,6 +28,18 @@ public record StockFigures(String isin, String currency, LocalDate asOf, double 
         source = source == null ? "" : source;
     }
 
+    /**
+     * The same company with its amounts in another currency, so that they fit to the price of its share. Shares and growth
+     * stay as they are.
+     *
+     * @param rate value of one unit of {@link #currency} in the other one; NaN when unknown, the amounts are unknown then too
+     */
+    public StockFigures in(String other, double rate) {
+        if (currency.isEmpty() || currency.equalsIgnoreCase(other)) return this;
+        return new StockFigures(isin, other, asOf, shares, marketCap * rate, netIncome * rate, revenue * rate, netIncomeGrowth, revenueGrowth,
+                dividend * rate, equity * rate, source);
+    }
+
     /** Market value at this price. */
     public double marketCap(double price) {
         return Double.isNaN(shares) ? marketCap : shares * price;

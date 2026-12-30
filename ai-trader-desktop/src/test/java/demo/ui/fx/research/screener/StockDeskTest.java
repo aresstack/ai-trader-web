@@ -9,6 +9,7 @@ import com.aresstack.aitrader.analysis.research.screener.SearchResult;
 import com.aresstack.aitrader.analysis.research.screener.StockFacts;
 import com.aresstack.aitrader.analysis.research.screener.StockSearch;
 import com.aresstack.aitrader.application.IndexDirectory;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.research.history.HistoryGroup;
@@ -62,6 +63,18 @@ class StockDeskTest {
 
     private static Set<String> isins(HistoryGroup group) {
         return group.members().stream().map(HistoryGroup.Member::isin).collect(Collectors.toCollection(TreeSet::new));
+    }
+
+    @Test void whoAsksForAMarketNobodyHasOpenedWaitsForItsPrices() {
+        try (DemoMarkets demo = DemoMarkets.open(DemoMarkets.EVENING)) {
+            MarketFacts facts = demo.desk().await(DemoMarkets.US, PATIENCE).orElseThrow();
+            assertTrue(facts.stocks().size() >= facts.members() * 0.7, facts.stocks().size() + " of " + facts.members());
+        }
+        try (DemoMarkets offline = new DemoMarkets(DemoMarkets.EVENING, null, null, false)) {
+            long begun = System.nanoTime();
+            assertEquals(0, offline.desk().await(DemoMarkets.US, PATIENCE).map(facts -> facts.stocks().size()).orElse(0));
+            assertTrue(Duration.ofNanos(System.nanoTime() - begun).compareTo(Duration.ofSeconds(8)) < 0, "without a connection nobody waits for nothing");
+        }
     }
 
     @Test void aWholeMarketFillsWithinSecondsAndEverySearchHasItsAnswer() throws Exception {
@@ -262,7 +275,7 @@ class StockDeskTest {
             }
         };
         Path file = folder.resolve("figures.json");
-        FigureBook book = new FigureBook(port, file, null, clock);
+        FigureBook book = new FigureBook(port, file, null, CurrencyRates.none(), clock);
         book.open();
         List<Set<String>> changes = new ArrayList<>();
         book.onChange(changes::add);
@@ -281,7 +294,7 @@ class StockDeskTest {
         assertEquals(1, book.of("A").orElseThrow().netIncome(), "what the source does not state stays");
         assertEquals(20, book.of("B").orElseThrow().netIncome());
 
-        FigureBook again = new FigureBook(port, file, null, clock);
+        FigureBook again = new FigureBook(port, file, null, CurrencyRates.none(), clock);
         again.open();
         assertEquals(30, again.of("C").orElseThrow().netIncome());
         assertEquals(book.of("B"), again.of("B"), "read back as it was written");

@@ -16,6 +16,7 @@ gibt es vorbereitete Steckplätze und gemeinsame Anschlüsse.
 | Forschungslabor | `LAB` | `research.lab.LabFeature` | `research-lab.css` |
 | Aktienüberblick als Seite | `STOCK_BRIEFING` | `research.briefing.BriefingFeature` | `research-briefing.css` |
 | [Datenquellen](datenquellen.md) | `DATA_SOURCES` | `research.sources.DataSourcesFeature` | `research-sources.css` |
+| [Volatilität](volatilitaet.md) | `VOLATILITY` | `research.volatility.VolatilityFeature` | `research-volatility.css` |
 | Trefferquoten (nur Dienst und kleine Karte) | – | `research.evidence.EvidenceFeature` | `research-evidence.css` |
 | Schein und Basiswert (nur Dienst und kleine Ansicht) | – | `research.product.ProductFeature` | `research-product.css` |
 | Tagesberichte (erster Reiter von „Investmentanalyse“) | `INSIGHT` | `research.daily.DailyFeature` | `research-daily.css` |
@@ -109,6 +110,9 @@ Alle sind Dienste in `context.research()`, außer `Terms`, das direkt aufgerufen
 - **`application.chart.PriceLines`**: waagerechte Preislinien im Chart. Wer Linien hat (Alarm, Order, Stopp, Ziel,
   Knock-out), meldet eine `Source` an und ruft `changed()`, wenn sich etwas ändert. Der Chart fragt und zeichnet, eine
   verschobene Linie geht an ihre Quelle zurück (`moved`).
+- **`application.chart.ChartEvents`**: was mit einem Wert geschehen ist, als Marken an der Zeitachse. Wer Ereignisse kennt,
+  meldet eine `Source` an; der Chart zeigt sie und gibt den Klick an sie zurück
+  ([Ereignisse im Chart](../oberflaeche/ereignisse-im-chart.md)).
 - **`application.briefing.SecurityNotes`**: was der Nutzer und die Berater zu einem Wertpapier notiert haben, dauerhaft
   gespeichert. `of(Subject.key(instrument))` liest, `add(key, name, SecurityNote.USER, text)` schreibt, `onChange(…)`
   meldet Änderungen. Kein Fenster legt einen eigenen Speicher für Notizen an.

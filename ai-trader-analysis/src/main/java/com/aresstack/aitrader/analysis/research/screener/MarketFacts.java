@@ -18,6 +18,7 @@ import java.util.Optional;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import java.util.function.ToDoubleFunction;
 import java.util.stream.Collectors;
 
 /**
@@ -29,7 +30,8 @@ import java.util.stream.Collectors;
  * already further is looked at one day earlier, a share that does not have that day yet is not {@link #current}.
  *
  * <p>A watchlist may hold shares from New York and from Frankfurt. Each currency has its own day then, and a share is
- * compared with the sector at its own home, because on most days the two markets do not move alike.
+ * compared with the sector at its own home, because on most days the two markets do not move alike. Sizes are compared
+ * in euros there, see {@link #size}.
  */
 public final class MarketFacts {
     /** Fewer shares than this are no sector to compare with. */
@@ -54,6 +56,11 @@ public final class MarketFacts {
     private final LocalDate today;
     private final Function<StockFacts, LocalDate> reports;
     private final Map<Span, Double> averages = new ConcurrentHashMap<>();
+    /** The shares of a company that has several, by the ISIN of each. */
+    private final Map<String, List<StockFacts>> classes = new HashMap<>();
+    /** The value of one unit of a currency in {@link #sizeCurrency}; NaN when no rate is known. */
+    private final Map<String, Double> units = new HashMap<>();
+    private final String sizeCurrency;
 
     /**
      * @param code       the market's short name, e.g. {@code sp500}
@@ -65,6 +72,12 @@ public final class MarketFacts {
      */
     public MarketFacts(String code, String label, int members, Collection<StockFacts> stocks, Collection<StockFacts> neighbours,
                        LocalDate today, Function<StockFacts, LocalDate> reports) {
+        this(code, label, members, stocks, neighbours, today, reports, currency -> "EUR".equals(currency) ? 1 : Double.NaN);
+    }
+
+    /** @param euros the value of one unit of a currency in euros, NaN when unknown; asked only when the shares have several */
+    public MarketFacts(String code, String label, int members, Collection<StockFacts> stocks, Collection<StockFacts> neighbours,
+                       LocalDate today, Function<StockFacts, LocalDate> reports, ToDoubleFunction<String> euros) {
         this.code = Objects.requireNonNull(code, "code");
         this.label = Objects.requireNonNull(label, "label");
         this.members = Math.max(members, stocks.size());
@@ -83,6 +96,26 @@ public final class MarketFacts {
             while (common != null && days < stock.size() && stock.day(days).isAfter(common)) days++;
             ahead.put(stock.isin(), days);
         }
+        List<String> currencies = all.values().stream().map(StockFacts::currency).distinct().toList();
+        sizeCurrency = currencies.size() == 1 ? currencies.getFirst() : "EUR";
+        for (String currency : currencies) units.put(currency, currency.equals(sizeCurrency) ? 1 : euros.applyAsDouble(currency));
+        all.values().stream().filter(stock -> issuer(stock) != null).collect(Collectors.groupingBy(MarketFacts::issuer)).values().stream()
+                .filter(shares -> shares.size() > 1).forEach(shares -> {
+                    List<StockFacts> ordered = shares.stream()
+                            .sorted(Comparator.comparingDouble((StockFacts share) -> known(share.value(Measure.TURNOVER, 0))).reversed()).toList();
+                    ordered.forEach(share -> classes.put(share.isin(), ordered));
+                });
+    }
+
+    /** An American ISIN names the company in its first eight characters, the class of the share comes after them. */
+    private static String issuer(StockFacts stock) {
+        StockFigures figures = stock.figures().orElse(null);
+        return figures == null || !stock.isin().startsWith("US") || stock.isin().length() != 12 ? null
+                : stock.isin().substring(0, 8) + "/" + figures.shares() + "/" + figures.revenue();
+    }
+
+    private static double known(double value) {
+        return Double.isNaN(value) ? 0 : value;
     }
 
     private static LocalDate commonDay(Collection<StockFacts> stocks) {
@@ -124,6 +157,16 @@ public final class MarketFacts {
 
     public LocalDate today() {
         return today;
+    }
+
+    /** The market's last trading days up to {@link #session}, oldest first; fewer when no share is known that long. */
+    public List<LocalDate> days(int count) {
+        StockFacts longest = stocks.values().stream().filter(stock -> current(stock) && session.equals(stock.day(ahead(stock))))
+                .max(Comparator.comparingInt(StockFacts::size)).orElse(null);
+        if (longest == null) return List.of();
+        List<LocalDate> days = new ArrayList<>();
+        for (int back = Math.min(count, longest.size() - ahead(longest)) - 1; back >= 0; back--) days.add(longest.day(back + ahead(longest)));
+        return days;
     }
 
     /** Whether the market's day was over when most of its shares were read; before that their last prices are no closes. */
@@ -225,11 +268,30 @@ public final class MarketFacts {
 
     private double size(StockFacts stock, int sessions, int back) {
         double price = stock.close(back + sessions + ahead(stock));
-        return stock.figures().map(figures -> size(figures, price)).orElse(Double.NaN);
+        double size = stock.figures().map(figures -> figures.marketCap(price)).orElse(Double.NaN);
+        return size > 0 ? size * units.getOrDefault(stock.currency(), Double.NaN) / classes(stock).size() : Double.NaN;
     }
 
-    private static double size(StockFigures figures, double price) {
-        double size = figures.marketCap(price);
-        return size > 0 ? size : Double.NaN;
+    /**
+     * What the share stands for in the market: the value of its company at the market's day, in {@link #sizeCurrency}. A
+     * company with several classes of shares counts once, each class for its part; NaN when unknown.
+     */
+    public double size(StockFacts stock) {
+        return size(stock, 0, 0);
+    }
+
+    /** An amount of money of this share, e.g. its turnover, in {@link #sizeCurrency}; NaN when no rate is known. */
+    public double inSizeCurrency(StockFacts stock, double amount) {
+        return amount * units.getOrDefault(stock.currency(), Double.NaN);
+    }
+
+    /** The currency all sizes are compared in: that of the shares, or the euro when they have several. */
+    public String sizeCurrency() {
+        return sizeCurrency;
+    }
+
+    /** All shares of the same company in this market, the most traded one first; usually only the share itself. */
+    public List<StockFacts> classes(StockFacts stock) {
+        return classes.getOrDefault(stock.isin(), List.of(stock));
     }
 }

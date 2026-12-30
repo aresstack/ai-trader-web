@@ -2,6 +2,8 @@ package demo.ui.fx.theme;
 
 import com.aresstack.aitrader.application.port.Subscription;
 import demo.ui.fx.Theme;
+import javafx.beans.binding.Bindings;
+import javafx.beans.binding.DoubleBinding;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.ListChangeListener;
@@ -19,13 +21,16 @@ import java.util.prefs.Preferences;
  * recreating any view, and remembers the user's choice.
  *
  * <p>Structure (geometry, spacing, components) always comes from {@code aitrader.css}; a theme
- * only contributes colours, gradients and effects.
+ * only contributes colours, gradients and effects. How high rows are is chosen apart from it, see
+ * {@link RowHeight}, and how large everything is drawn is the matter of {@link ProgramSize}.
  */
 public final class ThemeManager {
     private static final String KEY = "theme";
+    private static final String ROWS = "rows";
     private static final ThemeManager INSTANCE = new ThemeManager();
 
     private final ReadOnlyObjectWrapper<Theme> theme = new ReadOnlyObjectWrapper<>(this, "theme");
+    private final ReadOnlyObjectWrapper<RowHeight> rows = new ReadOnlyObjectWrapper<>(this, "rows");
     private final List<Consumer<Theme>> listeners = new CopyOnWriteArrayList<>();
     private final String structure = Theme.class.getResource("aitrader.css").toExternalForm();
     /** Structure of the trading system's panels, kept apart so that work does not collide in aitrader.css. */
@@ -33,18 +38,19 @@ public final class ThemeManager {
     /** One stylesheet per research feature, so parallel work on them never meets in one file. */
     private final List<String> research = java.util.stream.Stream.of("screener", "sectors", "events", "news", "etf", "quotes", "insight", "daily",
                     "today", "alerts", "pullback", "ideas", "journal", "school", "lab", "briefing", "trader", "product", "watchlist", "finder",
-                    "sources")
+                    "sources", "volatility")
             .map(name -> Theme.class.getResource("research-" + name + ".css").toExternalForm()).toList();
     private boolean watchingWindows;
 
     private List<String> stylesheets() {
         List<String> all = new java.util.ArrayList<>(List.of(theme().stylesheet(), structure, trading));
         all.addAll(research);
-        return all;
+        return rows().after(all);
     }
 
     private ThemeManager() {
         theme.set(stored());
+        rows.set(storedRows());
     }
 
     public static ThemeManager get() {
@@ -94,6 +100,28 @@ public final class ThemeManager {
         preview(next);
     }
 
+    /** How high the rows of tables and lists are. */
+    public RowHeight rows() {
+        return rows.get();
+    }
+
+    /** The height of a row where code gives it instead of a style sheet; it follows the choice of the user. */
+    public DoubleBinding row(double normal) {
+        return row(normal, 0);
+    }
+
+    /** @param least what the content of the row needs; it never gets lower than that */
+    public DoubleBinding row(double normal, double least) {
+        return Bindings.createDoubleBinding(() -> Math.max(least, rows().of(normal)), rows);
+    }
+
+    /** Give the rows of every open window this height and remember it for the next start. */
+    public void selectRows(RowHeight next) {
+        Preferences.userNodeForPackage(Theme.class).put(ROWS, next.name());
+        rows.set(next);
+        restyleAll();
+    }
+
     private void restyleAll() {
         for (Window window : List.copyOf(Window.getWindows())) {
             if (window.getScene() != null) {
@@ -126,6 +154,14 @@ public final class ThemeManager {
             return Theme.valueOf(Preferences.userNodeForPackage(Theme.class).get(KEY, Theme.METAL.name()));
         } catch (IllegalArgumentException unknown) {
             return Theme.METAL;
+        }
+    }
+
+    private static RowHeight storedRows() {
+        try {
+            return RowHeight.valueOf(Preferences.userNodeForPackage(Theme.class).get(ROWS, RowHeight.NORMAL.name()));
+        } catch (IllegalArgumentException unknown) {
+            return RowHeight.NORMAL;
         }
     }
 }
