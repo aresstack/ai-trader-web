@@ -11,6 +11,7 @@ import com.aresstack.aitrader.application.shortcut.DeskShortcuts;
 import com.aresstack.aitrader.application.shortcut.Shortcuts;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
 import demo.ui.fx.informer.FinderDefaults;
+import demo.ui.fx.research.evidence.PatternPreferences;
 import demo.ui.fx.timeframe.TimeframeSettings;
 import demo.ui.fx.window.SnapSettings;
 import demo.ui.fx.workspace.JsonIndicatorProfileStore;
@@ -35,6 +36,7 @@ final class SettingsFixture {
     SettingsFixture(Path directory) {
         TimeframeSettings.get().install(directory.resolve("timeframes.json"));
         FinderDefaults.get().install(directory.resolve("finder-defaults.json"));
+        PatternPreferences.get().install(directory.resolve("patterns.json"));
         SnapSettings.get().install(directory.resolve("snap-layout.json"));
         vault = new KeePassLoginVault(directory.resolve("keepass"), login, ignored -> null);
         defaults = new Defaults(new JsonSelectionPolicyStore(directory.resolve("defaults.json")), SelectionPolicy.defaults("FRA"));

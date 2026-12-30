@@ -135,6 +135,7 @@ public final class AiTraderApplication extends Application {
         LayoutWatch.start();
         demo.ui.fx.timeframe.TimeframeSettings.get().install(home.resolve("timeframes.json"));
         demo.ui.fx.informer.FinderDefaults.get().install(home.resolve("finder-defaults.json"));
+        demo.ui.fx.research.evidence.PatternPreferences.get().install(home.resolve("patterns.json"));
         demo.ui.fx.window.SnapSettings.get().install(home.resolve("snap-layout.json"));
         demo.ui.fx.ui.ColumnMemory.get().install(home.resolve("table-columns.json"));
         demo.ui.fx.chart.ChartMemory.get().install(home.resolve("chart-memory"));

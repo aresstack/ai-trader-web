@@ -4,6 +4,8 @@ import com.aresstack.aitrader.analysis.pattern.PatternKind;
 import com.aresstack.aitrader.analysis.pattern.PatternMatch;
 import com.aresstack.aitrader.analysis.pattern.PatternRegistry;
 import com.aresstack.aitrader.analysis.pattern.PatternSeries;
+import com.aresstack.aitrader.analysis.pattern.PatternSettings;
+import com.aresstack.aitrader.analysis.pattern.PatternTolerance;
 import com.aresstack.aitrader.application.evidence.EvidenceIds;
 import com.aresstack.aitrader.application.evidence.ShareSignals;
 import com.aresstack.aitrader.application.research.history.DailyBar;
@@ -90,6 +92,17 @@ class SignalCatalogTest {
     @Test void theFingerprintOfTheRulesStaysTheSame() {
         assertEquals(catalog.rules(), SignalCatalog.standard().rules());
         assertEquals(catalog.rules(), catalog.rules());
+    }
+
+    /** Not every tolerance shows in the invented history the fingerprint looks at. */
+    @Test void everyToleranceChangesTheFingerprint() {
+        PatternSettings normal = PatternSettings.defaults();
+        Set<String> choices = new HashSet<>(Set.of(new PatternSubjects(normal).choices()));
+        for (PatternTolerance tolerance : PatternTolerance.values()) {
+            double other = normal.value(tolerance) == tolerance.most() ? tolerance.least() : tolerance.most();
+            assertTrue(choices.add(new PatternSubjects(normal.with(tolerance, other)).choices()), tolerance.id());
+        }
+        assertFalse(catalog.rules().equals(SignalCatalog.standard(normal.with(PatternTolerance.TRADED_SHARE, 0.5)).rules()));
     }
 
     @Test void aShareKeepsWhatAnOutcomeNeeds() {

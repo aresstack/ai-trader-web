@@ -53,6 +53,15 @@ public final class PatternSettings {
         return Optional.empty();
     }
 
+    /** The ready set with the fewest differences; the normal one when several are equally close. */
+    public PatternStrictness nearest() {
+        PatternStrictness nearest = PatternStrictness.NORMAL;
+        for (PatternStrictness strictness : PatternStrictness.values()) {
+            if (differences(strictness).size() < differences(nearest).size()) nearest = strictness;
+        }
+        return nearest;
+    }
+
     /** What differs from a ready set. */
     public Map<PatternTolerance, Double> differences(PatternStrictness from) {
         Map<PatternTolerance, Double> found = new EnumMap<>(PatternTolerance.class);
@@ -69,7 +78,7 @@ public final class PatternSettings {
     }
 
     @Override public String toString() {
-        return strictness().map(PatternStrictness::label).orElseGet(() -> "Normal mit " + differences(PatternStrictness.NORMAL));
+        return strictness().map(PatternStrictness::label).orElseGet(() -> nearest().label() + " mit " + differences(nearest()));
     }
 
     // ── The names the rules read by ─────────────────────────────

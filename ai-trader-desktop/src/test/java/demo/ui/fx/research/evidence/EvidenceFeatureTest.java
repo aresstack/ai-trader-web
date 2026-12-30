@@ -63,7 +63,7 @@ class EvidenceFeatureTest {
             assertEquals(LAST, evidence.status().newestDay());
             assertEquals(Situation.Market.US, evidence.situation(TWICE).market());
             assertEquals(Situation.Market.GERMANY, evidence.situation("XX0000000201").market());
-            assertTrue(evidence.report(EvidenceIds.pattern("doji"), Situation.ANY).orElseThrow().headline().enough());
+            assertTrue(evidence.report(EvidenceIds.pattern("rising-window"), Situation.ANY).orElseThrow().headline().enough());
 
             assertEquals(List.of("evidence_ask", "evidence_share", "evidence_ranking", "evidence_found", "evidence_status", "evidence_show"),
                     services.find(DeskToolbox.class).orElseThrow().tools().stream().map(tool -> tool.name()).toList());
@@ -83,7 +83,7 @@ class EvidenceFeatureTest {
             Evidence evidence = services.find(Evidence.class).orElseThrow();
             await(() -> evidence.status().hasResults(), () -> evidence.status().toString());
             assertEquals(SHARES + 2, evidence.status().securities());
-            assertTrue(evidence.report(EvidenceIds.pattern("doji"), Situation.ANY).orElseThrow().headline().enough());
+            assertTrue(evidence.report(EvidenceIds.pattern("rising-window"), Situation.ANY).orElseThrow().headline().enough());
         }
     }
 
