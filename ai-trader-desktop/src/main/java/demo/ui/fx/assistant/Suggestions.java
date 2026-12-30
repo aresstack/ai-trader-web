@@ -15,7 +15,8 @@ public final class Suggestions {
     /** Kinds of attachment; a window that attaches something new names its kind here with its questions. */
     public static final String CHART_PATTERN = "Chartmuster", CANDLE_PATTERN = "Kerzenmuster", WINDOW = "Fenster",
             NEWS_ITEM = "Nachricht", INSTRUMENT = "Wertpapier", SIGNAL = "Signal", LESSON = "Lektion", CHART_EVENT = "Ereignis im Chart",
-            REPORT = "Bericht", HYPOTHESIS = "Hypothese", DRAWN_TRADE = "Gezeichneter Kauf";
+            REPORT = "Bericht", HYPOTHESIS = "Hypothese", DRAWN_TRADE = "Gezeichneter Kauf", CALCULATION = "Auswertung",
+            FAILED_CALCULATION = "Abgebrochene Auswertung";
 
     /**
      * @param label    the tag: a few words, like a keyword
@@ -29,39 +30,45 @@ public final class Suggestions {
             new Suggestion("Wie verlässlich?", "Wie verlässlich ist dieses Muster hier, und woran sehe ich, dass es scheitert?"),
             new Suggestion("Worauf achten?", "Worauf sollte ich bei diesem Muster jetzt achten?"));
 
-    private static final Map<String, List<Suggestion>> BY_ATTACHMENT = Map.of(
-            CHART_PATTERN, PATTERN,
-            CANDLE_PATTERN, PATTERN,
-            SIGNAL, List.of(
+    private static final Map<String, List<Suggestion>> BY_ATTACHMENT = Map.ofEntries(
+            Map.entry(CHART_PATTERN, PATTERN),
+            Map.entry(CANDLE_PATTERN, PATTERN),
+            Map.entry(SIGNAL, List.of(
                     new Suggestion("Lohnt sich ein Kauf?", "Lohnt sich ein Kauf nach diesem Signal? Antworte mit den gemessenen Zahlen."),
                     new Suggestion("Zahlen erklären", "Erklär mir diese Trefferquote: Was sagen die Zahlen, und wie sicher sind sie?"),
-                    new Suggestion("Was ist besser?", "Welche Signale hatten in dieser Lage einen messbaren Vorteil?")),
-            NEWS_ITEM, List.of(
+                    new Suggestion("Was ist besser?", "Welche Signale hatten in dieser Lage einen messbaren Vorteil?"))),
+            Map.entry(NEWS_ITEM, List.of(
                     new Suggestion("Zusammenfassen", "Fass mir diese Nachricht kurz zusammen."),
-                    new Suggestion("Was bedeutet das?", "Was bedeutet diese Nachricht für den Kurs und für mich?")),
-            CHART_EVENT, List.of(
+                    new Suggestion("Was bedeutet das?", "Was bedeutet diese Nachricht für den Kurs und für mich?"))),
+            Map.entry(CHART_EVENT, List.of(
                     new Suggestion("Hat es den Kurs bewegt?", "Hat dieses Ereignis den Kurs bewegt, und warum gerade so?"),
-                    new Suggestion("Was bedeutet das?", "Was bedeutet dieses Ereignis für den Kurs und für mich?")),
-            DRAWN_TRADE, List.of(
+                    new Suggestion("Was bedeutet das?", "Was bedeutet dieses Ereignis für den Kurs und für mich?"))),
+            Map.entry(DRAWN_TRADE, List.of(
                     new Suggestion("Ist das ein guter Kauf?", "Ist dieser Kauf gut geplant? Prüf Einstieg, Stopp, Ziel und das Papier."),
                     new Suggestion("Was spricht dagegen?", "Was spricht gegen diesen Kauf?"),
-                    new Suggestion("Stopp richtig?", "Liegt der Stopp dort, wo er hingehört, oder würdest du ihn anders setzen?")),
-            LESSON, List.of(
+                    new Suggestion("Stopp richtig?", "Liegt der Stopp dort, wo er hingehört, oder würdest du ihn anders setzen?"))),
+            Map.entry(LESSON, List.of(
                     new Suggestion("Einfacher erklären", "Erklär mir das bitte noch einmal einfacher."),
                     new Suggestion("Ein Beispiel", "Gib mir ein Beispiel mit Zahlen dazu."),
-                    new Suggestion("Warum ist das wichtig?", "Warum ist das wichtig, und was passiert, wenn ich es nicht beachte?")),
-            REPORT, List.of(
+                    new Suggestion("Warum ist das wichtig?", "Warum ist das wichtig, und was passiert, wenn ich es nicht beachte?"))),
+            Map.entry(REPORT, List.of(
                     new Suggestion("Einfacher erklären", "Erklär mir diesen Satz aus dem Bericht einfacher: Was heißt das?"),
                     new Suggestion("Was heißt das für mich?", "Was bedeutet dieser Satz aus dem Bericht für meine Werte?"),
-                    new Suggestion("Was sagtet ihr früher?", "Was habt ihr in euren früheren Berichten dazu gesagt, und was ist eingetreten?")),
-            HYPOTHESIS, List.of(
+                    new Suggestion("Was sagtet ihr früher?", "Was habt ihr in euren früheren Berichten dazu gesagt, und was ist eingetreten?"))),
+            Map.entry(HYPOTHESIS, List.of(
                     new Suggestion("Was spricht dagegen?", "Was spricht am stärksten gegen diese Hypothese?"),
                     new Suggestion("Woran messen?", "Woran merke ich früh, dass diese Hypothese falsch ist? Schlag mir Kriterien vor, die sich an Kursen messen lassen."),
-                    new Suggestion("Einfacher erklären", "Erklär mir einfach, wie es um diese Hypothese steht.")),
-            INSTRUMENT, List.of(
+                    new Suggestion("Einfacher erklären", "Erklär mir einfach, wie es um diese Hypothese steht."))),
+            Map.entry(INSTRUMENT, List.of(
                     new Suggestion("Kurz vorstellen", "Stell mir dieses Wertpapier kurz vor: Was ist das, und wie steht es gerade da?"),
                     new Suggestion("Warum bewegt es sich?", "Warum hat sich der Kurs dieses Wertpapiers zuletzt so bewegt?"),
-                    new Suggestion("Worauf achten?", "Worauf sollte ich bei diesem Wertpapier jetzt achten?")));
+                    new Suggestion("Worauf achten?", "Worauf sollte ich bei diesem Wertpapier jetzt achten?"))),
+            Map.entry(CALCULATION, List.of(
+                    new Suggestion("Einfach erklären", "Erklär mir dieses Ergebnis einfach: Was heißt es, und was fange ich damit an?"),
+                    new Suggestion("Wie sicher ist das?", "Wie sicher ist dieses Ergebnis, und was spricht dagegen?"),
+                    new Suggestion("Weiterrechnen", "Welche Rechnung bringt mich nach diesem Ergebnis am meisten weiter? Rechne sie gleich aus."))),
+            Map.entry(FAILED_CALCULATION, List.of(
+                    new Suggestion("Woran liegt es?", "Woran liegt es, dass diese Rechnung nicht fertig geworden ist? Bring sie in Ordnung und rechne sie noch einmal."))));
 
     private static final Map<PanelKind, List<Suggestion>> BY_VIEW = Map.ofEntries(
             view(PanelKind.CHART, "Chart erklären", "Erklär mir diesen Chart: Was sehe ich hier, und wie steht der Wert gerade da?",

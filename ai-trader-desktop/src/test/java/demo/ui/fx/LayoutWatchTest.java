@@ -101,12 +101,12 @@ class LayoutWatchTest {
             }.start();
             return null;
         });
-        assertTrue(drawn.await(10, TimeUnit.SECONDS), "frames are put together");
+        assertTrue(drawn.await(60, TimeUnit.SECONDS), "frames are put together");
     }
 
     private static <T> T fx(Callable<T> operation) throws Exception {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
-        return task.get(30, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }

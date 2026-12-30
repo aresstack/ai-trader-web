@@ -138,7 +138,7 @@ class StoryMakerTest {
         List<NewsStory> stories = stories();
         assertEquals(1, stories.size());
         assertEquals("Zinsen", stories.getFirst().label());
-        assertTrue(stories.getFirst().regions().contains(StoryRegion.EUROPE));
+        assertTrue(StoryRegion.of(stories.getFirst().countries()).contains(StoryRegion.EUROPE));
         assertTrue(stories.getFirst().important());
         assertEquals(List.of("Zinsen", "3 Quellen"), stories.getFirst().reasons());
     }
@@ -198,11 +198,11 @@ class StoryMakerTest {
         broker("0", "Probechips stellt neue Produktreihe vor", CHIPS).from("Newswire", "60", "China weighs new rules for exports of rare earths");
         List<NewsStory> stories = stories();
         NewsStory rare = stories.get(0);
-        assertTrue(rare.regions().containsAll(Set.of(StoryRegion.CHINA, StoryRegion.ASIA)));
+        assertEquals(Set.of("CN"), rare.countries());
         assertTrue(rare.themes().contains("Chips und KI"), rare.themes().toString());
         NewsStory chips = stories.get(1);
         assertTrue(chips.themes().contains("Chips und KI"));
-        assertEquals(Set.of(StoryRegion.USA), chips.regions());
+        assertEquals(Set.of("US"), chips.countries());
         assertTrue(chips.concerns("", CHIPS));
         assertFalse(chips.concerns("", MOTOREN));
     }

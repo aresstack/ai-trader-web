@@ -95,7 +95,8 @@ final class TwoLines extends Region {
         }
         double above = first.prefHeight(-1), below = second.isVisible() ? second.prefHeight(-1) : 0;
         double top = snapPositionY(Math.max(0, (getHeight() - above - below) / 2));
-        first.resizeRelocate(0, top, getWidth(), above);
+        // What misses the room by a fraction of a pixel must not go on in a line nobody sees.
+        first.resizeRelocate(0, top, whole ? Math.max(getWidth(), first.prefWidth(-1)) : getWidth(), above);
         second.resizeRelocate(0, top + above, getWidth(), below);
     }
 }

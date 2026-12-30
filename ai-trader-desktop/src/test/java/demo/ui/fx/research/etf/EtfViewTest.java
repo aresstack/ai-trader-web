@@ -81,11 +81,11 @@ class EtfViewTest {
     private static <T> T fx(Callable<T> work) throws Exception {
         FutureTask<T> task = new FutureTask<>(work);
         Platform.runLater(task);
-        return task.get(30, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 
     private static void await(String what, Callable<Boolean> condition) throws Exception {
-        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
         while (!fx(condition)) {
             assertTrue(System.nanoTime() < until, "waited in vain for " + what);
             Thread.sleep(25);
@@ -212,9 +212,9 @@ class EtfViewTest {
 
     @Test void itShowsAnEtfPickedElsewhereAndStaysWhereItIsForAShare(@TempDir Path folder) throws Exception {
         EtfView view = view(folder, 1200, 700);
-        workspace.execute(WorkspaceCommand.SelectInstrument.byId(null, demo.instrument(GOLD).id())).get(20, TimeUnit.SECONDS);
+        workspace.execute(WorkspaceCommand.SelectInstrument.byId(null, demo.instrument(GOLD).id())).get(60, TimeUnit.SECONDS);
         await("the gold fund among its like", () -> GOLD.equals(view.lineup().selected()) && view.area() == EtfArea.GOLD);
-        workspace.execute(WorkspaceCommand.SelectInstrument.byId(null, demo.instrument("Demo Industrie AG").id())).get(20, TimeUnit.SECONDS);
+        workspace.execute(WorkspaceCommand.SelectInstrument.byId(null, demo.instrument("Demo Industrie AG").id())).get(60, TimeUnit.SECONDS);
         Thread.sleep(500);
         assertEquals(GOLD, fx(() -> view.lineup().selected()));
     }

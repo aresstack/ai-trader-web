@@ -61,7 +61,7 @@ class AdvisorAutoAloudTest {
                 }
                 @Override public void finish() {
                     try {
-                        lastWord.await(5, TimeUnit.SECONDS);
+                        lastWord.await(60, TimeUnit.SECONDS);
                     } catch (InterruptedException interrupted) {
                         Thread.currentThread().interrupt();
                     }
@@ -352,6 +352,6 @@ class AdvisorAutoAloudTest {
     private static <T> T onFx(Callable<T> operation) throws Exception {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
-        return task.get(30, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }

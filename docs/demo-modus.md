@@ -14,13 +14,14 @@ java -jar AiTrader.jar --demo
 ```
 
 Gleichwertig ist die VM-Option `-Daitrader.demo=true`. Das Fenster trägt im Titel den Zusatz
-„Demo-Modus (erfundene Daten, keine Anmeldung)“. Die Verbindung steht sofort; „Trennen“ und
-„Verbinden“ funktionieren wie sonst, nur ohne Login und photoTAN.
+„Demo-Modus (erfundene Daten, keine Anmeldung)“. Die Verbindung steht sofort; „Verbindung trennen“ und
+„Anmelden“ funktionieren wie sonst, nur ohne Login und photoTAN.
 
 | Schalter | Wirkung |
 |---|---|
 | `--demo` oder `-Daitrader.demo=true` | Demo-Modus für alles |
 | `-Daitrader.demo.time=2026-03-02T09:30:00Z` | Uhr anhalten: alle Zahlen sind dann bei jedem Lauf gleich (für Oberflächentests) |
+| `-Daitrader.demo.login=later` | Die Demo wartet auf „Anmelden“: So sehen die Fenster im echten Programm zwischen Start und Anmeldung aus |
 | `-Daitrader.home=<Ordner>` | eigenes Datenverzeichnis; ohne Angabe nutzt der Demo-Modus `~/.ai-trader/demo` |
 
 Mit angehaltener Uhr zählen Chart, Time & Sales und der Nachrichtenabruf ihre Zeiträume vom
@@ -42,8 +43,8 @@ plant.
 |---|---|
 | Suche, Watchlist | 12 erfundene Aktien („Demo Industrie AG“ bis „Demo Logistik AG“), 60 erfundene US-Aktien in Dollar, Optionsscheine und Zertifikate auf jede davon, EUR/USD; Suche nach Name, WKN, Symbol und ISIN. Beim ersten Start legt die Demo die Watchlists „Demo-Werte“ und „Demo-US-Werte“ (nach Branchen gruppiert) an, jeder Wert seit einer bis elf Wochen beobachtet, und stellt Demo Industrie AG in den Fokus. Auch die Listen, die sich selbst füllen, haben Inhalt: Depot, größte Bewegung, Zahlen dieser Woche, Ideen und Rücksetzer. |
 | Chart, Multi-Timeframe | Tageskerzen seit Januar 2025, bei den US-Aktien seit 2015; Intraday-Kerzen der letzten zwei Wochen; bei laufender Uhr alle zwei Sekunden ein neuer Stand. Die US-Aktien handeln nur von 15:30 bis 22:00 Uhr und nicht an New Yorker Feiertagen; davor gilt wie an einer echten Börse der letzte Schlusskurs. |
-| Kurse, Börsenplätze | je Demo-Aktie mehrere Handelsplätze mit eigenen Kursen, Spannen und Handelszeiten: Heimatbörse, Demo gettex, Demo Frankfurt (verzögert), Demo Tradegate (alter Kurs), bei US-Aktien auch die Musterbank im Direkthandel. Optionsscheine gibt es beim Emittenten und in Demo Stuttgart; ihre Spanne wächst, solange die Heimatbörse der Aktie geschlossen ist |
-| Markttiefe | ein Orderbuch, das sich mit dem Kurs bewegt, je Handelsplatz anders dicht, mit einzelnen großen Aufträgen an runden Preisen (`DemoBook`); ein Handelsplatz meldet bewusst „kein Orderbuch“, ebenso der Emittent der Optionsscheine |
+| Kurse, Börsenplätze | je Demo-Aktie mehrere Handelsplätze mit eigenen Kursen, Spannen und Handelszeiten: Heimatbörse, Demo gettex, Demo Frankfurt (verzögert), Demo Tradegate (alter Kurs), bei US-Aktien auch die Musterbank im Direkthandel. Optionsscheine gibt es beim Emittenten und in Demo Stuttgart; ihre Spanne wächst, solange die Heimatbörse der Aktie geschlossen ist. Nach Handelsschluss stellt niemand mehr Kurse: Demo Xetra nur bis 17:30 Uhr, die übrigen deutschen Plätze und die Emittenten bis 22:00 Uhr. Abends und nachts sieht man deshalb dieselben alten Kurse wie bei der Bank |
+| Markttiefe | ein Orderbuch, das sich mit dem Kurs bewegt, je Handelsplatz anders dicht, mit einzelnen großen Orders an runden Preisen (`DemoBook`); ein Handelsplatz meldet bewusst „kein Orderbuch“, ebenso der Emittent der Optionsscheine |
 | Time & Sales | Einzelumsätze, die zusammen genau das Volumen der Kerzen ergeben (`DemoTape`): am Morgen und am Schluss dichter, ab und zu ein großer Block, bei Scheinen nur einige am Tag, beim Emittenten keine |
 | Depot, Orders, Statuszeile | zwei Demo-Depots, im ersten die Referenzposition, ein Turbo, ein Call in seinen letzten Wochen und zwei Aktien; bewertet zum laufenden Geldkurs |
 | Übungskonto | beginnt mit sechs Wochen Handel: Positionen, offene Orders, Buchungen und ein Verlauf, gerechnet mit den Kursen, die der Chart für diese Tage zeigt (`DemoPractice`) |

@@ -29,6 +29,7 @@ import com.aresstack.aitrader.application.trading.derivative.DerivativeAnalysis;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.application.trading.marketdata.MarketDataModule;
 import com.aresstack.aitrader.domain.AggregationPeriod;
+import com.aresstack.aitrader.domain.Candle;
 import com.aresstack.aitrader.domain.HistoricalDataSnapshot;
 import com.aresstack.aitrader.domain.HistoryRequest;
 import com.aresstack.aitrader.domain.Instrument;
@@ -74,6 +75,8 @@ final class DemoLab {
     final LabData data;
     /** While true, nobody has logged in to the broker. */
     boolean offline;
+    /** What the broker makes of a candle. */
+    UnaryOperator<Candle> candles = UnaryOperator.identity();
     private final Path home;
     private final TradingEnvironment environment;
     private final DemoBroker broker;
@@ -105,7 +108,9 @@ final class DemoLab {
         }, broker.listingPort(), new HistoricalDataPort() {
             @Override public HistoricalDataSnapshot load(Listing listing, HistoryRequest request) {
                 requests.add(request);
-                return history.load(listing, request);
+                HistoricalDataSnapshot loaded = history.load(listing, request);
+                return new HistoricalDataSnapshot(loaded.listing(), loaded.period(), loaded.candles().stream().map(candles).toList(),
+                        loaded.expectedClosingTime(), loaded.lastAggregateEndTime());
             }
 
             @Override public Subscription subscribe(Listing listing, HistoryRequest request, Consumer<HistoricalDataSnapshot> onSnapshot,

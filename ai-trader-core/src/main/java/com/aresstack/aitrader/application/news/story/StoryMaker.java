@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.impact.Companies;
 import com.aresstack.aitrader.application.impact.Company;
 import com.aresstack.aitrader.application.news.HeadlineLanguage;
 import com.aresstack.aitrader.application.news.NewsMerger;
+import com.aresstack.aitrader.application.world.HeadlinePlaces;
 import com.aresstack.aitrader.domain.Isin;
 import com.aresstack.aitrader.domain.news.NewsLink;
 import com.aresstack.aitrader.domain.news.NewsScope;
@@ -191,7 +192,7 @@ final class StoryMaker {
     private static Set<String> markets(NewsReport report) {
         Set<String> countries = new HashSet<>();
         for (NewsLink link : report.links()) if (link.scope() == NewsScope.MARKET && link.key().length() == 2) countries.add(link.key());
-        return countries;
+        return HeadlinePlaces.spread(countries);
     }
 
     private static String themeOf(Topic topic) {

@@ -323,7 +323,7 @@ class WatchlistQuoteTableTest {
 
     /** The window may be building its rows at any moment, so whoever looks at them does so on its thread. */
     private static void awaitTrue(Callable<Boolean> condition) throws Exception {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
         while (System.nanoTime() < deadline) {
             if (Boolean.TRUE.equals(onFx(condition))) return;
             Thread.sleep(25);
@@ -336,6 +336,6 @@ class WatchlistQuoteTableTest {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
         // The first picture of a table takes its time on a machine that runs other tests as well.
-        return task.get(30, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }

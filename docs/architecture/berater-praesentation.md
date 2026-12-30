@@ -319,7 +319,7 @@ Der umgekehrte Weg: Der Nutzer gibt dem Berater etwas aus dem Programm mit, wie 
   wurde (nie das Beraterfenster selbst; gemeldet von `PanelRegistry`).
 - `Suggestions`: die kurzen Fragen im leeren Eingabefeld, je Art des Anhangs und je Fensterart. Der Anhang geht
   vor. Eine neue Art von Anhang braucht: eine Konstante mit ihren Fragen dort und einen Aufruf von
-  `AdvisorComposer.get().attach(...)` im Fenster (Beispiele: `ChartPanel.askAdvisor`, `NewsPanel.askAdvisor`).
+  `AdvisorComposer.get().attach(...)` im Fenster (Beispiele: `ChartPanel.askAdvisor`, `NewsPanel.askAdvisor`, `LabPage.attachment`).
 - Hängen die Fragen am einzelnen Ding statt an seiner Art, bringt es sie mit: `attach(anhang, fragen)`. Ein Fenster nennt sie
   in `AdvisorComposer.View` (`AskAboutInstrument.view`), zum Beispiel die Fragen zu einem Schein (`ProductQuestions`). Wird
   etwas anderes ausgewählt, ziehen die Vorschläge nach (`AdvisorComposer.refresh`). Neben dem Porträt in der Seitenspalte ist

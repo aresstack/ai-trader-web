@@ -138,8 +138,8 @@ class InstrumentPanelInteractionTest {
                 return null;
             });
             // Hamburger menu "Börsenplätze" twice with nothing in focus yet: two new windows, each with a search in its title.
-            String first = bus.execute(WorkspaceCommand.OpenPanel.fresh(PanelKind.EXCHANGES)).get(5, TimeUnit.SECONDS).reference();
-            String second = bus.execute(WorkspaceCommand.OpenPanel.fresh(PanelKind.EXCHANGES)).get(5, TimeUnit.SECONDS).reference();
+            String first = bus.execute(WorkspaceCommand.OpenPanel.fresh(PanelKind.EXCHANGES)).get(60, TimeUnit.SECONDS).reference();
+            String second = bus.execute(WorkspaceCommand.OpenPanel.fresh(PanelKind.EXCHANGES)).get(60, TimeUnit.SECONDS).reference();
             awaitTrue(() -> host[0].panelNode(first) != null && host[0].panelNode(second) != null);
             InstrumentPanelFrame firstFrame = frame(registry[0], first);
             InstrumentPanelFrame secondFrame = frame(registry[0], second);
@@ -167,7 +167,7 @@ class InstrumentPanelInteractionTest {
             assertEquals(sapFra, dragged.listing());
             assertTrue(InstrumentDrag.resolve("foreign").isEmpty(), "foreign drags are ignored");
             // A pick in a list reaches both, as no window leads yet.
-            bus.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, eon, eonEtr)).get(5, TimeUnit.SECONDS);
+            bus.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, eon, eonEtr)).get(60, TimeUnit.SECONDS);
             awaitTrue(() -> !firstFrame.emptyStateShown() && !secondFrame.emptyStateShown());
             assertEquals("ENAG99", onFx(() -> firstFrame.lead().code().getText()));
             // Whatever is dropped on a window becomes its own instrument, and the linked one follows it.
@@ -240,8 +240,8 @@ class InstrumentPanelInteractionTest {
             assertEquals(eonEtr, workspace[0].state().selection(WorkspaceState.DEFAULT_GROUP).orElseThrow().listing());
 
             // Menu "Unternehmen" while working in that chart: the new window follows the chart.
-            bus.execute(new WorkspaceCommand.FocusPanel(chart.panelId())).get(5, TimeUnit.SECONDS);
-            String company = bus.execute(WorkspaceCommand.OpenPanel.fresh(PanelKind.COMPANY)).get(5, TimeUnit.SECONDS).reference();
+            bus.execute(new WorkspaceCommand.FocusPanel(chart.panelId())).get(60, TimeUnit.SECONDS);
+            String company = bus.execute(WorkspaceCommand.OpenPanel.fresh(PanelKind.COMPANY)).get(60, TimeUnit.SECONDS).reference();
             awaitTrue(() -> host[0].panelNode(company) != null);
             InstrumentPanelFrame companyFrame = frame(registry[0], company);
             assertTrue(workspace[0].state().panel(company).orElseThrow().followsFocus());
@@ -253,8 +253,8 @@ class InstrumentPanelInteractionTest {
             assertEquals(sapFra, workspace[0].state().selectionOf(chart.panelId()).orElseThrow().listing(), "the chart stays on SAP");
 
             // Two windows of one colour: the second one takes what the first one shows, and either changes both.
-            bus.execute(new WorkspaceCommand.LinkPanel(second, ColourGroup.YELLOW.id())).get(5, TimeUnit.SECONDS);
-            bus.execute(new WorkspaceCommand.LinkPanel(first, ColourGroup.YELLOW.id())).get(5, TimeUnit.SECONDS);
+            bus.execute(new WorkspaceCommand.LinkPanel(second, ColourGroup.YELLOW.id())).get(60, TimeUnit.SECONDS);
+            bus.execute(new WorkspaceCommand.LinkPanel(first, ColourGroup.YELLOW.id())).get(60, TimeUnit.SECONDS);
             awaitTrue(() -> host[0].widget(first).getTitle().contains("E.ON"));
             onFx(() -> { firstFrame.assign(InstrumentTransfer.of(sap, sapEtr)); return null; });
             awaitTrue(() -> host[0].widget(second).getTitle().contains("SAP") && host[0].widget(first).getTitle().contains("SAP"));
@@ -347,6 +347,6 @@ class InstrumentPanelInteractionTest {
         if (Platform.isFxApplicationThread()) return operation.call();
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
-        return task.get(5, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }

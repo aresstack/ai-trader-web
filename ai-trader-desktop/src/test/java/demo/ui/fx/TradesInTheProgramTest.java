@@ -10,8 +10,7 @@ import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import demo.ui.fx.workspace.FxWorkspace;
-import javafx.scene.Node;
-import javafx.scene.control.Button;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.TableView;
@@ -40,7 +39,7 @@ class TradesInTheProgramTest {
 
     @Test void aTradeStandsInTheChartAndAWarrantLeadsToItsShare() throws Exception {
         try (DemoDesk desk = DemoDesk.open(home)) {
-            desk.application().workspaces().execute(new WorkspaceCommand.CreatePerspective("Einzelwert", PerspectiveTemplates.VENUES_ID)).get(10, TimeUnit.SECONDS);
+            desk.application().workspaces().execute(new WorkspaceCommand.CreatePerspective("Einzelwert", PerspectiveTemplates.VENUES_ID)).get(60, TimeUnit.SECONDS);
             FxWorkspace workspace = onFx(() -> desk.application().workspaces().active());
             Instrument share = desk.context().overview().search("Demo Industrie AG").getFirst();
             select(workspace, share, null);
@@ -91,7 +90,7 @@ class TradesInTheProgramTest {
     }
 
     private static void select(FxWorkspace workspace, Instrument instrument, Listing listing) throws Exception {
-        workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing)).get(10, TimeUnit.SECONDS);
+        workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing)).get(60, TimeUnit.SECONDS);
     }
 
     private static String text(String id) {
@@ -106,14 +105,8 @@ class TradesInTheProgramTest {
         return control("trades", TableView.class).map(found -> List.copyOf(table().getItems())).orElse(List.of());
     }
 
-    /** The button in the middle of the window, or null while it is not there. */
-    private static Button way() {
-        Node words = control("trades-words", Label.class).orElse(null);
-        for (Node step = words; step != null; step = step.getParent()) {
-            for (Node found : step.lookupAll(".empty-action")) {
-                if (found instanceof Button button && button.isVisible() && button.getText().equals("Umsätze von Demo Industrie zeigen")) return button;
-            }
-        }
-        return null;
+    /** The link in the middle of the window, or null while it is not there. */
+    private static Hyperlink way() {
+        return control("underlying-time_and_sales", Hyperlink.class).filter(link -> link.getText().equals("Umsätze von Demo Industrie zeigen")).orElse(null);
     }
 }

@@ -35,7 +35,7 @@ final class EarlierDays {
             for (DailyKind kind : DailyKind.values()) {
                 Instant at = schedule.at(kind, day, kind.usual());
                 // The one that fits this moment is written before the user's eyes.
-                boolean current = day.equals(today) && kind == DailyKind.at(today, now.atZone(schedule.zone()).toLocalTime());
+                boolean current = day.equals(today) && kind == schedule.fitting(now);
                 if (!schedule.belongsTo(kind, day) || at.isAfter(now) || current) continue;
                 Clock then = Clock.fixed(at, schedule.zone());
                 new DailyReports(then, schedule.zone(), sources.apply(then), Optional::empty, archive, HeadlinePlaces.bundled()).create(kind, DailyReports.Words.PROGRAM, step -> { });
