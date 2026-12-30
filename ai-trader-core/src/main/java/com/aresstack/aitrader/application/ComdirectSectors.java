@@ -83,7 +83,8 @@ final class ComdirectSectors {
                 && (!branch.industries().isEmpty() || entry.getValue().sector() == branch.sector())).map(Map.Entry::getKey).findFirst();
     }
 
+    /** Whether one of the sectors is part of a line of business; a list may also go by whole sectors, as the sample data do. */
     static boolean belongs(Collection<String> sectors, Branch branch) {
-        return names(branch).stream().anyMatch(Set.copyOf(sectors)::contains);
+        return branch.industries().isEmpty() && sectors.contains(branch.name()) || names(branch).stream().anyMatch(Set.copyOf(sectors)::contains);
     }
 }

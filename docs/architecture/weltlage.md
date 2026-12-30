@@ -179,6 +179,25 @@ Auswahl treffen oder eine Firma daraus nennen.
 - **Demo-Modus:** Die echten Firmen stehen da, weil sie die Länder ausmachen, haben aber keine Kurse und keinen Chart;
   die erfundenen stehen als kleinste daneben.
 
+## Verknüpft mit Marktübersicht und anderen Listen (2026-12-30)
+
+Die Weltkugel nimmt an der zweiten Stufe der Verknüpfung teil ([Arbeitsfläche](workspace-and-commands.md), „Ort und
+Branche"): Ein Land, eine Region oder eine Branche gilt für alle Listen mit derselben Kette, gleich wo man sie wählt.
+
+- **Von der Kugel aus:** Ein Klick auf ein Land zeigt sofort dessen Vorgänge und engt die Marktübersicht darauf ein. Ein
+  Klick ins Meer hebt es auf, hier wie dort.
+- **Zur Kugel hin:** Eine Region, ein Land oder ein Index der Marktübersicht dreht die Kugel dorthin. Ein Index steht
+  für das Land, dessen Leitindex er ist, sonst für die Länder seiner Mitglieder; im Titel bleibt der Name, den man
+  gewählt hat. Eine Branche schaltet die Karte auf „Branchen".
+- **Zu einer einzelnen Aktie** zeigt das Fenster die ganze Welt, ohne den anderen Listen ihre Wahl zu nehmen: Ihr Schild
+  im Titel ist dann grau und sagt es.
+- **Aufbau:** `WorldScope` (Kern) übersetzt zwischen den Orten und Branchen der Kugel und `MarketScope`; `LinkedScope`
+  (Oberfläche) sagt den anderen, was neu ist, und hört, was sie wählen. Während eine eigene Wahl unterwegs ist, zählt
+  nichts, was von außen kommt: Es könnte noch die Wahl davor sein. Ort und Branche merkt sich die Arbeitsfläche, nicht
+  mehr das Fenster.
+- **Die Liste der betroffenen Werte** verhält sich wie jede Liste (`ListPick`): Ein Klick zeigt rechts die Begründung,
+  ein Doppelklick gibt den Wert an die verknüpften Fenster.
+
 ## Ruhe beim Bedienen
 
 Die Steuerung geht vor. Was die Kugel dafür einhält:
@@ -301,7 +320,6 @@ ist, samt der ganzen Karte des Landes. Das Fenster öffnet sich dabei von selbst
   Schließungen fehlen.
 - Feiertage sind nur für Frankfurt, London, Paris, Zürich und New York hinterlegt. Die übrigen
   Plätze gelten nur am Wochenende als geschlossen; die Anzeige weist darauf hin.
-- Andere Fenster folgen dem gewählten Land noch nicht.
 - Live nicht geprüft: ob der Broker jeden Leitindex über die ISIN findet und Tageskerzen liefert, ob
   der laufende Tag darin steht und in welcher Form er Länderkennzeichen an Nachrichten gibt.
 - Ohne Leitindex beim Broker und damit ungefärbt: unter anderem Schweden, Dänemark, Singapur,
@@ -311,7 +329,7 @@ ist, samt der ganzen Karte des Landes. Das Fenster öffnet sich dabei von selbst
 
 ## Nächste Schritte
 
-1. Fokus in die Auswahl aufnehmen; Marktübersicht, Nachrichten und Branchen folgen dem Land.
+1. Auch Nachrichten, Screener und Ereigniskalender folgen dem Land (`PanelKind.narrowedBy()`).
 2. Fokus des Landes an die Meldungen weitergeben (Klick auf die Zahl öffnet die Meldungen des Landes).
 3. Suche lädt den besten Treffer sofort; leere „Kein Instrument ausgewählt"-Fenster entfallen in
    den Vorlagen.

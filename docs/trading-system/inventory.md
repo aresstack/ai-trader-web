@@ -109,7 +109,7 @@ Wiederholungslauf.
 |---|---|---|
 | Workspace, Perspektiven, verknüpfte Panels | vorhanden | core `application.workspace.*`; desktop `shell.*`, `panel.*`, `workspace.*` |
 | Vorlage „Derivate“ | vorhanden | `PerspectiveTemplates` (`derivatives`) |
-| Panels des Handelssystems | neu | `PanelKind.TRADE_PLAN`, `PRODUCT_COMPARISON`, `POSITIONS`, `STRATEGIES`, `EVALUATION`; desktop `trading.TradingPanels` |
+| Panels des Handelssystems | neu | `PanelKind.TRADE_PLAN`, `POSITIONS`, `STRATEGIES`, `EVALUATION`; desktop `trading.TradingPanels`. `PRODUCT_COMPARISON`: desktop `research.finder.ComparisonView` |
 | Chartmarkierungen eigener Orders | vorhanden | core `application.chart.ChartTradeMarkers`; desktop `chart.TradeMarkerText` |
 | Lokale Ablage | erweitern | bisher JSON-Stores im Desktop (`workspace.Json*Store`, `informer.Json*Store`); neu UI-unabhängig `ai-trader-adapter-local` mit `VersionedJsonFile` |
 | Launcher mit Java 8 | vorhanden | `ai-trader-launcher` (`Launcher`, `JavaRuntimeFinder`), Prüfung `verifyLauncherInJar` |

@@ -49,8 +49,8 @@ plant.
 | Übungskonto | beginnt mit sechs Wochen Handel: Positionen, offene Orders, Buchungen und ein Verlauf, gerechnet mit den Kursen, die der Chart für diese Tage zeigt (`DemoPractice`) |
 | Nachrichten | erfundene Meldungen der letzten zwei Wochen, jede beginnt mit „Simulierte Meldung“ |
 | Unternehmen, Analysten | erfundene Kennzahlen, Dividenden und Einstufungen für alle Demo-Aktien; für jedes andere Wertpapier „nicht verfügbar“ |
-| Optionsscheine, Zertifikate | je Demo-Aktie rund 2.000 Produkte aller Arten von drei erfundenen Emittenten, dazu Produkte auf die beiden Indizes und drei Baskets; Finder mit denselben Kriterien wie das Original; Treffer lassen sich in Produktvergleich und Handelsplan übernehmen |
-| Marktübersicht, Index-Watchlists | „Demo-Index 12“ und „Demo-US-Index“ (60 Firmen, 11 Branchen) mit je einem Branchenindex; die mitgelieferte echte Indexsammlung wird im Demo-Modus nicht geladen |
+| Optionsscheine, Zertifikate | je Demo-Aktie rund 2.000 Produkte aller Arten von drei erfundenen Emittenten, dazu Produkte auf die beiden Indizes und drei Baskets; Suche nach der Erwartung und mit denselben Kriterien wie das Original; der Produktvergleich stellt bis zu fünf davon nebeneinander |
+| Marktübersicht, Index-Watchlists | „Demo-Index 12“ (Deutschland) und „Demo-US-Index“ (USA, 60 Firmen, 11 Branchen) mit je einem Branchenindex; mit der Weltkugel verknüpft wie die echten; die mitgelieferte echte Indexsammlung wird im Demo-Modus nicht geladen |
 | Handelssystem | wie bisher mit `-Daitrader.trading=demo` (siehe [Demo-Klickpfad](trading-system/packages/p6-oberflaeche.md)) |
 | Insidergeschäfte | erfundene Käufe, Verkäufe und Zuteilungen je Demo-Aktie; die US-Aktien melden wie echte, mit Teilkäufen, eingelösten Optionen, Steuern und angekündigten Verkäufen aus einem Jahr. Die SEC wird im Demo-Modus nicht abgefragt |
 | Screener | das Rücksetzer-Profil startet mit einer erfundenen Trefferliste aus drei Demo-Aktien; das selbst berechnete Profil „Demo-Index · Rücksetzer“ findet die Demo-Aktie DEMO-C aus ihrem Kursverlauf |

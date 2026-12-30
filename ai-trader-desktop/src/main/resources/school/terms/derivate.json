@@ -172,7 +172,7 @@
     "short": "Der Tag, an dem ein Papier endet und abgerechnet wird. Meistens bekommst du Geld und keine Aktien.",
     "example": "Bewertet wird zum Beispiel am 18. Juni, ein paar Tage später ist das Geld auf dem Konto.",
     "watch": "Einfach laufen lassen lohnt sich selten. Verkauf vorher, dann bekommst du den restlichen Zeitwert noch bezahlt.",
-    "show": {"window": "product_comparison", "target": "Fällig"},
+    "show": {"window": "product_comparison", "target": "Letzter Tag"},
     "related": ["Bewertungstag", "Letzter Handelstag", "Restlaufzeit"],
     "lesson": "derivate/optionsschein-verstehen"
   },
@@ -831,9 +831,9 @@
   },
   {
     "term": "Preisurteil",
-    "short": "Sagt, ob in einem Papier viel oder wenig Schwankung bezahlt wird, gemessen an der Aktie in den letzten zwölf Monaten: günstig, üblich oder teuer.",
-    "example": "Die Aktie schwankte meist um 30 % im Jahr, selten mehr als 36 %. Stecken im Preis 40 %, steht dort „teuer“.",
-    "watch": "Vor Quartalszahlen sind alle Scheine teuer. Das Urteil sagt nichts darüber, ob deine Idee gut ist.",
+    "short": "Sagt, ob ein Papier günstig, üblich oder teuer ist. Gemessen wird daran, wie stark die Aktie in den letzten zwölf Monaten geschwankt hat.",
+    "example": "Die Aktie schwankte meist um 30 % im Jahr, selten mehr als 36 %. Stecken in einem Optionsschein 40 %, steht dort „teuer“.",
+    "watch": "Bei Discount- und Bonus-Zertifikaten ist es umgekehrt: Je mehr Schwankung erwartet wird, desto billiger sind sie. Ob deine Idee gut ist, sagt das Urteil nicht.",
     "show": {"window": "warrants", "target": "Preisurteil"},
     "related": ["Implizite Volatilität", "Historische Volatilität", "Vega"],
     "lesson": "derivate/erwartete-schwankung"
@@ -850,20 +850,11 @@
   {
     "term": "Szenario",
     "also": ["Szenarien", "Pfad", "Szenariorechnung"],
-    "short": "Eine gedachte Entwicklung der Aktie, für die der Schein durchgerechnet wird, Tag für Tag.",
-    "example": "Erst 10 % runter in zwei Wochen, dann in vier Wochen zum Kursziel: Hält der Schein das aus, und was ist er dann wert?",
+    "short": "Ein gedachter Verlauf der Aktie, für den ein Papier durchgerechnet wird.",
+    "example": "Die Aktie fällt in zwei Wochen um 10 %: Was ist der Schein dann noch wert?",
     "watch": "Schau dir immer auch den schlechten Fall an. Tut er weh, nimm weniger Stück.",
-    "show": {"window": "product_comparison", "target": "Szenario"},
-    "related": ["Zwischenverlust", "Zielergebnis", "Schlechtester Fall"],
-    "lesson": "derivate/durchrechnen"
-  },
-  {
-    "term": "Laufzeitgruppe",
-    "short": "Fasst Papiere mit ähnlicher Restlaufzeit zusammen, damit du Gleiches mit Gleichem vergleichst.",
-    "example": "Ein Schein mit 170 und einer mit 185 Tagen gehören in dieselbe Gruppe, einer mit 40 Tagen nicht.",
-    "watch": "Kurze Papiere sehen oft besser aus, weil sie billiger sind. Der Zeitwert läuft ihnen aber davon.",
-    "show": {"window": "product_comparison", "target": "Laufzeitgruppe"},
-    "related": ["Restlaufzeit", "Nur Laufzeit verschieden", "Zeitwert"],
+    "show": {"window": "product_comparison", "target": "Auszahlungsbild"},
+    "related": ["Drei Fälle", "Auszahlungsbild", "Zwischenverlust", "Schlechtester Fall"],
     "lesson": "derivate/durchrechnen"
   },
   {
@@ -872,7 +863,7 @@
     "short": "Wie weit der Basispreis vom heutigen Kurs der Aktie entfernt ist, in Prozent.",
     "example": "Aktie 100 €, Basispreis 110 €: 10 %. Aktie 100 €, Basispreis 95 €: minus 5 %.",
     "watch": "Bei einem Call heißt ein großer positiver Abstand: Die Aktie muss erst weit steigen.",
-    "show": {"window": "product_comparison", "target": "Abstand"},
+    "show": {"window": "product_comparison", "target": "Basispreis"},
     "related": ["Basispreis", "Aus dem Geld", "Delta"],
     "lesson": "derivate/optionsschein-auswaehlen"
   },
@@ -882,7 +873,7 @@
     "short": "Was nach Gebühren übrig bleibt, wenn die Aktie zum geplanten Tag das Kursziel erreicht.",
     "example": "100 Scheine zu 0,89 € gekauft, am Ziel 1,46 € wert, 20 € Gebühren: 37 € Gewinn.",
     "watch": "Das ist der gute Fall. Er sagt nichts darüber, wie wahrscheinlich er ist.",
-    "show": {"window": "product_comparison", "target": "Zielergebnis"},
+    "show": {"window": "product_comparison", "target": "Ziel erreicht"},
     "related": ["Kursziel", "Szenario", "Zwischenverlust"],
     "lesson": "derivate/durchrechnen"
   },
@@ -891,8 +882,8 @@
     "short": "Der größte Verlust auf dem Weg dorthin, auch wenn am Ende alles gut ausgeht.",
     "example": "Gekauft für 500 €, unterwegs nur noch 280 € wert, am Ende 700 €: Der Zwischenverlust ist 220 €.",
     "watch": "Frag dich ehrlich, ob du bei diesem Betrag noch ruhig bleibst. Die meisten verkaufen genau dort.",
-    "show": {"window": "product_comparison", "target": "Zwischenverlust"},
-    "related": ["Szenario", "Wert am Tief", "Größter Rückgang"],
+    "show": {"window": "product_comparison", "target": "Schlechter Fall"},
+    "related": ["Szenario", "Schlechtester Fall", "Größter Rückgang"],
     "lesson": "derivate/durchrechnen"
   },
   {
@@ -900,74 +891,8 @@
     "short": "Der Verlust im unangenehmsten der durchgerechneten Fälle.",
     "example": "Drei Fälle ergeben plus 200, minus 45 und minus 300 €: Der schlechteste Fall ist minus 300 €.",
     "watch": "Es kann noch schlimmer kommen als gerechnet. Bei Hebelpapieren ist die äußerste Grenze immer der ganze Einsatz.",
-    "show": {"window": "product_comparison", "target": "Schlechtester Fall"},
+    "show": {"window": "product_comparison", "target": "Schlechter Fall"},
     "related": ["Szenario", "Risiko", "Stresskurs"],
-    "lesson": "derivate/durchrechnen"
-  },
-  {
-    "term": "Wert am Tief",
-    "short": "Was dein Papier noch wert ist, wenn die Aktie im Szenario ganz unten steht.",
-    "example": "500 € Einsatz, Aktie minus 10 %, Omega 6: Es bleiben ungefähr 200 €, genau rechnet es der Vergleich.",
-    "watch": "Bei einem Knock-out kann hier eine Null stehen, obwohl sich die Aktie danach erholt.",
-    "show": {"window": "product_comparison", "target": "Wert am Tief"},
-    "related": ["Zwischenverlust", "Omega", "Vorzeitig beendet"],
-    "lesson": "derivate/durchrechnen"
-  },
-  {
-    "term": "Erholt an Tag",
-    "also": ["Erholung", "Erholungstag"],
-    "short": "Der Tag im Szenario, an dem du nach dem Rückgang wieder beim Kaufpreis bist, Gebühren eingerechnet.",
-    "example": "Tief an Tag 10, erholt an Tag 24. Steht dort „nie“, reicht der Anstieg nicht, um den Zeitwert aufzuholen.",
-    "watch": "Die Aktie ist fast immer früher zurück als der Schein. Zeit kostet eben.",
-    "show": {"window": "product_comparison", "target": "Erholt an Tag"},
-    "related": ["Zeitwert", "Szenario", "Ohne Erholung"],
-    "lesson": "derivate/durchrechnen"
-  },
-  {
-    "term": "Ohne Erholung",
-    "short": "Was du verlierst, wenn die Aktie nach dem Rückgang einfach unten liegen bleibt.",
-    "example": "500 € Einsatz, die Aktie bleibt 10 % tiefer: Beim Schein kann davon am Ende nichts übrig sein, bei der Aktie sind es 450 €.",
-    "watch": "Genau dieser Fall wird gern vergessen. Er kommt häufiger vor als der große Absturz.",
-    "show": {"window": "product_comparison", "target": "Ohne Erholung"},
-    "related": ["Szenario", "Zeitwert", "Fallendes Messer"],
-    "lesson": "derivate/durchrechnen"
-  },
-  {
-    "term": "Vorzeitig beendet",
-    "short": "Zeigt, ob das Papier im Szenario unterwegs endet, weil die Aktie eine Schwelle berührt.",
-    "example": "Knock-out-Schwelle 88 €, im Szenario fällt die Aktie auf 87 €: „ja (Barriere)“. Die Erholung danach siehst du nur noch von außen.",
-    "watch": "Steht dort ein Ja, such ein Papier mit weiter entfernter Schwelle.",
-    "show": {"window": "product_comparison", "target": "Vorzeitig beendet"},
-    "related": ["Knock-out-Schwelle", "Barriere", "Szenario"],
-    "lesson": "derivate/knock-out-auswaehlen"
-  },
-  {
-    "term": "Modellgüte",
-    "also": ["Kalibriert", "Nicht kalibriert"],
-    "short": "Wie gut die Rechnung des Programms zum echten Preis des Papiers passt.",
-    "example": "Echter Kurs 0,89 €, gerechnet 0,885 €: „kalibriert“. Steht dort „unplausibel“, passen Preis und Rechnung nicht zusammen.",
-    "watch": "Bei „Eingaben fehlen“ oder „kein Modell“ sind die anderen Zahlen in der Zeile nur mit Vorsicht zu genießen.",
-    "show": {"window": "product_comparison", "target": "Modellgüte"},
-    "related": ["Implizite Volatilität", "Szenario", "Datenstand"],
-    "lesson": "derivate/durchrechnen"
-  },
-  {
-    "term": "Nur Laufzeit verschieden",
-    "short": "Sagt, ob sich zwei Papiere nur in der Laufzeit unterscheiden. Nur dann siehst du sauber, was mehr Zeit kostet und bringt.",
-    "example": "Gleicher Basispreis, gleicher Emittent, 90 und 180 Tage: „ja“. Ist auch der Basispreis anders, steht dort „nein“.",
-    "watch": "Bei „nein“ weißt du nicht, woher der Unterschied kommt. Vergleich dann lieber drei Papiere, die sich nur in einem Punkt unterscheiden.",
-    "show": {"window": "product_comparison", "target": "Nur Laufzeit verschieden"},
-    "related": ["Laufzeitgruppe", "Restlaufzeit", "Zeitwert"],
-    "lesson": "derivate/durchrechnen"
-  },
-  {
-    "term": "Urteil",
-    "also": ["Kommt in Frage"],
-    "short": "Fasst zusammen, ob ein Papier zu deinen Vorgaben passt, und nennt den Grund, wenn nicht.",
-    "example": "Vorgabe höchstens 100 € Verlust, der schlechteste Fall kostet 140 €: „abgelehnt“ mit genau diesem Grund.",
-    "watch": "Das Urteil prüft deine Vorgaben und nicht deine Idee. Ist die Idee schlecht, hilft das beste Papier nicht.",
-    "show": {"window": "product_comparison", "target": "Urteil"},
-    "related": ["Risikobudget", "Schlechtester Fall", "Zielergebnis"],
     "lesson": "derivate/durchrechnen"
   }
 ]
