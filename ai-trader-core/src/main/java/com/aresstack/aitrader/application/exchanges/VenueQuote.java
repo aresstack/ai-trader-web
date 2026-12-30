@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.exchanges;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.MarketDataSnapshot.Quote;
+import com.aresstack.aitrader.domain.depth.BookSide;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
@@ -42,12 +43,23 @@ public record VenueQuote(Listing listing, Optional<MarketDataSnapshot> snapshot,
         return listing.currency();
     }
 
+    /** The bid; empty when there is none, or when only orders without a limit wait there ({@link #unpriced}). */
     public Optional<Quote> bid() {
-        return snapshot.flatMap(MarketDataSnapshot::bid);
+        return snapshot.flatMap(MarketDataSnapshot::bid).filter(VenueQuote::priced);
     }
 
+    /** The ask; empty when there is none, or when only orders without a limit wait there ({@link #unpriced}). */
     public Optional<Quote> ask() {
-        return snapshot.flatMap(MarketDataSnapshot::ask);
+        return snapshot.flatMap(MarketDataSnapshot::ask).filter(VenueQuote::priced);
+    }
+
+    /** Whether one side holds nothing but orders without a limit, as at Xetra outside its trading: the provider then sends a price of zero. */
+    public boolean unpriced(BookSide side) {
+        return snapshot.flatMap(side == BookSide.BID ? MarketDataSnapshot::bid : MarketDataSnapshot::ask).filter(quote -> !priced(quote)).isPresent();
+    }
+
+    private static boolean priced(Quote quote) {
+        return quote.price().signum() > 0;
     }
 
     public Optional<Quote> last() {
@@ -72,6 +84,13 @@ public record VenueQuote(Listing listing, Optional<MarketDataSnapshot> snapshot,
         if (mid.signum() <= 0) return Optional.empty();
         return Optional.of(spread().get().multiply(BigDecimal.valueOf(100))
                 .divide(mid, 4, RoundingMode.HALF_UP));
+    }
+
+    /** Change of the last price against the venue's own close of the day before, in percent; empty when one of them is missing. */
+    public Optional<BigDecimal> changePercent() {
+        Optional<BigDecimal> before = snapshot.flatMap(MarketDataSnapshot::previousClose).filter(price -> price.signum() > 0);
+        if (before.isEmpty() || last().isEmpty()) return Optional.empty();
+        return Optional.of(last().get().price().subtract(before.get()).multiply(BigDecimal.valueOf(100)).divide(before.get(), 4, RoundingMode.HALF_UP));
     }
 
     /** Newest exchange time among last, bid and ask; empty when the venue sent no times. */

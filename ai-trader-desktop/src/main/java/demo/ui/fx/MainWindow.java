@@ -3,12 +3,14 @@ package demo.ui.fx;
 import com.aresstack.aitrader.application.shortcut.DeskShortcuts;
 import com.aresstack.aitrader.application.shortcut.Shortcuts;
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.WindowPlaces.Arrangement;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import demo.ui.fx.chart.CandleChart;
 import demo.ui.fx.header.FxStatusBar;
 import demo.ui.fx.header.FxStatusBarRegistry;
 import demo.ui.fx.menu.FxHamburgerMenu;
+import demo.ui.fx.menu.WindowMenu;
 import demo.ui.fx.shell.GlobalSearch;
 import demo.ui.fx.shell.PerspectiveHost;
 import demo.ui.fx.shell.PerspectiveTabs;
@@ -128,9 +130,10 @@ public class MainWindow {
 
     private TitleBar createTitleBar(Stage stage, Scene scene) {
         Button menu = iconButton(Icons.MENU, 16, "Menü");
-        ContextMenu hamburger = FxHamburgerMenu.build(scene, perspectives, context.connection(), openSettings, shortcuts,
-                kind -> demo.ui.fx.research.ResearchPanels.offered(context, kind));
+        WindowMenu windows = new WindowMenu(perspectives, shortcuts, host::offers).onFreeArea(host);
+        ContextMenu hamburger = FxHamburgerMenu.build(scene, windows, context.connection(), openSettings, shortcuts);
         menu.setOnAction(event -> hamburger.show(menu, Side.BOTTOM, 0, 0));
+        demo.ui.fx.present.AdvisorMay.open(menu, hamburger);
         search = new GlobalSearch(context, perspectives);
         search.showShortcut(shortcuts.display(DeskShortcuts.SEARCH));
         Button minimize = windowButton(Icons.MINIMIZE, "Minimieren");
@@ -342,7 +345,12 @@ public class MainWindow {
                 .on(DeskShortcuts.CHART_RESET, () -> focusedChart(scene).ifPresent(CandleChart::resetView))
                 .on(DeskShortcuts.WINDOW_MAXIMIZE, () -> toggleMaximize(stage))
                 .on(DeskShortcuts.WINDOW_MINIMIZE, () -> stage.setIconified(true))
+                .on(DeskShortcuts.WINDOWS_RESET, () -> perspectives.execute(new WorkspaceCommand.ResetPerspective(perspectives.activeId())))
                 .on(DeskShortcuts.SETTINGS, openSettings);
+        for (Arrangement arrangement : Arrangement.values()) {
+            shortcuts.on(DeskShortcuts.arrange(arrangement), () -> perspectives.execute(new WorkspaceCommand.ArrangeWindows(arrangement)));
+        }
+        host.undoHint().connect(scene, shortcuts);
         for (PanelKind kind : PanelKind.values()) {
             if (shortcuts.shortcuts().action(DeskShortcuts.view(kind)).isEmpty()) continue;
             // Opening the order ticket only shows the form; sending always needs its own confirmation.

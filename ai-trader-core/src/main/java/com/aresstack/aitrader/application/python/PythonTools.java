@@ -35,8 +35,8 @@ public final class PythonTools {
         toolbox.register(new DeskTool("python_run",
                         "Calculate with Python on the program's own data, as a data scientist does in a notebook: pandas, numpy, scipy, "
                                 + "statsmodels, scikit-learn and matplotlib are there, and the module desk hands you prices, company figures, "
-                                + "dividends, news, chart patterns, the measured track record of every signal, index members, dates and "
-                                + "interest rates, e.g. "
+                                + "dividends, analysts' calls, insider trades, news, chart patterns, the measured track record of every "
+                                + "signal, index members, dates and interest rates, e.g. "
                                 + "closes = desk.closes([\"SAP\", \"Siemens\"], days=365). Give one complete script; nothing is left over from "
                                 + "earlier runs. The value of the last line, print(), show(table, \"title\") and every matplotlib chart appear in "
                                 + "the window Forschungslabor, which opens by itself, and you get them as text. Use it whenever a question can be "

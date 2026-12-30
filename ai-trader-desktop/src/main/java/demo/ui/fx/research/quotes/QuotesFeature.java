@@ -1,10 +1,16 @@
 package demo.ui.fx.research.quotes;
 
+import com.aresstack.aitrader.adapter.local.quotes.JsonQuoteChoices;
+import com.aresstack.aitrader.adapter.local.quotes.JsonSpreadMemory;
+import com.aresstack.aitrader.application.exchanges.QuoteChoices;
+import com.aresstack.aitrader.application.exchanges.SpreadMemory;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.Selection;
 import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.research.ResearchViews;
 import javafx.scene.Node;
+
+import java.nio.file.Path;
 
 /**
  * Entry point of the feature "P8: Kursquellen zusammenführen und bewerten". The application calls {@link #install} once at
@@ -17,6 +23,9 @@ public final class QuotesFeature {
     }
 
     public static void install(ResearchSetup setup) {
+        Path folder = setup.folder("quotes");
+        setup.services().provide(QuoteChoices.class, new QuoteChoices(new JsonQuoteChoices(folder.resolve("choices.json")), setup.environment().worker()));
+        setup.services().provide(SpreadMemory.class, new SpreadMemory(new JsonSpreadMemory(folder.resolve("spreads.json")), setup.environment().worker()));
         setup.views().panel(PanelKind.QUOTE_SOURCES, PriceSourcesPanel::create);
         setup.views().section("quotes", PriceSourcesPanel.TITLE, 500, (context, workspace) -> {
             PriceSourcesPanel panel = PriceSourcesPanel.create(null, context, workspace);
