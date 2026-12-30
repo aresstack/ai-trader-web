@@ -5,6 +5,7 @@ import java.time.DateTimeException;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.time.format.ResolverStyle;
 import java.time.format.TextStyle;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
@@ -14,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 
 /**
  * The arguments of one call, read the way models write them: a number as text, a day in words, several names in one
@@ -22,7 +24,8 @@ import java.util.Optional;
 public final class ToolArguments {
     /** How a parameter that takes a day is described to a model. */
     public static final String DAY = "Day as YYYY-MM-DD or DD.MM.YYYY, or heute, gestern, morgen, a weekday.";
-    private static final DateTimeFormatter GERMAN = DateTimeFormatter.ofPattern("d.M.uuuu");
+    /** Strict, so that "31.11.2026" is asked about instead of silently becoming the 30th. */
+    private static final DateTimeFormatter GERMAN = DateTimeFormatter.ofPattern("d.M.uuuu").withResolverStyle(ResolverStyle.STRICT);
 
     private final Map<String, Object> values;
 
@@ -108,8 +111,26 @@ public final class ToolArguments {
         }
     }
 
-    /** @throws IllegalArgumentException when the words name no day */
+    /**
+     * A day that may lie behind as well as ahead: without a year it is the closest one, a weekday is the next one.
+     *
+     * @throws IllegalArgumentException when the words name no day
+     */
     public Optional<LocalDate> day(String name, LocalDate today) {
+        return day(name, today, today, said -> said.nearest(today));
+    }
+
+    /**
+     * A day that cannot lie before another one, like the end of a span or something still to come: a weekday or a day
+     * without a year is the next one from there on. "heute" and "gestern" count from today all the same.
+     *
+     * @throws IllegalArgumentException when the words name no day
+     */
+    public Optional<LocalDate> dayFrom(String name, LocalDate today, LocalDate first) {
+        return day(name, today, first, said -> said.from(first));
+    }
+
+    private Optional<LocalDate> day(String name, LocalDate today, LocalDate first, Function<YearlessDay, LocalDate> year) {
         String words = text(name).toLowerCase(Locale.ROOT);
         if (words.isEmpty()) return Optional.empty();
         switch (words) {
@@ -123,13 +144,13 @@ public final class ToolArguments {
         for (DayOfWeek day : DayOfWeek.values()) {
             // The next one, because a weekday is said about what is ahead; today when it is today.
             if (words.equals(day.getDisplayName(TextStyle.FULL, Locale.GERMAN).toLowerCase(Locale.ROOT)) || words.equals(day.name().toLowerCase(Locale.ROOT))) {
-                return Optional.of(today.with(TemporalAdjusters.nextOrSame(day)));
+                return Optional.of(first.with(TemporalAdjusters.nextOrSame(day)));
             }
         }
         try {
             if (words.matches("\\d{4}-\\d\\d?-\\d\\d?.*")) return Optional.of(LocalDate.parse(words.substring(0, 10)));
-            // "29.12." is a day of the running year.
-            return Optional.of(LocalDate.parse(words.matches("\\d\\d?\\.\\d\\d?\\.?") ? words.replaceAll("\\.$", "") + "." + today.getYear() : words, GERMAN));
+            Optional<YearlessDay> yearless = YearlessDay.of(words);
+            return Optional.of(yearless.isPresent() ? year.apply(yearless.get()) : LocalDate.parse(words, GERMAN));
         } catch (DateTimeException | StringIndexOutOfBoundsException unreadable) {
             throw new IllegalArgumentException("Den Tag „" + text(name) + "“ verstehe ich nicht. Schreib JJJJ-MM-TT, TT.MM.JJJJ, heute, gestern, morgen oder einen Wochentag.");
         }

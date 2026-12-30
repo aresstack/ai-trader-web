@@ -149,7 +149,7 @@ public enum PanelKind {
      */
     public Set<MarketScope.Part> narrowedBy() {
         return switch (this) {
-            case INDICES -> Set.of(MarketScope.Part.PLACE, MarketScope.Part.BRANCH);
+            case INDICES, WORLD -> Set.of(MarketScope.Part.PLACE, MarketScope.Part.BRANCH);
             default -> Set.of();
         };
     }
@@ -166,6 +166,14 @@ public enum PanelKind {
     /** Whether the windows of this kind can be linked with others. */
     public boolean linkable() {
         return instrumentBound() || lists() || !narrowedBy().isEmpty();
+    }
+
+    /**
+     * Kinds with tabs the user opens and closes, each for an instrument and with a chain of its own, see {@link PanelTab}.
+     * The views of the window "Unternehmen" are something else: they all show the same company ({@link CompanyTab}).
+     */
+    public boolean tabbed() {
+        return this == WARRANTS || this == CERTIFICATES;
     }
 
     /**
