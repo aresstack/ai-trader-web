@@ -7,10 +7,13 @@ import com.aresstack.aitrader.analysis.drawing.DrawingStyle;
 import com.aresstack.aitrader.analysis.drawing.TrendLineTool;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.alerts.AlertView;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.alerts.Alert;
+import com.aresstack.aitrader.domain.alerts.AlertText;
+import com.aresstack.aitrader.domain.trading.Money;
 import demo.ui.fx.DemoDesk;
 import demo.ui.fx.HistoricalChartView;
 import demo.ui.fx.Theme;
@@ -201,6 +204,28 @@ class ChartAlertsTest {
         await("the alarm is set", () -> desk().alerts(share).size() == 1);
         assertEquals("MACD steigt über seine Signallinie im Tageschart", desk().alerts(share).getFirst().text());
         assertTrue(desk().alerts(share).getFirst().repeating());
+    }
+
+    @Test void aShareBoughtInEurosOffersItsEntryPriceInDollars() throws Exception {
+        program = DemoDesk.open(home);
+        Instrument share = program.instrument("DEMO-US");
+        var depots = program.context().accountOverview();
+        await("the depots are known", () -> onFx(() -> depots.bankAccountProperty().get() != null));
+        onFx(() -> {
+            depots.select(depots.bankAccountProperty().get());
+            return null;
+        });
+        program.account().position(onFx(() -> depots.bankAccountProperty().get()), share.id(), "10", "100.00");
+        await("the depot has it", () -> onFx(() -> depots.portfolioProperty().get() != null && depots.portfolioProperty().get().positions().stream()
+                .anyMatch(position -> position.instrumentId().equals(share.id()))));
+        BigDecimal dollars = program.services().find(CurrencyRates.class).orElseThrow().convert(new Money(new BigDecimal("100.00"), "EUR"), "USD").orElseThrow().amount();
+        onFx(() -> {
+            actions().open(program.stage().getScene().getRoot(), 500, 250, share, null, null);
+            return null;
+        });
+        AlertInput strip = strip();
+        await("what was paid is offered as the venue would write it", () -> onFx(() -> strip.lookupAll(".alert-offer").stream().map(Button.class::cast)
+                .anyMatch(offer -> offer.getText().equals("Einstand " + AlertText.price(dollars)))));
     }
 
     @Test void aDrawnLineGetsAnAlarmThatFollowsIt() throws Exception {
