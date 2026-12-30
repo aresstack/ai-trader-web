@@ -1,5 +1,6 @@
 package demo.ui.fx.panel;
 
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.Selection;
@@ -32,6 +33,7 @@ public final class OrderPanel implements AutoCloseable {
         view.setListingPreference(context.listingPreference());
         view.attachLiveTrading(context.liveTrading());
         if (context.trading() != null) view.attachTrading(context.trading());
+        if (context.research() != null) context.research().find(CurrencyRates.class).ifPresent(view::attachRates);
         view.attachAccounts(context.accountOverview());
         PracticeDesk practice = context.research() == null ? null : context.research().find(PracticeDesk.class).orElse(null);
         view.attachPractice(practice);

@@ -3,6 +3,8 @@ package demo.ui.fx;
 import javafx.scene.Node;
 import javafx.scene.image.PixelReader;
 import javafx.scene.image.WritableImage;
+import javafx.scene.robot.Robot;
+import javafx.stage.Screen;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -16,7 +18,15 @@ public final class UiPreview {
     }
 
     public static void write(Node node, String name) {
-        WritableImage image = node.snapshot(null, null);
+        write(node.snapshot(null, null), name);
+    }
+
+    /** Everything on the screen: also menus and popups, which are windows of their own. On the JavaFX thread. */
+    public static void screen(String name) {
+        write(new Robot().getScreenCapture(null, Screen.getPrimary().getBounds()), name);
+    }
+
+    private static void write(WritableImage image, String name) {
         int width = (int) image.getWidth();
         int height = (int) image.getHeight();
         BufferedImage buffered = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);

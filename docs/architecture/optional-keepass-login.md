@@ -12,8 +12,8 @@ Stand: 16.12.2026.
 ## Ablauf
 
 1. Standardmäßig bleibt die manuelle Anmeldung in einem separaten, sichtbaren Edge-Fenster unverändert.
-2. Optional unter Hamburger-Menü > Einstellungen den KeePassRPC-Client AiTrader koppeln. Der Einmalcode wird lokal im JavaFX-Dialog eingegeben.
-3. Den eindeutigen comdirect-KeePass-Eintrag im editierbaren Dropdown auswählen oder manuell eingeben. Die Titel werden geladen, sobald die Seite „Anmeldung / KeePass“ das erste Mal zu sehen ist, sowie nach der Kopplung. Im Eintrag muss eine offizielle HTTPS-Adresse von comdirect hinterlegt sein.
+2. Optional unter Hamburger-Menü > Einstellungen > Zugänge den KeePassRPC-Client AiTrader koppeln. Der Einmalcode wird lokal im JavaFX-Dialog eingegeben.
+3. Den eindeutigen comdirect-KeePass-Eintrag im editierbaren Dropdown auswählen oder manuell eingeben. Die Titel werden geladen, sobald die Seite „Anmeldung“ zu sehen ist, sowie nach der Kopplung. Im Eintrag muss eine offizielle HTTPS-Adresse von comdirect hinterlegt sein.
 4. Automatische Anmeldung ausdrücklich aktivieren und speichern.
 5. Die zentrale Verbindungsaktion startet die Anmeldung. Der lokal konfigurierte Zugang wird erst bei erkanntem comdirect-Loginformular und nur im lokalen Prozess verwendet. Bei fehlender Kopplung, fehlendem Eintrag oder gesperrtem KeePass bleibt das sichtbare Formular manuell nutzbar.
 6. Der Adapter wartet auf unverdeckte Formularfelder, prüft das erwartete Format und füllt beide Felder einmal mit Tastaturereignissen. Erst nach erneuter Prüfung der Werte, der Login-Origin und des Formularziels klickt er einmal auf die konfigurierte Anmeldeschaltfläche. photoTAN bleibt manuell. Keine automatische Wiederholung.
@@ -51,7 +51,7 @@ Der Nutzer bestätigte im Live-Browser, dass der Cookie-Banner automatisch gesch
 
 ## Optionaler Headless-Modus
 
-Unter Einstellungen > Anmeldung / KeePass ist Headless nur bei aktivierter automatischer Anmeldung auswählbar. Standardmäßig ist Headless ausgeschaltet. Beim Deaktivieren der automatischen Anmeldung wird Headless ebenfalls deaktiviert. Die Einstellung wird lokal gespeichert und bei der nächsten Verbindung berücksichtigt.
+Unter Einstellungen > Anmeldung ist Headless nur bei aktivierter automatischer Anmeldung auswählbar. Standardmäßig ist Headless ausgeschaltet. Beim Deaktivieren der automatischen Anmeldung wird Headless ebenfalls deaktiviert. Die Einstellung wird lokal gespeichert und bei der nächsten Verbindung berücksichtigt.
 
 Der Browser wird ohne sichtbares Fenster gestartet, sofern KeePass Anmeldedaten bereitstellt. Sind diese vor Browserstart nicht verfügbar, wird eine sichtbare manuelle Anmeldung angeboten. Scheitert die automatische Formularübermittlung im Headless-Modus, wird kein weiterer automatischer Versuch gestartet; der Nutzer kann Headless deaktivieren und bewusst erneut verbinden. photoTAN bleibt manuell. Weitere notwendige Bankdialoge können einen sichtbaren Browser erfordern.
 

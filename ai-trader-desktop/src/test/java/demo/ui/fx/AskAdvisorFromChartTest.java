@@ -86,7 +86,9 @@ class AskAdvisorFromChartTest {
             CandleChart chart = onFx(() -> {
                 stage.getScene().getRoot().applyCss();
                 stage.getScene().getRoot().layout();
-                return charts(stage.getScene().getRoot()).stream().filter(one -> !one.patterns().isEmpty()).findFirst().orElseThrow();
+                // The desk comes with charts of its own: the one that was opened here is meant.
+                return charts(stage.getScene().getRoot().lookup("#instrument-panel-" + chartId)).stream()
+                        .filter(one -> !one.patterns().isEmpty()).findFirst().orElseThrow();
             });
             double[] symbol = onFx(() -> {
                 for (PatternKind kind : PatternKind.of(PatternCategory.CHART)) {
@@ -258,7 +260,8 @@ class AskAdvisorFromChartTest {
                     .filter(line -> line.startsWith("Überschrift: ")).findFirst().orElseThrow().substring("Überschrift: ".length()));
             String newsId = onFx(() -> AdvisorComposer.get().attached().get(0).details().split(" ")[1]);
             String pointed = call(tools, "view_point", Map.of("panel", newsId, "target", headline));
-            assertTrue(pointed.startsWith("Hervorgehoben: Zeile ") && pointed.contains(headline), pointed);
+            // Its row or the link to it in the reading pane, whichever carries these words on screen.
+            assertTrue(pointed.startsWith("Hervorgehoben: ") && pointed.contains(headline), pointed);
             Thread.sleep(300);
             assertEquals("Zusammenfassen", onFx(() -> ((javafx.scene.control.Button) visible(stage, ".advisor-tag")).getText()));
             screen("ask-advisor-news");

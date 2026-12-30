@@ -1,5 +1,6 @@
 package demo.ui.fx.research.alerts;
 
+import com.aresstack.aitrader.analysis.evidence.PatternCondition;
 import com.aresstack.aitrader.application.SecurityInformation;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.alerts.AlertKinds;
@@ -10,6 +11,7 @@ import com.aresstack.aitrader.application.alerts.sources.InsiderReports;
 import com.aresstack.aitrader.application.alerts.sources.OwnOrders;
 import com.aresstack.aitrader.application.alerts.sources.ProductBarriers;
 import com.aresstack.aitrader.application.events.EventCalendar;
+import com.aresstack.aitrader.application.evidence.Evidence;
 import com.aresstack.aitrader.application.insider.InsiderTrades;
 import com.aresstack.aitrader.application.news.CombinedNews;
 import com.aresstack.aitrader.application.port.Subscription;
@@ -101,6 +103,7 @@ final class AlertSupplies implements AutoCloseable {
     AlertKinds kinds() {
         return new AlertKinds().register(new PriceCondition.Kind()).register(new ChangeCondition.Kind()).register(new TrailingCondition.Kind())
                 .register(new EntryCondition.Kind(this::entry)).register(new ExtremeCondition.Kind()).register(new VolumeCondition.Kind())
+                .register(new PatternCondition.Kind(() -> services.findOr(Evidence.class, Evidence.none())))
                 .register(new KnockOutCondition.Kind(new ProductBarriers(this::links)))
                 .register(new NearOrderCondition.Kind(new OwnOrders(() -> context.orders() == null ? List.of() : context.orders().feed().state().orders())))
                 .register(new OrderCondition.Kind())

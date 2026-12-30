@@ -64,6 +64,8 @@ größten Wert als Text.
 ## Tests
 
 - `ai-trader-adapter-python`: rechnet in Edge oder Chrome; ohne beide nennt `AITRADER_BROWSER=/pfad/zu/chromium` einen anderen.
+  Der Bau bei GitHub nimmt so das Chrome seines Linux-Rechners, weil dessen Edge ohne die Rechte für die eigene Sandbox
+  installiert ist und deshalb nicht startet.
 - `demo.ui.fx.research.lab.LabApplicationTest`: ein Berater rechnet im zusammengesetzten Demo-Programm, das Ergebnis steht
   im Fenster. Bilder davon liegen danach unter `build/ui-preview/lab-*.png`.
 

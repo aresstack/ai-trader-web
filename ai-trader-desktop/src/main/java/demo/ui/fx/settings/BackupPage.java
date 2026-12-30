@@ -79,7 +79,7 @@ final class BackupPage extends SettingsPage {
         }
 
         section("Tägliche Sicherung")
-                .help("Einmal am Tag legt das Programm eine Kopie Ihrer eigenen Daten an: Watchlists, Zeichnungen, Alarme, Übungskonto, "
+                .help("Einmal am Tag legt das Programm eine Kopie deiner eigenen Daten an: Watchlists, Zeichnungen, Alarme, Übungskonto, "
                         + "Tagebuch, Ideen, Gespräche mit den Beratern, Handelspläne, Einstellungen und Arbeitsflächen. "
                         + "Die letzten zehn bleiben erhalten.")
                 .check(daily, null)
@@ -88,11 +88,11 @@ final class BackupPage extends SettingsPage {
                 .row("Letzte Sicherung", Controls.beside(last, save))
                 .row("Nie enthalten", new Label("KeePass-Datei und Zugangsschlüssel"));
         section("Stand zurückholen")
-                .row("Stand", "Vor dem Zurückholen sehen Sie, was sich ändert, und wählen aus.", Controls.beside(states, look))
+                .row("Stand", "Vor dem Zurückholen siehst du, was sich ändert, und wählst aus.", Controls.beside(states, look))
                 .row("Aus einer Datei", Controls.beside(file, chosen));
         section("Umzug auf einen anderen Rechner")
-                .row("Alles in eine Datei", "Starten Sie das Programm auf dem anderen Rechner und wählen Sie die Datei dort unter "
-                        + "„Aus einer Datei“ aus. Die KeePass-Datei nehmen Sie getrennt mit.", Controls.beside(take, taken));
+                .row("Alles in eine Datei", "Starte das Programm auf dem anderen Rechner und wähle die Datei dort unter "
+                        + "„Aus einer Datei“ aus. Die KeePass-Datei nimmst du getrennt mit.", Controls.beside(take, taken));
 
         daily.setOnAction(event -> background(last, () -> {
             desk.backups().change(settings.withDaily(daily.isSelected()));

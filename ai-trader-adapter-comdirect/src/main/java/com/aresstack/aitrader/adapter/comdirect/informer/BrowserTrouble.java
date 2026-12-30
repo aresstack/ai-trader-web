@@ -25,7 +25,7 @@ final class BrowserTrouble {
         LOG.log(System.Logger.Level.WARNING, "Browser für die comdirect-Seiten nicht gestartet: {0}", firstLine(text));
         boolean missing = text.contains("is not found at") || text.contains("Executable doesn't exist");
         return new IllegalStateException(browser + (missing ? " wurde nicht gefunden" : " ließ sich nicht starten")
-                + ", damit liest das Programm die Seiten von comdirect. Einen anderen Browser wählst du in den Einstellungen unter „Anmeldung / KeePass“.", failure);
+                + ", damit liest das Programm die Seiten von comdirect. Einen anderen Browser wählst du in den Einstellungen unter „Anmeldung“.", failure);
     }
 
     static IllegalStateException open(PlaywrightException failure) {

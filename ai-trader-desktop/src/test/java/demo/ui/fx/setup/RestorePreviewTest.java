@@ -119,7 +119,7 @@ class RestorePreviewTest {
             bring().fire();
             return null;
         });
-        await("the user is told", () -> message().contains("starten Sie es neu"));
+        await("the user is told", () -> message().contains("starte es neu"));
         assertEquals(0, ended.get());
         assertTrue(onFx(() -> bring().isDisable()), "once is enough");
     }
