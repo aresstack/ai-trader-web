@@ -68,7 +68,7 @@ public final class H2DailyReports implements DailyReportStore, LiveFiles.LiveFil
             throw new UncheckedIOException(failure);
         }
         // Mostly text, a few reports a day over years: packed it takes a fraction of the room, in the daily backup as well.
-        return connect("jdbc:h2:file:" + folder.toAbsolutePath().resolve("reports").toString().replace('\\', '/') + ";CACHE_SIZE=4096;COMPRESS=TRUE");
+        return connect(H2File.in(folder, FILE) + ";CACHE_SIZE=4096;COMPRESS=TRUE");
     }
 
     /** An archive that lives in memory under the given name, for tests. */

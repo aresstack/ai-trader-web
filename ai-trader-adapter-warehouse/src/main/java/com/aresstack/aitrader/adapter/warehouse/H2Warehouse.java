@@ -72,7 +72,7 @@ public final class H2Warehouse implements ReportStore, HypothesisStore, Observat
         } catch (IOException failure) {
             throw new UncheckedIOException(failure);
         }
-        return connect("jdbc:h2:file:" + folder.toAbsolutePath().resolve("analysis").toString().replace('\\', '/'));
+        return connect(H2File.in(folder, FILE));
     }
 
     /** A store that lives in memory under the given name, for tests. */
