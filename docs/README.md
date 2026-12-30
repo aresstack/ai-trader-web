@@ -22,6 +22,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Kursalarme: setzen, eigene Arten, Regeln der Überwachung](architecture/kursalarme.md)
 - [Einstellungsfenster: eine Einstellung oder Seite ergänzen, was wo steht](architecture/settings-window.md)
 - [Trading-Schule: Aufbau, Dateiformat der Lektionen, des Lexikons und der Anleitungen](architecture/trading-schule.md)
+- [Zeitreise: üben an alten Kursen, Übungen, Regeln gegen den Blick in die Zukunft, neue Reihen](architecture/zeitreise.md)
 - [Tageskurse ganzer Märkte: ein Bestand, ein Abruf im Hintergrund](architecture/tageskurse.md)
 - [Demo-Modus für die ganze Anwendung: Start ohne Anmeldung, Demo-Daten, Einschränkungen](demo-modus.md)
 - [Internationale Nachrichten und Insidergeschäfte](research/nachrichten-insider.md)

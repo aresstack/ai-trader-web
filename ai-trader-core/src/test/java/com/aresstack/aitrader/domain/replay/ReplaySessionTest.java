@@ -214,4 +214,45 @@ class ReplaySessionTest {
         session.next();
         assertEquals("Starker Tag: +8,0 %", session.snapshot().event());
     }
+
+    @Test void tellsInWordsHowTheDecisionWas() {
+        ReplaySession session = trade(closing(55, 60));
+        session.moveTarget(150);
+        session.buy();
+        session.next();
+        session.sell();
+        assertEquals("Gut gekauft", session.reveal().verdict());
+        session = trade(closing(55, 60));
+        session.skip();
+        assertEquals("Chance verpasst", session.reveal().verdict());
+        session = trade(closing(45, 40));
+        session.skip();
+        assertEquals("Richtig ausgelassen", session.reveal().verdict());
+        assertEquals("Der Stopp griff zu früh", stoppedTooEarly().verdict());
+    }
+
+    /** Down to the stop on the first day, far above the purchase on the last. */
+    private static ReplayReveal stoppedTooEarly() {
+        double[][] days = new double[41][];
+        days[0] = new double[] {50, 50.2, 40, 41};
+        for (int i = 1; i < days.length; i++) days[i] = new double[] {60, 60.2, 59.8, 60};
+        ReplaySession session = new ReplaySession(ReplayCase.trade(ReplayExercise.STOP, after(days), MOMENT), FREE);
+        session.moveStop(90);
+        session.buy();
+        return session.reveal();
+    }
+
+    @Test void whatIsAtStakeFollowsTheLines() {
+        ReplaySession session = new ReplaySession(ReplayCase.trade(ReplayExercise.FALLING_KNIFE, closing(50), MOMENT), FREE);
+        session.moveStop(95);
+        session.moveTarget(110);
+        ReplaySnapshot.Stake stake = session.snapshot().stake();
+        assertEquals(-5, stake.atStop(), 1e-9);
+        assertEquals(10, stake.atTarget(), 1e-9);
+        assertEquals(2, stake.reward(), 1e-9);
+        assertEquals(-50, stake.euros(stake.atStop()), 1e-9);
+        ReplaySession question = new ReplaySession(ReplayCase.question(ReplayExercise.TREND, closing(50), MOMENT, 60,
+                List.of(new ReplayChoice("auf", "Aufwärts"), new ReplayChoice("ab", "Abwärts")), "auf", "", 1), FREE);
+        assertNull(question.snapshot().stake(), "nothing is bought there");
+    }
 }

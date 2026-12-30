@@ -41,7 +41,6 @@ import javafx.scene.layout.StackPane;
 import javafx.util.Duration;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -101,16 +100,17 @@ final class ReplayView implements SchoolReplay.View {
     private boolean roundPage;
     /** The cases finished since the view was opened. */
     private final List<ReplayRecord> here = new ArrayList<>();
-    private final Map<String, ReplaySnapshot> album = new HashMap<>();
+    private final Map<String, ReplaySnapshot> album;
     private boolean closed;
 
-    /** @param exercise null for the start page */
+    /** @param exercise null for whatever lies on the table, which is the start page while nothing does */
     ReplayView(ReplayDesk desk, ReplayExercises exercises, ReplayExercise exercise, int cases, DesktopContext context, Runnable finished) {
         this.desk = desk;
         this.exercises = exercises;
         this.cases = Math.max(0, cases);
         this.context = context;
         this.finished = finished == null ? () -> { } : finished;
+        album = exercises.album();
 
         playback = new Playback(new Playback.Track() {
             @Override public boolean step() {
@@ -150,7 +150,8 @@ final class ReplayView implements SchoolReplay.View {
 
         theme = ThemeManager.get().onChange(now -> chart.setDark(now.dark()))::close;
         listening = desk.listen(this::refresh);
-        desk.open(exercise);
+        desk.load();
+        if (exercise != null) desk.open(exercise);
         refresh();
     }
 
@@ -171,6 +172,8 @@ final class ReplayView implements SchoolReplay.View {
         playback.close();
         unroll.close();
         popup.close();
+        // What a lesson asked for is not where the user left off.
+        if (cases > 0) desk.open(null);
     }
 
     // ---- the row at the top
@@ -194,7 +197,7 @@ final class ReplayView implements SchoolReplay.View {
         row.getStyleClass().add("replay-header");
         row.setAlignment(Pos.CENTER_LEFT);
         row.getChildren().addAll(back, title, between, row.givesWay(count, 8), row.givesWay(dots, 8), indicators, more);
-        row.shrinks(title);
+        row.shrinksLast(title);
         return row;
     }
 

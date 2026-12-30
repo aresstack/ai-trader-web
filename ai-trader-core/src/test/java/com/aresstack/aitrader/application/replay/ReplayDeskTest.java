@@ -71,6 +71,7 @@ class ReplayDeskTest {
         assertEquals(2, desk.table().round());
         assertEquals(1, desk.table().number());
         assertFalse(desk.table().roundOver());
+        assertEquals(memory.kept, desk.table().before(), "the round before, to compare with");
         assertEquals(10, memory.kept.size());
         assertEquals(10, memory.kept.stream().map(ReplayRecord::key).distinct().count());
         assertTrue(changes.get() > 20);

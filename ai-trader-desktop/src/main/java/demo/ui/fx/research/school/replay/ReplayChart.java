@@ -39,7 +39,6 @@ import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.DoubleConsumer;
@@ -258,9 +257,9 @@ final class ReplayChart extends Pane {
         chart.includePrices(lines.stream().mapToDouble(shown -> shown.line().price().doubleValue()).toArray());
     }
 
+    /** Named without its price, which stands on the axis: the shorter the name, the less of the candles it hides. */
     private PriceLines.Shown line(String id, PriceLines.Kind kind, double at, String name, boolean movable) {
-        BigDecimal price = price(at);
-        return new PriceLines.Shown(own, new PriceLines.Line(id, kind, price, name + " " + String.format(Locale.GERMANY, "%.2f", price), movable));
+        return new PriceLines.Shown(own, new PriceLines.Line(id, kind, price(at), name, movable));
     }
 
     /** From the candles that can be seen and no other, so no line knows what is still to come. */

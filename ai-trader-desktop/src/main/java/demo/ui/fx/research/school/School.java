@@ -187,6 +187,7 @@ final class School implements SchoolDesk {
 
     @Override public void showReplay(String exerciseId) {
         onFx(() -> {
+            replay().ifPresent(exercises -> exercises.choose(exerciseId));
             course.set(LearnPage.REPLAY);
             lesson.set("");
             show(Area.LEARN);

@@ -18,7 +18,7 @@ class CourseFiguresTest {
         List<ToDoubleBiFunction<CourseFigures, Integer>> figures = List.of(CourseFigures::usualRange, CourseFigures::range, CourseFigures::turnover,
                 CourseFigures::closedAt, (all, i) -> all.average(i, 50), (all, i) -> all.highest(i, 60), (all, i) -> all.lowest(i, 60),
                 (all, i) -> all.lowestDay(i, 25), (all, i) -> all.change(i, 20), (all, i) -> all.slope(i, 60).move(), (all, i) -> all.slope(i, 60).fit(),
-                (all, i) -> all.lastLow(i, 30));
+                (all, i) -> all.lastLow(i, 30), (all, i) -> (double) all.swings(i, 60));
         for (int i = 220; i < bars.size(); i += 97) {
             CourseFigures known = CourseFigures.of(new ArrayList<>(bars.subList(0, i + 1)));
             for (var figure : figures) assertEquals(figure.applyAsDouble(known, i), figure.applyAsDouble(whole, i), 1e-6);
@@ -44,5 +44,22 @@ class CourseFiguresTest {
         }
         CourseFigures figures = CourseFigures.of(Courses.after(days).bars());
         assertEquals(50, figures.lastLow(150 + 19, 30), 1e-9);
+    }
+
+    @Test void swingsAreCountedOnlyFromOneSideToTheOther() {
+        double[] fallenAndRecovered = new double[60], toAndFro = new double[60];
+        for (int i = 0; i < 60; i++) {
+            fallenAndRecovered[i] = 100 - 20 * Math.sin(Math.PI * i / 59);
+            toAndFro[i] = 100 + 5 * Math.sin(2 * Math.PI * i / 15);
+        }
+        assertEquals(2, swings(fallenAndRecovered));
+        assertTrue(swings(toAndFro) >= 7, "four waves: " + swings(toAndFro));
+        assertEquals(0, swings(new double[] {5, 5, 5, 5}));
+    }
+
+    private static int swings(double[] closes) {
+        List<ReplayBar> bars = new java.util.ArrayList<>();
+        for (double close : closes) bars.add(new ReplayBar(Courses.FIRST.plusDays(bars.size()), close, close + 1, close - 1, close, 1_000));
+        return CourseFigures.of(bars).swings(closes.length - 1, closes.length);
     }
 }
