@@ -4,13 +4,16 @@ import com.aresstack.aitrader.domain.ideas.IdeaEntry;
 import com.aresstack.aitrader.domain.ideas.IdeaOutcome;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Function;
 
 /**
@@ -77,6 +80,38 @@ public record IdeaResults(Line all, List<Line> sources, List<Line> authors, List
         public double advantage() {
             return mean - market;
         }
+    }
+
+    /**
+     * How the closed ideas added up until the end of a day, when the same amount went into each of them.
+     *
+     * @param ideas  sum of their results after costs, in percent of that amount
+     * @param market the same amounts in the market over the same days; {@code NaN} without a comparison
+     */
+    public record Point(LocalDate day, double ideas, double market) {
+    }
+
+    /** The course of the closed ideas, a point for every day on which one ended, the oldest first. */
+    public static List<Point> course(Collection<IdeaEntry> entries) {
+        Map<LocalDate, double[]> days = new TreeMap<>();
+        boolean compared = false;
+        for (IdeaEntry entry : entries) {
+            IdeaOutcome outcome = entry.outcome();
+            if (!outcome.closed()) continue;
+            double[] sums = days.computeIfAbsent(outcome.day(), day -> new double[2]);
+            sums[0] += outcome.afterCosts();
+            if (outcome.market() == null) continue;
+            sums[1] += outcome.market();
+            compared = true;
+        }
+        List<Point> points = new ArrayList<>();
+        double ideas = 0, market = 0;
+        for (Map.Entry<LocalDate, double[]> day : days.entrySet()) {
+            ideas += day.getValue()[0];
+            market += day.getValue()[1];
+            points.add(new Point(day.getKey(), ideas, compared ? market : Double.NaN));
+        }
+        return points;
     }
 
     public IdeaResults {

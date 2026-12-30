@@ -13,7 +13,7 @@
     {"say": "Am Rand stehen auch die Handelszeiten. Bevor du dich über einen stehenden Kurs wunderst, schau dort nach.", "do": [{"point": {"window": "world", "target": "newyork"}}]},
     {"ask": "Du siehst auf der Kugel, dass über ein Land plötzlich sehr viel gemeldet wird. Was machst du?", "choices": ["Nachlesen, was dort passiert ist", "Werte aus dem Land verkaufen", "Ignorieren"], "right": 0, "because": ["Richtig. Viele Meldungen heißen nur, dass etwas los ist, nicht, dass es gut oder schlecht ist.", "Dafür weißt du noch zu wenig.", "Dann erfährst du es aus dem Kurs, und das ist der teuerste Weg."]},
     {"say": "Und frag den Politikberater dazu. Er kennt die Zusammenhänge und kann dir zeigen, welche Branche davon betroffen ist."},
-    {"task": "Jetzt du: Dreh die Kugel nach Asien. Welche Börse ist gerade offen und wie steht sie da?", "until": {"opened": {"window": "world"}}, "hint": "Die Weltlage steht im Menü unter Panel öffnen in der Gruppe Markt. Drehen geht mit der Maus."}
+    {"task": "Jetzt du: Dreh die Kugel nach Asien. Welche Börse ist gerade offen und wie steht sie da?", "until": {"opened": {"window": "world"}}, "hint": "Die Weltlage steht im Menü unter Fenster öffnen in der Gruppe Markt. Drehen geht mit der Maus."}
   ],
   "remember": "Die Kugel zeigt dir Stimmung, Meldungen und Termine der Welt. Eine Handlung wird daraus erst, wenn du den Grund kennst.",
   "next": ["nachrichten/geruecht-oder-meldung"],

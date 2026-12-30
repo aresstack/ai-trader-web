@@ -549,7 +549,7 @@
     "short": "Die Liste aller wartenden Kauf- und Verkaufsaufträge mit Preis und Menge. Sie zeigt, wer beim nächsten Schritt nach oben oder unten wartet.",
     "example": "Zum Verkauf stehen 100 Stück zu 20,00, 200 zu 20,10 und 500 zu 20,30 €. Wer sofort 500 kauft, zahlt im Schnitt 20,16 €.",
     "watch": "Große Orders können jederzeit wieder verschwinden. Verlass dich nicht auf eine dicke Zahl.",
-    "show": {"window": "depth", "target": "Menge"},
+    "show": {"window": "depth", "target": "Stück"},
     "related": ["Geldkurs", "Briefkurs", "Liquidität", "Time & Sales"],
     "lesson": "order/market-oder-limit"
   },

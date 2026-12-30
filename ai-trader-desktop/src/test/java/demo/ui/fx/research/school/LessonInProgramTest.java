@@ -302,13 +302,13 @@ class LessonInProgramTest {
 
     @Test void settingsGoBackWhenItEnds() throws Exception {
         Stagehand hands = Stagehand.get();
-        String list = hands.value("watchlist", "Auswahl").orElseThrow(), chosen = list.equals("Demo-Werte") ? "Demo-US-Werte" : "Demo-Werte";
+        String list = hands.value("watchlist", "Watchlist").orElseThrow(), chosen = list.equals("Demo-Werte") ? "Demo-US-Werte" : "Demo-Werte";
         HELD.add("Steht jetzt");
-        start(say("Steht jetzt anders.", new Act.Open("watchlist", null), new Act.Put("watchlist", "Auswahl", chosen)));
-        await("it is set", () -> hands.value("watchlist", "Auswahl").orElse("").equals(chosen));
+        start(say("Steht jetzt anders.", new Act.Open("watchlist", null), new Act.Put("watchlist", "Watchlist", chosen)));
+        await("it is set", () -> hands.value("watchlist", "Watchlist").orElse("").equals(chosen));
         press("lesson-stop");
         await("the lesson is over", () -> player().running().isEmpty());
-        assertEquals(list, hands.value("watchlist", "Auswahl").orElse(""));
+        assertEquals(list, hands.value("watchlist", "Watchlist").orElse(""));
     }
 
     @Test void theUserGoesElsewhereAndComesBack() throws Exception {
