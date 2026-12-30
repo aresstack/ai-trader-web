@@ -13,6 +13,7 @@ import com.aresstack.aitrader.application.finder.FittingProducts;
 import com.aresstack.aitrader.application.ideas.IdeaPreferences;
 import com.aresstack.aitrader.application.ideas.IdeaSource;
 import com.aresstack.aitrader.application.ideas.IdeaStore;
+import com.aresstack.aitrader.application.ideas.IdeaTools;
 import com.aresstack.aitrader.application.ideas.SearchedProducts;
 import com.aresstack.aitrader.application.ideas.TradeIdeas;
 import com.aresstack.aitrader.application.ideas.sources.CompanyPages;
@@ -86,6 +87,7 @@ public final class IdeasFeature {
         services.provide(IdeasDesk.class, desk);
         services.provide(CompanyReader.class, reader);
         setup.views().panel(PanelKind.IDEAS, (state, panelContext, workspace) -> new IdeasPanel(panelContext, workspace, desk, clock));
+        IdeaTools.register(setup.tools(), ideas, new AdvisorAccess(context.overview(), services, shares, desk), clock, IdeasView.ZONE);
         desk.start(context);
     }
 
