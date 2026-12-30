@@ -1,0 +1,187 @@
+package com.aresstack.aitrader.application.daily;
+
+import com.aresstack.aitrader.application.events.CalendarEntry;
+import com.aresstack.aitrader.application.world.HeadlinePlaces;
+import com.aresstack.aitrader.domain.briefing.daily.DailyFact;
+import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
+import com.aresstack.aitrader.domain.briefing.daily.DailySection;
+import com.aresstack.aitrader.domain.briefing.daily.WatchOutcome;
+import com.aresstack.aitrader.domain.briefing.daily.WatchPoint;
+import com.aresstack.aitrader.domain.events.EventDetails;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/** What became of the points earlier reports named, looked up in the data of now. */
+final class ReviewPart {
+    private static final int READ = 4;
+
+    /** The part and the outcomes it tells. */
+    record Review(PartDraft draft, List<WatchOutcome> outcomes) {
+    }
+
+    private ReviewPart() {
+    }
+
+    /**
+     * @param points  what earlier reports said to keep an eye on and what is due by now
+     * @param settled outcomes earlier reports already found, for the week's balance
+     */
+    static Review of(DailyInputs in, List<WatchPoint> points, List<WatchOutcome> settled, HeadlinePlaces places) {
+        PartDraft draft = new PartDraft(DailySection.REVIEW);
+        List<WatchOutcome> outcomes = points.stream().map(point -> outcome(in, point)).toList();
+        int weight = 100;
+        List<WatchOutcome> all = new ArrayList<>(settled);
+        all.addAll(outcomes);
+        if (in.kind() == DailyKind.WEEK) weight = balance(in, draft, all, weight);
+        List<WatchOutcome> shown = in.kind() == DailyKind.WEEK ? all : outcomes;
+        int read = 0;
+        // What came differently teaches more than what came true, and an open point is told last.
+        for (WatchOutcome outcome : shown.stream().sorted(Comparator.comparingInt(ReviewPart::order)).toList()) {
+            DailyFact fact = draft.fact(DailyFact.of(DailySection.REVIEW, outcome.point().subject(), outcome.text(), weight--)
+                    .named(outcome.point().names()).withFigures(outcome.state().label(), null).from("Vergleich mit dem früheren Bericht", in.now(), ""));
+            if (read++ < (in.kind() == DailyKind.WEEK ? READ - 1 : READ)) draft.line(fact.statement(), List.of(fact));
+        }
+        if (in.kind() == DailyKind.EVENING) published(in, draft, points, places);
+        ideas(in, draft, weight);
+        return new Review(draft, outcomes);
+    }
+
+    /** Results of the day no report had pointed to; whoever only reads the evening wants to know them too. */
+    private static void published(DailyInputs in, PartDraft draft, List<WatchPoint> points, HeadlinePlaces places) {
+        Set<String> told = points.stream().map(WatchPoint::key).collect(Collectors.toSet());
+        int left = Math.max(1, READ - 1 - draft.lines().size());
+        for (DailyFact fact : Published.facts(in, places, ValuePart.names(in), DailySection.REVIEW, told)) {
+            draft.fact(fact);
+            if (left-- > 0) draft.line(fact.statement(), List.of(fact));
+        }
+    }
+
+    private static int order(WatchOutcome outcome) {
+        return switch (outcome.state()) {
+            case CAME_DIFFERENTLY -> 0;
+            case CAME_TRUE -> 1;
+            case OPEN -> 2;
+        };
+    }
+
+    private static int balance(DailyInputs in, PartDraft draft, List<WatchOutcome> all, int weight) {
+        if (all.size() < 2) return weight;
+        long came = all.stream().filter(outcome -> outcome.state() == WatchOutcome.State.CAME_TRUE).count();
+        long other = all.stream().filter(outcome -> outcome.state() == WatchOutcome.State.CAME_DIFFERENTLY).count();
+        long open = all.size() - came - other;
+        List<String> pieces = new ArrayList<>();
+        if (came > 0) pieces.add(came + (came == 1 ? " ist" : " sind") + " eingetreten");
+        if (other > 0) pieces.add(other + (other == 1 ? " kam" : " kamen") + " anders");
+        if (open > 0) pieces.add(open + (open == 1 ? " ist" : " sind") + " offen");
+        draft.say(DailyFact.of(DailySection.REVIEW, "Die Woche", "Von " + all.size() + " Punkten, auf die wir geachtet haben: " + DailyText.list(pieces) + ".", weight)
+                .from("Vergleich mit den früheren Berichten", in.now(), ""));
+        return weight - 1;
+    }
+
+    private static void ideas(DailyInputs in, PartDraft draft, int weight) {
+        int left = in.kind() == DailyKind.WEEK ? 3 : 2;
+        for (DailyInputs.Idea idea : in.ideas()) {
+            if (idea.state() == DailyInputs.Idea.State.NEW || idea.state() == DailyInputs.Idea.State.HELD) continue;
+            DailyFact fact = draft.fact(DailyFact.of(DailySection.REVIEW, idea.name(), idea.sentence(), weight--).named(DailyNames.of(idea.name())).from("Handelsideen", in.now(), ""));
+            if (left-- > 0) draft.line(fact.statement(), List.of(fact));
+        }
+    }
+
+    static WatchOutcome outcome(DailyInputs in, WatchPoint point) {
+        return switch (point.kind()) {
+            case RELEASE -> release(in, point);
+            case RESULTS -> results(in, point);
+            case MARKET_UP, MARKET_DOWN -> market(in, point);
+            case HOLDS_ABOVE -> level(in, point);
+            case RECOVERS -> recovery(in, point);
+        };
+    }
+
+    private static WatchOutcome open(WatchPoint point, String text) {
+        return new WatchOutcome(point, WatchOutcome.State.OPEN, text);
+    }
+
+    private static Optional<CalendarEntry> entry(DailyInputs in, WatchPoint point) {
+        return in.dates().stream().filter(entry -> entry.id().equals(point.key())).findFirst();
+    }
+
+    private static WatchOutcome release(DailyInputs in, WatchPoint point) {
+        EventDetails.Reading actual = null;
+        EventDetails.Reading expected = null;
+        if (entry(in, point).map(CalendarEntry::details).orElse(null) instanceof EventDetails.Economic economic) {
+            actual = economic.actual();
+            expected = economic.consensus();
+        }
+        if (actual == null) return open(point, point.subject() + ": Im Kalender steht noch kein Ergebnis.");
+        String value = EconomicNames.value(actual);
+        if (point.mark() == null) return new WatchOutcome(point, WatchOutcome.State.CAME_TRUE, point.subject() + ": Gemeldet wurden " + value + ".");
+        String wanted = expected != null ? EconomicNames.value(expected) : point.expected();
+        BigDecimal mark = expected != null ? expected.value() : point.mark();
+        int side = actual.value().compareTo(mark);
+        if (side == 0) return new WatchOutcome(point, WatchOutcome.State.CAME_TRUE, point.subject() + ": Es kam wie erwartet, gemeldet wurden " + value + ".");
+        return new WatchOutcome(point, WatchOutcome.State.CAME_DIFFERENTLY, point.subject() + ": Gemeldet wurden " + value + ", " + (side > 0 ? "mehr" : "weniger")
+                + " als die erwarteten " + wanted + ".");
+    }
+
+    private static WatchOutcome results(DailyInputs in, WatchPoint point) {
+        Optional<CalendarEntry> found = entry(in, point);
+        Double move = value(in, point.names()).map(DailyInputs.Value::percent).orElse(null);
+        String share = move == null ? "" : Math.abs(move) < DailyText.STILL ? " Die Aktie hat sich kaum bewegt."
+                : " Die Aktie hat " + DailyText.percent(move) + (move > 0 ? " gewonnen." : " verloren.");
+        if (found.map(CalendarEntry::details).orElse(null) instanceof EventDetails.Earnings earnings && earnings.epsActual() != null) {
+            String text = point.subject() + " hat " + DailyText.price(earnings.epsActual(), earnings.currency()) + " je Aktie verdient";
+            if (earnings.epsEstimate() == null) return new WatchOutcome(point, WatchOutcome.State.CAME_TRUE, text + "." + share);
+            int side = earnings.epsActual().compareTo(earnings.epsEstimate());
+            return new WatchOutcome(point, side == 0 ? WatchOutcome.State.CAME_TRUE : WatchOutcome.State.CAME_DIFFERENTLY,
+                    text + (side == 0 ? ", genau wie erwartet." : ", erwartet waren " + DailyText.price(earnings.epsEstimate(), earnings.currency()) + ".") + share);
+        }
+        return open(point, "Zu den Zahlen von " + point.subject() + " steht noch kein Ergebnis im Kalender." + share);
+    }
+
+    private static WatchOutcome market(DailyInputs in, WatchPoint point) {
+        Optional<DailyInputs.Market> market = in.markets().stream().filter(each -> each.name().equals(point.subject()) || each.country().equals(point.key())).findFirst();
+        Double move = market.filter(each -> point.day().equals(each.session())).map(DailyInputs.Market::percent).orElse(null);
+        String wanted = "Erwartet war für den " + point.subject() + " " + point.expected();
+        if (move == null) return open(point, wanted + ", ein Kurs von heute fehlt noch.");
+        if (Math.abs(move) < DailyText.STILL) return new WatchOutcome(point, WatchOutcome.State.CAME_DIFFERENTLY, wanted + ", tatsächlich hat er sich kaum bewegt.");
+        boolean up = move > 0;
+        boolean right = up == (point.kind() == WatchPoint.Kind.MARKET_UP);
+        String did = "Er hat " + DailyText.percent(move) + (up ? " gewonnen" : " verloren");
+        return new WatchOutcome(point, right ? WatchOutcome.State.CAME_TRUE : WatchOutcome.State.CAME_DIFFERENTLY, wanted + (right ? ", und so kam es: " : ", es kam anders: ") + did + ".");
+    }
+
+    private static Optional<DailyInputs.Value> value(DailyInputs in, List<String> names) {
+        return in.values().stream().map(value -> value.derivative() ? value.underlying() : value).filter(java.util.Objects::nonNull)
+                .filter(value -> names.contains(value.name()) || DailyNames.of(value.name()).stream().anyMatch(names::contains)).findFirst();
+    }
+
+    private static Optional<DailyInputs.Value> byKey(DailyInputs in, WatchPoint point) {
+        return in.values().stream().map(value -> value.derivative() ? value.underlying() : value).filter(java.util.Objects::nonNull)
+                .filter(value -> value.key().equals(point.key())).findFirst();
+    }
+
+    private static WatchOutcome level(DailyInputs in, WatchPoint point) {
+        DailyInputs.Value value = byKey(in, point).orElse(null);
+        if (value == null || value.price() == null || point.mark() == null) return open(point, point.subject() + ": Zum Vergleich fehlt ein Kurs.");
+        String mark = DailyText.price(point.mark(), value.currency());
+        String price = DailyText.price(value.price(), value.currency());
+        return value.price().compareTo(point.mark()) > 0
+                ? new WatchOutcome(point, WatchOutcome.State.CAME_TRUE, point.subject() + " hat die Marke von " + mark + " gehalten und steht bei " + price + ".")
+                : new WatchOutcome(point, WatchOutcome.State.CAME_DIFFERENTLY, point.subject() + " ist unter die Marke von " + mark + " gefallen und steht bei " + price + ".");
+    }
+
+    private static WatchOutcome recovery(DailyInputs in, WatchPoint point) {
+        DailyInputs.Value value = byKey(in, point).orElse(null);
+        Double move = value == null || !point.day().equals(value.session()) ? null : value.percent();
+        if (move == null) return open(point, point.subject() + ": Zum Vergleich fehlt ein Kurs von heute.");
+        if (Math.abs(move) < DailyText.STILL) return open(point, point.subject() + " hat sich nach dem Rückgang kaum bewegt.");
+        return move > 0 ? new WatchOutcome(point, WatchOutcome.State.CAME_TRUE, point.subject() + " hat sich erholt und " + DailyText.percent(move) + " gewonnen.")
+                : new WatchOutcome(point, WatchOutcome.State.CAME_DIFFERENTLY, point.subject() + " hat sich nicht erholt und weitere " + DailyText.percent(move) + " verloren.");
+    }
+}

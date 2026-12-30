@@ -1,0 +1,152 @@
+package com.aresstack.aitrader.application.daily;
+
+import com.aresstack.aitrader.application.advisors.Advisor;
+import com.aresstack.aitrader.domain.briefing.daily.DailyFact;
+import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
+import com.aresstack.aitrader.domain.briefing.daily.DailyPart;
+import com.aresstack.aitrader.domain.briefing.daily.DailySection;
+import com.aresstack.aitrader.domain.briefing.daily.WatchOutcome;
+import com.aresstack.aitrader.domain.briefing.daily.WatchPoint;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** The report the program writes from its data alone. */
+class DailyDraftTest {
+    private static void says(String text, String... sentences) {
+        for (String sentence : sentences) assertTrue(text.contains(sentence), () -> "Missing: " + sentence + "\nin:\n" + text);
+    }
+
+    private static void silent(String text, String... words) {
+        for (String word : words) assertFalse(text.contains(word), () -> "Should not say: " + word + "\nin:\n" + text);
+    }
+
+    @Test
+    void theMorningTellsTheNightTheOwnValuesAndTheDay() {
+        DailyDraft morning = DailyFixtures.draft(DailyFixtures.morning());
+        assertEquals(List.of(DailySection.MARKETS, DailySection.MINE, DailySection.WORLD, DailySection.DATES, DailySection.WATCH), morning.sections());
+        says(DailyFixtures.text(morning),
+                "Die Wall Street hat gestern nachgegeben: Der S&P 500 verlor 0,6 % und der Nasdaq 100 1,1 %.",
+                "Asiens Börsen geben heute früh nach: Der Nikkei 225 liegt 0,8 % im Minus und der Hang Seng 1,3 %.",
+                "Demo Industrie hat gestern 4,2 % verloren, etwa dreimal so viel wie an einem normalen Tag.",
+                "Zölle treffen vor allem Autobauer, Maschinenbauer und Händler",
+                "Von deinen Werten gehören Demo Industrie und Demo Autobau dazu.",
+                "Um 14:30 Uhr kommt die US-Inflationsrate, erwartet werden 3,1 % nach 3,0 % beim letzten Mal.",
+                "Auf den DAX: Die Vorgaben aus New York und Asien sind schwach, ein Tag im Minus liegt nahe.");
+        assertEquals(List.of(WatchPoint.Kind.MARKET_DOWN, WatchPoint.Kind.RESULTS, WatchPoint.Kind.RELEASE, WatchPoint.Kind.RECOVERS),
+                morning.points().stream().map(WatchPoint::kind).toList());
+    }
+
+    @Test
+    void aWarrantIsToldWithItsUnderlyingItsTimeAndWhatIsToDo() {
+        String mine = DailyText.plain(DailyFixtures.draft(DailyFixtures.morning()).part(DailySection.MINE).text());
+        says(mine, "Demo Industrie hat gestern 4,2 % verloren", "Dein Call auf Demo Industrie hat gestern 18,5 % verloren und läuft noch 45 Tage, bis zum 17. April.",
+                "Der Kurs muss noch 5,1 % steigen, bis der Schein im Geld ist.", "Der Wechsel in einen Schein mit längerer Laufzeit rückt näher.");
+        assertTrue(mine.indexOf("Demo Industrie hat gestern") < mine.indexOf("Dein Call"), mine);
+    }
+
+    @Test
+    void everyWarrantInTheDepotIsToldHoweverManyThereAre() {
+        DailyInputs in = DailyFixtures.morning();
+        List<DailyInputs.Value> values = new ArrayList<>(in.values());
+        List<String> underlyings = List.of("Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta");
+        for (int i = 0; i < underlyings.size(); i++) {
+            DailyInputs.Value under = DailyFixtures.share("u" + i, "Demo " + underlyings.get(i) + " AG", "DE000DEMO1" + i + "0", "", "", "DE", false, "50.00", "EUR", -1.0 - i / 10.0, 1.0, 1.5, "20.00");
+            values.add(DailyFixtures.renamed(DailyFixtures.warrant(under, 100 + i, null), "w" + i, "DEMO Call " + i));
+        }
+        DailyDraft draft = DailyFixtures.draft(DailyFixtures.with(in, values));
+        String mine = DailyText.plain(draft.part(DailySection.MINE).text());
+        for (String underlying : underlyings) says(mine, "Dein Call auf Demo " + underlying + " hat gestern 18,5 % verloren und läuft noch 1");
+        // The first are told at length, the others in one sentence each.
+        assertTrue(mine.split("bis der Schein im Geld ist", -1).length - 1 <= 3, mine);
+        assertEquals(7, draft.musts().size());
+    }
+
+    @Test
+    void beforeNewYorkTellsWhatCameOutAndTheAmericanShares() {
+        DailyInputs in = DailyFixtures.beforeNewYork();
+        String waiting = DailyFixtures.text(DailyFixtures.draft(in));
+        says(waiting, "Der DAX liegt 0,5 % im Minus bei 24.202 Punkten", "Demo Halbleiter liegt in Deutschland 2,6 % im Plus bei 190,20 €.",
+                "Um 14:30 Uhr kam die US-Inflationsrate, das Ergebnis steht noch nicht im Kalender.",
+                "Nach Börsenschluss in New York legt Demo Halbleiter Quartalszahlen vor, erwartet werden 3,10 $ Gewinn je Aktie.",
+                "Vorsicht: Bis zum Knock-out fehlen nur noch 4,8 %.", "Neu bei den Ideen: Demo Versand mit einem Ziel bei 48,00 €.");
+        DailyInputs out = DailyFixtures.withDates(in, List.of(DailyFixtures.prices(DailyFixtures.TUESDAY, "3.3"), DailyFixtures.results(DailyFixtures.TUESDAY, null)));
+        says(DailyFixtures.text(DailyFixtures.draft(out)), "Um 14:30 Uhr kam die US-Inflationsrate: 3,3 %, mehr als die erwarteten 3,1 %.");
+    }
+
+    @Test
+    void theEveningComparesWithTheMorning() {
+        DailyDraft evening = DailyFixtures.draft(DailyFixtures.evening(), DailyFixtures.draft(DailyFixtures.morning()).points(), List.of());
+        String review = DailyText.plain(evening.part(DailySection.REVIEW).text());
+        says(review, "US-Inflationsrate: Gemeldet wurden 3,3 %, mehr als die erwarteten 3,1 %.",
+                "Erwartet war für den DAX ein Tag im Minus, und so kam es: Er hat 0,9 % verloren.",
+                "Demo Industrie hat sich erholt und 1,3 % gewonnen.", "Zu den Zahlen von Demo Halbleiter steht noch kein Ergebnis im Kalender.",
+                "Die Idee zu Demo Versand hat ihr Ziel bei 44,00 € erreicht.");
+        assertEquals(List.of(WatchOutcome.State.CAME_TRUE, WatchOutcome.State.OPEN, WatchOutcome.State.CAME_DIFFERENTLY, WatchOutcome.State.CAME_TRUE),
+                evening.outcomes().stream().map(WatchOutcome::state).toList());
+        says(DailyFixtures.text(evening), "Dein Depot hat heute 0,8 % gewonnen, das sind 96,40 €.", "Morgen um 10 Uhr kommt der ifo Geschäftsklimaindex, zuletzt waren es 88,4 Punkte.",
+                "Worauf ich morgen achten würde");
+        // Without a morning report the evening still says what came out.
+        says(DailyFixtures.text(DailyFixtures.draft(DailyFixtures.evening())), "Um 14:30 Uhr kam die US-Inflationsrate: 3,3 %, mehr als die erwarteten 3,1 %.");
+    }
+
+    @Test
+    void theWeekLooksBackAndAhead() {
+        DailyDraft week = DailyFixtures.draft(DailyFixtures.week(), List.of(), DailyFixtures.draft(DailyFixtures.evening(), DailyFixtures.draft(DailyFixtures.morning()).points(), List.of()).outcomes()
+                .stream().filter(outcome -> outcome.state() != WatchOutcome.State.OPEN).toList());
+        String text = DailyFixtures.text(week);
+        says(text, "Der DAX hat in dieser Woche 1,7 % verloren", "Was aus der Woche wurde\nVon 3 Punkten, auf die wir geachtet haben: 2 sind eingetreten und 1 kam anders.",
+                "Am Montag öffnet die Wall Street schon um 14:30 Uhr", "Am Mittwoch nach Börsenschluss in New York legt Demo Halbleiter Quartalszahlen vor", "Worauf ich nächste Woche achten würde");
+        silent(text, "gestern", "heute");
+    }
+
+    @Test
+    void noReportIsLongerThanTwoMinutesOfReading() {
+        for (DailyInputs in : List.of(DailyFixtures.morning(), DailyFixtures.beforeNewYork(), DailyFixtures.evening(), DailyFixtures.week())) {
+            String text = DailyFixtures.draft(in).parts().stream().map(DailyPart::text).collect(Collectors.joining(" "));
+            assertTrue(text.split("\\s+").length <= 300, in.kind() + ": " + text.split("\\s+").length);
+        }
+    }
+
+    @Test
+    void theUsersAmountsStayInTheProgram() {
+        DailyDraft evening = DailyFixtures.draft(DailyFixtures.evening());
+        assertTrue(evening.facts().stream().anyMatch(fact -> fact.statement().contains("96,40")));
+        assertTrue(evening.shareable().stream().map(DailyFact::statement).noneMatch(statement -> statement.contains("96,40") || statement.contains("Depot")));
+    }
+
+    @Test
+    void everySentenceNamesTheStatementsItRestsOn() {
+        for (DailyInputs in : List.of(DailyFixtures.morning(), DailyFixtures.beforeNewYork(), DailyFixtures.evening(), DailyFixtures.week())) {
+            DailyDraft draft = DailyFixtures.draft(in);
+            List<String> ids = draft.facts().stream().map(DailyFact::id).toList();
+            assertEquals(ids.size(), ids.stream().distinct().count());
+            draft.parts().forEach(part -> part.sentences().forEach(sentence -> {
+                assertFalse(sentence.facts().isEmpty(), sentence.text());
+                assertTrue(ids.containsAll(sentence.facts()), sentence.text());
+            }));
+        }
+    }
+
+    @Test
+    void withoutAnyDataTheReportSaysSoInsteadOfInventing() {
+        for (DailyKind kind : DailyKind.values()) {
+            DailyInputs empty = new DailyInputs(kind, DailyFixtures.at(DailyFixtures.TUESDAY, 12, 0), DailyFixtures.BERLIN, List.of(), List.of(), List.of(), null, List.of(), List.of(), List.of(), List.of("Keine Verbindung."));
+            DailyDraft draft = DailyFixtures.draft(empty);
+            says(DailyFixtures.text(draft), "Auf deiner Watchlist und im Depot steht noch kein Wert");
+            silent(DailyFixtures.text(draft), "%", "null", "NaN");
+        }
+    }
+
+    @Test
+    void everyPartHasAnAdvisorWhoExists() {
+        List<String> staff = Advisor.staff().stream().map(Advisor::id).toList();
+        for (DailySection section : DailySection.values()) assertTrue(staff.contains(section.advisor()), section.name());
+    }
+}
