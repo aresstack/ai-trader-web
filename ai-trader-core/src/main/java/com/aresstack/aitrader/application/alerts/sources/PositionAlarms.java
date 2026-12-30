@@ -149,6 +149,11 @@ public final class PositionAlarms {
         return Optional.of(new Position(PracticeAccounts.isPractice(place) ? new AccountId(place) : null, position.substring(end + 1)));
     }
 
+    /** Whether such an alarm is the stop of its position and not the target. */
+    public static boolean stop(Alert alert) {
+        return of(alert).isPresent() && alert.key().endsWith(STOP);
+    }
+
     // ── Where they could lie ───────────────────────────────────
 
     private Optional<Offer> offer(Purchase purchase, Position position) {
