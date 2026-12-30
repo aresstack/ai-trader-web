@@ -6,6 +6,7 @@ wert = "SAP"
 
 p = desk.prices(wert, days=1825)
 name = p.attrs["name"]
+wer = name if p.attrs["currency"] else f"der {name}"  # ein Index
 spanne = (p["high"] / p["low"] - 1) * 100
 if len(p) < 60:
     raise desk.DataError(f"Von {name} gibt es erst {len(p)} Handelstage. Das reicht für diese Frage nicht.")
@@ -23,7 +24,7 @@ try:
     weite = (stunden["high"] / stunden["low"] - 1) * 100
     je_stunde = weite.groupby(stunden.index.strftime("%H:%M")).agg(["median", "size"]).query("size >= 5")["median"]
     voll, ruhig, stellen = je_stunde.idxmax(), je_stunde.idxmin(), 1 if je_stunde.min() >= 0.5 else 2
-    print(f"Am meisten bewegt sich {name} in der Stunde ab {voll} Uhr: üblicherweise {je_stunde.max():.{stellen}f} % zwischen Hoch und Tief. "
+    print(f"Am meisten bewegt sich {wer} in der Stunde ab {voll} Uhr: üblicherweise {je_stunde.max():.{stellen}f} % zwischen Hoch und Tief. "
           f"Am ruhigsten ist es ab {ruhig} Uhr mit {je_stunde.min():.{stellen}f} %.\n")
     print(f"Das sind die letzten {stunden.index.normalize().nunique()} Handelstage.", end=" ")
     balken(je_stunde, f"{name}: So weit geht es in einer Stunde")

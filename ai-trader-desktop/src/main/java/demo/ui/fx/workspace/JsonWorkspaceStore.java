@@ -12,6 +12,7 @@ import com.aresstack.aitrader.application.workspace.ToolArrangement;
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration;
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.PanelConfiguration;
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.SelectionReference;
+import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.TabConfiguration;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.ChartRange;
@@ -106,7 +107,7 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                     topics ? PanelSettings.NewsSettings.following("") : readSettings(kind, panel.path("settings")), panel.path("row").asInt(0), panel.path("column").asInt(0),
                     placed, panel.path("maximized").asBoolean(false), placement, panel.path("open").asBoolean(false),
                     panel.path("minimized").asBoolean(false), readReference(panel.path("selection")), panel.path("layer").asInt(0),
-                    readScope(panel.path("scope"))));
+                    readScope(panel.path("scope")), readTabs(panel.path("tabs")), frontTab(panel.path("tabs"))));
         }
         // Schema 2 kept side tools as ids in the arrangement; they are panels with a placement now.
         JsonNode legacyOrder = node.path("tools").path("order");
@@ -134,6 +135,21 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
         });
         return new WorkspaceConfiguration(node.path("id").asText(), node.path("name").asText(null),
                 readTools(node.path("tools")), panels, selections, scopes);
+    }
+
+    /** The tabs of a window from left to right; none in a file from before there were some. */
+    private static List<TabConfiguration> readTabs(JsonNode node) {
+        Map<String, TabConfiguration> tabs = new LinkedHashMap<>();
+        for (JsonNode tab : node) {
+            String id = tab.path("id").asText("");
+            if (!id.isBlank()) tabs.putIfAbsent(id, new TabConfiguration(id, tab.path("group").asText(null), readReference(tab.path("selection"))));
+        }
+        return List.copyOf(tabs.values());
+    }
+
+    private static String frontTab(JsonNode node) {
+        for (JsonNode tab : node) if (tab.path("front").asBoolean(false)) return tab.path("id").asText(null);
+        return null;
     }
 
     private static MarketScope readScope(JsonNode node) {
@@ -259,6 +275,7 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
             if (panel.layer() > 0) written.put("layer", panel.layer());
             if (panel.selection() != null) writeReference(written.putObject("selection"), panel.selection());
             if (panel.scope() != null) writeScope(written.putObject("scope"), panel.scope());
+            if (!panel.tabs().isEmpty()) writeTabs(written.putArray("tabs"), panel);
             writeSettings(written.putObject("settings"), panel.settings());
         }
         ObjectNode selections = node.putObject("selections");
@@ -268,6 +285,16 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
             configuration.scopes().forEach((group, scope) -> writeScope(scopes.putObject(group), scope));
         }
         return node;
+    }
+
+    /** The link and the security of the tab in front are those of the window and stand there. */
+    private static void writeTabs(ArrayNode written, PanelConfiguration panel) {
+        for (TabConfiguration tab : panel.tabs()) {
+            ObjectNode node = written.addObject().put("id", tab.id());
+            if (tab.id().equals(panel.tab())) node.put("front", true);
+            if (tab.group() != null) node.put("group", tab.group());
+            if (tab.selection() != null) writeReference(node.putObject("selection"), tab.selection());
+        }
     }
 
     private static List<PanelSettings.OverlaySpec> readOverlays(JsonNode node) {

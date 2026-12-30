@@ -79,6 +79,15 @@ final class Bars {
                 running.volume() == null ? volume : running.volume().add(volume));
     }
 
+    /** The same candles as they would be if the price stood there now. */
+    Bars at(Instant now, BigDecimal price) {
+        Bars then = new Bars(period, calendar, List.of(), now);
+        then.closed.addAll(closed);
+        then.running = running;
+        then.price(now, price, BigDecimal.ZERO);
+        return then;
+    }
+
     /** Oldest first, the running one last. */
     List<Candle> candles() {
         if (running == null) return List.copyOf(closed);

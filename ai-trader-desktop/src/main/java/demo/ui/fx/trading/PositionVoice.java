@@ -78,7 +78,7 @@ final class PositionVoice implements PositionNotices.Voice {
     private static String text(WatchedPosition held, PositionNote note) {
         String paper = PositionWords.paper(held);
         return (note.text() + " Es geht um " + PositionWords.pieces(held.position().quantity()) + (paper.isEmpty() ? "" : " " + paper)
-                + (held.position().practising() ? " im " + PositionWords.place(held.position()) : " in deinem Depot") + ".").strip();
+                + (held.position().practising() ? " " + held.position().where() : " in deinem Depot") + ".").strip();
     }
 
     private static Move move(WatchedPosition held, PositionNote note) {

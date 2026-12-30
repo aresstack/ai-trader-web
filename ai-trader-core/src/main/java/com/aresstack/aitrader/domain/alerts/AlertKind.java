@@ -47,6 +47,11 @@ public interface AlertKind {
         return true;
     }
 
+    /** Whether the same settings make sense for every security of a list: 5 % down today does, a price does not. */
+    default boolean takesList() {
+        return takesInstrument();
+    }
+
     /**
      * Why it cannot be had for this security, in a few words that stand in brackets behind its name, e.g. "nichts im
      * Depot"; empty when it can.

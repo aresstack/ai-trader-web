@@ -10,6 +10,7 @@ import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.time.DateTimeException;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -28,7 +29,11 @@ public final class OpinionText {
     private static final Pattern SPAN = Pattern.compile("(\\d{1,4}|ein|eine|einem|einer|zwei|drei|vier|fünf|sechs|neun|zwölf)\\s*(t|tage?n?|w|wochen?|m|monate?n?|j|jahre?n?)");
     private static final Pattern DAY = Pattern.compile("(\\d{1,2})\\.\\s*(\\d{1,2})\\.?(?:\\s*(\\d{4}|\\d{2}))?");
     private static final Pattern NAMED_DAY = Pattern.compile("(\\d{1,2})\\.?\\s*([a-zä]{3,9})\\.?\\s*(\\d{4}|\\d{2})?");
-    private static final List<String> MONTHS = List.of("jan", "feb", "mär", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "dez");
+    private static final Pattern MONTH = Pattern.compile("(anfang|mitte|ende)?\\s*([a-zä]{3,9})\\.?\\s*(\\d{4}|\\d{2})?");
+    private static final Pattern YEAR = Pattern.compile("(?:ende\\s+)?(20\\d{2})");
+    /** What may stand before a time without saying anything about it. */
+    private static final Pattern BEFORE = Pattern.compile("^(?:(?:bis|in|am|zum|den|dem|spätestens|etwa|ungefähr)\\s+)+");
+    private static final List<String> MONTHS = List.of("januar", "februar", "märz", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "dezember");
     private static final DateTimeFormatter SHORT = DateTimeFormatter.ofPattern("dd.MM.yy", Locale.GERMANY);
     private static final DateTimeFormatter LONG = DateTimeFormatter.ofPattern("d. MMMM", Locale.GERMANY);
     private static final DateTimeFormatter LONG_WITH_YEAR = DateTimeFormatter.ofPattern("d. MMMM yyyy", Locale.GERMANY);
@@ -84,12 +89,13 @@ public final class OpinionText {
     // ── Time ────────────────────────────────────────────────────
 
     /**
-     * Calendar days until "3 Monate", "in 6 Wochen", "10 Tage", "30.3.", "30. März 2027" or "2027-03-30".
+     * Calendar days until "3 Monate", "in 6 Wochen", "10 Tage", "30.3.", "30. März 2027" or "2027-03-30". A month
+     * without a day, "bis Juni", means until it is over.
      *
      * @throws IllegalArgumentException with a message for the user
      */
     public static int days(String text, LocalDate today) {
-        String typed = text == null ? "" : text.strip().toLowerCase(Locale.GERMANY).replaceFirst("^(in|bis|am|bis zum|bis in)\\s+", "").replaceFirst("^zum\\s+", "");
+        String typed = text == null ? "" : BEFORE.matcher(text.strip().toLowerCase(Locale.GERMANY)).replaceFirst("");
         LocalDate day;
         try {
             day = day(typed, today);
@@ -102,9 +108,21 @@ public final class OpinionText {
     }
 
     private static LocalDate day(String typed, LocalDate today) {
+        Matcher year = YEAR.matcher(typed);
+        if (year.matches()) return LocalDate.of(Integer.parseInt(year.group(1)), 12, 31);
         if (typed.matches("\\d{1,4}")) return today.plusDays(Integer.parseInt(typed));
         if (typed.matches("\\d{4}-\\d{2}-\\d{2}")) return LocalDate.parse(typed);
-        if (typed.matches("(ein )?halbes jahr|einem halben jahr")) return today.plusMonths(6);
+        switch (typed) {
+            case "morgen": return today.plusDays(1);
+            case "übermorgen": return today.plusDays(2);
+            case "nächste woche", "nächster woche": return today.plusWeeks(1);
+            case "nächsten monat", "nächstem monat": return today.plusMonths(1);
+            case "ein vierteljahr", "einem vierteljahr", "vierteljahr", "ein quartal", "einem quartal": return today.plusMonths(3);
+            case "ein halbes jahr", "einem halben jahr", "halbes jahr": return today.plusMonths(6);
+            case "monatsende", "ende des monats": return end(YearMonth.from(today), 1, today);
+            case "jahresende", "ende des jahres", "jahreswechsel": return end(YearMonth.of(today.getYear(), 12), 12, today);
+            default: break;
+        }
         Matcher span = SPAN.matcher(typed);
         if (span.matches()) {
             int count = count(span.group(1));
@@ -118,16 +136,37 @@ public final class OpinionText {
         Matcher date = DAY.matcher(typed);
         if (date.matches()) return next(Integer.parseInt(date.group(1)), Integer.parseInt(date.group(2)), date.group(3), today);
         Matcher named = NAMED_DAY.matcher(typed);
-        if (named.matches()) {
-            int month = MONTHS.indexOf(named.group(2).substring(0, 3).replace("mar", "mär"));
-            if (month >= 0) return next(Integer.parseInt(named.group(1)), month + 1, named.group(3), today);
+        if (named.matches() && month(named.group(2)) > 0) return next(Integer.parseInt(named.group(1)), month(named.group(2)), named.group(3), today);
+        Matcher whole = MONTH.matcher(typed);
+        if (whole.matches() && month(whole.group(2)) > 0) {
+            int month = month(whole.group(2));
+            if ("anfang".equals(whole.group(1))) return next(5, month, whole.group(3), today);
+            if ("mitte".equals(whole.group(1))) return next(15, month, whole.group(3), today);
+            return whole.group(3) != null ? YearMonth.of(year(whole.group(3)), month).atEndOfMonth() : end(YearMonth.of(today.getYear(), month), 12, today);
         }
-        throw new IllegalArgumentException("Bis wann? Zum Beispiel „3 Monate“ oder „30.3.“");
+        throw new IllegalArgumentException("Bis wann? Zum Beispiel „3 Monate“, „Ende Juni“ oder „30.3.“");
+    }
+
+    /** The last day of a month; when that is over already, so many months later. */
+    private static LocalDate end(YearMonth month, int later, LocalDate today) {
+        LocalDate last = month.atEndOfMonth();
+        return last.isAfter(today) ? last : month.plusMonths(later).atEndOfMonth();
+    }
+
+    /** The number of a month by its name, "juni", "jun" or "sept"; 0 for any other word. */
+    private static int month(String word) {
+        String name = word.equals("mrz") || word.startsWith("maerz") || word.equals("mar") ? "märz" : word;
+        for (int i = 0; i < MONTHS.size(); i++) if (MONTHS.get(i).startsWith(name)) return i + 1;
+        return 0;
+    }
+
+    private static int year(String digits) {
+        return Integer.parseInt(digits) + (digits.length() == 2 ? 2000 : 0);
     }
 
     /** Without a year the next such day is meant. */
     private static LocalDate next(int day, int month, String year, LocalDate today) {
-        if (year != null) return LocalDate.of(Integer.parseInt(year) + (year.length() == 2 ? 2000 : 0), month, day);
+        if (year != null) return LocalDate.of(year(year), month, day);
         LocalDate date = LocalDate.of(today.getYear(), month, day);
         return date.isAfter(today) ? date : date.plusYears(1);
     }

@@ -78,11 +78,11 @@ class WorldToolsTest {
 
     @Test void newsOfACountryNameSourceTimeAndPlace() throws Exception {
         String text = call(toolbox(), "world_news", Map.of("place", "USA"));
-        assertTrue(text.contains("Meldungen · Vereinigte Staaten"), text);
+        assertTrue(text.contains("Meldungen · USA"), text);
         assertTrue(text.contains("2 Meldungen"), text);
         // Time at the user's place, publisher, headline and the countries it names.
         assertTrue(text.contains("Di. 29.12.2026 18:05 | CD über Broker | ROUNDUP 3/Kuba"), text);
-        assertTrue(text.contains("Kuba, Vereinigte Staaten"), text);
+        assertTrue(text.contains("Kuba, USA"), text);
         assertTrue(text.contains("Broker: 5 Meldungen"), text);
         assertTrue(text.contains(WorldTools.FOREIGN), text);
         assertFalse(text.contains("Japans"), text);
@@ -118,8 +118,8 @@ class WorldToolsTest {
     @Test void marketsGiveCloseChangeAndDayAndNameWhatIsMissing() throws Exception {
         DeskToolbox toolbox = toolbox();
         String world = call(toolbox, "world_markets", Map.of());
-        assertTrue(world.indexOf("Japan | Nikkei 225") < world.indexOf("Vereinigte Staaten | S&P 500"), world);
-        assertTrue(world.contains("Vereinigte Staaten | S&P 500 | 7.398,06 | -0,28 % | Kurs vom Di. 29.12.2026 | davor 7.418,97"), world);
+        assertTrue(world.indexOf("Japan | Nikkei 225") < world.indexOf("USA | S&P 500"), world);
+        assertTrue(world.contains("USA | S&P 500 | 7.398,06 | -0,28 % | Kurs vom Di. 29.12.2026 | davor 7.418,97"), world);
         assertTrue(world.contains("Ohne Kurs für diesen Tag: Deutschland (DAX), Frankreich (CAC 40)"), world);
         String europe = call(toolbox, "world_markets", Map.of("place", "Europa"));
         assertTrue(europe.contains("die geladenen Kurse reichen nicht") || europe.contains("keine Kurse"), europe);
@@ -140,7 +140,7 @@ class WorldToolsTest {
                         .withDetails(new EventDetails.Economic("Einzelhandelsumsatz", null, null, null))));
         DeskToolbox toolbox = toolbox();
         String us = call(toolbox, "world_events", Map.of("place", "Amerika"));
-        assertTrue(us.contains("Mi. 30.12.2026 14:30 | Vereinigte Staaten | Erstanträge Arbeitslosenhilfe | erwartet 220 Tsd., zuvor 224 Tsd. | bestätigt | Quelle Finviz"), us);
+        assertTrue(us.contains("Mi. 30.12.2026 14:30 | USA | Erstanträge Arbeitslosenhilfe | erwartet 220 Tsd., zuvor 224 Tsd. | bestätigt | Quelle Finviz"), us);
         assertFalse(us.contains("Einzelhandel"), us);
         String topic = call(toolbox, "world_events", Map.of("topic", "einzelhandel"));
         assertTrue(topic.contains("Do. 31.12.2026 ohne Uhrzeit | Deutschland | Einzelhandelsumsatz"), topic);
@@ -161,20 +161,33 @@ class WorldToolsTest {
         assertEquals(found.lines().skip(1).toList(), call(toolbox, "world_events", Map.of("topic", "Core Inflation Rate")).lines().skip(1).toList(), "the source's own words find it too");
     }
 
+    @Test void aDayWithoutItsYearIsTheOneThatIsMeant() throws Exception {
+        DeskToolbox toolbox = toolbox();
+        String dates = call(toolbox, "world_events", Map.of("from", "2.1.", "to", "5.1."));
+        assertTrue(dates.contains("Sa. 02.01.2027 bis Di. 05.01.2027"), dates);
+        assertTrue(call(toolbox, "world_events", Map.of("to", "5.1.")).contains("Di. 29.12.2026 bis Di. 05.01.2027"));
+        // News and prices lie behind.
+        String news = call(toolbox, "world_news", Map.of("from", "19.12.", "to", "5.1."));
+        assertTrue(news.contains("Bundesbank warnt vor Zöllen") && news.contains("ROUNDUP 3/Kuba"), news);
+        assertTrue(call(toolbox, "world_markets", Map.of("day", "30.12.")).contains("Di. 30.12.2025"));
+        assertTrue(call(toolbox, "world_overview", Map.of("day", "5.1.")).startsWith("Weltlage · Di. 05.01.2027"));
+        assertTrue(call(toolbox, "world_events", Map.of("from", "31.2.")).contains("verstehe ich nicht"));
+    }
+
     @Test void overviewPutsEverythingOnOnePage() throws Exception {
         String text = call(toolbox(), "world_overview", Map.of());
         assertTrue(text.startsWith("Weltlage · Di. 29.12.2026 18:14 (Europe/Berlin)"), text);
         assertTrue(text.contains("Amerika: offen New York"), text);
         assertTrue(text.contains("Leitindizes · 2 von 4 mit Kurs"), text);
         assertTrue(text.contains("stärkste: Japan Nikkei 225 +1,00 %"), text);
-        assertTrue(text.contains("Meldungen der letzten 3 Tage · 4, am meisten über Vereinigte Staaten 2"), text);
+        assertTrue(text.contains("Meldungen der letzten 3 Tage · 4, am meisten über USA 2"), text);
         assertTrue(text.contains("Termine der nächsten 7 Tage · 0"), text);
     }
 
     @Test void placesAreUnderstoodByNameCodeAndRegion() {
         WorldCountries countries = WorldCountries.bundled(places);
         assertEquals(java.util.Set.of("JP"), countries.place("jp").codes());
-        assertEquals("Vereinigte Staaten", countries.place("USA").label());
+        assertEquals("USA", countries.place("USA").label());
         assertTrue(countries.place("Euroraum").codes().containsAll(List.of("DE", "FR", "IT")));
         assertTrue(countries.place("Asien-Pazifik").codes().contains("AU"));
         assertEquals(java.util.Set.of("US", "CA", "MX"), countries.place("Nordamerika").codes());

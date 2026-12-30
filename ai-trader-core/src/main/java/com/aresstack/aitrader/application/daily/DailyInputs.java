@@ -158,14 +158,15 @@ public record DailyInputs(DailyKind kind, Instant now, ZoneId zone, List<Market>
      * @param id        the event's id in the world situation
      * @param title     e.g. "Zinspolitik der Fed"
      * @param reports   how many headlines of the period belong to it
+     * @param occasion  what the calendar had for it that day, in the evening; null for nothing
      * @param course    the direction the consequences are told for, in the event's own words, e.g. "Zinsen sinken"
      * @param reported  true when that is where the headlines point, false when it is only assumed
      * @param headlines the best of them
      * @param effects   which industries feel it, the surest first
      * @param own       which of the user's securities it reaches, the surest first
      */
-    public record Affair(String id, String title, int reports, String course, boolean reported, List<Headline> headlines, List<Effect> effects,
-                         List<Effect> own) {
+    public record Affair(String id, String title, int reports, Occasion occasion, String course, boolean reported, List<Headline> headlines,
+                         List<Effect> effects, List<Effect> own) {
         public Affair {
             title = text(title);
             course = text(course);
@@ -173,6 +174,14 @@ public record DailyInputs(DailyKind kind, Instant now, ZoneId zone, List<Market>
             effects = copy(effects);
             own = copy(own);
         }
+    }
+
+    /**
+     * A date that has come and for which the calendar has no figure to compare: a summit, an election, some releases.
+     *
+     * @param source who named the day
+     */
+    public record Occasion(String title, String source, String url) {
     }
 
     public record Headline(String id, Instant time, String text, boolean german, String source, String url) {

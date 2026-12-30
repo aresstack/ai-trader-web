@@ -345,11 +345,11 @@ final class AlertTools {
         return text.toString();
     }
 
-    /** How the alarm stands once the desk has had a first look at it; without a price it says so after a moment. */
+    /** How the alarm stands once the desk has had a first look at it; without a price or candles it says so after a moment. */
     private Optional<AlertView> settled(String id) {
         long end = System.nanoTime() + FIRST.toNanos();
         Optional<AlertView> view = desk.view(id);
-        while (view.filter(now -> now.alert().on() && !now.alert().proposed() && now.follows() != null && now.spot() == null).isPresent() && System.nanoTime() < end) {
+        while (view.filter(AlertView::beginning).isPresent() && System.nanoTime() < end) {
             try {
                 Thread.sleep(40);
             } catch (InterruptedException stopped) {
@@ -520,7 +520,7 @@ final class AlertTools {
             case "diesen monat", "dieser monat", "this month" -> today.with(TemporalAdjusters.lastDayOfMonth());
             case "verfall", "expiry" -> Optional.ofNullable(instrument).flatMap(world::lastDay)
                     .orElseThrow(() -> new IllegalArgumentException("Einen Verfallstag hat nur ein Schein. Nenn einen Tag."));
-            default -> arguments.day("until", today).orElseThrow();
+            default -> arguments.dayFrom("until", today, today).orElseThrow();
         };
         if (last.isBefore(today)) throw new IllegalArgumentException("Der " + DAY.format(last) + " ist schon vorbei.");
         return last.plusDays(1).atStartOfDay(clock.getZone()).toInstant();

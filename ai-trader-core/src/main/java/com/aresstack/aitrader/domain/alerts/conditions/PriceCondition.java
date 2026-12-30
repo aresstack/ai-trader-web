@@ -196,6 +196,11 @@ public record PriceCondition(Side side, BigDecimal price, boolean atClose) imple
             return PRICE;
         }
 
+        /** One price for a whole list means nothing. */
+        @Override public boolean takesList() {
+            return false;
+        }
+
         @Override public List<AlertField> fields() {
             return List.of(
                     AlertField.choice("side", "", Side.REACHED.value, AlertField.option(Side.REACHED.value, Side.REACHED.label),
