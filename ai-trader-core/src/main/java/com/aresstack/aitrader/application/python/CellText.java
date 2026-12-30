@@ -12,6 +12,7 @@ public final class CellText {
     }
 
     /**
+     * @param value   a whole number stays one between others with decimals, like the count in a summary
      * @param digits  decimals of the column
      * @param grouped with a dot between the thousands, for a reader's eye; not for years and other numbers that only name something
      */
@@ -19,7 +20,7 @@ public final class CellText {
         return switch (value) {
             case null -> "–";
             case Boolean flag -> flag ? "ja" : "nein";
-            case Number number -> number(number, digits, grouped);
+            case Number number -> number(number, number instanceof Long || number instanceof Integer ? 0 : digits, grouped);
             default -> value.toString();
         };
     }

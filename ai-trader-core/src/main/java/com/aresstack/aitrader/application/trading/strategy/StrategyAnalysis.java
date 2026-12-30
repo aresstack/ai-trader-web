@@ -31,6 +31,14 @@ public interface StrategyAnalysis {
     /** What is wrong with a spec: unknown strategy or parameter, value out of range, unsupported interval. */
     List<Finding> validate(StrategySpec spec);
 
+    /**
+     * The spec with everything written into it that its rule would otherwise take from a setting of
+     * the application, so that a stored result stays tied to what it was calculated with.
+     */
+    default StrategySpec fixed(StrategySpec spec) {
+        return spec;
+    }
+
     /** Evaluate at {@code context.asOf()}; too little history or stale data yields findings, not a signal. */
     StrategyEvaluation evaluate(StrategySpec spec, StrategyContext context);
 

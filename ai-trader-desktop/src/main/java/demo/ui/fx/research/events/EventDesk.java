@@ -70,6 +70,10 @@ final class EventDesk implements CalendarReader {
         }
     }
 
+    /** A date another window wants the calendar to show; the entry is empty when only the day matters. */
+    record Wanted(LocalDate day, String entryId) {
+    }
+
     private final DesktopContext context;
     private final EventCalendar calendar;
     private final Executor worker;
@@ -82,6 +86,8 @@ final class EventDesk implements CalendarReader {
     private final LeadingMarkets markets;
     private final CalendarUpkeep upkeep;
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>(), connectionListeners = new CopyOnWriteArrayList<>();
+    private final List<Runnable> wantedListeners = new CopyOnWriteArrayList<>();
+    private Wanted wanted;
     private final AtomicBoolean looking = new AtomicBoolean();
     private final AtomicLong asked = new AtomicLong();
     private long answered;
@@ -136,6 +142,24 @@ final class EventDesk implements CalendarReader {
     AutoCloseable onConnection(Runnable listener) {
         connectionListeners.add(listener);
         return () -> connectionListeners.remove(listener);
+    }
+
+    /** Asks the calendar window for a date: the one that is open, else the next that opens. FX thread. */
+    void want(Wanted date) {
+        wanted = date;
+        wantedListeners.forEach(Runnable::run);
+    }
+
+    /** The date asked for, once; null when there is none. FX thread. */
+    Wanted takeWanted() {
+        Wanted date = wanted;
+        wanted = null;
+        return date;
+    }
+
+    AutoCloseable onWanted(Runnable listener) {
+        wantedListeners.add(listener);
+        return () -> wantedListeners.remove(listener);
     }
 
     /** Depot, watchlists or what is known about a product changed; many such calls at a time are one look. */

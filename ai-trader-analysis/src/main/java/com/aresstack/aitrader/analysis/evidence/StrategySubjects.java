@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.analysis.evidence;
 
 import com.aresstack.aitrader.analysis.indicator.IndicatorEngine;
+import com.aresstack.aitrader.analysis.pattern.PatternSettings;
 import com.aresstack.aitrader.analysis.strategy.StrategyEngine;
 import com.aresstack.aitrader.analysis.strategy.StrategyScan;
 import com.aresstack.aitrader.application.evidence.EvidenceIds;
@@ -47,8 +48,9 @@ final class StrategySubjects implements SignalSource {
     private final StrategyEngine engine;
     private final List<Rule> rules = new ArrayList<>();
 
-    StrategySubjects(IndicatorEngine indicators) {
-        engine = new StrategyEngine(indicators);
+    /** @param patterns the tolerances the strategies on patterns recognise them with */
+    StrategySubjects(IndicatorEngine indicators, PatternSettings patterns) {
+        engine = new StrategyEngine(indicators, () -> patterns);
         for (String id : List.of(StrategyIds.S2_TREND_PULLBACK, StrategyIds.S3_BAND_REVERSION, StrategyIds.S4_BREAKOUT_RETEST)) {
             rules.add(new Rule(engine.defaults(id).orElseThrow(), engine.definition(id).orElseThrow(), null));
         }

@@ -225,7 +225,10 @@ final class LabPrices {
             List<Listing> listings = context.overview().listings(instrument);
             listing = found.market().choose(listings).or(() -> context.listingPreference().choose(instrument, listings))
                     .orElseThrow(() -> new PythonData.Missing("Zu " + found.described() + " nennt der Broker keinen Handelsplatz."));
-            candles = sound(context.overview().history(listing, new HistoryRequest(first, length)).candles());
+            // Sources may begin earlier than asked; "the last three days" of a script must be three days.
+            Instant from = first.atStartOfDay(daily ? BROKER_ZONE : ZoneId.systemDefault()).toInstant();
+            candles = sound(context.overview().history(listing, new HistoryRequest(first, length)).candles()).stream()
+                    .filter(candle -> !candle.time().isBefore(from)).toList();
             // Nobody has traded since then, e.g. at night or on a Sunday: the last trading day, as in a chart of one day.
             if (candles.isEmpty() && !daily) {
                 candles = sound(ChartSpan.load(ChartRange.TODAY, length, VenueHours.of(instrument, listing), clock.instant(),
