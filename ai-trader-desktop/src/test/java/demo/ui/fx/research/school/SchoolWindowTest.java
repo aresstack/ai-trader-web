@@ -1,8 +1,19 @@
 package demo.ui.fx.research.school;
 
+import com.aresstack.aitrader.application.evidence.Evidence;
+import com.aresstack.aitrader.application.evidence.EvidenceStatus;
+import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.school.Schooling;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.application.trading.desk.TradingDesk;
+import com.aresstack.aitrader.domain.evidence.EvidenceFamily;
+import com.aresstack.aitrader.domain.evidence.EvidenceReport;
+import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
+import com.aresstack.aitrader.domain.evidence.Expectation;
+import com.aresstack.aitrader.domain.evidence.Outcome;
+import com.aresstack.aitrader.domain.evidence.SignalDay;
+import com.aresstack.aitrader.domain.evidence.Situation;
+import com.aresstack.aitrader.domain.evidence.Verdict;
 import com.aresstack.aitrader.domain.school.Course;
 import com.aresstack.aitrader.domain.school.Lesson;
 import com.aresstack.aitrader.domain.school.LessonStep;
@@ -13,9 +24,12 @@ import demo.ui.fx.trading.FxHarness;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.StackPane;
+import javafx.stage.PopupWindow;
+import javafx.stage.Window;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,11 +40,13 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static demo.ui.fx.trading.FxHarness.onFx;
 import static org.junit.jupiter.api.Assertions.*;
@@ -44,6 +60,7 @@ class SchoolWindowTest {
     private School school;
     private SchoolPanel panel;
     private Instant now = Instant.parse("2026-03-02T11:30:00Z");
+    private final MeasuredHammer evidence = new MeasuredHammer();
 
     @BeforeEach void open() throws Exception {
         desk = FxHarness.create(home, TradingDesk.unavailable(), Map.of());
@@ -56,6 +73,7 @@ class SchoolWindowTest {
             }
         }, Runnable::run);
         desk.context.research().provide(TraderProfiles.class, profiles);
+        desk.context.research().provide(Evidence.class, evidence);
         SchoolStore store = new SchoolStore(home.resolve("school"));
         school = new School(desk.context, store, CompletableFuture.completedFuture(
                 new Schooling(SchoolFiles.bundled().content(), store, profiles, new Clock() {
@@ -153,6 +171,90 @@ class SchoolWindowTest {
         assertTrue(onFx(() -> texts().contains("Der Stopp liegt unter dem Einstieg.")), () -> texts().toString());
     }
 
+    @Test void howOftenAPatternWasRightStandsOnItsPage() throws Exception {
+        onFx(() -> {
+            school.showTerm("Omega");
+            return null;
+        });
+        assertFalse(onFx(() -> texts().contains("Gemessen")), "only where there is something to measure");
+        onFx(() -> {
+            school.showTerm("Hammer");
+            return null;
+        });
+        assertEquals("Noch nicht gemessen.", onFx(() -> figures().getText()));
+        evidence.measure();
+        String said = onFx(() -> figures().getText().replace('\u00a0', ' '));
+        assertEquals("Nach 10 Tagen in 54 % höher (sonst 52 %), 214 Fälle. Kein messbarer Vorteil.", said);
+        assertTrue(onFx(() -> figures().getTooltip().getText().replace('\u00a0', ' ').contains("im Mittel +1,1 % (sonst +0,6 %)")));
+
+        onFx(() -> {
+            figures().fire();
+            return null;
+        });
+        assertEquals("Hammer", onFx(() -> Window.getWindows().stream().filter(PopupWindow.class::isInstance)
+                .map(window -> window.getScene().getRoot().lookup("#evidence-title")).filter(java.util.Objects::nonNull).map(title -> ((Label) title).getText()).findFirst().orElse("")));
+        assertEquals(1, evidence.followed(), "the page before this one has let go");
+        onFx(() -> {
+            Window.getWindows().stream().filter(PopupWindow.class::isInstance).toList().forEach(Window::hide);
+            school.showTerm("Omega");
+            return null;
+        });
+        assertEquals(0, evidence.followed(), "a page that is gone follows nothing");
+    }
+
+    private Hyperlink figures() {
+        lay();
+        return (Hyperlink) page().lookup(".measured .hyperlink");
+    }
+
+    /** One signal that is measured while the page is open; invented figures. */
+    private static final class MeasuredHammer implements Evidence {
+        private static final EvidenceSubject HAMMER = new EvidenceSubject("pattern/hammer", EvidenceFamily.CANDLE_PATTERN, "Hammer", Expectation.HIGHER, "Langer Docht nach unten.");
+        private static final EvidenceReport REPORT = new EvidenceReport(HAMMER, Situation.ANY, 40, LocalDate.of(2017, 3, 1), LocalDate.of(2023, 11, 1),
+                LocalDate.of(2026, 2, 27), 0.7, List.of(new Outcome(10, 214, 180, 1.1, 0.8, 54, 0.6, 52, -0.1, 1.1, 0.5, 70, 0.4, Verdict.NO_DIFFERENCE)));
+        private final List<Runnable> followers = new CopyOnWriteArrayList<>();
+        private volatile boolean measured;
+
+        void measure() {
+            measured = true;
+            followers.forEach(Runnable::run);
+        }
+
+        /** Pages that wait for news; the card has followers of its own. */
+        int followed() {
+            return followers.size() - (int) Window.getWindows().stream().filter(window -> window instanceof PopupWindow && window.getScene().getRoot().lookup("#evidence-title") != null).count();
+        }
+
+        @Override public List<EvidenceSubject> subjects() {
+            return List.of(HAMMER);
+        }
+
+        @Override public Optional<EvidenceReport> report(String subjectId, Situation situation) {
+            return measured && subjectId.equals(HAMMER.id()) && situation.equals(Situation.ANY) ? Optional.of(REPORT) : Optional.empty();
+        }
+
+        @Override public Situation situation(String isin) {
+            return Situation.ANY;
+        }
+
+        @Override public List<SignalDay> signals(String isin, int tradingDays) {
+            return List.of();
+        }
+
+        @Override public List<SignalDay> signals(Situation.Market market, int tradingDays) {
+            return List.of();
+        }
+
+        @Override public EvidenceStatus status() {
+            return measured ? new EvidenceStatus(EvidenceStatus.State.READY, 0, 0, 40, LocalDate.of(2026, 2, 27), Instant.EPOCH, "") : EvidenceStatus.NOTHING;
+        }
+
+        @Override public Subscription observe(Runnable changed) {
+            followers.add(changed);
+            return () -> followers.remove(changed);
+        }
+    }
+
     @Test void nothingStartsALessonBeforeTheProgramCanPlayIt() throws Exception {
         onFx(() -> {
             while (button("Überspringen") != null) press("Überspringen");
@@ -213,6 +315,12 @@ class SchoolWindowTest {
                 return null;
             });
             shot(name + "4-term");
+            evidence.measure();
+            onFx(() -> {
+                school.showTerm("Hammer");
+                return null;
+            });
+            shot(name + "4-term-measured");
             for (Calculators.Kind kind : Calculators.Kind.values()) {
                 onFx(() -> {
                     school.entry().set(LookUpPage.key(kind));

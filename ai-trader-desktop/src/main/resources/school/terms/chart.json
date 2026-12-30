@@ -129,6 +129,7 @@
     "short": "Jedes neue Hoch liegt höher als das vorige, und jedes neue Tief auch. Käufer greifen also immer früher zu.",
     "example": "Tiefs bei 40, 43 und 46 €: Die Rücksetzer werden früher gekauft.",
     "watch": "Schließt der Kurs unter dem letzten Tief, ist der Trend vorerst vorbei. Dorthin gehört auch der Stopp.",
+    "evidence": ["pattern/auto-trend/up"],
     "related": ["Trend", "Rücksetzer", "Trendlinie"],
     "lesson": "chart/trend"
   },
@@ -138,6 +139,7 @@
     "short": "Jedes neue Hoch liegt tiefer als das vorige, und jedes neue Tief auch. Jede Erholung wird zum Verkaufen genutzt.",
     "example": "Hochs bei 60, 55 und 51 €: Schon bei 51 wollten die Leute wieder hinaus.",
     "watch": "Darin zu kaufen heißt, gegen den Strom zu schwimmen. Warte wenigstens auf ein höheres Tief.",
+    "evidence": ["pattern/auto-trend/down"],
     "related": ["Trend", "Fallendes Messer", "Boden"],
     "lesson": "chart/trend"
   },
@@ -167,6 +169,7 @@
     "example": "Ein Kanal ist 4 € breit und steigt. Kauf unten bei 50 €, dann ist oben bei ungefähr 54 € Platz.",
     "watch": "Irgendwann bricht jeder Kanal. Ein Kurs, der die obere Linie nicht mehr erreicht, warnt vorher.",
     "show": {"window": "chart", "target": "Muster"},
+    "evidence": ["pattern/auto-trend/up", "pattern/auto-trend/down"],
     "related": ["Trendlinie", "Trend", "Regressionskanal"],
     "lesson": "chart/trend"
   },
@@ -206,6 +209,7 @@
     "short": "Der Kurs verlässt eine Zone, die ihn lange aufgehalten hat, am besten mit mehr Umsatz als sonst.",
     "example": "Drei Monate kam die Aktie nicht über 60 €. Heute schließt sie bei 61,50 € mit doppeltem Volumen.",
     "watch": "Erst der Schlusskurs zählt. Ein Ausbruch, der abends wieder verschwunden ist, war keiner.",
+    "evidence": ["strategy/k16-price-channel/buy", "strategy/s4-breakout-retest/buy"],
     "related": ["Fehlausbruch", "Widerstand", "Relatives Volumen"],
     "lesson": "chart/unterstuetzung-widerstand"
   },
@@ -225,6 +229,7 @@
     "example": "Hoch bei 80 €, Kurs jetzt 60 €: Die Aktie steht 25 % darunter.",
     "watch": "Darüber sitzt niemand mehr im Verlust, deshalb laufen Aktien dort oft weiter. Billig sind sie an dieser Stelle aber nicht.",
     "show": {"window": "quote", "target": "52 Wochen"},
+    "evidence": ["indicator/year-extreme/up"],
     "related": ["52-Wochen-Tief", "Widerstand", "Allzeithoch"],
     "lesson": "chart/zeitebenen"
   },
@@ -235,6 +240,7 @@
     "example": "Tief bei 40 €, Kurs jetzt 42 €: Die Aktie ist nur 5 % davon entfernt.",
     "watch": "Ein neues Tief sieht billig aus und hat meistens einen Grund. Such ihn, bevor du kaufst.",
     "show": {"window": "quote", "target": "52 Wochen"},
+    "evidence": ["pullback/year-low"],
     "related": ["52-Wochen-Hoch", "Fallendes Messer", "Boden"],
     "lesson": "chart/zeitebenen"
   },
@@ -253,6 +259,7 @@
     "short": "Ein Sprung im Chart: Der neue Tag beginnt höher oder tiefer, als der alte geendet hat, und dazwischen wurde nichts gehandelt.",
     "example": "Schluss 46 €, Eröffnung 40 €. Ein Stopp bei 45 € wird erst zu etwa 40 € ausgeführt.",
     "watch": "Davor schützt kein normaler Stopp. Davor schützt nur eine kleinere Position vor Terminen mit Sprunggefahr.",
+    "evidence": ["pattern/rising-window", "pattern/falling-window"],
     "related": ["Eröffnung", "Stop-Order", "Quartalszahlen"],
     "lesson": "order/stop-und-stop-limit"
   },
@@ -300,6 +307,7 @@
     "example": "Schlusskurse 48, 50, 52, 51 und 54 €: Der Durchschnitt über 5 Tage ist 51 €.",
     "watch": "Er hinkt immer hinterher. In einer Seitwärtsphase liefert er ein falsches Signal nach dem anderen.",
     "show": {"window": "chart", "target": "Indikatoren"},
+    "evidence": ["indicator/sma-200/up", "indicator/sma-200/down"],
     "related": ["EMA", "Trend", "Goldenes Kreuz", "Todeskreuz"],
     "lesson": "chart/trend"
   },
@@ -310,6 +318,7 @@
     "example": "Beim EMA über 20 Tage zählt der neueste Kurs knapp 10 %, beim gewöhnlichen Durchschnitt nur 5 %.",
     "watch": "Früher heißt auch öfter falsch. Welcher besser ist, hängt vom Wert ab.",
     "show": {"window": "chart", "target": "Indikatoren"},
+    "evidence": ["indicator/ema-20/up", "indicator/ema-20/down"],
     "related": ["Gleitender Durchschnitt", "WMA", "MACD"],
     "lesson": "chart/trend"
   },
@@ -320,6 +329,7 @@
     "example": "Über 3 Tage mit 50, 51 und 53 €: 50 mal 1, 51 mal 2, 53 mal 3, geteilt durch 6 ergibt 51,83 €.",
     "watch": "Der Unterschied zum EMA ist klein. Nimm einen von beiden und nicht beide.",
     "show": {"window": "chart", "target": "Indikatoren"},
+    "evidence": ["indicator/wma-14/up", "indicator/wma-14/down"],
     "related": ["Gleitender Durchschnitt", "EMA"]
   },
   {
@@ -329,6 +339,7 @@
     "example": "Durchschnitt über 50 Tage: 61 €, über 200 Tage: 60 €. Gestern war es noch umgekehrt.",
     "watch": "Das Signal kommt spät, oft ist der größte Teil des Anstiegs schon vorbei.",
     "show": {"window": "chart", "target": "Indikatoren"},
+    "evidence": ["indicator/sma-50-200/up"],
     "related": ["Todeskreuz", "Gleitender Durchschnitt", "Trend"]
   },
   {
@@ -338,6 +349,7 @@
     "example": "Durchschnitt über 50 Tage: 47 €, über 200 Tage: 48 €. Der Kurs steht dann oft schon viel tiefer.",
     "watch": "Nach einem schnellen Absturz kommt es manchmal erst, wenn der Boden schon erreicht ist.",
     "show": {"window": "chart", "target": "Indikatoren"},
+    "evidence": ["indicator/sma-50-200/down"],
     "related": ["Goldenes Kreuz", "Gleitender Durchschnitt", "Abwärtstrend"]
   },
   {
@@ -347,6 +359,7 @@
     "example": "Mitte 50 €, Ränder bei 46 und 54 €. Steht der Kurs bei 45,50 €, ist er für seine Verhältnisse weit unten.",
     "watch": "In einem starken Trend läuft der Kurs wochenlang am Rand entlang. Der Rand allein ist kein Kaufsignal.",
     "show": {"window": "chart", "target": "Indikatoren"},
+    "evidence": ["indicator/bollinger/down", "indicator/bollinger/up"],
     "related": ["Standardabweichung", "Volatilität", "Gleitender Durchschnitt"],
     "lesson": "chart/indikatoren"
   },
@@ -357,6 +370,7 @@
     "example": "Durchschnitt 100 €, Abstand 2 %: Die Linien liegen bei 98 und 102 €.",
     "watch": "Der Abstand ändert sich nicht, auch wenn der Markt unruhig wird. Für ruhige und wilde Aktien brauchst du verschiedene Werte.",
     "show": {"window": "chart", "target": "Indikatoren"},
+    "evidence": ["indicator/envelopes/down", "indicator/envelopes/up"],
     "related": ["Bollinger-Bänder", "Gleitender Durchschnitt"]
   },
   {
@@ -366,6 +380,7 @@
     "example": "Übliche Tagesschwankung 2 €, Faktor 3: Die Linie hält rund 6 € Abstand zum Kurs.",
     "watch": "In ruhigen Seitwärtsphasen wechselt sie ständig die Seite, und jeder Wechsel kostet.",
     "show": {"window": "chart", "target": "Indikatoren"},
+    "evidence": ["strategy/k20-supertrend/buy", "strategy/k20-supertrend/sell"],
     "related": ["ATR", "Parabolic SAR", "Trailing Stop"]
   },
   {
@@ -375,6 +390,7 @@
     "example": "Der Kurs steigt von 50 auf 58 €, die Punkte ziehen von 47 auf 55 € nach. Fällt der Kurs auf 55, ist nach dieser Regel Schluss.",
     "watch": "Ohne klaren Trend erzeugt er ein falsches Signal nach dem anderen. Als Idee für einen mitlaufenden Stopp ist er brauchbar.",
     "show": {"window": "chart", "target": "Indikatoren"},
+    "evidence": ["strategy/k13-parabolic-sar/buy", "strategy/k13-parabolic-sar/sell"],
     "related": ["Supertrend", "Trailing Stop", "Trend"]
   },
   {
@@ -420,6 +436,7 @@
     "example": "Üblich sind 2 Millionen Stück, heute sind es 5 Millionen: relatives Volumen 2,5.",
     "watch": "Vormittags ist es immer klein, weil der Tag noch jung ist. Aussagekräftig wird es am Schluss.",
     "show": {"window": "chart", "target": "Multi-Timeframe-Ansicht"},
+    "evidence": ["indicator/volume-peak/up", "indicator/volume-peak/down"],
     "related": ["Volumen", "Ausbruch", "Großer Verfallstag"],
     "lesson": "chart/volumen"
   },
@@ -430,6 +447,7 @@
     "example": "Durchschnittlicher Gewinn 1,50 €, durchschnittlicher Verlust 0,50 €: Der RSI steht bei 75.",
     "watch": "Überverkauft kann eine Aktie wochenlang bleiben. Allein ist das kein Grund zu kaufen.",
     "show": {"window": "chart", "target": "Indikatoren"},
+    "evidence": ["indicator/rsi/down", "indicator/rsi/up"],
     "related": ["Überverkauft", "Überkauft", "Divergenz", "Stochastik"],
     "lesson": "chart/indikatoren"
   },
@@ -439,6 +457,7 @@
     "short": "Der Kurs ist in kurzer Zeit so stark gefallen, dass eine Pause wahrscheinlich wird. Beim RSI spricht man unter 30 davon.",
     "example": "RSI bei 24 nach acht roten Tagen: Die Verkäufer könnten langsam müde werden.",
     "watch": "Es heißt nicht billig und nicht Boden. Im Abwärtstrend folgt oft nur eine kurze Erholung.",
+    "evidence": ["indicator/rsi/down", "indicator/stochastic-slow/down"],
     "related": ["Überkauft", "RSI", "Fallendes Messer"],
     "lesson": "chart/indikatoren"
   },
@@ -448,6 +467,7 @@
     "short": "Der Kurs ist in kurzer Zeit so stark gestiegen, dass eine Pause wahrscheinlich wird. Beim RSI spricht man über 70 davon.",
     "example": "RSI bei 78 nach zwei Wochen ohne einen einzigen roten Tag.",
     "watch": "In einem starken Aufwärtstrend ist das der Normalzustand. Deshalb zu verkaufen, kostet oft den besten Teil.",
+    "evidence": ["indicator/rsi/up", "indicator/stochastic-slow/up"],
     "related": ["Überverkauft", "RSI", "Aufwärtstrend"],
     "lesson": "chart/indikatoren"
   },
@@ -467,6 +487,7 @@
     "example": "Durchschnitt über 12 Tage 51,20 €, über 26 Tage 50,40 €: Der MACD steht bei 0,80.",
     "watch": "In Seitwärtsphasen kreuzen die Linien ständig, ohne dass etwas passiert.",
     "show": {"window": "chart", "target": "Indikatoren"},
+    "evidence": ["indicator/macd/up", "indicator/macd/down"],
     "related": ["EMA", "Gleitender Durchschnitt", "Momentum"],
     "lesson": "chart/indikatoren"
   },
@@ -514,6 +535,7 @@
     "example": "Hoch 60, Tief 50, Kurs 52 €: Der Wert ist 20, der Kurs steht also nahe am unteren Ende.",
     "watch": "Die schnelle Fassung zappelt mehr als die langsame. In einem Trend bleibt der Wert lange am Anschlag.",
     "show": {"window": "chart", "target": "Indikatoren"},
+    "evidence": ["indicator/stochastic-slow/down", "indicator/stochastic-slow/up"],
     "related": ["RSI", "Williams %R", "Überverkauft"]
   },
   {
@@ -523,6 +545,7 @@
     "example": "Hoch 60, Tief 50, Kurs 52 €: Der Wert ist minus 80.",
     "watch": "Nimm ihn nicht zusammen mit der Stochastik. Beide sagen immer dasselbe.",
     "show": {"window": "chart", "target": "Indikatoren"},
+    "evidence": ["indicator/williams-r/down", "indicator/williams-r/up"],
     "related": ["Stochastik", "RSI"]
   },
   {
@@ -532,6 +555,7 @@
     "example": "CCI bei minus 160: Der Kurs ist deutlich weiter unten als sonst.",
     "watch": "Anders als der RSI hat er keine feste Grenze. Er kann auch auf minus 300 fallen.",
     "show": {"window": "chart", "target": "Indikatoren"},
+    "evidence": ["indicator/cci/down", "indicator/cci/up"],
     "related": ["RSI", "Bollinger-Bänder", "Überverkauft"]
   },
   {
@@ -550,6 +574,7 @@
     "example": "Heute 54 €, vor 14 Tagen 50 €: Das Momentum ist 4.",
     "watch": "Wird es kleiner, während der Kurs noch steigt, lässt der Schwung nach. Gedreht hat er damit noch nicht.",
     "show": {"window": "chart", "target": "Indikatoren"},
+    "evidence": ["indicator/momentum/up", "indicator/momentum/down"],
     "related": ["ROC", "MACD", "Divergenz"]
   },
   {
@@ -559,6 +584,7 @@
     "example": "Heute 54 €, vor 12 Tagen 50 €: Der Wert ist 8 %.",
     "watch": "Hohe Werte sind kein Beweis für einen guten Einstieg, eher ein Zeichen, dass viele schon da waren.",
     "show": {"window": "chart", "target": "Indikatoren"},
+    "evidence": ["indicator/roc/up", "indicator/roc/down"],
     "related": ["Momentum", "Performance"]
   },
   {
