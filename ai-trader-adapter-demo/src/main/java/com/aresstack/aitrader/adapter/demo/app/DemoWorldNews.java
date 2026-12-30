@@ -44,7 +44,7 @@ public final class DemoWorldNews implements ExternalNewsPort {
 
     @Override public List<ExternalNewsItem> companyNews(String symbol, Instant now) {
         String wanted = symbol == null ? "" : symbol.strip().toUpperCase(Locale.ROOT);
-        return DemoCompanies.all().stream().filter(company -> company.instrument().symbol().equals(wanted)).findFirst()
+        return DemoCompanies.bySymbol(wanted)
                 .map(company -> {
                     List<ExternalNewsItem> items = new ArrayList<>();
                     for (int i = 0; i < COMPANY.length; i++) {

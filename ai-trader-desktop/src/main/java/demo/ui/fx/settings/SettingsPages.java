@@ -6,6 +6,7 @@ import com.aresstack.aitrader.adapter.keepass.KeePassLoginVault;
 import com.aresstack.aitrader.application.defaults.Defaults;
 import com.aresstack.aitrader.application.profiles.IndicatorProfiles;
 import com.aresstack.aitrader.application.shortcut.Shortcuts;
+import com.aresstack.aitrader.application.trader.TraderProfiles;
 import demo.ui.fx.informer.FinderDefaults;
 import demo.ui.fx.shell.SearchFieldWidth;
 import demo.ui.fx.sound.SoundDevice;
@@ -27,6 +28,7 @@ public final class SettingsPages {
     private Defaults defaults;
     private IndicatorProfiles profiles;
     private Shortcuts shortcuts;
+    private TraderProfiles trader;
 
     public SettingsPages(BrokerLoginSettings login, KeePassLoginVault vault, LoginLocatorSettings locators) {
         this.login = login;
@@ -52,13 +54,21 @@ public final class SettingsPages {
         return this;
     }
 
+    /** What the user trades; without it its page is left out. */
+    public SettingsPages trader(TraderProfiles value) {
+        trader = value;
+        return this;
+    }
+
     /** New pages with the values that hold now. */
     public List<SettingsPage> create() {
         List<SettingsPage> pages = new ArrayList<>(List.of(
                 new GeneralPage(SearchFieldWidth.get(), TooltipDelay.get()),
                 new AppearancePage(SnapSettings.get()),
                 new ChartPage(profiles, TimeframeSettings.get()),
-                new VenuePage(defaults),
+                new VenuePage(defaults)));
+        if (trader != null) pages.add(new TraderPage(trader));
+        pages.addAll(List.of(
                 new ResearchPage(login, FinderDefaults.get()),
                 new SoundPage(SoundDevice.get()),
                 new AdvisorsPage()));

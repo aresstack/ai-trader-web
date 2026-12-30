@@ -23,10 +23,11 @@ import java.util.Map;
 import java.util.function.Function;
 
 /**
- * Invented company figures and analyst opinions for the {@link DemoCompanies}. Everything is
- * derived from the company's position in the list and its current demo price, so the windows
- * show plausible, repeatable numbers. A security the demo does not know is reported as
- * unavailable, never filled with guesses.
+ * Invented company figures and analyst opinions for the {@link DemoCompanies} of every demo market.
+ * Those of the twelve companies at Demo Xetra are derived from their position in the list and their
+ * current demo price; the American ones have stated earnings and dividends, so that their
+ * price/earnings ratio and yield move with the price. The windows show plausible, repeatable numbers;
+ * a security the demo does not know is reported as unavailable, never filled with guesses.
  */
 public final class DemoSecurityInfo implements SecurityInfoPort {
     static final String SOURCE = "Demo-Daten";
@@ -52,19 +53,20 @@ public final class DemoSecurityInfo implements SecurityInfoPort {
             return new SecurityFundamentals(isin == null ? "" : isin, "", "", clock.instant(), SOURCE, "", DataAvailability.UNAVAILABLE, true,
                     CompanyProfile.empty(), List.of(), List.of(), "Die Demo-Daten kennen dieses Wertpapier nicht.");
         }
-        int index = DemoCompanies.all().indexOf(company);
+        DemoUsCompanies.Share american = DemoUsCompanies.byIsin(company.isin()).orElse(null);
+        int index = DemoCompanies.everywhere().indexOf(company) % 20;
         BigDecimal price = price(company);
         String currency = company.instrument().currency();
         int year = clock.instant().atZone(ZONE).getYear();
         Map<String, String> attributes = new LinkedHashMap<>();
-        attributes.put("Sitz", "Demostadt");
+        attributes.put("Sitz", american == null ? "Demostadt" : "Demo City");
         attributes.put("Gründung", String.valueOf(1950 + index * 4));
         attributes.put("Mitarbeiter", String.valueOf(4_000 + index * 2_750));
         attributes.put("Aktien im Umlauf", company.shares() + " Mio.");
         CompanyProfile profile = new CompanyProfile(company.instrument().name(),
                 company.instrument().name() + " ist ein frei erfundenes Unternehmen der Demo-Daten (" + company.branch()
                         + "). Alle Angaben auf dieser Seite sind ausgedacht und dienen nur dazu, die Ansicht zu zeigen.",
-                company.sector(), company.branch(), "Demoland", attributes);
+                company.sector(), company.branch(), american == null ? "Demoland" : "Demo-USA", attributes);
         List<FundamentalFigure> figures = new ArrayList<>();
         List<DividendRecord> dividends = new ArrayList<>();
         // Earnings per share grow a little every year; the price/earnings ratio follows the current demo price.
@@ -77,12 +79,18 @@ public final class DemoSecurityInfo implements SecurityInfoPort {
             BigDecimal revenue = BigDecimal.valueOf(company.shares()).multiply(price).multiply(BigDecimal.valueOf(0.9)).multiply(growth)
                     .setScale(0, RoundingMode.HALF_EVEN);
             BigDecimal dividend = earnings.multiply(BigDecimal.valueOf(0.4)).setScale(2, RoundingMode.HALF_EVEN);
+            if (american != null) {
+                earnings = american.earnings(year + offset);
+                dividend = american.dividend(year + offset);
+                revenue = american.revenueMillions(year + offset);
+            }
             figures.add(new FundamentalFigure("Umsatz", period, revenue, "Mio. " + currency, kind, null));
             figures.add(new FundamentalFigure("Ergebnis je Aktie", period, earnings, currency, kind, null));
             figures.add(new FundamentalFigure("Dividende je Aktie", period, dividend, currency, kind, null));
             if (earnings.signum() > 0) {
                 figures.add(new FundamentalFigure("KGV", period, price.divide(earnings, 1, RoundingMode.HALF_EVEN), "", kind, null));
             }
+            if (american != null && dividend.signum() == 0) continue;
             BigDecimal yield = dividend.multiply(BigDecimal.valueOf(100)).divide(price, 2, RoundingMode.HALF_EVEN);
             figures.add(new FundamentalFigure("Dividendenrendite", period, yield, "%", kind, null));
             if (!estimate) {
@@ -103,7 +111,7 @@ public final class DemoSecurityInfo implements SecurityInfoPort {
             return new AnalystOpinions(isin == null ? "" : isin, "", clock.instant(), SOURCE, "", DataAvailability.UNAVAILABLE, true, null,
                     List.of(), "Die Demo-Daten kennen dieses Wertpapier nicht.");
         }
-        int index = DemoCompanies.all().indexOf(company);
+        int index = DemoCompanies.everywhere().indexOf(company) % 20;
         BigDecimal price = price(company);
         String currency = company.instrument().currency();
         LocalDate today = clock.instant().atZone(ZONE).toLocalDate();

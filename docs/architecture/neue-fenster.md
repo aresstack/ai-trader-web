@@ -1,7 +1,7 @@
 # Ein neues Fenster einhängen
 
 Neue Fenster kommen ins Programm, ohne dass jemand die gemeinsamen Dateien der Oberfläche ändern muss. Dafür
-gibt es vorbereitete Steckplätze und vier gemeinsame Anschlüsse.
+gibt es vorbereitete Steckplätze und fünf gemeinsame Anschlüsse.
 
 ## Steckplätze
 
@@ -16,6 +16,7 @@ gibt es vorbereitete Steckplätze und vier gemeinsame Anschlüsse.
 | Forschungslabor | `LAB` | `research.lab.LabFeature` | `research-lab.css` |
 | Aktienüberblick als Seite | `STOCK_BRIEFING` | `research.briefing.BriefingFeature` | `research-briefing.css` |
 | Belege (nur Dienst) | – | `research.evidence.EvidenceFeature` | – |
+| Schein und Basiswert (nur Dienst und kleine Ansicht) | – | `research.product.ProductFeature` | `research-product.css` |
 
 Symbol, Platz, Größe, Menügruppe und die Schnellfrage an die Berater sind schon da. In `install(ResearchSetup setup)`
 meldet das Feature sein Fenster an:
@@ -32,9 +33,17 @@ Daten liegen unter `setup.folder("<name>")` und werden mit `VersionedJsonFile` g
 `setup.services().provide(X.class, …)` bereit; fremde holt es im Moment des Gebrauchs mit `find(X.class)` und kommt
 mit einer leeren Antwort zurecht.
 
+Seine Werkzeuge für die Berater meldet ein Feature ebenfalls selbst an, `AiTraderApplication` kennt sie nicht:
+
+```java
+setup.tools().register(DeskTool.of("today_read", "What the page Heute shows right now …", arguments -> …));
+```
+
+Jeder Name darf nur einmal vorkommen; ein doppelter schaltet das Feature ab, das ihn als zweites anmeldet.
+
 ## Gemeinsame Anschlüsse
 
-Alle vier sind Dienste in `context.research()`, außer `Terms`, das direkt aufgerufen wird.
+Alle sind Dienste in `context.research()`, außer `Terms`, das direkt aufgerufen wird.
 
 - **`demo.ui.fx.panel.InstrumentActions`**: die gemeinsamen Einträge im Rechtsklick-Menü eines Wertpapiers. Ein
   Feature meldet seine Einträge einmal an, ein Fenster hängt sie mit einer Zeile an sein eigenes Menü:
@@ -56,3 +65,15 @@ Alle vier sind Dienste in `context.research()`, außer `Terms`, das direkt aufge
   verschobene Linie geht an ihre Quelle zurück (`moved`).
 - **`demo.ui.fx.ui.Terms`**: `Terms.explain(label, "Omega")` hängt an ein Feld die Erklärung des Fachbegriffs. Die
   Worte liefert das Lexikon, das sich mit `Terms.setGlossary` anmeldet.
+- **`application.trader.TraderProfiles`** („Mein Handel“): was der Nutzer handelt, einmal gesagt und überall gültig:
+  Märkte, Haltedauer, höchster Verlust und höchster Einsatz je Handel, Produkte und das bevorzugte davon, nur
+  steigende Kurse, Erfahrung. Ein Vorschlag beginnt immer mit dem bevorzugten Produkt, Vorgabe sind Optionsscheine.
+  `current()` liest, `change(profile -> profile.withHorizon(…))` ändert und speichert, `onChange(…)` meldet Änderungen.
+  Kein Fenster speichert eigene Werte dafür. Ändern kann man sie in jedem Fenster mit einer Zeile im Menü:
+
+  ```java
+  menu.getItems().add(TraderProfilePane.menuItem(context.research(), menuButton));
+  ```
+
+  Die Stückzahl rechnet `PositionSize.of(profile, entry, stop, euroPerUnit, costs)`, damit zu demselben Handel überall
+  dieselbe Zahl steht. Das Ergebnis sagt auch, was die Zahl begrenzt hat: der Verlust bis zum Stopp oder der Einsatz.

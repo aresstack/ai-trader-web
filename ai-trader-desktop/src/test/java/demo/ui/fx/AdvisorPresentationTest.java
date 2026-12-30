@@ -109,6 +109,15 @@ class AdvisorPresentationTest {
             // The chart's range is a setting like any other.
             assertTrue(chart.contains("Zeitraum = 1 Jahr"), chart);
 
+            // Where it is set: the menu opens with the entry marked, and closes again with the frame.
+            String where = call(tools, "view_point", Map.of("panel", chartId, "target", "Zeitraum"));
+            log.append(where).append("\n\n");
+            assertTrue(where.startsWith("Geöffnet: das Menü „Chart-Einstellungen“, hervorgehoben darin: Zeitraum: 1 Jahr"), where);
+            shot(stage, "advisor-opens-chart-settings.png");
+            String keys = call(tools, "view_point", Map.of("panel", chartId, "target", "Chart-Einstellungen > Maus und Tasten"));
+            log.append(keys).append("\n\n");
+            assertTrue(keys.contains("Darin steht: "), keys);
+
             // The user clicks: the frame goes.
             call(tools, "view_point", Map.of("panel", chartId, "target", "Analyse"));
             assertTrue(onFx(() -> Spotlight.get().showing()));
@@ -208,6 +217,14 @@ class AdvisorPresentationTest {
             IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
                     () -> call(tools, "view_set", Map.of("panel", "order", "setting", "Stück", "value", "10")));
             assertTrue(refused.getMessage().contains("nur"), refused.getMessage());
+            for (String button : List.of("Senden", "Prüfen", "Aktualisieren")) {
+                refused = assertThrows(IllegalArgumentException.class, () -> call(tools, "view_press", Map.of("panel", "order", "button", button)));
+                assertTrue(refused.getMessage().contains("nur"), refused.getMessage());
+            }
+            // Its buttons are named all the same, so an advisor can show where they are.
+            assertTrue(order.contains("Knöpfe, die der Nutzer drückt") && order.contains("Senden"), order);
+            assertTrue(call(tools, "view_point", Map.of("panel", "order", "target", "Senden")).contains("Knopf „Senden“"));
+
         } finally {
             Files.createDirectories(Path.of("build", "ui-preview"));
             Files.writeString(Path.of("build", "ui-preview", "advisor-view-read.txt").toAbsolutePath(), log.toString());
@@ -265,6 +282,10 @@ class AdvisorPresentationTest {
     private static <T> T onFx(Callable<T> operation) throws Exception {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
-        return task.get(90, TimeUnit.SECONDS);
+        try {
+            return task.get(90, TimeUnit.SECONDS);
+        } catch (java.util.concurrent.ExecutionException failure) {
+            throw failure.getCause() instanceof Exception cause ? cause : failure;
+        }
     }
 }
