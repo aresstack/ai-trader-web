@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trader.TraderProfile.Horizon;
 import com.aresstack.aitrader.domain.trader.TraderProfile.Market;
+import com.aresstack.aitrader.domain.trader.TraderProfile.Product;
 import com.aresstack.aitrader.domain.trading.TradingMode;
 import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.theme.ThemeManager;
@@ -111,6 +112,14 @@ class TraderProfilePaneTest {
                 assertEquals(Set.of(Market.USA), profiles.current().markets());
                 tick(markets, 0, false);
                 assertEquals(Set.of(Market.USA), profiles.current().markets(), "the last market cannot be taken away");
+
+                @SuppressWarnings("unchecked") var preferred = (CompactComboBox<Product>) pane.lookup("#trader-preferred");
+                assertEquals(Product.WARRANT, preferred.getValue());
+                profiles.change(profile -> profile.withProducts(Set.of(Product.SHARE)));
+                assertEquals(Product.SHARE, preferred.getValue(), "what is no longer bought is no longer preferred");
+                preferred.setValue(Product.WARRANT);
+                assertEquals(Set.of(Product.SHARE, Product.WARRANT), profiles.current().products());
+                assertEquals("Aktien, Optionsscheine", ((MultiChoiceMenu<?>) pane.lookup("#trader-products")).getText());
 
                 ((ToggleSwitch) pane.lookup("#trader-rising")).setSelected(false);
                 assertFalse(profiles.current().risingOnly());
