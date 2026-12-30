@@ -11,6 +11,7 @@ import demo.ui.fx.window.DockWidget;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Bounds;
+import javafx.scene.AccessibleRole;
 import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -547,6 +548,41 @@ class PanelReaderTest {
         assertEquals("Hervorgehoben: „Stern: Zu „Meine Werte“ hinzufügen“.", onFx(() -> look(true).point("Stern:", "")));
         assertTrue(onFx(() -> look(true).point("Zu „Meine Werte“ hinzufügen", "")).startsWith("Hervorgehoben: der Knopf „Zu „Meine Werte“ hinzufügen“"),
                 "a button keeps the name that says what it does");
+    }
+
+    @Test void cardsAreReadPointedAtAndChosenLikeRows() throws Exception {
+        List<VBox> cards = onFx(() -> List.of(position("TEST Delta", "Läuft"), position("TEST Epsilon", "Aussteigen"), position("TEST Zeta", "Kein Stopp")));
+        beside(cards.toArray(Node[]::new));
+
+        String text = onFx(() -> look(true).describe(10, 1, ""));
+        assertTrue(text.contains("Karten (3 Zeilen)\n  1: TEST Delta | Läuft\n  2: TEST Epsilon | Aussteigen\n  3: TEST Zeta | Kein Stopp\n"), text);
+        assertEquals(text.indexOf("Aussteigen"), text.lastIndexOf("Aussteigen"), "what stands on a card is read once");
+        assertTrue(onFx(() -> look(true).describe(10, 1, "epsilon")).contains("(3 Zeilen)\n  2: TEST Epsilon | Aussteigen\n"));
+
+        assertEquals("Hervorgehoben: Karte 3: TEST Zeta | Kein Stopp", onFx(() -> look(true).point("Zeile 3", "")), "the table has only two rows");
+        framed(cards.get(2));
+        assertEquals("Hervorgehoben: Karte 1: TEST Delta | Läuft", onFx(() -> look(true).point("Zeile 1", "Karten")));
+        framed(cards.get(0));
+        onFx(() -> look(true).point("aussteigen", ""));
+        framed(cards.get(1));
+        assertThrows(IllegalArgumentException.class, () -> onFx(() -> look(true).find("Zeile 4", "")));
+
+        assertEquals("Ausgewählt: Karte 2: TEST Epsilon | Aussteigen", onFx(() -> look(true).select("TEST Epsilon", "")));
+        assertEquals(List.of("TEST Epsilon gewählt"), done);
+        assertThrows(IllegalArgumentException.class, () -> onFx(() -> look(false).select("TEST Epsilon", "")));
+        String said = onFx(() -> look(true).point("Karte 2 > Rechtsklick > Verkaufen …", ""));
+        assertTrue(said.startsWith("Geöffnet: Rechtsklick auf Karte 2, hervorgehoben darin: Verkaufen …"), said);
+        assertEquals(1, done.size(), "looking at its menu chooses nothing");
+    }
+
+    /** A row drawn as a card, as in the window that watches the positions. */
+    private VBox position(String name, String state) {
+        VBox card = new VBox(new HBox(8, new Label(name)), new Label(state));
+        card.setAccessibleRole(AccessibleRole.LIST_ITEM);
+        card.setOnMouseClicked(event -> done.add(name + " gewählt"));
+        ContextMenu own = new ContextMenu(new MenuItem("Verkaufen …"));
+        card.setOnContextMenuRequested(event -> own.show(card, event.getScreenX(), event.getScreenY()));
+        return card;
     }
 
     @Test void theSecondFieldOfARangeIsCalledByTheCaptionOfTheFirst() throws Exception {

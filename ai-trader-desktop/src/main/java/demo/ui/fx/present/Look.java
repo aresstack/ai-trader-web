@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.IntFunction;
 import java.util.stream.Stream;
 
 /**
@@ -42,6 +43,8 @@ final class Look {
     private static final String RIGHT_CLICK = "Rechtsklick";
     /** The menu in the frame of every window. */
     private static final String OPTIONS = "Optionen";
+    /** What the rows a window draws as cards are called together, as a table has its name. */
+    private static final String CARDS = "Karten";
 
     private final String label;
     private final boolean operable;
@@ -111,6 +114,11 @@ final class Look {
         }
         describePresses(text);
         for (Grid grid : reader.grids()) describe(grid, text, most, from, needle);
+        List<PanelReader.Card> cards = reader.cards();
+        if (!cards.isEmpty()) {
+            text.append(CARDS).append(" (").append(cards.size()).append(cards.size() == 1 ? " Zeile" : " Zeilen").append(")\n");
+            list(cards.size(), index -> cards.get(index).text(), text, most, from, needle);
+        }
         // Headings, figures and status lines; all of them where the window has no table to read instead.
         boolean rows = reader.grids().stream().anyMatch(grid -> grid.rows() > 0);
         String words = reader.text(rows ? 900 : 4000, presentable == null ? List.of() : presentable.items().stream().map(Presentable.Item::text).toList());
@@ -189,18 +197,22 @@ final class Look {
         if (!actions.isEmpty()) text.append(" · Knöpfe in jeder Zeile: ").append(String.join(", ", actions));
         text.append('\n');
         if (rows == 0 && !grid.placeholder().isEmpty()) text.append("  ").append(grid.placeholder()).append('\n');
+        list(rows, index -> String.join(" | ", grid.row(index)), text, most, from, needle);
+        ContextMenu menu = grid.menu();
+        List<String> commands = menu == null || rows == 0 ? List.of() : Press.entries(menu.getItems());
+        if (!commands.isEmpty()) text.append("  ").append(RIGHT_CLICK).append(" auf eine Zeile: ").append(String.join(", ", commands)).append('\n');
+    }
+
+    private static void list(int rows, IntFunction<String> row, StringBuilder text, int most, int from, String needle) {
         int listed = 0;
         int index = Math.max(0, from - 1);
         for (; index < rows && listed < Math.max(1, most) && text.length() < MOST_TEXT; index++) {
-            String line = String.join(" | ", grid.row(index));
+            String line = row.apply(index);
             if (!needle.isEmpty() && !line.toLowerCase(Locale.ROOT).contains(needle)) continue;
             text.append("  ").append(index + 1).append(": ").append(line).append('\n');
             listed++;
         }
         if (index < rows) text.append("  … weiter mit from=").append(index + 1).append('\n');
-        ContextMenu menu = grid.menu();
-        List<String> commands = menu == null || rows == 0 ? List.of() : Press.entries(menu.getItems());
-        if (!commands.isEmpty()) text.append("  ").append(RIGHT_CLICK).append(" auf eine Zeile: ").append(String.join(", ", commands)).append('\n');
     }
 
     private void describePainted(StringBuilder text, String needle, String containing) {
@@ -371,9 +383,6 @@ final class Look {
         String show();
     }
 
-    private record Row(Grid grid, int index) {
-    }
-
     /** Frames what is meant and says what it is; see the description of view_point for what a target can be. */
     String point(String target, String table) {
         return find(target, table).show();
@@ -382,16 +391,15 @@ final class Look {
     /** Selects a row, as a click on it would, and says what is in it. */
     String select(String row, String table) {
         if (!operable) throw new IllegalArgumentException("In diesem Fenster wählt ein Berater nichts aus.");
-        Row found = needed(row, table);
-        found.grid().select(found.index());
-        return "Ausgewählt: Zeile " + (found.index() + 1) + " in " + found.grid().name() + ": " + String.join(" | ", found.grid().row(found.index()));
+        PanelRow found = needed(row, table);
+        found.select();
+        return "Ausgewählt: " + found.place() + ": " + found.text();
     }
 
     /** Selects a row and frames it. */
     String selectAndPoint(String row, String table) {
         String chosen = select(row, table);
-        Row found = needed(row, table);
-        frame(found.grid(), found.index());
+        needed(row, table).show();
         return chosen;
     }
 
@@ -441,14 +449,14 @@ final class Look {
             if (item.isPresent()) return () -> frame(presentable, item.get());
         }
         if (rowNumber(wanted) != null) {
-            Optional<Row> numbered = row(wanted, table);
-            if (numbered.isPresent()) return at(numbered.get());
+            Optional<PanelRow> numbered = row(wanted, table);
+            if (numbered.isPresent()) return numbered.get();
         } else {
             // What is called exactly so goes before a row that merely contains the word.
             Optional<Found> named = table.isBlank() ? named(wanted) : column(wanted, table);
             if (named.isPresent()) return named.get();
-            Optional<Row> row = row(wanted, table);
-            if (row.isPresent()) return at(row.get());
+            Optional<PanelRow> row = row(wanted, table);
+            if (row.isPresent()) return row.get();
         }
         return partly(wanted).or(() -> switchedOff(wanted, table)).or(() -> toChoose(wanted)).or(() -> inMenus(wanted)).orElseThrow(() -> new IllegalArgumentException("„" + wanted
                 + "“ finde ich in diesem Fenster nicht. " + alike(wanted) + "view_read zeigt, was es gibt."));
@@ -476,17 +484,28 @@ final class Look {
                 + (reader.grids().isEmpty() ? "" : " Es gibt: " + String.join(", ", reader.grids().stream().map(Grid::name).toList()) + "."))));
     }
 
-    /** A row by its number or by words in it. */
-    private Optional<Row> row(String wanted, String table) {
+    /** A row by its number or by words in it; where no table has it, a card. */
+    private Optional<PanelRow> row(String wanted, String table) {
         Integer number = rowNumber(wanted);
-        for (Grid grid : grids(table)) {
+        boolean cards = !reader.cards().isEmpty() && (table.strip().equalsIgnoreCase(CARDS) || number != null && wanted.strip().toLowerCase(Locale.ROOT).startsWith("karte"));
+        for (Grid grid : cards ? List.<Grid>of() : grids(table)) {
             int index = number != null ? (number >= 1 && number <= grid.rows() ? number - 1 : -1) : grid.find(wanted, 0);
-            if (index >= 0) return Optional.of(new Row(grid, index));
+            if (index >= 0) return Optional.of(new PanelRow.OfTable(grid, index));
+        }
+        return cards || table.isBlank() ? card(number, wanted.toLowerCase(Locale.ROOT).strip()) : Optional.empty();
+    }
+
+    private Optional<PanelRow> card(Integer number, String needle) {
+        List<PanelReader.Card> cards = reader.cards();
+        for (int index = 0; index < cards.size(); index++) {
+            if (number != null ? number == index + 1 : cards.get(index).text().toLowerCase(Locale.ROOT).contains(needle)) {
+                return Optional.of(new PanelRow.AsCard(cards.get(index), index));
+            }
         }
         return Optional.empty();
     }
 
-    private Row needed(String row, String table) {
+    private PanelRow needed(String row, String table) {
         return row(row, table).orElseThrow(() -> new IllegalArgumentException("Eine Zeile „" + row.strip() + "“ finde ich nicht."));
     }
 
@@ -644,18 +663,6 @@ final class Look {
         };
     }
 
-    private Found at(Row row) {
-        return () -> {
-            frame(row.grid(), row.index());
-            return "Hervorgehoben: Zeile " + (row.index() + 1) + " in " + row.grid().name() + ": " + String.join(" | ", row.grid().row(row.index()));
-        };
-    }
-
-    private static void frame(Grid grid, int row) {
-        Presentable.Spot spot = grid.spot(row);
-        Spotlight.get().show(spot.node(), spot.area(), null);
-    }
-
     private static String frame(Presentable presentable, Presentable.Item item) {
         // The frame before goes first, so its window lets go of what it marked before this one marks anew.
         Spotlight.get().clear();
@@ -679,9 +686,9 @@ final class Look {
         }
         if (rightClick) {
             if (!operable) throw new IllegalArgumentException("In diesem Fenster öffnet ein Berater kein Menü.");
-            Row row = needed(first, table);
+            PanelRow row = needed(first, table);
             List<String> entries = rest.subList(1, rest.size());
-            ContextMenu known = row.grid().menu();
+            ContextMenu known = row.menu();
             // What joins a menu when it opens is found then; until it is open nobody can say that an entry is missing.
             if (known != null && !InstrumentActions.join(known)) MenuGuide.check(known.getItems(), entries);
             return () -> rightClick(row, entries);
@@ -695,18 +702,18 @@ final class Look {
         return () -> openMenu(press, rest);
     }
 
-    private String rightClick(Row row, List<String> entries) {
+    private String rightClick(PanelRow row, List<String> entries) {
         // One menu at a time: the one opened before closes first.
         Spotlight.get().clear();
-        // As the mouse would: the row is chosen, then its menu opens.
-        row.grid().select(row.index());
-        Presentable.Spot spot = row.grid().spot(row.index());
-        Node cell = row.grid().cell(row.index());
+        // As the mouse would: the row of a table is chosen, then its menu opens.
+        if (row instanceof PanelRow.OfTable) row.select();
+        Presentable.Spot spot = row.spot();
+        Node cell = row.node();
         if (cell == null) throw new IllegalArgumentException("Die Zeile ist gerade nicht zu sehen.");
         MenuGuide guide = new MenuGuide(() -> Spotlight.get().dismiss());
         MenuGuide.Way way = guide.rightClick(cell, entries);
         Spotlight.get().show(spot.node(), spot.area(), guide::close);
-        return opened("Rechtsklick auf Zeile " + (row.index() + 1) + " in " + row.grid().name(), way);
+        return opened("Rechtsklick auf " + row.place(), way);
     }
 
     private static String openMenu(Press press, List<String> entries) {
@@ -775,7 +782,7 @@ final class Look {
     }
 
     private static Integer rowNumber(String target) {
-        String words = target.strip().toLowerCase(Locale.ROOT).replaceFirst("^(zeile|row|nr\\.?|#)\\s*", "");
+        String words = target.strip().toLowerCase(Locale.ROOT).replaceFirst("^(zeile|karte|row|nr\\.?|#)\\s*", "");
         return words.matches("\\d{1,6}") ? Integer.valueOf(words) : null;
     }
 

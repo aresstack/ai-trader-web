@@ -186,6 +186,9 @@ seiner Id. Ein `setAccessibleText` geht allem vor. Ein neues Fenster ist damit o
    geht ihr Wert wie beim Doppelklick des Nutzers an alle verknüpften Fenster, nur öffnet sich dabei kein Chart.
 6. **`AdvisorMay.refuses(feld, grund)` an einem Feld, das nicht alles annimmt.** Der Berater erfährt dann in deinen Worten,
    was daran nicht stimmt, und kann es richtigstellen.
+7. **`setAccessibleRole(AccessibleRole.LIST_ITEM)` an jeder Karte, wenn das Fenster seine Zeilen als Karten zeichnet**, wie
+   die Positionsüberwachung. Karten lesen sich dann wie die Zeilen einer Tabelle, `Zeile 2` zeigt auf die zweite, und
+   Auswählen wirkt wie ein Klick darauf.
 
 Jedes Fenster mit Wertpapier hat zwei Einstellungen in der Titelleiste, um die es sich nicht kümmern muss:
 „Verknüpfung“ (die Kette) und „Instrument“ (das Kürzel, `InstrumentTitle`). `view_set` mit „Instrument“ nimmt Name, WKN

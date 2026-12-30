@@ -411,6 +411,10 @@ public final class StepCard {
             places.add(new double[] {frame.getMaxX() + GAP, centreY});
             places.add(new double[] {frame.getMinX() - width - GAP, centreY});
             places.add(new double[] {centreX, frame.getMinY() - height - GAP});
+            if (narrow != null) {
+                places.add(new double[] {narrow.getMaxX() + GAP, centreY});
+                places.add(new double[] {narrow.getMinX() - width - GAP, centreY});
+            }
         }
         double bottom = sceneHeight - height - 16, right = sceneWidth - width - 24;
         places.add(new double[] {(sceneWidth - width) / 2, bottom});
