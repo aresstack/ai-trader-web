@@ -7,8 +7,10 @@ import demo.ui.fx.panel.InstrumentActions;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Bounds;
+import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.canvas.Canvas;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.CheckMenuItem;
@@ -322,6 +324,14 @@ class PanelReaderTest {
         String said = onFx(() -> look(true).point("Zeile 1 > Rechtsklick > Alarm …", ""));
         assertTrue(said.startsWith("Geöffnet: Rechtsklick auf Zeile 1 in Tabelle, hervorgehoben darin: Alarm …"), said);
         assertThrows(IllegalArgumentException.class, () -> onFx(() -> look(true).point("Zeile 1 > Rechtsklick > Verkaufen", "")));
+    }
+
+    @Test void aPictureIsPointedAtByItsDescription() throws Exception {
+        Group portrait = new Group(new Canvas(20, 20));
+        portrait.setAccessibleText("Handelsberater. Kauf und Verkauf");
+        beside(portrait, new Label("Wer hilft wobei?"));
+        assertEquals("Hervorgehoben: „Handelsberater. Kauf und Verkauf“.", onFx(() -> look(true).point("Handelsberater", "")));
+        assertFalse(onFx(() -> look(true).describe(10, 1, "")).contains("Kauf und Verkauf"), "the text of the window stays what it shows");
     }
 
     @Test void theSecondFieldOfARangeIsCalledByTheCaptionOfTheFirst() throws Exception {

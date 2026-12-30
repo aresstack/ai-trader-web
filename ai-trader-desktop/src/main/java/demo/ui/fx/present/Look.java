@@ -460,7 +460,11 @@ final class Look {
                 return "Hervorgehoben: „" + PanelReader.textOf(node) + "“." + explained(PanelReader.helpOf(node));
             });
         }
-        return frame == null ? Optional.empty() : frame.press(wanted).map(this::at);
+        Optional<Found> own = frame == null ? Optional.empty() : frame.press(wanted).map(this::at);
+        return own.or(() -> reader.picture(wanted).map(picture -> () -> {
+            Spotlight.get().show(picture, picture::getLayoutBounds, null);
+            return "Hervorgehoben: „" + picture.getAccessibleText() + "“.";
+        }));
     }
 
     private Optional<Found> tab(String title) {
