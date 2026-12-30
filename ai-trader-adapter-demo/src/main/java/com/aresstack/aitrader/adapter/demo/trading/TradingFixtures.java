@@ -61,7 +61,7 @@ public final class TradingFixtures {
     public static final String ISSUER = "Demo Emittent";
     public static final String PRODUCT_GROUP = "WARRANT";
     /** What the fee rules of the demo cover: warrants and certificates alike. */
-    public static final String PRODUCT_GROUPS = "WARRANT|CERTIFICATE";
+    public static final String PRODUCT_GROUPS = "WARRANT|KNOCK_OUT|CERTIFICATE";
     public static final String OTHER_ISSUERS = "Musterbank|Beispiel Securities";
     public static final String OTHER_ISSUER_FEE = "9.90";
     public static final AccountId ACCOUNT = new AccountId("DEMO-DEPOT-1");
@@ -134,13 +134,13 @@ public final class TradingFixtures {
     public static FeeTariff tariff(VolumeOperator operator, boolean verified) {
         FeeRule free = new FeeRule("sell-free", BROKER, "", VENUE, ISSUER, PRODUCT_GROUPS, OrderDraft.Side.SELL, null,
                 TARIFF_FROM, TARIFF_TO, "EUR", n(FEE_THRESHOLD), operator, FeeRule.Basis.ORDER_VOLUME, FeeSchedule.free(),
-                BigDecimal.ZERO, FeeRule.PartialFillPolicy.ONCE_PER_ORDER, "Demo-Preisverzeichnis", NOW.minus(Duration.ofDays(1)));
+                BigDecimal.ZERO, FeeRule.PartialFillPolicy.ONCE_PER_ORDER, "Demo-Preisliste", NOW.minus(Duration.ofDays(1)));
         FeeRule small = new FeeRule("sell-small", BROKER, "", VENUE, ISSUER, PRODUCT_GROUPS, OrderDraft.Side.SELL, null,
                 TARIFF_FROM, TARIFF_TO, "EUR", null, null, FeeRule.Basis.ORDER_VOLUME, FeeSchedule.fixed(SMALL_ORDER_FEE),
-                BigDecimal.ZERO, FeeRule.PartialFillPolicy.ONCE_PER_ORDER, "Demo-Preisverzeichnis", NOW.minus(Duration.ofDays(1)));
+                BigDecimal.ZERO, FeeRule.PartialFillPolicy.ONCE_PER_ORDER, "Demo-Preisliste", NOW.minus(Duration.ofDays(1)));
         FeeRule buy = new FeeRule("buy-flat", BROKER, "", VENUE, ISSUER, PRODUCT_GROUPS, OrderDraft.Side.BUY, null,
                 TARIFF_FROM, TARIFF_TO, "EUR", null, null, FeeRule.Basis.ORDER_VOLUME, FeeSchedule.fixed(SMALL_ORDER_FEE),
-                BigDecimal.ZERO, FeeRule.PartialFillPolicy.ONCE_PER_ORDER, "Demo-Preisverzeichnis", NOW.minus(Duration.ofDays(1)));
+                BigDecimal.ZERO, FeeRule.PartialFillPolicy.ONCE_PER_ORDER, "Demo-Preisliste", NOW.minus(Duration.ofDays(1)));
         return new FeeTariff(TARIFF_VERSION, ZONE, List.of(free, small, buy,
                 elsewhere("other-buy", OrderDraft.Side.BUY), elsewhere("other-sell", OrderDraft.Side.SELL),
                 anywhere("share-buy", SHARE_GROUP, OrderDraft.Side.BUY, SHARE_ORDER_FEE),
@@ -154,13 +154,13 @@ public final class TradingFixtures {
                 at("direct-share-sell", DIRECT_VENUE, SHARE_GROUP, OrderDraft.Side.SELL, FeeSchedule.fixed(DIRECT_ORDER_FEE), null),
                 at("america-buy", AMERICAN_VENUES, SHARE_GROUP, OrderDraft.Side.BUY, FeeSchedule.fixed(AMERICAN_ORDER_FEE), null),
                 at("america-sell", AMERICAN_VENUES, SHARE_GROUP, OrderDraft.Side.SELL, FeeSchedule.fixed(AMERICAN_ORDER_FEE), null)),
-                "Demo-Preisverzeichnis", verified);
+                "Demo-Preisliste", verified);
     }
 
     /** An invented fee for one product group at one venue, whatever broker or issuer a request names; {@code from} is the least volume, or null. */
     private static FeeRule at(String id, String venue, String group, OrderDraft.Side side, FeeSchedule fee, BigDecimal from) {
         return new FeeRule(id, "", "", venue, "", group, side, null, TARIFF_FROM, TARIFF_TO, "EUR", from, from == null ? null : VolumeOperator.GTE,
-                FeeRule.Basis.ORDER_VOLUME, fee, BigDecimal.ZERO, FeeRule.PartialFillPolicy.ONCE_PER_ORDER, "Demo-Preisverzeichnis",
+                FeeRule.Basis.ORDER_VOLUME, fee, BigDecimal.ZERO, FeeRule.PartialFillPolicy.ONCE_PER_ORDER, "Demo-Preisliste",
                 NOW.minus(Duration.ofDays(1)));
     }
 
@@ -168,14 +168,14 @@ public final class TradingFixtures {
     private static FeeRule elsewhere(String id, OrderDraft.Side side) {
         return new FeeRule(id, BROKER, "", VENUE, OTHER_ISSUERS, PRODUCT_GROUPS, side, null,
                 TARIFF_FROM, TARIFF_TO, "EUR", null, null, FeeRule.Basis.ORDER_VOLUME, FeeSchedule.fixed(OTHER_ISSUER_FEE),
-                BigDecimal.ZERO, FeeRule.PartialFillPolicy.ONCE_PER_ORDER, "Demo-Preisverzeichnis", NOW.minus(Duration.ofDays(1)));
+                BigDecimal.ZERO, FeeRule.PartialFillPolicy.ONCE_PER_ORDER, "Demo-Preisliste", NOW.minus(Duration.ofDays(1)));
     }
 
     /** An invented flat fee per order for one product group, whatever broker, venue or issuer a request names. */
     private static FeeRule anywhere(String id, String group, OrderDraft.Side side, String fee) {
         return new FeeRule(id, "", "", "", "", group, side, null,
                 TARIFF_FROM, TARIFF_TO, "EUR", null, null, FeeRule.Basis.ORDER_VOLUME, FeeSchedule.fixed(fee),
-                BigDecimal.ZERO, FeeRule.PartialFillPolicy.ONCE_PER_ORDER, "Demo-Preisverzeichnis", NOW.minus(Duration.ofDays(1)));
+                BigDecimal.ZERO, FeeRule.PartialFillPolicy.ONCE_PER_ORDER, "Demo-Preisliste", NOW.minus(Duration.ofDays(1)));
     }
 
     /** Cent grid from zero. */

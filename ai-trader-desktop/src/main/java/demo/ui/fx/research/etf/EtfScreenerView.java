@@ -93,9 +93,9 @@ final class EtfScreenerView extends BorderPane {
     private final TextField minTurnover = field("min. Umsatz Stück", 128, "Kleinster durchschnittlicher Tagesumsatz in Stück; leer für keine Vorgabe");
     private final TextField budget = field("Budget", 80, "Gesamtbudget einschließlich Kaufkosten");
     private final TextField targets = field("10; 50", 80, "Gewünschte Gewinne nach Handelskosten, vor Steuern, durch Semikolon getrennt");
-    private final TextField depotModel = field("Depotmodell", 100, "Depotmodell, wie der Tarif es nennt; leer, wenn nicht angegeben");
-    private final TextField manualPurchase = field("laut Tarif", 80, "Kaufkosten von Hand vorgeben; leer für Tarif und Aktion");
-    private final TextField manualSale = field("laut Tarif", 80, "Verkaufskosten von Hand vorgeben; leer für den Tarif");
+    private final TextField depotModel = field("Depotmodell", 100, "Depotmodell, wie die Preisliste es nennt; leer, wenn nicht angegeben");
+    private final TextField manualPurchase = field("laut Preisliste", 95, "Kaufkosten von Hand vorgeben; leer für Preisliste und Aktion");
+    private final TextField manualSale = field("laut Preisliste", 95, "Verkaufskosten von Hand vorgeben; leer für die Preisliste");
     private final TableView<EtfScreening.Row> results = new TableView<>();
     private final TableView<EtfVariants.Variant> variants = new TableView<>();
     private final Label sources = new Label();
@@ -438,7 +438,7 @@ final class EtfScreenerView extends BorderPane {
             if (report.status() == EtfScreening.SourceStatus.CURRENT && !report.note().isEmpty()) text += " (" + report.note() + ")";
             parts.add(report.source() + " [" + report.access().label() + "]: " + text);
         }
-        if (!bench.tariffVerified()) parts.add("Tarif nicht bestätigt: reguläre Gebühren bleiben offen");
+        if (!bench.tariffVerified()) parts.add("Ohne Preisliste bleiben die regulären Gebühren offen");
         return String.join(" · ", parts);
     }
 
