@@ -8,6 +8,7 @@ import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.cost.FeeQuote;
 import com.aresstack.aitrader.domain.trading.cost.FeeRequest;
+import com.aresstack.aitrader.domain.trading.cost.FeeTariff;
 import com.aresstack.aitrader.domain.trading.cost.OrderValue;
 import com.aresstack.aitrader.domain.trading.cost.VenueProceeds;
 import com.aresstack.aitrader.domain.trading.cost.VenueProceeds.Coverage;
@@ -42,26 +43,30 @@ public final class VenueComparison {
      * fee, a sale at the bid brings its value minus the fee. The spread lies in the price already.
      *
      * @param rates    converts a price in another currency; the bank's surcharge on it is not included
-     * @param account  currency the account is kept in; the fee is asked for in it
+     * @param account  currency the account is kept in; the value, the fee and the total are given in it
      * @param price    ask for a purchase, bid for a sale, in the listing's currency
      */
     public static OrderValue value(CostPlanning costs, CurrencyRates rates, String account, Listing listing, OrderDraft.Side side,
                                    BigDecimal quantity, BigDecimal price, String issuer, String productGroup, Instant at) {
-        Money volume = new Money(quantity.multiply(price), currency(listing));
+        Money volume = new Money(quantity.multiply(price), Exchange.unit(listing));
+        FeeTariff tariff = costs.tariff();
         Optional<ExchangeRate> rate = rates.rate(volume.currency(), account);
-        Optional<Money> value = rate.map(found -> found.convert(volume));
-        if (value.isEmpty()) {
-            return new OrderValue(volume, rate, value, FeeQuote.unknown(costs.tariff().version(),
+        if (rate.isEmpty()) {
+            return new OrderValue(volume, rate, Optional.empty(), FeeQuote.unknown(tariff.version(),
                     "Ohne Wechselkurs ist das Ordervolumen in " + account + " nicht bekannt."), Optional.empty());
         }
-        FeeQuote fee = costs.fee(new FeeRequest("", "", venueNames(listing), issuer, productGroup, side, OrderDraft.Type.LIMIT, quantity,
-                value.get(), at, 1));
-        Optional<Money> total = fee.total().map(amount -> side == OrderDraft.Side.BUY ? value.get().plus(amount) : value.get().minus(amount));
-        return new OrderValue(volume, rate, value, fee, total);
+        Money value = rate.get().convert(volume);
+        // A rule in the currency of the venue is meant for its orders; without one the account's currency needs no conversion back.
+        boolean own = tariff.rules().stream().anyMatch(rule -> rule.currency().equalsIgnoreCase(volume.currency()));
+        FeeQuote fee = inAccount(costs.fee(new FeeRequest("", "", venueNames(listing), issuer, productGroup, side, OrderDraft.Type.LIMIT,
+                quantity, own ? volume : value, at, 1)), own ? rate.get() : null);
+        Optional<Money> total = fee.total().map(amount -> side == OrderDraft.Side.BUY ? value.plus(amount) : value.minus(amount));
+        return new OrderValue(volume, rate, Optional.of(value), fee, total);
     }
 
-    private static String currency(Listing listing) {
-        return listing.currency() == null || listing.currency().isBlank() ? "EUR" : listing.currency();
+    private static FeeQuote inAccount(FeeQuote fee, ExchangeRate rate) {
+        return rate == null || rate.same() ? fee : new FeeQuote(fee.status(), fee.brokerFee().map(rate::convert),
+                fee.thirdParty().map(rate::convert), fee.tariffVersion(), fee.ruleId(), fee.notes());
     }
 
     /** The venue by id and by name, so a tariff rule may use either. */
@@ -113,7 +118,7 @@ public final class VenueComparison {
 
     private static VenueProceeds row(CostPlanning costs, QuoteSnapshot quote, BigDecimal quantity, String issuer, String productGroup, Instant at) {
         Listing listing = quote.listing();
-        String currency = currency(listing);
+        String currency = Exchange.unit(listing);
         List<Finding> findings = new ArrayList<>();
         Optional<BigDecimal> bid = quote.bid().fresh().filter(value -> value.signum() > 0);
         if (bid.isEmpty()) {

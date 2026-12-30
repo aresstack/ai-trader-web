@@ -62,7 +62,11 @@ class VenueOffersTest {
     }
 
     private static FeeRule rule(String id, String venue, String fixed, String percent) {
-        return new FeeRule(id, "", "", venue, "", "", null, null, LocalDate.of(2026, 1, 1), null, "EUR", null, null, FeeRule.Basis.ORDER_VOLUME,
+        return rule(id, venue, "EUR", fixed, percent);
+    }
+
+    private static FeeRule rule(String id, String venue, String currency, String fixed, String percent) {
+        return new FeeRule(id, "", "", venue, "", "", null, null, LocalDate.of(2026, 1, 1), null, currency, null, null, FeeRule.Basis.ORDER_VOLUME,
                 new FeeSchedule(new BigDecimal(fixed), percent == null ? null : new BigDecimal(percent), null, null), BigDecimal.ZERO,
                 FeeRule.PartialFillPolicy.ONCE_PER_ORDER, "Beispiel", MORNING);
     }
@@ -109,6 +113,15 @@ class VenueOffersTest {
         assertTrue(abroad.value().orElseThrow().converted());
         assertEquals("EUR", answer.currency());
         assertFalse(answer.feesMissing());
+    }
+
+    @Test void aFeeInDollarsIsMeantForOrdersInDollars() {
+        // The tariff names 15 USD for orders abroad; the general rule in euros does not apply to them.
+        VenueOffers.Answer answer = buy(tariff(rule("all", "", "4.90", null), rule("abroad", "NYSE", "USD", "15", null)), RATES, SHARE, "10", EVENING,
+                quote(NEW_YORK, "124.90", "125.00", "500", EVENING, EVENING), quote(TRADEGATE, "99.90", "100.30", "500", EVENING, EVENING));
+        same("1012.00", answer.rows().get(1).value().orElseThrow().total().orElseThrow().amount());
+        same("12.00", answer.rows().get(1).value().orElseThrow().fee().total().orElseThrow().amount());
+        same("1007.90", answer.best().orElseThrow().value().orElseThrow().total().orElseThrow().amount());
     }
 
     @Test void aSaleGoesWhereMostArrives() {

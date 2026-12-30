@@ -1,8 +1,12 @@
 package com.aresstack.aitrader.domain.ideas;
 
+import com.aresstack.aitrader.domain.trader.TraderProfile;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -28,11 +32,14 @@ import java.util.Optional;
  * @param author     {@link #RULES}, or the id of the advisor who entered it
  * @param score      the calculation behind its rank, line by line
  * @param checks     the exclusions it passed, each with its figure, e.g. "Umsatz 210 Mio. $ am Tag"
+ * @param products   the warrant, knock-out and certificate it can be followed with instead of the share, as they
+ *                   stood when the idea was written down
  */
 public record TradeIdea(String id, IdeaSecurity security, Horizon horizon, Instant createdAt, LocalDate session, BigDecimal close,
                         PriceLevels levels,
                         String summary, List<IdeaReason> reasons, List<IdeaReason> objections, String lapses, List<IdeaDate> dates,
-                        TrackRecord record, List<String> sources, String author, List<ScoreLine> score, List<String> checks) {
+                        TrackRecord record, List<String> sources, String author, List<ScoreLine> score, List<String> checks,
+                        List<IdeaProduct> products) {
     /** What a new idea gets its id from. */
     public record Key(IdeaSecurity security, IdeaDirection direction, LocalDate day) {
     }
@@ -59,6 +66,15 @@ public record TradeIdea(String id, IdeaSecurity security, Horizon horizon, Insta
         author = author == null || author.isBlank() ? RULES : author;
         score = score == null ? List.of() : List.copyOf(score);
         checks = checks == null ? List.of() : List.copyOf(checks);
+        products = products == null ? List.of() : List.copyOf(products);
+    }
+
+    /** An idea about the share alone. */
+    public TradeIdea(String id, IdeaSecurity security, Horizon horizon, Instant createdAt, LocalDate session, BigDecimal close, PriceLevels levels,
+                     String summary, List<IdeaReason> reasons, List<IdeaReason> objections, String lapses, List<IdeaDate> dates,
+                     TrackRecord record, List<String> sources, String author, List<ScoreLine> score, List<String> checks) {
+        this(id, security, horizon, createdAt, session, close, levels, summary, reasons, objections, lapses, dates, record, sources, author, score,
+                checks, List.of());
     }
 
     public IdeaDirection direction() {
@@ -95,7 +111,20 @@ public record TradeIdea(String id, IdeaSecurity security, Horizon horizon, Insta
     /** The same idea with somebody else's name under it. */
     public TradeIdea by(String newAuthor) {
         return new TradeIdea(id, security, horizon, createdAt, session, close, levels, summary, reasons, objections, lapses, dates, record,
-                sources, newAuthor, score, checks);
+                sources, newAuthor, score, checks, products);
+    }
+
+    /** The same idea with one more product. */
+    public TradeIdea with(IdeaProduct product) {
+        List<IdeaProduct> more = new ArrayList<>(products);
+        more.add(product);
+        return new TradeIdea(id, security, horizon, createdAt, session, close, levels, summary, reasons, objections, lapses, dates, record,
+                sources, author, score, checks, more);
+    }
+
+    /** The product of a kind to follow the idea with, one that can be bought before the typical one. */
+    public Optional<IdeaProduct> product(TraderProfile.Product kind) {
+        return products.stream().filter(product -> product.kind() == kind).min(Comparator.comparing(IdeaProduct::typical));
     }
 
     /** What makes two ideas the same one while they are open: the security and the direction. */

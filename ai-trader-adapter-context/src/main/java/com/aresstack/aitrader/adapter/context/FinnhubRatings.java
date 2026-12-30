@@ -56,7 +56,7 @@ public final class FinnhubRatings implements AnalystRatingsPort {
         ContextHttp.Response response = ContextHttp.ask(transport, ContextHttp.Request.get(
                 URI.create(FinnhubNews.BASE + "/stock/recommendation?symbol=" + ContextHttp.encode(ticker)),
                 Map.of("X-Finnhub-Token", token.get().strip())), label());
-        if (response.status() != 200) throw new IllegalStateException(FinnhubNews.refusal(response.status()));
+        if (response.status() != 200) throw FinnhubNews.refused(response.status());
         return parse(isin, ticker, response.body());
     }
 

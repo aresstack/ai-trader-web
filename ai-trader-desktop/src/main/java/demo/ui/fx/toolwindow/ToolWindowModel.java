@@ -84,7 +84,8 @@ public final class ToolWindowModel {
     }
 
     public void setWidth(ToolPlacement.Side side, double width) {
-        widths.put(side, Math.max(ToolWindowLayout.MIN_TOOL_WIDTH, width));
+        // Up to 1 it is a share of the window, which the layout turns into pixels.
+        widths.put(side, width > 0 && width <= 1 ? width : Math.max(ToolWindowLayout.MIN_TOOL_WIDTH, width));
     }
 
     public double topShare(ToolPlacement.Side side) {

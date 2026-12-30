@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.context;
 
 import com.aresstack.aitrader.application.news.ExternalNewsPort;
+import com.aresstack.aitrader.application.sources.DataSources;
 import com.aresstack.aitrader.domain.context.RateQuote;
 import com.aresstack.aitrader.domain.news.ExternalNewsItem;
 
@@ -25,16 +26,6 @@ import java.util.function.Supplier;
  * several times costs a provider with a small daily allowance one request, not many.
  */
 public final class MarketContext {
-    /**
-     * One entry of the source list an advisor can ask for.
-     *
-     * @param delivers what the source gives
-     * @param terms    cost, limits and conditions as far as known
-     * @param state    whether it is ready, read at the moment of asking; empty text means ready
-     */
-    public record Source(String id, String label, String delivers, String terms, Supplier<String> state) {
-    }
-
     /** What one source answered: its items, or the reason it gave none. */
     public record Answer<T>(String provider, String label, List<T> items, String failure, Instant asOf) {
         public boolean failed() {
@@ -49,7 +40,7 @@ public final class MarketContext {
     private final ExternalNewsPort filings;
     private final List<InterestRatesPort> rates;
     private final ArticleReader articles;
-    private final List<Source> sources;
+    private final DataSources sources;
     private final Clock clock;
     private final Duration keepNews;
     private final Duration keepRates;
@@ -77,23 +68,24 @@ public final class MarketContext {
      * @param filings the companies' own mandatory announcements; null when there is no such source
      */
     public MarketContext(Supplier<List<ExternalNewsPort>> news, ExternalNewsPort filings, List<InterestRatesPort> rates,
-                         ArticleReader articles, List<Source> sources, Clock clock) {
+                         ArticleReader articles, DataSources sources, Clock clock) {
         this(news, filings, rates, articles, sources, clock, Duration.ofMinutes(15), Duration.ofHours(1));
     }
 
     public MarketContext(Supplier<List<ExternalNewsPort>> news, ExternalNewsPort filings, List<InterestRatesPort> rates,
-                         ArticleReader articles, List<Source> sources, Clock clock, Duration keepNews, Duration keepRates) {
+                         ArticleReader articles, DataSources sources, Clock clock, Duration keepNews, Duration keepRates) {
         this.news = news == null ? List::of : news;
         this.filings = filings;
         this.rates = rates == null ? List.of() : List.copyOf(rates);
         this.articles = articles == null ? ArticleReader.unavailable("Kein Artikelleser eingerichtet.") : articles;
-        this.sources = sources == null ? List.of() : List.copyOf(sources);
+        this.sources = sources == null ? new DataSources(clock) : sources;
         this.clock = clock == null ? Clock.systemUTC() : clock;
         this.keepNews = keepNews;
         this.keepRates = keepRates;
     }
 
-    public List<Source> sources() {
+    /** Which providers there are and whether they deliver right now. */
+    public DataSources sources() {
         return sources;
     }
 

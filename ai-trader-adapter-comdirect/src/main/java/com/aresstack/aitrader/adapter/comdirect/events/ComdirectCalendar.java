@@ -4,6 +4,7 @@ import com.aresstack.aitrader.adapter.comdirect.events.ComdirectCalendarPage.Row
 import com.aresstack.aitrader.application.events.EventCalendarSource;
 import com.aresstack.aitrader.application.events.EventFeed;
 import com.aresstack.aitrader.application.events.EventQuery;
+import com.aresstack.aitrader.application.sources.Unreached;
 import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.events.EventKind;
 import com.aresstack.aitrader.domain.events.EventSource;
@@ -332,7 +333,7 @@ public final class ComdirectCalendar implements EventCalendarSource {
             }
             return response;
         } catch (IOException unreachable) {
-            throw new IllegalStateException("comdirect ist nicht erreichbar: " + unreachable.getMessage());
+            throw new IllegalStateException(Unreached.describe("comdirect", unreachable));
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Der Abruf wurde abgebrochen.");
