@@ -12,7 +12,7 @@ import com.aresstack.aitrader.domain.evidence.Outcome;
 record HitRate(EvidenceReport report, boolean asSet) {
     /** The whole statement and what it rests on, for a tooltip. */
     String more() {
-        return (asSet ? "" : "Gemessen mit den üblichen Einstellungen, nicht mit Ihren.\n") + EvidenceText.sentence(report) + "\n" + EvidenceText.basis(report);
+        return (asSet ? "" : "Gemessen mit den üblichen Einstellungen, nicht mit Ihren.\n") + EvidenceText.sentence(report) + "\n" + EvidenceText.basisLine(report);
     }
 
     /** "Bei allen Aktien: Nach 10 Tagen in 54 % höher (sonst 52 %), 214 Fälle. Kein messbarer Vorteil." */

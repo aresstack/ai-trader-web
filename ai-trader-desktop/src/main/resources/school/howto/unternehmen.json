@@ -326,13 +326,46 @@
     "lesson": "programm/berater"
   },
   {
+    "id": "tagesbericht-anhoeren",
+    "question": "Wie höre ich mir den Bericht des Tages an?",
+    "also": ["Tagesbericht vorlesen", "Morgenbericht anhören", "Abendbericht lesen", "Wochenbericht", "was war heute los"],
+    "window": "insight",
+    "answer": "Öffne „Investmentanalyse“. Unter „Tagesberichte“ steht der Bericht, der gerade passt: am Morgen, vor New York, am Abend oder über die Woche.\nDer runde Knopf liest ihn mit den Stimmen deiner Berater vor. Mit einem Doppelklick auf einen Satz geht es dort weiter.",
+    "steps": [
+      {"say": "Hier startest du das Vorlesen, und derselbe Knopf hält es wieder an.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Tagesberichte"}}, {"point": {"window": "insight", "target": "Vorlesen"}}]}
+    ],
+    "lesson": "programm/mein-alltag"
+  },
+  {
+    "id": "tagesbericht-von-selbst",
+    "question": "Wie bekomme ich den Bericht jeden Tag von selbst?",
+    "also": ["Berichte automatisch", "Uhrzeit der Berichte", "Berichte abschalten", "was kostet ein Bericht"],
+    "window": "insight",
+    "answer": "Klick über der Liste der Berichte auf das Zahnrad. Dort wählst du, ob sie von selbst kommen, welche und um wie viel Uhr.\nAus Daten kosten sie nichts. Schreiben deine Berater sie, steht der Preis je Bericht gleich daneben.",
+    "steps": [
+      {"say": "Hinter diesem Zahnrad stellst du die Uhrzeiten ein.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Tagesberichte"}}, {"point": {"window": "insight", "target": "Uhrzeiten, und ob Berichte von selbst kommen"}}]}
+    ],
+    "lesson": "programm/mein-alltag"
+  },
+  {
+    "id": "bericht-wiederfinden",
+    "question": "Wie finde ich wieder, was die Berater gesagt haben?",
+    "also": ["alte Berichte", "Berichte durchsuchen", "was hast du letzte Woche dazu gesagt", "Bericht von gestern"],
+    "window": "insight",
+    "answer": "Tipp über der Liste der Berichte ein, was du suchst, zum Beispiel „Zölle letzte Woche“ oder „Abendbericht vom Freitag“.\nOder frag einen Berater: „Was hast du letzte Woche dazu gesagt?“",
+    "steps": [
+      {"say": "Hier suchst du in allen Berichten nach einem Wort oder einem Tag.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Tagesberichte"}}, {"point": {"window": "insight", "target": "Berichte durchsuchen"}}]}
+    ],
+    "lesson": "programm/berater"
+  },
+  {
     "id": "vermutung-verfolgen",
     "question": "Wie verfolge ich eine Vermutung über mehrere Wochen?",
     "also": ["Hypothese anlegen", "These beobachten", "Investmentanalyse", "Bericht zu einer Idee"],
     "window": "insight",
-    "answer": "Öffne „Investmentanalyse“ und leg mit dem Plus eine Hypothese an, zum Beispiel „Sinkende Zinsen helfen Wohnungsfirmen“.\nDas Programm sammelt dazu Belege dafür und dagegen und schreibt neue Berichte, wenn sich etwas ändert.",
+    "answer": "Öffne „Investmentanalyse“, geh auf „Hypothesen“ und leg mit dem Plus eine an, zum Beispiel „Sinkende Zinsen helfen Wohnungsfirmen“.\nDas Programm sammelt dazu Belege dafür und dagegen und schreibt neue Berichte, wenn sich etwas ändert.",
     "steps": [
-      {"say": "Hier wählst du deine Vermutung aus, darunter stehen die Berichte dazu.", "do": [{"open": {"window": "insight"}}, {"point": {"window": "insight", "target": "Hypothese"}}]}
+      {"say": "Hier wählst du deine Vermutung aus, darunter stehen die Berichte dazu.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Hypothesen"}}, {"point": {"window": "insight", "target": "Hypothese"}}]}
     ],
     "lesson": "pruefen/forschungsberater"
   },
@@ -343,7 +376,7 @@
     "window": "insight",
     "answer": "Wähl die Hypothese aus und klick auf den runden Pfeil. Mit „Stündlich aktualisieren“ geschieht das von allein, solange das Programm läuft.",
     "steps": [
-      {"say": "Mit diesem Haken bleibt die Analyse von allein aktuell.", "do": [{"open": {"window": "insight"}}, {"point": {"window": "insight", "target": "Stündlich aktualisieren"}}]}
+      {"say": "Mit diesem Haken bleibt die Analyse von allein aktuell.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Hypothesen"}}, {"point": {"window": "insight", "target": "Stündlich aktualisieren"}}]}
     ],
     "lesson": "pruefen/forschungsberater"
   },
@@ -354,7 +387,7 @@
     "window": "insight",
     "answer": "Lies zuerst, was gegen deine Vermutung spricht, und danach erst den Rest. In der Spalte „Datenstand“ steht, wie frisch die Zahlen sind.",
     "steps": [
-      {"say": "Schau zuerst auf den Datenstand.", "do": [{"open": {"window": "insight"}}, {"point": {"window": "insight", "target": "Datenstand"}}]}
+      {"say": "Schau zuerst auf den Datenstand.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Hypothesen"}}, {"point": {"window": "insight", "target": "Datenstand"}}]}
     ],
     "lesson": "pruefen/forschungsberater"
   },

@@ -14,7 +14,9 @@ import demo.ui.fx.ui.InstrumentCodeLink;
 import demo.ui.fx.ui.WindowTitle;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
+import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.value.ChangeListener;
+import javafx.beans.value.ObservableValue;
 import javafx.event.Event;
 import javafx.event.EventHandler;
 import javafx.geometry.Pos;
@@ -49,7 +51,7 @@ import java.util.function.UnaryOperator;
  * <li>crossed out: it has an instrument of its own.</li>
  * </ul>
  */
-final class InstrumentTitle extends HBox {
+final class InstrumentTitle extends HBox implements WindowTitle.Lead {
     static final String FOLLOW = "Verknüpft mit dem aktiven Fenster";
     static final String UNLINKED = "Unverknüpft";
     static final String GROUP = "Gruppe ";
@@ -63,6 +65,10 @@ final class InstrumentTitle extends HBox {
     /** The instrument by the name people know it by. */
     private final UnaryOperator<Instrument> known;
     private final ContextMenu menu = new ContextMenu();
+    /** The share behind the warrant the code stands for, while the window shows that one, and what it has to do with it. */
+    private final ReadOnlyStringWrapper subject = new ReadOnlyStringWrapper(""), explanation = new ReadOnlyStringWrapper("");
+    /** Belongs to the code and gives way with it; null for none. */
+    private Node beside;
     private PanelState state;
     /** The code gave way to the search field. */
     private boolean searching;
@@ -100,7 +106,7 @@ final class InstrumentTitle extends HBox {
             event.consume();
         });
         // Which window leads changes without this one: ask when the tooltip opens.
-        chain.getTooltip().setOnShowing(event -> chain.setTooltipText(explanation()));
+        chain.getTooltip().setOnShowing(event -> chain.setTooltipText(linkage()));
         code.setId("instrument-code-" + state.panelId());
         search.field().setAccessibleText(Setting.INSTRUMENT);
         search.setOnChosen(instrument -> {
@@ -156,6 +162,15 @@ final class InstrumentTitle extends HBox {
     private void arrange() {
         Node shown = searching || code.instrument() == null ? search : code;
         if (getChildren().get(1) != shown) getChildren().set(1, shown);
+        if (beside == null) return;
+        if (shown != code) getChildren().remove(beside);
+        else if (!getChildren().contains(beside)) getChildren().add(beside);
+    }
+
+    /** Something that belongs to the code, directly behind it. */
+    void setBeside(Node node) {
+        beside = node;
+        arrange();
     }
 
     private boolean within(Object target) {
@@ -174,8 +189,8 @@ final class InstrumentTitle extends HBox {
         chain.setIcon(state.linked() ? Icons.LINK : Icons.LINK_OFF);
         chain.getStyleClass().removeIf(style -> style.equals(IN_GROUP) || style.startsWith("link-"));
         state.colour().ifPresent(colour -> chain.getStyleClass().addAll(IN_GROUP, colourStyle(colour)));
-        chain.setTooltipText(explanation());
-        chain.setAccessibleHelp(explanation());
+        chain.setTooltipText(linkage());
+        chain.setAccessibleHelp(linkage());
     }
 
     /** The instrument the window shows or waits for; null for none. */
@@ -184,12 +199,26 @@ final class InstrumentTitle extends HBox {
         arrange();
     }
 
+    /** What the window shows when it is not the instrument itself, and why; both empty when it is. */
+    void about(String name, String why) {
+        subject.set(name);
+        explanation.set(why);
+    }
+
+    @Override public ObservableValue<String> subject() {
+        return subject.getReadOnlyProperty();
+    }
+
+    @Override public ObservableValue<String> explanation() {
+        return explanation.getReadOnlyProperty();
+    }
+
     private static String colourStyle(ColourGroup colour) {
         return "link-" + colour.name().toLowerCase(Locale.ROOT);
     }
 
     /** The state of the chain in a few words. */
-    String explanation() {
+    String linkage() {
         if (state.followsFocus()) {
             return FOLLOW + workspace.leadingWindow().filter(leader -> !leader.panelId().equals(state.panelId()))
                     .map(leader -> ": " + WindowTitle.text(name(workspace.instrument(leader.selectionGroup())), leader.kind().label())).orElse("");

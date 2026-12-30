@@ -58,6 +58,7 @@ plant.
 | ETF-Screener | fünf erfundene Fonds (vier auf den Weltindex, einer auf einen Euro-Index) mit Stammdaten, laufenden Kosten und zwei Handelsplätzen; es wird keine Fondsseite gelesen |
 | Gebühren | erfundenes Demo-Preisverzeichnis: Aktien 4,90 EUR, ETFs 1,90 EUR je Order an jedem Handelsplatz, im Direkthandel und in New York eigene Gebühren, dazu Regeln für die Optionsscheine und Zertifikate der drei Demo-Emittenten; kein echter Tarif |
 | LiveTrading, Branchen, Marktkarte, Kursquellen | die vorhandenen Demo-Daten dieser Fenster |
+| Tagesberichte | beim ersten Start die Berichte der Tage davor, jeder mit den Daten seines Tages, danach wie im echten Programm; immer aus Daten, denn ein Sprachmodell gibt es hier nicht (`EarlierDays`) |
 | Ereigniskalender, Warnungen vor Zahlen | jede erfundene Firma berichtet einmal im Quartal mit Erwartung und Ergebnis, der Kurs springt am passenden Tag; dazu rund 450 kleine Firmen nur für den Kalender, Dividenden, Hauptversammlungen und Konjunkturdaten. Alles hängt nur vom Datum ab, jede Woche ist gefüllt |
 
 Die Namen der Werte an der Demo-Xetra beginnen mit „Demo“, die US-Firmen tragen Fantasienamen. Alle ISINs
