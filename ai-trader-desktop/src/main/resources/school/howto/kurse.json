@@ -124,6 +124,17 @@
     "lesson": "risiko/handelstagebuch"
   },
   {
+    "id": "plan-im-chart",
+    "question": "Wie verschiebe ich Stopp und Ziel im Chart?",
+    "also": ["Handelsplan im Chart", "Einstieg Stopp und Ziel im Chart", "Linien des Plans", "Stopp ziehen", "Ziel ziehen"],
+    "window": "chart",
+    "answer": "Hast du einen Plan zu einer Aktie, stehen Einstieg, Stopp und Ziel als Linien in ihrem Chart. Zieh eine davon, dann ändert sich der Plan, und die Stückzahl wird neu gerechnet.\nIm Chart eines Scheins stehen die Preise, die er an diesen drei Stellen ungefähr hat. Die kannst du nur ansehen.",
+    "steps": [
+      {"say": "Öffne den Chart der Aktie. Gibt es einen Plan zu ihr, sind seine Linien schon da.", "do": [{"open": {"window": "chart"}}]}
+    ],
+    "lesson": "ruecksetzer/plan-vor-dem-kauf"
+  },
+  {
     "id": "ereignisse-im-chart",
     "question": "Was bedeuten die runden Marken unten im Chart?",
     "also": ["Q im Chart", "Buchstaben im Chart", "Ereignisse im Chart", "Quartalszahlen im Chart", "Dividende im Chart", "Punkte unter dem Chart"],

@@ -231,6 +231,29 @@
     "lesson": "ruecksetzer/plan-vor-dem-kauf"
   },
   {
+    "id": "plan-in-die-tat",
+    "question": "Wie mache ich aus meinem Plan einen Kauf?",
+    "also": ["Plan umsetzen", "Order aus dem Handelsplan", "Handelsplan kaufen", "aus der Idee eine Order machen"],
+    "window": "trade_plan",
+    "answer": "Unten im Handelsplan stehen drei Knöpfe. „Üben“ füllt den Kauf im Übungskonto aus, mit Stückzahl, Stopp und Ziel. „Order“ füllt ihn für dein echtes Depot aus.\nLosgeschickt wird mit beiden noch nichts.",
+    "steps": [
+      {"say": "Dieser Knopf füllt den Kauf im Übungskonto aus.", "do": [{"open": {"window": "trade_plan"}}, {"point": {"window": "trade_plan", "target": "Üben"}}]},
+      {"say": "Und dieser im Orderfenster für dein echtes Depot.", "do": [{"point": {"window": "trade_plan", "target": "Order"}}]}
+    ],
+    "lesson": "ruecksetzer/plan-vor-dem-kauf"
+  },
+  {
+    "id": "alarme-aus-dem-plan",
+    "question": "Wie bekomme ich Alarme an Einstieg, Stopp und Ziel?",
+    "also": ["Alarme aus dem Plan", "Alarm am Stopp", "Alarm am Ziel", "Bescheid sagen wenn der Einstieg kommt", "drei Alarme auf einmal"],
+    "window": "trade_plan",
+    "answer": "Im Handelsplan setzt der Knopf „Alarme“ alle drei auf einmal. Verschiebst du später einen Preis im Plan oder im Chart, zieht sein Alarm mit.\nEin zweiter Klick nimmt sie wieder weg.",
+    "steps": [
+      {"say": "Ein Klick hier, und das Programm meldet sich an allen drei Stellen.", "do": [{"open": {"window": "trade_plan"}}, {"point": {"window": "trade_plan", "target": "Alarme"}}]}
+    ],
+    "lesson": "programm/alarm-setzen"
+  },
+  {
     "id": "stueckzahl-berechnen",
     "question": "Wie viele Stück soll ich kaufen?",
     "also": ["Positionsgröße", "Stückzahl ausrechnen", "wie viel Geld einsetzen", "Risiko je Handel"],
@@ -335,7 +358,7 @@
     "question": "Wie viel habe ich wirklich verdient?",
     "also": ["Gewinn nach Gebühren", "Bilanz meiner Käufe", "echte Geschäfte auswerten", "Ergebnis im Jahr"],
     "window": "evaluation",
-    "answer": "Speicher bei comdirect die Umsätze als CSV-Datei und lies sie im Fenster „Auswertung“ ein. Die Datei bleibt auf deinem Rechner.\nDanach steht jeder Handel mit seinem Ergebnis da, Gebühren eingerechnet.",
+    "answer": "Speicher bei comdirect die Umsätze als CSV-Datei und lies sie im Fenster „Auswertung“ ein. Die Datei bleibt auf deinem Rechner.\nDanach steht jeder Handel mit seinem Ergebnis da, Gebühren eingerechnet, auch im Handelstagebuch.",
     "steps": [
       {"say": "Mit diesem Knopf liest du die Datei ein.", "do": [{"open": {"window": "evaluation"}}, {"point": {"window": "evaluation", "target": "Exportdatei einlesen …"}}]}
     ],
@@ -406,7 +429,8 @@
     "window": "journal",
     "answer": "Käufe und Verkäufe trägt das Programm selbst ein. Von dir kommen nur zwei Sätze: vorher, warum du kaufst, und hinterher, was du gelernt hast.\nEhrlich ist wichtiger als schön.",
     "steps": [
-      {"say": "Hier entsteht dein Tagebuch, Handel für Handel.", "do": [{"open": {"window": "journal"}}]}
+      {"say": "Klick ein Geschäft an und schreib hier in einem Satz, warum du gekauft hast.", "do": [{"open": {"window": "journal"}}, {"point": {"window": "journal", "target": "Warum hast du gekauft?"}}]},
+      {"say": "Nach dem Verkauf kommt der zweite Satz dazu. Tippen musst du nicht, das Mikrofon daneben hört dir auch zu.", "do": [{"point": {"window": "journal", "target": "Was hast du daraus gelernt?"}}]}
     ],
     "lesson": "risiko/handelstagebuch"
   },
@@ -417,7 +441,7 @@
     "window": "journal",
     "answer": "Oben im Tagebuch steht, was sich bei dir wiederholt und was es gekostet hat. Lies die Geschäfte dazu hintereinander. Meistens ist es eins von dreien: zu früh gekauft, Verlust zu lange gehalten, Gewinn zu früh mitgenommen.\nDu darfst auch den Handelsberater darüberschauen lassen.",
     "steps": [
-      {"say": "Nimm dir die letzten zehn vor.", "do": [{"open": {"window": "journal"}}]}
+      {"say": "Das Teuerste steht ganz oben. Rechts daneben geht es zu den Geschäften dahinter und zu der Lektion, die dagegen hilft.", "do": [{"open": {"window": "journal"}}, {"point": {"window": "journal", "target": "Dazu lernen"}}]}
     ],
     "lesson": "risiko/kopf-und-bauch"
   },
@@ -426,10 +450,45 @@
     "question": "Ist meine Trefferquote gut?",
     "also": ["wie oft liege ich richtig", "Gewinnquote", "mehr Gewinner als Verlierer", "Statistik meiner Käufe"],
     "window": "journal",
-    "answer": "Allein sagt sie wenig. Mit vier Treffern aus zehn verdienst du Geld, wenn ein Gewinn doppelt so groß ist wie ein Verlust.\nVergleich deshalb immer den durchschnittlichen Gewinn mit dem durchschnittlichen Verlust.",
+    "answer": "Allein sagt sie wenig. Mit vier Treffern aus zehn verdienst du Geld, wenn ein Gewinn doppelt so groß ist wie ein Verlust.\nWie hoch sie bei dir sein müsste, steht im Tagebuch. Fahr dort mit der Maus über die Trefferquote.",
     "steps": [
-      {"say": "Beide Zahlen findest du in der Auswertung deines Tagebuchs.", "do": [{"open": {"window": "journal"}}]}
+      {"say": "Hier steht deine Trefferquote.", "do": [{"open": {"window": "journal"}}, {"point": {"window": "journal", "target": "Trefferquote"}}]},
+      {"say": "Und hier, wie groß ein Gewinn und ein Verlust bei dir im Schnitt sind. Nur zusammen sagen die beiden etwas.", "do": [{"point": {"window": "journal", "target": "Gewinn / Verlust im Mittel"}}]}
     ],
     "lesson": "risiko/chance-zu-risiko"
+  },
+  {
+    "id": "womit-verdiene-ich",
+    "question": "Womit verdiene ich Geld, und womit verliere ich es?",
+    "also": ["welche Käufe lohnen sich", "Auswertung nach Grund", "beste Tageszeit", "Aktien oder Optionsscheine", "eigene Statistik"],
+    "window": "journal",
+    "answer": "Das Tagebuch vergleicht deine Geschäfte nach Grund, Papierart, Wertpapier oder Tageszeit. Ganz oben steht, was am meisten gekostet hat.\nBlasse Zeilen haben weniger als fünf Geschäfte. Das kann reiner Zufall sein.",
+    "steps": [
+      {"say": "Dieser Schalter vergleicht deine Geschäfte miteinander.", "do": [{"open": {"window": "journal"}}, {"set": {"window": "journal", "setting": "Auswertung", "value": "an"}}, {"point": {"window": "journal", "target": "Auswertung"}}]},
+      {"say": "Und hier wählst du, wonach.", "do": [{"point": {"window": "journal", "target": "Wonach"}}]}
+    ],
+    "lesson": "pruefen/fallzahl-und-zufall"
+  },
+  {
+    "id": "fruehere-kaeufe-einlesen",
+    "question": "Wie kommen meine früheren Käufe ins Tagebuch?",
+    "also": ["Umsätze einlesen", "CSV-Datei von comdirect", "alte Geschäfte nachtragen", "Umsatzdatei importieren"],
+    "window": "journal",
+    "answer": "Speicher bei comdirect deine Umsätze als CSV-Datei und lies sie mit dem Plus oben rechts im Tagebuch ein. Das Programm sagt dir, wie viele Geschäfte neu sind, und übernimmt sie erst, wenn du Ja sagst.\nDie Datei bleibt auf deinem Rechner, und einmal einlesen genügt für alle Fenster.",
+    "steps": [
+      {"say": "Mit diesem Plus suchst du die Datei aus.", "do": [{"open": {"window": "journal"}}, {"point": {"window": "journal", "target": "Umsätze von comdirect einlesen"}}]}
+    ],
+    "lesson": "risiko/handelstagebuch"
+  },
+  {
+    "id": "warum-habe-ich-das-gekauft",
+    "question": "Warum habe ich das damals gekauft?",
+    "also": ["Kaufgrund nachsehen", "Eintrag im Tagebuch finden", "alte Notiz zum Kauf", "Geschichte eines Kaufs"],
+    "window": "portfolio",
+    "answer": "Klick den Wert mit der rechten Maustaste an, egal in welcher Liste. Von dort kommst du zu seinem Eintrag im Handelstagebuch.\nDort steht dein Satz von damals, dazu Kauf, Verkauf und der Chart.",
+    "steps": [
+      {"say": "Ein Rechtsklick auf die Zeile, dann dieser Eintrag.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Zeile 1 > Rechtsklick > Handelstagebuch"}}]}
+    ],
+    "lesson": "risiko/handelstagebuch"
   }
 ]

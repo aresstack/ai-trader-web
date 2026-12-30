@@ -376,7 +376,9 @@ final class PayoffView extends VBox implements AutoCloseable {
         if (last > target) days.add("letzter Tag");
         String now = question.day() == 0 ? "heute" : question.day() == target ? "Zieltag" : question.day() == last ? "letzter Tag" : day.words();
         choices.add(new Choice("Tag im Auszahlungsbild", now, days, wanted -> ask(question.on(wanted.equals("heute") ? 0 : wanted.equals("Zieltag") ? target : last)), DAY));
-        if (!fluctuation.isOff()) choices.add(new Choice("Schwankung im Auszahlungsbild", fluctuation.words(), List.of("ruhiger", "wie heute", "unruhiger"),
+        double shift = question.volatilityShift();
+        if (!fluctuation.isOff()) choices.add(new Choice("Schwankung im Auszahlungsbild",
+                shift == 0 ? "wie heute" : (shift < 0 ? "ruhiger, " : "unruhiger, ") + fluctuation.words(), List.of("ruhiger", "wie heute", "unruhiger"),
                 wanted -> ask(question.shifted(wanted.equals("wie heute") ? 0 : shiftAt(wanted.equals("ruhiger") ? 0.25 : 0.75))), FLUCTUATION));
         return choices;
     }

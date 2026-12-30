@@ -92,7 +92,7 @@
     "short": "In wie vielen von hundert Fällen etwas aufgegangen ist.",
     "example": "4 von 10 Trades gewinnen, jeder das Dreifache von dem, was ein Verlust kostet: 12 Einheiten gewonnen, 6 verloren.",
     "watch": "Allein sagt sie nichts. Es fehlen die Zahl der Fälle, die Größe der Verluste und der Vergleich mit einem beliebigen Tag.",
-    "show": {"window": "ideas", "target": "Fällen"},
+    "show": {"window": "journal", "target": "Trefferquote"},
     "related": ["Fallzahl", "Vergleichswert", "Chance-Risiko-Verhältnis"],
     "lesson": "pruefen/fallzahl-und-zufall"
   },
@@ -270,11 +270,21 @@
   {
     "term": "Handelstagebuch",
     "also": ["Trading-Tagebuch", "Tagebuch", "Trading Journal"],
-    "short": "Deine Aufzeichnung zu jedem Handel: Grund, Stopp und Ziel vorher, Ergebnis und Lehre nachher.",
+    "short": "Hält jeden Handel fest: Kauf, Verkauf und Ergebnis von selbst, den Grund und die Lehre daraus von dir.",
     "example": "Nach 30 Einträgen siehst du zum Beispiel: Käufe am ersten Tag nach schlechten Zahlen gingen fast immer schief.",
     "watch": "Benote, ob du dich an den Plan gehalten hast, und nicht, ob du gewonnen hast.",
-    "show": {"window": "journal", "target": "Grund"},
-    "related": ["Handelsplan", "Dispositionseffekt"],
+    "show": {"window": "journal", "target": "Warum hast du gekauft?"},
+    "related": ["Handelsplan", "Dispositionseffekt", "Trefferquote"],
+    "lesson": "risiko/handelstagebuch"
+  },
+  {
+    "term": "Je Euro Risiko",
+    "also": ["Je Risiko", "R-Multiple", "R-Vielfaches", "Ergebnis je Risiko"],
+    "short": "Was dir jeder Euro gebracht hat, den du bis zum Stopp riskiert hast. So lassen sich kleine und große Geschäfte vergleichen.",
+    "example": "100 € riskiert und 150 € gewonnen: 1,50 € je Euro Risiko. 100 € riskiert und 100 € verloren: minus 1 €.",
+    "watch": "Es zählen nur Geschäfte mit Stopp. Hattest du ihn nur im Kopf, trag ihn im Handelstagebuch nach.",
+    "show": {"window": "journal", "target": "Je Euro Risiko"},
+    "related": ["Stopp", "Chance-Risiko-Verhältnis", "Handelstagebuch"],
     "lesson": "risiko/handelstagebuch"
   },
   {

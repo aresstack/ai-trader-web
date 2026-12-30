@@ -18,6 +18,7 @@
     {"ask": "Der Alarm klingelt, du stehst an der Kasse im Supermarkt. Was ist jetzt richtig?", "choices": ["In Ruhe bezahlen und später nachsehen", "Schnell auf dem Handy kaufen", "Den Alarm löschen"], "right": 0, "because": ["Genau. Ein Alarm ist eine Einladung, keine Verpflichtung.", "Käufe im Gehen sind selten die besten.", "Er hat nur seine Arbeit getan."]},
     {"say": "Auch für die Verluste sind Alarme gut. Leg einen knapp über deinen Stopp, dann bist du vorbereitet und nicht überrascht."},
     {"say": "War das Programm aus, holt es beim nächsten Start nach, was inzwischen geklingelt hätte. Verpassen kannst du also nur den Moment, nicht die Nachricht."},
+    {"say": "Klingelt er, während du da bist, steht auf der Karte mehr als der Kurs. Du liest dort, was kurz vorher gemeldet wurde und wie deine eigenen Scheine auf diese Aktie stehen."},
     {"task": "Jetzt du: Setz einen Alarm auf einen Kurs, bei dem du wirklich etwas tun würdest.", "until": {"alarm": {}}, "hint": "Klick mit der rechten Maustaste in den Chart oder auf einen Wert in der Watchlist und wähl Alarm. Der Kurs steht schon im Feld."}
   ],
   "remember": "Ein Alarm mit Grund ersetzt zehnmal nachsehen. Und wenn er klingelt, entscheidest immer noch du.",

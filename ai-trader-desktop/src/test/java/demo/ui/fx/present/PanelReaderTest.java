@@ -39,6 +39,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import javafx.stage.Window;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -319,6 +320,22 @@ class PanelReaderTest {
         String style = onFx(() -> more.getItems().get(0).getStyle());
         assertTrue(style == null || style.isEmpty(), "and the mark is gone: " + style);
         assertEquals(List.of(), done);
+    }
+
+    @Test void aSubmenuOpensBesideItsEntryAlsoWhenTheMenuWasMadeAnew() throws Exception {
+        for (int i = 0; i < 3; i++) {
+            MenuItem wanted = new MenuItem("Depot");
+            onFx(() -> more.getItems().setAll(new MenuItem("Drucken …"), new Menu("Fenster", null, new MenuItem("Chart"), wanted)));
+            String said = onFx(() -> look(true).point("Mehr > Fenster > Depot", ""));
+            assertTrue(said.startsWith("Geöffnet: das Menü „Mehr“, hervorgehoben darin: Fenster › Depot"), said);
+            assertTrue(onFx(() -> Window.getWindows().stream().anyMatch(window -> window instanceof ContextMenu open && open.isShowing() && open.getItems().contains(wanted))),
+                    "the submenu is on the screen, time " + (i + 1));
+            onFx(() -> {
+                Spotlight.get().clear();
+                return null;
+            });
+            assertFalse(onFx(() -> Window.getWindows().stream().anyMatch(ContextMenu.class::isInstance)), "and closes with the frame");
+        }
     }
 
     @Test void findsAnEntryThatJoinsTheMenuOfARowWhenItOpens() throws Exception {

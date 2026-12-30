@@ -96,10 +96,12 @@
   },
   {
     "term": "Kennzahlenzeile",
-    "short": "Die Zeile im Chart mit den wichtigsten Zahlen zum Wertpapier.",
-    "example": "Dort steht zum Beispiel: Kurs 41,20 €, heute minus 2,1 %, seit Jahresanfang plus 8 %.",
-    "watch": "Sie gilt für den Zeitraum, der gerade eingestellt ist. Stell ihn um, und einige Zahlen ändern sich.",
-    "related": ["Chart", "Zeitraum"]
+    "short": "Die Zeile über dem Chart mit den wichtigsten Marken: Durchschnitte, Hoch und Tief der letzten 52 Wochen, RSI und Schwankung.",
+    "example": "52W-Hoch 48,10 €, Kurs 41,20 €: Bis zum alten Hoch fehlen der Aktie knapp 17 %.",
+    "watch": "Du siehst sie, sobald die Multi-Timeframe-Ansicht an ist. Abschalten kannst du sie dort unten rechts unter „Darstellung“.",
+    "show": {"window": "chart", "target": "Multi-Timeframe-Ansicht"},
+    "related": ["52-Wochen-Hoch", "52-Wochen-Tief", "Zeitebene"],
+    "lesson": "chart/zeitebenen"
   },
   {
     "term": "Demo-Daten",

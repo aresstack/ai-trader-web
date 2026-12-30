@@ -312,6 +312,19 @@
     "lesson": "ruecksetzer/worauf-warten"
   },
   {
+    "id": "schein-zum-ruecksetzer",
+    "question": "Welcher Schein passt zu einer gefallenen Aktie?",
+    "also": ["Optionsschein zum Rücksetzer", "Schein für die Erholung", "Rebound mit Optionsschein", "auf Erholung setzen"],
+    "window": "pullbacks",
+    "answer": "Klick im Fenster „Rücksetzer“ die Aktie an. Unter der Einschätzung steht ein passender Schein, mit der Stückzahl, die zu deinem erlaubten Verlust passt.\nSind Scheine gerade teuer, steht das dabei. Dann kann es sein, dass sich die Aktie erholt und du trotzdem wenig davon hast.",
+    "steps": [
+      {"say": "Hier steht der Schein, der zu diesem Rückgang passt.", "do": [{"open": {"window": "pullbacks"}}, {"point": {"window": "pullbacks", "target": "Passender Schein"}}]},
+      {"say": "Hier, wie viele Stück du davon nehmen kannst.", "do": [{"point": {"window": "pullbacks", "target": "Stück für"}}]},
+      {"say": "Und mit diesem Knopf übst du den Kauf erst einmal.", "do": [{"point": {"window": "pullbacks", "target": "Üben"}}]}
+    ],
+    "lesson": "ruecksetzer/kandidaten-finden"
+  },
+  {
     "id": "fallendes-messer",
     "question": "Wie vermeide ich, in ein fallendes Messer zu greifen?",
     "also": ["Aktie fällt weiter", "zu früh gekauft", "Boden erkennen", "wann dreht der Kurs"],
