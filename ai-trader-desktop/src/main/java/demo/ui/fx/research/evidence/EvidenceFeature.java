@@ -30,9 +30,12 @@ public final class EvidenceFeature {
     }
 
     public static void install(ResearchSetup setup) {
+        install(setup, DemoMode.active() ? EvidenceLab.Pace.immediate() : EvidenceLab.Pace.gentle());
+    }
+
+    static void install(ResearchSetup setup, EvidenceLab.Pace pace) {
         StoredPrices prices = new StoredPrices(setup.services(), setup.context() == null ? null : setup.context().securityInfo());
-        EvidenceLab lab = new EvidenceLab(SignalCatalog.standard(), prices, store(setup), setup.environment().clock(), EvidenceLab.COSTS,
-                DemoMode.active() ? EvidenceLab.Pace.immediate() : EvidenceLab.Pace.gentle());
+        EvidenceLab lab = new EvidenceLab(SignalCatalog.standard(), prices, store(setup), setup.environment().clock(), EvidenceLab.COSTS, pace);
         // Closed with the other research services when the application ends.
         setup.services().provide(Evidence.class, lab);
         EvidenceTools.register(setup.tools(), lab, new ShareReader(lab, prices, setup.services(), setup.context() == null ? null : setup.context().overview()));
