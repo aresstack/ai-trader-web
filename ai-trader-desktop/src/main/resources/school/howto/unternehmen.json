@@ -35,6 +35,17 @@
     "lesson": "ruecksetzer/warum-faellt-sie"
   },
   {
+    "id": "kurs-nach-meldung",
+    "question": "Was hat der Kurs aus einer Meldung gemacht?",
+    "also": ["Kurs nach den Zahlen", "Reaktion auf Nachrichten", "hat die Meldung etwas bewirkt", "Prozentzahl in den Nachrichten", "warum steht bei der Meldung S&P 500"],
+    "window": "news",
+    "answer": "Rechts in jeder Zeile steht, wie weit die Aktie am ersten Handelstag nach der Meldung gelaufen ist. Im Artikel siehst du auch die erste Stunde, alles seitdem und eine kleine Kurslinie. Der Strich darin ist der Zeitpunkt der Meldung.\nGeht es um keine Firma, etwa bei Zinsen oder Zöllen, steht dort der Leitindex des Landes.",
+    "steps": [
+      {"say": "Hier steht rechts die Veränderung. Klick eine Meldung an, dann zeigt der Artikel den Verlauf, bei einem Optionsschein für den Schein und für die Aktie.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Meldungen"}}]}
+    ],
+    "lesson": "nachrichten/erwartung-zaehlt"
+  },
+  {
     "id": "meldung-pruefen",
     "question": "Wie prüfe ich, ob eine Meldung stimmt?",
     "also": ["Gerücht erkennen", "seriöse Quelle", "Fake News", "Aktientipp aus WhatsApp"],

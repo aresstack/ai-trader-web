@@ -25,6 +25,8 @@
 .story-notice { -fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 0 4 0 4; -fx-text-fill: -at-warn; -fx-border-color: -at-warn; -fx-border-radius: 3; -fx-background-color: transparent; }
 .story-value { -fx-font-size: 11px; -fx-text-fill: -at-accent; -fx-cursor: hand; }
 .story-value:hover { -fx-underline: true; }
+/* How far a price went after a report; its colour is that of every price. */
+.story-move { -fx-font-size: 11px; }
 
 /* The open story. */
 .story-reader { -fx-background-color: -at-surface; }
@@ -34,7 +36,11 @@
 .story-reader .story-page { -fx-padding: 6 16 20 16; }
 .story-reader .story-kind { -fx-font-size: 0.85em; -fx-text-fill: -at-text-muted; }
 .story-reader .story-headline { -fx-font-size: 1.4em; -fx-font-weight: bold; -fx-text-fill: -at-text; }
-.story-reader .story-value { -fx-font-size: 0.95em; }
+.story-reader .story-value, .story-reader .story-move { -fx-font-size: 0.95em; }
+.story-reader .reaction-table .story-value, .story-reader .reaction-table .story-own { -fx-font-size: 1em; }
+.story-reader .story-own { -fx-text-fill: -at-text; }
+.story-reader .reaction-head { -fx-font-size: 0.8em; -fx-text-fill: -at-text-muted; }
+.story-reader .reaction-move { -fx-font-size: 1em; }
 .story-reader .story-text { -fx-fill: -at-text; -fx-text-fill: -at-text; -fx-line-spacing: 3; }
 .story-reader .story-brief { -fx-background-color: -at-accent-soft; -fx-background-radius: 4; -fx-padding: 8 10 9 10; }
 .story-reader .story-section { -fx-font-size: 0.85em; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; }

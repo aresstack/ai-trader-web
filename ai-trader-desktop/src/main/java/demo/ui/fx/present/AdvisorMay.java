@@ -25,7 +25,8 @@ import java.util.function.Supplier;
  * With {@link #read} a label that has room for a short form only tells the whole of it, and {@link #name} says what a
  * row of buttons chooses.</p>
  *
- * <p>With {@link #pick} a list says what picking a row does, which takes the user a double click.</p>
+ * <p>With {@link #pick} a list says what picking a row does, which takes the user a double click, and with
+ * {@link #refuses} a field says why it does not take what was typed.</p>
  */
 public final class AdvisorMay {
     private static final String PRESS = "aitrader.advisor.may-press";
@@ -35,6 +36,7 @@ public final class AdvisorMay {
     private static final String PICKED = "aitrader.advisor.picked";
     private static final String WORDS = "aitrader.advisor.words";
     private static final String NAME = "aitrader.advisor.name";
+    private static final String REFUSAL = "aitrader.advisor.refusal";
 
     private AdvisorMay() {
     }
@@ -101,6 +103,20 @@ public final class AdvisorMay {
     /** The user has picked a row of this list; a lesson may be waiting for that. */
     public static void picked(Control list) {
         if (picks(list) >= 0) list.getProperties().put(PICKED, picks(list) + 1);
+    }
+
+    /**
+     * Why a field does not take what stands in it, e.g. "Der Tag muss in der Zukunft liegen."; blank while it does. Without
+     * this an advisor only sees that the field is marked as wrong ({@code refused}, {@code invalid} or {@code wrong}, as a
+     * style class or pseudo-class).
+     */
+    public static void refuses(Control field, Supplier<String> reason) {
+        field.getProperties().put(REFUSAL, reason);
+    }
+
+    /** What a field says of an entry it does not take, blank while it takes it; null when it tells nothing of that kind. */
+    static String refusal(Node field) {
+        return field.hasProperties() && field.getProperties().get(REFUSAL) instanceof Supplier<?> reason ? String.valueOf(reason.get()) : null;
     }
 
     /** A row of this list was selected in the user's place. */
