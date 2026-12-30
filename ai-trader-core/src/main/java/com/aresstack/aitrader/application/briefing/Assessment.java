@@ -63,7 +63,7 @@ public record Assessment(List<Point> strengths, List<Point> weaknesses, String a
     private static void business(StockBriefing briefing, List<Weighed> good, List<Weighed> bad) {
         BusinessTrend trend = briefing.business();
         trend.row(BusinessTrend.Kind.REVENUE).filter(row -> row.bars().size() > 1).ifPresent(row -> {
-            String evidence = "Umsatz " + row.bars().getFirst().year() + ": " + row.text(row.bars().getFirst().value()) + ", " + row.last().year() + ": " + row.value();
+            String evidence = "Umsatz " + row.bars().getFirst().time() + ": " + row.text(row.bars().getFirst().value()) + ", " + row.last().time() + ": " + row.value();
             switch (row.direction()) {
                 case STRONG_UP -> good.add(new Weighed(9, new Point("Der Umsatz wächst kräftig", evidence)));
                 case UP -> good.add(new Weighed(5, new Point("Der Umsatz wächst", evidence)));
@@ -73,20 +73,22 @@ public record Assessment(List<Point> strengths, List<Point> weaknesses, String a
         });
         trend.row(BusinessTrend.Kind.PROFIT).ifPresent(row -> {
             boolean loss = row.last().value().signum() <= 0;
-            String evidence = (loss ? "Ergebnis " : "Gewinn ") + row.last().year() + ": " + row.value()
-                    + (row.bars().size() > 1 ? ", " + row.bars().getFirst().year() + ": " + row.text(row.bars().getFirst().value()) : "");
-            if (loss) bad.add(new Weighed(10, new Point("Die Firma macht Verlust", evidence)));
+            String evidence = (loss ? "Ergebnis " : "Gewinn ") + row.last().time() + ": " + row.value()
+                    + (row.bars().size() > 1 ? ", " + row.bars().getFirst().time() + ": " + row.text(row.bars().getFirst().value()) : "");
+            // Some lose money every winter and earn it back in summer.
+            if (loss && trend.quarters()) bad.add(new Weighed(6, new Point("Zuletzt ein Quartal mit Verlust", evidence)));
+            else if (loss) bad.add(new Weighed(10, new Point("Die Firma macht Verlust", evidence)));
             else if (row.direction() == BusinessTrend.Direction.STRONG_UP) good.add(new Weighed(8, new Point("Der Gewinn steigt kräftig", evidence)));
             else if (row.direction() == BusinessTrend.Direction.DOWN) bad.add(new Weighed(7, new Point("Der Gewinn sinkt", evidence)));
         });
         trend.row(BusinessTrend.Kind.MARGIN).ifPresent(row -> {
             double margin = row.last().value().doubleValue();
-            String evidence = "Von 100 Euro Umsatz blieben " + row.last().year() + " " + BriefingText.number(margin, margin < 10 ? 1 : 0) + " Euro Gewinn";
+            String evidence = "Von 100 Euro Umsatz blieben " + row.last().when() + " " + BriefingText.number(margin, margin < 10 ? 1 : 0) + " Euro Gewinn";
             if (margin >= 15) good.add(new Weighed(7, new Point("Verdient an jedem Euro sehr gut", evidence)));
             else if (margin > 0 && margin < 3) bad.add(new Weighed(6, new Point("Es bleibt kaum etwas hängen", evidence)));
         });
         trend.row(BusinessTrend.Kind.DEBT).ifPresent(row -> {
-            String evidence = "Schulden " + row.last().year() + ": " + row.value();
+            String evidence = "Schulden " + row.last().time() + ": " + row.value();
             if (row.word().equals("gering") || row.word().equals("keine")) good.add(new Weighed(5, new Point("Kaum Schulden", evidence)));
             else if (row.word().equals("hoch") || row.word().equals("sehr hoch")) bad.add(new Weighed(row.word().equals("hoch") ? 5 : 8, new Point("Hohe Schulden", evidence)));
         });

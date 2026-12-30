@@ -64,6 +64,22 @@ class FigureTableTest {
         assertEquals(List.of("38,5 Mrd."), texts(narrow.row(CompanyFigure.REVENUE).orElseThrow()));
     }
 
+    @Test void aCompanyWithoutAWholeYearShowsItsQuarters() {
+        List<FundamentalFigure> figures = new java.util.ArrayList<>(List.of(figure("Umsatz", "Q3 2026", "150", "Mio. USD"), figure("Umsatz", "Q3 2025", "100", "Mio. USD"),
+                figure("Umsatz", "2026e", "600", "Mio. USD"), figure("Dividende je Aktie", "letzte 12 Monate", "0", "USD"), figure("Dividende je Aktie", "2025", "0", "USD"),
+                figure("Bilanzsumme", "Q3 2026", "900", "Mio. USD"), figure("Bilanzsumme", "2025", "700", "Mio. USD"), figure("Bilanzsumme", "2026e", "950", "Mio. USD")));
+        FigureTable table = FigureTable.reported(company(figures, List.of()));
+        assertTrue(table.quarters());
+        assertEquals(List.of("Q3 2026", "Q4 2025", "Q3 2025"), table.years().stream().map(Year::label).toList(), "a balance of the last day of 2025 is that of the fourth quarter");
+        assertEquals(List.of("150 Mio.", "–", "100 Mio."), texts(table.row(CompanyFigure.REVENUE).orElseThrow()));
+        assertEquals(List.of("900 Mio.", "700 Mio.", "–"), texts(table.row(CompanyFigure.TOTAL_ASSETS).orElseThrow()));
+        assertTrue(table.row(CompanyFigure.DIVIDEND).isEmpty(), "what is said of a whole year belongs to no quarter");
+        figures.add(figure("Umsatz", "2025", "390", "Mio. USD"));
+        FigureTable grown = FigureTable.reported(company(figures, List.of()));
+        assertFalse(grown.quarters());
+        assertEquals(List.of("2025"), grown.years().stream().map(Year::label).toList());
+    }
+
     @Test void moneyInAnotherCurrencyNamesItAndTwoRowsOfOneFigureKeepTheirNames() {
         FigureTable table = FigureTable.reported(company(List.of(
                 figure("Umsatz", "2023/24", "900", "Mio. EUR"), figure("Umsatz", "2024/25", "1.1", "Mrd. USD"),

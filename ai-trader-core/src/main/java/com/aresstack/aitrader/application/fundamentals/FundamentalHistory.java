@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -112,6 +113,27 @@ public final class FundamentalHistory {
 
     /** @param snapshots every stored snapshot of one security, in any order */
     public static FundamentalHistory of(List<SecurityFundamentals> snapshots) {
+        return of(snapshots, figure -> year(figure.period()), FundamentalFigure::period);
+    }
+
+    /**
+     * The same by quarters: {@link Point#year} is then the number {@link #order} gives. What a company owned at the end of a
+     * year counts for the fourth quarter; what it sold or earned in a whole year is left out.
+     */
+    static FundamentalHistory quarters(List<SecurityFundamentals> snapshots) {
+        return of(snapshots, figure -> QUARTER.matcher(figure.period().strip()).matches() || figure.kind() != FundamentalFigure.Kind.ESTIMATE
+                && year(figure.period()) != null && ofOneDay(figure.label()) ? order(figure.period()) : null, figure -> quarter(order(figure.period())));
+    }
+
+    private static boolean ofOneDay(String label) {
+        return CompanyFigure.of(label).filter(figure -> figure.statement() == CompanyFigure.Statement.BALANCE || figure == CompanyFigure.EQUITY_RATIO).isPresent();
+    }
+
+    /**
+     * @param place the number of the column a figure belongs to; null for one that belongs to none
+     * @param named what the column is called
+     */
+    private static FundamentalHistory of(List<SecurityFundamentals> snapshots, Function<FundamentalFigure, Integer> place, Function<FundamentalFigure, String> named) {
         List<SecurityFundamentals> newestFirst = new ArrayList<>(snapshots == null ? List.<SecurityFundamentals>of() : snapshots);
         newestFirst.removeIf(snapshot -> snapshot == null || !snapshot.available());
         newestFirst.sort(Comparator.comparing(SecurityFundamentals::collectedAt).reversed());
@@ -125,11 +147,11 @@ public final class FundamentalHistory {
             Map<Integer, String> units = new LinkedHashMap<>();
             for (SecurityFundamentals snapshot : newestFirst) {
                 for (FundamentalFigure figure : snapshot.series(label)) {
-                    Integer year = year(figure.period());
+                    Integer year = place.apply(figure);
                     if (year == null || !figure.present()) continue;
                     Point shown = years.get(year);
                     if (shown == null) {
-                        years.put(year, new Point(year, figure.period(), figure.kind(), figure.baseValue(), plainUnit(figure.unit()),
+                        years.put(year, new Point(year, named.apply(figure), figure.kind(), figure.baseValue(), plainUnit(figure.unit()),
                                 figure.rawText(), snapshot.collectedAt(), snapshot.collectedAt()));
                         units.put(year, plainUnit(figure.unit()));
                     } else if (shown.kind() == figure.kind() && snapshot.collectedAt().isBefore(shown.knownSince())) {
@@ -146,6 +168,13 @@ public final class FundamentalHistory {
         }
         SecurityFundamentals newest = newestFirst.get(0);
         return new FundamentalHistory(result, newest.source(), newest.collectedAt());
+    }
+
+    /** Of a history by quarters one of them and the same one a year before, now by their years. What the newer one lacks is left out. */
+    FundamentalHistory alike(int quarter) {
+        return new FundamentalHistory(series.stream().filter(entry -> entry.point(quarter).isPresent()).map(entry -> new Series(entry.label(), entry.group(), entry.unit(), entry.mixedUnits(),
+                entry.points().stream().filter(point -> point.year() == quarter || point.year() == quarter - 4).map(point -> new Point((point.year() - 1) / 4, point.period(), point.kind(),
+                        point.value(), point.unit(), point.rawText(), point.knownSince(), point.collectedAt())).toList())).toList(), source, collectedAt);
     }
 
     /** Every figure that has at least one fiscal-year value, in the provider's order. */
@@ -193,6 +222,11 @@ public final class FundamentalHistory {
         if (quarter.matches()) return 4 * Integer.parseInt(quarter.group(2)) + Integer.parseInt(quarter.group(1));
         Integer year = year(period);
         return year == null ? Integer.MAX_VALUE : 4 * year + 4;
+    }
+
+    /** The quarter that {@link #order} gives this number, e.g. "Q3 2026". */
+    static String quarter(int order) {
+        return "Q" + ((order - 1) % 4 + 1) + " " + (order - 1) / 4;
     }
 
     private static String plainUnit(String unit) {

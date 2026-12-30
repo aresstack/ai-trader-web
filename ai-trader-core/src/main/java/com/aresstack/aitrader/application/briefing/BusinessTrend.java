@@ -12,6 +12,7 @@ import java.util.Optional;
 /**
  * How a company's business developed over the last reported years: what it takes in, what is left, how
  * much of a euro is left, and what it owes. Reported years only; an estimate is never shown as a fact.
+ * A company that has not reported a whole year so far shows its newest quarter beside the same one a year before.
  *
  * @param rows   the rows that can be shown, in reading order
  * @param answer the short answer to "Läuft das Geschäft?"
@@ -48,8 +49,16 @@ public record BusinessTrend(List<Row> rows, String answer) {
         STRONG_UP, UP, FLAT, DOWN, UNKNOWN
     }
 
-    /** One value of one fiscal year; money in base units, the margin in percent. */
-    public record Bar(int year, BigDecimal value) {
+    /**
+     * One value of one fiscal year or quarter; money in base units, the margin in percent.
+     *
+     * @param time e.g. "2025" or "Q3 2026"
+     */
+    public record Bar(String time, BigDecimal value) {
+        /** The time as a sentence names it: "2025" or "im 3. Quartal 2026". */
+        public String when() {
+            return time.startsWith("Q") ? "im " + time.charAt(1) + ". Quartal" + time.substring(2) : time;
+        }
     }
 
     /**
@@ -97,14 +106,24 @@ public record BusinessTrend(List<Row> rows, String answer) {
         return rows.stream().filter(row -> row.kind() == kind).findFirst();
     }
 
+    /** Whether there are only quarters to show. */
+    public boolean quarters() {
+        return !rows.isEmpty() && rows.getFirst().last().time().startsWith("Q");
+    }
+
     public static BusinessTrend of(CompanyFigures figures) {
+        return figures.lastQuarter().map(quarter -> of(quarter.figures(), quarter.name())).orElseGet(() -> of(figures, ""));
+    }
+
+    /** @param quarter the name of the quarter these years stand for; empty for whole years */
+    private static BusinessTrend of(CompanyFigures figures, String quarter) {
         List<CompanyFigures.Year> revenue = recent(figures.reported(CompanyFigure.REVENUE));
         List<CompanyFigures.Year> profit = recent(figures.reported(CompanyFigure.NET_INCOME));
         List<CompanyFigures.Year> debt = recent(figures.debt());
         List<Row> rows = new ArrayList<>();
         if (!revenue.isEmpty()) {
             Direction direction = growth(revenue, 3, 10);
-            rows.add(new Row(Kind.REVENUE, currency(revenue), bars(revenue), direction, switch (direction) {
+            rows.add(new Row(Kind.REVENUE, currency(revenue), bars(revenue, quarter), direction, switch (direction) {
                 case STRONG_UP -> "wächst kräftig";
                 case UP -> "wächst";
                 case FLAT -> "steht";
@@ -112,32 +131,33 @@ public record BusinessTrend(List<Row> rows, String answer) {
                 case UNKNOWN -> "";
             }));
         }
-        if (!profit.isEmpty()) rows.add(new Row(Kind.PROFIT, currency(profit), bars(profit), profitDirection(profit), profitWord(profit)));
-        List<Bar> margins = margins(revenue, profit);
+        if (!profit.isEmpty()) rows.add(new Row(Kind.PROFIT, currency(profit), bars(profit, quarter), profitDirection(profit), profitWord(profit, quarter)));
+        List<Bar> margins = bars(margins(revenue, profit), quarter);
         if (!margins.isEmpty()) rows.add(new Row(Kind.MARGIN, "%", margins, marginDirection(margins), marginWord(margins.getLast().value().doubleValue())));
-        if (!debt.isEmpty()) rows.add(new Row(Kind.DEBT, currency(debt), bars(debt), growth(debt, 5, 25), debtWord(figures, debt.getLast(), profit)));
-        return new BusinessTrend(rows, answer(rows));
+        if (!debt.isEmpty()) rows.add(new Row(Kind.DEBT, currency(debt), bars(debt, quarter), growth(debt, 5, 25), debtWord(figures, debt.getLast(), profit, quarter)));
+        String answer = answer(rows);
+        return new BusinessTrend(rows, quarter.isEmpty() || answer.isEmpty() ? answer : "Letztes Quartal: " + finding(answer));
     }
 
     private static List<CompanyFigures.Year> recent(List<CompanyFigures.Year> years) {
         return years.size() > YEARS ? years.subList(years.size() - YEARS, years.size()) : years;
     }
 
-    private static List<Bar> bars(List<CompanyFigures.Year> years) {
-        return years.stream().map(year -> new Bar(year.year(), year.value())).toList();
+    private static List<Bar> bars(List<CompanyFigures.Year> years, String quarter) {
+        return years.stream().map(year -> new Bar((quarter + " " + year.year()).strip(), year.value())).toList();
     }
 
     private static String currency(List<CompanyFigures.Year> years) {
         return CompanyFigures.currency(years.getLast().unit());
     }
 
-    private static List<Bar> margins(List<CompanyFigures.Year> revenue, List<CompanyFigures.Year> profit) {
-        List<Bar> margins = new ArrayList<>();
+    private static List<CompanyFigures.Year> margins(List<CompanyFigures.Year> revenue, List<CompanyFigures.Year> profit) {
+        List<CompanyFigures.Year> margins = new ArrayList<>();
         for (CompanyFigures.Year sold : revenue) {
             if (sold.value().signum() <= 0) continue;
             for (CompanyFigures.Year earned : profit) {
                 if (earned.year() != sold.year() || !currencyFits(sold, earned)) continue;
-                margins.add(new Bar(sold.year(), earned.value().movePointRight(2).divide(sold.value(), MathContext.DECIMAL32)));
+                margins.add(new CompanyFigures.Year(sold.year(), earned.value().movePointRight(2).divide(sold.value(), MathContext.DECIMAL32), "%"));
             }
         }
         return margins;
@@ -170,11 +190,11 @@ public record BusinessTrend(List<Row> rows, String answer) {
         return growth(profit, 4, 15);
     }
 
-    private static String profitWord(List<CompanyFigures.Year> profit) {
+    private static String profitWord(List<CompanyFigures.Year> profit, String quarter) {
         if (profit.getLast().value().signum() <= 0) {
             int years = 0;
             for (int i = profit.size() - 1; i >= 0 && profit.get(i).value().signum() <= 0; i--) years++;
-            return years > 1 ? "seit " + years + " Jahren Verlust" : "zuletzt Verlust";
+            return years > 1 && quarter.isEmpty() ? "seit " + years + " Jahren Verlust" : "zuletzt Verlust";
         }
         if (profit.size() > 1 && profit.get(profit.size() - 2).value().signum() <= 0) return "wieder im Plus";
         return switch (profitDirection(profit)) {
@@ -200,13 +220,13 @@ public record BusinessTrend(List<Row> rows, String answer) {
         return "sehr gut";
     }
 
-    /** How heavy the debt weighs: against a year's profit when there is one, else against the own capital. */
-    private static String debtWord(CompanyFigures figures, CompanyFigures.Year debt, List<CompanyFigures.Year> profit) {
+    /** How heavy the debt weighs: against a year's profit when there is one, else against the own capital. A quarter counts four times. */
+    private static String debtWord(CompanyFigures figures, CompanyFigures.Year debt, List<CompanyFigures.Year> profit, String quarter) {
         if (debt.value().signum() <= 0) return "keine";
         double ratio = figures.equityRatio().isEmpty() ? Double.NaN : figures.equityRatio().getLast().value().doubleValue();
         if (!profit.isEmpty() && profit.getLast().value().signum() > 0 && currencyFits(debt, profit.getLast())
                 && !figures.reported(CompanyFigure.DEBT).isEmpty()) {
-            double years = debt.value().doubleValue() / profit.getLast().value().doubleValue();
+            double years = debt.value().doubleValue() / profit.getLast().value().doubleValue() / (quarter.isEmpty() ? 1 : 4);
             if (years < 1) return "gering";
             if (years < 4) return "tragbar";
             return years < 8 ? "hoch" : "sehr hoch";
@@ -217,6 +237,10 @@ public record BusinessTrend(List<Row> rows, String answer) {
 
     /** The answer as a statement of its own, for a place that does not ask the question. */
     public String finding() {
+        return finding(answer);
+    }
+
+    private static String finding(String answer) {
         for (String word : List.of("Ja, ", "Nein, ", "Nein: ")) if (answer.startsWith(word)) return answer.substring(word.length());
         return answer;
     }

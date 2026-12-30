@@ -45,7 +45,7 @@ public final class CompanySource extends PageSource {
         BusinessTrend.Row revenue = trend.row(BusinessTrend.Kind.REVENUE).orElse(null);
         BusinessTrend.Row profit = trend.row(BusinessTrend.Kind.PROFIT).orElse(null);
         if (profit != null && profit.last().value().signum() <= 0) {
-            idea.but(reason("Die Firma macht Verlust, " + profit.last().year() + " waren es " + profit.value() + ".", FIGURES, 8));
+            idea.but(reason("Die Firma macht Verlust, " + profit.last().when() + " waren es " + profit.value() + ".", FIGURES, 8));
         } else if (revenue != null && profit != null) {
             if (up(revenue) && up(profit)) {
                 boolean strong = revenue.direction() == BusinessTrend.Direction.STRONG_UP && profit.direction() == BusinessTrend.Direction.STRONG_UP;
@@ -55,7 +55,7 @@ public final class CompanySource extends PageSource {
             }
         }
         trend.row(BusinessTrend.Kind.DEBT).filter(row -> row.word().equals("sehr hoch"))
-                .ifPresent(row -> idea.but(reason("Die Schulden sind sehr hoch: " + row.value() + " im Jahr " + row.last().year() + ".", FIGURES, 5)));
+                .ifPresent(row -> idea.but(reason("Die Schulden sind sehr hoch, " + row.last().when() + " waren es " + row.value() + ".", FIGURES, 5)));
     }
 
     private static boolean up(BusinessTrend.Row row) {
@@ -63,7 +63,8 @@ public final class CompanySource extends PageSource {
     }
 
     private static String figures(BusinessTrend.Row revenue, BusinessTrend.Row profit) {
-        return "Umsatz " + figure(revenue) + ", Gewinn " + figure(profit) + ", Geschäftsjahr " + revenue.last().year() + ".";
+        String when = revenue.last().when();
+        return "Umsatz " + figure(revenue) + ", Gewinn " + figure(profit) + ", " + (when.startsWith("im ") ? when : "Geschäftsjahr " + when) + ".";
     }
 
     private static String figure(BusinessTrend.Row row) {
