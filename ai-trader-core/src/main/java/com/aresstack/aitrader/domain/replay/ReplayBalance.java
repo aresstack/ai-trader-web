@@ -159,7 +159,8 @@ public record ReplayBalance(int cases, double right, double chanceRight, int tra
         Map<ReplayExercise, List<ReplayRecord>> by = new EnumMap<>(ReplayExercise.class);
         for (ReplayRecord record : records) by.computeIfAbsent(record.exercise(), key -> new ArrayList<>()).add(record);
         List<Habit> habits = new ArrayList<>();
-        by.forEach((exercise, own) -> {
+        // With one exercise alone there is nothing to compare it with.
+        if (by.size() > 1) by.forEach((exercise, own) -> {
             if (own.size() < 5) return;
             long right = own.stream().filter(record -> record.result().right()).count();
             double ahead = right / (double) own.size() - mean(own, record -> record.result().chanceRight());

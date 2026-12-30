@@ -14,14 +14,16 @@ import java.util.random.RandomGenerator;
 /**
  * Stretches of 60 days that clearly rise, fall or do neither. A line is laid through the closing
  * prices: a trend leads the price further than eight percent and three usual daily ranges and the
- * prices keep to the line; sideways the line leads nowhere. What lies in between is not asked
- * about, because there is no right answer to it.
+ * prices keep to the line; sideways the line leads nowhere and the price swings
+ * to and fro around it. What lies in between is not asked about, because there is no right answer
+ * to it.
  */
 final class Trends implements CaseFinder {
     static final int SPAN = 60;
     private static final List<ReplayChoice> CHOICES = List.of(new ReplayChoice("aufwaerts", "Aufwärts"), new ReplayChoice("seitwaerts", "Seitwärts"),
             new ReplayChoice("abwaerts", "Abwärts"));
     private static final int APART = 40;
+    private static final int SWINGS = 3;
 
     @Override public ReplayExercise exercise() {
         return ReplayExercise.TREND;
@@ -50,7 +52,9 @@ final class Trends implements CaseFinder {
         if (Math.abs(line.move()) >= Math.max(8, 3 * usual) && line.fit() >= 0.7 && Math.abs(figures.close(i) / end - 1) * 100 <= 2 * usual) {
             return line.move() > 0 ? 1 : -1;
         }
-        return Math.abs(line.move()) <= Math.max(2.5, usual) && line.fit() <= 0.15 && span <= 9 * usual ? 0 : UNCLEAR;
+        // Fallen and recovered is not sideways, and neither is a price that is on its way somewhere right now.
+        return Math.abs(line.move()) <= Math.max(2.5, usual) && line.fit() <= 0.15 && span <= 9 * usual
+                && figures.swings(i, SPAN) >= SWINGS && Math.abs(figures.slope(i, SPAN / 3).move()) <= 2.5 * usual ? 0 : UNCLEAR;
     }
 
     private static String hint(CourseFigures figures, int i, int way) {

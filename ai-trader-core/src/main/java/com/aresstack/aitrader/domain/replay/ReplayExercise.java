@@ -13,7 +13,7 @@ public enum ReplayExercise {
             "Der Kauf steht fest. Zieh den Stopp dorthin, wo er schützt und trotzdem hält.", Play.STOP, 40),
     TREND("trend-oder-seitwaerts", "Trend oder Seitwärts?", "Was tut der Kurs im markierten Abschnitt?",
             "Erkennen, ob ein Kurs steigt, fällt oder nur pendelt, und sehen, wie es weitergeht.", Play.NAME, 25),
-    PATTERN("muster-erkennen", "Muster erkennen", "Welches Muster steckt zuletzt im Kurs?",
+    PATTERN("muster-erkennen", "Muster erkennen", "Welches Muster zeigt der markierte Abschnitt?",
             "Formationen im Kursverlauf finden und sehen, was danach kam.", Play.NAME, 25),
     BREAKOUT("ausbruch", "Ausbruch echt oder falsch?", "Der Kurs steigt gerade über sein altes Hoch.",
             "Der Kurs verlässt seine Spanne nach oben: Springst du auf oder fällt er wieder zurück?", Play.TRADE, 40),

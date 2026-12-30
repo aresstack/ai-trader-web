@@ -46,6 +46,22 @@ final class ReplayRemarks {
         };
     }
 
+    /** Whether the decision was right, in the words one would say it. */
+    static String verdict(ReplayCase given, ReplayResult result) {
+        boolean right = result.right();
+        return switch (given.exercise().play()) {
+            case TRADE -> result.bought() ? right ? "Gut gekauft" : "Der Kauf ging schief" : right ? "Richtig ausgelassen" : "Chance verpasst";
+            case STOP -> right ? "Guter Stopp" : result.ending() == Ending.STOPPED ? "Der Stopp griff zu früh" : "Der Stopp lag zu weit weg";
+            case HOLD -> switch (result.ending()) {
+                case SOLD -> right ? "Gut verkauft" : "Zu früh verkauft";
+                case STOPPED -> right ? "Der Stopp saß richtig" : "Der Stopp griff zu früh";
+                default -> right ? "Richtig gehalten" : "Zu lange gehalten";
+            };
+            case NAME -> given.choices().stream().filter(choice -> choice.id().equals(given.answer())).map(ReplayChoice::label).findFirst()
+                    .map(label -> (right ? "Richtig: " : "Richtig wäre: ") + label).orElse(right ? "Richtig" : "Nicht richtig");
+        };
+    }
+
     // ---- what could be seen
 
     private String knife() {
@@ -200,9 +216,10 @@ final class ReplayRemarks {
             break;
         }
         double other = costs.result(result.entry(), exit * factor);
-        String until = day == given.end() ? "bis zum Schluss" : "bis Tag " + (day - moment);
         if (other > result.percent() + SMALL) {
-            return "Ein Stopp, den du immer unter das Tief der letzten zehn Tage ziehst, hätte dich " + until + " dabeigelassen: " + signed(other) + ".";
+            boolean sooner = day - moment < result.exitDay();
+            return "Ein Stopp, den du immer unter das Tief der letzten zehn Tage ziehst, hätte " + (sooner ? "schon an Tag " + (day - moment) + " verkauft"
+                    : "dich bis " + (day == given.end() ? "zum Schluss" : "Tag " + (day - moment)) + " dabeigelassen") + ": " + signed(other) + ".";
         }
         if (result.percent() > other + SMALL) {
             return "Mit einem Stopp, der immer unter dem Tief der letzten zehn Tage liegt, "

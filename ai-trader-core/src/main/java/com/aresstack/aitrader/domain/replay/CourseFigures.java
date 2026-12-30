@@ -169,6 +169,29 @@ public final class CourseFigures {
     }
 
     /**
+     * How often the closing price went all the way from the upper to the lower third of what it
+     * covered in the last {@code days} days, or back: many times where a price swings to and fro,
+     * once or twice where it only fell and recovered.
+     */
+    public int swings(int i, int days) {
+        int from = Math.max(0, i - days + 1);
+        double least = close[from], most = close[from];
+        for (int k = from + 1; k <= i; k++) {
+            least = Math.min(least, close[k]);
+            most = Math.max(most, close[k]);
+        }
+        double third = (most - least) / 3;
+        int side = 0, swings = 0;
+        for (int k = from; k <= i && third > 0; k++) {
+            int now = close[k] >= most - third ? 1 : close[k] <= least + third ? -1 : 0;
+            if (now == 0 || now == side) continue;
+            if (side != 0) swings++;
+            side = now;
+        }
+        return swings;
+    }
+
+    /**
      * The low a stop belongs below: the lowest price of the latest pullback. It is the last day of
      * the previous {@code days} whose low is not undercut by the three days on either side, seen
      * from today; without one the lowest price of the last ten days.

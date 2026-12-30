@@ -49,11 +49,13 @@ public final class ReplayDesk implements AutoCloseable {
      * @param snapshot   the case as it may be seen; null while the next one is being drawn
      * @param problem    why there is no case, in a sentence for the user; empty when there is none
      * @param experience how often such cases really went well; null until it is known
+     * @param before     results of the round before this one, oldest first; empty in the first one
      */
     public record Table(ReplayExercise exercise, int round, List<ReplayRecord> played, ReplaySnapshot snapshot, String problem,
-                        RoundMaker.Experience experience) {
+                        RoundMaker.Experience experience, List<ReplayRecord> before) {
         public Table {
             played = List.copyOf(played);
+            before = List.copyOf(before);
             problem = problem == null ? "" : problem;
         }
 
@@ -112,10 +114,10 @@ public final class ReplayDesk implements AutoCloseable {
     // ---- what there is to see
 
     public Table table() {
-        if (current == null) return new Table(null, 0, List.of(), null, "", null);
+        if (current == null) return new Table(null, 0, List.of(), null, "", null, List.of());
         ReplaySession session = sessions.get(current);
         return new Table(current, round(current), round(current, round(current)), session == null ? null : session.snapshot(),
-                problems.getOrDefault(current, ""), experiences.get(current));
+                problems.getOrDefault(current, ""), experiences.get(current), round(current, round(current) - 1));
     }
 
     /** The results of the user's newest round of an exercise, oldest first. */

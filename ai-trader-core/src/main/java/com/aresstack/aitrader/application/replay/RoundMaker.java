@@ -5,6 +5,7 @@ import com.aresstack.aitrader.domain.replay.ReplayCase;
 import com.aresstack.aitrader.domain.replay.ReplayCourse;
 import com.aresstack.aitrader.domain.replay.ReplayExercise;
 import com.aresstack.aitrader.domain.replay.ReplayMarket;
+import com.aresstack.aitrader.domain.replay.ReplayWords;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -13,6 +14,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
@@ -48,6 +50,12 @@ public final class RoundMaker {
      * @param invented true when the sample was invented
      */
     public record Experience(int found, double share, boolean invented) {
+        /** "Von 1.407 ähnlichen Fällen stand der Kurs 40 Tage später bei 58 % höher.": what usually becomes of them. */
+        public String sentence(ReplayExercise exercise) {
+            String cases = String.format(Locale.GERMANY, "%,d", found), part = ReplayWords.percent(share * 100);
+            return exercise.trades() ? "Von " + cases + " ähnlichen Fällen stand der Kurs " + exercise.days() + " Tage später bei " + part + " höher."
+                    : "In " + part + " von " + cases + " ähnlichen Fällen ging es so weiter, wie das Lehrbuch es erwartet.";
+        }
     }
 
     public record Round(List<Drawn> cases, Experience experience) {

@@ -15,18 +15,38 @@ import java.util.List;
  * @param position the share the user holds or held; null without a purchase
  * @param stop     the stop, before the purchase a proposal; NaN where none is used
  * @param target   the target, likewise
+ * @param stake    what is at stake, in euros and percent; null where nothing is bought
  * @param event    what the latest day brought that is worth a look; empty for an ordinary day
  * @param reveal   what was hidden; null until the case is over
  */
 public record ReplaySnapshot(ReplayExercise exercise, ReplaySession.Phase phase, List<SeenBar> bars, int today, int days, int span,
                              double level, List<ReplayChoice> choices, String chosen, Position position, double stop, double target,
-                             String event, ReplayReveal reveal) {
+                             Stake stake, String event, ReplayReveal reveal) {
     /**
      * A share bought and what it is worth at today's close, fees included.
      *
      * @param risk the result as a multiple of what was risked at the purchase
      */
     public record Position(int day, double entry, double firstStop, double percent, double risk) {
+    }
+
+    /**
+     * What a trade puts at stake, bought at the entry or, before that, at today's close.
+     *
+     * @param amount   what is bought for, in euros
+     * @param atStop   what is left when the stop is reached, in percent of the amount after fees; NaN without a stop
+     * @param atTarget the same for the target
+     */
+    public record Stake(double amount, double atStop, double atTarget) {
+        /** A share of the amount in euros. */
+        public double euros(double percent) {
+            return amount * percent / 100;
+        }
+
+        /** How many times the possible loss the possible gain is; NaN where there is no such pair. */
+        public double reward() {
+            return atStop < 0 && atTarget > 0 ? atTarget / -atStop : Double.NaN;
+        }
     }
 
     public ReplaySnapshot {

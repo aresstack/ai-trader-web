@@ -232,7 +232,8 @@ public final class ReplaySession {
         reveal = new ReplayReveal(result, given.course().id(), given.course().name(), given.course().market(), given.course().invented(), days,
                 figures.close(given.moment()), market, happenings,
                 given.choices().stream().filter(choice -> choice.id().equals(given.answer())).findFirst().orElse(null),
-                ReplayRemarks.of(given, figures, costs, result, factor));
+                bought ? ReplayWarrant.of(figures, boughtAt, now, entry, exit, given.exercise().days(), costs) : null,
+                ReplayRemarks.verdict(given, result), ReplayRemarks.of(given, figures, costs, result, factor));
     }
 
     static boolean stopRight(boolean stopped, double exit, double last, double percent, double stopRange) {
@@ -304,8 +305,14 @@ public final class ReplaySession {
             double percent = over() ? reveal.result().percent() : costs.result(entry, price(figures.close(now)));
             position = new ReplaySnapshot.Position(boughtAt - given.moment(), entry, firstStop, percent, percent / ((entry - firstStop) / entry * 100));
         }
+        ReplaySnapshot.Stake stake = null;
+        if (given.exercise().trades()) {
+            double base = position == null ? price(figures.close(now)) : entry;
+            stake = new ReplaySnapshot.Stake(costs.amount(), Double.isNaN(stop) ? Double.NaN : costs.result(base, stop),
+                    Double.isNaN(target) ? Double.NaN : costs.result(base, target));
+        }
         return new ReplaySnapshot(given.exercise(), phase, bars, now - given.moment(), given.end() - given.moment(), given.span(),
-                given.level() * factor, given.choices(), chosen, position, stop, target, event, reveal);
+                given.level() * factor, given.choices(), chosen, position, stop, target, stake, event, reveal);
     }
 
     /** What a case hid; null until it is over. */

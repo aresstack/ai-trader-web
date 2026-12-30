@@ -29,6 +29,17 @@ public final class ReplayWords {
         return String.format(Locale.GERMANY, "%.1f", price);
     }
 
+    /** "2.000 €", "158 €": whole euros, the size without a sign. */
+    public static String euros(double amount) {
+        return String.format(Locale.GERMANY, "%,.0f €", Math.abs(amount));
+    }
+
+    /** "+168 €", "−158 €". */
+    public static String signedEuros(double amount) {
+        long rounded = Math.round(amount);
+        return (rounded > 0 ? "+" : rounded < 0 ? "−" : "") + euros(rounded);
+    }
+
     /** The result as a multiple of what was risked: "+1,3 R". */
     public static String risk(double multiple) {
         double rounded = Math.round(multiple * 10) / 10.0;

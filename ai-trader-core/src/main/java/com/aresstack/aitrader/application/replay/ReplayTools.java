@@ -12,6 +12,7 @@ import com.aresstack.aitrader.domain.replay.ReplayResult;
 import com.aresstack.aitrader.domain.replay.ReplayReveal;
 import com.aresstack.aitrader.domain.replay.ReplaySession;
 import com.aresstack.aitrader.domain.replay.ReplaySnapshot;
+import com.aresstack.aitrader.domain.replay.ReplayWarrant;
 import com.aresstack.aitrader.domain.replay.SeenBar;
 
 import java.time.format.DateTimeFormatter;
@@ -26,6 +27,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
+import static com.aresstack.aitrader.domain.replay.ReplayWords.euros;
 import static com.aresstack.aitrader.domain.replay.ReplayWords.percent;
 import static com.aresstack.aitrader.domain.replay.ReplayWords.price;
 import static com.aresstack.aitrader.domain.replay.ReplayWords.risk;
@@ -100,7 +102,7 @@ public final class ReplayTools {
             return text + (table.problem().isEmpty() ? "Der nächste Verlauf wird gerade gesucht." : table.problem()) + "\n" + results(desk.balance());
         }
         describe(table.snapshot(), text);
-        if (table.experience() != null && table.snapshot().over()) text.append(experience(table)).append('\n');
+        if (table.experience() != null && table.snapshot().over()) text.append(table.experience().sentence(table.exercise())).append('\n');
         return text + results(desk.balance());
     }
 
@@ -128,6 +130,11 @@ public final class ReplayTools {
             text.append("Stopp ").append(price(seen.stop()));
             if (!Double.isNaN(seen.target())) text.append(", Ziel ").append(price(seen.target()));
             text.append(seen.position() == null ? " (noch Vorschlag, der Nutzer kann beides verschieben).\n" : ".\n");
+        }
+        if (seen.stake() != null && !seen.over()) {
+            text.append("Einsatz ").append(euros(seen.stake().amount())).append(", am Stopp ").append(signed(seen.stake().atStop()));
+            if (!Double.isNaN(seen.stake().atTarget())) text.append(", am Ziel ").append(signed(seen.stake().atTarget()));
+            text.append(" nach Gebühren.\n");
         }
         if (!seen.event().isEmpty()) text.append("Heute: ").append(seen.event()).append(".\n");
         text.append("Übliche Tagesschwankung ").append(percent(figures.usualRange(now) / figures.close(now) * 100));
@@ -165,7 +172,12 @@ public final class ReplayTools {
         } else {
             text.append("Der Nutzer hat nicht gekauft. Kaufen und halten hätte ").append(signed(result.held())).append(" gebracht.\n");
         }
-        text.append(result.right() ? "Die Entscheidung war richtig.\n" : "Die Entscheidung war nicht richtig.\n");
+        text.append(result.right() ? "Die Entscheidung war richtig" : "Die Entscheidung war nicht richtig").append(": ").append(reveal.verdict()).append(".\n");
+        if (reveal.warrant() != null) {
+            ReplayWarrant warrant = reveal.warrant();
+            text.append("Derselbe Handel mit einem üblichen Optionsschein (Modellwert, kein echter Schein: Basispreis ").append(price(warrant.strike())).append(", ")
+                    .append(warrant.weeks()).append(" Wochen Restlaufzeit, Omega ").append(price(warrant.leverage())).append("): ").append(signed(warrant.percent())).append(".\n");
+        }
         if (reveal.market() != null) {
             text.append("Der Markt insgesamt: ").append(signed(reveal.market().before())).append(" in den 20 Tagen davor, ")
                     .append(signed(reveal.market().after())).append(" danach.\n");
@@ -185,16 +197,6 @@ public final class ReplayTools {
             text.append('\n');
         }
         return text + results(desk.balance());
-    }
-
-    /** "In 54 von 100 solchen Fällen …": what usually becomes of them. */
-    static String experience(ReplayDesk.Table table) {
-        RoundMaker.Experience known = table.experience();
-        String share = percent(known.share() * 100);
-        String after = table.exercise().days() + " Tage später";
-        return table.exercise().trades()
-                ? "Von " + known.found() + " ähnlichen Fällen stand der Kurs " + after + " bei " + share + " höher."
-                : "In " + share + " von " + known.found() + " ähnlichen Fällen ging es so weiter, wie das Lehrbuch es erwartet.";
     }
 
     private static String results(ReplayBalance balance) {
