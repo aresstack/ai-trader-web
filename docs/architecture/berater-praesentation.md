@@ -163,6 +163,7 @@ und Bäume werden Zeilen aus Text (so wie sie auf dem Bildschirm stehen, auch he
 die gerade kein Platz ist), Auswahlfelder, Text- und Datumsfelder, Schalter, Auswahlmenüs, aufklappbare Bereiche und
 Reiter werden Einstellungen, Knöpfe, Links und Befehlsmenüs lassen sich nennen und zeigen. Zeigt ein Berater auf eine
 Spalte, für die kein Platz ist, nimmt sie in einem schmalen Fenster den Platz weniger wichtiger ein, bis der Rahmen geht.
+Eine Tabelle, die der Nutzer seitlich rollt (Depot, Aufträge), rollt zu ihr, bis die ganze Spalte neben der ersten zu sehen ist.
 
 Ein Bedienelement heißt so, wie der Nutzer es liest (`Captions`): nach der Beschriftung davor oder darüber, auch
 „Laufzeit bis“ für das zweite Datum einer Zeile; sonst nach der ersten Zeile seines Tooltips, seinem Platzhalter oder
