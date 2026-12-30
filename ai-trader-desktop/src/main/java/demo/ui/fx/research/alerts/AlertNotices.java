@@ -12,6 +12,7 @@ import com.aresstack.aitrader.domain.alerts.AlertHit;
 import com.aresstack.aitrader.domain.alerts.AlertSpeech;
 import com.aresstack.aitrader.domain.alerts.AlertText;
 import com.aresstack.aitrader.domain.alerts.Spot;
+import com.aresstack.aitrader.domain.alerts.conditions.OrderCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.TimeCondition;
 import demo.ui.fx.notify.NoticeTimes;
 
@@ -203,8 +204,11 @@ final class AlertNotices implements AutoCloseable {
         int went = alert.condition().went(alert);
         String said = AlertSpeech.of(alert, dayChange, reason.spoken());
         if (late) said = (away(List.of(alert)) ? "Während du weg warst: " : "Während der Unterbrechung: ") + AlertSpeech.of(alert, null, "");
-        return new Notice(ALERT + alert.id(), Notice.Kind.ALARM, headline(alert), String.join("\n", lines), alert.instrument(), hit.time(),
-                places.of(alert)).moving(went > 0 ? Notice.Move.UP : went < 0 ? Notice.Move.DOWN : Notice.Move.NONE).saying(said).offering(later(alert));
+        // An executed order is good to know, but nothing to wait for the user with.
+        boolean order = alert.condition() instanceof OrderCondition;
+        Notice notice = new Notice(ALERT + alert.id(), order ? Notice.Kind.ORDER : Notice.Kind.ALARM, headline(alert), String.join("\n", lines),
+                alert.instrument(), hit.time(), places.of(alert)).moving(went > 0 ? Notice.Move.UP : went < 0 ? Notice.Move.DOWN : Notice.Move.NONE).saying(said);
+        return order ? notice : notice.offering(later(alert));
     }
 
     /** "Demo Industrie AG unter 200,00 €", "Demo Industrie AG: Gewinnmitnahme prüfen". */

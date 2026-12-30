@@ -59,7 +59,7 @@ public final class InstrumentText {
     /** How many instruments a search found; only a list that was cut off says more. */
     public static String hitCount(InstrumentSearchResult result) {
         int count = result.instruments().size();
-        if (count == 0) return "Keine Treffer";
+        if (count == 0) return result.unresolvedIds().isEmpty() ? "Keine Treffer" : result.unresolvedIds().size() + " Treffer ohne Angaben vom Broker";
         return result.omittedHits() == 0 ? count + " Treffer"
                 : count + " von " + result.totalHits() + " Treffern · Suchbegriff genauer eingeben";
     }
@@ -72,11 +72,19 @@ public final class InstrumentText {
                 + (omitted == 0 ? "" : " · " + omitted + " weitere nicht geladen");
     }
 
+    /** What a list of hits that shows their number itself has to say besides: that it is empty or not complete. */
+    public static String hitNote(InstrumentSearchResult result) {
+        if (result.instruments().isEmpty() || result.omittedHits() > 0) return hitCount(result);
+        int missing = result.unresolvedIds().size();
+        return missing == 0 ? "" : missing + (missing == 1 ? " weiterer" : " weitere") + " Treffer ohne Angaben vom Broker";
+    }
+
     /** Which hits are missing because the broker says nothing about them, for a tooltip; empty when none is. */
     public static String missingHits(InstrumentSearchResult result) {
         List<String> ids = result.unresolvedIds();
         if (ids.isEmpty()) return "";
-        return (ids.size() == 1 ? "Ein weiterer Treffer fehlt" : ids.size() + " weitere Treffer fehlen")
+        String more = result.instruments().isEmpty() ? "" : ids.size() == 1 ? "weiterer " : "weitere ";
+        return (ids.size() == 1 ? "Ein " + more + "Treffer fehlt" : ids.size() + " " + more + "Treffer fehlen")
                 + ", weil der Broker keine Angaben dazu liefert:\n" + String.join(", ", ids);
     }
 

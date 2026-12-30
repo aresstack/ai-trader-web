@@ -30,8 +30,8 @@ import java.util.concurrent.Executor;
 
 /**
  * Finds instruments for a text field: searches while the user types and lists the hits in a popup, the best one first
- * and selected. The search in the title bar and the one in the windows both work through this class; they only differ
- * in where the popup stands and in what becomes of the chosen hit.
+ * and selected, with a tab for each kind above them. The search in the title bar and the one in the windows both work
+ * through this class; they only differ in where the popup stands and in what becomes of the chosen hit.
  *
  * <p>The keyboard stays in the field: up and down move through the hits, Enter takes the selected one, Escape ends the
  * search. Enter never takes a hit that was found for another text than the one in the field. Pressed before there are
@@ -70,9 +70,10 @@ public final class InstrumentFinder {
     private final Executor worker;
     private final Place place;
     private final Chosen chosen;
+    private final HitTabs tabs = new HitTabs(this::openTab);
     private final ListView<Instrument> hits = new ListView<>();
     private final Label status = new Label();
-    private final VBox content = new VBox(hits, status);
+    private final VBox content = new VBox(tabs, hits, status);
     private final Popup popup = new Popup();
     private Runnable cancelled = () -> { };
     /** The text the listed hits were found for, and the one being searched for; null when there is none. */
@@ -119,12 +120,14 @@ public final class InstrumentFinder {
         typing.stop();
         forget();
         popup.hide();
+        tabs.reset();
     }
 
     public boolean isShowing() {
         return popup.isShowing();
     }
 
+    /** The hits of the open tab. */
     public List<Instrument> hits() {
         return List.copyOf(hits.getItems());
     }
@@ -192,22 +195,22 @@ public final class InstrumentFinder {
         worker.execute(() -> {
             try {
                 InstrumentSearchResult result = overview.findInstruments(text);
-                Instrument best = SelectionDefaults.instrument(result.instruments(), text).orElse(null);
-                boolean noDoubt = best != null && (result.instruments().size() == 1 || overview.means(text, best));
-                Platform.runLater(() -> { if (request == version) found(text, result, best, noDoubt); });
+                Instrument meant = SelectionDefaults.instrument(result.instruments(), text)
+                        .filter(best -> result.instruments().size() == 1 || overview.means(text, best)).orElse(null);
+                Platform.runLater(() -> { if (request == version) found(text, result, meant); });
             } catch (RuntimeException failure) {
                 Platform.runLater(() -> { if (request == version) failed(failure); });
             }
         });
     }
 
-    private void found(String text, InstrumentSearchResult result, Instrument best, boolean noDoubt) {
+    /** @param meant the hit nobody can doubt; null when the user has to decide */
+    private void found(String text, InstrumentSearchResult result, Instrument meant) {
         Keys keys = wanted;
         forget();
         list(text, result.instruments());
-        say(InstrumentText.hitCount(result), InstrumentText.missingHits(result));
-        if (best != null) hits.getSelectionModel().select(best);
-        if (keys != null && noDoubt) choose(best, keys);
+        say(InstrumentText.hitNote(result), InstrumentText.missingHits(result));
+        if (keys != null && hits.getItems().contains(meant)) choose(meant, keys);
         else show();
     }
 
@@ -226,16 +229,26 @@ public final class InstrumentFinder {
 
     private void list(String text, List<Instrument> instruments) {
         listed = text;
-        hits.getItems().setAll(instruments);
-        hits.scrollTo(0);
-        hits.setPrefHeight(Math.min(instruments.size(), VISIBLE_HITS) * ROW + 2);
-        hits.setVisible(!instruments.isEmpty());
-        hits.setManaged(!instruments.isEmpty());
+        tabs.sort(instruments);
+        openTab();
     }
 
+    private void openTab() {
+        List<Instrument> shown = tabs.shown();
+        hits.getItems().setAll(shown);
+        hits.scrollTo(0);
+        hits.setPrefHeight(Math.min(shown.size(), VISIBLE_HITS) * ROW + 2);
+        hits.setVisible(!shown.isEmpty());
+        hits.setManaged(!shown.isEmpty());
+        SelectionDefaults.instrument(shown, listed).ifPresent(hits.getSelectionModel()::select);
+    }
+
+    /** The line below the hits, there only when it has something to say. */
     private void say(String text, String explanation) {
         status.setText(text);
         status.setTooltip(explanation.isEmpty() ? null : new Tooltip(explanation));
+        status.setVisible(!text.isEmpty());
+        status.setManaged(!text.isEmpty());
     }
 
     private void show() {

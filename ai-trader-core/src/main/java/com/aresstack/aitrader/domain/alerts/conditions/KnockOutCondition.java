@@ -78,6 +78,11 @@ public record KnockOutCondition(BigDecimal percent, Barriers barriers) implement
         return barrier(alert).map(Barrier::underlying).orElse(null);
     }
 
+    @Override public String missing(Alert alert) {
+        Optional<Barrier> barrier = barrier(alert);
+        return barrier.isEmpty() ? "Knock-out-Schwelle wird gesucht" : barrier.get().underlying() == null ? "Kurs des Basiswerts wird gesucht" : "";
+    }
+
     /** The underlying's price at which it is so close. */
     @Override public Optional<BigDecimal> mark(Situation now) {
         return barrier(now.alert()).map(this::markOf);
