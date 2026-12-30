@@ -11,6 +11,7 @@ import com.aresstack.aitrader.application.shortcut.DeskShortcuts;
 import com.aresstack.aitrader.application.shortcut.Shortcuts;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
 import demo.ui.fx.informer.FinderDefaults;
+import demo.ui.fx.notify.NoticeSettings;
 import demo.ui.fx.timeframe.TimeframeSettings;
 import demo.ui.fx.window.SnapSettings;
 import demo.ui.fx.workspace.JsonIndicatorProfileStore;
@@ -36,6 +37,7 @@ final class SettingsFixture {
         TimeframeSettings.get().install(directory.resolve("timeframes.json"));
         FinderDefaults.get().install(directory.resolve("finder-defaults.json"));
         SnapSettings.get().install(directory.resolve("snap-layout.json"));
+        NoticeSettings.get().install(directory.resolve("notice-settings.json"));
         vault = new KeePassLoginVault(directory.resolve("keepass"), login, ignored -> null);
         defaults = new Defaults(new JsonSelectionPolicyStore(directory.resolve("defaults.json")), SelectionPolicy.defaults("FRA"));
         profiles = new IndicatorProfiles(new JsonIndicatorProfileStore(directory.resolve("indicator-profiles.json")));
@@ -44,6 +46,7 @@ final class SettingsFixture {
     }
 
     SettingsPages pages() {
-        return new SettingsPages(login, vault, locators).defaults(defaults).indicatorProfiles(profiles).shortcuts(shortcuts).trader(trader);
+        return new SettingsPages(login, vault, locators).defaults(defaults).indicatorProfiles(profiles).shortcuts(shortcuts).trader(trader)
+                .notices(NoticeSettings.get(), "");
     }
 }
