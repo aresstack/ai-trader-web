@@ -14,8 +14,8 @@ import java.util.Map;
 
 /**
  * The news subscriptions as tools of the desk: an advisor orders the news it needs for the user, reads them and
- * cancels its own orders again. Every order needs its reason, and the user sees all of them in the news window under
- * "Abos", the only place where the user's own orders are cancelled.
+ * cancels its own orders again. Every order needs its reason, and the user sees all of them in the news window, in the
+ * drop-down at its upper left, the only place where the user's own orders are cancelled.
  */
 public final class SubscriptionTools {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'").withZone(ZoneOffset.UTC);
@@ -45,17 +45,18 @@ public final class SubscriptionTools {
                 arguments -> DeskToolResult.text(suggestions(subscriptions))));
         toolbox.register(new DeskTool("news_subscribe",
                 "Order news for the user that are read from now on about every half hour until cancelled. Either "
-                        + "feed (the https address of an RSS or Atom feed) or search (words for a news search that "
-                        + "answers as a feed). Always give purpose: what the user gets from it. The address is read "
-                        + "once before the order counts; an address that gives no feed is refused. Tell the user in "
+                        + "feed (the https address of an RSS or Atom feed, or of a normal web page that names its "
+                        + "feed) or search (words for a news search that answers as a feed). Always give purpose: "
+                        + "what the user gets from it. The address is read once before the order counts; one that "
+                        + "leads to no feed is refused. Tell the user in "
                         + "one sentence what you subscribed and why, and that it stands in the drop-down at the upper left of "
                         + "the news window (Nachrichten), where it can also be cancelled.",
-                List.of(text("feed", "The https address of an RSS or Atom feed. Not together with search.", false),
+                List.of(text("feed", "The https address of an RSS or Atom feed or of the web page it belongs to. Not together with search.", false),
                         text("search", "Search words, e.g. US tariffs semiconductors. Not together with feed.", false),
                         text("engine", "Search service id from news_feed_suggestions; leave out for the first one.", false),
                         text("language", "Language of a search as ISO 639-1 code, e.g. en or de; default en.", false),
                         text("country", "Country edition of a search as ISO code, e.g. US or DE; default US.", false),
-                        text("name", "Short name shown in the list; default: the search words or the host.", false),
+                        text("name", "Short name shown in the list; default: the search words or the feed's own title.", false),
                         text("purpose", "What the news are for, one sentence in the user's language.", true),
                         text("advisor", "Who orders: the advisor's name or id, e.g. politik.", false)),
                 arguments -> DeskToolResult.text(subscribe(subscriptions, arguments))));
@@ -127,7 +128,7 @@ public final class SubscriptionTools {
             }
             return "Abonniert: " + line(made) + "\nDer erste Abruf brachte " + items + " Meldungen; gelesen wird etwa alle "
                     + subscriptions.every().toMinutes() + " Minuten." + terms
-                    + "\nSag dem Nutzer, was du abonniert hast und wofür; es steht im Nachrichtenfenster unter „Abos“ und lässt sich dort abbestellen.";
+                    + "\nSag dem Nutzer, was du abonniert hast und wofür; es steht im Nachrichtenfenster in der Auswahl oben links und lässt sich dort abbestellen.";
         } catch (IllegalArgumentException | IllegalStateException refused) {
             return "Nicht abonniert: " + refused.getMessage();
         }
