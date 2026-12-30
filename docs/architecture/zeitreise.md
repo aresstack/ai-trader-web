@@ -96,6 +96,32 @@ vergleicht die Bilanz beides: das mittlere Ergebnis und wie oft mehr als die Hä
 Nach der Wahl laufen die drei Scheine Tag für Tag um die Wette (`ReplayRace`). Der Maßstab kennt nur die gezeigten Tage und
 verrät deshalb nichts. Danach sind in der Tabelle (`ReplayOffers`) die Werte umrandet, an denen es lag.
 
+## Die Bilanz
+
+`ReplayBalance` zählt über alle Fälle: wie oft richtig, wie viel im Schnitt, daneben Zufall und „immer kaufen“.
+`ReplayHabits` sucht in den letzten 100 Fällen nach dem, was auffällt, und nennt davon eine Stärke und eine Schwäche, jede in
+einem Satz mit den Zahlen, auf denen sie steht. Ältere Fälle zählen dafür nicht mehr, sonst bekäme jemand, der dazugelernt
+hat, monatelang seine alten Fehler zu hören.
+
+| Es geht um | Gemessen wird | Dazu passt |
+|---|---|---|
+| Verkaufen | was der Kurs **nach** dem Verkauf tat, Tage bei Gewinnern und Verlierern, was vom Höchststand übrig blieb | `verkaufen-lernen` |
+| Kaufen und Liegenlassen | Käufe im Minus, ausgelassene Aktien, die stiegen, gleich gekauft oder erst zugesehen | die Reihe mit den meisten dieser Fälle |
+| Stopps | zu eng, zu weit, nach unten geschoben, danach weiter gefallen | `stopp-setzen` |
+| Trends | gesehen, wo keiner war; übersehen; falsche Richtung | `trend-oder-seitwaerts` |
+| Muster | gesehen, wo keines war; übersehen; welche sitzen und welche nicht | `muster-erkennen` |
+| Scheine | welche Faustregel am häufigsten verletzt war | `schein-waehlen` |
+
+- Nahe am Hoch verkauft zu haben ist nur dann ein Lob, wenn es danach nicht weiter nach oben ging. Wer beim ersten kleinen
+  Gewinn verkauft, ist immer nahe am bisherigen Hoch.
+- Stärke und Schwäche widersprechen sich nicht: Liegt die Schwäche beim Verkaufen oder bei den Stopps, wird dort nichts gelobt.
+- Was eine Reihe trainiert, führt weiter: Unter der Schwäche stehen auf der Start- und der Auswertungsseite „Üben“ und
+  „Lektion“. Welche Lektion zu welcher Übung gehört, steht in `ReplayExercise.lesson()`; `ReplayFilesTest` prüft, dass es sie
+  gibt. Die Lektion zur laufenden Übung steht auch im Menü „…“. Berater bekommen beides mit `replay_state` gesagt.
+
+Die Antworten bei Trends und Mustern und die Kennzahlen der Scheine erklären sich im Tooltip mit den Worten des Lexikons
+(`Terms`).
+
 ## Woher die Kurse kommen
 
 Aus dem Bestand der Tageskurse ([Tageskurse ganzer Märkte](tageskurse.md)). Wer die Übungen zum ersten Mal öffnet, dem
@@ -109,7 +135,8 @@ Meldungen von damals kommen bei echten Aktien aus dem Terminkalender, der etwa e
 ## Gespeichert
 
 `~/.ai-trader/replay/results.json` (Ergebnisse, höchstens 3.000; bei einem Schein mit der Faustregel, die er brach, unter
-`broken`) und `view.json` (Indikatoren). Ein Fall, der offen liegt, bleibt bis zum Ende des Programms liegen.
+`broken`, bei Trends und Mustern mit der gegebenen und der richtigen Antwort unter `given` und `answer`) und `view.json`
+(Indikatoren). Ein Fall, der offen liegt, bleibt bis zum Ende des Programms liegen.
 
 ## Berater
 
