@@ -1414,6 +1414,8 @@ public final class CandleChart extends Region {
         frame = Frame.of(candles, viewport, width, height, volumeArea, TOP, lowerCollapsed ? overlaysOnly() : indicators, LEFT, included);
         hoursLayer.draw(graphics, plot());
         drawSelection(graphics);
+        List<TimeTicks.Tick> times = timeTicks();
+        drawTimeLines(graphics, times);
         drawGrid(graphics);
         comparisonLayer.drawBase(graphics, plot());
         patternLayer.drawBehind(graphics, patternView(), candles);
@@ -1424,7 +1426,7 @@ public final class CandleChart extends Region {
         drawDrawings(graphics);
         drawPanes(graphics);
         if (volumeArea) drawVolume(graphics);
-        drawTimeAxis(graphics, height);
+        drawTimeAxis(graphics, times);
         // Before every label: no line runs through a text.
         drawLastPriceLine(graphics);
         List<double[]> tags = drawTradeMarkers(graphics);
@@ -1663,20 +1665,36 @@ public final class CandleChart extends Region {
         graphics.setTextBaseline(VPos.BASELINE);
     }
 
-    private void drawTimeAxis(GraphicsContext graphics, double height) {
-        if (timeNames != null) {
-            drawNamedAxis(graphics);
-            return;
-        }
+    /** Where the time axis has something to say: at a new day or an even time, or in even steps where the candles go by names. */
+    private List<TimeTicks.Tick> timeTicks() {
+        if (timeNames != null) return namedTicks();
         boolean daily = period == AggregationPeriod.ONE_DAY;
         boolean seconds = period == AggregationPeriod.ONE_SECOND;
         var hours = hoursLayer.hours();
-        List<TimeTicks.Tick> ticks = TimeTicks.select(candles, frame.first, frame.count, frame.step, seconds ? 125 : 90, daily, zone, seconds,
+        return TimeTicks.select(candles, frame.first, frame.count, frame.step, seconds ? 125 : 90, daily, zone, seconds,
                 time -> hours == null ? time.atZone(zone).toLocalDate() : hours.dateOf(time));
-        graphics.setStroke(AXIS);
-        graphics.strokeLine(LEFT, snap(frame.volumeBottom), frame.plotRight, snap(frame.volumeBottom));
-        graphics.setTextAlign(TextAlignment.CENTER);
-        graphics.setTextBaseline(VPos.TOP);
+    }
+
+    /** Even steps from the origin of the names, also over the empty slots beside the series. */
+    private List<TimeTicks.Tick> namedTicks() {
+        int every = 1;
+        for (int step : new int[] {5, 10, 20, 50, 100, 250, 500}) {
+            if (every * frame.step >= 56) break;
+            every = step;
+        }
+        List<TimeTicks.Tick> ticks = new ArrayList<>();
+        int from = frame.first - frame.lead;
+        int to = from + (int) Math.floor(frame.plotWidth() / frame.step);
+        for (int index = from + Math.floorMod(timeNames.origin() - from, every); index < to; index += every) {
+            String name = timeNames.name(index);
+            if (name != null && !name.isEmpty()) ticks.add(new TimeTicks.Tick(index, name, false));
+        }
+        return ticks;
+    }
+
+    /** The upright lines of the grid. They run through the middle of a candle and therefore lie behind it. */
+    private void drawTimeLines(GraphicsContext graphics, List<TimeTicks.Tick> ticks) {
+        graphics.setLineWidth(1);
         for (TimeTicks.Tick tick : ticks) {
             double x = snap(frame.x(tick.index() - frame.first));
             if (tick.newDay()) {
@@ -1688,39 +1706,20 @@ public final class CandleChart extends Region {
                 graphics.setStroke(GRID);
                 graphics.strokeLine(x, TOP, x, frame.priceBottom);
             }
-            if (!tick.label().isEmpty()) {
-                double half = textWidth(tick.label()) / 2;
-                graphics.setFill(TEXT);
-                graphics.fillText(tick.label(), Math.max(LEFT + half, Math.min(frame.plotRight - half, x)),
-                        frame.volumeBottom + 5);
-            }
         }
-        graphics.setTextAlign(TextAlignment.LEFT);
-        graphics.setTextBaseline(VPos.BASELINE);
     }
 
-    /** Even steps from the origin of the names, also over the empty slots beside the series. */
-    private void drawNamedAxis(GraphicsContext graphics) {
-        int every = 1;
-        for (int step : new int[] {5, 10, 20, 50, 100, 250, 500}) {
-            if (every * frame.step >= 56) break;
-            every = step;
-        }
+    private void drawTimeAxis(GraphicsContext graphics, List<TimeTicks.Tick> ticks) {
         graphics.setStroke(AXIS);
         graphics.strokeLine(LEFT, snap(frame.volumeBottom), frame.plotRight, snap(frame.volumeBottom));
         graphics.setTextAlign(TextAlignment.CENTER);
         graphics.setTextBaseline(VPos.TOP);
-        int from = frame.first - frame.lead;
-        int to = from + (int) Math.floor(frame.plotWidth() / frame.step);
-        for (int index = from + Math.floorMod(timeNames.origin() - from, every); index < to; index += every) {
-            String name = timeNames.name(index);
-            if (name == null || name.isEmpty()) continue;
-            double x = snap(frame.x(index - frame.first));
-            graphics.setStroke(GRID);
-            graphics.strokeLine(x, TOP, x, frame.priceBottom);
-            double half = textWidth(name) / 2;
-            graphics.setFill(TEXT);
-            graphics.fillText(name, Math.max(LEFT + half, Math.min(frame.plotRight - half, x)), frame.volumeBottom + 5);
+        graphics.setFill(TEXT);
+        for (TimeTicks.Tick tick : ticks) {
+            if (tick.label().isEmpty()) continue;
+            double half = textWidth(tick.label()) / 2;
+            graphics.fillText(tick.label(), Math.max(LEFT + half, Math.min(frame.plotRight - half, snap(frame.x(tick.index() - frame.first)))),
+                    frame.volumeBottom + 5);
         }
         graphics.setTextAlign(TextAlignment.LEFT);
         graphics.setTextBaseline(VPos.BASELINE);

@@ -9,7 +9,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -20,7 +19,9 @@ class ContextSettingsTest {
         assertTrue(settings.enabled("gdelt"));
         assertEquals("", settings.argos());
 
-        settings.save(Map.of("gdelt", false, "marketaux", true), " http://127.0.0.1:8085/ ");
+        settings.enable("gdelt", false);
+        settings.enable("marketaux", true);
+        settings.setArgos(" http://127.0.0.1:8085/ ");
 
         ContextSettings again = new ContextSettings(file);
         assertFalse(again.enabled("gdelt"));
@@ -28,7 +29,7 @@ class ContextSettingsTest {
         assertTrue(again.enabled("finnhub"));
         assertEquals("http://127.0.0.1:8085/", again.argos());
         assertFalse(Files.readString(file).toLowerCase().contains("token"));
-        assertThrows(IllegalArgumentException.class, () -> again.save(Map.of(), "argos.local:8085"));
+        assertThrows(IllegalArgumentException.class, () -> again.setArgos("argos.local:8085"));
         assertEquals("http://127.0.0.1:8085/", again.argos());
     }
 
@@ -43,7 +44,7 @@ class ContextSettingsTest {
         };
         ExternalNewsPort switched = MarketIntel.switched(source, settings);
         switched.marketNews(Instant.EPOCH);
-        settings.save(Map.of("gdelt", false), "");
+        settings.enable("gdelt", false);
         assertThrows(ExternalNewsPort.SwitchedOff.class, () -> switched.marketNews(Instant.EPOCH));
         assertThrows(ExternalNewsPort.SwitchedOff.class, () -> switched.companyNews("DEMO", Instant.EPOCH));
         assertEquals(1, asked[0]);
@@ -60,7 +61,7 @@ class ContextSettingsTest {
         };
         var switched = MarketIntel.switched(source, settings);
         switched.facts("DEMO");
-        settings.save(Map.of("finnhub", false), "");
+        settings.enable("finnhub", false);
         assertEquals("ausgeschaltet", assertThrows(IllegalStateException.class, () -> switched.facts("DEMO")).getMessage());
         assertEquals(1, asked[0]);
     }

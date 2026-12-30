@@ -65,6 +65,8 @@ public record PanelAbout(String sentence, List<String> words) {
             case INSIGHT -> about("Prüft Vermutungen über den Markt und hält fest, was dabei herauskam.", "Hypothesen", "Berichte", "Forschung");
             case WHITEBOARD -> about("Eine Tafel, auf der du und die Berater gemeinsam zeichnen.", "Tafel", "Zeichnen", "Skizze");
             case NEWS_SUBSCRIPTIONS -> about("Welche Nachrichten laufend geholt werden und für wen.", "Abo", "RSS", "Feeds");
+            case DATA_SOURCES -> about("Welcher Anbieter gerade Daten liefert, welcher nicht und was dann hilft.",
+                    "Anbieter", "Datenanbieter", "Finnhub", "Marketaux", "GDELT", "Keine Daten", "Keine Nachrichten");
             case ALERTS -> about("Sagt Bescheid, wenn ein Kurs, ein Indikator oder ein Termin erreicht ist.", "Alarm", "Benachrichtigung", "Limit", "Wecker");
             case PULLBACKS -> about("Aktien, die stark gefallen sind: warum, und wie es nach ähnlichen Rückgängen weiterging.",
                     "Dip", "Kursrutsch", "Einbruch", "Gelegenheit");

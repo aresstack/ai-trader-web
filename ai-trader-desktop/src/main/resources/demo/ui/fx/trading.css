@@ -34,7 +34,6 @@
 .trading-finding-warning { -fx-text-fill: -at-warn; }
 .trading-finding-blocking { -fx-text-fill: -at-down; -fx-font-weight: bold; }
 
-.exit-plan .table-view { -fx-min-height: 90; }
 .trade-plan .kv-value, .positions-view .kv-value, .exit-plan .kv-value { -fx-font-weight: normal; }
 
 /* Two or three large numbers a window is opened for. */
@@ -72,6 +71,68 @@
 }
 .practice-strip .practice-figure { -fx-font-weight: bold; }
 .practice-strip .practice-total { -fx-font-size: 18px; }
+
+/* Trade plan: four numbered steps on one page, what comes of them beside or below, the second level under them. */
+.plan-steps { -fx-padding: 8 10 8 10; }
+/* A step needs a style of its own: with nothing but rules about its states the toolkit mixes up the text colours of the fields in it. */
+.plan-step { -fx-alignment: top-left; }
+.plan-step-badge {
+    -fx-background-color: -at-surface-raised;
+    -fx-background-radius: 10;
+    -fx-text-fill: -at-text-muted;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+.plan-step-name { -fx-font-weight: bold; -fx-text-fill: -at-text; }
+.plan-step:open .plan-step-badge { -fx-background-color: -at-accent; -fx-text-fill: white; }
+.plan-step:done .plan-step-badge { -fx-background-color: transparent; }
+.plan-step:done .plan-step-badge .icon { -fx-stroke: -at-accent; }
+
+/* A proposed price is written paler than one the user has chosen. */
+.plan-price-field { -fx-text-fill: -at-text-muted; }
+.plan-price-field:own { -fx-text-fill: -at-text; -fx-font-weight: bold; }
+.plan-price-field:wrong, .plan-price-field:wrong:focused { -fx-border-color: -at-warn; }
+.plan-field-menu {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0 3 0 3;
+    -fx-min-height: 22;
+    -fx-cursor: hand;
+}
+.plan-field-menu:hover { -fx-background-color: -at-hover; -fx-background-radius: 3; }
+.plan-mark-price { -fx-font-weight: bold; }
+.plan-chart { -fx-background-color: -at-surface; }
+
+.plan-ideas { -fx-background-color: -at-surface-raised; -fx-border-color: -at-panel-border; -fx-border-radius: 4; -fx-background-radius: 4; -fx-padding: 2; -fx-effect: -at-panel-shadow; }
+.plan-ideas .list-cell { -fx-background-color: transparent; -fx-text-fill: -at-text; -fx-padding: 0 10 0 14; }
+.plan-ideas .list-cell .label { -fx-text-fill: -at-text; }
+.plan-ideas .list-cell .muted { -fx-text-fill: -at-text-muted; }
+.plan-ideas .list-cell:filled:hover, .plan-ideas .list-cell:filled:selected { -fx-background-color: -at-selection; }
+.plan-ideas .plan-ideas-heading, .plan-ideas .plan-ideas-heading:hover { -fx-background-color: transparent; -fx-text-fill: -at-text-muted; -fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 4 10 0 8; -fx-opacity: 1; }
+
+.plan-products .plan-example { -fx-font-style: italic; }
+
+.plan-summary { -fx-background-color: -at-surface-raised; -fx-border-color: -at-border; -fx-border-width: 1 0 0 0; -fx-padding: 6 10 6 10; }
+.plan-summary:beside { -fx-border-width: 0 0 0 1; -fx-padding: 10 12 10 12; }
+.plan-hint .icon { -fx-stroke: -at-text-muted; }
+.plan-hint-grave .icon { -fx-stroke: -at-warn; }
+.plan-hint-grave .label { -fx-text-fill: -at-warn; }
+.plan-status-problem { -fx-text-fill: -at-warn; }
+
+/* The words of the second level: the open one is underlined, one without content is pale. */
+.plan-page {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-border-width: 0 0 2 0;
+    -fx-padding: 3 8 3 8;
+    -fx-text-fill: -at-text-muted;
+    -fx-cursor: hand;
+}
+.plan-page:hover { -fx-text-fill: -at-text; }
+.plan-page:selected { -fx-text-fill: -at-text; -fx-border-color: -at-accent; }
+.plan-page:unavailable, .plan-page:unavailable:hover { -fx-text-fill: -at-text-faint; -fx-cursor: default; }
+.trade-plan .list-view .list-cell:shown { -fx-font-weight: bold; }
 
 /* The products offered in a right-click menu: what is expected, then name and price over what they bring and cost. */
 .practice-product-line, .practice-product-line:focused { -fx-background-color: transparent; }

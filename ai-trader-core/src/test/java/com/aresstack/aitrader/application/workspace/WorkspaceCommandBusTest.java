@@ -414,6 +414,8 @@ class WorkspaceCommandBusTest {
 
     @Test void toolWindowsMoveAndToggleThroughCommands() throws Exception {
         WorkspaceCommandBus bus = bus(Runnable::run);
+        assertTrue(bus.execute(new ActivatePerspective("market")).get().ok());
+        perspectives.active().observe(events::add);
         WorkspaceState state = bus.workspace().state();
         assertTrue(state.isToolOpen(PanelKind.WATCHLIST), "market template opens the watchlist");
         assertTrue(bus.execute(new ShowTool(PerspectiveTemplates.SEARCH, true)).get().ok());
@@ -495,7 +497,8 @@ class WorkspaceCommandBusTest {
         WorkspaceConfiguration stored = PerspectiveTemplates.byId("analysis").orElseThrow();
         stored = new WorkspaceConfiguration(stored.id(), stored.name(), stored.tools(), stored.panels(),
                 Map.of("A", new WorkspaceConfiguration.SelectionReference("SAP", "SAP SE", "SAP.FRA")));
-        saved.set(new PerspectiveSet(List.of(PerspectiveTemplates.byId("market").orElseThrow(), stored), "analysis"));
+        saved.set(new PerspectiveSet(List.of(PerspectiveTemplates.byId("market").orElseThrow(), stored), "analysis",
+                PerspectiveTemplates.all().stream().map(WorkspaceConfiguration::id).toList()));
         WorkspaceCommandBus bus = bus(Runnable::run);
         assertEquals("analysis", perspectives.activeId(), "last active perspective restored");
         bus.restoreAllSelections();

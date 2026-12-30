@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.logging.Logger;
 
 /**
@@ -30,6 +31,8 @@ public final class SourceChecks implements AutoCloseable {
     /** Read with a browser of their own, so one after the other. */
     private static final List<String> BROWSER = List.of(SourceCatalog.INFORMER.id(), SourceCatalog.CUSTOMER.id());
     private static final Set<String> COSTLY = Set.of(SourceCatalog.INFORMER.id(), SourceCatalog.CUSTOMER.id(), SourceCatalog.MARKETAUX.id());
+    /** Give only a few answers a day: one that has just delivered is not asked together with all others. */
+    private static final Set<String> SCARCE = Set.of(SourceCatalog.MARKETAUX.id());
 
     private final DataSources sources;
     private final Clock clock;
@@ -55,31 +58,65 @@ public final class SourceChecks implements AutoCloseable {
         timer.schedule(this::run, AFTER_LOGIN.toSeconds(), TimeUnit.SECONDS);
     }
 
+    /** The user has opened the list: whatever nobody has asked yet is asked now. */
+    public void opened() {
+        timer.execute(() -> look(false));
+    }
+
     /** The broker's session ended. */
     public void disconnected() {
         timer.execute(sources::look);
     }
 
     void run() {
+        look(true);
+    }
+
+    /** @param anyway writes the state of all of them to the log also when nothing had to be asked */
+    private void look(boolean anyway) {
         try {
             sources.look();
             List<String> due = due(sources.untried(), sources.all(), clock.instant());
-            List<String> quick = due.stream().filter(id -> !BROWSER.contains(id)).toList();
-            sources.check(quick, MOST);
-            for (String id : BROWSER) if (due.contains(id)) sources.check(id);
+            if (due.isEmpty() && !anyway) return;
+            ask(sources, due, id -> { });
             LOG.info(sources.summary());
         } catch (RuntimeException failure) {
             LOG.warning("Datenquellen konnten nicht geprüft werden: " + failure.getMessage());
         }
     }
 
-    /** The user asks for all of them: everything that can answer is asked now, the browser's pages last. */
-    public static void all(DataSources sources) {
-        sources.look();
-        List<String> ids = new ArrayList<>(sources.ids());
-        ids.removeAll(BROWSER);
-        sources.check(ids, MOST);
-        BROWSER.forEach(sources::check);
+    /**
+     * Asks these sources side by side, those read with a browser one after the other, and waits for their answers.
+     *
+     * @param through told of each source once it has answered or failed, on some worker
+     */
+    public static void ask(DataSources sources, List<String> ids, Consumer<String> through) {
+        List<Thread> asking = new ArrayList<>();
+        for (String id : ids) {
+            if (!BROWSER.contains(id)) asking.add(Thread.ofVirtual().name("source-check-" + id).start(() -> one(sources, id, through)));
+        }
+        for (String id : BROWSER) if (ids.contains(id)) one(sources, id, through);
+        long end = System.nanoTime() + MOST.toNanos();
+        try {
+            // One that never answers must not hold up the others for good; its row tells once it does.
+            for (Thread thread : asking) thread.join(Duration.ofNanos(Math.max(1, end - System.nanoTime())));
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private static void one(DataSources sources, String id, Consumer<String> through) {
+        try {
+            sources.check(id);
+        } finally {
+            through.accept(id);
+        }
+    }
+
+    /** What is asked when the user wants to know about all of them. */
+    static List<String> all(DataSources sources, Instant now) {
+        return sources.all().stream().filter(status -> !SCARCE.contains(status.source().id()) || status.state() != SourceStatus.State.DELIVERS
+                || status.delivered() == null || status.delivered().plus(FRESH).isBefore(now)).map(status -> status.source().id()).toList();
     }
 
     static List<String> due(List<String> untried, List<SourceStatus> all, Instant now) {
