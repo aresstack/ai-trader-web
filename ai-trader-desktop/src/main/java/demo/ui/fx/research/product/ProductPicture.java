@@ -9,7 +9,6 @@ import com.aresstack.aitrader.domain.product.ProductText;
 import com.aresstack.aitrader.domain.trading.Money;
 import demo.ui.fx.ui.Ui;
 
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -62,7 +61,7 @@ record ProductPicture(ProductSituation situation, String title, String descripti
             int best = changed.map(value -> values.size() - (row.values().getLast().compareTo(value) >= 0 ? 1 : 0)).orElse(-1);
             if (change != null) values.add(changed.map(value -> changed(value, change, situation)).orElseGet(() -> Figure.of("", "–", "")));
             rows.add(new Row(row.percent() == 0 ? "wie jetzt" : AlertText.signedPercent(row.percent()).replace(",0", ""),
-                    AlertText.price(row.underlying().setScale(2, RoundingMode.HALF_UP), situation.underlyingCurrency()), List.copyOf(values), best));
+                    ProductFigures.underlying(row.underlying(), situation), List.copyOf(values), best));
         }
         return List.copyOf(rows);
     }

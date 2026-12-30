@@ -29,6 +29,7 @@ import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.Facts;
 import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.ui.KeyPage;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -210,6 +211,7 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.getStyleClass().add("idea-scroll");
+        reasons.setId("idea-reasons");
         reasons.widthProperty().addListener(observable -> arrange());
         setCenter(nothing);
     }
@@ -551,7 +553,19 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
     private static Node line(IdeaReason reason) {
         Label text = IdeaList.sentence(reason.text());
         if (reason.basis() != null && !reason.basis().isBlank()) text.setTooltip(IdeaList.tip(reason.basis()));
-        return text;
+        if (!opens(reason.link())) return text;
+        IconButton source = new IconButton(Icons.WEB, "Quelle im Browser öffnen");
+        source.getStyleClass().add("row-button");
+        source.setGraphic(Icons.of(Icons.WEB, 12));
+        source.setOnAction(event -> KeyPage.open(reason.link()));
+        text.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(text, Priority.ALWAYS);
+        return new HBox(4, text, source);
+    }
+
+    /** The demo's invented reports have an address that nobody answers at. */
+    private static boolean opens(String link) {
+        return link.startsWith("http") && !link.contains(".invalid/");
     }
 
     private void dates(List<IdeaDate> dates) {

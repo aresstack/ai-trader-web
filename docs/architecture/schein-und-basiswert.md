@@ -59,13 +59,18 @@ Wechselkurs aus, wie es um ihn steht. Es ist die einzige Rechnung dafür; Fenste
 ```java
 ProductSituations situations = context.research().find(ProductSituations.class).orElseThrow();
 
-Subscription following = situations.follow(schein, situation -> …);   // sofort, dann höchstens einmal je Sekunde
+Subscription following = situations.follow(schein, situation -> …);   // mit den ersten Kursen, dann höchstens einmal je Sekunde
 ProductSituation now = situations.now(schein);                        // einmal, wartet; nie auf dem JavaFX-Thread
 ProductSituation bought = situations.now(schein, new Holding(stück, Optional.of(kaufkurs)));
 ```
 
 Hält der Nutzer den Schein, steht alles in der Größe seiner Position, sonst für ein Stück, das man jetzt kauft
 (`holding()` ist dann leer).
+
+Mit langsamen Kursen wartet niemand vor einem leeren Fenster: Fehlt nach einer knappen halben Sekunde noch einer, meldet
+`follow` schon einmal, was ohne Kurse feststeht, also Bedingungen, Restzeit und Bestand (`isLoading()`). Die volle Antwort
+folgt, sobald beide Kurse da sind, spätestens nach fünf Sekunden mit dem, was dann bekannt ist. Findet sich kein
+Handelsplatz für den Schein, etwa ohne Verbindung, wird alle zehn Sekunden wieder gesucht.
 
 | Frage | Antwort in `ProductSituation` |
 |---|---|
@@ -78,11 +83,14 @@ Hält der Nutzer den Schein, steht alles in der Größe seiner Position, sonst f
 | Dasselbe für einen Kauf | `costAt(aktie, tag)`, `underlyingForCost(schein, tag)` |
 
 - Jeder Betrag ist das, was ein Verkauf bringt, also zum Geldkurs. Nur `costAt` und `underlyingForCost` rechnen mit dem
-  Briefkurs. Gebühren sind nicht abgezogen.
+  Briefkurs. Gebühren sind nicht abgezogen. Kauft gerade niemand, gibt es keinen Wert und keinen Gewinn, auch wenn ein
+  Briefkurs da ist.
 - Was nicht bekannt ist, ist leer, und `gap()` sagt in einem Satz, warum.
 - Schläft die Heimatbörse der Aktie oder liefert sie verzögert, zählt der frischeste Kurs eines anderen Handelsplatzes,
   umgerechnet in die Währung des Basispreises (`MarketDataAggregation`). Sonst passten morgens der Kurs des Emittenten
-  und der Schlusskurs aus New York nicht zusammen.
+  und der Schlusskurs aus New York nicht zusammen. Alle Plätze werden gleichzeitig gefragt, höchstens einmal in der Minute,
+  und einer, der nicht antwortet, hält die anderen nicht auf. Die Seite des Scheins wird nur gelesen, wenn kein Platz einen
+  Kurs kennt.
 
 `ProductText` macht daraus Worte, überall dieselben:
 
@@ -166,7 +174,8 @@ Marken der Scheine, die der Nutzer hält, und des Scheins, den er zuletzt angese
 verschwinden die Marken von selbst.
 
 - Basispreis, Höchstbetrag, Barriere oder Knock-out aus den Bedingungen, sofort
-- die Gewinnschwelle am letzten Tag, nachgerechnet im Hintergrund, höchstens einmal je Minute
+- die Gewinnschwelle am letzten Tag, nachgerechnet im Hintergrund, höchstens einmal je Minute; fehlen die Kurse für eine
+  Weile, bleibt sie, wo sie war
 - alles, was am Schein selbst als Linie gemeldet ist: Alarm, Order, Einstand, Stopp und Ziel stehen dort, wo die Aktie den
   Schein heute auf diesen Kurs bringt, etwa „Schein: Stopp 1,50 €“. Wer eine Linie meldet, muss dafür nichts tun. Zieht der
   Nutzer sie in der Aktie, bekommt ihre Quelle den Kurs des Scheins zurück; Orders lassen sich dort nicht ziehen.

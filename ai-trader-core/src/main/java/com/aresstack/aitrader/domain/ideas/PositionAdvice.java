@@ -2,6 +2,7 @@ package com.aresstack.aitrader.domain.ideas;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -16,6 +17,9 @@ import java.util.Optional;
  */
 public record PositionAdvice(HeldPosition position, Action action, String sentence, List<IdeaReason> reasons, List<IdeaReason> objections,
                              BigDecimal stop, BigDecimal price, LocalDate session, List<IdeaDate> dates) {
+    /** Points from which on an objection is worth a look even where the price says nothing yet, e.g. a clearly bad piece of news. */
+    private static final int WEIGHTY = 11;
+
     public enum Action {
         /** Said first because it cannot wait. */
         EXIT("Aussteigen"),
@@ -45,6 +49,17 @@ public record PositionAdvice(HeldPosition position, Action action, String senten
         reasons = List.copyOf(reasons);
         objections = List.copyOf(objections);
         dates = dates == null ? List.of() : List.copyOf(dates);
+    }
+
+    /** The same advice with further reasons for keeping the position, and against it. */
+    public PositionAdvice with(List<IdeaReason> more, List<IdeaReason> against) {
+        return new PositionAdvice(position, action, sentence, more, against, stop, price, session, dates);
+    }
+
+    /** The strongest thing that speaks against keeping what the rules want to keep; empty when nothing weighs as much. */
+    public Optional<IdeaReason> warning() {
+        if (action != Action.LET_RUN && action != Action.TRAIL_STOP) return Optional.empty();
+        return objections.stream().filter(objection -> objection.points() >= WEIGHTY).max(Comparator.comparingInt(IdeaReason::points));
     }
 
     /** What to do in a few words. */
