@@ -167,7 +167,7 @@ public final class ChartPresentation implements Presentable {
             chart.presentEvent(event.get().id());
             return Optional.of(new Spot(chart, () -> chart.eventMark(event.get().id())));
         }
-        Optional<Spot> trend = view.trend().spot(id);
+        Optional<Spot> trend = view.trend().spot(id, view.lookup("#chart-settings"));
         if (trend.isPresent()) return trend;
         if (view.drawings().drawings().stream().anyMatch(drawing -> drawing.id().equals(id))) {
             chart.presentDrawing(id);

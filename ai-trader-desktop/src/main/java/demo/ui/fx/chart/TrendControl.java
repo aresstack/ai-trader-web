@@ -239,10 +239,16 @@ public final class TrendControl implements AutoCloseable {
         return readings.stream().map(reading -> new Presentable.Item(id(reading.horizon()), "Trend · " + describe(reading).replace("\n", ". ").replace("..", "."))).toList();
     }
 
-    /** Where a trend named by {@link #named} stands; empty when it is none of them. */
-    public Optional<Presentable.Spot> spot(String id) {
-        return readings.stream().map(TrendReading::horizon).filter(horizon -> id(horizon).equals(id)).findFirst()
-                .map(horizon -> new Presentable.Spot(line.entry(horizon).orElse(line), () -> line.entry(horizon).map(Node::getLayoutBounds).orElse(null)));
+    /**
+     * Where a trend named by {@link #named} stands; empty when it is none of them.
+     *
+     * @param settings the button whose menu holds {@link #menu}: there it stands while the window has no room for the words
+     */
+    public Optional<Presentable.Spot> spot(String id, Node settings) {
+        return readings.stream().map(TrendReading::horizon).filter(horizon -> id(horizon).equals(id)).findFirst().map(horizon -> {
+            Node place = line.entry(horizon).orElse(settings);
+            return new Presentable.Spot(place, place::getLayoutBounds);
+        });
     }
 
     private static String id(TrendHorizon horizon) {

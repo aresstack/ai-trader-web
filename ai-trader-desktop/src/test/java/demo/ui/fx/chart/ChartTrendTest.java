@@ -124,7 +124,10 @@ class ChartTrendTest {
             assertTrue(words, "shorter first");
             assertTrue(none, "and away in the narrowest window");
 
-            // What the row has no room for stands in the settings of the chart.
+            // What the row has no room for stands in the settings of the chart, and there an advisor points.
+            program.call("view_point", Map.of("panel", panel, "item", "trend:short"));
+            await("the settings are marked", () -> onFx(() -> demo.ui.fx.present.Spotlight.get().target() == shown(window, "#chart-settings").getFirst()));
+            program.call("view_point_end", Map.of());
             List<MenuItem> entries = onFx(() -> trend(view));
             assertEquals(onFx(() -> view.trend().readings()).stream().map(TrendWords::sentence).toList(), entries.subList(0, 3).stream().map(MenuItem::getText).toList());
             assertEquals("chart-trend-shown", entries.getLast().getId());

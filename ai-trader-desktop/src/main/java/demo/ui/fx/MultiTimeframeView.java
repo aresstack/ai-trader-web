@@ -578,7 +578,7 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
             }
 
             @Override public java.util.Optional<Spot> show(String id) {
-                java.util.Optional<Spot> told = trend.spot(id);
+                java.util.Optional<Spot> told = trend.spot(id, MultiTimeframeView.this.lookup("#timeframe-settings"));
                 if (told.isPresent()) return told;
                 for (Timeframe timeframe : Timeframe.values()) {
                     if (!timeframe.abbreviation().equalsIgnoreCase(id) || !analysis.available().contains(timeframe)) continue;
