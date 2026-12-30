@@ -4,13 +4,20 @@ import com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
+import com.aresstack.aitrader.application.workspace.PanelBounds;
+import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.PerspectiveSet;
 import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration;
+import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.PanelConfiguration;
+import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.alerts.Alert;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.present.Spotlight;
+import demo.ui.fx.workspace.JsonWorkspaceStore;
 import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
@@ -22,10 +29,12 @@ import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
@@ -36,6 +45,12 @@ import java.util.stream.Stream;
 
 /** The whole application in demo mode at a fixed moment, for tests of what an advisor or a lesson does in it. */
 public final class DemoDesk implements AutoCloseable {
+    /**
+     * The perspective a test finds itself in: watchlist, indices and news at the sides, chart, price and event calendar in
+     * the middle. It belongs to the tests, so the built-in perspectives can change without them.
+     */
+    public static final String DESK = "desk";
+
     private final Properties before = (Properties) System.getProperties().clone();
     private final Path home;
     private AiTraderApplication application;
@@ -50,8 +65,8 @@ public final class DemoDesk implements AutoCloseable {
     }
 
     /**
-     * At another moment, e.g. a second start over the same folder some time later. The program opens with its start
-     * page; a test finds itself one perspective further, where the chart, the watchlist and the news are.
+     * At another moment, e.g. a second start over the same folder some time later. The first one opens with the
+     * perspective {@link #DESK} instead of the start page, a later one with what was open last.
      */
     public static DemoDesk open(Path home, String time) throws Exception {
         return open(home, time, started -> { });
@@ -59,7 +74,7 @@ public final class DemoDesk implements AutoCloseable {
 
     /** @param beforeLogin looks at the windows as they come back before the connection stands; on the JavaFX thread */
     public static DemoDesk open(Path home, String time, Consumer<DemoDesk> beforeLogin) throws Exception {
-        DemoDesk desk = windows(start(home, time, beforeLogin));
+        DemoDesk desk = start(furnished(home), time, beforeLogin);
         // A test sees only the alarms it has set, in the list as well as in the charts.
         desk.services().find(AlertDesk.class).ifPresent(alarms -> alarms.all().stream().map(Alert::id).filter(id -> id.startsWith("demo-")).forEach(alarms::remove));
         return desk;
@@ -67,16 +82,26 @@ public final class DemoDesk implements AutoCloseable {
 
     /** With the alarms the demo sets on its first start, so that there is something to look at. */
     public static DemoDesk openWithAlarms(Path home) throws Exception {
-        return windows(start(home, "2026-03-02T11:30:00Z"));
+        return start(furnished(home), "2026-03-02T11:30:00Z");
     }
 
-    /** From the start page to the windows of the first perspective behind it. */
-    private static DemoDesk windows(DemoDesk desk) throws Exception {
-        if (onFx(() -> desk.perspectives().activeId()).equals(PerspectiveTemplates.TODAY_ID)) {
-            desk.run(new WorkspaceCommand.ActivatePerspective("market"));
-            await("the windows of the perspective are there", () -> onFx(() -> desk.perspectives().activeId().equals("market")));
-        }
-        return desk;
+    /** Puts the perspective of the tests into a folder in which the program has not been started yet. */
+    private static Path furnished(Path home) {
+        Path file = home.resolve("perspectives.json");
+        if (Files.exists(file)) return home;
+        List<PanelConfiguration> central = List.of(window(PanelKind.CHART, 0, 0, 1, 0.62),
+                window(PanelKind.QUOTE, 0, 0.62, 0.4, 0.38), window(PanelKind.EVENT_CALENDAR, 0.4, 0.62, 0.6, 0.38));
+        List<WorkspaceConfiguration> perspectives = new ArrayList<>(PerspectiveTemplates.all());
+        List<String> known = perspectives.stream().map(WorkspaceConfiguration::id).toList();
+        perspectives.add(1, new WorkspaceConfiguration(DESK, "Arbeitsplatz", PerspectiveTemplates.defaultTools(),
+                PerspectiveTemplates.panels(Set.of(PanelKind.WATCHLIST, PanelKind.INDICES, PanelKind.NEWS), central), Map.of()));
+        new JsonWorkspaceStore(file).save(new PerspectiveSet(perspectives, DESK, known));
+        return home;
+    }
+
+    private static PanelConfiguration window(PanelKind kind, double x, double y, double width, double height) {
+        return new PanelConfiguration(kind, kind.instrumentBound() ? WorkspaceState.DEFAULT_GROUP : null, null, 0, 0,
+                PanelBounds.share(x, y, width, height), false);
     }
 
     /** As the user finds it after the start: with the start page, or with what was open last, and with the alarms of the demo. */

@@ -2,6 +2,7 @@ package demo.ui.fx.research.trader;
 
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trading.Money;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.MultiChoiceMenu;
 import demo.ui.fx.ui.Ui;
@@ -96,6 +97,7 @@ public final class TraderFields {
         amount(loss, (value, amount) -> value.withLossPerTrade(amount));
         amount(stake, (value, amount) -> value.withStakePerTrade(amount));
         for (Region control : List.of(markets, horizon, products, preferred, loss, stake, experience, rising)) control.getStyleClass().add("trader-field");
+        Confidential.mark(loss, stake);
         show(profile);
     }
 

@@ -44,6 +44,8 @@ Was die Tabelle dann von selbst tut:
 - Breiten nach dem Inhalt, auf das Pixel genau so breit wie das Fenster. Nichts muss seitlich gescrollt
   werden, die Tabelle beginnt immer links.
 - Wird ein Kurs länger, wächst seine Spalte. Sie zittert nicht bei jedem Kurs.
+- Erscheint der senkrechte Balken, werden die Zeilen schmaler und kein Querbalken bleibt stehen. JavaFX verliert die
+  Bitte um eine neue Anordnung dabei manchmal, `settle` stellt sie einen Takt später noch einmal.
 - Ein gekürzter Text steht ganz in seinem Tooltip. Ein eigener Tooltip der Zelle hat Vorrang.
 - Rechtsklick auf die Titel: Spalten an- und abschalten, zurücksetzen. Doppelklick auf eine Trennlinie:
   wieder automatische Breite.
@@ -306,6 +308,39 @@ In allen Menüs heißt ein eckiges Kästchen „mehrere möglich“ und ein rund
 ```java
 var themes = new MultiChoiceMenu<String>("Welche Themen", "Alle Themen").narrowing().add("Zinsen", "Zinsen").add("Chips", "Chips");
 ```
+
+## Reiter: `TabPane` und `TabRow`
+
+Reiter sehen in jedem Fenster gleich aus: flach wie die Ansichten in „Unternehmen“, der vordere getönt, ohne Kante zu dem,
+was darunter steht. Das kommt aus `aitrader.css`, ein Fenster gestaltet seine Reiter nicht selbst.
+
+- **Feste Reiter** (immer dieselben, etwa in den Einstellungen): ein gewöhnliches `TabPane`.
+- **Reiter, die der Nutzer öffnet und schließt**: `TabRow`.
+
+```java
+TabRow row = new TabRow("Suchen").setOnShow(this::show).setOnClose(this::close).setOnNew(this::open);
+row.show(List.of(new TabRow.Tab("1", "Arvenix Systems", "ARVX", chain), new TabRow.Tab("2", "Demo Industrie AG", "DEMOA1", null)), "1");
+```
+
+Die Zeile zeigt nur, was `show` ihr gibt, und meldet Klicks; was dann gilt, sagt das Fenster mit dem nächsten `show`. Wird es
+eng, stehen hinten zuerst die Kurznamen, vorn zuletzt; was dann noch keinen Platz hat, steht in einer Liste am Ende. Der
+vordere Reiter bleibt immer zu sehen. `lead` ist das, was vor dem Namen steht, etwa die Kette. `setMore` ergänzt das
+Rechtsklickmenü. Ist nur ein Reiter offen, hat er kein Kreuz.
+
+## Formular in Spalten: `FieldGrid`
+
+Viele Felder untereinander und nebeneinander, ohne dass etwas schief steht: die Namen in einer Spalte, daneben die Felder,
+alle gleich breit. Ein breites Fenster zeigt bis zu vier solche Spalten, ein schmales eine; gelesen wird von oben nach unten.
+
+```java
+FieldGrid form = new FieldGrid();
+form.add("Emittent", issuer);
+form.add("Basispreis", FieldGrid.range(from, to));      // zwei Felder mit „bis“ dazwischen, zusammen so breit wie eines
+form.add("Spread in %", "Spread", FieldGrid.beside(sign, value));   // das Lexikon kennt den Begriff unter „Spread“
+```
+
+Zwei Formulare untereinander, von denen das zweite zugeklappt sein kann, stehen mit `first.alignWith(second)` in denselben
+Spalten. Gleich lautende Lexikonbegriffe erklären sich beim Überfahren des Namens von selbst.
 
 ## Ruhe, wenn niemand hinsieht: `OnScreen`
 

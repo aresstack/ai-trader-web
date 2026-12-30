@@ -21,7 +21,7 @@ Stand: 2026-12-22. Keine Vertragsdatei geändert. Alle Fenster sprechen nur mit 
 
 Geänderte bestehende Dateien: `workspace/FxWorkspace` (`focusSelection()`),
 `OrderPreparationView` und `panel/OrderPanel` (Kennzeichen Demo/Simulation/Live, Hinweis des
-Handelssystems, Link zum Tarif), `informer/DerivativeSearchView` (zwei Menüpunkte),
+Handelssystems, Link zum Tarif), die Trefferliste der Finder (zwei Menüpunkte, heute `research/finder/CriteriaHits`),
 `PortfolioView` und `panel/PortfolioPanel` („Handelsplan öffnen“), `panel/ChartPanel` („These
 erstellen“), `LiveNewsView` und `panel/NewsPanel` („These aus der gewählten Meldung erstellen“).
 

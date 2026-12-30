@@ -1,11 +1,5 @@
 /* "Unternehmen": all about a company in six tabs. Styles of the package demo.ui.fx.research.company only; every rule starts below .company. */
 
-/* Tabs */
-.company .tab-row { -fx-background-color: -at-surface; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
-.company .tab-name { -fx-background-color: transparent; -fx-background-insets: 0; -fx-border-color: transparent; -fx-border-width: 0 0 2 0; -fx-background-radius: 0; -fx-border-radius: 0; -fx-padding: 0; -fx-text-fill: -at-text-muted; }
-.company .tab-name:hover { -fx-background-color: -at-hover; }
-.company .tab-name:selected { -fx-background-color: transparent; -fx-border-color: transparent transparent -at-accent transparent; -fx-text-fill: -at-text; }
-.company .tab-name:disabled { -fx-opacity: 0.45; }
 .company .company-foot { -fx-border-color: -at-border transparent transparent transparent; -fx-border-width: 1 0 0 0; -fx-padding: 1 8 1 14; -fx-min-height: 25; }
 
 /* A tab */
