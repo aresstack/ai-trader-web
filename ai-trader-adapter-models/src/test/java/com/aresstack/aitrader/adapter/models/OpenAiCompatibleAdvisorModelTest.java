@@ -189,6 +189,23 @@ class OpenAiCompatibleAdvisorModelTest {
     }
 
     @Test
+    void aListWrittenAsTextIsReadAsTheListItIs() {
+        answers.add(calls("ideas_record", "{\\\"reasons\\\":\\\"[{\\\\\\\"text\\\\\\\":\\\\\\\"Hier.\\\\\\\"}]\\\",\\\"against\\\":\\\"[teuer]\\\"}"));
+        answers.add("data: {\"choices\":[{\"delta\":{\"content\":\"Eingetragen.\"}}]}\n\ndata: [DONE]\n\n");
+        List<java.util.Map<String, Object>> calls = new ArrayList<>();
+        DeskTool record = new DeskTool("ideas_record", "Records an idea.", List.of(DeskTool.Parameter.list("reasons", "The reasons.", true,
+                List.of(new DeskTool.Parameter("text", "A sentence.", DeskTool.Kind.TEXT, true))), new DeskTool.Parameter("against", "Objections.", DeskTool.Kind.TEXT, true)), arguments -> {
+            calls.add(arguments);
+            return DeskToolResult.text("ok");
+        });
+        new OpenAiCompatibleAdvisorModel(() -> new Access(base, "alpha/fast", KEY), () -> List.of(record), null).reply(
+                new AdvisorModel.Request("handel", "Brief", List.of(new AdvisorModel.Turn(true, "Trag es ein."))), piece -> { }, () -> false);
+
+        assertEquals(List.of(java.util.Map.of("text", "Hier.")), calls.get(0).get("reasons"));
+        assertEquals("[teuer]", calls.get(0).get("against"));
+    }
+
+    @Test
     void aRefusedKeyIsExplainedInGermanWithoutNamingIt() {
         status = 401;
         answer = "{\"error\":{\"message\":\"Invalid key " + KEY + "\",\"code\":401}}";

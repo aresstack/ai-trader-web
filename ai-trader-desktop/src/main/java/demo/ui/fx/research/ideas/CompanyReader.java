@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.briefing.CompanyDirectory;
 import com.aresstack.aitrader.application.briefing.StockBriefing;
 import com.aresstack.aitrader.application.briefing.StockBriefings;
 import com.aresstack.aitrader.application.briefing.Subject;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.ideas.sources.CompanyPages;
 import com.aresstack.aitrader.application.world.LeadIndexes;
 import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
@@ -57,7 +58,8 @@ final class CompanyReader implements CompanyPages.Reader, AutoCloseable {
     @Override public Optional<StockBriefing> read(IdeaSecurity security) {
         IdeaInstruments.Found found = instruments.find(security);
         StockBriefings.Known known = briefings().complete(Subject.of(found.instrument(), found.listing(), map.get()), PATIENCE);
-        return Optional.of(StockBriefing.of(known.subject(), known.facts(), null, clock.instant()));
+        CurrencyRates rates = setup.services().findOr(CurrencyRates.class, CurrencyRates.none());
+        return Optional.of(StockBriefing.of(known.subject(), known.facts(), null, clock.instant(), rates));
     }
 
     private synchronized StockBriefings briefings() {

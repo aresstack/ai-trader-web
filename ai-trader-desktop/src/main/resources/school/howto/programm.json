@@ -231,6 +231,29 @@
     "lesson": "programm/erste-schritte"
   },
   {
+    "id": "daten-fehlen",
+    "question": "Warum fehlen mir Nachrichten oder Zahlen?",
+    "also": ["keine Nachrichten", "Daten fehlen", "Anbieter liefert nicht", "Fenster bleibt leer", "was liefert gerade"],
+    "window": "data_sources",
+    "answer": "Das Fenster „Datenquellen“ nennt jeden Anbieter und den Grund, wenn von ihm nichts kommt.\nIn derselben Zeile steht rechts, was hilft. Ein Klick darauf genügt.",
+    "steps": [
+      {"say": "Hier steht bei jedem Anbieter, ob er gerade liefert und woran es sonst liegt.", "do": [{"open": {"window": "data_sources"}}, {"point": {"window": "data_sources", "target": "Stand"}}]},
+      {"say": "Rechts steht, was hilft. Mehr als diesen Klick brauchst du meistens nicht.", "do": [{"point": {"window": "data_sources", "target": "Nächster Schritt"}}]}
+    ],
+    "lesson": "programm/erste-schritte"
+  },
+  {
+    "id": "schluessel-eintragen",
+    "question": "Wo trage ich den Schlüssel für einen Anbieter ein?",
+    "also": ["API-Key", "Finnhub einrichten", "Marketaux einrichten", "Zugang einrichten", "Schlüssel fehlt"],
+    "window": "data_sources",
+    "answer": "In den Einstellungen unter „Zugänge“. Dort steht bei jedem Anbieter auch, wo es den Schlüssel gibt und was er kostet.\nGespeichert wird er in KeePass und sofort ausprobiert.",
+    "steps": [
+      {"say": "Dieser Knopf führt zu allen Zugängen und Schlüsseln.", "do": [{"open": {"window": "data_sources"}}, {"point": {"window": "data_sources", "target": "Zugänge und Schlüssel"}}]}
+    ],
+    "lesson": "programm/erste-schritte"
+  },
+  {
     "id": "sicherung-zurueckholen",
     "question": "Wie hole ich einen alten Stand zurück?",
     "also": ["Backup", "Sicherung", "versehentlich gelöscht", "Daten wiederherstellen", "Zeichnungen weg"],

@@ -846,10 +846,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         onAskAdvisor = handler;
     }
 
-    /** Who knows how often a pattern was right: a line in the box at its symbol and an entry in its menu. */
+    /** Who knows how often a pattern was right: a line in the box at its symbol, an entry in its menu and the figures in the list. */
     public void setPatternRecords(demo.ui.fx.research.evidence.PatternRecords records) {
         patternRecords = records;
         chart.patternLayer().setRemark(match -> patternRecords == null ? "" : patternRecords.line(match, candlePeriod()));
+        patternPopup.setRecords(records, this::candlePeriod);
     }
 
     /** What opens the settings of the recognition from the list of patterns; without it the list has no button for them. */
