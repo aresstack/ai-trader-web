@@ -265,11 +265,11 @@ public final class IdeaText {
         return outcome.state().label() + " am " + day(outcome.day(), today) + ", " + percent(outcome.afterCosts()) + " nach Kosten";
     }
 
-    /** How long an idea ran and how it ended: "Ziel erreicht nach 14 Handelstagen", "läuft seit 5 Handelstagen". */
+    /** How long an idea ran and how it ended: "Ziel erreicht nach 14 Handelstagen", "Läuft seit 5 Handelstagen". */
     public static String ended(IdeaOutcome outcome) {
         String days = outcome.sessions() == 1 ? "einem Handelstag" : number(outcome.sessions(), 0) + " Handelstagen";
         if (outcome.closed()) return outcome.state().label() + " nach " + days;
-        return outcome.sessions() == 0 ? "gerade erst vorgeschlagen" : "läuft seit " + days;
+        return outcome.sessions() == 0 ? "Gerade erst vorgeschlagen" : "Läuft seit " + days;
     }
 
     /** The latest day the idea ends by itself, counted in the trading days of its market. */
