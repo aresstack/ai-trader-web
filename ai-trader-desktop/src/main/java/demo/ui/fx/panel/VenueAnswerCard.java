@@ -28,17 +28,17 @@ final class VenueAnswerCard extends VBox {
     private final Label lead = new Label(), direct = new Label("direkt"), amount = new Label(), facts = new Label(), hint = new Label();
     private final Hyperlink venue = new Hyperlink();
     private final Button order = new Button("Order", Icons.of(Icons.TICKET, 12));
-    private final Hyperlink fees = new Hyperlink("Gebühren bestätigen");
+    private final Hyperlink fees = new Hyperlink("Gebühren deiner Bank");
     private final HBox question, answer, beside = new HBox(10), second, hints;
     private boolean wide;
 
     /**
      * @param take     the user wants the named venue in chart and order
      * @param prepare  the user wants the order filled in
-     * @param confirm  opens the fees, which nobody has confirmed yet
+     * @param rules    opens the fees, where the program knows none for this order
      * @param controls side and amount, the question that is answered here
      */
-    VenueAnswerCard(Runnable take, Runnable prepare, Runnable confirm, Node... controls) {
+    VenueAnswerCard(Runnable take, Runnable prepare, Runnable rules, Node... controls) {
         getStyleClass().add("venue-answer");
         lead.setId("venue-answer-lead");
         lead.getStyleClass().add("venue-answer-lead");
@@ -84,10 +84,10 @@ final class VenueAnswerCard extends VBox {
         fees.getStyleClass().add("venue-answer-fees");
         fees.setMinWidth(Region.USE_PREF_SIZE);
         fees.setFocusTraversable(false);
-        fees.setTooltip(new Tooltip("Die Gebühren deiner Bank ansehen und bestätigen. Danach rechnet dieses Fenster mit ihnen."));
+        fees.setTooltip(new Tooltip("Die Preisliste, mit der gerechnet wird. Dort kannst du auch eine Regel für diese Order ergänzen."));
         fees.setOnAction(event -> {
             fees.setVisited(false);
-            confirm.run();
+            rules.run();
         });
         AdvisorMay.press(fees);
         second = new HBox(6, facts, fees);
@@ -114,7 +114,7 @@ final class VenueAnswerCard extends VBox {
 
     /**
      * @param taken       whether the other windows show the named venue already
-     * @param feesMissing whether no venue's fee is known, because the user has not confirmed them yet
+     * @param feesMissing whether no venue's fee is known
      */
     void show(VenueAnswer said, boolean taken, boolean feesMissing) {
         boolean named = said.offer().isPresent();

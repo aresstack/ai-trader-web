@@ -18,6 +18,8 @@ import java.util.Optional;
  */
 public record EvidenceReport(EvidenceSubject subject, Situation situation, int securities, LocalDate from, LocalDate checkFrom,
                              LocalDate to, double costs, List<Outcome> outcomes) {
+    /** After so many trading days it is looked what became of the price, shortest first. */
+    public static final List<Integer> HOLDING_DAYS = List.of(1, 5, 10, 20, 60);
     /** The number of trading days a single figure refers to when only one fits. */
     public static final int HEADLINE_DAYS = 10;
 

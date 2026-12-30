@@ -14,6 +14,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import java.util.List;
@@ -53,10 +54,11 @@ public final class TradingUi {
         Label badge = new Label(mode.label());
         badge.getStyleClass().addAll("trading-mode", "trading-mode-" + mode.name().toLowerCase(java.util.Locale.ROOT));
         badge.setId("trading-mode");
+        badge.setMinWidth(Region.USE_PREF_SIZE);
         badge.setTooltip(new Tooltip(switch (mode) {
-            case DEMO -> "Synthetische Demo-Daten. Nichts davon stammt aus Ihrem Depot.";
-            case SIMULATION -> "Echte Marktdaten, virtuelle Ausführungen.";
-            case LIVE -> "Echte Markt- und Depotdaten. Hier entstehen nur Entwürfe; eine Order senden Sie selbst in der Ordermaske.";
+            case DEMO -> "Erfundene Werte zum Ausprobieren. Nichts davon stammt aus deinem Depot.";
+            case SIMULATION -> "Echte Kurse, aber nur gedachte Käufe und Verkäufe.";
+            case LIVE -> "Echte Kurse und dein echtes Depot. Eine Order sendest nur du selbst, im Orderfenster.";
         }));
         return badge;
     }

@@ -1,9 +1,10 @@
 package demo.ui.fx.watchlist;
 
 import demo.ui.fx.dnd.InstrumentDrag;
-import demo.ui.fx.present.AdvisorMay;
+import demo.ui.fx.panel.ListPick;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.StyleSwitch;
+import demo.ui.fx.workspace.FxWorkspace;
 import javafx.collections.ListChangeListener;
 import javafx.geometry.Orientation;
 import javafx.scene.Node;
@@ -34,7 +35,7 @@ final class WatchLines implements WatchView {
     private Set<String> folded = Set.of();
     private boolean following;
 
-    WatchLines(WatchLayout layout, WatchActions actions) {
+    WatchLines(WatchLayout layout, FxWorkspace workspace, WatchActions actions) {
         this.layout = layout;
         this.actions = actions;
         list.setId("watchlist-lines");
@@ -44,16 +45,12 @@ final class WatchLines implements WatchView {
         list.setCellFactory(ignored -> new Cell());
         list.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
         list.getSelectionModel().getSelectedItems().addListener((ListChangeListener<WatchRow>) change -> {
-            if (following) return;
-            actions.marked();
-            List<WatchRow> marked = marked();
-            if (list.isFocused() && marked.size() == 1) actions.chosen(marked.getFirst());
+            if (!following) actions.marked();
         });
         list.setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.DELETE) actions.remove();
-            if (event.getCode() == KeyCode.ENTER) single().ifPresent(actions::opened);
         });
-        AdvisorMay.pick(list, () -> single().ifPresent(actions::chosen));
+        ListPick.in(list, workspace, WatchTransfers::any);
         InstrumentDrag.source(list, event -> WatchFlow.pressed(event).flatMap(actions::taken));
     }
 
@@ -132,6 +129,11 @@ final class WatchLines implements WatchView {
         }
     }
 
+    @Override public void see(WatchRow row) {
+        int index = list.getItems().indexOf(row);
+        if (index >= 0) flow.reveal(index);
+    }
+
     @Override public boolean showsLines() {
         return true;
     }
@@ -152,12 +154,6 @@ final class WatchLines implements WatchView {
                 if (event.getButton() == MouseButton.PRIMARY && !WatchSection.isUrgent(getItem())) {
                     actions.folded(getItem(), !layout.now().collapsedGroups().contains(getItem().group()));
                 }
-            });
-            setOnMouseClicked(event -> {
-                if (event.getButton() != MouseButton.PRIMARY || isEmpty() || getItem() == null || getItem().isHead()) return;
-                if (event.isControlDown() || event.isShiftDown() || event.isShortcutDown()) return;
-                if (event.getClickCount() == 2) actions.opened(getItem());
-                else if (event.getClickCount() == 1) actions.chosen(getItem());
             });
             setOnContextMenuRequested(event -> {
                 if (isEmpty() || getItem() == null) return;

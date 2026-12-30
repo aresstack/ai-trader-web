@@ -298,6 +298,7 @@ public final class AiTraderApplication extends Application {
         var settingsPages = new demo.ui.fx.settings.SettingsPages(settings, accesses, locatorSettings)
                 .indicatorProfiles(indicatorProfiles).defaults(defaults).shortcuts(shortcuts)
                 .trader(research.find(com.aresstack.aitrader.application.trader.TraderProfiles.class).orElse(null)).backups(backups)
+                .fees(new com.aresstack.aitrader.adapter.local.cost.JsonFeeTariffSource(home.resolve("trading")), java.time.Clock.systemDefaultZone(), demoMode)
                 .advisors(new demo.ui.fx.settings.AdvisorChoices(models, demoMode ? demo.ui.fx.setup.access.DemoModels.services()
                         : demo.ui.fx.setup.access.ModelAccess.Services.outside(), demo.ui.fx.assistant.Staff.voice(),
                         demo.ui.fx.assistant.AdvisorHabits.shared()));

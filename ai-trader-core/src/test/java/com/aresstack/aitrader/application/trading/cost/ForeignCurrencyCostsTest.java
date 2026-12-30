@@ -151,7 +151,7 @@ class ForeignCurrencyCostsTest {
     @Test void theQuoteNamesTheRateItUsed() {
         FeeQuote quote = costs(RATES).fee(order(OrderDraft.Side.BUY, DOLLARS, "1000", NOW));
         Finding note = quote.notes().stream().filter(finding -> finding.code().equals(CurrencyNotes.CONVERTED)).findFirst().orElseThrow();
-        assertEquals("Der Tarif rechnet in EUR: umgerechnet mit 1 EUR = 1,2500 USD, Testkurs vom 02.03.2026. "
+        assertEquals("Die Preisliste rechnet in EUR: umgerechnet mit 1 EUR = 1,2500 USD, Testkurs vom 02.03.2026. "
                 + "Ein Aufschlag der Bank auf den Wechselkurs ist nicht enthalten.", note.message());
         // An order in euros has nothing to convert.
         assertFalse(Finding.contains(costs(RATES).fee(order(OrderDraft.Side.BUY, EUROS, "1000", NOW)).notes(), CurrencyNotes.CONVERTED));

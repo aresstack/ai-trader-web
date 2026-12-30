@@ -78,6 +78,7 @@ weiter, solange sie auf ihrer Karte einen eigenen Namen hat.
 | Muster | Strenge der Mustererkennung, was davon abweicht; eigene Reiter: jede Toleranz der Kerzenmuster und der Formationen | `patterns.json` |
 | Handelsplatz | bevorzugter Platz (sonst „Automatisch“ nach Art), Handelsplatz des Charts | `defaults.json` |
 | Mein Handel | Märkte, Haltedauer, Produkte, Bevorzugtes, höchster Verlust und Einsatz je Handel, Erfahrung | `research/trader/profile.json` |
+| Gebühren | was eine Order kostet, Rabatt und fester Preis je Order, eigene Regeln statt der Preisliste ([mehr](../domain/gebuehren.md)) | `trading/fees/conditions.json`, `trading/fees/tariff.json` |
 | Firmen und Derivate | Alter der Firmendaten, ab wann Bewertungen von Analysten blasser stehen, Standardkriterien für Optionsscheine und Zertifikate | Preferences, `briefing/ratings.json`, `finder-defaults.json` |
 | Ton | Ausgabegerät | Preferences |
 | Meldungen | Ton und Ansage der Alarme, Klingeln bis zur Bestätigung, Windows-Benachrichtigung, Frage nach Stopp und Ziel, Ruhezeit; wann sich Scheine melden | `research/alerts/notice-settings.json`, `research/product/settings.json` |

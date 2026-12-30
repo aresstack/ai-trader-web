@@ -142,8 +142,8 @@ public final class PersonalData {
             rule(Kind.WORDS, "(?i)\\bpairing für (.+)$", 1),
             rule(Kind.AMOUNT, "(?<![\\w.,])" + NUMBER + "[ \\u00a0\\u202f]?(?:€|\\$|£|EUR|USD|CHF|GBP|Euro|Dollar|Stück|Stk\\.?)(?![\\p{L}\\d/])", 1),
             rule(Kind.AMOUNT, "(?<![\\p{L}\\d/])(?:€|\\$|£|EUR|USD|CHF|GBP)[ \\u00a0\\u202f]?" + NUMBER + "(?!\\d)", 1),
-            // This computer itself says nothing about the user.
-            rule(Kind.ADDRESS, "(?<![\\w.])(?!127\\.|0\\.0\\.0\\.0)((?:(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1?\\d?\\d))(?![\\w.]*\\d)", 1),
+            // This computer itself says nothing about the user, and 21.0.13.1+2 is a version of Java.
+            rule(Kind.ADDRESS, "(?<![\\w.])(?!127\\.|0\\.0\\.0\\.0)((?:(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1?\\d?\\d))(?![\\w.]*\\d|\\+\\d)", 1),
             rule(Kind.ADDRESS, "(?i)(?<![\\w:-])(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}(?![\\w:-])", 0),
             // Milliseconds since 1970 are a time, not an account.
             rule(Kind.NUMBER, "(?<![\\w.,:/+@-])(?!1[5-9]\\d{11}(?!\\d))(\\d{7,})(?![\\w]|[.,:-]\\d)", 1));
@@ -219,6 +219,11 @@ public final class PersonalData {
     /** Whether something of these kinds is in the text. */
     boolean in(String text, Set<Kind> kinds) {
         return text != null && !text.isBlank() && !clean(text, kinds).equals(text);
+    }
+
+    /** What a text says beside the names of the user's securities: a warrant has its strike and its last day in its name. */
+    String besideNames(String text) {
+        return STAND_IN.matcher(securities.known(text)).replaceAll("");
     }
 
     /** Whether the user has set how much to put into a trade or to lose with it. */

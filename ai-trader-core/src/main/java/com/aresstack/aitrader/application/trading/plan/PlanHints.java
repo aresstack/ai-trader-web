@@ -63,8 +63,9 @@ public final class PlanHints {
             money(found, product, result, editor.limits());
         }));
         LocalDate until = editor.until();
-        coming.stream().filter(event -> event.type() == UpcomingEvent.Type.REPORT && !event.day().isAfter(until) && !over(event)).findFirst().ifPresent(event ->
-                found.add(new Hint((event.estimated() ? "Voraussichtlich am " + day(event.day()) + " kommen Quartalszahlen." : "Am " + day(event.day()) + " kommen Quartalszahlen."),
+        // An estimated day right after the plan's end may as well be one before it.
+        coming.stream().filter(event -> event.type() == UpcomingEvent.Type.REPORT && (event.estimated() || !event.day().isAfter(until)) && !over(event)).findFirst().ifPresent(event ->
+                found.add(new Hint((event.guessed() ? "Voraussichtlich um den " : event.estimated() ? "Voraussichtlich am " : "Am ") + day(event.day()) + " kommen Quartalszahlen.",
                         (event.sentence().isBlank() ? "" : event.sentence() + " ") + "Der Kurs kann dann springen, auch über den Stopp hinweg.", false)));
         // After a split or new shares the price stands on another level, and so would every price of this plan.
         coming.stream().filter(event -> event.type() == UpcomingEvent.Type.CAPITAL && !event.day().isAfter(until)).findFirst().ifPresent(event ->

@@ -3,6 +3,7 @@ package demo.ui.fx.research.journal;
 import com.aresstack.aitrader.domain.journal.JournalText;
 import com.aresstack.aitrader.domain.journal.JournalTrade;
 import demo.ui.fx.export.ExportActions;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.TableColumns;
@@ -45,6 +46,8 @@ final class TradeTable extends TableView<JournalTrade> {
         TableColumn<JournalTrade, String> why = text("Warum", "why", 180, JournalTrade::why);
         TableColumn<JournalTrade, String> lesson = text("Gelernt", "lesson", 180, trade -> trade.note().lesson());
         TableColumn<JournalTrade, String> isin = text("ISIN", "isin", 110, trade -> trade.instrument().isin());
+        Confidential.mark(why);
+        Confidential.mark(lesson);
         getColumns().addAll(List.of(name, wkn, isin, ended, result, percent, held, reason, end, risk, opened, entry, exit, pieces, fees, why, lesson));
         TableColumns.of(this, "journal-trades").names(name, wkn, isin).always(result).scrolls().fills(name)
                 .optional(ended, percent, held, reason, end, risk, opened, entry, exit, pieces, fees, why, lesson)

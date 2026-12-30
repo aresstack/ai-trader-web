@@ -33,6 +33,7 @@
 .trading-finding-info { -fx-text-fill: -at-text-muted; }
 .trading-finding-warning { -fx-text-fill: -at-warn; }
 .trading-finding-blocking { -fx-text-fill: -at-down; -fx-font-weight: bold; }
+.dialog-pane .tariff-problem { -fx-text-fill: -at-down; }
 
 .trade-plan .kv-value, .positions-view .kv-value, .exit-plan .kv-value { -fx-font-weight: normal; }
 
@@ -147,7 +148,7 @@
     -fx-background-color: transparent;
     -fx-border-color: transparent;
     -fx-border-width: 0 0 2 0;
-    -fx-padding: 3 8 3 8;
+    -fx-padding: 3 6 3 6;
     -fx-text-fill: -at-text-muted;
     -fx-cursor: hand;
 }
@@ -168,6 +169,7 @@
 .position-card:pressing { -fx-border-color: transparent transparent -at-border -at-warn; }
 .position-card:focused { -fx-background-color: -at-hover; }
 .position-card:chosen:focused { -fx-background-color: -at-selection; }
+.position-card:picked { -fx-background-position: left top, left bottom 1px, left top, right top; }
 .position-name { -fx-font-weight: bold; -fx-text-fill: -at-text; }
 .position-about { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
 .position-percent { -fx-font-weight: bold; }

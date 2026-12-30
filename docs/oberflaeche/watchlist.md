@@ -20,6 +20,9 @@ ist, steht oben.
   „Heute wichtig“, alle anderen darunter in der eigenen Reihenfolge und in ihren Gruppen. „Größte Bewegung“, „Name“ und
   „Nächster Termin“ ändern nur den Blick; die eigene Reihenfolge wird nie überschrieben. In der Tabelle sortiert auch
   der Klick auf einen Spaltentitel.
+- **Klick und Doppelklick:** Ein Klick und die Pfeiltasten markieren nur, die Liste lässt sich also in Ruhe pflegen. Ein Doppelklick
+  oder Enter zeigt den Wert in allen verknüpften Fenstern; um seine Zeile steht dann ein gepunkteter Rahmen, siehe
+  [Listen, die andere Fenster steuern](bausteine.md#listen-die-andere-fenster-steuern-listpick).
 - **Suche:** `Strg+F` oder einfach tippen. Gesucht wird in Name, WKN, ISIN, Gruppe und Hinweis.
 - **Das graue Kästchen** (`HintBox`) steht nur vor Werten, zu denen es einen Hinweis gibt, und nur dort rückt der Text ein
   Stück nach rechts. So kostet der Hinweis keine Spalte. Sein Bild sagt, worum es geht, orange heißt: heute wichtig. Der
@@ -31,7 +34,8 @@ ist, steht oben.
   nach vorn, sonst öffnet sich ein neues (`HintOpening`). Ein Hinweis zu einer Handelsidee holt das Ideenfenster nach vorn
   und wählt dort genau diese Idee.
 - **Entfernen, Liste löschen:** geht über `WorkspaceCommand`, damit bringt `Strg+Z` alles zurück, auch in sein Fenster.
-- **Leere Zeile am Ende:** hineinklicken, tippen, Enter, siehe [Einen Wert eintippen](#einen-wert-eintippen).
+- **Leere Zeile am Ende:** hineinklicken, tippen, Enter, siehe [Einen Wert eintippen](#einen-wert-eintippen). Eine ganze Liste kommt
+  mit `Strg+V` hinein, siehe [Viele Werte auf einmal](#viele-werte-auf-einmal).
 - Ansicht, Reihenfolge, Spalten, Breiten, eingeklappte Gruppen und die gezeigte Liste gehören zum Fenster und werden mit
   der Perspektive gespeichert (`PanelSettings.WatchlistSettings`). Zwei Watchlist-Fenster können verschiedene Listen
   verschieden zeigen. Werte und Gruppen gehören zur Liste und stehen in `watchlists.xml`.
@@ -53,7 +57,36 @@ ISIN, Enter nimmt den ersten Treffer, und das Feld ist gleich bereit für den n�
 - **Ziehen:** Was auf ihr losgelassen wird, kommt ans Ende, auch wenn das Ende der Liste gerade nicht zu sehen ist.
 - Listen, die sich selbst füllen oder einem Index folgen, haben keine leere Zeile.
 
-Wie ein Wert auf die Liste kommt, ob getippt oder gezogen, und was danach zu sehen ist, steht einmal in `WatchArrivals`.
+Wie ein Wert auf die Liste kommt, ob getippt, gezogen oder eingefügt, und was danach zu sehen ist, steht einmal in `WatchArrivals`.
+
+## Viele Werte auf einmal
+
+Eine kopierte Liste aus dem Browser, einer Mail oder einer Tabelle wird zu Zeilen der Watchlist. Vorher zeigt ein Fenster
+(`ManyValuesDialog`), was das Programm darin erkannt hat.
+
+| Weg | Was geschieht |
+| --- | --- |
+| `Strg+V` in der Liste oder in der leeren Zeile | mehrere Werte öffnen die Vorschau; ein einzelner geht den Weg eines getippten, ohne Vorschau |
+| „⋯“, „Werte einfügen …“ | öffnet die Vorschau, mit dem kopierten Text, wenn mehrere Werte darin stehen |
+| eine CSV- oder Textdatei oder markierten Text auf die Liste ziehen | dasselbe; eine Datei geht auch kopiert und über das Ordnerbild in der Vorschau |
+
+- **Was erkannt wird** (`ValueText`): Namen, WKN und ISIN, je Zeile einer, oder mehrere durch Komma, Semikolon oder Tabulator getrennt.
+  Nummern, Aufzählungszeichen, Kurse und Prozente zählen nicht mit. Bei einer Tabelle nennt die Kopfzeile die Spalten, auch eine für
+  die Gruppe; was vor der Kopfzeile und als Summe darunter steht, fällt weg. In einer einfachen Liste nennt eine Zeile mit
+  Doppelpunkt am Ende („Chips:“) die Gruppe der Zeilen darunter. Mehr als 200 auf einmal gehen nicht.
+- **Was gefunden wird** (`ValueLookup`): zuerst über die Nummer, sonst über den Namen, mit derselben Suche wie überall. Passen mehrere,
+  steht das orange Zeichen vor dem Namen; ein Klick auf den Namen zeigt die anderen Treffer und „Anderen Wert suchen …“. Wo nichts
+  passt, steht gleich ein Suchfeld mit dem kopierten Text.
+- **Was auf die Liste kommt:** alles mit Haken. Was schon darauf steht oder weiter oben im selben Text, hat keinen. Die Fußzeile sagt es
+  vorher: „8 von 10 kommen auf die Liste, 2 davon bitte prüfen.“
+- **Wohin:** in die Liste im Fenster, oder über die Auswahl in eine andere oder eine neue. Eine neue heißt wie die Datei. Nennt der Text
+  Gruppen, bleiben sie, solange „wie im Text“ gewählt ist.
+- **Danach** zeigt das Fenster die Liste, die neuen Zeilen sind markiert, und `Strg+Z` nimmt alle zusammen wieder herunter.
+- **Ohne Anmeldung** steht dort, dass bei comdirect gesucht wird, mit dem Weg zur Anmeldung. Danach sucht das Fenster von selbst.
+- `Strg+C` kopiert markierte Zeilen mit Name, WKN und ISIN: für eine andere Liste oder für eine Tabelle.
+
+Die Vorschau lebt in `ManyValues` (Core, ohne Oberfläche getestet): höchstens drei Fragen gleichzeitig an die Suche, eine späte Antwort
+auf eine alte Frage verfällt. Auf die Liste kommen sie mit einem Befehl, `WorkspaceCommand.AddManyToWatchlist`.
 
 ## Mit der Maus ordnen
 
@@ -200,6 +233,8 @@ Werte sind `null` und sortieren immer zuletzt. Eine Spalte, deren Inhalt ein and
 | `RowMark`, `HintBox`, `RowStar` | was am Anfang einer Zeile zum Anklicken steht: das Kästchen mit den Gründen und der Stern |
 | `WatchPreview`, `WatchFooter`, `WatchBar`, `WatchMenus` | Vorschau, Fußzeile, Leiste, Menüs |
 | `WatchAdder`, `WatchArrivals` | die leere Zeile am Ende; was mit Werten geschieht, die auf die Liste kommen |
+| `WatchPaste`, `Pasted`, `ManyValuesDialog`, `PastedLine`, `BrokerValues` | viele Werte auf einmal: die Wege hinein, Text oder Datei, die Vorschau und eine Zeile darin, die Suche dahinter |
+| `ValueText`, `ValueLine`, `ValueLookup`, `ManyValues` (Core) | einen Text lesen, den gemeinten Wert finden, die Vorschau ohne Oberfläche |
 | `WatchDrop`, `WatchLanding`, `WatchMarks`, `WatchFlow` | Ziehen mit der Maus: das Ablegen, was wo geschieht (ohne Oberfläche getestet), Linie und Rahmen, die Zeilen auf dem Bildschirm |
 | `WatchDesk`, `SmartDesk` | was sich alle Watchlist-Fenster teilen; die Listen, die sich selbst füllen |
 | `ListChoice` | ein Eintrag der Listenauswahl |

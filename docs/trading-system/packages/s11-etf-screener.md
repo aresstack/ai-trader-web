@@ -27,7 +27,7 @@ Außerhalb der eigenen Verzeichnisse wurde nichts geändert. Speicherort: `~/.ai
 - **ETF-Suche bei comdirect.** Die öffentliche Suche ist eine dritte Quelle neben der Instrumentsuche der Sitzung und der eingefügten Tabelle. Sie liefert Treffer mit ISIN und, wo die Trefferliste sie nennt, Kosten und Volumen. Erkennt sie den Seitenaufbau nicht, meldet nur diese Quelle einen Fehler.
 - **Seitenadressen ändern.** Zieht comdirect eine Seite um, genügt `~/.ai-trader/research/etf/etf-pages.json` mit `{"masterData": ["https://…/%s"], "search": ["https://…?q=%s"]}`; `%s` steht für ISIN bzw. Suchtext.
 - **Profile.** ETF-Profile liegen in der Profilverwaltung des Aktien-Screeners (`Screeners`, `ScreenerProfile`, `JsonScreenerStore`), in einer eigenen Instanz mit der Datei `~/.ai-trader/research/etf/profiles.json` und dem Anbieter `etf`. So erscheinen sie nie unter den Aktien-Screenern. Jede Vorgabe ist ein Filtercode `schlüssel=wert` (`EtfProfileShelf`). Profile aus der früheren eigenen Ablage werden beim ersten Start übernommen.
-- **Tarifregeln für ETFs.** Der Screener fragt mit Produktgruppe `ETF` und nennt den Handelsplatz als `Kennung|Name`, sodass eine Regel beides nennen darf. Das Tarifmodell von P1 braucht dafür keine Änderung; die Tarifvorlage trägt ungeprüfte Platzhalterregeln.
+- **Tarifregeln für ETFs.** Der Screener fragt mit Produktgruppe `ETF` und nennt den Handelsplatz als `Kennung|Name`, sodass eine Regel beides nennen darf. Die [Preisliste von comdirect](../../domain/gebuehren.md) behandelt ETFs wie Aktien.
 - **ETF-Aktion.** Der Nutzer trägt Aktion und Teilnehmerliste selbst ein. Geprüft werden einzeln: Teilnahme, Ausführungsart (Einmalkauf ≠ Sparplan), Seite, Handelsplatz, Volumen (ab/über), Depotmodell, Zeitraum, Nachweis. Die Aktion gilt nur, wenn alle Bedingungen erfüllt sind. Eine Kaufaktion überträgt sich nie auf den Verkauf.
 
 ## Zugriffswege je Quelle
@@ -36,7 +36,7 @@ Außerhalb der eigenen Verzeichnisse wurde nichts geändert. Speicherort: `~/.ai
 | --- | --- | --- |
 | comdirect-Universum (Instrumentsuche, Kurse je Handelsplatz) | automatischer Abruf über die angemeldete Sitzung | nur Fixture; live unverifiziert |
 | Finviz-ETF-Screener | Tabellenimport (Einfügen aus der Zwischenablage) und externer Link | Leser mit synthetischer Tabelle getestet; kein programmatischer Abruf der kostenlosen Seite |
-| Tarif und Gebühren | `CostPlanning` (P1) oder eigene Angabe | Demo-Tarif synthetisch; Live-Tarif gilt bis zur Bestätigung als unbekannt |
+| Gebühren | `CostPlanning` (P1) oder eigene Angabe | im Demo-Modus erfunden, sonst die [Preisliste von comdirect](../../domain/gebuehren.md) |
 | ETF-Aktionen und Teilnehmerliste | Eingabe durch den Nutzer | fehlt als Datenquelle |
 | Laufende Kosten, Fondsvolumen, Replikation, Ertragsverwendung, Benchmark | automatischer Abruf der öffentlichen comdirect-Fondsseite je ISIN; zusätzlich aus der eingefügten Tabelle | nur Fixture (erfundene Seiten); Adressen und Beschriftungen der echten Seite unverifiziert |
 | comdirect-ETF-Suche | automatischer Abruf der öffentlichen Suche | nur Fixture; Adresse und Aufbau der Trefferliste unverifiziert |
@@ -71,9 +71,7 @@ AITRADER_FX_TEST=1 xvfb-run -a --server-args="-screen 0 1920x1080x24" ./gradlew 
 ## Einschränkungen und offene Punkte
 
 - Die Leser der comdirect-Seiten sind gegen erfundene Seiten getestet, weil comdirect aus der Entwicklungsumgebung nicht erreichbar ist. Ob die Adressen (`/inf/etfs/<ISIN>`, Suche) und die Beschriftungen stimmen, zeigt erst ein Lauf am Rechner des Nutzers. Stimmt etwas nicht, bleiben die Angaben "offen" und die Quellenzeile nennt den Grund; alles andere läuft weiter.
-- Von Hand bleiben: ETF-Aktionen mit Teilnehmerliste, echte Tarifsätze, Depotmodell. Der Tagesumsatz kommt weiter nur aus der eingefügten Tabelle.
-
-- Echte Sätze für die Produktgruppe `ETF` muss der Nutzer in seiner Tarifdatei eintragen und bestätigen; bis dahin bleiben Gebühren "offen" und die eigenen Angaben im Fenster sind der Ausweg.
+- Von Hand bleiben: ETF-Aktionen mit Teilnehmerliste und das Depotmodell. Der Tagesumsatz kommt weiter nur aus der eingefügten Tabelle.
 - Angaben zur Anteilsklasse stammen aus dem Fondsnamen. Kürzt comdirect Namen ab, bleibt der Index unerkannt und der Treffer "ungeprüft". Das Namensformat ist live nicht belegt.
 - Zeilen ohne ISIN (US-Ticker aus Finviz) werden nicht bei comdirect nachgeschlagen und bleiben "ungeprüft".
 - Ist das Preisraster eines Handelsplatzes unbekannt, wird mit Schrittweite 0,01 gerechnet und das im Fenster gesagt.

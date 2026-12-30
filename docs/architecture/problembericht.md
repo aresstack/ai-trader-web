@@ -23,7 +23,8 @@ Zwei Meldungen führen von selbst hierher:
   nur einmal ausführlich im Protokoll und danach beim 2., 4., 8. … Mal in einer Zeile.
 - **„AiTrader ist abgestürzt“** nach dem nächsten Start, wenn Java selbst abgebrochen ist, zum Beispiel wegen des
   Grafiktreibers. Davon weiß das eigene Protokoll nichts, es steht in der Datei `hs_err_pid….log` von Java. Gemeldet wird
-  das einmal je Absturz und höchstens sieben Tage lang.
+  das einmal je Absturz und höchstens sieben Tage lang. Andere Java-Programme legen solche Dateien in denselben Ordner;
+  gezählt werden nur die, in deren Startzeile AiTrader steht (`CrashFile`).
 
 ## Was in der Datei steht
 
@@ -56,7 +57,8 @@ Lieber geht zu viel weg als zu wenig: Eine Zahl, die lang genug für ein Konto i
 
 - überall: Zugänge, Konten, E-Mail-Adressen, Benutzer und Rechner, dazu die Wertpapiere des Nutzers.
 - in den Fenstern über das eigene Geld (Depot, Order, Orders, Positionen, Auswertung, Handelstagebuch, Handelsplan): jede Zahl,
-  jede Zeile einer Tabelle, größere Zeichnungen und alles, was der Nutzer eingetippt hat.
+  jede Zeile einer Tabelle, größere Zeichnungen und alles, was der Nutzer eingetippt hat. Will der Nutzer die Wertpapiere
+  zeigen, werden dort nur die Namen sichtbar, auch die mit Basispreis und Laufzeit. Zahlen und Notizen bleiben abgedeckt.
 - in den Teilen anderer Fenster, die sich selbst als vertraulich melden (nächster Abschnitt): alles.
 - Einsatz und höchster Verlust aus „Mein Handel“ und was daraus folgt, zum Beispiel eine Stückzahl. Das gilt, sobald der Nutzer
   eigene Beträge eingestellt hat; der Vorschlag des Programms verrät nichts über ihn.
@@ -88,7 +90,9 @@ Confidential.names(canvas, () -> placesOfNames());
 
 - Ein Name, der im Fenster gekürzt steht („Demo Ind.“), wird erkannt, wenn das Fenster mit `AdvisorMay.read(label, whole)`
   sagt, wofür er steht. Das braucht es auch für die Berater.
-- Eine neue Fensterart, in der jede Zahl eine des Nutzers ist, kommt in die Liste `WindowPictures.MONEY`.
+- Eine neue Fensterart, in der jede Zahl eine des Nutzers ist, kommt in die Liste `WindowPictures.MONEY`. Der Text einer
+  Tabellenzeile gilt dort als Name eines Wertpapiers. Eine Spalte mit eigenen Worten des Nutzers, zum Beispiel „Gelernt“ im
+  Handelstagebuch, braucht deshalb auch dort `Confidential.mark(column)`.
 - Hat ein Feature eine eigene Liste von Wertpapieren des Nutzers, gehört sie in `UserSecurities`.
 - Ins Protokoll gehört trotzdem nichts Persönliches. Der Bericht ist die zweite Sicherung, nicht die erste.
 

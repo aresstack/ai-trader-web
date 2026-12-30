@@ -2,7 +2,8 @@ package demo.ui.fx.research.company;
 
 import com.aresstack.aitrader.application.analysts.RatingColumn;
 import com.aresstack.aitrader.application.analysts.RatingLimits;
-import com.aresstack.aitrader.application.analysts.RatingOrder;
+import com.aresstack.aitrader.application.analysts.RatingRow;
+import com.aresstack.aitrader.application.list.ListOrder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -18,9 +19,9 @@ class RatingSettingsTest {
     @Test void whatTheUserChoseIsThereAfterARestart() {
         RatingSettings first = new RatingSettings(folder, Runnable::run);
         assertEquals(RatingLimits.USUAL, first.weight().limits());
-        assertEquals(RatingOrder.USUAL, first.order(), "the newest first");
+        assertEquals(RatingColumn.USUAL, first.order(), "the newest first");
 
-        RatingOrder byRate = new RatingOrder(RatingColumn.HIT_RATE, true);
+        ListOrder<RatingRow, RatingColumn> byRate = new ListOrder<>(RatingColumn.HIT_RATE, true);
         first.order(byRate);
         first.weight().change(new RatingLimits(3, 0));
 
@@ -33,6 +34,6 @@ class RatingSettingsTest {
         Files.writeString(folder.resolve("ratings.json"), "{ kaputt");
         RatingSettings settings = new RatingSettings(folder, Runnable::run);
         assertEquals(RatingLimits.USUAL, settings.weight().limits());
-        assertEquals(RatingOrder.USUAL, settings.order());
+        assertEquals(RatingColumn.USUAL, settings.order());
     }
 }
