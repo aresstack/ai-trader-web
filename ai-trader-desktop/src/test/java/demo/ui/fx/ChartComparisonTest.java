@@ -6,10 +6,10 @@ import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.ChartRange;
 import com.aresstack.aitrader.domain.Instrument;
+import demo.ui.fx.present.Stagehand;
 import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
-import javafx.scene.Parent;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.TextField;
@@ -45,7 +45,7 @@ class ChartComparisonTest {
             robot = onFx(Robot::new);
             onFx(() -> { desk.stage().setX(10); desk.stage().setY(10); return null; });
             String panel = desk.call("view_open", Map.of("kind", "chart", "instrument", "Lumoptic Devices")).split(" ")[1];
-            HistoricalChartView view = view(desk, "Lumoptic");
+            HistoricalChartView view = view(panel);
             desk.call("view_set", Map.of("panel", panel, "setting", "Zeitraum", "value", ChartRange.ONE_YEAR.toString()));
             await("the chart", () -> onFx(() -> !view.chart().candles().isEmpty()));
 
@@ -70,8 +70,8 @@ class ChartComparisonTest {
 
             // What is compared is part of the window, and so are the patterns chosen in it.
             onFx(() -> { view.setPatterns(Set.of(PatternKind.DOUBLE_TOP)); return null; });
-            assertEquals(3, settings(desk, "Lumoptic").comparisons().size());
-            assertEquals(List.of(PatternKind.DOUBLE_TOP.id()), settings(desk, "Lumoptic").patterns());
+            assertEquals(3, settings(desk, panel).comparisons().size());
+            assertEquals(List.of(PatternKind.DOUBLE_TOP.id()), settings(desk, panel).patterns());
 
             // The boxes: a click hides, a right click removes.
             click(find(view, "#chart-comparison-sector"), MouseButton.PRIMARY);
@@ -85,14 +85,15 @@ class ChartComparisonTest {
             // Another range asks for all of them again, and nothing chosen gets lost.
             desk.call("view_set", Map.of("panel", panel, "setting", "Zeitraum", "value", ChartRange.THREE_MONTHS.toString()));
             await("the lines over the new range", () -> said(view).contains("Demo-US-Index") && said(view).contains("Demo Bank") && !said(view).contains("geladen"));
-            assertEquals(List.of(PatternKind.DOUBLE_TOP.id()), settings(desk, "Lumoptic").patterns());
+            assertEquals(List.of(PatternKind.DOUBLE_TOP.id()), settings(desk, panel).patterns());
             Thread.sleep(1200);
         }
 
         try (DemoDesk desk = DemoDesk.open(home)) {
-            HistoricalChartView view = view(desk, "Lumoptic");
-            assertEquals(2, settings(desk, "Lumoptic").comparisons().size(), "kept over a restart");
-            assertEquals(List.of(PatternKind.DOUBLE_TOP.id()), settings(desk, "Lumoptic").patterns());
+            String panel = own(desk, "Lumoptic");
+            HistoricalChartView view = view(panel);
+            assertEquals(2, settings(desk, panel).comparisons().size(), "kept over a restart");
+            assertEquals(List.of(PatternKind.DOUBLE_TOP.id()), settings(desk, panel).patterns());
             await("the lines are back by themselves", () -> said(view).contains("Demo Bank") && !said(view).contains("geladen"));
             // The next share in the same window is compared with its own index.
             Instrument next = desk.application().context().overview().findInstruments("Demo Chemie").instruments().getFirst();
@@ -107,32 +108,30 @@ class ChartComparisonTest {
         return onFx(() -> String.join("\n", view.comparison().describe()));
     }
 
-    /** What is kept of the window that charts this security; a window gets another id with every start. */
-    private static PanelSettings.ChartSettings settings(DemoDesk desk, String title) throws Exception {
-        return onFx(() -> {
+    /**
+     * The window that was opened for this security and keeps it. The chart of the start follows whatever is in front and may
+     * show the same one. A window gets another id with every start.
+     */
+    private static String own(DemoDesk desk, String title) throws Exception {
+        String[] found = new String[1];
+        await("the window of " + title, () -> onFx(() -> {
             WorkspaceState state = desk.application().workspaces().active().state();
-            return state.panels().stream().filter(one -> state.selectionOf(one.panelId()).map(selection -> selection.instrument().name().contains(title)).orElse(false))
-                    .map(PanelState::settings).filter(PanelSettings.ChartSettings.class::isInstance).map(PanelSettings.ChartSettings.class::cast)
-                    .findFirst().orElseThrow(() -> new AssertionError("no chart of " + title));
-        });
-    }
-
-    private static HistoricalChartView view(DemoDesk desk, String title) throws Exception {
-        HistoricalChartView[] found = new HistoricalChartView[1];
-        await("the chart of " + title, () -> onFx(() -> {
-            found[0] = inside(desk.stage().getScene().getRoot(), title);
+            found[0] = state.panels().stream().filter(one -> one.group() == null && one.settings() instanceof PanelSettings.ChartSettings)
+                    .map(PanelState::panelId).filter(id -> state.selectionOf(id).filter(selection -> selection.instrument().name().contains(title)).isPresent())
+                    .findFirst().orElse(null);
             return found[0] != null;
         }));
         return found[0];
     }
 
-    private static HistoricalChartView inside(Node node, String title) {
-        if (node instanceof HistoricalChartView view) return view.titleProperty().getValue().contains(title) ? view : null;
-        if (node instanceof Parent parent) for (Node child : parent.getChildrenUnmodifiable()) {
-            HistoricalChartView view = inside(child, title);
-            if (view != null) return view;
-        }
-        return null;
+    /** What is kept of a chart's window. */
+    private static PanelSettings.ChartSettings settings(DemoDesk desk, String panel) throws Exception {
+        return onFx(() -> (PanelSettings.ChartSettings) desk.application().workspaces().active().state().panel(panel).orElseThrow().settings());
+    }
+
+    private static HistoricalChartView view(String panel) throws Exception {
+        await("the chart of " + panel, () -> onFx(() -> Stagehand.get().chart(panel).isPresent()));
+        return onFx(() -> Stagehand.get().chart(panel).orElseThrow());
     }
 
     private static Node find(HistoricalChartView view, String selector) throws Exception {
