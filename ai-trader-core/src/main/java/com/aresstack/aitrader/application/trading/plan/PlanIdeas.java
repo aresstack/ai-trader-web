@@ -1,16 +1,23 @@
 package com.aresstack.aitrader.application.trading.plan;
 
+import com.aresstack.aitrader.application.currency.CurrencyRates;
+import com.aresstack.aitrader.application.trading.strategy.StrategyAnalysis;
 import com.aresstack.aitrader.domain.Candle;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.NewsHeadline;
+import com.aresstack.aitrader.domain.currency.ExchangeRate;
 import com.aresstack.aitrader.domain.ideas.IdeaDirection;
 import com.aresstack.aitrader.domain.ideas.IdeaEntry;
 import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
+import com.aresstack.aitrader.domain.ideas.PriceLevels;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
 import com.aresstack.aitrader.domain.pullback.CauseFinding;
 import com.aresstack.aitrader.domain.pullback.Pullback;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyReview;
+import com.aresstack.aitrader.domain.trading.strategy.StrategyTrial;
+import com.aresstack.aitrader.domain.trading.strategy.TypicalTrade;
 
+import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.time.Instant;
@@ -20,6 +27,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 /**
  * Puts what the program knows about a share into sentences a plan can start with: how its price stands, the buy
@@ -74,11 +82,22 @@ public final class PlanIdeas {
         return said.stream().map(text -> PlanIdea.of(PlanIdea.Kind.COURSE, text, "", null)).toList();
     }
 
-    /** The strategies whose last finished day gave a buy signal, those with the best past first. */
-    public static List<PlanIdea> signals(StrategyReview review) {
-        return review.buying().stream().sorted(Comparator.comparingDouble(trial -> -trial.result())).limit(MOST_SIGNALS)
-                .map(trial -> new PlanIdea(PlanIdea.Kind.STRATEGY, trial.strategy().name() + ": " + lower(trial.strategy().summary()), "Strategie", trial.since(), null,
-                        trial.spec(), List.of())).toList();
+    /** The strategies whose last finished day gave a buy signal and that have proven themselves at this share, the best first. */
+    public static List<PlanIdea> signals(StrategyReview review, List<Candle> days, StrategyAnalysis strategies) {
+        return review.convincing().stream().limit(MOST_SIGNALS).map(trial -> strategy(trial, days, strategies)).toList();
+    }
+
+    /**
+     * A plan that follows a strategy: with what sells again, and with stop, target and holding time the way purchases of
+     * this strategy usually went at this share.
+     *
+     * @param days the finished days it was checked on
+     */
+    public static PlanIdea strategy(StrategyTrial trial, List<Candle> days, StrategyAnalysis strategies) {
+        String text = trial.strategy().name() + ": " + lower(trial.strategy().summary());
+        Instant since = trial.state() == StrategyTrial.State.BUY ? trial.since() : null;
+        return new PlanIdea(PlanIdea.Kind.STRATEGY, text, "Strategie", since, null, trial.spec(), strategies.exitFor(trial.spec()).stream().toList(),
+                TypicalTrade.of(trial, days).orElse(null));
     }
 
     /** Why it has fallen, as far as that was found out; empty for a rise and for a dividend. */
@@ -90,16 +109,33 @@ public final class PlanIdeas {
         return List.of(PlanIdea.of(PlanIdea.Kind.PULLBACK, text, "", null));
     }
 
-    /** The open ideas of the day about this share that expect it to rise. */
-    public static List<PlanIdea> ideas(List<IdeaEntry> board, Instrument share) {
+    /**
+     * The open ideas of the day about this share that expect it to rise. Their prices are those of the home market; the
+     * plan gets them in its own currency, or none at all while no exchange rate is known.
+     */
+    public static List<PlanIdea> ideas(List<IdeaEntry> board, PlanBasis basis, CurrencyRates rates) {
+        Instrument share = basis.share();
         List<PlanIdea> found = new ArrayList<>();
         for (IdeaEntry entry : board) {
             TradeIdea idea = entry.idea();
             if (!entry.open() || entry.hidden() || idea.levels().direction() != IdeaDirection.RISING || !about(idea.security(), share)) continue;
             found.add(new PlanIdea(PlanIdea.Kind.TRADE_IDEA, sentence(idea.summary()), "Handelsidee", idea.createdAt(),
-                    new PlanIdea.Prices(idea.levels().entry(), idea.levels().stop(), idea.levels().target(), idea.security().currency()), null, List.of()));
+                    prices(idea.levels(), idea.security().currency(), basis, rates).orElse(null)));
         }
         return found;
+    }
+
+    private static Optional<PlanIdea.Prices> prices(PriceLevels levels, String currency, PlanBasis basis, CurrencyRates rates) {
+        String wanted = basis.currency();
+        // The points of an index have no currency, and nothing to convert.
+        if (wanted.isEmpty() || currency.equalsIgnoreCase(wanted)) return Optional.of(new PlanIdea.Prices(levels.entry(), levels.stop(), levels.target(), wanted));
+        if (currency.isBlank()) return Optional.empty();
+        return rates.rate(currency, wanted).map(rate -> new PlanIdea.Prices(converted(levels.entry(), rate), converted(levels.stop(), rate),
+                converted(levels.target(), rate), wanted));
+    }
+
+    private static BigDecimal converted(BigDecimal price, ExchangeRate rate) {
+        return PlanMarks.price(rate.convert(price).doubleValue());
     }
 
     private static boolean about(IdeaSecurity security, Instrument share) {

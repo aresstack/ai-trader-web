@@ -15,6 +15,7 @@ import demo.ui.fx.Theme;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.present.Presentable;
 import demo.ui.fx.research.screener.SearchView.Mode;
+import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -97,9 +98,13 @@ class SearchViewTest {
     }
 
     private SearchView view(DemoMarkets demo, double width, double height) throws Exception {
+        return view(demo, null, "window", width, height);
+    }
+
+    private SearchView view(DemoMarkets demo, FxWorkspace workspace, String panelId, double width, double height) throws Exception {
         ViewMemory memory = demo.services.find(ViewMemory.class).orElseThrow();
         SearchView view = fx(() -> {
-            SearchView created = new SearchView(demo.context, null, demo.searches(), memory);
+            SearchView created = new SearchView(demo.context, workspace, demo.searches(), memory, panelId);
             Scene scene = new Scene(created, width, height);
             Theme.METAL.apply(scene);
             if (stage == null) stage = new Stage();
@@ -140,7 +145,7 @@ class SearchViewTest {
             assertEquals(Mode.WIDE, view.mode());
             assertEquals(ReadySearches.PULLBACK, view.asked(), "what the user looks for most");
             HitTable.Row first = view.table().rows().getFirst();
-            assertEquals(first, view.detail().shown());
+            assertEquals(first.stock(), view.detail().shown());
             assertFalse(first.hit().reason().isBlank());
             assertTrue(view.detail().chart().chart().candles().size() > 200);
             assertEquals(4, view.detail().asked().size(), "one line for every condition");
@@ -170,18 +175,19 @@ class SearchViewTest {
         assertEquals(ReadySearches.FALLEN, fx(again::asked));
     }
 
-    @Test void nothingIsSelectedInOtherWindowsUntilTheUserPicksAHit() throws Exception {
+    @Test void nothingIsSelectedInOtherWindowsUntilTheUserPicksAHit(@TempDir Path folder) throws Exception {
         DemoMarkets demo = demo(null, null);
-        SearchView view = view(demo, 1150, 640);
+        FxWorkspace workspace = fx(() -> demo.workspace(folder.resolve("desk.json")));
+        SearchView view = view(demo, workspace, "window", 1150, 640);
         await("the first hits", () -> view.table().rows().size() > 1);
         Thread.sleep(400);
-        assertEquals("", demo.services.focus().state().symbol(), "opening the window changes no other one");
+        assertEquals("", fx(() -> DemoMarkets.picked(workspace)), "opening the window changes no other one");
         String wanted = fx(() -> {
             view.table().getSelectionModel().select(1);
-            return view.table().rows().get(1).stock().symbol();
+            return view.table().rows().get(1).stock().isin();
         });
-        await("the focus", () -> wanted.equals(demo.services.focus().state().symbol()));
-        assertEquals(wanted, fx(() -> view.detail().shown().stock().symbol()));
+        await("the linked windows", () -> wanted.equals(DemoMarkets.picked(workspace)));
+        assertEquals(wanted, fx(() -> view.detail().shown().isin()));
     }
 
     @Test void anOwnSearchIsPutTogetherWatchedChangedAndDeleted(@TempDir Path folder) throws Exception {
@@ -351,7 +357,7 @@ class SearchViewTest {
         await("the patterns under the new rules", () -> demo.searches().result(DemoMarkets.US, ReadySearches.PATTERN.id()).filter(result -> !result.hits().isEmpty()).isPresent()
                 && view.detail().shown() != null && !view.detail().patterns().isEmpty());
         fx(() -> {
-            SearchPresentation shown = new SearchPresentation(view);
+            DetailPresentation shown = new DetailPresentation(view.detail(), "Chart des ausgewählten Treffers", view::loading);
             List<Presentable.Item> items = shown.items();
             assertEquals("chart", items.getFirst().id());
             assertTrue(items.size() > 1, items.toString());

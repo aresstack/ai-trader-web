@@ -197,11 +197,11 @@ class AdvisorPresentationTest {
             // What a window paints is named and framed too: a tile of the map, a line of the timeframes,
             // a fiscal year, a trading place on the globe.
             log.append(call(tools, "view_open", Map.of("kind", "market_map"))).append('\n');
-            log.append(call(tools, "view_set", Map.of("panel", "market_map", "setting", "Aktienuniversum", "value", "Demo-Universum"))).append('\n');
+            log.append(call(tools, "view_set", Map.of("panel", "market_map", "setting", "Markt", "value", "Demo-US-Index"))).append('\n');
             try {
                 await("the map has tiles", () -> call(tools, "view_read", Map.of("panel", "market_map")).contains(" — "));
             } finally {
-                log.append("── Marktkarte, Demo-Universum\n").append(call(tools, "view_read", Map.of("panel", "market_map"))).append("\n\n");
+                log.append("── Marktkarte\n").append(call(tools, "view_read", Map.of("panel", "market_map"))).append("\n\n");
             }
             String map = call(tools, "view_read", Map.of("panel", "market_map"));
             String tile = map.lines().filter(line -> line.contains(" — ")).findFirst().orElseThrow().trim().split(" — ")[0];

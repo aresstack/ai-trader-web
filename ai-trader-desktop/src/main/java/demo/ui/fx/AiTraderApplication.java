@@ -342,11 +342,7 @@ public final class AiTraderApplication extends Application {
         // its suggestions name the window the user worked in last.
         var composer = demo.ui.fx.assistant.AdvisorComposer.get();
         composer.setOpener(() -> show(com.aresstack.aitrader.application.workspace.PanelKind.ASSISTANT));
-        composer.setViews(id -> {
-            var state = fxPerspectives.active().state();
-            return state.panel(id).map(panel -> new demo.ui.fx.assistant.AdvisorComposer.View(id, panel.kind(),
-                    state.selectionOf(id).map(selection -> selection.instrument().name()).orElse(null)));
-        });
+        composer.setViews(id -> demo.ui.fx.assistant.AskAboutInstrument.view(research, fxPerspectives.active().state(), id));
         // The trading school: help for each window, and lessons that are shown in the real windows.
         demo.ui.fx.research.school.SchoolFeature.attach(context, stage, fxPerspectives, host, mainWindow.shortcuts(),
                 () -> show(com.aresstack.aitrader.application.workspace.PanelKind.SCHOOL));

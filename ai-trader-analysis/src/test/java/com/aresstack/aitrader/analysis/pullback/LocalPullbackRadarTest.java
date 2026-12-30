@@ -9,9 +9,12 @@ import com.aresstack.aitrader.application.pullback.PullbackList;
 import com.aresstack.aitrader.application.pullback.PullbackMarkets;
 import com.aresstack.aitrader.application.pullback.PullbackQuotes;
 import com.aresstack.aitrader.application.pullback.PullbackStore;
+import com.aresstack.aitrader.application.pullback.PullbackText;
+import com.aresstack.aitrader.application.research.history.CachedDailyHistory;
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.research.history.DailySeries;
+import com.aresstack.aitrader.application.research.history.HistoryGroup;
 import com.aresstack.aitrader.application.research.history.HistoryKeeper;
 import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.application.research.history.SessionTimes;
@@ -32,6 +35,7 @@ import com.aresstack.aitrader.domain.pullback.PullbackStock;
 import com.aresstack.aitrader.domain.pullback.PullbackUniverse;
 import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -46,6 +50,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -83,7 +88,12 @@ class LocalPullbackRadarTest {
     private final PullbackStore store = PullbackStore.inMemory();
     private List<PullbackMarkets.Member> own = List.of();
     private LocalDate newest = TODAY;
+    /** How far the index has come where it is not as new as the stocks. */
+    private LocalDate indexUntil;
     private CauseWriter writer = CauseWriter.none();
+    /** Where a test lets the collector bring the prices; without one they are there from the start. */
+    private CachedDailyHistory collected;
+    private HistoryKeeper keeper;
     private LocalPullbackRadar radar;
 
     LocalPullbackRadarTest() {
@@ -101,6 +111,7 @@ class LocalPullbackRadarTest {
 
     @AfterEach void close() {
         if (radar != null) radar.close();
+        if (keeper != null) keeper.close();
     }
 
     private static String isin(int stock) {
@@ -124,6 +135,7 @@ class LocalPullbackRadarTest {
             bars.add(Invented.bar(days.get(i), before, Math.max(before, close) * 1.004, Math.min(before, close) * 0.996, close, 1_000_000));
             before = close;
         }
+        if (isin.equals("INDEX") && indexUntil != null) bars.removeIf(bar -> bar.session().isAfter(indexUntil));
         Listing listing = new Listing(new ListingId("L-" + isin), "ID-" + isin, "NYSE", "Demo NYSE", "USD", BigDecimal.ONE);
         return Optional.of(new DailySeries(isin, "ID-" + isin, "", "Demo " + isin, "", listing, true, days.getFirst(), bars, now));
     }
@@ -139,7 +151,7 @@ class LocalPullbackRadarTest {
             }
 
             @Override public List<String> groups(PullbackUniverse universe) {
-                return List.of();
+                return keeper != null && universe.equals(PullbackUniverse.USA) ? List.of("sp500") : List.of();
             }
 
             @Override public String sector(String isin) {
@@ -154,7 +166,7 @@ class LocalPullbackRadarTest {
                 return Optional.of(new Benchmark("INDEX", "Demo-Index", INDEXES));
             }
         };
-        DailyHistory history = new DailyHistory() {
+        DailyHistory history = collected != null ? collected : new DailyHistory() {
             @Override public Optional<DailySeries> series(String isin, String name, HomeMarket market, int sessions) {
                 return LocalPullbackRadarTest.this.stored(isin, market);
             }
@@ -190,7 +202,7 @@ class LocalPullbackRadarTest {
                 return thorough ? new PullbackFacts(TODAY.plusDays(40), true, 45.0, "2025", null) : PullbackFacts.NONE;
             }
         };
-        return radar = new LocalPullbackRadar(new LocalPullbackRadar.Parts(markets, history, null, quotes, List.of(source), companies, writer, store, () -> true, clock));
+        return radar = new LocalPullbackRadar(new LocalPullbackRadar.Parts(markets, history, keeper, quotes, List.of(source), companies, writer, store, () -> true, clock));
     }
 
     private void report(int stock, String headline) {
@@ -251,6 +263,69 @@ class LocalPullbackRadarTest {
         assertEquals(again.rows().size(), radar.list(PullbackUniverse.USA, PullbackSpan.TODAY, 10).rows().size());
     }
 
+    /** Right after the start the radar looks for prices the collector is just bringing. */
+    @Test void aListThatSaysItIsReadyHasEveryShareTheCollectorBrought() {
+        Map<String, DailySeries> disk = new ConcurrentHashMap<>();
+        Set<String> brought = ConcurrentHashMap.newKeySet();
+        CachedDailyHistory.Store store = new CachedDailyHistory.Store() {
+            @Override public Optional<DailySeries> load(String marketId, String isin) {
+                DailySeries found = disk.get(marketId + isin);
+                // The radar finds nothing, and before it says so the collector has the prices and has told everybody.
+                if (found == null && Thread.currentThread().getName().startsWith("pullback-prices") && isin.startsWith("US")) until(() -> brought, all -> all.contains(isin));
+                return Optional.ofNullable(found);
+            }
+
+            @Override public void save(String marketId, DailySeries series) {
+                disk.put(marketId + series.isin(), series);
+            }
+        };
+        collected = new CachedDailyHistory(new CachedDailyHistory.Source() {
+            @Override public Optional<CachedDailyHistory.Target> resolve(String isin, String name, HomeMarket market) {
+                return stored(isin, market).map(series -> new CachedDailyHistory.Target(series.instrumentId(), "", name, "", series.listing(), true));
+            }
+
+            @Override public List<DailyBar> bars(CachedDailyHistory.Target target, LocalDate from, HomeMarket market) {
+                return stored(target.instrumentId().substring(3), market).orElseThrow().bars().stream().filter(bar -> !bar.session().isBefore(from)).toList();
+            }
+        }, store, () -> true, clock);
+        List<HistoryGroup.Member> members = new ArrayList<>();
+        for (int i = 0; i < STOCKS; i++) members.add(new HistoryGroup.Member(isin(i), "Demo " + i, HOME));
+        keeper = new HistoryKeeper(collected, id -> Optional.of(new HistoryGroup(id, "Demo-Index", members)), () -> true, clock, HistoryKeeper.Pace.immediate());
+
+        List<PullbackList> told = Collections.synchronizedList(new ArrayList<>());
+        try (Subscription ignored = radar().follow(PullbackUniverse.USA, PullbackSpan.TODAY, STOCKS, told::add)) {
+            // Heard after the radar, which was there first.
+            keeper.listen(new HistoryKeeper.Listener() {
+                @Override public void updated(HistoryKeeper.Update update) {
+                    brought.addAll(update.all());
+                }
+            });
+            keeper.start();
+            PullbackList ready = until(() -> told.isEmpty() ? null : told.get(told.size() - 1), list -> list.progress().state() == PullbackList.State.READY);
+            assertEquals(STOCKS, ready.progress().read());
+            assertEquals(STOCKS, ready.rows().size());
+        }
+    }
+
+    @Test void aSourceTheUserHasJustSetUpIsAskedAtOnce() {
+        Instrument seventh = new Instrument("ID-" + isin(7), "Demo 7", "NYSE", "USD", isin(7), "", BigDecimal.ONE, List.of());
+        assertEquals(CauseFinding.State.NONE, radar().await(PullbackUniverse.USA, PullbackSpan.TODAY, 10, LONG).rows().get(1).finding().state());
+        List<PullbackCase> told = Collections.synchronizedList(new ArrayList<>());
+        try (Subscription ignored = radar.examine(seventh, PullbackSpan.TODAY, told::add, Assertions::fail)) {
+            until(() -> told.isEmpty() ? null : told.getLast(), found -> found.pullback().finding().state() == CauseFinding.State.NONE);
+            // Not a minute has passed, but now there is somebody who knows more.
+            report(7, "Demo 7 von Musterbank herabgestuft");
+            radar.askAgain();
+            until(told::getLast, found -> found.pullback().finding().state() == CauseFinding.State.FOUND);
+            assertEquals("Demo 7 von Musterbank herabgestuft", told.getLast().pullback().finding().brief(), "in the detail that is open");
+        }
+        PullbackList list = until(() -> radar.list(PullbackUniverse.USA, PullbackSpan.TODAY, 10), found -> found.progress().settled());
+        assertEquals(CauseKind.DOWNGRADE, list.rows().get(1).finding().leading().orElseThrow().kind(), "and in the list");
+        int requests = asked.size();
+        radar.await(PullbackUniverse.USA, PullbackSpan.TODAY, 10, LONG);
+        assertEquals(requests, asked.size(), "once is enough");
+    }
+
     @Test void whoeverWantsMoreRowsLaterGetsThem() {
         PullbackList few = radar().await(PullbackUniverse.USA, PullbackSpan.TODAY, 2, LONG);
         assertEquals(2, few.rows().size());
@@ -304,6 +379,37 @@ class LocalPullbackRadarTest {
         assertEquals("Musterbank rät nicht mehr zum Kauf", later.rows().get(1).finding().brief(), "found once, kept over the restart");
     }
 
+    @Test void whatTheUserScrollsToIsLookedUpToo() {
+        for (int i = 8; i < 28; i++) changes.get(isin(i))[SIZE - 1] = -0.045 + i * 0.0005;
+        Pullback far = radar().await(PullbackUniverse.USA, PullbackSpan.TODAY, STOCKS, LONG).rows().get(15);
+        assertFalse(asked.contains(far.isin()), "only the largest falls are looked up unasked");
+        assertEquals(CauseFinding.State.OPEN, far.finding().state(), "nobody has looked, so nothing is claimed");
+
+        radar.wish(PullbackUniverse.USA, PullbackSpan.TODAY, List.of(far.isin()));
+        until(() -> radar.list(PullbackUniverse.USA, PullbackSpan.TODAY, STOCKS), list -> list.rows().get(15).finding().done());
+        assertTrue(asked.contains(far.isin()));
+        radar.wish(PullbackUniverse.GERMANY, PullbackSpan.WEEK, List.of(far.isin()));
+    }
+
+    @Test void anEverydayMoveIsNotExplainedByWhateverWasReported() {
+        report(20, "Vorstand von Demo 20 verkauft Aktien");
+        writer = new CauseWriter() {
+            @Override public boolean ready() {
+                return true;
+            }
+
+            @Override public String answer(String role, String question) {
+                return fail("nobody has to choose a reason for less than one percent");
+            }
+        };
+        PullbackCase found = radar().explain(new Instrument("ID-" + isin(20), "Demo 20", "NYSE", "USD", isin(20), "", BigDecimal.ONE, List.of()), PullbackSpan.TODAY).orElseThrow();
+        Pullback row = found.pullback();
+        assertTrue(row.slight(), row.drop().toString());
+        assertTrue(row.finding().causes().stream().allMatch(cause -> cause.reports().isEmpty()), row.finding().toString());
+        assertEquals("übliche Schwankung", PullbackText.reason(row));
+        assertEquals(List.of("Vorstand von Demo 20 verkauft Aktien"), row.finding().others().stream().map(CauseReport::headline).toList(), "it can still be read");
+    }
+
     @Test void aStockWithoutPricesIsSaidPlainly() {
         List<String> said = Collections.synchronizedList(new ArrayList<>());
         try (Subscription ignored = radar().examine(new Instrument("X", "Unbekannt AG", "", "EUR", "DE000DEMO999", "", BigDecimal.ONE, List.of()), PullbackSpan.WEEK, found -> fail("nothing to tell"), said::add);
@@ -325,6 +431,46 @@ class LocalPullbackRadarTest {
         assertEquals(TODAY, store.marks().getFirst().fallDay());
         radar.mark(worst, null);
         until(store::marks, List::isEmpty);
+    }
+
+    @Test void anIndexThatLacksTheDayIsNotAnIndexThatStoodStill() {
+        // The program was off for a week: the stocks have been read since, the index has not.
+        indexUntil = CALENDAR.plusTradingDays(TODAY.minusDays(8), 0);
+        Pullback worst = radar().await(PullbackUniverse.USA, PullbackSpan.TODAY, 5, LONG).rows().getFirst();
+        PullbackList behind = until(() -> radar.list(PullbackUniverse.USA, PullbackSpan.TODAY, 5), list -> list.change() != null);
+        assertEquals("Schnitt aller Werte", behind.market(), "the stocks themselves are the market");
+        assertEquals(-1.3, behind.change(), 0.3);
+        assertTrue(behind.rows().getFirst().parts().market() < -0.5, worst.parts().toString());
+
+        indexUntil = null;
+        now = now.plus(Duration.ofMinutes(6));
+        radar.lookAfter();
+        PullbackList caughtUp = until(() -> radar.list(PullbackUniverse.USA, PullbackSpan.TODAY, 5), list -> list.market().equals("Demo-Index"));
+        assertEquals(-1, caughtUp.change(), 0.05);
+    }
+
+    @Test void aRunningPriceDoesNotJumpOverADayThatIsMissing() {
+        own = List.of(new PullbackMarkets.Member(isin(3), "Demo 3", HOME, ""));
+        newest = CALENDAR.plusTradingDays(TODAY.minusDays(8), 0);
+        // Read in the evening of that day, a week ago.
+        now = CALENDAR.sessionEnd(newest).plusSeconds(3_600);
+        LocalDate tomorrow = CALENDAR.plusTradingDays(TODAY, 1);
+        MarketBoard board = new MarketBoard(HOME, clock);
+        DailySeries old = stored(isin(3), HOME).orElseThrow();
+        now = CALENDAR.sessionEnd(tomorrow).minusSeconds(3_600);
+        PullbackStock stock = new PullbackStock(isin(3), "Demo 3", new Instrument("ID", "Demo 3", "NYSE", "USD", isin(3), "", BigDecimal.ONE, List.of()), old.listing(), "", "us");
+        board.put(stock, PriceBars.of(old.bars()), old.checkedAt());
+        PriceBars.Running price = new PriceBars.Running(tomorrow, 90, 91, 89, 90, 1_000, 0);
+        assertFalse(board.quote(board.stock(isin(3)), price, now), "a week would pass for one day");
+        // Asked again since then: on the days without a bar nobody traded.
+        board.put(stock, PriceBars.of(old.bars()), now.minusSeconds(60));
+        assertTrue(board.quote(board.stock(isin(3)), price, now));
+        assertTrue(board.indexBehind(), "nobody has read an index");
+        board.index("Demo-Index", PriceBars.of(stored("INDEX", HOME).orElseThrow().bars()), old.checkedAt());
+        assertTrue(board.indexBehind());
+        newest = TODAY;
+        board.index("Demo-Index", PriceBars.of(stored("INDEX", HOME).orElseThrow().bars()), now);
+        assertFalse(board.indexBehind(), "tomorrow's session is not over yet");
     }
 
     @Test void afterTwentyDaysOneSeesWhatBecameOfIt() {

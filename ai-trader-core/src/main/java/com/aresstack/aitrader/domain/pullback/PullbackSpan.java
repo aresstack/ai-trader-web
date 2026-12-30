@@ -57,12 +57,17 @@ public enum PullbackSpan {
         return percent > notable / 3;
     }
 
+    /** Whether a stock has fallen noticeably, i.e. by more than it does every other week. */
+    public boolean notable(double percent) {
+        return percent <= notable;
+    }
+
     /**
      * The span somebody means who asks why a stock has fallen without saying since when: the shortest one over
      * which it lost more than it does every other week; today when there is none.
      */
     public static PullbackSpan notable(Map<PullbackSpan, Double> changes) {
-        for (PullbackSpan span : values()) if (changes.getOrDefault(span, 0.0) <= span.notable) return span;
+        for (PullbackSpan span : values()) if (span.notable(changes.getOrDefault(span, 0.0))) return span;
         return TODAY;
     }
 

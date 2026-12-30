@@ -12,8 +12,9 @@ entsteht und aktuell bleibt. Er baut auf den [Tageskursen ganzer Märkte](tagesk
 | `MarketFacts` | Ein Markt: seine Aktien, der gemeinsame Handelstag, Branche und Markt im Vergleich, Termine. |
 | `StockDesk` | Hält `MarketFacts` für jeden gefragten Markt aktuell und sagt, wenn sich etwas geändert hat. |
 | `SearchDesk` | Lässt die Suchen laufen. `SearchBook` kennt die fertigen und die eigenen Suchen, `SearchBells` ihre Glocken. |
+| `SectorDesk` | Zerlegt einen Markt in Branchen, Teilbranchen und Aktien ([Branchen und Marktkarte](../oberflaeche/branchen-und-marktkarte.md)). |
 
-`StockDesk` und `SearchDesk` stehen in `context.research()`:
+`StockDesk`, `SearchDesk` und `SectorDesk` stehen in `context.research()`:
 
 ```java
 desk.show("mein-fenster", "sp500");              // dieser Markt ist zu sehen: seine Kurse kommen zuerst
@@ -22,11 +23,16 @@ desk.listen(new StockDesk.Listener() {
 });
 desk.facts("sp500")                              // der neueste Stand, sofort und ohne Abruf
 desk.stock(isin)                                 // eine Aktie aus einem gefragten Markt
-searches.run(suche, "dax", Duration.ofSeconds(5))   // für Werkzeuge, die auf eine Antwort warten dürfen
+desk.await("sp500", Duration.ofSeconds(8))       // für Werkzeuge: wartet, solange die Kurse dieses Markts noch eintreffen
+searches.run(suche, "dax", Duration.ofSeconds(5))   // dasselbe für eine Suche
 ```
 
 Der erste Stand erscheint nach den ersten 48 Aktien, der Rest folgt. Danach wird nur neu gelesen, was der
 `HistoryKeeper` als geändert meldet. Der alte Stand bleibt sichtbar, bis der neue da ist.
+
+Bausteine für ein weiteres Fenster über einen ganzen Markt: `MarketChoice` (Auswahl des Markts mit Stand im Tooltip),
+`FocusedShare` (die Aktie im Fokus, hinter einem Optionsschein der Basiswert), `StockDetail` (Chart und Zahlen einer
+Aktie), `StockInstruments` (Aktie anklicken, Chart öffnen) und `ViewMemory` (was sich ein Fenster merkt).
 
 ## Watchlists
 
