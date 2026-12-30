@@ -48,6 +48,12 @@ final class BarFit {
         over = parts.stream().mapToDouble(part -> part.wanted + part.gap).sum() - room;
     }
 
+    /** From here on there is this much more room: what gives way next only has to make things fit, not to leave them air. */
+    BarFit more(double room) {
+        over -= room;
+        return this;
+    }
+
     /** The part leaves the bar, if that is still too full. */
     BarFit leave(Part part) {
         return over > 0 ? drop(part) : this;

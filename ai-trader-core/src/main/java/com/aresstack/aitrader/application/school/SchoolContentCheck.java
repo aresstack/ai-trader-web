@@ -182,6 +182,7 @@ public final class SchoolContentCheck {
             if ((act instanceof Act.Draw || act instanceof Act.Indicator) && !act.window().equals("chart")) {
                 wrong(where, "Zeichnen und Indikatoren gibt es nur im Chart.");
             }
+            if (act instanceof Act.Press && act.window().equals("order")) wrong(where, "In der Ordermaske drückt nur der Nutzer.");
             if (act instanceof Act.Draw draw && draw.text().length() > 40) wrong(where, "Der Text in der Zeichnung hat mehr als 40 Zeichen.");
         }
     }

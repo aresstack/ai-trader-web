@@ -57,7 +57,8 @@ holt sie nicht zurück.
 - Bei einer Aufgabe kommt nach 20 Sekunden der Hinweis, nach 40 der Rahmen um die Stelle; „Zeig es mir“ macht es
   vor. Wer früher Hilfe will, bekommt sie mit dem Knopf auf der Karte.
 - Ein Fenster oder eine Einstellung, die es nicht mehr gibt, wird übersprungen; der Satz wird trotzdem gesprochen.
-- Hat ein schmales Fenster keinen Platz für die Spalte, auf die gezeigt wird, macht `LessonStage.makeRoom` ihm vorher Platz.
+- Hat ein schmales Fenster keinen Platz für die Spalte, auf die gezeigt wird, nimmt sie den Platz weniger wichtiger ein,
+  solange der Rahmen da ist.
 - „Fragen“ hält an und öffnet die Berater mit dem Berater der Lektion. Er bekommt Lektion und Schritt mit. Nur diese Frage
   geht an ein Sprachmodell, die Lektion selbst nie.
 
@@ -68,6 +69,15 @@ Dauer das Übungskonto. Geht der Nutzer zwischendurch in seine eigenen Fenster, 
 und nach einem Absturz beim nächsten Start. Von einem Depot der Bank merkt sich die Schule dabei nur, dass es eines war,
 nie die Nummer. „Zeig es mir“ füllt bei `practiceOrder` die Ordermaske aus und umrandet „Übungsorder senden“; senden muss
 der Nutzer selbst. Gibt es kein Übungskonto, erklärt der Berater den Schritt nur.
+
+### Die Suche nach Produkten ist geliehen
+
+Was der Nutzer in „Optionsscheine“ und „Zertifikate“ erwartet und sucht, gilt im ganzen Programm (`FinderDesk`). Eine
+Lektion beginnt dort deshalb ganz neu und lässt das Eigene in Ruhe: `FinderDesk.rehearse(true)` tauscht alles Gesagte und
+Gewählte aus, und der zurückgegebene Schritt schaltet hin und her. So gilt in den eigenen Fenstern sofort wieder das
+Eigene, sobald der Nutzer dorthin wechselt, und in der Lektion wieder das Gezeigte. Aufgeschrieben wird davon nichts.
+Anleitungen laufen in den Fenstern des Nutzers und beginnen mit dem, was dort steht (`rehearse(false)`); danach steht es
+wieder da.
 
 ### Werkzeuge der Berater
 
@@ -90,6 +100,25 @@ wenn das `true` ergibt.
 ist, das eine Lektion als Aufgabe stellt (Fenster offen, Indikator im Chart, Zeichnung, Wert auf der Watchlist, Alarm,
 Übungsorder), und merkt es mit `Schooling.did`. Lektionen, deren Aufgaben man alle schon beherrscht, überspringt der Lernweg.
 Was ein Berater tut, zählt nicht, und ohne Klick läuft nichts.
+
+## Passt noch alles zum Programm?
+
+Die Lektionen nennen Fenster, Einstellungen, Knöpfe und Spalten beim Namen. Ändert sich ein Name, merkt das nicht erst der
+Nutzer: `LessonsFitTheProgramTest` öffnet das Programm im Demo-Modus, spielt ohne Stimme alle Lektionen und Anleitungen durch
+und sucht den Ort jedes Begriffs. Eine Aufgabe ist bestanden, wenn „Zeig es mir“ sie löst. Was fehlt, steht mit Titel und
+Schritt in der Fehlermeldung und in `ai-trader-desktop/build/school-check/`:
+
+    Den richtigen Optionsschein finden, Schritt 3: „Kursziel“ im Fenster Optionsscheine: …
+
+    AITRADER_FX_TEST=1 bash gradlew :ai-trader-desktop:test --tests demo.ui.fx.research.school.LessonsFitTheProgramTest
+
+Der ganze Lauf dauert einige Minuten. Vorweg `AITRADER_SCHOOL_ONLY=derivate/optionsschein-auswaehlen` (auch mehrere, mit
+Komma; bei Begriffen das Wort) spielt nur diese, und zwar so, wie der Nutzer sie bekommt, in frischen Fenstern; der Bericht
+nennt dann auch, was bei welchem Satz umrandet war. Ein Fenster, das es noch nicht gibt, ist kein Fehler; es zählt, sobald es
+da ist.
+
+**Wer etwas umbenennt**, ändert den Namen in den JSON-Dateien mit; meistens ist es ein Wort in `do`, `until` oder `show`.
+Stimmt danach auch der Satz nicht mehr, gehört er mit angepasst.
 
 ## Dateiformat
 
@@ -183,6 +212,7 @@ Antworten verbreitete Irrtümer sind). Die Reihenfolge der Antworten mischt das 
 | `{"set":{"window":"warrants","setting":"Restlaufzeit","value":"6 Monate"}}` | `setting` wie die sichtbare Beschriftung, `value` ein Eintrag der Liste, ein Text oder `an`/`aus`. Reiter gehen genauso. |
 | `{"point":{"window":"warrants","target":"Restlaufzeit"}}` | Name einer Einstellung, eines Knopfs, einer Spalte oder ein Wort im Fenster; freiwillig `table`, wenn es mehrere Tabellen gibt |
 | `{"select":{"window":"warrants","row":"1"}}` | Zeilennummer ab 1 oder Wörter aus der Zeile; freiwillig `table` |
+| `{"press":{"window":"warrants","button":"Üben"}}` | nur Knöpfe, die das Fenster den Beratern freigibt (`AdvisorMay.press`), nie einer der Ordermaske |
 | `{"draw":{"window":"chart","what":"unterstuetzung","text":"Hier kamen Käufer"}}` | `what`: `unterstuetzung`, `widerstand`, `trendlinie`, `letzter-kurs` (Linien), `letzte-kerze`, `groesste-kerze`, `hoechster-umsatz` (Rahmen um eine Kerze). Das Programm sucht die Stelle selbst, weil Kurse und Zeiten bei jedem anders sind. `text` freiwillig, höchstens 40 Zeichen. |
 | `{"indicator":{"window":"chart","name":"rsi","show":true}}` | `name`: `sma`, `ema`, `bollinger`, `rsi`, `macd`, `volume`, `atr`, … (Kennungen aus `IndicatorType`); `show` freiwillig, sonst an |
 
@@ -211,7 +241,8 @@ Alles, was eine Lektion zeichnet, einstellt oder öffnet, räumt die Schule am E
 Pflicht sind `term`, `short` und `example`. `short` ist zugleich der Tooltip im Programm: ein bis zwei Sätze, höchstens 220
 Zeichen, beginnt nicht mit dem Begriff. `also` enthält auch die Schreibweise, wie sie im Programm als Spalte oder Feld steht
 („Impl. Vola“, „Bid“), sonst findet das Programm die Erklärung dort nicht. Kein Name darf zweimal vorkommen, auch nicht in
-`also`. `related` nennt vorhandene Begriffe. Freiwillig `sources` und `asOf`.
+`also`. `related` nennt vorhandene Begriffe. Freiwillig `sources` und `asOf`. Gibt es die Stelle nicht bei jedem Wert,
+steht in `show` freiwillig `instrument` wie bei `open`: `{"window":"certificates","instrument":"us-aktie","target":"…"}`.
 
 ### Anleitungen
 

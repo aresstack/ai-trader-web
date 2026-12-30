@@ -412,7 +412,7 @@ final class Look {
             Optional<Row> row = row(wanted, table);
             if (row.isPresent()) return at(row.get());
         }
-        return partly(wanted).orElseThrow(() -> new IllegalArgumentException("„" + wanted
+        return partly(wanted).or(() -> switchedOff(wanted)).orElseThrow(() -> new IllegalArgumentException("„" + wanted
                 + "“ finde ich in diesem Fenster nicht. view_read zeigt, was es gibt."));
     }
 
@@ -485,25 +485,37 @@ final class Look {
         return Optional.empty();
     }
 
-    /** Whether the window has a column of this name and is too narrow to show it. */
-    boolean cramped(String heading) {
-        return reader.grids().stream().anyMatch(grid -> grid.column(heading).filter(column -> !grid.shows(column)).isPresent());
-    }
-
     private Optional<Found> column(String heading) {
-        String wanted = heading.replaceFirst("(?i)^spalte\\s+", "");
+        String wanted = plainHeading(heading);
         for (Grid grid : reader.grids()) {
             Optional<TableColumnBase<?, ?>> column = grid.column(wanted);
-            if (column.isEmpty()) continue;
-            if (!grid.shows(column.get())) throw new IllegalArgumentException("Für die Spalte „" + wanted + "“ ist im Fenster gerade kein Platz. "
-                    + "Mach es breiter, etwa mit view_window und maximieren; lesen kannst du sie auch so.");
-            return Optional.of(() -> {
-                Presentable.Spot spot = grid.spot(column.get());
-                Spotlight.get().show(spot.node(), spot.area(), null);
-                return "Hervorgehoben: die Spalte „" + wanted + "“ in " + grid.name() + "." + explained(Grid.about(column.get()));
-            });
+            if (column.isPresent()) return Optional.of(() -> frame(grid, column.get(), wanted) + explained(Grid.about(column.get())));
         }
         return Optional.empty();
+    }
+
+    /** A column the user has switched off, for when there is nothing else of that name: it is back while it is pointed at. */
+    private Optional<Found> switchedOff(String heading) {
+        String wanted = plainHeading(heading);
+        for (Grid grid : reader.grids()) {
+            Optional<TableColumnBase<?, ?>> column = grid.switchedOff(wanted);
+            if (column.isPresent()) return Optional.of(() -> frame(grid, column.get(), wanted)
+                    + " Sie ist ausgeblendet und steht nur da, solange du darauf zeigst. Ein Rechtsklick auf die Spaltentitel blendet sie dauerhaft ein." + explained(Grid.about(column.get())));
+        }
+        return Optional.empty();
+    }
+
+    private static String plainHeading(String heading) {
+        return heading.replaceFirst("(?i)^spalte\\s+", "");
+    }
+
+    private static String frame(Grid grid, TableColumnBase<?, ?> column, String heading) {
+        // The frame before goes first, so its column gives back the room it was lent.
+        Spotlight.get().clear();
+        Runnable back = grid.lend(column);
+        Presentable.Spot spot = grid.spot(column);
+        Spotlight.get().show(spot.node(), spot.area(), back);
+        return "Hervorgehoben: die Spalte „" + heading + "“ in " + grid.name() + ".";
     }
 
     private Found at(Setting setting) {
@@ -618,9 +630,11 @@ final class Look {
             int index = number != null ? (number >= 1 && number <= grid.rows() ? number - 1 : -1) : grid.find(row, 0);
             if (index < 0 || !grid.has(heading)) continue;
             return Optional.of(() -> {
+                Spotlight.get().clear();
+                Runnable back = grid.lend(grid.named(heading).orElse(null));
                 Presentable.Spot spot = grid.spot(index, heading).orElseThrow(() -> new IllegalArgumentException("Für die Spalte „" + heading
                         + "“ ist im Fenster gerade kein Platz."));
-                Spotlight.get().show(spot.node(), spot.area(), null);
+                Spotlight.get().show(spot.node(), spot.area(), back);
                 String text = grid.text(index, heading);
                 return "Hervorgehoben: „" + heading + "“ in Zeile " + (index + 1) + (text.isEmpty() ? "" : ": " + text)
                         + ". Die ganze Zeile: " + String.join(" | ", grid.row(index));

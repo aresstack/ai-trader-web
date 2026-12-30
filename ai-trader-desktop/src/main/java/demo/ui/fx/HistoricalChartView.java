@@ -82,6 +82,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private final javafx.beans.property.IntegerProperty changeDirection = new javafx.beans.property.SimpleIntegerProperty(2);
     private javafx.scene.Node rowQuote;
     private javafx.scene.Node titleQuote;
+    private javafx.scene.Node cardQuote;
     /** The volume as an indicator: one entry of the indicator list, drawn in the area under the price. */
     private static final com.aresstack.aitrader.analysis.indicator.IndicatorSpec VOLUME =
             com.aresstack.aitrader.analysis.indicator.IndicatorSpec.of(com.aresstack.aitrader.analysis.indicator.IndicatorType.VOLUME);
@@ -131,6 +132,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         }
     }
     private final javafx.scene.layout.HBox quick = new demo.ui.fx.ui.TrimRow(2);
+    /** Turns the window into another view of the same security; null where the chart is all there is. */
+    private javafx.scene.control.ToggleButton viewSwitch;
     private final com.aresstack.aitrader.analysis.indicator.IndicatorEngine engine =
             new com.aresstack.aitrader.analysis.indicator.Ta4jIndicatorEngine();
     private final demo.ui.fx.chart.IndicatorPopup indicatorPopup = new demo.ui.fx.chart.IndicatorPopup();
@@ -1196,19 +1199,30 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
      */
     public javafx.scene.Node titleQuote() {
         if (titleQuote != null) return titleQuote;
-        Label titlePrice = new Label();
-        titlePrice.setId("chart-title-price");
-        titlePrice.getStyleClass().add("title-price");
-        titlePrice.textProperty().bind(priceText);
-        titlePrice.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-        javafx.scene.layout.HBox box = new javafx.scene.layout.HBox(8, titlePrice, changeBox(new Label(), "chart-title-change"));
-        box.setId("chart-title-quote");
-        box.getStyleClass().add("title-quote");
-        box.setAlignment(javafx.geometry.Pos.CENTER);
-        box.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        javafx.scene.Node box = quote("chart-title");
         box.sceneProperty().addListener((observable, before, scene) -> showRowQuote(scene == null));
         showRowQuote(box.getScene() == null);
         titleQuote = box;
+        return box;
+    }
+
+    /** Price and change once more, for the card under the instrument's code while the title bar has no room for them. */
+    public javafx.scene.Node cardQuote() {
+        if (cardQuote == null) cardQuote = quote("chart-card");
+        return cardQuote;
+    }
+
+    private javafx.scene.Node quote(String id) {
+        Label current = new Label();
+        current.setId(id + "-price");
+        current.getStyleClass().add("title-price");
+        current.textProperty().bind(priceText);
+        current.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        javafx.scene.layout.HBox box = new javafx.scene.layout.HBox(8, current, changeBox(new Label(), id + "-change"));
+        box.setId(id + "-quote");
+        box.getStyleClass().add("title-quote");
+        box.setAlignment(javafx.geometry.Pos.CENTER);
+        box.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         return box;
     }
 
@@ -1395,6 +1409,12 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         playMusic.setDisable(music.isDisable());
         playMusic.setOnAction(event -> music.fire());
         items.add(playMusic);
+        if (viewSwitch != null) {
+            CheckMenuItem other = new CheckMenuItem(viewSwitch.getAccessibleText());
+            other.setSelected(viewSwitch.isSelected());
+            other.setOnAction(event -> viewSwitch.fire());
+            items.add(other);
+        }
         MenuItem reset = new MenuItem("Neueste Kerzen zeigen");
         reset.setOnAction(event -> latest.fire());
         items.add(reset);
@@ -1822,7 +1842,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
      * colour and showing its symbol (its short name while no symbol is drawn yet). A click hides
      * or shows the indicator (a hidden one keeps its box, without the filling), a right-click
      * offers colour, parameters and removal; name and parameters are in the tooltip. Same list
-     * as the indicator popup, so there is one configuration.
+     * as the indicator popup, so there is one configuration. The switch to the other view of the window
+     * stands right of the volume.
      */
     private void rebuildQuickBar() {
         quick.getChildren().clear();
@@ -1863,9 +1884,21 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             quick.getChildren().add(box);
         }
         quick.getChildren().addAll(comparison.boxes());
+        if (viewSwitch != null) quick.getChildren().add(indicators.contains(VOLUME) ? 1 : 0, viewSwitch);
         boolean any = !quick.getChildren().isEmpty();
         quick.setVisible(any);
         quick.setManaged(any);
+    }
+
+    /** Puts the switch to another view of the window beside the volume; the settings menu offers it as well. */
+    public void setViewSwitch(javafx.scene.control.ToggleButton toggle) {
+        viewSwitch = toggle;
+        rebuildQuickBar();
+    }
+
+    /** How far from the left edge the switch stands, for its counterpart in the other view. */
+    public javafx.beans.value.ObservableNumberValue viewSwitchX() {
+        return quick.layoutXProperty().add(viewSwitch.layoutXProperty());
     }
 
     private void showReadout(Label label, String text) {

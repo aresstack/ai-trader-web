@@ -2,9 +2,7 @@ package com.aresstack.aitrader.application.notify;
 
 import com.aresstack.aitrader.application.port.Subscription;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
@@ -20,8 +18,9 @@ public final class Notifications {
     /** So many notices are kept for looking them up later. */
     public static final int KEPT = 200;
 
-    private final Deque<Notice> recent = new ArrayDeque<>();
+    private final List<Notice> recent = new ArrayList<>();
     private final List<Consumer<Notice>> listeners = new CopyOnWriteArrayList<>();
+    private final List<Consumer<Notice>> amended = new CopyOnWriteArrayList<>();
     private final List<Consumer<String>> settled = new CopyOnWriteArrayList<>();
 
     public void tell(Notice notice) {
@@ -31,6 +30,20 @@ public final class Notifications {
             while (recent.size() > KEPT) recent.removeLast();
         }
         hand(listeners, notice);
+    }
+
+    /**
+     * More is known about something that was told already: the notice of this id reads differently from now on, where it
+     * stands, without a sound and without being news again. Nothing happens when none of this id was told.
+     */
+    public void amend(Notice notice) {
+        synchronized (recent) {
+            int at = 0;
+            while (at < recent.size() && !recent.get(at).id().equals(notice.id())) at++;
+            if (at == recent.size()) return;
+            recent.set(at, notice);
+        }
+        hand(amended, notice);
     }
 
     /**
@@ -45,6 +58,12 @@ public final class Notifications {
     public Subscription listen(Consumer<Notice> listener) {
         listeners.add(listener);
         return () -> listeners.remove(listener);
+    }
+
+    /** Called with every notice about which more is known now ({@link #amend}), until closed. */
+    public Subscription onAmended(Consumer<Notice> listener) {
+        amended.add(listener);
+        return () -> amended.remove(listener);
     }
 
     /** Called with the id of every notice that was dealt with ({@link #settle}), until closed. */

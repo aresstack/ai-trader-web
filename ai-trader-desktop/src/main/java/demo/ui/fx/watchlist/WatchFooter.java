@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.briefing.BriefingText;
 import com.aresstack.aitrader.application.watchlist.WatchSummary;
 import com.aresstack.aitrader.application.watchlist.Watched;
 import demo.ui.fx.present.AdvisorMay;
+import demo.ui.fx.ui.StyleSwitch;
 import demo.ui.fx.ui.TextWidths;
 import javafx.animation.PauseTransition;
 import javafx.geometry.Orientation;
@@ -238,8 +239,7 @@ final class WatchFooter extends Region {
             shown = extreme;
             if (extreme == null) return;
             change.setText(BriefingText.signed(extreme.percent()));
-            change.getStyleClass().removeAll("price-up", "price-down");
-            change.getStyleClass().add(extreme.percent() < 0 ? "price-down" : "price-up");
+            StyleSwitch.choose(change, extreme.percent() < 0 ? "price-down" : "price-up", "price-up", "price-down");
             tip.setText(what + " der Liste: " + extreme.text());
             AdvisorMay.read(name, what + " " + extreme.value().entry().instrumentName());
         }

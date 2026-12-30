@@ -15,6 +15,8 @@ Depotauswahl wie die Depots der Bank und benutzt dieselben Fenster. Alles bleibt
   sonst eine übliche Bewegung.
 - **Ein anderes Wertpapier ansehen:** Die Ordermaske zeigt immer das Wertpapier, das auch Chart und Kurse zeigen. Was für ein
   anderes schon eingetragen war, geht nicht verloren: „Angefangene Order: …“ führt dorthin zurück.
+- **Schein in Kursen der Aktie:** Neben Limit und Stop, unter Ziel und Stopp steht der passende Kurs der Aktie. Beides lässt sich
+  eintippen, siehe [In Kursen der Aktie denken](schein-und-basiswert.md#in-kursen-der-aktie-denken).
 - **Index in der Ordermaske:** Einen Index kann man nicht kaufen. Statt des Formulars stehen dort die Vorschläge aus dem
   Menü und die Suche nach Optionsscheinen und Zertifikaten.
 - **Kleines Fenster:** Passt die Ordermaske nicht ganz hinein, bleibt „Übungsorder senden“ mit der Summe am unteren Rand.
@@ -100,7 +102,8 @@ Subscription following = practice.broker().onReport(account -> Platform.runLater
 
 - `prepare` öffnet die ausgefüllte Maske und sendet nie. `order` sendet gleich, wenn der Nutzer die Rückfrage abgeschaltet
   hat, also nur nach einem Klick, der schon die Order ist. Ohne `limit` wird billigst gekauft, `stopp` und `ziel` dürfen
-  fehlen. Bei einem Verkauf ist `stopp` der Kurs, unter dem verkauft wird.
+  fehlen. Bei einem Verkauf ist `stopp` der Kurs, unter dem verkauft wird. Soll ein Kauf erst warten, bis der Kurs steigt,
+  nennt `from` diesen Kurs, und `until` sagt, bis wann eine Order gilt.
 - `PracticePosition` nennt Bestand, Einstand mit Gebühren, Kaufkurs, Geldkurs, Ergebnis, Stopp, Ziel und Herkunft.
 - `openModel(besitzer, name, betrag)` legt ein Musterdepot an, etwa für einen Berater. Dort handelt nur, wer es angelegt
   hat, mit `place(konto, kennung, order)` im Hintergrund. In den Konten des Nutzers geht jede Order über seine

@@ -7,7 +7,7 @@ import com.aresstack.aitrader.application.alerts.AlertPreview;
 import com.aresstack.aitrader.application.alerts.AlertRequest;
 import com.aresstack.aitrader.application.alerts.AlertView;
 import com.aresstack.aitrader.application.port.Subscription;
-import com.aresstack.aitrader.application.product.ProductLinks;
+import com.aresstack.aitrader.application.product.OtherSide;
 import com.aresstack.aitrader.application.workspace.ListingPreference;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.Candle;
@@ -145,6 +145,8 @@ final class AlertInput extends VBox {
     private List<AlertPreset> presets = List.of();
     private List<Candle> days = List.of();
     private Subscription quotes = () -> { };
+    /** What a price means for the share behind a warrant, or for the user's own warrant on a share. */
+    private final OtherSide other;
     private long version;
     private boolean closed;
     private boolean filling;
@@ -163,6 +165,7 @@ final class AlertInput extends VBox {
         this.lines = lines;
         this.clock = clock;
         this.outlook = desk.outlook(() -> Platform.runLater(this::refresh));
+        this.other = OtherSide.of(context.research(), () -> Platform.runLater(this::refresh));
         getStyleClass().add("alert-input");
         setPrefWidth(WIDTH);
         setMinWidth(WIDTH);
@@ -263,6 +266,7 @@ final class AlertInput extends VBox {
         finder.hide();
         subscriptions.forEach(Subscription::close);
         end(quotes);
+        other.close();
         lines.preview(null, null, null);
     }
 
@@ -331,6 +335,7 @@ final class AlertInput extends VBox {
         showOffers();
         showOthers();
         fillEnds();
+        other.show(about);
         if (about == null) return;
         context.worker().execute(() -> load(about, venue, now));
     }
@@ -837,7 +842,7 @@ final class AlertInput extends VBox {
         try {
             AlertPreview preview = ahead(outlook.of(request(), spot));
             mark = preview.mark();
-            said = !preview.hint().isEmpty() ? preview.hint() : said(preview);
+            said = !preview.hint().isEmpty() ? preview.hint() : also(said(preview), other.words(mark, currency()));
         } catch (IllegalArgumentException incomplete) {
             // Whoever has not begun to type needs no reproach.
             said = begun() ? incomplete.getMessage() : "";
@@ -876,6 +881,11 @@ final class AlertInput extends VBox {
         String at = AlertText.price(preview.mark(), currency());
         return preview.way().isEmpty() || preview.way().startsWith("noch") ? "Bei " + at + (preview.way().isEmpty() ? "" : ", " + preview.way())
                 : capital(preview.way()) + ", löst bei " + at + " aus";
+    }
+
+    /** "Noch 8,1 %, Aktie dann bei etwa 97,60 €". */
+    private static String also(String said, String more) {
+        return said.isEmpty() || more.isEmpty() ? said + more : said + ", " + more;
     }
 
     private boolean begun() {

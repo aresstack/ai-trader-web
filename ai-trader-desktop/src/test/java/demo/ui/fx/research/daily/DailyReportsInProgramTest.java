@@ -179,6 +179,7 @@ class DailyReportsInProgramTest {
 
     @Test void theSearchAndTheSchoolLeadThere() throws Exception {
         ProgramSearch search = program.services().find(ProgramSearch.class).orElseThrow();
+        assertEquals("Bericht Tagesberichte", search.find("Tagesberichte").getFirst().entry().toString(), "something to read comes before the settings of that name");
         ProgramEntry evening = search.find("Abendbericht").getFirst().entry();
         assertEquals("Bericht Abendbericht", evening.toString());
         onFx(() -> {

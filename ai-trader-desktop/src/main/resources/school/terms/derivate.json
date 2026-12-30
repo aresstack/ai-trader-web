@@ -397,7 +397,7 @@
     "short": "Du verdienst, wenn der Kurs steigt.",
     "example": "100 Aktien zu 50 € gekauft, Kurs steigt auf 55 €: 500 € Gewinn.",
     "watch": "Eine gekaufte Aktie ist die einfachste Art, long zu sein. Hebelpapiere machen dasselbe schneller, in beide Richtungen.",
-    "show": {"window": "trade_plan", "target": "Richtung"},
+    "show": {"window": "warrants", "target": "Ich erwarte: Die Aktie"},
     "related": ["Short", "Turbo Long", "Call"],
     "lesson": "derivate/produkt-waehlen"
   },
@@ -407,7 +407,7 @@
     "short": "Du verdienst, wenn der Kurs fällt. Als Privatanleger geht das über Puts oder Short-Papiere.",
     "example": "Turbo Short mit Basispreis 120 €: Fällt die Aktie von 100 auf 90 €, steigt das Papier von 2 auf 3 €.",
     "watch": "Aktien steigen auf lange Sicht häufiger, als sie fallen. Wer short geht, hat diesen Wind gegen sich.",
-    "show": {"window": "trade_plan", "target": "Richtung"},
+    "show": {"window": "warrants", "target": "Ich erwarte: Die Aktie"},
     "related": ["Long", "Put", "Turbo Short"]
   },
   {
@@ -743,7 +743,7 @@
     "short": "Der Kurs von Dollar oder einer anderen Währung ändert nichts am Ergebnis. Es zählt nur die Bewegung der Aktie.",
     "example": "US-Aktie plus 10 %, Dollar minus 5 %: Ohne Absicherung bleiben in Euro 4,5 %, mit Absicherung 10 %.",
     "watch": "Die Absicherung kostet etwas, und sie nimmt dir auch die Gewinne, wenn der Dollar steigt.",
-    "show": {"window": "certificates", "target": "Währungsgesichert"},
+    "show": {"window": "certificates", "instrument": "us-aktie", "target": "Währungsgesichert"},
     "related": ["Währungsrisiko", "Wechselkurs", "US-Dollar"],
     "lesson": "usa/dollar-und-euro"
   },

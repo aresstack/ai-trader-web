@@ -247,11 +247,14 @@ class PanelReaderTest {
                     setText(empty || item == null || item.number() % 2 == 0 ? null : "ungerade");
                 }
             });
+            TableColumn<Integer, String> code = new TableColumn<>("Kennung");
+            code.setCellValueFactory(row -> new SimpleStringProperty("K" + row.getValue()));
             many.getColumns().add(name);
             many.getColumns().add(longer);
             many.getColumns().add(change);
             many.getColumns().add(mark);
-            demo.ui.fx.ui.TableColumns.of(many, null).always(name).fills(longer).optional(change, mark).install();
+            many.getColumns().add(code);
+            demo.ui.fx.ui.TableColumns.of(many, null).always(name).fills(longer).optional(change, mark).offAtFirst(code).install();
             for (int i = 1; i <= 200; i++) many.getItems().add(i);
             stage.getScene().setRoot(new StackPane(many));
             stage.setWidth(170);
@@ -263,8 +266,22 @@ class PanelReaderTest {
         assertTrue(text.contains("Spalten: Name | Beschreibung | Veränderung (gerade kein Platz) | Signal (gerade kein Platz)"), text);
         assertTrue(text.contains("  150: TEST 150 | Ein langer Text zum Wert Nummer 150 | +1,50 % | \n"), "An empty cell is empty: " + text);
         assertTrue(text.contains("  151: TEST 151 | Ein langer Text zum Wert Nummer 151 | +1,51 % | ungerade\n"), text);
-        IllegalArgumentException noRoom = assertThrows(IllegalArgumentException.class, () -> onFx(() -> look(true).point("Veränderung", "")));
-        assertTrue(noRoom.getMessage().contains("kein Platz"), noRoom.getMessage());
+        // What is pointed at gets its room at the cost of the less important ones, as long as the frame is there.
+        String said = onFx(() -> look(true).point("Veränderung", ""));
+        assertTrue(said.startsWith("Hervorgehoben: die Spalte „Veränderung“"), said);
+        await("the frame is around the column", () -> onFx(() -> Spotlight.get().bounds() != null));
+        assertTrue(onFx(() -> look(true).describe(3, 1, "")).contains("Spalten: Name | Beschreibung | Veränderung | Signal (gerade kein Platz)"),
+                onFx(() -> look(true).describe(3, 1, "")));
+        // So does one the user has switched off, and whoever points at it learns that.
+        said = onFx(() -> look(true).point("Kennung", ""));
+        assertTrue(said.startsWith("Hervorgehoben: die Spalte „Kennung“") && said.contains("ausgeblendet"), said);
+        await("the frame is around it", () -> onFx(() -> Spotlight.get().bounds() != null));
+        onFx(() -> {
+            Spotlight.get().clear();
+            return null;
+        });
+        assertEquals(text, onFx(() -> look(true).describe(3, 150, "")), "Afterwards the window shows what it showed before");
+        assertFalse(text.contains("Kennung"), "what the user has switched off is not told of by itself");
     }
 
     private record Mark(int number) {

@@ -50,6 +50,10 @@ public record ExternalNewsItem(String provider, NewsKind kind, String title, Str
         return new ExternalNewsItem(provider, kind, title, publisher, language, url, publishedAt, publishedDay, firstSeen, value, summary);
     }
 
+    public ExternalNewsItem withProvider(String value) {
+        return new ExternalNewsItem(value, kind, title, publisher, language, url, publishedAt, publishedDay, firstSeen, links, summary);
+    }
+
     /** Address without tracking parameters; two items with the same value are the same article. */
     public String canonicalUrl() {
         return NewsUrls.canonical(url);

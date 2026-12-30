@@ -199,7 +199,7 @@ public final class Grid {
     }
 
     /** The column with this heading, also without what stands above it, or the one with this sign in every row. */
-    private Optional<TableColumnBase<?, ?>> named(String heading) {
+    Optional<TableColumnBase<?, ?>> named(String heading) {
         String wanted = heading.strip();
         return column(wanted).or(() -> leaves().stream().filter(column -> action(column).equalsIgnoreCase(wanted)).findFirst());
     }
@@ -236,6 +236,27 @@ public final class Grid {
         List<TableColumnBase<?, ?>> leaves = leaves();
         return leaves.stream().filter(column -> header(column).equalsIgnoreCase(wanted)).findFirst()
                 .or(() -> leaves.stream().filter(column -> own(column).equalsIgnoreCase(wanted)).findFirst());
+    }
+
+    /** The column with this heading among those the user has switched off. */
+    Optional<TableColumnBase<?, ?>> switchedOff(String heading) {
+        TableColumns arranged = TableColumns.on(control);
+        if (arranged == null) return Optional.empty();
+        List<TableColumnBase<?, ?>> there = arranged.wanted();
+        return arranged.all().stream().filter(column -> !there.contains(column) && header(column).equalsIgnoreCase(heading.strip())).findFirst();
+    }
+
+    /**
+     * Gives a column the room the window has none for, at the cost of less important ones, or brings back one that is
+     * switched off.
+     *
+     * @return takes it back; null when the column is on screen anyway
+     */
+    Runnable lend(TableColumnBase<?, ?> column) {
+        TableColumns arranged = TableColumns.on(control);
+        if (column == null || arranged == null || shows(column)) return null;
+        arranged.prefer(column, true);
+        return () -> arranged.prefer(column, false);
     }
 
     /** Where a column is, from its heading down to the end of the table; it is scrolled into view. */
@@ -295,7 +316,7 @@ public final class Grid {
         return leaves;
     }
 
-    /** Whether a column is on screen; one without room can be read but not pointed at. */
+    /** Whether a column is on screen; one without room can be read, and gets some while it is pointed at. */
     boolean shows(TableColumnBase<?, ?> column) {
         return control instanceof TableView<?> table ? table.getVisibleLeafColumns().contains(column)
                 : control instanceof TreeTableView<?> tree && tree.getVisibleLeafColumns().contains(column);
