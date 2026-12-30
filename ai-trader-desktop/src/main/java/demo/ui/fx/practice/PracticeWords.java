@@ -193,7 +193,8 @@ public final class PracticeWords {
             case FILLED -> executed(broker, account, order);
             case WORKING, DORMANT -> (result.preview().operation() == OrderOperation.CHANGE ? "Order geändert." : "Order angenommen.")
                     + (order.waitingFor().isBlank() ? "" : " " + order.waitingFor());
-            case CANCELLED, EXPIRED, EXPIRED_IMMEDIATE, REJECTED -> "Nicht ausgeführt." + (order.waitingFor().isBlank() ? "" : " " + order.waitingFor());
+            case CANCELLED, EXPIRED, EXPIRED_IMMEDIATE, REJECTED -> order.fills().isEmpty()
+                    ? "Nicht ausgeführt." + (order.waitingFor().isBlank() ? "" : " " + order.waitingFor()) : executed(broker, account, order);
         };
     }
 
@@ -218,7 +219,9 @@ public final class PracticeWords {
                 + price(fill.price(), order.terms().listing().currency());
         Optional<PracticeBooking> booking = broker.bookings(account).stream().filter(line -> line.id().equals(fill.bookingId())).findFirst();
         if (booking.isPresent()) text += ", Gebühr " + euros(booking.get().fee());
-        return text + broker.resultOf(account, fill.bookingId()).map(result -> ", Ergebnis " + signed(result)).orElse("") + ".";
+        BigDecimal missing = order.terms().quantity().subtract(fill.quantity());
+        return text + broker.resultOf(account, fill.bookingId()).map(result -> ", Ergebnis " + signed(result)).orElse("") + "."
+                + (missing.signum() > 0 ? " Mehr gab es zu diesem Preis nicht, der Rest ist verfallen (" + pieces(missing) + ")." : "");
     }
 
     /** What is special about a booking: that it was caught up from the candles, or that nobody confirmed its fee. */
