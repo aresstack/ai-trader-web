@@ -6,15 +6,20 @@ import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.plan.TradePlan;
 import demo.ui.fx.trading.PlanObservation.Candidate;
 import demo.ui.fx.trading.PlanObservation.Kind;
+import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 
 import java.time.Clock;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -29,6 +34,8 @@ import java.util.function.Function;
  * that is shown next to the original and marked as noticed afterwards, never written into it.
  */
 public final class PlanObservationsView extends VBox implements AutoCloseable {
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+
     private final PlanObservationStore store;
     private final PlanObservationSources sources;
     private final Clock clock;
@@ -39,9 +46,9 @@ public final class PlanObservationsView extends VBox implements AutoCloseable {
     private final ComboBox<Kind> kind = new ComboBox<>();
     private final TextField text = TradingUi.field("obs-text", "Was wurde beobachtet?", 300);
     private final TextField source = TradingUi.field("obs-source", "Quelle", 150);
-    private final TextField knownDate = TradingUi.field("obs-known-date", "Termin, falls einer dazugehört", 190);
+    private final TextField knownDate = TradingUi.field("obs-known-date", "Termin, falls bekannt", 190);
     private final Button add = new Button("Festhalten");
-    private final HBox manual;
+    private final FlowPane manual;
 
     private TradePlan plan;
     private boolean current;
@@ -80,7 +87,11 @@ public final class PlanObservationsView extends VBox implements AutoCloseable {
         add.setId("obs-add");
         add.setOnAction(action -> addManual());
         text.setOnAction(action -> addManual());
-        manual = new HBox(6, kind, text, source, knownDate, add);
+        add.setMinWidth(Region.USE_PREF_SIZE);
+        kind.setMinWidth(Region.USE_PREF_SIZE);
+        manual = new FlowPane(6, 4, kind, text, source, knownDate, add);
+        manual.setAlignment(Pos.CENTER_LEFT);
+        manual.widthProperty().addListener((observable, before, width) -> text.setPrefWidth(Math.max(160, Math.min(340, width.doubleValue() - 12))));
         getChildren().addAll(hint, recorded, available, manual);
     }
 
@@ -186,13 +197,15 @@ public final class PlanObservationsView extends VBox implements AutoCloseable {
         available.getChildren().clear();
         manual.setDisable(plan == null || !current);
         if (plan == null) {
-            hint.setText("Mit dem Anlegen des Plans wird festgehalten, was dann zu Terminen, Insidermeldungen und Branchenabstand bekannt ist.");
+            hint.setText("Beim Speichern des Plans wird festgehalten, was dann bekannt ist.");
+            hint.setVisible(true);
+            hint.setManaged(true);
             return;
         }
         List<PlanObservation> known = observations();
-        hint.setText(known.isEmpty()
-                ? "Noch nichts festgehalten. Einträge bleiben unverändert; was sich später ändert, steht daneben."
-                : "Festgehaltenes bleibt unverändert. Was sich seit der Planung geändert hat, steht hervorgehoben daneben.");
+        hint.setText("Noch nichts festgehalten.");
+        hint.setVisible(known.isEmpty());
+        hint.setManaged(known.isEmpty());
         int index = 0;
         for (PlanObservation observation : known) recorded.getChildren().add(block(observation, index++));
         List<Candidate> open = new ArrayList<>();
@@ -201,41 +214,46 @@ public final class PlanObservationsView extends VBox implements AutoCloseable {
             if (!held) open.add(candidate);
         }
         if (open.isEmpty() || !current) return;
-        available.getChildren().add(TradingUi.muted("Seit der Planung neu verfügbar:"));
+        available.getChildren().add(TradingUi.muted("Seitdem neu:"));
         int row = 0;
         for (Candidate candidate : open) {
             Label line = new Label(candidate.kind().label() + ": " + candidate.text()
-                    + (candidate.knownDate().isEmpty() ? "" : " · " + candidate.knownDate())
+                    + (candidate.knownDate().isEmpty() ? "" : ", " + candidate.knownDate())
                     + (candidate.source().isEmpty() ? "" : " · " + candidate.source()));
             line.setWrapText(true);
             Button take = new Button("Festhalten");
             take.setId("obs-take-" + row++);
+            take.setMinWidth(Region.USE_PREF_SIZE);
             take.setOnAction(action -> {
                 record(candidate);
                 render();
             });
-            available.getChildren().add(new HBox(8, take, line));
+            HBox entry = new HBox(8, take, line);
+            entry.setAlignment(Pos.CENTER_LEFT);
+            available.getChildren().add(entry);
         }
     }
 
+    /** What was known then; what differs now stands below it and is marked. */
     private VBox block(PlanObservation observation, int index) {
-        Label head = new Label(observation.kind().label() + ": " + observation.text());
+        Label head = new Label(observation.kind().label() + ": " + observation.text() + (observation.knownDate().isEmpty() ? "" : ", " + observation.knownDate()));
         head.setId("obs-" + index + "-text");
         head.setWrapText(true);
         List<String> facts = new ArrayList<>();
-        facts.add("Quelle: " + (observation.source().isEmpty() ? "nicht angegeben" : observation.source()));
-        facts.add("Datenstand: " + (observation.dataAsOf() == null ? "nicht angegeben" : TradingText.stamp(observation.dataAsOf())));
-        if (!observation.knownDate().isEmpty()) facts.add("Termin damals: " + observation.knownDate());
-        facts.add("festgehalten am " + TradingText.stamp(observation.recordedAt()) + " in Planversion " + observation.planVersion());
+        if (!observation.source().isEmpty()) facts.add(observation.source());
+        facts.add("Stand vom " + DAY.format((observation.dataAsOf() == null ? observation.recordedAt() : observation.dataAsOf()).atZone(ZoneId.systemDefault())));
         Label origin = TradingUi.muted(String.join(" · ", facts));
         origin.setId("obs-" + index + "-origin");
+        origin.setTooltip(PlanPriceField.tip("Festgehalten am " + TradingText.stamp(observation.recordedAt())
+                + (observation.dataAsOf() == null ? "" : ", die Angaben waren vom " + TradingText.stamp(observation.dataAsOf())) + "."));
         VBox box = new VBox(1, head, origin);
         int number = 0;
         for (PlanObservation.Change change : observation.changes()) {
-            Label later = new Label("Seit der Planung geändert, bemerkt am " + TradingText.stamp(change.notedAt()) + ": " + change.text());
+            Label later = new Label("Geändert: " + change.text());
             later.setId("obs-" + index + "-change-" + number++);
             later.getStyleClass().add("plan-observation-change");
             later.setWrapText(true);
+            later.setTooltip(PlanPriceField.tip("Bemerkt am " + TradingText.stamp(change.notedAt())));
             box.getChildren().add(later);
         }
         return box;

@@ -26,6 +26,7 @@ import demo.ui.fx.workspace.JsonWorkspaceStore;
 import javafx.application.Platform;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.layout.BorderPane;
 import javafx.stage.Stage;
 
 import java.nio.file.Path;
@@ -107,16 +108,19 @@ public final class FxHarness implements AutoCloseable {
         onFx(() -> null);
     }
 
+    /** Like the program does it: the window is there first, then the view comes into it. */
     public void show(Parent root, Theme theme, double width, double height) throws Exception {
         onFx(() -> {
             if (stage != null) stage.close();
             stage = new Stage();
-            Scene scene = new Scene(root, width, height);
+            BorderPane frame = new BorderPane();
+            Scene scene = new Scene(frame, width, height);
             theme.apply(scene);
             stage.setScene(scene);
             stage.show();
-            root.applyCss();
-            root.layout();
+            frame.setCenter(root);
+            frame.applyCss();
+            frame.layout();
             return null;
         });
     }
