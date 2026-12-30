@@ -9,7 +9,7 @@ Fenster und Berater lesen dieselben Daten über `SecurityInformation`.
 | --- | --- | --- | --- |
 | SEC EDGAR (`SecCompanies`) | alle Unternehmen, die an die US-Börsenaufsicht berichten: US-Werte, dazu SAP, ASML, Shell, Novartis und weitere | zehn Geschäftsjahre; bei US-Unternehmen acht Quartale und die letzten zwölf Monate; Umsatz, Ergebnis, Margen, Cashflow, Bilanz, Dividende, Aktienzahl | nichts, weder Schlüssel noch Kontaktangabe |
 | Comdirect Informer (`InformerSecurityInfo`) | jede Aktie, die comdirect führt | Porträt mit Aktionären, Vorstand, Aufsichtsrat und Beteiligungen, fünf Geschäftsjahre, KGVe, Dividenden; nach der Anmeldung Bilanzprognose mit Revisionen, Analystenbewertungen, ihre Begründungen und die Trefferquoten der Häuser | Microsoft Edge auf dem Rechner, für die Kundenseiten die Anmeldung |
-| Finnhub (`FinnhubRatings`, `FinnhubFacts`) | US-Werte | Kaufen/Halten/Verkaufen je Monat, Ergebnis gegen Schätzung, nächster Zahlentermin | Schlüssel im KeePass |
+| Finnhub (`FinnhubRatings`, `FinnhubFacts`, `FinnhubQuarters`) | US-Werte | Kaufen/Halten/Verkaufen je Monat, Ergebnis gegen Schätzung, nächster Zahlentermin | Schlüssel im KeePass |
 
 `JoinedSecurityInfo` liest Informer und SEC nebeneinander und macht daraus einen Datenbestand:
 
