@@ -138,7 +138,8 @@ public enum PatternKind {
 
     /**
      * Single-candle shapes that occur on a large share of all candles (doji, spinning top, long
-     * shadows, marubozu). They are part of the catalogue but not of the default selection.
+     * shadows, marubozu). They say something only at the end of a move, see {@link PatternTolerance#QUIET_SHAPES},
+     * and are drawn smaller than the others.
      */
     public boolean frequent() {
         return frequent;

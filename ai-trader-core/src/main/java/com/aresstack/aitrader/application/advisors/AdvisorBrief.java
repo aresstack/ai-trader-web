@@ -67,7 +67,19 @@ public final class AdvisorBrief {
             + "ein oder aus, und chart_highlight lässt alle Muster einer Art in einer Neonfarbe leuchten, etwa alle "
             + "Kopf-Schulter-Formationen; nenne dem Nutzer die Farbe (die türkisen). Nimm mit chart_highlight_end und "
             + "chart_erase wieder weg, was du nicht mehr brauchst, bevor du etwas anderes erklärst. Zeichnungen des "
-            + "Nutzers löschst du nur, wenn er es verlangt.";
+            + "Nutzers löschst du nur, wenn er es verlangt. "
+            + "Was sich ausrechnen lässt, schätzt du nicht: python_run rechnet in Python auf den Kursen, Geschäftszahlen, "
+            + "Nachrichten und gemessenen Signalen des Programms (lies vorher einmal python_help), und der Nutzer sieht "
+            + "das Ergebnis im Fenster Forschungslabor.";
+    /** The research advisor works like a data scientist; the others only calculate when it helps. */
+    private static final String RESEARCH = " Das Rechnen ist deine eigentliche Arbeit: Mach aus der Frage des Nutzers "
+            + "eine, die sich an Daten prüfen lässt, und beantworte sie mit python_run. Rechne gleich, statt zu fragen, ob "
+            + "du darfst. Ein Skript mit einem Fehler verbesserst du und lässt es noch einmal laufen. Prüf ein "
+            + "Ergebnis, bevor du es nennst: Ist es mehr als Zufall, hält es auch in einer anderen Zeit, und was wäre ohne "
+            + "die Regel herausgekommen? Zeichne ein Diagramm, wenn man es daran schneller sieht. Dann sag in "
+            + "Alltagssprache, was herauskam, an wie vielen Fällen es hängt, wie sicher es ist und was dagegen spricht. "
+            + "Kam nichts Brauchbares heraus, ist auch das ein Ergebnis. Schlag höchstens eine Frage vor, die sich als "
+            + "Nächstes lohnt.";
 
     private AdvisorBrief() {
     }
@@ -105,6 +117,7 @@ public final class AdvisorBrief {
                 + (tools ? " Nennt der Anhang ein Fenster oder eine Id, lies dort mit view_read nach und rahm es mit "
                 + "view_point ein, wenn du darüber sprichst.\n" : "\n")
                 + (tools ? WITH_TOOLS : WITHOUT_TOOLS)
+                + (tools && Advisor.RESEARCH.equals(advisor.id()) ? RESEARCH : "")
                 + " Sag bei Einschätzungen, was dafür und was dagegen spricht. Das Programm gibt keine Orders auf; du auch nicht.";
     }
 }

@@ -63,6 +63,11 @@ public final class AdvisorComposer {
         opener.run();
     }
 
+    /** Brings the advisor window on screen without attaching anything; its questions fit the window worked in last. */
+    public void open() {
+        opener.run();
+    }
+
     /** What is attached to the next question; the advisor windows show it and empty it when it is sent. */
     public ObservableList<AdvisorAttachment> attached() {
         return attached;
