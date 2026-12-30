@@ -105,7 +105,7 @@
     "question": "Wann legt eine Firma ihre Zahlen vor?",
     "also": ["Quartalszahlen Termin", "Earnings Date", "wann kommen die Zahlen", "Bericht der Firma", "üblicher Kurssprung nach Zahlen"],
     "window": "event_calendar",
-    "answer": "Öffne den Ereigniskalender und wähl „Quartalszahlen“. Bei „Meine Werte“ siehst du nur die Termine der Firmen, die du hast oder beobachtest.\nEin Klick auf den Termin zeigt, was erwartet wird und wie weit die Aktie nach früheren Berichten gesprungen ist. Schau vor jedem Kauf nach, ob in deiner Haltedauer Zahlen kommen.",
+    "answer": "Öffne den Ereigniskalender und wähl „Quartalszahlen“. Bei „Meine Werte“ siehst du nur die Termine der Firmen, die du hast oder beobachtest.\nEin Klick auf den Termin zeigt, was erwartet wird und wie weit die Aktie nach früheren Berichten gesprungen ist. Danach steht dort auch, wie der Kurs diesmal reagiert hat. Schau vor jedem Kauf nach, ob in deiner Haltedauer Zahlen kommen.",
     "steps": [
       {"say": "Hier wählst du aus, welche Termine du sehen willst.", "do": [{"open": {"window": "event_calendar"}}, {"set": {"window": "event_calendar", "setting": "Welche Termine", "value": "Quartalszahlen"}}, {"point": {"window": "event_calendar", "target": "Welche Termine"}}]},
       {"say": "Klick eine Firma an, dann steht daneben, was erwartet wird und welche Bewegung nach Zahlen üblich ist."}
@@ -163,9 +163,21 @@
     "question": "Wo auf der Welt passiert gerade etwas?",
     "also": ["Weltlage", "Krisen", "Nachrichten auf der Karte", "Weltkugel", "Konflikte"],
     "window": "world",
-    "answer": "Öffne das Fenster „Weltlage“. Meldungen und Termine stehen dort, wo sie passieren, und mit dem Schieber gehst du durch die Tage.\nFrag dich bei jedem Punkt: Verkauft oder kauft eine meiner Firmen dort etwas?",
+    "answer": "Öffne das Fenster „Weltlage“. Dort stehen die Vorgänge, die gerade laufen, und die Kugel zeigt, welche Länder sie betreffen.\nEin Klick auf einen Vorgang zeigt dir, welche deiner Werte er trifft und warum.",
     "steps": [
-      {"say": "Jeder Punkt ist eine Meldung oder ein Termin.", "do": [{"open": {"window": "world"}}, {"point": {"window": "world", "target": "Meldungen"}}]}
+      {"say": "Je kräftiger ein Land gefärbt ist, desto stärker betrifft es der gewählte Vorgang. Die Zahl sagt, wie viele Vorgänge dort laufen.", "do": [{"open": {"window": "world"}}, {"point": {"window": "world", "target": "Vorgänge"}}]}
+    ],
+    "lesson": "nachrichten/weltlage-kugel"
+  },
+  {
+    "id": "branche-welt",
+    "question": "In welchen Ländern sitzt eine Branche?",
+    "also": ["Branchen auf der Weltkugel", "wofür ist ein Land bekannt", "Autoländer", "wo sitzen die Halbleiterfirmen", "Branchen nach Land"],
+    "window": "world",
+    "answer": "Wähle in der „Weltlage“ oben eine Branche. Je heller ein Land auf der Kugel ist, desto mehr seiner großen Firmen gehören dazu.\nOhne gewählte Branche zeigen kleine Zeichen, wofür jedes Land bekannt ist. Ein Klick auf ein Land nennt dir die Firmen.",
+    "steps": [
+      {"say": "Hier wählst du die Branche.", "do": [{"open": {"window": "world"}}, {"point": {"window": "world", "target": "Branche"}}]},
+      {"say": "Mit diesem Knopf zeigt die Kugel die Branchen der Länder.", "do": [{"point": {"window": "world", "target": "Branchen"}}]}
     ],
     "lesson": "nachrichten/weltlage-kugel"
   },

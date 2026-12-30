@@ -12,6 +12,7 @@ import demo.ui.fx.account.AccountOverviewController;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.ui.StyleSwitch;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -217,8 +218,7 @@ public final class TicketPractice implements AutoCloseable {
     private void showCosts(String text, String sum, String against) {
         costs.setText(text);
         costs.setVisible(practising() && !text.isBlank());
-        costs.getStyleClass().remove("trading-finding-warning");
-        if (!against.isEmpty()) costs.getStyleClass().add("trading-finding-warning");
+        StyleSwitch.set(costs, "trading-finding-warning", !against.isEmpty());
         total.set(sum);
         problem.set(against);
     }

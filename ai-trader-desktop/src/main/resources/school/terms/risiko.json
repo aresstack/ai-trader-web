@@ -294,6 +294,7 @@
     "example": "Von 60 auf 52 € gefallen: rund 13 %. Liegt der Durchschnitt der letzten 200 Tage bei 45 €, ist der Aufwärtstrend noch heil.",
     "watch": "Erst der Grund, dann der Kurs. Nicht jeder Rückgang ist ein Sonderangebot.",
     "show": {"window": "pullbacks", "target": "Rückgang"},
+    "evidence": ["pullback/dip-in-uptrend", "pullback/back-to-average-50"],
     "related": ["Fallendes Messer", "Boden", "Aufwärtstrend", "Korrektur"],
     "lesson": "ruecksetzer/warum-faellt-sie"
   },
@@ -304,6 +305,7 @@
     "example": "Von 60 auf 40 €, dann auf 32 €: Wer bei 40 € „so billig“ gekauft hat, liegt schon wieder 20 % hinten.",
     "watch": "Warte, bis es keine neuen Tiefs mehr gibt. Der tiefste Punkt gehört dir ohnehin fast nie.",
     "show": {"window": "pullbacks", "target": "Einschätzung"},
+    "evidence": ["pullback/day-loss-8", "pullback/week-loss-10"],
     "related": ["Boden", "Auslöser", "Kapitulation", "Nachkaufen"],
     "lesson": "ruecksetzer/messer-oder-erholung"
   },
@@ -314,6 +316,7 @@
     "example": "Tief bei 40 €, Erholung auf 44 €, noch einmal 41 €: Das höhere Tief ist ein gutes Zeichen.",
     "watch": "Einen Boden erkennst du sicher erst hinterher. Wer ein paar Prozent später kauft, bezahlt dafür mit etwas Gewinn und schläft besser.",
     "show": {"window": "chart", "target": "Muster"},
+    "evidence": ["pullback/first-recovery"],
     "related": ["Doppelboden", "Kapitulation", "Unterstützung", "Auslöser"],
     "lesson": "ruecksetzer/messer-oder-erholung"
   },
@@ -324,6 +327,7 @@
     "example": "Üblich sind 1 Million Stück am Tag, heute sind es 6 Millionen bei minus 12 %, und der Schluss liegt deutlich über dem Tief.",
     "watch": "Es sieht erst hinterher so eindeutig aus. Warte, ob das Tief dieses Tages hält.",
     "show": {"window": "chart", "target": "Volumen anzeigen"},
+    "evidence": ["pullback/sell-off"],
     "related": ["Boden", "Volumen", "Fallendes Messer"],
     "lesson": "ruecksetzer/messer-oder-erholung"
   },

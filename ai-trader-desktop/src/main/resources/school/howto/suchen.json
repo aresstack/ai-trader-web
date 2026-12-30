@@ -232,6 +232,17 @@
     "lesson": "derivate/produkt-waehlen"
   },
   {
+    "id": "schein-statt-aktie",
+    "question": "Wie komme ich in der Ordermaske von der Aktie zu einem Schein?",
+    "also": ["Schein statt Aktie kaufen", "Zeichen neben dem Namen der Aktie", "Optionsschein in der Ordermaske", "Alle Optionsscheine"],
+    "window": "order",
+    "answer": "Klick auf das Zeichen neben dem Namen der Aktie. Im Übungskonto stehen dort die besten Scheine auf sie, gerechnet für das Ziel und den Stopp, die du schon eingetragen hast. Ein Klick füllt die Maske neu aus.\nIm echten Depot führt das Zeichen zu den beiden Suchen, eine für Optionsscheine, eine für Zertifikate.",
+    "steps": [
+      {"say": "Hinter diesem Zeichen neben dem Namen stehen die Scheine auf die Aktie.", "do": [{"open": {"window": "order", "instrument": "aktie"}}, {"point": {"window": "order", "target": "Statt der Aktie einen Schein darauf kaufen"}}]}
+    ],
+    "lesson": "derivate/produkt-waehlen"
+  },
+  {
     "id": "gefallene-aktien-finden",
     "question": "Wie finde ich Aktien, die gefallen sind?",
     "also": ["Rücksetzer suchen", "billige Aktien", "Aktien im Minus", "Screener benutzen", "günstig einsteigen"],

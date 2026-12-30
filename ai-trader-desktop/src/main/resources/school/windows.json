@@ -2,7 +2,7 @@
   {
     "window": "chart",
     "purpose": "Zeigt, wie sich ein Kurs bewegt hat, mit Linien, Mustern und deinen eigenen Zeichnungen.",
-    "howto": ["zeitraum-aendern", "indikator-einblenden", "linie-zeichnen", "muster-anzeigen", "muster-trefferquote", "eigene-kaeufe-im-chart", "plan-im-chart", "ereignisse-im-chart", "schein-im-chart", "schein-marken", "chart-zoomen"],
+    "howto": ["zeitraum-aendern", "indikator-einblenden", "linie-zeichnen", "muster-anzeigen", "muster-trefferquote", "was-ist-das-im-chart", "eigene-kaeufe-im-chart", "plan-im-chart", "ereignisse-im-chart", "schein-im-chart", "schein-marken", "chart-zoomen"],
     "lesson": "chart/kerzen",
     "terms": ["Kerze", "Volumen", "Unterstützung", "Trend", "Indikator"]
   },
@@ -23,7 +23,7 @@
   {
     "window": "watchlist",
     "purpose": "Deine Merkliste: alle Werte, die du im Blick behalten willst, mit ihrem Kurs und dem Grund, heute hinzuschauen.",
-    "howto": ["wert-beobachten", "watchlist-anlegen", "automatische-listen", "passender-schein", "spalten-wechseln", "index-als-watchlist"],
+    "howto": ["wert-beobachten", "watchlist-anlegen", "watchlist-gruppen", "automatische-listen", "passender-schein", "spalten-wechseln", "index-als-watchlist"],
     "lesson": "programm/watchlist",
     "terms": ["Watchlist", "Smarte Liste", "Veränderung"]
   },
@@ -50,7 +50,7 @@
   },
   {
     "window": "quote_sources",
-    "purpose": "Sagt dir, woher ein Kurs kommt, wie alt er ist und ob die Quellen sich einig sind.",
+    "purpose": "Sagt dir, woher ein Kurs kommt, wie alt er ist, warum gerade dieser Handelsplatz gezeigt wird und ob die anderen dasselbe sagen.",
     "howto": ["kurs-woher", "kurs-alter", "nur-frische-kurse"],
     "lesson": "derivate/spanne-und-emittent",
     "terms": ["Kursquelle", "Kursqualität", "Abweichung", "Basiswert"]
@@ -58,7 +58,7 @@
   {
     "window": "alerts",
     "purpose": "Meldet sich, wenn passiert, worauf du wartest. Du musst also nicht zuschauen.",
-    "howto": ["alarm-setzen", "alarm-arten", "alarme-aus-dem-plan", "alarm-aendern", "alarm-nach-dem-kauf", "alarm-verpasst", "termin-erinnern", "meldungen-einstellen"],
+    "howto": ["alarm-setzen", "alarm-arten", "alarm-an-linie", "alarm-auf-zuruf", "alarme-aus-dem-plan", "alarm-aendern", "alarm-nach-dem-kauf", "alarm-karte", "alarm-verpasst", "termin-erinnern", "meldungen-einstellen"],
     "lesson": "programm/alarm-setzen",
     "terms": ["Kursalarm", "Meldung"]
   },
@@ -99,8 +99,8 @@
   },
   {
     "window": "world",
-    "purpose": "Die Erdkugel mit Börsen, Handelszeiten und dem, was gerade in der Welt passiert.",
-    "howto": ["welt-heute", "boerse-offen", "zeit-vordrehen"],
+    "purpose": "Was gerade in der Welt passiert, welche deiner Werte es trifft, und die Erdkugel mit Börsen, Kursen und Branchen der Länder.",
+    "howto": ["welt-heute", "branche-welt", "boerse-offen", "zeit-vordrehen"],
     "lesson": "nachrichten/weltlage-kugel",
     "terms": ["Weltlage", "Handelszeiten", "Zoll", "Sanktionen"]
   },
@@ -114,7 +114,7 @@
   {
     "window": "assistant",
     "purpose": "Drei Berater, die deine Fragen beantworten und dir im Programm zeigen, wo etwas steht.",
-    "howto": ["berater-fragen", "berater-sprechen", "berater-wechseln", "berater-zeigen-lassen", "berater-antwortet-nicht", "zugang-einrichten"],
+    "howto": ["berater-fragen", "berater-sprechen", "berater-wechseln", "berater-zeigen-lassen", "alarm-auf-zuruf", "berater-antwortet-nicht", "zugang-einrichten"],
     "lesson": "programm/berater",
     "terms": ["Berater", "Handelsberater", "Politikberater", "Forschungsberater"]
   },
@@ -247,7 +247,7 @@
   {
     "window": "order",
     "purpose": "Hier gibst du einen Kauf oder Verkauf ein und siehst vorher, was er kostet.",
-    "howto": ["order-aufgeben", "limit-setzen", "stopp-setzen", "ziel-und-stopp", "schein-in-kursen-der-aktie", "order-kosten", "angefangene-order"],
+    "howto": ["order-aufgeben", "limit-setzen", "stopp-setzen", "ziel-und-stopp", "schein-statt-aktie", "schein-in-kursen-der-aktie", "order-kosten", "angefangene-order"],
     "lesson": "order/market-oder-limit",
     "terms": ["Limit-Order", "Stop-Order", "Ordergültigkeit", "Gebühren"]
   },

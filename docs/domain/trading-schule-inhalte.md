@@ -10,7 +10,7 @@ was man beachtet, wenn man etwas ändert.
 |---|---|
 | Kurse und Lektionen | 11 Kurse, 83 Lektionen, je drei bis sechs Minuten |
 | Lexikon | 565 Begriffe in elf Dateien, mit anderen Namen, Beispiel und Warnung |
-| Anleitungen „Wie mache ich …?“ | 202 in sechs Dateien, 200 davon mit „Zeig es mir“ |
+| Anleitungen „Wie mache ich …?“ | 216 in sechs Dateien, 214 davon mit „Zeig es mir“ |
 | Hilfe je Fenster | alle 44 Fensterarten |
 | Bilder | 57 |
 
@@ -24,7 +24,8 @@ Basispreis, erwartete Schwankung, Spanne, Größe.
 - In vorgelesenen Feldern Zahlen in Worten, keine Klammern, Zeichen und Abkürzungen. `SpokenText` prüft das.
 - Beispiele sind erfunden und haben runde Zahlen. Kein echtes Wertpapier wird empfohlen oder auch nur genannt.
 - Faustregeln heißen Faustregeln. Was das Programm selbst misst, steht nie als Zahl im Text: **Trefferquoten** zeigt das
-  Programm bei jedem Nutzer aus seinen eigenen Daten, siehe [trefferquoten.md](trefferquoten.md).
+  Programm bei jedem Nutzer aus seinen eigenen Daten, siehe [trefferquoten.md](trefferquoten.md). Im Lexikon stehen sie unter
+  „Gemessen“; welche Signale zu einem Begriff gehören, nennt sein Feld `evidence`.
 - Was sich ändert, etwa der heutige Leitzins, steht gar nicht im Text. Es steht im Kalender oder im Markt.
 - Falsche Antworten sind verbreitete Irrtümer. Ein Bild oder ein früherer Satz verrät die Antwort nicht.
 

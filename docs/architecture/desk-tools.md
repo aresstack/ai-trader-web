@@ -61,9 +61,9 @@ Weiteres dieser Art kommt mit `toolbox.discretion().keep("Konto", nummer)` dazu.
 
 ## Themen: nicht alle Werkzeuge auf einmal
 
-Die Beschreibungen aller Werkzeuge gehen bei jedem Schritt einer Antwort an das Modell. Bei über 80 Werkzeugen sind das 59.000
+Die Beschreibungen aller Werkzeuge gehen bei jedem Schritt einer Antwort an das Modell. Bei über 100 Werkzeugen sind das 76.000
 Zeichen: Das kostet Zeit und Geld, und kleine Modelle greifen dann öfter daneben. Ein Berater hat deshalb immer nur die
-Werkzeuge, um die es gerade geht, zusammen etwa 20.000 bis 28.000 Zeichen.
+Werkzeuge, um die es gerade geht, zusammen etwa 20.000 bis 31.000 Zeichen.
 
 Das erste Wort eines Namens ist sein Thema: `chart_draw` gehört zu `chart`. Für jede Antwort wählt `AdvisorTools`:
 
@@ -94,8 +94,8 @@ toolbox.register(new DeskTool("alarm_list", …));
 - Sätze zu einem Werkzeug gehören in die Anleitung des Themas, nicht in `AdvisorBrief`. Was dort steht, bekommt jeder Berater
   bei jeder Antwort, und jedes Werkzeug, das der Auftrag nennt, ist immer offen.
 - Zwei Features können dasselbe Thema beschreiben, das zweite ergänzt das erste.
-- Ohne Beschreibung funktioniert es auch: Das Modell sieht dann den ersten Satz des ersten Werkzeugs, und nur das Wort des
-  Themas selbst öffnet es.
+- Ohne Beschreibung läuft ein Werkzeug zwar, aber nur das Wort des Themas selbst öffnet es, und bei einer gewöhnlichen Frage
+  fehlt es dem Berater. `DeskToolbox.undescribed()` nennt solche Themen, und `EveryWindowTest` lässt keines durch.
 - Ein Wort bis drei Buchstaben muss allein stehen (`rsi`), ein längeres zählt auch im Inneren (`muster` in Umkehrmuster).
 
 ## Server
@@ -136,9 +136,3 @@ Zwei Befunde vom 24.12.2026:
 - In einer Claude-Sitzung kamen von Pyloros genau 250 Werkzeuge an, vor und nach dem Eintrag; die
   beiden neuen fehlten, obwohl der Connector sie anzeigte. Vermutet wird eine Obergrenze je
   Connector. Solange Pyloros mehr Werkzeuge anbietet, ist die Kommandozeile der verlässliche Weg.
-
-## Nächste Schritte
-
-- Sprechen und Zuhören als Werkzeuge (Piper-Stimmen, Whisper).
-- Werkzeuge, die etwas tun: Perspektive wechseln, Instrument auswählen, Land auf der Weltkugel wählen.
-- Berater in der Anwendung mit eigenem Modell auf demselben Verzeichnis.

@@ -95,15 +95,6 @@
     "lesson": "programm/fenster-anordnen"
   },
   {
-    "term": "Kennzahlenzeile",
-    "short": "Die Zeile über dem Chart mit den wichtigsten Marken: Durchschnitte, Hoch und Tief der letzten 52 Wochen, RSI und Schwankung.",
-    "example": "52W-Hoch 48,10 €, Kurs 41,20 €: Bis zum alten Hoch fehlen der Aktie knapp 17 %.",
-    "watch": "Du siehst sie, sobald die Multi-Timeframe-Ansicht an ist. Abschalten kannst du sie dort unten rechts unter „Darstellung“.",
-    "show": {"window": "chart", "target": "Multi-Timeframe-Ansicht"},
-    "related": ["52-Wochen-Hoch", "52-Wochen-Tief", "Zeitebene"],
-    "lesson": "chart/zeitebenen"
-  },
-  {
     "term": "Demo-Daten",
     "also": ["Demo", "Demomodus", "Demo-Modus"],
     "short": "Erfundene Firmen und Kurse zum Ausprobieren, ganz ohne Bankkonto.",
@@ -287,7 +278,7 @@
   {
     "term": "Weltlage",
     "also": ["Weltkugel", "Globus"],
-    "short": "Eine Weltkugel mit dem, was gerade läuft: Zölle, Zinsen, Kriege, Wahlen. Daneben steht, welche deiner Werte es betrifft.",
+    "short": "Das Fenster mit dem, was gerade in der Welt läuft: Zölle, Zinsen, Kriege, Wahlen. Daneben steht, welche deiner Werte es trifft, und eine Kugel zeigt, wo.",
     "example": "US-Zölle auf Halbleiter: seit zehn Tagen neun Meldungen, vier deiner Werte sind betroffen.",
     "watch": "Eine Meldung am anderen Ende der Welt betrifft dich erst, wenn eine deiner Firmen dort etwas zu tun hat.",
     "show": {"window": "world", "target": "Vorgänge"},

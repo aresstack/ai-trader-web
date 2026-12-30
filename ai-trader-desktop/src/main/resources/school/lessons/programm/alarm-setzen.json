@@ -7,8 +7,8 @@
   "opening": "Wer den Kurs anstarrt, macht ihn nicht schneller. Setz dir einen Alarm und geh spazieren.",
   "steps": [
     {"say": "Der kürzeste Weg ist die rechte Maustaste. Klick im Chart genau auf die Höhe, die dich interessiert, und nimm den Alarm bei diesem Kurs.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}]},
-    {"say": "Danach liegt der Alarm als Linie im Chart. Du kannst sie mit der Maus verschieben, und mit einem Rechtsklick löschst du sie wieder."},
-    {"say": "Auch eine Linie, die du selbst gezeichnet hast, kann klingeln. Klick sie mit rechts an und nimm den Alarm bei Berührung.", "do": [{"point": {"window": "chart", "target": "Zeichenwerkzeuge"}}]},
+    {"say": "Danach liegt der Alarm als Linie im Chart, und du kannst sie mit der Maus verschieben. Auch deine eigenen Linien können klingeln: Klick sie mit rechts an und nimm den Alarm bei Berührung.", "do": [{"point": {"window": "chart", "target": "Zeichenwerkzeuge"}}]},
+    {"say": "Am bequemsten geht es auf Zuruf. Sag einem Berater: Gib mir Bescheid, wenn die Aktie unter vierzig Euro fällt, und schon ist der Alarm gesetzt.", "do": [{"open": {"window": "assistant"}}, {"point": {"window": "assistant", "target": "Nachricht an den Berater"}}]},
     {"say": "Auch in jeder Liste geht es mit der rechten Maustaste. Steht ein Alarm kurz bevor, siehst du das in der Watchlist gleich unter dem Namen.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Zeile 1 > Rechtsklick > Alarm …"}}]},
     {"say": "Hier siehst du alle deine Alarme auf einmal, und diese Spalte sagt dir, wie weit es noch ist. Ganz oben steht der, der als Nächstes klingelt.", "do": [{"open": {"window": "alerts"}}, {"point": {"window": "alerts", "target": "Stand"}}]},
     {"say": "Ein Alarm kann auf mehr warten als auf einen Kurs. Zum Beispiel auf einen Tag mit fünf Prozent minus, auf ein neues Hoch oder auf den Abend vor den Quartalszahlen.", "do": [{"point": {"window": "alerts", "target": "Alarm setzen"}}]},

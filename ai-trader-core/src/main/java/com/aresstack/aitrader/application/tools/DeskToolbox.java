@@ -43,6 +43,11 @@ public final class DeskToolbox {
         return all;
     }
 
+    /** The topics of tools nobody described: a model has to guess what they are for, and no word of the user opens them. */
+    public synchronized List<String> undescribed() {
+        return tools.values().stream().map(tool -> ToolTopic.of(tool.name())).distinct().filter(id -> !topics.containsKey(id)).toList();
+    }
+
     private static String firstSentence(DeskTool tool) {
         String text = tool.description().strip();
         int end = text.indexOf(". ");
