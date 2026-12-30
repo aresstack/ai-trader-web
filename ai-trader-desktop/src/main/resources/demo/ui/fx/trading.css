@@ -74,6 +74,8 @@
     -fx-border-color: -at-accent;
     -fx-text-fill: -at-accent;
 }
+/* The order button of a ticket higher than its window, over the lower edge. */
+.send-bar { -fx-background-color: -at-status; -fx-border-color: -at-border transparent transparent transparent; -fx-border-width: 1 0 0 0; -fx-padding: 6 10 6 10; }
 .practice-strip .practice-figure { -fx-font-weight: bold; }
 .practice-strip .practice-total { -fx-font-size: 18px; }
 

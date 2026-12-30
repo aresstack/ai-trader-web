@@ -31,19 +31,19 @@ import java.util.function.IntToDoubleFunction;
 import java.util.stream.Collectors;
 
 /** Invented shares for the tests of the search: drawn by a formula, or the ones of the demo's American market. */
-final class Shares {
-    static final LocalDate TODAY = LocalDate.of(2031, 3, 11);
+public final class Shares {
+    public static final LocalDate TODAY = LocalDate.of(2031, 3, 11);
 
     private Shares() {
     }
 
     /** A share whose close on day {@code i} (0 is the oldest) follows the formula; high and low lie 1 % around it. */
-    static StockFacts share(String isin, int days, LocalDate last, Sector sector, StockFigures figures, IntToDoubleFunction close,
+    public static StockFacts share(String isin, int days, LocalDate last, Sector sector, StockFigures figures, IntToDoubleFunction close,
                             IntToDoubleFunction volume, double dayShare) {
         return share(isin, "USD", days, last, sector, figures, close, volume, dayShare);
     }
 
-    static StockFacts euro(String isin, int days, LocalDate last, Sector sector, IntToDoubleFunction close) {
+    public static StockFacts euro(String isin, int days, LocalDate last, Sector sector, IntToDoubleFunction close) {
         return share(isin, "EUR", days, last, sector, null, close, i -> 1000, 1);
     }
 
@@ -64,16 +64,21 @@ final class Shares {
         return new StockFacts(isin, "Demo " + isin, series, sector == null ? null : new Classified(isin, isin, sector, ""), figures, dayShare);
     }
 
-    static StockFacts share(String isin, Sector sector, IntToDoubleFunction close) {
+    public static StockFacts share(String isin, Sector sector, IntToDoubleFunction close) {
         return share(isin, 300, LocalDate.of(2031, 3, 10), sector, null, close, i -> 1000, 1);
     }
 
-    static StockFigures figures(String isin, double shares, double income, double dividend) {
+    public static StockFigures figures(String isin, double shares, double income, double dividend) {
         return new StockFigures(isin, "USD", null, shares, Double.NaN, income, income * 5, 10, 5, dividend, income * 4, "Test");
     }
 
-    static MarketFacts market(StockFacts... stocks) {
+    public static MarketFacts market(StockFacts... stocks) {
         return new MarketFacts("test", "Testmarkt", stocks.length, List.of(stocks), List.of(), TODAY, stock -> null);
+    }
+
+    /** The same share in this part of its sector, called by this name. */
+    public static StockFacts in(StockFacts share, String industry) {
+        return share.with(new Classified(share.isin(), share.symbol(), share.sector().orElseThrow(), industry), share.figures().orElse(null));
     }
 
     static double[] closes(StockFacts stock) {
@@ -85,7 +90,7 @@ final class Shares {
     }
 
     /** The sixty companies of the demo's American market on an evening after the close. */
-    static MarketFacts demo(String instant) {
+    public static MarketFacts demo(String instant) {
         Clock clock = Clock.fixed(Instant.parse(instant), ZoneId.of("UTC"));
         DemoBroker broker = DemoBroker.create(TradingEnvironment.forTest(TradingMode.DEMO, clock));
         broker.connect();
