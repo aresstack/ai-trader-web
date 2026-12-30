@@ -1,0 +1,150 @@
+package demo.ui.fx.research.lab;
+
+import com.aresstack.aitrader.adapter.demo.app.DemoCompanies;
+import com.aresstack.aitrader.adapter.demo.app.DemoIndexes;
+import com.aresstack.aitrader.application.python.PythonData;
+import com.aresstack.aitrader.application.python.PythonFrame;
+import com.aresstack.aitrader.application.research.history.DailySeries;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class LabDataTest {
+    private static final LocalDate TODAY = LocalDate.of(2026, 3, 4);
+    private static final String BANK = DemoCompanies.all().stream().filter(company -> company.instrument().name().contains("Bank")).findFirst().orElseThrow().isin();
+
+    @TempDir Path home;
+    private DemoLab lab;
+
+    @BeforeEach void openTheLab() {
+        lab = new DemoLab(home);
+    }
+
+    @Test void dailyPricesComeFromTheSharedStoreWithWhatHoldsForAll() {
+        PythonFrame frame = lab.data.answer("prices", Map.of("name", "Demo Bank", "days", 90, "period", "1d"));
+        assertEquals(List.of("time", "open", "high", "low", "close", "volume"), List.copyOf(frame.columns().keySet()));
+        assertEquals(List.of(BANK), lab.prices.asked);
+        assertTrue(frame.rows() > 55 && frame.rows() < 70, frame.rows() + " trading days in 90 days");
+        List<?> days = frame.columns().get("time");
+        assertFalse(((LocalDate) days.get(0)).isBefore(TODAY.minusDays(90)));
+        assertEquals(TODAY, days.get(days.size() - 1));
+        assertEquals("Demo Bank AG", frame.about().get("name"));
+        assertEquals(BANK, frame.about().get("isin"));
+        assertEquals("EUR", frame.about().get("currency"));
+        assertEquals(false, frame.about().get("last_finished"), "Xetra still trades");
+        assertTrue(frame.origin().startsWith("Demo Bank AG (" + BANK + "): Tageskurse ") && frame.origin().endsWith("bis 04.03.2026"), frame.origin());
+    }
+
+    @Test void shortCandlesReachBackAsFarAsTheirSourceDoes() {
+        PythonFrame frame = lab.data.answer("prices", Map.of("name", BANK, "days", 365, "period", "15m"));
+        assertTrue(frame.columns().get("time").stream().allMatch(LocalDateTime.class::isInstance));
+        assertEquals(TODAY.minusDays(7), lab.requests.get(0).startDate(), "a quarter of an hour: seven days, not a year");
+        lab.data.answer("prices", Map.of("name", BANK, "days", 365, "period", "1m"));
+        assertEquals(TODAY, lab.requests.get(1).startDate());
+        lab.data.answer("prices", Map.of("name", BANK, "days", 2, "period", "1h"));
+        assertEquals(TODAY.minusDays(2), lab.requests.get(2).startDate());
+        assertTrue(lab.prices.asked.isEmpty());
+        assertThrows(PythonData.Missing.class, () -> lab.data.answer("prices", Map.of("name", BANK, "period", "2h")));
+    }
+
+    @Test void severalClosingPricesStandSideBySide() {
+        PythonFrame frame = lab.data.answer("closes", Map.of("names", List.of("Demo Chemie", BANK, "Gibt es nicht"), "days", 30));
+        assertEquals(List.of("time", "Demo Chemie", "Demo Bank AG"), List.copyOf(frame.columns().keySet()), "as asked, an ISIN by its name");
+        assertEquals(Map.of("Demo Chemie", "EUR", "Demo Bank AG", "EUR"), frame.about().get("currency"));
+        assertEquals(List.of("Gibt es nicht"), List.copyOf(((Map<?, ?>) frame.about().get("missing")).keySet()));
+        assertTrue(frame.origin().startsWith("Schlusskurse von Demo Chemie, Demo Bank AG, "), frame.origin());
+        assertThrows(PythonData.Missing.class, () -> lab.data.answer("closes", Map.of("names", List.of("Gibt es nicht"))));
+    }
+
+    @Test void aLongListIsReadFromTheStoreAndOnlyWhatLacksIsAskedFor() {
+        List<String> names = DemoCompanies.all().stream().map(company -> company.instrument().name()).toList();
+        lab.data.answer("closes", Map.of("names", names, "days", 200));
+        assertEquals(names.size(), lab.prices.asked.size(), "a short list is always brought up to date");
+        // One of them ends weeks ago, one was never read.
+        String old = DemoCompanies.all().get(3).isin(), never = DemoCompanies.all().get(4).isin();
+        DailySeries whole = lab.prices.kept.get(old);
+        lab.prices.kept.put(old, new DailySeries(whole.isin(), whole.instrumentId(), "", whole.name(), "", whole.listing(), true, whole.since(),
+                whole.bars().subList(0, whole.bars().size() - 30), whole.checkedAt()));
+        lab.prices.kept.remove(never);
+        lab.prices.asked.clear();
+        List<String> many = new java.util.ArrayList<>(names);
+        many.addAll(DemoCompanies.all().stream().map(DemoCompanies.Company::isin).toList());
+        PythonFrame frame = lab.data.answer("closes", Map.of("names", many, "days", 180));
+        assertEquals(List.of(old, never), lab.prices.asked);
+        assertTrue(((Map<?, ?>) frame.about().get("missing")).isEmpty());
+    }
+
+    @Test void patternsCarryTheDayTheyBecameKnown() {
+        PythonFrame frame = lab.data.answer("patterns", Map.of("name", "Demo Pharma", "days", 365));
+        assertTrue(frame.rows() > 0);
+        for (int row = 0; row < frame.rows(); row++) {
+            LocalDate start = (LocalDate) frame.columns().get("start").get(row), known = (LocalDate) frame.columns().get("known").get(row);
+            assertFalse(known.isBefore(start));
+            assertTrue(known.isBefore(TODAY), "today's candle still moves and shows nothing yet");
+        }
+        assertTrue(List.of("bullish", "bearish", "neutral").containsAll(frame.columns().get("direction")));
+        assertTrue(List.of("forming", "confirmed", "failed", "expired").containsAll(frame.columns().get("status")));
+    }
+
+    @Test void companyFiguresAreInBaseUnitsByBusinessYear() {
+        PythonFrame frame = lab.data.answer("fundamentals", Map.of("name", "Demo Chemie", "by", "year"));
+        List<?> years = frame.columns().get("period");
+        assertTrue(years.stream().allMatch(Integer.class::isInstance), years.toString());
+        assertEquals(years.stream().map(Integer.class::cast).sorted().toList(), years);
+        Double sales = (Double) frame.columns().get("Umsatz").get(0);
+        assertTrue(sales > 1_000_000, "not in millions: " + sales);
+        assertEquals("EUR", ((Map<?, ?>) frame.about().get("units")).get("Umsatz"));
+        assertTrue(frame.columns().get("estimate").contains(false));
+        assertThrows(PythonData.Missing.class, () -> lab.data.answer("fundamentals", Map.of("name", "Demo Chemie", "by", "week")));
+        assertTrue(lab.data.answer("dividends", Map.of("name", "Demo Chemie")).rows() > 0);
+    }
+
+    @Test void newsAreFoundByWordsAndByTheShareTheyAreTaggedWith() {
+        PythonFrame all = lab.data.answer("news", Map.of("days", 10));
+        assertTrue(all.rows() > 3);
+        assertFalse(((LocalDateTime) all.columns().get("time").get(0)).isBefore((LocalDateTime) all.columns().get("time").get(1)), "newest first");
+        String word = all.columns().get("headline").get(0).toString().split(" ")[0];
+        PythonFrame hits = lab.data.answer("news", Map.of("days", 10, "text", "gibtesnicht, " + word));
+        assertTrue(hits.rows() > 0 && hits.rows() <= all.rows());
+        assertEquals(0, lab.data.answer("news", Map.of("days", 10, "text", "gibtesnicht")).rows());
+    }
+
+    @Test void indexesLeadToTheirMembers() {
+        PythonFrame members = lab.data.answer("members", Map.of("index", "Demo-Index 12"));
+        assertEquals(12, members.rows());
+        PythonData.Missing missing = assertThrows(PythonData.Missing.class, () -> lab.data.answer("members", Map.of("index", "MDAX")));
+        assertTrue(missing.getMessage().contains("Demo-Index 12"), missing.getMessage());
+        PythonFrame found = lab.data.answer("search", Map.of("text", "Demo-Index 12"));
+        assertEquals(DemoIndexes.ALL_ISIN, found.columns().get("isin").get(0));
+        assertEquals("Index", found.columns().get("type").get(0));
+    }
+
+    @Test void whatIsNotThereIsSaidInWords() {
+        PythonData.Missing none = assertThrows(PythonData.Missing.class, () -> lab.data.answer("prices", Map.of("name", "Gibt es nicht")));
+        assertTrue(none.getMessage().contains("Gibt es nicht"), none.getMessage());
+        PythonData.Missing many = assertThrows(PythonData.Missing.class, () -> lab.data.answer("prices", Map.of("name", "AG")));
+        assertTrue(many.getMessage().contains("mehrere") && many.getMessage().contains("Demo Bank AG (ISIN " + BANK), many.getMessage());
+        assertThrows(PythonData.Missing.class, () -> lab.data.answer("rates", Map.of()));
+        assertThrows(PythonData.Missing.class, () -> lab.data.answer("events", Map.of()));
+        assertNull(lab.context.accountOverview());
+    }
+
+    @Test void nothingLeadsToAccountsOrOrders() {
+        for (String source : List.of("accounts", "account", "positions", "portfolio", "orders", "order", "login", "keys", "settings", "files")) {
+            PythonData.Missing refused = assertThrows(PythonData.Missing.class, () -> lab.data.answer(source, Map.of()));
+            assertEquals("Solche Daten gibt es nicht: " + source, refused.getMessage());
+        }
+    }
+}

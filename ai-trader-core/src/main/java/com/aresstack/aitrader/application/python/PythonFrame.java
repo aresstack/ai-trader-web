@@ -11,10 +11,10 @@ import java.util.Map;
  *
  * @param columns the columns in their order, all of one length; an entry is a text, a number, a flag, a
  *                {@link java.time.LocalDate}, a {@link java.time.LocalDateTime} in the user's time zone, or null
- * @param about   what holds for the whole table, e.g. the currency
+ * @param about   what holds for the whole table, e.g. the currency: texts, numbers, flags or maps of these
  * @param origin  where the data come from, in one line for the user; empty when that goes without saying
  */
-public record PythonFrame(Map<String, List<?>> columns, Map<String, String> about, String origin) {
+public record PythonFrame(Map<String, List<?>> columns, Map<String, Object> about, String origin) {
     public PythonFrame {
         Map<String, List<?>> copy = new LinkedHashMap<>();
         int length = -1;

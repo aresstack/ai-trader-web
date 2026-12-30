@@ -21,7 +21,7 @@ public final class BrowserChoice {
      * @param store   where the choice is remembered
      * @param offered the browsers to choose from; the first one is the default
      */
-    BrowserChoice(Preferences store, List<? extends WebBrowser> offered) {
+    public BrowserChoice(Preferences store, List<? extends WebBrowser> offered) {
         this.store = store;
         this.offered = List.copyOf(offered);
         String stored = "";

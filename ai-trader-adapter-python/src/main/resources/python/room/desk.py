@@ -1,0 +1,144 @@
+"""The program's data for a script: prices, key figures, news, patterns, dates. Read only.
+
+Everything comes from what the program itself knows and may show. There is no way from here to an account, an
+order, a password, a file or the network. Times are plain local times of the program, without a time zone.
+"""
+import json
+import time as _time
+
+import pandas as pd
+
+import _room
+
+__all__ = ["search", "members", "prices", "closes", "patterns", "fundamentals", "dividends", "news", "events", "rates", "now", "DataError"]
+
+# What the running script has asked for already; the next one gets it fresh.
+_kept = {}
+_now = None
+# How long the running script has waited for data.
+_waited = 0.0
+
+
+class DataError(Exception):
+    """The program has no such data; the text says what it does have."""
+
+
+def _begin(settings):
+    global _now, _waited
+    _now, _waited = pd.Timestamp(settings["now"]), 0.0
+    _kept.clear()
+
+
+def _ask(source, /, **question):
+    question = {key: value for key, value in question.items() if value is not None}
+    key = source + json.dumps(question, sort_keys=True, default=str)
+    if key in _kept:
+        return _kept[key]
+    global _waited
+    asked = _time.monotonic()
+    state, _, answer = _room.ask(source, json.dumps(question, default=str)).partition("\n")
+    _waited += _time.monotonic() - asked
+    if state != "ok":
+        raise DataError(answer or "Dazu hat das Programm keine Daten.")
+    answer = json.loads(answer)
+    _kept[key] = answer
+    return answer
+
+
+def _frame(answer, index=None):
+    frame = pd.DataFrame(answer["columns"])
+    for column in answer.get("times", ()):
+        frame[column] = pd.to_datetime(frame[column], unit="ms")
+    if index:
+        frame = frame.set_index(index)
+    frame.attrs.update(answer.get("about", {}))
+    return frame
+
+
+def _day(value):
+    return None if value is None else str(pd.Timestamp(value).date())
+
+
+def now():
+    """The program's present as a Timestamp."""
+    return _now
+
+
+def search(text, limit=10):
+    """Shares, indices, currencies and commodities that match a text: name, isin, wkn, symbol, type."""
+    return _frame(_ask("search", text=str(text), limit=int(limit)))
+
+
+def members(index):
+    """Members of a share index as they are today: name, isin. For example DAX, MDAX, S&P 500, Nasdaq 100, Dow Jones."""
+    return _frame(_ask("members", index=str(index)))
+
+
+def prices(name, days=365, period="1d", start=None):
+    """Candles of one instrument by name, ISIN, WKN or US symbol: open, high, low, close, volume by time.
+
+    period: 1m (today), 5m (3 days back), 15m or 30m (7 days), 1h (14 days), 1d (10 years). Prices are adjusted for
+    splits, not for dividends. attrs: name, isin, venue, currency, last_finished (False while the last candle moves).
+    """
+    return _frame(_ask("prices", name=str(name), days=int(days), period=str(period), start=_day(start)), "time")
+
+
+def closes(names, days=365, period="1d", start=None):
+    """Closing prices of several instruments side by side, one column each, in the currency each trades in.
+
+    Instruments without prices are left out and printed; attrs: currency and missing, both by name.
+    """
+    names = [names] if isinstance(names, str) else [str(name) for name in names]
+    answer = _ask("closes", names=names, days=int(days), period=str(period), start=_day(start))
+    frame = _frame(answer, "time")
+    missing = frame.attrs.get("missing", {})
+    for name, reason in list(missing.items())[:5]:
+        print(f"Ohne {name}: {reason}")
+    if len(missing) > 5:
+        print(f"Ohne {len(missing) - 5} weitere, siehe attrs['missing'].")
+    if frame.attrs.get("note"):
+        print(frame.attrs["note"])
+    return frame
+
+
+def patterns(name, days=365, period="1d"):
+    """Chart and candlestick patterns the program recognises in the finished candles of an instrument.
+
+    pattern, direction (bullish, bearish, neutral), status (forming, confirmed, failed, expired), match (0 to 100, how
+    well the shape fits, no hit rate), start, end, known (the candle whose close made it known: act on the next one at
+    the earliest), resolved (when a formation was confirmed or ended).
+    """
+    return _frame(_ask("patterns", name=str(name), days=int(days), period=str(period)))
+
+
+def fundamentals(name, by="year"):
+    """Figures of a company in base units, one column per figure (German names such as Umsatz, Ergebnis je Aktie).
+
+    by: "year" (index: business year), "quarter" (US companies), "now" (last twelve months and current values). The
+    column estimate marks years to come. attrs: name, isin, units by column.
+    """
+    return _frame(_ask("fundamentals", name=str(name), by=str(by)), "period")
+
+
+def dividends(name):
+    """Dividends of a share: period, day, amount, currency, note."""
+    return _frame(_ask("dividends", name=str(name)))
+
+
+def news(text="", days=3, limit=300):
+    """Headlines the program has, newest first: time, headline, source, isins, countries.
+
+    text: words that must all be in the headline, alternatives after a comma, or an ISIN.
+    """
+    return _frame(_ask("news", text=str(text), days=int(days), limit=int(limit)))
+
+
+def events(days=14, text=""):
+    """Dates to come, or past ones with negative days: time, exact (False: only the day is known), kind, title, name,
+    isin, country, actual, forecast, previous, unit."""
+    return _frame(_ask("events", days=int(days), text=str(text)))
+
+
+def rates(days=60):
+    """Interest rates of the central banks and of government bonds in percent, one column each, by day (at most 60)."""
+    return _frame(_ask("rates", days=int(days)), "day")

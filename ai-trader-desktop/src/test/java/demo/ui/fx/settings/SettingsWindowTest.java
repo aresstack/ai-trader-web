@@ -120,7 +120,7 @@ class SettingsWindowTest {
         for (ShortcutAction action : DeskShortcuts.catalog()) keys.add("shortcut-" + action.id().replace('.', '-'));
         expected.put("shortcuts", keys);
         expected.put("login", List.of("keepass-state", "keepass-pair", "keepass-refresh", "keepass-unpair", "keepass-entry",
-                "login-automatic", "login-headless", "keep-alive", "keep-alive-minutes",
+                "login-automatic", "browser-choice", "login-headless", "keep-alive", "keep-alive-minutes",
                 "locator-form", "locator-username", "locator-pin", "locator-submit", "locator-cookie", "locator-reset"));
         assertEquals(new ArrayList<>(expected.keySet()), pages().stream().map(SettingsPage::id).toList());
         for (SettingsPage page : pages()) {

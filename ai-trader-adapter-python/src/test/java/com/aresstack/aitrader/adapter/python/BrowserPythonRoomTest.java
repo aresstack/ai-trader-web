@@ -1,0 +1,121 @@
+package com.aresstack.aitrader.adapter.python;
+
+import com.aresstack.aitrader.application.python.PythonReport;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIf;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.time.Duration;
+import java.util.List;
+import javax.imageio.ImageIO;
+
+import static com.aresstack.aitrader.adapter.python.TestRoom.run;
+import static com.aresstack.aitrader.adapter.python.TestRoom.text;
+import static org.junit.jupiter.api.Assertions.*;
+
+/** What a script can do in the room, tried in a real browser. */
+@EnabledIf("com.aresstack.aitrader.adapter.python.TestRoom#browser")
+class BrowserPythonRoomTest {
+    private static BrowserPythonRoom room;
+
+    @BeforeAll static void open() {
+        room = TestRoom.open(TestRoom.limits(Duration.ofSeconds(60)));
+    }
+
+    @AfterAll static void close() {
+        room.close();
+    }
+
+    @Test void showsTheValueOfTheLastLine() {
+        PythonReport report = run(room, "a = 6\na * 7");
+        assertEquals(PythonReport.End.OK, report.end(), report.error());
+        assertEquals("42\n", text(report));
+        assertEquals(List.of(), report.origins());
+    }
+
+    @Test void workOnPricesBecomesATable() {
+        PythonReport report = run(room, """
+                prices = desk.prices("Siemens", days=250)
+                assert str(prices.index[-1].date()) == "2026-12-30", prices.index[-1]
+                prices["gain"] = prices["close"].pct_change()
+                prices[["close", "gain"]].tail(3)
+                """);
+        assertEquals(PythonReport.End.OK, report.end(), report.error());
+        PythonReport.Table table = TestRoom.table(report);
+        assertEquals(List.of("time", "close", "gain"), table.columns().stream().map(PythonReport.Column::name).toList());
+        assertEquals(List.of(PythonReport.Kind.TIME, PythonReport.Kind.NUMBER, PythonReport.Kind.NUMBER),
+                table.columns().stream().map(PythonReport.Column::kind).toList());
+        assertEquals(1, table.index());
+        assertEquals("30.12.2026", table.rows().get(2).get(0));
+        assertEquals(List.of("Siemens AG, Tageskurse Xetra"), report.origins());
+    }
+
+    @Test void drawsAChartAndSaysWhatItShows() throws IOException {
+        PythonReport report = run(room, """
+                import matplotlib.pyplot as plt
+                closes = desk.closes(["Siemens", "SAP"], days=120)
+                closes.plot(title="Zwei Werte")
+                plt.ylabel("Euro")
+                """);
+        assertEquals(PythonReport.End.OK, report.end(), report.error());
+        PythonReport.Picture picture = TestRoom.picture(report);
+        assertEquals("Zwei Werte", picture.title());
+        assertTrue(picture.about().startsWith("Zwei Werte · y: Euro\n  Siemens: 120 Punkte"), picture.about());
+        var image = ImageIO.read(new ByteArrayInputStream(picture.png()));
+        assertTrue(image.getWidth() > 1000, "wide enough for a sharp screen");
+        assertEquals(0xff252930, image.getRGB(2, 2), "drawn on the program's own surface");
+    }
+
+    @Test void knowsTheLibrariesOfADataScientist() {
+        PythonReport report = run(room, """
+                import scipy.stats, statsmodels.api as sm
+                from sklearn.linear_model import LinearRegression
+                from sklearn.ensemble import RandomForestRegressor
+                import lightgbm
+                data = desk.closes(["Siemens", "SAP"], days=300)
+                gains = data.pct_change().dropna()
+                y, x = gains.iloc[:, 0], gains.iloc[:, [1]]
+                model = sm.OLS(y, sm.add_constant(x)).fit()
+                same = LinearRegression().fit(x, y).coef_[0]
+                print(abs(model.params.iloc[1] - same) < 1e-9)
+                print(RandomForestRegressor(20, random_state=1).fit(x, y).score(x, y) > 0)
+                print(round(scipy.stats.norm.cdf(0), 3))
+                """);
+        assertEquals(PythonReport.End.OK, report.end(), report.error() + report.place());
+        assertEquals("True\nTrue\n0.5\n", text(report));
+    }
+
+    @Test void namesTheLineOfAMistake() {
+        PythonReport report = run(room, "print('davor')\nx = 1\nx / 0");
+        assertEquals(PythonReport.End.ERROR, report.end());
+        assertEquals("ZeroDivisionError: division by zero", report.error());
+        assertEquals(List.of("Zeile 3: x / 0"), report.place());
+        assertEquals("davor\n", text(report), "what came before the mistake is kept");
+    }
+
+    @Test void saysWhatThereIsInsteadOfWhatIsMissing() {
+        PythonReport unknown = run(room, "desk.prices('Unbekannt')");
+        assertEquals(PythonReport.End.ERROR, unknown.end());
+        assertEquals("Zu „Unbekannt“ gibt es keinen Wert.", unknown.error());
+        PythonReport missing = run(room, "import seaborn");
+        assertTrue(missing.error().contains("seaborn") && missing.error().contains("matplotlib"), missing.error());
+    }
+
+    @Test void everyScriptStartsAfresh() {
+        run(room, "kept = 1");
+        assertEquals("NameError: name 'kept' is not defined", run(room, "kept").error());
+    }
+
+    @Test void keepsWhatIsTooMuchWithinBounds() {
+        PythonReport report = run(room, "print('x' * 1_000_000)\npd.DataFrame({'a': range(50_000)})");
+        assertEquals(PythonReport.End.OK, report.end(), report.error());
+        assertTrue(report.cut());
+        assertEquals(40_000, text(report).length());
+        PythonReport.Table table = TestRoom.table(report);
+        assertEquals(1_000, table.rows().size());
+        assertEquals(49_000, table.moreRows());
+    }
+}

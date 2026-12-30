@@ -6,15 +6,11 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.ListCell;
 
 /**
- * The browser the program uses for the broker login, the Informer pages and Python. A choice holds at once. A
- * browser that is not installed is listed but greyed out, neither the mouse nor the keyboard can take it.
+ * The browser the program uses for the broker login, the Informer pages and Python. A browser that is not
+ * installed is listed but greyed out, neither the mouse nor the keyboard can take it.
  */
-public final class BrowserChoiceBox extends ComboBox<WebBrowser> {
+final class BrowserChoiceBox extends ComboBox<WebBrowser> {
     private final BrowserChoice choice;
-
-    public BrowserChoiceBox() {
-        this(BrowserChoice.get());
-    }
 
     BrowserChoiceBox(BrowserChoice choice) {
         this.choice = choice;
@@ -23,13 +19,14 @@ public final class BrowserChoiceBox extends ComboBox<WebBrowser> {
         setCellFactory(list -> new Entry(true));
         setButtonCell(new Entry(false));
         setValue(choice.chosen());
-        valueProperty().addListener((observable, before, browser) -> take(before, browser));
+        valueProperty().addListener((observable, before, browser) -> {
+            if (browser != null && !browser.equals(choice.chosen()) && !browser.installed()) setValue(before);
+        });
     }
 
-    private void take(WebBrowser before, WebBrowser browser) {
-        if (browser == null || browser.equals(choice.chosen())) return;
-        if (browser.installed()) choice.choose(browser);
-        else setValue(before);
+    /** From now on the browser that stands here is the one to start. */
+    void save() {
+        choice.choose(getValue());
     }
 
     private static final class Entry extends ListCell<WebBrowser> {

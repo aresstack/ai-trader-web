@@ -1,5 +1,6 @@
 package demo.ui.fx.settings;
 
+import com.aresstack.aitrader.adapter.browser.BrowserChoice;
 import com.aresstack.aitrader.adapter.comdirect.LoginLocatorSettings;
 import com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings;
 import com.aresstack.aitrader.adapter.keepass.KeePassLoginVault;
@@ -15,8 +16,8 @@ import java.util.List;
 import java.util.concurrent.Callable;
 
 /**
- * "Anmeldung / KeePass": the coupling with KeePass, the automatic login and how long the web session is kept,
- * and on a sheet of their own the locators of the login page, which only matter when comdirect changes it.
+ * "Anmeldung / KeePass": the coupling with KeePass, the automatic login, its browser and how long the web session
+ * is kept, and on a sheet of their own the locators of the login page, which only matter when comdirect changes it.
  */
 final class LoginPage extends SettingsPage {
     /** A key, its ring on the left. */
@@ -31,6 +32,7 @@ final class LoginPage extends SettingsPage {
     private final Button unpair = new Button("Entkoppeln");
     private final ComboBox<String> entry = new ComboBox<>();
     private final CheckBox automatic = new CheckBox("Automatisch mit KeePass anmelden");
+    private final BrowserChoiceBox browser = new BrowserChoiceBox(BrowserChoice.get());
     private final CheckBox headless = new CheckBox("Im Hintergrund ausführen (Headless)");
     private final CheckBox keepAlive = new CheckBox("Sitzung aktiv halten, solange AiTrader läuft");
     private final Spinner<Integer> keepAliveMinutes;
@@ -72,8 +74,11 @@ final class LoginPage extends SettingsPage {
         section("Automatische Anmeldung")
                 .check(automatic, "Wähle deinen comdirect-Eintrag. Bestätige einen eventuellen Cookie-Dialog im Browser, falls er "
                         + "nicht automatisch geschlossen wird. photoTAN bleibt manuell. Möglich ist das erst nach der Kopplung mit KeePass.");
-        section("Browser").check(headless, "Der Browser der Anmeldung bleibt unsichtbar. Möglich ist das nur zusammen mit der "
-                + "automatischen Anmeldung.");
+        section("Browser")
+                .row("Browser", "Er öffnet die Anmeldung und die Seiten des Informers, und unsichtbar rechnet in ihm der Python-Code "
+                        + "des Forschungsberaters. Was nicht installiert ist, ist grau. Eine laufende Sitzung behält ihren Browser.", browser)
+                .check(headless, "Der Browser der Anmeldung bleibt unsichtbar. Möglich ist das nur zusammen mit der "
+                        + "automatischen Anmeldung.");
         section("Sitzung")
                 .check(keepAlive, "comdirect beendet die Sitzung nach etwa zehn Minuten ohne Anfrage. AiTrader sendet dann in diesem "
                         + "Abstand eine Anfrage mit der angemeldeten Sitzung; die Verbindungsdiagnose protokolliert jede Antwort.")
@@ -106,6 +111,7 @@ final class LoginPage extends SettingsPage {
         var values = locators.values();
         settings.save(automatic.isSelected(), entry.getEditor().getText(), headless.isSelected());
         settings.saveKeepAlive(keepAlive.isSelected(), Controls.commit(keepAliveMinutes));
+        browser.save();
         locatorSettings.save(values);
     }
 
