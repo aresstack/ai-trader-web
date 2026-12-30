@@ -66,6 +66,7 @@ final class MarketTile extends Lead {
         if (note.isVisible()) behind += width(note) + GAP;
         if (tall) {
             double from = row + second + 3;
+            course.setVisible(line().course() != null);
             course.resizeRelocate(left - 2, snapPositionY(from), right - left + 4, Math.max(0, snapSizeY(getHeight() - from - 4)));
         } else {
             double from = Math.max(behind, left + (right - left) * 0.45);
