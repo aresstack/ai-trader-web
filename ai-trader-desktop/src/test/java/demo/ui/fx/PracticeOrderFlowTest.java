@@ -30,6 +30,7 @@ class PracticeOrderFlowTest {
     private final AccountId account = practice.accounts().getFirst();
     private final List<String> asked = new ArrayList<>();
     private final List<String> reports = new ArrayList<>();
+    private OrderChange wanted;
     private final OrderDesk desk = OrderDesk.simulated(OrderCostPort.unavailable("Test"), practice, () -> account, CLOCK).withPractice(practice, CLOCK);
     private final OrderFlow flow = new OrderFlow(desk, new OrderFlow.Asker() {
         @Override public boolean confirm(String title, String text) {
@@ -38,7 +39,7 @@ class PracticeOrderFlowTest {
         }
 
         @Override public Optional<OrderChange> change(BrokerOrder order) {
-            return Optional.empty();
+            return Optional.of(wanted);
         }
     }, Runnable::run, Runnable::run, reports::add);
 
@@ -56,6 +57,25 @@ class PracticeOrderFlowTest {
         assertEquals(1, asked.size());
         assertTrue(reports.getLast().startsWith("Gekauft: 10 Stück zu 100,00 €"), reports.getLast());
         assertTrue(reports.getLast().endsWith(" €."), reports.getLast());
+    }
+
+    @Test void whatTheAccountCannotPayOrHoldIsToldBeforeAnybodyIsAsked() {
+        practice.attach(prices);
+        flow.practise(buy("1000").build(), null, "", "Demo Aktie");
+        assertTrue(reports.getLast().startsWith("Dafür reicht das Übungsgeld nicht: Nötig sind etwa 100."), reports.getLast());
+        assertEquals(List.of(), asked);
+
+        flow.practise(buy("10").limit(new BigDecimal("95")).build(), new PracticeExit(new BigDecimal("90"), null), "", "Demo Aktie");
+        BrokerOrder waiting = practice.orders(account).getFirst();
+        asked.clear();
+        wanted = new OrderChange(null, new BigDecimal("89"), null, null);
+        flow.change(waiting);
+        assertEquals("Der Stopp muss unter dem Einstieg liegen.", reports.getLast());
+        assertEquals(List.of(), asked);
+        wanted = new OrderChange(null, new BigDecimal("94"), null, null);
+        flow.change(waiting);
+        assertEquals(1, asked.size());
+        assertEquals(0, new BigDecimal("94").compareTo(practice.order(account, waiting.id()).orElseThrow().limit()));
     }
 
     @Test void ofAnImmediateOrderItIsSaidHowMuchOfItWasBought() {

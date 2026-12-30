@@ -129,9 +129,8 @@ public final class ProductTools {
                         + "wechseln?“ stellt product_switch die drei Wege nebeneinander, und ob die Aktie selbst noch etwas verspricht, sagt "
                         + "ideas_explain. Sag dann, was du tun würdest, warum, und was dagegen spricht. Mit show legst du dem Nutzer die Karte "
                         + "dazu auf den Bildschirm. Sprich von Schein und Aktie, nicht von Delta oder Theta.",
-                "optionsschein", "knock out", "knockout", "turbo", "zertifikat", "mein schein", "meine schein", "meinen schein", "meinem schein", "meiner schein",
-                "meines schein", "der schein", "den schein", "dem schein", "des schein", "die scheine", "dieser schein", "diesen schein", "diesem schein",
-                "scheine auf", "basiswert", "basispreis", "zeitwert", "restlaufzeit", "läuft aus", "abläuft", "verfall", "verfällt", "hebel", "gewinnschwelle",
+                "optionsschein", "knock out", "knockout", "turbo", "zertifikat", "=schein", "=scheine", "=scheinen", "=scheins", "=call", "=calls", "=put",
+                "=puts", "derivat", "optionen auf", "basiswert", "basispreis", "zeitwert", "restlaufzeit", "läuft aus", "abläuft", "verfall", "verfällt", "hebel", "gewinnschwelle",
                 "nachfolger", "wechseln", "umsteigen", "emittent"));
         DeskTool.Parameter show = new DeskTool.Parameter("show", "true also shows the user the card with it, when one product is meant.", DeskTool.Kind.FLAG, false);
         toolbox.register(new DeskTool("product_read",
