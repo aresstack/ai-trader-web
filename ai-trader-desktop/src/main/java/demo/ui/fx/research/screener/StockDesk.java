@@ -254,6 +254,13 @@ public final class StockDesk implements AutoCloseable {
         return stocks.entrySet().stream().filter(entry -> entry.getKey().isin().equals(isin)).map(Map.Entry::getValue).findFirst();
     }
 
+    /** All securities of the markets in use by their ISIN. */
+    public Map<String, StockFacts> all() {
+        Map<String, StockFacts> all = new java.util.HashMap<>();
+        stocks.forEach((key, stock) -> all.putIfAbsent(key.isin(), stock));
+        return all;
+    }
+
     // ── Reading and computing, on the desk's threads ────────────
 
     private void later(Collection<String> build, Collection<String> read) {

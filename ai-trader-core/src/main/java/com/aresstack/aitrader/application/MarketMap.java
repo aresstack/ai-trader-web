@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application;
 
+import com.aresstack.aitrader.application.indexes.IndexGuide;
 import com.aresstack.aitrader.domain.IndexCatalog;
 import com.aresstack.aitrader.domain.IndexComposition;
 import com.aresstack.aitrader.domain.IndexMember;
@@ -116,6 +117,11 @@ public final class MarketMap {
             return Optional.ofNullable(composition);
         }
 
+        /** The name people know it by: "DAX" rather than "DAX Performance-Index". */
+        public String name() {
+            return IndexGuide.bundled().name(index);
+        }
+
         /** Countries if known, otherwise regions, for a compact column. */
         public String geography() {
             return String.join(", ", countries.isEmpty() ? regions : countries);
@@ -124,17 +130,15 @@ public final class MarketMap {
         /**
          * The index as a place other windows can be narrowed to: its country, else the countries its companies come
          * from, else those of its region; none for one of the whole world whose companies nobody lists.
-         *
-         * @param name the name people know it by, "DAX" rather than "DAX Performance-Index"
          */
-        public MarketScope.Place place(String name) {
+        public MarketScope.Place place() {
             Set<String> codes = new TreeSet<>();
             countries.forEach(country -> MarketGeography.countryNamed(country).ifPresent(known -> codes.add(known.code())));
             if (codes.isEmpty() && composition != null) {
                 composition.members().forEach(member -> MarketGeography.countryOfIsin(member.isin()).ifPresent(known -> codes.add(known.code())));
             }
             if (codes.isEmpty()) regions.forEach(region -> codes.addAll(MarketGeography.codes(region)));
-            return MarketScope.Place.index(index.isin(), name, codes);
+            return MarketScope.Place.index(index.isin(), name(), codes);
         }
     }
 
@@ -261,8 +265,11 @@ public final class MarketMap {
         return entries.stream().filter(entry -> entry.index().isin().equalsIgnoreCase(isin)).findFirst();
     }
 
+    /** A text looks for names, places and lines of business first; only when none has it, for what an index is about. */
     public List<IndexEntry> indexes(Filter filter) {
-        return entries.stream().filter(entry -> matches(entry, filter)).toList();
+        List<IndexEntry> found = entries.stream().filter(entry -> matches(entry, filter)).toList();
+        return !found.isEmpty() || filter.text() == null ? found : entries.stream().filter(entry -> allowed(entry, filter)
+                && containsAll(IndexGuide.bundled().meaning(entry.index().isin()), filter.text())).toList();
     }
 
     public List<Company> companies() {
@@ -371,12 +378,16 @@ public final class MarketMap {
         return groups;
     }
 
-    private static boolean matches(IndexEntry entry, Filter filter) {
+    /** Whether everything but the text of the filter allows the index. */
+    private static boolean allowed(IndexEntry entry, Filter filter) {
         // The index whose companies are meant stays in the list, among all the others.
-        boolean chosen = filter.index().filter(place -> place.index().equalsIgnoreCase(entry.index().isin())).isPresent();
-        if (!chosen && !matchesChoice(entry, filter)) return false;
+        return filter.index().filter(place -> place.index().equalsIgnoreCase(entry.index().isin())).isPresent() || matchesChoice(entry, filter);
+    }
+
+    private static boolean matches(IndexEntry entry, Filter filter) {
+        if (!allowed(entry, filter)) return false;
         if (filter.text() == null) return true;
-        StringBuilder haystack = new StringBuilder(entry.index().name()).append(' ').append(entry.index().isin());
+        StringBuilder haystack = new StringBuilder(entry.index().name()).append(' ').append(entry.name()).append(' ').append(entry.index().isin());
         entry.regions().forEach(value -> haystack.append(' ').append(value));
         entry.countries().forEach(value -> haystack.append(' ').append(value));
         entry.sectors().forEach(value -> haystack.append(' ').append(value));
