@@ -17,7 +17,6 @@ import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.StyleSwitch;
-import demo.ui.fx.ui.Toolbar;
 import demo.ui.fx.ui.ValueChip;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -63,6 +62,8 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Multi-Timeframe");
     private final Label status = new Label();
     private final Map<Timeframe, ToggleButton> legend = new EnumMap<>(Timeframe.class);
+    /** The entries of the legend that are in use, longest timeframe first; the last ones leave where there is no room. */
+    private final demo.ui.fx.ui.TrimRow legendRow = new demo.ui.fx.ui.TrimRow(ENTRY_GAP);
     private final Map<Timeframe, Label> changes = new EnumMap<>(Timeframe.class);
     private final ValueChip modeChip = new ValueChip("Kursachse");
     private final Map<Timeframe, Circle> dots = new EnumMap<>(Timeframe.class);
@@ -78,6 +79,8 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
     private Subscription preferenceSubscription = () -> { };
     private com.aresstack.aitrader.analysis.timeframe.TimeframePreferences preferences =
             demo.ui.fx.timeframe.TimeframeSettings.get().preferences();
+    /** Between the entries of the legend, and inside one between its name and its change. */
+    private static final double ENTRY_GAP = 2, CHANGE_GAP = 4;
     private static final java.time.format.DateTimeFormatter SINCE =
             java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy").withZone(java.time.ZoneId.systemDefault());
     private final List<Subscription> subscriptions = new ArrayList<>();
@@ -128,13 +131,8 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
     private void applyPreferences(com.aresstack.aitrader.analysis.timeframe.TimeframePreferences next, boolean reloadIfNeeded) {
         boolean enabledChanged = !next.enabled().equals(preferences.enabled());
         preferences = next;
-        for (Timeframe timeframe : Timeframe.values()) {
-            boolean enabled = next.enabled(timeframe);
-            ToggleButton toggle = legend.get(timeframe);
-            toggle.setVisible(enabled);
-            toggle.setManaged(enabled);
-            dots.get(timeframe).setFill(javafx.scene.paint.Color.web(next.colour(timeframe)));
-        }
+        legendRow.getChildren().setAll(next.enabledLongestFirst().stream().map(legend::get).toList());
+        for (Timeframe timeframe : Timeframe.values()) dots.get(timeframe).setFill(javafx.scene.paint.Color.web(next.colour(timeframe)));
         chart.setPalette(next::colour);
         chart.setLayers(next.layers());
         layerPills.forEach((layer, toggle) -> {
@@ -266,25 +264,29 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         return title.getReadOnlyProperty();
     }
 
-    /** Legend longest first, change per timeframe, then the mode chip and settings. */
-    private Toolbar footer() {
-        HBox items = new HBox(2);
-        items.setAlignment(Pos.CENTER_LEFT);
+    /**
+     * Legend longest first, change per timeframe, the reference layers, then the scale and the settings. Nothing is
+     * squeezed or cut in a narrow window: the layers leave first, then the changes, the scale and the plus, which the
+     * menu of the settings offers as well, and last the shortest timeframes.
+     */
+    private Region footer() {
         for (Timeframe timeframe : Timeframe.longestFirst()) {
             Circle dot = new Circle(4, javafx.scene.paint.Color.web(preferences.colour(timeframe)));
             dots.put(timeframe, dot);
             Label change = new Label("");
             change.getStyleClass().add("caption");
+            change.setMinWidth(Region.USE_PREF_SIZE);
             changes.put(timeframe, change);
             Label name = new Label(timeframe.abbreviation());
             name.setMinWidth(Region.USE_PREF_SIZE);
-            HBox graphic = new HBox(4, dot, name, change);
+            HBox graphic = new HBox(CHANGE_GAP, dot, name, change);
             graphic.setAlignment(Pos.CENTER_LEFT);
             ToggleButton toggle = new ToggleButton();
             toggle.setGraphic(graphic);
             toggle.getStyleClass().addAll("pill", "legend-pill");
             toggle.setSelected(true);
             toggle.setFocusTraversable(false);
+            toggle.setMinWidth(Region.USE_PREF_SIZE);
             toggle.setTooltip(new Tooltip(timeframe.label()));
             // One click hides the line and dims the entry; the next click brings both back.
             toggle.setOnAction(event -> {
@@ -295,7 +297,6 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
             toggle.setOnMouseExited(event -> highlight(null));
             toggle.setContextMenu(lineMenu(timeframe, toggle));
             legend.put(timeframe, toggle);
-            items.getChildren().add(toggle);
         }
         // "+" like the perspective tabs: bring back a switched-off timeframe or open the full dialog.
         javafx.scene.control.Button add = new javafx.scene.control.Button();
@@ -309,9 +310,9 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
             addMenu.getItems().setAll(addItems());
             addMenu.show(add, javafx.geometry.Side.TOP, 0, -2);
         });
-        items.getChildren().add(add);
         // Reference layers as the same kind of pills: a click switches the layer, remembered for every panel.
-        items.getChildren().add(new demo.ui.fx.ui.ToolbarSeparator());
+        demo.ui.fx.ui.TrimRow layers = new demo.ui.fx.ui.TrimRow(ENTRY_GAP);
+        layers.setAlignment(Pos.CENTER_LEFT);
         for (com.aresstack.aitrader.analysis.reference.AnalysisLayer layer : com.aresstack.aitrader.analysis.reference.AnalysisLayer.values()) {
             Circle dot = new Circle(4, javafx.scene.paint.Color.web(layerColour(layer)));
             Label name = new Label(layerShort(layer));
@@ -323,21 +324,14 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
             toggle.setGraphic(graphic);
             toggle.getStyleClass().addAll("pill", "legend-pill", "layer-pill");
             toggle.setFocusTraversable(false);
+            toggle.setMinWidth(Region.USE_PREF_SIZE);
             toggle.setSelected(preferences.layer(layer));
             graphic.setOpacity(toggle.isSelected() ? 1 : 0.35);
             toggle.setTooltip(new Tooltip(layer.label() + "\nKlick: ein-/ausblenden"));
             toggle.setOnAction(event -> updatePreferences(preferences.withLayer(layer, toggle.isSelected())));
             layerPills.put(layer, toggle);
-            items.getChildren().add(toggle);
+            layers.getChildren().add(toggle);
         }
-        // Change figures need room; a narrow window keeps them in the tooltips only.
-        widthProperty().addListener((observable, oldValue, width) -> {
-            boolean wide = width.doubleValue() >= 960;
-            changes.values().forEach(label -> {
-                label.setVisible(wide);
-                label.setManaged(wide);
-            });
-        });
         Region grow = new Region();
         HBox.setHgrow(grow, Priority.ALWAYS);
         status.getStyleClass().add("caption");
@@ -345,36 +339,68 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         status.setManaged(false);
         modeChip.setMinWidth(Region.USE_PREF_SIZE);
         modeChip.setValue(chart.mode().shortLabel());
-        modeChip.setItems(() -> {
-            ToggleGroup group = new ToggleGroup();
-            List<MenuItem> menu = new ArrayList<>();
-            for (TimeframeMode mode : TimeframeMode.values()) {
-                RadioMenuItem item = new RadioMenuItem(mode.label());
-                item.setToggleGroup(group);
-                item.setSelected(chart.mode() == mode);
-                item.setOnAction(event -> {
-                    chart.setMode(mode);
-                    modeChip.setValue(mode.shortLabel());
-                });
-                menu.add(item);
-            }
-            return menu;
-        });
-        IconButton settings = new IconButton(Icons.GEAR, "Darstellung");
+        modeChip.setItems(this::scaleItems);
+        IconButton settings = new IconButton(Icons.SLIDERS, "Darstellung");
+        settings.setId("timeframe-settings");
         ContextMenu settingsMenu = new ContextMenu();
         demo.ui.fx.present.AdvisorMay.open(settings, this::settingsItems).setOnAction(event -> {
             settingsMenu.getItems().setAll(settingsItems());
             settingsMenu.show(settings, javafx.geometry.Side.TOP, 0, -2);
         });
-        Toolbar footer = new Toolbar(items, status, grow, modeChip, settings);
+        legendRow.setAlignment(Pos.CENTER_LEFT);
+        demo.ui.fx.ui.FitRow footer = new demo.ui.fx.ui.FitRow(demo.ui.fx.ui.Ui.GAP) {
+            @Override protected void layoutChildren() {
+                showChanges(getWidth() - snappedLeftInset() - snappedRightInset() - add.prefWidth(-1) - modeChip.prefWidth(-1)
+                        - settings.prefWidth(-1) - 5 * getSpacing());
+                super.layoutChildren();
+            }
+        };
+        footer.getStyleClass().add("toolbar");
+        footer.setId("timeframe-footer");
+        footer.setAlignment(Pos.CENTER_LEFT);
+        footer.setMinHeight(demo.ui.fx.ui.Ui.TOOLBAR_HEIGHT);
+        footer.setPrefHeight(demo.ui.fx.ui.Ui.TOOLBAR_HEIGHT);
+        footer.setMaxHeight(demo.ui.fx.ui.Ui.TOOLBAR_HEIGHT);
         footer.setPadding(new Insets(0, 6, 2, 8));
-        // Legend, chip and settings keep their size; the status gives way, the rest is cut at the edge.
-        for (javafx.scene.Node child : List.of(items, modeChip, settings)) {
-            if (child instanceof Region region) region.setMinWidth(Region.USE_PREF_SIZE);
-        }
-        status.setMinWidth(0);
+        footer.shrinks(layers);
+        footer.shrinksLast(legendRow);
+        footer.getChildren().addAll(legendRow, footer.givesWay(add, demo.ui.fx.ui.Ui.GAP), layers, status, grow,
+                footer.givesWay(modeChip, demo.ui.fx.ui.Ui.GAP), settings);
         demo.ui.fx.ui.Ui.clipToBounds(footer);
         return footer;
+    }
+
+    /** The changes stand in the legend where all of them have room, else only in the tooltips. */
+    private void showChanges(double room) {
+        double needed = -ENTRY_GAP;
+        for (Timeframe timeframe : preferences.enabledLongestFirst()) {
+            Label change = changes.get(timeframe);
+            double own = CHANGE_GAP + change.prefWidth(-1);
+            needed += ENTRY_GAP + legend.get(timeframe).prefWidth(-1) + (change.isManaged() ? 0 : own);
+        }
+        boolean all = needed <= room;
+        changes.values().forEach(label -> {
+            if (label.isManaged() == all) return;
+            label.setVisible(all);
+            label.setManaged(all);
+        });
+    }
+
+    /** What the price axis counts in. */
+    private List<MenuItem> scaleItems() {
+        ToggleGroup group = new ToggleGroup();
+        List<MenuItem> menu = new ArrayList<>();
+        for (TimeframeMode mode : TimeframeMode.values()) {
+            RadioMenuItem item = new RadioMenuItem(mode.label());
+            item.setToggleGroup(group);
+            item.setSelected(chart.mode() == mode);
+            item.setOnAction(event -> {
+                chart.setMode(mode);
+                modeChip.setValue(mode.shortLabel());
+            });
+            menu.add(item);
+        }
+        return menu;
     }
 
     /** The menu of "+": the timeframes switched off, and the dialog for all of them. */
@@ -397,9 +423,25 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         return entries;
     }
 
-    /** The menu of the gear: the area behind the longest line and the market's reference marks. */
+    /** The menu of the gear: the lines, the scale, the area behind the longest line and the market's reference marks. */
     private List<MenuItem> settingsItems() {
         List<MenuItem> entries = new ArrayList<>();
+        // Lines and scale are here as well, so they stay reachable when a narrow window has no room for them.
+        javafx.scene.control.Menu lines = new javafx.scene.control.Menu("Zeiträume");
+        for (Timeframe timeframe : preferences.enabledLongestFirst()) {
+            ToggleButton toggle = legend.get(timeframe);
+            String change = changes.get(timeframe).getText();
+            CheckMenuItem item = new CheckMenuItem(timeframe.abbreviation() + (change.isEmpty() ? "" : "  " + change));
+            item.setGraphic(swatch(preferences.colour(timeframe)));
+            item.setSelected(toggle.isSelected());
+            item.setDisable(toggle.isDisabled());
+            item.setOnAction(ignored -> toggle.fire());
+            lines.getItems().add(item);
+        }
+        entries.add(lines);
+        javafx.scene.control.Menu scale = new javafx.scene.control.Menu("Kursachse");
+        scale.getItems().addAll(scaleItems());
+        entries.add(scale);
         CheckMenuItem area = new CheckMenuItem("Längsten Zeitraum als Fläche hinterlegen");
         area.setSelected(chart.areaForLongest());
         area.setOnAction(ignored -> chart.setAreaForLongest(area.isSelected()));

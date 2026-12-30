@@ -708,7 +708,9 @@ bleibt für gespeicherte Perspektiven lesbar, wird aber nicht mehr angeboten; di
 „Analyse“ enthält stattdessen ein zweites Chartfenster im Analysemodus.
 `MultiTimeframeView` folgt der Auswahlgruppe, lädt je Zeitraum eine Historie
 (`Timeframe.request`) und zeigt unten die Legende (längster links), die Veränderung je
-Zeitraum, den Modus als `ValueChip` und die Flächenoption im Zahnrad. Panel-Art
+Zeitraum, den Modus als `ValueChip` und die Flächenoption unter „Darstellung“. In schmalen Fenstern verlassen
+ganze Teile die Leiste, nichts wird abgeschnitten: erst die Referenzebenen, dann die Veränderungen (sie stehen im
+Tooltip), Modus und Plus, zuletzt die kürzesten Zeiträume. Alles davon steht auch im Menü „Darstellung“. Panel-Art
 `PanelKind.TIMEFRAMES` (mehrfach erlaubt), in der Vorlage „Analyse“ enthalten.
 Kreuzungen der Linien sind keine zeitgleichen Ereignisse; der Crosshair macht das sichtbar.
 
