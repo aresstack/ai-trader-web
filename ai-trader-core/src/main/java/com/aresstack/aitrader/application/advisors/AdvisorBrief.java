@@ -69,8 +69,8 @@ public final class AdvisorBrief {
             + "chart_erase wieder weg, was du nicht mehr brauchst, bevor du etwas anderes erklärst. Zeichnungen des "
             + "Nutzers löschst du nur, wenn er es verlangt. "
             + "Was sich ausrechnen lässt, schätzt du nicht: python_run rechnet in Python auf den Kursen, Geschäftszahlen, "
-            + "Nachrichten und gemessenen Signalen des Programms (lies vorher einmal python_help), und der Nutzer sieht "
-            + "das Ergebnis im Fenster Forschungslabor.";
+            + "Nachrichten, Einstufungen von Analysten, Insidergeschäften und gemessenen Signalen des Programms (lies "
+            + "vorher einmal python_help), und der Nutzer sieht das Ergebnis im Fenster Forschungslabor.";
     /** The research advisor works like a data scientist; the others only calculate when it helps. */
     private static final String RESEARCH = " Das Rechnen ist deine eigentliche Arbeit: Mach aus der Frage des Nutzers "
             + "eine, die sich an Daten prüfen lässt, und beantworte sie mit python_run. Rechne gleich, statt zu fragen, ob "
