@@ -1051,14 +1051,17 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private void saveDrawings(List<com.aresstack.aitrader.analysis.drawing.Drawing> drawings) {
         com.aresstack.aitrader.analysis.drawing.DrawingScope scope = drawingScope;
         if (scope == null || closed) return;
+        // What is drawn for a moment only is in this chart alone.
+        List<com.aresstack.aitrader.analysis.drawing.Drawing> kept = drawings.stream()
+                .filter(drawing -> !demo.ui.fx.chart.DrawingLayer.passing(drawing)).toList();
         try {
-            drawingStore.save(scope, drawings);
+            drawingStore.save(scope, kept);
         } catch (RuntimeException failure) {
             status.setText("Zeichnungen: " + InstrumentText.failure(failure));
         }
         for (HistoricalChartView other : List.copyOf(OPEN)) {
             if (other != this && !other.closed && other.drawingStore == drawingStore && scope.equals(other.drawingScope)) {
-                other.chart.drawings().setDrawings(drawings);
+                other.chart.drawings().setDrawings(kept);
                 other.chart.refresh();
             }
         }

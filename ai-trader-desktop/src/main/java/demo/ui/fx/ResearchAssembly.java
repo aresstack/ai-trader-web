@@ -42,6 +42,9 @@ final class ResearchAssembly {
                 new com.aresstack.aitrader.application.notify.Notifications());
         services.provide(com.aresstack.aitrader.application.chart.PriceLines.class,
                 new com.aresstack.aitrader.application.chart.PriceLines());
+        // Why a watched value deserves a look: whoever knows a reason tells it there.
+        services.provide(com.aresstack.aitrader.application.watchlist.WatchHints.class,
+                new com.aresstack.aitrader.application.watchlist.WatchHints());
         // Which outside sources deliver right now: every feature that reads one makes it known there.
         services.provide(com.aresstack.aitrader.application.sources.DataSources.class, demo.ui.fx.research.news.MarketIntel.get().sources());
         return services;
@@ -57,6 +60,7 @@ final class ResearchAssembly {
         features.put("Mein Handel", demo.ui.fx.research.trader.TraderFeature::install);
         features.put("KI im Hintergrund", demo.ui.fx.research.background.BackgroundFeature::install);
         features.put("Schein und Basiswert", demo.ui.fx.research.product.ProductFeature::install);
+        features.put("Währungsanteil im Depot", demo.ui.fx.research.currency.DepotCurrencyFeature::install);
         features.put("Produktsuche", demo.ui.fx.research.finder.FinderFeature::install);
         features.put("Kursquellen", QuotesFeature::install);
         features.put("Ereigniskalender", EventsFeature::install);
@@ -75,6 +79,7 @@ final class ResearchAssembly {
         features.put("Handelstagebuch", demo.ui.fx.research.journal.JournalFeature::install);
         features.put("Forschungslabor", demo.ui.fx.research.lab.LabFeature::install);
         features.put("Trading-Schule", demo.ui.fx.research.school.SchoolFeature::install);
+        features.put("Watchlist", demo.ui.fx.watchlist.WatchlistFeature::install);
         features.put("Heute", demo.ui.fx.research.today.TodayFeature::install);
         // After all features that made their sources known.
         features.put("Datenquellen", demo.ui.fx.research.sources.DataSourcesFeature::install);

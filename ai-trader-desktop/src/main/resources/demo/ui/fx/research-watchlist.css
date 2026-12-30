@@ -1,0 +1,65 @@
+/* Styles of the package demo.ui.fx.watchlist only; every rule starts below .watchlist or .watch-preview. */
+
+/* ── Controls ── */
+.watchlist .icon-choice { -fx-background-color: transparent; -fx-border-color: transparent; -fx-background-insets: 0; -fx-background-radius: 3; -fx-effect: null; -fx-padding: 0; -fx-font-size: 11px; -fx-cursor: hand; }
+.watchlist .icon-choice:hover, .watchlist .icon-choice:showing { -fx-background-color: -at-hover; }
+.watchlist .icon-choice:hover .icon { -fx-stroke: -at-icon-active; }
+.watchlist .icon-choice > .label { -fx-padding: 0 4 0 6; -fx-graphic-text-gap: 5; -fx-text-fill: -at-text-muted; }
+.watchlist .icon-choice:hover > .label { -fx-text-fill: -at-text; }
+.watchlist .icon-choice > .arrow-button { -fx-padding: 0 6 0 2; }
+.watchlist .icon-choice.picture-only { -fx-min-width: 24; -fx-pref-width: 24; -fx-max-width: 24; }
+.watchlist .icon-choice.picture-only > .label { -fx-padding: 0; -fx-alignment: center; -fx-pref-width: 24; }
+.watchlist .icon-choice.picture-only > .arrow-button, .watchlist .icon-choice.picture-only > .arrow-button > .arrow { -fx-padding: 0; -fx-pref-width: 0; -fx-max-width: 0; }
+.watchlist .icon-button:active { -fx-background-color: -at-accent-soft; }
+.watchlist .icon-button:active .icon { -fx-stroke: -at-accent; }
+.watchlist .watch-search-row { -fx-padding: 0 6 4 6; }
+
+/* ── What deserves a look ── */
+.watchlist .watch-hint { -fx-text-fill: -at-text-muted; -fx-font-size: 11px; -fx-graphic-text-gap: 4; }
+.watchlist .watch-hint .icon { -fx-stroke: -at-text-faint; }
+.watchlist .watch-hint:urgent { -fx-text-fill: -at-text; -fx-font-weight: bold; }
+.watchlist .watch-hint:urgent .icon { -fx-stroke: -at-warn; -fx-stroke-width: 2; }
+.watchlist .tree-table-row-cell:filled:selected .watch-hint { -fx-text-fill: -at-text-muted; }
+.watchlist .tree-table-row-cell:filled:selected .watch-hint:urgent { -fx-text-fill: -at-text; }
+
+/* ── Two lines per value ── */
+.watchlist .watch-lines .list-cell { -fx-cell-size: 42; -fx-padding: 0; -fx-border-color: transparent transparent -at-table-stripe transparent; -fx-border-width: 0 0 1 0; }
+.watchlist .watch-lines .list-cell:empty { -fx-border-color: transparent; }
+.watchlist .watch-lines .list-cell.quote-group { -fx-cell-size: 24; -fx-background-color: -at-table-header; -fx-padding: 0 8; -fx-cursor: hand; }
+.watchlist .watch-lines .list-cell.urgent-group { -fx-cursor: default; }
+.watchlist .watch-lines .watch-head { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; -fx-graphic-text-gap: 4; }
+.watchlist .watch-lines .urgent-group .watch-head, .watchlist .tree-table-row-cell.urgent-group .tree-table-cell { -fx-text-fill: -at-text; }
+.watchlist .watch-line .watch-name { -fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: -at-text; }
+.watchlist .watch-line .watch-price { -fx-font-size: 12px; -fx-font-weight: bold; -fx-alignment: center-right; -fx-background-radius: 2; -fx-padding: 0 1 0 2; -fx-text-fill: -at-text; }
+.watchlist .watch-line .watch-price.tick-up { -fx-background-color: -at-tick-up; }
+.watchlist .watch-line .watch-price.tick-down { -fx-background-color: -at-tick-down; }
+.watchlist .watch-line .watch-change { -fx-font-size: 11px; -fx-alignment: center-right; -fx-text-fill: -at-text-muted; -fx-padding: 0 1 0 2; }
+.watchlist .watch-line .watch-change.price-up, .watchlist .list-cell:filled:selected .watch-change.price-up { -fx-text-fill: -at-up; }
+.watchlist .watch-line .watch-change.price-down, .watchlist .list-cell:filled:selected .watch-change.price-down { -fx-text-fill: -at-down; }
+.watchlist .list-cell:filled:selected .watch-hint { -fx-text-fill: -at-text-muted; }
+.watchlist .list-cell:filled:selected .watch-hint:urgent { -fx-text-fill: -at-text; }
+
+/* ── Table ── */
+.watchlist .tree-table-row-cell { -fx-indent: 0; }
+.watchlist .tree-table-row-cell:filled:selected .tree-table-cell.price-up { -fx-text-fill: -at-up; }
+.watchlist .tree-table-row-cell:filled:selected .tree-table-cell.price-down { -fx-text-fill: -at-down; }
+
+/* ── Footer ── */
+.watchlist .watch-footer .label { -fx-text-fill: -at-text-muted; -fx-font-size: 11px; }
+.watchlist .watch-footer .watch-extreme { -fx-cursor: hand; }
+.watchlist .watch-footer .watch-extreme:hover .label { -fx-underline: true; }
+.watchlist .watch-footer .label.price-up { -fx-text-fill: -at-up; }
+.watchlist .watch-footer .label.price-down { -fx-text-fill: -at-down; }
+.watchlist .watch-footer .button { -fx-background-color: transparent; -fx-border-color: transparent; -fx-background-insets: 0; -fx-effect: null; -fx-padding: 0 6; -fx-min-height: 17; -fx-font-size: 11px; -fx-cursor: hand; -fx-background-radius: 8; }
+.watchlist .watch-footer .watch-urgent { -fx-font-weight: bold; -fx-text-fill: -at-text; -fx-border-color: -at-warn; -fx-border-radius: 8; }
+.watchlist .watch-footer .button:hover { -fx-background-color: -at-hover; }
+
+/* ── Card beside a row ── */
+.watch-preview { -fx-spacing: 8; -fx-padding: 9 11 10 11; }
+.watch-preview .term-name { -fx-font-size: 13px; }
+.watch-preview .watch-price { -fx-font-size: 15px; -fx-font-weight: bold; }
+.watch-preview .label.price-up { -fx-text-fill: -at-up; }
+.watch-preview .label.price-down { -fx-text-fill: -at-down; }
+.watch-preview .quiet { -fx-text-fill: -at-text-muted; -fx-font-size: 11px; }
+.watch-preview .reason .icon { -fx-stroke: -at-text-muted; }
+.watch-preview .reason:urgent .icon { -fx-stroke: -at-warn; }
