@@ -43,6 +43,8 @@
 .strategies-view .split-pane { -fx-padding: 0; -fx-background-insets: 0; }
 .strategies-verdict { -fx-font-weight: bold; -fx-text-fill: -at-accent; -fx-border-color: transparent; -fx-padding: 0; -fx-underline: false; }
 .strategies-verdict:hover { -fx-underline: true; }
+/* Signals nobody should follow blindly: said, but not shouted. */
+.strategies-verdict:unproven { -fx-font-weight: normal; -fx-text-fill: -at-text-muted; }
 .strategies-verdict:disabled { -fx-text-fill: -at-text; -fx-opacity: 1; }
 .quiet-link { -fx-text-fill: -at-text-muted; -fx-border-color: transparent; -fx-padding: 0 0 2 0; -fx-underline: false; }
 .quiet-link:hover { -fx-text-fill: -at-accent; -fx-underline: true; }
@@ -52,6 +54,9 @@
 .strategy-table .table-row-cell:unusable .strategy-row-name, .strategy-table .table-row-cell:unusable .strategy-row-sentence { -fx-text-fill: -at-text-faint; }
 /* A hit rate measured with other settings than the user's; seen in the chosen row too, whose text has one colour. */
 .strategy-table .table-cell:other-settings { -fx-opacity: 0.55; }
+/* A handful of purchases proves nothing, however good it looks. */
+.strategy-table .table-row-cell:rare .strategy-figure { -fx-opacity: 0.5; }
+.strategy-judgement { -fx-font-weight: bold; }
 .strategy-now { -fx-text-fill: -at-text-muted; -fx-alignment: center-left; }
 .strategy-now:signal { -fx-text-fill: -at-accent; -fx-font-weight: bold; }
 

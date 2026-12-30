@@ -3,6 +3,10 @@ package com.aresstack.aitrader.application.company;
 import com.aresstack.aitrader.application.SecurityInformation;
 import com.aresstack.aitrader.application.context.CompanyFactsPort;
 import com.aresstack.aitrader.application.context.MarketContext;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
+import com.aresstack.aitrader.application.currency.ReferenceRateSource;
+import com.aresstack.aitrader.application.currency.ReferenceRateTable;
+import com.aresstack.aitrader.application.currency.SharedCurrencyRates;
 import com.aresstack.aitrader.application.port.SecurityInfoPort;
 import com.aresstack.aitrader.application.port.SecurityInfoStore;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
@@ -44,6 +48,10 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class CompanyToolsTest {
     private static final String ISIN = "US0000000010";
+    /** One euro is 1.25 dollars. */
+    private static final CurrencyRates RATES = new SharedCurrencyRates(ReferenceRateSource.fixed(ReferenceRateTable.of("Referenzkurs der EZB",
+            List.of(LocalDate.of(2026, 12, 28)), Map.of("USD", new double[]{1.25}))),
+            Clock.fixed(Instant.parse("2026-12-29T10:00:00Z"), ZoneId.of("Europe/Berlin")), Runnable::run);
     private final ExecutorService worker = Executors.newCachedThreadPool(task -> {
         Thread thread = new Thread(task);
         thread.setDaemon(true);
@@ -104,6 +112,16 @@ class CompanyToolsTest {
         assertTrue(text.contains("Urteil laut Quelle: 30 kaufen, 5 halten, 1 verkaufen; Kursziel im Mittel 210,50 USD; Spanne 120,00 bis 300,00 USD; 36 Analysten; Stand 28.12.2026"), text);
         assertTrue(text.contains("20.12.2026 | Demo Bank | Kaufen | 250,00 USD"), text);
         assertTrue(text.contains("Empfehlungen der Analysten (Schätzer"), "the course over the months stands next to the broker's ratings: " + text);
+    }
+
+    @Test void theAverageTargetCountsEveryHouseWhateverItsCurrency() throws Exception {
+        LocalDate day = LocalDate.of(2026, 12, 20);
+        AnalystOpinions rated = new AnalystOpinions(ISIN, "Demo Chips", Instant.now(), "Comdirect Informer", "", DataAvailability.AVAILABLE, true, null,
+                List.of(new AnalystRating("Demo Bank", day, AnalystRating.Recommendation.BUY, "Kaufen", null, new BigDecimal("250"), "USD", ""),
+                        new AnalystRating("Demo Haus", day, AnalystRating.Recommendation.BUY, "Kaufen", null, new BigDecimal("230"), "USD", ""),
+                        new AnalystRating("Demo Research", day, AnalystRating.Recommendation.BUY, "Kaufen", null, new BigDecimal("240"), "EUR", "")), null);
+        String text = call(tools(isin -> filled(), isin -> rated), "data_analysts", Map.of("security", ISIN));
+        assertTrue(text.contains("Kursziel im Mittel 260,00 USD; Spanne 230,00 bis 300,00 USD; 3 Analysten"), text);
     }
 
     @Test void everyCallSaysWhichWayItWent() throws Exception {
@@ -209,7 +227,7 @@ class CompanyToolsTest {
             }
         };
         MarketContext context = new MarketContext(List::of, null, List.of(), null, null, Clock.systemUTC()).withFacts(List.of(facts));
-        return new CompanyTools(lookup, new SecurityInformation(port, store, () -> Duration.ofDays(7)), null, () -> context, worker, ZoneId.of("Europe/Berlin"));
+        return new CompanyTools(lookup, new SecurityInformation(port, store, () -> Duration.ofDays(7)), null, () -> context, RATES, worker, ZoneId.of("Europe/Berlin"));
     }
 
     private static String call(DeskToolbox toolbox, String name, Map<String, Object> arguments) throws Exception {

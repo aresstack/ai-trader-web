@@ -8,6 +8,7 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.trading.Sourced;
 import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
+import com.aresstack.aitrader.domain.trading.strategy.TypicalTrade;
 import com.aresstack.aitrader.domain.trading.data.QuoteSnapshot;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 
@@ -109,8 +110,9 @@ public record PlanBasis(Instrument share, Listing listing, List<Candle> days, Li
         return share.isIndex() ? "" : listing.currency().isBlank() ? TraderProfile.CURRENCY : listing.currency();
     }
 
-    public PlanMarks marks(int holdingDays) {
-        return PlanMarks.of(days, zone, holdingDays);
+    /** @param usual how purchases of the strategy behind the plan usually went; {@code null} without one */
+    public PlanMarks marks(int holdingDays, TypicalTrade usual) {
+        return PlanMarks.of(days, zone, holdingDays, usual);
     }
 
     /** The last day of a position that is held for some trading days from today. */
