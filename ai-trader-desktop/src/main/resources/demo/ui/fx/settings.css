@@ -1,0 +1,45 @@
+/* The settings window (demo.ui.fx.settings): main tabs on the left, the chosen page on the right.
+   Only the arrangement stands here; every colour comes from the theme. */
+.dialog-pane.settings-window > .content { -fx-padding: 0; }
+.dialog-pane.settings-window > .button-bar { -fx-padding: 0; }
+.dialog-pane.settings-window > .button-bar > .container {
+    -fx-padding: 8 12 8 12; -fx-border-color: -at-border transparent transparent transparent; -fx-border-width: 1 0 0 0;
+}
+
+/* Main tabs: quiet rows, the chosen one with the accent at its left edge. */
+.settings-nav { -fx-background-color: -at-surface; -fx-padding: 8 8 8 8; -fx-border-color: transparent -at-border transparent transparent; -fx-border-width: 0 1 0 0; }
+.settings-nav .list-cell, .settings-nav .list-cell:empty {
+    -fx-background-color: transparent; -fx-background-radius: 4; -fx-background-insets: 1 0 1 0;
+    -fx-border-color: transparent; -fx-border-width: 0 0 0 3; -fx-border-insets: 1 0 1 0;
+    -fx-padding: 0 8 0 9; -fx-graphic-text-gap: 9; -fx-font-size: 13px;
+}
+/* Fixed for every state: a fill that only the chosen row sets would leave the text black afterwards. */
+.settings-nav .list-cell .text { -fx-fill: -at-text; }
+.settings-nav .list-cell:filled:hover { -fx-background-color: -at-hover; }
+.settings-nav .list-cell:filled:selected, .settings-nav .list-cell:filled:selected:hover {
+    -fx-background-color: -at-accent-soft; -fx-border-color: transparent transparent transparent -at-accent; -fx-font-weight: bold;
+}
+.settings-nav .list-cell:filled:selected .icon { -fx-stroke: -at-accent; }
+
+/* The page: cards on the plain ground, the scroll bar beside them only while it is needed. */
+.settings-deck { -fx-background-color: -at-bg; }
+.settings-scroll { -fx-background-insets: 0; -fx-padding: 0; }
+.settings-scroll > .scroll-bar:vertical { -fx-padding: 2 5 2 0; -fx-pref-width: 14; }
+.settings-cards { -fx-padding: 12 14 12 14; -fx-spacing: 10; }
+.settings-card { -fx-background-color: -at-surface; -fx-background-radius: 5; -fx-border-color: -at-border; -fx-border-radius: 5; -fx-padding: 10 14 12 14; -fx-spacing: 9; }
+.settings-heading { -fx-font-size: 13px; -fx-font-weight: bold; }
+.settings-rows { -fx-spacing: 8; }
+.dialog-pane.settings-window .settings-empty { -fx-text-fill: -at-text-muted; }
+.settings-window .info-sign .icon { -fx-stroke: -at-text-muted; }
+.settings-window .info-sign:hover .icon { -fx-stroke: -at-accent; }
+
+/* Tabs within a page, for the pages that have more than one sheet. */
+.dialog-pane .settings-tabs > .tab-header-area { -fx-padding: 6 14 0 14; }
+.dialog-pane .settings-tabs > .tab-header-area > .tab-header-background { -fx-background-color: transparent; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
+.dialog-pane .settings-tabs > .tab-header-area > .headers-region > .tab { -fx-background-color: transparent; -fx-border-color: transparent; -fx-border-width: 0 0 2 0; -fx-padding: 4 12 5 12; }
+.dialog-pane .settings-tabs > .tab-header-area > .headers-region > .tab:selected { -fx-background-color: transparent; -fx-border-color: transparent transparent -at-accent transparent; -fx-border-width: 0 0 2 0; }
+.dialog-pane .settings-tabs > .tab-header-area > .headers-region > .tab .focus-indicator { -fx-border-color: transparent; }
+.dialog-pane .settings-tabs > .tab-content-area { -fx-background-color: transparent; }
+
+/* What keeps the settings from being saved. */
+.dialog-pane.settings-window .settings-message { -fx-text-fill: -at-down; -fx-padding: 6 14 6 14; -fx-border-color: -at-border transparent transparent transparent; -fx-border-width: 1 0 0 0; }

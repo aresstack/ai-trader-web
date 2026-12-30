@@ -76,17 +76,17 @@ public final class SecFilingNews implements ExternalNewsPort {
                 + lookback.toDays() + " Tage";
     }
 
+    /** Mandatory announcements belong to a company, so there are none about the market as a whole. */
     @Override public List<ExternalNewsItem> marketNews(Instant now) {
-        throw new IllegalStateException("liefert nur Meldungen zu einem ausgewählten Unternehmen");
+        return List.of();
     }
 
     @Override public List<ExternalNewsItem> companyNews(String symbol, Instant now) {
         SecDirectory.Company company = directory.byTicker(symbol)
                 .orElseThrow(() -> new IllegalStateException("Die SEC führt kein Unternehmen mit dem Symbol " + symbol + "."));
-        String cik = "0".repeat(Math.max(0, 10 - company.cik().length())) + company.cik();
         JsonNode recent;
         try {
-            recent = json.readTree(SecReports.get(transport, URI.create(String.format(SecReports.SUBMISSIONS, cik))).body())
+            recent = json.readTree(SecReports.get(transport, URI.create(String.format(SecReports.SUBMISSIONS, company.paddedCik()))).body())
                     .path("filings").path("recent");
         } catch (IOException unreadable) {
             throw new IllegalStateException("Meldungsverzeichnis der SEC ist nicht lesbar.");

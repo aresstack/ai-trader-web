@@ -15,6 +15,7 @@ import com.aresstack.aitrader.domain.trading.cost.SalePlan;
 import com.aresstack.aitrader.domain.trading.cost.VolumeOperator;
 import com.aresstack.aitrader.domain.trading.data.AccountState;
 import com.aresstack.aitrader.domain.trading.data.QuoteSnapshot;
+import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import javafx.animation.PauseTransition;
@@ -125,7 +126,7 @@ public final class ExitPlanView extends VBox implements AutoCloseable {
         addExecuted.setOnAction(event -> addRow(executed, executedRows, false, null));
         IconButton addPlanned = new IconButton(Icons.PLUS, "Weiteren Verkauf planen");
         addPlanned.setId("exit-add-planned");
-        addPlanned.setOnAction(event -> addRow(planned, plannedRows, true, null));
+        AdvisorMay.press(addPlanned).setOnAction(event -> addRow(planned, plannedRows, true, null));
 
         GridPane rules = TradingUi.form();
         TradingUi.row(rules, "Rest bewerten zu (Stresskurs)", stress);
@@ -536,6 +537,10 @@ public final class ExitPlanView extends VBox implements AutoCloseable {
             intent.setValue(OrderIntent.PARTIAL_PROFIT);
             intent.setCellFactory(list -> intentCell());
             intent.setButtonCell(intentCell());
+            String sale = plannedRow ? "Geplanter Verkauf: " : "Ausgeführter Verkauf: ";
+            quantity.setAccessibleText(sale + "Stück");
+            price.setAccessibleText(sale + (plannedRow ? "Limit" : "Kurs"));
+            intent.setAccessibleText(sale + "Grund");
             intent.setVisible(plannedRow);
             intent.setManaged(plannedRow);
             ticket.setId(prefix + "ticket-" + index);

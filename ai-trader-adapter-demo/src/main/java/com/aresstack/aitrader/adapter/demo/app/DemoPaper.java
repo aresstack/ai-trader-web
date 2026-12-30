@@ -2,6 +2,7 @@ package com.aresstack.aitrader.adapter.demo.app;
 
 import com.aresstack.aitrader.adapter.demo.app.DemoDerivatives.Base;
 import com.aresstack.aitrader.adapter.demo.app.DemoDerivatives.Course;
+import com.aresstack.aitrader.adapter.demo.app.DemoDerivatives.Grid;
 import com.aresstack.aitrader.adapter.demo.app.DemoDerivatives.Issuer;
 import com.aresstack.aitrader.adapter.demo.app.DemoDerivatives.Kind;
 import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
@@ -22,7 +23,6 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -49,6 +49,7 @@ final class DemoPaper implements DemoProducts.Product {
 
     final Issuer issuer;
     final Base base;
+    private final Grid grid;
     final Kind kind;
     final DerivativeTerms terms;
     final double volatility;
@@ -57,43 +58,50 @@ final class DemoPaper implements DemoProducts.Product {
     private final Instrument instrument;
     private final LocalDate since;
     private final Course course;
+    private final DemoMarket market;
     private final boolean fixture;
     private volatile double[] factorCloses;
+    private volatile Optional<DemoProducts.End> end;
 
     /** @param last the last valuation day; {@code null} for a product without an end */
-    DemoPaper(String id, String wkn, Issuer issuer, Base base, Kind kind, int level, LocalDate since, LocalDate last, Course course) {
+    DemoPaper(String id, String wkn, Issuer issuer, Base base, Grid grid, Kind kind, int level, LocalDate since, LocalDate last, Course course,
+              DemoMarket market) {
         this.issuer = issuer;
         this.base = base;
+        this.grid = grid;
         this.kind = kind;
         this.since = since;
         this.course = course;
+        this.market = market;
         this.fixture = false;
-        double main = base.level(level);
-        this.volatility = volatility(base, issuer, kind == Kind.DISCOUNT_CALL ? main + base.step : kind == Kind.DISCOUNT_PUT ? main - base.step
-                : kind == Kind.EXPRESS || kind.factor() || kind == Kind.INDEX || kind == Kind.BASKET ? base.centre : main);
+        double main = grid.level(level);
+        this.volatility = volatility(base, grid, issuer, kind == Kind.DISCOUNT_CALL ? main + grid.step() : kind == Kind.DISCOUNT_PUT ? main - grid.step()
+                : kind == Kind.EXPRESS || kind.factor() || kind == Kind.INDEX || kind == Kind.BASKET ? grid.centre() : main);
         InstrumentRef reference = new InstrumentRef(id, wkn, DemoCompanies.isin(wkn), "");
-        DerivativeTerms made = terms(reference, base, kind, issuer.title, volatility, level, since, last, course);
+        DerivativeTerms made = terms(reference, base, grid, kind, issuer.title, volatility, level, since, last, course);
         this.instrument = new Instrument(id, name(base, kind, made, last), "Demo Stuttgart", "EUR", DemoCompanies.isin(wkn), wkn, BigDecimal.ONE,
                 List.of(TradingFixtures.VENUE), "", category(kind), issuer.title);
         this.touched = touched(made, since, course);
         this.terms = made;
     }
 
-    private DemoPaper(Instrument instrument, Base base, Kind kind, DerivativeTerms terms, LocalDate since, Course course) {
+    private DemoPaper(Instrument instrument, Base base, Grid grid, Kind kind, DerivativeTerms terms, LocalDate since, Course course, DemoMarket market) {
         this.issuer = Issuer.PARTNER;
         this.base = base;
+        this.grid = grid;
         this.kind = kind;
         this.since = since;
         this.course = course;
+        this.market = market;
         this.fixture = true;
-        this.volatility = volatility(base, issuer, terms.cap() == null ? base.centre : terms.strike().add(terms.cap()).doubleValue() / 2);
+        this.volatility = volatility(base, grid, issuer, terms.cap() == null ? grid.centre() : terms.strike().add(terms.cap()).doubleValue() / 2);
         this.instrument = instrument;
         this.touched = touched(terms, since, course);
         this.terms = terms;
     }
 
     /** A product of the shared fixtures with its known levels. */
-    static DemoPaper fixture(Instrument instrument, Base base, LocalDate last, LocalDate start, Course course) {
+    static DemoPaper fixture(Instrument instrument, Base base, Grid grid, LocalDate last, LocalDate start, Course course, DemoMarket market) {
         InstrumentRef reference = InstrumentRef.of(instrument);
         boolean turbo = instrument == DemoMarket.TURBO;
         String strike = turbo ? "90" : instrument == DemoMarket.PRODUCT ? "78" : instrument == DemoMarket.SECOND_PRODUCT ? "95" : "140";
@@ -107,29 +115,29 @@ final class DemoPaper implements DemoProducts.Product {
             LocalDate last90 = course.lastTouch(90, true);
             if (last90 != null && last90.isBefore(course.today())) since = last90.plusDays(1);
         }
-        return new DemoPaper(instrument, base, turbo ? Kind.TURBO_LONG : Kind.DISCOUNT_CALL, terms, since, course);
+        return new DemoPaper(instrument, base, grid, turbo ? Kind.TURBO_LONG : Kind.DISCOUNT_CALL, terms, since, course, market);
     }
 
     // ── Terms ───────────────────────────────────────────────────
 
     /** Options far from the usual price are a little dearer below it and cheaper above it. */
-    private static double volatility(Base base, Issuer issuer, double level) {
-        double skew = 1 + 0.35 * Math.log(base.centre / level);
+    private static double volatility(Base base, Grid grid, Issuer issuer, double level) {
+        double skew = 1 + 0.35 * Math.log(grid.centre() / level);
         return Math.min(0.9, Math.max(0.08, base.volatility * skew * issuer.dearness));
     }
 
     /** The barrier of a kind for a level; zero for kinds without one. */
-    static double barrier(Base base, Kind kind, int level) {
-        double main = base.level(level);
+    static double barrier(Grid grid, Kind kind, int level) {
+        double main = grid.level(level);
         return switch (kind) {
             case TURBO_LONG, TURBO_SHORT, DATED_LONG, DATED_SHORT -> main;
-            case MINI_LONG -> round(main * 1.03, base.step / 5);
-            case MINI_SHORT -> round(main * 0.97, base.step / 5);
-            case BONUS -> round(main * 0.66, base.step);
-            case BONUS_CAP -> round(main * 0.62, base.step);
-            case BONUS_CAP_NEAR -> round(main * 0.74, base.step);
-            case REVERSE_BONUS -> round(main * 1.4, base.step);
-            case CONVERTIBLE_PROTECT -> round(main * 0.75, base.step);
+            case MINI_LONG -> round(main * 1.03, grid.step() / 5);
+            case MINI_SHORT -> round(main * 0.97, grid.step() / 5);
+            case BONUS -> round(main * 0.66, grid.step());
+            case BONUS_CAP -> round(main * 0.62, grid.step());
+            case BONUS_CAP_NEAR -> round(main * 0.74, grid.step());
+            case REVERSE_BONUS -> round(main * 1.4, grid.step());
+            case CONVERTIBLE_PROTECT -> round(main * 0.75, grid.step());
             default -> 0;
         };
     }
@@ -138,14 +146,14 @@ final class DemoPaper implements DemoProducts.Product {
         return Math.round(value / step) * step;
     }
 
-    private static DerivativeTerms terms(InstrumentRef product, Base base, Kind kind, String issuer, double volatility, int level, LocalDate since,
-                                         LocalDate last, Course course) {
-        double main = base.level(level);
-        double step = base.step;
-        double barrier = barrier(base, kind, level);
+    private static DerivativeTerms terms(InstrumentRef product, Base base, Grid grid, Kind kind, String issuer, double volatility, int level,
+                                         LocalDate since, LocalDate last, Course course) {
+        double main = grid.level(level);
+        double step = grid.step();
+        double barrier = barrier(grid, kind, level);
         Double strike = main;
         Double cap = null;
-        String ratio = kind.type.leveraged() ? base.ratio : base.whole;
+        String ratio = kind.type.leveraged() ? grid.ratio() : grid.whole();
         CertificateTerms more = CertificateTerms.NONE;
         switch (kind) {
             case DISCOUNT_CALL -> cap = main + (2 + level % 3) * step;
@@ -165,7 +173,7 @@ final class DemoPaper implements DemoProducts.Product {
                 if (kind != Kind.BONUS) cap = main;
             }
             case REVERSE_BONUS -> {
-                strike = round(base.centre * 2, step);
+                strike = round(grid.centre() * 2, step);
                 cap = main;
                 more = more.withBonusLevel(amount(main));
             }
@@ -203,15 +211,16 @@ final class DemoPaper implements DemoProducts.Product {
         DerivativeTerms terms = new DerivativeTerms(product, kind.type, Optional.empty(), base.index() ? "" : base.instrument.currency(), "EUR",
                 strike == null ? null : amount(strike), cap == null ? null : amount(cap), barrier == 0 ? null : amount(barrier),
                 ratio == null ? null : new BigDecimal(ratio), last, last, null, false, false, issuer, Set.of(), DemoDerivativeFinder.SOURCE, Instant.EPOCH, more);
-        return withConditions(terms, base, kind, volatility, since, last);
+        return withConditions(terms, base, grid, kind, volatility, since, last);
     }
 
     /** Find the coupon, the participation rate or the cap an issuer can offer so that the product is worth its price at issue. */
-    private static DerivativeTerms withConditions(DerivativeTerms terms, Base base, Kind kind, double volatility, LocalDate since, LocalDate last) {
+    private static DerivativeTerms withConditions(DerivativeTerms terms, Base base, Grid grid, Kind kind, double volatility, LocalDate since,
+                                                  LocalDate last) {
         if (terms.certificate().nominal() == null) return terms;
         String key = terms.product().wkn();
         double years = ChronoUnit.DAYS.between(since, last) / 365.0;
-        double spot = kind == Kind.EXPRESS ? terms.strike().doubleValue() : base.centre;
+        double spot = kind == Kind.EXPRESS ? terms.strike().doubleValue() : grid.centre();
         PricingPoint issue = new PricingPoint(spot, 0, volatility, base.rate, years, false, since);
         CertificateTerms more = terms.certificate();
         return switch (kind) {
@@ -272,25 +281,33 @@ final class DemoPaper implements DemoProducts.Product {
 
     // ── Price ───────────────────────────────────────────────────
 
+    @Override public Optional<DemoProducts.End> end() {
+        Optional<DemoProducts.End> known = end;
+        if (known == null) {
+            known = Optional.empty();
+            LocalDate last = terms.valuationDate();
+            if (kind.type.hasBarrier() && touched != null && (last == null || !touched.isAfter(last))) {
+                boolean falling = kind.type == ProductType.TURBO_LONG;
+                known = Optional.of(new DemoProducts.End(market.reached(base.parts, touched, terms.barrier().doubleValue(), falling), WORTHLESS));
+            } else if (last != null && !last.isAfter(course.today())) {
+                // After its last day a product shows what it paid.
+                double close = course.prices()[Math.max(0, course.at(last))][3];
+                known = Optional.of(new DemoProducts.End(market.close(base.parts, last), price(close, last)));
+            }
+            end = known;
+        }
+        return known;
+    }
+
     @Override public double[] prices(double[] underlying, LocalDate day) {
         double[] prices = new double[underlying.length];
         boolean reached = touched != null && !day.isBefore(touched);
-        if (kind.type.hasBarrier() && reached) {
-            Arrays.fill(prices, WORTHLESS);
-            return prices;
-        }
         LocalDate last = terms.valuationDate();
-        if (last != null && day.isAfter(last)) {
-            // After its last day a product shows what it paid.
-            int position = course.at(last);
-            Arrays.fill(prices, prices(new double[] {course.prices()[Math.max(0, position)][3]}, last)[0]);
-            return prices;
-        }
         if (kind.factor()) {
             for (int i = 0; i < prices.length; i++) prices[i] = factorPrice(underlying[i], day);
             return prices;
         }
-        double years = last == null ? 0 : ChronoUnit.DAYS.between(day, last) / 365.0;
+        double years = last == null ? 0 : Math.max(0, ChronoUnit.DAYS.between(day, last)) / 365.0;
         PricingPoint at = new PricingPoint(underlying[0], 0, volatility, base.rate, years, reached, day);
         double[] values = ProductPricing.values(terms, at, years, underlying).orElseThrow(() -> new IllegalStateException("Demo-Produkt ohne Preis: " + instrument.name()));
         double perEuro = ProductPricing.inSettlementCurrency(kind.type) ? 1 : base.perEuro;
@@ -306,7 +323,7 @@ final class DemoPaper implements DemoProducts.Product {
     /** What a knock-out product costs beyond its distance to the strike: the risk of a jump, and the financing until its last day. */
     private double premium(double years) {
         double ratio = terms.ratio().doubleValue() / base.perEuro;
-        return ratio * (base.centre * 0.0015 + terms.strike().doubleValue() * base.rate * years);
+        return ratio * (grid.centre() * 0.0015 + terms.strike().doubleValue() * base.rate * years);
     }
 
     /** A factor product starts at ten euros and multiplies every daily move. */
@@ -346,6 +363,20 @@ final class DemoPaper implements DemoProducts.Product {
     boolean outOfPlay(double underlying) {
         double barrier = terms.barrier().doubleValue();
         return kind.type == ProductType.TURBO_LONG ? underlying < barrier * 1.004 : underlying > barrier * 0.996;
+    }
+
+    /** The way from a price of the underlying to the barrier as a fraction of that price. */
+    double barrierDistance(double underlying) {
+        return Math.abs(underlying - terms.barrier().doubleValue()) / underlying;
+    }
+
+    /** How far the product is from what most people look for: levels near the current price, knock-out barriers a tenth away, then factors. */
+    double remoteness(double underlying) {
+        if (kind.factor()) return 0.05 + terms.certificate().factor().doubleValue() / 100;
+        if (kind.type.hasBarrier()) return Math.abs(barrierDistance(underlying) - 0.10);
+        BigDecimal level = terms.certificate().bonusLevel() != null ? terms.certificate().bonusLevel() : terms.strike() != null ? terms.strike() : terms.cap();
+        // A bonus certificate that has lost its bonus is just the share with a cap.
+        return (touched != null ? 1 : 0) + (level == null ? 0 : Math.abs(level.doubleValue() / underlying - 1));
     }
 
     // ── What the market and the pages show ──────────────────────

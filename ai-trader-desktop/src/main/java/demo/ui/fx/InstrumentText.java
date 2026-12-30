@@ -36,6 +36,11 @@ public final class InstrumentText {
         return listing.currency().isBlank() ? label : label + " · " + listing.currency();
     }
 
+    /** The exchange as short as it stays clear, for a title bar; a foreign currency is said, the euro is not. */
+    public static String venue(Listing listing) {
+        return listing.currency().isBlank() || listing.currency().equals("EUR") ? listing.venue() : listing.venue() + " · " + listing.currency();
+    }
+
     public static String incompleteHint(InstrumentSearchResult result) {
         List<String> notes = new ArrayList<>();
         if (!result.unresolvedIds().isEmpty()) {
@@ -68,6 +73,16 @@ public final class InstrumentText {
         if (!filter.type().isEmpty()) parts.add("Typ " + filter.type());
         if (!filter.exchangeId().isEmpty()) parts.add("Handelsplatz " + filter.exchangeId());
         return parts.isEmpty() ? "keine" : String.join(", ", parts);
+    }
+
+    /** How old a price is by the provider's word ("realtime", "DLY", …), as the user says it; empty when it does not tell. */
+    public static String priceAge(String quality) {
+        String text = quality == null ? "" : quality.toLowerCase(java.util.Locale.ROOT);
+        if (text.isBlank() || text.equals("unknown")) return "";
+        if (text.contains("delay") || text.equals("dly") || text.contains("verz")) return "verzögert";
+        if (text.contains("real") || text.equals("rt") || text.equals("live") || text.contains("echtzeit")) return "Echtzeit";
+        if (text.contains("eod") || text.contains("end") || text.contains("close")) return "Tagesschluss";
+        return "";
     }
 
     public static String failure(Throwable failure) {

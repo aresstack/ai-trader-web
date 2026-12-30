@@ -2,6 +2,7 @@ package com.aresstack.aitrader.adapter.demo.trading.data;
 
 import com.aresstack.aitrader.domain.Instrument;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Map;
 import java.util.Optional;
@@ -18,6 +19,15 @@ public interface DemoProducts {
     /** The product with exactly this instrument id, WKN or ISIN. */
     Optional<Product> find(String key);
 
+    /**
+     * The end of a product, by its barrier or on its last day.
+     *
+     * @param at    the moment from which on nobody trades it any more
+     * @param price what it was worth then
+     */
+    record End(Instant at, double price) {
+    }
+
     interface Product {
         Instrument instrument();
 
@@ -27,8 +37,13 @@ public interface DemoProducts {
         /** First day with a price. */
         LocalDate since();
 
-        /** Middle prices on one trading day, one for each price of the underlying. */
+        /** Middle prices on one trading day before the end of the product, one for each price of the underlying. */
         double[] prices(double[] underlying, LocalDate day);
+
+        /** When the product ended or, seen from today, will have ended on its last day; empty while nothing of that is known. */
+        default Optional<End> end() {
+            return Optional.empty();
+        }
 
         /** Half the spread at a middle price; negative for an instrument that is only calculated and has neither bid nor ask. */
         double halfSpread(double price);

@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.subscriptions.NewsSubscription;
 import com.aresstack.aitrader.application.subscriptions.NewsSubscriptions;
 import com.aresstack.aitrader.application.subscriptions.SubscriptionFeeds;
 import com.aresstack.aitrader.domain.news.ExternalNewsItem;
+import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.IconButton;
@@ -69,7 +70,7 @@ public final class SubscriptionsView extends BorderPane implements AutoCloseable
         add.setOnAction(event -> askNew());
         IconButton read = new IconButton(Icons.REFRESH, "Alle Abos jetzt lesen");
         read.setId("subscription-read");
-        read.setOnAction(event -> readAll());
+        AdvisorMay.press(read).setOnAction(event -> readAll());
         cancel.setId("subscription-cancel");
         cancel.setFocusTraversable(false);
         cancel.setTooltip(new Tooltip("Das gewählte Abo beenden; seine gesammelten Meldungen werden verworfen"));

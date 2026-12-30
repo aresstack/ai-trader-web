@@ -79,7 +79,7 @@ public final class DemoDerivativeFinder implements DerivativeFinderPort {
         }
 
         double barrierDistance() {
-            return paper.terms.barrier() == null ? Double.NaN : Math.abs(spot - paper.terms.barrier().doubleValue()) / spot * 100;
+            return paper.terms.barrier() == null ? Double.NaN : paper.barrierDistance(spot) * 100;
         }
 
         /** The price of the underlying in euros a one-to-one product stands for. */
@@ -106,15 +106,6 @@ public final class DemoDerivativeFinder implements DerivativeFinderPort {
                 case REVERSE_CONVERTIBLE -> 100 * (1 + paper.terms.certificate().coupon().doubleValue() * Math.max(0, years()));
                 default -> Double.NaN;
             };
-        }
-
-        /** How far the product is from what most people look for: levels near the current price, knock-out barriers a tenth away, then factors. */
-        double remoteness() {
-            if (paper.kind.factor()) return 0.05 + paper.terms.certificate().factor().doubleValue() / 100;
-            if (paper.kind.type.hasBarrier()) return Math.abs(barrierDistance() / 100 - 0.10);
-            BigDecimal level = paper.terms.certificate().bonusLevel() != null ? paper.terms.certificate().bonusLevel()
-                    : paper.terms.strike() != null ? paper.terms.strike() : paper.terms.cap();
-            return level == null ? 0 : Math.abs(level.doubleValue() / spot - 1);
         }
     }
 
@@ -166,12 +157,10 @@ public final class DemoDerivativeFinder implements DerivativeFinderPort {
 
     private final Clock clock;
     private final DemoDerivatives derivatives;
-    private final DemoMarket market;
 
-    public DemoDerivativeFinder(Clock clock, DemoDerivatives derivatives, DemoMarket market) {
+    public DemoDerivativeFinder(Clock clock, DemoDerivatives derivatives) {
         this.clock = clock;
         this.derivatives = derivatives;
-        this.market = market;
     }
 
     private static Column level(String label, String key, Function<DemoPaper, BigDecimal> level) {
@@ -250,7 +239,7 @@ public final class DemoDerivativeFinder implements DerivativeFinderPort {
             fields.add(new FinderField("DATE_TIME_MATURITY_TO_CAL", "Eigener Zeitraum bis", FinderField.Type.DATE, List.of(), "", "", ""));
         }
         List<FinderOption> issuers = new ArrayList<>(List.of(new FinderOption("", "--")));
-        for (Issuer issuer : Issuer.values()) issuers.add(new FinderOption(issuer.code, issuer.title));
+        for (Issuer issuer : Issuer.values()) issuers.add(new FinderOption(issuer.codes.getFirst(), issuer.title));
         fields.add(choice("ID_GROUP_ISSUER", "Emittent", "", "", issuers));
         if (kind == FinderKind.WARRANTS || type.equals(LEVERAGE_TYPE)) {
             fields.add(new FinderField(kind == FinderKind.WARRANTS ? "GEARING_VALUE" : "GEARING_ASK_VALUE", "Hebel", FinderField.Type.NUMBER, COMPARATORS, "", MORE, "gt"));
@@ -279,13 +268,13 @@ public final class DemoDerivativeFinder implements DerivativeFinderPort {
 
     @Override public FinderResultPage search(FinderQuery query) {
         Map<String, String> values = query.values();
-        LocalDate today = market.tradingDay(clock.instant());
         String chosen = text(values, UNDERLYING);
         List<Base> bases = chosen.isEmpty() ? derivatives.underlyings() : derivatives.underlying(chosen).map(List::of).orElse(List.of());
         List<Kind> kinds = kinds(query);
         List<Row> rows = new ArrayList<>();
         for (Base base : bases) {
             double spot = derivatives.price(base);
+            LocalDate today = derivatives.day(base);
             for (Kind kind : kinds) {
                 for (DemoPaper paper : derivatives.offered(base, kind)) {
                     if (!fitsTerms(paper, values, today)) continue;
@@ -385,7 +374,7 @@ public final class DemoDerivativeFinder implements DerivativeFinderPort {
 
     /** The order asked for as "KEY:ASCENDING" or "KEY:DESCENDING"; without one, what most people look for first. */
     private static Comparator<Row> order(String sort, List<Column> columns) {
-        Comparator<Row> usual = Comparator.comparingDouble((Row row) -> Math.round(row.remoteness() * 50))
+        Comparator<Row> usual = Comparator.comparingDouble((Row row) -> Math.round(row.paper().remoteness(row.spot()) * 50))
                 .thenComparingDouble(Row::years).thenComparing(row -> row.paper().instrument().wkn());
         String[] parts = sort.split(":", 2);
         for (Column column : columns) {
@@ -400,7 +389,7 @@ public final class DemoDerivativeFinder implements DerivativeFinderPort {
 
     private static boolean fitsTerms(DemoPaper paper, Map<String, String> values, LocalDate today) {
         String issuer = text(values, "ID_GROUP_ISSUER");
-        if (!issuer.isEmpty() && !issuer.equals(paper.issuer.code)) return false;
+        if (!issuer.isEmpty() && !issuer.equals(paper.issuer.codes.getFirst())) return false;
         if (!within(paper.terms.strike(), values, "STRIKE_ABS") || !within(paper.terms.cap(), values, "CAP_ABS")
                 || !within(paper.terms.barrier(), values, "KNOCK_OUT_ABS") || !within(paper.terms.barrier(), values, "BARRIER_ABS")
                 || !within(paper.terms.certificate().bonusLevel(), values, "BONUS_LEVEL") || !within(hundredfold(paper.terms.certificate().coupon()), values, "COUPON")

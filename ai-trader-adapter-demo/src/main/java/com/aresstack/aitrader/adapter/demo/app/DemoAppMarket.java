@@ -38,7 +38,8 @@ import java.util.function.Consumer;
 /**
  * The demo market as the whole application sees it. Prices and history are those of the
  * {@link DemoMarket} the trading desk reads, so chart, watchlist, order ticket and trade plan
- * show the same numbers. On top it lists the {@link DemoCompanies}, finds them by ISIN, fills
+ * show the same numbers. On top it lists the {@link DemoCompanies} and the American ones of
+ * {@link DemoUsCompanies}, finds them by ISIN, computes the indexes from their members, fills
  * the day's figures of a quote (previous close, open, high, low) from the daily history, and
  * derives an order book and a list of single trades from the same price path.
  */
@@ -76,6 +77,10 @@ public final class DemoAppMarket implements InstrumentSearchPort, ListingPort, M
                 market.lively(company.instrument().id());
             }
         }
+        for (DemoUsCompanies.Share share : DemoUsCompanies.shares()) {
+            market.list(share.company().instrument(), share.company().open(), share.company().halfSpread());
+            market.course(share.company().instrument().id(), DemoUsPrices.course(share));
+        }
         for (DemoEtfs.Fund fund : DemoEtfs.all()) market.list(fund.instrument(), fund.open(), "0.02");
         market.shape(DemoPullback.INSTRUMENT_ID, new DemoPullback());
     }
@@ -87,53 +92,95 @@ public final class DemoAppMarket implements InstrumentSearchPort, ListingPort, M
         if (term.isEmpty()) return List.of();
         Map<String, Instrument> found = new LinkedHashMap<>();
         String upper = term.toUpperCase(Locale.ROOT);
-        for (DemoCompanies.Company company : DemoCompanies.all()) {
+        for (DemoCompanies.Company company : DemoCompanies.everywhere()) {
             if (company.isin().contains(upper)) found.put(company.instrument().id(), company.instrument());
         }
         for (DemoEtfs.Fund fund : DemoEtfs.all()) {
             if (fund.instrument().isin().contains(upper)) found.put(fund.instrument().id(), fund.instrument());
         }
         for (Instrument instrument : market.search(term)) found.putIfAbsent(instrument.id(), DemoCompanies.withIsin(instrument));
-        Instrument index = DemoIndexes.INSTRUMENT;
-        if ((index.name() + " " + index.id() + " " + index.isin() + " " + index.symbol()).toUpperCase(Locale.ROOT).contains(upper)) {
-            found.put(index.id(), index);
+        for (DemoIndexes.Basket basket : DemoIndexes.baskets()) {
+            Instrument index = basket.instrument();
+            if ((index.name() + " " + index.id() + " " + index.isin() + " " + index.symbol()).toUpperCase(Locale.ROOT).contains(upper)) {
+                found.put(index.id(), index);
+            }
         }
         return List.copyOf(found.values());
     }
 
     @Override public Optional<Instrument> resolve(String instrumentId) {
-        if (DemoIndexes.INSTRUMENT.id().equals(instrumentId)) return Optional.of(DemoIndexes.INSTRUMENT);
-        return market.resolve(instrumentId).map(DemoCompanies::withIsin);
+        Optional<Instrument> index = DemoIndexes.basketOfInstrument(instrumentId).map(DemoIndexes.Basket::instrument);
+        return index.isPresent() ? index : market.resolve(instrumentId).map(DemoCompanies::withIsin);
     }
 
-    // ── The index over all companies ────────────────────────────
+    // ── The indexes over the companies ──────────────────────────
 
     private static boolean isIndex(Listing listing) {
-        return DemoIndexes.INSTRUMENT.id().equals(listing.instrumentId());
+        return DemoIndexes.basketOfInstrument(listing.instrumentId()).isPresent();
+    }
+
+    private static DemoIndexes.Basket basket(Listing listing) {
+        return DemoIndexes.basketOfInstrument(listing.instrumentId()).orElseThrow();
+    }
+
+    private static Listing home(DemoCompanies.Company company) {
+        return DemoMarket.listing(company.instrument(), company.instrument().exchangeIds().getFirst());
     }
 
     /** The index level is the sum of its members' prices times their index factors, at every instant. */
     private MarketDataSnapshot indexQuote(Listing listing) {
+        DemoIndexes.Basket basket = basket(listing);
         Instant now = clock.instant();
+        Instant time = Instant.EPOCH;
         BigDecimal level = BigDecimal.ZERO;
-        for (DemoCompanies.Company company : DemoCompanies.all()) {
-            MarketDataSnapshot quote = market.load(DemoMarket.listing(company.instrument(), "XETRA"));
-            level = level.add(quote.last().orElseThrow().price().multiply(DemoIndexes.pointsPerPrice(company)));
+        for (DemoCompanies.Company company : basket.companies()) {
+            MarketDataSnapshot.Quote last = market.load(home(company)).last().orElseThrow();
+            level = level.add(last.price().multiply(basket.pointsPerPrice(company)));
+            if (last.time() != null && last.time().isAfter(time)) time = last.time();
         }
         level = level.setScale(2, java.math.RoundingMode.HALF_EVEN);
         return withDayFigures(new MarketDataSnapshot(listing, "realtime",
-                Optional.of(new MarketDataSnapshot.Quote(level, BigDecimal.ZERO, now)), Optional.empty(), Optional.empty(),
+                Optional.of(new MarketDataSnapshot.Quote(level, BigDecimal.ZERO, time)), Optional.empty(), Optional.empty(),
                 Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), now));
     }
 
+    /** Daily candles of an index from the days that are over; ten years of sixty members are not summed up twice. */
+    private record IndexDays(LocalDate from, LocalDate until, List<Candle> candles) {
+    }
+
+    private final Map<String, IndexDays> indexDays = new java.util.concurrent.ConcurrentHashMap<>();
+
     private HistoricalDataSnapshot indexHistory(Listing listing, HistoryRequest request) {
+        List<Candle> candles = request.period() == AggregationPeriod.ONE_DAY ? indexDays(listing, request.startDate())
+                : sums(basket(listing), request);
+        return new HistoricalDataSnapshot(listing, request.period(), candles, null, null);
+    }
+
+    private List<Candle> indexDays(Listing listing, LocalDate from) {
+        DemoIndexes.Basket basket = basket(listing);
+        LocalDate today = clock.instant().atZone(ZONE).toLocalDate();
+        // The last week is summed up anew each time: its newest day still moves.
+        LocalDate settled = today.minusDays(7);
+        IndexDays known = indexDays.get(listing.instrumentId());
+        if (known == null || known.from().isAfter(from) || known.until().isBefore(settled.minusDays(7)) || known.until().isAfter(settled)) {
+            List<Candle> days = sums(basket, new HistoryRequest(from, AggregationPeriod.ONE_DAY)).stream()
+                    .filter(candle -> !candle.time().atZone(ZONE).toLocalDate().isAfter(settled)).toList();
+            known = new IndexDays(from, settled, days);
+            indexDays.put(listing.instrumentId(), known);
+        }
+        List<Candle> candles = new ArrayList<>(known.candles().stream()
+                .filter(candle -> !candle.time().atZone(ZONE).toLocalDate().isBefore(from)).toList());
+        LocalDate open = known.until().plusDays(1);
+        candles.addAll(sums(basket, new HistoryRequest(open.isBefore(from) ? from : open, AggregationPeriod.ONE_DAY)));
+        return candles;
+    }
+
+    private List<Candle> sums(DemoIndexes.Basket basket, HistoryRequest request) {
         Map<Instant, BigDecimal[]> sums = new java.util.TreeMap<>();
-        int members = 0;
         Map<Instant, Integer> counts = new java.util.HashMap<>();
-        for (DemoCompanies.Company company : DemoCompanies.all()) {
-            BigDecimal factor = DemoIndexes.pointsPerPrice(company);
-            members++;
-            for (Candle candle : market.load(DemoMarket.listing(company.instrument(), "XETRA"), request).candles()) {
+        for (DemoCompanies.Company company : basket.companies()) {
+            BigDecimal factor = basket.pointsPerPrice(company);
+            for (Candle candle : market.load(home(company), request).candles()) {
                 BigDecimal[] sum = sums.computeIfAbsent(candle.time(), time -> new BigDecimal[] {BigDecimal.ZERO, BigDecimal.ZERO});
                 sum[0] = sum[0].add(candle.open().multiply(factor));
                 sum[1] = sum[1].add(candle.close().multiply(factor));
@@ -142,16 +189,17 @@ public final class DemoAppMarket implements InstrumentSearchPort, ListingPort, M
         }
         List<Candle> candles = new ArrayList<>();
         for (Map.Entry<Instant, BigDecimal[]> entry : sums.entrySet()) {
-            if (counts.get(entry.getKey()) != members) continue;
+            if (counts.get(entry.getKey()) != basket.companies().size()) continue;
             BigDecimal open = entry.getValue()[0].setScale(2, java.math.RoundingMode.HALF_EVEN);
             BigDecimal close = entry.getValue()[1].setScale(2, java.math.RoundingMode.HALF_EVEN);
             candles.add(new Candle(entry.getKey(), open, open.max(close), open.min(close), close, 0L));
         }
-        return new HistoricalDataSnapshot(listing, request.period(), candles, null, null);
+        return candles;
     }
 
     @Override public List<Listing> findListings(Instrument instrument) {
-        if (DemoIndexes.INSTRUMENT.id().equals(instrument.id())) return List.of(DemoMarket.listing(DemoIndexes.INSTRUMENT, "XETRA"));
+        Optional<Instrument> index = DemoIndexes.basketOfInstrument(instrument.id()).map(DemoIndexes.Basket::instrument);
+        if (index.isPresent()) return List.of(DemoMarket.listing(index.get(), index.get().exchangeIds().getFirst()));
         // A caller may know the instrument only by its id, e.g. from a stored watchlist.
         Instrument known = instrument.exchangeIds().isEmpty() ? market.resolve(instrument.id()).orElse(instrument) : instrument;
         return market.findListings(known);
@@ -208,7 +256,8 @@ public final class DemoAppMarket implements InstrumentSearchPort, ListingPort, M
      */
     private HistoryRequest inDemoTime(HistoryRequest request) {
         long ahead = java.time.temporal.ChronoUnit.DAYS.between(clock.instant().atZone(ZONE).toLocalDate(), LocalDate.now(ZONE));
-        return ahead <= 0 ? request : new HistoryRequest(request.startDate().minusDays(ahead), request.period());
+        return ahead <= 0 ? request : new HistoryRequest(request.startDate().minusDays(ahead), request.period(),
+                request.start() == null ? null : request.start().minus(ahead, java.time.temporal.ChronoUnit.DAYS));
     }
 
     @Override public Subscription subscribe(Listing listing, HistoryRequest request, Consumer<HistoricalDataSnapshot> onSnapshot,

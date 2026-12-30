@@ -54,6 +54,7 @@ public final class DemoBroker implements BrokerSessionPort {
     private final DemoAppMarket market;
     private final DemoNews news;
     private final DemoSecurityInfo securityInfo;
+    private final DemoDerivatives derivatives;
     private final DemoDerivativeFinder finders;
     private final DemoIndexes indexes;
     private final DemoOrderCapabilities capabilities;
@@ -68,13 +69,14 @@ public final class DemoBroker implements BrokerSessionPort {
         market = new DemoAppMarket(supply.market(), environment.clock());
         news = new DemoNews(environment.clock());
         securityInfo = new DemoSecurityInfo(environment.clock(), this::lastPrice);
-        DemoDerivatives derivatives = new DemoDerivatives(supply.market(), environment.clock());
+        derivatives = new DemoDerivatives(supply.market(), environment.clock());
         supply.products(derivatives);
-        finders = new DemoDerivativeFinder(environment.clock(), derivatives, supply.market());
+        finders = new DemoDerivativeFinder(environment.clock(), derivatives);
         indexes = new DemoIndexes(environment.clock());
         capabilities = new DemoOrderCapabilities(Map.of("XETRA", DemoOrderCapabilities.EXCHANGE,
                 TradingFixtures.VENUE, DemoOrderCapabilities.REGIONAL, DemoMarket.DELAYED_VENUE, DemoOrderCapabilities.REGIONAL,
-                DemoMarket.QUIET_VENUE, DemoOrderCapabilities.OFF_EXCHANGE));
+                DemoMarket.QUIET_VENUE, DemoOrderCapabilities.OFF_EXCHANGE, DemoUsCompanies.NYSE, DemoOrderCapabilities.EXCHANGE,
+                DemoUsCompanies.NASDAQ, DemoOrderCapabilities.EXCHANGE));
         liveTrading = new DemoLiveTrading();
         // Like a broker before the login: nothing answers until the application connects.
         supply.disconnect();
@@ -153,6 +155,8 @@ public final class DemoBroker implements BrokerSessionPort {
     /** The controls of the demo: script quotes, fills, an outage. */
     public DemoDataSupply supply() { return supply; }
     public DemoAppMarket market() { return market; }
+    /** The invented warrants and certificates, e.g. to pick one as an example. */
+    public DemoDerivatives derivatives() { return derivatives; }
     public AccountDataPort accountDataPort() { return supply.account(); }
     public InstrumentSearchPort instrumentSearchPort() { return market; }
     public ListingPort listingPort() { return market; }

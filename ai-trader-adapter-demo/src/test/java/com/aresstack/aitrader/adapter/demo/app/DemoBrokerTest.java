@@ -228,14 +228,16 @@ class DemoBrokerTest {
         List<FinderOption> underlyings = broker.derivativeFinderPort().underlyings(FinderKind.CERTIFICATES,
                 DemoCompanies.byInstrumentId("DEMO-US").orElseThrow().isin());
         assertEquals(1, underlyings.size());
-        FinderResultPage onUs = broker.derivativeFinderPort().search(new FinderQuery(FinderKind.CERTIFICATES, "",
-                Map.of("ID_NOTATION_UNDERLYING", underlyings.getFirst().value()), 1, ""));
-        assertEquals(List.of("DEMO03"), onUs.hits().stream().map(DerivativeHit::wkn).toList());
-        // The finder window sends the column key with a direction.
-        List<String> down = broker.derivativeFinderPort().search(new FinderQuery(FinderKind.CERTIFICATES, "", Map.of(), 1, "WKN:DESCENDING"))
-                .hits().stream().map(DerivativeHit::wkn).toList();
-        List<String> up = broker.derivativeFinderPort().search(new FinderQuery(FinderKind.CERTIFICATES, "", Map.of(), 1, "WKN:ASCENDING"))
-                .hits().stream().map(DerivativeHit::wkn).toList();
+        FinderQuery onUs = new FinderQuery(FinderKind.CERTIFICATES, "EXPRESS", Map.of("ID_NOTATION_UNDERLYING", underlyings.getFirst().value()), 1, "");
+        FinderResultPage first = broker.derivativeFinderPort().search(onUs);
+        assertEquals(first.totalHits(), first.hits().size(), "all of them on one page");
+        for (DerivativeHit hit : first.hits()) {
+            assertTrue(broker.instrumentSearchPort().search(hit.wkn()).getFirst().name().contains("Demo US Corp"));
+        }
+        // The finder window sends the column's key with a direction.
+        String wkn = first.sortKeys().get("WKN");
+        List<String> down = broker.derivativeFinderPort().search(onUs.withSort(wkn + ":DESCENDING")).hits().stream().map(DerivativeHit::wkn).toList();
+        List<String> up = broker.derivativeFinderPort().search(onUs.withSort(wkn + ":ASCENDING")).hits().stream().map(DerivativeHit::wkn).toList();
         assertEquals(up.reversed(), down);
         assertEquals(up.stream().sorted().toList(), up);
         broker.shutdown();
@@ -252,14 +254,14 @@ class DemoBrokerTest {
         List<IndexComposition> sectors = new ArrayList<>();
         for (var index : catalog.indexes()) {
             assertTrue(Isin.valid(index.isin()));
-            if (index.isin().equals(DemoIndexes.ALL_ISIN)) continue;
+            if (index.isin().equals(DemoIndexes.ALL_ISIN) || index.isin().equals(DemoIndexes.US_ISIN)) continue;
             assertEquals(1, index.sectors().size());
             IndexComposition members = broker.indexMembersPort().collectMembers(index);
             assertEquals(index.constituentCount(), members.members().size());
             members.members().forEach(member -> inSectors.add(member.isin()));
             sectors.add(members);
         }
-        assertEquals(DemoCompanies.all().size(), inSectors.size(), "every company belongs to exactly one sector index");
+        assertEquals(DemoCompanies.everywhere().size(), inSectors.size(), "every company belongs to exactly one sector index");
         IndexComposition.Change change = broker.indexMembersPort().compare(sectors.get(0), sectors.get(1));
         assertEquals(sectors.get(1).members().size(), change.added().size());
         assertEquals(sectors.get(0).members().size(), change.removed().size());
