@@ -402,6 +402,7 @@ public final class PanelHost extends DockPane {
         menu.getItems().add(new SeparatorMenuItem());
         menu.getItems().add(groupMenu(panelId));
         menu.getItems().add(dockMenu(panelId));
+        demo.ui.fx.research.school.SchoolHelp.addTo(menu.getItems(), registry.state(panelId).kind());
     }
 
     /**

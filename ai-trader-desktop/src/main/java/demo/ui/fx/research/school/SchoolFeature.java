@@ -1,12 +1,18 @@
 package demo.ui.fx.research.school;
 
 import com.aresstack.aitrader.application.school.Schooling;
+import com.aresstack.aitrader.application.shortcut.DeskShortcuts;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.school.GlossaryTerm;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import demo.ui.fx.research.ResearchSetup;
+import demo.ui.fx.shell.PerspectiveHost;
+import demo.ui.fx.shortcut.FxShortcuts;
 import demo.ui.fx.ui.Terms;
+import demo.ui.fx.workspace.DesktopContext;
+import demo.ui.fx.workspace.FxPerspectives;
+import javafx.stage.Stage;
 
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -28,7 +34,24 @@ public final class SchoolFeature {
         School school = new School(setup.context(), store, loading);
         setup.services().provide(SchoolDesk.class, school);
         setup.views().panel(PanelKind.SCHOOL, (state, context, workspace) -> new SchoolPanel(school, workspace));
+        // Before the first window is built: its menu ends with "Hilfe".
+        SchoolHelp.install(school);
         Terms.setGlossary(term -> school.schooling().library().term(term).map(GlossaryTerm::brief));
+    }
+
+    /**
+     * Connects the school with the main window once it is up: the help key, the menus of the windows, and the way to the
+     * school's own window.
+     *
+     * @param open brings the school's window on screen, wherever the user keeps it
+     */
+    public static void attach(DesktopContext context, Stage stage, FxPerspectives perspectives, PerspectiveHost host,
+                              FxShortcuts shortcuts, Runnable open) {
+        if (!(context.research().find(SchoolDesk.class).orElse(null) instanceof School school)) return;
+        school.attach(open);
+        Terms.setMore(school::showTerm);
+        shortcuts.on(DeskShortcuts.HELP, () ->
+                SchoolHelp.window(stage.getScene(), perspectives, host).ifPresentOrElse(school::showHelp, school::open));
     }
 
     private static Schooling read(ResearchSetup setup, SchoolStore store) {
