@@ -1,0 +1,103 @@
+package demo.ui.fx;
+
+import com.aresstack.aitrader.application.tools.DeskToolResult;
+import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.present.Spotlight;
+import javafx.application.Platform;
+import javafx.stage.Stage;
+
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Properties;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+
+/** The whole application in demo mode at a fixed moment, for tests of what an advisor or a lesson does in it. */
+public final class DemoDesk implements AutoCloseable {
+    private final Properties before = (Properties) System.getProperties().clone();
+    private AiTraderApplication application;
+    private Stage stage;
+
+    private DemoDesk() {
+    }
+
+    public static DemoDesk open(Path home) throws Exception {
+        DemoDesk desk = new DemoDesk();
+        System.setProperty(DemoMode.PROPERTY, "true");
+        System.setProperty(DemoMode.TIME_PROPERTY, "2026-03-02T11:30:00Z");
+        System.setProperty("aitrader.home", home.toString());
+        try {
+            Platform.startup(() -> Platform.setImplicitExit(false));
+        } catch (IllegalStateException alreadyRunning) {
+            // Another test of this JVM started the toolkit.
+        }
+        AiTraderApplication application = new AiTraderApplication();
+        desk.application = application;
+        desk.stage = onFx(() -> {
+            Stage created = new Stage();
+            application.start(created);
+            created.setWidth(1500);
+            created.setHeight(900);
+            return created;
+        });
+        await("the demo connects", () -> onFx(() -> application.context().connection().state() == ConnectionController.State.CONNECTED));
+        return desk;
+    }
+
+    public AiTraderApplication application() {
+        return application;
+    }
+
+    public Stage stage() {
+        return stage;
+    }
+
+    /** Calls one of the desk's tools as a model would. */
+    public String call(String tool, Map<String, Object> arguments) throws Exception {
+        DeskToolResult result = application.toolbox().find(tool).orElseThrow().handler().call(new HashMap<>(arguments));
+        return ((DeskToolResult.Text) result).text();
+    }
+
+    /** Keeps a picture of the main window in build/ui-preview. */
+    public void shot(String name) throws Exception {
+        onFx(() -> {
+            stage.getScene().getRoot().applyCss();
+            stage.getScene().getRoot().layout();
+            Spotlight.get().place();
+            UiPreview.write(stage.getScene().getRoot(), name);
+            return null;
+        });
+    }
+
+    public static void await(String what, Callable<Boolean> condition) throws Exception {
+        long deadline = System.currentTimeMillis() + 30_000;
+        while (!condition.call()) {
+            if (System.currentTimeMillis() > deadline) throw new AssertionError("not in time: " + what);
+            Thread.sleep(50);
+        }
+    }
+
+    public static <T> T onFx(Callable<T> operation) throws Exception {
+        FutureTask<T> task = new FutureTask<>(operation);
+        Platform.runLater(task);
+        try {
+            return task.get(90, TimeUnit.SECONDS);
+        } catch (ExecutionException failure) {
+            throw failure.getCause() instanceof Exception cause ? cause : failure;
+        }
+    }
+
+    @Override public void close() throws Exception {
+        onFx(() -> {
+            Spotlight.get().clear();
+            if (stage != null) stage.close();
+            application.stop();
+            return null;
+        });
+        demo.ui.fx.research.news.MarketIntel.get().uninstall();
+        System.setProperties(before);
+    }
+}

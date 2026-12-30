@@ -11,6 +11,7 @@ import com.aresstack.aitrader.application.port.SecurityInfoPort;
 import com.aresstack.aitrader.application.trading.data.AccountReading;
 import com.aresstack.aitrader.application.trading.data.DataSources;
 import com.aresstack.aitrader.application.trading.data.FeedTradingData;
+import com.aresstack.aitrader.application.trading.data.FxSource;
 import com.aresstack.aitrader.application.trading.data.QuotedFxRates;
 import com.aresstack.aitrader.application.trading.data.SheetUnderlyings;
 import com.aresstack.aitrader.application.trading.data.TradingData;
@@ -20,6 +21,7 @@ import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.trading.DataQuality;
 
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 /**
  * Entry point of the live data supply (Web-ProTrader session and Informer) for the composition
@@ -40,6 +42,17 @@ public final class ComdirectTradingData {
     public static TradingData create(TradingEnvironment environment, ComdirectConnection connection,
                                      Supplier<AccountId> selectedAccount, OwnOrderFeed ownOrders,
                                      SecurityInfoPort securityInfo, DerivativeFinderPort finders) {
+        return create(environment, connection, selectedAccount, ownOrders, securityInfo, finders, pairs -> pairs);
+    }
+
+    /**
+     * The same with exchange rates completed from another source.
+     *
+     * @param exchangeRates takes the currency pairs this access quotes and gives back what the desk reads
+     */
+    public static TradingData create(TradingEnvironment environment, ComdirectConnection connection,
+                                     Supplier<AccountId> selectedAccount, OwnOrderFeed ownOrders,
+                                     SecurityInfoPort securityInfo, DerivativeFinderPort finders, UnaryOperator<FxSource> exchangeRates) {
         InstrumentSearchPort search = connection.instrumentSearchPort();
         ListingPort listings = connection.listingPort();
         AccountReading account = new AccountReading(selectedAccount, connection.accountDataPort(), ownOrders,
@@ -49,7 +62,7 @@ public final class ComdirectTradingData {
         DataSources sources = new DataSources(SOURCE, search, listings, connection.marketDataPort(), connection.historicalDataPort(),
                 account, connection.orderCostPort(), connection.orderCapabilitiesPort(), sheets::read,
                 new SheetUnderlyings(search, SOURCE),
-                new QuotedFxRates(search, listings, listing -> self[0].quote(listing), SOURCE, DataQuality.LIVE),
+                exchangeRates.apply(new QuotedFxRates(search, listings, listing -> self[0].quote(listing), SOURCE, DataQuality.LIVE)),
                 VenueCalendars::of, connection::isConnected, () -> ComdirectDataPaths.all(securityInfo.authenticated()), null, null);
         self[0] = new FeedTradingData(environment, sources);
         return self[0];

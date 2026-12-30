@@ -12,7 +12,6 @@ import com.aresstack.aitrader.domain.events.MarketEvent;
 import com.aresstack.aitrader.domain.events.MarketPhase;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import demo.ui.fx.workspace.AtomicFiles;
@@ -39,7 +38,8 @@ import java.util.Set;
 public final class JsonEventStore implements EventStore {
     private static final int SCHEMA = 1;
     private final Path file;
-    private final ObjectMapper json = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
+    /** Without indentation: a year of reports of every listed company is a large file. */
+    private final ObjectMapper json = new ObjectMapper();
 
     public JsonEventStore(Path file) {
         this.file = file;

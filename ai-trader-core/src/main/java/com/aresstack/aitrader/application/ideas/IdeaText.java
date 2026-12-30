@@ -108,15 +108,15 @@ public final class IdeaText {
         return number(levels.ratio(), 1) + "-mal das Risiko";
     }
 
-    /** "41 % von 214 Fällen am Ziel"; says so when there are too few. */
+    /** "41 % von 214 Fällen mit Gewinn, im Mittel +1,1 %"; says so when there are too few. */
     public static String brief(TrackRecord record) {
         if (record == null) return "Nicht gemessen";
         if (!record.enough()) return record.cases() == 0 ? "Noch kein Fall" : "Erst " + cases(record.cases());
-        return Math.round(record.hitRate()) + " % von " + cases(record.cases()).replace("Fälle", "Fällen") + " am Ziel";
+        return Math.round(record.gainRate()) + " % von " + cases(record.cases()).replace("Fälle", "Fällen") + " mit Gewinn, im Mittel " + percent(record.mean());
     }
 
-    /** The whole measurement in two or three sentences. */
-    public static String sentence(TrackRecord record, PriceLevels levels) {
+    /** The whole measurement in a few sentences: how often, how it ended, and whether that is better than buying on any day. */
+    public static String sentence(TrackRecord record) {
         if (record == null) return "Für diese Idee gibt es keine Messung an früheren Kursen.";
         if (!record.enough()) {
             return record.cases() == 0 ? "Dieselbe Regel kam in den gespeicherten Kursen noch nicht vor."
@@ -125,14 +125,20 @@ public final class IdeaText {
         StringBuilder text = new StringBuilder("Dieselbe Regel schlug von " + MONTH.format(record.from()) + " bis " + MONTH.format(record.to())
                 + " bei " + number(record.securities(), 0) + (record.securities() == 1 ? " Wert " : " Werten ") + times(record.cases()) + " an. "
                 + Math.round(record.hitRate()) + " % erreichten das Ziel vor dem Stopp, " + Math.round(record.gainRate())
-                + " % endeten im Plus. Im Mittel blieben nach Kosten " + percent(record.mean()) + " je Fall");
-        if (record.usual() != null) text.append(", ein Kauf an einem beliebigen Tag brachte ").append(percent(record.usual()));
-        text.append('.');
-        if (levels != null) {
-            text.append(" Bei ").append(ratio(levels)).append(" genügen ").append(Math.round(levels.neededHitRate()))
-                    .append(" % Treffer, damit nichts verloren geht.");
+                + " % endeten mit Gewinn. Im Mittel blieben nach Kosten " + percent(record.mean()) + " je Fall");
+        if (record.usual() == null) return text.append('.').toString();
+        return text.append(", ein Kauf derselben Werte an einem beliebigen Tag brachte ").append(percent(record.usual())).append(". ")
+                .append(verdict(record)).toString();
+    }
+
+    /** What the measurement is worth, in one sentence. */
+    public static String verdict(TrackRecord record) {
+        if (record == null || !record.enough()) return "Zu wenige Fälle für eine Aussage.";
+        if (record.proven()) return "Das ist ein messbarer Vorteil.";
+        if (record.advantage() > 0) {
+            return record.mean() <= 0 ? "Besser als üblich, aber nach Kosten blieb nichts übrig." : "Der Unterschied ist nicht größer als der Zufall.";
         }
-        return text.toString();
+        return record.certainty() >= 1 ? "Das war messbar schlechter als üblich." : "Ein Vorteil ist nicht messbar.";
     }
 
     private static String cases(int count) {

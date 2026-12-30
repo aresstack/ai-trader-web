@@ -41,6 +41,11 @@ public class ValueChip extends Button {
         items = supplier == null ? List::of : supplier;
     }
 
+    /** What the menu would hold right now, for whoever sets the value without the mouse. */
+    public final List<MenuItem> items() {
+        return items.get();
+    }
+
     /** Where the menu opens; chips in a top toolbar open downwards. */
     public final void setMenuSide(Side value) {
         side = value == null ? Side.TOP : value;
