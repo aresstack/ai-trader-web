@@ -3,16 +3,23 @@ package demo.ui.fx.research.lab;
 import com.aresstack.aitrader.analysis.research.screener.MarketFacts;
 import com.aresstack.aitrader.analysis.research.screener.Measure;
 import com.aresstack.aitrader.analysis.research.screener.StockFacts;
+import com.aresstack.aitrader.application.product.Holdings;
+import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.python.PythonData.Missing;
 import com.aresstack.aitrader.application.python.PythonFrame;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.research.history.HistoryKeeper;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.Isin;
+import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.research.sectors.Sector;
 import demo.ui.fx.research.screener.StockDesk;
 import demo.ui.fx.research.screener.StockMarkets;
 
 import java.time.Duration;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +31,9 @@ import java.util.stream.Collectors;
  * the market map look at, so a script cannot find other figures than those windows show.
  */
 final class LabMarkets {
+    /** What the depot is called among the lists, as in the window with the watchlists. */
+    static final String DEPOT = "Mein Depot";
+    private static final int FEWEST = 3, MOST = 60;
     private static final String OWNER = "forschungslabor";
     private static final Duration PATIENCE = Duration.ofSeconds(50);
     /** So much of a market says enough, a few shares are always unknown; those just being read get a moment more. */
@@ -74,6 +84,57 @@ final class LabMarkets {
         about.put("labels", labels);
         String count = shares.size() < facts.members() ? shares.size() + " von " + facts.members() + " Aktien" : shares.size() + " Aktien";
         return new PythonFrame(columns, about, "Kennzahlen " + market.label() + ", " + count + ", " + DAY.format(facts.session()));
+    }
+
+    /** One entry of a list, with an empty name where the list knows only the number. */
+    record Entry(String isin, String name) {
+    }
+
+    /**
+     * The shares in one of the user's watchlists or in the depot, behind a warrant the share it refers to; empty when no
+     * list is called that. A watchlist the user calls "Mein Depot" is that watchlist.
+     */
+    Optional<List<Entry>> list(String name) {
+        String wanted = LabNames.plain(name);
+        Optional<List<Entry>> watchlist = services.find(StockDesk.class).map(StockDesk::markets).flatMap(markets -> markets.all().stream()
+                .filter(one -> one.watchlist() && LabNames.plain(one.label()).equals(wanted)).findFirst().flatMap(one -> markets.group(one.id())))
+                .map(group -> group.members().stream().map(member -> new Entry(member.isin(), member.name())).toList());
+        return watchlist.isPresent() || !wanted.equals(LabNames.plain(DEPOT)) ? watchlist : Optional.of(depot());
+    }
+
+    /** The lists whose shares can be compared each with each: the user's own first, then the indexes small enough for one picture. */
+    List<String> comparable() {
+        List<String> lists = new ArrayList<>();
+        if (fits(held().size())) lists.add(DEPOT);
+        services.find(StockDesk.class).map(StockDesk::markets).ifPresent(markets -> markets.all().stream()
+                .sorted(Comparator.comparing(StockMarkets.Market::watchlist).reversed())
+                .filter(one -> fits(markets.group(one.id()).map(group -> group.members().size()).orElse(0)))
+                .map(StockMarkets.Market::label).filter(label -> !lists.contains(label)).forEach(lists::add));
+        return lists;
+    }
+
+    private static boolean fits(int shares) {
+        return shares >= FEWEST && shares <= MOST;
+    }
+
+    /** Which values are in the depot and nothing else about it: no pieces, no purchase prices, no account. */
+    private List<Entry> depot() {
+        List<Entry> held = held();
+        if (!held.isEmpty()) return held;
+        boolean read = services.find(Holdings.class).flatMap(Holdings::account).isPresent();
+        throw new Missing(read ? "In deinem Depot liegt gerade nichts, was einen Kurs hat." : "Dein Depot ist noch nicht gelesen. Das geschieht nach der Anmeldung.");
+    }
+
+    private List<Entry> held() {
+        ProductLinks links = services.findOr(ProductLinks.class, ProductLinks.none());
+        Map<String, Entry> values = new LinkedHashMap<>();
+        for (Holdings.Held held : services.find(Holdings.class).map(Holdings::all).orElse(List.of())) {
+            ProductLink link = links.find(held.security());
+            Instrument value = link.subject();
+            if (link.product() && !link.known() || !Isin.valid(value.isin())) continue;
+            values.putIfAbsent(value.isin(), new Entry(value.isin(), value.name().equals(value.isin()) ? "" : value.name()));
+        }
+        return List.copyOf(values.values());
     }
 
     /** Waits only for a market nobody has looked at yet: its prices are collected before all others meanwhile. */

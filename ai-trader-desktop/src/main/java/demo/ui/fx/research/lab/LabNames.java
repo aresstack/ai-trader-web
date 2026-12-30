@@ -1,6 +1,10 @@
 package demo.ui.fx.research.lab;
 
 import com.aresstack.aitrader.application.InstrumentMasterData;
+import com.aresstack.aitrader.application.MarketMap;
+import com.aresstack.aitrader.application.briefing.CompanyDirectory;
+import com.aresstack.aitrader.application.briefing.SecurityForm;
+import com.aresstack.aitrader.application.chart.ComparisonPartners;
 import com.aresstack.aitrader.application.company.SecurityLookup;
 import com.aresstack.aitrader.application.python.PythonData;
 import com.aresstack.aitrader.application.research.ResearchServices;
@@ -23,6 +27,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 /**
@@ -52,10 +57,12 @@ final class LabNames {
     private final ResearchServices services;
     private final SecurityLookup shares;
     private final Map<String, Found> found = new ConcurrentHashMap<>();
+    /** The indexes shares are compared with, by the names a script got for them. */
+    private final Map<String, Found> compared = new ConcurrentHashMap<>();
     private volatile Indexes kept;
 
     /** What the program has collected about indexes, kept for a while because every reading goes to disk. */
-    private record Indexes(List<MarketIndex> all, List<IndexUniverses.Universe> universes, long readAt) {
+    private record Indexes(List<MarketIndex> all, List<IndexUniverses.Universe> universes, AtomicReference<MarketMap> map, long readAt) {
     }
 
     LabNames(DesktopContext context, ResearchServices services, SecurityLookup shares) {
@@ -142,8 +149,23 @@ final class LabNames {
 
     // ── Indexes ─────────────────────────────────────────────────
 
+    /**
+     * The index a share is compared with, by the name people say, e.g. "DAX"; the chart and the page about a company compare
+     * it with the same one. Empty for everything but a share.
+     */
+    String market(Found share) {
+        if (share.isin().isEmpty() || share.market().equals(INDEXES) || share.instrument() != null && SecurityForm.of(share.instrument()) != SecurityForm.STOCK) return "";
+        AtomicReference<MarketMap> map = indexes().map();
+        if (map.get() == null) map.set(context.indices() == null ? MarketMap.empty() : MarketMap.of(context.indices().catalog(), context.indices()::composition));
+        ComparisonPartners.Partner market = ComparisonPartners.of(share.isin(), map.get(), CompanyDirectory.bundled(), LeadIndexes.bundled()).market();
+        if (market == null) return "";
+        compared.put(plain(market.name()), index(market.isin(), market.name()));
+        return market.name();
+    }
+
     private Optional<Found> index(String text) {
         String wanted = plain(text);
+        if (compared.containsKey(wanted)) return Optional.of(compared.get(wanted));
         return marketIndex(text).map(index -> index(index.isin(), index.name()))
                 .or(() -> LeadIndexes.bundled().stream().filter(index -> plain(index.name()).equals(wanted) || index.isin().equalsIgnoreCase(text.strip()))
                         .findFirst().map(index -> index(index.isin(), index.name())));
@@ -185,7 +207,7 @@ final class LabNames {
         List<IndexUniverses.Universe> universes = new ArrayList<>();
         services.find(IndexUniverses.class).ifPresent(source -> source.definitions()
                 .forEach(definition -> source.find(definition.code()).ifPresent(universes::add)));
-        known = new Indexes(context.indices() == null ? List.of() : context.indices().catalog().indexes(), List.copyOf(universes), System.nanoTime());
+        known = new Indexes(context.indices() == null ? List.of() : context.indices().catalog().indexes(), List.copyOf(universes), new AtomicReference<>(), System.nanoTime());
         kept = known;
         return known;
     }

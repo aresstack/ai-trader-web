@@ -1,5 +1,9 @@
 package demo.ui.fx.research.lab;
 
+import com.aresstack.aitrader.adapter.demo.app.DemoCompanies;
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.product.Holdings;
+import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.python.Calculation;
 import com.aresstack.aitrader.application.python.CalculationStore;
 import com.aresstack.aitrader.application.python.Calculations;
@@ -7,8 +11,15 @@ import com.aresstack.aitrader.application.python.PythonLook;
 import com.aresstack.aitrader.application.python.PythonReport;
 import com.aresstack.aitrader.application.python.PythonRoom;
 import com.aresstack.aitrader.application.python.PythonScript;
+import com.aresstack.aitrader.application.python.ReadyQuestion;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.product.ProductLink;
+import com.aresstack.aitrader.domain.trading.InstrumentRef;
+import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.EmptyState;
+import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
 import javafx.geometry.Orientation;
 import javafx.scene.Node;
@@ -19,6 +30,7 @@ import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollBar;
 import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.BorderPane;
@@ -29,10 +41,15 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.io.TempDir;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
+import java.math.BigDecimal;
+import java.nio.file.Path;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -44,6 +61,7 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -54,9 +72,17 @@ import static org.junit.jupiter.api.Assertions.fail;
 /** The window „Forschungslabor“ with a room in which the test says what a script brings out, and when. */
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
 class LabPanelTest {
+    private static final Instrument BANK = company("Bank"), INDUSTRY = company("Industrie");
+    private static final Instrument WARRANT = new Instrument("W1", "Call Demo Industrie", "", "EUR", "DE000DEMOW15", "DEMOW1", BigDecimal.ONE, List.of(), "", "Optionsschein");
+
+    @TempDir Path home;
     private final Room room = new Room();
     private final AtomicInteger width = new AtomicInteger();
     private final Calculations calculations = new Calculations(room, new Memory(), DemoLab.CLOCK, () -> PythonLook.DARK.withWidth(width.get()));
+    private final Links links = new Links();
+    private final Depot depot = new Depot();
+    private DemoLab lab;
+    private FxWorkspace workspace;
     private LabPanel panel;
     private Stage stage;
 
@@ -65,19 +91,28 @@ class LabPanelTest {
     }
 
     @BeforeEach void open() throws Exception {
+        lab = new DemoLab(home);
+        lab.services.provide(ProductLinks.class, links);
+        lab.services.provide(Holdings.class, depot);
         onFx(() -> {
-            panel = new LabPanel(calculations, width::set);
+            workspace = lab.workspace();
+            panel = panel();
             stage = new Stage();
             stage.setScene(new Scene(new BorderPane(panel.node()), 700, 500));
             stage.show();
             return null;
         });
-        await("the kept results are read", () -> empty() != null);
+        await("the kept results are read", this::asks);
+    }
+
+    private LabPanel panel() {
+        return new LabPanel(calculations, width::set, new LabMarkets(lab.services), lab.context, workspace);
     }
 
     @AfterEach void close() throws Exception {
         onFx(() -> {
             panel.close();
+            workspace.close();
             stage.close();
             return null;
         });
@@ -85,7 +120,6 @@ class LabPanelTest {
     }
 
     @Test void whatAnAdvisorCalculatesAppearsByItself() throws Exception {
-        assertEquals("Noch keine Auswertung", empty());
         Thread advisor = advisor("Welche Werte laufen gemeinsam?", "closes.corr()");
         await("the script's name while it runs", () -> "Welche Werte laufen gemeinsam?".equals(empty()));
         assertFalse(node("lab-stop").getParent().isVisible(), "said once is enough");
@@ -142,7 +176,7 @@ class LabPanelTest {
     }
 
     private Label label(String start) {
-        return panel.node().lookupAll(".lab-text").stream().map(Label.class::cast).filter(one -> one.getText().contains(start)).findFirst().orElseThrow();
+        return panel.node().lookupAll(".lab-blocks .label").stream().map(Label.class::cast).filter(one -> one.getText().contains(start)).findFirst().orElseThrow();
     }
 
     @Test void theSameScriptRunsAgainInItsPlace() throws Exception {
@@ -163,7 +197,7 @@ class LabPanelTest {
     }
 
     @Test void whatTheUserWritesStaysWhenAnAdvisorFinishes() throws Exception {
-        press("lab-add");
+        press("lab-own");
         assertEquals("Noch nicht gerechnet", empty());
         assertTrue(onFx(() -> node("lab-run").isDisabled()), "nothing written yet");
         type("mine = 1");
@@ -181,7 +215,7 @@ class LabPanelTest {
     }
 
     @Test void aScriptThatRunsCanBeStopped() throws Exception {
-        press("lab-add");
+        press("lab-own");
         type("while True: pass");
         press("lab-run");
         await("the button to stop it", () -> button("Anhalten") != null);
@@ -246,13 +280,158 @@ class LabPanelTest {
         room.obstacle = "Dafür fehlt der Browser Edge.";
         onFx(() -> {
             panel.close();
-            panel = new LabPanel(calculations, width::set);
+            panel = panel();
             stage.getScene().setRoot(new BorderPane(panel.node()));
             return null;
         });
         await("the window", () -> empty() != null);
         assertEquals("Dafür fehlt der Browser Edge.", empty());
         assertNull(button("Berater fragen"), "an advisor could not calculate either");
+    }
+
+    // ── The ready questions ────────────────────────────────────
+
+    @Test void aClickAnswersAQuestionAboutTheShareTheUserLooksAt() throws Exception {
+        assertEquals(List.of("Dafür muss erst ein Wertpapier gewählt sein."), reasons("setbacks", "moves", "earnings", "market"));
+        assertTrue(onFx(() -> node("lab-subject-search").isVisible()), "the search waits for a name");
+        look(BANK);
+        await("the share in focus", () -> "Demo Bank AG".equals(subject()));
+        assertEquals(List.of(""), reasons("setbacks", "moves", "earnings", "market"));
+
+        press("lab-ask-setbacks");
+        await("the question while it is calculated", () -> "Demo Bank AG: Wie tief fällt der Kurs, bevor er dreht?".equals(empty()));
+        await("the script", () -> room.ran.size() == 1);
+        assertTrue(room.ran.getFirst().code().contains("wert = \"" + BANK.isin() + "\"  # Demo Bank AG\n"), room.ran.getFirst().code());
+        room.answers.add(report(table("Rückgänge")));
+        await("the answer", () -> texts().contains("Rückgänge"));
+        assertFalse(asks());
+        assertEquals("1 · Demo Bank AG: Wie tief fällt der Kurs, bevor er dreht?", chosen());
+        assertEquals("", calculations.list().getFirst().by());
+
+        press("lab-add");
+        assertTrue(asks());
+        assertTrue(onFx(() -> node("lab-add").isDisabled()), "here they are already");
+        assertNull(onFx(() -> results().getValue()));
+        assertEquals(DateTimeFormatter.ofPattern("dd.MM. HH:mm").format(DemoLab.CLOCK.instant().atZone(ZoneId.systemDefault())), answered("setbacks"));
+        assertEquals("", answered("moves"));
+    }
+
+    @Test void anAnswerFromBeforeIsThereAtOnceUntilTheNewOneComes() throws Exception {
+        look(BANK);
+        await("the share in focus", () -> "Demo Bank AG".equals(subject()));
+        room.answers.add(report(table("Gestern")));
+        press("lab-ask-volatility");
+        await("the answer", () -> texts().contains("Gestern"));
+        press("lab-add");
+        press("lab-ask-volatility");
+        await("what was found before", () -> texts().contains("Gestern"));
+        await("the calculation", () -> room.ran.size() == 2);
+        await("the progress above it", () -> onFx(() -> node("lab-stop").getParent().isVisible()));
+        room.answers.add(report(table("Heute")));
+        await("the new answer", () -> texts().contains("Heute"));
+        assertEquals(1, calculations.list().size(), "looking every morning does not fill the list");
+    }
+
+    @Test void behindAWarrantTheShareItFollowsCounts() throws Exception {
+        look(WARRANT);
+        await("the warrant", () -> "Call Demo Industrie".equals(subject()));
+        assertEquals(List.of("Der Basiswert wird noch gesucht."), reasons("setbacks", "earnings"));
+        links.found = true;
+        links.listeners.forEach(listener -> listener.accept(links.find(WARRANT)));
+        await("the share", () -> INDUSTRY.name().equals(subject()));
+        assertEquals(List.of(""), reasons("setbacks", "earnings"));
+        press("lab-ask-moves");
+        await("the script", () -> room.ran.size() == 1);
+        assertTrue(room.ran.getFirst().code().contains("\"" + INDUSTRY.isin() + "\""));
+        room.answers.add(report(table("Weite")));
+        await("the answer", () -> texts().contains("Weite"));
+    }
+
+    @Test void anIndexReportsNoFigures() throws Exception {
+        look(new Instrument("I1", "Demo-Index 12", "", "EUR", "", "", BigDecimal.ONE, List.of(), "", "Index"));
+        await("the index", () -> "Demo-Index 12".equals(subject()));
+        assertEquals(List.of(""), reasons("setbacks", "moves", "slump", "volatility", "hours"));
+        assertEquals(List.of("Das gibt es nur für Aktien."), reasons("earnings", "market"));
+    }
+
+    @Test void theNameIsTheLinkToTheSearch() throws Exception {
+        look(BANK);
+        await("the share in focus", () -> "Demo Bank AG".equals(subject()));
+        onFx(() -> {
+            node("lab-subject").fireEvent(new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED, "", "", javafx.scene.input.KeyCode.ENTER, false, false, false, false));
+            return null;
+        });
+        assertNull(onFx(() -> node("lab-subject")), "the field stands in its place");
+        onFx(() -> {
+            ((TextField) node("lab-subject-search")).setText("Industrie");
+            return null;
+        });
+        await("the hits", () -> onFx(() -> hits().stream().anyMatch(hit -> hit.contains("Demo Industrie"))));
+        onFx(() -> {
+            node("lab-subject-search").fireEvent(new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED, "", "", javafx.scene.input.KeyCode.ENTER, false, false, false, false));
+            return null;
+        });
+        await("the other share", () -> "Demo Industrie AG".equals(subject()));
+        look(company("Auto"));
+        await("whatever was chosen last counts", () -> company("Auto").name().equals(subject()));
+    }
+
+    @Test void theValuesOfTheDepotAreComparedEachWithEach() throws Exception {
+        assertEquals(List.of("Dafür braucht es eine Watchlist mit mindestens drei Aktien."), reasons("together"));
+        depot.hold(BANK, INDUSTRY, WARRANT, company("Auto"));
+        links.found = true;
+        await("the depot among the lists", () -> onFx(() -> lists().getItems()).equals(List.of("Mein Depot")));
+        assertEquals(List.of(""), reasons("together"));
+        press("lab-ask-together");
+        await("the script", () -> room.ran.size() == 1);
+        assertTrue(room.ran.getFirst().code().contains("liste = \"Mein Depot\"\n"), room.ran.getFirst().code());
+        room.answers.add(report(table("Paare")));
+        await("the answer", () -> texts().contains("Paare"));
+        assertEquals("1 · Mein Depot: Laufen die Werte im Gleichschritt?", chosen());
+    }
+
+    @Test void whileSomethingIsCalculatedNothingElseCanBeAsked() throws Exception {
+        look(BANK);
+        await("the share in focus", () -> "Demo Bank AG".equals(subject()));
+        Thread advisor = advisor("Was der Berater wissen will", "long()");
+        await("the calculation", () -> "Was der Berater wissen will".equals(empty()));
+        press("lab-add");
+        assertTrue(asks());
+        assertTrue(onFx(() -> node("lab-stop").getParent().isVisible()), "now the toolbar says it");
+        assertEquals(List.of("Gerade wird etwas anderes gerechnet."), reasons("setbacks", "earnings", "together"));
+        room.answers.add(report(table("Fremd")));
+        advisor.join();
+        await("the advisor's result", () -> texts().contains("Fremd"));
+    }
+
+    @Test void aScriptThatIsClosedWithoutAResultLeadsBackToTheQuestions() throws Exception {
+        press("lab-own");
+        assertFalse(asks());
+        press("lab-script");
+        assertTrue(asks());
+        press("lab-script");
+        assertEquals("Noch nicht gerechnet", empty());
+    }
+
+    /** With a long question in a narrow window its lines follow each other, and nothing sticks out at the side. */
+    @Test void theQuestionsFitANarrowWindow() throws Exception {
+        look(BANK);
+        await("the share in focus", () -> "Demo Bank AG".equals(subject()));
+        for (double size : new double[] {900, 320, 500}) {
+            onFx(() -> {
+                stage.setWidth(size);
+                return null;
+            });
+            await("the rows to follow the width " + size, () -> onFx(() -> {
+                Node view = panel.node().lookup(".lab-questions").getParent();
+                double inside = view.getLayoutBounds().getWidth();
+                return inside <= size && java.util.Arrays.stream(ReadyQuestion.values()).map(question -> (Button) node("lab-ask-" + question.id())).allMatch(row -> {
+                    javafx.geometry.Bounds at = view.sceneToLocal(row.localToScene(row.getBoundsInLocal()));
+                    javafx.scene.text.Text text = (javafx.scene.text.Text) row.lookup(".text");
+                    return at.getMinX() >= 0 && at.getMaxX() <= inside && text.getText().equals(row.getText()) && row.getHeight() >= text.getLayoutBounds().getHeight();
+                });
+            }));
+        }
     }
 
     // ── The room and what it brings out ────────────────────────
@@ -288,6 +467,59 @@ class LabPanelTest {
 
         @Override public void close() {
         }
+    }
+
+    /** Knows which share the warrant follows once a test says so. */
+    private static final class Links implements ProductLinks {
+        final List<Consumer<ProductLink>> listeners = new CopyOnWriteArrayList<>();
+        volatile boolean found;
+
+        @Override public ProductLink find(Instrument asked) {
+            if (!InstrumentRef.of(asked).sameInstrument(InstrumentRef.of(WARRANT))) return ProductLink.itself(asked);
+            return found ? ProductLink.searching(WARRANT).to(INDUSTRY, Optional.empty()) : ProductLink.searching(WARRANT);
+        }
+
+        @Override public List<ProductLink> on(Instrument underlying) {
+            return List.of();
+        }
+
+        @Override public Subscription onChange(Consumer<ProductLink> listener) {
+            listeners.add(listener);
+            return () -> listeners.remove(listener);
+        }
+
+        @Override public void learn(Instrument product, Instrument underlying, DerivativeTerms terms) {
+        }
+
+        @Override public void choose(Instrument product, Instrument underlying) {
+        }
+    }
+
+    private static final class Depot implements Holdings {
+        final List<Runnable> listeners = new CopyOnWriteArrayList<>();
+        private volatile List<Held> held = List.of();
+
+        void hold(Instrument... values) {
+            held = Arrays.stream(values).map(value -> new Held(InstrumentRef.of(value), null)).toList();
+            listeners.forEach(Runnable::run);
+        }
+
+        @Override public List<Held> all() {
+            return held;
+        }
+
+        @Override public Optional<String> account() {
+            return Optional.of("Demo");
+        }
+
+        @Override public Subscription onChange(Runnable listener) {
+            listeners.add(listener);
+            return () -> listeners.remove(listener);
+        }
+    }
+
+    private static Instrument company(String name) {
+        return DemoCompanies.all().stream().map(company -> company.instrument()).filter(one -> one.name().contains(name)).findFirst().orElseThrow();
     }
 
     private static final class Memory implements CalculationStore {
@@ -336,6 +568,12 @@ class LabPanelTest {
         return png.toByteArray();
     }
 
+    // ── What the user does in the other windows ────────────────
+
+    private void look(Instrument instrument) throws Exception {
+        workspace.execute(WorkspaceCommand.SelectInstrument.of(null, instrument)).get(10, TimeUnit.SECONDS);
+    }
+
     // ── What stands in the window ──────────────────────────────
 
     private Node node(String id) {
@@ -376,8 +614,51 @@ class LabPanelTest {
     }
 
     private Button button(String text) throws Exception {
-        return onFx(() -> panel.node().lookupAll(".button").stream().filter(node -> node instanceof Button button && button.isVisible() && text.equals(button.getText()))
+        return onFx(() -> panel.node().lookupAll(".button").stream().filter(node -> node instanceof Button button && shown(button) && text.equals(button.getText()))
                 .map(Button.class::cast).findFirst().orElse(null));
+    }
+
+    private static boolean shown(Node node) {
+        for (Node step = node; step != null; step = step.getParent()) if (!step.isVisible()) return false;
+        return true;
+    }
+
+    /** Whether the window shows the questions. */
+    private boolean asks() throws Exception {
+        return onFx(() -> shown(panel.node().lookup(".lab-questions")));
+    }
+
+    /** The name the questions are about; null while the search stands there. */
+    private String subject() throws Exception {
+        return onFx(() -> node("lab-subject") instanceof Label name ? name.getText() : null);
+    }
+
+    private static List<String> hits() {
+        return Window.getWindows().stream().filter(window -> window instanceof javafx.stage.Popup && window.isShowing())
+                .flatMap(window -> window.getScene().getRoot().lookupAll(".label").stream()).map(label -> ((Label) label).getText()).toList();
+    }
+
+    @SuppressWarnings("unchecked")
+    private CompactComboBox<String> lists() {
+        return (CompactComboBox<String>) node("lab-lists");
+    }
+
+    /** Why these questions cannot be asked, every reason once; one empty text when all can. */
+    private List<String> reasons(String... questions) throws Exception {
+        return onFx(() -> Arrays.stream(questions).map(question -> {
+            Button button = (Button) node("lab-ask-" + question);
+            String tip = ((QuestionPage.Row) button.getParent()).tip();
+            String explanation = ReadyQuestion.find(question).orElseThrow().explanation();
+            assertTrue(tip.endsWith(explanation), tip);
+            String why = tip.substring(0, tip.length() - explanation.length()).strip();
+            assertEquals(!why.isEmpty(), button.isDisabled(), question);
+            return why;
+        }).distinct().toList());
+    }
+
+    /** When a question was answered last, as it stands beside it. */
+    private String answered(String question) throws Exception {
+        return onFx(() -> ((Label) node("lab-ask-" + question).getParent().lookup(".lab-time")).getText());
     }
 
     private List<String> texts() throws Exception {

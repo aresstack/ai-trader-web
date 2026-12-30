@@ -3,10 +3,10 @@ package demo.ui.fx.research.lab;
 import com.aresstack.aitrader.application.python.Calculation;
 import com.aresstack.aitrader.application.python.Calculations;
 import com.aresstack.aitrader.application.python.PythonReport;
+import com.aresstack.aitrader.application.python.ReadyQuestion;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
-import demo.ui.fx.assistant.AdvisorComposer;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.present.Presentable;
@@ -17,6 +17,8 @@ import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.ToggleIconButton;
 import demo.ui.fx.ui.Toolbar;
+import demo.ui.fx.workspace.DesktopContext;
+import demo.ui.fx.workspace.FxWorkspace;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -54,12 +56,12 @@ import java.util.function.IntConsumer;
 
 /**
  * "Forschungslabor": the results of the calculations in Python, one at a time, with the script behind each of them. The
- * advisors calculate through their tools and the user in the script's field; both land here. The window only shows and
- * starts, running and keeping is the work of {@link Calculations}.
+ * user clicks one of the {@link QuestionPage ready questions} or writes a script, the advisors calculate through their
+ * tools; everything lands here. The window only shows and starts, running and keeping is the work of {@link Calculations}.
  */
 public final class LabPanel implements WorkspacePanel {
     /** Angle brackets, as programs use them for code. */
-    private static final String SCRIPT = "M8.5 7 L3.5 12 L8.5 17 M15.5 7 L20.5 12 L15.5 17";
+    static final String SCRIPT = "M8.5 7 L3.5 12 L8.5 17 M15.5 7 L20.5 12 L15.5 17";
     private static final String AGAIN = "Neu rechnen mit den Daten von jetzt", RUN = "Skript rechnen";
     private static final String EXAMPLE = "desk.prices(\"SAP\", days=365)[\"close\"].plot(title=\"SAP\")";
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("dd.MM. HH:mm");
@@ -70,13 +72,14 @@ public final class LabPanel implements WorkspacePanel {
     private final CompactComboBox<Calculation> results = new CompactComboBox<>(LabPanel::name);
     private final IconButton run = new IconButton(Icons.PLAY, AGAIN);
     private final ToggleIconButton script = new ToggleIconButton(SCRIPT, "Skript zeigen und ändern");
-    private final IconButton add = new IconButton(Icons.PLUS, "Eigenes Skript schreiben");
+    private final IconButton add = new IconButton(Icons.PLUS, "Neue Auswertung");
     private final ProgressIndicator turning = new ProgressIndicator();
     private final Label busy = new Label();
     private final IconButton stop = new IconButton(Icons.STOP, "Anhalten");
     private final HBox running = new HBox(6, turning, busy, stop);
     private final TextArea code = new TextArea();
     private final LabPage page;
+    private final QuestionPage questions;
     private final EmptyState empty = new EmptyState(Icons.FLASK, "");
     private final SplitPane split;
     private final MenuItem delete = new MenuItem("Auswertung löschen");
@@ -84,15 +87,30 @@ public final class LabPanel implements WorkspacePanel {
     private final Runnable listener = () -> Platform.runLater(this::reload);
     private List<Calculation> known = List.of();
     private Calculation shown;
+    /** The user wants to ask something new although there are results. */
+    private boolean asking;
+    /** The question just asked, until its answer is there. */
+    private String asked;
     /** What the script's field held when it was filled; anything else is the user's own work and stays. */
     private String filled = "";
+    /** What the user wrote and has not run, while the field holds something else. */
+    private String draft = "";
     private boolean filling, closed;
 
     /** @param widened told how wide a chart may be whenever that changes */
-    LabPanel(Calculations calculations, IntConsumer widened) {
+    LabPanel(Calculations calculations, IntConsumer widened, LabMarkets markets, DesktopContext context, FxWorkspace workspace) {
         this.calculations = calculations;
         page = new LabPage(widened);
-        split = new SplitPane(new StackPane(page, empty));
+        questions = new QuestionPage(calculations, markets, context, workspace, new QuestionPage.Host() {
+            @Override public void ask(ReadyQuestion question, String key, String name) {
+                LabPanel.this.ask(question, key, name);
+            }
+
+            @Override public void writeScript() {
+                write();
+            }
+        });
+        split = new SplitPane(new StackPane(page, questions, empty));
         root.getStyleClass().add("lab");
 
         results.setId("lab-results");
@@ -103,6 +121,7 @@ public final class LabPanel implements WorkspacePanel {
         results.setMaxWidth(420);
         results.setVisibleRowCount(16);
         results.setCellFactory(list -> new Entry());
+        results.setButtonCell(new Chosen());
         results.valueProperty().addListener((property, before, value) -> {
             if (!filling && value != null) show(value);
         });
@@ -111,7 +130,7 @@ public final class LabPanel implements WorkspacePanel {
         script.setId("lab-script");
         script.selectedProperty().addListener((property, before, on) -> script(on));
         add.setId("lab-add");
-        add.setOnAction(event -> write());
+        add.setOnAction(event -> askAnew());
         turning.setMinSize(14, 14);
         turning.setPrefSize(14, 14);
         turning.setMaxSize(14, 14);
@@ -145,8 +164,7 @@ public final class LabPanel implements WorkspacePanel {
 
         delete.setOnAction(event -> delete());
         seconds.setCycleCount(Animation.INDEFINITE);
-        page.setVisible(false);
-        empty.setVisible(false);
+        display(null);
         enable();
         // The first look at the kept results reads them from the disk, with all their charts.
         Thread.ofVirtual().name("lab-results").start(() -> {
@@ -185,6 +203,14 @@ public final class LabPanel implements WorkspacePanel {
         }
     }
 
+    /** The chosen result; the field says what it is for while none is. */
+    private final class Chosen extends ListCell<Calculation> {
+        @Override protected void updateItem(Calculation calculation, boolean none) {
+            super.updateItem(calculation, none);
+            setText(none || calculation == null ? results.getPromptText() : name(calculation));
+        }
+    }
+
     // ── What is shown ──────────────────────────────────────────
 
     /** Takes over what came, went or changed; a new result is shown at once unless the user is writing a script. */
@@ -193,17 +219,23 @@ public final class LabPanel implements WorkspacePanel {
         List<Calculation> now = calculations.list();
         Calculation next = now.stream().filter(one -> known.stream().noneMatch(old -> old == one)).findFirst().orElse(null);
         if (next == null || writing() && !next.code().equals(code.getText())) next = kept(now);
-        if (next == null && !writing() && !script.isSelected() && !now.isEmpty()) next = now.get(0);
+        boolean waiting = asking || asked != null || script.isSelected();
+        if (next == null && !waiting && !now.isEmpty()) next = now.get(0);
         known = now;
-        filling = true;
-        results.getItems().setAll(now);
-        results.setValue(next);
-        filling = false;
-        results.setDisable(now.isEmpty());
+        choose(now, next);
         if (next == null) blank();
         else if (next != shown) show(next);
+        questions.refresh();
         busy();
         enable();
+    }
+
+    private void choose(List<Calculation> now, Calculation value) {
+        filling = true;
+        if (!results.getItems().equals(now)) results.getItems().setAll(now);
+        results.setValue(value);
+        filling = false;
+        results.setDisable(now.isEmpty());
     }
 
     private Calculation kept(List<Calculation> now) {
@@ -213,6 +245,7 @@ public final class LabPanel implements WorkspacePanel {
     private void show(Calculation calculation) {
         boolean keep = writing() && !calculation.code().equals(code.getText());
         shown = calculation;
+        asking = false;
         if (!keep) fill(calculation.code());
         enable();
         Thread.ofVirtual().name("lab-pictures").start(() -> {
@@ -220,35 +253,43 @@ public final class LabPanel implements WorkspacePanel {
             Platform.runLater(() -> {
                 if (closed || shown != calculation) return;
                 page.show(calculation, images);
-                page.setVisible(true);
-                empty.setVisible(false);
+                display(page);
+                busy();
             });
         });
     }
 
-    /** Nothing to show: no result yet, or a script of the user's that has not run. */
+    /** No result to show: the questions, what is being calculated, or a script of the user's that has not run. */
     private void blank() {
         shown = null;
-        page.setVisible(false);
-        empty.setVisible(true);
         Optional<Calculations.Running> now = calculations.running();
-        if (now.isPresent()) {
-            empty.loading(now.get().title()).action("Anhalten", () -> {
+        String title = asking ? null : now.map(Calculations.Running::title).orElse(asked);
+        if (title != null) {
+            empty.loading(title).action("Anhalten", () -> {
                 empty.action(null, null);
                 calculations.stop();
             });
-        } else if (known.isEmpty() && !script.isSelected()) {
-            empty.show(Icons.FLASK, "Noch keine Auswertung").reason(null).action("Berater fragen", () -> AdvisorComposer.get().open());
-            calculations.obstacle().ifPresent(reason -> empty.show(Icons.PLUG, reason).action(null, null));
-        } else {
+            display(empty);
+        } else if (script.isSelected()) {
             empty.show(Icons.FLASK, "Noch nicht gerechnet").reason(null).action(null, null);
+            display(empty);
+        } else if (calculations.obstacle().isPresent()) {
+            empty.show(Icons.PLUG, calculations.obstacle().get()).reason(null).action(null, null);
+            display(empty);
+        } else {
+            display(questions);
         }
+    }
+
+    /** What fills the window; null for nothing yet. */
+    private void display(Node content) {
+        for (Node one : List.of(page, questions, empty)) one.setVisible(one == content);
     }
 
     private void busy() {
         Optional<Calculations.Running> now = calculations.running();
-        // Without a result on the page, its place says the same.
-        running.setVisible(now.isPresent() && shown != null);
+        // Otherwise the middle of the window says the same.
+        running.setVisible(now.isPresent() && !empty.isVisible());
         if (now.isPresent()) {
             tick();
             seconds.play();
@@ -265,6 +306,42 @@ public final class LabPanel implements WorkspacePanel {
         });
     }
 
+    // ── The questions ──────────────────────────────────────────
+
+    /** The page with the questions, whatever is shown. */
+    private void askAnew() {
+        asking = true;
+        fill("");
+        script.setSelected(false);
+        choose(known, null);
+        blank();
+        busy();
+        enable();
+    }
+
+    /** An answer from an earlier day is there at once, and the one of today follows it. */
+    private void ask(ReadyQuestion question, String key, String name) {
+        if (calculations.running().isPresent() || asked != null) return;
+        asking = false;
+        asked = question.title(name);
+        script.setSelected(false);
+        Calculation before = calculations.answered(question, key, name).orElse(null);
+        choose(known, before);
+        if (before != null) show(before);
+        else blank();
+        enable();
+        Thread.ofVirtual().name("lab").start(() -> {
+            try {
+                calculations.answer(question, key, name, "");
+            } finally {
+                Platform.runLater(() -> {
+                    asked = null;
+                    reload();
+                });
+            }
+        });
+    }
+
     // ── The script ─────────────────────────────────────────────
 
     /** Whether the script's field holds something of the user's that no result has yet. */
@@ -273,29 +350,36 @@ public final class LabPanel implements WorkspacePanel {
     }
 
     private void fill(String text) {
+        String before = code.getText();
+        if (!before.equals(filled) && !before.isBlank()) draft = before;
         filled = text;
-        if (!code.getText().equals(text)) code.setText(text);
+        if (!before.equals(text)) code.setText(text);
     }
 
     private void script(boolean on) {
         if (on && !split.getItems().contains(code)) {
             split.getItems().add(0, code);
             split.setDividerPositions(0.38);
-            // Whoever opens a script is about to run one.
+            // Whoever opens a script is about to run one, and goes on with what they began.
             calculations.warmUp();
+            if (shown == null && code.getText().isEmpty()) code.setText(draft);
         } else if (!on) {
             split.getItems().remove(code);
         }
-        if (shown == null) blank();
+        if (shown == null && asked == null) {
+            // Without a result there is the script or the questions.
+            asking = !on;
+            blank();
+        }
+        busy();
         enable();
     }
 
     /** An empty field for a script of the user's own. */
     private void write() {
-        filling = true;
-        results.setValue(null);
-        filling = false;
+        asking = false;
         shown = null;
+        choose(known, null);
         fill("");
         script.setSelected(true);
         blank();
@@ -310,6 +394,7 @@ public final class LabPanel implements WorkspacePanel {
         if (own) {
             String name = title(text, shown == null ? "Eigenes Skript" : shown.title());
             filled = text;
+            if (draft.equals(text)) draft = "";
             Thread.ofVirtual().name("lab").start(() -> calculations.run(name, text, ""));
         } else {
             int number = shown.number();
@@ -346,7 +431,8 @@ public final class LabPanel implements WorkspacePanel {
     private void enable() {
         boolean own = shown == null || script.isSelected() && !code.getText().equals(shown.code());
         run.setTooltipText(own ? RUN + "  (Strg+Enter)" : AGAIN);
-        run.setDisable(calculations.running().isPresent() || own && code.getText().isBlank());
+        run.setDisable(calculations.running().isPresent() || asked != null || own && (code.getText().isBlank() || !script.isSelected()));
+        add.setDisable(questions.isVisible());
         delete.setDisable(shown == null);
     }
 
@@ -401,5 +487,6 @@ public final class LabPanel implements WorkspacePanel {
         closed = true;
         seconds.stop();
         calculations.unlisten(listener);
+        questions.close();
     }
 }
