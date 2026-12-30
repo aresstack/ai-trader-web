@@ -31,7 +31,7 @@ class IdeaFollowerTest {
     private static IdeaOutcome follow(TradeIdea idea, List<DailyBar> after) {
         List<DailyBar> bars = new ArrayList<>(IdeaFixtures.flat(TODAY, 80, 100));
         bars.addAll(after);
-        return IdeaFollower.follow(idea, IdeaStock.of(SHARE, bars, true, LATER), List.of(), 0.5);
+        return IdeaFollower.follow(idea, IdeaStock.of(SHARE, bars, true, LATER), List.of(), 0.5, null);
     }
 
     private static TradeIdea idea() {
@@ -95,7 +95,7 @@ class IdeaFollowerTest {
         bars.add(bar(day(1), 100, 113, 99, 109));
         IdeaStock during = IdeaStock.of(SHARE, bars, true, Instant.parse("2026-03-11T14:00:00Z"));
 
-        IdeaOutcome outcome = IdeaFollower.follow(idea(), during, List.of(), 0.5);
+        IdeaOutcome outcome = IdeaFollower.follow(idea(), during, List.of(), 0.5, null);
 
         assertEquals(IdeaOutcome.State.OPEN, outcome.state());
         assertEquals(9, outcome.percent(), 1e-9, "the newest price is shown all the same");
@@ -106,7 +106,7 @@ class IdeaFollowerTest {
         List<DailyBar> halved = new ArrayList<>(IdeaFixtures.flat(TODAY, 80, 50));
         halved.add(bar(day(1), 50, 51, 49, 50.5));
 
-        IdeaOutcome outcome = IdeaFollower.follow(idea(), IdeaStock.of(SHARE, halved, true, LATER), List.of(), 0.5);
+        IdeaOutcome outcome = IdeaFollower.follow(idea(), IdeaStock.of(SHARE, halved, true, LATER), List.of(), 0.5, null);
 
         assertEquals(IdeaOutcome.State.OPEN, outcome.state(), "half the price is no loss");
         assertEquals(1, outcome.percent(), 1e-9);
@@ -132,7 +132,7 @@ class IdeaFollowerTest {
         bars.add(bar(day(1), 100, 104, 99, 103));
         bars.add(bar(day(2), 103, 113, 102, 111));
 
-        IdeaOutcome outcome = IdeaFollower.follow(idea(), IdeaStock.of(SHARE, bars, true, LATER), index, 0.5);
+        IdeaOutcome outcome = IdeaFollower.follow(idea(), IdeaStock.of(SHARE, bars, true, LATER), index, 0.5, null);
 
         assertEquals(3, outcome.market(), 1e-9);
         assertEquals(8.5, outcome.againstMarket().orElseThrow(), 1e-9);

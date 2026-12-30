@@ -25,10 +25,7 @@ public final class ContextTools {
     }
 
     public static void register(DeskToolbox toolbox, MarketContext context) {
-        toolbox.register(DeskTool.of("data_sources",
-                "The outside data sources for US companies and their surroundings: what each delivers, what it costs "
-                        + "and allows, and whether it is ready right now.",
-                arguments -> DeskToolResult.text(sources(context))));
+        com.aresstack.aitrader.application.sources.SourceTools.register(toolbox, context.sources());
         toolbox.register(new DeskTool("data_news",
                 "Recent headlines from the connected news sources, newest first, each with time, publisher, link and, "
                         + "where the source gives it, a short excerpt and the tone it measured. With symbol: news about "
@@ -57,22 +54,6 @@ public final class ContextTools {
                         + "the text and work with headline and link.",
                 List.of(text("url", "The full https address of the article.", true)),
                 arguments -> DeskToolResult.text(article(context, string(arguments, "url")))));
-    }
-
-    static String sources(MarketContext context) {
-        StringBuilder text = new StringBuilder();
-        for (MarketContext.Source source : context.sources()) {
-            String state;
-            try {
-                state = source.state().get();
-            } catch (RuntimeException failure) {
-                state = failure.getMessage();
-            }
-            text.append(source.label()).append(" [").append(source.id()).append("]: ").append(source.delivers())
-                    .append(" | Bedingungen: ").append(source.terms())
-                    .append(" | Stand: ").append(state == null || state.isBlank() ? "bereit" : state).append('\n');
-        }
-        return text.length() == 0 ? "keine Quellen eingerichtet" : text.toString().stripTrailing();
     }
 
     static String news(MarketContext context, String symbol, int limit) {

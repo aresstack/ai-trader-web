@@ -1,0 +1,63 @@
+package com.aresstack.aitrader.adapter.comdirect.informer;
+
+import com.aresstack.aitrader.application.sources.Unreached;
+import com.microsoft.playwright.PlaywrightException;
+
+import javax.net.ssl.SSLException;
+import java.net.ConnectException;
+import java.net.SocketException;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
+
+/**
+ * What went wrong with the browser that reads the pages, in the user's words. The browser library's own texts are
+ * several lines of English with the addresses in them; of those only the kind of failure goes to the log.
+ */
+final class BrowserTrouble {
+    private static final System.Logger LOG = System.getLogger("com.aresstack.aitrader.adapter.comdirect.informer");
+
+    private BrowserTrouble() {
+    }
+
+    static IllegalStateException start(PlaywrightException failure) {
+        String text = text(failure);
+        LOG.log(System.Logger.Level.WARNING, "Browser für die comdirect-Seiten nicht gestartet: {0}", firstLine(text));
+        boolean missing = text.contains("is not found at") || text.contains("Executable doesn't exist");
+        return new IllegalStateException(missing
+                ? "Microsoft Edge wurde nicht gefunden. Das Programm liest die Seiten von comdirect mit dem Edge, der zu Windows gehört."
+                : "Microsoft Edge ließ sich nicht starten, damit liest das Programm die Seiten von comdirect.", failure);
+    }
+
+    static IllegalStateException open(PlaywrightException failure) {
+        return new IllegalStateException(Unreached.describe("comdirect", network(text(failure))), failure);
+    }
+
+    /** The browser's name of a failure as the Java failure everybody else reports it with; null when it says nothing known. */
+    private static Exception network(String text) {
+        if (holds(text, "ERR_NAME_NOT_RESOLVED", "ERR_INTERNET_DISCONNECTED", "ERR_ADDRESS_UNREACHABLE")) return new UnknownHostException();
+        if (holds(text, "ERR_TIMED_OUT", "ERR_CONNECTION_TIMED_OUT", "Timeout ")) return new SocketTimeoutException();
+        if (holds(text, "ERR_SSL", "ERR_CERT")) return new SSLException("");
+        if (holds(text, "ERR_CONNECTION_REFUSED", "ERR_PROXY", "ERR_TUNNEL")) return new ConnectException();
+        if (holds(text, "ERR_CONNECTION_RESET", "ERR_CONNECTION_CLOSED", "ERR_CONNECTION_ABORTED", "ERR_EMPTY_RESPONSE",
+                "ERR_HTTP2", "ERR_QUIC", "ERR_NETWORK_CHANGED")) return new SocketException();
+        return null;
+    }
+
+    private static boolean holds(String text, String... names) {
+        for (String name : names) if (text.contains(name)) return true;
+        return false;
+    }
+
+    private static String text(PlaywrightException failure) {
+        return failure.getMessage() == null ? "" : failure.getMessage();
+    }
+
+    /** The line that says something: the library starts with the name of its record. */
+    private static String firstLine(String text) {
+        for (String line : text.split("\\R")) {
+            String clean = line.replaceFirst("^\\s*(Error \\{|message=')", "").replaceAll("https?://\\S+", "…").strip();
+            if (!clean.isEmpty()) return clean.length() > 200 ? clean.substring(0, 200) + " …" : clean;
+        }
+        return "ohne Angabe";
+    }
+}
