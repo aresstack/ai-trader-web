@@ -34,7 +34,6 @@
 .trading-finding-warning { -fx-text-fill: -at-warn; }
 .trading-finding-blocking { -fx-text-fill: -at-down; -fx-font-weight: bold; }
 
-.exit-plan .table-view { -fx-min-height: 90; }
 .trade-plan .kv-value, .positions-view .kv-value, .exit-plan .kv-value { -fx-font-weight: normal; }
 
 /* Two or three large numbers a window is opened for. */
@@ -73,6 +72,8 @@
 
 /* Trade plan: four numbered steps on one page, what comes of them beside or below, the second level under them. */
 .plan-steps { -fx-padding: 8 10 8 10; }
+/* A step needs a style of its own: with nothing but rules about its states the toolkit mixes up the text colours of the fields in it. */
+.plan-step { -fx-alignment: top-left; }
 .plan-step-badge {
     -fx-background-color: -at-surface-raised;
     -fx-background-radius: 10;

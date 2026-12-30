@@ -55,3 +55,54 @@ Stopps und Teilverkäufe rechnen mit dem eigenen Kaufkurs und haben deshalb kein
 Name, Satz und Kürzel stehen in `StrategyNames` (analysis). `StrategyNamesTest` verlangt für jede Strategie
 einen Eintrag und lässt Kürzel und englische Fachwörter im Namen nicht zu. Die Kennungen (`s2-trend-pullback`)
 sind in Plänen und Läufen gespeichert und ändern sich nie.
+
+## Fenster „Handelsplan“
+
+Vier Schritte auf einer Seite, von oben nach unten: Idee, Kurse, Stückzahl, Produkt. Beim Öffnen ist alles
+schon sinnvoll eingetragen; fertig ist der Plan, sobald in Schritt 1 ein Satz steht. Was dabei herauskommt,
+steht immer daneben (schmale Fenster: darunter): Risiko, Chance, Gewinnschwelle, Gebühren und höchstens drei
+Warnhinweise. Aus jedem Fenster führt der Rechtsklick „Handelsplan“ her.
+
+| Schritt | Inhalt |
+|---|---|
+| Idee | ein Satz und die Haltedauer. Ein Klick in das leere Feld bietet an, was bekannt ist: Handelsideen, Rücksetzer, Kaufsignale, Kursverlauf, Nachrichten |
+| Kurse | Einstieg, Stopp und Ziel, im Chart ziehbar, als Zahl oder in Prozent; der Pfeil daneben zeigt Marken aus dem Kursverlauf mit Begründung |
+| Stückzahl | höchster Verlust in Euro oder Prozent des Depots, daraus die Stückzahl; eine eigene Zahl geht auch |
+| Produkt | Schein oder Aktie. Die Suche ist mit Basiswert, Ziel und Haltedauer vorbelegt und nennt je Papier Risiko und Chance, darunter zum Vergleich die Aktie |
+
+Die Wörter unter den Schritten öffnen die zweite Ebene: Begründung (widerlegt wenn, was dagegen spricht,
+Kauf- und Verkaufssignal), Beobachtungen, Verkauf in Teilen, Fester Betrag, Verlauf. „Verkauf in Teilen“ und
+„Fester Betrag“ sind aus dem Plan und dem Depot vorbelegt.
+
+### Wer was rechnet
+
+| Klasse (core, `application.trading.plan`) | Aufgabe |
+|---|---|
+| `PlanBasis` | Kurs, Tageskurse und Handelskalender des Werts, einmal gelesen |
+| `PlanMarks` | Vorschläge für Einstieg, Stopp und Ziel aus dem Kursverlauf, passend zur Haltedauer |
+| `PlanProducts` | passende Scheine (`FittingProducts`), die Aktie zum Vergleich, sonst ein gerechnetes Beispiel |
+| `PlanOutlook` | Stückzahl, Risiko, Chance, Gewinnschwelle, Ergebnis bei Stillstand, alles nach Gebühren. **Die einzige Stelle, die das rechnet**, auch für die Werkzeuge der Berater (`PlanSizing`) |
+| `PlanEditor` | was der Nutzer entschieden hat und was noch Vorschlag ist; speichert die nächste Version mit einem Grund, der sagt, was anders ist |
+| `PlanHints` | die Warnhinweise in Klartext, das Schlimmste zuerst |
+| `PlanIdeas` | die Vorschläge für den Satz |
+
+Regeln, auf die sich andere verlassen:
+
+- Einstieg, Stopp und Ziel sind immer Kurse der **Aktie** (oder des Index), auch wenn ein Schein gekauft wird. Den
+  Kurs des Scheins an diesen Stellen nennt `PlanOutlook`.
+- Der Stopp liegt mindestens so weit weg, wie sich der Wert in der Haltedauer gewöhnlich bewegt. Ein engerer
+  ist erlaubt, wird aber mit einem Hinweis versehen.
+- `PlanLevels.maxLoss` ist der erlaubte Verlust am Stopp. `quantity` steht nur dort, wenn ein Papier gewählt ist, das
+  es wirklich gibt.
+- Vorschläge stehen blasser da als eigene Werte und gehen mit dem Kurs mit; eigene Werte bleiben stehen.
+- Ungespeicherte Eingaben überleben das Schließen (`trading/desktop/plan-drafts.json`). Über das Menü oben links
+  werden sie verworfen.
+- Ein Plan, den ein Berater mit `plan_write` anlegt, erscheint im offenen Fenster, solange der Nutzer dort noch
+  nichts eingetragen hat.
+
+### Etwas an den Handelsplan übergeben
+
+`TradingActions.plan(context, workspace, PlanRequest)` öffnet das Fenster für einen Wert und bringt eine Idee, ein
+Produkt oder eine Strategie mit. `TradingActions.planFor(...)` ist der kurze Weg mit einer Meldung,
+`takeProduct(...)` der mit einem Papier. Geht es um denselben Wert, kommt das Neue zu dem hinzu, was schon
+eingetragen ist.

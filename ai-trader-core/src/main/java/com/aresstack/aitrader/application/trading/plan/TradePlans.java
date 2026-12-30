@@ -26,7 +26,8 @@ public interface TradePlans {
      */
     default TradePlan open(InstrumentRef underlyingInstrument, Thesis thesis, TradePlan.OpenedFrom from, PlanChange first) {
         TradePlan opened = open(underlyingInstrument, thesis, from);
-        return first == null ? opened : revise(opened.id(), first, opened.current().reason());
+        String reason = opened.current().reason();
+        return first == null ? opened : revise(opened.id(), first, reason.isBlank() ? "Plan angelegt" : reason);
     }
 
     /** Append a version. A changed deadline, thesis or product always needs a reason. */

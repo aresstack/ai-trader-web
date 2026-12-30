@@ -1,8 +1,10 @@
 package demo.ui.fx.trading;
 
+import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.application.trading.desk.TradingDesk;
 import com.aresstack.aitrader.application.trading.plan.PlanDraft;
 import com.aresstack.aitrader.application.trading.plan.PlanEditor;
+import com.aresstack.aitrader.application.trading.plan.PlanOutlook;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
@@ -34,6 +36,8 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -130,7 +134,8 @@ final class PlanDetails extends VBox implements AutoCloseable {
         this.keepOpen = keepOpen;
         async = new Async(context.worker());
         sale = new ExitPlanView(desk, workbench.exitPlans());
-        amount = new EntrySizingView(desk);
+        amount = new EntrySizingView(desk, context.research().find(TraderProfiles.class).map(profiles -> profiles.current().stakePerTrade().amount()).orElse(null),
+                workbench.windows());
         observations = new PlanObservationsView(workbench.observations(), context.research(), desk.environment().clock(), context.worker(), desk.data()::instrument);
         setId("plan-details");
 
@@ -223,6 +228,10 @@ final class PlanDetails extends VBox implements AutoCloseable {
 
     ExitPlanView sale() {
         return sale;
+    }
+
+    EntrySizingView amount() {
+        return amount;
     }
 
     PlanObservationsView observations() {
@@ -457,7 +466,11 @@ final class PlanDetails extends VBox implements AutoCloseable {
         boolean own = !reference.sameInstrument(plan.underlyingInstrument());
         Optional<DerivativeTerms> terms = version.productTerms();
         String about = plan.id().value() + "|" + version.number() + "|" + reference.key();
-        if (about.equals(pricedFor)) return;
+        if (about.equals(pricedFor)) {
+            // What a piece costs is often known only a moment after the page was opened.
+            sale.suggest(suggestion());
+            return;
+        }
         pricedFor = about;
         venue.setVisible(false);
         venue.setManaged(false);
@@ -499,7 +512,20 @@ final class PlanDetails extends VBox implements AutoCloseable {
     private void show(TradePlan plan, Priced ready, Listing place, String key, PriceGrid grid) {
         ExitPlanModel.Product product = new ExitPlanModel.Product(place, ready.issuer(), ready.group(), grid);
         amount.show(plan, product);
-        sale.show(product, key, ready.instrumentId());
+        sale.show(product, key, ready.instrumentId(), suggestion());
+    }
+
+    /** What the plan itself buys, and what a piece of it is worth at the target and at the stop. */
+    private ExitPlanView.Suggestion suggestion() {
+        PlanOutlook outlook = editor == null ? null : editor.outlook().filter(result -> !result.none()).orElse(null);
+        if (outlook == null) return null;
+        // The fees of the plan are those of buying and selling together.
+        return new ExitPlanView.Suggestion(outlook.quantity(), cents(outlook.buy()), cents(outlook.costs().amount().divide(BigDecimal.TWO, 4, RoundingMode.HALF_UP)),
+                cents(outlook.atTarget()), cents(outlook.atStop()));
+    }
+
+    private static BigDecimal cents(BigDecimal value) {
+        return value == null || value.signum() <= 0 ? null : value.setScale(value.compareTo(BigDecimal.ONE) < 0 ? 3 : 2, RoundingMode.HALF_UP);
     }
 
     /** The instrument of the product as the broker knows it; empty until it was looked up. */

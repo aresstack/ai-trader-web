@@ -71,9 +71,13 @@ public final class TradingText {
 
     /** A result in whole euros with its sign, below ten euros with cents: "+240 €", "−4,20 €". */
     static String roundEuro(BigDecimal value) {
+        return value.signum() == 0 ? "0 €" : (value.signum() < 0 ? "−" : "+") + aboutEuro(value);
+    }
+
+    /** The same without a sign, for an estimated sum in running text: "233 €", "4,20 €". */
+    static String aboutEuro(BigDecimal value) {
         boolean small = value.abs().compareTo(BigDecimal.TEN) < 0 && value.stripTrailingZeros().scale() > 0;
-        String text = format(small ? "#,##0.00" : "#,##0", value.abs()) + " €";
-        return value.signum() == 0 ? "0 €" : (value.signum() < 0 ? "−" : "+") + text;
+        return format(small ? "#,##0.00" : "#,##0", value.abs()) + " €";
     }
 
     /** What stands behind a price: "€", "$", else the code; empty for the points of an index. */

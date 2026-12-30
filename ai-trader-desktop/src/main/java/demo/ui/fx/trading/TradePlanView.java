@@ -354,6 +354,10 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         details.setOnVersion(this::showVersion);
         details.setOnOpened(() -> javafx.application.Platform.runLater(() -> scroll.setVvalue(scroll.getVmax())));
         details.sale().setOnTicket(this::prepareSale);
+        details.amount().setOnTake(number -> {
+            editor.pieces(number);
+            changed(false);
+        });
         summary.save().setOnAction(event -> save());
         searchSoon.setOnFinished(event -> search());
         keepSoon.setOnFinished(event -> keep());
@@ -752,7 +756,8 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
             if (first) details.observations().planCreated(kept, editor.basis().share(), trigger);
             trigger = null;
             workbench.activePlanProperty().set(kept.id());
-            say("Gespeichert.", false);
+            // The button itself says that it is saved.
+            say("", false);
         } catch (RuntimeException failure) {
             say(failure.getMessage() == null ? "Der Plan konnte nicht gespeichert werden." : failure.getMessage(), true);
         } finally {

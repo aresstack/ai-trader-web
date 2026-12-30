@@ -46,7 +46,7 @@ public final class PlanObservationsView extends VBox implements AutoCloseable {
     private final ComboBox<Kind> kind = new ComboBox<>();
     private final TextField text = TradingUi.field("obs-text", "Was wurde beobachtet?", 300);
     private final TextField source = TradingUi.field("obs-source", "Quelle", 150);
-    private final TextField knownDate = TradingUi.field("obs-known-date", "Termin, falls einer dazugehört", 190);
+    private final TextField knownDate = TradingUi.field("obs-known-date", "Termin, falls bekannt", 190);
     private final Button add = new Button("Festhalten");
     private final FlowPane manual;
 
