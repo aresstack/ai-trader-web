@@ -5,10 +5,13 @@ import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.alerts.Alert;
 import com.aresstack.aitrader.domain.alerts.Happening;
 import com.aresstack.aitrader.domain.alerts.Spot;
+import com.aresstack.aitrader.domain.alerts.conditions.AnalystCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.ChangeCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.ExtremeCondition;
+import com.aresstack.aitrader.domain.alerts.conditions.InsiderCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.KnockOutCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.NewsCondition;
+import com.aresstack.aitrader.domain.alerts.conditions.OrderCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.PriceCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.TrailingCondition;
 import org.junit.jupiter.api.Test;
@@ -30,6 +33,7 @@ import static com.aresstack.aitrader.application.alerts.Bench.VENUE;
 import static com.aresstack.aitrader.application.alerts.Bench.of;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AlertDeskTest {
@@ -402,72 +406,162 @@ class AlertDeskTest {
         assertTrue(bench.hits.getFirst().getFirst().last().missed());
     }
 
+    /** A source that knows what is in its list, however often it is asked. */
+    private static final class Listed implements AlertSource {
+        final List<Happening> known = new ArrayList<>();
+        /** For how many alarms it was asked, one entry per question. */
+        final List<Integer> asked = new ArrayList<>();
+        private final String name;
+        String missing = "";
+
+        Listed(String name) {
+            this.name = name;
+        }
+
+        @Override public String name() {
+            return name;
+        }
+
+        @Override public Duration every() {
+            return Duration.ofMinutes(5);
+        }
+
+        @Override public List<Happening> read(List<Alert> waiting) {
+            asked.add(waiting.size());
+            return List.copyOf(known);
+        }
+
+        @Override public String missing(Alert alert) {
+            return missing;
+        }
+    }
+
     @Test
     void headlinesFromBeforeTheAlarmAreNoNews() {
-        List<Happening> published = new ArrayList<>();
+        Listed news = new Listed(Happening.NEWS);
         Instant now = bench.clock.instant();
-        published.add(headline("1", now.minusSeconds(600), "Demo Industrie AG baut ein Werk"));
-        List<Integer> asked = new ArrayList<>();
-        bench.desk.source(new AlertSource() {
-            @Override public String name() {
-                return Happening.NEWS;
-            }
-
-            @Override public Duration every() {
-                return Duration.ofMinutes(5);
-            }
-
-            @Override public List<Happening> read(List<Alert> waiting) {
-                asked.add(waiting.size());
-                return List.copyOf(published);
-            }
-        });
+        news.known.add(headline("1", now.minusSeconds(600), "Demo Industrie AG baut ein Werk"));
+        bench.desk.source(news);
         AlertDesk desk = bench.start();
-        assertTrue(asked.isEmpty(), "no alarm waits for headlines");
+        assertTrue(news.asked.isEmpty(), "no alarm waits for headlines");
         desk.add(AlertRequest.of(DEMO, null, new NewsCondition(List.of())).repeating());
         desk.tick();
-        assertEquals(List.of(1), asked);
+        assertEquals(List.of(1), news.asked);
         assertTrue(bench.hits.isEmpty());
-        published.add(headline("2", now.plusSeconds(60), "Demo Industrie AG hebt die Prognose an"));
+        news.known.add(headline("2", now.plusSeconds(60), "Demo Industrie AG hebt die Prognose an"));
         bench.pass(Duration.ofMinutes(6));
         assertEquals(1, bench.hits.size());
         assertEquals("ist in den Nachrichten: Demo Industrie AG hebt die Prognose an", bench.hits.getFirst().getFirst().last().sentence());
         bench.pass(Duration.ofMinutes(6));
         assertEquals(1, bench.hits.size(), "no headline is told twice");
-        assertEquals(3, asked.size());
+        assertEquals(3, news.asked.size());
+    }
+
+    /** Analysts name no time: their first answer tells what was there before, whatever else happens until it comes. */
+    @Test
+    void whatASourceKnewBeforeItsFirstAnswerIsNoNews() {
+        Listed ratings = new Listed(Happening.ANALYSTS);
+        ratings.known.add(rating("Halten"));
+        bench.desk.source(ratings);
+        AlertDesk desk = bench.start();
+        Alert alert = desk.add(AlertRequest.of(DEMO, VENUE, new AnalystCondition()).repeating());
+        bench.price(100);
+        bench.price(101);
+        assertEquals(of(100), desk.find(alert.id()).orElseThrow().createdPrice(), "the price it was set at");
+        desk.tick();
+        bench.price(102);
+        bench.pass(Duration.ofMinutes(6));
+        assertEquals(2, ratings.asked.size());
+        assertTrue(bench.hits.isEmpty(), () -> "gemeldet: " + bench.hits);
+        ratings.known.add(rating("Kaufen"));
+        bench.pass(Duration.ofMinutes(6));
+        assertEquals("hat eine neue Analystenbewertung: Kaufen", bench.hits.getFirst().getFirst().last().sentence());
+    }
+
+    private static Happening rating(String call) {
+        return new Happening(Happening.ANALYSTS, call, null, call, "", Set.of(DEMO.isin()));
+    }
+
+    @Test
+    void aSourceSaysWhyAnAlarmHearsNothing() {
+        Listed insiders = new Listed(Happening.INSIDER);
+        bench.desk.source(insiders);
+        AlertDesk desk = bench.start();
+        String id = desk.add(AlertRequest.of(DEMO, VENUE, new InsiderCondition(InsiderCondition.Trade.ANY))).id();
+        assertEquals("", desk.view(id).orElseThrow().waiting());
+        insiders.missing = "keine Insidermeldungen für diesen Wert";
+        assertEquals("keine Insidermeldungen für diesen Wert", desk.view(id).orElseThrow().waiting());
+        assertEquals(AlertView.State.WAITING, desk.view(id).orElseThrow().state());
+    }
+
+    /** E.g. without a login: the list that comes with it was there before, all of it. */
+    @Test
+    void aSourceWithoutAnAnswerHasNotBeenAsked() {
+        Listed ratings = new Listed(Happening.ANALYSTS);
+        ratings.missing = "Bewertungen erst nach der Anmeldung";
+        bench.desk.source(ratings);
+        AlertDesk desk = bench.start();
+        desk.connected(false);
+        desk.add(AlertRequest.of(DEMO, VENUE, new AnalystCondition()).repeating());
+        bench.pass(Duration.ofMinutes(1));
+        assertEquals(1, ratings.asked.size());
+        ratings.missing = "";
+        ratings.known.add(rating("Halten"));
+        desk.connected(true);
+        assertEquals(2, ratings.asked.size(), "a login is a reason to ask at once");
+        assertTrue(bench.hits.isEmpty(), () -> "gemeldet: " + bench.hits);
+        ratings.known.add(rating("Kaufen"));
+        bench.pass(Duration.ofMinutes(6));
+        assertEquals("hat eine neue Analystenbewertung: Kaufen", bench.hits.getFirst().getFirst().last().sentence());
+    }
+
+    @Test
+    void whatASourceTellsByItselfIsMadeUpForSinceItsLastWord() {
+        AlertDesk desk = bench.start();
+        assertTrue(desk.answeredUntil(Happening.ORDERS).isEmpty(), "nobody waits for orders");
+        Instant set = bench.clock.instant();
+        desk.add(AlertRequest.of(null, null, new OrderCondition()).repeating());
+        bench.pass(Duration.ofMinutes(10));
+        assertEquals(set, desk.answeredUntil(Happening.ORDERS).orElseThrow(), "the program ran, but nobody has heard of the orders");
+        desk.answered(Happening.ORDERS, List.of());
+        Instant heard = bench.clock.instant();
+        assertEquals(heard, desk.answeredUntil(Happening.ORDERS).orElseThrow());
+        desk.close();
+
+        Instant executed = heard.plus(Duration.ofHours(1));
+        bench.clock.set(heard.plus(Duration.ofHours(5)));
+        AlertDesk again = bench.restart();
+        again.start();
+        bench.pass(Duration.ofMinutes(10));
+        assertEquals(heard, again.answeredUntil(Happening.ORDERS).orElseThrow(), "it does not count that the program runs again");
+        List<Happening> order = List.of(new Happening(Happening.ORDERS, "1:100", executed, "Kauf 100 Stück Demo Industrie AG", "", Set.of(DEMO.id())));
+        again.answered(Happening.ORDERS, order);
+        assertEquals(1, bench.hits.size());
+        assertTrue(bench.hits.getFirst().getFirst().last().missed());
+        assertEquals(executed, bench.hits.getFirst().getFirst().last().time());
+        again.answered(Happening.ORDERS, order);
+        assertEquals(1, bench.hits.size(), "once is enough");
     }
 
     @Test
     void onlyWhatIsOlderThanThisRunWasMissed() {
-        List<Happening> published = new ArrayList<>();
-        AlertSource news = new AlertSource() {
-            @Override public String name() {
-                return Happening.NEWS;
-            }
-
-            @Override public Duration every() {
-                return Duration.ofMinutes(5);
-            }
-
-            @Override public List<Happening> read(List<Alert> waiting) {
-                return List.copyOf(published);
-            }
-        };
+        Listed news = new Listed(Happening.NEWS);
         bench.desk.source(news);
         bench.start().add(AlertRequest.of(DEMO, null, new NewsCondition(List.of())).repeating());
         bench.pass(Duration.ofMinutes(1));
-        published.add(headline("1", bench.clock.instant(), "Demo Industrie AG baut ein Werk"));
+        news.known.add(headline("1", bench.clock.instant(), "Demo Industrie AG baut ein Werk"));
         bench.pass(Duration.ofMinutes(6));
         assertFalse(bench.hits.getFirst().getFirst().last().missed(), "it is only late because nobody asks every second");
         bench.desk.close();
         Instant away = bench.clock.instant().plus(Duration.ofHours(1));
-        published.add(headline("2", away, "Demo Industrie AG hebt die Prognose an"));
+        news.known.add(headline("2", away, "Demo Industrie AG hebt die Prognose an"));
         bench.clock.set(away.plus(Duration.ofHours(1)));
         bench.restart().source(news);
         bench.start();
         bench.desk.tick();
         assertTrue(bench.hits.getLast().getFirst().last().missed());
         assertEquals(away, bench.hits.getLast().getFirst().last().time());
+        assertNull(bench.hits.getLast().getFirst().last().price(), "the price of now was not the one of then");
     }
 
     private static Happening headline(String id, Instant time, String title) {

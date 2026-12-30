@@ -6,7 +6,7 @@ import com.aresstack.aitrader.analysis.alerts.DrawnLines;
 import com.aresstack.aitrader.analysis.alerts.RsiCondition;
 import com.aresstack.aitrader.analysis.alerts.SignalCondition;
 import com.aresstack.aitrader.analysis.evidence.PatternCondition;
-import com.aresstack.aitrader.application.SecurityInformation;
+import com.aresstack.aitrader.application.OwnOrderFeed;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.alerts.AlertKinds;
 import com.aresstack.aitrader.application.alerts.sources.AnalystRatings;
@@ -26,9 +26,10 @@ import com.aresstack.aitrader.application.practice.PracticePosition;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.domain.AccountPosition;
-import com.aresstack.aitrader.domain.AnalystOpinions;
+import com.aresstack.aitrader.domain.BrokerOrder;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.NewsHeadline;
+import com.aresstack.aitrader.domain.alerts.Happening;
 import com.aresstack.aitrader.domain.alerts.conditions.AnalystCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.ChangeCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.DateCondition;
@@ -44,6 +45,7 @@ import com.aresstack.aitrader.domain.alerts.conditions.ScreenerCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.TimeCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.TrailingCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.VolumeCondition;
+import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.trading.Money;
 import demo.ui.fx.HistoricalChartView;
 import demo.ui.fx.research.news.MarketIntel;
@@ -51,8 +53,12 @@ import demo.ui.fx.workspace.DesktopContext;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -62,6 +68,8 @@ import java.util.Optional;
 final class AlertSupplies implements AutoCloseable {
     /** Both kinds of depots count in euros. */
     static final String CURRENCY = "EUR";
+    /** The bank reports an execution a moment after it happened, and its clock need not agree with ours. */
+    private static final Duration DELAY = Duration.ofMinutes(10);
 
     private final DesktopContext context;
     private final ResearchServices services;
@@ -134,7 +142,7 @@ final class AlertSupplies implements AutoCloseable {
                 .register(new KnockOutCondition.Kind(new ProductBarriers(this::links)))
                 .register(new NearOrderCondition.Kind(new OwnOrders(() -> context.orders() == null ? List.of() : context.orders().feed().state().orders())))
                 .register(new OrderCondition.Kind())
-                .register(new NewsCondition.Kind()).register(new InsiderCondition.Kind()).register(new AnalystCondition.Kind())
+                .register(new NewsCondition.Kind()).register(new InsiderCondition.Kind(this::reporting)).register(new AnalystCondition.Kind())
                 .register(new DateCondition.Kind(new ComingDates(() -> services.find(EventCalendar.class), this::links, clock.getZone())))
                 .register(new ScreenerCondition.Kind(() -> services.find(AlertSearches.class).map(AlertSearches::choices).orElse(List.of())))
                 .register(new TimeCondition.Kind(clock));
@@ -148,13 +156,28 @@ final class AlertSupplies implements AutoCloseable {
     void feed(AlertDesk desk) {
         desk.source(new Headlines(this::headlines, this::subject, clock))
                 .source(new InsiderReports(() -> services.find(InsiderTrades.class), this::subject))
-                .source(new AnalystRatings(this::analysts, this::subject));
-        if (context.orders() == null) return;
-        orders = context.orders().feed().subscribe(state -> {
-            if (state.changes().isEmpty()) return;
-            // Names are looked up at the broker, and the feed must not be kept waiting.
-            context.worker().execute(() -> desk.happened(OwnOrders.executed(state, this::name, CURRENCY, clock.instant())));
-        });
+                .source(new AnalystRatings(context::securityInfo, this::subject, clock));
+    }
+
+    /** Tells the desk of executed orders. Called once the kept alarms are there: the first list of orders is compared with what they know. */
+    void followOrders(AlertDesk desk) {
+        if (context.orders() != null) orders = context.orders().feed().subscribe(state -> orders(desk, state));
+    }
+
+    /**
+     * What is executed is told as it comes in. A list that has just been loaded, after a login or an interruption, also
+     * holds what nobody has seen happen: everything since the orders were heard of last.
+     */
+    private void orders(AlertDesk desk, OwnOrderFeed.State state) {
+        if (!state.status().hasOrders() || state.status() == OwnOrderFeed.Status.INTERRUPTED) return;
+        Instant now = clock.instant();
+        Map<BrokerOrder, Instant> executed = new LinkedHashMap<>();
+        if (!state.changes().isEmpty()) OwnOrders.executed(state).forEach(order -> executed.put(order, now));
+        else desk.answeredUntil(Happening.ORDERS).ifPresent(until ->
+                OwnOrders.executedSince(until.minus(DELAY), state).forEach(order -> executed.put(order, OwnOrders.executedAt(order))));
+        // Names are looked up at the broker, and the feed must not be kept waiting.
+        context.worker().execute(() -> desk.answered(Happening.ORDERS,
+                executed.entrySet().stream().map(one -> OwnOrders.happening(one.getKey(), one.getValue(), this::name, CURRENCY)).toList()));
     }
 
     private String name(String instrumentId) {
@@ -171,16 +194,15 @@ final class AlertSupplies implements AutoCloseable {
         return news.load(context.news(), since, about).headlines();
     }
 
-    private Optional<AnalystOpinions> analysts(String isin) {
-        SecurityInformation information = context.securityInfo();
-        if (information == null) throw new IllegalStateException("Keine Quelle für Analystenbewertungen.");
-        try {
-            information.ensureAnalysts(isin);
-        } catch (RuntimeException unread) {
-            // What was read earlier still tells what is old.
-            if (information.analysts(isin).isEmpty()) throw unread;
-        }
-        return information.analysts(isin);
+    /**
+     * The reports come from the American supervision: whoever is not listed there has none. A product of which nobody
+     * knows yet what it is about may turn out to be on an American share.
+     */
+    private boolean reporting(Instrument instrument) {
+        ProductLink link = links().find(instrument);
+        Instrument company = link.subject();
+        return link.product() && link.underlying().isEmpty() || company.isin().toUpperCase(Locale.ROOT).startsWith("US")
+                || services.find(InsiderTrades.class).map(trades -> trades.symbolOf(company).known()).orElse(true);
     }
 
     @Override public void close() {

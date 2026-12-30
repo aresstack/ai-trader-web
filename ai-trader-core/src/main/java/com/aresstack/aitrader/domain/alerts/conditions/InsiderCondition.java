@@ -67,11 +67,24 @@ public record InsiderCondition(Trade trade) implements AlertCondition {
         boolean bought = newest.detail(SIDE).equals(BUY);
         return Finding.hit(new Finding.Hit(now.price().map(spot -> spot.price()).orElse(null), bought ? "Insiderkauf" : "Insiderverkauf",
                 bought ? "meldet einen Kauf durch die eigene Führung" : "meldet einen Verkauf durch die eigene Führung",
-                newest.title() + reports.more(), newest.time()), reports.memory());
+                newest.title() + reports.more(), reports.time()), reports.memory());
+    }
+
+    /** Which companies there are reports about. Answers at once. */
+    @FunctionalInterface
+    public interface Companies {
+        /** Whether the source of the program can have anything about this security or the company behind it. */
+        boolean reporting(Instrument instrument);
     }
 
     /** "Insidergeschäft" in the list of kinds. */
     public static final class Kind implements AlertKind {
+        private final Companies companies;
+
+        public Kind(Companies companies) {
+            this.companies = Objects.requireNonNull(companies, "companies");
+        }
+
         @Override public String id() {
             return KIND;
         }
@@ -94,7 +107,8 @@ public record InsiderCondition(Trade trade) implements AlertCondition {
         }
 
         @Override public Optional<String> unavailable(Instrument instrument) {
-            return instrument.isIndex() ? Optional.of("nicht bei einem Index") : Optional.empty();
+            return instrument.isIndex() ? Optional.of("nicht bei einem Index")
+                    : companies.reporting(instrument) ? Optional.empty() : Optional.of("nur bei US-Aktien");
         }
 
         @Override public AlertCondition read(Map<String, String> settings) {
