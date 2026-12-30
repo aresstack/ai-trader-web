@@ -1,7 +1,9 @@
 package demo.ui.fx.present;
 
+import javafx.event.Event;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
+import javafx.scene.Scene;
 
 import java.util.Optional;
 
@@ -42,8 +44,12 @@ public interface GuidedWindow {
      */
     String read(String containing);
 
-    /** Throws when the window has no such thing; whether or not it is open. */
-    void check(String target);
+    /**
+     * Throws when the window has no such thing, whether or not it is open, or when it can never stand on the value given.
+     *
+     * @param value null to ask for the thing alone
+     */
+    void check(String target, String value);
 
     /** What something in it stands on; empty where that is not told, and when there is no such thing. */
     Optional<String> value(String target);
@@ -60,11 +66,24 @@ public interface GuidedWindow {
     /** The thing in the open window, brought into sight. */
     Spot spot(String target);
 
-    boolean showing();
+    /** Its scene while it is open; null while it is not. */
+    Scene scene();
+
+    default boolean showing() {
+        return scene() != null;
+    }
 
     /** Closes the window, unless the user has begun to enter something: then it stays open. @return whether it is closed */
     boolean close();
 
     /** Something else is shown from now on: a window only opened to show something in it closes, unless the user took it up. */
     void leave();
+
+    /** Whether something the user presses is the window's own, and not the card of a step that lies over it. */
+    static boolean own(Event press) {
+        for (Node at = press.getTarget() instanceof Node node ? node : null; at != null; at = at.getParent()) {
+            if (AdvisorMark.is(at)) return false;
+        }
+        return true;
+    }
 }

@@ -18,10 +18,14 @@ import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.stage.Stage;
 import javafx.stage.Window;
+import javafx.stage.WindowEvent;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Function;
 
 /**
@@ -52,6 +56,9 @@ public final class StepCard {
     };
     private Pane layer;
     private Scene scene;
+    /** The window it stands in; when that closes, the card goes on in the main window. */
+    private Window window;
+    private final EventHandler<WindowEvent> windowGone = event -> Platform.runLater(this::place);
     /** Which of the places it stands at; a place is kept while it is good enough, so the card does not jump about. */
     private int place = -1;
     /** Where the user has put it; null while it finds its place itself. */
@@ -148,8 +155,12 @@ public final class StepCard {
         add(more.apply(now));
         count.setText(now.step() + " von " + now.steps());
         boolean paused = now.state() == WalkthroughPlayer.State.PAUSED;
-        pause.setIcon(paused ? Icons.PLAY : Icons.PAUSE);
-        pause.setTooltipText(paused ? "Fortsetzen" : "Anhalten");
+        String sign = paused ? Icons.PLAY : Icons.PAUSE;
+        // Told every second while a step waits: only what is different is drawn anew.
+        if (!sign.equals(pause.icon())) {
+            pause.setIcon(sign);
+            pause.setTooltipText(paused ? "Fortsetzen" : "Anhalten");
+        }
         back.setDisable(now.step() == 1);
         boolean waits = now.state() == WalkthroughPlayer.State.WAITING;
         boolean task = now.what().until().task();
@@ -160,11 +171,15 @@ public final class StepCard {
             card.setVisible(added != null || turn.isVisible() || !silent && !(waits && now.what().until() instanceof Until.Told));
         }
         // The way on is marked when nothing but the user's click is missing.
-        next.getStyleClass().remove("step-ready");
-        if (waits && !task) next.getStyleClass().add("step-ready");
-        card.getStyleClass().remove("step-met");
-        if (now.state() == WalkthroughPlayer.State.MET) card.getStyleClass().add("step-met");
+        mark(next, "step-ready", waits && !task);
+        mark(card, "step-met", now.state() == WalkthroughPlayer.State.MET);
         place();
+    }
+
+    private static void mark(Node node, String style, boolean on) {
+        if (on == node.getStyleClass().contains(style)) return;
+        if (on) node.getStyleClass().add(style);
+        else node.getStyleClass().remove(style);
     }
 
     private void add(Node node) {
@@ -181,11 +196,11 @@ public final class StepCard {
 
     // ── Its place ──────────────────────────────────────────────
 
-    /** Stands in the window the frame is in, else in the main window. */
+    /** Stands in the window the frame is in, else in the one the step is about. */
     private void place() {
         if (player.now().state() == WalkthroughPlayer.State.DONE) return;
         Node target = Spotlight.get().target();
-        Scene wanted = target != null && target.getScene() != null ? target.getScene() : Stagehand.get().scene();
+        Scene wanted = target != null && target.getScene() != null ? target.getScene() : Stagehand.get().scene(player.now().what().window());
         if (wanted == null) return;
         if (wanted != scene) {
             leave();
@@ -213,16 +228,27 @@ public final class StepCard {
         layer = root;
         root.getChildren().add(card);
         scene.addPostLayoutPulseListener(follow);
-        if (steered) scene.addEventHandler(KeyEvent.KEY_PRESSED, escape);
+        window = scene.getWindow();
+        if (window != null) window.addEventHandler(WindowEvent.WINDOW_HIDDEN, windowGone);
+        if (steered) for (Scene keys : keys()) keys.addEventHandler(KeyEvent.KEY_PRESSED, escape);
     }
 
     private void leave() {
         if (scene == null) return;
         scene.removePostLayoutPulseListener(follow);
-        scene.removeEventHandler(KeyEvent.KEY_PRESSED, escape);
+        if (window != null) window.removeEventHandler(WindowEvent.WINDOW_HIDDEN, windowGone);
+        for (Scene keys : keys()) keys.removeEventHandler(KeyEvent.KEY_PRESSED, escape);
         layer.getChildren().remove(card);
         scene = null;
         layer = null;
+        window = null;
+    }
+
+    /** Where Esc ends the tour: beside the card the user may still be writing to the advisor in the main window. */
+    private Set<Scene> keys() {
+        Set<Scene> keys = new HashSet<>(List.of(scene));
+        if (Stagehand.get().scene() != null) keys.add(Stagehand.get().scene());
+        return keys;
     }
 
     /** Where the windows end: the bars at the lower edge of the main window stay free. */
@@ -262,7 +288,7 @@ public final class StepCard {
             places.add(new double[] {work.getMinX() - width - GAP, y});
         }
 
-        List<Bounds> menus = menus();
+        List<Bounds> above = above();
         Node advisors = scene.getRoot().lookup(".advisors");
         Bounds advisor = advisors == null || !seen(advisors) ? null : advisors.localToScene(advisors.getLayoutBounds());
         int best = 0;
@@ -271,7 +297,7 @@ public final class StepCard {
             double x = clamp(places.get(i)[0], EDGE, sceneWidth - width - EDGE), y = clamp(places.get(i)[1], EDGE, sceneHeight - height - EDGE);
             Bounds here = new BoundingBox(x, y, width, height);
             double hides = 10 * common(here, frame) + 2 * common(here, advisor) + 0.4 * common(here, work);
-            for (Bounds menu : menus) hides += 10 * common(here, menu);
+            for (Bounds other : above) hides += 10 * common(here, other);
             // Near the frame it is read without searching for it.
             if (frame != null) hides += 25 * Math.hypot(x + width / 2 - frame.getCenterX(), y + height / 2 - frame.getCenterY());
             if (i == place) hides -= 6_000;
@@ -284,14 +310,16 @@ public final class StepCard {
         return places.get(best);
     }
 
-    private List<Bounds> menus() {
-        List<Bounds> menus = new ArrayList<>();
-        for (Window window : Window.getWindows()) {
-            if (!(window instanceof ContextMenu) || !window.isShowing() || scene.getWindow() == null) continue;
-            menus.add(new BoundingBox(window.getX() - scene.getWindow().getX() - scene.getX(), window.getY() - scene.getWindow().getY() - scene.getY(),
-                    window.getWidth(), window.getHeight()));
+    /** What lies over this window: an open menu, the settings beside it. */
+    private List<Bounds> above() {
+        List<Bounds> above = new ArrayList<>();
+        Window own = scene.getWindow();
+        for (Window other : Window.getWindows()) {
+            boolean over = other instanceof ContextMenu || other instanceof Stage stage && stage.getOwner() == own;
+            if (!over || !other.isShowing() || own == null) continue;
+            above.add(new BoundingBox(other.getX() - own.getX() - scene.getX(), other.getY() - own.getY() - scene.getY(), other.getWidth(), other.getHeight()));
         }
-        return menus;
+        return above;
     }
 
     static boolean seen(Node node) {

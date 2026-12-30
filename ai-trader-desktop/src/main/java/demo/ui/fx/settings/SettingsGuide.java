@@ -7,6 +7,7 @@ import demo.ui.fx.present.Setting;
 import demo.ui.fx.ui.SearchableChoice;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
+import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextInputControl;
@@ -204,7 +205,8 @@ public final class SettingsGuide implements GuidedWindow {
         if (!control.isVisible() || control instanceof PasswordField) return "";
         // One nobody can type into only shows what was pressed, e.g. a key.
         if (control instanceof TextInputControl field) return field.isEditable() || field.getText() == null ? "" : field.getText();
-        if (control instanceof SearchableChoice choice) return choice.getText();
+        // It takes any name typed by hand as well; only one the program offers is told.
+        if (control instanceof SearchableChoice choice) return choice.getItems().contains(choice.getText()) ? choice.getText() : "";
         if (control instanceof Label text) return text.getText();
         Optional<Setting> setting = Setting.readable(control);
         if (setting.isPresent()) return setting.get().value();
@@ -228,9 +230,17 @@ public final class SettingsGuide implements GuidedWindow {
 
     // ── Finding ───────────────────────────────────────────────
 
-    @Override public void check(String target) {
+    @Override public void check(String target, String value) {
         if (button(target).isPresent()) return;
-        over(pages -> find(pages, target));
+        over(pages -> {
+            Place place = find(pages, target);
+            List<String> choices = value == null || place.entry() == null || !place.page().told() ? List.of() : choices(place.entry());
+            // Beside the choice there may be a switch in the same line.
+            if (!choices.isEmpty() && place.entry().controls().size() == 1 && choices.stream().noneMatch(choice -> choice.equalsIgnoreCase(value.strip()))) {
+                throw new IllegalArgumentException("„" + place.name() + "“ kennt „" + value.strip() + "“ nicht. Zur Wahl: " + String.join(", ", choices) + ".");
+            }
+            return place;
+        });
     }
 
     /** The name of the button below the pages that is meant. */
@@ -248,11 +258,17 @@ public final class SettingsGuide implements GuidedWindow {
                 + "containing sucht nach Wörtern.");
     }
 
-    /** What is called exactly so, or lies at the end of the way given, e.g. "Meldungen > Ton"; what is meant first comes first. */
+    /**
+     * What is called exactly so, or lies at the end of the way given, e.g. "Meldungen > Ton"; what is meant first comes
+     * first. A way that begins with the settings themselves is the whole one: "Einstellungen > Ton" is the page.
+     */
     private static List<Place> named(List<Place> places, String target) {
         List<String> way = new ArrayList<>(List.of(target.strip().split("\\s*[>›/]\\s*")));
-        // "Einstellungen > Meldungen" is the same as "Meldungen".
-        if (way.size() > 1 && way.getFirst().equalsIgnoreCase(TITLE)) way.removeFirst();
+        if (way.size() > 1 && way.getFirst().equalsIgnoreCase(TITLE)) {
+            way.removeFirst();
+            List<Place> whole = places.stream().filter(place -> place.path().equalsIgnoreCase(String.join(STEP, way))).toList();
+            if (!whole.isEmpty()) return whole;
+        }
         return places.stream().filter(place -> place.name().equalsIgnoreCase(way.getLast()) && leads(way, place.way()))
                 .sorted(Comparator.comparingInt(Place::rank)).toList();
     }
@@ -337,8 +353,8 @@ public final class SettingsGuide implements GuidedWindow {
                 said.toString());
     }
 
-    @Override public boolean showing() {
-        return window.open().isPresent();
+    @Override public Scene scene() {
+        return window.open().map(view -> view.pane.getScene()).orElse(null);
     }
 
     @Override public boolean close() {

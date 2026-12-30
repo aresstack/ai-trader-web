@@ -4,6 +4,7 @@ import demo.ui.fx.ui.Dialogs;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.event.ActionEvent;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
 import javafx.scene.control.Dialog;
@@ -81,6 +82,8 @@ abstract class PagesDialog {
         // Whatever the user does on a page begins with a press in it, also a choice from a list that opens above it.
         deck.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> handled(nav.chosen()));
         deck.addEventFilter(KeyEvent.KEY_PRESSED, event -> handled(nav.chosen()));
+        // Somebody whose screen is read to them neither clicks nor types.
+        deck.addEventFilter(ActionEvent.ACTION, event -> handled(nav.chosen()));
     }
 
     /** Puts something below the tabs, at the bottom of their column. */
@@ -91,7 +94,7 @@ abstract class PagesDialog {
         content.setLeft(column);
     }
 
-    /** Called when the user presses something on a page. */
+    /** Called when the user does something on a page. */
     void handled(SettingsPage page) {
     }
 

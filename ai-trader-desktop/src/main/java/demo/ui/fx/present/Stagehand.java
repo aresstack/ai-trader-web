@@ -319,6 +319,23 @@ public final class Stagehand {
         return quietly(() -> Optional.ofNullable(lookAt(window).valueOf(setting)));
     }
 
+    /** Whether a setting stands on this value, read as {@link #set} reads it; false while the window or the setting is not there. */
+    public boolean stands(String window, String setting, String value) {
+        if (guided(window).isEmpty()) return quietly(() -> Optional.of(lookAt(window).stands(setting, value))).orElse(false);
+        // Where several things are set in one line, e.g. "an, Handel", one of them is meant.
+        return value(window, setting).filter(now -> Setting.same(now, value)
+                || (" " + now.toLowerCase(Locale.ROOT).replace(",", " ") + " ").contains(" " + value.strip().toLowerCase(Locale.ROOT) + " ")).isPresent();
+    }
+
+    /**
+     * Whether it can be seen what a setting stands on, so that a step may wait for it: what the user enters in a window
+     * that is only explained is told in parts.
+     */
+    boolean told(String window, String setting) {
+        Optional<GuidedWindow> beside = guided(window);
+        return beside.isEmpty() || onFx(() -> beside.get().value(setting).isPresent());
+    }
+
     /**
      * Sets a setting as the user would and says what it is now.
      *
@@ -539,7 +556,7 @@ public final class Stagehand {
             });
         }
         leaveGuided();
-        if (program(window)) return onFx(() -> lookAtProgram().point(target, text(table)));
+        if (program(window)) return onFx(() -> lookAtProgram().point(target, text(table))) + covered();
         off();
         String id = panelId(window);
         toFront(id);
@@ -548,7 +565,21 @@ public final class Stagehand {
         pause(150);
         String said = onFx(() -> select ? look(id).selectAndPoint(target, text(table)) : look(id).point(target, text(table)));
         bringIn(id);
-        return said;
+        return said + covered();
+    }
+
+    /** What to know when a window that only the user closes lies over the frame; empty when it can be seen. */
+    private String covered() {
+        if (guided.isEmpty()) return "";
+        return onFx(() -> {
+            Node target = Spotlight.get().target();
+            Bounds wanted = Spotlight.get().wanted();
+            Bounds frame = target == null || wanted == null ? null : target.getScene().getRoot().localToScreen(target.getScene().getRoot().sceneToLocal(wanted));
+            return frame == null ? "" : guided.stream().filter(GuidedWindow::showing).filter(beside -> {
+                Window window = beside.scene().getWindow();
+                return window != target.getScene().getWindow() && frame.intersects(window.getX(), window.getY(), window.getWidth(), window.getHeight());
+            }).findFirst().map(beside -> " Davor liegt noch „" + beside.title() + "“; der Nutzer hat dort etwas getan und schließt das Fenster selbst.").orElse("");
+        });
     }
 
     /** Takes the frame away. */
@@ -570,7 +601,7 @@ public final class Stagehand {
     public Optional<String> missing(String window, String target, String table) {
         Optional<GuidedWindow> beside = guided(window);
         return reason(() -> {
-            if (beside.isPresent()) beside.get().check(target);
+            if (beside.isPresent()) beside.get().check(target, null);
             else lookAt(window).find(target, text(table));
             return null;
         });
@@ -586,6 +617,21 @@ public final class Stagehand {
         return reason(() -> {
             if (!program(window)) requireOperable(panelId(window));
             lookAt(window).check(setting, value);
+            return null;
+        });
+    }
+
+    /**
+     * Why the user cannot set this to the value, in words; empty when they can. Unlike {@link #missingSetting} this is also
+     * asked of windows in which an advisor sets nothing.
+     *
+     * @param value null for any
+     */
+    Optional<String> unreachable(String window, String setting, String value) {
+        Optional<GuidedWindow> beside = guided(window);
+        return reason(() -> {
+            if (beside.isPresent()) beside.get().check(setting, value);
+            else lookAt(window).check(setting, value);
             return null;
         });
     }
@@ -648,7 +694,8 @@ public final class Stagehand {
     /** The id of the window meant: its id, or its kind; of several of that kind the one in front is meant. */
     String panelId(String text) {
         guided(text).ifPresent(beside -> {
-            throw new IllegalArgumentException("In „" + beside.title() + "“ stellt nur der Nutzer selbst etwas ein; zeig ihm die Stelle mit view_point.");
+            throw new IllegalArgumentException("In „" + beside.title() + "“ stellt nur der Nutzer selbst etwas ein; zeig ihm die Stelle mit view_point, "
+                    + "in view_steps mit user.");
         });
         return onFx(() -> {
             WorkspaceState state = perspectives.active().state();
@@ -739,6 +786,11 @@ public final class Stagehand {
     /** The main window's scene. On the JavaFX thread. */
     Scene scene() {
         return host.getScene();
+    }
+
+    /** The scene a window lies in: its own for one beside the desk while it is open, the main window's for all others. */
+    Scene scene(String window) {
+        return guided(window).map(GuidedWindow::scene).orElseGet(this::scene);
     }
 
     /** Whether a menu is open right now, e.g. because the last thing pointed at is in it. */

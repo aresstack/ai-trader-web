@@ -1,5 +1,6 @@
 package demo.ui.fx.settings;
 
+import demo.ui.fx.present.GuidedWindow;
 import javafx.application.Platform;
 import javafx.event.ActionEvent;
 import javafx.geometry.Bounds;
@@ -113,8 +114,8 @@ public final class SettingsWindow {
             super(owner, "Einstellungen", pages, false, screen);
             this.beside = beside;
             if (beside) dialog.initModality(Modality.NONE);
-            pane.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> used = true);
-            pane.addEventFilter(KeyEvent.KEY_PRESSED, event -> used = true);
+            pane.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> used |= GuidedWindow.own(event));
+            pane.addEventFilter(KeyEvent.KEY_PRESSED, event -> used |= GuidedWindow.own(event));
             int slash = place == null ? -1 : place.indexOf('/');
             control = slash < 0 ? null : place.substring(slash + 1);
             Button save = buttons();

@@ -116,10 +116,18 @@ final class AccessRow extends VBox implements SettingsSection.Described {
         return name.getText();
     }
 
-    /** What it is good for, what it costs and whether it works; the words of the state alone, for they may name an amount. */
+    /**
+     * What it is good for, what it costs, how one sets it up and whether it works. Of its state only the plain word is
+     * told: what stands in the row may name an amount.
+     */
     @Override public SettingsSection.Entry entry() {
-        return new SettingsSection.Entry(title(), access.offer().help() + "\n" + about.getText(), this, List.of(),
-                AccessState.of(access.state().kind()).text());
+        Access.Offer offer = access.offer();
+        List<String> help = new ArrayList<>(List.of(about.getText() + ".", offer.help()));
+        for (Page page : offer.pages()) help.add("Der Link „" + page.text() + "“ öffnet die Seite dafür.");
+        access.entry().ifPresent(entry -> help.add("In das Feld „" + entry.prompt() + "“ kommt, was fehlt; "
+                + (entry.secret() ? "ein eingefügter Schlüssel wird sofort in KeePass gespeichert und geprüft." : "es gilt, sobald man das Feld verlässt.")
+                + " Steht schon etwas da, kommt das Feld über „Mehr“ wieder."));
+        return new SettingsSection.Entry(title(), String.join(" ", help), this, List.of(), AccessState.of(access.state().kind()).text());
     }
 
     /** Whoever is led here wants to enter what is missing. */

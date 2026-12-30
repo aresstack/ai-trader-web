@@ -41,6 +41,11 @@ final class TourWindows {
         return Stagehand.program(name) || hands.window(name).isPresent();
     }
 
+    /** Whether a window beside those of the desk, which the steps opened, is closed again. */
+    boolean left(String name) {
+        return hands.guided(name).isPresent() && !onScreen(name);
+    }
+
     /**
      * Does what a move says; what it frames stays framed.
      *
@@ -134,12 +139,21 @@ final class TourWindows {
         }
     }
 
-    Optional<String> missingSetting(String window, String setting) {
+    /** Why the user cannot do what a step waits for, in words; empty when they can. Opens the window it is about. */
+    Optional<String> unreachable(Until.Stands stands) {
         try {
-            return hands.missingSetting(window(window), setting, null);
+            String id = window(stands.window());
+            Optional<String> missing = hands.unreachable(id, stands.setting(), stands.value());
+            return missing.isPresent() || hands.told(id, stands.setting()) ? missing
+                    : Optional.of("Was bei „" + stands.setting() + "“ steht, sagt das Programm nicht; darauf kann kein Schritt warten.");
         } catch (IllegalArgumentException | IllegalStateException missing) {
             return Optional.of(missing.getMessage());
         }
+    }
+
+    /** Whether a setting stands on what a step waits for. */
+    boolean stands(Until.Stands stands) {
+        return id(stands.window()).filter(id -> hands.stands(id, stands.setting(), stands.value())).isPresent();
     }
 
     /** What a setting stands on; empty while its window is not there. */
