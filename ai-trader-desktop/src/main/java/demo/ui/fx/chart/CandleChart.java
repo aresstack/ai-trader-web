@@ -428,6 +428,8 @@ public final class CandleChart extends Region {
     private final PatternLayer patternLayer = new PatternLayer();
     private final HoursLayer hoursLayer = new HoursLayer();
     private final ComparisonLayer comparisonLayer = new ComparisonLayer();
+    /** What the legend at the top takes away from the picture; what else stands up there stands below it. */
+    private double legendHeight;
     private int patternResets;
 
     /** Counts how often another series removed the patterns; whoever computes them sees that its last result is gone. */
@@ -705,6 +707,10 @@ public final class CandleChart extends Region {
         draw();
     }
 
+    boolean dark() {
+        return dark;
+    }
+
     /** Switch between the light and dark canvas palette. */
     public void setDark(boolean dark) {
         this.dark = dark;
@@ -960,14 +966,14 @@ public final class CandleChart extends Region {
     private static final double DAY_STEP = 0.5;
 
     /**
-     * Show this many of the latest candles, also after a double click from now on, until another
-     * series is loaded: a finished day is looked at as a whole, not by its last hundred minutes.
-     * No more than there are half pixels in the present width.
+     * Show all candles, also after a double click from now on, until another series is loaded: a finished
+     * day is looked at as a whole, not by its last hundred minutes, and stays whole when there is trading
+     * after its close. No more than there are half pixels in the present width.
      */
-    public void showLatest(int count) {
+    public void showWhole() {
         double plotWidth = getWidth() - LEFT - RIGHT;
-        int fitting = plotWidth > 100 ? (int) (plotWidth / DAY_STEP) : count;
-        viewport.setUsual(Math.max(ChartViewport.DEFAULT_VISIBLE, Math.min(count, fitting)));
+        int fitting = plotWidth > 100 ? (int) (plotWidth / DAY_STEP) : candles.size();
+        viewport.setUsual(Math.max(ChartViewport.DEFAULT_VISIBLE, fitting));
         viewport.showLatest();
         draw();
     }
@@ -1425,7 +1431,7 @@ public final class CandleChart extends Region {
         priceLines.drawHover(graphics, plot());
         if (!priceLines.dragging()) drawCrosshair(graphics, overlay.getHeight());
         if (!priceLines.dragging() && mouseX >= LEFT && mouseX < frame.plotRight && mouseY >= TOP && mouseY <= frame.priceBottom) {
-            patternLayer.drawHover(graphics, patternView(), frame.first + hoveredIndex(), candles.size() - 1, mouseX, mouseY);
+            patternLayer.drawHover(graphics, patternView(), frame.first + hoveredIndex(), candles.size() - 1, mouseX, mouseY, legendHeight);
         }
         drawHeader(graphics);
         drawTradeDetails(graphics);
@@ -1824,6 +1830,7 @@ public final class CandleChart extends Region {
     /** Legend of the price-scale indicators: name and value at the hovered or latest candle, each in its own colour. */
     private void drawOverlayLegend(GraphicsContext graphics) {
         List<IndicatorResult> overlays = overlayIndicators();
+        legendHeight = 0;
         if (overlays.isEmpty() && comparisonLayer.empty()) return;
         boolean hovering = mouseX >= LEFT && mouseX < frame.plotRight && mouseY >= TOP && mouseY <= frame.volumeBottom;
         int index = hovering ? frame.first + hoveredIndex() : candles.size() - 1;
@@ -1832,7 +1839,6 @@ public final class CandleChart extends Region {
         // The compared securities come first, the indicators below them. At rest both name what the picture ends with.
         y += comparisonLayer.drawLegend(graphics, plot(), hovering ? index : frame.first + frame.count - 1, x, y);
         if (hovering && mouseY <= frame.priceBottom) comparisonLayer.drawHover(graphics, plot(), index);
-        graphics.setTextBaseline(VPos.TOP);
         graphics.setTextBaseline(VPos.TOP);
         graphics.setFont(LABEL);
         for (IndicatorResult result : overlays) {
@@ -1848,6 +1854,7 @@ public final class CandleChart extends Region {
             graphics.fillText(text, x, y);
             x += textWidth(text) + 14;
         }
+        legendHeight = y - TOP + (overlays.isEmpty() ? 0 : ComparisonLayer.LINE_HEIGHT);
         graphics.setTextBaseline(VPos.BASELINE);
     }
 

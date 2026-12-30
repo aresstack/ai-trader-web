@@ -47,6 +47,18 @@ class ComparisonTest {
         assertArrayEquals(new double[]{10, 11}, Comparison.align(minutes, MINUTE, other, DAY, NONE, BERLIN), "der Schluss eines Tages ist erst danach bekannt");
     }
 
+    @Test void aPriceThatIsOnlyCarriedAlongIsToldApart() {
+        List<Candle> chart = candles("15:00 1", "15:30 1", "17:29 1", "17:59 1", "18:05 1", "21:59 1");
+        List<Candle> other = candles("15:30 50", "17:28 51", "17:29 52");
+        assertArrayEquals(new boolean[]{true, false, false, false, true, true}, Comparison.resting(chart, MINUTE, other, MINUTE, BERLIN),
+                "vor dem ersten Kurs und mehr als eine halbe Stunde nach dem letzten");
+        assertArrayEquals(new boolean[]{true, true, true, true, true, true}, Comparison.resting(chart, MINUTE, List.of(), MINUTE, BERLIN));
+        List<Candle> days = List.of(at("2026-10-23T22:00:00Z", 1), at("2026-10-26T23:00:00Z", 1), at("2026-11-04T23:00:00Z", 1));
+        List<Candle> ended = List.of(at("2026-10-24T04:00:00Z", 10));
+        assertArrayEquals(new boolean[]{false, false, true}, Comparison.resting(days, DAY, ended, DAY, BERLIN), "ein Feiertag ist noch keine Ruhe");
+        assertArrayEquals(new boolean[6], Comparison.resting(chart, MINUTE, ended, DAY, BERLIN), "aus Tageskerzen lässt sich nichts über Minuten sagen");
+    }
+
     @Test void theCloseBeforeADayComesFromTheDailyCandles() {
         List<Candle> daily = List.of(at("2026-12-22T23:00:00Z", 10), at("2026-12-27T23:00:00Z", 11), at("2026-12-28T23:00:00Z", 12));
         assertEquals(11, Comparison.closeBefore(daily, LocalDate.of(2026, 12, 29), BERLIN));

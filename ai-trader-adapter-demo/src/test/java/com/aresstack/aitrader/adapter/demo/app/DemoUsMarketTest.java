@@ -73,6 +73,33 @@ class DemoUsMarketTest {
         broker.shutdown();
     }
 
+    @Test void everySectorHasAnIndexWithPricesToCompareWith() {
+        DemoBroker broker = at("2026-12-30T17:00:00Z");
+        LocalDate from = LocalDate.of(2026, 11, 2);
+        Set<String> isins = new HashSet<>();
+        for (DemoIndexes.Basket index : DemoIndexes.priced()) {
+            Instrument instrument = index.instrument();
+            assertTrue(instrument.isIndex() && isins.add(instrument.isin()), instrument.name());
+            assertEquals(List.of(instrument.id()), broker.instrumentSearchPort().search(instrument.isin()).stream().map(Instrument::id).toList());
+            Listing listing = broker.listingPort().findListings(instrument).getFirst();
+            assertTrue(candles(broker, listing, from, AggregationPeriod.ONE_DAY).size() > 30, instrument.name());
+        }
+        assertEquals(2 + DemoIndexes.baskets().stream().mapToInt(market -> market.sectors().size()).sum(), isins.size());
+
+        // An index of a sector moves with its shares: its change is between the smallest and the greatest of theirs.
+        DemoIndexes.Basket technology = DemoIndexes.priced().stream().filter(index -> index.instrument().name().equals("Demo US Technologie")).findFirst().orElseThrow();
+        double sector = change(candles(broker, broker.listingPort().findListings(technology.instrument()).getFirst(), from, AggregationPeriod.ONE_DAY));
+        List<Double> members = technology.companies().stream().map(company -> change(candles(broker,
+                DemoMarket.listing(company.instrument(), company.instrument().exchangeIds().getFirst()), from, AggregationPeriod.ONE_DAY))).toList();
+        assertTrue(members.size() > 2 && sector > members.stream().min(Double::compare).orElseThrow() && sector < members.stream().max(Double::compare).orElseThrow(),
+                sector + " among " + members);
+        broker.shutdown();
+    }
+
+    private static double change(List<Candle> candles) {
+        return candles.getLast().close().doubleValue() / candles.getFirst().close().doubleValue() - 1;
+    }
+
     @Test void tenYearsOfDailyBarsThatNeverChangeAfterwards() {
         DemoBroker earlier = at("2026-09-04T21:00:00Z");
         DemoBroker later = at("2026-12-30T21:30:00Z");

@@ -42,6 +42,35 @@ public final class Comparison {
         return aligned;
     }
 
+    /** How long without a new price makes the last one an old one. */
+    private static final Duration SILENT = Duration.ofMinutes(30);
+    private static final int SILENT_DAYS = 7;
+
+    /**
+     * Where {@link #align} only carries an old price along: the other's venue was closed, or it had no trades
+     * for a while. A picture that shows these candles like the others would claim that the price stood still.
+     */
+    public static boolean[] resting(List<Candle> candles, AggregationPeriod period, List<Candle> other, AggregationPeriod otherPeriod, ZoneId zone) {
+        boolean[] resting = new boolean[candles.size()];
+        boolean daily = period == AggregationPeriod.ONE_DAY || otherPeriod == AggregationPeriod.ONE_DAY;
+        // Daily closes behind candles of minutes: nothing is known about when the other was traded that day.
+        if (daily && period != AggregationPeriod.ONE_DAY) return resting;
+        Duration silent = otherPeriod.length().multipliedBy(3).compareTo(SILENT) > 0 ? otherPeriod.length().multipliedBy(3) : SILENT;
+        int next = 0;
+        for (int index = 0; index < resting.length; index++) {
+            Instant candle = candles.get(index).time();
+            Limit limit = Limit.of(candle, period, otherPeriod, index == resting.length - 1, zone);
+            while (next < other.size() && limit.includes(other.get(next).time(), zone)) next++;
+            if (next == 0) resting[index] = true;
+            else if (daily) {
+                resting[index] = other.get(next - 1).time().atZone(zone).toLocalDate().plusDays(SILENT_DAYS).isBefore(candle.atZone(zone).toLocalDate());
+            } else {
+                resting[index] = other.get(next - 1).time().plus(otherPeriod.length()).plus(silent).isBefore(candle.plus(period.length()));
+            }
+        }
+        return resting;
+    }
+
     /** Up to where the other's candles count for one candle of the chart: by day where one of both is daily, else by the instant. */
     private record Limit(LocalDate day, Instant start) {
         static Limit of(Instant candle, AggregationPeriod period, AggregationPeriod otherPeriod, boolean newest, ZoneId zone) {

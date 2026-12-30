@@ -24,7 +24,8 @@ import java.util.Locale;
  * had it moved like the other one.
  *
  * <p>Name and percentage stand at the end of each line beside the axis, so nobody has to tell the lines apart
- * by their colour; the legend at the top says the same for the candle under the mouse, and since when.
+ * by their colour; the legend at the top says the same for the candle under the mouse, and since when. While the
+ * other security is not traded, e.g. a German share in the American evening, its line is only dotted.
  */
 final class ComparisonLayer {
     /**
@@ -61,14 +62,20 @@ final class ComparisonLayer {
     record Reading(String id, String label, double percent) {
     }
 
-    private record Shown(Line line, double[] prices, double base) {
+    /** The prices of one line for each candle of the chart, and where they are only the last ones known. */
+    private record Aligned(double[] prices, boolean[] resting) {
+    }
+
+    private record Shown(Line line, Aligned aligned, double base) {
         double percent(int index) {
-            return index < 0 || index >= prices.length ? Double.NaN : Comparison.percent(prices[index], base);
+            return index < 0 || index >= aligned.prices().length ? Double.NaN : Comparison.percent(aligned.prices()[index], base);
         }
     }
 
     private static final Font NAME = Font.font("System", 9.5);
-    private static final double LABEL_HEIGHT = 25, FLAT_LABEL_HEIGHT = 15, LINE_HEIGHT = 15;
+    private static final double LABEL_HEIGHT = 25, FLAT_LABEL_HEIGHT = 15;
+    /** One row of the legend. */
+    static final double LINE_HEIGHT = 15;
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.");
     private static final DateTimeFormatter DAY_CLOCK = DateTimeFormatter.ofPattern("dd.MM. HH:mm");
@@ -76,7 +83,7 @@ final class ComparisonLayer {
 
     private Group group = Group.NONE;
     /** The lines' prices per candle, for the candles and the period they were lined up with. */
-    private List<double[]> aligned;
+    private List<Aligned> aligned;
     private List<Candle> alignedCandles;
     private AggregationPeriod alignedPeriod;
     private final List<Shown> shown = new ArrayList<>();
@@ -110,7 +117,10 @@ final class ComparisonLayer {
         if (group.lines().isEmpty() || candles.isEmpty() || count <= 0) return new double[0];
         if (aligned == null || alignedCandles != candles || alignedPeriod != period) {
             aligned = new ArrayList<>();
-            for (Line line : group.lines()) aligned.add(Comparison.align(candles, period, line.candles(), line.period(), line.before(), zone));
+            for (Line line : group.lines()) {
+                aligned.add(new Aligned(Comparison.align(candles, period, line.candles(), line.period(), line.before(), zone),
+                        Comparison.resting(candles, period, line.candles(), line.period(), zone)));
+            }
             alignedCandles = candles;
             alignedPeriod = period;
         }
@@ -124,8 +134,8 @@ final class ComparisonLayer {
         double high = Double.NEGATIVE_INFINITY;
         for (int i = 0; i < aligned.size(); i++) {
             Line line = group.lines().get(i);
-            double[] prices = aligned.get(i);
-            Shown next = new Shown(line, prices, Comparison.otherBase(prices, first, before, line.before()));
+            double[] prices = aligned.get(i).prices();
+            Shown next = new Shown(line, aligned.get(i), Comparison.otherBase(prices, first, before, line.before()));
             shown.add(next);
             for (int index = first; index < first + count && index < prices.length; index++) {
                 double place = place(next, index);
@@ -156,7 +166,7 @@ final class ComparisonLayer {
     List<Double> latest() {
         List<Double> places = new ArrayList<>();
         for (Shown line : shown) {
-            double place = line.prices().length == 0 ? Double.NaN : place(line, line.prices().length - 1);
+            double place = place(line, line.aligned().prices().length - 1);
             if (!Double.isNaN(place)) places.add(place);
         }
         return places;
@@ -202,23 +212,40 @@ final class ComparisonLayer {
         graphics.beginPath();
         graphics.rect(plot.left(), plot.top(), plot.right() - plot.left(), plot.priceBottom() - plot.top());
         graphics.clip();
-        graphics.setLineWidth(2);
         graphics.setLineJoin(javafx.scene.shape.StrokeLineJoin.ROUND);
         for (Shown line : shown) {
             graphics.setStroke(ComparisonColours.of(line.line().colour(), plot.dark()));
-            graphics.beginPath();
-            boolean started = false;
-            for (int index = plot.first(); index <= plot.last(); index++) {
-                double place = place(line, index);
-                if (Double.isNaN(place)) continue;
-                if (started) graphics.lineTo(plot.x(index), plot.y(place));
-                else graphics.moveTo(plot.x(index), plot.y(place));
-                started = true;
-            }
-            if (started) graphics.stroke();
+            stroke(graphics, plot, line, false);
+            stroke(graphics, plot, line, true);
         }
         graphics.restore();
         graphics.setLineWidth(1);
+    }
+
+    /** One stroke for the prices of the time, a second, dotted one where an old price is only carried along. */
+    private void stroke(GraphicsContext graphics, ChartPlot plot, Shown line, boolean resting) {
+        graphics.setLineWidth(resting ? 1 : 2);
+        if (resting) graphics.setLineDashes(1.5, 3);
+        graphics.beginPath();
+        boolean drawn = false;
+        int joined = -1;
+        int before = -1;
+        double y = Double.NaN;
+        for (int index = plot.first(); index <= plot.last(); index++) {
+            double place = place(line, index);
+            if (Double.isNaN(place)) continue;
+            double next = plot.y(place);
+            if (before >= 0 && line.aligned().resting()[index] == resting) {
+                if (joined != before) graphics.moveTo(plot.x(before), y);
+                graphics.lineTo(plot.x(index), next);
+                joined = index;
+                drawn = true;
+            }
+            before = index;
+            y = next;
+        }
+        if (drawn) graphics.stroke();
+        if (resting) graphics.setLineDashes((double[]) null);
     }
 
     /**
