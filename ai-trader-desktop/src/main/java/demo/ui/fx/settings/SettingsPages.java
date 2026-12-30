@@ -3,6 +3,7 @@ package demo.ui.fx.settings;
 import com.aresstack.aitrader.adapter.comdirect.LoginLocatorSettings;
 import com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings;
 import com.aresstack.aitrader.adapter.keepass.KeePassLoginVault;
+import com.aresstack.aitrader.application.background.BackgroundModel;
 import com.aresstack.aitrader.application.defaults.Defaults;
 import com.aresstack.aitrader.application.profiles.IndicatorProfiles;
 import com.aresstack.aitrader.application.shortcut.Shortcuts;
@@ -32,6 +33,7 @@ public final class SettingsPages {
     private TraderProfiles trader;
     private NoticeSettings notices;
     private String systemNotices = "";
+    private BackgroundModel background;
 
     public SettingsPages(BrokerLoginSettings login, KeePassLoginVault vault, LoginLocatorSettings locators) {
         this.login = login;
@@ -74,6 +76,12 @@ public final class SettingsPages {
         return this;
     }
 
+    /** What the program asks a language model by itself; without it the advisors' page says nothing about costs. */
+    public SettingsPages background(BackgroundModel value) {
+        background = value;
+        return this;
+    }
+
     /** New pages with the values that hold now. */
     public List<SettingsPage> create() {
         List<SettingsPage> pages = new ArrayList<>(List.of(
@@ -86,7 +94,7 @@ public final class SettingsPages {
                 new ResearchPage(login, FinderDefaults.get()),
                 new SoundPage(SoundDevice.get())));
         if (notices != null) pages.add(new NoticesPage(notices, systemNotices));
-        pages.add(new AdvisorsPage());
+        pages.add(new AdvisorsPage(background));
         if (shortcuts != null) pages.add(new ShortcutsPage(shortcuts));
         pages.add(new LoginPage(login, vault, locators));
         return pages;

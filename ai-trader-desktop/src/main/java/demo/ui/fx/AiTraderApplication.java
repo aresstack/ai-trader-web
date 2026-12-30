@@ -238,6 +238,9 @@ public final class AiTraderApplication extends Application {
             settingsPages.notices(demo.ui.fx.notify.NoticeSettings.get(), notices.systemProblem());
             notices.settings(() -> settingsWindow.show(stage, "notices"));
         });
+        research.find(com.aresstack.aitrader.application.background.BackgroundModel.class).ifPresent(settingsPages::background);
+        research.find(demo.ui.fx.research.background.BackgroundNotices.class).ifPresent(notices ->
+                notices.settings(() -> settingsWindow.show(stage, "advisors")));
         var mainWindow = new MainWindow(context, fxPerspectives, host, () -> settingsWindow.show(stage), shortcuts)
                 .rememberPlacement(home.resolve("window.json"));
         mainWindow.show(stage);

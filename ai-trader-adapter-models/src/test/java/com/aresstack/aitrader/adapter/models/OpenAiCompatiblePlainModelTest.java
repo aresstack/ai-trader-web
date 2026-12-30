@@ -14,6 +14,10 @@ import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -114,13 +118,13 @@ class OpenAiCompatiblePlainModelTest {
 
     @Test
     void withoutAModelOrAKeyTheReasonIsASentenceForTheUser() {
-        assertEquals("Es ist noch kein Sprachmodell eingerichtet. Das geht in den Einstellungen unter „Berater“.", model(new Access("", "", "")).offer(false).obstacle());
-        assertEquals("Es ist noch kein Sprachmodell eingerichtet. Das geht in den Einstellungen unter „Berater“.", model(null).offer(false).obstacle());
-        // .invalid is never resolved: the price stays open, and the missing key is what the user is told.
-        PlainModel.Offer noKey = model(new Access("https://models.invalid/v1", "fast/one", "")).offer(false);
+        String missing = "Es ist noch kein Sprachmodell eingerichtet. Über das Zahnrad oben im Assistenten wählst du Adresse und Modell.";
+        assertEquals(missing, model(new Access("", "", "")).offer(false).obstacle());
+        assertEquals(missing, model(null).offer(false).obstacle());
+        PlainModel.Offer noKey = model(new Access("https://openrouter.ai/api/v1", "fast/one", "")).offer(false);
         assertFalse(noKey.possible());
-        assertFalse(noKey.price().known());
-        assertEquals("Für das Sprachmodell fehlt der Schlüssel. Entsperre KeePass oder lege ihn in den Einstellungen unter „Berater“ ab.", noKey.obstacle());
+        assertFalse(noKey.price().known(), "nobody is asked for a price while there is no key");
+        assertEquals("Für das Sprachmodell fehlt der Schlüssel. Entsperre KeePass oder lege ihn über das Zahnrad oben im Assistenten ab.", noKey.obstacle());
         assertEquals("fast/one", noKey.model());
     }
 
@@ -159,5 +163,38 @@ class OpenAiCompatiblePlainModelTest {
         advisor.reply(new AdvisorModel.Request("markt", "Du bist der Marktberater.", List.of(new AdvisorModel.Turn(true, "Und?"))), piece -> { }, () -> false);
 
         assertEquals(List.of("fast/one 120+14 4.2E-4"), spent);
+    }
+
+    @Test
+    void aRowOfQuestionsLooksIntoKeePassOnceAndAChangedChoiceAppliesHalfAMinuteLater() {
+        Instant[] now = {Instant.parse("2026-12-30T07:00:00Z")};
+        Clock clock = new Clock() {
+            @Override public ZoneId getZone() {
+                return ZoneOffset.UTC;
+            }
+
+            @Override public Clock withZone(ZoneId zone) {
+                return this;
+            }
+
+            @Override public Instant instant() {
+                return now[0];
+            }
+        };
+        List<String> looked = new ArrayList<>();
+        String[] chosen = {"fast/one"};
+        PlainModel model = new OpenAiCompatiblePlainModel(() -> {
+            looked.add(chosen[0]);
+            return new Access(base, chosen[0], "");
+        }, clock);
+
+        model.offer(false);
+        model.ask(new PlainModel.Question("a", "b", 10, false), () -> false);
+        chosen[0] = "other/two";
+        assertEquals("fast/one", model.offer(false).model());
+        assertEquals(List.of("fast/one"), looked);
+        now[0] = now[0].plusSeconds(31);
+        assertEquals("other/two", model.offer(false).model());
+        assertEquals(List.of("fast/one", "other/two"), looked);
     }
 }

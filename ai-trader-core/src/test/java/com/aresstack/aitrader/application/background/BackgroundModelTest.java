@@ -107,12 +107,12 @@ class BackgroundModelTest {
 
     private BackgroundModel open() {
         return new BackgroundModel(model, disk, disk, new BackgroundModel.Teller() {
-            @Override public void begins(Limits limits) {
-                told.add("beginnt, höchstens " + limits.centsPerDay());
+            @Override public void begins(Limits limits, String purpose) {
+                told.add(purpose + " beginnt, höchstens " + limits.centsPerDay());
             }
 
-            @Override public void limitReached(Limits limits) {
-                told.add("Grenze " + limits.centsPerDay());
+            @Override public void limitReached(Limits limits, String purpose) {
+                told.add(purpose + " an der Grenze " + limits.centsPerDay());
             }
         }, time);
     }
@@ -154,7 +154,7 @@ class BackgroundModelTest {
         assertThrows(BackgroundRefusal.class, () -> service.ask(task("fünf")));
         assertEquals(refusal.getMessage(), service.quote(task("vier")).obstacle());
         assertEquals(3, model.asked.size());
-        assertEquals(List.of("beginnt, höchstens 4", "Grenze 4"), told);
+        assertEquals(List.of("Nachrichten übersetzen beginnt, höchstens 4", "Nachrichten übersetzen an der Grenze 4"), told);
 
         // A short answer still fits: at most half a cent.
         service.ask(task("sechs").answer(250));
@@ -253,7 +253,7 @@ class BackgroundModelTest {
         service.limit(new Limits(true, 4));
         service.ask(task("zwei"));
         assertEquals(1, service.today().cents(true), 1e-9);
-        assertEquals(List.of("beginnt, höchstens 4"), told);
+        assertEquals(List.of("Nachrichten übersetzen beginnt, höchstens 4"), told);
     }
 
     @Test
@@ -263,7 +263,7 @@ class BackgroundModelTest {
         service.close();
         service = open();
         service.ask(task("drei").answer(250));
-        assertEquals(List.of("beginnt, höchstens 4"), told);
+        assertEquals(List.of("Nachrichten übersetzen beginnt, höchstens 4"), told);
     }
 
     @Test
@@ -310,5 +310,35 @@ class BackgroundModelTest {
         subscription.close();
         service.limit(new Limits(true, 5));
         assertEquals(List.of("20 0", "20 1"), heard);
+    }
+
+    @Test
+    void anAdvisorCanSayWhatItCost() {
+        assertEquals("Von selbst darf das Programm höchstens 4 US-Cent am Tag ausgeben, heute sind es bisher 0 US-Cent. "
+                + "Was der Nutzer selbst fragt, zählt mit, wird aber nie gestoppt.\nIn dieser Zeit wurde kein Sprachmodell gefragt.", BackgroundTools.report(service, 7));
+        service.ask(task("eins"));
+        service.note("Gespräche mit den Beratern", 1.234, true);
+        service.note("Gespräche mit den Beratern", 0.0001, false);
+
+        assertEquals("""
+                Von selbst darf das Programm höchstens 4 US-Cent am Tag ausgeben, heute sind es bisher 1 US-Cent. Was der Nutzer selbst fragt, zählt mit, wird aber nie gestoppt.
+
+                Mittwoch, 30. Dezember: 1,24 $
+                - Gespräche mit den Beratern: etwa 1,23 $, 2 Anfragen
+                - Nachrichten übersetzen: 1 US-Cent, eine Anfrage, von selbst""", BackgroundTools.report(service, 7));
+
+        time.now = MORNING.plus(Duration.ofDays(7));
+        assertTrue(BackgroundTools.report(service, 7).endsWith("In dieser Zeit wurde kein Sprachmodell gefragt."));
+        service.limit(new Limits(false, 4));
+        assertTrue(BackgroundTools.report(service, 8).startsWith("Das Programm fragt von selbst keine KI, so ist es eingestellt."));
+    }
+
+    @Test
+    void amountsAreWordedForTheirSize() {
+        assertEquals(List.of("0 US-Cent", "unter 0,1 US-Cent", "0,3 US-Cent", "2 US-Cent", "12 US-Cent", "1,20 $"),
+                java.util.stream.DoubleStream.of(0, 0.04, 0.32, 2, 12.4, 120).mapToObj(Spending::words).toList());
+        assertEquals("höchstens 2 US-Cent", service.quote(task("eins")).words());
+        model.offer = new PlainModel.Offer("home/one", ModelPrice.FREE, "");
+        assertEquals("kostenlos", service.quote(task("eins")).words());
     }
 }

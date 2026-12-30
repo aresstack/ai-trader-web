@@ -58,6 +58,11 @@ public final class BackgroundModel implements AutoCloseable {
         public boolean possible() {
             return obstacle.isEmpty();
         }
+
+        /** For a button or a line beside it, e.g. "höchstens 2 US-Cent". */
+        public String words() {
+            return cents <= 0 ? "kostenlos" : "höchstens " + Spending.words(cents);
+        }
     }
 
     /**
@@ -108,18 +113,18 @@ public final class BackgroundModel implements AutoCloseable {
 
     /** Tells the user what they would otherwise only notice on the bill. Called on the thread that asks. */
     public interface Teller {
-        /** For the first time ever the program asks a model by itself. */
-        void begins(Limits limits);
+        /** For the first time ever the program asks a model by itself, here for this purpose. */
+        void begins(Limits limits, String purpose);
 
-        /** Today's limit stopped a task, for the first time today. */
-        void limitReached(Limits limits);
+        /** Today's limit stopped a task with this purpose, for the first time today. */
+        void limitReached(Limits limits, String purpose);
 
         static Teller silent() {
             return new Teller() {
-                @Override public void begins(Limits limits) {
+                @Override public void begins(Limits limits, String purpose) {
                 }
 
-                @Override public void limitReached(Limits limits) {
+                @Override public void limitReached(Limits limits, String purpose) {
                 }
             };
         }
@@ -252,10 +257,10 @@ public final class BackgroundModel implements AutoCloseable {
             }
         }
         if (stopped) {
-            if (told) teller.limitReached(now);
+            if (told) teller.limitReached(now, task.purpose());
             throw new BackgroundRefusal(BackgroundRefusal.Reason.LIMIT, limitText());
         }
-        if (first) teller.begins(now);
+        if (first) teller.begins(now, task.purpose());
         boolean booked = false;
         try {
             PlainModel.Reply reply = answered(task);

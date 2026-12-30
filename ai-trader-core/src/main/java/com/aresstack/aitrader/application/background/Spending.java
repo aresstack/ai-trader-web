@@ -1,9 +1,12 @@
 package com.aresstack.aitrader.application.background;
 
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 /** What language models cost on one day, purpose by purpose. */
 public record Spending(LocalDate day, List<Item> items) {
@@ -21,6 +24,12 @@ public record Spending(LocalDate day, List<Item> items) {
 
         public double cents() {
             return dollars * 100;
+        }
+
+        /** The amount as the user reads it. */
+        public String words() {
+            if (estimated && dollars == 0) return "Preis unbekannt";
+            return (estimated ? "etwa " : "") + Spending.words(cents());
         }
     }
 
@@ -52,6 +61,14 @@ public record Spending(LocalDate day, List<Item> items) {
 
     public double cents() {
         return cents(true) + cents(false);
+    }
+
+    /** An amount as the user reads it: "0,3 US-Cent", "12 US-Cent", "1,20 $". */
+    public static String words(double cents) {
+        if (cents <= 0) return "0 US-Cent";
+        if (cents < 0.1) return "unter 0,1 US-Cent";
+        if (cents < 99.5) return new DecimalFormat(cents < 9.95 ? "0.#" : "0", DecimalFormatSymbols.getInstance(Locale.GERMANY)).format(cents) + " US-Cent";
+        return new DecimalFormat("#,##0.00", DecimalFormatSymbols.getInstance(Locale.GERMANY)).format(cents / 100) + " $";
     }
 
     /** The items, the most expensive first. */

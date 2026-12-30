@@ -1,5 +1,7 @@
 package com.aresstack.aitrader.application.background;
 
+import com.aresstack.aitrader.application.advisors.AdvisorModelException;
+
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
 
@@ -20,7 +22,7 @@ public interface PlainModel {
     /**
      * Blocks until the answer is complete.
      *
-     * @throws com.aresstack.aitrader.application.advisors.AdvisorModelException with a message for the user
+     * @throws AdvisorModelException with a message for the user
      */
     Reply ask(Question question, BooleanSupplier cancelled);
 
@@ -60,15 +62,15 @@ public interface PlainModel {
         }
     }
 
-    /** Where no model can be set up, e.g. in a test. */
-    static PlainModel none() {
+    /** Where no model can be asked at all, with the reason as a sentence for the user. */
+    static PlainModel none(String obstacle) {
         return new PlainModel() {
             @Override public Offer offer(boolean thorough) {
-                return Offer.none("Es ist noch kein Sprachmodell eingerichtet.");
+                return Offer.none(obstacle);
             }
 
             @Override public Reply ask(Question question, BooleanSupplier cancelled) {
-                throw new com.aresstack.aitrader.application.advisors.AdvisorModelException("Es ist noch kein Sprachmodell eingerichtet.");
+                throw new AdvisorModelException(obstacle);
             }
         };
     }
