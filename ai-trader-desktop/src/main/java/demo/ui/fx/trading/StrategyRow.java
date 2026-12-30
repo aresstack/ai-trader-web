@@ -62,7 +62,7 @@ record StrategyRow(StrategyDefinition strategy, Optional<StrategyTrial> trial, S
         boolean now = last.isPresent() && LocalDate.ofInstant(last.get().confirmedAt(), zone).equals(review.to());
         String text = now ? "Verkaufssignal" : last.map(signal -> StrategyWords.lastSell(signal, today, zone))
                 .orElse(!measured ? "nach dem Kauf" : review != null && review.complete() ? "kein Signal" : "");
-        String tip = now ? "Verkaufssignal bei " + TradingText.price(last.get().referencePrice()) + "."
+        String tip = now ? "Verkaufssignal bei " + TradingText.price(last.get().referencePrice()) + ". " + String.join(" ", last.get().explanation())
                 : measured ? "" : "Rechnet mit Ihrem Kaufkurs und gilt, sobald sie im Handelsplan steht.";
         return new StrategyRow(strategy, Optional.empty(), text, tip, now, true, null, null, "", inPlan,
                 last.map(StrategySignal::confirmedAt).orElse(null), measured);

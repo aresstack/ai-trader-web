@@ -14,6 +14,7 @@ import java.util.Optional;
  * @param state    what it says at the last finished bar
  * @param since    moment of the signal behind the state; {@code null} without one
  * @param price    price at that moment; {@code null} without one
+ * @param reason   what the rule saw when it says to buy now; empty in every other state
  * @param note     why it was not checked, or what limits the check; empty when nothing does
  * @param sellRule how the check sells again, in one sentence
  * @param trades   oldest first; at most the last one is open
@@ -21,8 +22,8 @@ import java.util.Optional;
  * @param setback  largest fall from a high on the way, in percent, as a positive number
  * @param invested share of the trading days on which something was held, in percent
  */
-public record StrategyTrial(StrategyDefinition strategy, StrategySpec spec, State state, Instant since, BigDecimal price, String note,
-                            String sellRule, List<ReviewTrade> trades, double result, double setback, double invested) {
+public record StrategyTrial(StrategyDefinition strategy, StrategySpec spec, State state, Instant since, BigDecimal price, String reason,
+                            String note, String sellRule, List<ReviewTrade> trades, double result, double setback, double invested) {
     public enum State {
         /** The last finished bar gave a buy signal. */
         BUY,
@@ -39,13 +40,14 @@ public record StrategyTrial(StrategyDefinition strategy, StrategySpec spec, Stat
     public StrategyTrial {
         Objects.requireNonNull(strategy, "strategy");
         Objects.requireNonNull(state, "state");
+        reason = reason == null ? "" : reason;
         note = note == null ? "" : note;
         sellRule = sellRule == null ? "" : sellRule;
         trades = trades == null ? List.of() : List.copyOf(trades);
     }
 
     public static StrategyTrial notChecked(StrategyDefinition strategy, StrategySpec spec, String reason) {
-        return new StrategyTrial(strategy, spec, State.NOT_CHECKED, null, null, reason, "", List.of(), 0, 0, 0);
+        return new StrategyTrial(strategy, spec, State.NOT_CHECKED, null, null, "", reason, "", List.of(), 0, 0, 0);
     }
 
     /** Whether there is a past to look at; false for a strategy that needs a plan or more bars than there are. */
