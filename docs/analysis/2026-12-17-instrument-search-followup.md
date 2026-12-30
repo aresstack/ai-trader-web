@@ -1,6 +1,7 @@
 # Instrumentensuche – Folgearbeiten
 
 Stand: 2026-12-17. Ergänzt `2026-12-16-implementation-status.md`.
+Reihenfolge der Treffer, Trefferliste und Handelsplatz seit 2026-12-30: [Instrumentensuche](../domain/instrumentensuche.md).
 
 ## Umgesetzt
 
@@ -32,7 +33,7 @@ gedeutet, da ihre Wertebereiche nicht belegt sind.
 ## ISIN
 
 Die im Live-PoC (2026-12-15) beobachtete `instrument`-Antwort enthielt kein Feld `isin`.
-Die Instrumentkennung wird separat als „Kennung“ angezeigt.
+Seit 2026-12-30 übernimmt der Adapter sie aus der Kennung, wenn deren Prüfziffer stimmt.
 
 Nachtrag 2026-12-19 (Unternehmens- und Analystendaten): Unternehmen und Analysten brauchen
 eine ISIN für den Informer. Die Stammdaten werden deshalb zentral beim Auswählen eines
@@ -55,8 +56,8 @@ Instruments vervollständigt (`application.InstrumentMasterData`, aufgerufen vom
 
 Ursache weiterhin unbestätigt. Mögliche Erklärungen (nicht verifiziert): abgelaufene oder
 ausgeknockte Produkte, fehlende Berechtigungen, verzögert bereitgestellte Stammdaten.
-Nächster Live-Schritt: Suche nach `DAX`, die im Status-Tooltip gezeigten Kennungen notieren
-und einzeln über das Webfrontend prüfen. Keine Kennungen mit Kontobezug archivieren.
+Den Grund jedes fehlenden Treffers schreibt die App seit 2026-12-30 ins Protokoll; nach einer
+Suche mit echter Anmeldung dort nachsehen. Keine Kennungen mit Kontobezug archivieren.
 
 ## Offen
 
@@ -78,8 +79,7 @@ Stand: 2026-12-19.
 - **Filter wirken lokal** auf die bereits aufgelösten Treffer; die Brokersuche bleibt
   ungefiltert, weil der Wertebereich von `instrumentTypeIds` nicht belegt ist. Eine
   Filteränderung startet keine neue Anfrage. Treffer ohne Details oder jenseits der
-  100er-Grenze kann der Filter nicht prüfen; die Statuszeile nennt sie
-  („1 von 40 geladenen Treffern · lokal gefiltert · 60 weitere Treffer nicht geprüft“).
+  100er-Grenze kann der Filter nicht prüfen; die Statuszeile und ihr Tooltip nennen sie.
 - Vorbild: alter ProTrader (`SearchFilter` mit `FilterInstrumentType` und `FilterExchange`).
   Dort wurde der Handelsplatzfilter ebenfalls clientseitig auf die Trefferliste angewendet,
   der Typfilter nur bei Serverunterstützung mitgesendet.

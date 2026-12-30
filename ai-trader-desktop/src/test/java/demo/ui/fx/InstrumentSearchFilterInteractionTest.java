@@ -87,7 +87,9 @@ class InstrumentSearchFilterInteractionTest {
             assertFalse(onFx(() -> lookup(stage[0], "#search-filter-bar").isVisible()));
             onFx(() -> { view[0].search("synthetik"); return null; });
             awaitTrue(() -> table(stage[0]).getItems().size() == 4);
-            assertTrue(onFx(() -> status(stage[0])).startsWith("4 Ergebnisse"));
+            assertEquals("4 Treffer", onFx(() -> status(stage[0])));
+            String missing = onFx(() -> ((Label) lookup(stage[0], "#search-status")).getTooltip().getText());
+            assertTrue(missing.startsWith("Ein weiterer Treffer fehlt") && missing.endsWith("SYN9"), missing);
             assertEquals(SHARE, onFx(() -> table(stage[0]).getSelectionModel().getSelectedItem()));
 
             onFx(() -> { ((ToggleButton) lookup(stage[0], "#search-filter-toggle")).fire(); return null; });
@@ -101,9 +103,7 @@ class InstrumentSearchFilterInteractionTest {
             assertEquals(1, providerCalls.get());
             preview(stage[0], "metal");
             preview(stage[0], "dark");
-            String filtered = onFx(() -> status(stage[0]));
-            assertTrue(filtered.contains("1 von 4 geladenen Treffern"), filtered);
-            assertTrue(filtered.contains("1 weitere Treffer nicht geprüft"), filtered);
+            assertEquals("1 von 4 Treffern", onFx(() -> status(stage[0])));
 
             // Type Aktie on STG has no hit: an explicit empty state with a reset link.
             onFx(() -> { combo(stage[0], "exchange").setValue("STG"); return null; });
@@ -144,7 +144,7 @@ class InstrumentSearchFilterInteractionTest {
             Thread.sleep(300);
             onFx(() -> null);
             assertEquals(List.of(SHARE, FUND, WARRANT, UNTYPED), onFx(() -> List.copyOf(table(stage[0]).getItems())));
-            assertTrue(onFx(() -> status(stage[0])).startsWith("4 Ergebnisse"));
+            assertEquals("4 Treffer", onFx(() -> status(stage[0])));
         } finally {
             releaseSlow.countDown();
             onFx(() -> {
