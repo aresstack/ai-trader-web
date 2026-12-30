@@ -1,6 +1,7 @@
 package demo.ui.fx.settings;
 
 import demo.ui.fx.ui.Dialogs;
+import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -62,7 +63,10 @@ public final class SettingsWindow {
         show(owner, null);
     }
 
-    /** @param pageId the page to open, see {@link SettingsPage#id()}; null or unknown: the one used last */
+    /**
+     * @param pageId the page to open, see {@link SettingsPage#id()}, with "/" and the id of one of its controls to go
+     *               to exactly that one, e.g. "access/access-finnhub"; null or unknown: the page used last
+     */
     public void show(Window owner, String pageId) {
         build(owner, pageId).showAndWait();
     }
@@ -114,7 +118,9 @@ public final class SettingsWindow {
             pane.addEventHandler(KeyEvent.KEY_PRESSED, this::switchByKey);
         }
 
-        Dialog<Void> open(String pageId) {
+        Dialog<Void> open(String place) {
+            int slash = place == null ? -1 : place.indexOf('/');
+            String pageId = slash < 0 ? place : place.substring(0, slash);
             size();
             nav.getSelectionModel().selectedItemProperty().addListener((observable, before, page) -> {
                 if (page != null) turnTo(page);
@@ -132,7 +138,9 @@ public final class SettingsWindow {
                     store.putDouble(SIZE_WIDTH, stage.getWidth());
                     store.putDouble(SIZE_HEIGHT, stage.getHeight());
                 });
-                nav.requestFocus();
+                if (slash < 0) nav.requestFocus();
+                // Once the window has its size, so that there is something to scroll.
+                else Platform.runLater(() -> nav.chosen().point(place.substring(slash + 1)));
             });
             dialog.setOnHidden(event -> pages.forEach(SettingsPage::closed));
             return dialog;

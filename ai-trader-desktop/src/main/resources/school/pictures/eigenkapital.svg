@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <text x="16" y="26" font-size="15" font-weight="bold">Woher hat die Firma ihre 100 €?</text>
+  <rect x="40" y="40" width="110" height="114.2" rx="4" fill-opacity="0.28" stroke="none"/>
+  <rect x="40" y="156.2" width="110" height="75.8" rx="4" fill="#3f8fd2" stroke="none"/>
+  <text x="166" y="102.6" font-size="16">60 € sind geliehen</text>
+  <text x="166" y="189.7" font-size="16">40 € gehören ihr selbst:</text>
+  <text x="166" y="211.7" font-size="16" font-weight="bold">Eigenkapitalquote 40 %</text>
+  <text x="40" y="256" font-size="14" fill-opacity="0.85">Bei Industriefirmen gelten 30 % als grobe Faustregel</text>
+</svg>

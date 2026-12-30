@@ -1,0 +1,130 @@
+package com.aresstack.aitrader.application.news.story;
+
+import com.aresstack.aitrader.application.news.NewsMerger;
+import com.aresstack.aitrader.domain.NewsHeadline;
+import com.aresstack.aitrader.domain.news.NewsEntry;
+import com.aresstack.aitrader.domain.news.NewsEvidence;
+import com.aresstack.aitrader.domain.news.NewsKind;
+import com.aresstack.aitrader.domain.news.NewsLink;
+import com.aresstack.aitrader.domain.news.NewsTimePrecision;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * One report as the program keeps it: its title, the sentence a source adds, where it stands and when it came. The
+ * text of an article is never part of it, because it belongs to its publisher.
+ *
+ * @param id          id of the row; the broker's own when the broker carried the report, so its text can be opened
+ * @param teaser      what a source says beyond the title; empty when none does
+ * @param language    ISO 639-1 code as the source states it; empty when it does not
+ * @param time        when it was published, as exactly as {@code precision} says
+ * @param seen        when this program saw it first
+ * @param carriers    every place it was read at, the broker first
+ * @param instruments ids of the securities the broker tagged it with
+ * @param links       companies, sectors or markets the additional sources relate it to
+ * @param countries   the broker's country tags as they came
+ */
+public record NewsReport(String id, String title, String teaser, String language, Instant time, NewsTimePrecision precision,
+                         Instant seen, NewsKind kind, List<Carrier> carriers, List<String> instruments, List<NewsLink> links,
+                         List<String> countries) {
+    /**
+     * One place a report was read at.
+     *
+     * @param provider  id of the source, e.g. "comdirect"
+     * @param item      its id at that source
+     * @param publisher agency or publishing house as the source names it; may be empty
+     * @param url       address at the publisher; empty when the source gives none
+     */
+    public record Carrier(String provider, String item, String publisher, String url) {
+        public Carrier {
+            provider = provider == null ? "" : provider;
+            item = item == null ? "" : item;
+            publisher = publisher == null ? "" : publisher.strip();
+            url = url == null ? "" : url.strip();
+        }
+    }
+
+    public NewsReport {
+        if (id == null || id.isBlank()) throw new IllegalArgumentException("Meldung ohne Kennung.");
+        if (title == null || title.isBlank()) throw new IllegalArgumentException("Meldung ohne Titel.");
+        if (time == null || seen == null) throw new IllegalArgumentException("Meldung ohne Zeit.");
+        title = title.strip();
+        teaser = teaser == null ? "" : teaser.strip();
+        language = language == null ? "" : language.strip();
+        precision = precision == null ? NewsTimePrecision.EXACT : precision;
+        kind = kind == null ? NewsKind.NEWS : kind;
+        carriers = carriers == null ? List.of() : List.copyOf(carriers);
+        instruments = instruments == null ? List.of() : List.copyOf(instruments);
+        links = links == null ? List.of() : List.copyOf(links);
+        countries = countries == null ? List.of() : List.copyOf(countries);
+    }
+
+    /** The reports of one row of the merged list: the article itself and those bundled under it, each on its own. */
+    public static List<NewsReport> of(NewsEntry entry, Instant now) {
+        List<NewsReport> reports = new ArrayList<>();
+        reports.add(single(entry, now));
+        for (NewsEntry similar : entry.similar()) reports.addAll(of(similar, now));
+        return reports;
+    }
+
+    private static NewsReport single(NewsEntry entry, Instant now) {
+        List<Carrier> carriers = new ArrayList<>();
+        String teaser = "";
+        for (NewsEvidence evidence : entry.evidence()) {
+            carriers.add(new Carrier(evidence.provider(), evidence.itemId(), evidence.publisher(), evidence.url()));
+            if (evidence.teaser().length() > teaser.length()) teaser = evidence.teaser();
+        }
+        NewsHeadline row = entry.headline();
+        return new NewsReport(entry.id(), row.headline(), teaser, entry.language(), row.time() == null ? now : row.time(), entry.precision(),
+                entry.firstSeen() == null ? now : entry.firstSeen(), entry.kind(), carriers, row.instrumentIds(), entry.links(), row.countryIds());
+    }
+
+    /** A headline of the broker alone. */
+    public static NewsReport of(NewsHeadline headline, Instant now) {
+        return new NewsReport(headline.id(), headline.headline(), "", "", headline.time() == null ? now : headline.time(),
+                headline.time() == null ? NewsTimePrecision.OBSERVED : NewsTimePrecision.EXACT, now, NewsKind.NEWS,
+                List.of(new Carrier(NewsMerger.COMDIRECT, headline.id(), headline.source(), "")), headline.instrumentIds(), List.of(),
+                headline.countryIds());
+    }
+
+    /** The same report read again: the newer title and time, everything that was known before, the first sight of it. */
+    public NewsReport and(NewsReport later) {
+        Map<String, Carrier> places = new LinkedHashMap<>();
+        for (Carrier carrier : later.carriers) places.put(carrier.provider() + "|" + carrier.item(), carrier);
+        for (Carrier carrier : carriers) places.putIfAbsent(carrier.provider() + "|" + carrier.item(), carrier);
+        return new NewsReport(id, later.title, later.teaser.isEmpty() ? teaser : later.teaser,
+                later.language.isEmpty() ? language : later.language, later.precision == NewsTimePrecision.OBSERVED ? time : later.time,
+                later.precision, seen.isBefore(later.seen) ? seen : later.seen, later.kind, List.copyOf(places.values()),
+                union(instruments, later.instruments), union(links, later.links), union(countries, later.countries));
+    }
+
+    private static <T> List<T> union(List<T> one, List<T> other) {
+        if (one.equals(other)) return one;
+        Set<T> all = new LinkedHashSet<>(one);
+        all.addAll(other);
+        return List.copyOf(all);
+    }
+
+    /** The id its text is read with at the broker; empty when the broker did not carry it. */
+    public Optional<String> atBroker() {
+        return carriers.stream().filter(carrier -> carrier.provider().equals(NewsMerger.COMDIRECT)).map(Carrier::item)
+                .filter(item -> !item.isBlank()).findFirst();
+    }
+
+    /** The first address at a publisher; empty when none is known. */
+    public String url() {
+        return carriers.stream().map(Carrier::url).filter(url -> !url.isEmpty()).findFirst().orElse("");
+    }
+
+    /** Who published it, as the first source says; empty when none says so. */
+    public String publisher() {
+        return carriers.stream().map(Carrier::publisher).filter(name -> !name.isEmpty()).findFirst().orElse("");
+    }
+}

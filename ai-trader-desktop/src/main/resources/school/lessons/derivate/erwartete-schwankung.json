@@ -7,9 +7,9 @@
   "opening": "Die Firma meldet gute Zahlen, die Aktie steigt, und dein Call fällt. Das ist kein Fehler, sondern die erwartete Schwankung.",
   "steps": [
     {"say": "Im Preis eines Scheins steckt, wie stark die Aktie bis zum Ende der Laufzeit wohl schwanken wird. Das heißt erwartete Schwankung oder, in den Listen, implizite Volatilität."},
-    {"say": "Vor Quartalszahlen ist die Unsicherheit groß, also ist dieser Wert hoch. Am Morgen danach kennt jeder das Ergebnis, und er fällt auf einen Schlag."},
-    {"say": "Ein Beispiel mit drei Monaten Laufzeit: Bei fünfzig Prozent erwarteter Schwankung kostet unser Schein einen Euro und zwei Cent."},
-    {"say": "Nach den Zahlen sind es nur noch fünfunddreißig Prozent, und die Aktie steht zwei Prozent höher. Der Schein kostet jetzt dreiundachtzig Cent, das sind achtzehn Prozent weniger."},
+    {"say": "Vor Quartalszahlen ist die Unsicherheit groß, also ist dieser Wert hoch. Am Morgen danach kennt jeder das Ergebnis, und er fällt auf einen Schlag.", "picture": "erwartete-schwankung.svg"},
+    {"say": "Ein Beispiel mit drei Monaten Laufzeit: Bei fünfzig Prozent erwarteter Schwankung kostet unser Schein einen Euro und zwei Cent.", "picture": "erwartete-schwankung.svg"},
+    {"say": "Nach den Zahlen sind es nur noch fünfunddreißig Prozent, und die Aktie steht zwei Prozent höher. Der Schein kostet jetzt dreiundachtzig Cent, das sind achtzehn Prozent weniger.", "picture": "erwartete-schwankung.svg"},
     {"ask": "Was hätte dir in diesem Fall am meisten geholfen?", "choices": ["Nach den Zahlen kaufen, wenn die Schwankung wieder normal ist", "Ein Schein mit ganz kurzer Laufzeit", "Ein Schein mit höherem Hebel"], "right": 0, "because": ["Genau. Dann bezahlst du die Aufregung nicht mehr mit.", "Bei dem ist der Aufschlag vor Zahlen noch größer, und er fällt noch tiefer.", "Der Hebel macht den Verlust nur größer."]},
     {"say": "Woher weißt du, ob der Wert hoch ist? Vergleich ihn mit der Schwankung, die die Aktie wirklich hatte, die kannst du im Chart einblenden.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}, {"indicator": {"window": "chart", "name": "historical_volatility"}}]},
     {"say": "Vergleich auch die Emittenten untereinander, bei gleichem Basispreis und gleicher Laufzeit. Wer viel mehr Schwankung verlangt, ist einfach teurer."},
