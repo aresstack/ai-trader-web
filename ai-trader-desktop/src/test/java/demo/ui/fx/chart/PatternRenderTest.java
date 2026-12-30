@@ -5,6 +5,8 @@ import com.aresstack.aitrader.analysis.pattern.PatternKind;
 import com.aresstack.aitrader.analysis.pattern.PatternMatch;
 import com.aresstack.aitrader.analysis.pattern.PatternRegistry;
 import com.aresstack.aitrader.analysis.pattern.PatternSeries;
+import com.aresstack.aitrader.analysis.pattern.PatternSettings;
+import com.aresstack.aitrader.analysis.pattern.PatternStrictness;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.Candle;
 import demo.ui.fx.UiPreview;
@@ -153,7 +155,9 @@ class PatternRenderTest {
             // Another FX test started the toolkit.
         }
         List<Candle> candles = day();
-        List<PatternMatch> matches = PatternRegistry.standard().detect(PatternSeries.of(candles), EnumSet.allOf(PatternKind.class));
+        // As busy as the user can make it.
+        List<PatternMatch> matches = PatternRegistry.standard().detect(PatternSeries.of(candles), EnumSet.allOf(PatternKind.class),
+                PatternSettings.of(PatternStrictness.LOOSE));
         long marks = matches.stream().filter(match -> match.kind().category() == PatternCategory.CANDLE).count();
         assertTrue(marks > 100, "the day is as busy as a real one: " + marks);
         onFx(() -> {

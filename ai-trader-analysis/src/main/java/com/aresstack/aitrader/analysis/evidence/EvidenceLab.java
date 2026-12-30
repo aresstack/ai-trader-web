@@ -23,7 +23,6 @@ import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -59,6 +58,7 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
 
     /** Assumed costs of buying and selling together, in percent: two orders of about 5,000 euros each at comdirect. */
     public static final double COSTS = 0.7;
+    private static final String RENEWED = "Die Regeln der Muster und Signale haben sich geändert, darum wird neu gemessen.";
     /** The newest trading days of each share whose signals can be asked for. */
     public static final int RECENT_DAYS = 60;
     /** A share with less than this has nothing to measure on. */
@@ -83,16 +83,17 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
         }
     }
 
-    private record Answers(Map<String, Map<Situation, EvidenceReport>> reports, Map<Situation.Market, Situation.Phase> phases,
+    /** @param rules the fingerprint of the catalogue these answers were measured with */
+    private record Answers(String rules, Map<String, Map<Situation, EvidenceReport>> reports, Map<Situation.Market, Situation.Phase> phases,
                            int securities, LocalDate newestDay, Instant measuredAt) {
-        static final Answers NONE = new Answers(Map.of(), Map.of(), 0, null, null);
+        static final Answers NONE = new Answers("", Map.of(), Map.of(), 0, null, null);
 
         static Answers of(EvidenceResults results) {
             Map<String, Map<Situation, EvidenceReport>> reports = new HashMap<>();
             for (EvidenceReport report : results.reports()) {
                 reports.computeIfAbsent(report.subject().id(), id -> new HashMap<>()).put(report.situation(), report);
             }
-            return new Answers(reports, results.phases(), results.securities(), results.newestDay(), results.measuredAt());
+            return new Answers(results.rules(), reports, results.phases(), results.securities(), results.newestDay(), results.measuredAt());
         }
     }
 
@@ -130,13 +131,19 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
         }
     }
 
-    private final SignalCatalog catalog;
+    /**
+     * The rules the shares are worked through by.
+     *
+     * @param stamps the fingerprint of the prices each share was last worked through with, by its key
+     */
+    private record Pass(SignalCatalog catalog, String rules, Map<String, Long> stamps) {
+    }
+
     private final PriceArchive archive;
     private final EvidenceStore store;
     private final Clock clock;
     private final double costs;
     private final Pace pace;
-    private final Map<String, EvidenceSubject> subjects = new LinkedHashMap<>();
     private final List<Runnable> observers = new CopyOnWriteArrayList<>();
     private final ThreadPoolExecutor crew;
     private final Thread director;
@@ -144,6 +151,10 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
     private final Map<String, Recent> recent = new ConcurrentHashMap<>();
     /** Shares whose prices were compared with what is stored since the start. */
     private final Set<String> seen = ConcurrentHashMap.newKeySet();
+    /** What is looked for; whoever works notices a new one by comparing. */
+    private volatile SignalCatalog catalog;
+    /** The answers are those of other rules than the ones that hold now. */
+    private volatile boolean superseded;
     private volatile Answers answers = Answers.NONE;
     private volatile EvidenceStatus status = EvidenceStatus.NOTHING;
     private volatile String trouble = "";
@@ -153,6 +164,7 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
     private final Set<String> changed = new HashSet<>();
     private boolean everything = true;
     private long lastChange = System.nanoTime();
+    private long restUntil = System.nanoTime();
     private boolean paused;
     private boolean closed;
     private boolean idle;
@@ -160,7 +172,7 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
     /** The outcomes no longer fit the signals; written by the director's thread only, like the two below. */
     private volatile boolean outdated;
     private long outdatedSince;
-    private Map<String, Long> stamps;
+    private Pass pass;
 
     /**
      * @param costs assumed costs of buying and selling together in percent
@@ -172,7 +184,6 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
         this.clock = clock;
         this.costs = costs;
         this.pace = pace;
-        for (EvidenceSubject subject : catalog.subjects()) subjects.put(subject.id(), subject);
         int workers = Math.max(1, Math.min(LARGEST_CREW, Runtime.getRuntime().availableProcessors() / 2));
         AtomicInteger number = new AtomicInteger();
         crew = new ThreadPoolExecutor(workers, workers, 20, TimeUnit.SECONDS, new LinkedBlockingQueue<>(),
@@ -217,6 +228,22 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
             idle = false;
             desk.notifyAll();
         }
+    }
+
+    /**
+     * Looks for these signals from now on, for example because a tolerance has been changed. Every share is
+     * worked through again; the answers stay those of the rules before until the new ones are measured.
+     */
+    public void use(SignalCatalog next) {
+        catalog = next;
+        superseded = true;
+        synchronized (desk) {
+            // Whoever tries one value after the other should not start the work each time.
+            restUntil = System.nanoTime() + pace.settle().toNanos();
+        }
+        changed();
+        report(status.done(), status.total());
+        tell();
     }
 
     /** Stops the computation where it is; what is measured can still be read. */
@@ -279,20 +306,21 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
     }
 
     private void load() {
+        String rules = catalog.rules();
         try {
             store.results().ifPresent(results -> {
                 answers = Answers.of(results);
+                superseded = !results.rules().equals(rules);
                 report(0, 0);
                 tell();
             });
-            store.read(catalog.rules(), share -> recent.put(share.isin(), Recent.of(share)));
+            store.read(rules, share -> recent.put(share.isin(), Recent.of(share)));
         } catch (RuntimeException failure) {
             // Everything can be computed again from the prices.
             LOG.log(Level.WARNING, "Die gespeicherte Messung ließ sich nicht lesen und wird neu gerechnet.", failure);
         }
         // Found by older rules or never put together: then the results have to follow.
-        boolean current = answers.measuredAt() != null && store.results().map(results -> results.rules().equals(catalog.rules())).orElse(false);
-        if (!current) outdated();
+        if (!answers.rules().equals(rules)) outdated();
         report(0, 0);
         tell();
     }
@@ -310,6 +338,10 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
                 long now = System.nanoTime();
                 if (!paused) {
                     if (everything) {
+                        if (restUntil - now > 0) {
+                            desk.wait((restUntil - now) / 1_000_000 + 1);
+                            continue;
+                        }
                         everything = false;
                         changed.clear();
                         return null;
@@ -340,12 +372,15 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
 
     /** Looks for the signals of the shares whose prices are not those of the last time. */
     private void examine(Set<String> isins) throws InterruptedException {
+        SignalCatalog wanted = catalog;
+        if (pass == null || pass.catalog() != wanted) {
+            pass = new Pass(wanted, wanted.rules(), new ConcurrentHashMap<>(store.stamps(wanted.rules())));
+        }
+        Pass current = pass;
         List<PriceArchive.Listed> listed = archive.shares();
-        String rules = catalog.rules();
-        if (stamps == null) stamps = new ConcurrentHashMap<>(store.stamps(rules));
-        if (isins == null) moved(listed, rules);
+        if (isins == null) moved(listed, current);
         List<Callable<Boolean>> tasks = new ArrayList<>();
-        for (PriceArchive.Listed share : listed) if (isins == null || isins.contains(share.isin())) tasks.add(() -> examine(share, rules));
+        for (PriceArchive.Listed share : listed) if (isins == null || isins.contains(share.isin())) tasks.add(() -> examine(share, current));
         if (tasks.isEmpty()) return;
         AtomicInteger found = new AtomicInteger();
         AtomicInteger failed = new AtomicInteger();
@@ -355,33 +390,39 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
             // One share with unusable prices must not stop the others.
             if (failed.getAndIncrement() == 0) LOG.log(Level.WARNING, "Eine Aktie konnte nicht durchsucht werden.", failure);
         });
-        if (found.get() > 0) outdated();
-        else if (!outdated) report(0, 0);
+        // The answers may also be older than the shares: when the rules were changed there and back in a hurry.
+        if (found.get() > 0 || !answers.rules().equals(current.rules())) outdated();
+        else if (!outdated) {
+            superseded = catalog != wanted;
+            report(0, 0);
+        }
         tell();
     }
 
     /** A share that is now at home in another market must not be counted twice. */
-    private void moved(List<PriceArchive.Listed> listed, String rules) {
+    private void moved(List<PriceArchive.Listed> listed, Pass current) {
         Set<String> gone = new HashSet<>();
         for (PriceArchive.Listed share : listed) {
             for (Situation.Market market : Situation.Market.values()) {
                 String key = ShareSignals.key(market.id(), share.isin());
-                if (market != share.market() && stamps.containsKey(key)) gone.add(key);
+                if (market != share.market() && current.stamps().containsKey(key)) gone.add(key);
             }
         }
-        store.forget(rules, gone);
-        gone.forEach(stamps::remove);
+        store.forget(current.rules(), gone);
+        gone.forEach(current.stamps()::remove);
         if (!gone.isEmpty()) outdated();
     }
 
-    private boolean examine(PriceArchive.Listed share, String rules) {
+    private boolean examine(PriceArchive.Listed share, Pass current) {
+        // By rules that no longer hold; the next pass begins with this share again.
+        if (catalog != current.catalog()) return false;
         seen.add(share.isin());
         Optional<PriceHistory> prices = archive.prices(share);
         if (prices.isEmpty() || prices.get().size() < FEWEST_DAYS) return false;
-        if (Long.valueOf(prices.get().stamp()).equals(stamps.get(share.key()))) return false;
-        ShareSignals signals = catalog.examine(prices.get());
-        store.save(rules, signals);
-        stamps.put(share.key(), signals.stamp());
+        if (Long.valueOf(prices.get().stamp()).equals(current.stamps().get(share.key()))) return false;
+        ShareSignals signals = current.catalog().examine(prices.get());
+        store.save(current.rules(), signals);
+        current.stamps().put(share.key(), signals.stamp());
         recent.put(share.isin(), Recent.of(signals));
         return true;
     }
@@ -391,7 +432,8 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
         outdated = false;
         report(0, 0);
         List<ShareSignals> shares = new ArrayList<>();
-        String rules = catalog.rules();
+        SignalCatalog wanted = catalog;
+        String rules = wanted.rules();
         store.read(rules, share -> {
             if (share.size() > 0) shares.add(share);
         });
@@ -405,16 +447,24 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
         List<EvidenceReport> reports = Collections.synchronizedList(new ArrayList<>());
         ThreadLocal<Measurement.Workspace> workspace = ThreadLocal.withInitial(measurement::workspace);
         List<Callable<Boolean>> tasks = new ArrayList<>();
-        for (EvidenceSubject subject : catalog.subjects()) tasks.add(() -> reports.addAll(measurement.measure(subject, workspace.get())));
+        for (EvidenceSubject subject : wanted.subjects()) {
+            tasks.add(() -> catalog == wanted && reports.addAll(measurement.measure(subject, workspace.get())));
+        }
         work(tasks, Math.min(COUNTING_CREW, crew.getMaximumPoolSize()), false, done -> { }, failure -> {
             throw new IllegalStateException("measuring failed", failure);
         });
+        if (catalog != wanted) {
+            // The shares come first again, by the new rules.
+            outdated();
+            return;
+        }
         Map<Situation.Market, Situation.Phase> phases = new EnumMap<>(Situation.Market.class);
         for (Situation.Market market : Situation.Market.values()) {
             if (measurement.phase(market) != Situation.Phase.ANY) phases.put(market, measurement.phase(market));
         }
         EvidenceResults results = new EvidenceResults(rules, clock.instant(), measurement.securities(), measurement.newestDay(), phases, reports);
         answers = Answers.of(results);
+        superseded = catalog != wanted;
         trouble = "";
         report(0, 0);
         tell();
@@ -472,7 +522,7 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
     }
 
     @Override public Optional<EvidenceSubject> subject(String id) {
-        return Optional.ofNullable(subjects.get(id));
+        return catalog.subject(id);
     }
 
     @Override public Optional<EvidenceReport> report(String subjectId, Situation situation) {
@@ -536,10 +586,10 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
         if (stopped || !trouble.isEmpty()) {
             state = EvidenceStatus.State.PAUSED;
             if (trouble.isEmpty()) message = "Die Messung ist angehalten.";
-        } else if (total > 0 || outdated && !recent.isEmpty()) {
-            state = EvidenceStatus.State.MEASURING;
         } else {
-            state = current.measuredAt() == null ? EvidenceStatus.State.WAITING : EvidenceStatus.State.READY;
+            if (total > 0 || outdated && !recent.isEmpty()) state = EvidenceStatus.State.MEASURING;
+            else state = current.measuredAt() == null ? EvidenceStatus.State.WAITING : EvidenceStatus.State.READY;
+            if (superseded && current.measuredAt() != null) message = RENEWED;
         }
         status = new EvidenceStatus(state, done, total, current.securities(), current.newestDay(), current.measuredAt(), message);
     }

@@ -1,0 +1,111 @@
+package demo.ui.fx.research.lab;
+
+import com.aresstack.aitrader.adapter.demo.app.DemoBroker;
+import com.aresstack.aitrader.application.IndexDirectory;
+import com.aresstack.aitrader.application.LiveNews;
+import com.aresstack.aitrader.application.MarketOverview;
+import com.aresstack.aitrader.application.ReadNewsArticle;
+import com.aresstack.aitrader.application.SecurityInformation;
+import com.aresstack.aitrader.application.Watchlists;
+import com.aresstack.aitrader.application.workspace.ListingPreference;
+import com.aresstack.aitrader.application.port.HistoricalDataPort;
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.research.ResearchServices;
+import com.aresstack.aitrader.application.research.history.DailyBar;
+import com.aresstack.aitrader.application.research.history.DailyHistory;
+import com.aresstack.aitrader.application.research.history.DailySeries;
+import com.aresstack.aitrader.application.research.history.HomeMarket;
+import com.aresstack.aitrader.application.research.screener.IndexUniverses;
+import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
+import com.aresstack.aitrader.domain.AggregationPeriod;
+import com.aresstack.aitrader.domain.HistoricalDataSnapshot;
+import com.aresstack.aitrader.domain.HistoryRequest;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.trading.TradingMode;
+import demo.ui.fx.BrokerInstruments;
+import demo.ui.fx.informer.CompanyDesk;
+import demo.ui.fx.informer.JsonIndexDataStore;
+import demo.ui.fx.informer.JsonSecurityInfoStore;
+import demo.ui.fx.watchlist.LocalWatchlistStore;
+import demo.ui.fx.workspace.DesktopContext;
+
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Consumer;
+
+/** The program's data services on the demo's invented companies, as a script's questions meet them. */
+final class DemoLab {
+    /** A Wednesday, 16:20 in Germany: Xetra is open, today's candle still moves. */
+    static final Clock CLOCK = Clock.fixed(Instant.parse("2026-03-04T15:20:00Z"), ZoneId.of("Europe/Berlin"));
+    static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
+
+    final ResearchServices services = new ResearchServices();
+    final Prices prices = new Prices();
+    /** What the broker was asked for. */
+    final List<HistoryRequest> requests = new ArrayList<>();
+    final DesktopContext context;
+    final LabData data;
+
+    DemoLab(Path home) {
+        this(home, CLOCK);
+    }
+
+    DemoLab(Path home, Clock clock) {
+        DemoBroker broker = DemoBroker.create(TradingEnvironment.forTest(TradingMode.DEMO, clock));
+        broker.connect();
+        HistoricalDataPort history = broker.historicalDataPort();
+        MarketOverview overview = new MarketOverview(broker.instrumentSearchPort(), broker.listingPort(), new HistoricalDataPort() {
+            @Override public HistoricalDataSnapshot load(Listing listing, HistoryRequest request) {
+                requests.add(request);
+                return history.load(listing, request);
+            }
+
+            @Override public Subscription subscribe(Listing listing, HistoryRequest request, Consumer<HistoricalDataSnapshot> onSnapshot,
+                                                    Consumer<Throwable> onError) {
+                throw new AssertionError("a script never listens");
+            }
+        }, broker.marketDataPort(), broker.newsPort());
+        IndexDirectory indexes = new IndexDirectory(broker.indexCatalogPort(), broker.indexMembersPort(), new JsonIndexDataStore(home));
+        indexes.refreshCompositions(indexes.refreshCatalog().indexes().stream().map(index -> index.isin()).toList());
+        SecurityInformation information = new SecurityInformation(broker.securityInfoPort(), new JsonSecurityInfoStore(home), () -> java.time.Duration.ofDays(1));
+        context = new DesktopContext(overview, new LiveNews(broker.newsPort()), new ReadNewsArticle(id -> ""), new Watchlists(new LocalWatchlistStore(home.resolve("watchlists.xml"))),
+                null, null, ListingPreference.first(), Runnable::run, indexes, information, null);
+        prices.overview = overview;
+        services.provide(DailyHistory.class, prices);
+        services.provide(IndexUniverses.class, new IndexUniverses(indexes::catalog, indexes::composition));
+        data = new LabData(context, services, CompanyDesk.lookup(context, false), symbol -> Optional.empty(), clock);
+    }
+
+    /** The shared store of daily prices: what was asked for is kept, and a test may keep something itself. */
+    static final class Prices implements DailyHistory {
+        final Map<String, DailySeries> kept = new HashMap<>();
+        final List<String> asked = new ArrayList<>();
+        private MarketOverview overview;
+
+        @Override public Optional<DailySeries> series(String isin, String name, HomeMarket market, int sessions) {
+            asked.add(isin);
+            Optional<Instrument> instrument = BrokerInstruments.byIsin(overview, isin);
+            if (instrument.isEmpty()) return Optional.empty();
+            Listing listing = overview.listings(instrument.get()).get(0);
+            LocalDate since = LocalDate.now(CLOCK).minusDays(sessions * 7L / 5);
+            List<DailyBar> bars = overview.history(listing, new HistoryRequest(since, AggregationPeriod.ONE_DAY)).candles().stream()
+                    .map(candle -> new DailyBar(candle.time().atZone(BERLIN).toLocalDate(), candle.open(), candle.high(), candle.low(), candle.close(), candle.volume())).toList();
+            DailySeries series = new DailySeries(isin, instrument.get().id(), "", instrument.get().name(), "", listing, true, since, bars, CLOCK.instant());
+            kept.put(isin, series);
+            return Optional.of(series);
+        }
+
+        @Override public Optional<DailySeries> stored(String isin, HomeMarket market) {
+            return Optional.ofNullable(kept.get(isin));
+        }
+    }
+}

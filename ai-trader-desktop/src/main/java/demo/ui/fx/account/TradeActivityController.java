@@ -86,6 +86,13 @@ public final class TradeActivityController implements AutoCloseable {
     }
 
     private void publish() {
+        if (accounts.practising()) {
+            // Its orders and positions are lines that say so and can be moved (PracticeLines); here only the executions.
+            List<TradeActivity.Execution> executions = orderActivity.executions().stream().map(fill -> new TradeActivity.Execution(null,
+                    fill.instrumentId(), fill.exchangeId(), fill.currency(), fill.side(), fill.quantity(), fill.price(), fill.time(), null)).toList();
+            activity.set(new TradeActivity(List.of(), executions, List.of(), orderActivity.orderState()));
+            return;
+        }
         activity.set(orderActivity.withPositions(positions(accounts.portfolioProperty().get())));
     }
 
