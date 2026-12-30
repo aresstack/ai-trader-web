@@ -74,6 +74,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Zielarchitektur](architecture/target-architecture.md)
 - [Arbeitsbereiche und verknüpfte Widgets](architecture/workspaces.md)
 - [Berater zeigen im Programm: Fenster lesen, bedienen, einrahmen](architecture/berater-praesentation.md)
+- [Berater lesen Daten ohne Fenster: Kurse und Entwicklung, ein neues Datenwerkzeug](architecture/berater-daten.md)
 - [Whiteboard: Berater und Nutzer zeichnen gemeinsam, alles ist SVG](architecture/whiteboard.md)
 - [Chart-Zeichenwerkzeuge](architecture/chart-drawings.md)
 - [Konfigurierbare Tastenkombinationen](architecture/keyboard-shortcuts.md)

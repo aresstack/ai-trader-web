@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import demo.ui.fx.panel.WorkspacePanel;
+import demo.ui.fx.present.Presentable;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
@@ -44,7 +45,7 @@ public final class TradingPanels {
                 StrategiesView view = new StrategiesView(context, workspace);
                 yield panel(view, view.titleProperty(), view, selection -> {
                     if (selection != null) view.showInstrument(selection.instrument(), selection.listing());
-                }, view::options);
+                }, view::options, view::presentation);
             }
             case PRODUCT_COMPARISON -> {
                 ProductComparisonView view = new ProductComparisonView(context, workspace);
@@ -77,15 +78,17 @@ public final class TradingPanels {
      */
     private static WorkspacePanel panel(Node node, ObservableValue<String> title, AutoCloseable closeable,
                                         Consumer<Selection> onSelection) {
-        return panel(node, title, closeable, onSelection, List::of);
+        return panel(node, title, closeable, onSelection, List::of, () -> null);
     }
 
+    /** @param painted what the view paints itself, for an advisor; null from it when there is nothing */
     private static WorkspacePanel panel(Node node, ObservableValue<String> title, AutoCloseable closeable,
-                                        Consumer<Selection> onSelection, Supplier<List<MenuItem>> options) {
+                                        Consumer<Selection> onSelection, Supplier<List<MenuItem>> options, Supplier<Presentable> painted) {
         return new WorkspacePanel() {
             @Override public Node node() { return node; }
             @Override public ObservableValue<String> title() { return title; }
             @Override public List<MenuItem> options() { return options.get(); }
+            @Override public Presentable presentable() { return painted.get(); }
             @Override public boolean needsInstrument() { return false; }
             @Override public void apply(PanelState state) { }
             @Override public void selectionChanged(Selection selection) { onSelection.accept(selection); }

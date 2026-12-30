@@ -339,6 +339,11 @@ final class StrategyDetail extends VBox implements AutoCloseable {
         toPlanTip.setText(reason.isEmpty() ? tooltip : reason);
     }
 
+    /** What the picture shows, for an advisor. */
+    demo.ui.fx.present.Presentable presentation() {
+        return chart.presentation(zone);
+    }
+
     SignalChart chart() {
         return chart;
     }

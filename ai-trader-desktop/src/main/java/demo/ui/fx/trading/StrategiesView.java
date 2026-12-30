@@ -207,6 +207,11 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
         return title.getReadOnlyProperty();
     }
 
+    /** What the picture shows, for an advisor. */
+    public demo.ui.fx.present.Presentable presentation() {
+        return detail.presentation();
+    }
+
     /** What belongs into the menu of the window. */
     public List<MenuItem> options() {
         List<MenuItem> items = new ArrayList<>();

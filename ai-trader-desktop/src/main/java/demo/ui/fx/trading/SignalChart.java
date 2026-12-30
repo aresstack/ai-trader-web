@@ -10,14 +10,20 @@ import com.aresstack.aitrader.domain.Candle;
 import com.aresstack.aitrader.domain.ChartStyle;
 import com.aresstack.aitrader.domain.trading.strategy.ReviewTrade;
 import demo.ui.fx.chart.CandleChart;
+import demo.ui.fx.chart.ChartPlot;
+import demo.ui.fx.present.Presentable;
 import demo.ui.fx.theme.ThemeManager;
 import javafx.application.Platform;
+import javafx.geometry.BoundingBox;
+import javafx.geometry.Bounds;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.StackPane;
 
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.IntConsumer;
 
 /**
@@ -30,6 +36,10 @@ final class SignalChart extends StackPane implements AutoCloseable {
     private static final int MOST_CANDLES = 330;
     /** Days shown before and after a purchase that was picked. */
     private static final int AROUND = 25;
+    /** So many purchases an advisor gets named at once; it finds the older ones by their day. */
+    private static final int MOST_NAMED = 30;
+    private static final String PURCHASE = "purchase-";
+    private static final double AIR = 14;
 
     private final CandleChart chart = new CandleChart();
     private final PurchaseTool purchases = new PurchaseTool();
@@ -139,7 +149,7 @@ final class SignalChart extends StackPane implements AutoCloseable {
     }
 
     private static String name(int index) {
-        return "purchase-" + index;
+        return PURCHASE + index;
     }
 
     private int place(Instant moment) {
@@ -148,8 +158,58 @@ final class SignalChart extends StackPane implements AutoCloseable {
         return found;
     }
 
+    /** The purchases for an advisor: each with its days, its prices and what came of it. Showing one marks it as a click on its line does. */
+    Presentable presentation(ZoneId zone) {
+        return new Presentable() {
+            @Override public String heading() {
+                return "Käufe im Chart, der neueste zuerst";
+            }
+
+            @Override public List<Item> items() {
+                List<Item> items = all();
+                return items.size() <= MOST_NAMED ? items : items.subList(0, MOST_NAMED);
+            }
+
+            @Override public List<Item> all() {
+                List<Item> items = new ArrayList<>();
+                for (int i = trades.size() - 1; i >= 0; i--) {
+                    ReviewTrade trade = trades.get(i);
+                    items.add(new Item(name(i), "Kauf " + StrategyWords.longDay(trade.boughtAt(), zone) + " zu " + TradingText.price(trade.buyPrice())
+                            + (trade.open() ? ", läuft noch, " : ", Verkauf " + StrategyWords.longDay(trade.soldAt(), zone) + " zu " + TradingText.price(trade.sellPrice()) + ", ")
+                            + TradingText.signedPercent(trade.result())));
+                }
+                return items;
+            }
+
+            @Override public Optional<Spot> show(String id) {
+                int index = !id.startsWith(PURCHASE) ? -1 : Integer.parseInt(id.substring(PURCHASE.length()));
+                if (index < 0 || index >= trades.size()) return Optional.empty();
+                pick(index);
+                onPicked.accept(index);
+                ReviewTrade trade = trades.get(index);
+                return Optional.of(new Spot(chart, () -> area(trade)));
+            }
+
+            @Override public void release() {
+                pick(-1);
+                onPicked.accept(-1);
+            }
+        };
+    }
+
+    /** Where the line of a purchase lies in the picture on screen, with some air around it; null while it is not in view. */
+    private Bounds area(ReviewTrade trade) {
+        ChartPlot plot = chart.plotted();
+        if (plot == null || candles.isEmpty()) return null;
+        double left = plot.x(place(trade.boughtAt())), right = plot.x(trade.open() ? candles.size() - 1 : place(trade.soldAt()));
+        double one = plot.y(trade.buyPrice().doubleValue()), two = plot.y(trade.sellPrice().doubleValue());
+        double x = Math.max(plot.left(), left - AIR), y = Math.max(plot.top(), Math.min(one, two) - AIR);
+        double width = Math.min(plot.right(), right + AIR) - x, height = Math.min(plot.priceBottom(), Math.max(one, two) + AIR) - y;
+        return width <= 0 || height <= 0 ? null : new BoundingBox(x, y, width, height);
+    }
+
     private void pickedByMouse() {
-        int index = chart.drawings().selected().map(line -> Integer.parseInt(line.id().substring("purchase-".length()))).orElse(-1);
+        int index = chart.drawings().selected().map(line -> Integer.parseInt(line.id().substring(PURCHASE.length()))).orElse(-1);
         if (index == picked) return;
         picked = index;
         onPicked.accept(index);
