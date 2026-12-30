@@ -28,13 +28,16 @@ import java.util.function.Consumer;
 
 /**
  * Shares, profit, revenue and dividend of every company as far as anyone the application knows can say: first the source
- * that answers for a whole market, shipped with the application and read again once a week, then the company pages the
- * application has stored anyway. Looking something up never waits for a request.
+ * that answers for a whole market, shipped with the application and asked every day who has reported since, then the
+ * company pages the application has stored anyway. Looking something up never waits for a request.
  */
 final class FigureBook {
-    private static final Duration FRESH = Duration.ofDays(7);
+    /** A little less than a day, so that it is asked again when the program starts at the usual time. */
+    private static final Duration FRESH = Duration.ofHours(20);
     /** After a failure the next start may try again, but not every minute of this one. */
     private static final Duration AGAIN = Duration.ofHours(6);
+    /** In the weeks when everybody reports, reading takes minutes; so many companies are shown and kept at a time. */
+    private static final int AT_A_TIME = 20;
 
     private final StockFiguresPort port;
     private final VersionedJsonFile file;
@@ -45,19 +48,22 @@ final class FigureBook {
     private final Map<String, Optional<StockFigures>> ofPages = new ConcurrentHashMap<>();
     /** Companies with an amount that waits for its exchange rate. */
     private final Set<String> waiting = ConcurrentHashMap.newKeySet();
+    /** What the application has read itself since it was shipped. */
+    private final Map<String, StockFigures> read = new ConcurrentHashMap<>();
     private volatile Map<String, StockFigures> market = Map.of();
     private volatile Instant loadedAt = Instant.EPOCH;
     private volatile Instant triedAt = Instant.EPOCH;
     private volatile String failure = "";
 
     /**
-     * @param file  where the figures loaded last are kept; null keeps none
+     * @param file  where the figures the application has read are kept; null keeps none
      * @param pages the stored company pages; null without any
      * @param rates bring the amounts of a page into one currency
      */
     FigureBook(StockFiguresPort port, Path file, SecurityInformation pages, CurrencyRates rates, Clock clock) {
         this.port = port;
-        this.file = file == null ? null : new VersionedJsonFile(file, 1, "stock-figures/1", null);
+        // Files of the first version hold figures that were read in another way; without a migration they do not count.
+        this.file = file == null ? null : new VersionedJsonFile(file, 2, "stock-figures/2", null);
         this.pages = pages;
         this.rates = rates;
         this.clock = clock;
@@ -78,7 +84,7 @@ final class FigureBook {
         });
     }
 
-    /** Reads what is shipped and what was loaded before; call once from a worker thread. */
+    /** Reads what is shipped and what was read before; call once from a worker thread. */
     void open() {
         Map<String, StockFigures> figures = new HashMap<>(port.shipped());
         if (file != null) {
@@ -86,7 +92,8 @@ final class FigureBook {
                 file.read().ifPresent(stored -> {
                     for (JsonNode row : stored.path("figures")) {
                         StockFigures one = read(row);
-                        figures.put(one.isin(), one);
+                        read.put(one.isin(), one);
+                        figures.merge(one.isin(), one, (shipped, own) -> newer(own, shipped) ? own : shipped);
                     }
                     loadedAt = Instant.parse(stored.path("loadedAt").asText());
                 });
@@ -96,6 +103,10 @@ final class FigureBook {
             }
         }
         market = Map.copyOf(figures);
+    }
+
+    private static boolean newer(StockFigures one, StockFigures than) {
+        return one.asOf() != null && (than.asOf() == null || one.asOf().isAfter(than.asOf()));
     }
 
     Optional<StockFigures> of(String isin) {
@@ -119,24 +130,34 @@ final class FigureBook {
         return Duration.between(loadedAt, now).compareTo(FRESH) > 0 && Duration.between(triedAt, now).compareTo(AGAIN) > 0;
     }
 
-    /** Asks the market-wide source; takes a minute and belongs on a worker thread. What it does not state stays as it was. */
+    /** Asks the market-wide source who has reported since; takes minutes and belongs on a worker thread. What it does not state stays as it was. */
     void refresh(Collection<String> isins) {
         triedAt = clock.instant();
-        Map<String, StockFigures> loaded;
+        Map<String, StockFigures> found = new HashMap<>();
         try {
-            loaded = port.load(isins);
+            port.load(isins, market, one -> {
+                found.put(one.isin(), one);
+                if (found.size() < AT_A_TIME) return;
+                take(found);
+                found.clear();
+            });
             failure = "";
+            loadedAt = clock.instant();
         } catch (RuntimeException unreachable) {
             failure = unreachable.getMessage() == null ? "Die Geschäftszahlen sind nicht erreichbar." : unreachable.getMessage();
-            return;
         }
-        if (loaded.isEmpty()) return;
-        Map<String, StockFigures> merged = new HashMap<>(market);
-        merged.putAll(loaded);
-        market = Map.copyOf(merged);
-        loadedAt = clock.instant();
-        if (file != null) file.write(write(loaded));
-        tell(loaded.keySet());
+        if (failure.isEmpty() || !found.isEmpty()) take(found);
+    }
+
+    private void take(Map<String, StockFigures> found) {
+        read.putAll(found);
+        if (!found.isEmpty()) {
+            Map<String, StockFigures> merged = new HashMap<>(market);
+            merged.putAll(found);
+            market = Map.copyOf(merged);
+        }
+        if (file != null) file.write(write(read));
+        if (!found.isEmpty()) tell(Set.copyOf(found.keySet()));
     }
 
     /** Why the last refresh failed; empty when it did not. */

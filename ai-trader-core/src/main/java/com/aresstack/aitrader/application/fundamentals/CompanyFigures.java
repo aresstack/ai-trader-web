@@ -95,7 +95,15 @@ public final class CompanyFigures {
             if (trailing) return Optional.of(year(entry));
             if (now && found == null) found = entry;
         }
-        return Optional.ofNullable(found).map(CompanyFigures::year);
+        return Optional.ofNullable(found).map(CompanyFigures::year).or(() -> figure.statement() == CompanyFigure.Statement.BALANCE ? lastBalance(figure) : Optional.empty());
+    }
+
+    /** What the company owned when its last quarter ended; empty when the last whole year is newer. */
+    private Optional<Year> lastBalance(CompanyFigure figure) {
+        int wholeYear = lastReported(figure).map(year -> 4 * year.year() + 4).orElse(0);
+        return latest.figures().stream().filter(entry -> entry.present() && entry.period().startsWith("Q") && figure.matches(entry.label())
+                        && FundamentalHistory.order(entry.period()) >= wholeYear)
+                .max(Comparator.comparingInt(entry -> FundamentalHistory.order(entry.period()))).map(CompanyFigures::year);
     }
 
     private static Year year(FundamentalFigure entry) {

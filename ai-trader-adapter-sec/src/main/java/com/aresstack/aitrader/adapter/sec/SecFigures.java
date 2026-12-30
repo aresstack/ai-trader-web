@@ -11,6 +11,8 @@ import java.time.Month;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -112,7 +114,8 @@ final class SecFigures {
             "ifrs:DividendsRecognisedAsDistributionsToOwnersPerShare", "ifrs:DividendsPaidOrdinarySharesPerShare");
     /** What all ordinary shares together were paid. */
     private static final List<String> DIVIDENDS_IN_ALL = List.of("DividendsCommonStockCash", "DividendsCommonStock", "PaymentsOfDividendsCommonStock",
-            "ifrs:DividendsPaidToEquityHoldersOfParentClassifiedAsFinancingActivities");
+            "ifrs:DividendsPaidToEquityHoldersOfParentClassifiedAsFinancingActivities", "ifrs:DividendsRecognisedAsDistributionsToOwnersOfParent",
+            "ifrs:DividendsPaidOrdinaryShares");
     /** The same with what holders of preferred shares were paid. */
     private static final List<String> DIVIDENDS_OF_ALL = List.of("PaymentsOfDividends", "PaymentsOfOrdinaryDividends");
     private static final List<String> PREFERRED_DIVIDENDS = List.of("PreferredStockDividendsIncomeStatementImpact", "DividendsPreferredStockCash",
@@ -324,7 +327,7 @@ final class SecFigures {
     private static List<FundamentalFigure> current(List<FundamentalFigure> rows, List<Period> columns) {
         List<String> years = columns.stream().filter(Period::year).map(Period::label).toList();
         Set<String> recent = new HashSet<>(years.subList(Math.max(0, years.size() - 2), years.size()));
-        columns.stream().filter(column -> column.quarter() > 0).map(Period::label).forEach(recent::add);
+        columns.stream().filter(column -> !column.year()).map(Period::label).forEach(recent::add);
         Set<String> stated = new HashSet<>();
         for (FundamentalFigure row : rows) if (recent.contains(row.period())) stated.add(row.label());
         return rows.stream().filter(row -> stated.contains(row.label())).toList();
@@ -427,7 +430,17 @@ final class SecFigures {
             years.put(end, new Period(String.valueOf(year), entry.getValue().start(), end, 0));
         }
         mendYears();
+        if (years.isEmpty()) findYearBefore(flows);
         findQuarters(flows);
+    }
+
+    /** A new company has filed no annual report yet. Its quarterly reports tell when its year began, and so when the one before ended. */
+    private void findYearBefore(List<Fact> flows) {
+        flows.stream().filter(fact -> fact.start() != null && fact.quarterlyReport() && fact.days() <= 290)
+                .max(Comparator.comparing(Fact::end).thenComparing(Fact::days)).ifPresent(running -> {
+                    LocalDate end = running.start().minusDays(1);
+                    years.put(end, new Period(String.valueOf(yearOf(end)), running.start().minusYears(1), end, 0));
+                });
     }
 
     /** Years follow each other; where a report's own counting is missing, it is taken from the neighbour. */
@@ -459,12 +472,14 @@ final class SecFigures {
     }
 
     private void findQuarters(List<Fact> flows) {
+        if (years.isEmpty()) return;
+        // Few companies from abroad report every quarter as data; the reports of the others about a half-year now and then make no row.
+        boolean abroad = flows.stream().anyMatch(fact -> quarterly(fact) && fact.form().startsWith("6-K") && fact.end().isAfter(years.lastKey().minusDays(100)));
         TreeSet<LocalDate> ends = new TreeSet<>();
-        // Foreign companies report quarters now and then in other forms; only regular quarterly reports make a row.
-        for (Fact fact : flows) if (fact.start() != null && fact.days() <= 380 && fact.form().startsWith("10-")) ends.add(fact.end());
+        for (Fact fact : flows) if (fact.start() != null && fact.days() <= 380 && (abroad || fact.form().startsWith("10-"))) ends.add(fact.end());
         if (ends.isEmpty()) return;
         LocalDate oldest = ends.last().minusDays(TWO_YEARS);
-        if (flows.stream().noneMatch(fact -> fact.form().startsWith("10-Q") && fact.end().isAfter(oldest))) return;
+        if (!abroad && flows.stream().noneMatch(fact -> fact.quarterlyReport() && fact.end().isAfter(oldest))) return;
         for (LocalDate end : ends) {
             Period year = yearAround(end);
             if (year == null) continue;
@@ -545,7 +560,18 @@ final class SecFigures {
             dividends.put(year, sum);
             if (year.end().equals(quarters.lastKey())) columns.stream().filter(Period::twelveMonths).forEach(twelve -> dividends.putIfAbsent(twelve, sum));
         }
+        Period now = columns.getLast();
+        if (!dividends.containsKey(now) && paysNone(now)) {
+            dividends.put(now, new Value(BigDecimal.ZERO, "SEC EDGAR, keine Dividende in den Berichten bis " + DAY.format(now.end())));
+        }
         return dividends;
+    }
+
+    /** Who pays nothing rarely says so: the reports of that time name no dividend, neither per share nor in all. */
+    private boolean paysNone(Period now) {
+        Stream<Fact> perShare = DIVIDEND.stream().flatMap(tag -> facts.of(tag, currency + "/shares").stream());
+        Stream<Fact> inAll = Stream.of(DIVIDENDS_IN_ALL, DIVIDENDS_OF_ALL).flatMap(List::stream).flatMap(tag -> facts.of(tag, currency).stream());
+        return Stream.concat(perShare, inAll).noneMatch(fact -> fact.value().signum() > 0 && fact.end().isAfter(now.start()));
     }
 
     /** Where a report states the average by classes only, the profit and the profit per share tell, or the number at the end; null when nothing does. */
@@ -686,20 +712,39 @@ final class SecFigures {
         return DIVIDEND.containsAll(tags);
     }
 
-    /** Some companies state the dividend of one quarter as that of the year; their own quarters then add up to more. */
+    /** Some companies state the dividend of one quarter as that of the year. */
     private boolean onlyOneQuarter(Fact whole, Period year) {
-        Map<LocalDate, BigDecimal> parts = new HashMap<>();
+        return dividendsByQuarter(year).size() < 2 ? paidEveryQuarter(whole, year) : quartersAreMore(whole, year);
+    }
+
+    /** Whether the quarters a company states itself add up to more than it states for all of them. */
+    private boolean quartersAreMore(Fact whole, Period year) {
+        double[] quarters = dividendsByQuarter(year).stream().mapToDouble(BigDecimal::doubleValue).sorted().toArray();
+        // One or two cents a quarter are rounded too coarsely to add up to anything.
+        return quarters.length >= 2 && quarters[quarters.length - 1] > 0.02
+                && Arrays.stream(quarters).sum() > 1.5 * amount(whole, currency + "/shares").doubleValue();
+    }
+
+    private Collection<BigDecimal> dividendsByQuarter(Period year) {
+        Map<LocalDate, BigDecimal> quarters = new HashMap<>();
         for (String tag : DIVIDEND) {
             for (Fact fact : facts.of(tag, currency + "/shares")) {
                 if (quarterly(fact) && !fact.start().isBefore(year.start().minusDays(6)) && !fact.end().isAfter(year.end().plusDays(6))) {
-                    parts.merge(fact.end(), amount(fact, currency + "/shares"), BigDecimal::max);
+                    quarters.merge(fact.end(), amount(fact, currency + "/shares"), BigDecimal::max);
                 }
             }
         }
-        double sum = parts.values().stream().mapToDouble(BigDecimal::doubleValue).sum();
-        // One or two cents a quarter are rounded too coarsely to add up to anything.
-        double largest = parts.values().stream().mapToDouble(BigDecimal::doubleValue).max().orElse(0);
-        return parts.size() >= 2 && largest > 0.02 && sum > 1.5 * amount(whole, currency + "/shares").doubleValue();
+        return quarters.values();
+    }
+
+    /** Whether a dividend stated for several quarters is that of each of them: all shares together were paid that many times as much. */
+    private boolean paidEveryQuarter(Fact stated, Period time) {
+        long quarters = Math.round(ChronoUnit.DAYS.between(time.start(), time.end()) / 91.3);
+        Value paid = quarters < 2 || stated.value().signum() <= 0 ? null : dividendsInAll(List.of(time)).get(time);
+        BigDecimal count = paid == null ? null : averageShares(time);
+        if (count == null) return false;
+        double times = paid.amount().doubleValue() / count.doubleValue() / amount(stated, currency + "/shares").doubleValue();
+        return Math.abs(times / quarters - 1) < 0.2;
     }
 
     /**
@@ -733,14 +778,17 @@ final class SecFigures {
         Period year = yearAround(quarter.end());
         Fact now = year == null ? null : facts.stated(tags, unit, year.start(), quarter.end(), basis.year());
         if (now == null) return null;
-        if (dividend(tags) && (dividendPerQuarter || onlyOneQuarter(now, year))) return lastOfYear(tags, unit, quarter, now);
+        Period soFar = new Period("", year.start(), quarter.end(), 0);
+        if (dividend(tags) && (dividendPerQuarter || onlyOneQuarter(now, soFar))) {
+            return paidEveryQuarter(now, soFar) || lastOfYear(tags, unit, quarter, now) ? new Value(amount(now, unit), origin(now, until)) : null;
+        }
         if (quarter.quarter() == 1) return new Value(amount(now, unit), origin(now, until));
         Map.Entry<LocalDate, Period> before = quarters.lowerEntry(quarter.end());
         if (before == null || before.getValue().quarter() != quarter.quarter() - 1) return null;
         Fact then = facts.stated(tags, unit, year.start(), before.getKey(), basis.before());
         // Some name an amount only when the next year compares itself with it.
         Fact earlier = then != null ? then : facts.stated(tags, unit, year.start(), before.getKey());
-        if (earlier != null && (!dividend(tags) || !onlyOneQuarter(earlier, new Period("", year.start(), before.getKey(), 0)))) {
+        if (earlier != null && (!dividend(tags) || !quartersAreMore(earlier, new Period("", year.start(), before.getKey(), 0)))) {
             return new Value(amount(now, unit).subtract(amount(earlier, unit)), "berechnet aus zwei Zeiträumen; " + origin(now, until));
         }
         if (quarter.quarter() != 4) return null;
@@ -758,12 +806,10 @@ final class SecFigures {
     }
 
     /** An annual report that names the dividend of one quarter means the last one, if it is that of the quarter before or after it. */
-    private Value lastOfYear(List<String> tags, String unit, Period fourth, Fact stated) {
-        if (fourth.quarter() != 4) return null;
-        boolean known = Stream.of(quarters.lowerEntry(fourth.end()), quarters.higherEntry(fourth.end())).filter(Objects::nonNull)
+    private boolean lastOfYear(List<String> tags, String unit, Period fourth, Fact stated) {
+        return fourth.quarter() == 4 && Stream.of(quarters.lowerEntry(fourth.end()), quarters.higherEntry(fourth.end())).filter(Objects::nonNull)
                 .map(beside -> facts.stated(tags, unit, beside.getValue().start(), beside.getKey())).filter(Objects::nonNull)
                 .anyMatch(beside -> amount(beside, unit).compareTo(amount(stated, unit)) == 0);
-        return known ? new Value(amount(stated, unit), origin(stated, "Quartal bis " + DAY.format(fourth.end()))) : null;
     }
 
     /** The sum of the last four quarters; where one of them is missing, the last fiscal year moved on by what was reported since. */

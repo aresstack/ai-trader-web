@@ -78,11 +78,15 @@ class InsightsTest {
             if (!withData) return Optional.empty();
             return Optional.of(new SecurityFundamentals(isin, "", "Demo Chip AG", clock.now.minus(Duration.ofDays(2)), "Demo-Informer", "",
                     DataAvailability.AVAILABLE, true, null, List.of(
-                    new FundamentalFigure("Umsatz", "2024", new BigDecimal("100"), "Mio. EUR", FundamentalFigure.Kind.HISTORICAL, null),
-                    new FundamentalFigure("Umsatz", "2025", new BigDecimal("130"), "Mio. EUR", FundamentalFigure.Kind.HISTORICAL, null),
+                    // As the providers list them: the newest year first, then quarters.
+                    new FundamentalFigure("Umsatz", "2027e", new BigDecimal("170"), "Mio. EUR", FundamentalFigure.Kind.ESTIMATE, null),
                     new FundamentalFigure("Umsatz", "2026e", new BigDecimal("150"), "Mio. EUR", FundamentalFigure.Kind.ESTIMATE, null),
-                    new FundamentalFigure("Gewinn je Aktie", "2024", new BigDecimal("2.00"), "EUR", FundamentalFigure.Kind.HISTORICAL, null),
-                    new FundamentalFigure("Gewinn je Aktie", "2025", new BigDecimal("1.50"), "EUR", FundamentalFigure.Kind.HISTORICAL, null)),
+                    new FundamentalFigure("Umsatz", "2025", new BigDecimal("130"), "Mio. EUR", FundamentalFigure.Kind.HISTORICAL, null),
+                    new FundamentalFigure("Umsatz", "2024", new BigDecimal("100"), "Mio. EUR", FundamentalFigure.Kind.HISTORICAL, null),
+                    new FundamentalFigure("Umsatz", "2016", new BigDecimal("400"), "Mio. EUR", FundamentalFigure.Kind.HISTORICAL, null),
+                    new FundamentalFigure("Umsatz", "Q4 2025", new BigDecimal("35"), "Mio. EUR", FundamentalFigure.Kind.HISTORICAL, null),
+                    new FundamentalFigure("Gewinn je Aktie", "2025", new BigDecimal("1.50"), "EUR", FundamentalFigure.Kind.HISTORICAL, null),
+                    new FundamentalFigure("Gewinn je Aktie", "2024", new BigDecimal("2.00"), "EUR", FundamentalFigure.Kind.HISTORICAL, null)),
                     List.of(), null));
         }
     };
@@ -141,7 +145,9 @@ class InsightsTest {
                 && finding.text().startsWith("Umsatz")));
         assertTrue(findings.stream().anyMatch(finding -> finding.kind() == Finding.Kind.FACT && finding.signal() == Finding.Signal.DOWN
                 && finding.text().startsWith("Gewinn je Aktie")));
-        assertTrue(findings.stream().anyMatch(finding -> finding.kind() == Finding.Kind.ASSUMPTION && finding.text().contains("2026e")));
+        assertTrue(findings.stream().anyMatch(finding -> finding.kind() == Finding.Kind.ASSUMPTION && finding.text().contains("2026e")), "the nearest estimate");
+        String revenue = findings.stream().map(Finding::text).filter(text -> text.startsWith("Umsatz")).findFirst().orElseThrow();
+        assertTrue(revenue.contains("2024") && revenue.contains("2025") && !revenue.contains("2016") && !revenue.contains("Q4"), revenue);
     }
 
     @Test void theDossierPlacesHeadlinesInTheHypothesisCountriesByTopic() {

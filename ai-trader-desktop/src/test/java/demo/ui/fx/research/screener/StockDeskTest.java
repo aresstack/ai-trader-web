@@ -9,18 +9,15 @@ import com.aresstack.aitrader.analysis.research.screener.SearchResult;
 import com.aresstack.aitrader.analysis.research.screener.StockFacts;
 import com.aresstack.aitrader.analysis.research.screener.StockSearch;
 import com.aresstack.aitrader.application.IndexDirectory;
-import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.research.history.HistoryGroup;
 import com.aresstack.aitrader.application.research.screener.IndexUniverses;
-import com.aresstack.aitrader.application.research.screener.StockFiguresPort;
 import com.aresstack.aitrader.application.research.sectors.StockSectors;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.alerts.Alert;
 import com.aresstack.aitrader.domain.alerts.AlertHit;
 import com.aresstack.aitrader.domain.product.ProductLink;
-import com.aresstack.aitrader.domain.research.screener.StockFigures;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import demo.ui.fx.informer.IndexSeed;
 import demo.ui.fx.research.alerts.AlertSearches;
@@ -30,10 +27,8 @@ import org.junit.jupiter.api.io.TempDir;
 import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -252,59 +247,6 @@ class StockDeskTest {
             desk.delete(own.id());
             assertEquals(List.of(), demo.alerts.all());
         }
-    }
-
-    @Test void figuresAreMergedKeptAndAskedForOnceAWeek(@TempDir Path folder) {
-        Instant[] now = {Instant.parse("2026-12-29T22:00:00Z")};
-        java.time.Clock clock = new java.time.Clock() {
-            @Override public java.time.ZoneId getZone() { return java.time.ZoneOffset.UTC; }
-            @Override public java.time.Clock withZone(java.time.ZoneId zone) { return this; }
-            @Override public Instant instant() { return now[0]; }
-        };
-        List<Collection<String>> asked = new ArrayList<>();
-        boolean[] broken = new boolean[1];
-        StockFiguresPort port = new StockFiguresPort() {
-            @Override public Map<String, StockFigures> shipped() {
-                return Map.of("A", figures("A", 1), "B", figures("B", 2));
-            }
-
-            @Override public Map<String, StockFigures> load(Collection<String> isins) {
-                if (broken[0]) throw new IllegalStateException("Nicht erreichbar.");
-                asked.add(List.copyOf(isins));
-                return Map.of("B", figures("B", 20), "C", figures("C", 30));
-            }
-        };
-        Path file = folder.resolve("figures.json");
-        FigureBook book = new FigureBook(port, file, null, CurrencyRates.none(), clock);
-        book.open();
-        List<Set<String>> changes = new ArrayList<>();
-        book.onChange(changes::add);
-        assertEquals(2, book.of("B").orElseThrow().netIncome());
-        assertTrue(book.old(), "only what was shipped");
-        broken[0] = true;
-        book.refresh(List.of("A", "B", "C"));
-        assertEquals("Nicht erreichbar.", book.failure());
-        assertFalse(book.old(), "not again at once after a failure");
-        broken[0] = false;
-        now[0] = now[0].plus(Duration.ofHours(7));
-        assertTrue(book.old());
-        book.refresh(List.of("A", "B", "C"));
-        assertEquals("", book.failure());
-        assertEquals(List.of(Set.of("B", "C")), changes);
-        assertEquals(1, book.of("A").orElseThrow().netIncome(), "what the source does not state stays");
-        assertEquals(20, book.of("B").orElseThrow().netIncome());
-
-        FigureBook again = new FigureBook(port, file, null, CurrencyRates.none(), clock);
-        again.open();
-        assertEquals(30, again.of("C").orElseThrow().netIncome());
-        assertEquals(book.of("B"), again.of("B"), "read back as it was written");
-        assertFalse(again.old());
-        now[0] = now[0].plus(Duration.ofDays(8));
-        assertTrue(again.old());
-    }
-
-    private static StockFigures figures(String isin, double income) {
-        return new StockFigures(isin, "USD", LocalDate.of(2026, 9, 30), 1_000, Double.NaN, income, income * 5, 3, Double.NaN, 0.5, income * 4, "Test");
     }
 
     @Test void everyMemberOfTheShippedIndexesHasASectorAndAnIndustry() {

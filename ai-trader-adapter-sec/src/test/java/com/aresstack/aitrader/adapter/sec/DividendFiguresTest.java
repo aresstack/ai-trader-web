@@ -119,6 +119,67 @@ class DividendFiguresTest {
         assertEquals("0,60", value(figures, "Q3 2026"), "the quarters themselves are right");
     }
 
+    /** Company whose reports name one amount for the first quarter, for half a year and for nine months; what all shares were paid in millions, by quarter. */
+    private static Facts oneAmount(String lastYear, String thisYear, long... paid) {
+        Facts facts = company();
+        long sum = 0;
+        for (int quarter = 0; quarter < 7; quarter++) {
+            String start = quarter < 4 ? "2025-01-01" : "2026-01-01", end = QUARTERS[quarter][1];
+            sum = (quarter == 4 ? 0 : sum) + paid[quarter] * MILLION;
+            (quarter == 3 ? facts.report("10-K", 2025, "FY", "2026-02-20") : in(facts, quarter)).each(DECLARED, start, end, quarter < 4 ? lastYear : thisYear)
+                    .sum("PaymentsOfDividends", start, end, sum).shares(start, end, 200 * MILLION);
+        }
+        return facts;
+    }
+
+    @Test void anAmountPaidEveryQuarterIsNotTheSumOfALongerTime() {
+        List<FundamentalFigure> figures = oneAmount("0.38", "0.42", 76, 75, 77, 76, 84, 83, 85).figures();
+        assertEquals("0,42", value(figures, "Q2 2026"), "all shares were paid twice that much in half a year");
+        assertEquals("0,42", value(figures, "Q3 2026"));
+        assertEquals("0,38", value(figures, "Q4 2025"));
+        assertEquals("1,52", value(figures, "2025"));
+        assertEquals("1,64", value(figures, "letzte 12 Monate"));
+    }
+
+    @Test void anAmountPaidOnceAYearStaysTheSumOfTheYear() {
+        List<FundamentalFigure> figures = oneAmount("1.50", "1.60", 300, 0, 0, 0, 320, 0, 0).figures();
+        assertEquals("0,00", value(figures, "Q2 2026"));
+        assertEquals("1,50", value(figures, "2025"));
+        assertEquals("1,60", value(figures, "letzte 12 Monate"));
+    }
+
+    @Test void aDividendDeclaredTheYearBeforeDoesNotHideTheNextOne() {
+        Facts facts = company();
+        // Paid in all three quarters, but that of the first was declared in December.
+        in(facts, 5).each(DECLARED, "2026-04-01", "2026-06-30", "0.20").each(DECLARED, "2026-01-01", "2026-06-30", "0.20")
+                .sum("PaymentsOfDividends", "2026-01-01", "2026-06-30", 80 * MILLION).shares("2026-01-01", "2026-06-30", 200 * MILLION);
+        in(facts, 6).each(DECLARED, "2026-01-01", "2026-09-30", "0.40").sum("PaymentsOfDividends", "2026-01-01", "2026-09-30", 120 * MILLION)
+                .shares("2026-01-01", "2026-09-30", 200 * MILLION);
+        assertEquals("0,20", value(facts.figures(), "Q3 2026"));
+    }
+
+    @Test void aCompanyWhoseReportsNameNoDividendPaysNone() {
+        List<FundamentalFigure> figures = company().figures();
+        assertEquals("0,00", value(figures, "letzte 12 Monate"));
+        assertEquals("SEC EDGAR, keine Dividende in den Berichten bis 30.09.2026", origin(figures, "letzte 12 Monate"));
+        assertEquals("–", value(figures, "2025"), "nobody looks further back");
+        Facts paidOnce = company();
+        in(paidOnce, 4).sum("PaymentsOfDividends", "2026-01-01", "2026-03-31", 50 * MILLION);
+        assertEquals("–", value(paidOnce.figures(), "letzte 12 Monate"), "something was paid, only not said how much in twelve months");
+        Facts stopped = company();
+        in(stopped, 1).each(DECLARED, "2025-04-01", "2025-06-30", "0.50");
+        assertEquals("0,00", value(stopped.figures(), "letzte 12 Monate"), "the last one is longer ago");
+    }
+
+    @Test void whatAForeignCompanyPaidItsOwnersIsFoundUnderEachOfItsNames() {
+        for (String name : List.of("DividendsRecognisedAsDistributionsToOwnersOfParent", "DividendsPaidOrdinaryShares", "DividendsPaidToEquityHoldersOfParentClassifiedAsFinancingActivities")) {
+            Facts facts = new Facts().report("40-F", 2025, "FY", "2026-03-05").sum("ifrs-full:ProfitLossAttributableToOwnersOfParent", "2025-01-01", "2025-12-31", 900 * MILLION)
+                    .sum("ifrs-full:" + name, "2025-01-01", "2025-12-31", 500 * MILLION)
+                    .flow("ifrs-full:WeightedAverageShares", "shares", "2025-01-01", "2025-12-31", "250000000", "40-F", 2025, "FY", "2026-03-05");
+            assertEquals("2,00", value(facts.figures(), "2025"), name);
+        }
+    }
+
     @Test void dividendsTellTheNumberOfSharesWhereEveryClassIsCountedForItself() {
         Facts facts = new Facts().report("10-K", 2025, "FY", "2026-02-20").sum("NetIncomeLoss", "2025-01-01", "2025-12-31", 800 * MILLION)
                 .each(DECLARED, "2025-01-01", "2025-12-31", "2.00").sum("PaymentsOfDividendsCommonStock", "2025-01-01", "2025-12-31", 500 * MILLION);

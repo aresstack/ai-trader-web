@@ -1,13 +1,20 @@
 package com.aresstack.aitrader.application.pullback;
 
+import com.aresstack.aitrader.application.SecurityInformation;
 import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.currency.ReferenceRateSource;
 import com.aresstack.aitrader.application.currency.ReferenceRateTable;
 import com.aresstack.aitrader.application.currency.SharedCurrencyRates;
 import com.aresstack.aitrader.application.events.EventCalendar;
+import com.aresstack.aitrader.application.port.SecurityInfoPort;
+import com.aresstack.aitrader.application.port.SecurityInfoStore;
+import com.aresstack.aitrader.domain.AnalystOpinions;
+import com.aresstack.aitrader.domain.DataAvailability;
+import com.aresstack.aitrader.domain.FundamentalFigure;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
+import com.aresstack.aitrader.domain.SecurityFundamentals;
 import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.events.EventKind;
 import com.aresstack.aitrader.domain.events.EventSource;
@@ -30,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -79,6 +87,50 @@ class KnownCompaniesTest {
         PullbackCompanies.ExDividend stated = dividend("0.80", "EUR", CurrencyRates.none());
         assertEquals(0.8, stated.amount(), 1e-12);
         assertEquals("EUR", stated.currency(), "without a rate it stays as it was stated");
+    }
+
+    @Test
+    void theEquityRatioIsThatOfTheNewestBalance() {
+        SecurityFundamentals page = new SecurityFundamentals(STOCK.isin(), "", "Halden Micro", CLOCK.instant(), "Test", "", DataAvailability.AVAILABLE, false, null,
+                Stream.of("2024:41", "2025:42", "Q3 2026:47", "Q2 2026:45", "Q4 2025:42", "2027e:60").map(row -> row.split(":")).map(row -> new FundamentalFigure("Eigenkapitalquote", row[0],
+                        new BigDecimal(row[1]), "%", row[0].endsWith("e") ? FundamentalFigure.Kind.ESTIMATE : FundamentalFigure.Kind.HISTORICAL, null)).toList(), List.of(), null);
+        SecurityInformation information = new SecurityInformation(new SecurityInfoPort() {
+            @Override public SecurityFundamentals collectFundamentals(String isin) {
+                return page;
+            }
+
+            @Override public AnalystOpinions collectAnalysts(String isin) {
+                throw new UnsupportedOperationException();
+            }
+        }, new OnePage(page), () -> null);
+        PullbackFacts facts = new KnownCompanies(() -> null, () -> information, () -> null, isin -> Optional.empty(), CurrencyRates.none(), CLOCK).facts(STOCK, false);
+        assertEquals(47.0, facts.equityRatio());
+        assertEquals("Q3 2026", facts.equityPeriod(), "read as text, the fourth quarter of the year before would be the last");
+    }
+
+    /** A store that holds one page and forgets everything else. */
+    private record OnePage(SecurityFundamentals page) implements SecurityInfoStore {
+        @Override public Optional<SecurityFundamentals> latestFundamentals(String isin) {
+            return Optional.of(page);
+        }
+
+        @Override public List<SecurityFundamentals> fundamentalsHistory(String isin) {
+            return List.of(page);
+        }
+
+        @Override public void appendFundamentals(SecurityFundamentals snapshot) {
+        }
+
+        @Override public Optional<AnalystOpinions> latestAnalysts(String isin) {
+            return Optional.empty();
+        }
+
+        @Override public List<AnalystOpinions> analystHistory(String isin) {
+            return List.of();
+        }
+
+        @Override public void appendAnalysts(AnalystOpinions snapshot) {
+        }
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.insight.method;
 
+import com.aresstack.aitrader.application.fundamentals.FundamentalHistory;
 import com.aresstack.aitrader.application.insight.AnalysisMethod;
 import com.aresstack.aitrader.domain.FundamentalFigure;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
@@ -16,8 +17,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -30,9 +33,12 @@ public final class FundamentalMethod implements AnalysisMethod {
     /** Rows whose rise is good news and whose fall is bad news; other rows are reported without a direction. */
     private static final List<String> GROWTH_ROWS = List.of("umsatz", "gewinn", "ergebnis", "ebit", "cashflow", "cash flow", "dividende");
     private static final int MAX_ROWS = 14;
+    /** Further back a comparison says more about prices in general than about the company. */
+    private static final int YEARS = 3;
+    private static final Comparator<FundamentalFigure> IN_TIME = Comparator.comparingInt(figure -> FundamentalHistory.order(figure.period()));
 
     @Override public String id() { return ID; }
-    @Override public String version() { return "1.0"; }
+    @Override public String version() { return "1.1"; }
     @Override public String label() { return "Fundamentale Entwicklung"; }
     @Override public ReportKind kind() { return ReportKind.FUNDAMENTAL; }
     @Override public Scope scope() { return Scope.SECURITY; }
@@ -75,8 +81,8 @@ public final class FundamentalMethod implements AnalysisMethod {
         int down = 0;
         for (String label : data.labels()) {
             List<FundamentalFigure> row = data.series(label).stream().filter(FundamentalFigure::present).toList();
-            List<FundamentalFigure> history = row.stream().filter(figure -> figure.kind() != FundamentalFigure.Kind.ESTIMATE).toList();
-            List<FundamentalFigure> estimates = row.stream().filter(figure -> figure.kind() == FundamentalFigure.Kind.ESTIMATE).toList();
+            List<FundamentalFigure> history = development(row);
+            FundamentalFigure next = row.stream().filter(figure -> figure.kind() == FundamentalFigure.Kind.ESTIMATE).min(IN_TIME).orElse(null);
             for (FundamentalFigure figure : row) {
                 observations.add(new Observation("fundamentals", Observation.Layer.SOURCE, security.subject(),
                         "fundamental:" + label + ":" + figure.period(), figure.value(), figure.kind().name(), figure.unit(),
@@ -100,8 +106,7 @@ public final class FundamentalMethod implements AnalysisMethod {
                 }
                 reported.add(new Finding(Finding.Kind.FACT, signal, text.append('.').toString(), source));
             }
-            if (!estimates.isEmpty() && estimated.size() < MAX_ROWS) {
-                FundamentalFigure next = estimates.get(estimates.size() - 1);
+            if (next != null && estimated.size() < MAX_ROWS) {
                 estimated.add(Finding.assumption(label + ": der Anbieter schätzt " + shown(next) + ".", source));
             }
         }
@@ -120,6 +125,13 @@ public final class FundamentalMethod implements AnalysisMethod {
         String summary = security.name() + ": " + reported.size() + " gemeldete Kennzahlenreihen, davon " + up
                 + " gestiegen und " + down + " gefallen bei den Wachstumsgrößen; " + estimated.size() + " Schätzungen des Anbieters.";
         return report(reportId, run, now, data.collectedAt(), List.of("fundamentals"), summary, sections);
+    }
+
+    /** The last reported years and what is current, oldest first, in whatever order the provider lists them. A quarter does not compare with a year. */
+    private static List<FundamentalFigure> development(List<FundamentalFigure> row) {
+        List<FundamentalFigure> years = row.stream().filter(figure -> figure.kind() != FundamentalFigure.Kind.ESTIMATE && !figure.period().startsWith("Q")).toList();
+        int newest = years.stream().map(figure -> FundamentalHistory.year(figure.period())).filter(Objects::nonNull).max(Comparator.naturalOrder()).orElse(0);
+        return years.stream().filter(figure -> Optional.ofNullable(FundamentalHistory.year(figure.period())).orElse(newest) >= newest - YEARS).sorted(IN_TIME).toList();
     }
 
     private static boolean growthRow(String label) {

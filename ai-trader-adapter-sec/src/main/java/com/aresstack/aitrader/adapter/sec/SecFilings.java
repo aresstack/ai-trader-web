@@ -6,12 +6,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.net.URI;
 import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -32,7 +32,6 @@ final class SecFilings {
     private static final int TWO_YEARS = 760;
     /** A company keeps to the same subsidiary; what is not found after these the SEC does not have as data. */
     private static final int ATTEMPTS = 3;
-    private static final Duration FRESH = Duration.ofHours(6);
 
     /** A quarterly or yearly report as the company's list of filings names it. */
     record Report(String form, LocalDate filed, LocalDate period, String number) {
@@ -48,17 +47,32 @@ final class SecFilings {
     record Filed(SecFigures figures, JsonNode index, List<Report> missing) {
     }
 
-    private record Holders(Instant read, Map<String, String> byReport) {
-    }
-
     private final SecHttp.Transport transport;
+    private final SecFrames frames;
     private final Clock clock;
     private final ObjectMapper json = new ObjectMapper();
-    private final Map<String, Holders> holders = new HashMap<>();
 
     SecFilings(SecHttp.Transport transport, Clock clock) {
         this.transport = transport;
+        this.frames = new SecFrames(transport, clock);
         this.clock = clock;
+    }
+
+    /** The day of the newest balance that is kept under each filer's number, as far as it is not older than a year. */
+    Map<String, LocalDate> newestBalances() {
+        Map<String, LocalDate> newest = new HashMap<>();
+        LocalDate quarterEnd = quarterEnd(LocalDate.now(clock));
+        for (int back = 0; back < 4; back++) {
+            for (SecFrames.Row row : frames.rows("Assets", balances(quarterEnd.minusMonths(3L * back)))) {
+                newest.merge(row.cik(), row.end(), (one, two) -> two.isAfter(one) ? two : one);
+            }
+        }
+        return newest;
+    }
+
+    /** The last day of the newest period a company has filed a report about, whether the SEC has it as data or not. */
+    Optional<LocalDate> newestPeriod(SecDirectory.Company company) {
+        return reports(index(company.paddedCik())).stream().map(Report::period).max(Comparator.naturalOrder());
     }
 
     /** Empty when the company filed nothing as data, as many foreign ones do. */
@@ -137,48 +151,26 @@ final class SecFilings {
     private Optional<String> holder(Report report) {
         if (!report.form().startsWith("10-")) return Optional.empty();
         // A year's profit and a quarter's balance: no later report states them again, which would count there instead.
-        String frame = report.form().equals("10-K") ? String.format(SecMarketFigures.FRAME, "us-gaap", "NetIncomeLoss", "USD", "CY" + report.period().minusDays(182).getYear())
-                : String.format(SecMarketFigures.FRAME, "us-gaap", "Assets", "USD", quarter(report.period()));
-        return Optional.ofNullable(holders(frame).get(report.number()));
+        List<SecFrames.Row> rows = report.form().equals("10-K") ? frames.rows("NetIncomeLoss", "CY" + report.period().minusDays(182).getYear())
+                : frames.rows("Assets", balances(closestQuarterEnd(report.period())));
+        return rows.stream().filter(row -> row.report().equals(report.number())).map(SecFrames.Row::cik).findFirst();
     }
 
-    /** The calendar quarter whose end is closest, as the SEC names it for a balance, e.g. "CY2026Q2I". */
-    private static String quarter(LocalDate day) {
-        LocalDate closest = LocalDate.of(day.getYear() - 1, 12, 31);
-        for (int month = 3; month <= 12; month += 3) {
-            LocalDate end = LocalDate.of(day.getYear(), month, 1).plusMonths(1).minusDays(1);
-            if (Math.abs(ChronoUnit.DAYS.between(end, day)) < Math.abs(ChronoUnit.DAYS.between(closest, day))) closest = end;
-        }
-        return "CY" + closest.getYear() + "Q" + closest.getMonthValue() / 3 + "I";
+    /** The balances closest to the end of a calendar quarter, in the SEC's words, e.g. "CY2026Q2I". */
+    private static String balances(LocalDate quarterEnd) {
+        return "CY" + quarterEnd.getYear() + "Q" + (quarterEnd.getMonthValue() + 2) / 3 + "I";
     }
 
-    private synchronized Map<String, String> holders(String frame) {
-        Holders known = holders.get(frame);
-        if (known != null && Duration.between(known.read(), clock.instant()).compareTo(FRESH) < 0) return known.byReport();
-        Map<String, String> byReport = new HashMap<>();
-        try {
-            for (JsonNode row : json.readTree(read(frame).orElse("{}")).path("data")) byReport.put(row.path("accn").asText(), row.path("cik").asText());
-        } catch (IOException unreadable) {
-            throw new IllegalStateException("Die Geschäftszahlen der SEC sind nicht lesbar.");
-        }
-        holders.put(frame, new Holders(clock.instant(), byReport));
-        return byReport;
+    private static LocalDate quarterEnd(LocalDate day) {
+        return day.withDayOfMonth(1).withMonth((day.getMonthValue() + 2) / 3 * 3).with(TemporalAdjusters.lastDayOfMonth());
+    }
+
+    private static LocalDate closestQuarterEnd(LocalDate day) {
+        LocalDate next = quarterEnd(day), last = quarterEnd(day.minusMonths(3));
+        return ChronoUnit.DAYS.between(last, day) < ChronoUnit.DAYS.between(day, next) ? last : next;
     }
 
     private Optional<String> facts(String cik) {
-        return read(String.format(FACTS, cik));
-    }
-
-    /** Empty when the SEC has nothing under this address. */
-    private Optional<String> read(String address) {
-        try {
-            SecHttp.Response response = transport.get(URI.create(address));
-            return response.status() == 404 ? Optional.empty() : Optional.of(SecReports.checked(response).body());
-        } catch (IOException failure) {
-            throw new IllegalStateException(SecReports.unreachable(failure));
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Der Abruf wurde abgebrochen.");
-        }
+        return SecReports.find(transport, URI.create(String.format(FACTS, cik)));
     }
 }

@@ -96,6 +96,15 @@ class CompanyFiguresTest {
         assertEquals(2025, figures.newest(CompanyFigure.EPS).orElseThrow().year());
     }
 
+    @Test void whatACompanyOwnsIsReadFromItsLastQuarter() {
+        FundamentalFigure year = figure("Eigenkapital", "2025", "50", "Mio. EUR", Kind.HISTORICAL);
+        CompanyFigures figures = figures(year, figure("Eigenkapital", "Q3 2026", "60", "Mio. EUR", Kind.HISTORICAL), figure("Eigenkapital", "Q4 2025", "50", "Mio. EUR", Kind.HISTORICAL));
+        assertEquals(60_000_000, figures.newest(CompanyFigure.EQUITY).orElseThrow().value().intValue());
+        assertEquals(2025, figures.lastReported(CompanyFigure.EQUITY).orElseThrow().year(), "the years themselves stay as they are");
+        CompanyFigures annual = figures(figure("Eigenkapital", "Q3 2024", "40", "Mio. EUR", Kind.HISTORICAL), year);
+        assertEquals(2025, annual.newest(CompanyFigure.EQUITY).orElseThrow().year(), "a company that no longer reports quarters");
+    }
+
     @Test void debtAndEquityRatioFollowFromTheBalanceSheet() {
         CompanyFigures figures = figures(figure("Bilanzsumme", "2025", "200", "Mio. EUR", Kind.HISTORICAL), figure("Eigenkapital", "2025", "50", "Mio. EUR", Kind.HISTORICAL));
         assertEquals(0, new BigDecimal("150000000").compareTo(figures.debt().getFirst().value()));

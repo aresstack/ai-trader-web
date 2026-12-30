@@ -27,6 +27,7 @@ import java.util.regex.Pattern;
  */
 public final class FundamentalHistory {
     private static final Pattern YEAR = Pattern.compile("((?:19|20)\\d{2})(?:/(\\d{2}|\\d{4}))?\\s*(e?)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern QUARTER = Pattern.compile("Q([1-4]) ((?:19|20)\\d{2})");
 
     /** Groups of the overview, in display order. */
     public enum Group {
@@ -181,6 +182,17 @@ public final class FundamentalHistory {
         if (!matcher.matches()) return null;
         int start = Integer.parseInt(matcher.group(1));
         return matcher.group(2) == null ? start : start + 1;
+    }
+
+    /**
+     * A number that grows from period to period: a fiscal year ends with its fourth quarter, so "2025" counts as "Q4 2025".
+     * What names neither, such as "aktuell" or "letzte 12 Monate", is the present and comes last.
+     */
+    public static int order(String period) {
+        Matcher quarter = QUARTER.matcher(period == null ? "" : period.strip());
+        if (quarter.matches()) return 4 * Integer.parseInt(quarter.group(2)) + Integer.parseInt(quarter.group(1));
+        Integer year = year(period);
+        return year == null ? Integer.MAX_VALUE : 4 * year + 4;
     }
 
     private static String plainUnit(String unit) {
