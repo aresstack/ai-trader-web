@@ -166,6 +166,10 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         TableColumn<BrokerOrder, java.math.BigDecimal> limit = typed("Limit", BrokerOrder::limit, OrderText::price, 64);
         TableColumn<BrokerOrder, java.math.BigDecimal> stop = typed("Stop", BrokerOrder::stop, OrderText::price, 64);
         TableColumn<BrokerOrder, String> state = column("Zustand", OrderText::state, 120);
+        // Without room for the state, the price says that an order is over; otherwise it would look like a waiting one.
+        TableColumn<BrokerOrder, String> price = column("Preis",
+                order -> state.isVisible() || !over(order) ? OrderText.condition(order) : OrderText.status(order.status()), 90);
+        state.visibleProperty().addListener((observable, before, visible) -> table.refresh());
         TableColumn<BrokerOrder, java.math.BigDecimal> average = typed("Ø Ausf.-Preis", BrokerOrder::averageExecutionPrice, OrderText::price, 100);
         hint = column("Hinweis", this::hint, 200);
         TableColumn<BrokerOrder, java.time.Instant> created = typed("Erstellt", BrokerOrder::created, OrderText::time, 128);
@@ -174,10 +178,11 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         TableColumn<BrokerOrder, java.math.BigDecimal> executed = typed("Ausgeführt", BrokerOrder::executedQuantity, OrderText::quantity, 92);
         TableColumn<BrokerOrder, java.time.Instant> modified = typed("Geändert", BrokerOrder::modified, OrderText::time, 128);
         TableColumn<BrokerOrder, String> id = column("Order-Nr.", BrokerOrder::id, 80);
-        table.getColumns().addAll(List.of(name, side, type, quantity, limit, stop, state, average, hint, created, venue, validity, executed, modified, id));
-        columns = TableColumns.of(table, "own-orders").always(side, quantity, state).fills(name)
-                .optional(limit, stop, average, hint, type, created, venue, validity, executed, modified, id)
-                .numbers(quantity, limit, stop, average, executed).offAtFirst(executed, modified, id)
+        table.getColumns().addAll(List.of(name, side, quantity, price, state, hint, type, created, venue, validity, limit, stop, average, executed, modified, id));
+        columns = TableColumns.of(table, "own-orders").always(side, quantity, price).fills(name, 110)
+                .optional(state, hint, created, type, venue, validity, average, limit, stop, executed, modified, id)
+                .numbers(quantity, price, limit, stop, average, executed).offAtFirst(limit, stop, average, executed, modified, id)
+                .explain(price, "Der Preis, zu dem die Order ausgeführt wurde, oder der, auf den sie wartet.")
                 .explain(stop, "Preis, ab dem die Order auslöst.")
                 .explain(average, "Durchschnittlicher Preis der Ausführungen.")
                 .explain(hint, "Worauf die Order gerade wartet, oder woher die Idee kam.")
@@ -228,6 +233,14 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         executions.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         executions.setPlaceholder(new Label("Keine Ausführungen gemeldet."));
         executions.setPrefHeight(110);
+    }
+
+    /** Whether the order ended without being executed. */
+    private static boolean over(BrokerOrder order) {
+        return switch (order.status()) {
+            case CANCELED, REJECTED, EXPIRED, EXPIRED_IMMEDIATE -> true;
+            default -> false;
+        };
     }
 
     /** Let the list change and cancel open orders through the order desk; locked desks leave both greyed out. */

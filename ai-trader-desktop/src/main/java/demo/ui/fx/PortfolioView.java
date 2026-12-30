@@ -191,7 +191,7 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
 
     private void showReport(PracticeReport report) {
         boolean practising = practising();
-        strip.show(practising ? report : null, java.time.Instant.now());
+        if (practice != null) strip.show(practising ? report : null, practice.broker().now());
         java.util.Map<String, PracticePosition> found = new java.util.HashMap<>();
         if (practising && report != null) practice.broker().positions(report.account()).forEach(position -> found.put(position.instrument().id(), position));
         boolean changed = !found.equals(exits);
@@ -238,7 +238,7 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         last.setCellFactory(ignored -> priceCell());
         TableColumn<PositionValuation, String> time = column("Kurszeit",
                 value -> value.priceTime() == null ? "–" : TIME.format(value.priceTime()), 100);
-        TableColumn<PositionValuation, String> value = numeric("Positionswert", PortfolioView::positionValue);
+        TableColumn<PositionValuation, String> value = numeric("Wert", PortfolioView::positionValue);
         value.setCellFactory(ignored -> valueCell());
         // Which price the broker's value corresponds to, read from the figures (see ValuationNote).
         TableColumn<PositionValuation, String> basis = numeric("Bewertet zu", demo.ui.fx.account.AmountText::basis);

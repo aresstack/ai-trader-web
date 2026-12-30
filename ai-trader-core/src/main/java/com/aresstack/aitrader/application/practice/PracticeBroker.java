@@ -212,7 +212,7 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort, 
     /**
      * Open another account of the user. The account chosen in the windows stays the same.
      *
-     * @param name empty for the next free "Übung n"
+     * @param name empty for the next free "Übungskonto n"
      */
     public AccountId open(String name, BigDecimal capital) {
         return open(name, "", capital);
@@ -244,10 +244,10 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort, 
     private String freeName() {
         Set<String> taken = new HashSet<>();
         books.values().forEach(book -> taken.add(book.name()));
-        if (!taken.contains("Übung")) return "Übung";
+        if (!taken.contains(PracticeAccount.USUAL_NAME)) return PracticeAccount.USUAL_NAME;
         int number = 2;
-        while (taken.contains("Übung " + number)) number++;
-        return "Übung " + number;
+        while (taken.contains(PracticeAccount.USUAL_NAME + " " + number)) number++;
+        return PracticeAccount.USUAL_NAME + " " + number;
     }
 
     public void rename(AccountId account, String name) {
@@ -1022,6 +1022,11 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort, 
             // The choice holds until the end of the program at least.
             warn("The practice settings could not be saved.", unwritable);
         }
+    }
+
+    /** The time the accounts go by; the demo's clock can stand still. */
+    public Instant now() {
+        return clock.instant();
     }
 
     /** Stop watching and write everything down. */

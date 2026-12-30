@@ -94,7 +94,7 @@ class PracticeBrokerTest {
     // ── Buying, selling, valuing ────────────────────────────────
 
     @Test void anAccountIsThereFromTheStart() {
-        assertEquals("Übung", broker.name(account));
+        assertEquals("Übungskonto", broker.name(account));
         same("10000", cash());
         same("0", broker.report(account).result());
         assertTrue(broker.portfolio(account).positions().isEmpty());
@@ -552,7 +552,7 @@ class PracticeBrokerTest {
 
     @Test void severalAccountsLiveSideBySide() {
         AccountId second = broker.open("", d("2000"));
-        assertEquals("Übung 2", broker.name(second));
+        assertEquals("Übungskonto 2", broker.name(second));
         broker.place(second, "second", draft(BUY, OrderDraft.Type.MARKET, "10").build());
         same("990", broker.portfolio(second).netValue());
         assertTrue(broker.portfolio(account).positions().isEmpty());

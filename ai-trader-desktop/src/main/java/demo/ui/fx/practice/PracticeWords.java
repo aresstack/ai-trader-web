@@ -37,13 +37,19 @@ public final class PracticeWords {
         return amount == null ? "–" : new DecimalFormat("#,##0.00", GERMAN).format(amount.setScale(2, RoundingMode.HALF_UP)) + " €";
     }
 
-    /** A result, always with its sign. */
+    /** A result with its sign. */
     public static String signed(BigDecimal amount) {
-        return amount == null ? "–" : new DecimalFormat("+#,##0.00;-#,##0.00", GERMAN).format(amount.setScale(2, RoundingMode.HALF_UP)) + " €";
+        return amount == null ? "–" : withSign(amount) + " €";
     }
 
     public static String percent(BigDecimal value) {
-        return value == null ? "–" : new DecimalFormat("+#,##0.00;-#,##0.00", GERMAN).format(value.setScale(2, RoundingMode.HALF_UP)) + " %";
+        return value == null ? "–" : withSign(value) + " %";
+    }
+
+    /** Nothing won and nothing lost has no sign. */
+    private static String withSign(BigDecimal value) {
+        BigDecimal rounded = value.setScale(2, RoundingMode.HALF_UP);
+        return new DecimalFormat(rounded.signum() == 0 ? "0.00" : "+#,##0.00;-#,##0.00", GERMAN).format(rounded);
     }
 
     public static String pieces(BigDecimal quantity) {

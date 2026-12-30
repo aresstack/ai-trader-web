@@ -21,13 +21,15 @@ import java.util.Objects;
 public record PracticeAccount(String id, String name, String owner, Instant opened, BigDecimal startCapital, PracticeFees fees,
                               List<PracticeBooking> bookings, List<PracticeOrder> orders,
                               Map<String, PracticeInstrument> instruments, List<PracticeDay> days, int lastNumber) {
+    /** What an account is called until the user gives it a name of its own. */
+    public static final String USUAL_NAME = "Übungskonto";
     /** The play money suggested for a new account. */
     public static final BigDecimal USUAL_CAPITAL = new BigDecimal("10000.00");
 
     public PracticeAccount {
         Objects.requireNonNull(id, "id");
         if (!PracticeAccounts.isPractice(id)) throw new IllegalArgumentException("Not the id of a practice account.");
-        name = name == null || name.isBlank() ? "Übung" : name.strip();
+        name = name == null || name.isBlank() ? USUAL_NAME : name.strip();
         owner = owner == null ? "" : owner.strip();
         Objects.requireNonNull(opened, "opened");
         if (startCapital == null || startCapital.signum() <= 0) throw new IllegalArgumentException("The start capital must be positive.");

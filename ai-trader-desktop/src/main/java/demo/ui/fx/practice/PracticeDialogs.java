@@ -63,7 +63,7 @@ public final class PracticeDialogs {
 
     public void open() {
         TextField name = field("practice-name", "");
-        name.setPromptText("Übung");
+        name.setPromptText(PracticeAccount.USUAL_NAME);
         TextField capital = field("practice-capital", Numbers.plain(PracticeAccount.USUAL_CAPITAL));
         Dialog<ButtonType> dialog = dialog("Neues Übungskonto", "Anlegen", () -> Numbers.positive(capital.getText()).isPresent(), name, capital);
         dialog.getDialogPane().setContent(form("Name", name, "Spielgeld in €", capital));

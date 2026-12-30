@@ -2,6 +2,7 @@ package demo.ui.fx.account;
 
 import com.aresstack.aitrader.application.practice.PracticeBroker;
 import com.aresstack.aitrader.domain.AccountId;
+import com.aresstack.aitrader.domain.practice.PracticeAccount;
 import com.aresstack.aitrader.domain.practice.PracticeAccounts;
 
 /** Names an account for the user. For local presentation only. */
@@ -22,9 +23,9 @@ public final class AccountDisplay {
         PracticeBroker broker = practice;
         String name;
         try {
-            name = broker == null ? "Übung" : broker.name(account);
+            name = broker == null ? PracticeAccount.USUAL_NAME : broker.name(account);
         } catch (IllegalArgumentException deleted) {
-            name = "Übung";
+            name = PracticeAccount.USUAL_NAME;
         }
         String owner = owner(account);
         if (!owner.isEmpty()) return name.toLowerCase(java.util.Locale.GERMAN).contains("musterdepot") ? name : "Musterdepot " + name;
