@@ -4,6 +4,8 @@ import com.aresstack.aitrader.analysis.timeframe.MultiTimeframeAnalysis;
 import com.aresstack.aitrader.analysis.timeframe.Timeframe;
 import com.aresstack.aitrader.analysis.timeframe.TimeframeMode;
 import com.aresstack.aitrader.application.MarketOverview;
+import com.aresstack.aitrader.application.chart.DayWindow;
+import com.aresstack.aitrader.application.chart.VenueHours;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
@@ -265,24 +267,8 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         add.setTooltip(new Tooltip("Zeitraum hinzufügen"));
         add.setFocusTraversable(false);
         ContextMenu addMenu = new ContextMenu();
-        add.setOnAction(event -> {
-            addMenu.getItems().clear();
-            for (Timeframe timeframe : Timeframe.longestFirst()) {
-                if (preferences.enabled(timeframe)) continue;
-                MenuItem item = new MenuItem(timeframe.abbreviation() + " · " + timeframe.label());
-                item.setGraphic(swatch(preferences.colour(timeframe)));
-                item.setOnAction(ignored -> updatePreferences(preferences.withEnabled(timeframe, true)));
-                addMenu.getItems().add(item);
-            }
-            if (addMenu.getItems().isEmpty()) {
-                MenuItem all = new MenuItem("Alle Zeiträume sind aktiv");
-                all.setDisable(true);
-                addMenu.getItems().add(all);
-            }
-            MenuItem dialog = new MenuItem("Zeiträume und Farben …");
-            dialog.setOnAction(ignored -> demo.ui.fx.timeframe.TimeframePreferencesDialog.show(
-                    getScene() == null ? null : getScene().getWindow()));
-            addMenu.getItems().addAll(new javafx.scene.control.SeparatorMenuItem(), dialog);
+        demo.ui.fx.present.AdvisorMay.open(add, this::addItems).setOnAction(event -> {
+            addMenu.getItems().setAll(addItems());
             addMenu.show(add, javafx.geometry.Side.TOP, 0, -2);
         });
         items.getChildren().add(add);
@@ -338,22 +324,8 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         });
         IconButton settings = new IconButton(Icons.GEAR, "Darstellung");
         ContextMenu settingsMenu = new ContextMenu();
-        settings.setOnAction(event -> {
-            CheckMenuItem area = new CheckMenuItem("Längsten Zeitraum als Fläche hinterlegen");
-            area.setSelected(chart.areaForLongest());
-            area.setOnAction(ignored -> chart.setAreaForLongest(area.isSelected()));
-            MenuItem periods = new MenuItem("Zeiträume und Farben …");
-            periods.setOnAction(ignored -> demo.ui.fx.timeframe.TimeframePreferencesDialog.show(
-                    getScene() == null ? null : getScene().getWindow()));
-            settingsMenu.getItems().setAll(area, new javafx.scene.control.SeparatorMenuItem());
-            // Reference layers: the market's standard marks, each one switchable and remembered.
-            for (com.aresstack.aitrader.analysis.reference.AnalysisLayer layer : com.aresstack.aitrader.analysis.reference.AnalysisLayer.values()) {
-                CheckMenuItem item = new CheckMenuItem(layer.label());
-                item.setSelected(preferences.layer(layer));
-                item.setOnAction(ignored -> updatePreferences(preferences.withLayer(layer, item.isSelected())));
-                settingsMenu.getItems().add(item);
-            }
-            settingsMenu.getItems().addAll(new javafx.scene.control.SeparatorMenuItem(), periods);
+        demo.ui.fx.present.AdvisorMay.open(settings, this::settingsItems).setOnAction(event -> {
+            settingsMenu.getItems().setAll(settingsItems());
             settingsMenu.show(settings, javafx.geometry.Side.TOP, 0, -2);
         });
         Toolbar footer = new Toolbar(items, status, grow, modeChip, settings);
@@ -365,6 +337,53 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         status.setMinWidth(0);
         demo.ui.fx.ui.Ui.clipToBounds(footer);
         return footer;
+    }
+
+    /** The menu of "+": the timeframes switched off, and the dialog for all of them. */
+    private List<MenuItem> addItems() {
+        List<MenuItem> entries = new ArrayList<>();
+        for (Timeframe timeframe : Timeframe.longestFirst()) {
+            if (preferences.enabled(timeframe)) continue;
+            MenuItem item = new MenuItem(timeframe.abbreviation() + " · " + timeframe.label());
+            item.setGraphic(swatch(preferences.colour(timeframe)));
+            item.setOnAction(ignored -> updatePreferences(preferences.withEnabled(timeframe, true)));
+            entries.add(item);
+        }
+        if (entries.isEmpty()) {
+            MenuItem all = new MenuItem("Alle Zeiträume sind aktiv");
+            all.setDisable(true);
+            entries.add(all);
+        }
+        entries.add(new javafx.scene.control.SeparatorMenuItem());
+        entries.add(timeframesDialog());
+        return entries;
+    }
+
+    /** The menu of the gear: the area behind the longest line and the market's reference marks. */
+    private List<MenuItem> settingsItems() {
+        List<MenuItem> entries = new ArrayList<>();
+        CheckMenuItem area = new CheckMenuItem("Längsten Zeitraum als Fläche hinterlegen");
+        area.setSelected(chart.areaForLongest());
+        area.setOnAction(ignored -> chart.setAreaForLongest(area.isSelected()));
+        entries.add(area);
+        entries.add(new javafx.scene.control.SeparatorMenuItem());
+        // Reference layers: the market's standard marks, each one switchable and remembered.
+        for (com.aresstack.aitrader.analysis.reference.AnalysisLayer layer : com.aresstack.aitrader.analysis.reference.AnalysisLayer.values()) {
+            CheckMenuItem item = new CheckMenuItem(layer.label());
+            item.setSelected(preferences.layer(layer));
+            item.setOnAction(ignored -> updatePreferences(preferences.withLayer(layer, item.isSelected())));
+            entries.add(item);
+        }
+        entries.add(new javafx.scene.control.SeparatorMenuItem());
+        entries.add(timeframesDialog());
+        return entries;
+    }
+
+    private MenuItem timeframesDialog() {
+        MenuItem dialog = new MenuItem("Zeiträume und Farben …");
+        dialog.setOnAction(ignored -> demo.ui.fx.timeframe.TimeframePreferencesDialog.show(
+                getScene() == null ? null : getScene().getWindow()));
+        return dialog;
     }
 
     /** Preset colours offered in the line menu: the built-in spectrum plus a few neutral and strong tones. */
@@ -514,17 +533,40 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         chart.refresh();
         long request = ++version;
         LocalDate today = LocalDate.now();
+        VenueHours hours = VenueHours.of(instrument, listing);
         for (Timeframe timeframe : preferences.enabledLongestFirst()) {
-            executor.submit(() -> subscribe(request, listing, timeframe, today));
+            if (timeframe == Timeframe.ONE_DAY) {
+                DayWindow day = DayWindow.of(hours, java.time.Instant.now(), timeframe.period());
+                executor.submit(() -> subscribeDay(request, listing, day));
+            } else {
+                executor.submit(() -> subscribe(request, listing, timeframe, timeframe.request(today), java.util.function.UnaryOperator.identity()));
+            }
         }
     }
 
-    private void subscribe(long request, Listing target, Timeframe timeframe, LocalDate today) {
+    /**
+     * The last trading day of the venue in minutes. Before the first trades of a day, or after a holiday
+     * nobody knew of, the answer is empty; then the days before are asked for.
+     */
+    private void subscribeDay(long request, Listing target, DayWindow day) {
+        subscribe(request, target, Timeframe.ONE_DAY, day.request(), candles -> {
+            java.util.Optional<DayWindow> wider = candles.size() < 2 ? day.widened(candles) : java.util.Optional.empty();
+            if (wider.isEmpty()) return Timeframe.ONE_DAY.select(candles, day.hours().zone());
+            executor.submit(() -> subscribeDay(request, target, wider.get()));
+            return null;
+        });
+    }
+
+    /** @param selected what the timeframe shows of an answer; null when it waits for another one */
+    private void subscribe(long request, Listing target, Timeframe timeframe, com.aresstack.aitrader.domain.HistoryRequest history,
+            java.util.function.UnaryOperator<List<com.aresstack.aitrader.domain.Candle>> selected) {
         try {
-            Subscription created = overview.subscribeHistory(target, timeframe.request(today),
+            Subscription created = overview.subscribeHistory(target, history,
                     snapshot -> Platform.runLater(() -> {
                         if (closed || version != request) return;
-                        analysis.put(timeframe, timeframe.select(snapshot.candles(), java.time.ZoneId.systemDefault()));
+                        List<com.aresstack.aitrader.domain.Candle> candles = selected.apply(snapshot.candles());
+                        if (candles == null) return;
+                        analysis.put(timeframe, candles);
                         received(timeframe);
                         updateLevels(timeframe, request);
                     }),

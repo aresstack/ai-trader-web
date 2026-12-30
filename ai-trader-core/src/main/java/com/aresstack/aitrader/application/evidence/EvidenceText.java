@@ -16,6 +16,10 @@ public final class EvidenceText {
             "zehn", "elf", "zwölf"};
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MM/yyyy");
 
+    /** What the figures cannot say; belongs under every longer answer. */
+    public static final String LIMITS = "Grenzen: Gemessen wird an Aktien, die heute in den großen Indizes stehen; wer abgestürzt und "
+            + "ausgeschieden ist, fehlt, deshalb sehen Käufe nach großen Verlusten eher zu gut aus. Kurse ohne Dividenden, vergangene Kurse, keine Zusage.";
+
     private EvidenceText() {
     }
 
@@ -51,6 +55,28 @@ public final class EvidenceText {
                 + share(outcome.usualHits(expectation)) + "). " + verdict(report, outcome);
     }
 
+    /**
+     * Every figure of one outcome in one line: "nach 10 Handelstagen: 214 Fälle an 180 Tagen | im Mittel +1,1 %,
+     * vergleichbare Aktien +0,6 % | Median +0,8 % | höher in 54 %, sonst 52 % | Unterschied +0,5 Punkte, mit 95 %
+     * Sicherheit zwischen -0,1 und +1,1 | Prüfzeitraum +0,4 Punkte in 70 Fällen | kein messbarer Unterschied".
+     */
+    public static String row(EvidenceReport report, Outcome outcome) {
+        String after = "nach " + outcome.days() + (outcome.days() == 1 ? " Handelstag: " : " Handelstagen: ");
+        if (outcome.cases() == 0) return after + "kein Fall";
+        String text = after + cases(outcome.cases()) + " an " + number(outcome.dates()) + (outcome.dates() == 1 ? " Tag" : " Tagen")
+                + " | im Mittel " + percent(outcome.mean()) + ", vergleichbare Aktien " + percent(outcome.usualMean())
+                + " | Median " + percent(outcome.median()) + " | höher in " + share(outcome.higher()) + ", sonst " + share(outcome.usualHigher())
+                + " | Unterschied " + points(outcome.advantage()) + " Punkte";
+        if (!outcome.enough()) return text + " | zu wenige Fälle für eine Aussage";
+        return text + ", mit 95 % Sicherheit zwischen " + points(outcome.low()) + " und " + points(outcome.high()) + " | Prüfzeitraum "
+                + points(outcome.checkAdvantage()) + " Punkte in " + cases(outcome.checkCases()).replace("Fälle", "Fällen") + " | "
+                + outcome.verdict().label();
+    }
+
+    private static String points(double value) {
+        return percent(value).replace(" %", "");
+    }
+
     /** What the measurement means for the usual reading of the signal, as one sentence. */
     public static String verdict(EvidenceReport report, Outcome outcome) {
         Expectation expectation = report.subject().expectation();
@@ -67,13 +93,28 @@ public final class EvidenceText {
         };
     }
 
-    /** The answer to "Lohnt sich ein Kauf nach diesem Signal?". */
+    /**
+     * The answer to "Lohnt sich ein Kauf nach diesem Signal?": about the usual ten days, and about the other
+     * numbers of days where only they showed a difference.
+     */
+    public static String buyAnswer(EvidenceReport report) {
+        Outcome headline = report.headline();
+        StringBuilder text = new StringBuilder(buyAnswer(report, headline));
+        if (headline.verdict() != Verdict.NO_DIFFERENCE) return text.toString();
+        for (Outcome other : report.outcomes()) {
+            if (other.verdict() != Verdict.BETTER && other.verdict() != Verdict.WORSE) continue;
+            text.append(" Nach ").append(tradingDays(other.days())).append(" war der Unterschied messbar: ").append(percent(other.mean()))
+                    .append(" statt ").append(percent(other.usualMean())).append('.');
+        }
+        return text.toString();
+    }
+
     public static String buyAnswer(EvidenceReport report, Outcome outcome) {
-        String usual = "Ein Kauf an einem beliebigen Tag brachte im Mittel " + percent(outcome.usualMean()) + ".";
+        String usual = "Andere Aktien in gleicher Trendlage brachten an denselben Tagen " + percent(outcome.usualMean()) + ".";
         return switch (outcome.verdict()) {
             case TOO_FEW -> "Das lässt sich nicht sagen, bisher " + (outcome.cases() == 0 ? "kam das Signal nicht vor." : "sind es nur " + cases(outcome.cases()) + ".");
             case NO_DIFFERENCE -> "Nicht wegen dieses Signals: Nach " + tradingDays(outcome.days()) + " waren es im Mittel "
-                    + percent(outcome.mean()) + ". " + usual + " Der Unterschied ist nicht größer als der Zufall.";
+                    + percent(outcome.mean()) + ". " + usual + " Der Unterschied kann Zufall sein.";
             case WORSE -> "Nein. Nach " + tradingDays(outcome.days()) + " waren es im Mittel " + percent(outcome.mean()) + ". " + usual;
             case BETTER -> outcome.advantage() > report.costs()
                     ? "In der Vergangenheit ja. Nach " + tradingDays(outcome.days()) + " waren es im Mittel " + percent(outcome.mean())

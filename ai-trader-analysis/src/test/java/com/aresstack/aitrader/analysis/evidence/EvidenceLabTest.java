@@ -1,0 +1,278 @@
+package com.aresstack.aitrader.analysis.evidence;
+
+import com.aresstack.aitrader.analysis.indicator.Ta4jIndicatorEngine;
+import com.aresstack.aitrader.application.evidence.EvidenceIds;
+import com.aresstack.aitrader.application.evidence.EvidenceStatus;
+import com.aresstack.aitrader.application.evidence.InMemoryEvidenceStore;
+import com.aresstack.aitrader.application.evidence.ShareSignals;
+import com.aresstack.aitrader.domain.evidence.EvidenceReport;
+import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
+import com.aresstack.aitrader.domain.evidence.SignalDay;
+import com.aresstack.aitrader.domain.evidence.Situation;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class EvidenceLabTest {
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-30T04:00:00Z"), ZoneOffset.UTC);
+    private static final Duration LONG = Duration.ofSeconds(60);
+    private static final String LOSS = EvidenceIds.pullback("day-loss-3");
+    private static final int DAYS = 500;
+
+    /** Invented shares whose newest days can be held back and handed out later. */
+    private static final class Archive implements PriceArchive {
+        private final InventedMarket market = new InventedMarket(21, Situation.Market.US, DAYS, 0);
+        private final Map<String, Situation.Market> homes = new ConcurrentHashMap<>();
+        private final Map<String, Integer> days = new ConcurrentHashMap<>();
+        private final AtomicInteger reads = new AtomicInteger();
+        private volatile CountDownLatch gate = new CountDownLatch(0);
+
+        Archive(int shares, int known) {
+            for (int i = 0; i < shares; i++) add(i, known);
+        }
+
+        void add(int share, int known) {
+            homes.put("DEMO" + share, Situation.Market.US);
+            days.put("DEMO" + share, known);
+        }
+
+        @Override public List<Listed> shares() {
+            return homes.entrySet().stream().map(entry -> new Listed(entry.getKey(), "Beispiel " + entry.getKey(), entry.getValue()))
+                    .sorted(java.util.Comparator.comparing(Listed::isin)).toList();
+        }
+
+        @Override public Optional<PriceHistory> prices(Listed share) {
+            try {
+                gate.await();
+            } catch (InterruptedException interrupted) {
+                throw new IllegalStateException(interrupted);
+            }
+            reads.incrementAndGet();
+            int number = Integer.parseInt(share.isin().substring(4));
+            return Optional.of(PriceHistory.of(share.isin(), share.name(), share.market(), market.bars(number).subList(0, days.get(share.isin())),
+                    LocalDate.MAX, List.of()));
+        }
+    }
+
+    /** Counts what is worked through anew. */
+    private static final class Store extends Delegate {
+        final List<String> saved = java.util.Collections.synchronizedList(new ArrayList<>());
+
+        @Override public void save(String rules, ShareSignals share) {
+            saved.add(share.key());
+            super.save(rules, share);
+        }
+    }
+
+    private static class Delegate implements com.aresstack.aitrader.application.evidence.EvidenceStore {
+        private final InMemoryEvidenceStore store = new InMemoryEvidenceStore();
+
+        @Override public Map<String, Long> stamps(String rules) {
+            return store.stamps(rules);
+        }
+
+        @Override public void save(String rules, ShareSignals share) {
+            store.save(rules, share);
+        }
+
+        @Override public void read(String rules, java.util.function.Consumer<ShareSignals> reader) {
+            store.read(rules, reader);
+        }
+
+        @Override public void forget(String rules, Set<String> keys) {
+            store.forget(rules, keys);
+        }
+
+        @Override public void publish(com.aresstack.aitrader.application.evidence.EvidenceResults results) {
+            store.publish(results);
+        }
+
+        @Override public Optional<com.aresstack.aitrader.application.evidence.EvidenceResults> results() {
+            return store.results();
+        }
+
+        @Override public void close() {
+        }
+    }
+
+    private final Store store = new Store();
+    private final List<EvidenceLab> open = new ArrayList<>();
+
+    private EvidenceLab lab(PriceArchive archive) {
+        SignalCatalog catalog = new SignalCatalog(List.of(new PriceSubjects(new Ta4jIndicatorEngine())));
+        EvidenceLab lab = new EvidenceLab(catalog, archive, store, CLOCK, EvidenceLab.COSTS, EvidenceLab.Pace.immediate());
+        open.add(lab);
+        lab.start();
+        return lab;
+    }
+
+    @AfterEach void close() {
+        open.forEach(EvidenceLab::close);
+    }
+
+    @Test void measuresWhatIsStoredAndAnswers() throws InterruptedException {
+        EvidenceLab lab = lab(new Archive(12, DAYS));
+        assertTrue(lab.settled(LONG));
+        EvidenceReport report = lab.report(LOSS, Situation.ANY).orElseThrow();
+        assertEquals(12, report.securities());
+        assertTrue(report.headline().cases() > 30);
+        assertEquals(EvidenceStatus.State.READY, lab.status().state());
+        assertEquals(12, lab.status().securities());
+        assertEquals(CLOCK.instant(), lab.status().measuredAt());
+        assertEquals("Tagesverlust von mindestens 3 %", lab.subject(LOSS).map(EvidenceSubject::label).orElseThrow());
+        assertTrue(lab.report("pattern/unknown", Situation.ANY).isEmpty());
+    }
+
+    @Test void afterARestartTheResultsAreThereAtOnceAndNothingIsWorkedThroughAgain() throws InterruptedException {
+        Archive archive = new Archive(8, DAYS);
+        EvidenceLab first = lab(archive);
+        assertTrue(first.settled(LONG));
+        assertEquals(8, store.saved.size());
+        EvidenceReport before = first.report(LOSS, Situation.ANY).orElseThrow();
+        first.close();
+
+        // Nothing can be read before the gate opens, so the answers come from the store.
+        archive.gate = new CountDownLatch(1);
+        EvidenceLab second = lab(archive);
+        for (int i = 0; i < 500 && !second.status().hasResults(); i++) Thread.sleep(10);
+        assertEquals(before, second.report(LOSS, Situation.ANY).orElseThrow());
+        archive.gate.countDown();
+        assertTrue(second.settled(LONG));
+        assertEquals(8, store.saved.size());
+        assertFalse(second.signals("DEMO1", 60).isEmpty());
+        assertEquals(Situation.Market.US, second.situation("DEMO1").market());
+    }
+
+    @Test void onlySharesWithNewPricesAreWorkedThroughAgain() throws InterruptedException {
+        Archive archive = new Archive(8, DAYS - 30);
+        EvidenceLab lab = lab(archive);
+        assertTrue(lab.settled(LONG));
+        int cases = lab.report(LOSS, Situation.ANY).orElseThrow().after(1).orElseThrow().cases();
+        store.saved.clear();
+        archive.days.put("DEMO3", DAYS);
+        archive.days.put("DEMO5", DAYS);
+        // One of the shares named has no new prices after all.
+        lab.changed(List.of("DEMO3", "DEMO5", "DEMO6"));
+        assertTrue(lab.settled(LONG));
+        assertEquals(Set.of("us/DEMO3", "us/DEMO5"), Set.copyOf(store.saved));
+        assertTrue(lab.status().newestDay().isAfter(LocalDate.ofEpochDay(0)));
+        assertTrue(lab.report(LOSS, Situation.ANY).orElseThrow().after(1).orElseThrow().cases() >= cases);
+    }
+
+    @Test void theNewestSignalsCanBeAskedForByShareAndByMarket() throws InterruptedException {
+        EvidenceLab lab = lab(new Archive(12, DAYS));
+        assertTrue(lab.settled(LONG));
+        List<SignalDay> market = lab.signals(Situation.Market.US, 20);
+        assertFalse(market.isEmpty());
+        assertEquals(market, lab.signals(Situation.Market.ANY, 20));
+        assertTrue(lab.signals(Situation.Market.GERMANY, 20).isEmpty());
+        for (int i = 1; i < market.size(); i++) assertFalse(market.get(i).day().isAfter(market.get(i - 1).day()));
+        LocalDate oldest = market.get(market.size() - 1).day();
+        List<LocalDate> sessions = new InventedMarket(21, Situation.Market.US, DAYS, 0).bars(0).stream().map(bar -> bar.session()).toList();
+        assertFalse(oldest.isBefore(sessions.get(DAYS - 20)));
+        int single = 0;
+        for (int i = 0; i < 12; i++) single += lab.signals("DEMO" + i, 20).size();
+        assertEquals(market.size(), single);
+        assertTrue(lab.signals("UNKNOWN", 20).isEmpty());
+        assertEquals(Situation.ANY, lab.situation("UNKNOWN"));
+        Situation now = lab.situation("DEMO2");
+        assertTrue(now.trend() != Situation.Trend.ANY && now.phase() != Situation.Phase.ANY, now.text());
+    }
+
+    @Test void aPausedMeasurementStandsStillAndGoesOnLater() throws InterruptedException {
+        Archive archive = new Archive(8, DAYS);
+        archive.gate = new CountDownLatch(1);
+        EvidenceLab lab = lab(archive);
+        lab.pause();
+        archive.gate.countDown();
+        assertEquals(EvidenceStatus.State.PAUSED, lab.status().state());
+        Thread.sleep(300);
+        // Whoever was already reading a share finishes it; nobody takes another one.
+        int reads = archive.reads.get();
+        assertTrue(reads < 8, "read: " + reads);
+        assertFalse(lab.status().hasResults());
+        lab.resume();
+        assertTrue(lab.settled(LONG));
+        assertEquals(EvidenceStatus.State.READY, lab.status().state());
+        assertTrue(lab.status().hasResults());
+    }
+
+    @Test void aShareCountsOnceEvenWhenItsHomeChanges() throws InterruptedException {
+        Archive archive = new Archive(8, DAYS);
+        archive.homes.put("DEMO1", Situation.Market.GERMANY);
+        EvidenceLab lab = lab(archive);
+        assertTrue(lab.settled(LONG));
+        assertEquals(8, lab.status().securities());
+        assertEquals(Situation.Market.GERMANY, lab.situation("DEMO1").market());
+        archive.homes.put("DEMO1", Situation.Market.US);
+        lab.changed();
+        assertTrue(lab.settled(LONG));
+        assertEquals(8, lab.status().securities());
+        assertEquals(Situation.Market.US, lab.situation("DEMO1").market());
+    }
+
+    @Test void aShareThatFellOutOfTheIndexStaysInTheMeasurement() throws InterruptedException {
+        Archive archive = new Archive(8, DAYS);
+        EvidenceLab lab = lab(archive);
+        assertTrue(lab.settled(LONG));
+        archive.homes.remove("DEMO1");
+        archive.add(8, DAYS);
+        lab.changed();
+        assertTrue(lab.settled(LONG));
+        assertEquals(9, lab.status().securities());
+    }
+
+    @Test void oneUnreadableShareDoesNotStopTheOthers() throws InterruptedException {
+        Archive archive = new Archive(8, DAYS);
+        PriceArchive broken = new PriceArchive() {
+            @Override public List<Listed> shares() {
+                return archive.shares();
+            }
+
+            @Override public Optional<PriceHistory> prices(Listed share) {
+                if (share.isin().equals("DEMO4")) throw new IllegalStateException("damaged");
+                return archive.prices(share);
+            }
+        };
+        EvidenceLab lab = lab(broken);
+        assertTrue(lab.settled(LONG));
+        assertEquals(7, lab.status().securities());
+        assertEquals(EvidenceStatus.State.READY, lab.status().state());
+    }
+
+    @Test void withoutPricesItWaits() throws InterruptedException {
+        EvidenceLab lab = lab(new Archive(0, 0));
+        assertTrue(lab.settled(LONG));
+        assertEquals(EvidenceStatus.State.WAITING, lab.status().state());
+        assertFalse(lab.status().hasResults());
+    }
+
+    @Test void closingInTheMiddleOfTheWorkDoesNotHang() throws InterruptedException {
+        Archive archive = new Archive(12, DAYS);
+        CountDownLatch told = new CountDownLatch(1);
+        EvidenceLab lab = lab(archive);
+        lab.observe(told::countDown);
+        assertTrue(told.await(30, TimeUnit.SECONDS));
+        long start = System.nanoTime();
+        lab.close();
+        assertTrue(System.nanoTime() - start < TimeUnit.SECONDS.toNanos(5));
+    }
+}

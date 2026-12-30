@@ -15,6 +15,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -24,6 +26,7 @@ import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * The shared event calendar: report dates, ex-dividend and payment days, economic figures. Every
@@ -40,13 +43,31 @@ public final class EventCalendar {
     static final int SAME_EVENT_DAYS = 14;
     /** The same source moving a pending report by up to this many days is a postponement, not the next quarter. */
     static final int RESCHEDULE_DAYS = 60;
-    /** Events older than this are dropped when the calendar is loaded. */
+    /** Reports older than this are dropped when the calendar is loaded. */
     static final int KEEP_DAYS = 400;
+    /** Everything else goes after a quarter and a bit: the last release of a figure and the last ex-day stay known. */
+    static final int KEEP_OTHER_DAYS = 130;
+
+    /** One observation as the journal keeps it. What a source tells about the company itself is updated in place. */
+    private static final class Noted {
+        MarketEvent event;
+
+        Noted(MarketEvent event) {
+            this.event = event;
+        }
+    }
 
     private final Clock clock;
     private final EventStore store;
     private final List<Tracked> tracked = new ArrayList<>();
-    private final List<MarketEvent> journal = new ArrayList<>();
+    /** The same events by whom they belong to, so a season with thousands of reports is still joined at once. */
+    private final Map<String, List<Tracked>> bySubject = new HashMap<>();
+    private final List<Noted> journal = new ArrayList<>();
+    /** Something is known that the store does not hold yet. */
+    private boolean unsaved;
+    /** Something was learnt that is no change of a date, e.g. the result of a report. */
+    private boolean learnt;
+    private final Object writing = new Object();
     private final List<EventCoverage> coverage = new ArrayList<>();
     private final Map<String, SourceState> sourceStates = new LinkedHashMap<>();
     private volatile java.util.function.Function<String, Optional<String>> tickerOfIsin = isin -> Optional.empty();
@@ -65,12 +86,14 @@ public final class EventCalendar {
         } catch (RuntimeException failure) {
             data = EventStore.Data.empty();
         }
-        LocalDate oldest = LocalDate.now(clock).minusDays(KEEP_DAYS);
+        LocalDate today = LocalDate.now(clock);
         for (MarketEvent event : data.observations()) {
+            LocalDate oldest = today.minusDays(event.kind().earnings() ? KEEP_DAYS : KEEP_OTHER_DAYS);
             if (event.timing().dated() && event.timing().date().isBefore(oldest)) continue;
             apply(event);
         }
-        coverage.addAll(data.coverage().stream().filter(entry -> !entry.to().isBefore(oldest)).toList());
+        coverage.addAll(data.coverage().stream().filter(entry -> !entry.to().isBefore(today.minusDays(KEEP_DAYS))).toList());
+        unsaved = false;
     }
 
     /** A calendar that keeps nothing between runs. */
@@ -92,6 +115,7 @@ public final class EventCalendar {
         synchronized (this) {
             List<CalendarEntry> before = tracked.stream().map(Tracked::entry).toList();
             priority = names == null ? List.of() : List.copyOf(names);
+            tracked.forEach(Tracked::changed);
             Instant now = clock.instant();
             for (int index = 0; index < tracked.size(); index++) {
                 Tracked item = tracked.get(index);
@@ -100,8 +124,7 @@ public final class EventCalendar {
                 if (old.sameMoment(after.timing())) continue;
                 boolean moved = old.dated() && (!old.date().equals(after.timing().date())
                         || (old.exactTime() != null && !old.exactTime().equals(after.timing().exactTime())));
-                item.revision++;
-                item.previous = old;
+                item.revise(old);
                 EventChange change = new EventChange(item.id, item.revision,
                         !old.dated() ? EventChange.Type.ADDED : moved ? EventChange.Type.RESCHEDULED : EventChange.Type.REFINED,
                         item.kind, item.subject, old, after.timing(), now, after.source().name());
@@ -127,9 +150,14 @@ public final class EventCalendar {
 
     public List<EventChange> record(Collection<MarketEvent> observations, Collection<EventCoverage> covered) {
         List<EventChange> changes = new ArrayList<>();
+        boolean news;
         synchronized (this) {
+            learnt = false;
+            Set<Tracked> named = new HashSet<>();
             for (MarketEvent event : observations) {
-                if (event != null) apply(event).ifPresent(changes::add);
+                if (event == null) continue;
+                apply(event).ifPresent(changes::add);
+                find(event).ifPresent(named::add);
             }
             if (covered != null) {
                 for (EventCoverage entry : covered) {
@@ -137,16 +165,57 @@ public final class EventCalendar {
                     coverage.removeIf(known -> known.source().equals(entry.source()) && known.kinds().equals(entry.kinds())
                             && known.from().equals(entry.from()) && known.to().equals(entry.to()));
                     coverage.add(entry);
+                    unsaved = true;
+                    withdraw(entry, named);
                 }
             }
+            news = learnt;
+        }
+        save();
+        if (changes.isEmpty() && news) groupsChanged();
+        else deliver(changes);
+        return changes;
+    }
+
+    /**
+     * Writes the journal when something in it changed; reading the same pages again costs nothing. The
+     * file is written while nobody waits for the calendar, so a view can read it meanwhile.
+     */
+    private void save() {
+        synchronized (writing) {
+            EventStore.Data data;
+            synchronized (this) {
+                if (!unsaved) return;
+                data = new EventStore.Data(journal.stream().map(noted -> noted.event).toList(), coverage);
+                unsaved = false;
+            }
             try {
-                store.save(new EventStore.Data(journal, coverage));
+                store.save(data);
             } catch (RuntimeException ignored) {
                 // The calendar keeps working in memory; the next successful save writes everything.
+                synchronized (this) {
+                    unsaved = true;
+                }
             }
         }
-        deliver(changes);
-        return changes;
+    }
+
+    /**
+     * A source that has read a span to its end and no longer lists a date ahead there has moved or
+     * cancelled it. This concerns dates told apart by their title: a speech or an auction without a
+     * reporting period cannot be recognised on its new day, so its old day would stay for ever.
+     */
+    private void withdraw(EventCoverage read, Set<Tracked> named) {
+        for (Tracked item : tracked) {
+            if (!item.kind.titled() || !read.kinds().contains(item.kind) || named.contains(item)) continue;
+            MarketEvent own = item.latestOf(read.source());
+            if (own == null || own.status() == EventStatus.WITHDRAWN || !own.timing().dated()) continue;
+            LocalDate day = own.timing().date();
+            boolean ahead = day.isAfter(LocalDate.ofInstant(read.observedAt(), own.timing().marketZone()));
+            if (!ahead || day.isBefore(read.from()) || day.isAfter(read.to()) || !own.source().observedAt().isBefore(read.observedAt())) continue;
+            item.add(new MarketEvent(own.kind(), own.subject(), own.timing(), EventStatus.WITHDRAWN,
+                    new EventSource(own.source().name(), own.source().url(), read.observedAt()), own.period(), own.details()));
+        }
     }
 
     private void deliver(List<EventChange> changes) {
@@ -161,7 +230,10 @@ public final class EventCalendar {
         }
     }
 
-    /** Called after every record that changed something; the returned handle removes the listener. */
+    /**
+     * Called after every record that changed something, with an empty list when no date moved but
+     * something else is known now, e.g. a result; the returned handle removes the listener.
+     */
     public AutoCloseable onChange(Consumer<List<EventChange>> listener) {
         listeners.add(listener);
         return () -> listeners.remove(listener);
@@ -243,7 +315,7 @@ public final class EventCalendar {
     }
 
     private synchronized boolean knows(String sourceName) {
-        return journal.stream().anyMatch(event -> event.source().name().equalsIgnoreCase(sourceName));
+        return journal.stream().anyMatch(noted -> noted.event.source().name().equalsIgnoreCase(sourceName));
     }
 
     // --- Named subject groups ------------------------------------------------------------------
@@ -292,18 +364,23 @@ public final class EventCalendar {
     // --- Queries -------------------------------------------------------------------------------
 
     /** Events of the query, by day, within a day by market capitalisation (largest first), then by name. */
-    public synchronized List<CalendarEntry> entries(EventQuery query) {
-        return tracked.stream().map(Tracked::entry)
+    public List<CalendarEntry> entries(EventQuery query) {
+        List<Asked> asked = query.subjects() == null ? null : query.subjects().stream().map(this::asked).toList();
+        return known().filter(entry -> query.kinds().contains(entry.kind()))
                 .filter(entry -> entry.timing().dated() && !entry.timing().date().isBefore(query.from()) && !entry.timing().date().isAfter(query.to()))
-                .filter(entry -> query.kinds().contains(entry.kind()))
-                .filter(entry -> query.subjects() == null || query.subjects().stream().anyMatch(key -> identifies(entry.subject(), key)))
+                .filter(entry -> asked == null || asked.stream().anyMatch(key -> key.identifies(entry.subject())))
                 .filter(entry -> query.industry().isEmpty() || query.industry().equalsIgnoreCase(entry.subject().industry()))
                 .sorted(ORDER).toList();
     }
 
     /** Everything the calendar holds, dated or not, in the order of {@link #entries(EventQuery)}; undated last. */
-    public synchronized List<CalendarEntry> all() {
-        return tracked.stream().map(Tracked::entry).sorted(ORDER).toList();
+    public List<CalendarEntry> all() {
+        return known().sorted(ORDER).toList();
+    }
+
+    /** What stands in the calendar; a date every source took back does not. */
+    private synchronized Stream<CalendarEntry> known() {
+        return tracked.stream().map(Tracked::entry).filter(entry -> entry.status() != EventStatus.WITHDRAWN).toList().stream();
     }
 
     public synchronized Optional<CalendarEntry> entry(String id) {
@@ -311,8 +388,8 @@ public final class EventCalendar {
     }
 
     /** Every event of one company or country, dated or not. */
-    public synchronized List<CalendarEntry> eventsOf(EventSubject subject) {
-        return tracked.stream().filter(item -> item.subject.sameAs(subject)).map(Tracked::entry).sorted(ORDER).toList();
+    public List<CalendarEntry> eventsOf(EventSubject subject) {
+        return known().filter(entry -> entry.subject().sameAs(subject)).sorted(ORDER).toList();
     }
 
     /**
@@ -339,7 +416,6 @@ public final class EventCalendar {
         return tracked.stream().map(item -> item.subject.industry()).filter(text -> !text.isEmpty()).distinct().sorted().toList();
     }
 
-    /** Report dates of the company with this symbol or ISIN as of now. */
     /**
      * Tells the calendar which ticker an ISIN is known under, so a reader asking by ISIN also finds
      * events a source delivered with a ticker only. The resolver answers only for assignments that
@@ -349,19 +425,29 @@ public final class EventCalendar {
         tickerOfIsin = resolver == null ? isin -> Optional.empty() : resolver;
     }
 
-    /** By its own symbol or ISIN, or, for an event without ISIN, by the ticker assigned to the ISIN asked for. */
-    private boolean identifies(EventSubject subject, String key) {
-        if (subject.identifiedBy(key)) return true;
-        if (key == null || !subject.isin().isEmpty() || subject.symbol().isEmpty()) return false;
-        String isin = key.strip().toUpperCase(java.util.Locale.ROOT);
-        if (!com.aresstack.aitrader.domain.Isin.valid(isin)) return false;
-        try {
-            return tickerOfIsin.apply(isin).map(ticker -> ticker.strip().equalsIgnoreCase(subject.symbol())).orElse(false);
-        } catch (RuntimeException failure) {
-            return false;
+    /**
+     * A symbol or ISIN a reader asks by. It stands for the subjects that carry it themselves and, for an
+     * event without ISIN, for the ticker assigned to the ISIN asked for.
+     */
+    private record Asked(String key, String ticker) {
+        boolean identifies(EventSubject subject) {
+            if (subject.identifiedBy(key)) return true;
+            return !ticker.isEmpty() && subject.isin().isEmpty() && ticker.equalsIgnoreCase(subject.symbol());
         }
     }
 
+    /** Asks for the ticker once, before the events are gone through, and never while the calendar is locked. */
+    private Asked asked(String key) {
+        String isin = key == null ? "" : key.strip().toUpperCase(Locale.ROOT);
+        if (!com.aresstack.aitrader.domain.Isin.valid(isin)) return new Asked(key, "");
+        try {
+            return new Asked(key, tickerOfIsin.apply(isin).map(String::strip).orElse(""));
+        } catch (RuntimeException failure) {
+            return new Asked(key, "");
+        }
+    }
+
+    /** Report dates of the company with this symbol or ISIN as of now. */
     public EarningsOutlook earnings(String symbolOrIsin) {
         return earnings(symbolOrIsin, clock.instant());
     }
@@ -370,10 +456,10 @@ public final class EventCalendar {
      * Report dates of the company with this symbol or ISIN at a moment. A past date is never returned
      * as the next report.
      */
-    public synchronized EarningsOutlook earnings(String symbolOrIsin, Instant now) {
-        List<CalendarEntry> reports = tracked.stream()
-                .filter(item -> item.kind == EventKind.EARNINGS_RELEASE && identifies(item.subject, symbolOrIsin))
-                .map(Tracked::entry).toList();
+    public EarningsOutlook earnings(String symbolOrIsin, Instant now) {
+        Asked asked = asked(symbolOrIsin);
+        List<CalendarEntry> reports = known()
+                .filter(entry -> entry.kind() == EventKind.EARNINGS_RELEASE && asked.identifies(entry.subject())).toList();
         Optional<CalendarEntry> next = reports.stream().filter(entry -> entry.when(now) == CalendarEntry.When.TODAY
                 || entry.when(now) == CalendarEntry.When.UPCOMING).min(Comparator.comparing(entry -> entry.timing().date()));
         Optional<CalendarEntry> last = reports.stream().filter(entry -> entry.when(now) == CalendarEntry.When.PAST)
@@ -422,12 +508,31 @@ public final class EventCalendar {
 
     // --- Joining observations ------------------------------------------------------------------
 
+    private static List<String> keys(EventSubject subject) {
+        List<String> keys = new ArrayList<>(2);
+        if (!subject.isin().isEmpty()) keys.add("isin " + subject.isin());
+        if (!subject.symbol().isEmpty()) keys.add("symbol " + subject.symbol());
+        if (keys.isEmpty()) keys.add("country " + subject.country().toLowerCase(Locale.ROOT));
+        return keys;
+    }
+
+    /** The event an observation speaks of, the longest known first; empty when it is a new one. */
+    private Optional<Tracked> find(MarketEvent event) {
+        return keys(event.subject()).stream().flatMap(key -> bySubject.getOrDefault(key, List.of()).stream())
+                .filter(item -> item.sameEvent(event)).min(Comparator.comparingInt(item -> item.number));
+    }
+
+    /** The source says of the event what it said before; only what it tells about the company may differ. */
+    private static boolean sameStatement(MarketEvent known, MarketEvent event) {
+        return known.timing().sameMoment(event.timing()) && known.timing().rawText().equals(event.timing().rawText())
+                && known.status() == event.status() && known.details().equals(event.details());
+    }
+
     private Optional<EventChange> apply(MarketEvent event) {
-        Tracked target = tracked.stream().filter(item -> item.sameEvent(event)).findFirst().orElse(null);
+        Tracked target = find(event).orElse(null);
         if (target == null) {
-            target = new Tracked("E" + nextId++, event);
+            target = new Tracked(nextId++, event);
             tracked.add(target);
-            journal.add(event);
             if (!event.timing().dated()) return Optional.empty();
             EventChange added = new EventChange(target.id, 0, EventChange.Type.ADDED, event.kind(), target.subject, null,
                     event.timing(), event.source().observedAt(), event.source().name());
@@ -435,25 +540,24 @@ public final class EventCalendar {
             return Optional.of(added);
         }
         MarketEvent known = target.latestOf(event.source().name());
-        if (known != null && known.timing().sameMoment(event.timing()) && known.timing().rawText().equals(event.timing().rawText())
-                && known.status() == event.status() && known.details().equals(event.details()) && known.subject().equals(event.subject())) {
-            return Optional.empty();
-        }
         // An older reading arriving late (a replayed import, answers out of order) must not undo what the source said since.
         if (known != null && event.source().observedAt().isBefore(known.source().observedAt())) return Optional.empty();
+        if (known != null && sameStatement(known, event)) {
+            // The market value moves every day; that is no new observation of the event.
+            target.describe(event.source().name(), event.subject());
+            return Optional.empty();
+        }
         CalendarEntry before = target.entry();
         if (known != null && known.timing().dated() && event.timing().dated() && !known.timing().date().equals(event.timing().date())) {
             target.postponed = true;
         }
         target.add(event);
-        journal.add(event);
         CalendarEntry after = target.entry();
         if (before.timing().sameMoment(after.timing())) return Optional.empty();
         boolean moved = before.timing().dated() && (!before.timing().date().equals(after.timing().date())
                 || (before.timing().exactTime() != null && !before.timing().exactTime().equals(after.timing().exactTime())));
         EventChange.Type type = !before.timing().dated() ? EventChange.Type.ADDED : moved ? EventChange.Type.RESCHEDULED : EventChange.Type.REFINED;
-        target.revision++;
-        target.previous = before.timing();
+        target.revise(before.timing());
         EventChange change = new EventChange(target.id, target.revision, type, target.kind, target.subject, before.timing(),
                 after.timing(), event.source().observedAt(), event.source().name());
         target.changes.add(change);
@@ -470,50 +574,105 @@ public final class EventCalendar {
 
     /** All observations of one event, latest per source last. */
     private final class Tracked {
+        final int number;
         final String id;
         final EventKind kind;
         EventSubject subject;
-        final List<MarketEvent> observations = new ArrayList<>();
+        private final List<Noted> observations = new ArrayList<>();
         final List<EventChange> changes = new ArrayList<>();
         int revision;
-        EventTiming previous;
+        private EventTiming previous;
         /** A source moved its own date for this event. */
         boolean postponed;
+        /** What the observations add up to; worked out again only after one of them changed. */
+        private List<MarketEvent> current;
+        private CalendarEntry entry;
 
-        Tracked(String id, MarketEvent first) {
-            this.id = id;
+        Tracked(int number, MarketEvent first) {
+            this.number = number;
+            this.id = "E" + number;
             this.kind = first.kind();
             this.subject = first.subject();
-            observations.add(first);
+            keys(subject).forEach(key -> bySubject.computeIfAbsent(key, unused -> new ArrayList<>()).add(this));
+            note(first);
+        }
+
+        void changed() {
+            current = null;
+            entry = null;
+        }
+
+        private void note(MarketEvent event) {
+            Noted noted = new Noted(event);
+            observations.add(noted);
+            journal.add(noted);
+            unsaved = true;
+            learnt = true;
+            changed();
         }
 
         void add(MarketEvent event) {
-            observations.add(event);
-            subject = subject.completedBy(event.subject());
+            note(event);
+            identify(subject.updatedBy(event.subject()));
         }
 
-        MarketEvent latestOf(String sourceName) {
+        /** Takes over what a source now tells about the company without counting it as news about the event. */
+        void describe(String sourceName, EventSubject told) {
+            Noted latest = notedBy(sourceName);
+            if (latest == null) return;
+            EventSubject now = latest.event.subject().updatedBy(told);
+            if (now.equals(latest.event.subject())) return;
+            latest.event = latest.event.withSubject(now);
+            unsaved = true;
+            changed();
+            identify(subject.updatedBy(told));
+        }
+
+        /** The subject as it is known now; one that gained an ISIN or a ticker is found by it from here on. */
+        private void identify(EventSubject known) {
+            List<String> before = keys(subject);
+            subject = known;
+            for (String key : keys(known)) {
+                if (!before.contains(key)) bySubject.computeIfAbsent(key, unused -> new ArrayList<>()).add(this);
+            }
+        }
+
+        void revise(EventTiming before) {
+            revision++;
+            previous = before;
+            entry = null;
+        }
+
+        private Noted notedBy(String sourceName) {
             for (int index = observations.size() - 1; index >= 0; index--) {
-                if (observations.get(index).source().name().equalsIgnoreCase(sourceName)) return observations.get(index);
+                if (observations.get(index).event.source().name().equalsIgnoreCase(sourceName)) return observations.get(index);
             }
             return null;
         }
 
-        /** The latest observation per source, best ranked source first. */
+        MarketEvent latestOf(String sourceName) {
+            Noted noted = notedBy(sourceName);
+            return noted == null ? null : noted.event;
+        }
+
+        /** The latest observation per source, best ranked source first; one that took the date back comes last. */
         List<MarketEvent> current() {
+            if (current != null) return current;
             Map<String, MarketEvent> latest = new LinkedHashMap<>();
-            for (MarketEvent event : observations) latest.put(event.source().name().toLowerCase(Locale.ROOT), event);
+            for (Noted noted : observations) latest.put(noted.event.source().name().toLowerCase(Locale.ROOT), noted.event);
             List<MarketEvent> result = new ArrayList<>(latest.values());
             // Stable: sources of equal rank keep the order in which they first delivered.
-            result.sort(Comparator.comparingInt(event -> rank(event.source().name())));
+            result.sort(Comparator.comparing((MarketEvent event) -> event.status() == EventStatus.WITHDRAWN)
+                    .thenComparingInt(event -> rank(event.source().name())));
+            current = result;
             return result;
         }
 
         boolean sameEvent(MarketEvent event) {
             if (kind != event.kind() || !subject.sameAs(event.subject())) return false;
             List<MarketEvent> current = current();
-            // Two figures of one country share a reporting period; the figure decides first.
-            if (kind == EventKind.ECONOMIC_RELEASE && !sameFigure(current.get(0), event)) return false;
+            // Two figures of one country share a reporting period; what the date is called decides first.
+            if (kind.titled() && !sameTitle(current.get(0), event)) return false;
             boolean periods = !event.period().isEmpty() && current.stream().anyMatch(known -> !known.period().isEmpty());
             if (periods) return current.stream().anyMatch(known -> known.period().equalsIgnoreCase(event.period()));
             boolean dated = current.stream().anyMatch(known -> known.timing().dated());
@@ -532,7 +691,7 @@ public final class EventCalendar {
                     .anyMatch(known -> daysApart(known.timing(), event.timing()) <= SAME_EVENT_DAYS);
         }
 
-        private static boolean sameFigure(MarketEvent known, MarketEvent event) {
+        private static boolean sameTitle(MarketEvent known, MarketEvent event) {
             String first = known.details() instanceof EventDetails.Economic economic ? economic.title() : "";
             String second = event.details() instanceof EventDetails.Economic economic ? economic.title() : "";
             return first.equalsIgnoreCase(second);
@@ -543,13 +702,18 @@ public final class EventCalendar {
         }
 
         CalendarEntry entry() {
+            if (entry == null) entry = joined();
+            return entry;
+        }
+
+        private CalendarEntry joined() {
             List<MarketEvent> current = current();
             MarketEvent primary = current.stream().filter(event -> event.timing().dated()).findFirst().orElse(current.get(0));
             EventTiming timing = primary.timing();
             String phaseSource = "";
             StringBuilder conflict = new StringBuilder();
             for (MarketEvent other : current) {
-                if (other == primary || !other.timing().dated() || !timing.dated()) continue;
+                if (other == primary || !other.timing().dated() || !timing.dated() || other.status() == EventStatus.WITHDRAWN) continue;
                 if (!other.timing().date().equals(timing.date())) {
                     if (conflict.length() == 0) {
                         conflict.append(primary.source().name()).append(": ").append(describe(primary.timing()));
@@ -576,8 +740,8 @@ public final class EventCalendar {
                     conflict.append(" · ").append(other.source().name()).append(": ").append(describe(other.timing()));
                 }
             }
-            MarketEvent first = observations.get(0);
-            EventTiming firstKnown = observations.stream().map(MarketEvent::timing).filter(EventTiming::dated).findFirst().orElse(first.timing());
+            MarketEvent first = observations.get(0).event;
+            EventTiming firstKnown = observations.stream().map(noted -> noted.event.timing()).filter(EventTiming::dated).findFirst().orElse(first.timing());
             EventStatus status = primary.status();
             if (postponed && (status == EventStatus.UNKNOWN || status == EventStatus.ESTIMATED)) status = EventStatus.POSTPONED;
             EventDetails details = current.stream().map(MarketEvent::details).filter(item -> !(item instanceof EventDetails.None))
