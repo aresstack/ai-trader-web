@@ -53,6 +53,13 @@ desk.fundamentals(name, by="year"): one row per business year, one column per fi
   True for years to come. by="quarter" for US companies, by="now" for the last twelve months. Which figures there are
   differs by company: look at the columns first. A company never looked at before takes up to a minute.
 desk.dividends(name): period, day, amount, currency, note.
+desk.analysts(name): analysts' calls on a share, newest first: time, exact (False: only the day is known), house, advice
+  (Kaufen, Halten, Verkaufen), before, change (up, same, down, new, empty when unknown), target, target_before,
+  target_change, currency, headline. attrs["consensus"]: how many say buy, hold, sell.
+desk.insiders(name, days=365): what managers and large owners of a company listed in the US bought and sold themselves,
+  newest first: time (when the report became public, days after the trade), day (of the trade), person, role, kind (Kauf,
+  Verkauf, Geplanter Verkauf, Optionsausübung, Zuteilung ...), shares, price, value, currency, shares_after. Only Kauf and
+  Verkauf are trades at the exchange. attrs["since"]: the first report there is.
 desk.news(text="", days=3, limit=300): time, headline, source, isins, countries. text: words that must all be in the
   headline, alternatives after a comma, or an ISIN.
 desk.events(days=14, text=""): dates to come, with negative days past ones: time, exact, kind, title, name, isin, country,
@@ -84,6 +91,14 @@ daily = p["close"].pct_change()
 inside = (p["close"] > p["close"].rolling(200).mean()).shift(1, fill_value=False)   # known yesterday, traded today
 costs = inside.astype(int).diff().abs().fillna(0) * 0.002
 rule = (daily.where(inside, 0) - costs).fillna(0)
+
+p = desk.prices("Apple", days=1825)
+buys = desk.insiders("Apple", days=1825).query("kind == 'Kauf'")
+entry = pd.unique(p.index.searchsorted(buys["time"], side="right"))   # the first candle that opens after the report
+entry = entry[entry + 20 < len(p)]
+after = (p["close"].to_numpy()[entry + 20] / p["open"].to_numpy()[entry] - 1) * 100
+usual = ((p["close"].shift(-20) / p["open"] - 1) * 100).dropna()
+show(pd.DataFrame({"nach Käufen": pd.Series(after).describe(), "an allen Tagen": usual.describe()}), "Rendite % nach 20 Tagen")
 
 record = desk.track_record("de")
 proven = record[(record["days"] == 10) & record["verdict"].str.startswith("messbar")]

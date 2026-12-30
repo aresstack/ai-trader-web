@@ -21,6 +21,8 @@ jobs:
     timeout-minutes: 40
     env:
       AITRADER_FX_TEST: "1"
+      # The Edge of this machine is installed without the rights its sandbox needs and refuses to start, its Chrome is fine.
+      AITRADER_BROWSER: /opt/google/chrome/chrome
       JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=de -Duser.country=DE
     steps:
       - uses: actions/checkout@v4
@@ -38,7 +40,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends xvfb libgtk-3-0 libgl1 libglu1-mesa libxtst6 libxxf86vm1 libasound2t64 fonts-dejavu-core
 
       - name: Build and test (JavaFX under Xvfb)
-        run: xvfb-run -a --server-args="-screen 0 1920x1080x24" ./gradlew build --no-daemon --console=plain
+        # Without --continue the first module with a red test hides whether the others still work.
+        run: xvfb-run -a --server-args="-screen 0 1920x1080x24" ./gradlew build --continue --no-daemon --console=plain
 
       - name: Smoke test of the desktop application
         run: timeout 300 xvfb-run -a --server-args="-screen 0 1920x1080x24" ./gradlew :ai-trader-desktop:run --args=--smoke-test --no-daemon --console=plain -q

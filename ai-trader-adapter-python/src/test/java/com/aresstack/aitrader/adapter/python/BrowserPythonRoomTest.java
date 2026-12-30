@@ -154,6 +154,9 @@ class BrowserPythonRoomTest {
         assertEquals(List.of("sector", "Veränderung in einem Monat", "KGV", "dividend_yield"), tables.getFirst().columns().stream().map(PythonReport.Column::name).toList());
         assertEquals(Arrays.asList("Finanzen", 0.5, null, 5.0), tables.getFirst().rows().get(1));
         assertEquals(Set.of("Siemens", "SAP", "Allianz"), tables.getLast().rows().stream().map(row -> row.get(0)).collect(Collectors.toSet()));
+        PythonReport.Table purchases = tables.get(1);
+        assertEquals("Rendite % nach 20 Tagen", purchases.title());
+        assertEquals(List.of("count", 2.0), purchases.rows().getFirst().subList(0, 2), "two reports of one day are one entry, the youngest is too young");
         assertEquals("SAP und Siemens gegen den DAX", TestRoom.picture(report).title());
         assertTrue(TestRoom.text(report).contains("Ohne Unbekannt: Zu „Unbekannt“ gibt es keinen Wert."), TestRoom.text(report));
         assertTrue(TestRoom.text(report).endsWith("3649 True (1, 8)\n"), TestRoom.text(report));

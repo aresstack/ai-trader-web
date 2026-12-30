@@ -41,7 +41,7 @@
     "short": "Die sechsstellige deutsche Kennnummer eines Wertpapiers. Sie ist eindeutig und kürzer als die ISIN.",
     "example": "Eine WKN hat immer sechs Zeichen, Buchstaben und Ziffern gemischt, zum Beispiel DEMO01.",
     "watch": "Im Ausland kennt sie niemand. Für US-Aktien ist das Symbol üblicher.",
-    "show": {"window": "watchlist", "target": "WKN"},
+    "show": {"window": "watchlist", "target": "Spalten ein- und ausblenden"},
     "related": ["ISIN", "Symbol"],
     "lesson": "programm/wertpapier-suchen"
   },
@@ -50,7 +50,7 @@
     "short": "Die weltweit eindeutige Kennnummer eines Wertpapiers mit zwölf Zeichen. Die ersten zwei Buchstaben nennen das Land.",
     "example": "DE steht für Deutschland, US für die USA. Danach folgen neun Zeichen und eine Prüfziffer, zusammen zwölf.",
     "watch": "Bei Fonds und Zertifikaten sagt das Land nur, wo sie aufgelegt wurden, und nicht, worin sie investieren.",
-    "show": {"window": "watchlist", "target": "ISIN"},
+    "show": {"window": "watchlist", "target": "Spalten ein- und ausblenden"},
     "related": ["WKN", "Symbol"],
     "lesson": "programm/wertpapier-suchen"
   },
@@ -300,7 +300,7 @@
     "short": "Der höchste Kurs in einem Zeitraum, meistens an einem Tag.",
     "example": "Tageshoch 52,40 €, Schluss 50,10 €: Oben wurde also kräftig verkauft.",
     "watch": "Ein Hoch in einer Minute mit wenig Umsatz sagt kaum etwas. Achte darauf, wie viel dort gehandelt wurde.",
-    "show": {"window": "watchlist", "target": "Hoch"},
+    "show": {"window": "watchlist", "target": "Spalten ein- und ausblenden"},
     "related": ["Tief", "Docht", "52-Wochen-Hoch"],
     "lesson": "chart/kerzen"
   },
@@ -310,7 +310,7 @@
     "short": "Der niedrigste Kurs in einem Zeitraum, meistens an einem Tag.",
     "example": "Tief bei 47,20 €, Schluss bei 49,80 €: Unten haben Käufer zugegriffen.",
     "watch": "Knapp unter ein altes Tief setzen viele ihren Stopp. Deshalb zuckt der Kurs dort gern noch einmal darunter.",
-    "show": {"window": "watchlist", "target": "Tief"},
+    "show": {"window": "watchlist", "target": "Spalten ein- und ausblenden"},
     "related": ["Hoch", "Stopp", "Unterstützung"],
     "lesson": "chart/kerzen"
   },
@@ -626,7 +626,7 @@
     "short": "Der Anteil der Aktien, der wirklich an der Börse gehandelt werden kann. Der Rest liegt fest bei Großaktionären.",
     "example": "Eine Familie hält 60 %, also sind 40 % Streubesitz.",
     "watch": "Bei wenig Streubesitz genügen kleine Orders für große Sprünge, nach oben und nach unten.",
-    "show": {"window": "company", "target": "Streubesitz"},
+    "show": {"window": "company", "target": "Profil"},
     "related": ["Marktkapitalisierung", "Liquidität"]
   },
   {

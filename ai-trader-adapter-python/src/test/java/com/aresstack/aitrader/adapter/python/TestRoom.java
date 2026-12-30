@@ -83,6 +83,11 @@ final class TestRoom {
             return new PythonFrame(columns("day", List.of(NOW.toLocalDate(), NOW.toLocalDate()), "name", List.of("SAP", "Siemens"),
                     "signal", List.of("Hammer", "Doji"), "id", List.of("pattern/hammer", "pattern/doji")), Map.of(), "Signale");
         }
+        if (source.equals("insiders")) {
+            // The last purchase is too young for a look at the twenty days after it.
+            return new PythonFrame(columns("time", List.of(NOW.minusDays(3), NOW.minusDays(90), NOW.minusDays(90).plusHours(1), NOW.minusDays(300), NOW.minusDays(700)),
+                    "kind", List.of("Kauf", "Kauf", "Kauf", "Verkauf", "Kauf")), Map.of(), "Insidergeschäfte");
+        }
         if (!source.equals("prices")) throw new PythonData.Missing("Dazu hat das Programm keine Daten.");
         String name = String.valueOf(question.get("name"));
         if (name.equals("Unbekannt")) throw new PythonData.Missing("Zu „Unbekannt“ gibt es keinen Wert.");

@@ -69,6 +69,13 @@ class IndexAndProductTest {
         assertEquals("", pulse(Map.of(Market.CHIP, Market.series(Market.CHIP, "Demo", "USD", Market.quiet(30, 100, 3)))).text(), "ein Wert spricht nicht für den Index");
     }
 
+    @Test void theIndustryThatPullsTheIndexIsNamed() {
+        IndexPulse pulse = pulse(known());
+        assertEquals("Halbleiter (+0,9 %) steigen am stärksten", pulse.leaders(0.7));
+        assertEquals("", pulse.leaders(-0.7), "keine Branche ging den Weg des Index");
+        assertEquals("", pulse(Map.of(Market.CHIP, known().get(Market.CHIP))).leaders(0.7), "ein Wert spricht nicht für den Index");
+    }
+
     // ── Derivatives ───────────────────────────────────────────
 
     private static final Instrument SHARE = Market.share(Market.CHIP, "Demo Chip Corp");
