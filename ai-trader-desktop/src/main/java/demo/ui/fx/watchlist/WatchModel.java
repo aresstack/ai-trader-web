@@ -46,6 +46,11 @@ final class WatchModel implements AutoCloseable {
         /** Prices or hints have changed: the order and the summary may be different now. */
         void valuesChanged();
 
+        /** The user has written something down about one of the values, in this window or in another one. */
+        default void noted() {
+            valuesChanged();
+        }
+
         void trouble(String text);
     }
 
@@ -95,6 +100,7 @@ final class WatchModel implements AutoCloseable {
         watching.add(desk.figures().onChange(id -> Platform.runLater(() -> arrived(id))));
         watching.add(desk.lines().onChange(id -> Platform.runLater(() -> draw(rows.get(id)))));
         watching.add(desk.hints().onChange(() -> Platform.runLater(() -> later(rows.keySet()))));
+        watching.add(desk.book().onChange(() -> Platform.runLater(this::noted)));
         if (desk.complete()) {
             ageing.setCycleCount(Animation.INDEFINITE);
             ageing.play();
@@ -212,6 +218,18 @@ final class WatchModel implements AutoCloseable {
         listener.valuesChanged();
     }
 
+    /** What the user has just written down stands in its rows at once, in this window and in all others. */
+    private void noted() {
+        if (closed) return;
+        boolean any = false;
+        for (WatchRow row : rows.values()) {
+            if (row.value().own().equals(desk.book().of(row.entry()))) continue;
+            row.show(look(row.entry(), row.value()));
+            any = true;
+        }
+        if (any) listener.noted();
+    }
+
     private void supplyAnew() {
         if (closed) return;
         rows.values().forEach(WatchRow::supplyAnew);
@@ -292,7 +310,7 @@ final class WatchModel implements AutoCloseable {
 
     private void price(WatchRow row, MarketDataSnapshot price) {
         Watched before = row.value();
-        row.show(new Watched(before.entry(), price, before.figures(), before.next(), before.hints(), desk.now()));
+        row.show(before.withPrice(price, desk.now()));
         price.last().ifPresent(last -> {
             desk.lines().price(before.entry().listing(), last.price(), last.time());
             // On a list that fills itself nobody keeps since when a value is watched.

@@ -5,12 +5,15 @@ import demo.ui.fx.setup.access.Access.Step;
 import demo.ui.fx.setup.access.AccessState.Kind;
 import javafx.application.Platform;
 import javafx.beans.InvalidationListener;
+import javafx.beans.value.ObservableValue;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.Scene;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
+import javafx.stage.Window;
 
 import java.util.Optional;
 
@@ -72,20 +75,48 @@ public final class AccessHint extends HBox {
         return this;
     }
 
-    /** Runs on the UI thread, at once and after every change of the access, as long as the node is in a window. */
+    /**
+     * Whether the window has to do without the access right now. The hint knows it from then on, also in a window or a list
+     * that is not open yet.
+     */
+    public boolean lacking() {
+        if (access == null) return false;
+        AccessState now = access.state();
+        if (now.kind() == Kind.CHECKING) return isVisible();
+        if (now.waitsForTheUser()) update();
+        return now.waitsForTheUser();
+    }
+
+    /**
+     * Runs on the UI thread once the node is in a window, and after every change of the access while that window is open.
+     * A closed window and a list that is folded up keep what is in them: they are neither told nor held any more, and catch
+     * up when they open again.
+     */
     public static void follow(Node node, Access access, Runnable changed) {
+        ObservableValue<Boolean> open = node.sceneProperty().flatMap(Scene::windowProperty).flatMap(Window::showingProperty).orElse(false);
         Subscription[] watched = new Subscription[1];
-        InvalidationListener placed = observable -> {
-            boolean there = node.getScene() != null;
-            if (there && watched[0] == null) {
-                watched[0] = access.observe(() -> Platform.runLater(changed));
-                changed.run();
-            } else if (!there && watched[0] != null) {
+        AccessState[] told = new AccessState[1];
+        Runnable tell = () -> {
+            told[0] = access.state();
+            changed.run();
+        };
+        InvalidationListener turned = observable -> {
+            if (open.getValue() && watched[0] == null) {
+                watched[0] = access.observe(() -> Platform.runLater(tell));
+                if (!access.state().equals(told[0])) tell.run();
+            } else if (!open.getValue() && watched[0] != null) {
                 watched[0].close();
                 watched[0] = null;
+                told[0] = null;
             }
         };
+        // Told before the window opens, it opens as large as it has to be.
+        InvalidationListener placed = observable -> {
+            if (node.getScene() != null && !open.getValue()) tell.run();
+        };
+        open.addListener(turned);
         node.sceneProperty().addListener(placed);
+        turned.invalidated(null);
         placed.invalidated(null);
     }
 

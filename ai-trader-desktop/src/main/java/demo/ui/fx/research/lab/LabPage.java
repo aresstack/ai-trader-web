@@ -1,7 +1,12 @@
 package demo.ui.fx.research.lab;
 
+import com.aresstack.aitrader.application.advisors.Advisor;
+import com.aresstack.aitrader.application.advisors.AdvisorAttachment;
 import com.aresstack.aitrader.application.python.Calculation;
+import com.aresstack.aitrader.application.python.CalculationText;
 import com.aresstack.aitrader.application.python.PythonReport;
+import demo.ui.fx.assistant.AdvisorComposer;
+import demo.ui.fx.assistant.Suggestions;
 import demo.ui.fx.present.Presentable;
 import demo.ui.fx.ui.Ui;
 import javafx.beans.binding.Bindings;
@@ -12,6 +17,7 @@ import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
@@ -51,6 +57,8 @@ final class LabPage extends ScrollPane implements Presentable {
     private static final Pattern BLANK_LINES = Pattern.compile("\\R(?:[ \\t]*\\R)+");
     /** Longer than this it is a report and no answer. */
     private static final int ANSWER_LINES = 3, ANSWER_LETTERS = 420;
+    /** Letters of a name that still fit the advisor's input field. */
+    private static final int NAME = 40;
 
     /** Its fixed letter width keeps printed columns below each other. */
     private static final String FIXED = Font.font("Consolas").getFamily().equals("Consolas") ? "Consolas" : "Monospaced";
@@ -61,6 +69,7 @@ final class LabPage extends ScrollPane implements Presentable {
 
     private final VBox page = new VBox();
     private final List<Shown> shown = new ArrayList<>();
+    private Calculation calculation;
 
     /** @param widened told how wide a chart may be whenever that changes */
     LabPage(IntConsumer widened) {
@@ -85,14 +94,17 @@ final class LabPage extends ScrollPane implements Presentable {
 
     void show(Calculation calculation, Map<PythonReport.Picture, Image> images) {
         PythonReport report = calculation.report();
+        this.calculation = calculation;
         shown.clear();
         page.getChildren().clear();
+        // For everything on the page that has no menu of its own.
+        setContextMenu(new ContextMenu(ask(null)));
         if (!report.ok()) page.getChildren().addAll(problem(report));
         boolean alone = report.parts().size() == 1 && report.parts().get(0) instanceof PythonReport.Table;
         setFitToHeight(alone);
         for (PythonReport.Part part : report.parts()) {
             switch (part) {
-                case PythonReport.Text text -> add("Text", text.text().strip(), text(text.text(), report.ok() && shown.isEmpty()));
+                case PythonReport.Text text -> add("Text", text.text().strip(), text(text, report.ok() && shown.isEmpty()));
                 case PythonReport.Table table -> table(table, alone);
                 case PythonReport.Picture picture -> add("Diagramm" + (picture.title().isEmpty() ? "" : " „" + picture.title() + "“"),
                         picture.about(), picture(picture, images.get(picture)));
@@ -104,6 +116,25 @@ final class LabPage extends ScrollPane implements Presentable {
         setVvalue(0);
     }
 
+    /** Hands the result to the advisor whose work it is to calculate; the others can be chosen there. */
+    private MenuItem ask(PythonReport.Part clicked) {
+        Calculation asked = calculation;
+        MenuItem ask = new MenuItem("Berater fragen");
+        ask.setOnAction(event -> AdvisorComposer.get().attach(attachment(asked, clicked), Advisor.RESEARCH));
+        return ask;
+    }
+
+    /** @param clicked the table, chart or text the question is about; null for the result as a whole */
+    static AdvisorAttachment attachment(Calculation calculation, PythonReport.Part clicked) {
+        String name = switch (clicked) {
+            case PythonReport.Table table when !table.title().isBlank() -> table.title();
+            case PythonReport.Picture picture when !picture.title().isBlank() -> picture.title();
+            case null, default -> calculation.title();
+        };
+        return new AdvisorAttachment(calculation.report().ok() ? Suggestions.CALCULATION : Suggestions.FAILED_CALCULATION,
+                name.length() <= NAME ? name : name.substring(0, NAME - 2).replaceFirst("[\\s,;.:]+$", "") + "…", CalculationText.asked(calculation, clicked));
+    }
+
     private void add(String kind, String about, Node node) {
         shown.add(new Shown(new Item("teil-" + (shown.size() + 1), about.isEmpty() ? kind : kind + ": " + about), node));
         page.getChildren().add(node);
@@ -112,6 +143,7 @@ final class LabPage extends ScrollPane implements Presentable {
     private void table(PythonReport.Table table, boolean alone) {
         if (!table.title().isEmpty()) page.getChildren().add(line(table.title(), "lab-heading"));
         LabTable view = new LabTable(table);
+        view.getContextMenu().getItems().addAll(0, List.of(ask(table), new SeparatorMenuItem()));
         if (alone) {
             view.alone();
             VBox.setVgrow(view, Priority.ALWAYS);
@@ -125,10 +157,11 @@ final class LabPage extends ScrollPane implements Presentable {
     }
 
     /** @param first whether nothing stands above it, so that its first sentences are the answer */
-    private Node text(String text, boolean first) {
+    private Node text(PythonReport.Text part, boolean first) {
+        String text = part.text();
         MenuItem copy = new MenuItem("Text kopieren");
         copy.setOnAction(event -> LabFiles.copy(text));
-        ContextMenu menu = new ContextMenu(copy);
+        ContextMenu menu = new ContextMenu(ask(part), new SeparatorMenuItem(), copy);
         VBox blocks = new VBox();
         blocks.getStyleClass().add("lab-blocks");
         for (String block : blocks(text)) {
@@ -214,7 +247,7 @@ final class LabPage extends ScrollPane implements Presentable {
         copy.setOnAction(event -> LabFiles.copy(picture.png()));
         MenuItem save = new MenuItem("Diagramm speichern …");
         save.setOnAction(event -> LabFiles.savePicture(view, picture.title(), picture.png()));
-        ContextMenu menu = new ContextMenu(copy, save);
+        ContextMenu menu = new ContextMenu(ask(picture), new SeparatorMenuItem(), copy, save);
         view.setOnContextMenuRequested(event -> {
             menu.show(view, event.getScreenX(), event.getScreenY());
             event.consume();
@@ -228,13 +261,7 @@ final class LabPage extends ScrollPane implements Presentable {
 
     private static List<Node> problem(PythonReport report) {
         List<Node> nodes = new ArrayList<>();
-        nodes.add(line(switch (report.end()) {
-            case ERROR -> report.error();
-            case TIME -> "Das Skript rechnete zu lange und wurde beendet.";
-            case MEMORY -> "Das Skript wollte zu viel Speicher und wurde beendet.";
-            case STOPPED -> "Angehalten.";
-            case BROKEN, OK -> report.error();
-        }, "lab-problem"));
+        nodes.add(line(CalculationText.problem(report), "lab-problem"));
         if (!report.place().isEmpty()) {
             Label place = line(String.join("\n", report.place()), "lab-text");
             place.setStyle(MONO);

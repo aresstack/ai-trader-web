@@ -22,6 +22,7 @@ import javafx.scene.control.TreeTableView;
 import javafx.scene.control.skin.TableColumnHeader;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.input.ScrollEvent;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.scene.text.Text;
@@ -111,6 +112,8 @@ public final class TableColumns {
     /** How far such a column has to be moved to stay at the left edge while the others are scrolled sideways. */
     private final Map<TableColumnBase<?, ?>, javafx.beans.property.DoubleProperty> pinned = new java.util.IdentityHashMap<>();
     private javafx.scene.control.ScrollBar sideways;
+    /** What somebody points at in a table that is scrolled sideways; it stays in sight until the user scrolls themselves. */
+    private TableColumnBase<?, ?> pointed;
     private boolean installed;
     private boolean adjusting;
     private boolean measured;
@@ -271,6 +274,7 @@ public final class TableColumns {
             }
         });
         table.addEventFilter(MouseEvent.MOUSE_PRESSED, this::pressed);
+        table.addEventFilter(ScrollEvent.SCROLL, event -> pointed = null);
         table.addEventFilter(MouseEvent.MOUSE_RELEASED, event -> {
             if (userActs) Platform.runLater(this::released);
         });
@@ -336,6 +340,24 @@ public final class TableColumns {
         pinTitle();
     }
 
+    /** Scrolls until the whole column somebody points at can be seen. The first one keeps its place and hides what is behind it. */
+    private void bring() {
+        List<TableColumnBase<?, ?>> shown = grid.shown();
+        int at = shown.indexOf(pointed);
+        boolean pins = !shown.isEmpty() && pinned.containsKey(shown.getFirst());
+        if (at < 0 || at == 0 && pins || sideways == null) return;
+        // How far it can be scrolled is only known once the rows have their new widths.
+        table.applyCss();
+        table.layout();
+        if (!sideways.isVisible()) return;
+        double left = shown.subList(0, at).stream().mapToDouble(TableColumnBase::getWidth).sum(), right = left + pointed.getWidth();
+        double hidden = pins ? shown.getFirst().getWidth() : 0, now = sideways.getValue(), to = now;
+        if (right > to + sideways.getWidth()) to = right - sideways.getWidth();
+        if (left < to + hidden) to = left - hidden;
+        to = Math.max(sideways.getMin(), Math.min(sideways.getMax(), to));
+        if (Math.abs(to - now) > 0.5) sideways.setValue(to);
+    }
+
     private void pinTitle() {
         for (Node node : table.lookupAll(".column-header")) {
             if (!(node instanceof TableColumnHeader header) || header.getTableColumn() == null) continue;
@@ -388,13 +410,20 @@ public final class TableColumns {
 
     /**
      * Shows a column before the others while somebody points at it, also in a window that is too narrow for it: less
-     * important ones leave for that time. One the user has switched off is there for that time too. Nothing is remembered.
+     * important ones leave for that time, or the table is scrolled to it. One the user has switched off is there for that
+     * time too. Nothing is remembered.
      */
     public void prefer(TableColumnBase<?, ?> column, boolean on) {
         Spec spec = spec(column);
         if (spec.preferred == on) return;
         spec.preferred = on;
+        pointed = on && scrolls ? column : null;
         arrange();
+    }
+
+    /** Whether the table is scrolled sideways rather than leaving columns out; see {@link #scrolls()}. */
+    public boolean isScrolled() {
+        return scrolls;
     }
 
     /** Whether the column is wanted, even when there is no room for it at the moment. */
@@ -607,6 +636,7 @@ public final class TableColumns {
         }
         grid.refit();
         if (scrolls) followScrolling();
+        if (pointed != null) Platform.runLater(this::bring);
     }
 
     /** All of them stay but those that say once more what the row is about, the least welcome first. */
@@ -685,6 +715,7 @@ public final class TableColumns {
             settling = false;
             javafx.scene.Parent rows = table.lookup(".virtual-flow") instanceof javafx.scene.Parent flow ? flow : table;
             if (rows.isNeedsLayout() || table.isNeedsLayout()) rows.requestLayout();
+            bring();
         });
     }
 
@@ -793,6 +824,7 @@ public final class TableColumns {
     // ---- mouse ----
 
     private void pressed(MouseEvent event) {
+        pointed = null;
         TableColumnBase<?, ?> divider = divider(event.getTarget());
         if (divider != null && event.getClickCount() == 2) {
             // Twice on a divider: the column to its left is as wide as its entries again.
@@ -865,7 +897,8 @@ public final class TableColumns {
         }
     }
 
-    private void tip(IndexedCell<?> cell) {
+    /** A text that is cut stands whole in the tooltip of its cell. */
+    static void tip(IndexedCell<?> cell) {
         boolean ours = cell.getTooltip() != null && cell.getTooltip().getProperties().containsKey(CUT_TIP);
         // A row that explains itself says more than the text that is cut.
         if (cell.getTooltip() != null && !ours || cell.getParent() instanceof IndexedCell<?> row && row.getTooltip() != null) return;
