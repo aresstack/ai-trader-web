@@ -432,7 +432,7 @@ public final class StepCard {
         for (int i = 0; i < places.size(); i++) {
             double x = clamp(places.get(i)[0], EDGE, sceneWidth - width - EDGE), y = clamp(places.get(i)[1], EDGE, sceneHeight - height - EDGE);
             Bounds here = new BoundingBox(x, y, width, height);
-            double hides = 10 * common(here, frame) + 2 * common(here, advisor) + 2 * common(here, bar) + 0.4 * common(here, work) + 0.3 * common(here, narrow);
+            double hides = 10 * common(here, frame) + 2 * common(here, advisor) + 2 * common(here, bar) + 0.4 * common(here, work) + common(here, narrow);
             for (Bounds other : above) hides += 10 * common(here, other);
             // Near the frame it is read without searching for it.
             if (frame != null) hides += 25 * Math.hypot(x + width / 2 - frame.getCenterX(), y + height / 2 - frame.getCenterY());

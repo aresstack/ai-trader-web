@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.school.Schooling;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.application.trading.desk.TradingDesk;
+import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.evidence.EvidenceFamily;
 import com.aresstack.aitrader.domain.evidence.EvidenceReport;
 import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
@@ -21,13 +22,17 @@ import com.aresstack.aitrader.domain.trader.TraderProfile;
 import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
 import demo.ui.fx.trading.FxHarness;
+import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.StackPane;
+import javafx.scene.text.Text;
 import javafx.stage.PopupWindow;
 import javafx.stage.Window;
 import org.junit.jupiter.api.AfterEach;
@@ -132,6 +137,38 @@ class SchoolWindowTest {
             return null;
         });
         assertEquals("begriff:Kerze", onFx(() -> school.entry().get()));
+    }
+
+    @Test void inANarrowWindowNoQuestionIsCutOffAndTheEntryOpenedFromOutsideIsInSight() throws Exception {
+        StackPane root = onFx(() -> {
+            ((StackPane) panel.node().getParent()).getChildren().clear();
+            return new StackPane(panel.node());
+        });
+        desk.show(root, Theme.METAL, 560, 420);
+        for (PanelKind kind : List.of(PanelKind.WARRANTS, PanelKind.CHART, PanelKind.WATCHLIST)) {
+            onFx(() -> {
+                school.showHelp(kind);
+                lay();
+                return null;
+            });
+            // The list knows how high its lines are once it has been laid out.
+            Thread.sleep(200);
+            shot("school-narrow-" + kind.id());
+            assertEquals(List.of(), onFx(() -> page().lookupAll(".article .school-link").stream().map(Button.class::cast)
+                    .filter(link -> !((Text) link.lookup(".text")).getText().equals(link.getText())).map(Button::getText).toList()), "cut off");
+            assertEquals(kind.label(), onFx(this::chosenInSight));
+        }
+    }
+
+    /** The entry chosen in the list beside the page, or what is wrong with it. */
+    private String chosenInSight() {
+        ListView<?> list = (ListView<?>) page().lookup(".entries .list-view");
+        for (Node node : list.lookupAll(".list-cell")) {
+            if (!(node instanceof ListCell<?> cell) || !cell.isSelected() || cell.isEmpty()) continue;
+            Bounds line = cell.localToScene(cell.getLayoutBounds()), sight = list.localToScene(list.getLayoutBounds());
+            return sight.contains(line) ? cell.getText() : cell.getText() + " is out of sight";
+        }
+        return "none is chosen";
     }
 
     @Test void aLessonCanBeReadAndItsQuestionsComeBackDaysLater() throws Exception {
@@ -329,7 +366,7 @@ class SchoolWindowTest {
                 shot(name + "5-" + kind.id);
             }
             onFx(() -> {
-                school.showHelp(com.aresstack.aitrader.application.workspace.PanelKind.WARRANTS);
+                school.showHelp(PanelKind.WARRANTS);
                 return null;
             });
             shot(name + "6-window");
