@@ -79,6 +79,12 @@ final class IndicatorSubjects implements SignalSource {
         return new Moment(id, IndicatorSpec.of(type), null, up, HIGHER, down, LOWER);
     }
 
+    /** The indicator a signal comes from. */
+    static Optional<IndicatorType> type(String signal) {
+        return MOMENTS.stream().filter(moment -> signal.equals(EvidenceIds.indicator(moment.id(), true)) || signal.equals(EvidenceIds.indicator(moment.id(), false)))
+                .map(moment -> moment.spec().type()).findFirst();
+    }
+
     @Override public List<EvidenceSubject> subjects() {
         List<EvidenceSubject> subjects = new ArrayList<>();
         for (Moment moment : MOMENTS) {

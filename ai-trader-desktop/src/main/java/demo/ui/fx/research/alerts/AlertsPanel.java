@@ -6,8 +6,7 @@ import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
-import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
-import com.aresstack.aitrader.application.workspace.WorkspaceState;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand.PickInstrument.Chart;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.alerts.Alert;
 import com.aresstack.aitrader.domain.alerts.AlertText;
@@ -16,6 +15,7 @@ import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.notify.NoticeCenter;
 import demo.ui.fx.notify.NoticeTimes;
 import demo.ui.fx.panel.InstrumentActions;
+import demo.ui.fx.panel.ListPick;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.setup.report.Confidential;
@@ -56,7 +56,6 @@ import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.DragEvent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
-import javafx.scene.input.MouseButton;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -78,6 +77,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -159,8 +159,6 @@ final class AlertsPanel implements WorkspacePanel {
     /** The security the user is working with in the other windows. */
     private Selection focus;
     private long ordered;
-    /** The list is being rebuilt; a selection that changes by that is not the user's. */
-    private boolean arranging;
     /** One of the rows is being dragged to another window. */
     private boolean leaving;
     private boolean closed;
@@ -250,13 +248,10 @@ final class AlertsPanel implements WorkspacePanel {
             return true;
         });
         table.setRowFactory(view -> new AlertRow());
-        table.getSelectionModel().selectedItemProperty().addListener((observable, before, row) -> {
-            if (arranging || row == null || !table.isFocused() || selected().size() != 1) return;
-            select(row.alert());
-        });
+        // Several alarms can wait for the same security, and one about all shares or a date has none at all.
+        ListPick.in(table, workspace, row -> transfer(row.alert()).orElse(null)).by(row -> row.id).everyRow().does(this::pick);
         table.addEventHandler(KeyEvent.KEY_PRESSED, event -> {
             if (event.getCode() == KeyCode.DELETE) undo.remove(ids(selected()));
-            else if (event.getCode() == KeyCode.ENTER && selected().size() == 1) open(selected().getFirst());
             else if (event.getCode() == KeyCode.SPACE) selected().forEach(this::toggle);
             else return;
             event.consume();
@@ -458,9 +453,6 @@ final class AlertsPanel implements WorkspacePanel {
                 if (row != null) row.view.addListener(follow);
                 look(row == null ? null : row.view());
             });
-            setOnMouseClicked(event -> {
-                if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2 && getItem() != null) open(getItem());
-            });
         }
 
         private void look(AlertView view) {
@@ -522,14 +514,9 @@ final class AlertsPanel implements WorkspacePanel {
         List<Row> next = known.values().stream().sorted(Comparator.comparing(Row::view, AlertView.NEAREST_FIRST)).sorted(order).toList();
         if (next.equals(rows)) return;
         Set<Row> chosen = new HashSet<>(selected());
-        arranging = true;
-        try {
-            rows.setAll(next);
-            table.getSelectionModel().clearSelection();
-            for (int i = 0; i < next.size(); i++) if (chosen.contains(next.get(i))) table.getSelectionModel().select(i);
-        } finally {
-            arranging = false;
-        }
+        rows.setAll(next);
+        table.getSelectionModel().clearSelection();
+        for (int i = 0; i < next.size(); i++) if (chosen.contains(next.get(i))) table.getSelectionModel().select(i);
     }
 
     private boolean wanted(AlertView view) {
@@ -691,13 +678,22 @@ final class AlertsPanel implements WorkspacePanel {
         if (row.alert().unseen()) desk.seen(row.id);
     }
 
-    private static List<String> ids(List<Row> rows) {
-        return rows.stream().map(row -> row.id).toList();
+    /**
+     * Its security goes to the linked windows, like that of any list. Where a chart does not show what the alarm waited
+     * for, such as news or a date, the window that does comes on screen instead of a chart.
+     */
+    private void pick(Row row, Chart chart) {
+        Alert alert = row.alert();
+        Runnable window = chart == Chart.NONE ? null : places.window(alert);
+        CompletableFuture<?> passed = alert.instrument() == null ? CompletableFuture.completedFuture(null)
+                : workspace.pick(alert.instrument(), alert.listing(), window == null ? chart : Chart.NONE);
+        // A linked window that shows the security by then is brought to the front instead of a second one.
+        if (window != null) passed.whenComplete((result, failure) -> window.run());
+        if (chart != Chart.NONE && alert.unseen()) desk.seen(row.id);
     }
 
-    private void select(Alert alert) {
-        if (alert.instrument() == null) return;
-        workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, alert.instrument(), alert.listing()));
+    private static List<String> ids(List<Row> rows) {
+        return rows.stream().map(row -> row.id).toList();
     }
 
     private List<Row> selected() {

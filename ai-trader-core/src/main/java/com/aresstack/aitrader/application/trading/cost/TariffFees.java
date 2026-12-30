@@ -86,28 +86,28 @@ public final class TariffFees {
     }
 
     public FeeQuote quote(FeeRequest request) {
-        if (tariff.isEmpty()) return FeeQuote.unknown(tariff.version(), "Kein Tarif hinterlegt; Gebühr unbekannt.");
+        if (tariff.isEmpty()) return FeeQuote.unknown(tariff.version(), "Es gibt keine Preisliste; Gebühr unbekannt.");
         if (!tariff.verified()) {
-            return FeeQuote.unknown(tariff.version(), "Tarif nicht geprüft; Gebühr unbekannt. Kosteninformation des Brokers abgleichen.");
+            return FeeQuote.unknown(tariff.version(), "Die Preisliste ist nicht bestätigt; Gebühr unbekannt.");
         }
         LocalDate day = day(request.at());
         InForce found = inForce(request);
         if (!found.missing().isEmpty()) {
             return new FeeQuote(FeeStatus.UNKNOWN, Optional.empty(), Optional.empty(), tariff.version(), "", List.of(
-                    Finding.warning(Finding.Codes.FEE_UNKNOWN, "Der Tarif nennt keinen Betrag in " + request.volume().currency() + "; Gebühr unbekannt."),
+                    Finding.warning(Finding.Codes.FEE_UNKNOWN, "Die Preisliste nennt keinen Betrag in " + request.volume().currency() + "; Gebühr unbekannt."),
                     CurrencyNotes.missing(found.missing())));
         }
         List<Candidate> inForce = found.candidates();
         if (inForce.isEmpty()) {
             boolean other = tariff.rules().stream().anyMatch(rule -> match(rule, request) != Match.NO);
             return FeeQuote.unknown(tariff.version(), other
-                    ? "Am " + DAY.format(day) + " gilt keine Tarifregel (Aktion abgelaufen oder noch nicht begonnen); Gebühr unbekannt."
-                    : "Keine Tarifregel passt zu dieser Order; Gebühr unbekannt.");
+                    ? "Am " + DAY.format(day) + " gilt kein Eintrag der Preisliste (abgelaufen oder noch nicht in Kraft); Gebühr unbekannt."
+                    : "Die Preisliste sagt zu dieser Order nichts; Gebühr unbekannt.");
         }
         BigDecimal volume = request.volume().amount();
         List<Candidate> applicable = inForce.stream().filter(candidate -> candidate.rule().volumeMatches(volume)).toList();
         if (applicable.isEmpty()) {
-            return FeeQuote.unknown(tariff.version(), "Keine Tarifregel deckt dieses Ordervolumen ab; Gebühr unbekannt.");
+            return FeeQuote.unknown(tariff.version(), "Die Preisliste sagt zu diesem Betrag nichts; Gebühr unbekannt.");
         }
         Comparator<Candidate> rank = Comparator.comparing((Candidate candidate) -> specificity(candidate.rule()))
                 .thenComparing(candidate -> candidate.rule().minVolume() == null ? 0 : 1)
@@ -121,8 +121,8 @@ public final class TariffFees {
         for (Candidate rival : rivals) {
             if (!sameCharge(rival.rule(), best.rule(), volume)) {
                 return FeeQuote.unknown(tariff.version(), rival.match() == Match.MAYBE
-                        ? "Ob Regel " + rival.rule().id() + " gilt, ist ohne weitere Angaben zur Order offen; Gebühr unbekannt."
-                        : "Regeln " + best.rule().id() + " und " + rival.rule().id() + " widersprechen sich; Gebühr unbekannt.");
+                        ? "Für die Gebühr fehlt eine Angabe zur Order, etwa Emittent oder Handelsplatz; Gebühr unbekannt."
+                        : "Zwei Einträge der Preisliste widersprechen sich; Gebühr unbekannt.");
             }
         }
         return price(best, request, day);
@@ -198,25 +198,25 @@ public final class TariffFees {
                 case ONCE_PER_ORDER -> {
                     fee = BigDecimal.ZERO.setScale(2);
                     if (thirdParty != null) thirdParty = BigDecimal.ZERO;
-                    notes.add(Finding.info(CostCodes.PARTIAL_FILL, "Weitere Teilausführung derselben Order: laut Tarif einmal je Order berechnet."));
+                    notes.add(Finding.info(CostCodes.PARTIAL_FILL, "Weitere Teilausführung derselben Order: laut Preisliste einmal je Order berechnet."));
                 }
                 case ONCE_PER_DAY -> notes.add(Finding.warning(CostCodes.PARTIAL_FILL,
                         "Teilausführungen werden je Handelstag einmal berechnet; am selben Tag fällt keine weitere Gebühr an."));
                 case PER_EXECUTION -> notes.add(Finding.info(CostCodes.PARTIAL_FILL, "Jede Teilausführung wird wie eine eigene Order berechnet."));
                 case UNKNOWN -> {
-                    return FeeQuote.unknown(tariff.version(), "Der Tarif nennt keine Regel für Teilausführungen; Kosteninformation des Brokers prüfen.");
+                    return FeeQuote.unknown(tariff.version(), "Die Preisliste sagt nichts zu Teilausführungen; Gebühr unbekannt.");
                 }
             }
         }
         if (rule.checkedAt() == null) {
-            notes.add(Finding.warning(CostCodes.RULE_UNCHECKED, "Diese Gebühr wurde noch nie mit dem Preisverzeichnis deiner Bank verglichen."));
+            notes.add(Finding.warning(CostCodes.RULE_UNCHECKED, "Diese Gebühr wurde noch nie mit der Preisliste deiner Bank verglichen."));
         }
         if (rule.validTo() != null && ChronoUnit.DAYS.between(day, rule.validTo()) <= ENDING_SOON_DAYS && !continues(best.written(), request)) {
-            notes.add(Finding.info(CostCodes.TARIFF_ENDS, "Regel gilt bis einschließlich " + DAY.format(rule.validTo())
+            notes.add(Finding.info(CostCodes.TARIFF_ENDS, "Diese Gebühr gilt bis einschließlich " + DAY.format(rule.validTo())
                     + "; eine darüber hinaus offene Order kann anders abgerechnet werden."));
         }
         if (best.rate() != null && !best.rate().same()) {
-            notes.add(Finding.info(CurrencyNotes.CONVERTED, "Der Tarif rechnet in " + best.written().currency().toUpperCase(Locale.ROOT)
+            notes.add(Finding.info(CurrencyNotes.CONVERTED, "Die Preisliste rechnet in " + best.written().currency().toUpperCase(Locale.ROOT)
                     + ": umgerechnet mit " + best.rate().describe() + ". Ein Aufschlag der Bank auf den Wechselkurs ist nicht enthalten."));
         }
         notes.add(Finding.info(Finding.Codes.FEE_ESTIMATED, "Die Gebühr ist geschätzt. Verbindlich ist, was deine Bank vor der Order anzeigt."));

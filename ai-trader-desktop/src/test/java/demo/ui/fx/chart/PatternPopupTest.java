@@ -134,7 +134,7 @@ class PatternPopupTest {
             String more = rate(DOUBLE_TOP).getTooltip().getText();
             assertTrue(more.startsWith("Doppeltop\nIn 214 Fällen nach zehn Handelstagen im Mittel ")
                     && more.contains(Ui.unitsKept("in 54 % tiefer (sonst 45 %)")), more);
-            assertTrue(more.contains(Ui.unitsKept("\nMit einem Optionsschein auf steigende Kurse im Mittel -4 % (sonst -2 %), in 39 % mit Gewinn (sonst 42 %).\n")), more);
+            assertTrue(more.contains(Ui.unitsKept("\nMit einem Optionsschein auf steigende Kurse im Mittel −4 % (sonst −2 %), in 39 % mit Gewinn (sonst 42 %).\n")), more);
 
             assertEquals(PatternKind.of(PatternCategory.CHART), listed(PatternCategory.CHART));
             CheckBox box = (CheckBox) content().lookup("#pattern-double-top");

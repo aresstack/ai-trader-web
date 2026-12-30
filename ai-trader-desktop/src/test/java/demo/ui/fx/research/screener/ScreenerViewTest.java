@@ -41,6 +41,8 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -214,8 +216,12 @@ class ScreenerViewTest {
             awaitTrue(() -> onFx(() -> quoteText("AAAT").startsWith("106,90 USD")));
             snapshot(stage[0], Theme.DARK, "screener-hits-dark.png");
 
-            // S6-06: selecting a hit sets the instrument the linked chart and news windows follow.
-            onFx(() -> { table().getSelectionModel().select(hit("AAAT")); return null; });
+            // S6-06: Enter or a double click on a hit sets the instrument the linked chart and news windows follow.
+            onFx(() -> {
+                table().getSelectionModel().select(hit("AAAT"));
+                table().fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
+                return null;
+            });
             awaitTrue(() -> onFx(() -> fx[0].active().selection(WorkspaceState.DEFAULT_GROUP)
                     .map(selection -> selection.instrument().id().equals("i-aaat")).orElse(false)));
             onFx(() -> { view[0].addToWatchlist(marked.id()); return null; });

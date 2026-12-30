@@ -58,6 +58,8 @@ public record PanelSize(double leastWidth, double leastHeight, double goodWidth,
             case LAB, INSIGHT, WHITEBOARD, EVALUATION -> open(560, 400, 1000, 660);
             // One above the other when it is narrow, side by side when it is wide.
             case STRATEGIES -> open(560, 420, 1200, 760);
+            // The list of signals, and beside it the record of one with the shares that show it.
+            case HIT_RATES -> open(560, 400, 1160, 700);
             // Searches, their hits and the chart of a hit beside each other.
             case SCREENER -> open(560, 400, 1160, 660);
             case TODAY -> open(620, 460, 1200, 860);

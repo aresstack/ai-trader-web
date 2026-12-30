@@ -24,7 +24,6 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
@@ -198,10 +197,10 @@ final class LabVoices {
         EarningsRecord record = LabData.patiently(CompletableFuture.supplyAsync(() -> dates.readHistory(company).orElse(null), context.worker()),
                 "Die Quartalsberichte zu " + found.described());
         List<PastReport> reports = record == null ? List.of() : record.reports();
-        Optional<LocalDate> next = dates.nextReport(company).map(UpcomingEvent::day);
+        Optional<UpcomingEvent> next = dates.nextReport(company);
         if (reports.isEmpty()) {
             throw new PythonData.Missing("Zu " + found.described() + " sind keine früheren Quartalsberichte bekannt"
-                    + next.map(day -> ". Der nächste kommt am " + DAY.format(day)).orElse("") + ".");
+                    + next.map(event -> (event.estimated() ? ". Der nächste kommt voraussichtlich um den " : ". Der nächste kommt am ") + DAY.format(event.day())).orElse("") + ".");
         }
         Map<String, List<?>> columns = new LinkedHashMap<>();
         columns.put("day", reports.stream().map(PastReport::day).toList());
@@ -217,7 +216,8 @@ final class LabVoices {
         columns.put("move", LabPrices.listed(reports.stream().map(report -> number(report.reaction()))));
         columns.put("two_days", reports.stream().map(PastReport::twoDays).toList());
         Map<String, Object> about = about(found);
-        about.put("next", next.map(LocalDate::toString).orElse(""));
+        about.put("next", next.map(event -> event.day().toString()).orElse(""));
+        about.put("next_estimated", next.map(UpcomingEvent::estimated).orElse(false));
         if (!record.gap().isEmpty()) about.put("note", record.gap());
         return new PythonFrame(columns, about, found.described() + ": " + reports.size() + " Quartalsberichte seit " + DAY.format(reports.getLast().day()));
     }
