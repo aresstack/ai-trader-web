@@ -404,7 +404,7 @@ class AlertInputTest {
         picture("alert-strip-time.png");
         kind(strip, "Veränderung");
         onFx(() -> { field(strip, "percent").setText("3"); return null; });
-        assertTrue(onFx(() -> hint(strip)).startsWith("Bei "), onFx(() -> hint(strip)));
+        await("yesterday's close is known", () -> onFx(() -> hint(strip).startsWith("Bei ")));
         picture("alert-strip-percent.png");
         kind(strip, "Nachricht");
         onFx(() -> { field(strip, "words").setText("Gewinnwarnung, Prognose"); return null; });
