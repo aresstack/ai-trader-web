@@ -2,12 +2,13 @@ package com.aresstack.aitrader.domain.briefing.daily;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * One finished report. It never changes: whoever writes the report of a day again adds another one, so the
@@ -60,18 +61,16 @@ public record DailyReport(String id, DailyKind kind, LocalDate day, Instant crea
         return parts.stream().map(part -> part.section().title(kind) + "\n" + part.text()).collect(Collectors.joining("\n\n"));
     }
 
-    /** The sentences in which any of the names or words stands, each with its part; for looking something up. */
+    /** The sentences in which all of the words stand, or else any of them, each with its part; for looking something up. */
     public List<Passage> passages(String words) {
-        String wanted = lower(words == null ? "" : words.strip());
-        List<Passage> found = new ArrayList<>();
-        for (DailyPart part : parts) {
-            for (DailySentence sentence : part.sentences()) {
-                if (wanted.isEmpty() || lower(sentence.text()).contains(wanted)) {
-                    found.add(new Passage(this, part.section(), sentence.text()));
-                }
-            }
-        }
-        return found;
+        List<String> wanted = Stream.of(lower(words == null ? "" : words).strip().split("\\s+")).filter(word -> !word.isEmpty()).toList();
+        List<Passage> all = passages(sentence -> wanted.stream().allMatch(sentence::contains));
+        return all.isEmpty() ? passages(sentence -> wanted.stream().anyMatch(sentence::contains)) : all;
+    }
+
+    private List<Passage> passages(Predicate<String> wanted) {
+        return parts.stream().flatMap(part -> part.sentences().stream().filter(sentence -> wanted.test(lower(sentence.text())))
+                .map(sentence -> new Passage(this, part.section(), sentence.text()))).toList();
     }
 
     /** For comparing: small letters, and ordinary spaces where a number is tied to its unit. */

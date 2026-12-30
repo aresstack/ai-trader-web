@@ -9,13 +9,14 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /** Keeps every report as it was said. */
 public interface DailyReportStore {
     /**
      * Which reports to look for.
      *
-     * @param text words that have to stand in the report; empty for all
+     * @param text words that all have to stand in the report, in any order; empty for all
      * @param from first day; null for no bound
      * @param to   last day; null for no bound
      * @param kind null for every kind
@@ -37,6 +38,11 @@ public interface DailyReportStore {
         public Query with(DailyKind only) {
             return new Query(text, from, to, only, most);
         }
+
+        /** The words to look for in what {@link DailyReportStore#searched} gives. */
+        public List<String> words() {
+            return Stream.of(text.toLowerCase(Locale.GERMAN).split("\\s+")).filter(word -> !word.isEmpty()).distinct().toList();
+        }
     }
 
     void save(DailyReport report);
@@ -46,9 +52,9 @@ public interface DailyReportStore {
     /** The matching reports, newest first. */
     List<DailyReport> list(Query query);
 
-    /** The words a search looks through: the report as it is read, without spaces that never break. */
+    /** What a search looks through: the report as it is read, in small letters and without spaces that never break. */
     static String searched(DailyReport report) {
-        return DailyText.plain(report.kind().title() + "\n" + report.text());
+        return DailyText.plain(report.kind().title() + "\n" + report.text()).toLowerCase(Locale.GERMAN);
     }
 
     /** Keeps everything for as long as the program runs; for tests and when the store cannot be opened. */
@@ -66,11 +72,11 @@ public interface DailyReportStore {
             }
 
             @Override public synchronized List<DailyReport> list(Query query) {
-                String words = query.text().toLowerCase(Locale.GERMAN);
+                List<String> words = query.words();
                 return reports.stream().filter(report -> query.kind() == null || report.kind() == query.kind())
                         .filter(report -> query.from() == null || !report.day().isBefore(query.from()))
                         .filter(report -> query.to() == null || !report.day().isAfter(query.to()))
-                        .filter(report -> words.isEmpty() || searched(report).toLowerCase(Locale.GERMAN).contains(words))
+                        .filter(report -> words.isEmpty() || words.stream().allMatch(searched(report)::contains))
                         .sorted(Comparator.comparing(DailyReport::createdAt).reversed()).limit(query.most()).toList();
             }
         };
