@@ -5,6 +5,7 @@ import com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings;
 import com.aresstack.aitrader.adapter.local.background.JsonSpendingStore;
 import com.aresstack.aitrader.adapter.local.product.JsonProductMemoryStore;
 import com.aresstack.aitrader.adapter.local.trader.JsonTraderProfileStore;
+import com.aresstack.aitrader.application.advisors.Advisor;
 import com.aresstack.aitrader.application.background.BackgroundModel;
 import com.aresstack.aitrader.application.background.PlainModel;
 import com.aresstack.aitrader.application.defaults.Defaults;
@@ -16,6 +17,10 @@ import com.aresstack.aitrader.application.shortcut.DeskShortcuts;
 import com.aresstack.aitrader.application.shortcut.Shortcuts;
 import com.aresstack.aitrader.application.sources.DataSources;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
+import demo.ui.fx.assistant.AdvisorHabits;
+import demo.ui.fx.assistant.ChosenVoice;
+import demo.ui.fx.assistant.ModelSettings;
+import demo.ui.fx.assistant.VoiceSettings;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.informer.FinderDefaults;
 import demo.ui.fx.notify.NoticeSettings;
@@ -23,6 +28,7 @@ import demo.ui.fx.research.evidence.PatternPreferences;
 import demo.ui.fx.research.sources.DemoSources;
 import demo.ui.fx.setup.BackupDesk;
 import demo.ui.fx.setup.access.Accesses;
+import demo.ui.fx.setup.access.DemoModels;
 import demo.ui.fx.timeframe.TimeframeSettings;
 import demo.ui.fx.window.SnapSettings;
 import demo.ui.fx.workspace.JsonIndicatorProfileStore;
@@ -31,6 +37,7 @@ import demo.ui.fx.workspace.JsonShortcutStore;
 
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.prefs.Preferences;
 
 /**
  * Every store the settings window writes to, the files in a directory of the test and the preferences in memory.
@@ -47,6 +54,13 @@ final class SettingsFixture {
     final ProductMemory products;
     final BackupDesk backups;
     final Accesses accesses;
+    final ModelSettings models;
+    final VoiceSettings voices;
+    final FakeSpeech speech = new FakeSpeech();
+    final AdvisorHabits habits = AdvisorHabits.kept(Preferences.userRoot().node("test/advisors"));
+    final AdvisorChoices advisors;
+    /** How often the settings led to the setup. */
+    int setUps;
 
     SettingsFixture(Path directory) {
         TimeframeSettings.get().install(directory.resolve("timeframes.json"));
@@ -65,12 +79,15 @@ final class SettingsFixture {
         // Invented ones: no provider is asked and nobody's KeePass is touched.
         DataSources sources = new DataSources(Clock.systemUTC());
         DemoSources.fill(sources);
-        accesses = Accesses.demo(new ConnectionController(new NoSession()), sources, Runnable::run);
+        models = DemoModels.settings(directory);
+        accesses = Accesses.demo(new ConnectionController(new NoSession()), sources, models, Runnable::run);
+        voices = new VoiceSettings(directory.resolve("assistant/voices.json"));
+        advisors = new AdvisorChoices(models, DemoModels.services(), new ChosenVoice(speech, Advisor.staff(), () -> voices), habits);
     }
 
     SettingsPages pages() {
         return new SettingsPages(login, accesses, locators).defaults(defaults).indicatorProfiles(profiles).shortcuts(shortcuts).trader(trader)
-                .notices(NoticeSettings.get(), "").products(products).background(background).backups(backups);
+                .notices(NoticeSettings.get(), "").products(products).background(background).backups(backups).advisors(advisors).setUp(() -> setUps++);
     }
 
     /** A broker nobody logs in to. */
