@@ -39,6 +39,7 @@ final class StrategyTable {
     StrategyTable(String id, boolean selling, Function<StrategyRow, Optional<HitRate>> hitRate) {
         this.hitRate = hitRate;
         table.setId(id);
+        table.setAccessibleText(selling ? "Strategien zum Verkaufen" : "Strategien zum Kaufen");
         table.getStyleClass().add("strategy-table");
         TableColumn<StrategyRow, StrategyRow> name = new TableColumn<>("Strategie");
         name.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(cell.getValue()));

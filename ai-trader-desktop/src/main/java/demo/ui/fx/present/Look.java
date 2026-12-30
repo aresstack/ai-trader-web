@@ -110,7 +110,7 @@ final class Look {
         for (Grid grid : reader.grids()) describe(grid, text, most, from, needle);
         // Headings, figures and status lines; all of them where the window has no table to read instead.
         boolean rows = reader.grids().stream().anyMatch(grid -> grid.rows() > 0);
-        String words = reader.text(rows ? 900 : 4000);
+        String words = reader.text(rows ? 900 : 4000, presentable == null ? "" : String.join("\n", presentable.items().stream().map(Presentable.Item::text).toList()));
         if (!words.isEmpty()) text.append("Text im Fenster (view_point zeigt auch auf ein Wort daraus): ").append(words).append('\n');
         for (TextInputControl passage : reader.passages()) {
             text.append("Zum Lesen: ").append(shorten(passage.getText().strip(), 4000)).append('\n');

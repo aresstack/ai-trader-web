@@ -100,6 +100,7 @@ public final class SubscriptionsView extends BorderPane implements AutoCloseable
 
     private void configure() {
         table.setId("subscription-table");
+        table.setAccessibleText("Abos");
         table.setPlaceholder(new Label(subscriptions == null ? "Nachrichten-Abos sind nicht eingerichtet." : "Es läuft kein Abo."));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.getColumns().add(column("Name", 150, NewsSubscription::label));
@@ -119,6 +120,7 @@ public final class SubscriptionsView extends BorderPane implements AutoCloseable
             }
         });
         headlines.setId("subscription-headlines");
+        headlines.setAccessibleText("Meldungen des gewählten Abos");
         headlines.setPlaceholder(new Label(""));
         headlines.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         headlines.getColumns().add(column("Zeit", 100, item -> time(item.publishedAt())));

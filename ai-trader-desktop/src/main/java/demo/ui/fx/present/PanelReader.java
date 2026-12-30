@@ -141,10 +141,16 @@ public final class PanelReader {
 
     /** What the window says outside its tables: headings, figures, status lines; at most so many characters. */
     public String text(int most) {
+        return text(most, "");
+    }
+
+    /** @param told what is read anyway, e.g. the items of a picture: labels that only repeat it are left out */
+    String text(int most, String told) {
         StringBuilder text = new StringBuilder();
+        Set<Node> repeating = told.isBlank() ? Set.of() : repeating(told.toLowerCase(Locale.ROOT));
         Node before = null;
         for (Node node : words) {
-            if (captions.contains(node)) continue;
+            if (captions.contains(node) || repeating.contains(node)) continue;
             String own = own(node);
             if (text.length() + own.length() > most) {
                 text.append(" …");
@@ -156,6 +162,24 @@ public final class PanelReader {
             before = node;
         }
         return text.toString();
+    }
+
+    /** The labels that say nothing beyond this text. What stands together goes together, so no figure loses its name. */
+    private Set<Node> repeating(String told) {
+        Map<Node, Boolean> groups = new IdentityHashMap<>();
+        for (Node node : words) groups.merge(together(node), within(told, own(node).toLowerCase(Locale.ROOT)), Boolean::logicalAnd);
+        Set<Node> repeating = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (Node node : words) if (groups.get(together(node))) repeating.add(node);
+        return repeating;
+    }
+
+    private static Node together(Node node) {
+        return node.getParent() == null ? node : node.getParent();
+    }
+
+    /** Whether the words stand in the text as they are: "9,5" is neither in "19,5" nor in "9,50". */
+    private static boolean within(String text, String words) {
+        return Pattern.compile("(?<![\\p{L}\\p{N}]|\\d[.,])" + Pattern.quote(words) + "(?![\\p{L}\\p{N}]|[.,]\\d)").matcher(text).find();
     }
 
     /** The label or text that contains the words, the shortest such; for pointing at a figure or a heading. */
@@ -409,12 +433,12 @@ public final class PanelReader {
 
     private static String nameOfButton(ButtonBase button) {
         // A value on a button, e.g. "5 min", says what is chosen and not what the button is for.
-        String own = button instanceof ValueChip ? null : spoken(AdvisorMay.words(button));
-        // "https://www.example.com/aktien/…" is an address nobody says aloud: the tooltip or the site names the link.
-        if (own != null && ADDRESS.matcher(own.strip()).matches()) {
-            return firstNonBlank(address(tip(button)) ? null : tip(button), address(button.getAccessibleText()) ? null : button.getAccessibleText(), site(own));
-        }
-        return firstNonBlank(own, tip(button), button.getAccessibleText(), button.getText(), readable(button.getId()));
+        String own = button instanceof ValueChip ? null : spoken(AdvisorMay.words(button)), help = helpOf(button), told = button.getAccessibleText();
+        // "https://www.example.com/aktien/…" is an address nobody says aloud: what else is said of the link names it, or its site.
+        String name = firstNonBlank(address(own) ? null : own, address(help) ? null : tip(button), address(told) ? null : told);
+        if (!name.isEmpty()) return name;
+        for (String said : new String[] {own, help, told}) if (address(said)) return site(said);
+        return firstNonBlank(button.getText(), readable(button.getId()));
     }
 
     private static boolean address(String text) {

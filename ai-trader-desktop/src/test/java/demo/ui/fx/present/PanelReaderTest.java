@@ -394,6 +394,45 @@ class PanelReaderTest {
         String text = onFx(() -> look(true).describe(10, 1, ""));
         assertTrue(text.contains("Quelle example.com") && !text.contains("https://"), text);
         assertTrue(onFx(() -> look(true).point("Quelle example.com", "")).startsWith("Hervorgehoben: der Link „Quelle example.com“."));
+        Button source = new Button("↗");
+        source.setTooltip(new Tooltip("https://zahlen.example.org/firma/DEMOA1"));
+        beside(source);
+        assertTrue(onFx(() -> look(true).describe(10, 1, "")).contains("Quelle zahlen.example.org"));
+    }
+
+    @Test void whatIsExplainedInBracketsIsNoPartOfAName() throws Exception {
+        TableView<String[]> cases = new TableView<>();
+        cases.setId("some-cases");
+        cases.getColumns().add(column("Fall", 0));
+        beside(new VBox(new Label("Szenarien des gewählten Produkts (bedingte Rechnungen, keine Prognose)"), cases));
+        String text = onFx(() -> look(true).describe(10, 1, ""));
+        assertTrue(text.contains("\nSzenarien des gewählten Produkts (0 Zeilen)") && !text.contains("some-cases"), text);
+    }
+
+    /** The rows of an order book stand on labels and are items as well: they are read once. What belongs to a kept figure stays with it. */
+    @Test void whatThePictureSaysIsNotReadASecondTimeFromItsLabels() throws Exception {
+        beside(new HBox(new Label("Geld"), new Label("63,34"), new Label("95")), new HBox(new Label("Geld"), new Label("63,3"), new Label("95")),
+                new HBox(new Label("Spanne"), new Label("63,34"), new Label("0,06 %")));
+        Presentable book = new Presentable() {
+            @Override public String heading() {
+                return "Orderbuch";
+            }
+
+            @Override public List<Item> items() {
+                return List.of(new Item("BID-1", "Geld 63,34 €: 95 Stück"));
+            }
+
+            @Override public java.util.Optional<Spot> show(String id) {
+                return java.util.Optional.empty();
+            }
+
+            @Override public void release() {
+            }
+        };
+        String text = onFx(() -> new Look("Probe", true, new PanelReader(List.of(stage.getScene().getRoot())), null, book, menu).describe(10, 1, ""));
+        assertTrue(text.contains("Geld · 63,3 · 95 · Spanne · 63,34 · 0,06 %") && !text.contains("Geld · 63,34"), text);
+        assertTrue(text.contains("BID-1 — Geld 63,34 €: 95 Stück"), text);
+        assertTrue(onFx(() -> look(true).describe(10, 1, "")).contains("Geld · 63,34 · 95 · Geld · 63,3 · 95"), text);
     }
 
     /** Puts these below the form. */
