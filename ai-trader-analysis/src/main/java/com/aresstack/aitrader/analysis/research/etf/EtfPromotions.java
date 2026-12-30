@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.analysis.research.etf;
 
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.research.etf.EtfSpecial;
@@ -36,11 +37,17 @@ public final class EtfPromotions {
      */
     public static PromotionCheck check(List<EtfSpecial> specials, String isin, Listing listing, OrderDraft.Side side,
                                        EtfSpecial.Execution execution, Money volume, String depotModel, Instant at, ZoneId zone) {
+        return check(specials, isin, listing, side, execution, volume, depotModel, at, zone, CurrencyRates.none());
+    }
+
+    /** @param rates compare an order volume with a threshold the terms state in another currency */
+    static PromotionCheck check(List<EtfSpecial> specials, String isin, Listing listing, OrderDraft.Side side,
+                                EtfSpecial.Execution execution, Money volume, String depotModel, Instant at, ZoneId zone, CurrencyRates rates) {
         List<EtfSpecial> listed = specials == null ? List.of() : specials.stream().filter(special -> special.includes(isin)).toList();
         if (listed.isEmpty()) return PromotionCheck.none("Keine Aktion für dieses Produkt hinterlegt");
         PromotionCheck first = null;
         for (EtfSpecial special : listed) {
-            PromotionCheck check = check(special, listing, side, execution, volume, depotModel, at, zone);
+            PromotionCheck check = check(special, listing, side, execution, volume, depotModel, at, zone, rates);
             if (check.applies()) return check;
             if (first == null) first = check;
         }
@@ -48,7 +55,7 @@ public final class EtfPromotions {
     }
 
     private static PromotionCheck check(EtfSpecial special, Listing listing, OrderDraft.Side side, EtfSpecial.Execution execution,
-                                        Money volume, String depotModel, Instant at, ZoneId zone) {
+                                        Money volume, String depotModel, Instant at, ZoneId zone, CurrencyRates rates) {
         List<Condition> conditions = new ArrayList<>();
         conditions.add(new Condition(PromotionCheck.PARTICIPATION, Outcome.MET, "Produkt nimmt teil"));
         conditions.add(special.execution() == execution
@@ -58,7 +65,7 @@ public final class EtfPromotions {
                 ? new Condition(PromotionCheck.SIDE, Outcome.MET, word(side))
                 : new Condition(PromotionCheck.SIDE, Outcome.NOT_MET, "gilt nicht für den " + word(side)));
         conditions.add(venue(special, listing));
-        conditions.add(volume(special, volume));
+        conditions.add(volume(special, volume, rates));
         conditions.add(depot(special, depotModel));
         LocalDate day = at.atZone(zone).toLocalDate();
         conditions.add(special.validOn(day)
@@ -80,11 +87,13 @@ public final class EtfPromotions {
                 : new Condition(PromotionCheck.VENUE, Outcome.NOT_MET, "gilt nicht am Handelsplatz " + listing.venue());
     }
 
-    private static Condition volume(EtfSpecial special, Money volume) {
+    private static Condition volume(EtfSpecial special, Money ordered, CurrencyRates rates) {
         if (special.minVolume() == null) return new Condition(PromotionCheck.VOLUME, Outcome.MET, "ohne Mindestvolumen");
-        if (!special.currency().equals(volume.currency())) {
-            return new Condition(PromotionCheck.VOLUME, Outcome.UNKNOWN, "Ordervolumen in " + volume.currency() + ", Schwelle in " + special.currency());
+        Optional<Money> converted = rates.convert(ordered, special.currency());
+        if (converted.isEmpty()) {
+            return new Condition(PromotionCheck.VOLUME, Outcome.UNKNOWN, "Ordervolumen in " + ordered.currency() + ", Schwelle in " + special.currency());
         }
+        Money volume = converted.get();
         String threshold = special.operator().label() + " " + special.minVolume().toPlainString() + " " + special.currency();
         return special.operator().satisfied(volume.amount(), special.minVolume())
                 ? new Condition(PromotionCheck.VOLUME, Outcome.MET, threshold)

@@ -1,12 +1,15 @@
 package com.aresstack.aitrader.analysis.research.etf;
 
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.domain.research.etf.EtfFilter;
 import com.aresstack.aitrader.domain.research.etf.EtfMatch;
 import com.aresstack.aitrader.domain.research.etf.EtfProduct;
 import com.aresstack.aitrader.domain.research.etf.EtfProfile;
+import com.aresstack.aitrader.domain.trading.Money;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Decides how a share class relates to a profile. Only the wanted index with every demanded
@@ -18,7 +21,13 @@ public final class EtfMatcher {
     private EtfMatcher() {
     }
 
+    /** Without exchange rates: a fund volume in another currency than the demanded one stays open. */
     public static EtfMatch match(EtfProduct product, EtfProfile profile) {
+        return match(product, profile, CurrencyRates.none());
+    }
+
+    /** @param rates compare a fund volume with a minimum in another currency */
+    public static EtfMatch match(EtfProduct product, EtfProfile profile, CurrencyRates rates) {
         List<String> deviations = new ArrayList<>();
         List<String> open = new ArrayList<>();
 
@@ -65,9 +74,10 @@ public final class EtfMatcher {
             }
         }
         if (filter.minFundVolume() != null) {
+            Optional<Money> volume = rates.convert(product.fundVolume(), filter.minFundVolume().currency());
             if (product.fundVolume() == null) open.add("Fondsvolumen offen");
-            else if (!product.fundVolume().currency().equals(filter.minFundVolume().currency())) open.add("Fondsvolumen in " + product.fundVolume().currency());
-            else if (product.fundVolume().compareTo(filter.minFundVolume()) < 0) deviations.add("Fondsvolumen unter der Vorgabe");
+            else if (volume.isEmpty()) open.add("Fondsvolumen in " + product.fundVolume().currency());
+            else if (volume.get().compareTo(filter.minFundVolume()) < 0) deviations.add("Fondsvolumen unter der Vorgabe");
         }
         if (filter.minAverageVolume() != null) {
             if (product.averageVolume() == null) open.add("Liquidität offen");
