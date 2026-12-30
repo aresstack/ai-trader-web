@@ -34,6 +34,12 @@ class AdvisorDataToolsTest {
             String lastDay = desk.call("calendar_events", Map.of("security", "DEMO01", "to", "2026-06-30"));
             assertTrue(lastDay.contains("Der Schein läuft am Freitag, 19. Juni aus"), lastDay);
 
+            String reports = desk.call("earnings_history", Map.of("security", "DEMO01"));
+            assertTrue(reports.contains("Zahlen von Demo Industrie AG:\nDer Kurs bewegt sich nach Zahlen meist um "), reports);
+            assertTrue(reports.contains("Als Nächstes: Quartalszahlen von Demo Industrie"), reports);
+            assertEquals(8, reports.lines().filter(line -> line.startsWith("- ") && line.contains("Kurs danach ")).count(), reports);
+            assertTrue(desk.call("earnings_history", Map.of("security", "Demo-Index 12")).contains("keine Firma, die Quartalszahlen meldet"));
+
             planTogether(desk);
             depotAndPractice(desk);
         }

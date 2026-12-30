@@ -248,6 +248,7 @@ public final class AiTraderApplication extends Application {
                         "Orderaufgabe gesperrt")).withPractice(practice, practiceClock);
         research.provide(OrderDesk.class, orderDesk);
         if (demoMode) research.provide(com.aresstack.aitrader.analysis.contribution.IndexWeightPort.class, DemoMode.indexWeights());
+        if (demoMode) research.provide(com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket.class, demoBroker.supply().market());
         // The tools of the advisors, before the features: each one registers its own (ResearchSetup.tools).
         var toolbox = demo.ui.fx.assistant.DeskTools.create(stage, fxPerspectives);
         research.provide(com.aresstack.aitrader.application.tools.DeskToolbox.class, toolbox);
@@ -283,6 +284,8 @@ public final class AiTraderApplication extends Application {
         var settingsWindow = new demo.ui.fx.settings.SettingsWindow(settingsPages::create);
         // A window that needs a setting opens the page it is on.
         research.provide(demo.ui.fx.settings.SettingsWindow.class, settingsWindow);
+        research.find(com.aresstack.aitrader.application.search.ProgramSearch.class).ifPresent(search -> search.register("settings", 400,
+                () -> settingsPages.entries(page -> settingsWindow.show(stage, page))));
         accesses.openWith((owner, id) -> settingsWindow.show(owner, "access/access-" + id));
         research.find(demo.ui.fx.notify.NoticeCenter.class).ifPresent(notices -> {
             settingsPages.notices(demo.ui.fx.notify.NoticeSettings.get(), notices.systemProblem());

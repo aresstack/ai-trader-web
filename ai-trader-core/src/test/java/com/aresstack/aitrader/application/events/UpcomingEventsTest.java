@@ -87,7 +87,7 @@ class UpcomingEventsTest {
         assertEquals(1, heard.get());
         List<UpcomingEvent> found = events.warnings(WARRANT, TODAY, TODAY.plusDays(14));
         assertEquals(List.of(UpcomingEvent.Type.REPORT, UpcomingEvent.Type.EXPIRY), found.stream().map(UpcomingEvent::type).toList());
-        assertEquals("Quartalszahlen voraussichtlich morgen, der Tag ist noch nicht bestätigt.", found.getFirst().sentence());
+        assertEquals("Quartalszahlen von Demo US voraussichtlich morgen, der Tag ist noch nicht bestätigt.", found.getFirst().sentence());
         assertTrue(found.getFirst().estimated());
         assertTrue(found.get(1).sentence().startsWith("Der Schein läuft am Freitag, 15. Januar aus."), found.get(1).sentence());
     }
@@ -105,6 +105,26 @@ class UpcomingEventsTest {
         calendar.record(List.of(MarketEvent.earnings(EventSubject.company("", "DE000DEMO109", "Demo Software SE"),
                 EventTiming.on(TODAY.plusDays(30), MarketPhase.UNKNOWN, GermanMoment.ZONE), EventStatus.CONFIRMED, EventSource.of("comdirect", NOW))));
         assertTrue(events.reportsKnown(german, TODAY.plusDays(5)), "the next report is known, so none comes before it");
+    }
+
+    @Test void whereNobodyReportsTheNextDatesOfTheMarketCount() {
+        calendar.record(List.of(CalendarItemsTest.economic("Inflation Rate YoY", "USA", TODAY.plusDays(1), LocalTime.of(8, 30), "2.7", "2.6", null),
+                CalendarItemsTest.economic("Fed Interest Rate Decision", "USA", THURSDAY, LocalTime.of(14, 0), "3.75", null, null)));
+        Instrument index = new Instrument("INDEX", "Demo Index", "", "", "DE000DEMO901", "", BigDecimal.ONE, List.of(), "", "Index");
+        Instrument fund = new Instrument("FUND", "Demo World ETF", "", "EUR", "IE000DEMO901", "", BigDecimal.ONE, List.of(), "", "Fonds");
+        Instrument gold = new Instrument("GOLD", "Gold", "", "USD", "XC000DEMO901", "", BigDecimal.ONE, List.of());
+        UpcomingEvents events = new CalendarUpcomingEvents(calendar, null, null);
+
+        assertEquals(List.of("US-Inflation morgen um 14:30 Uhr."),
+                events.warnings(index, TODAY, TODAY.plusDays(28)).stream().map(UpcomingEvent::sentence).toList(), "the decision on Thursday is still far away");
+        assertEquals(List.of(THURSDAY), events.warnings(index, THURSDAY.minusDays(1), TODAY.plusDays(28)).stream().map(UpcomingEvent::day).toList());
+        assertTrue(events.warnings(index, TODAY, TODAY).isEmpty(), "sold again before the figures");
+        assertTrue(events.warnings(fund, TODAY, TODAY.plusDays(28)).isEmpty(), "whoever saves in a fund need not wait for a central bank");
+        for (Instrument reportless : List.of(index, fund, gold)) assertTrue(events.reportsKnown(reportless, TODAY.plusDays(28)), reportless.name());
+        // On a Friday the next chance to sell is Monday.
+        LocalDate friday = LocalDate.of(2027, 1, 15);
+        calendar.record(List.of(CalendarItemsTest.economic("Inflation Rate YoY", "Germany", friday.plusDays(3), LocalTime.of(2, 0), "2.0", "2.1", null)));
+        assertEquals(List.of(friday.plusDays(3)), events.warnings(index, friday, friday.plusDays(28)).stream().map(UpcomingEvent::day).toList());
     }
 
     @Test void theMarketsOwnDatesAreFewAndImportant() {
