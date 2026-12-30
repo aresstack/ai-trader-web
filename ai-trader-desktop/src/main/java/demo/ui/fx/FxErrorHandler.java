@@ -63,6 +63,12 @@ public final class FxErrorHandler {
         }
     }
 
+    /** @param log the file the reason is written in; null when it could not be written */
+    void couldNotStart(java.nio.file.Path log) {
+        show(AlertType.ERROR, "AiTrader konnte nicht starten", "Bitte öffne das Programm noch einmal."
+                + (log == null ? "" : " Kommt diese Meldung wieder, steht der Grund in der Datei\n" + log));
+    }
+
     private void tell(Throwable failure) {
         String title = "Etwas hat nicht geklappt";
         String help = failure instanceof LinkageError || failure instanceof ClassNotFoundException ? "Ein Teil des Programms fehlt. Beende AiTrader und starte es neu."

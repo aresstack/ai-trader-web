@@ -84,6 +84,12 @@ public final class ThemeManager {
         watchWindows();
     }
 
+    /** Only the colours of the active theme, for the first moment of a start; {@link #style} brings the rest. */
+    public void colour(Scene scene) {
+        scene.getStylesheets().setAll(theme().stylesheet());
+        SceneBackdrop.follow(scene);
+    }
+
     /** Switch every open window and notify listeners; the choice is not persisted. */
     public void preview(Theme next) {
         if (next == null) return;
