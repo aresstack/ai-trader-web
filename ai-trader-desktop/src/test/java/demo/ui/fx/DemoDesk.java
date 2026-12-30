@@ -79,6 +79,16 @@ public final class DemoDesk implements AutoCloseable {
         application.demoBroker().supply().market().quote(DemoMarket.listing(instrument, instrument.exchangeIds().getFirst()), price, price);
     }
 
+    /** The invented depot: orders and positions a test puts in and executes. */
+    public com.aresstack.aitrader.adapter.demo.trading.data.DemoAccount account() {
+        return application.demoBroker().supply().account();
+    }
+
+    /** What the windows of the running program work with. */
+    public demo.ui.fx.workspace.DesktopContext context() {
+        return application.context();
+    }
+
     /** What the features of the running program offer each other. */
     public ResearchServices services() {
         return application.context().research();
