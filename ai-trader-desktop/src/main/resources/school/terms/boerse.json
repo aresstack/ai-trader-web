@@ -41,7 +41,7 @@
     "short": "Die sechsstellige deutsche Kennnummer eines Wertpapiers. Sie ist eindeutig und kürzer als die ISIN.",
     "example": "Eine WKN hat immer sechs Zeichen, Buchstaben und Ziffern gemischt, zum Beispiel DEMO01.",
     "watch": "Im Ausland kennt sie niemand. Für US-Aktien ist das Symbol üblicher.",
-    "show": {"window": "watchlist", "target": "Spalten ein- und ausblenden"},
+    "show": {"window": "search", "target": "WKN"},
     "related": ["ISIN", "Symbol"],
     "lesson": "programm/wertpapier-suchen"
   },
@@ -50,7 +50,7 @@
     "short": "Die weltweit eindeutige Kennnummer eines Wertpapiers mit zwölf Zeichen. Die ersten zwei Buchstaben nennen das Land.",
     "example": "DE steht für Deutschland, US für die USA. Danach folgen neun Zeichen und eine Prüfziffer, zusammen zwölf.",
     "watch": "Bei Fonds und Zertifikaten sagt das Land nur, wo sie aufgelegt wurden, und nicht, worin sie investieren.",
-    "show": {"window": "watchlist", "target": "Spalten ein- und ausblenden"},
+    "show": {"window": "portfolio", "target": "ISIN"},
     "related": ["WKN", "Symbol"],
     "lesson": "programm/wertpapier-suchen"
   },
@@ -60,7 +60,7 @@
     "short": "Das Kürzel, unter dem eine Aktie an ihrer Börse gehandelt wird. In den USA hat es ein bis fünf Buchstaben.",
     "example": "Statt „Demo US Corp“ tippst du nur DEMO ins Suchfeld.",
     "watch": "Dasselbe Kürzel kann an verschiedenen Börsen verschiedene Firmen meinen. Prüf kurz den Namen dahinter.",
-    "show": {"window": "screener", "target": "Ticker"},
+    "show": {"window": "search", "target": "Instrument suchen…"},
     "related": ["WKN", "ISIN"],
     "lesson": "programm/wertpapier-suchen"
   },
@@ -253,7 +253,7 @@
     "short": "Der Preis, zu dem zuletzt wirklich gehandelt wurde.",
     "example": "Letzter Kurs 50,00 €, vor zwei Stunden. Inzwischen steht Geld bei 48,00 €. Dann zählen die 48 und nicht die 50.",
     "watch": "Schau immer auf die Uhrzeit daneben. Bei selten gehandelten Papieren kann er Stunden oder Tage alt sein.",
-    "show": {"window": "watchlist", "target": "Letzter"},
+    "show": {"window": "order", "target": "Letzter"},
     "related": ["Kurszeit", "Geldkurs", "Schlusskurs"]
   },
   {
@@ -300,7 +300,6 @@
     "short": "Der höchste Kurs in einem Zeitraum, meistens an einem Tag.",
     "example": "Tageshoch 52,40 €, Schluss 50,10 €: Oben wurde also kräftig verkauft.",
     "watch": "Ein Hoch in einer Minute mit wenig Umsatz sagt kaum etwas. Achte darauf, wie viel dort gehandelt wurde.",
-    "show": {"window": "watchlist", "target": "Spalten ein- und ausblenden"},
     "related": ["Tief", "Docht", "52-Wochen-Hoch"],
     "lesson": "chart/kerzen"
   },
@@ -310,7 +309,6 @@
     "short": "Der niedrigste Kurs in einem Zeitraum, meistens an einem Tag.",
     "example": "Tief bei 47,20 €, Schluss bei 49,80 €: Unten haben Käufer zugegriffen.",
     "watch": "Knapp unter ein altes Tief setzen viele ihren Stopp. Deshalb zuckt der Kurs dort gern noch einmal darunter.",
-    "show": {"window": "watchlist", "target": "Spalten ein- und ausblenden"},
     "related": ["Hoch", "Stopp", "Unterstützung"],
     "lesson": "chart/kerzen"
   },
@@ -616,7 +614,7 @@
     "short": "Was eine Firma an der Börse insgesamt wert ist: Kurs mal Zahl aller Aktien.",
     "example": "100 Millionen Aktien zu 50 € sind 5 Milliarden Euro.",
     "watch": "Vergleich Firmen damit und nie mit dem Kurs einer einzelnen Aktie.",
-    "show": {"window": "market_map", "target": "Fläche"},
+    "show": {"window": "screener", "target": "Börsenwert"},
     "related": ["Aktie", "Streubesitz", "Nebenwert"],
     "lesson": "usa/us-werte-finden"
   },

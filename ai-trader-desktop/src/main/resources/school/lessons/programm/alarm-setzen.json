@@ -8,7 +8,7 @@
   "steps": [
     {"say": "Der kürzeste Weg ist die rechte Maustaste. Klick im Chart genau auf die Höhe, die dich interessiert, und nimm den Alarm bei diesem Kurs.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}]},
     {"say": "Danach liegt der Alarm als Linie im Chart. Du kannst sie mit der Maus verschieben, und mit einem Rechtsklick löschst du sie wieder."},
-    {"say": "Auch in jeder Liste geht es mit der rechten Maustaste. Die Watchlist hat sogar eine eigene Spalte, die dir den nächsten Alarm zu jedem Wert zeigt.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Alarm"}}]},
+    {"say": "Auch in jeder Liste geht es mit der rechten Maustaste. Steht ein Alarm kurz bevor, siehst du das in der Watchlist gleich unter dem Namen.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Zeile 1 > Rechtsklick > Alarm …"}}]},
     {"say": "Hier siehst du alle deine Alarme auf einmal. Ganz oben steht der, der als Nächstes klingelt.", "do": [{"open": {"window": "alerts"}}]},
     {"say": "Ein Alarm kann auf mehr warten als auf einen Kurs. Zum Beispiel auf einen Tag mit fünf Prozent minus, auf ein neues Hoch oder auf den Abend vor den Quartalszahlen."},
     {"ask": "Du willst eine Aktie kaufen, sobald sie über vierzig Euro schließt. Welcher Alarm passt?", "choices": ["Steigt über 40 Euro, zum Tagesschluss", "Steigt über 40 Euro, sofort", "Fällt unter 40 Euro"], "right": 0, "because": ["Genau. Dann meldet er sich erst, wenn der Schlusskurs wirklich darüber liegt.", "Der klingelt schon am Vormittag, und bis zum Abend kann die Aktie wieder darunter stehen.", "Der klingelt genau dann, wenn du nicht kaufen willst."]},

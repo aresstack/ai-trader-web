@@ -240,7 +240,7 @@
     "answer": "Klick mit der rechten Maustaste auf den Wert, in einer Liste oder im Chart, und wähl „Alarm …“. Ein guter Vorschlag steht schon im Feld, und darunter siehst du, wann der Alarm käme.\nEin Alarm kauft und verkauft nichts, er sagt dir nur Bescheid. War das Programm aus, erfährst du beim nächsten Start, was du verpasst hast.",
     "steps": [
       {"say": "Am schnellsten geht es im Chart. Klick mit rechts genau auf die Höhe, die dich interessiert, und nimm den Alarm bei diesem Kurs.", "do": [{"open": {"window": "chart"}}]},
-      {"say": "In der Watchlist reicht ein Klick in die Spalte Alarm.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Alarm"}}]},
+      {"say": "In der Watchlist klickst du mit rechts auf die Zeile und wählst Alarm.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Zeile 1 > Rechtsklick > Alarm …"}}]},
       {"say": "Und hier stehen alle deine Alarme, der nächste zuerst.", "do": [{"open": {"window": "alerts"}}]}
     ],
     "lesson": "programm/alarm-setzen"
@@ -275,7 +275,7 @@
     "window": "alerts",
     "answer": "Klick oben in der Titelleiste auf die Glocke. Dort stehen alle Meldungen noch einmal, die neueste zuerst.\nEin Punkt an der Glocke heißt: Es gibt etwas, das du noch nicht gelesen hast.",
     "steps": [
-      {"say": "Hinter dieser Glocke steht alles, was sich gemeldet hat.", "do": [{"point": {"window": "main", "target": "Meldungen"}}]}
+      {"say": "Hinter dieser Glocke steht alles, was sich gemeldet hat.", "do": [{"point": {"window": "main", "target": "Meldung"}}]}
     ],
     "lesson": "programm/alarm-setzen"
   },
