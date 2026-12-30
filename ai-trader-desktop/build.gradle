@@ -11,6 +11,10 @@ dependencies {
     runtimeOnly 'org.slf4j:slf4j-jdk14:2.0.17'
     implementation project(':ai-trader-adapter-demo')
     implementation project(':ai-trader-adapter-comdirect')
+    // The browser the user chose in the settings; login, Informer pages and Python use the same one.
+    implementation project(':ai-trader-adapter-browser')
+    // The research advisor's Python: a walled-off room in an invisible browser.
+    implementation project(':ai-trader-adapter-python')
     implementation project(':ai-trader-adapter-keepass')
     // Local JSON stores of the trading system (tariffs, plans, history, runs).
     implementation project(':ai-trader-adapter-local')
@@ -115,6 +119,8 @@ tasks.withType(Test).configureEach {
     jvmArgs previewFlags
     // No test speaks through the loudspeakers, opens the microphone or fetches a voice.
     systemProperty 'aitrader.speech', 'off'
+    // A machine without Edge and Chrome can name another Chromium for the tests that calculate in Python.
+    if (System.getenv('AITRADER_BROWSER')) systemProperty 'aitrader.browser.path', System.getenv('AITRADER_BROWSER')
     if (System.getenv('AITRADER_FX_TEST') == '1') {
         forkEvery = 1
         maxParallelForks = 1

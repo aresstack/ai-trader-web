@@ -12,9 +12,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -161,6 +165,37 @@ class InformerBridgeTest {
             assertTrue(composition.members().isEmpty());
             assertNotNull(composition.error());
         }
+    }
+
+    /** The user closes the program while an index is being read from slow web pages. */
+    @Test void closingDoesNotWaitForAPage(@TempDir Path directory) throws Exception {
+        CountDownLatch reading = new CountDownLatch(1), answered = new CountDownLatch(1);
+        BrowserBridge slow = new BrowserBridge() {
+            @Override public void navigate(String url) {
+                reading.countDown();
+                try {
+                    answered.await();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+
+            @Override public String evaluate(String expression) {
+                return "{}";
+            }
+        };
+        InformerCollector collector = new InformerCollector(directory.resolve("python"), () -> slow);
+        MarketIndex dax = new MarketIndex("DE0008469008", "DAX", DAX_URL, "Deutschland", 40, "20735", List.of());
+        CompletableFuture<Object> collection = CompletableFuture.supplyAsync(() -> collector.collectMembers(dax)).handle((members, failure) -> members == null ? failure : members);
+        assertTrue(reading.await(60, TimeUnit.SECONDS));
+        try {
+            assertTimeoutPreemptively(Duration.ofSeconds(5), collector::close);
+            assertFalse(collection.isDone(), "the page had not answered yet");
+        } finally {
+            answered.countDown();
+        }
+        collection.get(30, TimeUnit.SECONDS);
+        assertThrows(IllegalStateException.class, () -> collector.collectMembers(dax), "nothing new after closing");
     }
 
     @Test void progressInterfaceHasANoOpDefault() {
