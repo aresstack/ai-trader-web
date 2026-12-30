@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.advisors.AdvisorMessage;
 import com.aresstack.aitrader.application.advisors.AdvisorReplies;
 import com.aresstack.aitrader.application.advisors.AdvisorVoice;
 import demo.ui.fx.notify.NoticeSettings;
+import demo.ui.fx.present.Narrator;
 import demo.ui.fx.present.Spotlight;
 import demo.ui.fx.present.Stagehand;
 import demo.ui.fx.present.WalkthroughPlayer;
@@ -261,9 +262,11 @@ class AdvisorStepsTest {
                 @Override public void say(String piece) {
                     for (String sentence : piece.strip().split("(?<=[.!?])\\s+")) {
                         if (silent || sentence.isBlank()) continue;
+                        // Fixed before anybody hears of the sentence: the test sets another time for the next one as soon as it does.
+                        long time = lasts;
                         log.add(sentence);
                         sounding.begins(sentence, new Sound(22_050, new short[100]));
-                        long until = System.currentTimeMillis() + lasts;
+                        long until = System.currentTimeMillis() + time;
                         while (!silent && System.currentTimeMillis() < until) {
                             try {
                                 Thread.sleep(10);
@@ -290,8 +293,10 @@ class AdvisorStepsTest {
 
     @Test void whileTheAnswerIsReadAloudTheStepsWaitForTheVoice() throws Exception {
         Voice voice = new Voice();
+        // Nobody reads this as fast as the voice here speaks it, however busy the computer is meanwhile.
+        String first = "Das ist der Chart, und in ihm siehst du den Kurs der Demo Bank vom ersten bis zum letzten Handelstag, den wir kennen.";
         AdvisorReplies replies = showing(List.of(
-                Map.of("say", "Das ist der Chart.", "window", "chart", "instrument", "Demo Bank AG"),
+                Map.of("say", first, "window", "chart", "instrument", "Demo Bank AG"),
                 Map.of("say", "Das hier dauert lange.", "point", "Chart-Einstellungen"),
                 Map.of("say", "Das hier auch. Es sind zwei Sätze.", "point", "Indikatoren")));
         AssistantTool window = onFx(() -> new AssistantTool(conversations, replies, () -> null, () -> voice));
@@ -303,11 +308,11 @@ class AdvisorStepsTest {
         });
         conversations.ask("handel", "Zeig mir etwas.");
         CompletableFuture<AdvisorMessage> answer = CompletableFuture.supplyAsync(() -> replies.answer("handel", null));
-        await("the first step is spoken", () -> voice.log.contains("Das ist der Chart."));
+        await("the first step is spoken", () -> voice.log.contains(first));
         long spoken = System.currentTimeMillis();
         voice.lasts = 60_000;
         await("the second step comes with the voice, not after the time to read", () -> voice.log.contains("Das hier dauert lange."));
-        assertTrue(System.currentTimeMillis() - spoken < 2_400, "faster than reading");
+        assertTrue(System.currentTimeMillis() - spoken < Narrator.readingTime(first) - 1_000, "faster than reading");
         Thread.sleep(3_500);
         assertTrue(says().startsWith("Das hier dauert"), "slower than reading");
 
@@ -316,7 +321,7 @@ class AdvisorStepsTest {
         await("the voice falls silent and goes on with the next step", () -> voice.log.contains("Es sind zwei Sätze."));
         answer.get(20, TimeUnit.SECONDS);
         await("the rest of the answer is spoken as well", () -> voice.log.contains("(fertig)"));
-        assertEquals(List.of("Ich zeige es dir.", "Das ist der Chart.", "Das hier dauert lange.", "(still)", "Das hier auch.", "Es sind zwei Sätze.",
+        assertEquals(List.of("Ich zeige es dir.", first, "Das hier dauert lange.", "(still)", "Das hier auch.", "Es sind zwei Sätze.",
                 "Das war es.", "(fertig)"), voice.log);
         onFx(() -> {
             window.close();

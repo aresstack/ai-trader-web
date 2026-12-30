@@ -29,7 +29,7 @@ public final class TradingPanels {
     private TradingPanels() {
     }
 
-    /** The panel for one of the kinds TRADE_PLAN, PRODUCT_COMPARISON, POSITIONS, STRATEGIES, EVALUATION. */
+    /** The panel for one of the kinds TRADE_PLAN, POSITIONS, STRATEGIES, EVALUATION. */
     public static WorkspacePanel create(PanelState state, DesktopContext context, FxWorkspace workspace) {
         return switch (state.kind()) {
             case TRADE_PLAN -> {
@@ -48,10 +48,6 @@ public final class TradingPanels {
                 yield panel(view, new ReadOnlyStringWrapper(state.kind().label()), view, selection -> view.showInstrument(
                         selection == null ? null : selection.instrument(), selection == null ? null : selection.listing()), view::options, view.presentable());
             }
-            case PRODUCT_COMPARISON -> {
-                ProductComparisonView view = new ProductComparisonView(context, workspace);
-                yield panel(view, view.titleProperty(), view, selection -> { });
-            }
             case EVALUATION -> {
                 EvaluationView view = new EvaluationView(context, workspace, chosen(state, workspace));
                 yield panel(view, new ReadOnlyStringWrapper(state.kind().label()), view, selection -> view.showInstrument(
@@ -69,7 +65,6 @@ public final class TradingPanels {
     public static String icon(PanelKind kind) {
         return switch (kind) {
             case TRADE_PLAN -> Icons.TARGET;
-            case PRODUCT_COMPARISON -> Icons.LAYERS;
             case POSITIONS -> Icons.EYE;
             case STRATEGIES -> Icons.INDICATORS;
             case EVALUATION -> Icons.AREA_CHART;

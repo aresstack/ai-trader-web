@@ -178,7 +178,7 @@ final class CaseView extends BorderPane {
         top.getStyleClass().add("case-head");
 
         reasons = new ReasonPane(actions::chart, actions::menu);
-        table = new ImpactTable(this::explain, actions::chart, menu);
+        table = new ImpactTable(this::explain, menu);
         split = new SplitPane(table.node(), reasons);
         split.getStyleClass().add("case-split");
         split.setMinSize(0, 0);

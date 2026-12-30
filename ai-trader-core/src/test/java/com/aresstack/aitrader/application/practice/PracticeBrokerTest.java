@@ -505,15 +505,78 @@ class PracticeBrokerTest {
     }
 
     @Test void anAmountBuysAsManyPiecesAsItPaysForWithTheFee() {
+        OrderDraft now = draft(BUY, OrderDraft.Type.MARKET, "1").build();
         // 1,000 euros at 100 with a fee of 10 leave 990 for the pieces.
-        same("9", broker.affordable(account, XETRA, null, d("1000")).orElseThrow());
-        same("10", broker.affordable(account, XETRA, null, d("1010")).orElseThrow());
-        same("19", broker.affordable(account, XETRA, d("50"), d("1000")).orElseThrow());
-        same("0", broker.affordable(account, XETRA, null, d("50")).orElseThrow());
-        BigDecimal all = broker.affordable(account, XETRA, null, broker.available(account)).orElseThrow();
+        same("9", broker.affordable(account, now, d("1000")).orElseThrow());
+        same("10", broker.affordable(account, now, d("1010")).orElseThrow());
+        same("19", broker.affordable(account, draft(BUY, OrderDraft.Type.LIMIT, "1").limit(d("50")).build(), d("1000")).orElseThrow());
+        same("0", broker.affordable(account, now, d("50")).orElseThrow());
+        BigDecimal all = broker.affordable(account, now, broker.available(account)).orElseThrow();
         assertEquals(OrderLifecycleStatus.FILLED, place(OrderDraft.builder(XETRA, BUY, OrderDraft.Type.MARKET, all)).status());
         market.quotes.clear();
-        assertTrue(broker.affordable(account, XETRA, null, d("1000")).isEmpty());
+        assertTrue(broker.affordable(account, now, d("1000")).isEmpty());
+    }
+
+    /** The warrants of some banks cost no fee from 1,000 euros on. */
+    @Test void anAmountThatSavesTheFeeBuysForAllOfIt() {
+        market.quote(XETRA, "0.82", "0.83");
+        market.freeFrom = d("1000");
+        OrderDraft now = draft(BUY, OrderDraft.Type.MARKET, "1").build();
+        same("1206", broker.affordable(account, now, d("1001")).orElseThrow());
+        same("1192", broker.affordable(account, now, d("1000")).orElseThrow());
+        same("0", broker.affordable(account, now, d("0.80")).orElseThrow());
+    }
+
+    /** A limit above the present price is executed at the present one, and what is bought for less may be too little to be free. */
+    @Test void aPurchaseReckonsWithTheFeeOfThePriceItIsExecutedAt() {
+        market.quote(XETRA, "0.82", "0.83");
+        market.tariff = Money.eur("9.90");
+        market.freeFrom = d("1000");
+        OrderDraft.Builder above = draft(BUY, OrderDraft.Type.LIMIT, "1195").limit(d("0.84"));
+        PracticeCheck.Costs costs = broker.check(account, above.build()).costs().orElseThrow();
+        same("1003.80", costs.value());
+        same("9.90", costs.fee());
+        same("0", broker.check(account, draft(BUY, OrderDraft.Type.LIMIT, "1205").limit(d("0.84")).build()).costs().orElseThrow().fee());
+        // What the money is said to be enough for is accepted.
+        same("1184", broker.affordable(account, above.build(), d("1005")).orElseThrow());
+        broker.place(account, "above", above.build());
+        same("9.90", broker.bookings(account).getLast().fee());
+        same("8998.25", cash());
+    }
+
+    /** A purchase that waits for a higher price has to have the money for that one, not for the present one. */
+    @Test void theWholeMoneyIsEnoughForThePriceThePurchaseWaitsFor() {
+        for (OrderDraft.Builder waiting : List.of(draft(BUY, OrderDraft.Type.STOP, "1").stop(d("125")),
+                draft(BUY, OrderDraft.Type.OCO, "1").limit(d("80")).stop(d("125")),
+                draft(BUY, OrderDraft.Type.STOP_LIMIT, "1").stop(d("124")).limit(d("125")),
+                draft(BUY, OrderDraft.Type.TRAILING_STOP, "1").trailingOffset(new TrailingOffset(d("25"), TrailingOffset.Unit.ABSOLUTE)))) {
+            OrderDraft one = waiting.build();
+            BigDecimal all = broker.affordable(account, one, broker.available(account)).orElseThrow();
+            same("79", all);
+            PracticeCheck check = broker.check(account, pieces(one, all));
+            assertEquals("", check.refusal(), one.type().name());
+            same("9885", check.costs().orElseThrow().total());
+            assertEquals("Dafür reicht das Übungsgeld nicht: Nötig sind etwa 10.010,00 €, frei sind 10.000,00 €.",
+                    broker.check(account, pieces(one, all.add(BigDecimal.ONE))).refusal(), one.type().name());
+        }
+        // Whoever sells for an amount gets the bid, or the price the order waits for.
+        same("10", broker.affordable(account, draft(SELL, OrderDraft.Type.MARKET, "1").build(), d("1000")).orElseThrow());
+        same("11", broker.affordable(account, draft(SELL, OrderDraft.Type.STOP, "1").stop(d("90")).build(), d("1000")).orElseThrow());
+    }
+
+    private static OrderDraft pieces(OrderDraft order, BigDecimal number) {
+        return OrderDraft.builder(order.listing(), order.side(), order.type(), number).limit(order.limit()).stop(order.stop())
+                .trailingOffset(order.trailingOffset()).build();
+    }
+
+    @Test void aTrailingPurchaseOfTheWholeMoneyIsExecutedAtItsStop() {
+        TrailingOffset ten = new TrailingOffset(d("10"), TrailingOffset.Unit.PERCENT);
+        BigDecimal all = broker.affordable(account, draft(BUY, OrderDraft.Type.TRAILING_STOP, "1").trailingOffset(ten).build(), broker.available(account)).orElseThrow();
+        BrokerOrder waiting = place(OrderDraft.builder(XETRA, BUY, OrderDraft.Type.TRAILING_STOP, all).trailingOffset(ten));
+        same("110", order(waiting).stop());
+        market.quote(XETRA, "109", "110");
+        next(Duration.ofSeconds(5));
+        assertEquals(OrderLifecycleStatus.FILLED, order(waiting).status(), reason(waiting));
     }
 
     @Test void theTicketIsToldMoneyPiecesAndCosts() {
@@ -544,6 +607,64 @@ class PracticeBrokerTest {
         assertEquals("", broker.refusal(account, waiting.id(), new OrderChange(d("9"), d("130"), null, null)));
         assertEquals("Diese Order gibt es im Übungskonto nicht.", broker.refusal(account, "none", new OrderChange(d("9"), null, null, null)));
         assertEquals(before, broker.practiceOrders(account), "nothing has changed by asking");
+    }
+
+    /** Whoever takes a stop for a target would otherwise sell at once, at the present price. */
+    @Test void aStopThePriceHasAlreadyPassedIsRefused() {
+        place(draft(BUY, OrderDraft.Type.MARKET, "10"));
+        assertEquals("Der Stopp muss unter dem Kurs von 99,00 liegen, sonst wird sofort verkauft.",
+                broker.check(account, draft(SELL, OrderDraft.Type.STOP, "10").stop(d("120")).build()).refusal());
+        assertEquals("Der Stopp muss über dem Kurs von 100,00 liegen, sonst wird sofort gekauft.",
+                broker.check(account, draft(BUY, OrderDraft.Type.STOP, "1").stop(d("100")).build()).refusal());
+        for (OrderDraft.Builder passed : List.of(draft(SELL, OrderDraft.Type.STOP, "10").stop(d("99")),
+                draft(SELL, OrderDraft.Type.STOP_LIMIT, "10").stop(d("120")).limit(d("119")), draft(SELL, OrderDraft.Type.OCO, "10").stop(d("120")).limit(d("130")),
+                draft(BUY, OrderDraft.Type.STOP_LIMIT, "1").stop(d("90")).limit(d("91")))) {
+            assertThrows(OrderRejectedException.class, () -> place(passed));
+        }
+        BrokerOrder waiting = place(draft(SELL, OrderDraft.Type.STOP, "10").stop(d("90")));
+        assertEquals("Der Stopp muss unter dem Kurs von 99,00 liegen, sonst wird sofort verkauft.",
+                broker.refusal(account, waiting.id(), new OrderChange(null, null, d("101"), null)));
+        same("98", broker.change(account, "closer", waiting.id(), new OrderChange(null, null, d("98"), null)).stop());
+        same("10", broker.held(account, XETRA.instrumentId()));
+        same("99", broker.priceNow(XETRA, SELL).orElseThrow());
+        same("100", broker.priceNow(XETRA, BUY).orElseThrow());
+        market.quotes.clear();
+        assertTrue(broker.priceNow(XETRA, BUY).isEmpty());
+    }
+
+    /** Whoever is refused a new stop keeps the one that protects the position. */
+    @Test void aRefusedSaleTakesNothingFromTheOneThatWaits() {
+        place(draft(BUY, OrderDraft.Type.MARKET, "10"));
+        BrokerOrder stop = place(draft(SELL, OrderDraft.Type.STOP, "10").stop(d("90")));
+        for (OrderDraft.Builder refused : List.of(draft(SELL, OrderDraft.Type.STOP, "10").stop(d("120")), draft(SELL, OrderDraft.Type.STOP, "4").stop(d("120")),
+                draft(SELL, OrderDraft.Type.STOP, "11").stop(d("80")))) {
+            assertThrows(OrderRejectedException.class, () -> place(refused));
+            assertEquals(List.of(stop.id()), broker.practiceOrders(account).stream().filter(PracticeOrder::working).map(PracticeOrder::id).toList());
+            same("10", order(stop).quantity());
+        }
+        market.quote(XETRA, "89", "90");
+        broker.tick();
+        same("0", broker.held(account, XETRA.instrumentId()));
+    }
+
+    /** A position is valued where it was bought; an order that waits elsewhere goes by the prices and the currency there. */
+    @Test void anOrderAtAnotherVenueIsComparedWithItsOwnPrices() {
+        market.rates.put("USD", d("1.25"));
+        market.quote(NEW_YORK, "150", "151");
+        place(draft(BUY, OrderDraft.Type.MARKET, "10"));
+        BrokerOrder stop = broker.place(account, "stop", OrderDraft.builder(NEW_YORK, SELL, OrderDraft.Type.STOP, d("10")).stop(d("140")).build());
+        assertEquals("", broker.refusal(account, stop.id(), new OrderChange(null, null, d("130"), null)));
+        same("130", broker.change(account, "wider", stop.id(), new OrderChange(null, null, d("130"), null)).stop());
+        assertEquals("Der Stopp muss unter dem Kurs von 150,00 liegen, sonst wird sofort verkauft.",
+                broker.refusal(account, stop.id(), new OrderChange(null, null, d("155"), null)));
+
+        // 10 pieces at 125 dollars are 1,000 euros, and the fee comes on top.
+        BigDecimal before = broker.available(account);
+        BrokerOrder purchase = broker.place(account, "dollars", OrderDraft.builder(NEW_YORK, BUY, OrderDraft.Type.LIMIT, d("10")).limit(d("125")).build());
+        same("1010", before.subtract(broker.available(account)));
+        same("70", broker.change(account, "more", purchase.id(), new OrderChange(d("70"), null, null, null)).quantity());
+        same("7010", before.subtract(broker.available(account)));
+        assertTrue(broker.refusal(account, purchase.id(), new OrderChange(d("99"), null, null, null)).contains("Nötig sind etwa 9.910,00 €"));
     }
 
     /** Said while the user still types, not after the question before sending. */

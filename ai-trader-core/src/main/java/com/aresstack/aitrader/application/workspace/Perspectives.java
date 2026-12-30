@@ -18,6 +18,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 /**
  * Open perspectives in tab order, each backed by its own {@link Workspace}; one is active.
@@ -261,7 +262,7 @@ public final class Perspectives implements AutoCloseable {
 
     /**
      * Gives a perspective the arrangement of its template again. A window that belongs to it and is open
-     * stays the same window with its settings, and the perspective keeps showing its instrument.
+     * stays the same window with its settings and its tabs, and the perspective keeps showing its instrument.
      */
     void reset(String perspectiveId) {
         Workspace workspace;
@@ -273,6 +274,7 @@ public final class Perspectives implements AutoCloseable {
             WorkspaceConfiguration template = PerspectiveTemplates.origin(perspectiveId).orElseThrow(() ->
                     new IllegalArgumentException("Nur eine mitgelieferte Perspektive hat eine Anordnung, zu der sie zurückkehren kann."));
             WorkspaceConfiguration.SelectionReference shown = StartInstrument.of(capture(current)).orElse(start);
+            Map<String, WorkspaceConfiguration.SelectionReference> awaited = pendingSelections(perspectiveId);
             pendingSelections.remove(perspectiveId);
             List<PanelState> open = new ArrayList<>(current.panels());
             fresh = built(new WorkspaceConfiguration(perspectiveId, current.name(), template.tools(), withFreshCharts(template).panels(),
@@ -284,9 +286,19 @@ public final class Perspectives implements AutoCloseable {
                         selections.put(group, selection);
                         settlePendingSelection(perspectiveId, group);
                     }));
+            // The tabs of a window that stays are the user's: those behind the front keep what they show.
+            for (PanelState panel : fresh.panels()) {
+                PanelState kept = current.panel(panel.panelId()).orElse(panel);
+                for (PanelTab tab : kept.tabs()) {
+                    String key = PanelState.tabGroup(kept.panelId(), tab.id());
+                    current.selection(key).ifPresentOrElse(selection -> selections.put(key, selection), () -> {
+                        if (awaited.containsKey(key)) awaitSelection(perspectiveId, key, awaited.get(key));
+                    });
+                }
+            }
         }
-        List<PanelState> panels = fresh.panels().stream()
-                .map(panel -> current.panel(panel.panelId()).map(open -> panel.withSettings(open.settings())).orElse(panel)).toList();
+        List<PanelState> panels = fresh.panels().stream().map(panel -> current.panel(panel.panelId())
+                .map(open -> panel.withSettings(open.settings()).withTabsOf(open)).orElse(panel)).toList();
         workspace.update(state -> {
             WorkspaceState next = state.withLayout(fresh.tools(), selections, panels);
             List<WorkspaceEvent> events = new ArrayList<>();
@@ -360,6 +372,20 @@ public final class Perspectives implements AutoCloseable {
         return pending == null ? Optional.empty() : Optional.ofNullable(pending.get(group));
     }
 
+    /**
+     * The stored instrument a window, or a tab of it, is still waiting for; empty once it shows one.
+     *
+     * @param tabId null for a window without tabs
+     */
+    Optional<WorkspaceConfiguration.SelectionReference> awaited(WorkspaceState state, PanelState panel, String tabId) {
+        for (String key : panel.selectionGroups(tabId)) {
+            if (state.selection(key).isPresent()) return Optional.empty();
+            Optional<WorkspaceConfiguration.SelectionReference> reference = pendingSelection(state.perspectiveId(), key);
+            if (reference.isPresent()) return reference;
+        }
+        return Optional.empty();
+    }
+
     /** A window or group waits for this instrument from now on, e.g. because it was linked before the login. */
     public synchronized void awaitSelection(String perspectiveId, String group, WorkspaceConfiguration.SelectionReference reference) {
         Map<String, WorkspaceConfiguration.SelectionReference> pending = new LinkedHashMap<>(pendingSelections(perspectiveId));
@@ -375,6 +401,20 @@ public final class Perspectives implements AutoCloseable {
         remaining.remove(group);
         if (remaining.isEmpty()) pendingSelections.remove(perspectiveId);
         else pendingSelections.put(perspectiveId, remaining);
+    }
+
+    /**
+     * What a perspective waits for moves with its windows and their tabs, in one step.
+     *
+     * @param change gives back a changed copy; it must not ask for anything here or in a workspace
+     * @return whether it changed anything
+     */
+    synchronized boolean changePendingSelections(String perspectiveId, UnaryOperator<Map<String, WorkspaceConfiguration.SelectionReference>> change) {
+        Map<String, WorkspaceConfiguration.SelectionReference> pending = pendingSelections(perspectiveId), changed = change.apply(pending);
+        if (changed.equals(pending)) return false;
+        if (changed.isEmpty()) pendingSelections.remove(perspectiveId);
+        else pendingSelections.put(perspectiveId, changed);
+        return true;
     }
 
     /**
@@ -453,11 +493,20 @@ public final class Perspectives implements AutoCloseable {
             }
             if (emptyChart(panel, group, own != null, filled)) continue;
             String id = known.apply(panel).orElseGet(() -> panel.kind().id() + "-" + panelIds.incrementAndGet());
-            // A stored window has no id: its own instrument moves to the key of the one it got.
-            if (own != null) pending.put(PanelState.ownGroup(id), own);
+            // A stored window has no id: its own instrument moves to the key of the one it got. Where a tab is in front
+            // there is none beside the one it shows.
+            if (own != null && !(panel.kind().tabbed() && group != null)) pending.put(PanelState.ownGroup(id), own);
             if (panel.scope() != null) scopes.put(PanelState.ownGroup(id), panel.scope());
+            List<PanelTab> tabs = new ArrayList<>();
+            for (WorkspaceConfiguration.TabConfiguration tab : panel.tabs()) {
+                boolean front = tab.id().equals(panel.tab());
+                if (tab.selection() != null && !front) pending.put(PanelState.tabGroup(id, tab.id()), tab.selection());
+                // One that is neither linked nor has anything to show goes by the other windows, like a window.
+                boolean follows = tab.group() == null ? tab.selection() == null : ColourGroup.of(tab.group()).isEmpty();
+                tabs.add(new PanelTab(tab.id(), follows ? WorkspaceState.FOCUS_GROUP : tab.group()));
+            }
             panels.add(new PanelState(id, panel.kind(), group, panel.settings(), panel.row(), panel.column(),
-                    false, panel.bounds(), panel.maximized(), panel.minimized()));
+                    false, panel.bounds(), panel.maximized(), panel.minimized(), tabs, panel.tab()));
             if (layered ? panel.layer() > 0 : panel.maximized()) layers.put(id, panel.layer());
             if (!panel.inCenter()) {
                 tools = tools.withTool(id, panel.placement());

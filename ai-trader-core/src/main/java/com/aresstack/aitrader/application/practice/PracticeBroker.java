@@ -17,6 +17,7 @@ import com.aresstack.aitrader.domain.OrderChange;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.OrderExecution;
 import com.aresstack.aitrader.domain.OrderLifecycleStatus;
+import com.aresstack.aitrader.domain.practice.OrderConditions;
 import com.aresstack.aitrader.domain.practice.PracticeAccount;
 import com.aresstack.aitrader.domain.practice.PracticeAccounts;
 import com.aresstack.aitrader.domain.practice.PracticeBooking;
@@ -504,8 +505,7 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort.P
         PracticeInstrument known = PracticeInstrument.of(instrument, listing);
         readRate(source, known.currency(), clock.instant());
         QuoteSnapshot quote = quote(source, listing);
-        Expected expected = expected(quote, draft.side(), OrderDraft.Type.MARKET, null, null);
-        BigDecimal market = expected == null ? null : expected.price();
+        BigDecimal market = priceOf(present(quote, draft.side()));
         PracticeOrder order;
         synchronized (this) {
             PracticeBook book = book(account);
@@ -519,10 +519,11 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort.P
 
     @Override public BrokerOrder change(AccountId account, String requestId, String orderId, OrderChange change) {
         PracticeMarket source = ready(account);
+        BigDecimal market = priceNow(account, orderId, source);
         PracticeOrder order;
         synchronized (this) {
             PracticeBook book = book(account);
-            order = change(book, orderId, change);
+            order = book.change(orderId, change, market, clock.instant(), pricing);
             save(book);
         }
         return settled(account, order, source);
@@ -530,16 +531,19 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort.P
 
     /** Why a change would be refused now, in German; empty when it would be accepted. */
     public String refusal(AccountId account, String orderId, OrderChange change) {
-        ready(account);
+        BigDecimal market = priceNow(account, orderId, ready(account));
         synchronized (this) {
-            return book(account).refusal(copy -> change(copy, orderId, change));
+            return book(account).refusal(copy -> copy.change(orderId, change, market, clock.instant(), pricing));
         }
     }
 
-    private PracticeOrder change(PracticeBook book, String orderId, OrderChange change) {
-        PracticeInstrument instrument = book.order(orderId).flatMap(found -> book.instrument(found.terms().listing().instrumentId())).orElse(null);
-        BigDecimal market = instrument == null || instrument.price() == null ? null : instrument.price().bid();
-        return book.change(orderId, change, market, clock.instant(), pricing);
+    /** What an execution of an order would cost or bring now, at the venue it waits at; {@code null} when that is not known. */
+    private BigDecimal priceNow(AccountId account, String orderId, PracticeMarket source) {
+        Optional<PracticeOrder> order;
+        synchronized (this) {
+            order = book(account).order(orderId);
+        }
+        return order.map(PracticeOrder::terms).map(terms -> priceOf(present(quote(source, terms.listing()), terms.side()))).orElse(null);
     }
 
     @Override public BrokerOrder cancel(AccountId account, String requestId, String orderId) {
@@ -579,18 +583,18 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort.P
         PracticeInstrument instrument = PracticeInstrument.of(instrumentFor(account, listing, source), listing);
         readRate(source, instrument.currency(), clock.instant());
         QuoteSnapshot quote = quote(source, listing);
-        Expected expected = expected(quote, draft.side(), draft.type(), draft.limit(), draft.stop());
-        Expected now = expected(quote, draft.side(), OrderDraft.Type.MARKET, null, null);
+        Expected expected = expected(quote, draft);
+        Expected now = present(quote, draft.side());
         synchronized (this) {
             PracticeBook book = book(account);
-            String refusal = book.refusal(copy -> copy.place("", draft, exit, "", instrument, now == null ? null : now.price(), clock.instant(), pricing));
+            String refusal = book.refusal(copy -> copy.place("", draft, exit, "", instrument, priceOf(now), clock.instant(), pricing));
             BigDecimal available = book.available(pricing);
             BigDecimal held = book.held(listing.instrumentId());
             BigDecimal free = book.free(listing.instrumentId(), "").max(BigDecimal.ZERO);
             List<PracticeCheck.Replaced> replaced = book.givingUp(PracticeOrder.Terms.of(draft));
             if (expected == null) return new PracticeCheck(available, held, free, Optional.empty(), "Ohne Kurs lassen sich die Kosten nicht berechnen.", replaced,
                     refusal);
-            Optional<PracticeCheck.Costs> costs = book.charge(PracticeOrder.Terms.of(draft), instrument, expected.price(), clock.instant(), pricing)
+            Optional<PracticeCheck.Costs> costs = book.most(PracticeOrder.Terms.of(draft), instrument, expected.price(), priceOf(now), clock.instant(), pricing)
                     .map(charge -> new PracticeCheck.Costs(charge.value(), charge.fee(), charge.assumed(), expected.price(), instrument.currency(),
                             expected.basis()));
             return new PracticeCheck(available, held, free, costs, costs.isPresent() ? "" : "Der Wechselkurs für " + instrument.currency() + " fehlt noch.",
@@ -599,22 +603,30 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort.P
     }
 
     /**
-     * Whole pieces that an amount in euros buys, the fee included; empty without a price or an exchange rate.
-     * May ask the market for the rate, so it is not for the UI thread.
+     * Whole pieces of an order that an amount in euros pays for, the fee included; empty without a price or an
+     * exchange rate. May ask the market for the rate, so it is not for the UI thread.
      *
-     * @param limit the price the purchase names; {@code null} for the present ask
+     * @param order the order as it stands, over any number of pieces
      */
-    public Optional<BigDecimal> affordable(AccountId account, Listing listing, BigDecimal limit, BigDecimal amount) {
+    public Optional<BigDecimal> affordable(AccountId account, OrderDraft order, BigDecimal amount) {
         PracticeMarket source = ready(account);
+        Listing listing = order.listing();
         PracticeInstrument instrument = PracticeInstrument.of(instrumentFor(account, listing, source), listing);
         readRate(source, instrument.currency(), clock.instant());
-        OrderDraft.Type type = limit == null ? OrderDraft.Type.MARKET : OrderDraft.Type.LIMIT;
-        Expected expected = expected(quote(source, listing), OrderDraft.Side.BUY, type, limit, null);
+        QuoteSnapshot quote = quote(source, listing);
+        Expected expected = expected(quote, order);
         if (expected == null) return Optional.empty();
-        PracticeOrder.Terms one = new PracticeOrder.Terms(listing, OrderDraft.Side.BUY, type, BigDecimal.ONE, limit, null, null, null, null, null);
         synchronized (this) {
-            return book(account).affordable(one, instrument, expected.price(), amount, clock.instant(), pricing);
+            return book(account).affordable(PracticeOrder.Terms.of(order), instrument, expected.price(), priceOf(present(quote, order.side())), amount,
+                    clock.instant(), pricing);
         }
+    }
+
+    /** What a piece costs to buy, or brings at a sale, now; empty without a price. Asks the market, so it is not for the UI thread. */
+    public Optional<BigDecimal> priceNow(Listing listing, OrderDraft.Side side) {
+        PracticeMarket source = market;
+        Expected now = source == null ? null : present(quote(source, listing), side);
+        return now == null ? Optional.empty() : Optional.of(now.price());
     }
 
     /** Money a new purchase can use: the cash without what open purchases will need. */
@@ -625,14 +637,31 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort.P
     private record Expected(BigDecimal price, String basis) {
     }
 
-    /** The price an order will probably be executed at, and what it is called; {@code null} when none is known. */
-    private static Expected expected(QuoteSnapshot quote, OrderDraft.Side side, OrderDraft.Type type, BigDecimal limit, BigDecimal stop) {
-        if (type.requiresLimit() && limit != null) return new Expected(limit, "Limit");
-        if (type.requiresStop() && stop != null) return new Expected(stop, "Stopp");
+    /**
+     * The price an order reckons with, and what it is called; {@code null} when none is known. For a purchase it is the
+     * one its money is set aside for, so what is shown as its costs is what the account has to have.
+     */
+    private static Expected expected(QuoteSnapshot quote, OrderDraft order) {
+        Expected now = present(quote, order.side());
+        OrderDraft.Type type = order.type();
+        if (type == OrderDraft.Type.MARKET) return now;
+        if (order.side() == OrderDraft.Side.BUY) {
+            BigDecimal price = OrderConditions.of(order).purchasePrice(priceOf(now));
+            return price == null ? null : new Expected(price, type == OrderDraft.Type.LIMIT || type == OrderDraft.Type.STOP_LIMIT ? "Limit" : "Stopp");
+        }
+        return type.requiresLimit() ? new Expected(order.limit(), "Limit") : type.requiresStop() ? new Expected(order.stop(), "Stopp") : now;
+    }
+
+    /** What the market pays or asks now; {@code null} when that is not known. */
+    private static Expected present(QuoteSnapshot quote, OrderDraft.Side side) {
         boolean buy = side == OrderDraft.Side.BUY;
         return (buy ? quote.ask() : quote.bid()).known().filter(value -> value.signum() > 0)
                 .map(value -> new Expected(value, buy ? "Briefkurs" : "Geldkurs"))
                 .or(() -> quote.last().known().filter(value -> value.signum() > 0).map(value -> new Expected(value, "letzter Kurs"))).orElse(null);
+    }
+
+    private static BigDecimal priceOf(Expected expected) {
+        return expected == null ? null : expected.price();
     }
 
     void later(Runnable task) {

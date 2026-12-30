@@ -73,12 +73,14 @@
 .event-detail .event-heading { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; }
 .event-detail .event-certainty { -fx-text-fill: -at-warn; -fx-font-size: 11px; }
 .event-detail .event-certainty .icon { -fx-stroke: -at-warn; }
-.event-detail .event-figures { -fx-hgap: 12; -fx-vgap: 3; }
+.event-detail .event-figures { -fx-hgap: 12; -fx-vgap: 3; -fx-max-width: 420; }
 .event-detail .event-figures .event-actual { -fx-font-weight: bold; }
+.event-detail .event-stake-name { -fx-font-weight: bold; }
 .event-detail .event-digest { -fx-hgap: 10; -fx-vgap: 7; }
 .event-detail .event-digest .event-next { -fx-padding: 8 0 0 0; }
 .event-calendar .event-link { -fx-padding: 0; -fx-border-color: transparent; -fx-text-fill: -at-text; -fx-underline: false; }
 .event-calendar .event-link:hover { -fx-text-fill: -at-accent; -fx-underline: true; }
+.event-calendar .event-why { -fx-font-size: 11px; -fx-text-fill: -at-accent; }
 .event-calendar .event-reminded .icon { -fx-stroke: -at-warn; -fx-fill: -at-warn; }
 .reaction-bars .zero { -fx-stroke: -at-border-strong; }
 .reaction-bars .bar.up { -fx-background-color: -at-up; -fx-background-radius: 2 2 0 0; }

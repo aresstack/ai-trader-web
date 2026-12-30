@@ -41,6 +41,7 @@ public final class ThemeManager {
                     "sources", "volatility", "evidence")
             .map(name -> Theme.class.getResource("research-" + name + ".css").toExternalForm()).toList();
     private boolean watchingWindows;
+    private final RuleIndex rules = new RuleIndex();
 
     private List<String> stylesheets() {
         List<String> all = new java.util.ArrayList<>(List.of(theme().stylesheet(), structure, trading));
@@ -79,9 +80,16 @@ public final class ThemeManager {
     /** Apply the active theme to one scene, typically before its window shows. */
     public void style(Scene scene) {
         if (scene == null) return;
+        rules.keep(stylesheets());
         scene.getStylesheets().setAll(stylesheets());
         SceneBackdrop.follow(scene);
         watchWindows();
+    }
+
+    /** Only the colours of the active theme, for the first moment of a start; {@link #style} brings the rest. */
+    public void colour(Scene scene) {
+        scene.getStylesheets().setAll(theme().stylesheet());
+        SceneBackdrop.follow(scene);
     }
 
     /** Switch every open window and notify listeners; the choice is not persisted. */
@@ -124,6 +132,7 @@ public final class ThemeManager {
     }
 
     private void restyleAll() {
+        rules.keep(stylesheets());
         for (Window window : List.copyOf(Window.getWindows())) {
             if (window.getScene() != null) {
                 window.getScene().getStylesheets().setAll(stylesheets());

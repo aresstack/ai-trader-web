@@ -71,6 +71,13 @@ final class ActiveWindows {
         if (trail.handed != null && trail.handed.panelId().equals(panelId)) trail.held = true;
     }
 
+    /** A window that follows has brought the instrument itself, with a tab that had kept it: it holds like one picked in a list. */
+    synchronized void brought(String perspectiveId) {
+        Trail trail = trail(perspectiveId);
+        trail.key = WorkspaceState.FOCUS_GROUP;
+        trail.held = true;
+    }
+
     /** The instrument came along from another perspective and is what the followers show now. */
     synchronized void arrived(String perspectiveId) {
         trail(perspectiveId).key = WorkspaceState.FOCUS_GROUP;
@@ -102,11 +109,20 @@ final class ActiveWindows {
     }
 
     /**
+     * What the followers go by from now on.
+     *
+     * @param selection what they shall show; null when they show it already
+     * @param panelId   the window it comes from; null when it was picked in a list
+     */
+    record HandOver(Selection selection, String panelId) {
+    }
+
+    /**
      * What the followers shall show from now on; empty while nothing changed for them.
      *
      * @param picked the user just picked an instrument in a list
      */
-    synchronized Optional<Selection> handOver(WorkspaceState state, boolean picked, Set<String> waiting) {
+    synchronized Optional<HandOver> handOver(WorkspaceState state, boolean picked, Set<String> waiting) {
         Trail trail = trail(state.perspectiveId());
         if (picked) trail.held = true;
         Selection shown = state.selection(WorkspaceState.FOCUS_GROUP).orElse(null);
@@ -117,7 +133,7 @@ final class ActiveWindows {
             trail.handed = null;
             trail.assumed = false;
             boolean fill = leader == null && !settled;
-            return picked || fill ? state.selection(WorkspaceState.DEFAULT_GROUP).filter(selection -> !selection.equals(shown))
+            return picked || fill ? state.selection(WorkspaceState.DEFAULT_GROUP).map(selection -> handOver(selection, shown, null))
                     : Optional.empty();
         }
         Lead lead = new Lead(leader.panelId(), leading);
@@ -125,7 +141,11 @@ final class ActiveWindows {
         // After a start nobody has worked in a window yet; what was stored for the followers counts.
         trail.assumed = trail.handed == null && settled && !trail.windows.contains(leader.panelId());
         trail.handed = lead;
-        return trail.assumed || leading.equals(shown) ? Optional.empty() : Optional.of(leading);
+        return trail.assumed ? Optional.empty() : Optional.of(handOver(leading, shown, leader.panelId()));
+    }
+
+    private static HandOver handOver(Selection selection, Selection shown, String panelId) {
+        return new HandOver(selection.equals(shown) ? null : selection, panelId);
     }
 
     private static Optional<PanelState> leader(WorkspaceState state, Trail trail, Set<String> waiting) {

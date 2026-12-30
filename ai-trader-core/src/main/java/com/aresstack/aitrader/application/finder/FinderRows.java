@@ -255,13 +255,25 @@ final class FinderRows {
         return Duration.between(part.at(), clock.instant()).abs();
     }
 
+    static Optional<BigDecimal> bid(DerivativeHit hit) {
+        return hit.amount("Geld");
+    }
+
+    static Optional<BigDecimal> ask(DerivativeHit hit) {
+        return hit.amount("Brief");
+    }
+
     /** A product somebody can buy and sell now, with everything its row says; empty for any other. */
     private static Optional<Row> row(DerivativeHit hit, DerivativeTerms terms, Instrument underlying, Sourced<BigDecimal> price, String currency, Instant at) {
-        BigDecimal bid = hit.amount("Geld").orElse(null);
-        BigDecimal ask = hit.amount("Brief").orElse(null);
+        BigDecimal bid = bid(hit).orElse(null);
+        BigDecimal ask = ask(hit).orElse(null);
         if (bid == null || ask == null || ask.compareTo(bid) < 0) return Optional.empty();
+        return Optional.of(new Row(complete(terms, underlying, currency), bid, ask, hit.url(), price, at));
+    }
+
+    /** The terms with what a list leaves out: which underlying they are about, and the currency of the levels where none is named. */
+    static DerivativeTerms complete(DerivativeTerms terms, Instrument underlying, String currency) {
         DerivativeTerms full = UnderlyingLink.attach(terms, underlying);
-        if (full.underlyingCurrency().isBlank() && !currency.isBlank()) full = full.withConcludedCurrency(currency);
-        return Optional.of(new Row(full, bid, ask, hit.url(), price, at));
+        return full.underlyingCurrency().isBlank() && !currency.isBlank() ? full.withConcludedCurrency(currency) : full;
     }
 }

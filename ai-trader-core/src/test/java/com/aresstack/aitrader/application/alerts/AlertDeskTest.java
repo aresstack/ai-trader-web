@@ -20,7 +20,9 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -91,6 +93,52 @@ class AlertDeskTest {
         assertEquals(0, of(205).compareTo(desk.find(alert.id()).orElseThrow().createdPrice()));
         bench.price(198);
         assertEquals(List.of("Demo Industrie AG unter 200,00 €"), bench.told(), "the very next price may already be beyond the mark");
+    }
+
+    /** Fetching the candles takes a moment, and the price does not wait for them. */
+    @Test
+    void whatHappensBeforeTheCandlesHaveComeStillCounts() {
+        bench.market.candles(AggregationPeriod.ONE_DAY, "2027-03-08T00:00", new double[] {100, 110, 95, 100}, new double[] {100, 105, 95, 100});
+        bench.market.historyDead = true;
+        AlertDesk desk = bench.start();
+        Alert alert = desk.add(AlertRequest.of(DEMO, VENUE, new ExtremeCondition(true)));
+        bench.price(100);
+        bench.price(120);
+        assertEquals("Kursverlauf fehlt", desk.view(alert.id()).orElseThrow().waiting());
+        bench.market.historyDead = false;
+        bench.pass(Duration.ofMinutes(1));
+        assertEquals(List.of("Demo Industrie AG neues 52-Wochen-Hoch"), bench.told());
+    }
+
+    @Test
+    void whatWasThereWhenTheAlarmWasSetIsNoNewsHoweverLateTheCandlesCome() {
+        bench.market.candles(AggregationPeriod.ONE_DAY, "2027-03-08T00:00", new double[] {100, 110, 95, 100}, new double[] {100, 105, 95, 100});
+        bench.market.historyDead = true;
+        AlertDesk desk = bench.start();
+        desk.add(AlertRequest.of(DEMO, VENUE, new ExtremeCondition(true)));
+        bench.price(115);
+        bench.price(120);
+        bench.market.historyDead = false;
+        bench.pass(Duration.ofMinutes(1));
+        assertEquals(List.of(), bench.told());
+    }
+
+    @Test
+    void anAlarmSaysThatItsCandlesAreStillComing() {
+        Deque<Runnable> jobs = new ArrayDeque<>();
+        AlertDesk desk = new AlertDesk(new AlertKinds(), AlertStore.none(), bench.market, bench.clock, jobs::add);
+        desk.start();
+        while (!jobs.isEmpty()) jobs.poll().run();
+        Alert extreme = desk.add(AlertRequest.of(DEMO, VENUE, new ExtremeCondition(true)));
+        Alert change = desk.add(AlertRequest.of(DEMO, VENUE, new ChangeCondition(ChangeCondition.Since.TODAY, ChangeCondition.Direction.DOWN, of(5))));
+        bench.market.candles(AggregationPeriod.ONE_DAY, "2027-03-08T00:00", new double[] {100, 110, 95, 100});
+        bench.market.previousClose = of(100);
+        jobs.poll().run();
+        bench.price(101);
+        assertEquals("Kursverlauf wird geladen", desk.view(extreme.id()).orElseThrow().waiting());
+        assertEquals("", desk.view(change.id()).orElseThrow().waiting(), "the venue has named yesterday's close");
+        while (!jobs.isEmpty()) jobs.poll().run();
+        assertEquals("", desk.view(extreme.id()).orElseThrow().waiting());
     }
 
     @Test

@@ -38,6 +38,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.random.RandomGenerator;
 import java.util.stream.Collectors;
 
@@ -57,6 +59,8 @@ public final class AlertDesk implements AutoCloseable {
     private static final Duration SAVE_WATCH = Duration.ofMinutes(5);
     /** Without candles for the missed time the desk goes on after so many attempts and tells what it finds then. */
     private static final int ATTEMPTS = 3;
+    /** From so many venues candles are asked for at the same time; a long list must not ask for all of its securities at once. */
+    private static final int LOADING = 6;
     private static final System.Logger LOG = System.getLogger(AlertDesk.class.getName());
 
     private final Object lock = new Object();
@@ -79,8 +83,12 @@ public final class AlertDesk implements AutoCloseable {
     private final Set<String> late = new HashSet<>();
     private final Map<String, Instant> venueRetry = new HashMap<>();
     private final Set<String> venueSearch = new HashSet<>();
+    /** How the securities of the lists stand, as somebody asked last; forgotten with every step but a price. */
+    private final Map<String, Judged> judged = new HashMap<>();
     /** What went off in the missed time; told in one piece once everything has been looked at. */
     private final List<Alert> missed = new ArrayList<>();
+    private volatile AlertLists lists = AlertLists.none();
+    private Subscription listening = () -> { };
     private boolean started;
     private Instant begun = Instant.EPOCH;
     private boolean closed;
@@ -92,6 +100,10 @@ public final class AlertDesk implements AutoCloseable {
 
     /** When a condition was asked last: by the clock of the market, and by that of the computer it is work for. */
     private record Asked(Instant time, long nanos) {
+    }
+
+    /** How a security of a list stood at a price. */
+    private record Judged(Alert alert, Spot spot, AlertView view) {
     }
 
     /** A source that is asked now and then. */
@@ -136,6 +148,18 @@ public final class AlertDesk implements AutoCloseable {
             polls.put(source.name(), new Poll(source));
         }
         return this;
+    }
+
+    /** From where the desk learns what is on the lists an alarm can be for. To be said before it starts. */
+    public AlertDesk lists(AlertLists known) {
+        listening.close();
+        lists = Objects.requireNonNull(known, "known");
+        listening = known.onChange(() -> step(step -> step.changed = true));
+        return this;
+    }
+
+    public AlertLists lists() {
+        return lists;
     }
 
     /** Reads the kept alarms and begins to watch. Alarms set before that wait until it has happened. */
@@ -189,18 +213,22 @@ public final class AlertDesk implements AutoCloseable {
         step(step -> {
             Instant now = clock.instant();
             for (AlertRequest request : requests) {
-                String id = freeId();
                 boolean replaced = !request.key().isEmpty() && alerts.values().removeIf(earlier -> earlier.key().equals(request.key()));
-                Alert alert = new Alert(id, request.instrument(), request.listing(), request.condition(), request.note(), request.by(),
-                        request.key(), request.everyTime(), request.until(), true, proposed, now, null, AlertMemory.EMPTY, now, null);
-                alerts.put(id, alert);
-                look(alert, now, step);
-                added.add(alerts.get(id));
-                if (!replaced) step.added.add(alerts.get(id));
+                Alert alert = set(request, proposed, now, step);
+                added.add(alert);
+                if (!replaced) step.added.add(alert);
             }
-            changed(step);
         });
         return List.copyOf(added);
+    }
+
+    private Alert set(AlertRequest request, boolean proposed, Instant now, Step step) {
+        Alert alert = new Alert(freeId(), request.instrument(), request.listing(), request.condition(), request.note(), request.by(),
+                request.key(), request.everyTime(), request.until(), true, proposed, now, null, AlertMemory.EMPTY, now, null);
+        alerts.put(alert.id(), alert);
+        look(alert, now, step);
+        changed(step);
+        return alerts.get(alert.id());
     }
 
     private String freeId() {
@@ -209,7 +237,10 @@ public final class AlertDesk implements AutoCloseable {
         return id;
     }
 
-    /** By its id or by the key it was set with. */
+    /**
+     * By its id or by the key it was set with. A hit names the alarm of its security also where that belongs to one for a
+     * whole list; whatever is done with such a part, except taking notice of it, is done with the whole.
+     */
     public Optional<Alert> find(String idOrKey) {
         synchronized (lock) {
             return Optional.ofNullable(get(idOrKey));
@@ -224,35 +255,87 @@ public final class AlertDesk implements AutoCloseable {
         return null;
     }
 
-    /** Every alarm, in the order in which they were set. */
+    /** The alarm itself, or the one for a whole list it is a part of. */
+    private Alert whole(String idOrKey) {
+        Alert alert = get(idOrKey);
+        return alert == null || alert.partOf().isEmpty() ? alert : alerts.get(alert.partOf());
+    }
+
+    /** Every alarm, in the order in which they were set. One for a whole list is one alarm. */
     public List<Alert> all() {
         synchronized (lock) {
-            return List.copyOf(alerts.values());
+            return alerts.values().stream().filter(alert -> alert.partOf().isEmpty()).toList();
         }
     }
 
-    /** The alarms on this security that are being watched or proposed. */
+    /** What has gone off and has not been confirmed, also one security of a list; in the order in which they were set. */
+    public List<Alert> unseen() {
+        synchronized (lock) {
+            return alerts.values().stream().filter(Alert::unseen).toList();
+        }
+    }
+
+    /** The alarms on this security that are being watched or proposed; not those for a list it is on, see {@link #covering}. */
     public List<Alert> alerts(Instrument instrument) {
+        return on(instrument, alert -> alert.partOf().isEmpty());
+    }
+
+    /** What the alarms for whole lists watch of this security, one for each of them. */
+    public List<Alert> covering(Instrument instrument) {
+        return on(instrument, alert -> !alert.partOf().isEmpty());
+    }
+
+    private List<Alert> on(Instrument instrument, Predicate<Alert> wanted) {
         if (instrument == null) return List.of();
         Instant now = clock.instant();
         synchronized (lock) {
             return alerts.values().stream().filter(alert -> alert.instrument() != null && alert.instrument().id().equals(instrument.id())
-                    && alert.on() && !alert.expired(now)).toList();
+                    && alert.on() && !alert.expired(now) && wanted.test(alert)).toList();
         }
     }
 
-    /** Every alarm with how it stands, the nearest first. */
+    /**
+     * Every alarm with how it stands, the nearest first. One for a whole list stands there once, with the security that is
+     * nearest; what has gone off of it stands there beside it until the user has seen it.
+     */
     public List<AlertView> views() {
         Instant now = clock.instant();
         synchronized (lock) {
-            return alerts.values().stream().map(alert -> view(alert, now)).sorted(AlertView.NEAREST_FIRST).toList();
+            Map<String, List<AlertView>> parts = parts(now);
+            return alerts.values().stream().filter(alert -> alert.partOf().isEmpty() || alert.unseen())
+                    .map(alert -> view(alert, parts.get(alert.id()), now)).sorted(AlertView.NEAREST_FIRST).toList();
         }
     }
 
     public Optional<AlertView> view(String idOrKey) {
         synchronized (lock) {
-            return Optional.ofNullable(get(idOrKey)).map(alert -> view(alert, clock.instant()));
+            Instant now = clock.instant();
+            return Optional.ofNullable(get(idOrKey)).map(alert -> view(alert, ListMembers.whole(alert) ? parts(now).get(alert.id()) : null, now));
         }
+    }
+
+    /** How the parts of the alarms for whole lists stand, by the id of the whole. */
+    private Map<String, List<AlertView>> parts(Instant now) {
+        Map<String, List<AlertView>> parts = new HashMap<>();
+        for (Alert alert : alerts.values()) {
+            if (!alert.partOf().isEmpty()) parts.computeIfAbsent(alert.partOf(), id -> new ArrayList<>()).add(part(alert, now));
+        }
+        return parts;
+    }
+
+    /** They are many, and whoever shows alarms asks every second: at the same price what was worked out a moment ago still holds. */
+    private AlertView part(Alert alert, Instant now) {
+        AlertFeed feed = feedOf(alert);
+        Spot spot = feed == null ? null : feed.spot;
+        Judged known = judged.get(alert.id());
+        if (known == null || known.alert() != alert || known.spot() != spot) judged.put(alert.id(), known = new Judged(alert, spot, view(alert, now)));
+        return known.view();
+    }
+
+    /** @param parts of an alarm for a whole list; null for any other one, and where there are none */
+    private AlertView view(Alert alert, List<AlertView> parts, Instant now) {
+        AlertView view = alert.partOf().isEmpty() ? view(alert, now) : part(alert, now);
+        return !ListMembers.whole(alert) ? view : ListMembers.view(view, lists.find(ListMembers.list(alert)).orElse(null), parts == null ? List.of() : parts);
     }
 
     /**
@@ -280,7 +363,7 @@ public final class AlertDesk implements AutoCloseable {
      * waiting for the same keeps what it has seen: a new note does not make a falling price begin again.
      */
     public Optional<Alert> change(String id, AlertRequest request) {
-        return edit(id, (alert, now) -> {
+        return edit(this::whole, id, (alert, now) -> {
             if (alert.armed(now) && goesOn(alert, request)) return alert.confirmed().with(request.note(), request.everyTime(), request.until());
             return new Alert(alert.id(), request.instrument(), request.listing(), request.condition(), request.note(),
                     alert.by(), alert.key(), request.everyTime(), request.until(), true, false, now, null, AlertMemory.EMPTY, now,
@@ -307,7 +390,7 @@ public final class AlertDesk implements AutoCloseable {
 
     /** Its line was dragged to another price; empty when it has none to move. */
     public Optional<Alert> move(String id, BigDecimal price) {
-        return edit(id, (alert, now) -> {
+        return edit(this::whole, id, (alert, now) -> {
             AlertFeed feed = feedOf(alert);
             AlertCondition moved = alert.condition().moved(price, feed == null || feed.spot == null ? null : feed.spot.price()).orElse(null);
             if (moved == null) return null;
@@ -317,7 +400,7 @@ public final class AlertDesk implements AutoCloseable {
 
     /** Switches it on, watched anew from now on; also takes over a proposal. */
     public void arm(String id) {
-        edit(id, (alert, now) -> {
+        edit(this::whole, id, (alert, now) -> {
             Alert armed = alert.armedAt(now, null);
             // An end that has passed would switch it off again at once.
             return armed.expired(now) ? armed.with(armed.note(), armed.repeating(), null) : armed;
@@ -325,12 +408,12 @@ public final class AlertDesk implements AutoCloseable {
     }
 
     public void disarm(String id) {
-        edit(id, (alert, now) -> alert.confirmed().switchedOff());
+        edit(this::whole, id, (alert, now) -> alert.confirmed().switchedOff());
     }
 
     /** The user has taken notice of it. */
     public void seen(String id) {
-        edit(id, (alert, now) -> alert.unseen() ? alert.confirmed() : null);
+        edit(this::get, id, (alert, now) -> alert.unseen() ? alert.confirmed() : null);
     }
 
     public void allSeen() {
@@ -347,19 +430,19 @@ public final class AlertDesk implements AutoCloseable {
     public Optional<Alert> remove(String idOrKey) {
         Alert[] removed = new Alert[1];
         step(step -> {
-            Alert alert = get(idOrKey);
+            Alert alert = whole(idOrKey);
             if (alert == null) return;
-            removed[0] = alerts.remove(alert.id());
-            forget(alert.id());
-            changed(step);
+            removed[0] = drop(alert, step);
         });
         return Optional.ofNullable(removed[0]);
     }
 
-    private void forget(String id) {
-        late.remove(id);
-        asked.remove(id);
-        venueRetry.remove(id);
+    private Alert drop(Alert alert, Step step) {
+        late.remove(alert.id());
+        asked.remove(alert.id());
+        venueRetry.remove(alert.id());
+        changed(step);
+        return alerts.remove(alert.id());
     }
 
     /** Takes a deletion back. */
@@ -376,10 +459,10 @@ public final class AlertDesk implements AutoCloseable {
         Alert apply(Alert alert, Instant now);
     }
 
-    private Optional<Alert> edit(String id, Edit edit) {
+    private Optional<Alert> edit(Function<String, Alert> which, String id, Edit edit) {
         Alert[] result = new Alert[1];
         step(step -> {
-            Alert alert = get(id);
+            Alert alert = which.apply(id);
             Instant now = clock.instant();
             Alert changed = alert == null ? null : edit.apply(alert, now);
             if (changed == null) return;
@@ -498,11 +581,8 @@ public final class AlertDesk implements AutoCloseable {
     }
 
     private void round(Alert alert, Instant now, boolean nextMinute, Step step) {
-        if (alert.condition() instanceof UnknownCondition unknown && kinds.find(unknown.kind()).isPresent()) {
-            // Its kind has come since, e.g. from a feature that was installed later.
-            alert = alert.with(kinds.restore(unknown.kind(), unknown.settings()));
-            alerts.put(alert.id(), alert);
-        }
+        AlertCondition real = kinds.renewed(alert.condition());
+        if (real != alert.condition()) alerts.put(alert.id(), alert = alert.with(real));
         if (!alert.on() || alert.proposed()) {
             if (alert.proposed() && alert.expired(now)) {
                 alerts.remove(alert.id());
@@ -589,6 +669,7 @@ public final class AlertDesk implements AutoCloseable {
         if (reported(alert)) alert = alert.watched(now);
         Finding finding;
         try {
+            alert = begun(alert, feed, now);
             finding = alert.condition().check(moment(alert, feed, now, happened));
         } catch (RuntimeException broken) {
             LOG.log(System.Logger.Level.WARNING, "Alarm " + alert.condition().kind() + " nicht prüfbar", broken);
@@ -601,12 +682,34 @@ public final class AlertDesk implements AutoCloseable {
             // The price of today says nothing about something that was reported days ago.
             alert = alert.hit(AlertHit.of(past && reported(alert) ? hit.at((BigDecimal) null) : hit, now, past), finding.memory());
             step.hits.add(alert);
+            passOn(alert);
             changed(step);
         } else {
             alert = alert.with(finding.memory());
         }
         if (feed != null && feed.spot != null) late.remove(alert.id());
         if (alert != before) alerts.put(alert.id(), alert);
+    }
+
+    /**
+     * The candles may come only after the price has begun to run. An alarm that could judge nothing so far begins with the
+     * price it was set at, or what it waits for would count as having been there from the start.
+     */
+    private Alert begun(Alert alert, AlertFeed feed, Instant now) {
+        if (alert.createdPrice() == null || feed == null || feed.spot == null || !alert.memory().equals(AlertMemory.EMPTY) || !feed.has(alert)
+                || AlertHistory.periods(alert).isEmpty() || alert.createdPrice().compareTo(feed.spot.price()) == 0) return alert;
+        Map<AggregationPeriod, Bars> then = new EnumMap<>(AggregationPeriod.class);
+        feed.bars.forEach((period, bars) -> then.put(period, bars.at(now, alert.createdPrice())));
+        Finding set = alert.condition().check(new Moment(now, feed.calendar.zone(), alert, Optional.of(feed.spot.at(alert.createdPrice())), then, List.of()));
+        return set.hit().isPresent() ? alert : alert.with(set.memory());
+    }
+
+    /** An alarm for a whole list says which of its securities reported last. */
+    private void passOn(Alert part) {
+        Alert whole = part.partOf().isEmpty() ? null : alerts.get(part.partOf());
+        AlertHit hit = part.last();
+        if (whole == null || whole.last() != null && whole.last().time().isAfter(hit.time())) return;
+        alerts.put(whole.id(), whole.reported(new AlertHit(hit.time(), null, part.headline(), hit.sentence(), hit.detail(), hit.missed(), true)));
     }
 
     /**
@@ -640,10 +743,37 @@ public final class AlertDesk implements AutoCloseable {
 
     // ---- prices -----------------------------------------------------------------------------------------
 
+    /** Sets the alarms of the securities that have come to a list one is for, and takes away those of the ones that left it. */
+    private void followLists(Instant now, Step step) {
+        List<Alert> wholes = new ArrayList<>();
+        Map<String, List<Alert>> parts = new HashMap<>();
+        for (Alert alert : alerts.values()) {
+            if (ListMembers.whole(alert)) wholes.add(alert);
+            else if (!alert.partOf().isEmpty()) parts.computeIfAbsent(alert.partOf(), id -> new ArrayList<>()).add(alert);
+        }
+        for (Alert kept : wholes) {
+            AlertLists.Listed list = lists.find(ListMembers.list(kept)).orElse(null);
+            Alert whole = ListMembers.named(kept, list);
+            if (whole != kept) {
+                alerts.put(whole.id(), whole);
+                changed(step);
+            }
+            List<Alert> there = parts.remove(whole.id());
+            ListMembers.Plan plan = ListMembers.plan(whole, list, there == null ? List.of() : there, part -> part.on() && gap(part, now), now);
+            plan.gone().forEach(part -> drop(part, step));
+            plan.changed().forEach(part -> alerts.put(part.id(), part));
+            plan.joined().forEach(member -> set(ListMembers.request(whole, member), false, now, step));
+            if (!plan.changed().isEmpty()) changed(step);
+        }
+        // Their whole was deleted.
+        parts.values().forEach(left -> left.forEach(part -> drop(part, step)));
+    }
+
     /** Opens the subscriptions the alarms need and lets go of the others; called after every step. */
     private void arrange(Step step) {
         if (!started) return;
         Instant now = clock.instant();
+        followLists(now, step);
         Map<String, Listing> wanted = new HashMap<>();
         for (Alert alert : alerts.values()) {
             boolean watched = alert.on() && (!alert.expired(now) || gap(alert, now));
@@ -663,7 +793,16 @@ public final class AlertDesk implements AutoCloseable {
             if (!connected || feed.opening || feed.alive() || feed.failed && feed.retry.isAfter(now)) return;
             reopen(feed, step);
         });
-        if (connected) for (AlertFeed feed : feeds.values()) load(feed, now, step);
+        if (!connected) return;
+        for (AlertFeed feed : feeds.values()) {
+            if (busy()) return;
+            load(feed, now, step);
+        }
+    }
+
+    /** Whoever has to wait gets its turn when one of the others has its candles. */
+    private boolean busy() {
+        return feeds.values().stream().filter(feed -> feed.loading).count() >= LOADING;
     }
 
     private void close(AlertFeed feed, Step step) {
@@ -797,6 +936,7 @@ public final class AlertDesk implements AutoCloseable {
     private void catchUp(Instant now, Step step) {
         if (connected) {
             for (AlertFeed feed : feeds.values()) {
+                if (busy()) break;
                 if (feed.loading || feed.loadRetry.isAfter(now)) continue;
                 List<Alert> waiting = missing(feed, now);
                 if (waiting.isEmpty()) continue;
@@ -834,7 +974,7 @@ public final class AlertDesk implements AutoCloseable {
             Instant then = clock.instant();
             if (result == null && feed.loadFailures + 1 < ATTEMPTS) {
                 feed.loadFailed(then);
-                tellMissed(then, step);
+                catchUp(then, step);
                 return;
             }
             feed.loadFailures = 0;
@@ -850,11 +990,14 @@ public final class AlertDesk implements AutoCloseable {
                 AlertReplay.Result one = byId.get(asked.id());
                 alerts.put(asked.id(), one == null ? asked.watched(now) : counted(one));
                 if (one == null) late.add(asked.id());
-                else if (!one.hits().isEmpty()) missed.add(alerts.get(asked.id()));
+                else if (!one.hits().isEmpty()) {
+                    missed.add(alerts.get(asked.id()));
+                    passOn(missed.getLast());
+                }
             }
             changed(step);
             if (feed.spot != null) lookAll(feed, then, step);
-            tellMissed(then, step);
+            catchUp(then, step);
         });
     }
 
@@ -934,7 +1077,8 @@ public final class AlertDesk implements AutoCloseable {
         if (alert.unseen()) return AlertView.State.FRESH;
         if (alert.proposed()) return AlertView.State.PROPOSED;
         if (alert.on()) return alert.expired(now) ? AlertView.State.EXPIRED : waiting.isEmpty() ? AlertView.State.ARMED : AlertView.State.WAITING;
-        if (!alert.repeating() && alert.last() != null && !alert.last().time().isBefore(alert.created())) return AlertView.State.DONE;
+        // One for a whole list tells what its securities have reported; it is never done with that itself.
+        if (!alert.repeating() && !ListMembers.whole(alert) && alert.last() != null && !alert.last().time().isBefore(alert.created())) return AlertView.State.DONE;
         return alert.expired(now) ? AlertView.State.EXPIRED : AlertView.State.OFF;
     }
 
@@ -955,7 +1099,17 @@ public final class AlertDesk implements AutoCloseable {
         if (feed.spot == null) return "noch kein Kurs";
         if (feed.closed(now)) return "Handelsplatz geschlossen";
         if (feed.historyMissing && !AlertHistory.periods(alert).isEmpty()) return "Kursverlauf fehlt";
-        return missing(alert, feed, now);
+        String said = missing(alert, feed, now);
+        return said.isEmpty() && !feed.has(alert) && !judges(alert, moment(alert, feed, now, List.of())) ? AlertView.LOADING : said;
+    }
+
+    /** Some conditions know their mark without the candles as well, e.g. where the venue names the last close. */
+    private static boolean judges(Alert alert, Moment moment) {
+        try {
+            return alert.condition().mark(moment).isPresent() || alert.condition().distance(moment).isPresent();
+        } catch (RuntimeException broken) {
+            return false;
+        }
     }
 
     private String missing(Alert alert, AlertFeed feed, Instant now) {
@@ -1006,7 +1160,10 @@ public final class AlertDesk implements AutoCloseable {
         synchronized (lock) {
             if (closed) return;
             work.accept(step);
-            if (!step.quote) arrange(step);
+            if (!step.quote) {
+                judged.clear();
+                arrange(step);
+            }
             if (unsaved && started) save(clock.instant(), step);
         }
         // Told before anything that follows from it begins: an alarm is set before it goes off, however fast that is.
@@ -1041,6 +1198,7 @@ public final class AlertDesk implements AutoCloseable {
 
     /** Lets go of all prices and writes down up to when was watched. */
     @Override public void close() {
+        listening.close();
         List<Subscription> open = new ArrayList<>();
         synchronized (lock) {
             if (closed) return;

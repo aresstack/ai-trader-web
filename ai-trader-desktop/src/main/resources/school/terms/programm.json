@@ -43,7 +43,7 @@
     "short": "Der Zeitpunkt, von dem eine Zahl stammt. Jede Zahl ist nur so gut wie ihr Alter.",
     "example": "Kurs 41,20 €, Stand 9:02 Uhr. Um 15:40 Uhr weiß niemand, ob das noch stimmt.",
     "watch": "Steht der Stand weit zurück, entscheide erst, wenn frische Zahlen da sind.",
-    "show": {"window": "product_comparison", "target": "Datenstand"},
+    "show": {"window": "data_sources", "target": "Stand"},
     "related": ["Kursqualität", "Quelle", "Kurszeit"]
   },
   {
@@ -296,11 +296,11 @@
   },
   {
     "term": "Produktvergleich",
-    "short": "Stellt mehrere Optionsscheine, Knock-outs und Zertifikate nebeneinander, mit dem Ergebnis für dein eigenes Szenario.",
+    "short": "Stellt bis zu fünf Optionsscheine, Knock-outs und Zertifikate nebeneinander, alle für dieselbe Erwartung gerechnet.",
     "example": "Kursziel 110 in zwei Monaten: Schein A bringt 180 €, Schein B 240 €, aber B verliert im schlechten Fall alles.",
-    "watch": "Schau zuerst auf die Spalte mit dem schlechtesten Fall und erst danach auf das Ergebnis am Ziel.",
-    "show": {"window": "product_comparison", "target": "Urteil"},
-    "related": ["Szenario", "Modellgüte", "Handelsplan"],
+    "watch": "Schau zuerst auf die Zeile „Schlechter Fall“ und erst danach auf „Ziel erreicht“.",
+    "show": {"window": "product_comparison", "target": "Schlechter Fall"},
+    "related": ["Drei Fälle", "Auszahlungsbild", "Preisurteil", "Handelsplan"],
     "lesson": "derivate/durchrechnen"
   },
   {

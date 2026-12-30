@@ -7,8 +7,10 @@ import com.aresstack.aitrader.application.events.EventQuery;
 import com.aresstack.aitrader.application.news.ExternalNewsPort;
 import com.aresstack.aitrader.application.port.DerivativeFinderPort;
 import com.aresstack.aitrader.application.port.MarketDataPort;
+import com.aresstack.aitrader.application.port.NewsPort;
 import com.aresstack.aitrader.application.port.SecurityInfoPort;
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.research.screener.StockFiguresPort;
 import com.aresstack.aitrader.application.sources.SourceStatus.State;
 import com.aresstack.aitrader.domain.AnalystConsensus;
 import com.aresstack.aitrader.domain.AnalystOpinions;
@@ -18,6 +20,7 @@ import com.aresstack.aitrader.domain.CompanyProfile;
 import com.aresstack.aitrader.domain.DataAvailability;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
+import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
 import com.aresstack.aitrader.domain.events.EventSource;
 import com.aresstack.aitrader.domain.events.EventStatus;
@@ -33,6 +36,7 @@ import com.aresstack.aitrader.domain.finder.FinderResultPage;
 import com.aresstack.aitrader.domain.news.ExternalNewsItem;
 import com.aresstack.aitrader.domain.news.NewsKind;
 import com.aresstack.aitrader.domain.news.NewsLink;
+import com.aresstack.aitrader.domain.research.screener.StockFigures;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,10 +49,12 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.logging.Handler;
@@ -219,6 +225,47 @@ class DataSourcesTest {
         assertEquals("wartet: KeePass ist nicht geöffnet", sources.of("eins").orElseThrow().text(), "nothing was asked, nothing changed");
     }
 
+    @Test void aCompanyTheProviderDoesNotKeepIsNoWordAboutItsService() {
+        sources.add(source("amt", DataSource.Group.COMPANY), null, null);
+        assertEquals(List.of(), Watched.about(sources, "amt", Watched.FIGURES, () -> List.of(), List::size));
+        assertThrows(NotCovered.class, () -> Watched.about(sources, "amt", Watched.FIGURES, () -> { throw new NotCovered("führt kein Unternehmen XYZ"); }, found -> 1));
+        assertEquals(State.UNTRIED, sources.of("amt").orElseThrow().state());
+
+        assertEquals(List.of("Umsatz"), Watched.about(sources, "amt", Watched.FIGURES, () -> List.of("Umsatz"), List::size));
+        assertEquals(State.DELIVERS, sources.of("amt").orElseThrow().state());
+        assertThrows(IllegalStateException.class, () -> Watched.about(sources, "amt", Watched.FIGURES, () -> { throw new IllegalStateException(); }, found -> 1));
+        assertEquals("liefert nicht: Abruf fehlgeschlagen (IllegalStateException)", sources.of("amt").orElseThrow().text(), "a failure without words has a reason, too");
+    }
+
+    @Test void theFiguresOfAMarketCountWithThoseKnownBefore() {
+        sources.add(source("amt", DataSource.Group.COMPANY), null, null);
+        String[] outage = {""};
+        StockFiguresPort port = Watched.market(sources, "amt", new StockFiguresPort() {
+            @Override public Map<String, StockFigures> shipped() {
+                return Map.of();
+            }
+
+            @Override public void load(Collection<String> isins, Map<String, StockFigures> known, Consumer<StockFigures> found) {
+                found.accept(figures("C"));
+                if (!outage[0].isEmpty()) throw new IllegalStateException(outage[0]);
+            }
+        });
+        List<StockFigures> found = new ArrayList<>();
+        Map<String, StockFigures> known = Map.of("A", figures("A"), "B", figures("B"), "Z", figures("Z"));
+        port.load(List.of("A", "B", "C", "D"), known, found::add);
+        assertEquals(List.of(figures("C")), found);
+        assertEquals(Watched.MARKET_FIGURES + " 3", sources.of("amt").orElseThrow().parts().getFirst().text(), "A and B have not reported since, D is unknown there");
+
+        outage[0] = "Die SEC antwortet nicht.";
+        assertThrows(IllegalStateException.class, () -> port.load(List.of("A"), known, found::add));
+        assertEquals("liefert nicht: Die SEC antwortet nicht.", sources.of("amt").orElseThrow().text());
+        assertEquals(2, found.size(), "what came before the failure counts");
+    }
+
+    private static StockFigures figures(String isin) {
+        return new StockFigures(isin, "USD", LocalDate.of(2026, 9, 30), 1_000, Double.NaN, 1, 5, 3, 2, 0.5, 4, "Test");
+    }
+
     @Test void onePartAWithheldOneMeansPartly() {
         sources.add(source("fakten", DataSource.Group.COMPANY), null, null);
         CompanyFactsPort facts = Watched.facts(sources, new CompanyFactsPort() {
@@ -318,11 +365,46 @@ class DataSourcesTest {
         assertEquals("liefert nicht: comdirect ist nicht erreichbar.", sources.of("seiten").orElseThrow().text());
     }
 
+    /** Windows ask as soon as they are open, also before the login. The broker was not asked then, so it cannot have failed. */
+    @Test void aQuestionBeforeTheLoginIsNoFailureOfTheBroker() {
+        AtomicBoolean open = new AtomicBoolean();
+        List<NewsHeadline> news = new ArrayList<>();
+        NewsPort port = Watched.headlines(sources, "broker", open::get, new NewsPort() {
+            @Override public List<NewsHeadline> loadNews() {
+                if (!open.get()) throw new IllegalStateException("Keine aktive TBMX-Verbindung.");
+                if (news.isEmpty()) throw new IllegalStateException("Zeitüberschreitung beim TBMX-Abruf.");
+                return news;
+            }
+        });
+        assertThrows(IllegalStateException.class, port::loadNews, "nobody knows the broker yet");
+        sources.add(source("broker", DataSource.Group.PRICES), () -> open.get() ? SourceNeed.NOTHING : new SourceNeed(SourceNeed.Kind.LOGIN, "nicht angemeldet"), null);
+        assertEquals(State.UNTRIED, sources.of("broker").orElseThrow().state());
+
+        assertThrows(IllegalStateException.class, port::loadNews);
+        assertEquals("wartet: nicht angemeldet", sources.of("broker").orElseThrow().text());
+        assertEquals(List.of(), sources.of("broker").orElseThrow().parts());
+
+        open.set(true);
+        sources.look();
+        assertThrows(IllegalStateException.class, port::loadNews);
+        assertEquals("liefert nicht: Zeitüberschreitung beim Abruf.", sources.of("broker").orElseThrow().text(), "the protocol's name says nothing to the user");
+        news.add(null);
+        port.loadNews();
+        assertEquals(State.DELIVERS, sources.of("broker").orElseThrow().state());
+
+        open.set(false);
+        assertThrows(IllegalStateException.class, port::loadNews);
+        assertEquals("wartet: nicht angemeldet", sources.of("broker").orElseThrow().text(), "the connection is lost");
+        assertEquals(List.of("INFO Datenquelle Anbieter broker: wartet: nicht angemeldet",
+                "WARNING Datenquelle Anbieter broker: liefert nicht: Zeitüberschreitung beim Abruf.",
+                "INFO Datenquelle Anbieter broker: liefert (Nachrichten)", "INFO Datenquelle Anbieter broker: wartet: nicht angemeldet"), log);
+    }
+
     @Test void aStreamOfQuotesIsToldOnceInAWhileAndOneSilentListingIsNoOutage() {
         sources.add(source("broker", DataSource.Group.PRICES), null, null);
         List<Consumer<MarketDataSnapshot>> quotes = new ArrayList<>();
         List<Consumer<Throwable>> errors = new ArrayList<>();
-        MarketDataPort port = Watched.quotes(sources, "broker", new MarketDataPort() {
+        MarketDataPort port = Watched.quotes(sources, "broker", () -> true, new MarketDataPort() {
             @Override public MarketDataSnapshot load(Listing listing) {
                 throw new IllegalStateException("kein Kurs");
             }

@@ -138,6 +138,14 @@ class CalendarToolsTest {
     }
 
     @Test
+    void theLastDayIsLookedForFromTheFirstOneOn() {
+        assertTrue(ask("from", "Montag", "to", "Freitag").startsWith("Wichtiges vom 9. März bis 13. März:"), "on a Wednesday that is next week as a whole");
+        assertTrue(ask("from", "20.2.", "to", "1.3.").startsWith("Wichtiges vom 20. Februar bis 1. März:"));
+        assertTrue(ask("to", "6.3.").startsWith("Wichtiges vom 4. März bis 6. März:"));
+        assertEquals("Der letzte Tag liegt vor dem ersten.", ask("from", "morgen", "to", "gestern"));
+    }
+
+    @Test
     void theUsersOwnSecuritiesAreASelection() {
         report("DMU", "Demo US Corp", 2100, TODAY.plusDays(1));
         report("DMX", "Demo Klein Ltd", 0.4, TODAY.plusDays(2));

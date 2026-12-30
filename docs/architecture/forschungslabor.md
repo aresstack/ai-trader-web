@@ -69,6 +69,15 @@ Satz, der sagt, was die Zahlen heißen; Diagramm und Tabelle stehen darunter.
 
 So antwortet ein Skript: zuerst der Satz mit der Antwort, dann, wie viele Fälle dahinterstehen. „Üblicherweise“ heißt
 Median. Sind es zu wenige Fälle, sagt es das (`desk.DataError`) und rät nicht. Es beschreibt, was war, und empfiehlt nichts.
+Ein Index hat keine Währung (`attrs["currency"]` ist leer), zählt in Punkten und bekommt seinen Artikel: „der DAX“.
+
+Ob ein Unterschied Zufall sein kann, misst ein Skript an der Streuung der Fälle selbst (`slump`: Wilcoxon-Test), nicht am
+Vergleich mit zufällig gezogenen Tagen. Unruhige Tage kommen in Gruppen, und nach einem Kurssturz schwankt alles stärker. An
+Kursen ohne jeden Zusammenhang nachgestellt (2026-12-30, dreimal 400 Reihen über zehn Jahre) meldete der Vergleich mit
+Zufallstagen in 32 bis 37 von 100 Reihen ein Muster, wo es 10 sein dürften; der Test an den Fällen in 6 bis 10.
+
+Alle Fragen sind mit echten Kursen durchgesehen: S&P 500, Nasdaq, Google, Öl und EUR/USD, auch mitten in der Krise von 2008.
+Erfundene Kurse zeigen nicht, was dort auffiel: mehrere Stürze in einer Woche, ein Abstieg in Stufen, vier Nachkommastellen.
 
 ### Wie `product` rechnet
 
@@ -137,6 +146,7 @@ statt es in der Anleitung zu verbieten:
 - **Tabellen**: `print(tabelle)` zeigt eine richtige Tabelle. Zeilennummern, die nach dem Sortieren nichts mehr sagen,
   fallen weg. `LabWords` übersetzt die Spaltennamen des Programms und von pandas für den Nutzer; Skript und Berater
   sehen weiter die kurzen.
+- **Zahlen in Sätzen** liest der Nutzer wie überall im Programm: Aus `12.3` wird 12,3, aus `2,674` wird 2.674.
 - **Text in Spalten**, etwa die Zusammenfassung einer Regression, bricht nicht um.
 - **Fehler** nennen, was es stattdessen gibt: die Spalten der Tabelle, die Funktionen von `desk` und ihre Angaben.
 

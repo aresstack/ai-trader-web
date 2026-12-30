@@ -28,7 +28,9 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -46,6 +48,7 @@ final class Bench {
     final Time clock = new Time("2027-03-10T10:00");
     final Market market = new Market();
     final Store store = new Store();
+    final Lists lists = new Lists();
     final List<List<Alert>> hits = new ArrayList<>();
     final List<List<Alert>> added = new ArrayList<>();
     int changes;
@@ -69,7 +72,7 @@ final class Bench {
         AlertKinds kinds = new AlertKinds().register(new PriceCondition.Kind()).register(new ChangeCondition.Kind())
                 .register(new TrailingCondition.Kind()).register(new ExtremeCondition.Kind()).register(new VolumeCondition.Kind())
                 .register(new NewsCondition.Kind()).register(new OrderCondition.Kind()).register(new TimeCondition.Kind(clock));
-        desk = new AlertDesk(kinds, store, market, clock, Runnable::run);
+        desk = new AlertDesk(kinds, store, market, clock, Runnable::run).lists(lists);
         desk.onHit(hits::add);
         desk.onAdded(added::add);
         desk.onChange(() -> changes++);
@@ -141,6 +144,36 @@ final class Bench {
         @Override public void save(List<Stored> alerts) {
             kept = List.copyOf(alerts);
             saves++;
+        }
+    }
+
+    /** The user's lists; each keeps its id while it is filled anew. */
+    static final class Lists implements AlertLists {
+        private final Map<String, Listed> all = new LinkedHashMap<>();
+        private final List<Runnable> listeners = new ArrayList<>();
+
+        @Override public List<Listed> all() {
+            return List.copyOf(all.values());
+        }
+
+        @Override public Subscription onChange(Runnable changed) {
+            listeners.add(changed);
+            return () -> listeners.remove(changed);
+        }
+
+        void put(Listed list) {
+            all.put(list.id(), list);
+            List.copyOf(listeners).forEach(Runnable::run);
+        }
+
+        /** The user has put exactly these on the list called "Meine Werte". */
+        void mine(Instrument... securities) {
+            put(Listed.of("mine", "Meine Werte", Arrays.stream(securities).map(security -> new Member(security, listing(security))).toList()));
+        }
+
+        void delete(String id) {
+            all.remove(id);
+            List.copyOf(listeners).forEach(Runnable::run);
         }
     }
 

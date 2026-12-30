@@ -14,6 +14,7 @@ public final class AiTraderDesktop {
         if (exit >= 0) {
             System.exit(exit);
         }
+        ClassesAhead.begin();
         // A run that follows another one, after "Neu starten", waits until that one has ended.
         demo.ui.fx.setup.Restart.begin(args);
         boolean demoMode = DemoMode.requested(java.util.List.of(args));

@@ -137,7 +137,8 @@ public enum PanelKind {
     public boolean instrumentBound() {
         return switch (this) {
             case CHART, QUOTE, NEWS, TIMEFRAMES, EXCHANGES, TIME_AND_SALES, DEPTH, COMPANY, ANALYSTS,
-                 FUNDAMENTAL_CHART, INSIDER_TRADES, QUOTE_SOURCES, STOCK_BRIEFING, WARRANTS, CERTIFICATES, VOLATILITY, STRATEGIES, EVALUATION -> true;
+                 FUNDAMENTAL_CHART, INSIDER_TRADES, QUOTE_SOURCES, STOCK_BRIEFING, WARRANTS, CERTIFICATES, PRODUCT_COMPARISON,
+                 VOLATILITY, STRATEGIES, EVALUATION -> true;
             default -> false;
         };
     }
@@ -149,7 +150,7 @@ public enum PanelKind {
      */
     public Set<MarketScope.Part> narrowedBy() {
         return switch (this) {
-            case INDICES -> Set.of(MarketScope.Part.PLACE, MarketScope.Part.BRANCH);
+            case INDICES, WORLD -> Set.of(MarketScope.Part.PLACE, MarketScope.Part.BRANCH);
             default -> Set.of();
         };
     }
@@ -158,7 +159,7 @@ public enum PanelKind {
     public boolean lists() {
         return switch (this) {
             case WATCHLIST, PORTFOLIO, ORDERS, SEARCH, INDICES, POSITIONS, SCREENER, SECTORS, MARKET_MAP, EVENT_CALENDAR,
-                 ETF_SCREENER, WORLD, TODAY, ALERTS, PULLBACKS, IDEAS, JOURNAL -> true;
+                 ETF_SCREENER, WORLD, TODAY, ALERTS, PULLBACKS, IDEAS, JOURNAL, HIT_RATES -> true;
             default -> false;
         };
     }
@@ -166,6 +167,14 @@ public enum PanelKind {
     /** Whether the windows of this kind can be linked with others. */
     public boolean linkable() {
         return instrumentBound() || lists() || !narrowedBy().isEmpty();
+    }
+
+    /**
+     * Kinds with tabs the user opens and closes, each for an instrument and with a chain of its own, see {@link PanelTab}.
+     * The views of the window "Unternehmen" are something else: they all show the same company ({@link CompanyTab}).
+     */
+    public boolean tabbed() {
+        return this == WARRANTS || this == CERTIFICATES;
     }
 
     /**

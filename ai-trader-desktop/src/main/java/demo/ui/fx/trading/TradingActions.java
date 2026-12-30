@@ -92,15 +92,6 @@ public final class TradingActions {
         });
     }
 
-    /** Freeze the finder rows as shown and open the product comparison with them. */
-    public static void compare(DesktopContext context, FxWorkspace workspace, FinderKind kind, Instrument underlying,
-                               List<DerivativeHit> hits) {
-        TradingDesk desk = context.trading();
-        TradingWorkbench.of(context).offerProperty()
-                .set(new TradingWorkbench.Offer(kind, underlying, hits, desk.environment().clock().instant()));
-        workspace.execute(new WorkspaceCommand.OpenPanel(PanelKind.PRODUCT_COMPARISON, null, null, true));
-    }
-
     /** Open the trade plan; it takes over the instrument in focus or the plan in work. */
     public static void openPlan(FxWorkspace workspace) {
         workspace.execute(new WorkspaceCommand.OpenPanel(PanelKind.TRADE_PLAN, null, null, true));
