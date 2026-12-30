@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.workspace;
 
+import com.aresstack.aitrader.domain.MarketScope;
 import com.aresstack.aitrader.domain.OrderDraft;
 
 import java.math.BigDecimal;
@@ -17,6 +18,13 @@ public sealed interface WorkspaceEvent {
             implements WorkspaceEvent { }
 
     record SelectionFailed(long version, String group, String message) implements WorkspaceEvent { }
+
+    /**
+     * The lists of a group, or of one window, are narrowed to something else, or the user chose the same once more.
+     *
+     * @param sourcePanelId window it was chosen in; null for tools, chat or MCP
+     */
+    record ScopeChanged(long version, String group, MarketScope scope, String sourcePanelId) implements WorkspaceEvent { }
 
     record PanelOpened(long version, PanelState panel) implements WorkspaceEvent { }
 

@@ -93,6 +93,8 @@ public final class Suggestions {
             view(PanelKind.INSIGHT, "Das Wichtigste nennen", "Was ist in eurem neuesten Tagesbericht heute für mich wirklich wichtig?",
                     "Was ist eingetreten?", "Was habt ihr in euren letzten Tagesberichten vorhergesagt, und was ist davon eingetreten?"),
             view(PanelKind.JOURNAL, "Aus Trades lernen", "Was kann ich aus meinen letzten zehn Käufen lernen?"),
+            view(PanelKind.HIT_RATES, "Was taugt etwas?", "Welche Signale in diesem Fenster hatten einen messbaren Vorteil, und was davon hilft mir beim Kauf?",
+                    "Welche Aktien jetzt?", "Welche Aktien zeigen gerade ein Signal, das früher messbar besser war als sonst? Prüf sie kurz und sag, was dagegen spricht."),
             view(PanelKind.LAB, "Ergebnis erklären", "Erklär mir das Ergebnis in diesem Fenster.",
                     "Wie sicher ist das?", "Wie sicher ist das Ergebnis in diesem Fenster, und was spricht dagegen?",
                     "Rechne mir etwas aus", "Such dir eine spannende Frage zu den Werten meiner Watchlist, die du mit Python ausrechnen kannst, und rechne sie aus."),

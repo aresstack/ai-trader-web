@@ -15,7 +15,9 @@ import demo.ui.fx.DemoDesk;
 import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.research.ideas.IdeasDesk;
 import demo.ui.fx.ui.ChoiceMenu;
+import javafx.css.PseudoClass;
 import javafx.event.Event;
+import javafx.event.EventType;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -60,12 +62,22 @@ class PositionsViewTest {
             assertEquals(all.stream().filter(WatchedPosition::urgent).count() + " zum Ansehen", text(window.root(), "positions-summary"));
             assertTrue(words(window.card(PRACTISED)).contains("Übungskonto · 10 Stück"), "play money is named as such: " + words(window.card(PRACTISED)));
 
-            // One click: the position beside the list, and in the windows that go along.
+            // One click: the position beside the list. The other windows stay as they are.
             window.click(SHARE);
             await("the detail shows it", () -> text(window.root(), "position-title").equals("Demo Automobil AG"));
-            await("the chart goes along", () -> onFx(() -> desk.workspace().selection(WorkspaceState.DEFAULT_GROUP)
-                    .filter(selection -> selection.instrument().id().equals("DEMO-G")).isPresent()));
             assertTrue(onFx(() -> window.root().lookup("#position-chart").isVisible()));
+            Thread.sleep(300);
+            assertFalse("DEMO-G".equals(picked(desk)), "a click only shows it here");
+            // Two clicks: also in the windows that go by lists. The frame says which position these show.
+            window.click(SHARE, 1);
+            window.click(SHARE, 2);
+            await("the chart goes along", () -> "DEMO-G".equals(picked(desk)));
+            await("it has the frame", () -> framed(window.card(SHARE)));
+            window.click(CALL);
+            await("the detail shows another one", () -> text(window.root(), "position-title").startsWith("Call"));
+            assertTrue(framed(window.card(SHARE)) && !framed(window.card(CALL)), "the frame stays");
+            assertEquals("DEMO-G", picked(desk));
+            window.click(SHARE);
 
             // Without a stop there is a button in its place; a click sets it, and the window says what would be left then.
             AlertDesk alarms = desk.services().find(AlertDesk.class).orElseThrow();
@@ -121,17 +133,32 @@ class PositionsViewTest {
             assertTrue(onFx(() -> window.root().lookup("#position-detail") == null));
             window.click(CALL);
             await("the position stands in the list's place", () -> onFx(() -> window.root().lookup("#position-detail") != null && window.root().lookup("#positions-list") == null));
+            // The second of two clicks goes to what stands there now. It still means the card, not the button under the mouse.
+            Button sell = (Button) onFx(() -> window.root().lookup("#position-sell"));
+            mouse(sell, MouseEvent.MOUSE_PRESSED, 2);
+            assertFalse(onFx(sell::isArmed));
+            mouse(sell, MouseEvent.MOUSE_RELEASED, 2);
+            mouse(sell, MouseEvent.MOUSE_CLICKED, 2);
+            await("the windows that go by lists show it", () -> "DEMO-OC1".equals(picked(desk)));
+            mouse(sell, MouseEvent.MOUSE_PRESSED, 1);
+            assertTrue(onFx(sell::isArmed), "later it is a button like any other");
+            onFx(() -> {
+                sell.disarm();
+                return null;
+            });
             assertEquals("Call 70,00 € auf Demo Chemie AG", text(window.root(), "position-title"));
             assertTrue(onFx(() -> window.root().lookup("#position-successor").isVisible()), "a warrant that ends can be replaced");
             press(window.root(), "position-back");
             assertTrue(onFx(() -> window.root().lookup("#positions-list") != null && window.root().lookup("#position-detail") == null));
 
-            // By keyboard: down to the next, enter opens it.
+            // By keyboard: down to the next, Enter opens it and passes it on.
             PositionCard first = window.cards().getFirst(), second = window.cards().get(1);
             key(first, KeyCode.DOWN);
             key(second, KeyCode.ENTER);
             await("the second one is open", () -> onFx(() -> window.root().lookup("#position-detail") != null)
                     && text(window.root(), "position-title").endsWith(onFx(() -> PositionWords.name(second.held()))));
+            String wanted = onFx(() -> second.held().position().instrument().id());
+            await("the others show it, too", () -> wanted.equals(picked(desk)));
 
             // Wider, there is room for both.
             onFx(() -> {
@@ -216,13 +243,12 @@ class PositionsViewTest {
         }
 
         void click(String key) throws Exception {
-            Node name = card(key).lookup(".position-name");
-            onFx(() -> {
-                var at = name.localToScene(4, 4);
-                Event.fireEvent(name, new MouseEvent(MouseEvent.MOUSE_CLICKED, at.getX(), at.getY(), 0, 0, MouseButton.PRIMARY, 1,
-                        false, false, false, false, true, false, false, true, false, true, null));
-                return null;
-            });
+            click(key, 1);
+        }
+
+        /** @param count 1 for the first of two clicks, 2 for the second */
+        void click(String key, int count) throws Exception {
+            mouse(card(key).lookup(".position-name"), MouseEvent.MOUSE_CLICKED, count);
         }
 
         @Override public void close() throws Exception {
@@ -254,6 +280,24 @@ class PositionsViewTest {
             ((ChoiceMenu<?>) window.root().lookup("#positions-place")).getItems().stream().filter(item -> label.equals(item.getText())).findFirst().orElseThrow().fire();
             return null;
         });
+    }
+
+    private static void mouse(Node node, EventType<MouseEvent> type, int count) throws Exception {
+        onFx(() -> {
+            var at = node.localToScene(4, 4);
+            Event.fireEvent(node, new MouseEvent(type, at.getX(), at.getY(), 0, 0, MouseButton.PRIMARY, count,
+                    false, false, false, false, true, false, false, true, false, true, null));
+            return null;
+        });
+    }
+
+    /** What the windows that go by lists show. */
+    private static String picked(DemoDesk desk) throws Exception {
+        return onFx(() -> desk.workspace().selection(WorkspaceState.DEFAULT_GROUP).map(selection -> selection.instrument().id()).orElse(null));
+    }
+
+    private static boolean framed(PositionCard card) throws Exception {
+        return onFx(() -> card.getPseudoClassStates().contains(PseudoClass.getPseudoClass("picked")));
     }
 
     private static void key(Node node, KeyCode code) throws Exception {

@@ -1,5 +1,6 @@
 package demo.ui.fx.trading;
 
+import com.aresstack.aitrader.application.trading.cost.DirectTrading;
 import com.aresstack.aitrader.application.trading.desk.TradingDesk;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
@@ -16,10 +17,13 @@ import java.util.List;
 
 /**
  * What the trading system knows about an order draft, in words for the order ticket: the fee by
- * the tariff with its certainty, and for a sale the free pieces and what remains afterwards.
+ * the price list with its certainty, and for a sale the free pieces and what remains afterwards.
  * Unknown stays unknown; nothing here reserves or sends anything.
  */
 public final class OrderTicketNote {
+    /** What the line about the fee begins with. */
+    public static final String FEE = "Gebühr laut Preisliste: ";
+
     private OrderTicketNote() {
     }
 
@@ -37,14 +41,14 @@ public final class OrderTicketNote {
                 String currency = listing.currency() == null || listing.currency().isBlank() ? "EUR" : listing.currency();
                 FeeQuote fee = fee(desk, instrument, listing, side, type, quantity, new Money(volume, currency));
                 if (accountValue != null && converted(fee)) {
-                    // The tariff names no amount in the currency of the order: say what is charged, not its conversion.
+                    // The price list names no amount in the currency of the order: say what is charged, not its conversion.
                     FeeQuote charged = fee(desk, instrument, listing, side, type, quantity, accountValue);
                     if (charged.total().isPresent() && !converted(charged)) fee = charged;
                 }
                 String reason = fee.total().isEmpty() && !fee.notes().isEmpty() ? " – " + TradingText.findings(fee.notes()) : "";
-                lines.add("Gebühr laut Tarif: " + TradingText.fee(fee) + reason);
+                lines.add(FEE + TradingText.fee(fee) + reason);
             } catch (RuntimeException unavailable) {
-                lines.add("Gebühr laut Tarif: " + TradingText.UNKNOWN);
+                lines.add(FEE + TradingText.UNKNOWN);
             }
         }
         if (side == OrderDraft.Side.SELL) {
@@ -66,7 +70,7 @@ public final class OrderTicketNote {
 
     private static FeeQuote fee(TradingDesk desk, Instrument instrument, Listing listing, OrderDraft.Side side,
                                 OrderDraft.Type type, BigDecimal quantity, Money volume) {
-        return desk.costs().fee(new FeeRequest("", "", listing.exchangeId(), instrument == null ? "" : instrument.issuer(),
+        return desk.costs().fee(new FeeRequest("", "", DirectTrading.names(listing, instrument == null ? "" : instrument.issuer()), instrument == null ? "" : instrument.issuer(),
                 instrument == null ? "" : ProductGroups.of(null, instrument), side, type, quantity, volume,
                 desk.environment().clock().instant(), 1));
     }

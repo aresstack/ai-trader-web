@@ -1,6 +1,7 @@
 # P1 · Kosten, Teilverkäufe, Bestand und Limits
 
-Stand: 2026-12-22. Vertragsversion 1.0.0, keine Vertragsdatei geändert.
+Stand: 2026-12-30. Vertragsversion 1.0.0, keine Vertragsdatei geändert. Was comdirect wirklich nimmt, mit Beispielen und
+Quellen, steht in [Gebühren](../../domain/gebuehren.md).
 
 ## Was es gibt
 
@@ -13,9 +14,9 @@ Stand: 2026-12-22. Vertragsversion 1.0.0, keine Vertragsdatei geändert.
 | `AccountChecks` | core, ebenda | freie und reservierte Stücke, Einsatz je Basiswert |
 | `CostCodes` | core, ebenda | eigene Befundcodes (`COST_…`) |
 | `VenueComparison`, `VenueProceeds` | core `application/trading/cost`, `domain/trading/cost` | Handelsplätze nach verfügbarem Nettoerlös vergleichen |
-| `ModeAwareTariffSource` | core, ebenda | trennt Demo-Tarif und eigenen Tarif |
-| `JsonFeeTariffSource`, `FeeTariffJson` | adapter-local `adapter/local/cost` | Tarifdatei lesen, prüfen, schreiben; `CostStorage.tariffs` liefert sie |
-| `fees/demo-tariff.json`, `fees/tariff-template.json` | adapter-local, Ressourcen | synthetischer Demo-Tarif, ungeprüfte Vorlage |
+| `ModeAwareTariffSource` | core, ebenda | trennt die erfundene Liste des Demo-Modus von der echten |
+| `JsonFeeTariffSource`, `FeeTariffJson` | adapter-local `adapter/local/cost` | Preisliste der Bank, Rabatt und eigene Regeln lesen, prüfen, schreiben; `CostStorage.tariffs` liefert sie |
+| `fees/comdirect-tariff.json`, `fees/demo-tariff.json` | adapter-local, Ressourcen | die Preisliste von comdirect, der synthetische Demo-Tarif |
 | `DemoCostCase` | adapter-demo `adapter/demo/trading/cost` | der durchgängige Gebührenfall als fertige Anfragen und Kontostände |
 
 ## Regeln, die der Code festlegt
@@ -111,11 +112,12 @@ auch Käufe und rechnet Kurs und Gebühr in die Währung des Depots um, siehe
 
 ## Tarifdatei
 
-`~/.ai-trader/trading/fees/tariff.json`, Aufbau `{"schema": 1, "contract": "1.0.0", "data": {…}}`:
+Die mitgelieferte Preisliste (`fees/comdirect-tariff.json`) und eigene Regeln (`~/.ai-trader/trading/fees/tariff.json`) haben
+denselben Aufbau `{"schema": 1, "contract": "1.0.0", "data": {…}}`:
 
 ```json
 {
-  "version": "2026-01", "zone": "Europe/Berlin", "source": "Preisverzeichnis vom …", "verified": true,
+  "version": "2026-01", "zone": "Europe/Berlin", "source": "Preisliste vom …", "verified": true,
   "rules": [{
     "id": "partner-ab-schwelle", "broker": "…", "depotModel": "", "venue": "STU|Stuttgart", "issuer": "…",
     "productGroup": "", "side": "SELL", "orderType": "LIMIT", "validFrom": "2026-01-01", "validTo": "2026-12-31",
@@ -126,16 +128,16 @@ auch Käufe und rechnet Kurs und Gebühr in die Währung des Depots um, siehe
 }
 ```
 
-Fehlt die Datei, legt das Programm die ungeprüfte Vorlage ab. Solange `verified` falsch ist,
-bleibt jede Gebühr unbekannt. Was weggelassen wird, gilt als unbekannt (`thirdPartyCosts`) bzw.
-als „für alle“ (Kriterien). Ein Fehler in einer Regel verwirft die ganze Datei; der Grund steht
-im Log und in `JsonFeeTariffSource.problem()`. Änderungen an der Datei gelten ab dem nächsten
-Aufruf, ohne Neustart. `JsonFeeTariffSource.save` schreibt einen Tarif mit Sicherungskopie.
+Gibt es keine eigenen Regeln, gilt die Preisliste, mit Rabatt und festem Preis aus `conditions.json` (`OwnConditions`).
+Bestätigte eigene Regeln ersetzen sie. Eigene Regeln, bei denen `verified` falsch ist, zählen nicht: Frühere Fassungen des
+Programms legten dort eine Vorlage ab. Was weggelassen wird, gilt als unbekannt (`thirdPartyCosts`) bzw.
+als „für alle“ (Kriterien). Ein Fehler in einer Regel verwirft die eigenen Regeln, dann gilt die Preisliste; der Grund steht
+im Log, in `JsonFeeTariffSource.problem()` und auf der Seite „Gebühren“. Änderungen an der Datei gelten ab dem nächsten
+Aufruf, ohne Neustart. `JsonFeeTariffSource.save` schreibt mit Sicherungskopie, `discardOwn` kehrt zur Preisliste zurück.
 Im Demo-Modus (`--demo` oder `-Daitrader.trading=demo`) gilt nur der mitgelieferte synthetische Tarif.
 
-`productGroup` ist freier Text, den Regel und Anfrage gleich benennen müssen. Benutzt werden
-`WARRANT`, `CERTIFICATE`, `SHARE` und `ETF`; die Vorlage enthält für `ETF` Platzhalter (Kauf,
-Verkauf, Kaufaktion ab Mindestvolumen an einem Handelsplatz). Eine Regel, die für alle Anbieter
+`productGroup` ist Text, den Regel und Anfrage gleich benennen müssen; mehrere trennt „|“. Benutzt werden
+`WARRANT`, `KNOCK_OUT`, `CERTIFICATE`, `SHARE` und `ETF`. Eine Regel, die für alle Anbieter
 gilt, lässt `issuer` leer. Nennt eine Regel einen Emittenten und die Anfrage keinen, bleibt die
 Gebühr unbekannt, sobald diese Regel das Ergebnis ändern würde.
 
@@ -168,7 +170,7 @@ dafür Position, Anfragen und Kontostände.
 
 | Pfad | Stand |
 |---|---|
-| Gebühr aus Tarifregeln | nur Fixture (synthetischer Tarif); echter Tarif unverifiziert, bis die Datei bestätigt ist |
+| Gebühr aus Tarifregeln | Preisliste von comdirect vom 15.07.2026, 16 von Hand gerechnete Beispiele; noch nicht mit einer echten Kostenauskunft verglichen |
 | Gebühr aus der Kosteninformation des Brokers (`CONFIRMED`) | fehlt; der Datenvertrag der Kostenauskunft ist nicht belegt (Datenpaket) |
 | Preisraster | nur Fixture; aus `OrderCapabilities` über `PriceGrid.of`, sobald der Handelsplatz eines liefert |
 | Bestand und eigene Orders | nur Fixture; im Betrieb aus `AccountState` des Datenpakets |

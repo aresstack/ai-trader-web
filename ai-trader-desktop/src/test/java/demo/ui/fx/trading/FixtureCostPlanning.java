@@ -49,14 +49,14 @@ final class FixtureCostPlanning implements CostPlanning {
     }
 
     @Override public FeeQuote fee(FeeRequest request) {
-        if (!tariff.verified()) return FeeQuote.unknown(tariff.version(), "Der Tarif ist nicht bestätigt.");
+        if (!tariff.verified()) return FeeQuote.unknown(tariff.version(), "Die Preisliste ist nicht bestätigt.");
         FeeRule fallback = null;
         for (FeeRule rule : tariff.rules()) {
             if (rule.side() != request.side() || !rule.validOn(request.at().atZone(tariff.zone()).toLocalDate())) continue;
             if (rule.minVolume() == null) fallback = fallback == null ? rule : fallback;
             else if (rule.volumeMatches(request.volume().amount())) return quote(rule, request);
         }
-        return fallback == null ? FeeQuote.unknown(tariff.version(), "Keine Tarifregel passt.") : quote(fallback, request);
+        return fallback == null ? FeeQuote.unknown(tariff.version(), "Keine Regel der Preisliste passt.") : quote(fallback, request);
     }
 
     private FeeQuote quote(FeeRule rule, FeeRequest request) {

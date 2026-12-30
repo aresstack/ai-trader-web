@@ -30,8 +30,8 @@ import demo.ui.fx.InstrumentText;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.connection.Offline;
 import demo.ui.fx.connection.StaleData;
+import demo.ui.fx.settings.FeeSettings;
 import demo.ui.fx.toolwindow.Icons;
-import demo.ui.fx.trading.TariffView;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
@@ -132,7 +132,7 @@ final class ExchangesPanel implements WorkspacePanel {
         question = new OrderQuestion(context, choices, "venue", "Für wie viel die Handelsplätze verglichen werden",
                 () -> result == null ? null : result.answer().order().quantity(),
                 side -> board == null ? Optional.empty() : offers.piece(board, side).map(Money::amount), this::amountChanged);
-        card = new VenueAnswerCard(this::takeBest, this::orderBest, this::confirmFees, question.controls());
+        card = new VenueAnswerCard(this::takeBest, this::orderBest, this::showFees, question.controls());
         onlyCurrent.setOnAction(event -> choices.change(values -> values.withCurrentOnly(onlyCurrent.isSelected())));
         status.getStyleClass().add("panel-status");
         status.setMaxWidth(Double.MAX_VALUE);
@@ -413,8 +413,8 @@ final class ExchangesPanel implements WorkspacePanel {
         }
     }
 
-    private void confirmFees() {
-        TariffView.open(root.getScene() == null ? null : root.getScene().getWindow(), context.trading().mode(), clock, () -> Platform.runLater(this::ask));
+    private void showFees() {
+        FeeSettings.open(context.research(), root, this::ask);
     }
 
     private ContextMenu rowMenu() {

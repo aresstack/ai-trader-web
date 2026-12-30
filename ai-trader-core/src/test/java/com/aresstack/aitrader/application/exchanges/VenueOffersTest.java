@@ -288,7 +288,7 @@ class VenueOffersTest {
         for (String type : List.of("Aktie", "Optionsschein", "Fonds", "ETF", "Mini-Future", "Strukturiertes Produkt", "Anleihe")) {
             groups.add(VenueOffers.productGroup(new Instrument("i", "n", "", "EUR", "", "", BigDecimal.ONE, List.of(), "", type)));
         }
-        assertEquals(List.of("SHARE", "WARRANT", "ETF", "ETF", "CERTIFICATE", "CERTIFICATE", ""), groups);
+        assertEquals(List.of("SHARE", "WARRANT", "ETF", "ETF", "KNOCK_OUT", "CERTIFICATE", ""), groups);
     }
 
     @Test void theLastTradingDayOfTheYearEndsEarlyAtXetra() {

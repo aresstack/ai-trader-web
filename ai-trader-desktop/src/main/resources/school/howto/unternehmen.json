@@ -4,7 +4,7 @@
     "question": "Wie finde ich Nachrichten zu einer Aktie?",
     "also": ["Meldungen zu einer Firma", "was ist passiert", "News anzeigen", "warum bewegt sich die Aktie"],
     "window": "news",
-    "answer": "Öffne das Fenster „Nachrichten“ und klick die Aktie in der Watchlist an, dann wechselt es mit. Oben stehen die Meldungen direkt zur Aktie, darunter die, die sie nur erwähnen.\nBlättere bis ans Ende der Liste, dann kommen ältere dazu.",
+    "answer": "Öffne das Fenster „Nachrichten“ und klick die Aktie in der Watchlist doppelt an, dann wechselt es mit. Oben stehen die Meldungen direkt zur Aktie, darunter die, die sie nur erwähnen.\nBlättere bis ans Ende der Liste, dann kommen ältere dazu.",
     "steps": [
       {"say": "Hier wählst du, worum es geht. „Dieser Wert“ zeigt nur Meldungen zu deiner Aktie, „Wichtiges“ das, was heute zählt.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Welche Nachrichten"}}]}
     ],
@@ -95,7 +95,7 @@
     "question": "Kaufen die Chefs ihre eigene Aktie?",
     "also": ["Insiderkäufe", "Vorstand kauft Aktien", "Directors Dealings", "Form 4", "wer verkauft"],
     "window": "insider_trades",
-    "answer": "Das Fenster „Insidergeschäfte“ zeigt gemeldete Käufe und Verkäufe. Mehrere Käufe verschiedener Leute in kurzer Zeit zählen am meisten.\n„Zuteilung“ und „Optionsausübung“ sind Teil des Gehalts und sagen fast nichts.\nAuf den nächsten Kauf musst du nicht lauern: Unter „Kursalarme“ meldet sich dafür auch ein Alarm.",
+    "answer": "Das Fenster „Insidergeschäfte“ sagt es oben in einem Satz, darunter steht jedes Geschäft. Mehrere Käufe verschiedener Leute in kurzer Zeit zählen am meisten.\nAktien und Optionen aus dem Gehalt sagen fast nichts. Die Liste zeigt sie erst, wenn du „Alle Meldungen“ wählst.\nAuf den nächsten Kauf musst du nicht lauern: Ein Rechtsklick in die Liste stellt dir einen Alarm dafür.",
     "steps": [
       {"say": "Achte auf die Spalte mit der Art: Ein echter Kauf mit eigenem Geld ist das stärkste Zeichen.", "do": [{"open": {"window": "insider_trades"}}, {"point": {"window": "insider_trades", "target": "Art"}}]}
     ],
@@ -106,20 +106,53 @@
     "question": "Warum steht bei den Insidergeschäften nichts?",
     "also": ["Insidertabelle leer", "keine Geschäfte", "längerer Zeitraum", "deutsche Aktie Insider"],
     "window": "insider_trades",
-    "answer": "Meistens hat in der Zeit einfach niemand gehandelt. Stell den Zeitraum auf ein Jahr.\nDie Daten kommen von der US-Börsenaufsicht, für viele deutsche Aktien gibt es dort nichts.",
+    "answer": "Meistens hat in der Zeit einfach niemand gehandelt. Stell den Zeitraum auf ein Jahr.\nDie Daten kommen von der US-Börsenaufsicht. Deutsche Firmen melden der BaFin, dorthin führt dich dann ein Knopf im Fenster.",
     "steps": [
-      {"say": "Hier stellst du den Zeitraum länger.", "do": [{"open": {"window": "insider_trades"}}, {"set": {"window": "insider_trades", "setting": "Zeitraum der Transaktionstage", "value": "1 Jahr"}}, {"point": {"window": "insider_trades", "target": "Zeitraum der Transaktionstage"}}]}
+      {"say": "Hier stellst du den Zeitraum länger.", "do": [{"open": {"window": "insider_trades"}}, {"set": {"window": "insider_trades", "setting": "Zeitraum", "value": "1 Jahr"}}, {"point": {"window": "insider_trades", "target": "Zeitraum"}}]}
     ],
     "lesson": "nachrichten/insider-und-analysten"
   },
   {
     "id": "insider-bewerten",
     "question": "Ist es ein schlechtes Zeichen, wenn der Vorstand verkauft?",
-    "also": ["Insiderverkauf", "Chef verkauft Aktien", "geplanter Verkauf", "muss ich auch verkaufen"],
+    "also": ["Insiderverkauf", "Chef verkauft Aktien", "muss ich auch verkaufen"],
     "window": "insider_trades",
     "answer": "Meistens nicht. Verkauft wird für Steuern, Häuser und Scheidungen, und vieles ist Monate vorher geplant.\nAufhorchen solltest du, wenn mehrere auf einmal ungeplant und in großen Mengen verkaufen.",
     "steps": [
-      {"say": "Verkäufe haben viele Gründe, Käufe eigentlich nur einen.", "do": [{"open": {"window": "insider_trades"}}, {"point": {"window": "insider_trades", "target": "Hinweis"}}]}
+      {"say": "Verkäufe haben viele Gründe, Käufe eigentlich nur einen.", "do": [{"open": {"window": "insider_trades"}}, {"point": {"window": "insider_trades", "target": "Art"}}]}
+    ],
+    "lesson": "nachrichten/insider-und-analysten"
+  },
+  {
+    "id": "verkauf-angekuendigt",
+    "question": "Was heißt „Verkauf angekündigt“?",
+    "also": ["geplanter Verkauf", "Form 144", "Insider will verkaufen", "Ankündigung eines Verkaufs"],
+    "window": "insider_trades",
+    "answer": "Wer viele Aktien seiner Firma verkaufen will, muss das der US-Börsenaufsicht oft vorher sagen. Verkauft ist damit noch nichts.\nIst es passiert, kommt eine zweite Meldung, und in der Liste steht dann nur noch der Verkauf.",
+    "steps": [
+      {"say": "Hier steht, ob schon verkauft wurde oder ob es nur angekündigt ist.", "do": [{"open": {"window": "insider_trades"}}, {"point": {"window": "insider_trades", "target": "Art"}}]}
+    ],
+    "lesson": "nachrichten/insider-und-analysten"
+  },
+  {
+    "id": "insider-einzelheiten",
+    "question": "Wie viele Aktien hat ein Insider danach noch?",
+    "also": ["Besitz nach dem Verkauf", "Insidermeldung im Original", "was hat er sonst gehandelt", "Einzelheiten zu einem Insidergeschäft"],
+    "window": "insider_trades",
+    "answer": "Klick auf die Zeile, dann klappt sie auf. Dort steht, wie viele Aktien die Person danach noch besitzt, was sie sonst gehandelt hat und wo du die Meldung im Original findest.\nWer verkauft und trotzdem fast alles behält, hat seine Meinung über die Firma kaum geändert.",
+    "steps": [
+      {"say": "Klick auf eine Zeile dieser Liste, dann steht alles Weitere darunter.", "do": [{"open": {"window": "insider_trades"}}, {"point": {"window": "insider_trades", "target": "Person"}}]}
+    ],
+    "lesson": "nachrichten/insider-und-analysten"
+  },
+  {
+    "id": "insider-sortieren",
+    "question": "Wie finde ich die größten Insiderkäufe?",
+    "also": ["Insidergeschäfte sortieren", "nur Käufe zeigen", "größter Kauf eines Insiders"],
+    "window": "insider_trades",
+    "answer": "Wähl über der Liste „Nur Käufe“ und klick auf den Spaltennamen „Wert“, dann steht der größte oben.\nIst das Fenster schmal, wählst du die Reihenfolge über der Liste oder im Menü des Fensters unter „Sortieren“.",
+    "steps": [
+      {"say": "Ein Klick auf diesen Spaltennamen sortiert danach, wie viel Geld es war.", "do": [{"open": {"window": "insider_trades"}}, {"point": {"window": "insider_trades", "target": "Wert"}}]}
     ],
     "lesson": "nachrichten/insider-und-analysten"
   },

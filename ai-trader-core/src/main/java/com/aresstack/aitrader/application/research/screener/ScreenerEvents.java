@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.research.screener;
 import com.aresstack.aitrader.application.events.CalendarEntry;
 import com.aresstack.aitrader.application.events.EarningsOutlook;
 import com.aresstack.aitrader.application.events.EventCalendar;
+import com.aresstack.aitrader.application.events.ReportForecast;
 import com.aresstack.aitrader.application.research.sectors.ScreenerHits;
 import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.events.EventKind;
@@ -105,7 +106,8 @@ public final class ScreenerEvents {
             case UPCOMING -> EarningsDate.Status.UPCOMING;
             case UNKNOWN -> EarningsDate.Status.UNKNOWN;
         };
-        return Optional.of(new EarningsInfo(timing.date(), phase(timing.phase()), entry.source().name(), entry.phaseSource(), status,
+        String source = entry.source().name() + (entry.status() == EventStatus.ESTIMATED && !ReportForecast.made(entry) ? " (geschätzt)" : "");
+        return Optional.of(new EarningsInfo(timing.date(), phase(timing.phase()), source, entry.phaseSource(), status,
                 outlook.next().isPresent(), entry.conflict(), wording));
     }
 

@@ -3,6 +3,7 @@ package demo.ui.fx.research;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
+import com.aresstack.aitrader.domain.MarketScope;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.present.Presentable;
 import demo.ui.fx.toolwindow.Icons;
@@ -10,6 +11,9 @@ import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.value.ObservableValue;
+import javafx.collections.FXCollections;
+import javafx.collections.MapChangeListener;
+import javafx.collections.ObservableMap;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
@@ -45,7 +49,7 @@ public final class ResearchPanels {
     /** Windows that have their place in the program before their feature is built. */
     private static boolean slot(PanelKind kind) {
         return switch (kind) {
-            case TODAY, ALERTS, PULLBACKS, IDEAS, JOURNAL, LAB, SCHOOL, DATA_SOURCES, VOLATILITY -> true;
+            case TODAY, ALERTS, PULLBACKS, IDEAS, JOURNAL, HIT_RATES, LAB, SCHOOL, DATA_SOURCES, VOLATILITY -> true;
             default -> false;
         };
     }
@@ -75,6 +79,7 @@ public final class ResearchPanels {
             case PULLBACKS -> Icons.PULLBACK;
             case IDEAS -> Icons.BULB;
             case JOURNAL -> Icons.BOOK;
+            case HIT_RATES -> Icons.TARGET;
             case LAB -> Icons.FLASK;
             case SCHOOL -> Icons.SCHOOL;
             case DATA_SOURCES -> Icons.PLUG;
@@ -108,13 +113,20 @@ public final class ResearchPanels {
         return context.research().find(ResearchViews.class).orElseGet(ResearchViews::new);
     }
 
-    /** Index view plus one lazily built tab per registered overview kind. */
+    /**
+     * Index view plus one lazily built tab per registered overview kind. All of them are one window: what the user
+     * narrows in one tab, a country or a line of business, the others are narrowed to as well.
+     */
     private static final class Overview implements WorkspacePanel {
         private final WorkspacePanel indices;
         private final List<PanelKind> kinds;
         private final TabPane tabs = new TabPane();
         private final Map<PanelKind, WorkspacePanel> built = new EnumMap<>(PanelKind.class);
+        /** What the chosen tab cannot be narrowed to. */
+        private final ObservableMap<MarketScope.Part, String> gaps = FXCollections.observableMap(new EnumMap<>(MarketScope.Part.class));
+        private final MapChangeListener<MarketScope.Part, String> gapsChanged = change -> gaps();
         private Selection selection;
+        private MarketScope scope = MarketScope.ALL;
 
         Overview(WorkspacePanel indices, List<PanelKind> kinds, ResearchViews views, PanelState state,
                  DesktopContext context, FxWorkspace workspace) {
@@ -139,10 +151,41 @@ public final class ResearchPanels {
                     }
                     built.put(kind, panel);
                     tab.setContent(panel.node());
+                    watch(panel);
                     if (selection != null) panel.selectionChanged(selection);
+                    if (!kind.narrowedBy().isEmpty()) panel.scopeChanged(scope.only(kind.narrowedBy()));
+                    gaps();
                 });
                 tabs.getTabs().add(tab);
             }
+            watch(indices);
+            tabs.getSelectionModel().selectedIndexProperty().addListener(observable -> gaps());
+            gaps();
+        }
+
+        private void watch(WorkspacePanel panel) {
+            if (panel.outOfScope() != null) panel.outOfScope().addListener(gapsChanged);
+        }
+
+        /** The kind of window the chosen tab is, and the panel in it; null while it has none. */
+        private PanelKind chosenKind() {
+            int chosen = tabs.getSelectionModel().getSelectedIndex() - 1;
+            return chosen < 0 ? PanelKind.INDICES : kinds.get(chosen);
+        }
+
+        private WorkspacePanel chosen() {
+            PanelKind kind = chosenKind();
+            return kind == PanelKind.INDICES ? indices : built.get(kind);
+        }
+
+        /** The title names what the chosen tab goes by, and nothing it does not know. */
+        private void gaps() {
+            Map<MarketScope.Part, String> now = new EnumMap<>(MarketScope.Part.class);
+            WorkspacePanel panel = chosen();
+            if (panel != null && panel.outOfScope() != null) now.putAll(panel.outOfScope());
+            for (MarketScope.Part part : MarketScope.Part.values()) if (!chosenKind().narrowedBy().contains(part)) now.put(part, "");
+            gaps.keySet().retainAll(now.keySet());
+            gaps.putAll(now);
         }
 
         @Override public Node node() { return tabs; }
@@ -153,8 +196,7 @@ public final class ResearchPanels {
 
         /** What the chosen tab paints, e.g. the market map: an advisor names and frames it here as in its own window. */
         @Override public Presentable presentable() {
-            int chosen = tabs.getSelectionModel().getSelectedIndex() - 1;
-            WorkspacePanel panel = chosen < 0 ? indices : built.get(kinds.get(chosen));
+            WorkspacePanel panel = chosen();
             return panel == null ? null : panel.presentable();
         }
 
@@ -171,6 +213,18 @@ public final class ResearchPanels {
             this.selection = selection;
             indices.selectionChanged(selection);
             built.values().forEach(panel -> panel.selectionChanged(selection));
+        }
+
+        @Override public void scopeChanged(MarketScope scope) {
+            this.scope = scope;
+            indices.scopeChanged(scope);
+            built.forEach((kind, panel) -> {
+                if (!kind.narrowedBy().isEmpty()) panel.scopeChanged(scope.only(kind.narrowedBy()));
+            });
+        }
+
+        @Override public ObservableMap<MarketScope.Part, String> outOfScope() {
+            return gaps;
         }
 
         @Override public void close() {

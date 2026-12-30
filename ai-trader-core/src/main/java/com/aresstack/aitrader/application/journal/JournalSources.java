@@ -19,10 +19,12 @@ import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import com.aresstack.aitrader.domain.trading.history.ImportedTrade;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -31,9 +33,10 @@ import java.util.stream.Collectors;
 
 /** Reads executions out of the practice accounts, the orders of the bank and its files, all in the form of the journal. */
 public final class JournalSources {
-    /** What an execution at the bank costs; empty when the tariff does not tell. */
+    /** What an order at the bank costs; empty when the tariff does not tell. */
     public interface BankFees {
-        Optional<BigDecimal> euros(BrokerOrder order, Instrument instrument, OrderExecution execution, int number);
+        /** @param executed everything of the order that was executed on one day: the bank charges the parts of a day together */
+        Optional<BigDecimal> euros(BrokerOrder order, Instrument instrument, OrderExecution executed);
     }
 
     private JournalSources() {
@@ -42,7 +45,7 @@ public final class JournalSources {
     public static JournalProduct product(Instrument instrument, ProductType known) {
         String group = ProductType.tariffGroupOf(known, instrument == null ? "" : instrument.type());
         if (group.equals("WARRANT")) return JournalProduct.WARRANT;
-        if (group.equals("CERTIFICATE")) return JournalProduct.CERTIFICATE;
+        if (ProductType.issued(group)) return JournalProduct.CERTIFICATE;
         if (group.equals("SHARE")) return JournalProduct.SHARE;
         if (instrument == null) return JournalProduct.OTHER;
         return switch (HitKind.of(instrument)) {
@@ -121,6 +124,7 @@ public final class JournalSources {
     /**
      * @param instruments the paper of an order; may ask the bank, so not for the JavaFX thread
      * @param currencies  the currency an order's prices are in
+     * @param fees        the fee of a day stands with the first execution of that day
      */
     public static List<JournalExecution> bank(String book, List<BrokerOrder> orders, Function<String, Optional<Instrument>> instruments,
                                               Function<BrokerOrder, String> currencies, BankFees fees) {
@@ -129,20 +133,39 @@ public final class JournalSources {
             if (order.side() == null || order.instrumentId() == null || order.executions().isEmpty()) continue;
             Instrument instrument = instruments.apply(order.instrumentId()).orElse(null);
             BigDecimal factor = instrument == null || instrument.priceFactor() == null || instrument.priceFactor().signum() <= 0 ? BigDecimal.ONE : instrument.priceFactor();
+            Map<LocalDate, List<OrderExecution>> days = order.executions().stream().filter(execution -> time(order, execution) != null)
+                    .collect(Collectors.groupingBy(execution -> time(order, execution).atZone(JournalTrades.ZONE).toLocalDate()));
+            Map<LocalDate, Optional<BigDecimal>> charged = new HashMap<>();
             int number = 0;
             for (OrderExecution execution : order.executions()) {
                 number++;
-                Instant time = execution.time() != null ? execution.time() : order.lastChange();
+                Instant time = time(order, execution);
                 if (time == null) continue;
+                LocalDate day = time.atZone(JournalTrades.ZONE).toLocalDate();
+                boolean first = !charged.containsKey(day);
+                Optional<BigDecimal> fee = charged.computeIfAbsent(day, traded -> fees.euros(order, instrument, together(days.get(traded), time)));
                 boolean purchase = order.side() == OrderDraft.Side.BUY;
                 boolean stopped = !purchase && order.stop() != null && (order.limit() == null || execution.price().compareTo(order.limit()) < 0);
                 executions.add(new JournalExecution(order.id() + "#" + number, book, instrument == null ? new InstrumentRef(order.instrumentId(), "", "", "")
                         : InstrumentRef.of(instrument), product(instrument, null), purchase ? Kind.BUY : stopped ? Kind.STOP : Kind.SALE, time, execution.time() != null,
                         execution.quantity(), times(execution.price(), factor), currencies.apply(order), null,
-                        fees.euros(order, instrument, execution, number).orElse(null), "", purchase ? stop(order, orders, factor) : null, null));
+                        fee.map(all -> first ? all : BigDecimal.ZERO).orElse(null), "", purchase ? stop(order, orders, factor) : null, null));
             }
         }
         return executions;
+    }
+
+    private static Instant time(BrokerOrder order, OrderExecution execution) {
+        return execution.time() != null ? execution.time() : order.lastChange();
+    }
+
+    /** Several executions as one, at their average price. */
+    private static OrderExecution together(List<OrderExecution> parts, Instant time) {
+        if (parts.size() == 1) return parts.getFirst();
+        BigDecimal pieces = parts.stream().map(OrderExecution::quantity).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal value = parts.stream().map(part -> part.quantity().multiply(part.price())).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return pieces.signum() == 0 ? parts.getFirst()
+                : new OrderExecution(pieces, value.divide(pieces, 10, RoundingMode.HALF_UP), time, parts.getFirst().bookingStatus());
     }
 
     /** A stop placed for the pieces after they were bought. */
@@ -165,7 +188,7 @@ public final class JournalSources {
             boolean euros = trade.turnover() != null && trade.turnover().currency().equals("EUR");
             String currency = trade.turnover() == null ? "EUR" : trade.turnover().currency();
             BigDecimal price = trade.price() != null && trade.price().signum() > 0 ? trade.price()
-                    : trade.turnover() == null ? null : trade.turnover().amount().abs().divide(pieces, 6, java.math.RoundingMode.HALF_UP).stripTrailingZeros();
+                    : trade.turnover() == null ? null : trade.turnover().amount().abs().divide(pieces, 6, RoundingMode.HALF_UP).stripTrailingZeros();
             executions.add(new JournalExecution(trade.id(), trade.account(), trade.instrument(), products.apply(trade.instrument()),
                     trade.side() == OrderDraft.Side.BUY ? Kind.BUY : Kind.SALE, time, trade.executionTime().isPresent(), pieces, price, currency,
                     euros ? trade.turnover().amount().abs() : null,

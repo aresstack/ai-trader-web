@@ -1,7 +1,6 @@
 package demo.ui.fx.research.sectors;
 
 import com.aresstack.aitrader.analysis.research.screener.MarketFacts;
-import com.aresstack.aitrader.analysis.research.screener.StockFacts;
 import com.aresstack.aitrader.analysis.research.sectors.SectorTree;
 import com.aresstack.aitrader.analysis.research.sectors.SectorTree.Level;
 import com.aresstack.aitrader.analysis.research.sectors.SectorTree.Row;
@@ -12,6 +11,7 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.research.sectors.Sector;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.panel.InstrumentActions;
+import demo.ui.fx.panel.ListPick;
 import demo.ui.fx.research.screener.FocusedShare;
 import demo.ui.fx.research.screener.MarketChoice;
 import demo.ui.fx.research.screener.SplitPlaces;
@@ -24,7 +24,6 @@ import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.FitRow;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
-import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
@@ -40,7 +39,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.stage.WindowEvent;
-import javafx.util.Duration;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -74,7 +72,6 @@ final class SectorsView extends BorderPane implements AutoCloseable {
     private final EmptyState empty = new EmptyState(Icons.SECTOR, "");
     private final SplitPane split = new SplitPane();
     private final SplitPlaces places;
-    private final PauseTransition picking = new PauseTransition(Duration.millis(250));
     private final Subscription requests;
 
     private SectorTree tree;
@@ -92,7 +89,7 @@ final class SectorsView extends BorderPane implements AutoCloseable {
         this.desk = desk;
         own = memory.window(panelId);
         getStyleClass().addAll("market-view", "sectors-view");
-        group = new GroupDetail(desk, context.worker(), this::pick);
+        group = new GroupDetail(desk, context.worker(), this::go);
         stock = new StockDetail(context, PanelKind.SECTORS, "sector-stock", memory, compared);
         choice = new MarketChoice(context, workspace, desk.stocks(), own, "sectors", "Markt, dessen Branchen verglichen werden");
         choice.onMarket(this::refresh);
@@ -109,9 +106,9 @@ final class SectorsView extends BorderPane implements AutoCloseable {
         table.setPlaceholder(empty);
         table.setMinSize(160, 80);
         table.onShown(this::shown);
-        table.onPicked(this::picked);
-        table.onOpened(share -> StockInstruments.chart(share, workspace));
+        table.onMarked(row -> own.keep(ROW, row.key()));
         table.dress(this::dress);
+        ListPick.in(table, workspace, SectorTable::transfer);
         stock.onOpened(share -> StockInstruments.chart(share, workspace));
 
         split.getStyleClass().add("market-split");
@@ -215,19 +212,9 @@ final class SectorsView extends BorderPane implements AutoCloseable {
 
     // ── What the user picks ─────────────────────────────────────
 
-    /** The user has selected a row: a share is what all linked windows show from now on. */
-    private void picked(Row row) {
-        own.keep(ROW, row.key());
-        picking.stop();
-        row.stock().ifPresent(share -> {
-            picking.setOnFinished(event -> StockInstruments.select(share, workspace));
-            picking.playFromStart();
-        });
-    }
-
-    /** A share or a sector in one of the short lists. */
-    private void pick(String key) {
-        if (table.select(key, true)) table.selected().ifPresent(this::picked);
+    /** A share or a sector in one of the short lists: its row in the table, with all there is to say about it. */
+    private void go(String key) {
+        if (table.select(key, true)) table.selected().ifPresent(row -> own.keep(ROW, row.key()));
     }
 
     private void withFund(SectorFunds.Fund fund, Consumer<Instrument> then) {
@@ -258,8 +245,8 @@ final class SectorsView extends BorderPane implements AutoCloseable {
     private List<MenuItem> actions(Row row) {
         List<MenuItem> items = new ArrayList<>();
         if (row.level() == Level.STOCK) {
-            MenuItem chart = new MenuItem("Chart öffnen");
-            chart.setOnAction(event -> row.stock().ifPresent(share -> StockInstruments.chart(share, workspace)));
+            MenuItem chart = new MenuItem("Im neuen Chart zeigen");
+            chart.setOnAction(event -> row.stock().ifPresent(share -> StockInstruments.ownChart(share, workspace)));
             items.add(chart);
         }
         MenuItem map = new MenuItem("Auf der Marktkarte zeigen");
@@ -341,7 +328,6 @@ final class SectorsView extends BorderPane implements AutoCloseable {
 
     @Override public void close() {
         closed = true;
-        picking.stop();
         requests.close();
         focus.close();
         choice.close();

@@ -41,8 +41,8 @@ AITRADER_FX_TEST=1 xvfb-run -a --server-args="-screen 0 1920x1080x24" ./gradlew 
 
 Diese Teile rechnen und zeigen richtig auf Fixtures; ein Lauf gegen echte Daten steht aus.
 
-- Gebühren im Live-Betrieb: bleiben „unbekannt“, bis der eigene Tarif im Fenster
-  „Gebührentarif ansehen und bestätigen“ bestätigt ist.
+- Gebühren im Live-Betrieb: kommen aus der mitgelieferten [Preisliste von comdirect](../domain/gebuehren.md) und
+  heißen „geschätzt“, weil noch keine echte Kostenauskunft der Bank damit verglichen ist.
 - Depot, Orders, Produktblatt, Basiswert und Wechselkurs über die Brokersitzung: Lesepfade sind
   gebaut, brauchen aber einen Lesetest in einer angemeldeten Sitzung.
 - Import der Umsatzübersicht und der Steuerdetails: Spaltenlayout aus Beschreibung, nicht an einer

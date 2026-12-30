@@ -1,5 +1,6 @@
 package demo.ui.fx.research.lab;
 
+import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.python.Calculation;
 import com.aresstack.aitrader.application.python.Calculations;
 import com.aresstack.aitrader.application.python.PythonReport;
@@ -85,6 +86,7 @@ public final class LabPanel implements WorkspacePanel {
     private final MenuItem delete = new MenuItem("Auswertung löschen");
     private final Timeline seconds = new Timeline(new KeyFrame(Duration.seconds(1), event -> tick()));
     private final Runnable listener = () -> Platform.runLater(this::reload);
+    private final Subscription asks;
     private List<Calculation> known = List.of();
     private Calculation shown;
     /** The user wants to ask something new although there are results. */
@@ -97,8 +99,11 @@ public final class LabPanel implements WorkspacePanel {
     private String draft = "";
     private boolean filling, closed;
 
-    /** @param widened told how wide a chart may be whenever that changes */
-    LabPanel(Calculations calculations, IntConsumer widened, LabMarkets markets, DesktopContext context, FxWorkspace workspace) {
+    /**
+     * @param widened told how wide a chart may be whenever that changes
+     * @param ask     from where the user comes with a security
+     */
+    LabPanel(Calculations calculations, IntConsumer widened, LabMarkets markets, AskLab ask, DesktopContext context, FxWorkspace workspace) {
         this.calculations = calculations;
         page = new LabPage(widened);
         questions = new QuestionPage(calculations, markets, context, workspace, new QuestionPage.Host() {
@@ -166,12 +171,18 @@ public final class LabPanel implements WorkspacePanel {
         seconds.setCycleCount(Animation.INDEFINITE);
         display(null);
         enable();
+        asks = ask.window(workspace, instrument -> {
+            questions.about(instrument);
+            askAnew();
+        });
         // The first look at the kept results reads them from the disk, with all their charts.
         Thread.ofVirtual().name("lab-results").start(() -> {
-            calculations.list();
+            List<Calculation> kept = calculations.list();
             Platform.runLater(() -> {
                 if (closed) return;
                 calculations.listen(listener);
+                // They are no news, so whoever is asking something already goes on.
+                known = kept;
                 reload();
             });
         });
@@ -487,6 +498,7 @@ public final class LabPanel implements WorkspacePanel {
         closed = true;
         seconds.stop();
         calculations.unlisten(listener);
+        asks.close();
         questions.close();
     }
 }
