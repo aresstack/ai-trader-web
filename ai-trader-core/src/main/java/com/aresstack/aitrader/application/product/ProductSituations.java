@@ -8,7 +8,6 @@ import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.application.trading.marketdata.MarketDataAggregation;
 import com.aresstack.aitrader.application.trading.marketdata.UnderlyingRequest;
 import com.aresstack.aitrader.application.workspace.ListingPreference;
-import com.aresstack.aitrader.domain.AccountPosition;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.product.Holding;
@@ -60,6 +59,7 @@ public final class ProductSituations {
     private static final Sourced<BigDecimal> NO_PRICE = Sourced.unavailable("", "Kein Kurs.");
 
     private final ProductLinks links;
+    private final Holdings holdings;
     private final TradingData data;
     private final DerivativeAnalysis derivatives;
     private final MarketDataAggregation markets;
@@ -71,9 +71,10 @@ public final class ProductSituations {
      * @param markets finds a price of the underlying at another venue while its own is closed or delayed
      * @param venues  chooses the venue a product is quoted at
      */
-    public ProductSituations(ProductLinks links, TradingData data, DerivativeAnalysis derivatives, MarketDataAggregation markets,
-                             ListingPreference venues, TradingEnvironment environment) {
+    public ProductSituations(ProductLinks links, Holdings holdings, TradingData data, DerivativeAnalysis derivatives,
+                             MarketDataAggregation markets, ListingPreference venues, TradingEnvironment environment) {
         this.links = Objects.requireNonNull(links, "links");
+        this.holdings = Objects.requireNonNull(holdings, "holdings");
         this.data = Objects.requireNonNull(data, "data");
         this.derivatives = Objects.requireNonNull(derivatives, "derivatives");
         this.markets = Objects.requireNonNull(markets, "markets");
@@ -83,7 +84,7 @@ public final class ProductSituations {
 
     /** How the user's own holding of a product stands, or one piece bought now when there is none. Blocks. */
     public ProductSituation now(Instrument product) {
-        return now(product, holding(product).orElse(null));
+        return now(product, holdings.of(product).orElse(null));
     }
 
     /**
@@ -109,11 +110,9 @@ public final class ProductSituations {
         return following;
     }
 
-    /** What the user holds of a security, as far as the depot is known. Never waits. */
-    public Optional<Holding> holding(Instrument security) {
-        return data.account().positions().stream()
-                .filter(position -> position.instrumentId().equalsIgnoreCase(security.id()) || !security.isin().isEmpty() && position.instrumentId().equalsIgnoreCase(security.isin()))
-                .findFirst().flatMap(Holding::of);
+    /** The venue a product is quoted at, the one the user prefers. Blocks. */
+    public Optional<Listing> venue(ProductLink link) {
+        return venues.choose(link.instrument(), data.listings(InstrumentRef.of(link.instrument())));
     }
 
     // ── One situation ───────────────────────────────────────────
@@ -153,10 +152,6 @@ public final class ProductSituations {
             case UNKNOWN -> "Der Basiswert ist nicht bekannt.";
             case KNOWN -> "Die Bedingungen des Papiers sind noch nicht bekannt.";
         };
-    }
-
-    private Optional<Listing> venue(ProductLink link) {
-        return venues.choose(link.instrument(), data.listings(InstrumentRef.of(link.instrument())));
     }
 
     private static Optional<BigDecimal> price(Sourced<BigDecimal> value) {
@@ -250,7 +245,7 @@ public final class ProductSituations {
                     link = changed;
                     environment.worker().execute(this::connect);
                 }));
-                watches.add(data.followAccount(state -> due()));
+                watches.add(holdings.onChange(this::due));
             }
             link = links.focus(product);
             tell();
@@ -296,7 +291,7 @@ public final class ProductSituations {
                 waiting.set(false);
                 if (closed) return;
                 told = environment.clock().instant();
-                ProductSituation situation = situation(link, holding(product).orElse(null), own, underlying);
+                ProductSituation situation = situation(link, holdings.of(product).orElse(null), own, underlying);
                 if (!closed) listener.accept(situation);
             }
         }
