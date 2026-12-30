@@ -98,13 +98,15 @@ public final class WorldFeature {
         }, firm -> !demo || DemoCompanies.byIsin(firm.isin()).isPresent(),
                 name -> context.overview() == null ? List.of() : context.overview().findInstruments(name).instruments());
         WorldMemory memory = new WorldMemory(setup.folder("world").resolve("view.json"), context.worker());
-        services.provide(WorldDesk.class, new WorldDesk(impact, own, memory, markets, book, isin -> instrument(context, demo, isin),
+        WorldDesk desk = new WorldDesk(impact, own, memory, markets, book, isin -> instrument(context, demo, isin),
                 () -> services.find(ActiveDesk.class).ifPresent(front -> front.get().execute(WorkspaceCommand.OpenPanel.of(PanelKind.WORLD))),
-                context.worker()));
+                context.worker());
+        services.provide(WorldDesk.class, desk);
 
         WorldTools.register(setup.tools(), situation, countries, MarketCentres.major(), zone);
         ImpactTools.register(setup.tools(), impact);
         IndustryTools.register(setup.tools(), book, countries);
+        GlobeTools.register(setup.tools(), desk);
     }
 
     /** The window; a program without the research features has no events to show. */

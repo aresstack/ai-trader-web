@@ -54,6 +54,9 @@
 }
 .globe-label.open { -fx-text-fill: #e8f7ff; -fx-font-weight: bold; }
 .globe-label.break { -fx-text-fill: #e0a84a; }
+/* A strait or another spot somebody speaks of. */
+.globe-label.pin { -fx-text-fill: #1a1208; -fx-font-weight: bold; -fx-font-size: 12px; -fx-padding: 1 6 1 6; -fx-background-color: #f2c879; }
+.globe-pin { -fx-fill: rgba(242, 200, 121, 0.25); -fx-stroke: #f2c879; -fx-stroke-width: 2; }
 .globe-hover {
     -fx-text-fill: #e8f7ff;
     -fx-font-size: 12px;

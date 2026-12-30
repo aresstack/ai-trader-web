@@ -459,18 +459,25 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
             load(new Wanted(request.instrument(), request.listing(), workbench.activePlanProperty().get(), null, false, request));
             return;
         }
-        join(request);
+        boolean fits = join(request);
         if (request.terms() != null) editor.buy(request.product(), request.terms());
         else lookUp(ProductLinks.instrument(request.product()), request.product());
         changed(true);
+        if (!fits) say(OTHER_CURRENCY, true);
     }
 
-    private void join(TradingWorkbench.PlanRequest request) {
+    /** @return false when the prices it brings are in another currency than the plan */
+    private boolean join(TradingWorkbench.PlanRequest request) {
+        boolean fits = true;
         if (request.product() != null) from = TradePlan.OpenedFrom.FINDER;
         if (request.idea() != null) {
             // An idea that was written down already is not replaced by a headline.
             if (editor.idea().isBlank()) taken(request.idea());
             else if (request.idea().entry() != null) editor.follow(request.idea());
+            PlanIdea.Prices drawn = request.idea().kind() == PlanIdea.Kind.COURSE ? request.idea().prices() : null;
+            // The user has drawn these prices, so they count in a plan that has others as well.
+            fits = drawn == null || editor.prices(drawn);
+            if (drawn != null && fits && request.idea().days() > 0) editor.holdingDays(request.idea().days());
         }
         if (request.exit() != null) {
             List<StrategySpec> exits = new ArrayList<>(editor.exitRules());
@@ -478,7 +485,10 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
             exits.add(request.exit());
             editor.exitRules(exits);
         }
+        return fits;
     }
+
+    private static final String OTHER_CURRENCY = "Dieser Plan rechnet in einer anderen Währung als der Chart. Er behält seine Kurse.";
 
     private ProductLinks links() {
         return context.research().findOr(ProductLinks.class, ProductLinks.none());
@@ -595,7 +605,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         drafts.read(draftKey(), PlanEditor.Entries.class).ifPresent(entries -> {
             if (!editor.enter(entries)) drafts.keep(draftKey(), null);
         });
-        if (next.request() != null) join(next.request());
+        boolean fits = next.request() == null || join(next.request());
         if (loaded.product() != null) editor.buy(loaded.product(), loaded.terms());
         workbench.activePlanProperty().set(editor.plan().map(TradePlan::id).orElse(null));
         chart.course(loaded.basis());
@@ -606,6 +616,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         sources.about(loaded.basis(), loaded.past());
         events.prepare(loaded.basis().share());
         search();
+        if (!fits) say(OTHER_CURRENCY, true);
     }
 
     private void failed(Wanted next, Throwable failure) {
