@@ -1,10 +1,15 @@
 package demo.ui.fx.trading;
 
 import com.aresstack.aitrader.application.trading.desk.TradingDesk;
+import com.aresstack.aitrader.application.trading.plan.PlanIdea;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.finder.DerivativeHit;
 import com.aresstack.aitrader.domain.finder.FinderKind;
+import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.PlanId;
+import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
+import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
 import demo.ui.fx.workspace.DesktopContext;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleObjectProperty;
@@ -34,11 +39,30 @@ public final class TradingWorkbench {
     }
 
     /**
-     * A wish from another window to work on a thesis for an instrument, optionally with the
-     * message that triggered it. The trade plan takes it over and clears it.
+     * A wish from another window to plan for a security. The trade plan takes it over and clears it.
+     *
+     * @param instrument the share or index, or a product on it
+     * @param idea       what the plan starts with; {@code null} for none
+     * @param product    what is to be bought; {@code null} when the plan looks for it
+     * @param terms      terms of the product as the other window has read them; may be {@code null}
+     * @param exit       strategy that says when to sell; {@code null} for none
      */
-    public record PlanRequest(Instrument instrument, com.aresstack.aitrader.domain.Listing listing, String event, String source,
-                              Instant published) {
+    public record PlanRequest(Instrument instrument, Listing listing, PlanIdea idea, InstrumentRef product, DerivativeTerms terms, StrategySpec exit) {
+        static PlanRequest about(Instrument instrument, Listing listing) {
+            return new PlanRequest(instrument, listing, null, null, null, null);
+        }
+
+        PlanRequest with(PlanIdea start) {
+            return new PlanRequest(instrument, listing, start, product, terms, exit);
+        }
+
+        PlanRequest buying(InstrumentRef wanted, DerivativeTerms read) {
+            return new PlanRequest(instrument, listing, idea, wanted, read, exit);
+        }
+
+        PlanRequest leaving(StrategySpec strategy) {
+            return new PlanRequest(instrument, listing, idea, product, terms, strategy);
+        }
     }
 
     private final ObjectProperty<PlanRequest> planRequest = new SimpleObjectProperty<>();
@@ -54,17 +78,19 @@ public final class TradingWorkbench {
     private final ExitPlanStore exitPlans;
     private final PlanObservationStore observations;
     private final WindowMemory windows;
+    private final WindowMemory drafts;
 
-    private TradingWorkbench(ExitPlanStore exitPlans, PlanObservationStore observations, WindowMemory windows) {
+    private TradingWorkbench(ExitPlanStore exitPlans, PlanObservationStore observations, WindowMemory windows, WindowMemory drafts) {
         this.exitPlans = exitPlans;
         this.observations = observations;
         this.windows = windows;
+        this.drafts = drafts;
     }
 
     public static synchronized TradingWorkbench of(DesktopContext context) {
         return INSTANCES.computeIfAbsent(context.trading(), desk -> new TradingWorkbench(
                 new ExitPlanStore(storeFile(desk, "exit-previews")), new PlanObservationStore(storeFile(desk, "plan-observations")),
-                new WindowMemory(storeFile(desk, "windows"), context.worker())));
+                new WindowMemory(storeFile(desk, "windows"), context.worker()), new WindowMemory(storeFile(desk, "plan-drafts"), context.worker())));
     }
 
     /** Demo inputs stay apart from the user's own; a test without a home directory keeps them in memory. */
@@ -96,6 +122,11 @@ public final class TradingWorkbench {
     /** What the trading windows were set to the last time. */
     WindowMemory windows() {
         return windows;
+    }
+
+    /** What was entered into a plan and not saved yet, one entry for each plan. */
+    WindowMemory drafts() {
+        return drafts;
     }
 
     /** What each plan rests on, as it was known when it was recorded. */

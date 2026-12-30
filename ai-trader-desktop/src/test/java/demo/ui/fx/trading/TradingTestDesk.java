@@ -173,6 +173,14 @@ public final class TradingTestDesk {
             return publish(plan);
         }
 
+        /** Like the real plans: one version that holds everything it was opened with. */
+        @Override public TradePlan open(InstrumentRef underlyingInstrument, Thesis thesis, TradePlan.OpenedFrom from, PlanChange with) {
+            PlanVersion first = new PlanVersion(1, tick(), "Plan angelegt", thesis, null, with.chartDeviation(), Optional.ofNullable(with.product()),
+                    Optional.ofNullable(with.productTerms()), Optional.ofNullable(with.profile()), Optional.ofNullable(with.entry()), with.exits(), with.limits(),
+                    TradingContracts.VERSION, Optional.ofNullable(with.levels()));
+            return publish(new TradePlan(new PlanId("PLAN-" + next++), Optional.of(TradingFixtures.UNDERLYING_ID), underlyingInstrument, TradingMode.DEMO, from, List.of(first)));
+        }
+
         @Override public TradePlan revise(PlanId id, PlanChange change, String reason) {
             TradePlan plan = plan(id).orElseThrow();
             if (reason == null || reason.isBlank()) throw new IllegalArgumentException("Eine Änderung braucht einen Grund.");
