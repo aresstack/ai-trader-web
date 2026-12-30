@@ -2,6 +2,7 @@ package demo.ui.fx.research.screener;
 
 import com.aresstack.aitrader.adapter.local.VersionedJsonFile;
 import com.aresstack.aitrader.application.SecurityInformation;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.research.screener.CompanyPageFigures;
 import com.aresstack.aitrader.application.research.screener.StockFiguresPort;
 import com.aresstack.aitrader.domain.research.screener.StockFigures;
@@ -22,6 +23,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 /**
@@ -37,9 +39,12 @@ final class FigureBook {
     private final StockFiguresPort port;
     private final VersionedJsonFile file;
     private final SecurityInformation pages;
+    private final CurrencyRates rates;
     private final Clock clock;
     private final List<Consumer<Set<String>>> listeners = new CopyOnWriteArrayList<>();
     private final Map<String, Optional<StockFigures>> ofPages = new ConcurrentHashMap<>();
+    /** Companies with an amount that waits for its exchange rate. */
+    private final Set<String> waiting = ConcurrentHashMap.newKeySet();
     private volatile Map<String, StockFigures> market = Map.of();
     private volatile Instant loadedAt = Instant.EPOCH;
     private volatile Instant triedAt = Instant.EPOCH;
@@ -48,11 +53,13 @@ final class FigureBook {
     /**
      * @param file  where the figures loaded last are kept; null keeps none
      * @param pages the stored company pages; null without any
+     * @param rates bring the amounts of a page into one currency
      */
-    FigureBook(StockFiguresPort port, Path file, SecurityInformation pages, Clock clock) {
+    FigureBook(StockFiguresPort port, Path file, SecurityInformation pages, CurrencyRates rates, Clock clock) {
         this.port = port;
         this.file = file == null ? null : new VersionedJsonFile(file, 1, "stock-figures/1", null);
         this.pages = pages;
+        this.rates = rates;
         this.clock = clock;
         if (pages != null) pages.observe(event -> {
             if (event instanceof SecurityInformation.Event.FundamentalsUpdated updated) {
@@ -61,6 +68,13 @@ final class FigureBook {
                 // Where the market's source answers, a page changes nothing.
                 if (!market.containsKey(isin)) tell(Set.of(isin));
             }
+        });
+        rates.onChange(() -> {
+            Set<String> again = Set.copyOf(waiting);
+            if (again.isEmpty()) return;
+            waiting.removeAll(again);
+            again.forEach(ofPages::remove);
+            tell(again);
         });
     }
 
@@ -87,7 +101,16 @@ final class FigureBook {
     Optional<StockFigures> of(String isin) {
         StockFigures known = market.get(isin);
         if (known != null) return Optional.of(known);
-        return pages == null ? Optional.empty() : ofPages.computeIfAbsent(isin, key -> pages.fundamentals(key).flatMap(CompanyPageFigures::of));
+        return pages == null ? Optional.empty() : ofPages.computeIfAbsent(isin, this::ofPage);
+    }
+
+    private Optional<StockFigures> ofPage(String isin) {
+        // Noted before the page is read: a rate that arrives meanwhile would never reach this company otherwise.
+        waiting.add(isin);
+        AtomicBoolean complete = new AtomicBoolean(true);
+        Optional<StockFigures> figures = pages.fundamentals(isin).flatMap(page -> CompanyPageFigures.of(page, rates, () -> complete.set(false)));
+        if (complete.get()) waiting.remove(isin);
+        return figures;
     }
 
     /** Whether the market-wide source should be asked again. */

@@ -446,7 +446,7 @@ class GlobePaneTest {
         demo.ui.fx.window.DockWidget window = onFx(() -> {
             stage.getScene().setRoot(new Pane());
             demo.ui.fx.window.DockWidget widget = new demo.ui.fx.window.DockWidget("Weltlage", pane);
-            widget.setHeaderCentre(pane.modes(), List.of(), List.of());
+            widget.setHeaderContent(pane.modes(), List.of(), List.of());
             ((Pane) stage.getScene().getRoot()).getChildren().add(widget);
             widget.resizeRelocate(0, 0, 900, 600);
             return widget;
