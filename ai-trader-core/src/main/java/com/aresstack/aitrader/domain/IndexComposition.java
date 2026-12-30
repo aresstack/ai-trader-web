@@ -17,6 +17,9 @@ public record IndexComposition(String indexIsin, String indexName, Instant colle
     /** Mirrors the collector's classification; removals may only be derived from COMPLETE snapshots. */
     public enum Status { COMPLETE, PARTIAL, UNAVAILABLE, ERROR }
 
+    /** From this share of the counted members on a list stands for its index. */
+    private static final double NEARLY_ALL = 0.9;
+
     public IndexComposition {
         Objects.requireNonNull(indexIsin, "indexIsin");
         indexName = indexName == null ? indexIsin : indexName;
@@ -24,10 +27,20 @@ public record IndexComposition(String indexIsin, String indexName, Instant colle
         status = status == null ? Status.UNAVAILABLE : status;
         members = members == null ? List.of() : List.copyOf(members);
         source = source == null ? "" : source;
+        // The provider's count is often older than its list: more members than it says are no gap.
+        if (status == Status.PARTIAL && expectedCount != null && !members.isEmpty() && members.size() >= expectedCount) status = Status.COMPLETE;
     }
 
     public boolean complete() {
         return status == Status.COMPLETE;
+    }
+
+    /**
+     * Whether only a part of the index is known, e.g. 4 of 575 members. A few members less than counted are no part: the
+     * provider counts shares it has no page for.
+     */
+    public boolean fragment() {
+        return expectedCount != null && members.size() < expectedCount * NEARLY_ALL;
     }
 
     public Optional<IndexMember> member(String isin) {

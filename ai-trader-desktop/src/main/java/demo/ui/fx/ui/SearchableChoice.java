@@ -63,6 +63,7 @@ public final class SearchableChoice extends HBox {
     private Map<String, String> unavailable = Map.of();
     private boolean onlyListed;
     private String chosen = "";
+    private String nothing = "Keine Einträge";
     private boolean searching;
     private long closedAt;
 
@@ -159,6 +160,12 @@ public final class SearchableChoice extends HBox {
     /** Told whenever the user has chosen another name from the list. */
     public void setOnChosen(Consumer<String> listener) {
         onChosen = listener;
+    }
+
+    /** What the open list says while it is empty, for example that its names are still being asked for. */
+    public void setNothing(String text) {
+        nothing = text;
+        if (searching) narrow(field.getText());
     }
 
     /**
@@ -324,7 +331,7 @@ public final class SearchableChoice extends HBox {
         String text = typed == null ? "" : typed.strip();
         // Once something is typed the first hit is ready for Enter.
         if (!text.isEmpty()) found.stream().filter(name -> !unavailable.containsKey(name)).findFirst().ifPresent(hits.getSelectionModel()::select);
-        none.setText(text.isEmpty() ? "Keine Einträge" : onlyListed ? "Kein Treffer" : "Kein Treffer. Enter übernimmt „" + text + "“.");
+        none.setText(text.isEmpty() ? nothing : onlyListed ? "Kein Treffer" : "Kein Treffer. Enter übernimmt „" + text + "“.");
         hits.setPrefHeight(Math.max(1, Math.min(MAX_ROWS, found.size())) * ROW_HEIGHT + 2);
     }
 

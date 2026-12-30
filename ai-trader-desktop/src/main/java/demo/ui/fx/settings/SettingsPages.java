@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.background.BackgroundModel;
 import com.aresstack.aitrader.application.defaults.Defaults;
 import com.aresstack.aitrader.application.product.ProductMemory;
 import com.aresstack.aitrader.application.profiles.IndicatorProfiles;
+import com.aresstack.aitrader.application.search.ProgramEntry;
 import com.aresstack.aitrader.application.shortcut.Shortcuts;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
 import demo.ui.fx.informer.FinderDefaults;
@@ -21,10 +22,11 @@ import demo.ui.fx.window.SnapSettings;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * The pages of AiTrader's settings in the order of their tabs, and what they read and change. A new page is a
- * class derived from {@link SettingsPage} and one line in {@link #create()}.
+ * class derived from {@link SettingsPage}, one line in {@link #create()} and one in {@link SettingsTopic}.
  */
 public final class SettingsPages {
     private final BrokerLoginSettings login;
@@ -38,6 +40,8 @@ public final class SettingsPages {
     private NoticeSettings notices;
     private String systemNotices = "";
     private BackgroundModel background;
+    private AdvisorChoices advisors;
+    private Runnable setUp;
     private ProductMemory products;
 
     /** @param accesses every login and key the program can use */
@@ -100,10 +104,33 @@ public final class SettingsPages {
         return this;
     }
 
+    /** The advisors' models and voices; without them they cannot be chosen. */
+    public SettingsPages advisors(AdvisorChoices value) {
+        advisors = value;
+        return this;
+    }
+
+    /** @param value goes through the setup once more; without it nothing offers that */
+    public SettingsPages setUp(Runnable value) {
+        setUp = value;
+        return this;
+    }
+
+    /**
+     * The four steps of the setup, in the order one goes through them: everything the program needs from a new user,
+     * and nothing else. Whatever costs money or only few people have stays on the settings pages.
+     */
+    public List<SettingsPage> steps() {
+        List<SettingsPage> steps = new ArrayList<>(List.of(new LoginStep(login, accesses), new DataStep(accesses)));
+        if (advisors != null) steps.add(new AdvisorsStep(advisors, accesses));
+        if (trader != null) steps.add(new TraderPage(trader, true));
+        return steps;
+    }
+
     /** New pages with the values that hold now. */
     public List<SettingsPage> create() {
         List<SettingsPage> pages = new ArrayList<>(List.of(
-                new GeneralPage(SearchFieldWidth.get(), TooltipDelay.get()),
+                new GeneralPage(SearchFieldWidth.get(), TooltipDelay.get(), setUp),
                 new AppearancePage(SnapSettings.get()),
                 new ChartPage(profiles, TimeframeSettings.get()),
                 new PatternsPage(PatternPreferences.get()),
@@ -113,11 +140,26 @@ public final class SettingsPages {
                 new ResearchPage(login, FinderDefaults.get()),
                 new SoundPage(SoundDevice.get())));
         if (notices != null) pages.add(new NoticesPage(notices, systemNotices, products));
-        pages.add(new AdvisorsPage(background));
+        pages.add(new AdvisorsPage(background, advisors, accesses));
         if (shortcuts != null) pages.add(new ShortcutsPage(shortcuts));
         pages.add(new AccessPage(accesses));
         pages.add(new LoginPage(login, accesses, locators));
         if (backups != null) pages.add(new BackupPage(backups));
         return pages;
+    }
+
+    /**
+     * The same pages for the search in the title bar, without building them.
+     *
+     * @param open brings the page with this id on screen
+     */
+    public List<ProgramEntry> entries(Consumer<String> open) {
+        return SettingsTopic.ALL.stream().filter(topic -> switch (topic.page()) {
+            case "trader" -> trader != null;
+            case "notices" -> notices != null;
+            case "shortcuts" -> shortcuts != null;
+            case "backup" -> backups != null;
+            default -> true;
+        }).map(topic -> topic.entry(open)).toList();
     }
 }

@@ -163,9 +163,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     /** Daily candles before the chart's first candle, for indicators that work on whole trading days. */
     private List<com.aresstack.aitrader.domain.Candle> dailyCandles = List.of();
     private DailyKey dailyKey;
+    private boolean dailyLoading;
     private long dailyRetryAt;
 
-    private record DailyKey(Listing listing, java.time.LocalDate from) {
+    /** @param readOn the trading day it was read on: a list read while a day ran does not know that day's close */
+    private record DailyKey(Listing listing, java.time.LocalDate from, java.time.LocalDate readOn) {
     }
     // Data supply diagnostics: the server's list, the newest trade folded in, counts and times of both streams.
     private static final System.Logger DATA_LOG = System.getLogger("demo.ui.fx.chart.data");
@@ -199,19 +201,25 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     /** Trading hours of the listing on screen: which day "Heute" means and which prices lie outside the session. */
     private com.aresstack.aitrader.application.chart.VenueHours hours =
             com.aresstack.aitrader.application.chart.VenueHours.unknown(ZONE);
-    /** What the range "Heute" asked for; null for every other range. */
-    private com.aresstack.aitrader.application.chart.DayWindow dayWindow;
-    /** An answer with only a few candles, held back while more days are asked for. */
+    /**
+     * What was asked for, and which of the candles belong to the range. The live series holds the days before the range
+     * as well; {@link #candles} are only those on screen.
+     */
+    private com.aresstack.aitrader.application.chart.ChartSpan span;
+    /** An answer with fewer trading days than the range has, held back while more are asked for. */
     private HistoricalDataSnapshot heldBack;
-    /** The trading day on screen as text beside the price; empty while another range is chosen. */
+    /** Shows the held back answer when the wider one does not come. */
+    private final javafx.animation.PauseTransition heldBackLongEnough = new javafx.animation.PauseTransition(javafx.util.Duration.seconds(4));
+    /** The trading day on screen as text beside the price; empty while a longer range is chosen. */
     private final javafx.beans.property.StringProperty dayText = new javafx.beans.property.SimpleStringProperty("");
     private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("HH:mm");
-    private static final DateTimeFormatter WEEKDAY = DateTimeFormatter.ofPattern("EE dd.MM.", java.util.Locale.GERMAN);
+    private static final DateTimeFormatter WEEKDAY = DateTimeFormatter.ofPattern("ccc dd.MM.", java.util.Locale.GERMAN);
     /** The period the provider's candles really have; differs from the selected one when it answers coarser. */
     private AggregationPeriod deliveredPeriod;
     /** Second candles ask anew regularly, so their range never outgrows what the provider delivers. */
     private final javafx.animation.PauseTransition secondsRenewal =
-            new javafx.animation.PauseTransition(javafx.util.Duration.millis(ChartRange.SECONDS_RENEWAL.toMillis()));
+            new javafx.animation.PauseTransition(javafx.util.Duration.millis(
+                    com.aresstack.aitrader.application.chart.HistoryReach.SECONDS_RENEWAL.toMillis()));
     private Listing diagnosedListing;
     private int historyUpdates;
     private int quoteUpdates;
@@ -1163,7 +1171,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         return box;
     }
 
-    /** The trading day "Heute" stands for, with the hours in its tooltip; gone while another range is on screen. */
+    /** The trading day a chart of one day shows, with the hours in its tooltip; gone while a longer range is on screen. */
     private Label dayLabel() {
         Label label = new Label();
         label.setId("chart-day");
@@ -1181,7 +1189,12 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     /** Until when the day runs, or when trading goes on; nothing but the date is known for a venue without known hours. */
     private String dayHint() {
         java.time.Instant now = java.time.Instant.now();
-        if (hours.running(now) && hours.known()) return "Handel bis " + HOUR.format(hours.endOf(hours.dayAt(now)).atZone(ZONE)) + " Uhr";
+        if (hours.known() && hours.running(now)) {
+            java.time.LocalDate day = hours.dayAt(now);
+            if (!candles.isEmpty() && dayOf(candles.getLast()).isBefore(day)) return "Letzter Handelstag. Seitdem kein neuer Kurs";
+            if (hours.everyDay()) return "Handel rund um die Uhr. Der Tag beginnt um " + HOUR.format(hours.startOf(day).atZone(ZONE)) + " Uhr";
+            return (hours.aroundTheClock() ? "Der Handelstag endet um " : "Handel bis ") + HOUR.format(hours.endOf(day).atZone(ZONE)) + " Uhr";
+        }
         return hours.nextOpening(now).map(next -> {
             java.time.ZonedDateTime opening = next.atZone(ZONE);
             boolean today = opening.toLocalDate().equals(java.time.LocalDate.now(ZONE));
@@ -1189,10 +1202,18 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         }).orElse("Tag der letzten Kerze");
     }
 
-    /** The trading day at the venue the last candle belongs to; a day in New York ends after midnight here. */
     private void showDay() {
-        dayText.set(ranges.getValue() != ChartRange.TODAY || candles.isEmpty() ? ""
-                : WEEKDAY.format(candles.getLast().time().atZone(hours.zone())));
+        dayText.set(!oneDay() || candles.isEmpty() ? "" : WEEKDAY.format(dayOf(candles.getLast())));
+    }
+
+    /** Whether the chart shows a single trading day: "1T". */
+    private boolean oneDay() {
+        return ranges.getValue() != null && ranges.getValue().tradingDays() == 1;
+    }
+
+    /** The trading day at the venue a candle belongs to; a day in New York ends after midnight here. Daily candles carry their date. */
+    private java.time.LocalDate dayOf(com.aresstack.aitrader.domain.Candle candle) {
+        return candlePeriod() == AggregationPeriod.ONE_DAY ? candle.time().atZone(ZONE).toLocalDate() : hours.dateOf(candle.time());
     }
 
     private void showRowQuote(boolean shown) {
@@ -1429,18 +1450,32 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         java.math.BigDecimal last = behind ? candle.close() : quote.map(com.aresstack.aitrader.domain.MarketDataSnapshot.Quote::price).orElse(null);
         if (last == null) return;
         priceText.set(String.format(java.util.Locale.GERMANY, "%,.2f", last) + (listing.currency().isBlank() ? "" : " " + listing.currency()));
-        // A trade of an earlier day that the stream still calls its last one is the close the candles started from.
-        boolean earlierDay = behind && quote.isPresent()
-                && quote.get().time().atZone(ZONE).toLocalDate().isBefore(candle.time().atZone(ZONE).toLocalDate());
         // Without the stream (a state shown before the login) the reference kept with that state counts.
-        java.math.BigDecimal base = earlierDay ? quote.get().price()
-                : lastQuote == null ? changeReference : lastQuote.previousClose().orElse(null);
-        java.time.LocalDate baseDay = earlierDay ? quote.get().time().atZone(ZONE).toLocalDate()
-                : lastQuote == null ? changeReferenceDay : null;
         if (lastQuote != null) {
-            changeReference = base;
-            changeReferenceDay = baseDay;
+            java.time.LocalDate traded = quote.isEmpty() || quote.get().time() == null ? null : hours.dateOf(quote.get().time());
+            // A trade of an earlier day that the stream still calls its last one is the close the candles started from.
+            if (behind && traded != null && traded.isBefore(dayOf(candle))) {
+                changeReference = quote.get().price();
+                changeReferenceDay = traded;
+            } else {
+                java.time.LocalDate day = behind ? dayOf(candle) : traded;
+                java.math.BigDecimal stated = lastQuote.previousClose().orElse(null);
+                // Once a day is finished the stream may already measure the next one.
+                if (day != null && hours.over(day, java.time.Instant.now())) {
+                    List<com.aresstack.aitrader.domain.Candle> daily = daily(day);
+                    // What the header says stays until the days before are read.
+                    if (dailyLoading && daily.isEmpty()) return;
+                    var reference = com.aresstack.aitrader.application.chart.DayReference.of(daily, day, last, stated, ZONE).orElse(null);
+                    changeReference = reference == null ? null : reference.price();
+                    changeReferenceDay = reference == null ? null : reference.day();
+                } else {
+                    changeReference = stated;
+                    changeReferenceDay = null;
+                }
+            }
         }
+        java.math.BigDecimal base = changeReference;
+        java.time.LocalDate baseDay = changeReferenceDay;
         if (base != null && base.signum() != 0) {
             double percent = last.subtract(base).multiply(java.math.BigDecimal.valueOf(100))
                     .divide(base, java.math.MathContext.DECIMAL64).doubleValue();
@@ -1469,14 +1504,22 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         picker.showInstrument(instrument);
     }
 
-    /** Follow a workspace selection; a missing listing is resolved through the picker. */
     public void showSelection(Instrument instrument, Listing listing) {
+        showSelection(instrument, listing, false);
+    }
+
+    /**
+     * Follow a workspace selection; a missing listing is resolved through the picker.
+     *
+     * @param venueChosen the chart is to stay at this listing, whatever suits charts better
+     */
+    public void showSelection(Instrument instrument, Listing listing, boolean venueChosen) {
         if (instrument == null) {
             picker.clear();
             return;
         }
-        // The given venue is the preselection; every other listing of the instrument stays choosable.
-        if (listing != null) picker.showListingWithAlternatives(instrument, listing);
+        // Every other listing of the instrument stays choosable.
+        if (listing != null) picker.showListingWithAlternatives(instrument, listing, venueChosen);
         else picker.showInstrument(instrument);
     }
 
@@ -1494,7 +1537,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         picker.setOnUserListingChange(handler);
     }
 
-    /** Venue preselection of the dropdown for a newly opened instrument; see {@link InstrumentPicker#setVenuePreselection}. */
+    /** See {@link InstrumentPicker#setVenuePreselection}. */
     public void setVenuePreselection(java.util.function.Function<List<Listing>, java.util.Optional<Listing>> rule) {
         picker.setVenuePreselection(rule);
     }
@@ -1994,7 +2037,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             chart.setIndicators(List.of());
             return;
         }
-        if (specs.stream().anyMatch(spec -> spec.type().needsDailyCandles())) ensureDailyCandles(source);
+        if (specs.stream().anyMatch(spec -> spec.type().needsDailyCandles())) daily(dayOf(source.getFirst()));
         var context = new com.aresstack.aitrader.analysis.indicator.IndicatorContext(dailyCandles, ZONE, fundamentals);
         executor.submit(() -> {
             try {
@@ -2013,36 +2056,51 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     }
 
     /**
-     * Pivot points need the trading day before the first candle, which a chart of today does not
-     * hold: load two weeks of daily candles once per listing and start day. A daily chart
-     * carries its own days. A failed load is tried again after a minute, not with every tick.
+     * Daily candles from at least a week before a day on: pivot points need the trading day before the first candle,
+     * and a finished day is measured against the close before it. A chart of one day holds neither. They are read once
+     * per listing and trading day; a failed load is tried again after a minute, not with every tick. A daily chart
+     * carries its own days.
+     *
+     * @return what is there by now; indicators and header are told when more has come
      */
-    private void ensureDailyCandles(List<com.aresstack.aitrader.domain.Candle> source) {
+    private List<com.aresstack.aitrader.domain.Candle> daily(java.time.LocalDate day) {
+        if (candlePeriod() == AggregationPeriod.ONE_DAY) return candles;
         Listing listing = picker.listing();
-        if (listing == null || source.isEmpty() || candlePeriod() == AggregationPeriod.ONE_DAY) return;
-        DailyKey key = new DailyKey(listing, source.getFirst().time().atZone(ZONE).toLocalDate().minusDays(14));
-        if (key.equals(dailyKey) && (!dailyCandles.isEmpty() || System.currentTimeMillis() < dailyRetryAt)) return;
-        if (!key.equals(dailyKey)) dailyCandles = List.of();
+        if (listing == null || connection.state() != ConnectionController.State.CONNECTED) return dailyCandles;
+        java.time.LocalDate first = candles.isEmpty() ? day : candles.getFirst().time().atZone(ZONE).toLocalDate();
+        if (day.isBefore(first)) first = day;
+        java.time.LocalDate readOn = hours.dateOf(java.time.Instant.now());
+        boolean fits = dailyKey != null && dailyKey.listing().equals(listing) && dailyKey.readOn().equals(readOn)
+                && !dailyKey.from().isAfter(first.minusDays(7));
+        if (fits && (dailyLoading || !dailyCandles.isEmpty() || System.currentTimeMillis() < dailyRetryAt)) return dailyCandles;
+        DailyKey key = fits ? dailyKey : new DailyKey(listing, first.minusDays(14), readOn);
+        if (!fits) dailyCandles = List.of();
         dailyKey = key;
-        dailyRetryAt = System.currentTimeMillis() + 60_000;
+        dailyLoading = true;
         Thread loader = new Thread(() -> {
+            List<com.aresstack.aitrader.domain.Candle> days = List.of();
+            String failure = "";
             try {
-                List<com.aresstack.aitrader.domain.Candle> days = overview.history(listing,
-                        new HistoryRequest(key.from(), AggregationPeriod.ONE_DAY)).candles();
-                Platform.runLater(() -> {
-                    if (closed || !key.equals(dailyKey)) return;
-                    dailyCandles = days;
-                    recomputeIndicators();
-                });
-            } catch (RuntimeException failure) {
-                Platform.runLater(() -> {
-                    if (!closed && key.equals(dailyKey)) status.setText("Pivot-Punkte: Tageskerzen fehlen ("
-                            + InstrumentText.failure(failure) + ")");
-                });
+                days = overview.history(listing, new HistoryRequest(key.from(), AggregationPeriod.ONE_DAY)).candles();
+            } catch (RuntimeException unavailable) {
+                failure = InstrumentText.failure(unavailable);
             }
+            List<com.aresstack.aitrader.domain.Candle> read = days;
+            String problem = failure;
+            Platform.runLater(() -> {
+                if (closed || !key.equals(dailyKey)) return;
+                dailyLoading = false;
+                dailyRetryAt = System.currentTimeMillis() + 60_000;
+                dailyCandles = read;
+                showPrice(picker.listing());
+                boolean needed = indicators.stream().anyMatch(spec -> !hiddenIndicators.contains(spec) && spec.type().needsDailyCandles());
+                if (needed && problem.isEmpty()) recomputeIndicators();
+                else if (needed) status.setText("Pivot-Punkte: Tageskerzen fehlen (" + problem + ")");
+            });
         }, "chart-daily-candles");
         loader.setDaemon(true);
         loader.start();
+        return dailyCandles;
     }
 
     /** Apply settings from the workspace without reporting them back. */
@@ -2412,8 +2470,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         chart.setPeriod(candlePeriod());
         setHours(null, remembered.listing());
         candles = remembered.candles();
+        span = com.aresstack.aitrader.application.chart.ChartSpan.of(ranges.getValue(), periods.getValue(), hours, java.time.Instant.now());
         chart.setCandles(candles);
-        if (ranges.getValue() == ChartRange.TODAY) chart.showWhole();
+        showStart();
         showDay();
         rememberedOnScreen = true;
         lastUpdateAt = remembered.savedAt();
@@ -2434,10 +2493,15 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     }
 
     private String disconnectedStatus() {
-        java.time.ZonedDateTime last = candles.getLast().time().atZone(ZONE);
-        boolean today = last.toLocalDate().equals(java.time.LocalDate.now(ZONE));
         // The time first: in a narrow window the end of the line is cut off.
-        return "Stand " + (today ? UPDATE_TIME : STAMP).format(last) + " · nicht verbunden";
+        return "Stand " + stamp(candles.getLast()) + " · nicht verbunden";
+    }
+
+    /** When a candle began: the time today, else with its date; only the date for a whole day. */
+    private String stamp(com.aresstack.aitrader.domain.Candle candle) {
+        java.time.ZonedDateTime time = candle.time().atZone(ZONE);
+        if (candlePeriod() == AggregationPeriod.ONE_DAY) return DAY.format(time);
+        return (time.toLocalDate().equals(java.time.LocalDate.now(ZONE)) ? UPDATE_TIME : STAMP).format(time);
     }
 
     /** Hands the candles on screen to the memory, for the next start before a login. */
@@ -2508,26 +2572,26 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         if (selectedPeriod == AggregationPeriod.ONE_SECOND) secondsRenewal.playFromStart();
     }
 
-    /** What to ask for as of now. "Heute" is the running trading day of the venue, outside its hours the last one. */
+    /** What to ask for as of now: the trading days of the range, counted back from the last one of the venue. */
     private HistoryRequest requestNow(ChartRange range, AggregationPeriod period) {
         heldBack = null;
-        dayWindow = range == ChartRange.TODAY
-                ? com.aresstack.aitrader.application.chart.DayWindow.of(hours, java.time.Instant.now(), period) : null;
-        return dayWindow == null ? range.request(java.time.Instant.now(), ZONE, period) : dayWindow.request();
+        heldBackLongEnough.stop();
+        span = com.aresstack.aitrader.application.chart.ChartSpan.of(range, period, hours, java.time.Instant.now());
+        return span.request();
     }
 
     /**
-     * An answer with hardly any candles (the first minutes of a day, a share nobody traded today) is
-     * held back while the day before is asked for as well; it is shown after all when that fails.
+     * An answer with fewer trading days than the range has (nobody has traded yet, a holiday nobody knew of) is held
+     * back while more days are asked for; it is shown after all when they do not come.
      *
      * @return whether more was asked for
      */
     private boolean askWider(HistoricalDataSnapshot thin) {
         Listing listing = picker.listing();
-        if (dayWindow == null || listing == null) return false;
-        var wider = dayWindow.widened(thin.candles()).orElse(null);
+        if (span == null || listing == null) return false;
+        var wider = span.widened(thin.candles(), thin.period(), lastTrade == null ? null : lastTrade.time()).orElse(null);
         if (wider == null) return false;
-        dayWindow = wider;
+        span = wider;
         heldBack = thin;
         retireHistory();
         long request = ++version;
@@ -2535,15 +2599,21 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         contributionRequest = range;
         comparison.asked(picker.instrument(), listing, range, false);
         executor.submit(() -> subscribe(request, listing, range));
+        heldBackLongEnough.setOnFinished(event -> {
+            if (!closed && version == request) showHeldBack();
+        });
+        heldBackLongEnough.playFromStart();
         return true;
     }
 
-    /** Of the widest window only the latest day with prices is shown. */
-    private HistoricalDataSnapshot cut(HistoricalDataSnapshot snapshot) {
-        if (dayWindow == null) return snapshot;
-        List<com.aresstack.aitrader.domain.Candle> kept = dayWindow.cut(snapshot.candles());
-        return kept.size() == snapshot.candles().size() ? snapshot : new HistoricalDataSnapshot(snapshot.listing(), snapshot.period(),
-                kept, snapshot.expectedClosingTime(), snapshot.lastAggregateEndTime());
+    /** @return whether there was something to show */
+    private boolean showHeldBack() {
+        HistoricalDataSnapshot thin = heldBack;
+        heldBack = null;
+        heldBackLongEnough.stop();
+        if (thin == null || thin.candles().isEmpty()) return false;
+        showCandles(thin);
+        return true;
     }
 
     /** The calendar the candles are filled by: an evening in New York goes on after midnight here, a night does not. */
@@ -2620,11 +2690,39 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private void showHistory(HistoricalDataSnapshot answer) {
         if (askWider(answer)) return;
         heldBack = null;
-        showCandles(cut(answer));
+        heldBackLongEnough.stop();
+        showCandles(answer);
+    }
+
+    /**
+     * Puts the trading days of the range on screen, out of everything the live series holds. As soon as a new day has its
+     * first price, a chart of one day shows only that one and writes it from its beginning, as for a freshly chosen range.
+     *
+     * @return whether a candle opened or a day went
+     */
+    private boolean showSpan() {
+        List<com.aresstack.aitrader.domain.Candle> before = candles;
+        List<com.aresstack.aitrader.domain.Candle> next = span == null ? live.candles() : span.shown(live.candles(), candlePeriod());
+        boolean anotherDay = oneDay() && !before.isEmpty() && !next.isEmpty() && !dayOf(before.getLast()).equals(dayOf(next.getLast()));
+        if (anotherDay) {
+            chart.setCandles(Collections.emptyList());
+            demo.ui.fx.sound.MarketMusic.get().restart(this);
+        }
+        candles = next;
+        chart.setCandles(candles);
+        if (before.isEmpty() || anotherDay) showStart();
+        comparison.candles(candles, hours);
+        showDay();
+        if (anotherDay) reloadContributions(true);
+        return before.size() != next.size() || !before.isEmpty() && !before.getFirst().time().equals(next.getFirst().time());
+    }
+
+    /** A range is first seen as a whole. Only a day that is still running shows its latest candles, which can be read. */
+    private void showStart() {
+        if (!oneDay() || span == null || span.over(candles, candlePeriod(), java.time.Instant.now())) chart.showWhole();
     }
 
     private void showCandles(HistoricalDataSnapshot snapshot) {
-        boolean fresh = candles.isEmpty();
         chart.setPlaceholder("Keine Daten für Zeitraum und Intervall");
         rememberedOnScreen = false;
         lastSnapshot = snapshot;
@@ -2636,12 +2734,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         AggregationPeriod before = candlePeriod();
         deliveredPeriod = snapshot.period() == periods.getValue() ? null : snapshot.period();
         if (candlePeriod() != before) chart.setPeriod(candlePeriod());
-        candles = live.server(serverCandles, candlePeriod(), gridZone());
-        chart.setCandles(candles);
-        comparison.candles(candles, hours);
-        // A finished day is looked at as a whole, a running one by its latest candles.
-        if (fresh && dayWindow != null && dayWindow.finished(candles)) chart.showWhole();
-        showDay();
+        live.server(serverCandles, candlePeriod(), gridZone());
+        showSpan();
         feedMusic();
         lastUpdateAt = java.time.Instant.now();
         if (System.nanoTime() - rememberedAtNanos > java.util.concurrent.TimeUnit.SECONDS.toNanos(30)) remember();
@@ -2649,9 +2743,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         reloadContributions(false);
         updateTrades();
         recomputeIndicators();
-        status.setText(snapshot.candles().isEmpty() ? ""
-                : snapshot.candles().size() + (snapshot.candles().size() == 1 ? " Kerze" : " Kerzen")
-                + " · Letzte Kerze " + UPDATE_TIME.format(candles.getLast().time().atZone(java.time.ZoneId.systemDefault()))
+        status.setText(candles.isEmpty() ? ""
+                : candles.size() + (candles.size() == 1 ? " Kerze" : " Kerzen") + " · Letzte Kerze " + stamp(candles.getLast())
                 + (deliveredPeriod == null ? "" : " · Anbieter liefert für diesen Zeitraum " + ChartRange.periodLabel(deliveredPeriod)));
         List<com.aresstack.aitrader.domain.Candle> list = snapshot.candles();
         DATA_LOG.log(System.Logger.Level.INFO, "History {0} {1} {2}: update #{3}, {4} candles{5}, lastAggregateEnd {6}, expectedClose {7}",
@@ -2673,20 +2766,18 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 DATA_LOG.log(System.Logger.Level.INFO, "Quotes {0} {1}: {2} updates, last trade {3} x {4} at {5}, quality {6}",
                         listing.venue(), listing.id().value(), quoteUpdates, trade.price(), trade.size(), trade.time(), snapshot.quality());
             }
+            List<com.aresstack.aitrader.domain.Candle> before = live.candles();
             List<com.aresstack.aitrader.domain.Candle> merged = live.trade(trade, candlePeriod(), gridZone());
             if (trade.price() != null) demo.ui.fx.sound.MarketMusic.get().price(this, trade.price().doubleValue());
-            if (merged != candles) {
-                boolean opened = merged.size() != candles.size();
-                candles = merged;
-                chart.setCandles(candles);
+            if (merged != before) {
+                boolean opened = showSpan();
                 if (opened) feedMusic();
                 recomputeIndicators();
                 reloadContributions(false);
                 // An execution that waited for its candle gets its marker as soon as a trade opens it.
                 if (opened) updateTrades();
-                if (opened) showDay();
-                // Left open for days: the range asks anew before it outgrows what the provider serves in this interval.
-                if (opened && dayWindow != null && dayWindow.outgrown(java.time.Instant.now())) resumeHistory(listing);
+                // A new day runs: the range asks anew before it outgrows what the provider serves in this interval.
+                if (opened && span != null && span.outgrown(merged, candlePeriod(), java.time.Instant.now())) resumeHistory(listing);
             }
         });
         refreshDiagnostics();
@@ -2881,12 +2972,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     }
 
     private void showError(Throwable failure) {
-        HistoricalDataSnapshot thin = heldBack;
-        heldBack = null;
-        if (thin != null && !thin.candles().isEmpty()) {
-            showCandles(thin);
-            return;
-        }
+        if (showHeldBack()) return;
         String message = InstrumentText.failure(failure);
         chart.setPlaceholder(message);
         status.setText(message);

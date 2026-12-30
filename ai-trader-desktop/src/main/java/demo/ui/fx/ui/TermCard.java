@@ -1,8 +1,6 @@
 package demo.ui.fx.ui;
 
 import javafx.animation.PauseTransition;
-import javafx.geometry.Bounds;
-import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
@@ -11,7 +9,6 @@ import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Popup;
-import javafx.stage.Screen;
 import javafx.util.Duration;
 
 /**
@@ -21,7 +18,6 @@ import javafx.util.Duration;
 final class TermCard {
     /** So long the mouse may be between the field and the card. */
     private static final double BRIDGE = 260;
-    private static final double GAP = 2, EDGE = 6;
     private static TermCard shared;
 
     private final Popup popup = new Popup();
@@ -100,15 +96,7 @@ final class TermCard {
         name.setText(Terms.termOf(node).orElse(""));
         text.setText(explanation);
         more.setVisible(Terms.more() != null);
-        Bounds place = node.localToScreen(node.getLayoutBounds());
-        if (place == null) return;
-        popup.show(node, place.getMinX(), place.getMaxY() + GAP);
-        // Only now does the card know its size.
-        Rectangle2D screen = Screen.getScreensForRectangle(place.getMinX(), place.getMinY(), 1, 1).stream().findFirst().orElse(Screen.getPrimary()).getVisualBounds();
-        double x = Math.max(screen.getMinX() + EDGE, Math.min(place.getMinX(), screen.getMaxX() - popup.getWidth() - EDGE));
-        boolean below = place.getMaxY() + GAP + popup.getHeight() <= screen.getMaxY() - EDGE;
-        popup.setX(x);
-        popup.setY(below ? place.getMaxY() + GAP : place.getMinY() - GAP - popup.getHeight());
+        CardPlace.show(popup, node);
     }
 
     /** The card on screen, or null; for tests. */

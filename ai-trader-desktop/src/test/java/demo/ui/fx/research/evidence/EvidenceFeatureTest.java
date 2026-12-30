@@ -65,7 +65,7 @@ class EvidenceFeatureTest {
             assertEquals(Situation.Market.GERMANY, evidence.situation("XX0000000201").market());
             assertTrue(evidence.report(EvidenceIds.pattern("rising-window"), Situation.ANY).orElseThrow().headline().enough());
 
-            assertEquals(List.of("evidence_ask", "evidence_share", "evidence_ranking", "evidence_found", "evidence_status", "evidence_show"),
+            assertEquals(List.of("evidence_ask", "evidence_share", "evidence_ranking", "evidence_found", "evidence_status", "evidence_pause", "evidence_show"),
                     services.find(DeskToolbox.class).orElseThrow().tools().stream().map(tool -> tool.name()).toList());
             String answer = call(services, "evidence_ask", Map.of("signal", "Hammer", "security", "DEMO US 1"));
             assertTrue(answer.startsWith("DEMO US 1 ist gerade: US-Aktien"), answer);

@@ -124,6 +124,11 @@ public final class ChosenVoice implements AdvisorVoice {
         return inner.speak(chosenFor(voice), sounding);
     }
 
+    /** Speaks with exactly this voice, whatever was chosen for anybody: to be heard before it is chosen. */
+    public Speaking sample(String voice) {
+        return heard(inner.speak(voice));
+    }
+
     /** An advisor is known here by its usual voice; two advisors with the same usual voice share the choice. */
     String chosenFor(String usual) {
         VoiceSettings chosen = settings.get();

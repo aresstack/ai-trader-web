@@ -124,7 +124,7 @@ record WorkspaceState(
     String workspaceId,                       // "analysis", "trading", "depot", eigene
     ExplorerMode explorerMode,                // WATCHLIST, SEARCH, PORTFOLIO, SECTORS, INDICES, SCREENER, HISTORY
     boolean explorerVisible, boolean assistantVisible,
-    Map<String, Selection> selectionByGroup,  // Gruppe "A" … ; Selection = Instrument + Listing (optional)
+    Map<String, Selection> selectionByGroup,  // Gruppe oder "@" + panelId; Selection = Instrument + Listing (optional)
     List<PanelState> panels,                  // offene Panels in Rasterreihenfolge
     ConnectionState connection)               // DISCONNECTED, CONNECTING, CONNECTED
 
@@ -151,47 +151,57 @@ Eine Instanz pro Client-Sitzung: Desktop hat genau eine, die MCP-App eine pro
 ChatGPT-Sitzung. `WorkspaceState` enthält keine Kursdaten, nur Referenzen; Kurse,
 Kerzen und Nachrichten werden über Queries geliefert.
 
-### Gruppen (Fensterverknüpfung)
+### Verknüpfung der Fenster
 
-Wie die Farbgruppen des WebTraders: Jedes Panel und jeder Explorer gehört zu einer
-Gruppe (Standard „A“) oder ist unverknüpft. `SelectInstrument(group, …)` aktualisiert
-alle Mitglieder der Gruppe. Der Auslöser erhält kein Echo (Ereignis trägt `sourcePanelId`).
-Damit sind unabhängige Zweit-Charts (Gruppe „B“) und später verknüpfte Vergleichsansichten
-möglich.
+Jedes Fenster, das ein Instrument zeigt (`PanelKind.instrumentBound()`), hat links in seinem Titel eine Kette. Sie sagt,
+woher es sein Instrument hat, und ihr Menü ändert das. Alle diese Fenster erben Kette, Kürzel und Suche von
+`InstrumentPanelFrame` und `InstrumentTitle`; ein neues Fenster muss dafür nichts tun.
 
-**Eigenes Instrument je Panel (wie im ProTrader).** Fenster öffnen, Instrument wählen und
-Fenster verknüpfen sind getrennt. Ein unverknüpftes Panel (`group == null`) hat sein eigenes
-Instrument unter `PanelState.selectionGroup()` = `"@" + panelId`; nur eine ausdrückliche
-Verknüpfung (`LinkPanel`, Gruppe A/B/C) lässt mehrere Fenster einer Auswahl folgen.
+| Kette | Bedeutung | `PanelState.group` |
+|---|---|---|
+| ohne Farbe | dynamische Gruppe: Das Fenster folgt dauerhaft dem Fenster mit dem Fokus. So startet jedes neue Fenster, auch der Chart | `FOKUS` (`FOCUS_GROUP`) |
+| farbig | feste Gruppe (`ColourGroup`: Gelb, Rot, Blau, Grün, Orange, Violett, Türkis, Rosa): dasselbe Instrument in allen Fenstern dieser Farbe, auch in anderen Perspektiven | `GELB`, `ROT` … |
+| durchgestrichen | eigenes Instrument, gespeichert unter `"@" + panelId` | `null` |
+
+**Wer führt.** Es führt das Fenster, in dem der Nutzer zuletzt gearbeitet hat, sofern es ein eigenes Instrument oder eine
+Farbe hat, egal ob es in der Mitte oder an der Seite steht (`ActiveWindows`). Wird es geschlossen, geparkt oder selbst verknüpft,
+übernimmt das vorige. Ein verknüpftes Fenster führt nie, und ein Fenster ohne Instrument (Marktübersicht, Screener) ändert nichts.
+Nach jedem Command gibt der Bus das Instrument des führenden Fensters an die verknüpften weiter (`followFocus`).
+
+**Wahl in einer Liste.** Ein Klick in Watchlist, Depot, Suche oder Index setzt die Gruppe A (`DEFAULT_GROUP`). Sie ist keine
+Gruppe von Fenstern mehr, sondern die letzte Wahl in einer Liste. Ihr folgen auch alle Fenster mit Kette ohne Farbe, bis der
+Nutzer sich einem führenden Fenster zuwendet. Das Orderticket und die Finder hören weiter direkt auf A.
+
+**Andere Perspektive.** Beim Wechsel behält eine Farbe ihr Instrument. Führt drüben kein Fenster, kommt das Instrument mit, mit dem
+der Nutzer gerade gearbeitet hat. Aus einer abgetrennten Perspektive (`CreatePerspective(name, vorlage, apart)`, so läuft eine
+Lektion der Trading-Schule) kommt nichts mit, und ihre Farben gelten nur in ihr.
+
+**Regeln.** Verknüpft wird nur das Instrument samt Handelsplatz. Zeitraum und Intervall gehören jedem Chart selbst, deshalb
+kann derselbe Wert in mehreren Charts mit verschiedenen Zeiträumen stehen.
 
 | Aktion | Verhalten | Command |
 |---|---|---|
-| Panel über das Hamburger-Menü oder ein Tastenkürzel öffnen | neues, unverknüpftes Fenster mit dem Instrument im Fokus (zuletzt angeklicktes Instrumentfenster, sonst Gruppe A); leer mit kompakter Instrumentensuche nur, wenn nichts im Fokus ist | `OpenPanel.fresh(kind)` |
-| Instrument aus Watchlist, Suche, Index, Depot oder Finder hineinziehen | wechselt nur das Zielfenster bzw. dessen verknüpfte Gruppe | `AssignInstrument(panelId, …)` |
-| Suche im Fenster (leerer Zustand oder Lupe im Fensterkopf, im Slot über „Optionen“) | wie ein Drop | `AssignInstrument` |
-| Doppelklick auf Aktie (Watchlist, Suche, Index, Depot, Finder) | neues Chartfenster | `OpenInstrumentPanel(CHART, …)` |
-| Doppelklick auf einen Handelsplatz | neues Chartfenster auf genau diesem Listing | `OpenInstrumentPanel(CHART, instrument, listing)` |
-| Einfacher Klick in der Watchlist | Gruppe A (für ausdrücklich verknüpfte Fenster, z. B. Orderticket) | `SelectInstrument("A", …)` |
-| Verknüpfen / lösen | Gruppe ohne Auswahl übernimmt das Instrument des Fensters; Lösen behält das Instrument der Gruppe | `LinkPanel` |
+| Fenster über Menü, Rechtsklick oder Tastenkürzel öffnen | neues Fenster mit Kette ohne Farbe; das Suchfeld steht nur im Titel, wenn noch nirgends ein Instrument offen ist | `OpenPanel.fresh(kind)` |
+| Instrument im Titel eingeben oder hineinziehen | ein verknüpftes Fenster wird unverknüpft, ein unverknüpftes wechselt sein Instrument, bei einer Farbe wechselt die ganze Farbe | `AssignInstrument(panelId, …)` |
+| Doppelklick auf eine Aktie, Treffer der Suche | neuer Chart mit eigenem Instrument (durchgestrichene Kette) an dem Platz, der zu Charts passt | `OpenInstrumentPanel.of(CHART, …)` |
+| Doppelklick auf einen Handelsplatz | neuer Chart an genau diesem Platz; er behält ihn auch nach einem Neustart (`Selection.venueChosen`) | `OpenInstrumentPanel.at(CHART, …)` |
+| Kette ohne Farbe oder Farbe wählen | das Fenster zeigt, was die Gruppe zeigt; das erste Fenster einer Farbe bringt sein Instrument mit | `LinkPanel(panelId, group)` |
+| durchgestrichene Kette wählen | das Fenster kehrt zu seinem letzten eigenen Instrument zurück; es bleibt gemerkt, solange das Fenster verknüpft ist | `LinkPanel(panelId, null)` |
 
-Instrumentbezogen (`PanelKind.instrumentBound()`) sind Chart, Multi-Timeframe, Kurse,
-Börsenplätze, Markttiefe, Time & Sales, Unternehmen, Analysten und Nachrichten. Sie alle
-bekommen denselben Rahmen `InstrumentPanelFrame` (Suche, leerer Zustand, Drop-Ziel); Drag &
-Drop läuft über `demo.ui.fx.dnd.InstrumentDrag`/`InstrumentTransfer` (eigenes `DataFormat`,
-Instrument bleibt im Prozess, nicht aufgelöste Kennungen wie ISINs löst der Bus beim Drop auf).
-Nachrichten zeigen ohne Instrument weiter allgemeine Meldungen. Persistenz: das eigene
-Instrument steht als `selection` am Panel (`PanelConfiguration.selection`), weil Panel-IDs bei
-jedem Laden neu vergeben werden; `selections` der Perspektive enthält nur geteilte Gruppen.
-**Seitenfenster folgen dem Fokus.** Instrumentfenster in den Seitenspalten (Unternehmen,
-Analysten, Nachrichten …) sind mit der Gruppe `WorkspaceState.FOCUS_GROUP` („FOKUS“) verknüpft.
-Der Bus hält sie nach jedem Command auf dem Instrument des fokussierten Fensters in der Mitte
-(`followFocus`); ein Klick ins Seitenfenster ändert den Fokus nicht. Eine bewusste Wahl im
-Seitenfenster (Drop, Suche) hält es fest: es wird unverknüpft, zeigt ein Pin-Symbol, ein Klick
-darauf (oder „Dem aktiven Fenster folgen“ im Optionsmenü) verknüpft es wieder mit FOKUS.
-Festgehaltene Seitenfenster werden mit der Gruppe `PanelConfiguration.PINNED` gespeichert;
-unverknüpfte oder mit A verknüpfte Seitenfenster aus älteren Dateien und Vorlagen folgen beim
-Laden dem Fokus. Wer ein Fenster aus der Seite in die Mitte zieht, behält dessen Instrument als
-eigenes. Die Ordermaske ist nicht instrumentgebunden und folgt weiter nur Gruppe A.
+**Speichern.** Das eigene Instrument steht als `selection` am Fenster (`PanelConfiguration.selection`), weil Fenster-IDs bei jedem
+Laden neu vergeben werden; `selections` der Perspektive enthält die Gruppen. Alte Dateien werden beim Laden übersetzt
+(`Perspectives.loadedGroup`): A wird zur Kette ohne Farbe, B zu Gelb, C zu Rot. Ein unverknüpftes Seitenfenster steht als
+`FEST` (`PanelConfiguration.PINNED`) in der Datei. Der Chart einer Vorlage ist verknüpft wie alle anderen; nur neben einem Fenster, das
+führt, behält er das Instrument aus A als eigenes. Vor dem Login wartet jede Gruppe und jedes Fenster auf sein Instrument
+(`pendingSelections`).
+
+**Was im Titel steht.** `InstrumentCode` nimmt das Kürzel des Anbieters, sonst die WKN, sonst die Kurzform der ISIN ohne Land, führende
+Nullen und Prüfziffer. Der Platz ist immer 6 Zeichen breit, damit sich dahinter nichts verschiebt. Das ist nur Anzeige: Intern und beim
+Kopieren zählt die volle ISIN. Ruht die Maus auf dem Kürzel, zeigt `InstrumentCard` Name, Art, WKN und ISIN, bei einem Schein auch
+Basiswert, Basispreis und Laufzeit (`ProductText`).
+
+Drag & Drop läuft über `demo.ui.fx.dnd.InstrumentDrag`/`InstrumentTransfer` (eigenes `DataFormat`, Instrument bleibt im Prozess, nicht
+aufgelöste Kennungen wie ISINs löst der Bus beim Drop auf). Nachrichten zeigen ohne Instrument weiter allgemeine Meldungen.
 
 ## 5. Commands
 
@@ -207,7 +217,7 @@ Projektion. Kein Command löst Netzwerkkommunikation auf dem FX-Thread aus.
 | `OpenPanel` | `kind`, `group`, optional `settings` | fügt Panel hinzu oder fokussiert vorhandenes |
 | `ClosePanel` | `panelId` | |
 | `UndockPanel` | `panelId`, `undocked` | Mehrmonitor: Panel in eigenes Fenster oder zurück |
-| `LinkPanel` | `panelId`, `group` oder null | Panel folgt einer anderen Auswahlgruppe; Instanz bleibt |
+| `LinkPanel` | `panelId`, `group` oder null | Kette ohne Farbe (`FOKUS`), eine Farbe oder unverknüpft, siehe [Verknüpfung der Fenster](#verknüpfung-der-fenster); Instanz bleibt |
 | `ShowTool` | `panelId` oder Art-Id, `visible` | Panel im Slot ein-/ausblenden; fehlende Einzelinstanz-Art wird im Standardslot geöffnet |
 | `MoveTool` | `panelId` oder Art-Id, Slot oder `CENTER`, `index` | dieselbe Instanz in einen Slot oder als Fenster in die Mitte |
 | `MovePanel` | `panelId`, `bounds` (x, y, Breite, Höhe) | Position und Größe des Panel-Fensters im Arbeitsbereich |
@@ -379,8 +389,8 @@ jeweils bauen und testen.
    `com.aresstack`-Artefakte veröffentlichen? Empfehlung: veröffentlichen.
 2. **MCP-Server im Desktop:** Solon-Runtime (EAC, kein Spring) oder Spring AI (Maestro)?
    Empfehlung: Solon im Desktop, Spring AI nur in der MCP-App.
-3. **Standardverknüpfung:** Alle Panels in Gruppe „A“, Zweit-Charts ausdrücklich „B“?
-   Empfehlung: ja.
+3. **Standardverknüpfung:** entschieden am 2026-12-30: Jedes neue Fenster folgt dem Fenster mit dem Fokus, feste Gruppen
+   haben eine Farbe, siehe [Verknüpfung der Fenster](#verknüpfung-der-fenster).
 4. **Orderticket rechts (Tab neben Chat) oder als Panel in der Mitte?** Empfehlung:
    rechts im Trading-Workspace, in der Mitte nur auf Wunsch.
 5. **JSON im Desktop:** Für die Workspace-Persistenz XML (keine neue Abhängigkeit) oder
@@ -488,10 +498,10 @@ Ein Fenster der Mitte lässt sich zudem an seiner Titelleiste direkt auf eine Se
 offenen Seitenbereich ziehen (`MoveTool`); gültige Ziele werden hervorgehoben, Escape bricht ab.
 Außerhalb der Ziele bleibt das freie Verschieben mit Einrasten unverändert.
 
-Kopfzeile je Fenster: Titel, panel-eigene Bedienelemente, dann Verknüpfung (Gruppe A/B/C
-oder unverknüpft, `LinkPanel`, Icon zeigt den Zustand), Optionen (mit „Anheften“ in einen
-Slot), Aktualisieren, Minimieren, Maximieren, Abdocken, Schließen – alle als Icons mit Tooltip.
-Slot-Kopfzeilen zeigen Optionen (nur wenn vorhanden), „Als Fenster in die Mitte“ und
+Kopfzeile je Fenster: Kette und Kürzel (nur bei Fenstern mit Instrument, siehe
+[Verknüpfung der Fenster](#verknüpfung-der-fenster)), Name der Fensterart, panel-eigene Bedienelemente, dann Optionen (mit
+„Anheften“ in einen Slot), Aktualisieren, Minimieren, Maximieren, Abdocken, Schließen – alle als Icons mit Tooltip.
+Slot-Kopfzeilen beginnen ebenso mit Kette und Kürzel und zeigen Optionen (nur wenn vorhanden), „Als Fenster in die Mitte“ und
 Ausblenden.
 
 ### Theme-System
@@ -534,8 +544,8 @@ Eigenes Gradle-Modul ohne JavaFX-Abhängigkeit, später auch Heimat der Indikato
 6M, 3M, 6W, 3W, 1½W, 1T; Reihenfolge längster zuerst = Legendenreihenfolge) mit festen
 Spektralfarben (warm = kurz: 1T rot, 1½W orange, 3W gelb, 6W gelbgrün, 3M grün, 6M cyan, 1J
 blau, 2J indigo, 4J blauviolett, 8J violett), die unabhängig von Thema und Auswahl gleich
-bleiben. „1T“ ist der letzte Handelstag: angefragt werden einige Tage, behalten wird nur die
-jüngste Sitzung in den Daten, damit am Wochenende der Freitag erscheint statt nichts.
+bleiben. „1T“ ist der letzte Handelstag nach derselben Regel wie im Chart
+([Zeiträume nach Börsentagen](../domain/boersentage.md)); die längeren Zeiträume zählen vom letzten Handelstag zurück.
 `MultiTimeframeAnalysis` normalisiert ausschließlich die Zeitachse: der **angeforderte**
 Zeitraum (`Timeframe.span`) wird auf die volle Breite abgebildet (x = 0 nomineller Beginn,
 x = 1 letzte Kerze), die Kursachse bleibt gemeinsam. Liefert der Anbieter weniger Historie
@@ -635,8 +645,8 @@ Bus legt das Panel unverknüpft an, wählt das Instrument samt Handelsplatz unte
 Schlüssel des Fensters (`PanelState.ownGroup`, Präfix `@`) aus und wendet die
 Chart-Regeln und das Standardprofil an. Bereits offene Charts behalten Instrument und
 Auswahl; Gruppe A bleibt unberührt. Ein solches Fenster gilt als „unverknüpft“
-(`linked()` false) und lässt sich über das Verknüpfungsmenü jederzeit
-an A, B oder C hängen; seine private Auswahl ist Teil der Perspektive und wird wie jede
+(`linked()` false, durchgestrichene Kette) und lässt sich über das Menü der Kette jederzeit
+verknüpfen oder einer Farbe zuordnen; seine private Auswahl ist Teil der Perspektive und wird wie jede
 andere gespeichert und beim Start wiederhergestellt. Order- und Watchlist-Aktionen arbeiten
 weiterhin auf der Auswahl der Gruppe A; der Handelsplatzvergleich wechselt bewusst den
 Handelsplatz des verknüpften Charts.
@@ -732,8 +742,16 @@ sofort, Aktualisierung auf Anforderung, Ereignisse `CatalogUpdated`, `Compositio
 mit Änderungen gegen den letzten COMPLETE-Snapshot, `Progress`, `Failed`). Speicherung:
 `JsonIndexDataStore` unter `~/.ai-trader/informer/` (`index-catalog.json`, je Index
 `index-memberships/<ISIN>/<Zeitstempel>.json`, Snapshots werden angehängt, nie
-überschrieben; Zeitstempel, Quelle, Status und Fehler je Snapshot). Keine Übernahme der
-GitHub-Archivstruktur.
+überschrieben; Zeitstempel, Quelle, Status und Fehler je Snapshot; von mehreren gleichen in
+Folge bleiben nur der erste und der letzte). Keine Übernahme der GitHub-Archivstruktur.
+
+Was eine Liste wert ist (2026-12-30): Die Mitgliederzahl der Comdirect-Übersicht ist oft älter
+als die Liste selbst (Hang Seng China 40 gegen 50). Mehr Mitglieder als gezählt gelten deshalb
+als vollständig, und erst unter 90 % spricht die Oberfläche von einem Teil
+(`IndexComposition.fragment`). Eine doppelt genannte Aktie verwirft die Liste nicht mehr, eine
+Weiterleitung auf dieselbe Seite mit `CIF_Check=true` ist kein Fehler. Eine misslungene, leere
+oder deutlich kürzere Lesung verdeckt keine bessere frühere (`IndexDirectory.composition`; die
+letzte Antwort steht in `lastReading`).
 
 Desktop: Panel „Marktübersicht“ (`PanelKind.INDICES`, Slot links unten, früher „Indizes“).
 Bedienkonzept (2026-12-19 überarbeitet): Öffnen genügt. Ansichten Indizes, Branchen, Regionen
@@ -748,6 +766,12 @@ Brokersuche in Gruppe A; der Stern legt die Index-Watchlist an.
   Branchenindizes verorten muss (fehlend oder älter als 7 Tage; Fehler frühestens nach 15 min
   erneut). Eine Warteschlange, sichtbarer Index zuerst. Das Aktualisieren-Symbol erzwingt nur
   Liste und gewählten Index sofort.
+- Listen, die niemand ansieht, braucht das Programm trotzdem (Screener, Branchen, Marktkarte,
+  Index-Watchlists). `MarketDataUpdates.keepCurrent` erneuert sie deshalb seit dem 2026-12-30
+  selbst (`IndexAutoUpdate.renewOne`): höchstens eine je Minute, zuerst die der angebotenen
+  Märkte und der Index-Watchlists, ohne Meldung am Bildschirm; nach einem Fehler am nächsten
+  Tag, ohne Mitgliederliste nach 30 Tagen, und wenn Comdirect nicht antwortet, mit wachsenden
+  Pausen bis vier Stunden.
 - Fortschritt und Fehler im Klartext: erster Start mit Fortschrittsbalken („Schritt 14 von
   30 · Automobile · 59 Indizes“), sonst ein Band über der Liste; technische Meldungen werden
   übersetzt (`IndexAutoUpdate.describe`), gespeicherte Daten bleiben sichtbar.
@@ -829,7 +853,7 @@ ISIN). Speicherung: `JsonSecurityInfoStore` unter `informer/fundamentals/<ISIN>/
 Prognose, Quelle/Stand/Sitzung in der Fußzeile, Aktualisieren-Symbol, Link zur Quelle),
 `PanelKind.ANALYSTS` („Analysten“: Konsens laut comdirect und von AiTrader berechnet, Tabelle
 der Einzelbewertungen, ohne Sitzung Hinweis mit Verbinden-Knopf), beide in Slot rechts unten
-jeder Vorlage und folgen Gruppe A; `PanelKind.WARRANTS`/`CERTIFICATES` (Fenster der Mitte,
+jeder Vorlage und folgen dem Fenster mit dem Fokus; `PanelKind.WARRANTS`/`CERTIFICATES` (Fenster der Mitte,
 mehrfach): Toolbar mit Zertifikatetyp-Chip, Basiswertfeld mit Auflösung (ein Treffer wird
 übernommen, mehrere als Menü), Verknüpfungs-Toggle (Auswahl der Gruppe wird als Basiswert
 übernommen, keine automatische Suche), Filterzeile aus dem Anbieterformular, „Mehr Kriterien“
@@ -881,7 +905,7 @@ Instanz, die aktive Kennung und persistiert debounced über `WorkspaceStore`
 (`~/.ai-trader/perspectives.json`, Schema 2). Inaktive Perspektiven bleiben samt Panels und
 Abonnements am Leben (`PerspectiveHost`); der Wechsel baut nichts neu auf.
 
-Commands: `CreatePerspective(name, templateId)`, `RenamePerspective`, `DuplicatePerspective`,
+Commands: `CreatePerspective(name, templateId, apart)`, `RenamePerspective`, `DuplicatePerspective`,
 `ClosePerspective`, `ActivatePerspective`, `ReorderPerspectives`; Tool Windows: `ShowTool`,
 `MoveTool`, `ArrangeTools`, `ResizeTools`. Vorlagen (`PerspectiveTemplates`): Marktüberblick,
 Analyse, Trading, Depot, Einzelwert, Derivate, Weltlage; sie sind Startpunkte, keine
@@ -902,6 +926,8 @@ Treffer im Popup schon beim Tippen, Pfeiltasten, Enter = Chart, Umschalt+Enter =
 Alt+Enter = Watchlist. Eindeutige Treffer (ein Ergebnis, exakte WKN/ISIN/Kennung oder ein Name wie „dax“)
 öffnet Enter sofort („Ergebnis zuerst“). Dieselbe Trefferliste (`InstrumentFinder`) steht hinter den
 Suchfeldern der Fenster; Reihenfolge der Treffer: [Instrumentensuche](../domain/instrumentensuche.md).
+Nur hier stehen auch Fenster, Perspektiven, Befehle, Einstellungen, Anleitungen und Fachbegriffe darin, gesammelt auf dem
+Reiter „Programm“ (`ProgramSearch`).
 
 ### Regelbasierte Standardwerte
 

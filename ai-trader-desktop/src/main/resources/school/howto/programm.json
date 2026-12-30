@@ -47,7 +47,7 @@
     "id": "fenster-oeffnen",
     "question": "Wie öffne ich ein neues Fenster?",
     "also": ["Panel öffnen", "Ansicht hinzufügen", "Fenster fehlt", "wo finde ich ein Fenster"],
-    "answer": "Klick oben links auf das Menü und dann auf „Panel öffnen“. Dort stehen alle Fenster nach Themen sortiert.\nFür die wichtigsten gibt es Tasten, zum Beispiel Strg, Umschalt und C für den Chart.",
+    "answer": "Klick oben links auf das Menü und dann auf „Fenster öffnen“. Dort stehen alle Fenster nach Themen sortiert.\nFür die wichtigsten gibt es Tasten, zum Beispiel Strg, Umschalt und C für den Chart.",
     "steps": [
       {"say": "In diesem Menü stecken alle Fenster.", "do": [{"point": {"window": "main", "target": "Menü"}}]}
     ],
@@ -56,8 +56,8 @@
   {
     "id": "fenster-verschieben",
     "question": "Wie ordne ich die Fenster an?",
-    "also": ["Fenster verschieben", "Fenstergröße ändern", "nebeneinander", "Raster", "Platz einteilen"],
-    "answer": "Zieh ein Fenster an seiner Titelleiste und an den Rändern größer oder kleiner. Klickst du beim Ziehen die zweite Maustaste, erscheint ein Raster zum Einrasten.\nEin neues Fenster sucht sich seinen Platz selbst.",
+    "also": ["Fenster verschieben", "Fenstergröße ändern", "nebeneinander", "Raster", "Platz einteilen", "alles durcheinander", "aufräumen"],
+    "answer": "Am schnellsten über das Menü oben links: „Fenster anordnen“ verteilt alle auf einmal, und „Anordnung zurücksetzen“ bringt den Anfang zurück.\nEinzeln ziehst du ein Fenster an seiner Titelleiste, an den Rändern wird es größer oder kleiner. Klickst du beim Ziehen die zweite Maustaste, erscheint ein Raster zum Einrasten.\nEin neues Fenster sucht sich seinen Platz selbst.",
     "lesson": "programm/fenster-anordnen"
   },
   {
@@ -72,6 +72,13 @@
     "question": "Wo ist mein Fenster geblieben?",
     "also": ["Fenster verschwunden", "minimiert", "Fenster verdeckt", "nicht mehr zu sehen"],
     "answer": "Schau in die Leiste ganz unten, dort steht jedes offene Fenster. Ein Klick holt es nach vorn.\nSteht es dort nicht, ist es geschlossen, und du öffnest es über das Menü neu.",
+    "lesson": "programm/fenster-anordnen"
+  },
+  {
+    "id": "rueckgaengig",
+    "question": "Wie hole ich ein geschlossenes Fenster zurück?",
+    "also": ["rückgängig machen", "aus Versehen geschlossen", "aus Versehen gelöscht", "einen Schritt zurück", "Strg und Z"],
+    "answer": "Drück Strg und Z. Dann steht das Fenster wieder an seinem Platz, mit dem Wertpapier, das es gezeigt hat.\nGenauso holst du eine geschlossene Perspektive, eine gelöschte Watchlist, einen entfernten Wert und die alte Anordnung zurück, auch mehrere Schritte nacheinander.",
     "lesson": "programm/fenster-anordnen"
   },
   {
@@ -101,8 +108,21 @@
   {
     "id": "fenster-verknuepfen",
     "question": "Wie bringe ich zwei Fenster dazu, dieselbe Aktie zu zeigen?",
-    "also": ["Fenster verknüpfen", "Gruppe", "Chart folgt der Watchlist", "Fenster wechselt nicht mit"],
-    "answer": "Öffne in beiden Fenstern das Menü mit den drei Punkten und wähl unter „Verknüpfung“ dieselbe Gruppe.\nSoll ein Fenster immer bei seiner Aktie bleiben, wähl dort „Eigenes Instrument“.",
+    "also": ["Fenster verknüpfen", "Gruppe", "Farbgruppe", "Kette im Titel", "Chart folgt der Watchlist", "Fenster wechselt nicht mit"],
+    "answer": "Links im Titel jedes Fensters steht eine Kette. Ohne Farbe folgt das Fenster dem, in dem du gerade arbeitest; so startet jedes neue Fenster.\nSollen zwei Fenster dauerhaft zusammenbleiben, gib beiden über die Kette dieselbe Farbe. Mit der durchgestrichenen Kette behält ein Fenster seine eigene Aktie.",
+    "steps": [
+      {"say": "Ein Klick auf die Kette zeigt dir, was du wählen kannst.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Verknüpfung"}}]}
+    ],
+    "lesson": "programm/fenster-anordnen"
+  },
+  {
+    "id": "fenster-wertpapier-wechseln",
+    "question": "Wie zeige ich in einem Fenster eine andere Aktie?",
+    "also": ["Wertpapier wechseln", "Instrument ändern", "andere Aktie im Chart", "Lupe im Chart", "Kürzel im Titel"],
+    "answer": "Klick links im Titel des Fensters auf das Kürzel. Es wird zum Suchfeld: Name, WKN oder ISIN eintippen und Enter drücken.\nKlickst du woanders hin, bleibt alles, wie es war.",
+    "steps": [
+      {"say": "Hier steht, welches Wertpapier das Fenster zeigt, und hier wechselst du es.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Instrument"}}]}
+    ],
     "lesson": "programm/fenster-anordnen"
   },
   {

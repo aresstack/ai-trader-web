@@ -121,7 +121,7 @@ class WalkthroughPlayerTest {
         AtomicInteger once = new AtomicInteger();
         Walkthrough tour = new Walkthrough("", List.of(
                 Step.of("Eins.", Move.point("chart", "Chart-Einstellungen")),
-                Step.of("Zwei.", Move.run("Zählen", once::incrementAndGet), Move.set("chart", "Zeitraum", "30 Tage"), Move.point("chart", "Indikatoren")),
+                Step.of("Zwei.", Move.run("Zählen", once::incrementAndGet), Move.set("chart", "Zeitraum", "1 Monat"), Move.point("chart", "Indikatoren")),
                 Step.of("Drei.").until(Until.when("Warte.", () -> false)),
                 Step.of("Vier.")));
         WalkthroughPlayer player = new WalkthroughPlayer(tour, said).onChange(now -> states.add(now.step() + " " + now.state()));
@@ -140,7 +140,7 @@ class WalkthroughPlayerTest {
         // Whoever goes on early still gets what later steps build on.
         player.next();
         await("the third step", () -> said.texts.contains("Drei."));
-        assertEquals(Optional.of("30 Tage"), hands.value(chart, "Zeitraum"), () -> player.problems().toString());
+        assertEquals(Optional.of("1 Monat"), hands.value(chart, "Zeitraum"), () -> player.problems().toString());
         player.back();
         await("the second step again", () -> said.texts.contains("noch einmal: Zwei."));
         player.next();

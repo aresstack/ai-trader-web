@@ -135,7 +135,7 @@ public record Assessment(List<Point> strengths, List<Point> weaknesses, String a
         if (opinions.targets() != null) {
             OptionalDouble distance = opinions.targets().distance(briefing.price(), briefing.currency());
             distance.ifPresent(value -> {
-                String evidence = "Kursziel im Schnitt " + BriefingText.price(opinions.targets().average(), opinions.targets().currency()) + ", das sind " + BriefingText.signed(value);
+                String evidence = "Das Kursziel liegt im Schnitt " + BriefingText.percent(Math.abs(value)) + (value > 0 ? " über" : " unter") + " dem Kurs";
                 if (value >= 15) good.add(new Weighed(5, new Point("Analysten sehen Luft nach oben", evidence)));
                 else if (value <= -5) bad.add(new Weighed(6, new Point("Analysten sehen den Kurs zu hoch", evidence)));
             });

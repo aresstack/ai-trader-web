@@ -1,8 +1,5 @@
 package demo.ui.fx.trading;
 
-import com.aresstack.aitrader.application.evidence.EvidenceText;
-import com.aresstack.aitrader.domain.evidence.EvidenceReport;
-import com.aresstack.aitrader.domain.evidence.Outcome;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyReview;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySignal;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyTrial;
@@ -63,7 +60,8 @@ final class StrategyWords {
     /** The same as a sentence, for a tooltip and for the detail. */
     static String nowSentence(StrategyTrial trial, LocalDate today, ZoneId zone) {
         return switch (trial.state()) {
-            case BUY -> "Kaufsignal vom " + day(trial.since(), today, zone) + " bei " + TradingText.price(trial.price()) + ".";
+            case BUY -> "Kaufsignal vom " + day(trial.since(), today, zone) + " bei " + TradingText.price(trial.price()) + "."
+                    + (trial.reason().isBlank() ? "" : " " + trial.reason());
             case SELL -> "Seit dem " + day(trial.since(), today, zone) + " gilt der Ausstieg, gekauft war vorher.";
             case HOLD -> "Hätte am " + day(trial.since(), today, zone) + " gekauft und hält noch.";
             case WAIT -> "Im Moment kein Kaufsignal.";
@@ -101,10 +99,10 @@ final class StrategyWords {
         return text.toString();
     }
 
-    /** How the signal did at all measured shares, not only at this one: "Bei allen Aktien: Nach 10 Tagen in 54 % höher …". */
-    static String everywhere(EvidenceReport report) {
-        Outcome outcome = report.headline();
-        return "Bei allen Aktien: " + EvidenceText.brief(report, outcome) + "." + (outcome.enough() ? " " + EvidenceText.verdict(report, outcome) : "");
+    /** The reason of a signal for a narrow column: of a pattern its name is enough. */
+    static String inShort(String reason) {
+        String said = " erkannt.";
+        return reason.endsWith(said) ? reason.substring(0, reason.length() - said.length()) : reason;
     }
 
     /** "5 Jahren", or since when there are prices if that is shorter. */

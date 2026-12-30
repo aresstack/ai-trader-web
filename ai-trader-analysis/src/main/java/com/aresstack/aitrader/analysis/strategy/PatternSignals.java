@@ -19,6 +19,7 @@ import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 
@@ -29,10 +30,10 @@ import static com.aresstack.aitrader.analysis.pattern.PatternKind.*;
  * has closed, a chart formation when a close leaves it, in the direction it leaves it. The patterns are
  * recognised like the marks in the chart, so a signal has its mark there.
  */
-final class PatternSignals {
-    static final String BUY = "buyPattern";
-    static final String SELL = "sellPattern";
-    static final String STRICTNESS = "strictness";
+public final class PatternSignals {
+    public static final String BUY = "buyPattern";
+    public static final String SELL = "sellPattern";
+    public static final String STRICTNESS = "strictness";
     /** Written into the spec of a stored run instead of a strictness, when the tolerances are the user's own. */
     static final String TOLERANCES = "tolerances";
     /** The average candle and the move before a pattern have to be known, with the longest pattern after them. */
@@ -104,10 +105,27 @@ final class PatternSignals {
         };
     }
 
-    private static PatternSettings settings(Run run) {
-        int wanted = run.whole(STRICTNESS);
+    /**
+     * The one pattern a strategy was told to go by.
+     *
+     * @param selling whether its sales are asked about instead of its purchases
+     * @return empty when it takes any of them, and for a strategy that does not go by patterns
+     */
+    public static Optional<PatternKind> chosen(StrategySpec spec, boolean selling) {
+        int number = number(spec, selling ? SELL : BUY);
+        return number > 0 && number <= NUMBERED.size() ? Optional.of(NUMBERED.get(number - 1)) : Optional.empty();
+    }
+
+    /** The tolerances a strategy recognises patterns with: those of its own strictness, else those of the chart. */
+    public static PatternSettings settings(StrategySpec spec, PatternSettings chart) {
+        int wanted = number(spec, STRICTNESS);
         for (PatternStrictness strictness : PatternStrictness.values()) if (number(strictness) == wanted) return PatternSettings.of(strictness);
-        return run.patterns;
+        return chart;
+    }
+
+    private static int number(StrategySpec spec, String key) {
+        BigDecimal value = spec.parameters().get(key);
+        return value == null ? 0 : value.intValue();
     }
 
     /**
@@ -146,7 +164,7 @@ final class PatternSignals {
         Map<Integer, Set<String>> falling = new TreeMap<>();
         // Always the whole category, as the chart does it: some shapes step back for others.
         Set<PatternKind> kinds = EnumSet.copyOf(PatternKind.of(category));
-        for (PatternMatch match : PatternRegistry.standard().detect(PatternSeries.of(run.open, run.high, run.low, run.close), kinds, settings(run))) {
+        for (PatternMatch match : PatternRegistry.standard().detect(PatternSeries.of(run.open, run.high, run.low, run.close), kinds, settings(run.spec, run.patterns))) {
             if (!match.confirmed()) continue;
             boolean up = match.direction() == PatternDirection.BULLISH;
             if (!up && match.direction() != PatternDirection.BEARISH || !wanted(match.kind(), up ? buy : sell)) continue;
@@ -154,10 +172,10 @@ final class PatternSignals {
         }
         String seen = category == PatternCategory.CANDLE ? " erkannt" : "";
         rising.forEach((bar, names) -> {
-            if (!falling.containsKey(bar)) marks.longAt(bar, reason(names, seen.isEmpty() ? " nach oben verlassen" : seen, run.close[bar]));
+            if (!falling.containsKey(bar)) marks.longAt(bar, reason(names, seen.isEmpty() ? " nach oben verlassen" : seen));
         });
         falling.forEach((bar, names) -> {
-            if (!rising.containsKey(bar)) marks.shortAt(bar, reason(names, seen.isEmpty() ? " nach unten verlassen" : seen, run.close[bar]));
+            if (!rising.containsKey(bar)) marks.shortAt(bar, reason(names, seen.isEmpty() ? " nach unten verlassen" : seen));
         });
         return marks;
     }
@@ -167,10 +185,10 @@ final class PatternSignals {
         return own > 0 && (number == ANY ? !kind.frequent() : number == own);
     }
 
-    /** "Hammer erkannt, Schluss 101,5." */
-    private static String reason(Set<String> names, String what, double close) {
+    /** "Hammer und Tweezer Bottom erkannt." */
+    private static String reason(Set<String> names, String what) {
         List<String> all = List.copyOf(names);
         String listed = all.size() == 1 ? all.get(0) : String.join(", ", all.subList(0, all.size() - 1)) + " und " + all.get(all.size() - 1);
-        return listed + what + ", Schluss " + Run.text(close) + ".";
+        return listed + what + ".";
     }
 }
