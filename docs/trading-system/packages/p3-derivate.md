@@ -189,7 +189,7 @@ Das Paket hat keine eigene Oberfläche. Der Produktvergleich (Panel „Produktve
 | Volatilität des Basiswerts | fehlt als Quelle; sie wird aus Geld und Brief abgeleitet |
 | Zinsen EUR (EZB) und USD (US-Schatzamt) | unverifiziert: Abruf und Spaltenlayout nur gegen nachgebildete Antworten geprüft, beide Adressen sind aus der Entwicklungsumgebung nicht erreichbar |
 | Dividenden aus Ereigniskalender und Unternehmensdaten | nur Fixture |
-| Wechselkurs | kommt über `TradingData.fxRate`; hier nur Fixture |
+| Wechselkurs | über `TradingData.fxRate`: laufender Kurs der Verbindung, sonst Referenzkurs der EZB |
 | Gebühren im Szenario | über `CostPlanning.fee`; im Test mit dem Demo-Tarif |
 
 ## Einschränkungen
