@@ -36,8 +36,9 @@ import java.util.function.Supplier;
  * order management with its lock, for the depot chosen at the moment.
  *
  * <p>The desk has two counters that share nothing. The one for the bank's depots is open only
- * where it was opened on purpose: the demo opens it because its broker is a simulation; a real
- * connection stays locked, and nothing in the windows can open it. The one for the practice
+ * where it was opened on purpose: the demo opens it because its broker is a simulation, which the
+ * type of the broker says ({@link OrderTradingPort.PlayMoney}); a real connection stays locked, and
+ * nothing in the windows can open it. The one for the practice
  * accounts is always open and talks to the practice broker alone. The account of an order decides
  * which counter takes it, and an order prepared for another depot than the one chosen now is
  * refused, so changing to the real depot locks at once.
@@ -85,8 +86,8 @@ public final class OrderDesk {
         if (practice != null) practice.gate.enable("Übungskonto");
     }
 
-    /** A desk on a simulated broker: every order operation works and reaches nobody. */
-    public static OrderDesk simulated(OrderCostPort costs, OrderTradingPort broker, Supplier<AccountId> account, Clock clock) {
+    /** A desk on a simulated broker: every order operation works and reaches nobody. No connection of a bank fits in here. */
+    public static OrderDesk simulated(OrderCostPort costs, OrderTradingPort.PlayMoney broker, Supplier<AccountId> account, Clock clock) {
         OrderDesk desk = new OrderDesk(new Counter(costs, new BankOrdersOnly(broker), clock), null, account, null, clock);
         desk.bank.gate.enable("Simulierter Broker");
         return desk;
@@ -111,8 +112,8 @@ public final class OrderDesk {
         return costs;
     }
 
-    /** The order management of the depot chosen now. */
-    public ManageOrders orders() {
+    /** The order management of the depot chosen now; the windows go through the desk instead. */
+    ManageOrders orders() {
         return counter(account()).orders;
     }
 
@@ -192,7 +193,7 @@ public final class OrderDesk {
     }
 
     /** Carries stop, target and origin past the order management, which has no fields for them. */
-    private static final class PracticeOrders implements OrderTradingPort {
+    private static final class PracticeOrders implements OrderTradingPort.PlayMoney {
         private record Extras(PracticeExit exit, String origin) {
         }
 

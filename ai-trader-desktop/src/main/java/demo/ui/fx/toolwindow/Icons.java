@@ -48,12 +48,16 @@ public final class Icons {
     /** The chain crossed out: this window has an instrument of its own. */
     public static final String LINK_OFF = "M10 14 A4 4 0 0 0 15.7 14 L18.5 11.2 A4 4 0 0 0 12.8 5.5 L11.3 7 M14 10 A4 4 0 0 0 8.3 10 L5.5 12.8 A4 4 0 0 0 11.2 18.5 L12.7 17 M4 4 L20 20";
     public static final String LINE_CHART = "M3 18 L8 11 L12 14 L16 7 L21 10";
+    /** A price that swings up and down within its bounds. */
+    public static final String VOLATILITY = "M3 5 H21 M3 19 H21 M3 12 L6 8.5 L9.5 15.5 L13 7.5 L16.5 16 L19 10.5 L21 12";
     public static final String STEP_CHART = "M3 18 H7 V13 H11 V15 H15 V8 H19 V11 H21";
     public static final String AREA_CHART = "M3 19 H21 V10 L16 13 L12 8 L8 12 L3 15 Z";
     public static final String DOT_CHART = "M4 17 H4.01 M8 12 H8.01 M12 14 H12.01 M16 7 H16.01 M20 10 H20.01";
     public static final String BAR_CHART = "M6 5 V19 M4 9 H6 M6 15 H8 M12 3 V17 M10 7 H12 M12 12 H14 M18 7 V21 M16 11 H18 M18 17 H20";
     public static final String ARROW_RIGHT = "M5 12 H19 M13 6 L19 12 L13 18";
     public static final String ARROW_LEFT = "M19 12 H5 M11 6 L5 12 L11 18";
+    /** One thing in place of the other, and back. */
+    public static final String SWAP = "M4 8.5 H19 M15 4.5 L19 8.5 L15 12.5 M20 15.5 H5 M9 11.5 L5 15.5 L9 19.5";
     /** Working something out: a pocket calculator. */
     public static final String CALCULATOR = "M6 3 H18 V21 H6 Z M9 6.5 H15 V9 H9 Z M9.5 12.5 H9.51 M12 12.5 H12.01 M14.5 12.5 H14.51 M9.5 15 H9.51 M12 15 H12.01 M14.5 15 H14.51 M9.5 17.5 H9.51 M12 17.5 H12.01 M14.5 17.5 H14.51";
     public static final String CHEVRON_DOWN = "M6 9 L12 15 L18 9";
