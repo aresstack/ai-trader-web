@@ -119,14 +119,18 @@ final class WatchEdits {
         change(list -> list.rename(name));
     }
 
-    void delete() {
+    /** @param back told the id of the list on the FX thread when it has been brought back */
+    void delete(Consumer<String> back) {
         Watchlist list = shown.get();
         if (list == null) return;
         run(() -> {
             int place = context.watchlists().all().stream().map(Watchlist::id).toList().indexOf(list.id());
             Watchlist stored = context.watchlists().find(list.id()).orElse(list);
             context.watchlists().delete(list.id());
-            Platform.runLater(() -> notice.accept("„" + list.name() + "“ gelöscht", () -> run(() -> context.watchlists().insert(stored, Math.max(0, place)))));
+            Platform.runLater(() -> notice.accept("„" + list.name() + "“ gelöscht", () -> run(() -> {
+                context.watchlists().insert(stored, Math.max(0, place));
+                Platform.runLater(() -> back.accept(stored.id()));
+            })));
         });
     }
 

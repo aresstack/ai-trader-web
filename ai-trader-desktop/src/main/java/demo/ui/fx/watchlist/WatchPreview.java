@@ -35,9 +35,11 @@ import javafx.stage.Screen;
 import javafx.util.Duration;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
@@ -55,6 +57,7 @@ final class WatchPreview {
     /** Up to this width the card stands beside the window, in a wider one beside the mouse. */
     private static final double BESIDE = 700;
     private static final int HINTS = 3;
+    private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
 
     private final Node window;
     private final WatchDesk desk;
@@ -234,9 +237,9 @@ final class WatchPreview {
         MarketDataSnapshot price = value.price();
         if (price == null) return "";
         if (value.remembered() || !value.today()) return "Schluss " + BriefingText.session(value.session(), value.now().toLocalDate());
-        Object time = QuoteColumn.TIME.value(value);
+        String time = QuoteColumn.TIME.value(value) instanceof Instant at ? CLOCK.format(at.atZone(ZoneId.systemDefault())) + " Uhr" : "";
         String age = InstrumentText.priceAge(price.quality());
-        return (time == null ? "" : QuoteFormat.format(QuoteColumn.TIME, time, ZoneId.systemDefault()) + " Uhr") + (age.isEmpty() ? "" : ", " + age);
+        return time.isEmpty() || age.isEmpty() ? time + age : time + ", " + age;
     }
 
     private static Node reason(WatchHint hint) {

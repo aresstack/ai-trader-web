@@ -2,6 +2,7 @@ package demo.ui.fx.watchlist;
 
 import com.aresstack.aitrader.application.watchlist.QuoteColumn;
 import com.aresstack.aitrader.application.watchlist.Watched;
+import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.ui.Sparkline;
 import demo.ui.fx.ui.TextWidths;
 import javafx.beans.value.ChangeListener;
@@ -71,6 +72,7 @@ final class WatchLine extends Region {
 
     private void say(Watched value) {
         wholeName = value.entry().instrumentName();
+        AdvisorMay.read(name, wholeName);
         HintLook.put(hint, value.hint().orElse(null));
         hint.setVisible(value.hint().isPresent());
         BigDecimal last = value.last().orElse(null);

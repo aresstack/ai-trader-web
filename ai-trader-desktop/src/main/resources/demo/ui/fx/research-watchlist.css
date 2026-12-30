@@ -40,6 +40,7 @@
 .watchlist .list-cell:filled:selected .watch-hint:urgent { -fx-text-fill: -at-text; }
 
 /* ── Table ── */
+.watchlist .tree-table-row-cell { -fx-indent: 0; }
 .watchlist .tree-table-row-cell:filled:selected .tree-table-cell.price-up { -fx-text-fill: -at-up; }
 .watchlist .tree-table-row-cell:filled:selected .tree-table-cell.price-down { -fx-text-fill: -at-down; }
 

@@ -51,7 +51,7 @@ class FiguresBookTest {
 
     @Test void readsWhatIsMissingOnceAndKeepsItForTheNextStart() {
         List<ListingId> told = new ArrayList<>();
-        FiguresBook book = book(days -> List.of(new WatchFigures.Pattern("Hammer", "", days.getLast().session())));
+        FiguresBook book = book(days -> List.of(new WatchFigures.Pattern("Hammer", "", days.getLast().session(), "")));
         book.onChange(told::add);
         assertTrue(book.of(XETRA).isEmpty());
         book.want(List.of(XETRA, NEW_YORK));

@@ -28,7 +28,7 @@ class JsonFiguresStoreTest {
             BigDecimal close = new BigDecimal("90").add(BigDecimal.valueOf(i));
             bars.add(new DailyBar(day.plusDays(i), close, close.add(BigDecimal.ONE), close.subtract(BigDecimal.ONE), close, new BigDecimal("1200")));
         }
-        WatchFigures figures = WatchFigures.of(bars, List.of(new WatchFigures.Pattern("Doppelboden", "Oft folgt ein Anstieg.", day.plusDays(29))),
+        WatchFigures figures = WatchFigures.of(bars, List.of(new WatchFigures.Pattern("Doppelboden", "Oft folgt ein Anstieg.", day.plusDays(29), "pattern:double-bottom")),
                 Instant.parse("2026-12-01T19:00:00Z")).orElseThrow();
         Path file = folder.resolve("watchlist/figures.json");
         new JsonFiguresStore(file).save(Map.of("DEMO.ETR", figures));

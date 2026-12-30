@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.events.EventQuery;
+import com.aresstack.aitrader.application.evidence.Evidence;
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.application.watchlist.AlarmHints;
 import com.aresstack.aitrader.application.watchlist.DayLines;
@@ -85,7 +86,7 @@ public final class WatchDesk {
         Clock clock = setup.environment().clock();
         Path folder = setup.folder("watchlist");
         FiguresBook figures = new FiguresBook((listing, from) -> daily(context.overview(), listing, from), new WatchPatterns(),
-                new JsonFiguresStore(folder.resolve("figures.json")), clock, context.worker(), PAUSE);
+                new JsonFiguresStore(folder.resolve("cache").resolve("figures.json")), clock, context.worker(), PAUSE);
         DayLines lines = new DayLines((listing, request) -> context.overview().history(listing, request).candles(), clock, context.worker(), PAUSE);
         WatchHints hints = setup.services().find(WatchHints.class).orElseGet(WatchHints::new);
         setup.services().provide(WatchHints.class, hints);
@@ -120,7 +121,7 @@ public final class WatchDesk {
             news = new WatchNews(feed::load, clock, context.worker(), NEWS_EVERY);
             hints.register(news);
         }
-        hints.register(new PriceHints(dates, news));
+        hints.register(new PriceHints(dates, news, context.research().find(Evidence.class).orElse(null)));
         context.research().find(AlertDesk.class).ifPresent(desk -> hints.register(new AlarmHints(desk)));
         holdings();
         ConnectionController connection = context.connection();

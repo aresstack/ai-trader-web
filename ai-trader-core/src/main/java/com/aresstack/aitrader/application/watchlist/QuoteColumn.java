@@ -18,13 +18,13 @@ import java.util.function.Function;
  * and formatting stay with the frontend.
  */
 public enum QuoteColumn {
-    NAME("Instrument", "Name des Instruments", Kind.TEXT, true, 104, value -> value.entry().instrumentName()),
+    NAME("Name", "Name des Wertpapiers", Kind.TEXT, true, 104, value -> value.entry().instrumentName()),
     LINE("Verlauf", "Der Kurs als kleine Linie: heute oder die letzten vier Wochen", Kind.PICTURE, true, 72, value -> null),
     WKN("WKN", "Wertpapierkennnummer", Kind.TEXT, false, 64, value -> text(value.entry().wkn())),
     ISIN("ISIN", "International Securities Identification Number", Kind.TEXT, false, 108, value -> text(value.entry().isin())),
     EXCHANGE("Börse", "Kürzel des Handelsplatzes", Kind.TEXT, false, 50, value -> text(value.entry().listing().exchangeId())),
     VENUE("Handelsplatz", "Name des Handelsplatzes", Kind.TEXT, false, 96, value -> text(value.entry().listing().venue())),
-    LAST("Letzter", "Letzter Kurs", Kind.PRICE, true, 80, value -> price(quote(value, MarketDataSnapshot::last))),
+    LAST("Kurs", "Letzter Kurs", Kind.PRICE, true, 80, value -> price(quote(value, MarketDataSnapshot::last))),
     CHANGE("+/-", "Veränderung zum Vortag", Kind.CHANGE, false, 64, value -> change(value.price())),
     CHANGE_PERCENT("%", "Veränderung zum Vortag in Prozent", Kind.CHANGE, true, 60, value -> changePercent(value.price())),
     HINT("Hinweis", "Warum sich ein Blick auf diesen Wert lohnt; von mehreren Gründen der wichtigste", Kind.HINT, true, 128,
@@ -48,7 +48,7 @@ public enum QuoteColumn {
     NEXT_DATE("Termin", "Der nächste Termin: Quartalszahlen oder Tag ohne Dividende", Kind.DATE, false, 104,
             value -> value.nextDate().orElse(null)),
     SINCE_ADDED("Seit Aufnahme", "Veränderung, seit der Wert auf der Liste steht", Kind.CHANGE, false, 88, Watched::sinceAdded),
-    TIME("Zeit", "Zeitpunkt des jüngsten Kurses (Letzter, Geld oder Brief)", Kind.TIME, false, 60, value -> time(value.price())),
+    TIME("Zeit", "Zeitpunkt des jüngsten Kurses (letzter Handel, Geld oder Brief)", Kind.TIME, false, 60, value -> time(value.price())),
     CURRENCY("Währung", "Handelswährung", Kind.TEXT, false, 60, value -> text(value.entry().listing().currency())),
     ALERT("Alarm", "Nächste Kursmarke mit Alarm", Kind.TEXT, false, 90, value -> null),
     /** Only to sort by, never shown: how far a price moved, whatever the direction. */

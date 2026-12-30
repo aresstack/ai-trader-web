@@ -26,10 +26,15 @@ public final class QuoteFormat {
     }
 
     public static String format(QuoteColumn column, Object value, ZoneId zone) {
+        return format(column, value, zone, LocalDate.now(zone));
+    }
+
+    /** @param today the day whose times are shown as such; an older one shows its date */
+    public static String format(QuoteColumn column, Object value, ZoneId zone, LocalDate today) {
         if (value == null) return MISSING;
         if (value instanceof Instant instant) {
             var local = instant.atZone(zone);
-            return local.toLocalDate().equals(LocalDate.now(zone)) ? TIME.format(local) : DATE.format(local);
+            return local.toLocalDate().equals(today) ? TIME.format(local) : DATE.format(local);
         }
         if (value instanceof WatchHint hint) return hint.text();
         if (value instanceof NextDate date) return date.text();

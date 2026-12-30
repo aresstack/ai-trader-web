@@ -194,12 +194,12 @@ class WatchlistQuoteTableTest {
             // CSV export and print read the table as shown: group, visible columns in order, entries in
             // display order and raw numbers instead of German display text.
             com.aresstack.aitrader.application.export.CsvTable csv = onFx(() -> explorer.get().exportTable(false));
-            assertEquals(List.of("Gruppe", "Instrument"), csv.headers().subList(0, 2));
-            assertTrue(csv.headers().containsAll(List.of("Letzter", "Geld", "Brief", "WKN")), csv.headers().toString());
+            assertEquals(List.of("Gruppe", "Name"), csv.headers().subList(0, 2));
+            assertTrue(csv.headers().containsAll(List.of("Kurs", "Geld", "Brief", "WKN")), csv.headers().toString());
             assertEquals(List.of("Siemens", "SAP SE", "Microsoft", "Apple", "BASF"),
                     csv.rows().stream().map(row -> row.get(1)).toList());
             assertEquals(List.of("DAX", "DAX", "USA", "USA", ""), csv.rows().stream().map(row -> row.get(0)).toList());
-            int lastColumn = csv.headers().indexOf("Letzter");
+            int lastColumn = csv.headers().indexOf("Kurs");
             int bidColumn = csv.headers().indexOf("Geld");
             assertEquals("130", csv.value(0, lastColumn), "raw price, not \"130,00\"");
             assertEquals("723610", csv.value(0, csv.headers().indexOf("WKN")));

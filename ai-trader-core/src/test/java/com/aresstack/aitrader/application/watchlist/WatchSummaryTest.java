@@ -19,6 +19,7 @@ class WatchSummaryTest {
         WatchSummary summary = of("103", "101", "100", "98", null);
         assertEquals("2 steigen, 1 fällt, im Mittel +0,5 %", summary.text());
         assertEquals("2 steigen, 1 fällt, Ø +0,5 %", summary.brief());
+        assertEquals("▲ 2  ▼ 1  Ø +0,5 %", summary.signs());
         assertEquals(5, summary.values());
         assertEquals(4, summary.priced());
         assertEquals("Demo Corp +3 %", summary.strongest().text());
@@ -30,6 +31,7 @@ class WatchSummaryTest {
         assertEquals("1 Wert", of((String) null).text());
         assertEquals("2 Werte", of(null, null).text());
         assertEquals("1 steigt", of("104").text());
+        assertEquals("1 steigt", of("104").signs());
         assertEquals("alle unverändert, im Mittel ±0 %", of("100", "100").text());
         assertNull(of("104").weakest());
         WatchHint hint = new WatchHint(WatchHint.TODAY, WatchHint.Symbol.DATE, "Zahlen heute", "");

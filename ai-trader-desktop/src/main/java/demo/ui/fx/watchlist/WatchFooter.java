@@ -34,8 +34,8 @@ final class WatchFooter extends Region {
     private final Button urgent = new Button();
     private final Button undo = new Button("Rückgängig");
     private final PauseTransition over = new PauseTransition(WHILE);
-    /** The summary, and the same in fewer letters. */
-    private String said = "", brief = "";
+    /** The summary, first in full, then in fewer and fewer letters. */
+    private List<String> said = List.of("");
     private String why;
     private String notice;
 
@@ -67,8 +67,7 @@ final class WatchFooter extends Region {
      * @param tooltip the longer text behind it; may be null
      */
     void show(WatchSummary summary, String more, String tooltip) {
-        said = joined(summary == null ? "" : summary.text(), more);
-        brief = joined(summary == null ? "" : summary.brief(), more);
+        said = summary == null ? List.of(more) : List.of(joined(summary.text(), more), joined(summary.brief(), more), joined(summary.signs(), more));
         why = tooltip;
         strongest.show(summary == null || summary.priced() < 2 ? null : summary.strongest());
         weakest.show(summary == null || summary.priced() < 2 ? null : summary.weakest());
@@ -107,7 +106,7 @@ final class WatchFooter extends Region {
 
     /** What is said about the list; for tests. */
     String text() {
-        return notice != null ? notice : said;
+        return notice != null ? notice : said.getFirst();
     }
 
     /** Take back what the footer tells of, as a click on "Rückgängig" does; for tests. */
@@ -116,10 +115,18 @@ final class WatchFooter extends Region {
     }
 
     private void say() {
-        text.setText(fitting(getWidth()));
-        text.setTooltip(notice != null || why == null ? null : new Tooltip(why));
+        put(fitting(getWidth()));
         requestLayout();
         if (getParent() != null) getParent().requestLayout();
+    }
+
+    /** Whoever sees only the signs reads the sentence in the tooltip. */
+    private void put(String words) {
+        if (!words.equals(text.getText())) text.setText(words);
+        String whole = notice != null || words.equals(said.getFirst()) ? "" : said.getFirst();
+        String tip = notice != null || why == null ? whole : whole.isEmpty() ? why : whole + "\n" + why;
+        if (tip.isEmpty()) text.setTooltip(null);
+        else if (text.getTooltip() == null || !text.getTooltip().getText().equals(tip)) text.setTooltip(new Tooltip(tip));
     }
 
     // ── Layout ─────────────────────────────────────────────────
@@ -146,15 +153,16 @@ final class WatchFooter extends Region {
         return (strongest.known() ? GAP + strongest.whole() : 0) + (weakest.known() ? GAP + weakest.whole() : 0);
     }
 
+    /** The signs alone are no reason to do without the second line. */
     private boolean oneLine(double width) {
-        return !extremes() || first(brief) + sides() <= width;
+        return !extremes() || first(said.get(Math.min(1, said.size() - 1))) + sides() <= width;
     }
 
     /** What stands in the first line of a window of this width. */
     private String fitting(double width) {
         if (notice != null) return notice;
         double sides = extremes() && oneLine(width) ? sides() : 0;
-        return width <= 0 || first(said) + sides <= width ? said : brief;
+        return width <= 0 ? said.getFirst() : said.stream().filter(words -> first(words) + sides <= width).findFirst().orElse(said.getLast());
     }
 
     @Override protected double computePrefHeight(double width) {
@@ -178,7 +186,7 @@ final class WatchFooter extends Region {
         double width = getWidth(), y = PADDING + 1;
         boolean single = oneLine(width);
         String words = fitting(width);
-        if (!words.equals(text.getText())) text.setText(words);
+        put(words);
         Node right = notice != null ? undo : urgent;
         double edge = width - SIDE;
         if (right.isVisible()) {

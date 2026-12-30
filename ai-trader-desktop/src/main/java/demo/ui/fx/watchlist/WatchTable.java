@@ -10,10 +10,12 @@ import com.aresstack.aitrader.application.workspace.PanelSettings.ColumnLayout;
 import com.aresstack.aitrader.application.workspace.PanelSettings.WatchlistSettings;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.explorer.SuppliedColumn;
+import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.ui.ColumnMemory;
 import demo.ui.fx.ui.RangeBar;
 import demo.ui.fx.ui.Sparkline;
 import demo.ui.fx.ui.TableColumns;
+import demo.ui.fx.ui.TextWidths;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.value.ChangeListener;
 import javafx.collections.ListChangeListener;
@@ -50,6 +52,8 @@ public final class WatchTable implements WatchView {
     private static final String COLUMN_ID = "quote-column-";
 
     private final TreeTableView<WatchRow> table = new TreeTableView<>();
+    /** The column that is indented in a list without groups: none that is shown, so no room is lost to arrows nobody sees. */
+    private final TreeTableColumn<WatchRow, String> nowhere = new TreeTableColumn<>();
     private final Map<QuoteColumn, TreeTableColumn<WatchRow, WatchRow.Cell>> columns = new EnumMap<>(QuoteColumn.class);
     private final Map<QuoteColumn, SuppliedColumn> supplied;
     private final Map<WatchRow, TreeItem<WatchRow>> items = new HashMap<>();
@@ -191,6 +195,7 @@ public final class WatchTable implements WatchView {
                 : cell.getValue().getValue().cell(quote));
         column.setComparator(Comparator.comparing(cell -> cell == null ? null : cell.raw(), QuoteColumn::compare));
         column.setCellFactory(ignored -> switch (quote) {
+            case NAME -> new NameCell();
             case LINE -> new LineCell();
             case YEAR_RANGE -> new RangeCell();
             default -> new QuoteCell(quote);
@@ -205,6 +210,11 @@ public final class WatchTable implements WatchView {
 
     @Override public void show(List<WatchSection> sections) {
         List<WatchRow> marked = marked();
+        TreeTableColumn<WatchRow, ?> folding = sections.stream().anyMatch(section -> section.head() != null) ? columns.get(QuoteColumn.NAME) : nowhere;
+        if (table.getTreeColumn() != folding) {
+            table.setTreeColumn(folding);
+            table.refresh();
+        }
         following = true;
         boolean moved;
         try {
@@ -409,6 +419,31 @@ public final class WatchTable implements WatchView {
         return cell.getTableRow() == null ? null : cell.getTableRow().getItem();
     }
 
+    /** The name of the value or of its group. A narrow column gets a short form, never a name that ends in dots. */
+    private static final class NameCell extends TreeTableCell<WatchRow, WatchRow.Cell> {
+        private String whole = "";
+
+        @Override protected void updateItem(WatchRow.Cell item, boolean empty) {
+            super.updateItem(item, empty);
+            WatchRow row = empty ? null : rowOf(this);
+            whole = row == null ? "" : row.isHead() ? row.headline() : row.entry().instrumentName();
+            AdvisorMay.read(this, row == null ? null : whole);
+            setText(row == null ? null : whole);
+        }
+
+        @Override protected void layoutChildren() {
+            super.layoutChildren();
+            Node text = whole.isEmpty() ? null : lookup(".text");
+            if (text == null) return;
+            // Where the text begins tells how far a member of a group is indented.
+            double room = getWidth() - snappedRightInset() - text.getBoundsInParent().getMinX() - 1;
+            String fitting = ShortName.of(whole, room, part -> TextWidths.of(part, getFont()) + 1);
+            if (fitting.equals(getText())) return;
+            setText(fitting);
+            super.layoutChildren();
+        }
+    }
+
     private final class QuoteCell extends TreeTableCell<WatchRow, WatchRow.Cell> {
         private final QuoteColumn quote;
 
@@ -433,7 +468,7 @@ public final class WatchTable implements WatchView {
                 return;
             }
             if (row.isHead()) {
-                setText(quote == QuoteColumn.NAME ? row.headline() : null);
+                setText(null);
                 return;
             }
             Object raw = item == null ? null : item.raw();
@@ -447,7 +482,7 @@ public final class WatchTable implements WatchView {
                 setText(raw instanceof NextDate next ? next.text() : null);
                 return;
             }
-            setText(QuoteFormat.format(quote, raw, zone));
+            setText(QuoteFormat.format(quote, raw, zone, row.value().now().toLocalDate()));
             if (raw == null) getStyleClass().add("quote-missing");
             if (quote.kind() == QuoteColumn.Kind.CHANGE) {
                 int direction = QuoteFormat.direction(raw);

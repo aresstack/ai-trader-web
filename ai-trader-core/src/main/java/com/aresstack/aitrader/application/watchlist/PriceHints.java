@@ -3,6 +3,8 @@ package com.aresstack.aitrader.application.watchlist;
 import com.aresstack.aitrader.application.briefing.BriefingText;
 import com.aresstack.aitrader.application.briefing.NewsRanking;
 import com.aresstack.aitrader.application.briefing.PriceRange;
+import com.aresstack.aitrader.application.evidence.Evidence;
+import com.aresstack.aitrader.application.evidence.EvidenceText;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
@@ -28,14 +30,17 @@ public final class PriceHints implements WatchHints.Source {
 
     private final WatchDates dates;
     private final WatchNews news;
+    private final Evidence evidence;
 
     /**
-     * @param dates knows the reports a move may answer; may be null
-     * @param news  knows the headlines behind a move; may be null
+     * @param dates    knows the reports a move may answer; may be null
+     * @param news     knows the headlines behind a move; may be null
+     * @param evidence knows what came of a pattern in the past; may be null
      */
-    public PriceHints(WatchDates dates, WatchNews news) {
+    public PriceHints(WatchDates dates, WatchNews news, Evidence evidence) {
         this.dates = dates;
         this.news = news;
+        this.evidence = evidence;
     }
 
     @Override public List<WatchHint> hints(Watched value) {
@@ -126,14 +131,21 @@ public final class PriceHints implements WatchHints.Source {
         return BriefingText.number(value, 0) + " Stück";
     }
 
-    private static Optional<WatchHint> pattern(Watched value, WatchFigures figures) {
+    private Optional<WatchHint> pattern(Watched value, WatchFigures figures) {
         if (figures.patterns().isEmpty()) return Optional.empty();
         WatchFigures.Pattern pattern = figures.patterns().getLast();
         LocalDate today = value.now().toLocalDate();
         if (pattern.day().isBefore(today.minusDays(5))) return Optional.empty();
         String text = pattern.name().length() <= 17 ? pattern.name() + " erkannt" : pattern.name();
-        String detail = pattern.name() + " im Tageschart, vollendet " + BriefingText.session(pattern.day(), today) + ". " + pattern.detail();
+        String detail = pattern.name() + " im Tageschart, vollendet " + BriefingText.session(pattern.day(), today) + ". " + worth(value, pattern);
         return Optional.of(new WatchHint(WatchHint.LOOK - 4, WatchHint.Symbol.PATTERN, text, detail.strip(), open(PanelKind.CHART, value)));
+    }
+
+    /** What came of the pattern in the past; only while that is not measured what it is said to mean. */
+    private String worth(Watched value, WatchFigures.Pattern pattern) {
+        if (evidence == null || pattern.signal().isEmpty()) return pattern.detail();
+        return evidence.closest(pattern.signal(), evidence.situation(value.entry().isin())).filter(report -> report.headline().enough())
+                .map(report -> EvidenceText.brief(report) + ".").orElse(pattern.detail());
     }
 
     private static WorkspaceCommand open(PanelKind kind, Watched value) {

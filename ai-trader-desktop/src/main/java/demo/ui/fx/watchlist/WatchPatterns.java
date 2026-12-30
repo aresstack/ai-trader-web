@@ -1,5 +1,6 @@
 package demo.ui.fx.watchlist;
 
+import com.aresstack.aitrader.analysis.evidence.PatternSubjects;
 import com.aresstack.aitrader.analysis.pattern.PatternCategory;
 import com.aresstack.aitrader.analysis.pattern.PatternDirection;
 import com.aresstack.aitrader.analysis.pattern.PatternKind;
@@ -48,7 +49,8 @@ final class WatchPatterns implements FiguresBook.Spotter {
             if (formation && match.status() != PatternMatch.Status.CONFIRMED) continue;
             int bar = formation ? match.resolvedIndex() : match.knownIndex();
             if (bar < size - FRESH_BARS || bar >= size) continue;
-            found.add(new Found(bar, formation, new WatchFigures.Pattern(match.kind().label(), meaning(match.direction()), bars.get(bar).session())));
+            found.add(new Found(bar, formation, new WatchFigures.Pattern(match.kind().label(), meaning(match.direction()), bars.get(bar).session(),
+                    PatternSubjects.of(match))));
         }
         // The last one is the one a list shows: the newest, and of one day the formation before the single candle.
         found.sort(Comparator.comparingInt(Found::bar).thenComparing(Found::formation));

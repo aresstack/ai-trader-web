@@ -138,7 +138,7 @@ final class WatchMenus {
     List<MenuItem> ofLists() {
         Watchlist list = owner.list();
         MenuItem rename = item("Umbenennen …", () -> ask("Watchlist umbenennen", "Name der Watchlist", owner.list().name()).ifPresent(edits::rename));
-        MenuItem delete = item("Löschen", edits::delete);
+        MenuItem delete = item("Löschen", () -> edits.delete(owner::show));
         rename.setDisable(list == null);
         delete.setDisable(list == null);
         return List.of(item("Neue Watchlist …", () -> create(owner::show)), rename, delete);

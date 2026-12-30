@@ -44,14 +44,16 @@ public record WatchFigures(DailyBar newest, PriceRange before, List<BigDecimal> 
      * A chart pattern found in the daily prices.
      *
      * @param name   what it is called, e.g. "Doppelboden"
-     * @param detail what it usually means, in one sentence
+     * @param detail what it is said to mean, in one sentence
      * @param day    the day that completed it
+     * @param signal under which name it is measured what came of it, see {@link com.aresstack.aitrader.application.evidence.Evidence}
      */
-    public record Pattern(String name, String detail, LocalDate day) {
+    public record Pattern(String name, String detail, LocalDate day, String signal) {
         public Pattern {
             Objects.requireNonNull(name, "name");
             Objects.requireNonNull(day, "day");
             detail = detail == null ? "" : detail;
+            signal = signal == null ? "" : signal;
         }
     }
 

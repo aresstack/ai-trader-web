@@ -67,6 +67,11 @@ public record WatchSummary(int values, int rising, int falling, int unchanged, d
         return text("Ø ");
     }
 
+    /** For a place that is hardly wider than a figure: "▲ 12  ▼ 5  Ø +0,4 %". */
+    public String signs() {
+        return priced() < 2 ? text() : "▲ " + rising + "  ▼ " + falling + "  Ø " + mean();
+    }
+
     private String text(String average) {
         if (values == 0) return "Noch kein Wert auf der Liste";
         if (priced() == 0) return values == 1 ? "1 Wert" : values + " Werte";

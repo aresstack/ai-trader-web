@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PriceHintsTest {
-    private final PriceHints source = new PriceHints(null, null);
+    private final PriceHints source = new PriceHints(null, null, null);
 
     private List<WatchHint> hints(MarketDataSnapshot price) {
         return source.hints(watched(price)).stream().sorted(java.util.Comparator.reverseOrder()).toList();
@@ -67,7 +67,7 @@ class PriceHintsTest {
 
     @Test void aFreshPatternIsNamed() {
         var bars = Watching.bars(TODAY.minusDays(1));
-        var pattern = new WatchFigures.Pattern("Doppelboden", "Danach steigt der Kurs oft.", TODAY.minusDays(1));
+        var pattern = new WatchFigures.Pattern("Doppelboden", "Danach steigt der Kurs oft.", TODAY.minusDays(1), "");
         WatchFigures figures = WatchFigures.of(bars, List.of(pattern), EVENING.toInstant()).orElseThrow();
         WatchHint hint = source.hints(new Watched(Watching.ENTRY, null, figures, null, List.of(), EVENING)).getFirst();
         assertEquals("Doppelboden erkannt", hint.text());
