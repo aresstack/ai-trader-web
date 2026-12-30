@@ -1,0 +1,54 @@
+package demo.ui.fx.ui;
+
+import javafx.scene.Node;
+import javafx.scene.control.Control;
+import javafx.scene.control.Tooltip;
+
+import java.util.Optional;
+import java.util.function.Function;
+
+/**
+ * Explains a technical term where it stands. A window names the term at the field that shows it
+ * ({@code Terms.explain(label, "Omega")}); the glossary supplies the words, so every window explains the same
+ * term the same way and none carries explanatory text of its own.
+ *
+ * <p>Without a glossary, or for a term it does not know, nothing happens.
+ */
+public final class Terms {
+    private static final String KEY = Terms.class.getName();
+    private static volatile Function<String, Optional<String>> glossary = term -> Optional.empty();
+
+    private Terms() {
+    }
+
+    /** @param source the short explanation of a term in one or two sentences, empty when unknown */
+    public static void setGlossary(Function<String, Optional<String>> source) {
+        glossary = source == null ? term -> Optional.empty() : source;
+    }
+
+    /** The short explanation of a term, if the glossary knows it. */
+    public static Optional<String> of(String term) {
+        return term == null || term.isBlank() ? Optional.empty() : glossary.apply(term.strip());
+    }
+
+    /** Names the term this node shows and explains it on hover; a tooltip the node already has stays. */
+    public static <N extends Node> N explain(N node, String term) {
+        node.getProperties().put(KEY, term);
+        of(term).ifPresent(text -> {
+            Tooltip tooltip = new Tooltip(text);
+            tooltip.setWrapText(true);
+            tooltip.setMaxWidth(360);
+            if (node instanceof Control control) {
+                if (control.getTooltip() == null) control.setTooltip(tooltip);
+            } else {
+                Tooltip.install(node, tooltip);
+            }
+        });
+        return node;
+    }
+
+    /** The term named at this node, e.g. for "What does this mean?" in a right-click menu. */
+    public static Optional<String> termOf(Node node) {
+        return Optional.ofNullable(node == null ? null : (String) node.getProperties().get(KEY));
+    }
+}

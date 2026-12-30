@@ -14,7 +14,7 @@ import java.util.Map;
 public final class Suggestions {
     /** Kinds of attachment; a window that attaches something new names its kind here with its questions. */
     public static final String CHART_PATTERN = "Chartmuster", CANDLE_PATTERN = "Kerzenmuster", WINDOW = "Fenster",
-            NEWS_ITEM = "Nachricht";
+            NEWS_ITEM = "Nachricht", INSTRUMENT = "Wertpapier";
 
     /**
      * @param label    the tag: a few words, like a keyword
@@ -33,7 +33,11 @@ public final class Suggestions {
             CANDLE_PATTERN, PATTERN,
             NEWS_ITEM, List.of(
                     new Suggestion("Zusammenfassen", "Fass mir diese Nachricht kurz zusammen."),
-                    new Suggestion("Was bedeutet das?", "Was bedeutet diese Nachricht für den Kurs und für mich?")));
+                    new Suggestion("Was bedeutet das?", "Was bedeutet diese Nachricht für den Kurs und für mich?")),
+            INSTRUMENT, List.of(
+                    new Suggestion("Kurz vorstellen", "Stell mir dieses Wertpapier kurz vor: Was ist das, und wie steht es gerade da?"),
+                    new Suggestion("Warum bewegt es sich?", "Warum hat sich der Kurs dieses Wertpapiers zuletzt so bewegt?"),
+                    new Suggestion("Worauf achten?", "Worauf sollte ich bei diesem Wertpapier jetzt achten?")));
 
     private static final Map<PanelKind, List<Suggestion>> BY_VIEW = Map.ofEntries(
             view(PanelKind.CHART, "Chart erklären", "Erklär mir diesen Chart: Was sehe ich hier, und wie steht der Wert gerade da?",
@@ -43,6 +47,13 @@ public final class Suggestions {
             view(PanelKind.NEWS, "Nachrichten zusammenfassen", "Fass mir die Nachrichten in diesem Fenster kurz zusammen."),
             view(PanelKind.PORTFOLIO, "Depot einschätzen", "Schau dir mein Depot an: Was fällt dir auf?"),
             view(PanelKind.WATCHLIST, "Watchlist durchgehen", "Geh mit mir die Watchlist durch: Was tut sich bei diesen Werten?"),
+            view(PanelKind.TODAY, "Tag zusammenfassen", "Fass mir zusammen, was heute für mich wichtig ist."),
+            view(PanelKind.ALERTS, "Alarme durchgehen", "Geh mit mir meine Alarme durch: Welche sind nah dran, und welche fehlen?"),
+            view(PanelKind.PULLBACKS, "Warum gefallen?", "Erklär mir, warum diese Werte gefallen sind und bei welchem sich ein genauer Blick lohnt."),
+            view(PanelKind.IDEAS, "Idee erklären", "Erklär mir die Handelsideen in diesem Fenster und was dagegen spricht."),
+            view(PanelKind.JOURNAL, "Aus Trades lernen", "Schau dir mein Handelstagebuch an: Was mache ich gut, und was kostet mich Geld?"),
+            view(PanelKind.LAB, "Ergebnis erklären", "Erklär mir das Ergebnis in diesem Fenster."),
+            view(PanelKind.SCHOOL, "Was als Nächstes?", "Welche Lektion bringt mich jetzt am meisten weiter?"),
             view(PanelKind.INDICES, "Markt einordnen", "Wie steht der Markt gerade da? Schau in die Marktübersicht."),
             view(PanelKind.SECTORS, "Branchen vergleichen", "Welche Branchen laufen gerade gut und welche schlecht, und warum?"),
             view(PanelKind.MARKET_MAP, "Marktkarte erklären", "Erklär mir die Marktkarte: Was sticht heraus?"),
