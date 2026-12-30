@@ -42,6 +42,8 @@ final class CaseView extends BorderPane {
     /** Wider than this the reasons stand beside the table, else below it. */
     private static final double BESIDE = 720;
     private static final int MOST_COUNTRIES = 9;
+    /** Lower than this the reasons below the table would leave neither of them a line to read. */
+    private static final double ROOM_FOR_REASONS = 230;
     /** Below this width the small course of reports would squeeze the title. */
     private static final double ROOM_FOR_COURSE = 460;
 
@@ -162,6 +164,7 @@ final class CaseView extends BorderPane {
         split.setOrientation(Orientation.VERTICAL);
         split.setDividerPositions(below);
         split.widthProperty().addListener((observable, before, width) -> turn(width.doubleValue()));
+        split.heightProperty().addListener((observable, before, height) -> explainWhereItFits());
 
         impactTab = new Tab("Wirkung", split);
         reportsTab = new Tab("Meldungen", reports);
@@ -184,10 +187,26 @@ final class CaseView extends BorderPane {
     private void turn(double width) {
         Orientation wanted = width >= BESIDE ? Orientation.HORIZONTAL : Orientation.VERTICAL;
         if (split.getOrientation() == wanted) return;
-        if (wanted == Orientation.HORIZONTAL) below = split.getDividerPositions()[0];
-        else beside = split.getDividerPositions()[0];
+        if (split.getDividerPositions().length == 1) {
+            if (wanted == Orientation.HORIZONTAL) below = split.getDividerPositions()[0];
+            else beside = split.getDividerPositions()[0];
+        }
         split.setOrientation(wanted);
         split.setDividerPositions(wanted == Orientation.HORIZONTAL ? beside : below);
+        explainWhereItFits();
+    }
+
+    /** A very low window shows the table alone. */
+    private void explainWhereItFits() {
+        boolean room = split.getOrientation() == Orientation.HORIZONTAL || split.getHeight() >= ROOM_FOR_REASONS || split.getHeight() <= 0;
+        if (room == split.getItems().contains(reasons)) return;
+        if (room) {
+            split.getItems().add(reasons);
+            split.setDividerPositions(split.getOrientation() == Orientation.HORIZONTAL ? beside : below);
+        } else {
+            below = split.getDividerPositions()[0];
+            split.getItems().remove(reasons);
+        }
     }
 
     private static Label caption(String text) {

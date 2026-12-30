@@ -260,8 +260,8 @@ class GlobeViewTest {
 
     @Test void theCardKeepsItsRowsWhenNothingOrOnlyATextChanges() throws Exception {
         fx(() -> {
-            // On a narrower globe the card is a single line.
-            stage.setWidth(640);
+            // On a narrower globe the card says less.
+            stage.setWidth(760);
             return null;
         });
         settle();

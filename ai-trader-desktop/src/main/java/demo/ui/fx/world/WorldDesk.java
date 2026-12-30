@@ -118,6 +118,8 @@ final class WorldDesk {
         askedAt = System.nanoTime();
         openWindow.run();
         listeners.forEach(listener -> listener.accept(company));
+        // A window that was open knows it now; another one opened later begins as it was left.
+        if (!listeners.isEmpty()) asked = null;
     }
 
     /** What the user has just asked for; the window that opens because of it begins with that. */

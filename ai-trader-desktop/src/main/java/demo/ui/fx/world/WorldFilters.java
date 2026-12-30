@@ -43,6 +43,9 @@ import java.util.function.Predicate;
 final class WorldFilters extends FitRow {
     /** More countries than this make the menu longer than the screen; the others are a click on the globe away. */
     private static final int MOST_COUNTRIES = 24;
+    private static final double LEAST_SEARCH = 110;
+    /** Only a longer value, i.e. the long name of a company, may be cut when there is no room at all. */
+    private static final int SHORT = 26;
 
     private final WorldCountries countries;
     private final List<String> themes;
@@ -97,11 +100,13 @@ final class WorldFilters extends FitRow {
         Tooltip.install(reading, new Tooltip("Meldungen werden gelesen"));
         HBox status = new HBox(5, reading, state);
         status.setAlignment(Pos.CENTER_RIGHT);
-        // In a narrow window the row gives up what is least used; nothing is cut off.
+        // In a narrow window the row gives up what is least used; nothing is cut off, and the text filter stays usable.
         Node statusSlot = givesWay(status, Ui.GAP);
         Node themeSlot = givesWay(theme, Ui.GAP);
         Node placeSlot = givesWay(place, Ui.GAP);
-        shrinks(search);
+        search.setMinWidth(LEAST_SEARCH);
+        search.setPrefWidth(LEAST_SEARCH);
+        search.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(search, Priority.ALWAYS);
         getChildren().addAll(themeSlot, placeSlot, subject, search, statusSlot);
         name();
@@ -202,6 +207,7 @@ final class WorldFilters extends FitRow {
             case FOCUS -> company == null ? "Wert im Fokus" : company.name() + " (im Fokus)";
             case SHARE -> company == null ? "Alle" : company.name();
         });
+        subject.setMinWidth(subject.getText().length() <= SHORT ? USE_PREF_SIZE : 150);
     }
 
     private void choose(Runnable change) {

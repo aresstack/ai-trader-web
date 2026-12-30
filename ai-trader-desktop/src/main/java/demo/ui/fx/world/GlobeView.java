@@ -115,8 +115,10 @@ public final class GlobeView extends StackPane implements AutoCloseable {
 
     /** Smaller than this the names of the sessions are shortened, so the globe itself stays in sight. */
     private static final double ROOM_FOR_SESSIONS = 620;
-    /** Smaller than this there is no room for the sessions, and the card of a country says only the most important. */
-    private static final double SMALL_WIDTH = 420, SMALL_HEIGHT = 210;
+    /** Smaller than this the card of a country says only the most important, for the same reason. */
+    private static final double ROOM_FOR_CARD = 700;
+    /** Smaller than this the sessions would stand in front of the globe, so they are left out. */
+    private static final double SMALL_WIDTH = 520, SMALL_HEIGHT = 210;
     private static final double CARD_WIDTH = 300;
 
     private final Rotate spin = new Rotate(0, Rotate.Y_AXIS);
@@ -201,6 +203,7 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private int surfacesWorn;
     /** What the card shows, row by row; a new state is compared with it before anything is touched. */
     private List<CardPart> cardShown = List.of();
+    private boolean cardBrief;
     private boolean closed;
     private double pressX;
     private double pressY;
@@ -341,21 +344,30 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         return getWidth() < SMALL_WIDTH || getHeight() < SMALL_HEIGHT;
     }
 
-    /** In a small window the globe comes first: the sessions are shortened, then left out, and the card is a strip below. */
+    /** The card of a country is only its name and what its shares do. */
+    private boolean briefCard() {
+        return getWidth() > 0 && getHeight() > 0 && (small() || getWidth() < ROOM_FOR_CARD);
+    }
+
+    /** In a small window the globe comes first: the sessions are shortened, then left out, and the card says less. */
     private void fitOverlays() {
         boolean small = getWidth() > 0 && getHeight() > 0 && small();
         if (status.isVisible() == small) {
             status.setVisible(!small);
             status.setManaged(!small);
         }
-        double width = small ? Math.max(120, getWidth() - 2 * 6) : CARD_WIDTH;
-        if (card.getPrefWidth() != width) {
-            card.setPrefWidth(width);
-            StackPane.setAlignment(card, small ? Pos.BOTTOM_CENTER : Pos.TOP_RIGHT);
-            StackPane.setMargin(card, new Insets(small ? 6 : EDGE));
-            fillCard(clock.get());
-        }
         nameSessions(clock.get());
+        // Moment and legend keep the lowest line, so the card stays at the top: beside the sessions, below their line on the flat map.
+        double beside = small || !threeD ? 0 : status.prefWidth(-1) + EDGE;
+        double edge = small ? 6 : EDGE;
+        double width = small ? Math.max(120, getWidth() - 2 * edge) : Math.max(150, Math.min(CARD_WIDTH, getWidth() - 2 * edge - beside));
+        Insets margin = new Insets(small || threeD ? edge : 2 * edge + status.prefHeight(-1), edge, edge, edge);
+        boolean brief = briefCard();
+        if (card.getPrefWidth() == width && cardBrief == brief && margin.equals(StackPane.getMargin(card))) return;
+        cardBrief = brief;
+        card.setPrefWidth(width);
+        StackPane.setMargin(card, margin);
+        fillCard(clock.get());
     }
 
     private void nameSessions(Instant now) {
@@ -1011,10 +1023,9 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         List<CardPart> parts = new ArrayList<>();
         parts.add(new CardPart("title", List.of(country.name()), null));
         List<MarketCentre> here = centres.stream().filter(centre -> centre.countryCode().equals(country.code())).toList();
-        // On a small globe the card is a strip: the name and what the country's shares do.
-        if (small() && getWidth() > 0) {
+        if (briefCard()) {
             facts.apply(country.code()).stream().flatMap(section -> section.rows().stream()).limit(1)
-                    .forEach(line -> parts.add(new CardPart("row", List.of(line.text()), null)));
+                    .forEach(line -> parts.add(new CardPart("row", List.of(whole(line.text())), null)));
             return parts;
         }
         for (MarketCentre centre : here) {
@@ -1024,11 +1035,17 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         for (CardSection section : facts.apply(country.code())) {
             parts.add(new CardPart("heading", List.of(section.heading()), null));
             for (CardRow line : section.rows()) {
-                parts.add(new CardPart("row", line.note().isEmpty() ? List.of(line.text()) : List.of(line.text(), line.note()), null));
+                String text = whole(line.text());
+                parts.add(new CardPart("row", line.note().isEmpty() ? List.of(text) : List.of(text, line.note()), null));
             }
         }
         if (parts.size() == 1) parts.add(new CardPart("note", List.of("Kein Handelsplatz und keine Termine hinterlegt."), null));
         return parts;
+    }
+
+    /** A number and its unit stay on one line. */
+    private static String whole(String text) {
+        return text.replace(" %", "\u00a0%");
     }
 
     /** True when both states have the same rows of the same kinds, so only texts differ. */

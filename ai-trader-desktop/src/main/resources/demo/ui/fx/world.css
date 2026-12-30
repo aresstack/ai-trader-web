@@ -34,6 +34,7 @@
 .globe-card-row { -fx-padding: 4 0 2 0; }
 .globe-card-place { -fx-text-fill: #e3e7ed; -fx-font-size: 12px; -fx-font-weight: bold; }
 .globe-card-session { -fx-text-fill: #c3cad4; -fx-font-size: 12px; }
+.globe-card-headline { -fx-text-fill: #e3e7ed; -fx-font-size: 12px; }
 .globe-card-note { -fx-text-fill: #8f9aa8; -fx-font-size: 11px; }
 /* The small turning sign before a line that says something is still being read. */
 .globe-waiting { -fx-stroke: #aab4c0; -fx-stroke-line-cap: round; }

@@ -26,7 +26,8 @@ final class CaseList extends StackPane {
 
     /**
      * @param chosen the user, or an advisor, has chosen another line
-     * @param opened the user has clicked a line or pressed Enter on it, also when it was chosen before
+     * @param opened its page is wanted: the user has clicked the line or pressed Enter on it, also when it was chosen
+     *               before, or an advisor has chosen it
      */
     CaseList(Consumer<CaseRow> chosen, Consumer<CaseRow> opened) {
         view.setId("world-cases");
@@ -39,7 +40,10 @@ final class CaseList extends StackPane {
             // The same event with new reports is no new choice.
             boolean other = !row.key().equals(key);
             key = row.key();
-            if (other) chosen.accept(row);
+            if (!other) return;
+            chosen.accept(row);
+            // Whoever moves through the lines with the arrow keys keeps the list; an advisor's choice is meant to be read.
+            if (!view.isFocused()) opened.accept(row);
         });
         view.setOnMouseClicked(event -> {
             if (event.getButton() == MouseButton.PRIMARY) open(opened);
