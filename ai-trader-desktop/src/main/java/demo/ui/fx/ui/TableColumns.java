@@ -892,7 +892,8 @@ public final class TableColumns {
         }
     }
 
-    private void tip(IndexedCell<?> cell) {
+    /** A text that is cut stands whole in the tooltip of its cell. */
+    static void tip(IndexedCell<?> cell) {
         boolean ours = cell.getTooltip() != null && cell.getTooltip().getProperties().containsKey(CUT_TIP);
         // A row that explains itself says more than the text that is cut.
         if (cell.getTooltip() != null && !ours || cell.getParent() instanceof IndexedCell<?> row && row.getTooltip() != null) return;

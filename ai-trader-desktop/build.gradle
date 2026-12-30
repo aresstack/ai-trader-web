@@ -115,6 +115,55 @@ tasks.register('designPreview', JavaExec) {
 }
 
 
+// The classes a start uses, in the order it uses them: src/main/resources/demo/ui/fx/start-classes.txt, which ClassesAhead
+// reads ahead. Two starts are watched, one as the user begins it and one in the demo mode, which goes on without a login.
+// Needs a screen; to be made anew now and then: gradlew :ai-trader-desktop:startClasses
+def watchedStarts = [live: [], demo: ['--demo']].collectEntries { kind, more ->
+    def log = layout.buildDirectory.file("start-classes/${kind}.log").get().asFile
+    def watched = tasks.register("watch${kind.capitalize()}Start", JavaExec) {
+        classpath = sourceSets.main.runtimeClasspath
+        mainClass = application.mainClass
+        javaLauncher = javaToolchains.launcherFor(java.toolchain)
+        jvmArgs previewFlags + ["-Xlog:class+load=info:file=${log.path.replace(':', '\\:')}:none:filesize=0"]
+        systemProperty 'aitrader.classes-ahead.off', 'true'
+        systemProperty 'aitrader.home', new File(temporaryDir, 'home').path
+        systemProperty 'aitrader.speech', 'off'
+        args = more + ['--smoke-test']
+        doFirst {
+            delete temporaryDir
+            log.parentFile.mkdirs()
+        }
+    }
+    [log, watched]
+}
+tasks.register('startClasses') {
+    group = 'build'
+    description = 'Notes anew which classes a start uses, so that they are read ahead.'
+    dependsOn watchedStarts.values()
+    def list = file('src/main/resources/demo/ui/fx/start-classes.txt')
+    doLast {
+        def names = new LinkedHashSet<String>()
+        watchedStarts.keySet().each { log ->
+            log.eachLine { line ->
+                // Left out: what the Java runtime has ready to use, what it makes up while it runs, and the Python inside the
+                // program, larger than everything else together and only needed for some pages of the broker.
+                def found = line =~ /^([\w.$]+) source: (file|jrt):/
+                if (found && !(found[0][1] =~ /\$\$|\$Proxy|^com\.oracle\.|^org\.graalvm\./)) names << found[0][1]
+            }
+        }
+        if (names.size() < 2000) throw new GradleException("Only ${names.size()} classes: did the program start?")
+        // A name that begins with a dot is in the package of the one before.
+        def last = ''
+        list.text = names.collect { name ->
+            def within = name.take(name.lastIndexOf('.') + 1)
+            def line = within == last ? name.drop(within.length() - 1) : name
+            last = within
+            line
+        }.join('\n') + '\n'
+        println "${names.size()} classes in ${list}"
+    }
+}
+
 // Isolate interactive JavaFX tests because the toolkit cannot restart in one JVM.
 tasks.withType(Test).configureEach {
     // Same flags as the launcher sets, so the native window integration is exercised on Windows.
