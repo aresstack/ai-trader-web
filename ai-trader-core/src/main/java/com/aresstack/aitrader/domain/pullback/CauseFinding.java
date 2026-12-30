@@ -46,6 +46,21 @@ public record CauseFinding(State state, List<PullbackCause> causes, List<CauseRe
         return new CauseFinding(causes.isEmpty() ? State.SEARCHING : State.FOUND, causes, others, written, silent, at);
     }
 
+    /**
+     * The same for a price that moved no more than on any other day: a report then has to be weighty to be called the
+     * reason. What the weaker ones say stays among the reports of that time, and what the prices themselves say stays too.
+     *
+     * @param least strength a reported reason needs, 0 to 1
+     */
+    public CauseFinding weighty(double least) {
+        List<PullbackCause> kept = causes.stream().filter(cause -> cause.reports().isEmpty() || cause.strength() >= least).toList();
+        if (kept.size() == causes.size()) return this;
+        List<CauseReport> rest = new ArrayList<>();
+        for (PullbackCause cause : causes) if (!kept.contains(cause)) rest.addAll(cause.reports());
+        for (CauseReport report : others) if (!rest.contains(report)) rest.add(report);
+        return new CauseFinding(state == State.FOUND && kept.isEmpty() ? State.NONE : state, kept, rest, written, silent, at);
+    }
+
     /** The same with a sentence about the reason; the reason it speaks of moves to the front. */
     public CauseFinding write(PullbackCause about, String sentence) {
         List<PullbackCause> order = new ArrayList<>(causes);

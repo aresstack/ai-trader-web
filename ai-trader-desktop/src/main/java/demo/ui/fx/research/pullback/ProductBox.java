@@ -35,6 +35,7 @@ import javafx.scene.layout.VBox;
 import javafx.util.Duration;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -225,9 +226,9 @@ final class ProductBox extends VBox implements AutoCloseable {
     /** "1,34 € · Hebel 6,1 · Delta 0,58 · läuft noch 8 Monate". */
     private String figures(ProductAnswer answer) {
         List<String> said = new ArrayList<>();
-        if (answer.ask() != null) said.add(PullbackText.price(answer.ask().doubleValue(), answer.invested().currency()));
+        if (answer.ask() != null) said.add(price(answer.ask(), answer.invested().currency()));
         if (answer.leverage() != null) said.add("Hebel " + one(answer.leverage()));
-        answer.delta().ifPresent(delta -> said.add("Delta " + PullbackText.price(delta.doubleValue())));
+        answer.delta().ifPresent(delta -> said.add("Delta " + two(delta)));
         LocalDate end = answer.terms().valuationDate() == null ? answer.terms().maturity() : answer.terms().valuationDate();
         if (end != null) said.add("läuft noch " + left(LocalDate.now(clock), end));
         return String.join(" · ", said);
@@ -239,8 +240,19 @@ final class ProductBox extends VBox implements AutoCloseable {
         return Math.round(days / 30.4) + " Monate";
     }
 
+    /** "1,58 €", "0,796 €": a cheap warrant is quoted in tenths of a cent. */
+    static String price(BigDecimal ask, String currency) {
+        BigDecimal shown = ask.setScale(ask.compareTo(BigDecimal.ONE) >= 0 ? 2 : 3, RoundingMode.HALF_UP).stripTrailingZeros();
+        String unit = PullbackText.price(0, currency).replaceFirst("^0,00", "");
+        return (shown.scale() < 2 ? shown.setScale(2, RoundingMode.UNNECESSARY) : shown).toPlainString().replace('.', ',') + unit;
+    }
+
+    private static String two(BigDecimal value) {
+        return value.setScale(2, RoundingMode.HALF_UP).toPlainString().replace('.', ',').replace('-', '−');
+    }
+
     private static String one(BigDecimal value) {
-        return PullbackText.price(value.setScale(1, java.math.RoundingMode.HALF_UP).doubleValue()).replaceFirst("0$", "");
+        return PullbackText.price(value.setScale(1, RoundingMode.HALF_UP).doubleValue()).replaceFirst("0$", "");
     }
 
     private void fill(ProductAnswer answer, FittingProducts.Result result) {

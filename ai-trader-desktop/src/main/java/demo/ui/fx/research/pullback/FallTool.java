@@ -44,8 +44,12 @@ final class FallTool implements DrawingTool {
         marks.put(id, mark);
     }
 
-    /** From the price before the fall to the newest one, with how far it is. */
-    static Mark fall(int from, int to, double before, double price, String text) {
+    /**
+     * From the price before the fall to the newest one, with how far it is.
+     *
+     * @param numbers how many reports stand above each candle, so that the text keeps clear of them
+     */
+    static Mark fall(int from, int to, double before, double price, String text, Map<Integer, Integer> numbers) {
         return place -> {
             double left = place.xOfIndex(from), right = Math.max(left + 4, place.xOfIndex(to)), top = place.y(before), bottom = place.y(price);
             if (right < place.left() || left > place.right()) return List.of();
@@ -53,16 +57,33 @@ final class FallTool implements DrawingTool {
             List<DrawingShape> shapes = new ArrayList<>();
             shapes.add(new DrawingShape.Area(List.of(new DrawingShape.Point(start, top), new DrawingShape.Point(end, top), new DrawingShape.Point(end, bottom), new DrawingShape.Point(start, bottom))));
             shapes.add(new DrawingShape.Line(start, top, end, top, true));
-            // How far it is stands above the step, inside the picture.
+            // How far it is stands above the step and above the candles there, or nowhere: the head says it as well.
             double width = text.length() * DIGIT;
             double x = Math.max(place.left() + 4, Math.min(place.right() - width - 6, (start + end - width) / 2));
-            shapes.add(new DrawingShape.Text(x, Math.max(place.top() + TEXT, top - 5), text));
+            double free = Math.min(top, crest(place, x - 2, x + width + 2, numbers)) - 5;
+            if (free >= place.top() + 2 * TEXT) shapes.add(new DrawingShape.Text(x, free, text));
             return shapes;
         };
     }
 
-    /** A band of prices from a day to the right edge. */
-    static Mark band(int from, double low, double high, String text) {
+    /** The highest thing drawn between two places: a candle, or the numbers above it. */
+    private static double crest(ChartProjection place, double left, double right, Map<Integer, Integer> numbers) {
+        double crest = place.bottom();
+        int from = (int) Math.max(0, Math.floor(place.indexOfX(left - DISC))), to = (int) Math.min(place.candleCount() - 1, Math.ceil(place.indexOfX(right + DISC)));
+        for (int i = from; i <= to; i++) {
+            double high = place.candle(i).high().doubleValue();
+            int above = numbers.getOrDefault(i, 0);
+            crest = Math.min(crest, above > 0 ? place(i, high, above - 1, place).y() - DISC : place.y(high));
+        }
+        return crest;
+    }
+
+    /**
+     * A band of prices from a day to the right edge. Its name stands in it, or above it where it is too flat for that.
+     *
+     * @param price the newest price, whose own line the name must not touch
+     */
+    static Mark band(int from, double low, double high, double price, String text) {
         return place -> {
             double left = Math.max(place.left(), place.xOfIndex(from)), top = place.y(high), bottom = place.y(low);
             if (left > place.right()) return List.of();
@@ -72,7 +93,8 @@ final class FallTool implements DrawingTool {
                     new DrawingShape.Point(place.right(), top + height), new DrawingShape.Point(left, top + height))));
             shapes.add(new DrawingShape.Line(left, top, place.right(), top, true));
             shapes.add(new DrawingShape.Line(left, top + height, place.right(), top + height, true));
-            if (place.right() - left > text.length() * DIGIT + 8 && height >= TEXT) shapes.add(new DrawingShape.Text(left + 4, top + height / 2 + 4, text));
+            boolean inside = height >= TEXT + 3, above = Math.abs(place.y(price) - (top - TEXT / 2)) > TEXT / 2 + 4;
+            if (place.right() - left > text.length() * DIGIT + 8 && (inside || above)) shapes.add(new DrawingShape.Text(left + 6, inside ? top + height / 2 + 4 : top - 3, text));
             return shapes;
         };
     }

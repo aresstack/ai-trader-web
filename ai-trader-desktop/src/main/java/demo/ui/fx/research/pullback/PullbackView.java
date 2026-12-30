@@ -52,7 +52,9 @@ import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.input.InputEvent;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
@@ -63,6 +65,8 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 
@@ -76,7 +80,7 @@ final class PullbackView extends BorderPane implements AutoCloseable {
     private static final String AUTOMATIC = "auto";
     private static final int ROWS = 60;
     /** Below this width the detail stands under the list instead of beside it. */
-    private static final double NARROW = 860, LOW = 460;
+    private static final double NARROW = 940, LOW = 460;
     private static final double[] SMALLEST = {0, 3, 5, 10, 20};
     /** Rows of the market before stay for so long, so that a quick answer changes the list only once. */
     private static final Duration OLD_ROWS = Duration.millis(250);
@@ -85,6 +89,10 @@ final class PullbackView extends BorderPane implements AutoCloseable {
     /** So long somebody has to look at a fall for it to count as seen. */
     private static final Duration SEEN = Duration.seconds(3);
     private static final Duration UNDO = Duration.seconds(8), MINUTE = Duration.seconds(60);
+    /** So long after its last movement the mouse still points at a row; then the largest fall may move to the top again. */
+    private static final Duration POINTING = Duration.seconds(4);
+    /** A list that has just been chosen is put in order while it fills, wherever the mouse is. */
+    private static final long YOUNG = java.time.Duration.ofSeconds(3).toNanos();
     private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
 
     /** The fall the detail shows. */
@@ -117,7 +125,7 @@ final class PullbackView extends BorderPane implements AutoCloseable {
     private final PullbackDetail detail;
     private final SplitPane split = new SplitPane();
 
-    private final PauseTransition blank = new PauseTransition(OLD_ROWS), soon = new PauseTransition(SOON), seen = new PauseTransition(SEEN), forget = new PauseTransition(UNDO);
+    private final PauseTransition blank = new PauseTransition(OLD_ROWS), soon = new PauseTransition(SOON), seen = new PauseTransition(SEEN), forget = new PauseTransition(UNDO), pointing = new PauseTransition(POINTING);
     private final Timeline minute = new Timeline(new KeyFrame(MINUTE, event -> minutePassed()));
     private final List<Subscription> subscriptions = new ArrayList<>();
     private Latest<PullbackList> following;
@@ -128,9 +136,10 @@ final class PullbackView extends BorderPane implements AutoCloseable {
     private PullbackList latest;
     private Subject subject;
     /** What the other windows show; it is looked at first when it is among the falls. */
-    private String focus = "";
+    private volatile String focus = "";
     private Pullback undoable;
     private boolean filling, closed;
+    private long chosenAt;
     private ContextMenu menu;
 
     PullbackView(PullbackDesk desk, DesktopContext context, FxWorkspace workspace, String panel) {
@@ -201,10 +210,14 @@ final class PullbackView extends BorderPane implements AutoCloseable {
         table.view().getSelectionModel().selectedItemProperty().addListener((observable, before, after) -> {
             if (!filling && after != null) pick(after, true);
         });
-        // While the mouse is over the table no row moves; what waited is done when it leaves.
+        // While the user points at the table no row moves; what waited is done as soon as the mouse rests or leaves.
         table.view().hoverProperty().addListener((observable, before, over) -> {
             if (!over) refill();
         });
+        table.view().addEventFilter(InputEvent.ANY, event -> {
+            if (event instanceof MouseEvent || event instanceof ScrollEvent) pointing.playFromStart();
+        });
+        pointing.setOnFinished(event -> refill());
         table.onVisible(rows -> {
             if (!rows.isEmpty()) radar.wish(universe, span, rows.stream().map(Pullback::isin).toList());
         });
@@ -326,6 +339,7 @@ final class PullbackView extends BorderPane implements AutoCloseable {
         universes.setAvailable(AUTOMATIC, true, "Automatisch: " + desk.open().label(), "");
         title.set(PanelKind.PULLBACKS.label() + " – " + wanted.label());
         latest = null;
+        chosenAt = System.nanoTime();
         if (following != null) following.close();
         PullbackUi.show(busy, true);
         busy.setTooltip(PullbackUi.tip("Kurse werden gelesen"));
@@ -350,7 +364,8 @@ final class PullbackView extends BorderPane implements AutoCloseable {
     private void refill() {
         if (latest == null || closed) return;
         List<Pullback> rows = PullbackRows.wanted(latest.rows(), desk.files().choices().smallest(), desk.files().choices().dismissed());
-        boolean hold = table.view().isHover() || menu != null && menu.isShowing();
+        boolean pointed = table.view().isHover() && pointing.getStatus() == Animation.Status.RUNNING && System.nanoTime() - chosenAt > YOUNG;
+        boolean hold = pointed || menu != null && menu.isShowing();
         filling = true;
         try {
             table.show(rows, hold);
@@ -499,19 +514,41 @@ final class PullbackView extends BorderPane implements AutoCloseable {
                     return;
                 }
                 Optional<Pullback> listed = latest == null ? Optional.empty() : PullbackRows.find(table.view().getItems(), share.isin());
-                look(new Subject(share, share.isin().toUpperCase(java.util.Locale.ROOT), listed.isPresent() ? span : noticed));
+                look(new Subject(share, share.isin().toUpperCase(Locale.ROOT), listed.isPresent() ? span : noticed));
             });
         });
     }
 
-    /** Another window turned to a security: it is looked at here as well when it is among the falls. */
+    /**
+     * Another window turned to a security. When it, or the share behind it, has fallen, that fall is looked at here as
+     * well; otherwise there is nothing to explain, and what the user reads here stays.
+     */
     void selected(Instrument instrument) {
         if (instrument == null || closed) return;
-        String isin = DeskMarkets.identified(instrument).isin();
+        Instrument meant = DeskMarkets.identified(instrument);
+        String isin = meant.isin();
         if (isin.isBlank() || isin.equalsIgnoreCase(focus)) return;
         focus = isin;
         if (reviewing.isSelected() || subject != null && subject.isin().equalsIgnoreCase(isin)) return;
-        PullbackRows.find(table.view().getItems(), isin).ifPresent(row -> pick(row, false));
+        Optional<Pullback> row = PullbackRows.find(table.view().getItems(), isin);
+        if (row.isPresent()) {
+            pick(row.get(), false);
+            return;
+        }
+        context.worker().execute(() -> {
+            // Whoever runs through a watchlist means the last one.
+            if (!isin.equals(focus)) return;
+            ShareFinder.Subject found = ShareFinder.subject(meant, desk.services());
+            if (found.unknown() || found.instrument().isIndex()) return;
+            Instrument share = DeskMarkets.identified(found.instrument());
+            Map<PullbackSpan, Double> changes = radar.changes(share);
+            PullbackSpan noticed = PullbackSpan.notable(changes);
+            if (!noticed.notable(changes.getOrDefault(noticed, 0.0))) return;
+            Platform.runLater(() -> {
+                if (closed || !isin.equals(focus) || reviewing.isSelected()) return;
+                if (subject == null || !subject.isin().equalsIgnoreCase(share.isin())) look(new Subject(share, share.isin().toUpperCase(Locale.ROOT), noticed));
+            });
+        });
     }
 
     /** The fall the detail shows, with its present figures. */
@@ -717,7 +754,7 @@ final class PullbackView extends BorderPane implements AutoCloseable {
     @Override public void close() {
         closed = true;
         minute.stop();
-        for (PauseTransition pause : List.of(blank, soon, seen, forget)) pause.stop();
+        for (PauseTransition pause : List.of(blank, soon, seen, forget, pointing)) pause.stop();
         if (following != null) following.close();
         if (examining != null) examining.close();
         subscriptions.forEach(Subscription::close);

@@ -13,11 +13,16 @@ import java.util.List;
  */
 final class DetailColumns extends Region {
     private static final double TWO = 720, BETWEEN = 26, GAP = 16;
+    /** Share of the width for the side with the picture. */
+    private static final double PICTURE = 0.55;
+    /** The most a part grows beyond its own height. */
+    private static final double MOST_GROWTH = 260;
 
     private record Part(Node node, boolean right) {
     }
 
     private final List<Part> parts = new ArrayList<>();
+    private Node growing;
 
     /** In one column the parts stand in the order they are added in; in two each of them has its side. */
     DetailColumns left(Node node) {
@@ -26,6 +31,12 @@ final class DetailColumns extends Region {
 
     DetailColumns right(Node node) {
         return add(node, true);
+    }
+
+    /** This part takes the height that is left, e.g. a chart in a high window. */
+    DetailColumns grows(Node node) {
+        growing = node;
+        return this;
     }
 
     private DetailColumns add(Node node, boolean right) {
@@ -56,7 +67,7 @@ final class DetailColumns extends Region {
 
     @Override protected double computePrefHeight(double width) {
         double room = inner(width > 0 ? width : getWidth() > 0 ? getWidth() : 420);
-        double height = wide(room) ? Math.max(place(false, 0, 0, half(room), false), place(true, 0, 0, half(room), false)) : place(null, 0, 0, room, false);
+        double height = wide(room) ? Math.max(height(false, first(room)), height(true, second(room))) : height(null, room);
         return snappedTopInset() + height + snappedBottomInset();
     }
 
@@ -64,33 +75,42 @@ final class DetailColumns extends Region {
         return computePrefHeight(width);
     }
 
-    private static double half(double width) {
-        return Math.floor((width - BETWEEN) / 2);
+    private static double first(double width) {
+        return Math.floor((width - BETWEEN) * PICTURE);
+    }
+
+    private static double second(double width) {
+        return width - BETWEEN - first(width);
     }
 
     @Override protected void layoutChildren() {
-        double left = snappedLeftInset(), top = snappedTopInset(), room = inner(getWidth());
+        double left = snappedLeftInset(), top = snappedTopInset(), room = inner(getWidth()), height = getHeight() - top - snappedBottomInset();
         if (wide(room)) {
-            place(false, left, top, half(room), true);
-            place(true, left + room - half(room), top, half(room), true);
+            place(false, left, top, first(room), height);
+            place(true, left + first(room) + BETWEEN, top, second(room), height);
         } else {
-            place(null, left, top, room, true);
+            place(null, left, top, room, height);
         }
     }
 
-    /**
-     * @param right the side to place, null for all parts
-     * @return the height it takes
-     */
-    private double place(Boolean right, double x, double y, double width, boolean move) {
-        double height = 0;
-        for (Part part : parts) {
-            if (!part.node().isManaged() || right != null && right != part.right()) continue;
-            if (height > 0) height += GAP;
-            double own = snapSizeY(part.node().prefHeight(width));
-            if (move) part.node().resizeRelocate(snapPositionX(x), snapPositionY(y + height), width, own);
-            height += own;
-        }
+    private List<Node> shown(Boolean right) {
+        return parts.stream().filter(part -> part.node().isManaged() && (right == null || right == part.right())).map(Part::node).toList();
+    }
+
+    /** @param right the side, null for all parts */
+    private double height(Boolean right, double width) {
+        List<Node> nodes = shown(right);
+        double height = Math.max(0, nodes.size() - 1) * GAP;
+        for (Node node : nodes) height += snapSizeY(node.prefHeight(width));
         return height;
+    }
+
+    private void place(Boolean right, double x, double y, double width, double room) {
+        double spare = Math.max(0, Math.min(MOST_GROWTH, room - height(right, width)));
+        for (Node node : shown(right)) {
+            double own = snapSizeY(node.prefHeight(width)) + (node == growing ? Math.floor(spare) : 0);
+            node.resizeRelocate(snapPositionX(x), snapPositionY(y), width, own);
+            y += own + GAP;
+        }
     }
 }

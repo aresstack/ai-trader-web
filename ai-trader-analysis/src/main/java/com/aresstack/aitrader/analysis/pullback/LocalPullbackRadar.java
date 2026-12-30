@@ -99,6 +99,8 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
     static final int SEARCHED = 12;
     /** So many rows of one list may be wished for. */
     private static final int MOST_WISHED = 60;
+    /** What a report has to bring to be the reason of a move that is no larger than usual, e.g. quarterly figures. */
+    private static final double WEIGHTY = 0.6;
     private static final int MOST_ROWS = 100;
     private static final int MOST_QUOTES = 40;
     private static final int MOST_MARKS = 500;
@@ -766,7 +768,9 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
         List<CauseCandidate> candidates = research == null ? List.of() : research.candidates();
         CauseFinding found = finder.find(reading.stock().stock.name(), reading.drop(), reading.days(), reading.parts(), reading.adjustment(), candidates,
                 research == null ? List.of() : research.silent(), board(reading).calendar().zone(), research == null ? null : research.at());
-        if (research != null) found = research.write(found);
+        // On a quiet day there is always some report; that it explains nothing would go unnoticed.
+        if (reading.span().slight(reading.drop().percent()) && !noLoss(reading)) found = found.weighty(WEIGHTY);
+        else if (research != null) found = research.write(found);
         if (causes.searching(isin, day)) return found.searching();
         // Nobody has asked the news yet, so "no reason" would be a claim.
         boolean asked = causes.searched(isin, day, CauseDesk.Depth.LIGHT);
@@ -906,7 +910,7 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
         boolean researched = !fell || causes.searched(stock.isin(), worst, CauseDesk.Depth.FULL);
         if (researched && complete && !exam.writerAsked) {
             exam.writerAsked = true;
-            exam.writerDone = !fell || !causes.write(stock, reading.drop(), reading.parts(), finding, () -> {
+            exam.writerDone = !fell || exam.span.slight(reading.drop().percent()) || !causes.write(stock, reading.drop(), reading.parts(), finding, () -> {
                 exam.writerDone = true;
                 refresh(0);
             });

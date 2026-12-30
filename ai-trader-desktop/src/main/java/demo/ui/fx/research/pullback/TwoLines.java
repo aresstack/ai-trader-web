@@ -9,6 +9,7 @@ final class TwoLines extends Region {
     final Label first = new Label();
     final Label second = new Label();
     private final boolean right;
+    private boolean onlyFirst;
 
     /** @param right for figures, which end at the right edge */
     TwoLines(boolean right) {
@@ -28,8 +29,13 @@ final class TwoLines extends Region {
         return this;
     }
 
+    /** The second text takes what room there is, however long it is. */
+    void asksForFirst() {
+        onlyFirst = true;
+    }
+
     @Override protected double computePrefWidth(double height) {
-        return Math.ceil(Math.max(first.prefWidth(-1), second.isVisible() ? second.prefWidth(-1) : 0));
+        return Math.ceil(Math.max(first.prefWidth(-1), second.isVisible() && !onlyFirst ? second.prefWidth(-1) : 0));
     }
 
     @Override protected double computeMinWidth(double height) {

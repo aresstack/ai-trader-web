@@ -10,6 +10,7 @@ import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trading.derivative.Expectation;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 import java.util.Optional;
 
@@ -35,11 +36,16 @@ record RecoveryAim(Expectation expectation, boolean whole, boolean measured) {
         int held = UsualExpectation.days(trader.horizon()), days = days(pullback.cases(), held);
         double usual = ProductRules.usualMove(volatility(found.days()), days);
         boolean whole = before / price - 1 <= usual;
-        BigDecimal target = UsualExpectation.round(whole ? before : price * (1 + usual));
-        BigDecimal stop = UsualExpectation.round(found.plan().stop());
+        // Prices the window names elsewhere are the same here; only an estimate is a round figure.
+        BigDecimal target = whole ? exact(before) : UsualExpectation.round(price * (1 + usual));
+        BigDecimal stop = exact(found.plan().stop());
         if (target.doubleValue() <= price) return Optional.empty();
         return Optional.of(new RecoveryAim(new Expectation(Expectation.View.RISES, target, days, trader.stakePerTrade(), trader.lossPerTrade(),
                 stop.doubleValue() < price ? stop : null), whole, days != held));
+    }
+
+    private static BigDecimal exact(double price) {
+        return BigDecimal.valueOf(price).setScale(price >= 1 ? 2 : 4, RoundingMode.HALF_UP);
     }
 
     /** Calendar days until half of the similar falls were made up, but never shorter than the user usually holds. */

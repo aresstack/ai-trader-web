@@ -10,6 +10,7 @@ import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.EmptyState;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.input.ContextMenuEvent;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
@@ -51,13 +52,15 @@ final class PullbackDetail extends StackPane implements AutoCloseable {
         chart.setNaming(causes::naming);
         chart.setOnReport(causes::point);
         columns.getStyleClass().add("detail-parts");
-        columns.left(causes).left(chart).right(parts).left(after).right(points).right(plan).right(product);
+        columns.left(causes).left(chart).right(parts).left(after).right(points).right(plan).right(product).grows(chart);
         VBox page = new VBox(head, columns);
+        VBox.setVgrow(columns, Priority.ALWAYS);
         page.getStyleClass().add("detail-page");
         page.setFillWidth(true);
         scroll.setId("pullback-detail-scroll");
         scroll.getStyleClass().add("detail-scroll");
         scroll.setFitToWidth(true);
+        scroll.setFitToHeight(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.setContent(page);
         scroll.setFocusTraversable(false);

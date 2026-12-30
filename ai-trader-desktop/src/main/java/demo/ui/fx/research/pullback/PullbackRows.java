@@ -45,10 +45,13 @@ final class PullbackRows {
         return rows.stream().filter(row -> row.isin().equalsIgnoreCase(isin)).findFirst();
     }
 
-    /** What to look at when nobody has picked anything: the security of the other windows, else the fall most worth a look, else the largest one. */
+    /**
+     * What to look at when nobody has picked anything: the security of the other windows if it has really fallen, else the
+     * fall most worth a look, else the largest one.
+     */
     static Optional<Pullback> first(PullbackList list, List<Pullback> shown, String focus) {
         if (shown.isEmpty()) return Optional.empty();
-        Optional<Pullback> focused = focus == null || focus.isBlank() ? Optional.empty() : find(shown, focus);
+        Optional<Pullback> focused = focus == null || focus.isBlank() ? Optional.empty() : find(shown, focus).filter(row -> !row.slight());
         return focused.or(() -> list.with(shown).interesting(1).stream().findFirst()).or(() -> Optional.of(shown.getFirst()));
     }
 

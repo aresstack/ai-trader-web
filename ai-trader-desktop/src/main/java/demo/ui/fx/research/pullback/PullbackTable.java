@@ -40,7 +40,7 @@ import java.util.function.Consumer;
  */
 final class PullbackTable {
     private static final PseudoClass UNSEEN = PseudoClass.getPseudoClass("unseen"), DISMISSED = PseudoClass.getPseudoClass("dismissed"), QUIET = PseudoClass.getPseudoClass("quiet");
-    private static final double ROW = 40, REASON = 230, COURSE = 84;
+    private static final double ROW = 40, NAME = 240, REASON = 182, COURSE = 84;
     /** The horizon of the column; the detail shows the others too. */
     static final int AFTER = 20;
 
@@ -75,7 +75,7 @@ final class PullbackTable {
         TableColumn<Pullback, Pullback> verdict = column("Einschätzung",
                 Comparator.comparingInt((Pullback row) -> row.verdict() == null ? Integer.MAX_VALUE : row.verdict().stance().ordinal()), VerdictCell::new);
         course.setPrefWidth(COURSE);
-        columns = TableColumns.of(table, "pullbacks").always(name, drop, price).fills(reason, REASON).optional(verdict, after, course, alone).numbers(price, drop, after)
+        columns = TableColumns.of(table, "pullbacks").always(name, drop, price).fills(name, NAME).fills(reason, REASON).optional(verdict, after, course, alone).numbers(price, drop, after)
                 .explain(drop, "Wie weit der Kurs über den gewählten Zeitraum gefallen ist, und ob er noch fällt")
                 .explain(course, "Der Kurs der letzten Wochen. Die gestrichelte Linie ist der Kurs vor dem Rückgang.")
                 .explain(reason, "Aus Terminen und Meldungen, die zeitlich zum Rückgang passen. Ohne Beleg steht hier keine Vermutung.")
@@ -251,6 +251,7 @@ final class PullbackTable {
     private static final class CourseCell extends NodeCell<Sparkline> {
         CourseCell() {
             super(new Sparkline(), (line, row) -> line.show(row.line(), row.drop().before()));
+            node.setPrefWidth(COURSE);
         }
 
         @Override protected void layoutChildren() {
@@ -259,30 +260,21 @@ final class PullbackTable {
             if (getGraphic() == node) node.resizeRelocate(node.getLayoutX(), node.getLayoutY() + 5, node.getWidth(), Math.max(0, node.getHeight() - 10));
         }
 
-        @Override protected double computePrefWidth(double height) {
-            return COURSE;
-        }
     }
 
-    private final class ReasonCell extends NodeCell<Label> {
+    private final class ReasonCell extends NodeCell<TwoLines> {
         ReasonCell() {
-            super(new Label(), (label, row) -> label.setText(words.brief(row)));
-            node.setWrapText(true);
-            node.getStyleClass().add("reason");
+            super(new TwoLines(false), (lines, row) -> lines.show(words.kind(row), words.said(row)));
         }
 
         @Override protected void updateItem(Pullback row, boolean empty) {
             super.updateItem(row, empty);
             if (empty || row == null) return;
-            node.pseudoClassStateChanged(QUIET, !ReasonWords.told(row));
+            node.first.pseudoClassStateChanged(QUIET, !ReasonWords.told(row));
             tip(ReasonWords.told(row) ? words.evidence(row) : "");
             words.wish(ReasonWords.shown(row));
         }
 
-        /** The text wraps, so its whole length is no width to ask for. */
-        @Override protected double computePrefWidth(double height) {
-            return REASON;
-        }
     }
 
     private static final class AloneCell extends NodeCell<Label> {
@@ -318,6 +310,8 @@ final class PullbackTable {
     private static final class VerdictCell extends NodeCell<TwoLines> {
         VerdictCell() {
             super(new TwoLines(false), (lines, row) -> lines.show(row.verdict() == null ? "" : row.verdict().stance().label(), row.verdict() == null ? "" : row.verdict().reason()));
+            // The reason below may be cut, it stands in the detail; the assessment itself may not.
+            node.asksForFirst();
         }
 
         @Override protected void updateItem(Pullback row, boolean empty) {
@@ -325,10 +319,6 @@ final class PullbackTable {
             if (!empty && row != null && row.verdict() != null) tip(capital(row.verdict().text()));
         }
 
-        /** The reason below may be cut, it stands in the detail; the assessment itself may not. */
-        @Override protected double computePrefWidth(double height) {
-            return Math.ceil(node.first.prefWidth(-1)) + snappedLeftInset() + snappedRightInset() + 2;
-        }
     }
 
     private final class Row extends TableRow<Pullback> {

@@ -80,15 +80,13 @@ final class DetailHead extends VBox {
         HBox title = new HBox(6, name, watch, dismiss, trade);
         title.setAlignment(Pos.TOP_LEFT);
         for (PullbackSpan span : PullbackSpan.values()) changes.getChildren().add(span(span));
-        HBox worth = new HBox(8, price, when);
-        worth.setAlignment(Pos.BASELINE_LEFT);
         verdict.setId("pullback-verdict");
-        getChildren().addAll(title, about, worth, changes, verdict);
+        getChildren().addAll(title, about, new HeadFigures(price, when, changes), verdict);
     }
 
     private Button span(PullbackSpan span) {
         Label move = PullbackUi.whole("", "figure");
-        Button button = new Button(span.label(), move);
+        Button button = new Button(span == PullbackSpan.HIGH ? "52-Wochen-Hoch" : span.label(), move);
         button.setId("pullback-span-" + span.id());
         button.setContentDisplay(javafx.scene.control.ContentDisplay.BOTTOM);
         button.getStyleClass().add("span-move");

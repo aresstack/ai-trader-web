@@ -59,6 +59,10 @@ final class FallChart extends StackPane implements AutoCloseable {
     private static final int SHORT = 66, MEDIUM = 126, LONG = 265;
     private static final int BEFORE = 10;
     private static final int AVERAGE = 200;
+    /** Room for the names of the lines and for the prices on the axis, in pixels. */
+    private static final double LABELS = 112, AXIS = 82;
+    /** Share of the height that stays free above the highest candle. */
+    private static final double HEAD = 0.1;
     private static final LocalTime AMERICAN_CLOSE = LocalTime.of(16, 0), EUROPEAN_CLOSE = LocalTime.of(17, 30);
     private static final String FALL = "fall", ZONE = "zone", NUMBER = "report-";
 
@@ -77,6 +81,7 @@ final class FallChart extends StackPane implements AutoCloseable {
     private List<Placed> placed = List.of();
     private String view = "";
     private int first, slots;
+    private double fittedTo;
     private IntConsumer onReport = number -> { };
     private IntFunction<String> naming = number -> "";
     private boolean tipped;
@@ -112,6 +117,9 @@ final class FallChart extends StackPane implements AutoCloseable {
             if (event.isStillSincePress()) at(event.getX(), event.getY()).ifPresent(report -> onReport.accept(report.number()));
         });
         tip.setShowDelay(javafx.util.Duration.millis(120));
+        widthProperty().addListener(observable -> {
+            if (Math.abs(getWidth() - fittedTo) > 30 && untouched()) showAll();
+        });
         setMinSize(160, 130);
         setPrefHeight(230);
         getChildren().add(chart);
@@ -155,7 +163,6 @@ final class FallChart extends StackPane implements AutoCloseable {
         placed = place(found, reports);
         PullbackPlan plan = found.plan();
         chart.setPriceLines(plan == null || found.pullback().noLoss() ? List.of() : lines(plan));
-        chart.includePrices(plan == null || found.pullback().noLoss() ? new double[0] : new double[] {plan.stop(), plan.entryLow(), plan.trigger()});
         draw();
         String wanted = found.pullback().isin() + "/" + found.pullback().span().id();
         // Another price of the same fall leaves the picture as the user has it.
@@ -185,7 +192,7 @@ final class FallChart extends StackPane implements AutoCloseable {
         PriceLines.Source source = (instrument, listing) -> List.of();
         List<PriceLines.Shown> lines = new ArrayList<>();
         lines.add(new PriceLines.Shown(source, new PriceLines.Line("stop", PriceLines.Kind.STOP, price(plan.stop()), "Stopp", false)));
-        if (plan.trigger() > plan.entryHigh()) lines.add(new PriceLines.Shown(source, new PriceLines.Line("trigger", PriceLines.Kind.IDEA, price(plan.trigger()), "Schluss darüber abwarten", false)));
+        if (plan.trigger() > plan.entryHigh()) lines.add(new PriceLines.Shown(source, new PriceLines.Line("trigger", PriceLines.Kind.IDEA, price(plan.trigger()), "Warten bis " + PullbackText.price(plan.trigger()), false)));
         return lines;
     }
 
@@ -255,9 +262,10 @@ final class FallChart extends StackPane implements AutoCloseable {
             int from = index(pullback.drop().since()), to = index(pullback.drop().until());
             // Red belongs to losses; a paid dividend is none.
             String colour = pullback.noLoss() || pullback.drop().percent() >= 0 ? "" : dark ? "#e06464" : "#d7433d";
-            put(drawings, FALL, FallTool.fall(from, to, pullback.drop().before(), pullback.drop().price(), PullbackText.percent(pullback.drop().percent())), colour);
+            put(drawings, FALL, FallTool.fall(from, to, pullback.drop().before(), pullback.drop().price(), PullbackText.percent(pullback.drop().percent()),
+                    placed.stream().collect(java.util.stream.Collectors.toMap(Placed::candle, report -> 1, Integer::sum))), colour);
             PullbackPlan plan = shown.plan();
-            if (plan != null && !pullback.noLoss()) put(drawings, ZONE, FallTool.band(to, plan.entryLow(), plan.entryHigh(), "Einstieg"), dark ? "#6fa8dc" : "#2f6ea8");
+            if (plan != null && !pullback.noLoss()) put(drawings, ZONE, FallTool.band(to, plan.entryLow(), plan.entryHigh(), pullback.drop().price(), "Einstieg"), dark ? "#6fa8dc" : "#2f6ea8");
             for (Placed report : placed) put(drawings, NUMBER + report.number(), FallTool.number(report.candle(), report.high(), report.level(), String.valueOf(report.number())), "");
         }
         chart.drawings().setDrawings(drawings);
@@ -284,9 +292,29 @@ final class FallChart extends StackPane implements AutoCloseable {
         int wanted = span == PullbackSpan.HIGH ? LONG : span == PullbackSpan.MONTH ? MEDIUM : SHORT;
         first = Math.max(0, Math.min(candles.size() - wanted, index(shown.pullback().drop().since()) - BEFORE));
         int count = candles.size() - first;
-        slots = count + Math.max(4, count / 9);
+        makeRoom();
+        // The names of the lines stand beside the newest candle, not on it.
+        double room = getWidth() - AXIS, share = shown.plan() == null || shown.pullback().noLoss() || room <= 0 ? 0 : Math.min(0.4, LABELS / room);
+        slots = Math.max(count + 4, (int) Math.ceil(count / (1 - share)));
         chart.showWindow(first, slots);
         chart.setPriceAutomatic(true);
+        fittedTo = getWidth();
+    }
+
+    /** The prices the plan names are always in the picture, and above the highest candle the name of the average has its line. */
+    private void makeRoom() {
+        PullbackPlan plan = shown.pullback().noLoss() ? null : shown.plan();
+        List<Double> prices = new ArrayList<>(plan == null ? List.of() : List.of(plan.stop(), plan.entryLow(), plan.trigger()));
+        List<PullbackDay> days = shown.days().subList(first, shown.days().size());
+        double high = Math.max(days.stream().mapToDouble(PullbackDay::high).max().orElse(0), prices.stream().mapToDouble(Double::doubleValue).max().orElse(0));
+        double low = Math.min(days.stream().mapToDouble(PullbackDay::low).min().orElse(0), prices.stream().mapToDouble(Double::doubleValue).min().orElse(Double.MAX_VALUE));
+        prices.add(high + (high - low) * HEAD);
+        chart.includePrices(prices.stream().mapToDouble(Double::doubleValue).toArray());
+    }
+
+    /** Whether the picture is still the one shown at first, so that a wider window may show it anew. */
+    private boolean untouched() {
+        return chart.firstVisible() == first && chart.visibleSlots() == slots;
     }
 
     /** Price at a height of the picture; empty where there is none. */
