@@ -130,13 +130,14 @@ class LabPanelTest {
                 stage.setWidth(wide);
                 return null;
             });
-            await("the letters to follow the width " + wide, () -> {
+            // Asked where the window is laid out: another thread sees a page that is only half there.
+            await("the letters to follow the width " + wide, () -> onFx(() -> {
                 Label columns = label("Dep. Variable"), words = label("Ein Satz");
                 double line = new javafx.scene.text.Text("X").getLayoutBounds().getHeight();
                 return columns.getHeight() < 5 * (columns.getFont().getSize() * 1.6 + 2) && !columns.isWrapText() && words.isWrapText()
                         && words.getHeight() > line && (wide > 500 ? columns.getFont().getSize() == 12 : columns.getFont().getSize() < 12)
                         && columns.getParent().getParent().getBoundsInParent().getHeight() >= columns.getHeight();
-            });
+            }));
         }
     }
 

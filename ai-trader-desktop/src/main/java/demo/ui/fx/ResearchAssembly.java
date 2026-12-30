@@ -49,6 +49,8 @@ final class ResearchAssembly {
                 new com.aresstack.aitrader.application.watchlist.WatchHints());
         // Which outside sources deliver right now: every feature that reads one makes it known there.
         services.provide(com.aresstack.aitrader.application.sources.DataSources.class, demo.ui.fx.research.news.MarketIntel.get().sources());
+        // The cards of the start page; a feature may register one before the page itself is built.
+        services.provide(com.aresstack.aitrader.application.today.TodayCards.class, new com.aresstack.aitrader.application.today.TodayCards());
         return services;
     }
 

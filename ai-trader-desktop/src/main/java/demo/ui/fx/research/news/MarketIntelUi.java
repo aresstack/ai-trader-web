@@ -55,15 +55,11 @@ public final class MarketIntelUi {
         FeedSettings settings = MarketIntel.get().feeds();
         if (settings == null) return false;
         FeedSourcesPane pane = new FeedSourcesPane(settings);
-        ContextSettings providers = MarketIntel.get().providers();
-        ContextSourcesPane context = providers == null ? null : new ContextSourcesPane(providers, demo.ui.fx.connection.AccessKeys.shared());
         javafx.scene.control.Dialog<javafx.scene.control.ButtonType> dialog = new javafx.scene.control.Dialog<>();
         dialog.initOwner(owner);
-        dialog.setTitle("Nachrichtenquellen");
+        dialog.setTitle("Feeds wählen");
         dialog.setHeaderText("Automatisch gelesene Feeds");
-        javafx.scene.layout.VBox content = new javafx.scene.layout.VBox(14, pane);
-        if (context != null) content.getChildren().addAll(new javafx.scene.control.Separator(), context);
-        javafx.scene.control.ScrollPane scroll = new javafx.scene.control.ScrollPane(content);
+        javafx.scene.control.ScrollPane scroll = new javafx.scene.control.ScrollPane(pane);
         scroll.setFitToWidth(true);
         scroll.setPrefViewportHeight(560);
         scroll.setPrefViewportWidth(560);
@@ -74,15 +70,6 @@ public final class MarketIntelUi {
             Optional<javafx.scene.control.ButtonType> answer = dialog.showAndWait();
             if (answer.isEmpty() || answer.get() != javafx.scene.control.ButtonType.OK) return false;
             try {
-                // The address is checked first, so a refused one leaves the feed choice untouched as well.
-                if (context != null) context.save(problem -> {
-                    // A key typed in the dialog is in KeePass now: the sources read it with their next question.
-                    MarketIntel.get().sourcesChanged();
-                    if (problem.isEmpty()) return;
-                    javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.WARNING, problem);
-                    alert.initOwner(owner);
-                    alert.show();
-                });
                 pane.save();
                 MarketIntel.get().sourcesChanged();
                 return true;
