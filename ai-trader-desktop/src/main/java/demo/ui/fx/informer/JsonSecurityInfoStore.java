@@ -79,6 +79,7 @@ public final class JsonSecurityInfoStore implements SecurityInfoStore {
             ObjectNode written = figures.addObject().put("label", figure.label()).put("period", figure.period())
                     .put("unit", figure.unit()).put("kind", figure.kind().name()).put("rawText", figure.rawText());
             if (figure.value() != null) written.put("value", figure.value());
+            if (!figure.origin().isEmpty()) written.put("origin", figure.origin());
         }
         ArrayNode dividends = node.putArray("dividends");
         for (DividendRecord dividend : snapshot.dividends()) {
@@ -104,7 +105,7 @@ public final class JsonSecurityInfoStore implements SecurityInfoStore {
             for (JsonNode figure : node.path("figures")) {
                 figures.add(new FundamentalFigure(figure.path("label").asText(), figure.path("period").asText(""),
                         decimal(figure, "value"), figure.path("unit").asText(""), kind(figure.path("kind").asText("")),
-                        figure.path("rawText").asText("")));
+                        figure.path("rawText").asText(""), figure.path("origin").asText("")));
             }
             List<DividendRecord> dividends = new ArrayList<>();
             for (JsonNode dividend : node.path("dividends")) {

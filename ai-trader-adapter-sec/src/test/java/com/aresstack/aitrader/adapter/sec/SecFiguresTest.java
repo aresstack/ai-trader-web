@@ -1,0 +1,188 @@
+package com.aresstack.aitrader.adapter.sec;
+
+import com.aresstack.aitrader.domain.FundamentalFigure;
+import org.junit.jupiter.api.Test;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Synthetic figures in the layout of the SEC's structured company data; the company and its numbers are invented. */
+class SecFiguresTest {
+    /** Builds an answer of the SEC: taxonomy, tag, unit and the filed values. */
+    private static final class Facts {
+        private final Map<String, Map<String, Map<String, List<String>>>> tags = new LinkedHashMap<>();
+
+        /** A sum over a period, e.g. revenue. */
+        Facts flow(String tag, String unit, String start, String end, String value, String form, int year, String part, String filed) {
+            add(tag, unit, "{\"start\":\"" + start + "\",\"end\":\"" + end + "\",\"val\":" + value + rest(form, year, part, filed));
+            return this;
+        }
+
+        /** A balance at a day. */
+        Facts at(String tag, String unit, String day, String value, String form, int year, String part, String filed) {
+            add(tag, unit, "{\"end\":\"" + day + "\",\"val\":" + value + rest(form, year, part, filed));
+            return this;
+        }
+
+        private static String rest(String form, int year, String part, String filed) {
+            return ",\"accn\":\"" + filed + "-" + form + "\",\"fy\":" + year + ",\"fp\":\"" + part + "\",\"form\":\"" + form + "\",\"filed\":\"" + filed + "\"}";
+        }
+
+        private void add(String tag, String unit, String fact) {
+            String taxonomy = tag.contains(":") ? tag.substring(0, tag.indexOf(':')) : "us-gaap";
+            tags.computeIfAbsent(taxonomy, key -> new LinkedHashMap<>()).computeIfAbsent(tag.substring(tag.indexOf(':') + 1), key -> new LinkedHashMap<>())
+                    .computeIfAbsent(unit, key -> new ArrayList<>()).add(fact);
+        }
+
+        List<FundamentalFigure> figures() {
+            return new SecFigures().add(body()).figures();
+        }
+
+        String body() {
+            StringBuilder text = new StringBuilder("{\"cik\":999001,\"entityName\":\"Demo Test Corp\",\"facts\":{\"srt\":{\"Unread\":{\"units\":{}}}");
+            tags.forEach((taxonomy, byTag) -> {
+                text.append(",\"").append(taxonomy).append("\":{");
+                List<String> parts = new ArrayList<>();
+                byTag.forEach((tag, units) -> {
+                    List<String> byUnit = new ArrayList<>();
+                    units.forEach((unit, facts) -> byUnit.add("\"" + unit + "\":[" + String.join(",", facts) + "]"));
+                    parts.add("\"" + tag + "\":{\"label\":\"x\",\"description\":\"y\",\"units\":{" + String.join(",", byUnit) + "}}");
+                });
+                text.append(String.join(",", parts)).append('}');
+            });
+            return text.append("}}").toString();
+        }
+    }
+
+    private static String value(List<FundamentalFigure> figures, String label, String period) {
+        return figures.stream().filter(figure -> figure.label().equals(label) && figure.period().equals(period)).findFirst()
+                .map(FundamentalFigure::rawText).orElse("–");
+    }
+
+    private static String origin(List<FundamentalFigure> figures, String label, String period) {
+        return figures.stream().filter(figure -> figure.label().equals(label) && figure.period().equals(period)).findFirst().orElseThrow().origin();
+    }
+
+    /** A company whose fiscal year ends in January and is named after the year it ends in; four quarters of the year after. */
+    private static Facts twoYears() {
+        return new Facts()
+                .flow("Revenues", "USD", "2024-01-29", "2025-01-26", "40000000000", "10-K", 2025, "FY", "2025-02-26")
+                .flow("Revenues", "USD", "2025-01-27", "2026-01-25", "52000000000", "10-K", 2026, "FY", "2026-02-25")
+                .flow("Revenues", "USD", "2025-01-27", "2025-04-27", "10000000000", "10-Q", 2026, "Q1", "2025-05-28")
+                .flow("Revenues", "USD", "2025-04-28", "2025-07-27", "12000000000", "10-Q", 2026, "Q2", "2025-08-27")
+                .flow("Revenues", "USD", "2025-01-27", "2025-07-27", "22000000000", "10-Q", 2026, "Q2", "2025-08-27")
+                .flow("Revenues", "USD", "2025-07-28", "2025-10-26", "14000000000", "10-Q", 2026, "Q3", "2025-11-19")
+                .flow("Revenues", "USD", "2025-01-27", "2025-10-26", "36000000000", "10-Q", 2026, "Q3", "2025-11-19")
+                .flow("Revenues", "USD", "2026-01-26", "2026-04-26", "17000000000", "10-Q", 2027, "Q1", "2026-05-20")
+                .flow("NetIncomeLoss", "USD", "2024-01-29", "2025-01-26", "8000000000", "10-K", 2025, "FY", "2025-02-26")
+                .flow("NetIncomeLoss", "USD", "2025-01-27", "2026-01-25", "13000000000", "10-K", 2026, "FY", "2026-02-25");
+    }
+
+    @Test void readsFiscalYearsQuartersAndTheLastTwelveMonths() {
+        List<FundamentalFigure> figures = twoYears()
+                .flow("NetCashProvidedByUsedInOperatingActivities", "USD", "2025-01-27", "2026-01-25", "15000000000", "10-K", 2026, "FY", "2026-02-25")
+                .flow("PaymentsToAcquirePropertyPlantAndEquipment", "USD", "2025-01-27", "2026-01-25", "1500000000", "10-K", 2026, "FY", "2026-02-25")
+                .at("StockholdersEquity", "USD", "2026-01-25", "30000000000", "10-K", 2026, "FY", "2026-02-25")
+                .at("Assets", "USD", "2026-01-25", "60000000000", "10-K", 2026, "FY", "2026-02-25").figures();
+        assertEquals("40,00 Mrd.", value(figures, "Umsatz", "2025"), "the year is counted as the company counts it");
+        assertEquals("52,00 Mrd.", value(figures, "Umsatz", "2026"));
+        assertEquals("10,00 Mrd.", value(figures, "Umsatz", "Q1 2026"));
+        assertEquals("16,00 Mrd.", value(figures, "Umsatz", "Q4 2026"), "no company reports its fourth quarter on its own");
+        assertTrue(origin(figures, "Umsatz", "Q4 2026").startsWith("berechnet"), origin(figures, "Umsatz", "Q4 2026"));
+        assertEquals("17,00 Mrd.", value(figures, "Umsatz", "Q1 2027"), "the running year continues the count");
+        assertEquals("59,00 Mrd.", value(figures, "Umsatz", "letzte 12 Monate"));
+        assertEquals("SEC EDGAR, 10-Q vom 20.05.2026, Quartal bis 26.04.2026", origin(figures, "Umsatz", "Q1 2027"));
+        assertEquals("25,0", value(figures, "Nettomarge", "2026"));
+        assertEquals("13,50 Mrd.", value(figures, "Freier Cashflow", "2026"));
+        assertEquals("50,0", value(figures, "Eigenkapitalquote", "2026"));
+        FundamentalFigure revenue = figures.get(0);
+        assertEquals("Mrd. USD", revenue.unit());
+        assertEquals(0, new java.math.BigDecimal("40000000000").compareTo(revenue.baseValue()));
+    }
+
+    @Test void aLaterCorrectionOfTheSamePeriodCounts() {
+        List<FundamentalFigure> figures = twoYears()
+                .flow("Revenues", "USD", "2024-01-29", "2025-01-26", "39000000000", "10-K", 2026, "FY", "2026-02-25").figures();
+        assertEquals("39,00 Mrd.", value(figures, "Umsatz", "2025"));
+        assertTrue(origin(figures, "Umsatz", "2025").contains("10-K vom 25.02.2026"));
+    }
+
+    @Test void perShareValuesFromBeforeASplitCountTodaysShares() {
+        List<FundamentalFigure> figures = twoYears()
+                .flow("EarningsPerShareDiluted", "USD/shares", "2024-01-29", "2025-01-26", "8.00", "10-K", 2025, "FY", "2025-02-26")
+                .flow("EarningsPerShareDiluted", "USD/shares", "2025-01-27", "2026-01-25", "1.30", "10-K", 2026, "FY", "2026-02-25")
+                .flow("WeightedAverageNumberOfDilutedSharesOutstanding", "shares", "2024-01-29", "2025-01-26", "1000000000", "10-K", 2025, "FY", "2025-02-26")
+                .flow("WeightedAverageNumberOfDilutedSharesOutstanding", "shares", "2024-01-29", "2025-01-26", "10000000000", "10-K", 2026, "FY", "2026-02-25")
+                .flow("WeightedAverageNumberOfDilutedSharesOutstanding", "shares", "2025-01-27", "2026-01-25", "10010000000", "10-K", 2026, "FY", "2026-02-25").figures();
+        assertEquals("0,80", value(figures, "Ergebnis je Aktie", "2025"));
+        assertEquals("1,30", value(figures, "Ergebnis je Aktie", "2026"));
+        assertEquals("10,00 Mrd.", value(figures, "Aktien im Umlauf", "2025"));
+        assertTrue(origin(figures, "Aktien im Umlauf", "2025").startsWith("gewichteter Durchschnitt"));
+    }
+
+    @Test void aDividendStatedPerQuarterIsNotTakenForTheYear() {
+        Facts facts = twoYears();
+        for (String[] quarter : new String[][]{{"2025-01-27", "2025-04-27", "Q1", "2025-05-28"}, {"2025-04-28", "2025-07-27", "Q2", "2025-08-27"},
+                {"2025-07-28", "2025-10-26", "Q3", "2025-11-19"}}) {
+            facts.flow("CommonStockDividendsPerShareDeclared", "USD/shares", quarter[0], quarter[1], "0.50", "10-Q", 2026, quarter[2], quarter[3]);
+        }
+        List<FundamentalFigure> wrong = facts.flow("CommonStockDividendsPerShareDeclared", "USD/shares", "2025-01-27", "2026-01-25", "0.50",
+                "10-K", 2026, "FY", "2026-02-25").figures();
+        assertEquals("0,50", value(wrong, "Dividende je Aktie", "Q3 2026"));
+        assertEquals("–", value(wrong, "Dividende je Aktie", "2026"), "three quarters already add up to more");
+        assertEquals("–", value(wrong, "Dividende je Aktie", "Q4 2026"));
+        List<FundamentalFigure> corrected = facts.flow("CommonStockDividendsPerShareDeclared", "USD/shares", "2025-01-27", "2026-01-25", "2.05",
+                "10-K", 2026, "FY", "2026-03-25").figures();
+        assertEquals("2,05", value(corrected, "Dividende je Aktie", "2026"));
+    }
+
+    @Test void aForeignCompanyKeepsItsCurrencyAndHasNoQuarters() {
+        List<FundamentalFigure> figures = new Facts()
+                .flow("ifrs-full:Revenue", "EUR", "2024-01-01", "2024-12-31", "30000000000", "20-F", 2024, "FY", "2025-02-27")
+                .flow("ifrs-full:Revenue", "EUR", "2025-01-01", "2025-12-31", "33000000000", "20-F", 2025, "FY", "2026-02-26")
+                .flow("ifrs-full:Revenue", "USD", "2025-01-01", "2025-12-31", "36000000000", "20-F", 2025, "FY", "2026-02-26")
+                .flow("ifrs-full:Revenue", "EUR", "2025-04-01", "2025-06-30", "8000000000", "6-K", 2025, "Q2", "2025-07-26")
+                .flow("ifrs-full:ProfitLossAttributableToOwnersOfParent", "EUR", "2025-01-01", "2025-12-31", "4000000000", "20-F", 2025, "FY", "2026-02-26")
+                .flow("ifrs-full:DilutedEarningsLossPerShare", "EUR/shares", "2025-01-01", "2025-12-31", "3.40", "20-F", 2025, "FY", "2026-02-26").figures();
+        assertEquals("33,00 Mrd.", value(figures, "Umsatz", "2025"));
+        assertEquals("Mrd. EUR", figures.get(0).unit());
+        assertTrue(figures.stream().noneMatch(figure -> figure.period().startsWith("Q")), "a single quarter is no series");
+        assertTrue(origin(figures, "Ergebnis je Aktie", "2025").endsWith("je Stammaktie, nicht je ADR"));
+    }
+
+    @Test void aShareCountThatLostADigitIsPassedOver() {
+        List<FundamentalFigure> figures = twoYears()
+                .flow("WeightedAverageNumberOfDilutedSharesOutstanding", "shares", "2025-01-27", "2026-01-25", "2000000000", "10-K", 2026, "FY", "2026-02-25")
+                .at("dei:EntityCommonStockSharesOutstanding", "shares", "2026-02-20", "195000000", "10-K", 2026, "FY", "2026-02-25")
+                .at("CommonStockSharesOutstanding", "shares", "2026-01-25", "1950000000", "10-K", 2026, "FY", "2026-02-25").figures();
+        assertEquals("1,95 Mrd.", value(figures, "Aktien im Umlauf", "2026"));
+    }
+
+    @Test void figuresNoLongerStatedAreLeftOutAndEarlierNumbersOfTheCompanyJoin() {
+        Facts before = new Facts();
+        for (int year = 2020; year <= 2023; year++) {
+            before.flow("Revenues", "USD", year + "-01-01", year + "-12-31", (year - 2000) + "000000000", "10-K", year, "FY", (year + 1) + "-02-20")
+                    .at("LongTermDebt", "USD", year + "-12-31", "5000000000", "10-K", year, "FY", (year + 1) + "-02-20");
+        }
+        Facts after = new Facts();
+        for (int year = 2024; year <= 2026; year++) {
+            after.flow("Revenues", "USD", year + "-01-01", year + "-12-31", (year - 2000) + "000000000", "10-K", year, "FY", (year + 1) + "-02-20");
+        }
+        SecFigures reader = new SecFigures().add(after.body()).add(before.body());
+        List<FundamentalFigure> figures = reader.figures();
+        assertEquals("20,00 Mrd.", value(figures, "Umsatz", "2020"));
+        assertEquals("26,00 Mrd.", value(figures, "Umsatz", "2026"));
+        assertTrue(figures.stream().noneMatch(figure -> figure.label().equals("Finanzschulden")), "last stated for 2023");
+        assertEquals(LocalDate.of(2027, 2, 20), reader.newestReport());
+    }
+
+    @Test void saysPlainlyWhenThereIsNothingOrNothingReadable() {
+        assertTrue(new SecFigures().add("{\"entityName\":\"Demo\",\"facts\":{}}").figures().isEmpty());
+        assertThrows(IllegalStateException.class, () -> new SecFigures().add("<html>"));
+    }
+}
