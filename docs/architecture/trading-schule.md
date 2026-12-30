@@ -18,7 +18,9 @@ Anschlüsse für andere Teile des Programms, die ersten beiden als Dienst in `co
 - `SchoolReplay`: Übungen an alten Kursverläufen. Das Paket „Zeitreise“ setzt es um; ohne diesen Dienst fehlt der Eintrag
   unter den Kursen, und eine Lektion überspringt den Schritt.
 - `Terms.explain(feld, "Omega")`: das Feld erklärt den Begriff, sobald die Maus darauf ruht, und „Mehr“ öffnet den Eintrag.
-  Spaltentitel, die das Lexikon kennt, machen das von selbst.
+  Spaltentitel, die das Lexikon kennt, machen das von selbst. Im Chart erklären sich so die Muster und Indikatoren in ihren
+  Listen; an ihren Zeichen steht „Was ist das?“ im Rechtsklick-Menü. Jedes neue Muster und jeder neue Indikator braucht deshalb
+  einen Begriff mit seinem Namen, `SchoolFilesTest` achtet darauf.
 
 ## Das Fenster
 

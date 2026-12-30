@@ -2,6 +2,7 @@ package demo.ui.fx.search;
 
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.port.InstrumentSearchPort;
+import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.search.InstrumentDirectory;
 import com.aresstack.aitrader.application.search.ProgramEntry;
 import com.aresstack.aitrader.application.search.ProgramSearch;
@@ -10,6 +11,7 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.InstrumentSearchResult;
 import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
+import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.setup.access.AccessState;
 import demo.ui.fx.setup.access.Accesses;
 import demo.ui.fx.setup.access.FakeAccess;
@@ -21,8 +23,10 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
@@ -30,6 +34,7 @@ import javafx.scene.layout.VBox;
 import javafx.scene.robot.Robot;
 import javafx.stage.Popup;
 import javafx.stage.Stage;
+import javafx.stage.Window;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,6 +45,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
@@ -373,6 +379,84 @@ class InstrumentFinderTest {
         assertFalse(fx(() -> popup.getScene().getRoot().lookup("#access-hint-comdirect").getParent().isVisible()));
     }
 
+    // ── What can be done with a hit ────────────────────────────
+
+    /** The right-click opens nothing and ends nothing; only what is chosen in the menu does. */
+    @Test void aRightClickOffersWhatCanBeDoneWithAHit() throws Exception {
+        InstrumentActions actions = new InstrumentActions();
+        actions.register("alarm", 200, target -> {
+            MenuItem alarm = new MenuItem("Alarm …");
+            alarm.setOnAction(event -> chosen.add("Alarm auf " + target.instrument().name() + (target.owner() == field ? "" : ", geht mit den Treffern unter")));
+            return List.of(alarm);
+        });
+        ResearchServices services = new ResearchServices();
+        services.provide(InstrumentActions.class, actions);
+        fx(() -> { finder.offerActions(services); return null; });
+        offerTheProgram();
+        type("dax");
+        await(() -> finder.isShowing() && !finder.hits().isEmpty());
+
+        click(fx(() -> row("Marktübersicht")), MouseButton.SECONDARY);
+        assertNull(fx(InstrumentFinderTest::menu), "a window is no security");
+        click(fx(() -> row("DAX Performance-Index")), MouseButton.SECONDARY);
+        await(() -> menu() != null);
+        assertEquals(List.of("Chart öffnen", "Alarm …"), fx(() -> menu().getItems().stream().map(MenuItem::getText).filter(Objects::nonNull).toList()));
+        assertTrue(fx(finder::isShowing));
+
+        // Escape takes back the last step only, and the keyboard goes on as before.
+        press(KeyCode.ESCAPE);
+        await(() -> menu() == null);
+        assertTrue(fx(finder::isShowing));
+        assertEquals(0, cancelled);
+        press(KeyCode.LEFT);
+        assertEquals(2, fx(field::getCaretPosition));
+
+        click(fx(() -> row("DAX Performance-Index")), MouseButton.SECONDARY);
+        await(() -> menu() != null);
+        click(fx(() -> entry("Alarm …")));
+        await(() -> !chosen.isEmpty());
+        assertEquals(List.of("Alarm auf GERMANY DAX(TR)"), chosen);
+        await(() -> !finder.isShowing());
+        assertEquals("", fx(field::getText));
+        assertEquals(1, cancelled, "whoever has chosen something is done with searching");
+
+        type("dax");
+        await(() -> finder.isShowing() && !finder.hits().isEmpty());
+        click(fx(() -> row("DAX Performance-Index")), MouseButton.SECONDARY);
+        await(() -> menu() != null);
+        click(fx(() -> entry("Chart öffnen")));
+        await(() -> chosen.size() == 2);
+        assertEquals("GERMANY DAX(TR)", chosen.get(1));
+    }
+
+    /** Where a security is only to be chosen, e.g. for an alarm, there is nothing else to do with it. */
+    @Test void withoutActionsThereIsNoMenu() throws Exception {
+        type("dax");
+        await(() -> finder.isShowing() && !finder.hits().isEmpty());
+        click(fx(() -> row("DAX Performance-Index")), MouseButton.SECONDARY);
+        assertNull(fx(InstrumentFinderTest::menu));
+        assertTrue(fx(finder::isShowing));
+        assertEquals(List.of(), chosen);
+    }
+
+    private static ContextMenu menu() {
+        return Window.getWindows().stream().filter(window -> window instanceof ContextMenu menu && menu.isShowing()).map(ContextMenu.class::cast).findFirst().orElse(null);
+    }
+
+    private static Node entry(String text) {
+        return menu().getSkin().getNode().lookupAll(".menu-item").stream()
+                .filter(item -> item.lookupAll(".label").stream().anyMatch(label -> text.equals(((Label) label).getText()))).findFirst().orElseThrow();
+    }
+
+    /** The hit whose first line says this. */
+    private Node row(String name) {
+        Parent root = popup.getScene().getRoot();
+        root.applyCss();
+        root.layout();
+        return root.lookupAll(".search-hit").stream().filter(cell -> !((ListCell<?>) cell).isEmpty()
+                && cell.lookupAll(".label").stream().anyMatch(label -> name.equals(((Label) label).getText()))).findFirst().orElseThrow();
+    }
+
     // ── What the program itself offers ─────────────────────────
 
     /** Offers a window, a command and a term beside the securities, as the search in the title bar does. */
@@ -530,6 +614,10 @@ class InstrumentFinderTest {
     }
 
     private void click(Node node) throws Exception {
+        click(node, MouseButton.PRIMARY);
+    }
+
+    private void click(Node node, MouseButton button) throws Exception {
         fx(() -> {
             Bounds bounds = node.localToScreen(node.getBoundsInLocal());
             robot.mouseMove(bounds.getCenterX(), bounds.getCenterY());
@@ -538,8 +626,8 @@ class InstrumentFinderTest {
         for (boolean down : List.of(true, false)) {
             Thread.sleep(50);
             fx(() -> {
-                if (down) robot.mousePress(MouseButton.PRIMARY);
-                else robot.mouseRelease(MouseButton.PRIMARY);
+                if (down) robot.mousePress(button);
+                else robot.mouseRelease(button);
                 return null;
             });
         }

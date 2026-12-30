@@ -103,7 +103,8 @@ hinein soll (`WorkspacePanel`): `titleLead()` vor dem Namen, `headerControls()` 
 `headerCentre()` und `titleControls()` für ein Fenster mit etwas in der Mitte, `options()` für das Menü „⋯“.
 
 Ganz rechts steht in jedem Fenster das Schließen, direkt links daneben das Minimieren. Davor stehen von links nach rechts
-„⋯“, Aktualisieren, Abdocken und Maximieren.
+„⋯“, Aktualisieren, Abdocken und Maximieren. In der Seitenspalte hat die Leiste keinen Knopf zum Aktualisieren, dort ist es
+der erste Eintrag in „⋯“ (`PerspectiveView`). Ein Berater findet jeden dieser Knöpfe auch, wenn er im Menü steckt.
 
 Nie ragt etwas über den Rand, und die Leiste wirkt nicht gequetscht: Solange noch ein Knopf weichen kann, bleiben 24 px
 Luft davor. Wird es eng, weicht immer in dieser Reihenfolge:

@@ -8,6 +8,7 @@ import com.aresstack.aitrader.analysis.indicator.IndicatorType;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.SearchField;
+import demo.ui.fx.ui.Terms;
 import demo.ui.fx.ui.Ui;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -80,6 +81,7 @@ public final class IndicatorPopup extends Popup {
                 HBox row = new HBox(8, name, description, grow, place);
                 row.setAlignment(Pos.CENTER_LEFT);
                 setGraphic(row);
+                Terms.explain(this, item.label(), content);
             }
         });
         catalogue.getItems().setAll(IndicatorCatalog.all());
@@ -179,6 +181,7 @@ public final class IndicatorPopup extends Popup {
         Label name = new Label(spec.type().shortName());
         name.getStyleClass().add("heading");
         name.setMinWidth(Region.USE_PREF_SIZE);
+        Terms.explain(name, spec.type().label(), active.getParent());
         HBox row = new HBox(6, dot, name);
         row.setAlignment(Pos.CENTER_LEFT);
         for (IndicatorParameter parameter : spec.type().parameters()) {

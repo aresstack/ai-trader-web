@@ -13,14 +13,14 @@ import java.util.List;
  * price in the range of the past year or next to what analysts expect. A mark may lie outside the band. Names
  * never overlap; they move apart as far as they have to.
  */
-final class SpanBar extends Region {
+public final class SpanBar extends Region {
     private static final double BAND = 6, DOT = 5, TEXT = 15, GAP = 8;
 
     /**
      * @param above true when the name stands above the bar, false below
      * @param style style class of the mark, e.g. "price"
      */
-    record Mark(double value, String name, boolean above, String style) {
+    public record Mark(double value, String name, boolean above, String style) {
     }
 
     private final Region track = new Region();
@@ -32,13 +32,13 @@ final class SpanBar extends Region {
     private boolean above;
     private boolean below;
 
-    SpanBar() {
+    public SpanBar() {
         getStyleClass().add("span-bar");
         track.getStyleClass().add("track");
         band.getStyleClass().add("band");
     }
 
-    void show(double lowest, double highest, List<Mark> next) {
+    public void show(double lowest, double highest, List<Mark> next) {
         if (lowest == low && highest == high && next.equals(marks)) return;
         low = lowest;
         high = highest;

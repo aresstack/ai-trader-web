@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.finder.FittingProducts.Gap;
 import com.aresstack.aitrader.application.finder.FittingProducts.Request;
 import com.aresstack.aitrader.application.finder.FittingProducts.Result;
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.practice.PracticeExit;
 import com.aresstack.aitrader.application.practice.ProductOffers;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.research.ResearchServices;
@@ -68,8 +69,10 @@ final class ProductMenu extends Menu {
     private final Instrument underlying;
     private final FittingProducts search;
     private final ProductLinks links;
+    /** Where the user wants to sell the share again, as far as that is said; asked whenever the menu opens. */
+    private final Supplier<PracticeExit> wished;
     /** What to look for; asks for the present price, so it runs on the worker. */
-    private final Supplier<List<Request>> questions;
+    private final Function<PracticeExit, List<Request>> questions;
     private final Function<InstrumentRef, Optional<Instrument>> instruments;
     private final Executor worker;
     private final Consumer<String> problem;
@@ -80,37 +83,52 @@ final class ProductMenu extends Menu {
     /** An answer to an earlier opening comes too late. */
     private int opening;
 
-    /** The entry for what was clicked; empty for a product itself, without a search and for a user who buys no products. */
+    /** The entry for what was clicked, in a chart with the price under the pointer as the target; empty where nothing {@link #fits}. */
     static Optional<ProductMenu> on(InstrumentActions.Target target, PracticeDesk desk, DesktopContext context, Consumer<String> problem) {
+        PracticeExit pointed = new PracticeExit(null, target.price() == null ? null : ProductOffers.meant(target.price()));
+        return on(target.instrument(), target.listing(), () -> pointed, desk, context, problem);
+    }
+
+    /** @param wished where the user wants to sell the share again, asked whenever the menu opens; nothing said is an empty one */
+    static Optional<ProductMenu> on(Instrument underlying, Listing listing, Supplier<PracticeExit> wished, PracticeDesk desk, DesktopContext context,
+                                    Consumer<String> problem) {
         ResearchServices services = context.research();
         FittingProducts search = services.find(FittingProducts.class).orElse(null);
-        ProductLinks links = services.findOr(ProductLinks.class, ProductLinks.none());
-        Supplier<TraderProfile> profile = () -> services.find(TraderProfiles.class).map(TraderProfiles::current).orElseGet(TraderProfile::standard);
-        if (search == null || context.trading() == null || !ProductOffers.wanted(profile.get()) || links.find(target.instrument()).product()) return Optional.empty();
-        return Optional.of(new ProductMenu(desk, target.instrument(), search, links,
-                () -> ProductOffers.requests(target.instrument(), profile.get(), pointed(target, context.overview())),
+        if (search == null || context.trading() == null || !fits(underlying, services)) return Optional.empty();
+        return Optional.of(new ProductMenu(desk, underlying, search, services.findOr(ProductLinks.class, ProductLinks.none()), wished,
+                exit -> ProductOffers.requests(underlying, profile(services), pointed(listing, exit, context.overview())),
                 context.trading().data()::instrument, context.worker(), problem));
     }
 
-    /** In a chart the price under the pointer, with the one the share has now; null anywhere else. */
-    private static ProductOffers.Pointed pointed(InstrumentActions.Target target, MarketOverview overview) {
-        Listing listing = target.listing();
-        if (target.price() == null || listing == null) return null;
+    /** Whether products on this security are of any use: not for a product itself, nor for a user who buys none. */
+    static boolean fits(Instrument underlying, ResearchServices services) {
+        return ProductOffers.wanted(profile(services)) && !services.findOr(ProductLinks.class, ProductLinks.none()).find(underlying).product();
+    }
+
+    private static TraderProfile profile(ResearchServices services) {
+        return services.find(TraderProfiles.class).map(TraderProfiles::current).orElseGet(TraderProfile::standard);
+    }
+
+    /** The target with the price the share has now; null where nobody has named one. */
+    private static ProductOffers.Pointed pointed(Listing listing, PracticeExit exit, MarketOverview overview) {
+        if (exit.target() == null || listing == null) return null;
         try {
             return overview.marketData(listing).last().map(MarketDataSnapshot.Quote::price)
-                    .map(now -> new ProductOffers.Pointed(target.price(), now, listing.currency())).orElse(null);
+                    .map(now -> new ProductOffers.Pointed(exit.target(), now, listing.currency(), exit.stop())).orElse(null);
         } catch (RuntimeException unavailable) {
             return null;
         }
     }
 
-    ProductMenu(PracticeDesk desk, Instrument underlying, FittingProducts search, ProductLinks links, Supplier<List<Request>> questions,
-                Function<InstrumentRef, Optional<Instrument>> instruments, Executor worker, Consumer<String> problem) {
+    private ProductMenu(PracticeDesk desk, Instrument underlying, FittingProducts search, ProductLinks links, Supplier<PracticeExit> wished,
+                        Function<PracticeExit, List<Request>> questions, Function<InstrumentRef, Optional<Instrument>> instruments, Executor worker,
+                        Consumer<String> problem) {
         super("Passenden Schein im Übungskonto kaufen");
         this.desk = desk;
         this.underlying = underlying;
         this.search = search;
         this.links = links;
+        this.wished = wished;
         this.questions = questions;
         this.instruments = instruments;
         this.worker = worker;
@@ -127,25 +145,38 @@ final class ProductMenu extends Menu {
         MenuButton button = new MenuButton(name);
         button.setId("practice-offers");
         button.setTooltip(new Tooltip(explanation));
-        button.getItems().setAll(getItems());
-        getItems().addListener((ListChangeListener<MenuItem>) change -> button.getItems().setAll(getItems()));
+        fill(button, List.of());
+        return button;
+    }
+
+    /** Shows the offers in the menu of this button, above the entries it has besides. */
+    void fill(MenuButton button, List<MenuItem> besides) {
+        Runnable show = () -> {
+            List<MenuItem> all = new ArrayList<>(getItems());
+            all.addAll(besides);
+            button.getItems().setAll(all);
+        };
+        show.run();
+        getItems().addListener((ListChangeListener<MenuItem>) change -> show.run());
         button.showingProperty().addListener((observable, before, showing) -> {
             if (showing) open();
             else stop();
         });
-        return button;
     }
 
     private void open() {
         int turn = ++opening;
+        PracticeExit exit = wished.get();
         worker.execute(() -> {
-            List<Request> requests = questions.get();
+            List<Request> requests = questions.apply(exit);
             Platform.runLater(() -> ask(requests, turn));
         });
     }
 
     private void ask(List<Request> requests, int turn) {
         if (turn != opening) return;
+        // What was found for another target must not be clicked any more.
+        if (!requests.equals(asked)) show(requests);
         asked = requests;
         // Of several searches the latest is answered first.
         for (Request request : requests.reversed()) {
