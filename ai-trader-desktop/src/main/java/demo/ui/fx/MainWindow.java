@@ -98,6 +98,7 @@ public class MainWindow {
         statusBar.setTaskbar(new demo.ui.fx.shell.WindowTaskbar(host.activeProperty()));
         root.setBottom(statusBar);
         root.setCenter(host);
+        context.research().find(demo.ui.fx.notify.NoticeCenter.class).ifPresent(notices -> notices.attach(stage, root, statusBar));
         installEdgeResize(root, stage);
         demo.ui.fx.theme.ThemeManager.get().style(scene);
         demo.ui.fx.ui.TooltipDelay.get().install();
@@ -146,8 +147,10 @@ public class MainWindow {
         });
         demo.ui.fx.header.FxMarketFacts facts = new demo.ui.fx.header.FxMarketFacts(
                 () -> demo.ui.fx.research.news.MarketIntel.get().context(), context.overview(), context.connection(), context.worker());
-        TitleBar bar = new TitleBar(menu, new PerspectiveTabs(perspectives), search, facts,
-                new demo.ui.fx.header.FxClockLabel(), minimize, maximize, close);
+        java.util.List<Node> controls = new java.util.ArrayList<>(java.util.List.of(new demo.ui.fx.header.FxClockLabel(), minimize, maximize, close));
+        // What the program has told, behind a bell of its own; the one in the clock strikes the hours.
+        context.research().find(demo.ui.fx.notify.NoticeCenter.class).ifPresent(notices -> controls.addFirst(notices.bell()));
+        TitleBar bar = new TitleBar(menu, new PerspectiveTabs(perspectives), search, facts, controls.toArray(Node[]::new));
         installDrag(bar, stage);
         return bar;
     }

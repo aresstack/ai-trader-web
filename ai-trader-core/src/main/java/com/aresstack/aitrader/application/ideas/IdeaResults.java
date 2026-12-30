@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.ideas;
 
 import com.aresstack.aitrader.domain.ideas.IdeaEntry;
 import com.aresstack.aitrader.domain.ideas.IdeaOutcome;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -17,9 +18,30 @@ import java.util.function.Function;
  * wrote them down. Ideas put aside count like all others.
  *
  * @param sources one line per idea source that ever took part, the most frequent first
- * @param authors one line per author: the program's rules and each advisor
+ * @param authors  one line per author: the program's rules and each advisor
+ * @param products what following every idea with the share, a warrant, a knock-out or a certificate would have
+ *                 brought; empty before the first idea ended
  */
-public record IdeaResults(Line all, List<Line> sources, List<Line> authors) {
+public record IdeaResults(Line all, List<Line> sources, List<Line> authors, List<ProductLine> products) {
+    /**
+     * The closed ideas followed with one kind of product.
+     *
+     * @param closed how many ended
+     * @param gains  how many of them with a gain
+     * @param mean   mean result in percent of the money put in: after costs for the share, after the gap between
+     *               ask and bid for the others
+     * @param worst  the worst single result in percent
+     */
+    public record ProductLine(TraderProfile.Product product, int closed, int gains, double mean, double worst) {
+        public boolean enough() {
+            return closed >= Line.ENOUGH;
+        }
+
+        public double gainRate() {
+            return gains * 100.0 / closed;
+        }
+    }
+
     /**
      * @param open    ideas still running
      * @param targets closed ideas that reached the target
@@ -60,6 +82,7 @@ public record IdeaResults(Line all, List<Line> sources, List<Line> authors) {
     public IdeaResults {
         sources = List.copyOf(sources);
         authors = List.copyOf(authors);
+        products = List.copyOf(products);
     }
 
     public Optional<Line> source(String id) {
@@ -82,7 +105,24 @@ public record IdeaResults(Line all, List<Line> sources, List<Line> authors) {
         }
         return new IdeaResults(line("", "Alle Ideen", entries),
                 lines(sources, sourceName, id -> entries.stream().filter(entry -> entry.idea().sources().contains(id)).toList()),
-                lines(authors, authorName, id -> entries.stream().filter(entry -> entry.idea().author().equals(id)).toList()));
+                lines(authors, authorName, id -> entries.stream().filter(entry -> entry.idea().author().equals(id)).toList()), products(entries));
+    }
+
+    private static List<ProductLine> products(Collection<IdeaEntry> entries) {
+        List<ProductLine> lines = new ArrayList<>();
+        for (TraderProfile.Product kind : TraderProfile.Product.values()) {
+            List<Double> results = new ArrayList<>();
+            for (IdeaEntry entry : entries) {
+                // Only ideas written down with their products, so that all lines tell about the same ideas.
+                if (entry.open() || entry.outcome().products().isEmpty()) continue;
+                if (kind == TraderProfile.Product.SHARE) results.add(entry.outcome().afterCosts());
+                else entry.outcome().product(kind).ifPresent(outcome -> results.add(outcome.percent()));
+            }
+            if (results.isEmpty()) continue;
+            lines.add(new ProductLine(kind, results.size(), (int) results.stream().filter(result -> result > 0).count(),
+                    results.stream().mapToDouble(Double::doubleValue).average().orElseThrow(), results.stream().mapToDouble(Double::doubleValue).min().orElseThrow()));
+        }
+        return lines;
     }
 
     private static List<Line> lines(Set<String> ids, Function<String, String> name, Function<String, List<IdeaEntry>> mine) {

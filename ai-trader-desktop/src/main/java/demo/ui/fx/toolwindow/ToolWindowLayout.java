@@ -184,7 +184,7 @@ public final class ToolWindowLayout extends BorderPane {
             column = top != null ? top : bottom;
         }
         column.setMinWidth(MIN_TOOL_WIDTH);
-        column.setPrefWidth(model.width(side));
+        column.setPrefWidth(columnWidth(side, split.getWidth() > 0 ? split.getWidth() : 1400));
         column.getStyleClass().add(side == ToolPlacement.Side.LEFT ? "left-column" : "right-column");
         return java.util.Optional.of(column);
     }
@@ -233,15 +233,38 @@ public final class ToolWindowLayout extends BorderPane {
         });
     }
 
-    /** Translate remembered pixel widths into divider positions once the width is known. */
+    /**
+     * The width of a column in pixels: as the user dragged it, or its share of the window. A share keeps
+     * within what a list or a form can be read in, so a wide screen gives its room to the middle.
+     */
+    private double columnWidth(ToolPlacement.Side side, double total) {
+        double width = model.width(side);
+        if (width > 1) return width;
+        return side == ToolPlacement.Side.LEFT ? Math.clamp(width * total, 240, 340) : Math.clamp(width * total, 300, 390);
+    }
+
+    /** The window width the shares were last turned into pixels for. */
+    private double sharedOut = -1;
+
+    @Override protected void layoutChildren() {
+        super.layoutChildren();
+        if (split.getWidth() == sharedOut) return;
+        sharedOut = split.getWidth();
+        if (model.width(ToolPlacement.Side.LEFT) > 1 && model.width(ToolPlacement.Side.RIGHT) > 1) return;
+        // In a new width the split pane first keeps its columns as wide as they were; the share comes after that.
+        split.layout();
+        positionDividers();
+    }
+
+    /** Translate remembered widths into divider positions once the width is known. */
     private void positionDividers() {
         double total = split.getWidth();
         if (total <= 0 || split.getDividers().isEmpty()) return;
         boolean left = split.getItems().get(0) != center;
         boolean right = split.getItems().get(split.getItems().size() - 1) != center;
         double available = total - MIN_CENTER_WIDTH;
-        double leftWidth = left ? Math.min(model.width(ToolPlacement.Side.LEFT), available * 0.6) : 0;
-        double rightWidth = right ? Math.min(model.width(ToolPlacement.Side.RIGHT), available - leftWidth) : 0;
+        double leftWidth = left ? Math.min(columnWidth(ToolPlacement.Side.LEFT, total), available * 0.6) : 0;
+        double rightWidth = right ? Math.min(columnWidth(ToolPlacement.Side.RIGHT, total), available - leftWidth) : 0;
         int index = 0;
         if (left) split.setDividerPosition(index++, leftWidth / total);
         if (right) split.setDividerPosition(index, 1 - rightWidth / total);

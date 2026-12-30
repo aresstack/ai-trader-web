@@ -56,6 +56,16 @@ public interface AlertCondition {
     }
 
     /**
+     * Where the price went when it went off: 1 up, -1 down, 0 when it is about no price or nobody can say. The
+     * sound of the notice follows it. Usually measured from the price the alarm was set at.
+     */
+    default int went(Alert alert) {
+        if (!needs().contains(AlertNeed.PRICE) || alert.last() == null) return 0;
+        BigDecimal from = alert.createdPrice(), to = alert.last().price();
+        return from == null || to == null ? 0 : to.compareTo(from);
+    }
+
+    /**
      * The venue whose price it follows when that is not the alarm's own, e.g. the underlying of a knock-out
      * product. Null while it is not known yet.
      */

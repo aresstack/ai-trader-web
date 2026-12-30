@@ -40,6 +40,8 @@ public final class Perspectives implements AutoCloseable {
     private String activeId;
     /** Templates this user already got; a new one is opened once and then listed here. */
     private final java.util.Set<String> introduced = new java.util.LinkedHashSet<>();
+    /** What a perspective shows in which no instrument was chosen yet; null while none is known. */
+    private WorkspaceConfiguration.SelectionReference start;
     private volatile java.util.function.UnaryOperator<PanelSettings.ChartSettings> freshChart = java.util.function.UnaryOperator.identity();
     private ScheduledFuture<?> pendingSave;
     private boolean closed;
@@ -48,12 +50,20 @@ public final class Perspectives implements AutoCloseable {
         this.store = Objects.requireNonNull(store, "store");
     }
 
+    /** Load the stored set as it is; charts without any instrument are left out. */
+    public synchronized void load() {
+        load(null);
+    }
+
     /**
      * Load the stored set, falling back to the templates; restore the last active perspective. A
      * built-in template this user has not met yet is opened once, at its place among the others,
      * and is the one to look at in this start.
+     *
+     * @param first what a perspective shows in which no instrument was chosen yet and none was in use
+     *              before, e.g. the first entry of the watchlist; null leaves such a perspective empty
      */
-    public synchronized void load() {
+    public synchronized void load(WorkspaceConfiguration.SelectionReference first) {
         PerspectiveSet stored;
         try {
             stored = store.load();
@@ -63,12 +73,21 @@ public final class Perspectives implements AutoCloseable {
         List<WorkspaceConfiguration> templates = PerspectiveTemplates.all();
         boolean fresh = stored.perspectives().isEmpty();
         List<WorkspaceConfiguration> configurations = fresh ? templates : stored.perspectives();
-        for (WorkspaceConfiguration configuration : configurations) add(configuration, workspaces.size(), false);
-        activeId = stored.activeId() != null && workspaces.containsKey(stored.activeId())
-                ? stored.activeId() : configurations.get(0).id();
+        String lastActive = stored.activeId();
+        // What the user looked at last goes along into perspectives that have nothing to show yet.
+        start = first == null ? null : configurations.stream().filter(configuration -> configuration.id().equals(lastActive))
+                .flatMap(configuration -> StartInstrument.of(configuration).stream()).findFirst().orElse(first);
+        boolean renew = !fresh && !stored.introduced().contains(FormerLayouts.DONE);
+        for (WorkspaceConfiguration configuration : configurations) {
+            add(renew ? FormerLayouts.renewed(configuration) : configuration, workspaces.size(), false);
+        }
+        activeId = lastActive != null && workspaces.containsKey(lastActive) ? lastActive : configurations.get(0).id();
         introduced.addAll(stored.introduced());
+        introduced.add(FormerLayouts.DONE);
         if (!fresh) introduce(templates);
         for (WorkspaceConfiguration template : templates) introduced.add(template.id());
+        // Recorded right away: a start that changes nothing else must not renew a layout a second time.
+        if (renew) scheduleSave();
     }
 
     /** Opens the templates that came with an update, each behind the templates that stand before it. */
@@ -136,6 +155,8 @@ public final class Perspectives implements AutoCloseable {
         WorkspaceConfiguration configuration = template == null ? PerspectiveTemplates.blank(id, name)
                 : template.withIdAndName(id, name == null || name.isBlank() ? template.name() : name);
         if (builtIn) configuration = withFreshCharts(configuration);
+        // A new perspective opens with what the user is looking at.
+        if (start != null) StartInstrument.of(capture(active().state())).ifPresent(shown -> start = shown);
         add(configuration, workspaces.size(), true);
         scheduleSave();
         return id;
@@ -275,12 +296,12 @@ public final class Perspectives implements AutoCloseable {
      * A chart window in the central area that has no instrument and none to wait for. Such a window
      * is not opened: an empty centre stays empty until the user opens an instrument.
      */
-    private static boolean emptyChart(WorkspaceConfiguration.PanelConfiguration panel, String group, boolean own, java.util.Set<String> stored) {
+    private static boolean emptyChart(WorkspaceConfiguration.PanelConfiguration panel, String group, boolean own, java.util.Set<String> known) {
         if (panel.kind() != PanelKind.CHART || !panel.inCenter()) return false;
         if (group == null) return !own;
         // While nothing leads, the followers show what was picked last in a list.
-        return !stored.contains(group)
-                && !(WorkspaceState.FOCUS_GROUP.equals(group) && stored.contains(WorkspaceState.DEFAULT_GROUP));
+        return !known.contains(group)
+                && !(WorkspaceState.FOCUS_GROUP.equals(group) && known.contains(WorkspaceState.DEFAULT_GROUP));
     }
 
     /**
@@ -288,29 +309,30 @@ public final class Perspectives implements AutoCloseable {
      * windows of group A follow the focus now, only a chart keeps the instrument the group had as its own;
      * a side window without a mark follows the focus as well, and so does one that never got an instrument.
      */
-    private static String loadedGroup(WorkspaceConfiguration.PanelConfiguration panel, java.util.Set<String> stored) {
+    private static String loadedGroup(WorkspaceConfiguration.PanelConfiguration panel, java.util.Set<String> known) {
         String group = ColourGroup.current(panel.group());
         if (WorkspaceConfiguration.PanelConfiguration.PINNED.equals(group)) return null;
         if (!panel.kind().instrumentBound()) return group;
         if (group == null) return panel.inCenter() && panel.selection() != null ? null : WorkspaceState.FOCUS_GROUP;
         if (!WorkspaceState.DEFAULT_GROUP.equals(group)) return group;
         boolean chart = panel.kind() == PanelKind.CHART || panel.kind() == PanelKind.TIMEFRAMES;
-        return chart && panel.inCenter() && stored.contains(group) ? null : WorkspaceState.FOCUS_GROUP;
+        return chart && panel.inCenter() && known.contains(group) ? null : WorkspaceState.FOCUS_GROUP;
     }
 
-    private void add(WorkspaceConfiguration configuration, int index, boolean announce) {
+    private void add(WorkspaceConfiguration stored, int index, boolean announce) {
+        WorkspaceConfiguration configuration = StartInstrument.in(stored, start);
         List<PanelState> panels = new ArrayList<>();
         ToolArrangement tools = new ToolArrangement(Map.of(), Map.of(), configuration.tools().widths(),
                 configuration.tools().topShares());
         Map<String, WorkspaceConfiguration.SelectionReference> pending = new LinkedHashMap<>();
         configuration.selections().forEach((group, reference) -> pending.put(ColourGroup.current(group), reference));
-        java.util.Set<String> stored = java.util.Set.copyOf(pending.keySet());
+        java.util.Set<String> known = java.util.Set.copyOf(pending.keySet());
         for (WorkspaceConfiguration.PanelConfiguration panel : configuration.panels()) {
-            String group = loadedGroup(panel, stored);
+            String group = loadedGroup(panel, known);
             // A chart that was linked to group A keeps the instrument of the group as its own.
             WorkspaceConfiguration.SelectionReference own = group == null && WorkspaceState.DEFAULT_GROUP.equals(panel.group())
                     ? pending.get(WorkspaceState.DEFAULT_GROUP) : panel.selection();
-            if (emptyChart(panel, group, own != null, stored)) continue;
+            if (emptyChart(panel, group, own != null, known)) continue;
             String id = panel.kind().id() + "-" + panelIds.incrementAndGet();
             // Panel ids are new on every load: a panel's own instrument moves to its new key.
             if (own != null) pending.put(PanelState.ownGroup(id), own);

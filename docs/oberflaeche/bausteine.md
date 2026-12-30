@@ -24,13 +24,17 @@ TableColumns.of(table, "news")            // Name, unter dem die Wahl des Nutzer
 | `always(…)` | Name, Kurs, Veränderung, Zeit: gehen nie und werden nie gekürzt |
 | `fills(spalte)` | der Text, der den Rest bekommt (Überschrift, Name); wird als erster gekürzt |
 | `optional(…)` | gehen, wenn es eng wird, und kommen von selbst zurück; Reihenfolge = Wichtigkeit |
+| `together(…)` | wie `optional`, aber als Gruppe: Stückzahl von Geld und Brief gehen zusammen |
 | `numbers(…)` | rechtsbündig, nie gekürzt (unabhängig davon, ob die Spalte bleibt) |
 | `offAtFirst(…)` | steht nur im Menü, bis der Nutzer sie einschaltet |
 | `explain(spalte, text)` | Erklärung als Tooltip am Titel; ohne sie erklärt das Lexikon (`Terms`) den Titel, wenn es ihn kennt, mit „Mehr“ zum ganzen Eintrag |
 | `menu()` | Untermenü „Spalten“ für das „⋯“-Menü des Fensters |
+| `items()` | dieselben Einträge für einen eigenen Knopf „Spalten“ |
+| `choose(ja/nein, spalten)` | der Nutzer hat Spalten über einen Befehl des Fensters gewählt; wird gemerkt wie ein Haken im Menü |
 | `show(spalte, ja/nein)` | die Anwendung schaltet eine Spalte selbst, z. B. je nach Art der Treffer |
 | `wanted()` | alle gewünschten Spalten, auch die, für die gerade kein Platz ist (für die Berater) |
 | `refresh()` | nach Änderungen, die die Tabelle nicht selbst meldet |
+| `reload()` | die Einstellungen des Fensters kamen von außen (ein Berater, eine andere Ansicht) |
 
 Was die Tabelle dann von selbst tut:
 
@@ -41,7 +45,8 @@ Was die Tabelle dann von selbst tut:
 - Rechtsklick auf die Titel: Spalten an- und abschalten, zurücksetzen. Doppelklick auf eine Trennlinie:
   wieder automatische Breite.
 - Reihenfolge, gezogene Breiten, gewählte Spalten und Sortierung werden je Tabellenname gespeichert
-  (`table-columns.json` im Datenordner). `null` als Name speichert nichts.
+  (`table-columns.json` im Datenordner). `null` als Name speichert nichts. Merkt sich ein Fenster seine Spalten schon
+  in den eigenen Einstellungen, bringt es statt des Namens einen `ColumnMemory.Store` mit, so wie die Watchlist.
 
 Nicht genannte Spalten zählen als unwichtig, die rechte geht zuerst. Ganz ohne Angaben bleibt die erste Spalte.
 Eigene `setPrefWidth`-Werte braucht es nicht mehr; sie gelten nur noch für Spalten aus Knöpfen oder Bildern, bis
@@ -65,6 +70,30 @@ empty.show(Icons.PLUG, "Keine Verbindung.").reason("Die Sitzung ist um 22:00 Uhr
   Fehlern. Ein längerer Grund gehört in `reason` und erscheint als Tooltip.
 - In einem niedrigen Fenster verschwindet zuerst das Symbol, Satz und Knopf bleiben.
 - Ein leeres Fenster ist die Ausnahme. Beim Nachladen bleibt der alte Inhalt stehen.
+
+## Namen und Werte: `Facts` und `RangeBar`
+
+`Facts` setzt Paare aus Name und Wert so in Spalten, wie das Fenster Platz hat: breit mehrere nebeneinander, schmal
+untereinander. Kein Wert wird gekürzt. `RangeBar` zeigt, wo ein Wert zwischen zwei Grenzen liegt, etwa der Kurs
+zwischen Tagestief und Tageshoch.
+
+```java
+Facts facts = new Facts();
+Label volume = facts.add("Volumen");          // die Beschriftung für den Wert, wird bei jedem Kurs nur neu beschrieben
+RangeBar day = new RangeBar();
+day.set(97.56, 98.33, 98.62);
+```
+
+## Inhalt im Rahmen halten: `FittedContent`
+
+Gibt dem Inhalt eines Fensters genau den Platz, den das Fenster hat. Was trotzdem nicht passt, endet am Rand und liegt
+nie über dem Nachbarn. Fenster der Mitte und Seitenfenster benutzen ihn schon, ein neues Fenster braucht nichts zu tun.
+
+## Farbe einer gewählten Zeile
+
+Die Schriftfarbe einer gewählten Zeile setzt man an der Zelle (`.table-row-cell:filled:selected .table-cell`), nie am
+Text darin (`… .text { -fx-fill }`). JavaFX nimmt eine Farbe, die am Text gesetzt war, beim Abwählen nicht zurück, und
+die Zeile behält schwarze Schrift.
 
 ## Kleine Kurslinie: `Sparkline`
 
