@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Runs the Gradle tasks named, and what is red after that once more, one test class after the other with nothing beside it.
-# On a busy machine some tests look at a window before it is painted: red twice means broken, red once means impatient.
-# Nothing gets lost: both runs stand in the log, and whoever was red only once is named as a warning on the page of the build.
+# Runs the Gradle tasks named, and every test class that is red after that once more, alone on the machine.
+# While others run beside it, a test may look at a window before it is painted: red twice means broken, red once means
+# impatient. Nothing gets lost: both runs stand in the log, and who was red only once is a warning on the page of the build.
 cd "$(dirname "$0")/.."
 set -o pipefail
 log=$(mktemp) started=$(mktemp)
@@ -12,29 +12,22 @@ log=$(mktemp) started=$(mktemp)
 mapfile -t red < <(find . -path '*/build/test-results/test/*.xml' -newer "$started" -exec grep -lE '<testsuite [^>]* (failures|errors)="[1-9]' {} + | sort)
 (( ${#red[@]} > 0 && ${#red[@]} <= 10 )) || exit 1
 
-tasks=()
+result=0
 for report in "${red[@]}"; do
     module=${report#./}
     module=${module%%/build/*}
-    if [[ -d $module/build/test-results/test ]]; then
-        # Gradle clears both folders before it starts again.
-        mv "$module/build/test-results/test" "$module/build/test-results/first-run"
-        mv "$module/build/reports/tests/test" "$module/build/reports/tests/first-run"
-        tasks+=(":$module:test")
-    fi
-    name=$(basename "$report" .xml)
-    tasks+=(--tests "${name#TEST-}")
-done
-echo "Once more: ${tasks[*]}"
-AITRADER_FX_SCREENS=1 timeout 900 ./gradlew "${tasks[@]}" --continue --no-daemon --console=plain
-result=$?
-
-for report in "${red[@]}"; do
-    name=$(basename "$report" .xml)
-    if [[ -f $report ]] && ! grep -qE '<testsuite [^>]* (failures|errors)="[1-9]' "$report"; then
-        echo "::warning title=Ungeduldiger Test::${name#TEST-} war rot, solange andere Tests mitliefen, und ist allein grün."
+    test=$(basename "$report" .xml)
+    test=${test#TEST-}
+    # Gradle clears the results of the first run before it starts again.
+    for folder in "$module/build/test-results" "$module/build/reports/tests"; do
+        [[ -d $folder/first-run ]] || mv "$folder/test" "$folder/first-run"
+    done
+    echo "Once more, alone: $test"
+    if AITRADER_FX_SCREENS=1 timeout 300 ./gradlew ":$module:test" --tests "$test" --no-daemon --console=plain; then
+        echo "::warning title=Ungeduldiger Test::$test war rot, solange andere Tests mitliefen, und ist allein grün."
     else
-        echo "::error title=Roter Test::${name#TEST-} ist auch allein nicht grün geworden."
+        echo "::error title=Roter Test::$test ist auch allein nicht grün geworden."
+        result=1
     fi
 done
 exit $result
