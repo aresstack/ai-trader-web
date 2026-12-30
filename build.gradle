@@ -24,5 +24,9 @@ subprojects {
         testImplementation 'org.junit.jupiter:junit-jupiter'
         testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     }
-    tasks.withType(Test).configureEach { useJUnitPlatform() }
+    tasks.withType(Test).configureEach {
+        useJUnitPlatform()
+        // What a test expected and what it got stands in the log: not everyone who reads a build on GitHub can download its reports.
+        testLogging.exceptionFormat = 'full'
+    }
 }
