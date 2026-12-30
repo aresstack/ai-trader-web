@@ -93,7 +93,8 @@ public final class EventsFeature {
         setup.services().provide(EventCalendar.class, calendar);
         setup.services().provide(EventWatch.class, EventCalendarHome.watch());
         boolean demo = "demo".equals(System.getProperty("aitrader.events"));
-        EventDesk desk = new EventDesk(setup.context(), calendar, setup.environment().worker(), demo ? DemoEvents.sources(setup) : sources(setup));
+        EventDesk desk = new EventDesk(setup.context(), calendar, setup.environment().worker(), demo ? DemoEvents.sources(setup) : sources(setup),
+                new ReportDaysFile(setup.folder("events").resolve("report-days.properties")));
         setup.services().provide(CalendarReader.class, desk);
         setup.services().provide(UpcomingEvents.class, desk.upcoming());
         setup.services().provide(EarningsHistory.class, desk.history());
@@ -101,6 +102,7 @@ public final class EventsFeature {
         // Sources such as Finviz name US tickers only, readers ask by ISIN: what the desk knows bridges the two.
         calendar.setTickerOfIsin(isin -> desk.links().of(new Instrument(isin, "", "", "", isin, "", null, List.of())).keys().stream()
                 .filter(key -> !key.equalsIgnoreCase(isin)).findFirst());
+        EventCalendarHome.watch().setForecast(desk::expected);
         // A position counts by its own identifier and by its underlying: a certificate on a share shows the share's report.
         calendar.registerGroup(POSITIONS, desk::positionKeys);
         // Known from the exchanges' own calendars, so they are there without any provider.
@@ -153,7 +155,9 @@ public final class EventsFeature {
             if (instrument != null && !desk.links().reports(instrument)) continue;
             String isin = value.keys().stream().filter(Isin::valid).findFirst().orElse("");
             boolean itself = instrument != null && isin.equalsIgnoreCase(instrument.isin());
-            if (!isin.isEmpty()) companies.putIfAbsent(isin, new ComdirectCalendar.Company(isin, itself ? instrument.wkn() : "", value.name(), true));
+            // Finviz knows a company by its ticker only: with both, the two sources speak of one report.
+            String symbol = instrument == null ? "" : desk.links().company(instrument).symbol();
+            if (!isin.isEmpty()) companies.putIfAbsent(isin, new ComdirectCalendar.Company(isin, itself ? instrument.wkn() : "", symbol, value.name(), true));
         }
         desk.leading().forEach((isin, name) -> companies.putIfAbsent(isin, new ComdirectCalendar.Company(isin, "", name, false)));
         return List.copyOf(companies.values());

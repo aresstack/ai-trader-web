@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.alerts.AlertRequest;
 import com.aresstack.aitrader.application.events.CalendarFile;
 import com.aresstack.aitrader.application.events.CalendarItem;
+import com.aresstack.aitrader.application.events.CalendarText;
 import com.aresstack.aitrader.application.events.EarningsRecord;
 import com.aresstack.aitrader.application.events.GermanMoment;
 import com.aresstack.aitrader.application.events.OwnValue;
@@ -165,6 +166,7 @@ final class EventActions {
     /** Why there is no reminder for this date; empty when there can be one. */
     String reminderGap(CalendarItem item) {
         if (alerts().isEmpty()) return REMINDERS_MISSING;
+        if (CalendarText.guessed(item)) return "Der Tag ist nur geschätzt. Erinnern lassen kannst du dich, sobald die Firma ihn ankündigt.";
         return end(item).isBefore(desk.calendar().clock().instant()) ? "Der Termin ist vorbei." : "";
     }
 

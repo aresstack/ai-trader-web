@@ -194,9 +194,9 @@ final class EventDetail extends VBox implements AutoCloseable {
     }
 
     private Node when() {
-        String on = EventPhrases.on(item.day(), desk.today());
+        String on = CalendarText.on(item, desk.today());
         // "heute" and "morgen" alone leave the reader counting.
-        if (!on.startsWith("am ")) on += ", " + BriefingText.day(item.day(), desk.today());
+        if (!CalendarText.guessed(item) && !on.startsWith("am ")) on += ", " + BriefingText.day(item.day(), desk.today());
         Label day = text(item.group().security() ? item.group().label() + " " + on : EventTile.first(on));
         day.getStyleClass().add("event-detail-when");
         VBox box = new VBox(1, day);
