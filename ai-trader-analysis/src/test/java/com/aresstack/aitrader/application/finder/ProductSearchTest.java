@@ -313,6 +313,19 @@ class ProductSearchTest {
         assertNull(result.share());
     }
 
+    @Test void anIndexIsWrittenInPointsAndPaidInMoney() {
+        Instrument index = instrument("DEMOIX");
+        assertTrue(index.isIndex());
+        Result result = all(search(), Request.usual(index, View.RISES).of(ProductFamily.WARRANT, ProductFamily.KNOCK_OUT, ProductFamily.INDEX)).getLast();
+        assertEquals(State.DONE, result.state(), result.message());
+        assertEquals("EUR", result.currency());
+        assertEquals(List.of(), result.gaps());
+        assertNull(result.share(), "nobody can buy the index itself");
+        FittingProduct best = result.best().orElseThrow();
+        assertTrue(best.recommended(), best.product().name() + " " + best.broken());
+        assertTrue(AnswerText.of(result, LocalDate.now(environment.clock())).orElseThrow().story(best).contains(" Pkt."), "the target is no amount of money");
+    }
+
     @Test void whatCannotBeLookedForIsNamedWithItsReason() {
         ProductSearch search = search();
         Result result = all(search, Request.usual(instrument(EURO_SHARE), View.FALLS).of(ProductFamily.DISCOUNT, ProductFamily.INDEX, ProductFamily.BASKET)).getLast();

@@ -27,6 +27,9 @@ import java.util.function.Consumer;
  * Closing the returned subscription ends the search. The latest search goes first when several wait.
  */
 public interface FittingProducts {
+    /** What levels of an index are written in. */
+    String POINTS = "PKT";
+
     Subscription search(Request request, Consumer<Result> onResult);
 
     /**
@@ -166,6 +169,11 @@ public interface FittingProducts {
             return state != State.SEARCHING;
         }
 
+        /** What prices and levels of the underlying are written in, for texts: an index has points, not money. */
+        public String unit() {
+            return FittingProducts.unit(request.underlying(), currency);
+        }
+
         /** The one product to suggest: the best of the first kind that has one which fits the expectation. */
         public Optional<FittingProduct> best() {
             return bestOfEach().stream().filter(product -> product.answer().suitable()).findFirst();
@@ -186,6 +194,11 @@ public interface FittingProducts {
         public List<FittingProduct> all() {
             return products.values().stream().flatMap(List::stream).toList();
         }
+    }
+
+    /** The unit for a level of this underlying in a text, see {@link Result#unit()}. */
+    static String unit(Instrument underlying, String currency) {
+        return underlying != null && underlying.isIndex() && !currency.isEmpty() ? POINTS : currency;
     }
 
     /** Finds nothing and says so; for parts that run without the finders. */

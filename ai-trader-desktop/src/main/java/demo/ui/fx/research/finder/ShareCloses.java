@@ -23,7 +23,7 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 /**
- * The closes of a share for the small chart, in the currency its target is said in. They come from the daily prices
+ * The closes of a share or index for the small chart, in the currency or the points its target is said in. They come from the daily prices
  * the program keeps anyway; only a share without any is read from the broker.
  */
 final class ShareCloses {

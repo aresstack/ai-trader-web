@@ -45,6 +45,13 @@ record Kinds(String id, String label, String purpose, String risk, List<ProductF
         return offered.stream().filter(kinds -> kinds.id().equals(id)).findFirst().orElse(offered.getFirst());
     }
 
+    /** The choice that shows these families; empty when none are named. */
+    static Optional<Kinds> covering(List<ProductFamily> families) {
+        if (families.isEmpty()) return Optional.empty();
+        if (families.size() == 1) return Optional.of(single(families.getFirst()));
+        return Optional.of(WARRANTS.families().containsAll(families) ? WARRANTS : CERTIFICATES.families().containsAll(families) ? CERTIFICATES : EVERYTHING);
+    }
+
     /** The kinds that can gain when this expectation comes true. */
     List<ProductFamily> possible(View view, boolean index) {
         return families.stream().filter(family -> family.refusal(view, index).isEmpty()).toList();

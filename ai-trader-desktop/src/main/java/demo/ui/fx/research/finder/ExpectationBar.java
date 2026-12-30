@@ -15,10 +15,13 @@ import demo.ui.fx.research.trader.TraderProfilePane;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.ui.Ui;
 import demo.ui.fx.ui.ValueChip;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
@@ -41,6 +44,7 @@ import java.util.Set;
 final class ExpectationBar extends HBox {
     private static final Set<String> NO_STOP = Set.of("ohne", "ohne stopp", "kein", "keiner", "keinen", "-", "–", "0");
     private static final String ALL_ISSUERS = "";
+    private static final double VIEW_WIDTH = 104, LEVEL_WIDTH = 112, TERM_WIDTH = 96, KINDS_WIDTH = 190, ISSUER_WIDTH = 142;
 
     /** What the user does here. */
     interface Wishes {
@@ -49,6 +53,9 @@ final class ExpectationBar extends HBox {
         void look(Kinds kinds);
 
         void issuer(String name);
+
+        /** The limits the window was opened with are no longer wanted. */
+        void everything();
 
         /** The chart in which the target can be dragged is wanted; it opens below the node. */
         void chart(Node below);
@@ -62,6 +69,7 @@ final class ExpectationBar extends HBox {
     private final IconButton chart = new IconButton(Icons.LINE_CHART, "Kursziel im Chart ziehen");
     private final ValueChip money = new ValueChip("Einsatz und höchster Verlust je Handel, aus „Mein Handel“");
     private final KindBox kinds;
+    private final Button errand = new Button();
     private final CompactComboBox<String> issuer = new CompactComboBox<>(name -> name.isEmpty() ? "Alle Emittenten" : name);
     private final ProgressIndicator turning = new ProgressIndicator();
     private final Label status = new Label();
@@ -76,45 +84,59 @@ final class ExpectationBar extends HBox {
         getStyleClass().add("expectation");
         view.setId("finder-view");
         view.setAccessibleText("Ich erwarte: Die Aktie");
+        view.setPrefWidth(VIEW_WIDTH);
         view.setTooltip(new Tooltip("Was die Aktie deiner Meinung nach macht"));
         view.getItems().setAll(View.values());
         view.valueProperty().addListener((observable, before, chosen) -> {
             if (!filling && chosen != null) wishes.expect(opinion.withView(chosen));
         });
-        target = new SayField("finder-target", "Kursziel", "Wohin der Kurs geht: „212“ oder „+10 %“. Leer: so weit, wie er in dieser Zeit oft kommt.", 122, this::takeTarget);
-        term = new SayField("finder-term", "Bis wann", "Bis wann: „3 Monate“, „6 Wochen“ oder „30.3.“. Leer: so lange, wie du in „Mein Handel“ meist hältst.", 96, this::takeTerm);
-        stop = new SayField("finder-stop", "Stopp", "Bei diesem Kurs der Aktie verkaufst du, wenn es anders kommt. Danach richtet sich die Stückzahl. „ohne“ für keinen Stopp, leer: der übliche.", 122, this::takeStop);
+        target = new SayField("finder-target", "Kursziel", "Wohin der Kurs geht: „212“ oder „+10 %“. Leer: so weit, wie er in dieser Zeit oft kommt.", LEVEL_WIDTH, this::takeTarget);
+        term = new SayField("finder-term", "Bis wann", "Bis wann: „3 Monate“, „6 Wochen“ oder „30.3.“. Leer: so lange, wie du in „Mein Handel“ meist hältst.", TERM_WIDTH, this::takeTerm);
+        stop = new SayField("finder-stop", "Stopp", "Bei diesem Kurs der Aktie verkaufst du, wenn es anders kommt. Danach richtet sich die Stückzahl. „ohne“ für keinen Stopp, leer: der übliche.", LEVEL_WIDTH, this::takeStop);
         chart.setId("finder-chart");
         chart.setOnAction(event -> wishes.chart(chart));
         AdvisorMay.press(chart);
         money.setId("finder-money");
         money.setOnAction(event -> desk.context().research().find(TraderProfiles.class).ifPresent(profiles -> TraderProfilePane.open(money, profiles)));
         kinds = new KindBox(window, wishes::look);
+        kinds.setPrefWidth(KINDS_WIDTH);
         issuer.setId("finder-issuer");
         issuer.setAccessibleText("Emittent");
+        issuer.setPrefWidth(ISSUER_WIDTH);
         issuer.setTooltip(new Tooltip("Der Herausgeber des Produkts. Die Wahl gilt für alle Vorschläge im Programm."));
         issuer.valueProperty().addListener((observable, before, chosen) -> {
             if (!filling && chosen != null) wishes.issuer(chosen);
         });
+        errand.setId("finder-errand");
+        errand.getStyleClass().addAll("value-chip", "errand");
+        errand.setGraphic(Icons.of(Icons.CLOSE, 9));
+        errand.setContentDisplay(ContentDisplay.RIGHT);
+        errand.setFocusTraversable(false);
+        errand.setMinHeight(Ui.CONTROL_HEIGHT);
+        errand.setPrefHeight(Ui.CONTROL_HEIGHT);
+        errand.setMaxHeight(Ui.CONTROL_HEIGHT);
+        errand.setOnAction(event -> wishes.everything());
+        AdvisorMay.press(errand);
         turning.setPrefSize(14, 14);
         turning.setMaxSize(14, 14);
         status.setId("finder-status");
         status.getStyleClass().add("caption");
         status.setMinWidth(Region.USE_PREF_SIZE);
 
-        FlowPane parts = new FlowPane(8, 3, group(view, to, target, chart), termBox(), group(word("Stopp"), stop), money, group(kinds, issuer));
+        FlowPane parts = new FlowPane(8, 3, group(view, to, target, chart), termBox(), group(word("Stopp"), stop), money, errand, group(kinds, issuer));
         parts.setRowValignment(javafx.geometry.VPos.CENTER);
         parts.setPrefWrapLength(1);
         parts.setMinWidth(0);
         HBox.setHgrow(parts, Priority.ALWAYS);
         HBox state = group(turning, status);
         state.setMinWidth(Region.USE_PREF_SIZE);
-        state.setMinHeight(demo.ui.fx.ui.Ui.CONTROL_HEIGHT);
-        state.setMaxHeight(demo.ui.fx.ui.Ui.CONTROL_HEIGHT);
+        state.setMinHeight(Ui.CONTROL_HEIGHT);
+        state.setMaxHeight(Ui.CONTROL_HEIGHT);
         setAlignment(Pos.TOP_LEFT);
         setSpacing(8);
         getChildren().addAll(parts, state);
         busy(false);
+        errand(null);
     }
 
     private static HBox group(Node... nodes) {
@@ -154,7 +176,7 @@ final class ExpectationBar extends HBox {
         return switch (view) {
             case RISES -> "steigt";
             case FALLS -> "fällt";
-            case SIDEWAYS -> "bleibt etwa gleich";
+            case SIDEWAYS -> "bleibt gleich";
         };
     }
 
@@ -245,6 +267,17 @@ final class ExpectationBar extends HBox {
         filling = false;
     }
 
+    /** What the window was opened for elsewhere, with the way back to everything; null for nothing. */
+    void errand(FinderDesk.Errand asked) {
+        String limits = asked == null ? "" : asked.text();
+        boolean shown = asked != null && (asked.replaced() != null || !limits.isEmpty());
+        errand.setVisible(shown);
+        errand.setManaged(shown);
+        if (!shown) return;
+        errand.setText(asked.replaced() == null ? limits : "Ersatz für " + asked.replaced().label());
+        errand.setTooltip(new Tooltip((limits.isEmpty() ? "" : "Es werden nur Produkte gesucht, die passen: " + limits + ".\n") + "Ein Klick zeigt wieder alle."));
+    }
+
     void issuers(List<String> offered, String chosen) {
         List<String> names = new ArrayList<>(List.of(ALL_ISSUERS));
         names.addAll(offered);
@@ -259,6 +292,12 @@ final class ExpectationBar extends HBox {
     void offerChart(boolean offered) {
         chart.setVisible(offered);
         chart.setManaged(offered);
+    }
+
+    /** In a low window the list counts more than what "Mein Handel" says, which stands in the menu of the window as well. */
+    void low(boolean value) {
+        money.setVisible(!value);
+        money.setManaged(!value);
     }
 
     /** What is going on, in two or three words, with more in the tooltip. */

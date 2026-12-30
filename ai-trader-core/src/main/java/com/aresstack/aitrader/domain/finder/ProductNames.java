@@ -17,6 +17,7 @@ import java.util.Locale;
  */
 public final class ProductNames {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yy");
+    private static final String ENDLESS = "endlos";
 
     private ProductNames() {
     }
@@ -43,9 +44,46 @@ public final class ProductNames {
         };
     }
 
+    /**
+     * The name in a list of products on one underlying, where its currency need not be said again and again.
+     *
+     * @param kind    what all products of a kind have in common, e.g. "Discount-Call"; empty when it cannot be told apart
+     * @param figures what tells this one from the next, e.g. "120–140 bis 18.09.26"
+     */
+    public record Brief(String kind, String figures) {
+        /** "Discount-Call 120–140 bis 18.09.26". */
+        public String whole() {
+            return join(" ", kind, figures);
+        }
+    }
+
+    public static Brief brief(DerivativeTerms terms) {
+        CertificateTerms more = terms.certificate();
+        String end = end(terms), until = end.equals(ENDLESS) ? "" : end;
+        return switch (terms.type()) {
+            case CLASSIC_CALL, CLASSIC_PUT -> new Brief(terms.type().label(), join(" ", number(terms.strike()), end));
+            case DISCOUNT_CALL, DISCOUNT_PUT -> new Brief(terms.type().label(), join(" ", range(terms), end));
+            case RANGE_CERTIFICATE -> new Brief("Sprint", join(" ", range(terms), end));
+            case TURBO_LONG, TURBO_SHORT -> new Brief(terms.type().label(), join(", ", named("K.-o.", number(terms.barrier() == null ? terms.strike() : terms.barrier())), until));
+            case FACTOR_LONG, FACTOR_SHORT -> new Brief("", of(terms));
+            case DISCOUNT_CERTIFICATE -> new Brief("Discount", join(" ", number(terms.cap()), end));
+            case BONUS_CERTIFICATE -> new Brief(terms.cap() == null ? "Bonus" : "Capped Bonus", join(", ", number(more.bonusLevel()), named("Barriere", number(terms.barrier())), end));
+            case REVERSE_BONUS_CERTIFICATE -> new Brief("Reverse-Bonus", join(", ", number(more.bonusLevel()), named("Barriere", number(terms.barrier())), end));
+            case EXPRESS_CERTIFICATE -> new Brief("Express", join(", ", percent(more.coupon()), named("Barriere", number(terms.barrier())), end));
+            case REVERSE_CONVERTIBLE -> new Brief("Aktienanleihe", join(", ", percent(more.coupon()), named("Basispreis", number(terms.strike())), end));
+            case OUTPERFORMANCE_CERTIFICATE -> new Brief("Outperformance", join(", ", percent(more.participation()), named("ab", number(terms.strike())), end));
+            case CAPITAL_PROTECTION -> new Brief("Kapitalschutz", join(", ", percent(more.protection()), end));
+            default -> new Brief("", of(terms));
+        };
+    }
+
+    private static String range(DerivativeTerms terms) {
+        return terms.cap() == null ? number(terms.strike()) : terms.strike() == null ? number(terms.cap()) : number(terms.strike()) + "–" + number(terms.cap());
+    }
+
     private static String end(DerivativeTerms terms) {
         LocalDate last = terms.valuationDate() == null ? terms.maturity() : terms.valuationDate();
-        return last == null ? "endlos" : "bis " + DAY.format(last);
+        return last == null ? ENDLESS : "bis " + DAY.format(last);
     }
 
     private static String between(BigDecimal from, BigDecimal to, DerivativeTerms terms) {

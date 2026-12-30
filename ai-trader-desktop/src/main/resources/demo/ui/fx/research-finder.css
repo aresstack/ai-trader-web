@@ -13,6 +13,7 @@
 .finder .tree-table-cell .good { -fx-stroke: -at-accent; }
 .finder .tree-table-cell .doubtful { -fx-stroke: -at-warn; }
 .finder .tree-table-row-cell.unfit .tree-table-cell, .finder .tree-table-row-cell.missing .tree-table-cell { -fx-text-fill: -at-text-faint; }
+.finder .tree-table-row-cell.rest .tree-table-cell { -fx-text-fill: -at-accent; -fx-cursor: hand; }
 .finder .tree-table-row-cell.share-itself .tree-table-cell { -fx-text-fill: -at-text-muted; }
 .finder .tree-table-row-cell:filled:selected .tree-table-cell { -fx-text-fill: -at-text; }
 

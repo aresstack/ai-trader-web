@@ -89,15 +89,16 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
     private final Subscription changes, links;
 
     private Instrument selected, share;
-    private Kinds kinds;
     private Request asked;
     private Result result;
+    /** What the user had said when the result was asked for. */
+    private Opinion heardFor;
     private List<Close> closes = List.of();
     private String closesFor = "";
     private double volatility;
     private Subscription running = () -> { };
     private long asks, look;
-    private boolean looking, waiting, closed;
+    private boolean searching, looking, waiting, closed;
     private Opinion next;
     private ProductView asking;
     private Node search;
@@ -107,7 +108,6 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         this.desk = desk;
         hand = new HandOver(desk, workspace, this::problem);
         title = new ReadOnlyStringWrapper(window.label());
-        kinds = desk.kinds(window);
         getStyleClass().add("finder");
         setId("finder-" + panelId);
         chart = new TargetChart(new TargetChart.Aim() {
@@ -126,12 +126,15 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
             }
 
             @Override public void look(Kinds other) {
-                kinds = other;
-                desk.kinds(window, other);
+                desk.kinds(window, share, other);
             }
 
             @Override public void issuer(String name) {
                 desk.issuer(name);
+            }
+
+            @Override public void everything() {
+                if (share != null) desk.endErrand(share);
             }
 
             @Override public void chart(Node below) {
@@ -300,6 +303,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         // A window nobody sees asks when it is seen.
         waiting = getScene() == null;
         if (waiting) return;
+        Kinds kinds = kinds();
         Request request = desk.request(share, kinds);
         if (request.families().isEmpty()) {
             running.close();
@@ -318,13 +322,25 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         next = null;
         running.close();
         long wanted = ++asks;
+        searching = true;
         bar.state(true, "", "Passende Produkte werden gesucht");
         running = desk.products().search(request, answer -> Platform.runLater(() -> {
             if (!closed && wanted == asks) heard(answer);
         }));
     }
 
+    private Kinds kinds() {
+        return desk.kinds(window, share);
+    }
+
     private void heard(Result answer) {
+        heardFor = answer.request().opinion();
+        searching = !answer.finished();
+        if (answer.expectation() != null && !answer.request().currency().isEmpty()) {
+            desk.settle(share, answer.expectation());
+            heardFor = desk.opinion(share);
+            asked = desk.request(share, kinds());
+        }
         boolean something = answer.products().values().stream().anyMatch(products -> !products.isEmpty());
         // While the search is under way what was there stays, until there is something new to show.
         if (answer.expectation() != null && (something || answer.finished() || result == null)) show(answer);
@@ -377,15 +393,16 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
     /** The sentence at the top: what the user said and what came of it. */
     private void words() {
         Opinion opinion = next != null ? next : share == null ? null : desk.opinion(share);
-        boolean fits = result != null && opinion != null && next == null && result.request().opinion().equals(opinion);
+        boolean fits = result != null && opinion != null && next == null && opinion.equals(heardFor);
         bar.setDisable(share == null);
         bar.show(opinion == null ? Opinion.usual(com.aresstack.aitrader.domain.trading.derivative.Expectation.View.RISES) : opinion,
-                fits || next != null && result != null ? result.expectation() : null, price(), result == null ? "" : result.currency());
-        bar.look(kinds, opinion == null ? com.aresstack.aitrader.domain.trading.derivative.Expectation.View.RISES : opinion.view(), share != null && share.isIndex());
+                fits || next != null && result != null ? result.expectation() : null, price(), result == null ? "" : result.unit());
+        bar.errand(share == null ? null : desk.errand(share));
+        bar.look(kinds(), opinion == null ? com.aresstack.aitrader.domain.trading.derivative.Expectation.View.RISES : opinion.view(), share != null && share.isIndex());
         bar.issuers(desk.products().issuers(), desk.issuer());
     }
 
-    private BigDecimal price() {
+    BigDecimal price() {
         return result == null || result.inputs() == null ? null : result.inputs().underlyingPrice().value();
     }
 
@@ -420,11 +437,11 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
 
     /** The course so far and the usual fluctuation, once for every share. */
     private void background(Result answer) {
-        String key = share.id() + "|" + answer.currency();
-        if (key.equals(closesFor) || answer.currency().isEmpty()) return;
+        String key = share.id() + "|" + answer.unit();
+        if (key.equals(closesFor) || answer.unit().isEmpty()) return;
         closesFor = key;
         Instrument about = share;
-        desk.closes().of(about, answer.currency(), read -> {
+        desk.closes().of(about, answer.unit(), read -> {
             if (closed || !key.equals(closesFor)) return;
             closes = read;
             draw();
@@ -456,7 +473,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         }
         BigDecimal yearly = result.inputs().volatility().value();
         volatility = yearly == null ? 0 : yearly.doubleValue();
-        chart.show(new Picture(closes, now, result.expectation(), volatility, marks(), result.currency(), desk.today()));
+        chart.show(new Picture(closes, now, result.expectation(), volatility, marks(), result.unit(), desk.today()));
     }
 
     /** The levels that decide about the chosen product. */
@@ -482,7 +499,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
             return;
         }
         next = opinion;
-        bar.dragging(opinion, price(), result.currency(), desk.today());
+        bar.dragging(opinion, price(), result.unit(), desk.today());
         if (looking) return;
         look(opinion);
     }
@@ -490,7 +507,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
     private void look(Opinion opinion) {
         looking = true;
         long wanted = ++look;
-        Request request = new Request(share, opinion, "", desk.request(share, kinds).families(), desk.issuer(), null);
+        Request request = desk.request(share, opinion, kinds());
         desk.context().worker().execute(() -> {
             Optional<Result> known;
             try {
@@ -530,6 +547,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         double width = getWidth(), height = getHeight();
         boolean beside = width >= BESIDE, above = !beside && height >= ABOVE;
         chosen.low(height < LOW);
+        bar.low(height > 0 && height < LOW);
         bar.offerChart(!beside && !above);
         if (beside) {
             chart.setPrefWidth(Math.round(Math.min(440, Math.max(270, width * 0.34))));
@@ -598,6 +616,17 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
     /** What is painted here, for the advisors. */
     public Presentable presentable() {
         return chart.getScene() == null ? null : chart;
+    }
+
+    // ── For tests ───────────────────────────────────────────────
+
+    /** Whether the search has answered everything the user said. */
+    boolean settled() {
+        return share != null && !waiting && !searching && next == null && soon.getStatus() != javafx.animation.Animation.Status.RUNNING && asked != null && asked.equals(desk.request(share, kinds()));
+    }
+
+    Opinion opinion() {
+        return desk.opinion(share);
     }
 
     TargetChart chart() {

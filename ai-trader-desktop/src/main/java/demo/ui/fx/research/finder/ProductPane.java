@@ -43,7 +43,7 @@ final class ProductPane extends VBox {
         setId("finder-chosen");
         getStyleClass().add("chosen-product");
         name.getStyleClass().add("heading");
-        name.setMinWidth(0);
+        name.setMinWidth(Region.USE_PREF_SIZE);
         number.getStyleClass().add("caption");
         number.setMinWidth(0);
         brief.getStyleClass().add("muted");
@@ -148,9 +148,8 @@ final class ProductPane extends VBox {
         story.setManaged(tall);
         doubts.setVisible(tall && !doubts.getChildren().isEmpty());
         doubts.setManaged(doubts.isVisible());
-        brief.setText(brief.getText());
+        // Invisible it still keeps the actions at the right edge.
         brief.setVisible(low);
-        // It keeps the actions at the right edge even when it says nothing.
         getStyleClass().remove("low");
         if (low) getStyleClass().add("low");
     }
@@ -162,7 +161,7 @@ final class ProductPane extends VBox {
         return tip;
     }
 
-    String storyText() {
-        return story.getText();
+    ProductRow row() {
+        return row;
     }
 }

@@ -7,13 +7,16 @@ import com.aresstack.aitrader.application.finder.FittingProducts.Result;
 import com.aresstack.aitrader.application.finder.OpinionText;
 import com.aresstack.aitrader.domain.alerts.AlertText;
 import com.aresstack.aitrader.domain.finder.ProductFamily;
+import com.aresstack.aitrader.domain.finder.ProductNames;
 import com.aresstack.aitrader.domain.statistics.VolatilityComparison;
 import com.aresstack.aitrader.domain.statistics.VolatilityProfile;
 import com.aresstack.aitrader.domain.trading.Money;
+import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.derivative.ProductAnswer;
 import com.aresstack.aitrader.domain.trading.derivative.ProductAnswer.Outcome;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.TableColumns;
+import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.scene.Node;
 import javafx.scene.control.Tooltip;
@@ -27,6 +30,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -37,17 +41,23 @@ import java.util.function.Function;
 
 /**
  * The products that fit, one line each with the answers that count: what comes out when the user is right, and what it
- * costs when he is not. Of every kind the best one stands on top, the others open below it; the share itself stands
- * last for comparison.
+ * costs when he is not. Of every kind the best one stands on top and the others open below it; of a single kind it is
+ * a plain list. The share itself stands last for comparison.
  */
 final class ProductTable extends TreeTableView<ProductRow> {
-    /** Up to so many kinds all products are in view; of more kinds only the best one is. */
+    /** Up to so many kinds the next best ones are in view as well; of more kinds only the best one is. */
     private static final int OPEN_KINDS = 2;
+    /** So many of a kind are in view before the rest is offered in one line: a choice, not a catalogue. */
+    private static final int NEAR = 3;
+    /** Room in which the name of every product can be read. */
+    private static final double NAME_WIDTH = 300;
 
     private final TreeItem<ProductRow> root = new TreeItem<>();
     private final List<TreeTableColumn<ProductRow, ?>> columns = new ArrayList<>();
     private final TableColumns layout;
-    private final TreeTableColumn<ProductRow, Money> target, bad;
+    private final TreeTableColumn<ProductRow, BigDecimal> barrier;
+    /** The lines by their product, so that what is selected, opened and scrolled to stays when new prices come in. */
+    private final Map<String, TreeItem<ProductRow>> items = new HashMap<>();
     /** Kinds the user has opened or closed himself. */
     private final Set<ProductFamily> opened = new HashSet<>(), closed = new HashSet<>();
     private Consumer<ProductRow> onSelected = row -> { };
@@ -55,7 +65,7 @@ final class ProductTable extends TreeTableView<ProductRow> {
     private AnswerText words;
     private VolatilityProfile volatility;
     private LocalDate today;
-    private boolean filling;
+    private boolean filling, barriers = true, barrierWanted;
     private String selected = "";
 
     ProductTable(String name) {
@@ -65,19 +75,19 @@ final class ProductTable extends TreeTableView<ProductRow> {
         setRoot(root);
         root.setExpanded(true);
         TreeTableColumn<ProductRow, String> product = new TreeTableColumn<>("Produkt");
-        product.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(name(cell.getValue().getValue())));
+        product.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(name(cell.getValue())));
         product.setCellFactory(column -> new NameCell());
-        target = money("Ziel erreicht", ProductAnswer::atTarget, "Gewinn oder Verlust, wenn die Aktie am Zieltag dein Kursziel erreicht hat, nach Spanne und Gebühren.",
+        TreeTableColumn<ProductRow, Money> target = money("Ziel erreicht", ProductAnswer::atTarget, "Gewinn oder Verlust, wenn die Aktie am Zieltag dein Kursziel erreicht hat, nach Spanne und Gebühren.",
                 (words, answer) -> words.target(answer) + share(answer.atTarget()));
-        bad = money("Schlechter Fall", ProductAnswer::badCase, "Gewinn oder Verlust, wenn die Aktie zu deinem Stopp läuft und du dort verkaufst. Danach richtet sich die Stückzahl. Ohne Stopp: 10 % in die falsche Richtung.",
+        TreeTableColumn<ProductRow, Money> bad = money("Schlechter Fall", ProductAnswer::badCase, "Gewinn oder Verlust, wenn die Aktie zu deinem Stopp läuft und du dort verkaufst. Danach richtet sich die Stückzahl. Ohne Stopp: 10 % in die falsche Richtung.",
                 (words, answer) -> words.bad(answer) + share(answer.badCase()));
         TreeTableColumn<ProductRow, Money> quiet = money("Nichts passiert", ProductAnswer::unchanged, "Gewinn oder Verlust, wenn die Aktie am Zieltag noch da steht, wo sie jetzt steht.",
                 (words, answer) -> words.quiet(answer) + share(answer.unchanged()));
-        TreeTableColumn<ProductRow, BigDecimal> even = figure("Im Plus ab", answer -> answer.breakEven().orElse(null), price -> OpinionText.price(price, currency()),
+        TreeTableColumn<ProductRow, BigDecimal> even = figure("Im Plus ab", answer -> answer.breakEven().orElse(null), price -> OpinionText.price(price, unit()),
                 "Ab diesem Kurs der Aktie bist du am Zieltag im Plus.", (words, answer) -> words.breakEven(answer).orElse(""));
         TreeTableColumn<ProductRow, Money> day = figure("Je Tag", answer -> answer.lossPerDay().negate(), AnswerText::signed,
                 "Was ein Tag kostet oder bringt, an dem nichts passiert: der Zeitwert.", (words, answer) -> words.perDay(answer).orElse(""));
-        TreeTableColumn<ProductRow, BigDecimal> barrier = figure("Schwelle", answer -> answer.barrierDistance().orElse(null), distance -> AlertText.percent(distance.doubleValue() * 100),
+        barrier = figure("Schwelle", answer -> answer.barrierDistance().orElse(null), distance -> AlertText.percent(distance.doubleValue() * 100),
                 "Wie weit der Kurs von der Schwelle weg ist, an der das Produkt endet oder seinen Bonus verliert.", (words, answer) -> words.barrier(answer).orElse(""));
         TreeTableColumn<ProductRow, Money> costs = figure("Kosten", AnswerText::cost, AnswerText::amount, "Was Kaufen und wieder Verkaufen kostet: Spanne und Gebühren.", (words, answer) -> words.costs(answer));
         TreeTableColumn<ProductRow, Money> invested = figure("Einsatz", ProductAnswer::invested, AnswerText::amount, "Was der Kauf kostet. Die Stückzahl ist so gewählt, dass der schlechte Fall höchstens dein Risiko kostet.",
@@ -102,26 +112,49 @@ final class ProductTable extends TreeTableView<ProductRow> {
         TreeTableColumn<ProductRow, String> wkn = text("WKN", answer -> answer.terms().product().wkn());
         columns.addAll(List.of(product, target, bad, quiet, even, day, barrier, costs, invested, dear, issuer, last, ask, bid, spread, pieces, leverage, delta, implied, five, ten, wkn));
         getColumns().setAll(columns);
-        layout = TableColumns.of(this, name).fills(product, 150).always(target, bad)
+        layout = TableColumns.of(this, name).fills(product, NAME_WIDTH).always(target, bad)
                 .optional(quiet, even, day, barrier, costs, invested, dear, issuer, last, ask, five, ten, pieces, spread, bid, leverage, delta, implied, wkn)
                 .numbers(target, bad, quiet, even, day, barrier, costs, invested, last, ask, bid, spread, pieces, leverage, delta, implied, five, ten)
                 .offAtFirst(last, ask, bid, spread, pieces, leverage, delta, implied, five, ten, wkn);
-        layout.explain(target, "Gewinn oder Verlust, wenn die Aktie am Zieltag dein Kursziel erreicht hat, nach Spanne und Gebühren.");
         tips.forEach(layout::explain);
         layout.explain(product, "Das Beste jeder Art steht oben, weitere derselben Art klappen darunter auf. Der Haken heißt: passt zu deiner Erwartung und hält die Faustregeln ein.");
         layout.explain(dear, "Ob der Preis mehr oder weniger Schwankung enthält, als die Aktie in den letzten zwölf Monaten meist hatte.");
         layout.explain(issuer, "Der Herausgeber des Produkts.");
         layout.install();
+        barrierWanted = layout.isWanted(barrier);
+        layout.onUserChange(() -> {
+            // Only what the user says counts, not that the column was away while no product had a barrier.
+            if (layout.isWanted(barrier) != (barrierWanted && barriers)) barrierWanted = layout.isWanted(barrier);
+        });
         setRowFactory(table -> new Line());
         setSortPolicy(table -> {
-            arrange();
+            if (result != null) {
+                arrange();
+                Platform.runLater(this::reselect);
+            }
             return true;
         });
         getSelectionModel().selectedItemProperty().addListener((observable, before, item) -> {
             if (filling || item == null || item.getValue() == null) return;
-            selected = item.getValue().key();
-            onSelected.accept(item.getValue());
+            ProductRow row = item.getValue();
+            if (row.more() > 0) {
+                int at = getSelectionModel().getSelectedIndex();
+                Platform.runLater(() -> showAll(row.family(), at));
+                return;
+            }
+            selected = row.key();
+            onSelected.accept(row);
         });
+    }
+
+    /** The rest of a kind instead of the line that offers it. */
+    private void showAll(ProductFamily family, int at) {
+        if (result == null || !opened.add(family)) return;
+        arrange();
+        TreeItem<ProductRow> first = getTreeItem(at);
+        if (first == null || first.getValue().product() == null) return;
+        selected = first.getValue().key();
+        reselect();
     }
 
     TableColumns layoutOfColumns() {
@@ -168,79 +201,120 @@ final class ProductTable extends TreeTableView<ProductRow> {
         closed.clear();
         filling = true;
         root.getChildren().clear();
+        items.clear();
         filling = false;
     }
 
     private void fill() {
+        barriers = result.all().stream().anyMatch(product -> product.answer().barrierDistance().isPresent());
+        layout.show(barrier, barriers && barrierWanted);
+        arrange();
+        reselect();
+    }
+
+    /** Puts the lines in order: as the user sorted them, otherwise the best first; gaps and the share stay at the end. */
+    private void arrange() {
         filling = true;
-        List<TreeItem<ProductRow>> kinds = new ArrayList<>();
-        boolean few = result.products().values().stream().filter(products -> !products.isEmpty()).count() <= OPEN_KINDS;
+        int kinds = result.request().families().size();
+        List<TreeItem<ProductRow>> top = new ArrayList<>();
+        Set<String> used = new HashSet<>();
         for (Map.Entry<ProductFamily, List<FittingProduct>> entry : result.products().entrySet()) {
             if (entry.getValue().isEmpty()) continue;
             ProductFamily family = entry.getKey();
-            TreeItem<ProductRow> best = new TreeItem<>(ProductRow.of(entry.getValue().getFirst()));
-            entry.getValue().stream().skip(1).forEach(other -> best.getChildren().add(new TreeItem<>(ProductRow.of(other))));
+            List<TreeItem<ProductRow>> found = sorted(entry.getValue().stream().map(product -> item(ProductRow.of(product), used)).toList());
+            if (kinds == 1) {
+                found.forEach(item -> below(item, List.of()));
+                top.addAll(found);
+                continue;
+            }
+            boolean few = kinds <= OPEN_KINDS, all = !few || opened.contains(family) || found.size() <= NEAR + 1;
+            List<TreeItem<ProductRow>> others = new ArrayList<>(found.subList(1, all ? found.size() : NEAR));
+            // What the user has chosen stays in view when new prices put others in front of it.
+            if (!all) found.stream().skip(NEAR).filter(item -> item.getValue().key().equals(selected)).findFirst().ifPresent(others::add);
+            others.forEach(item -> below(item, List.of()));
+            int rest = found.size() - 1 - others.size();
+            if (rest > 0) others.add(item(ProductRow.more(family, rest), used));
+            TreeItem<ProductRow> best = found.getFirst();
+            below(best, others);
             best.setExpanded(opened.contains(family) || few && !closed.contains(family));
-            best.expandedProperty().addListener((observable, before, open) -> {
-                if (filling) return;
-                (open ? opened : closed).add(family);
-                (open ? closed : opened).remove(family);
-            });
-            kinds.add(best);
+            top.add(best);
         }
-        for (Gap gap : result.gaps()) if (result.of(gap.family()).isEmpty()) kinds.add(new TreeItem<>(ProductRow.missing(gap.family(), gap.reason())));
-        if (result.share() != null) kinds.add(new TreeItem<>(ProductRow.of(result.share())));
-        root.getChildren().setAll(kinds);
-        arrange();
-        TreeItem<ProductRow> again = find(selected).or(() -> result.best().or(() -> result.bestOfEach().stream().findFirst()).flatMap(best -> find(ProductRow.of(best).key()))).orElse(null);
+        if (kinds > 1) top = sorted(top);
+        for (Gap gap : result.gaps()) if (result.of(gap.family()).isEmpty()) top.add(item(ProductRow.missing(gap.family(), gap.reason()), used));
+        if (result.share() != null) top.add(item(ProductRow.of(result.share()), used));
+        if (!top.equals(root.getChildren())) root.getChildren().setAll(top);
+        items.keySet().retainAll(used);
         filling = false;
-        if (again == null) {
-            getSelectionModel().clearSelection();
-            return;
-        }
-        // Unlike a choice of the user the one made here follows the best product.
-        String chosen = selected;
-        getSelectionModel().select(again);
-        selected = chosen;
-        onSelected.accept(again.getValue());
     }
 
-    private Optional<TreeItem<ProductRow>> find(String key) {
-        if (key.isEmpty()) return Optional.empty();
-        for (TreeItem<ProductRow> kind : root.getChildren()) {
-            if (kind.getValue().key().equals(key)) return Optional.of(kind);
-            for (TreeItem<ProductRow> other : kind.getChildren()) if (other.getValue().key().equals(key)) return Optional.of(other);
-        }
-        return Optional.empty();
+    private static void below(TreeItem<ProductRow> item, List<TreeItem<ProductRow>> others) {
+        if (!others.equals(item.getChildren())) item.getChildren().setAll(others);
     }
 
-    /** Sorts as the user wants it; gaps and the share stay at the end, and lines without a figure below those with one. */
-    private void arrange() {
+    /** The line of a product, the same one as before when it was there already. */
+    private TreeItem<ProductRow> item(ProductRow row, Set<String> used) {
+        used.add(row.key());
+        TreeItem<ProductRow> item = items.computeIfAbsent(row.key(), key -> {
+            TreeItem<ProductRow> created = new TreeItem<>(row);
+            created.expandedProperty().addListener((observable, before, open) -> {
+                if (filling) return;
+                ProductFamily family = created.getValue().family();
+                boolean few = result != null && result.request().families().size() <= OPEN_KINDS;
+                if (open) closed.remove(family);
+                else closed.add(family);
+                if (open && !few) opened.add(family);
+                if (!open) opened.remove(family);
+            });
+            return created;
+        });
+        if (!row.equals(item.getValue())) item.setValue(row);
+        return item;
+    }
+
+    /** Selects what the user chose; while he has not chosen anything, the best product. */
+    private void reselect() {
         if (result == null) return;
-        Comparator<TreeItem<ProductRow>> order = Comparator.comparingInt(item -> item.getValue().product() == null ? 1 : item.getValue().family() == ProductFamily.SHARE ? 2 : 0);
-        List<ProductFamily> families = new ArrayList<>(result.products().keySet());
-        Comparator<TreeItem<ProductRow>> kinds = Comparator.comparingInt(item -> families.indexOf(item.getValue().family()));
+        TreeItem<ProductRow> again = find(selected).or(() -> result.best().or(() -> result.bestOfEach().stream().findFirst()).flatMap(best -> find(ProductRow.of(best).key())))
+                .or(() -> root.getChildren().stream().filter(item -> item.getValue().buyable()).findFirst()).orElse(null);
+        filling = true;
+        if (again == null) getSelectionModel().clearSelection();
+        else getSelectionModel().select(again);
+        filling = false;
+        // A choice made here is none of the user: it goes on following the best product.
+        if (again != null) onSelected.accept(again.getValue());
+    }
+
+    /** The line of a product, whether its kind is open or not. */
+    private Optional<TreeItem<ProductRow>> find(String key) {
+        TreeItem<ProductRow> item = key.isEmpty() ? null : items.get(key);
+        return item == null || item.getParent() == null || item.getValue().more() > 0 ? Optional.empty() : Optional.of(item);
+    }
+
+    private List<TreeItem<ProductRow>> sorted(List<TreeItem<ProductRow>> lines) {
         Comparator<TreeItem<ProductRow>> wanted = null;
         for (TreeTableColumn<ProductRow, ?> column : getSortOrder()) wanted = wanted == null ? sorting(column) : wanted.thenComparing(sorting(column));
-        List<TreeItem<ProductRow>> top = new ArrayList<>(root.getChildren());
-        top.sort(order.thenComparing(wanted == null ? kinds : wanted.thenComparing(kinds)));
-        if (!top.equals(root.getChildren())) root.getChildren().setAll(top);
-        for (TreeItem<ProductRow> kind : top) {
-            List<TreeItem<ProductRow>> below = new ArrayList<>(kind.getChildren());
-            List<FittingProduct> found = result.of(kind.getValue().family());
-            Comparator<TreeItem<ProductRow>> best = Comparator.comparingInt(item -> found.indexOf(item.getValue().product()));
-            below.sort(wanted == null ? best : wanted.thenComparing(best));
-            if (!below.equals(kind.getChildren())) kind.getChildren().setAll(below);
-        }
+        List<TreeItem<ProductRow>> sorted = new ArrayList<>(lines);
+        if (wanted != null) sorted.sort(wanted);
+        return sorted;
     }
 
-    private static <T> Comparator<TreeItem<ProductRow>> sorting(TreeTableColumn<ProductRow, T> column) {
+    private <T> Comparator<TreeItem<ProductRow>> sorting(TreeTableColumn<ProductRow, T> column) {
         int direction = column.getSortType() == TreeTableColumn.SortType.DESCENDING ? -1 : 1;
+        if (column == columns.getFirst()) {
+            Comparator<TreeItem<ProductRow>> levels = Comparator.comparing(item -> item.getValue().answer(answer -> level(answer.terms())).orElse(BigDecimal.ZERO));
+            Comparator<TreeItem<ProductRow>> days = Comparator.comparing(item -> item.getValue().answer(answer -> answer.terms().valuationDate()).orElse(LocalDate.MAX));
+            return direction > 0 ? levels.thenComparing(days) : levels.thenComparing(days).reversed();
+        }
         return (one, other) -> {
             T first = column.getCellData(one), second = column.getCellData(other);
             if (first == null || second == null) return first == second ? 0 : first == null ? 1 : -1;
             return direction * column.getComparator().compare(first, second);
         };
+    }
+
+    /** The first figure in the name of a product. */
+    private static BigDecimal level(DerivativeTerms terms) {
+        return terms.strike() != null ? terms.strike() : terms.cap() != null ? terms.cap() : terms.barrier() != null ? terms.barrier() : terms.certificate().factor();
     }
 
     // ── Columns ─────────────────────────────────────────────────
@@ -280,8 +354,8 @@ final class ProductTable extends TreeTableView<ProductRow> {
         return volatility.compare(answer.impliedVolatility().get().doubleValue(), (int) java.time.temporal.ChronoUnit.DAYS.between(today, end)).orElse(null);
     }
 
-    private String currency() {
-        return result == null ? "" : result.currency();
+    private String unit() {
+        return result == null ? "" : result.unit();
     }
 
     private static Double spread(ProductAnswer answer) {
@@ -302,13 +376,21 @@ final class ProductTable extends TreeTableView<ProductRow> {
         return String.format(java.util.Locale.GERMANY, "%.2f", value);
     }
 
-    private static String name(ProductRow row) {
+    /** The products below the best one of their kind need not say again what kind they are. */
+    private String name(TreeItem<ProductRow> item) {
+        ProductRow row = item.getValue();
         if (row == null) return "";
+        if (row.more() > 0) return row.more() + " weitere";
         if (row.product() == null) return row.family().plural();
-        return row.family() == ProductFamily.SHARE ? "Die Aktie selbst" : row.product().product().label();
+        if (row.family() == ProductFamily.SHARE) return result != null && result.request().underlying().isIndex() ? "Der Index selbst" : "Die Aktie selbst";
+        ProductNames.Brief name = ProductNames.brief(row.product().answer().terms());
+        TreeItem<ProductRow> best = item.getParent();
+        boolean said = best != null && best != root && best.getValue().buyable() && ProductNames.brief(best.getValue().product().answer().terms()).kind().equals(name.kind());
+        return said ? name.figures() : name.whole();
     }
 
     private String story(ProductRow row) {
+        if (row.more() > 0) return "Zeigt alle " + row.family().plural() + ", die zu deiner Erwartung gefunden wurden.";
         if (row.product() == null) return row.missing();
         if (words == null) return "";
         List<String> doubts = words.doubts(row.product());
@@ -320,12 +402,13 @@ final class ProductTable extends TreeTableView<ProductRow> {
     private final class Line extends TreeTableRow<ProductRow> {
         @Override protected void updateItem(ProductRow row, boolean empty) {
             super.updateItem(row, empty);
-            getStyleClass().removeAll("unfit", "missing", "share-itself");
+            getStyleClass().removeAll("unfit", "missing", "share-itself", "rest");
             if (empty || row == null) {
                 setTooltip(null);
                 return;
             }
-            if (row.product() == null) getStyleClass().add("missing");
+            if (row.more() > 0) getStyleClass().add("rest");
+            else if (row.product() == null) getStyleClass().add("missing");
             else if (row.family() == ProductFamily.SHARE) getStyleClass().add("share-itself");
             else if (!row.product().answer().suitable()) getStyleClass().add("unfit");
             setTooltip(tip(story(row)));

@@ -37,10 +37,10 @@ public final class AnswerText {
     private final String share;
     private final String pronoun;
 
-    /** @param currency currency of target, stop and all other levels of the underlying */
+    /** @param currency currency of target, stop and all other levels of the underlying; those of an index are said in points */
     public AnswerText(Instrument underlying, Expectation expectation, String currency, LocalDate today) {
         this.expectation = expectation;
-        this.currency = currency;
+        this.currency = FittingProducts.unit(underlying, currency);
         this.today = today;
         share = ProductText.underlying(underlying);
         pronoun = share.startsWith("die ") ? "sie" : "er";
