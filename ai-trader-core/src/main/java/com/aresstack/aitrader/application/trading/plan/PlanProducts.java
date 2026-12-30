@@ -143,7 +143,10 @@ public final class PlanProducts {
             LocalDate until = wish.basis().until(wish.holdingDays());
             Expectation expectation = new Expectation(Expectation.View.RISES, wish.levels().target(), wish.basis().daysTo(until), wish.limits().stakePerTrade(),
                     wish.limits().lossPerTrade(), wish.levels().stop());
-            Subscription started = search.get().search(FittingProducts.Request.of(wish.basis().share(), expectation).in(wish.basis().currency()).of(families(wish.kind())), this::heard);
+            FittingProducts.Request request = FittingProducts.Request.of(wish.basis().share(), expectation).of(families(wish.kind()));
+            // The points of an index are no currency; the search knows what its products count in.
+            if (!wish.basis().currency().isEmpty()) request = request.in(wish.basis().currency());
+            Subscription started = search.get().search(request, this::heard);
             synchronized (this) {
                 if (closed) started.close();
                 else searching = started;

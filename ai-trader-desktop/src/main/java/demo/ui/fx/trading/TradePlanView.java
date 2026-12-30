@@ -39,6 +39,7 @@ import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.present.Presentable;
+import demo.ui.fx.research.product.ProductView;
 import demo.ui.fx.research.trader.TraderProfilePane;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.EmptyState;
@@ -93,7 +94,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
     /** From this width on the summary stands beside the steps. */
     private static final double BESIDE = 860;
     private static final double SUMMARY = 264;
-    /** Below this width the steps show only their number and the strip needs a line more. */
+    /** Below this width the steps show only their number. */
     private static final double NARROW = 560;
     private static final java.time.Duration PATIENCE = java.time.Duration.ofSeconds(8);
     private static final Duration REFRESH = Duration.seconds(60);
@@ -136,7 +137,9 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
     private final ScrollPane scroll;
     private final BorderPane body = new BorderPane();
     private final EmptyState empty = new EmptyState(Icons.TICKET, "Noch kein Wert gewählt.");
-    private PlanSummary.Place place;
+    /** Asks for the underlying of a product when nobody could tell it. */
+    private final ProductView underlying;
+    private Boolean beside;
 
     private final PauseTransition searchSoon = new PauseTransition(Duration.millis(500));
     private final PauseTransition keepSoon = new PauseTransition(Duration.millis(700));
@@ -158,6 +161,8 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
     private int round;
     /** Price of the share at the last search. */
     private BigDecimal searchedAt;
+    /** A product nobody knows the underlying of, while the window waits for the user to name it. */
+    private Instrument nameless;
     /** The report the idea came from, kept with a new plan. */
     private PlanObservation.Candidate trigger;
     private TradePlan.OpenedFrom from = TradePlan.OpenedFrom.OTHER;
@@ -172,6 +177,16 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
      * @param fresh  whether a new plan is wanted although there is one
      */
     private record Wanted(Instrument instrument, Listing listing, PlanId active, TradePlan plan, boolean fresh, TradingWorkbench.PlanRequest request) {
+    }
+
+    /** Nobody could tell what moves this product, so there is nothing to plan with until somebody says it. */
+    private static final class UnknownUnderlying extends IllegalStateException {
+        private final transient Instrument product;
+
+        UnknownUnderlying(Instrument product) {
+            super("Worauf sich " + product.name() + " bezieht, ist noch nicht bekannt.");
+            this.product = product;
+        }
     }
 
     /** @param product what is to be bought because it was asked for; {@code null} to look for it */
@@ -219,7 +234,10 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         scroll.setFitToHeight(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         body.setCenter(scroll);
+        underlying = ProductView.of(context.research(), ProductView.Size.SMALL);
+        underlying.setMaxWidth(420);
         empty.setId("plan-empty");
+        empty.getChildren().add(underlying);
         setCenter(new StackPane(body, empty));
         show(false);
         widthProperty().addListener(observable -> turn());
@@ -227,6 +245,9 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         connect();
         subscriptions.add(desk.plans().onChange(changed -> Async.onFx(() -> planChanged(changed)))::close);
         subscriptions.add(events.onChange(() -> Async.onFx(this::fill)));
+        subscriptions.add(links().onChange(link -> Async.onFx(() -> {
+            if (nameless != null && link.known() && InstrumentRef.of(link.instrument()).sameInstrument(InstrumentRef.of(nameless)) && wanted != null) load(wanted);
+        }))::close);
         context.research().find(TraderProfiles.class).ifPresent(profiles -> subscriptions.add(profiles.onChange(profile -> Async.onFx(this::profileChanged))::close));
         depotChanged = (observable, before, after) -> size.depotChanged();
         if (context.accountOverview() != null) context.accountOverview().portfolioProperty().addListener(depotChanged);
@@ -322,6 +343,14 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
             editor.source(text, published);
             changed(false);
         });
+        details.setOnBuySignal(strategy -> {
+            editor.entryRule(strategy);
+            changed(false);
+        });
+        details.setOnSaleSignals(strategies -> {
+            editor.exitRules(strategies);
+            changed(false);
+        });
         details.setOnVersion(this::showVersion);
         details.setOnOpened(() -> javafx.application.Platform.runLater(() -> scroll.setVvalue(scroll.getVmax())));
         details.sale().setOnTicket(this::prepareSale);
@@ -347,7 +376,6 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         List<MenuItem> items = new ArrayList<>();
         items.add(offered.columns().menu());
         if (context.research().find(TraderProfiles.class).isPresent()) items.add(TraderProfilePane.menuItem(context.research(), this));
-        items.add(discard());
         return items;
     }
 
@@ -453,6 +481,8 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
 
     private void load(Wanted next) {
         keep();
+        nameless = null;
+        underlying.show(null);
         searchSoon.stop();
         stopSearching();
         sources.nothing();
@@ -482,7 +512,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         if (plan == null) {
             ProductLink link = links().await(share, PATIENCE);
             if (link.product()) {
-                if (!link.known()) throw new IllegalStateException("Auf welchen Basiswert sich " + share.name() + " bezieht, ist noch nicht bekannt.");
+                if (!link.known()) throw new UnknownUnderlying(link.instrument());
                 if (product == null) product = InstrumentRef.of(share);
                 if (terms == null) terms = link.terms().orElse(null);
                 venue = link.listing().orElse(null);
@@ -539,8 +569,10 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         trigger = null;
         from = TradePlan.OpenedFrom.OTHER;
         summary.say("", false);
-        if (loaded.plan() == null) editor.begin(loaded.basis(), profile());
-        else editor.open(loaded.basis(), profile(), loaded.plan());
+        // Somebody may have written another version while the prices were read.
+        TradePlan plan = loaded.plan() == null ? null : desk.plans().plan(loaded.plan().id()).orElse(loaded.plan());
+        if (plan == null) editor.begin(loaded.basis(), profile());
+        else editor.open(loaded.basis(), profile(), plan);
         drafts.read(draftKey(), PlanEditor.Entries.class).ifPresent(entries -> {
             if (!editor.enter(entries)) drafts.keep(draftKey(), null);
         });
@@ -560,6 +592,13 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
     private void failed(Wanted next, Throwable failure) {
         busy.setVisible(false);
         show(false);
+        if (failure instanceof UnknownUnderlying unknown) {
+            // The user names it right here; as soon as it is known the plan goes on by itself.
+            nameless = unknown.product;
+            underlying.show(nameless);
+            empty.show(Icons.SEARCH, failure.getMessage()).action(null, null);
+            return;
+        }
         empty.show(Icons.ALERT, failure.getMessage() == null ? "Die Kurse konnten nicht gelesen werden." : failure.getMessage()).action("Erneut versuchen", () -> load(next));
     }
 
@@ -754,7 +793,15 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
 
     /** Another window, an advisor or this one has kept a new version. */
     private void planChanged(TradePlan changed) {
-        if (closed || saving || editor.basis() == null || editor.plan().map(plan -> !plan.id().equals(changed.id())).orElse(true)) return;
+        if (closed || saving || editor.basis() == null) return;
+        if (editor.plan().isEmpty()) {
+            // An advisor has just written the plan for this security: it takes the place of the proposals, never of the user's own entries.
+            if (changed.versions().size() > 1 || !about(changed, editor.basis().share())) return;
+            if (editor.touched()) say("Zu diesem Wert wurde gerade ein Plan angelegt. Du findest ihn oben in der Auswahl.", false);
+            else open(changed);
+            return;
+        }
+        if (!editor.plan().get().id().equals(changed.id())) return;
         boolean older = editor.readOnly() && editor.version().map(PlanVersion::state).orElse(null) != ThesisState.CLOSED;
         // Whoever reads an earlier version goes on reading it.
         if (older) editor.show(editor.basis(), profile(), changed, editor.version().orElseThrow());
@@ -911,19 +958,18 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
     private void turn() {
         double width = getWidth();
         if (width <= 0) return;
-        PlanSummary.Place next = width >= BESIDE ? PlanSummary.Place.BESIDE : width >= NARROW ? PlanSummary.Place.BELOW : PlanSummary.Place.NARROW;
-        if (next == place) return;
-        place = next;
-        boolean side = next == PlanSummary.Place.BESIDE;
+        steps.forEach(step -> step.narrow(width < NARROW));
+        boolean side = width >= BESIDE;
+        if (beside != null && beside == side) return;
+        beside = side;
         body.setRight(null);
         body.setBottom(null);
-        summary.arrange(next);
+        summary.arrange(side);
         summary.setPrefWidth(side ? SUMMARY : Region.USE_COMPUTED_SIZE);
         summary.setMinWidth(side ? SUMMARY : 0);
         summary.setMaxWidth(side ? SUMMARY : Double.MAX_VALUE);
         if (side) body.setRight(summary);
         else body.setBottom(summary);
-        steps.forEach(step -> step.narrow(next == PlanSummary.Place.NARROW));
     }
 
     // ---- selling in parts ----
@@ -968,5 +1014,6 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         sources.close();
         chart.close();
         details.close();
+        underlying.close();
     }
 }

@@ -80,11 +80,11 @@ class PlanEditorTest {
         editor.offer(offer());
         PlanLevels prices = editor.prices().orElseThrow();
         assertEquals(of("100"), prices.entry());
-        assertEquals(of("94.00"), prices.stop());
-        assertEquals(of("115.00"), prices.target());
+        assertEquals(of("92.00"), prices.stop());
+        assertEquals(of("120.00"), prices.target());
         assertEquals(20, editor.holdingDays());
-        // 100 euros at risk, six for each share.
-        assertEquals(of("16"), editor.outlook().orElseThrow().quantity());
+        // 100 euros at risk, eight for each share.
+        assertEquals(of("12"), editor.outlook().orElseThrow().quantity());
         assertFalse(editor.touched());
         assertTrue(editor.missing().orElseThrow().contains("Satz"));
         assertThrows(IllegalStateException.class, () -> editor.save(TradePlan.OpenedFrom.CHART));
@@ -94,7 +94,7 @@ class PlanEditorTest {
         TradePlan plan = editor.save(TradePlan.OpenedFrom.CHART);
         PlanLevels kept = plan.current().levels().orElseThrow();
         assertEquals(1, plan.versions().size());
-        assertEquals(of("16"), kept.quantity());
+        assertEquals(of("12"), kept.quantity());
         assertEquals(Money.eur("100"), kept.maxLoss());
         assertEquals(LocalDate.of(2026, 3, 30), plan.current().thesis().deadline());
         assertFalse(editor.changed(), "it is kept");
@@ -124,7 +124,7 @@ class PlanEditorTest {
         assertEquals("Der Stopp muss unter dem Einstieg liegen.", editor.stop(of("101")).orElseThrow());
         assertEquals("Das Ziel muss über dem Einstieg liegen.", editor.target(of("99")).orElseThrow());
         assertEquals("Der Einstieg muss über null liegen.", editor.entry(of("-1")).orElseThrow());
-        assertEquals(of("94.00"), editor.stop(), "nothing has changed");
+        assertEquals(of("92.00"), editor.stop(), "nothing has changed");
         assertFalse(editor.touched());
     }
 
@@ -132,7 +132,7 @@ class PlanEditorTest {
         editor.begin(basis("100"), USER);
         editor.offer(offer());
         editor.risk(Money.eur("60"));
-        assertEquals(of("10"), editor.outlook().orElseThrow().quantity());
+        assertEquals(of("7"), editor.outlook().orElseThrow().quantity());
         editor.pieces(of("25"));
         assertEquals(of("25"), editor.outlook().orElseThrow().quantity());
         assertEquals(Money.eur("60"), editor.risk());
@@ -141,7 +141,7 @@ class PlanEditorTest {
         assertEquals(of("25"), kept.quantity());
         assertEquals(null, kept.maxLoss(), "a typed number does not follow from a risk");
         editor.risk(Money.eur("60"));
-        assertEquals(of("10"), editor.outlook().orElseThrow().quantity(), "naming the risk again lets it follow");
+        assertEquals(of("7"), editor.outlook().orElseThrow().quantity(), "naming the risk again lets it follow");
         assertFalse(editor.ownPieces());
     }
 
@@ -154,15 +154,15 @@ class PlanEditorTest {
         editor.open(basis("103"), USER, plan);
         editor.offer(offer());
         assertEquals(of("100"), editor.entry());
-        assertEquals(of("16"), editor.outlook().orElseThrow().quantity());
+        assertEquals(of("12"), editor.outlook().orElseThrow().quantity());
         assertFalse(editor.changed());
         editor.idea("Test, zweiter Versuch");
-        assertEquals(of("16"), editor.outlook().orElseThrow().quantity());
+        assertEquals(of("12"), editor.outlook().orElseThrow().quantity());
         editor.stop(of("95"));
         assertEquals(of("20"), editor.outlook().orElseThrow().quantity());
         assertTrue(editor.changed());
         PlanVersion second = editor.save(TradePlan.OpenedFrom.CHART).current();
-        assertEquals("Idee neu formuliert, Stopp 94 → 95, Stückzahl 16 → 20", second.reason());
+        assertEquals("Idee neu formuliert, Stopp 92 → 95, Stückzahl 12 → 20", second.reason());
         editor.stop(of("94.5"));
         editor.stop(of("95.0"));
         assertFalse(editor.changed(), "back where it was");
@@ -213,11 +213,11 @@ class PlanEditorTest {
         editor.offer(offer());
         editor.idea("Test");
         editor.save(TradePlan.OpenedFrom.CHART);
-        editor.target(of("120"));
+        editor.target(of("125"));
         TradePlan plan = editor.save(TradePlan.OpenedFrom.CHART);
         editor.show(basis("100"), USER, plan, plan.versions().get(0));
         assertTrue(editor.readOnly());
-        assertEquals(of("115.00"), editor.target());
+        assertEquals(of("120.00"), editor.target());
         TradePlan closed = plans.revise(plan.id(), PlanChange.state(ThesisState.CLOSED), "Verkauft");
         editor.open(basis("100"), USER, closed);
         assertTrue(editor.readOnly());

@@ -10,10 +10,13 @@ import com.aresstack.aitrader.domain.trading.cost.PriceGrid;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.plan.PlanVersion;
 import com.aresstack.aitrader.domain.trading.plan.TradePlan;
+import com.aresstack.aitrader.domain.trading.strategy.StrategyDefinition;
+import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
 import demo.ui.fx.ui.ValueChip;
 import demo.ui.fx.workspace.DesktopContext;
 import javafx.css.PseudoClass;
 import javafx.scene.Node;
+import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
@@ -89,6 +92,8 @@ final class PlanDetails extends VBox implements AutoCloseable {
     private final TextField deviation = TradingUi.field("plan-deviation", "Was im Chart passt nicht dazu?", 160);
     private final TextField source = TradingUi.field("plan-source", "z. B. eine Meldung", 160);
     private final TextField published = TradingUi.field("plan-published", "TT.MM.JJJJ", 160);
+    private final ValueChip buying = new ValueChip("Worauf der Einstieg beruht");
+    private final ValueChip selling = new ValueChip("Welche Strategien melden sollen, dass es Zeit für den Verkauf ist");
     private final GridPane reasons = TradingUi.form();
     private final PlanObservationsView observations;
     private final ValueChip venue = new ValueChip("Handelsplatz, mit dessen Gebühren gerechnet wird");
@@ -98,6 +103,8 @@ final class PlanDetails extends VBox implements AutoCloseable {
     private final ListView<PlanVersion> history = new ListView<>();
 
     private Consumer<PlanDraft.Reasoning> onReasoning = written -> { };
+    private Consumer<StrategySpec> onBuying = strategy -> { };
+    private Consumer<List<StrategySpec>> onSelling = strategies -> { };
     private BiConsumer<String, Instant> onSource = (text, at) -> { };
     private Consumer<PlanVersion> onVersion = version -> { };
     private PlanEditor editor;
@@ -157,6 +164,15 @@ final class PlanDetails extends VBox implements AutoCloseable {
                 if (!filling) onSource.accept(source.getText(), publishedAt());
             });
         }
+        buying.setId("plan-buy-signal");
+        buying.setItems(this::buySignals);
+        selling.setId("plan-sale-signals");
+        selling.setItems(this::saleSignals);
+        for (ValueChip chip : List.of(buying, selling)) {
+            chip.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            chip.setMaxWidth(Double.MAX_VALUE);
+            chip.setMinWidth(0);
+        }
         history.setId("plan-history");
         history.setFixedCellSize(24);
         history.setCellFactory(view -> new VersionCell());
@@ -185,6 +201,16 @@ final class PlanDetails extends VBox implements AutoCloseable {
         onSource = handler;
     }
 
+    /** @param handler hears the strategy the purchase rests on, {@code null} for none */
+    void setOnBuySignal(Consumer<StrategySpec> handler) {
+        onBuying = handler;
+    }
+
+    /** @param handler hears the strategies that tell when to sell */
+    void setOnSaleSignals(Consumer<List<StrategySpec>> handler) {
+        onSelling = handler;
+    }
+
     /** @param handler hears which kept version is to be shown */
     void setOnVersion(Consumer<PlanVersion> handler) {
         onVersion = handler;
@@ -211,6 +237,8 @@ final class PlanDetails extends VBox implements AutoCloseable {
             return;
         }
         open = page == open ? null : page;
+        // What has happened since is looked for again whenever somebody wants to see it.
+        if (open == Page.OBSERVATIONS) observedFor = "";
         keepOpen.accept(open);
         showPage();
         fillPage();
@@ -293,6 +321,52 @@ final class PlanDetails extends VBox implements AutoCloseable {
             filling = false;
         }
         for (TextInputControl field : List.of(invalidation, counter, overreaction, assumption, regime, deviation, source, published)) field.setEditable(!editor.readOnly());
+        buying.setValue(editor.entryRule().map(this::name).orElse("Keines"));
+        List<StrategySpec> exits = editor.exitRules();
+        selling.setValue(exits.isEmpty() ? "Keines" : name(exits.get(0)) + (exits.size() > 1 ? " und " + (exits.size() - 1) + (exits.size() == 2 ? " weiteres" : " weitere") : ""));
+        for (ValueChip chip : List.of(buying, selling)) chip.setDisable(editor.readOnly());
+    }
+
+    private String name(StrategySpec strategy) {
+        return desk.strategies().definition(strategy.strategyId()).map(StrategyDefinition::name).orElse("Unbekannte Strategie");
+    }
+
+    private List<MenuItem> buySignals() {
+        List<MenuItem> items = new ArrayList<>();
+        if (editor == null || editor.readOnly()) return items;
+        String now = editor.entryRule().map(StrategySpec::strategyId).orElse("");
+        items.add(signal("Keines", now.isEmpty(), () -> onBuying.accept(null)));
+        for (StrategyDefinition strategy : desk.strategies().catalog()) {
+            if (strategy.kind() != StrategyDefinition.Kind.ENTRY) continue;
+            items.add(signal(strategy.name(), strategy.id().equals(now), () -> desk.strategies().defaults(strategy.id()).ifPresent(onBuying)));
+        }
+        return items;
+    }
+
+    private List<MenuItem> saleSignals() {
+        List<MenuItem> items = new ArrayList<>();
+        if (editor == null || editor.readOnly()) return items;
+        List<StrategySpec> now = editor.exitRules();
+        items.add(signal("Keines", now.isEmpty(), () -> onSelling.accept(List.of())));
+        for (StrategyDefinition strategy : desk.strategies().catalog()) {
+            if (strategy.kind() != StrategyDefinition.Kind.EXIT) continue;
+            boolean chosen = now.stream().anyMatch(rule -> rule.strategyId().equals(strategy.id()));
+            items.add(signal(strategy.name(), chosen, () -> {
+                List<StrategySpec> next = new ArrayList<>(now);
+                if (chosen) next.removeIf(rule -> rule.strategyId().equals(strategy.id()));
+                else desk.strategies().defaults(strategy.id()).ifPresent(next::add);
+                onSelling.accept(next);
+            }));
+        }
+        return items;
+    }
+
+    private static MenuItem signal(String name, boolean chosen, Runnable take) {
+        CheckMenuItem item = new CheckMenuItem(name);
+        item.setMnemonicParsing(false);
+        item.setSelected(chosen);
+        item.setOnAction(event -> take.run());
+        return item;
     }
 
     private PlanDraft.Reasoning reasoning() {
@@ -323,7 +397,7 @@ final class PlanDetails extends VBox implements AutoCloseable {
         int place = 0;
         for (Map.Entry<String, Node> entry : List.<Map.Entry<String, Node>>of(Map.entry("Widerlegt, wenn", invalidation), Map.entry("Was dagegen spricht", counter),
                 Map.entry("Übertrieben, weil", overreaction), Map.entry("Bleibt richtig", assumption), Map.entry("Marktumfeld", regime), Map.entry("Chart widerspricht", deviation),
-                Map.entry("Quelle", source), Map.entry("Veröffentlicht am", published))) {
+                Map.entry("Kaufsignal", buying), Map.entry("Verkaufssignale", selling), Map.entry("Quelle", source), Map.entry("Veröffentlicht am", published))) {
             Label name = new Label(entry.getKey());
             name.getStyleClass().add("kv-key");
             name.setMinWidth(Region.USE_PREF_SIZE);

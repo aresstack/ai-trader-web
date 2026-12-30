@@ -15,6 +15,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
@@ -45,7 +46,7 @@ final class PlanSummary extends StackPane {
     private final HBox actions = new HBox(4);
     private final Label status = new Label();
     private List<PlanHints.Hint> said = List.of();
-    private Place place;
+    private Boolean beside;
 
     PlanSummary() {
         getStyleClass().add("plan-summary");
@@ -62,10 +63,9 @@ final class PlanSummary extends StackPane {
         save.setMinWidth(Region.USE_PREF_SIZE);
         status.setId("plan-status");
         status.getStyleClass().add("muted");
-        status.setWrapText(true);
         actions.setAlignment(Pos.CENTER_LEFT);
         setAlignment(Pos.TOP_LEFT);
-        arrange(Place.BESIDE);
+        arrange(true);
     }
 
     Button save() {
@@ -77,19 +77,17 @@ final class PlanSummary extends StackPane {
         actions.getChildren().setAll(nodes);
     }
 
-    /** Beside the steps, in a strip below them, or below them with little room. */
-    enum Place { BESIDE, BELOW, NARROW }
-
-    void arrange(Place wanted) {
-        if (place == wanted) return;
-        place = wanted;
+    /** @param side whether it stands beside the steps; otherwise it is a strip below them */
+    void arrange(boolean side) {
+        if (beside != null && beside == side) return;
+        beside = side;
         getChildren().clear();
         // Nodes have one parent only, so the former arrangement lets go of them first.
         for (Node node : List.of(what, stake, risk, chance, even, details, hints, save, status, actions)) {
-            if (node.getParent() instanceof javafx.scene.layout.Pane pane) pane.getChildren().remove(node);
+            if (node.getParent() instanceof Pane pane) pane.getChildren().remove(node);
         }
-        boolean side = wanted == Place.BESIDE;
         what.setWrapText(side);
+        status.setWrapText(true);
         save.setMaxWidth(side ? Double.MAX_VALUE : Region.USE_PREF_SIZE);
         if (side) {
             what.setMinHeight(Region.USE_PREF_SIZE);
@@ -100,22 +98,13 @@ final class PlanSummary extends StackPane {
             what.setMinHeight(Region.USE_COMPUTED_SIZE);
             what.setMinWidth(0);
             stake.setMinWidth(Region.USE_PREF_SIZE);
-            Region space = new Region();
-            HBox.setHgrow(space, Priority.ALWAYS);
-            HBox strip = new HBox(16, risk, chance, even);
-            VBox lines = new VBox(4, hints, status);
-            if (wanted == Place.BELOW) {
-                VBox bought = new VBox(1, what, stake);
-                bought.setMinWidth(60);
-                strip.getChildren().add(bought);
-            } else {
-                HBox bought = new HBox(6, what, stake);
-                bought.setAlignment(Pos.BASELINE_LEFT);
-                lines.getChildren().add(bought);
-            }
-            strip.getChildren().addAll(space, actions, save);
-            strip.setAlignment(Pos.CENTER_LEFT);
-            lines.getChildren().add(strip);
+            HBox bought = new HBox(6, what, stake), figures = new HBox(16, risk, chance, even), buttons = new HBox(6, actions, save);
+            bought.setAlignment(Pos.BASELINE_LEFT);
+            bought.setMinWidth(0);
+            buttons.setAlignment(Pos.CENTER_LEFT);
+            VBox note = new VBox(status, hints);
+            note.setMinWidth(0);
+            VBox lines = new VBox(4, new Ends(18, 3, bought, note), new Ends(16, 6, figures, buttons));
             lines.setMinWidth(0);
             getChildren().setAll(lines);
         }
@@ -202,10 +191,11 @@ final class PlanSummary extends StackPane {
 
     private void fillHints() {
         List<Node> lines = new ArrayList<>();
+        boolean side = Boolean.TRUE.equals(beside);
         // Below the steps one line is all there is room for.
-        for (PlanHints.Hint hint : said.stream().limit(place == Place.BESIDE ? PlanHints.MOST : 1).toList()) {
+        for (PlanHints.Hint hint : said.stream().limit(side ? PlanHints.MOST : 1).toList()) {
             Label text = new Label(hint.text());
-            text.setWrapText(place == Place.BESIDE);
+            text.setWrapText(side);
             text.setMinHeight(Region.USE_PREF_SIZE);
             text.setMinWidth(0);
             text.setTooltip(PlanPriceField.tip(hint.why()));
@@ -216,8 +206,10 @@ final class PlanSummary extends StackPane {
             lines.add(line);
         }
         hints.getChildren().setAll(lines);
-        hints.setManaged(!lines.isEmpty());
-        hints.setVisible(!lines.isEmpty());
+        // In the strip a word about the last action takes their place for a moment, so that nothing moves.
+        boolean seen = !lines.isEmpty() && (side || status.getText().isEmpty());
+        hints.setManaged(seen);
+        hints.setVisible(seen);
     }
 
     /** A word about the last action; empty takes it away. */
@@ -228,6 +220,7 @@ final class PlanSummary extends StackPane {
         boolean any = text != null && !text.isBlank();
         status.setVisible(any);
         status.setManaged(any);
+        fillHints();
     }
 
     String said() {

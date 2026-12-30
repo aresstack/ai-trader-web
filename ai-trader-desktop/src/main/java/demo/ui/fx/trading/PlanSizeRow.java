@@ -60,6 +60,9 @@ final class PlanSizeRow extends FlowPane {
         this.depot = depot;
         setAlignment(Pos.CENTER_LEFT);
         setRowValignment(javafx.geometry.VPos.CENTER);
+        risk.setAccessibleText("Höchstens verlieren");
+        pieces.setAccessibleText("Stückzahl");
+        unit.setAccessibleText("Verlust in Euro oder Prozent");
         unit.setId("plan-risk-unit");
         unit.add(Unit.EURO, "€").add(Unit.PERCENT, "% vom Depot");
         unit.setWanted(wanted);
@@ -84,7 +87,10 @@ final class PlanSizeRow extends FlowPane {
                 typed = field;
                 typing.playFromStart();
             });
-            field.setOnAction(event -> take());
+            field.setOnAction(event -> {
+                typed = field;
+                take();
+            });
             field.focusedProperty().addListener((observable, before, focused) -> {
                 if (focused) return;
                 take();

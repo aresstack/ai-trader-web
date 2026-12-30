@@ -216,19 +216,25 @@ final class PlanChart extends Pane implements AutoCloseable {
             graphics.strokeLine(from, even, to, even);
             graphics.setLineDashes((double[]) null);
         }
-        double percent = levels.entry().doubleValue();
-        size(graphics, plot, from, to, target, entry, (levels.target().doubleValue() / percent - 1) * 100);
-        size(graphics, plot, from, to, entry, stop, (levels.stop().doubleValue() / percent - 1) * 100);
+        double bought = levels.entry().doubleValue(), even = breakEven == null ? Double.NaN : plot.y(breakEven.doubleValue());
+        double upper = Math.max(target, plot.top()), lower = Math.min(stop, plot.priceBottom());
+        if (to - from < 48) return;
+        size(graphics, plot, from, upper, entry, (levels.target().doubleValue() / bought - 1) * 100, even, upper + 10, entry - 10);
+        size(graphics, plot, from, entry, lower, (levels.stop().doubleValue() / bought - 1) * 100, even, lower - 10, entry + 10);
     }
 
-    /** How far it is, in the middle of the area, where there is room for it. */
-    private static void size(GraphicsContext graphics, ChartPlot plot, double left, double right, double top, double bottom, double percent) {
-        if (right - left < 48 || bottom - top < 18) return;
-        graphics.setFont(Font.font("System", 11));
-        graphics.setTextBaseline(VPos.CENTER);
-        graphics.setFill(plot.colours().text().deriveColor(0, 1, 1, 0.8));
-        graphics.fillText(TradingText.signedPercent(percent), left + 6, (Math.max(top, plot.top()) + Math.min(bottom, plot.priceBottom())) / 2);
-        graphics.setTextBaseline(VPos.BASELINE);
+    /** How far it is, written into the area beside the line it is about, where no other line runs through it. */
+    private static void size(GraphicsContext graphics, ChartPlot plot, double left, double top, double bottom, double percent, double line, double... places) {
+        if (bottom - top < 18) return;
+        for (double place : places) {
+            if (Math.abs(place - line) < 9) continue;
+            graphics.setFont(Font.font("System", 11));
+            graphics.setTextBaseline(VPos.CENTER);
+            graphics.setFill(plot.colours().text().deriveColor(0, 1, 1, 0.8));
+            graphics.fillText(TradingText.signedPercent(percent), left + 6, place);
+            graphics.setTextBaseline(VPos.BASELINE);
+            return;
+        }
     }
 
     /** The colours of the lines they reach to, as a wash. */

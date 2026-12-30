@@ -39,6 +39,9 @@ public final class PlanMarks {
     private final List<Candle> days;
     private final ZoneId zone;
     private final int swing;
+    /** From so many ordinary days' movements on a low is far enough away to put the stop below it. */
+    private final double near;
+    /** Without such a low the stop is so many of them away, and never further than the most. */
     private final double least;
     private final double most;
     private final double range;
@@ -48,7 +51,8 @@ public final class PlanMarks {
         this.zone = zone;
         boolean brief = holdingDays <= 10, weeks = holdingDays <= 45;
         swing = brief ? 8 : weeks ? 20 : 45;
-        least = brief ? 1 : weeks ? 1.5 : 2;
+        near = brief ? 1 : weeks ? 1.5 : 2;
+        least = brief ? 1 : weeks ? 2 : 3;
         most = brief ? 2 : weeks ? 3 : 4.5;
         range = range(days);
     }
@@ -96,7 +100,7 @@ public final class PlanMarks {
         if (!(range > 0) || days.size() < swing) return percent(at, 0.95, "5 % unter dem Einstieg");
         int low = lowest(swing);
         double distance = at - (low(low) - ROOM * range);
-        if (distance >= least * range && distance <= most * range && at - distance > 0) return below(low);
+        if (distance >= near * range && distance <= most * range && at - distance > 0) return below(low);
         distance = Math.max(least * range, Math.min(most * range, distance));
         if (distance >= at * 0.9) return percent(at, 0.95, "5 % unter dem Einstieg");
         return new Mark("Außerhalb der üblichen Schwankung", price(at - distance),

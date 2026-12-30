@@ -58,6 +58,7 @@ final class PlanIdeaRow extends HBox {
         super(8);
         setAlignment(Pos.CENTER_LEFT);
         sentence.setId("plan-idea");
+        sentence.setAccessibleText("Idee");
         sentence.setMaxWidth(Double.MAX_VALUE);
         sentence.setMinWidth(120);
         sentence.textProperty().addListener((observable, before, text) -> {
@@ -88,6 +89,7 @@ final class PlanIdeaRow extends HBox {
         HBox.setHgrow(field, Priority.ALWAYS);
 
         time.setId("plan-time");
+        time.setAccessibleText("Haltedauer");
         for (TraderProfile.Horizon horizon : TraderProfile.Horizon.values()) time(horizon.tradingDays(), horizon.label());
         getChildren().addAll(field, time);
 

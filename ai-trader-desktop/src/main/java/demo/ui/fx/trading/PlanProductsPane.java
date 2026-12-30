@@ -73,6 +73,7 @@ final class PlanProductsPane extends VBox {
         super(4);
         this.services = services;
         kind.setId("plan-kind");
+        kind.setAccessibleText("Produkt");
         for (TraderProfile.Product product : TraderProfile.Product.values()) {
             // A fund is bought like a share: whoever wants one plans for the fund itself.
             if (product != TraderProfile.Product.ETF) kind.add(product, label(product));
@@ -288,18 +289,9 @@ final class PlanProductsPane extends VBox {
         return column;
     }
 
-    /** A result in whole euros, in the colour of its direction. */
+    /** A result in whole euros. Without a colour: every line of the column would have the same. */
     private static TableColumn<Line, BigDecimal> money(String title, Function<Line, Money> value) {
-        TableColumn<Line, BigDecimal> column = number(title, line -> line.outlook().none() ? null : value.apply(line).amount(), null);
-        column.setCellFactory(cells -> new TableCell<>() {
-            @Override protected void updateItem(BigDecimal figure, boolean empty) {
-                super.updateItem(figure, empty);
-                getStyleClass().removeAll("price-up", "price-down");
-                setText(empty || figure == null ? "" : TradingText.roundEuro(figure));
-                if (!empty && figure != null && figure.signum() != 0) getStyleClass().add(figure.signum() > 0 ? "price-up" : "price-down");
-            }
-        });
-        return column;
+        return number(title, line -> line.outlook().none() ? null : value.apply(line).amount(), TradingText::roundEuro);
     }
 
     private static TableColumn<Line, String> text(String title, Function<Line, String> value) {

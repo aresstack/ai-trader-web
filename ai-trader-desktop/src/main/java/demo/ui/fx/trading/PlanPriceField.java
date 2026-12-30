@@ -57,23 +57,24 @@ final class PlanPriceField extends VBox {
         caption.setMinWidth(Region.USE_PREF_SIZE);
         caption.setLabelFor(field);
         field.setId(id);
+        field.setAccessibleText(name);
         field.getStyleClass().add("plan-price-field");
         field.setPrefColumnCount(7);
         field.setMinWidth(70);
         field.setAlignment(Pos.CENTER_RIGHT);
         field.textProperty().addListener((observable, before, after) -> {
-            if (field.isFocused() && !after.equals(TradingText.input(shown))) typing.playFromStart();
+            if (field.isFocused() && !after.equals(TradingText.inputPrice(shown))) typing.playFromStart();
         });
         typing.setOnFinished(event -> take(false));
         field.setOnAction(event -> take(true));
         field.focusedProperty().addListener((observable, before, focused) -> {
             if (!focused) {
-                if (!field.getText().equals(TradingText.input(shown))) take(true);
+                if (!field.getText().equals(TradingText.inputPrice(shown))) take(true);
                 write();
             }
         });
         field.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
-            if (event.getCode() == KeyCode.ESCAPE && !field.getText().equals(TradingText.input(shown))) {
+            if (event.getCode() == KeyCode.ESCAPE && !field.getText().equals(TradingText.inputPrice(shown))) {
                 typing.stop();
                 write();
                 event.consume();
@@ -142,14 +143,15 @@ final class PlanPriceField extends VBox {
     private void write() {
         typing.stop();
         field.pseudoClassStateChanged(WRONG, false);
-        field.setText(TradingText.input(shown));
+        field.setText(TradingText.inputPrice(shown));
         if (field.isFocused()) field.end();
     }
 
     /** What the text says, a percentage counted from the entry. */
     private Optional<BigDecimal> read() {
         String text = field.getText() == null ? "" : field.getText().strip();
-        Optional<BigDecimal> number = TradingText.parse(text);
+        // Changing a digit of "10.349,10" leaves the dot where it was; next to a comma it can only part thousands.
+        Optional<BigDecimal> number = TradingText.parse(text.contains(",") ? text.replace(".", "") : text);
         if (number.isEmpty() || !text.contains("%")) return number;
         if (direction == 0 || entry == null) return Optional.empty();
         BigDecimal part = number.get().abs().movePointLeft(2).multiply(BigDecimal.valueOf(direction));

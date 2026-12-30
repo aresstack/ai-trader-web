@@ -57,11 +57,11 @@ class PlanMarksTest {
         assertEquals(4, marks.usualDay(), 1e-9);
         Mark stop = marks.stop(of("100"));
         assertEquals("Außerhalb der üblichen Schwankung", stop.name());
-        assertEquals(of("94.00"), stop.price());
+        assertEquals(of("92.00"), stop.price());
         assertTrue(stop.why().contains("4,0 %"), stop.why());
         // Held for days only, it may be closer; for months it has to be further away.
         assertEquals(of("96.00"), PlanMarks.of(days(flat(60, 100)), ZONE, 5).stop(of("100")).price());
-        assertEquals(of("92.00"), PlanMarks.of(days(flat(60, 100)), ZONE, 90).stop(of("100")).price());
+        assertEquals(of("88.00"), PlanMarks.of(days(flat(60, 100)), ZONE, 90).stop(of("100")).price());
     }
 
     @Test void theTargetIsAnEarlierHighWorthTheRiskOrAMultipleOfIt() {

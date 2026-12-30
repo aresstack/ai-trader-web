@@ -144,6 +144,11 @@ public final class TradingText {
         return stripped.toPlainString().replace('.', ',');
     }
 
+    /** A price for an input field, written as everywhere else: "109,70", "10.349,10". */
+    static String inputPrice(BigDecimal value) {
+        return value == null ? "" : price(value);
+    }
+
     public static String date(LocalDate date) {
         return date == null ? MISSING : DATE.format(date);
     }

@@ -50,7 +50,12 @@ public final class TradingActions {
 
     /** Open the strategies at this security; the window that is open already takes it over. */
     public static void checkStrategies(FxWorkspace workspace, Instrument instrument, Listing listing) {
-        workspace.execute(new WorkspaceCommand.OpenPanel(PanelKind.STRATEGIES, null, null, true)).thenAccept(opened -> {
+        show(workspace, PanelKind.STRATEGIES, instrument, listing);
+    }
+
+    /** Open a window of this kind at a security; one that is open already takes it over. */
+    static void show(FxWorkspace workspace, PanelKind kind, Instrument instrument, Listing listing) {
+        workspace.execute(new WorkspaceCommand.OpenPanel(kind, null, null, true)).thenAccept(opened -> {
             if (opened.ok() && opened.reference() != null) {
                 workspace.execute(WorkspaceCommand.AssignInstrument.of(opened.reference(), instrument, listing));
             }
