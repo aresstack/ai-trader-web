@@ -14,7 +14,8 @@ import java.util.Map;
 public final class Suggestions {
     /** Kinds of attachment; a window that attaches something new names its kind here with its questions. */
     public static final String CHART_PATTERN = "Chartmuster", CANDLE_PATTERN = "Kerzenmuster", WINDOW = "Fenster",
-            NEWS_ITEM = "Nachricht", INSTRUMENT = "Wertpapier", SIGNAL = "Signal", LESSON = "Lektion", REPORT = "Bericht";
+            NEWS_ITEM = "Nachricht", INSTRUMENT = "Wertpapier", SIGNAL = "Signal", LESSON = "Lektion", CHART_EVENT = "Ereignis im Chart",
+            REPORT = "Bericht";
 
     /**
      * @param label    the tag: a few words, like a keyword
@@ -38,6 +39,9 @@ public final class Suggestions {
             NEWS_ITEM, List.of(
                     new Suggestion("Zusammenfassen", "Fass mir diese Nachricht kurz zusammen."),
                     new Suggestion("Was bedeutet das?", "Was bedeutet diese Nachricht für den Kurs und für mich?")),
+            CHART_EVENT, List.of(
+                    new Suggestion("Hat es den Kurs bewegt?", "Hat dieses Ereignis den Kurs bewegt, und warum gerade so?"),
+                    new Suggestion("Was bedeutet das?", "Was bedeutet dieses Ereignis für den Kurs und für mich?")),
             LESSON, List.of(
                     new Suggestion("Einfacher erklären", "Erklär mir das bitte noch einmal einfacher."),
                     new Suggestion("Ein Beispiel", "Gib mir ein Beispiel mit Zahlen dazu."),
@@ -63,7 +67,9 @@ public final class Suggestions {
             view(PanelKind.TODAY, "Was ist heute wichtig?", "Was ist heute wichtig für mich?",
                     "Warum bewegt sich der Markt?", "Warum steigt oder fällt der Markt heute?"),
             view(PanelKind.ALERTS, "Alarme durchgehen", "Geh mit mir meine Alarme durch: Welche sind nah dran, und welche fehlen?"),
-            view(PanelKind.PULLBACKS, "Warum gefallen?", "Erklär mir, warum diese Werte gefallen sind und bei welchem sich ein genauer Blick lohnt."),
+            view(PanelKind.PULLBACKS, "Warum gefallen?", "Erklär mir, warum diese Werte gefallen sind und bei welchem sich ein genauer Blick lohnt.",
+                    "Der interessanteste?", "Welcher Rücksetzer ist heute der interessanteste, und was spricht dagegen?",
+                    "Fallendes Messer?", "Ist die Aktie, die ich in diesem Fenster ansehe, ein fallendes Messer, oder hat sie schon gedreht?"),
             view(PanelKind.IDEAS, "Was heute kaufen?", "Was könnte ich heute kaufen?",
                     "Position halten?", "Soll ich meine Position halten?",
                     "Was spricht dagegen?", "Was spricht gegen diese Idee?"),

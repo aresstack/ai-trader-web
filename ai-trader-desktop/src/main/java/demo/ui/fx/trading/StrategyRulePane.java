@@ -51,7 +51,8 @@ final class StrategyRulePane extends VBox {
             if (defaults == null) return;
             onChanged.accept(defaults);
         });
-        getChildren().addAll(rules, parameters, validation, reset);
+        // What can be tried out comes first, the words about it below: a low window shows the fields without scrolling.
+        getChildren().addAll(parameters, validation, reset, rules);
     }
 
     /**

@@ -3,6 +3,7 @@ package demo.ui.fx.trading;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyReview;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySignal;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyTrial;
+import com.aresstack.aitrader.domain.trading.strategy.TypicalTrade;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -13,12 +14,11 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 /** What the check of the strategies says, in sentences a beginner understands. */
 final class StrategyWords {
-    /** Fewer finished purchases than this prove nothing. */
-    static final int FEW = 10;
     private static final DateTimeFormatter SHORT = DateTimeFormatter.ofPattern("dd.MM.", Locale.GERMANY);
     private static final DateTimeFormatter LONG = DateTimeFormatter.ofPattern("dd.MM.yy", Locale.GERMANY);
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.GERMANY);
@@ -69,14 +69,51 @@ final class StrategyWords {
         };
     }
 
-    /** The answer the window opens with. */
+    /**
+     * The answer the window opens with: what says to buy now, and whether that is worth anything here. A signal of a
+     * strategy that did worse than holding is told, but not as one to follow.
+     */
     static String verdict(StrategyReview review) {
         if (!review.complete()) return review.findings().isEmpty() ? "Noch nicht geprüft." : review.findings().get(0).message();
-        List<StrategyTrial> buying = review.buying();
-        if (buying.isEmpty()) return "Gerade kein Kaufsignal";
-        String first = "Kaufsignal: " + buying.get(0).strategy().name();
-        int more = buying.size() - 1;
-        return more == 0 ? first : first + " und " + (more == 1 ? "ein weiteres" : more + " weitere");
+        List<StrategyTrial> convincing = review.convincing();
+        if (!convincing.isEmpty()) {
+            int more = convincing.size() - 1;
+            return "Kaufsignal: " + convincing.get(0).strategy().name() + (more == 0 ? "" : " und " + (more == 1 ? "ein weiteres" : more + " weitere"));
+        }
+        int buying = review.buying().size();
+        long proven = review.trials().stream().filter(review::proven).count();
+        if (review.trials().stream().noneMatch(review::better)) {
+            return buying == 0 ? "Halten war hier besser als jede Strategie"
+                    : (buying == 1 ? "Eine meldet" : buying + " melden") + " Kauf, Halten war aber besser als jede Strategie";
+        }
+        if (buying > 0) return buying == 1 ? "Eine Strategie meldet Kauf, hat sich hier aber nicht bewährt" : buying + " Strategien melden Kauf, keine hat sich hier bewährt";
+        return "Kein Kaufsignal, " + (proven == 0 ? "keine Strategie hat" : proven == 1 ? "eine Strategie hat" : proven + " Strategien haben") + " sich hier bewährt";
+    }
+
+    /** What it takes for a signal to be named first. */
+    static String provenMeans(StrategyReview review) {
+        return "Bewährt heißt: in " + period(review) + " nach Kosten besser als Halten, und zwar in beiden Hälften dieser Zeit, mit mindestens "
+                + StrategyTrial.FEW + " abgeschlossenen Käufen. Sonst sieht unter so vielen Strategien immer eine nur durch Zufall gut aus.";
+    }
+
+    /** Why what a strategy says is not worth much here; empty when it has proven itself or was never checked. */
+    static String doubt(StrategyTrial trial, StrategyReview review) {
+        if (!review.complete() || !trial.checked() || review.proven(trial)) return "";
+        String why;
+        if (trial.closed() == 0) why = "Es gab noch keinen abgeschlossenen Kauf.";
+        else if (trial.result() <= review.hold()) why = "Halten brachte mehr.";
+        else if (!trial.enough()) why = "Es gab erst " + (trial.closed() == 1 ? "einen abgeschlossenen Kauf" : trial.closed() + " abgeschlossene Käufe") + ", das kann Zufall sein.";
+        else why = "Besser als Halten war sie nur in einer Hälfte der Zeit.";
+        return "Bewährt hat sie sich hier nicht: " + why;
+    }
+
+    /** The judgement about a strategy in a few words; empty when nothing was checked. */
+    static String judgement(StrategyTrial trial, StrategyReview review) {
+        if (!review.complete() || !trial.checked()) return "";
+        if (trial.trades().isEmpty()) return "Hat hier nie gekauft";
+        if (review.proven(trial)) return "Hat sich hier bewährt";
+        if (trial.result() <= review.hold()) return "Halten brachte hier mehr";
+        return trial.enough() ? "War hier nur zeitweise besser als Halten" : "Zu selten gekauft, um es zu beurteilen";
     }
 
     /** The answer for the selling strategies. */
@@ -86,17 +123,31 @@ final class StrategyWords {
         return "Verkaufssignal: " + selling.get(0) + (more == 0 ? "" : " und " + (more == 1 ? "ein weiteres" : more + " weitere"));
     }
 
-    /** How the strategy did against simply holding, in two to four short sentences. */
-    static String summary(StrategyTrial trial, StrategyReview review) {
+    /**
+     * What the judgement rests on: how many purchases in which time, and how it went on the way.
+     *
+     * @param usual how a purchase usually went; empty with too few that went well
+     */
+    static String summary(StrategyTrial trial, StrategyReview review, Optional<TypicalTrade> usual) {
         if (!trial.checked() || !review.complete()) return trial.note();
         if (trial.trades().isEmpty()) return "In " + period(review) + " kein einziges Mal gekauft.";
-        StringBuilder text = new StringBuilder(trial.result() > review.hold() ? "Besser als Halten. " : "Halten brachte mehr. ");
         int bought = trial.trades().size();
-        text.append(bought == 1 ? "Ein Kauf" : bought + " Käufe").append(" in ").append(period(review)).append(", gekauft war an ")
-                .append(TradingText.wholePercent(trial.invested())).append(" der Tage. Größter Rückschlag unterwegs ")
+        StringBuilder text = new StringBuilder(bought == 1 ? "Ein Kauf" : bought + " Käufe").append(" in ").append(period(review));
+        if (trial.enough() && trial.result() > review.hold()) {
+            boolean first = trial.halves().first() > 0, second = trial.halves().second() > 0;
+            if (first && second) text.append(", in beiden Hälften dieser Zeit besser als Halten");
+            else if (first || second) text.append(", besser als Halten aber ").append(first ? "nur bis " : "erst seit ").append(month(review.middle()));
+        }
+        text.append(". Gekauft war an ").append(TradingText.wholePercent(trial.invested())).append(" der Tage, größter Rückschlag unterwegs ")
                 .append(TradingText.wholePercent(trial.setback())).append(", beim Halten ").append(TradingText.wholePercent(review.holdSetback())).append('.');
-        if (trial.closed() < FEW) text.append(" Das sind zu wenige Käufe für ein sicheres Urteil.");
+        usual.ifPresent(way -> text.append(" Käufe, die aufgingen, brachten meist ").append(share(way.rise())).append(" und lagen unterwegs selten mehr als ")
+                .append(share(way.dip())).append(" zurück. Gehalten wurde meist ").append(way.days() == 1 ? "einen Börsentag." : way.days() + " Börsentage."));
         return text.toString();
+    }
+
+    private static String share(double part) {
+        double percent = part * 100;
+        return percent < 9.95 ? TradingText.number(BigDecimal.valueOf(percent), 1) + " %" : TradingText.wholePercent(percent);
     }
 
     /** The reason of a signal for a narrow column: of a pattern its name is enough. */
