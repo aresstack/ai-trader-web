@@ -76,6 +76,7 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
     private static final int DEFAULT_YEARS = 5;
     /** Below this width the detail stands under the list instead of beside it. */
     private static final double NARROW = 860;
+    private static final double LOW = 480;
 
     private final DesktopContext context;
     private final FxWorkspace workspace;
@@ -145,7 +146,8 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
         ((javafx.scene.control.ScrollPane) split.getItems().get(1)).setFitToHeight(true);
         split.setDividerPositions(0.5);
         SplitPane.setResizableWithParent(split.getItems().get(0), true);
-        widthProperty().addListener((observable, before, width) -> turn(width.doubleValue()));
+        widthProperty().addListener(observable -> turn());
+        heightProperty().addListener(observable -> turn());
         setCenter(split);
 
         typed.setOnFinished(event -> recheck());
@@ -193,10 +195,10 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
         return bar;
     }
 
-    /** List and detail side by side where there is room, else one above the other. */
-    private void turn(double width) {
-        Orientation wanted = width < NARROW ? Orientation.VERTICAL : Orientation.HORIZONTAL;
-        if (width <= 0 || split.getOrientation() == wanted) return;
+    /** List and detail side by side where there is room, else one above the other; a low window has none for that. */
+    private void turn() {
+        Orientation wanted = getWidth() < NARROW && getHeight() > LOW ? Orientation.VERTICAL : Orientation.HORIZONTAL;
+        if (getWidth() <= 0 || getHeight() <= 0 || split.getOrientation() == wanted) return;
         split.setOrientation(wanted);
         split.setDividerPositions(wanted == Orientation.VERTICAL ? 0.38 : 0.5);
     }

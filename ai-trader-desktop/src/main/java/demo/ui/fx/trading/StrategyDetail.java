@@ -26,6 +26,7 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.Tooltip;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -62,7 +63,7 @@ final class StrategyDetail extends VBox implements AutoCloseable {
     private final BigFigure result = new BigFigure("strategy-result", "Ergebnis");
     private final BigFigure hold = new BigFigure("strategy-hold", HOLD_NAME);
     private final BigFigure won = new BigFigure("strategy-won", "Käufe mit Gewinn");
-    private final HBox figures = new HBox(28, result, hold, won);
+    private final FlowPane figures = new FlowPane(28, 4, result, hold, won);
     private final Label summary = new Label();
     private final Hyperlink measured = new Hyperlink();
     private final Tooltip measuredTip = new Tooltip();
