@@ -226,12 +226,11 @@ Was die malenden Fenster nennen und zeigen:
 | Fenster | Elemente | Zeigen |
 |---|---|---|
 | Chart | erkannte Muster | Linien des Musters, Rahmen um seine Fläche |
-| Marktkarte (`HeatMapView.presentation`) | Sektoren, Branchen, die 150 größten Kacheln mit Rendite | Rahmen um die Kachel oder das Feld |
+| Marktkarte (`MapPanel`) | Branchen, Teilbranchen, die 150 größten Kacheln mit ihrer Veränderung | Rahmen um die Kachel oder das Feld |
+| Branchen (`SectorsPanel`) | Verlauf der ausgewählten Branche neben dem Markt | Rahmen um den Verlauf |
 | Kennzahlen-Chart (`FundamentalChartView.presentation`) | Geschäftsjahre mit ihren Werten | Rahmen um die Spalte des Jahres |
 | Multi-Timeframe (`MultiTimeframeView.presentation`) | Zeiträume mit ihrer Veränderung | Linie des Zeitraums kräftiger, Rahmen um seinen Eintrag in der Legende |
 | Weltlage (`GlobeView.presentation`) | Handelsplätze mit ihrer Sitzung | dreht zum Ort, öffnet die Karte des Landes und rahmt sie; danach gilt wieder die vorige Auswahl |
-
-Der Branchenvergleich besteht nur aus Tabellen und braucht nichts Eigenes.
 
 Offen:
 
