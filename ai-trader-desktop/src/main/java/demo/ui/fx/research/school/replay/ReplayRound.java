@@ -33,17 +33,19 @@ final class ReplayRound extends ScrollPane {
     private final Consumer<ReplayRecord> look;
     private final Runnable another;
     private final Runnable others;
+    private final ReplayFigures.Remedies remedies;
 
     /**
      * @param look    shows a case of the round again
      * @param another begins the next round of the same exercise
      * @param others  back to all exercises
      */
-    ReplayRound(Predicate<ReplayRecord> choosable, Consumer<ReplayRecord> look, Runnable another, Runnable others) {
+    ReplayRound(Predicate<ReplayRecord> choosable, Consumer<ReplayRecord> look, Runnable another, Runnable others, ReplayFigures.Remedies remedies) {
         this.choosable = choosable;
         this.look = look;
         this.another = another;
         this.others = others;
+        this.remedies = remedies;
         getStyleClass().add("replay-scroll");
         setFitToWidth(true);
         setHbarPolicy(ScrollBarPolicy.NEVER);
@@ -65,7 +67,7 @@ final class ReplayRound extends ScrollPane {
         VBox top = new VBox(2, score, chance);
 
         page.getChildren().setAll(top, new ReplayFigures(figures));
-        page.getChildren().addAll(ReplayFigures.habits(figures));
+        page.getChildren().addAll(ReplayFigures.habits(figures, table.exercise(), remedies));
         if (table.experience() != null) {
             Label usual = new Label(ReplaySide.bound(table.experience().sentence(table.exercise())));
             usual.getStyleClass().add("muted");

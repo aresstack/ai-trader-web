@@ -2,6 +2,7 @@ package demo.ui.fx.research.school.replay;
 
 import com.aresstack.aitrader.application.replay.ReplayDesk;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
+import com.aresstack.aitrader.domain.replay.ReplayChoice;
 import com.aresstack.aitrader.domain.replay.ReplayExercise;
 import com.aresstack.aitrader.domain.replay.ReplayReveal;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
@@ -10,8 +11,10 @@ import demo.ui.fx.Theme;
 import demo.ui.fx.present.Stagehand;
 import demo.ui.fx.research.school.SchoolDesk;
 import demo.ui.fx.theme.ThemeManager;
+import demo.ui.fx.ui.Terms;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -110,6 +113,48 @@ class ReplayInProgramTest {
         });
         await("the race is over", () -> onFx(() -> lookup(".replay-verdict") != null));
         desk.shot("replay-program-7-small-raced.png");
+    }
+
+    @Test void theLessonAgainstAWeaknessIsOneClickAway() throws Exception {
+        onFx(() -> {
+            desk.stage().setWidth(1920);
+            desk.stage().setHeight(1080);
+            return null;
+        });
+        desk.services().find(SchoolDesk.class).orElseThrow().showReplay(ReplayExercise.PATTERN.id());
+        await("the first round", () -> onFx(() -> table().table().snapshot() != null));
+        for (int i = 0; i < 10; i++) {
+            for (ReplayChoice choice : onFx(() -> table().table().snapshot().choices())) {
+                assertTrue(choice.equals(ReplayChoice.NONE) || Terms.of(choice.label()).isPresent(), "the lexicon does not know " + choice.label());
+            }
+            onFx(() -> {
+                table().answer(ReplayChoice.NONE.id());
+                table().next();
+                return null;
+            });
+            await("the next case", () -> onFx(() -> table().table().snapshot() != null && !table().table().snapshot().over()));
+        }
+        onFx(() -> {
+            table().open(null);
+            return null;
+        });
+        await("the balance", () -> onFx(() -> link("Lektion") != null));
+        assertTrue(desk.call("replay_state", Map.of()).contains("Du übersiehst Muster"));
+        Thread.sleep(300);
+        desk.shot("replay-program-8-weakness.png");
+        onFx(() -> {
+            link("Lektion").fire();
+            return null;
+        });
+        await("the lesson begins", () -> desk.call("school_control", Map.of()).startsWith("Lektion chart/muster der Trading-Schule, läuft"));
+        Thread.sleep(1500);
+        desk.shot("replay-program-9-lesson.png");
+        desk.call("school_control", Map.of("action", "beenden"));
+    }
+
+    private static Hyperlink link(String text) {
+        return desk.stage().getScene().getRoot().lookupAll(".replay-links .hyperlink").stream().map(Hyperlink.class::cast)
+                .filter(link -> link.getText().equals(text)).findFirst().orElse(null);
     }
 
     private boolean besideTheShare() {
