@@ -101,6 +101,7 @@ public final class TicketPractice implements AutoCloseable {
         origin.getStyleClass().add("caption");
         origin.setWrapText(true);
         share.setId("order-quantity-unit");
+        share.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         share.setTooltip(new Tooltip("Menge als Anteil oder Betrag wählen"));
         share.setOnShowing(event -> share.getItems().setAll(shares()));
         share.getItems().setAll(shares());

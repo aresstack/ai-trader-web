@@ -781,9 +781,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private javafx.scene.control.ContextMenu withActions(javafx.scene.control.ContextMenu menu) {
         java.util.Set<String> there = new java.util.HashSet<>();
         for (MenuItem item : menu.getItems()) if (item.getText() != null) there.add(item.getText());
-        List<MenuItem> actions = spotActions.apply(chart.spot().price()).stream()
-                .filter(item -> item.getText() == null || !there.contains(item.getText())).toList();
-        if (actions.stream().allMatch(SeparatorMenuItem.class::isInstance)) return menu;
+        List<MenuItem> actions = demo.ui.fx.ui.MenuDividers.tidy(spotActions.apply(chart.spot().price()).stream()
+                .filter(item -> item.getText() == null || !there.contains(item.getText())).toList());
+        if (actions.isEmpty()) return menu;
         menu.getItems().add(new SeparatorMenuItem());
         menu.getItems().addAll(actions);
         return menu;
