@@ -157,7 +157,9 @@ public final class HeadlineRules {
     /** First words that many companies share. */
     private static final java.util.Set<String> COMMON = java.util.Set.of("american", "general", "united", "first", "international", "national", "deutsche", "global",
             "advanced", "applied", "digital", "energy", "north", "south", "west", "public", "standard", "royal", "best", "home", "data", "capital", "union", "texas", "southern",
-            "norwegian", "live", "american international", "bank of", "bank", "real", "constellation", "consolidated", "universal", "delta", "target", "gap", "block", "match", "ball");
+            "norwegian", "live", "american international", "bank of", "bank", "real", "constellation", "consolidated", "universal", "delta", "target", "gap", "block", "match", "ball",
+            // The invented companies of the demo mode.
+            "demo");
 
     private static String plain(String text) {
         return text == null ? "" : text.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}&]+", " ").strip();

@@ -10,6 +10,7 @@ import com.aresstack.aitrader.domain.pullback.PullbackNature;
 import com.aresstack.aitrader.domain.pullback.PullbackParts;
 import com.aresstack.aitrader.domain.pullback.PullbackPlan;
 import com.aresstack.aitrader.domain.pullback.PullbackPoint;
+import com.aresstack.aitrader.domain.pullback.PullbackSpan;
 import com.aresstack.aitrader.domain.pullback.PullbackTrend;
 import com.aresstack.aitrader.domain.pullback.PullbackTrend.Turn;
 import com.aresstack.aitrader.domain.pullback.PullbackVerdict;
@@ -42,8 +43,8 @@ final class Judge {
 
     private static final String PRICES = "Tageskurse";
 
-    /** Everything a judgement can rest on; each part but the fall may be null while it is not known. */
-    record Facts(PullbackDrop drop, String currency, PullbackParts parts, PriceAdjustment adjustment, PullbackTrend trend, PullbackPlan plan,
+    /** Everything a judgement can rest on; each part but the fall and its span may be null while it is not known. */
+    record Facts(PullbackSpan span, PullbackDrop drop, String currency, PullbackParts parts, PriceAdjustment adjustment, PullbackTrend trend, PullbackPlan plan,
                  SimilarCases cases, CauseFinding finding, PullbackFacts company, LocalDate today) {
         CauseKind cause() {
             return finding == null ? null : finding.leading().map(cause -> cause.kind()).orElse(null);
@@ -76,7 +77,9 @@ final class Judge {
     private Judge() {
     }
 
+    /** @return null when the price is not lower or when too little is known */
     static PullbackVerdict verdict(Facts facts) {
+        if (!facts.drop().fell()) return null;
         if (facts.adjustment() != null && facts.adjustment().explains(facts.drop().percent())) {
             return new PullbackVerdict(Stance.NO_LOSS, facts.adjustment().kind().label());
         }
@@ -93,6 +96,8 @@ final class Judge {
         Long report = facts.untilReport();
         if (report != null && report <= REPORT_SOON) return wait("Quartalszahlen " + in(report));
         if (lasting != null) return wait(lasting.label() + (turn == Turn.FALLING ? ", fällt noch" : ", das wirkt länger nach"));
+        // It neither got cheap nor needs a reason, however good the chart looks.
+        if (facts.span().slight(facts.drop().percent())) return wait("nur ein kleiner Rückgang");
         boolean supported = facts.trend().support() != null;
         if (turn != Turn.FALLING && (!below || supported)) {
             return look((turn == Turn.TURNED ? "hat gedreht" : "fängt sich") + (below ? " an einer Unterstützung" : distance == null ? "" : ", Aufwärtstrend hält"));

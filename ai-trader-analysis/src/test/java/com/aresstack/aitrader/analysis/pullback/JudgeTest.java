@@ -9,6 +9,7 @@ import com.aresstack.aitrader.domain.pullback.PullbackDrop;
 import com.aresstack.aitrader.domain.pullback.PullbackFacts;
 import com.aresstack.aitrader.domain.pullback.PullbackParts;
 import com.aresstack.aitrader.domain.pullback.PullbackPoint;
+import com.aresstack.aitrader.domain.pullback.PullbackSpan;
 import com.aresstack.aitrader.domain.pullback.PullbackTrend;
 import com.aresstack.aitrader.domain.pullback.PullbackTrend.Turn;
 import com.aresstack.aitrader.domain.pullback.PullbackVerdict;
@@ -27,6 +28,7 @@ class JudgeTest {
     private static final LocalDate TODAY = LocalDate.of(2026, 3, 16);
     private static final PullbackDrop DROP = new PullbackDrop(-8, 92, null, 100, TODAY.minusDays(3), TODAY, TODAY, -8);
 
+    private PullbackDrop drop = DROP;
     private Turn turn = Turn.STEADYING;
     private Double average = 80.0;
     private Double support;
@@ -40,7 +42,7 @@ class JudgeTest {
         SimilarCases cases = new SimilarCases(120, 40, TODAY.minusYears(9), TODAY.minusYears(1), "", List.of(new Outcome(20, 118, 0.55 + edge / 40, 1 + edge, 1, -30, 1, 0.55)));
         CauseFinding finding = cause == null ? CauseFinding.OPEN : CauseFinding.of(List.of(new PullbackCause(cause, "",
                 List.of(CauseReport.at("1", "Demo", "Demo-Ticker", Instant.parse("2026-03-16T12:00:00Z"), java.time.ZoneOffset.UTC, "", "de", true)), 0.9)), List.of(), List.of(), Instant.EPOCH);
-        return new Judge.Facts(DROP, "USD", new PullbackParts(-8, -1, "S&P 500", -1.0, "Software", -6, 1.2), adjustment, trend, null, cases, finding, company, TODAY);
+        return new Judge.Facts(PullbackSpan.TODAY, drop, "USD", new PullbackParts(-8, -1, "S&P 500", -1.0, "Software", -6, 1.2), adjustment, trend, null, cases, finding, company, TODAY);
     }
 
     private PullbackVerdict verdict() {
@@ -93,8 +95,18 @@ class JudgeTest {
         assertTrue(Judge.points(facts()).getFirst().text().startsWith("Kein echter Verlust"));
     }
 
+    @Test void aSmallFallIsNoOccasionAndARiseNoneAtAll() {
+        drop = new PullbackDrop(-0.4, 99.6, null, 100, TODAY.minusDays(3), TODAY, TODAY, -0.4);
+        assertEquals("abwarten: nur ein kleiner Rückgang", verdict().text());
+        turn = Turn.FALLING;
+        average = 140.0;
+        assertEquals(Stance.AVOID, verdict().stance(), "a falling knife stays one on a quiet day");
+        drop = new PullbackDrop(0.7, 100.7, null, 100, TODAY.minusDays(3), TODAY, TODAY, 0.7);
+        assertNull(verdict());
+    }
+
     @Test void withoutPricesThereIsNoVerdict() {
-        assertNull(Judge.verdict(new Judge.Facts(DROP, "USD", null, null, null, null, null, null, null, TODAY)));
-        assertTrue(Judge.points(new Judge.Facts(DROP, "USD", null, null, null, null, null, null, null, TODAY)).isEmpty());
+        assertNull(Judge.verdict(new Judge.Facts(PullbackSpan.TODAY, DROP, "USD", null, null, null, null, null, null, null, TODAY)));
+        assertTrue(Judge.points(new Judge.Facts(PullbackSpan.TODAY, DROP, "USD", null, null, null, null, null, null, null, TODAY)).isEmpty());
     }
 }
