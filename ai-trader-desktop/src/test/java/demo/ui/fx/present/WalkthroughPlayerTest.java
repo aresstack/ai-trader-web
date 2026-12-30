@@ -1,6 +1,9 @@
 package demo.ui.fx.present;
 
 import demo.ui.fx.DemoDesk;
+import javafx.scene.control.Button;
+import javafx.scene.layout.Region;
+import javafx.scene.shape.Rectangle;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -149,6 +152,40 @@ class WalkthroughPlayerTest {
         assertEquals(WalkthroughPlayer.Ending.STOPPED, report.ending());
         assertEquals(4, report.step());
         assertEquals(List.of(3), report.skipped());
+    }
+
+    @Test void aLessonPutsItsQuestionOnTheCard() throws Exception {
+        Button answer = onFx(() -> new Button("Zwölf"));
+        Rectangle picture = onFx(() -> new Rectangle(440, 200));
+        Walkthrough tour = new Walkthrough("", List.of(
+                Step.of("Wie viele Monate hat ein Jahr?", Move.open("chart", "Demo Bank AG"), Move.point("chart", "Chart-Einstellungen")).until(Until.told()),
+                Step.of("So sieht es aus.").until(Until.click()),
+                Step.of("Und so ohne Bild.").until(Until.click())));
+        Said said = new Said();
+        WalkthroughPlayer player = new WalkthroughPlayer(tour, said);
+        onFx(() -> {
+            answer.setOnAction(event -> player.next());
+            return null;
+        });
+        StepCard.show(player, now -> now.step() == 1 ? answer : now.step() == 2 ? picture : null);
+        player.start();
+
+        await("the question waits for its answer", () -> player.now().state() == WalkthroughPlayer.State.WAITING);
+        await("the answer stands between the sentence and the buttons", () -> onFx(() -> answer.getParent() != null
+                && answer.getParent().getChildrenUnmodifiable().indexOf(answer) == 1 && Spotlight.get().bounds() != null));
+        Region card = onFx(() -> (Region) answer.getParent());
+        assertEquals(320, onFx(card::getWidth));
+        onFx(() -> {
+            answer.fire();
+            return null;
+        });
+        await("the picture has the room it needs", () -> onFx(() -> answer.getParent() == null && picture.getParent() == card && card.getWidth() > 440));
+        assertTrue(onFx(() -> picture.localToScene(picture.getLayoutBounds()).getMaxX() < card.localToScene(card.getLayoutBounds()).getMaxX()));
+        player.next();
+        await("the card is as small as before", () -> onFx(() -> picture.getParent() == null && card.getWidth() == 320));
+        player.end();
+        player.await(() -> false);
+        await("it goes with the tour", () -> onFx(() -> card.getScene() == null));
     }
 
     @Test void whatIsNotThereIsFoundBeforeAnythingIsSaid() throws Exception {

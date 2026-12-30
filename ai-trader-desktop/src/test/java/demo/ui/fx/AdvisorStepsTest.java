@@ -35,7 +35,6 @@ import static demo.ui.fx.DemoDesk.await;
 import static demo.ui.fx.DemoDesk.onFx;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** An advisor shows something in several steps: its sentences, its voice and the windows keep pace. */
@@ -163,7 +162,7 @@ class AdvisorStepsTest {
         await("it waits for the user", () -> desk.call("view_steps", Map.of()).startsWith("Schritt 2 von 2 wartet"));
         press("#step-end");
         await("over", () -> desk.call("view_steps", Map.of()).startsWith("Es läuft gerade nichts"));
-        assertNull(card());
+        await("the card goes with it", () -> card() == null);
     }
 
     /** Speaks every sentence for a moment and tells what it does. */
