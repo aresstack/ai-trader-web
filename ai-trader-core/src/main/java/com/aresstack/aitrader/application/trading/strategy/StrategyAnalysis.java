@@ -4,9 +4,11 @@ import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.data.BarSeries;
 import com.aresstack.aitrader.domain.trading.strategy.CoverageRow;
 import com.aresstack.aitrader.domain.trading.strategy.PatternMatch;
+import com.aresstack.aitrader.domain.trading.strategy.ReviewRequest;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyContext;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyDefinition;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyEvaluation;
+import com.aresstack.aitrader.domain.trading.strategy.StrategyReview;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
 
 import java.time.Instant;
@@ -37,6 +39,15 @@ public interface StrategyAnalysis {
 
     /** Coverage of the catalogue of issue #37 plus the event rebound. */
     List<CoverageRow> coverage();
+
+    /**
+     * Every buying strategy on the daily bars of one security in one go: what each says today, and
+     * what it would have made of the money compared with simply holding, after costs. Quick enough
+     * to run whenever another security is looked at; call it on a worker nevertheless.
+     */
+    default StrategyReview review(ReviewRequest request) {
+        return StrategyReview.none(List.of(), Finding.blocking(Finding.Codes.NOT_AVAILABLE, "Die Strategien lassen sich hier nicht prüfen."));
+    }
 
     static StrategyAnalysis unavailable(String reason) {
         return new StrategyAnalysis() {

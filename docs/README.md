@@ -13,6 +13,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Screener: selbst berechnen oder Finviz-Treffer übernehmen, mit Berichtsterminen (Bedienung, Zugriff, Datenfelder)](screener/README.md)
 - [Zugangsdaten und Schlüssel: alles in KeePass](zugangsdaten.md)
 - [Handelssystem: Verträge, Zuständigkeiten, Pakete und Abnahmenachweis](trading-system/README.md)
+- [Strategien und Handelsplan in Klartext: was die Fenster zeigen, woher die Zahlen kommen](trading-system/strategien-und-handelsplan.md)
 - [Indexbeiträge unter dem Chart: wer hat den Index bewegt (Bedienung, Rechnung, Datenlage)](indexbeitraege.md)
 - [Chart- und Kerzenmuster automatisch erkennen: Abdeckungsmatrix, Regeln, Toleranzen, Grenzen](domain/mustererkennung.md)
 - [Börsenmusik: der laufende Kurs als Musik, Regeln, Klang ändern, Klangbank](domain/boersenmusik.md)
