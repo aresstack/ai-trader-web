@@ -2,14 +2,20 @@ package demo.ui.fx;
 
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
+import com.aresstack.aitrader.domain.Listing;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.present.Spotlight;
 import javafx.application.Platform;
+import javafx.scene.Node;
+import javafx.scene.control.ButtonBase;
 import javafx.stage.Stage;
+import javafx.stage.Window;
 
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Properties;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
@@ -65,6 +71,36 @@ public final class DemoDesk implements AutoCloseable {
     public String call(String tool, Map<String, Object> arguments) throws Exception {
         DeskToolResult result = application.toolbox().find(tool).orElseThrow().handler().call(new HashMap<>(arguments));
         return ((DeskToolResult.Text) result).text();
+    }
+
+    /** Moves a price of the demo: every window, the practice account and the demo depots see it at once. */
+    public void quote(Listing listing, String bid, String ask) {
+        application.demoBroker().supply().market().quote(listing, bid, ask);
+        application.demoBroker().supply().tick();
+    }
+
+    /** The control with this id in any open window, dialogs included; empty while there is none on screen. */
+    public static <T extends Node> Optional<T> control(String id, Class<T> kind) {
+        for (Window window : List.copyOf(Window.getWindows())) {
+            if (!window.isShowing() || window.getScene() == null || window.getScene().getRoot() == null) continue;
+            for (Node found : window.getScene().getRoot().lookupAll("#" + id)) {
+                if (kind.isInstance(found) && shown(found)) return Optional.of(kind.cast(found));
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static boolean shown(Node node) {
+        for (Node step = node; step != null; step = step.getParent()) {
+            if (!step.isVisible()) return false;
+        }
+        return true;
+    }
+
+    /** Waits for a button that can be pressed and presses it, without waiting for what it opens. */
+    public static void press(String id) throws Exception {
+        await(id + " can be pressed", () -> onFx(() -> control(id, ButtonBase.class).filter(button -> !button.isDisabled()).isPresent()));
+        Platform.runLater(() -> control(id, ButtonBase.class).orElseThrow().fire());
     }
 
     /** Keeps a picture of the main window in build/ui-preview. */

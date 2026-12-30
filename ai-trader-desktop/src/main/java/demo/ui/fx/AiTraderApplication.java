@@ -40,6 +40,7 @@ public final class AiTraderApplication extends Application {
     private PerspectiveHost host;
     private ExecutorService worker;
     private AutoCloseable sourceResources;
+    private com.aresstack.aitrader.adapter.demo.app.DemoBroker demoBroker;
     private DesktopContext context;
     private AutoCloseable indexWatchlists;
     private com.aresstack.aitrader.application.trading.desk.TradingDesk trading;
@@ -54,6 +55,9 @@ public final class AiTraderApplication extends Application {
 
     /** The services of the running application, for tests that drive the assembled program. */
     DesktopContext context() { return context; }
+
+    /** The invented market behind the demo mode, for tests that move its prices; null in a normal start. */
+    com.aresstack.aitrader.adapter.demo.app.DemoBroker demoBroker() { return demoBroker; }
 
     /** The perspectives of the running application, for tests that drive the assembled program. */
     FxPerspectives workspaces() { return fxPerspectives; }
@@ -128,6 +132,7 @@ public final class AiTraderApplication extends Application {
                 : AppSources.live(new com.aresstack.aitrader.adapter.comdirect.ComdirectConnection(vault, locatorSettings, settings::headless,
                         () -> settings.keepAlive() ? java.time.Duration.ofMinutes(settings.keepAliveMinutes()) : null), home.resolve("informer"));
         sourceResources = sources.resources();
+        demoBroker = sources.demo();
         connection = new ConnectionController(sources.session());
         // The practice accounts stand next to the bank's depots in every window. They have a broker of their own
         // that knows no connection; its prices reach it below, once there is a trading system.
