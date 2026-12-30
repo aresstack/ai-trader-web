@@ -2,11 +2,13 @@ package com.aresstack.aitrader.application.company;
 
 import com.aresstack.aitrader.domain.AnalystRating;
 import com.aresstack.aitrader.domain.AnalystRating.Recommendation;
+import com.aresstack.aitrader.domain.OtherCall;
 import com.aresstack.aitrader.domain.Trend;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -42,17 +44,26 @@ public final class AnalystWords {
             + "\\s*\\))?(?:\\s*" + MONEY + "|(?=\\s*(?:$|[-–;])))(?![\\p{L}%])", FLAGS);
     private static final Pattern MOVED = Pattern.compile("\\bvon\\s+" + NUMBER + "\\s+(?:" + MONEY + "\\s+)?auf\\s+" + NUMBER + "\\s*" + MONEY, FLAGS);
     private static final Pattern AMOUNT = Pattern.compile(NUMBER + "\\s*" + MONEY, FLAGS);
+    /** The share between the verb and what is said of it: "Beispiel" in "belässt Beispiel auf 'Buy'" and "hebt Ziel für Beispiel auf 21 Euro". */
+    private static final Pattern SHARE = Pattern.compile("^(?:(?:das |den )?" + TARGET + "\\s+(?:für|von|bei)\\s+)?(.+?)(?=\\s+(?:auf|mit|wieder|hoch|herauf|herab|herunter|ab)(?:\\s|$)"
+            + "|\\s+von\\s+(?:\\d|der\\b|')|\\s+und\\s+(?:das\\s+|den\\s+)?" + TARGET + "|\\s+[-:]\\s|\\s*\\(|\\s*(?:\\.\\.|…)|$)", FLAGS);
+    /** "'Outp.." at the end of a headline the page cut off. */
+    private static final Pattern CUT = Pattern.compile("(?<=^|[\\s(])'([^']{3,40}?)\\s*(?:\\.\\.+|…)$");
+    private static final List<String> WORDS = List.of("buy", "sell", "hold", "neutral", "overweight", "underweight", "outperform", "underperform", "equal-weight", "reduce", "add",
+            "accumulate", "conviction buy", "sector perform", "sector outperform", "sector underperform", "market-perform", "peer perform", "kaufen", "halten", "verkaufen",
+            "positive", "negative");
     private static final Pattern REGRADED = Pattern.compile("\\bvon\\s+'([^']{2,40})'\\s+auf\\s+'([^']{2,40})'", FLAGS);
 
     /**
      * What one text says about a call.
      *
+     * @param share           the share's name, empty when the text names none
      * @param verdict         the house's word for its advice, e.g. "Equal-weight"; empty when the text names none
      * @param previousVerdict its word before, empty when not named
      */
-    public record Call(String house, String verdict, String previousVerdict, Trend ratingTrend, BigDecimal target, BigDecimal previousTarget,
+    public record Call(String house, String share, String verdict, String previousVerdict, Trend ratingTrend, BigDecimal target, BigDecimal previousTarget,
                        Trend targetTrend, String currency) {
-        private static final Call NOTHING = new Call("", "", "", Trend.UNKNOWN, null, null, Trend.UNKNOWN, "");
+        private static final Call NOTHING = new Call("", "", "", "", Trend.UNKNOWN, null, null, Trend.UNKNOWN, "");
 
         /** True when the text says something about an advice or a price target. */
         public boolean known() {
@@ -106,7 +117,31 @@ public final class AnalystWords {
         }
         if (target == null) targetTrend = aboutTarget ? targetTrend : Trend.UNKNOWN;
         if (before != null && contradicts(targetTrend, before, target)) before = null;
-        return new Call(house, verdict, "", ratingTrend, target, before, targetTrend, currency);
+        return new Call(house, said ? share(rest) : "", verdict, "", ratingTrend, target, before, targetTrend, currency);
+    }
+
+    private static String share(String rest) {
+        Matcher share = SHARE.matcher(rest);
+        String name = share.find() ? share.group(1).strip() : "";
+        return name.isEmpty() || name.startsWith("'") || name.length() > 60 || Pattern.compile("^(?:das |den )?" + TARGET + "$", FLAGS).matcher(name).matches() ? "" : name;
+    }
+
+    /**
+     * A call as a list of other calls shows it, with a headline that may be cut off.
+     *
+     * @param code ISIN or WKN of the share when the page knows it
+     */
+    public static OtherCall other(LocalDate date, String title, String code, String link) {
+        Call said = headline(title);
+        Recommendation advice = Recommendation.parse(said.verdict());
+        Matcher cut = CUT.matcher(plain(title));
+        if (said.verdict().isEmpty() && cut.find()) {
+            // The beginning of a word counts when every word that begins so says the same.
+            String start = cut.group(1).toLowerCase(Locale.ROOT);
+            List<Recommendation> possible = WORDS.stream().filter(word -> word.startsWith(start)).map(Recommendation::parse).distinct().toList();
+            if (possible.size() == 1) advice = possible.get(0);
+        }
+        return new OtherCall(date, said.share(), code, advice, said.target(), said.target() == null ? "" : said.currency(), plainTitle(title), link);
     }
 
     /** The advice of a headline: the last quoted word that is one, otherwise a bare one where an advice stands. */
@@ -167,7 +202,7 @@ public final class AnalystWords {
             currency = currency(moved.group(4));
         }
         if (verdict.isEmpty() && target == null) return Call.NOTHING;
-        return new Call("", verdict, previousVerdict, Trend.UNKNOWN, target, before, Trend.between(before, target), currency);
+        return new Call("", "", verdict, previousVerdict, Trend.UNKNOWN, target, before, Trend.between(before, target), currency);
     }
 
     // ── Rating ─────────────────────────────────────────────────
@@ -177,25 +212,35 @@ public final class AnalystWords {
      *
      * @param title  the headline
      * @param source the house as the list names it, often cut off
-     * @param report text of the report behind the headline, empty when it was not read
      */
-    public static AnalystRating rating(String title, String source, String report, LocalDate date, LocalTime time, String link) {
+    public static AnalystRating rating(String title, String source, LocalDate date, LocalTime time, String link) {
         Call said = headline(title);
-        Call more = report(report);
-        // The report only adds to what the headline says; where both name the target they have to agree.
-        boolean fits = more.target() == null || said.target() == null || more.target().compareTo(said.target()) == 0;
-        Recommendation now = Recommendation.parse(said.verdict());
-        boolean regraded = !more.verdict().isEmpty() && (said.verdict().isEmpty() || Recommendation.parse(more.verdict()) == now);
-        Recommendation previous = regraded ? Recommendation.parse(more.previousVerdict()) : null;
-        if (said.ratingTrend() != Trend.UNKNOWN && previous != null && Recommendation.between(previous, now) != said.ratingTrend()) previous = null;
-        BigDecimal target = said.target() != null ? said.target() : fits ? more.target() : null;
-        BigDecimal before = said.previousTarget() != null ? said.previousTarget() : fits ? more.previousTarget() : null;
-        if (contradicts(said.targetTrend(), before, target)) before = null;
-        String house = AnalystHouses.name(source);
         // The headline writes the name out; without one the list has to do.
-        if (!said.house().isEmpty()) house = said.house();
-        return new AnalystRating(house, date, null, said.verdict().isEmpty() && regraded ? more.verdict() : said.verdict(), previous, target,
-                target == null ? "" : said.currency().isEmpty() ? more.currency() : said.currency(), plainTitle(title), said.ratingTrend(), before, said.targetTrend(), time, link);
+        String house = said.house().isEmpty() ? AnalystHouses.name(source) : said.house();
+        return new AnalystRating(house, date, null, said.verdict(), null, said.target(), said.target() == null ? "" : said.currency(), plainTitle(title),
+                said.ratingTrend(), said.previousTarget(), said.targetTrend(), time, link);
+    }
+
+    /**
+     * The same call with what its report adds: the old advice, the old target and whatever the headline left out. A
+     * report that names another target than the headline is about something else and adds nothing.
+     */
+    public static AnalystRating completed(AnalystRating rating, String report) {
+        Call more = report(report);
+        if (!more.known()) return rating;
+        boolean fits = more.target() == null || rating.targetPrice() == null || more.target().compareTo(rating.targetPrice()) == 0;
+        Recommendation now = rating.recommendation();
+        boolean regraded = !more.verdict().isEmpty() && (now == Recommendation.OTHER || Recommendation.parse(more.verdict()) == now);
+        String verdict = rating.rawRecommendation().isEmpty() && regraded ? more.verdict() : rating.rawRecommendation();
+        if (now == Recommendation.OTHER) now = Recommendation.parse(verdict);
+        Recommendation previous = rating.previous() != null ? rating.previous() : regraded ? Recommendation.parse(more.previousVerdict()) : null;
+        if (rating.ratingTrend() != Trend.UNKNOWN && previous != null && Recommendation.between(previous, now) != rating.ratingTrend()) previous = null;
+        BigDecimal target = rating.targetPrice() != null ? rating.targetPrice() : fits ? more.target() : null;
+        BigDecimal before = rating.previousTarget() != null ? rating.previousTarget() : fits ? more.previousTarget() : null;
+        if (contradicts(rating.targetTrend(), before, target)) before = null;
+        return new AnalystRating(rating.house(), rating.date(), now, verdict, previous, target,
+                target == null ? "" : rating.currency().isEmpty() ? more.currency() : rating.currency(), rating.note(), rating.ratingTrend(), before,
+                rating.targetTrend(), rating.time(), rating.link());
     }
 
     /** An old value that does not fit the direction belongs to something else. */
@@ -218,7 +263,7 @@ public final class AnalystWords {
     }
 
     /** The headline as shown, without the agency's own marks in front. */
-    private static String plainTitle(String title) {
+    static String plainTitle(String title) {
         return title == null ? "" : PREFIX.matcher(title.replace('\u00a0', ' ').replaceAll("\\s+", " ").strip()).replaceFirst("");
     }
 

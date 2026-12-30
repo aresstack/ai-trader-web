@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.company;
 
 import com.aresstack.aitrader.domain.AnalystRating;
 import com.aresstack.aitrader.domain.AnalystRating.Recommendation;
+import com.aresstack.aitrader.domain.OtherCall;
 import com.aresstack.aitrader.domain.Trend;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -10,6 +11,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -82,9 +84,11 @@ class AnalystWordsTest {
     }
 
     @Test void aRowOfTheListBecomesARating() {
-        AnalystRating rating = AnalystWords.rating("Morgan Stanley senkt Beispiel auf 'Equal-weight' - Ziel 19 Euro", "MORGAN ST..",
-                "Morgan Stanley hat Beispiel von \"Overweight\" auf \"Equal-weight\" abgestuft und das Kursziel von 21 auf 19 Euro gesenkt.",
+        AnalystRating listed = AnalystWords.rating("Morgan Stanley senkt Beispiel auf 'Equal-weight' - Ziel 19 Euro", "MORGAN ST..",
                 LocalDate.of(2026, 12, 14), LocalTime.of(9, 51), "https://example.test/1");
+        assertNull(listed.previousTarget(), "the headline does not name it");
+        AnalystRating rating = AnalystWords.completed(listed,
+                "Morgan Stanley hat Beispiel von \"Overweight\" auf \"Equal-weight\" abgestuft und das Kursziel von 21 auf 19 Euro gesenkt.");
         assertEquals("Morgan Stanley", rating.house());
         assertEquals("Equal-weight", rating.rawRecommendation());
         assertEquals(Recommendation.HOLD, rating.recommendation());
@@ -99,8 +103,8 @@ class AnalystWordsTest {
     }
 
     @Test void theReportOfAnotherCallAddsNothing() {
-        AnalystRating rating = AnalystWords.rating("UBS hebt Ziel für Beispiel auf 21 Euro - 'Buy'", "UBS",
-                "Das Kursziel für Muster wurde von 40 auf 45 Euro angehoben.", null, null, "");
+        AnalystRating rating = AnalystWords.completed(AnalystWords.rating("UBS hebt Ziel für Beispiel auf 21 Euro - 'Buy'", "UBS", null, null, ""),
+                "Das Kursziel für Muster wurde von 40 auf 45 Euro angehoben.");
         assertEquals(new BigDecimal("21"), rating.targetPrice());
         assertNull(rating.previousTarget());
         assertEquals(Trend.UP, rating.targetTrend(), "the headline still says which way");
@@ -108,12 +112,44 @@ class AnalystWordsTest {
     }
 
     @Test void withoutAReadableHeadlineTheListNamesTheHouse() {
-        AnalystRating rating = AnalystWords.rating("Neue Studie zu Beispiel", "GOLDMAN S..", "", LocalDate.of(2026, 5, 15), null, "");
+        AnalystRating rating = AnalystWords.rating("Neue Studie zu Beispiel", "GOLDMAN S..", LocalDate.of(2026, 5, 15), null, "");
         assertEquals("Goldman Sachs", rating.house());
         assertEquals(Recommendation.OTHER, rating.recommendation());
         assertNull(rating.targetPrice());
         assertEquals("", rating.currency());
         assertEquals("Neue Studie zu Beispiel", rating.note());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', quoteCharacter = '~', nullValues = "-", value = {
+            "RBC belässt Beispiel auf 'Outperform' - Ziel 400 Euro          | Beispiel        | BUY   | 400  | EUR",
+            "RBC belässt Musterwerk auf 'Outp ..                            | Musterwerk      | BUY   | -    | ~~",
+            "RBC belässt Musterwerk auf 'Sector P..                         | Musterwerk      | HOLD  | -    | ~~",
+            "RBC belässt Musterwerk auf 'Se..                               | Musterwerk      | OTHER | -    | ~~",
+            "RBC hebt Ziel für Beispiel Group auf 1.250 Pence - 'Sector ..  | Beispiel Group  | OTHER | 1250 | GBX",
+            "RBC senkt Muster & Co - Ziel 21 ..                             | Muster & Co     | OTHER | -    | ~~",
+            "RBC hebt Ziel für Beispiel von 18 auf 19 Euro                  | Beispiel        | OTHER | 19   | EUR",
+            "RBC nimmt Beispiel mit 'Outperform' wieder auf                 | Beispiel        | BUY   | -    | ~~",
+            "RBC senkt fairen Wert für L'Exemple - 'Halten'                 | L'Exemple       | HOLD  | -    | ~~",
+            "Beispiel SE legt Zahlen vor                                    | ~~              | OTHER | -    | ~~"})
+    void aCallOnAnotherShareIsTakenApart(String title, String share, Recommendation advice, BigDecimal target, String currency) {
+        OtherCall call = AnalystWords.other(LocalDate.of(2026, 12, 9), title, "", "");
+        assertEquals(share, call.share());
+        assertEquals(advice, call.recommendation());
+        assertEquals(target, call.target());
+        assertEquals(currency, call.currency());
+        assertEquals(title, call.title());
+    }
+
+    @Test void theAgencysTextLosesItsMarksAndItsNotice() {
+        AgencyText text = AgencyText.of(List.of("MUSTERSTADT (Agentur Analyser) - Das Haus hat die Einstufung für Beispiel auf \"Buy\" belassen. Der Umsatz wachse./ab/cd/ef "
+                + "Veröffentlichung der Original-Studie: 09.12.2026 / 17:27 / MEZ Hinweis: Informationen zur Offenlegungspflicht stehen woanders."));
+        assertEquals("Das Haus hat die Einstufung für Beispiel auf \"Buy\" belassen. Der Umsatz wachse.", text.text());
+        assertEquals("Veröffentlichung der Original-Studie: 09.12.2026 / 17:27 / MEZ Hinweis: Informationen zur Offenlegungspflicht stehen woanders.", text.disclosure());
+        AgencyText plain = AgencyText.of(List.of("Erster Absatz (mit Klammer) - und mehr.", "Zweiter Absatz."));
+        assertEquals("Erster Absatz (mit Klammer) - und mehr.\nZweiter Absatz.", plain.text(), "a sentence with brackets is no place");
+        assertEquals("", plain.disclosure());
+        assertEquals("", AgencyText.of(List.of()).text());
     }
 
     @ParameterizedTest
