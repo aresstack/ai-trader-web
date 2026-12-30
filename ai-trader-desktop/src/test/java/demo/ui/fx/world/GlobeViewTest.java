@@ -199,7 +199,7 @@ class GlobeViewTest {
             fx(() -> {
                 mouse(scene, MouseEvent.MOUSE_DRAGGED, 300 + moved * 4, 300 + moved);
                 if (moved % 5 == 0) globe.refresh();
-                if (moved % 7 == 0) globe.showNews(com.aresstack.aitrader.application.world.WorldNews.none());
+                if (moved % 7 == 0) globe.showCounts(java.util.Map.of());
                 // Runs after the frame that follows this event has been put together.
                 globe.getScene().addPostLayoutPulseListener(new Runnable() {
                     @Override public void run() {
@@ -233,7 +233,7 @@ class GlobeViewTest {
         // Thirty updates that change nothing about the colours, as when indexes arrive one after the other.
         for (int update = 0; update < 30; update++) {
             fx(() -> {
-                globe.showNews(com.aresstack.aitrader.application.world.WorldNews.none());
+                globe.showCounts(java.util.Map.of());
                 globe.showColours(code -> "DE".equals(code) ? java.awt.Color.GREEN : null);
                 globe.refresh();
                 return null;
@@ -260,16 +260,22 @@ class GlobeViewTest {
 
     @Test void theCardKeepsItsRowsWhenNothingOrOnlyATextChanges() throws Exception {
         fx(() -> {
+            // On a narrower globe the card says less.
+            stage.setWidth(760);
+            return null;
+        });
+        settle();
+        fx(() -> {
             globe.select("US");
             return null;
         });
         settle();
         Node card = fx(() -> globe.lookup(".globe-card"));
         java.util.List<Node> rows = fx(() -> java.util.List.copyOf(((javafx.scene.layout.VBox) card).getChildren()));
-        assertTrue(rows.size() >= 3, "title, trading place and the line about headlines");
+        assertTrue(rows.size() >= 2, "title and trading place");
         fx(() -> {
             globe.refresh();
-            globe.showNews(com.aresstack.aitrader.application.world.WorldNews.none());
+            globe.showCounts(java.util.Map.of());
             globe.showFacts(code -> java.util.List.of());
             return null;
         });
@@ -291,7 +297,7 @@ class GlobeViewTest {
         });
         java.util.List<Node> moved = fx(() -> java.util.List.copyOf(((javafx.scene.layout.VBox) card).getChildren()));
         for (int row = 0; row < withIndex.size(); row++) assertTrue(withIndex.get(row) == moved.get(row), "row " + row + " was rebuilt");
-        assertTrue(fx(() -> card.lookupAll(".label").stream().anyMatch(label -> "S&P 500  7.401,10  -0,24 %".equals(((javafx.scene.control.Label) label).getText()))));
+        assertTrue(fx(() -> card.lookupAll(".label").stream().anyMatch(label -> "S&P 500  7.401,10  -0,24\u00a0%".equals(((javafx.scene.control.Label) label).getText()))));
     }
 
     /**
@@ -327,7 +333,7 @@ class GlobeViewTest {
             fx(() -> {
                 // Data arriving, the clock ticking and the hand turning the globe, all between two frames.
                 globe.flyTo(20 + turn * 5, -150 + turn * 45);
-                globe.showNews(com.aresstack.aitrader.application.world.WorldNews.none());
+                globe.showCounts(java.util.Map.of());
                 globe.showFacts(code -> java.util.List.of(new GlobeView.CardSection("Leitindex",
                         java.util.List.of(new GlobeView.CardRow("Index " + turn, "Kurs wird geladen …")))));
                 globe.refresh();

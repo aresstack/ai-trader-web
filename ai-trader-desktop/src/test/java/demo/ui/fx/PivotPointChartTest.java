@@ -77,15 +77,23 @@ class PivotPointChartTest {
         MarketOverview overview = new MarketOverview(query -> Collections.emptyList(),
                 instrument -> Collections.emptyList(), history, listing -> null, Collections::emptyList);
         BrokerSessionPort broker = new BrokerSessionPort() {
-            @Override public void connect() { }
-            @Override public boolean isConnected() { return false; }
-            @Override public void close() { }
+            private volatile boolean online;
+
+            @Override public void connect() { online = true; }
+            @Override public boolean isConnected() { return online; }
+            @Override public void close() { online = false; }
         };
         HistoricalChartView[] view = new HistoricalChartView[1];
         Stage[] stage = new Stage[1];
         try {
+            ConnectionController connection = onFx(() -> {
+                ConnectionController created = new ConnectionController(broker);
+                created.connect();
+                return created;
+            });
+            await(() -> onFx(connection::state) == ConnectionController.State.CONNECTED ? Boolean.TRUE : null);
             onFx(() -> {
-                view[0] = new HistoricalChartView(overview, new ConnectionController(broker));
+                view[0] = new HistoricalChartView(overview, connection);
                 stage[0] = new Stage();
                 Scene scene = new Scene(view[0], 900, 600);
                 Theme.DARK.apply(scene);

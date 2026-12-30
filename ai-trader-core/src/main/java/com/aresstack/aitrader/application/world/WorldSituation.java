@@ -7,7 +7,6 @@ import com.aresstack.aitrader.application.events.SourceState;
 import com.aresstack.aitrader.application.news.CombinedNews;
 import com.aresstack.aitrader.application.news.NewsSourceState;
 import com.aresstack.aitrader.domain.NewsHeadline;
-import com.aresstack.aitrader.domain.events.EventKind;
 import com.aresstack.aitrader.domain.news.NewsEntry;
 import com.aresstack.aitrader.domain.world.LeadIndex;
 
@@ -64,12 +63,12 @@ public final class WorldSituation {
     public record News(List<Report> reports, List<String> sources, Instant readAt) {
     }
 
-    /** One economic release with the countries it belongs to; empty when its source names a place nobody knows. */
+    /** One date with the countries it belongs to; empty when its source names a place nobody knows. */
     public record Release(CalendarEntry entry, Set<String> countries) {
     }
 
     /**
-     * The economic releases of a period.
+     * The dates of a period.
      *
      * @param releases earliest first
      * @param calendar false when the application has no calendar at all
@@ -199,22 +198,22 @@ public final class WorldSituation {
     }
 
     /**
-     * The economic releases between two days. The calendar's sources are asked for the period first, at most every
-     * quarter of an hour, so the answer does not depend on which window happened to load what.
+     * The dates between two days: economic releases, central banks and politics. The calendar's sources are asked for
+     * the period first, at most every quarter of an hour, so the answer does not depend on which window happened to
+     * load what.
      */
     public Releases releases(LocalDate from, LocalDate to) {
         Optional<EventCalendar> found = calendars.get();
         if (found.isEmpty()) return new Releases(List.of(), false, List.of());
         EventCalendar calendar = found.get();
         List<String> problems = new ArrayList<>();
-        EventQuery query = EventQuery.between(from, to);
         String key = from + ".." + to;
         Instant now = clock.instant();
         Instant asked = eventsAsked.get(key);
         if (calendar.hasSources() && (asked == null || Duration.between(asked, now).compareTo(EVENT_AGE) >= 0)) {
             eventsAsked.put(key, now);
             try {
-                calendar.refresh(query.ofKinds(Set.of(EventKind.ECONOMIC_RELEASE)));
+                calendar.refresh(EventQuery.between(from, to).ofKinds(WorldEvents.KINDS));
             } catch (RuntimeException unreachable) {
                 problems.add("Kalenderquellen nicht gelesen" + reason(unreachable));
             }
@@ -224,14 +223,24 @@ public final class WorldSituation {
                 problems.add(state.name() + ": " + state.message());
             }
         }
+        return new Releases(known(calendar, from, to), true, List.copyOf(problems));
+    }
+
+    /** The same from what the calendar holds already; does not ask its sources and does not wait. */
+    public Releases knownReleases(LocalDate from, LocalDate to) {
+        return calendars.get().map(calendar -> new Releases(known(calendar, from, to), true, List.of()))
+                .orElseGet(() -> new Releases(List.of(), false, List.of()));
+    }
+
+    private List<Release> known(EventCalendar calendar, LocalDate from, LocalDate to) {
         List<Release> releases = new ArrayList<>();
-        for (CalendarEntry entry : calendar.entries(query)) {
-            if (entry.kind() != EventKind.ECONOMIC_RELEASE || !entry.timing().dated()) continue;
+        for (CalendarEntry entry : calendar.entries(EventQuery.between(from, to))) {
+            if (!WorldEvents.KINDS.contains(entry.kind()) || !entry.timing().dated()) continue;
             releases.add(new Release(entry, Set.copyOf(WorldEvents.countries(entry, places))));
         }
         releases.sort(Comparator.comparing((Release release) -> release.entry().timing().date())
                 .thenComparing(release -> release.entry().timing().exactTime(), Comparator.nullsLast(Comparator.naturalOrder())));
-        return new Releases(List.copyOf(releases), true, List.copyOf(problems));
+        return List.copyOf(releases);
     }
 
     /** The lead indexes' daily closes, read again from the price history at most every few minutes. */

@@ -544,8 +544,8 @@ Eigenes Gradle-Modul ohne JavaFX-Abhängigkeit, später auch Heimat der Indikato
 6M, 3M, 6W, 3W, 1½W, 1T; Reihenfolge längster zuerst = Legendenreihenfolge) mit festen
 Spektralfarben (warm = kurz: 1T rot, 1½W orange, 3W gelb, 6W gelbgrün, 3M grün, 6M cyan, 1J
 blau, 2J indigo, 4J blauviolett, 8J violett), die unabhängig von Thema und Auswahl gleich
-bleiben. „1T“ ist der letzte Handelstag: angefragt werden einige Tage, behalten wird nur die
-jüngste Sitzung in den Daten, damit am Wochenende der Freitag erscheint statt nichts.
+bleiben. „1T“ ist der letzte Handelstag nach derselben Regel wie im Chart
+([Zeiträume nach Börsentagen](../domain/boersentage.md)); die längeren Zeiträume zählen vom letzten Handelstag zurück.
 `MultiTimeframeAnalysis` normalisiert ausschließlich die Zeitachse: der **angeforderte**
 Zeitraum (`Timeframe.span`) wird auf die volle Breite abgebildet (x = 0 nomineller Beginn,
 x = 1 letzte Kerze), die Kursachse bleibt gemeinsam. Liefert der Anbieter weniger Historie
