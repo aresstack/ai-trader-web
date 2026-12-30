@@ -294,7 +294,8 @@ public final class TradeIdeas {
             notes.add("Erst zu " + pass.withPrices() + " von " + securities.size() + " Werten liegen Tageskurse vor, der Rest wird noch geladen.");
         }
         return new IdeaBoard(now, pass.session(), buy, positions, watch, refused, pass.withPrices(),
-                (int) candidates.stream().map(candidate -> candidate.security().key()).distinct().count(), notes);
+                (int) candidates.stream().filter(candidate -> candidate.role() != Candidate.Role.SUPPORT).map(candidate -> candidate.security().key())
+                        .distinct().count(), notes);
     }
 
     private record Pass(List<Candidate> candidates, int withPrices, LocalDate session) {
