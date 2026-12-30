@@ -245,7 +245,7 @@ final class ChartPanel implements WorkspacePanel {
         Region before = new Region(), after = new Region();
         HBox.setHgrow(before, Priority.ALWAYS);
         HBox.setHgrow(after, Priority.ALWAYS);
-        return List.of(before, view.titleQuote(), after);
+        return List.of(before, demo.ui.fx.ui.PanelHeader.orInCard(view.titleQuote(), view::cardQuote), after);
     }
 
     @Override public void apply(PanelState updated) {

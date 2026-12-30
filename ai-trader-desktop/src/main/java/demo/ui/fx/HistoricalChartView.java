@@ -82,6 +82,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private final javafx.beans.property.IntegerProperty changeDirection = new javafx.beans.property.SimpleIntegerProperty(2);
     private javafx.scene.Node rowQuote;
     private javafx.scene.Node titleQuote;
+    private javafx.scene.Node cardQuote;
     /** The volume as an indicator: one entry of the indicator list, drawn in the area under the price. */
     private static final com.aresstack.aitrader.analysis.indicator.IndicatorSpec VOLUME =
             com.aresstack.aitrader.analysis.indicator.IndicatorSpec.of(com.aresstack.aitrader.analysis.indicator.IndicatorType.VOLUME);
@@ -1198,19 +1199,30 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
      */
     public javafx.scene.Node titleQuote() {
         if (titleQuote != null) return titleQuote;
-        Label titlePrice = new Label();
-        titlePrice.setId("chart-title-price");
-        titlePrice.getStyleClass().add("title-price");
-        titlePrice.textProperty().bind(priceText);
-        titlePrice.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-        javafx.scene.layout.HBox box = new javafx.scene.layout.HBox(8, titlePrice, changeBox(new Label(), "chart-title-change"));
-        box.setId("chart-title-quote");
-        box.getStyleClass().add("title-quote");
-        box.setAlignment(javafx.geometry.Pos.CENTER);
-        box.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        javafx.scene.Node box = quote("chart-title");
         box.sceneProperty().addListener((observable, before, scene) -> showRowQuote(scene == null));
         showRowQuote(box.getScene() == null);
         titleQuote = box;
+        return box;
+    }
+
+    /** Price and change once more, for the card under the instrument's code while the title bar has no room for them. */
+    public javafx.scene.Node cardQuote() {
+        if (cardQuote == null) cardQuote = quote("chart-card");
+        return cardQuote;
+    }
+
+    private javafx.scene.Node quote(String id) {
+        Label current = new Label();
+        current.setId(id + "-price");
+        current.getStyleClass().add("title-price");
+        current.textProperty().bind(priceText);
+        current.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        javafx.scene.layout.HBox box = new javafx.scene.layout.HBox(8, current, changeBox(new Label(), id + "-change"));
+        box.setId(id + "-quote");
+        box.getStyleClass().add("title-quote");
+        box.setAlignment(javafx.geometry.Pos.CENTER);
+        box.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         return box;
     }
 
