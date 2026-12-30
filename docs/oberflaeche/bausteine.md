@@ -34,6 +34,7 @@ TableColumns.of(table, "news")            // Name, unter dem die Wahl des Nutzer
 | `items()` | dieselben Einträge für einen eigenen Knopf „Spalten“ |
 | `choose(ja/nein, spalten)` | der Nutzer hat Spalten über einen Befehl des Fensters gewählt; wird gemerkt wie ein Haken im Menü |
 | `show(spalte, ja/nein)` | die Anwendung schaltet eine Spalte selbst, z. B. je nach Art der Treffer |
+| `prefer(spalte, ja/nein)` | jemand zeigt auf die Spalte: Solange nimmt sie auch in einem schmalen Fenster den Platz weniger wichtiger ein |
 | `wanted()` | alle gewünschten Spalten, auch die, für die gerade kein Platz ist (für die Berater) |
 | `refresh()` | nach Änderungen, die die Tabelle nicht selbst meldet |
 | `reload()` | die Einstellungen des Fensters kamen von außen (ein Berater, eine andere Ansicht) |
@@ -133,6 +134,39 @@ Facts facts = new Facts();
 Label volume = facts.add("Volumen");          // die Beschriftung für den Wert, wird bei jedem Kurs nur neu beschrieben
 RangeBar day = new RangeBar();
 day.set(97.56, 98.33, 98.62);
+```
+
+## Zeilen, die Platz machen: `FitColumn`
+
+Blöcke untereinander, jeder so breit wie das Fenster und so hoch, wie er sein muss. Ist das Fenster zu niedrig, wird nichts
+abgeschnitten oder gescrollt: Ganze Blöcke gehen, der mit der höchsten Zahl zuerst, und kommen mit dem Platz zurück. Das
+Gegenstück für die Breite ist `FitRow`.
+
+```java
+FitColumn column = new FitColumn(6);          // so weit rücken die Blöcke höchstens auseinander, wenn Platz übrig ist
+column.add(price).add(day, 1).add(year, 2);   // ohne Zahl: bleibt immer; das Jahr geht vor dem Tag
+```
+
+Ob ein Block überhaupt gebraucht wird, sagt das Fenster wie sonst mit `setManaged`.
+
+## Farben und Aufleuchten der Kurse: `PriceMovement` und `PriceGlow`
+
+Der Nutzer wählt einmal für das ganze Programm Rot und Grün oder Rot und Blau. **Stylesheets** brauchen nichts zu tun, solange
+sie `-at-up` und `-at-down` benutzen. Was aus einem anderen Grund grün ist, etwa der Knopf „Kauf“ oder „Verbunden“, steht als
+Ausnahme in `price-blue.css`. **Wer selbst malt,** fragt nach der Farbe und malt neu, wenn das Thema wechselt:
+
+```java
+Color up = PriceMovement.get().rising(Color.web("#35b88a"), dark);
+ThemeManager.get().onChange(theme -> draw());
+```
+
+`PriceGlow` lässt einen Kurs kurz aufleuchten, so wie der Nutzer es eingestellt hat: bei jedem Kurs, nur bei Änderung oder nie.
+Das Licht liegt hinter der Zahl und verschiebt nichts.
+
+```java
+PriceGlow light = new PriceGlow(label);       // kommt anstelle des Labels in das Fenster
+label.setText("101,95 €");
+light.price(listing.id(), price, time);       // der erste Kurs eines anderen Werts oder Platzes ist keine Bewegung
 ```
 
 ## Inhalt im Rahmen halten: `FittedContent`

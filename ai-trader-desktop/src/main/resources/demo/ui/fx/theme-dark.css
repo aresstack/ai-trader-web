@@ -18,6 +18,10 @@
     -at-down: #e06464;
     -at-tick-up: rgba(53, 184, 138, 0.22);
     -at-tick-down: rgba(224, 100, 100, 0.22);
+    /* Rising prices for whoever has chosen red and blue (price-blue.css), and the green of what is fine. */
+    -at-up-blue: #6ea8fe;
+    -at-tick-up-blue: rgba(110, 168, 254, 0.22);
+    -at-good: #35b88a;
     -at-warn: #e0a84a;
     -at-favourite: #f5c518;
     /* Further lines of a chart beside the first one, which has the accent: told apart by everybody, never a rise or a fall */

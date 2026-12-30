@@ -7,6 +7,7 @@
   "steps": [
     {"say": "Eine brauchbare Idee nennt fünf Dinge: den Grund, den Einstieg, den Stopp, das Ziel und wie lange sie gilt. Fehlt eines davon, ist es keine Idee, sondern eine Meinung.", "do": [{"open": {"window": "ideas"}}]},
     {"say": "Lies zuerst, was dagegen spricht. Dieser Teil steht mit Absicht da, und er ist der nützlichste."},
+    {"say": "Bist du dir danach nicht sicher, drück „Abwägen“. Dann spricht einer von uns dafür und einer dagegen, und entscheiden darfst trotzdem du."},
     {"ask": "Die Idee gefällt dir, aber übermorgen kommen die Quartalszahlen. Was machst du?", "choices": ["Abwarten oder deutlich kleiner einsteigen", "Schnell noch vorher kaufen", "Den Termin ignorieren"], "right": 0, "because": ["Genau. Sonst wettest du nicht auf die Idee, sondern auf eine einzige Nacht.", "Dann entscheidet ein Bericht, den noch niemand kennt.", "Der Kurs ignoriert ihn garantiert nicht."]},
     {"say": "Dann kommt die Trefferquote. Schau auf die Zahl der Fälle dahinter und darauf, was ein Kauf an irgendeinem anderen Tag gebracht hätte."},
     {"say": "Danach vergleichst du Chance und Risiko. Bis zum Stopp vier Prozent und bis zum Ziel acht, das ist das Doppelte, und darunter lohnt sich die Mühe selten."},

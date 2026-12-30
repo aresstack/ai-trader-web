@@ -64,7 +64,7 @@ record LessonScript(String title, String advisor, Lesson lesson, String deeper, 
             switch (step) {
                 case LessonStep.Say say -> {
                     List<Move> moves = new ArrayList<>(say.acts().stream().map(stage::move).toList());
-                    prepare(moves, say.acts(), stage);
+                    prepare(moves, stage);
                     parts.add(new Part(new Step(id, say.say(), moves, last ? Until.click() : Until.said()), step, number, null, last));
                 }
                 case LessonStep.Task task -> {
@@ -94,15 +94,13 @@ record LessonScript(String title, String advisor, Lesson lesson, String deeper, 
         return new Walkthrough(title, parts.stream().map(Part::step).toList());
     }
 
-    /** Before anything is changed or pointed at in the windows a step has just opened. */
-    private static void prepare(List<Move> moves, List<Act> acts, LessonStage stage) {
+    /** Looks how the windows are set that a step has just opened, before anything is changed in them. */
+    private static void prepare(List<Move> moves, LessonStage stage) {
         int opened = 0;
         while (opened < moves.size() && moves.get(opened) instanceof Move.Open) opened++;
-        List<Act.Point> points = acts.stream().filter(Act.Point.class::isInstance).map(Act.Point.class::cast).toList();
-        if (opened == 0 && points.isEmpty()) return;
+        if (opened == 0) return;
         moves.add(opened, Move.run("Die Fenster vorbereiten", () -> {
             stage.look();
-            points.forEach(stage::makeRoom);
             return null;
         }));
     }
