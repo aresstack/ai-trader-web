@@ -28,8 +28,8 @@ import java.util.function.Function;
 final class StrategyTable {
     private static final PseudoClass UNUSABLE = PseudoClass.getPseudoClass("unusable"), RARE = PseudoClass.getPseudoClass("rare"), SIGNAL = PseudoClass.getPseudoClass("signal"),
             OTHER_SETTINGS = PseudoClass.getPseudoClass("other-settings");
-    /** Up to this width the sentence is worth more than the less important columns. */
-    private static final double SENTENCE = 250;
+    /** So wide that every name can be read; the figures begin right of it. */
+    private static final double NAME = 250;
 
     private final TableView<StrategyRow> table = new TableView<>();
     private final TableColumns columns;
@@ -45,7 +45,7 @@ final class StrategyTable {
         name.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(cell.getValue()));
         name.setComparator(Comparator.comparing(StrategyRow::name));
         name.setCellFactory(column -> new NameCell());
-        name.setPrefWidth(SENTENCE);
+        name.setPrefWidth(NAME);
         TableColumn<StrategyRow, StrategyRow> now = new TableColumn<>("Jetzt");
         now.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(cell.getValue()));
         now.setComparator(Comparator.comparing((StrategyRow row) -> !row.convincing()).thenComparing(row -> !row.signal()).thenComparing(row -> row.now().isEmpty()).thenComparing(StrategyRow::now));
@@ -74,17 +74,18 @@ final class StrategyTable {
         if (selling) {
             table.getColumns().add(inPlan);
             table.getColumns().add(hits);
-            columns = TableColumns.of(table, id).names(name).scrolls().always(now).fills(name, SENTENCE).optional(inPlan, hits);
+            columns = TableColumns.of(table, id).names(name).scrolls().always(now).fills(name, NAME).optional(inPlan, hits);
         } else {
+            // In a narrow window the table is scrolled sideways, so what is worth most stands first.
             table.getColumns().add(result);
-            table.getColumns().add(won);
             table.getColumns().add(hits);
+            table.getColumns().add(won);
             table.getColumns().add(ahead);
             table.getColumns().add(setback);
             table.getColumns().add(invested);
             // Figures that rest on a handful of purchases stand paler.
             for (TableColumn<?, ?> figure : List.of(result, won, ahead, setback, invested)) figure.getStyleClass().add("strategy-figure");
-            columns = TableColumns.of(table, id).names(name).scrolls().always(now, result).fills(name, SENTENCE).optional(won, hits, ahead, setback, invested)
+            columns = TableColumns.of(table, id).names(name).scrolls().always(now, result).fills(name, NAME).optional(hits, won, ahead, setback, invested)
                     .numbers(result, won, ahead, setback, invested).offAtFirst(setback, invested)
                     .explain(result, "Was aus dem Einsatz geworden wäre, nach Kosten")
                     .explain(won, "Beendete Käufe, die nach Kosten im Plus lagen. Weniger als " + StrategyTrial.FEW + " beweisen nichts und stehen blass da.")

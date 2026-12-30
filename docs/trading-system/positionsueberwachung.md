@@ -54,6 +54,25 @@ verschieben.
 „Ergebnis am Stopp“ rechnet `WatchedPosition.resultAt`: was unterm Strich bleibt, wenn der Kurs dort steht und dann verkauft
 wird, vor der Gebühr. Bei Scheinen gilt die Bewertung von heute.
 
+## Meldungen
+
+Bei Positionen mit einem Handelsplan meldet sich das Programm auch, wenn das Fenster zu ist (`PositionNotices`, einmal in der
+Minute). Es meldet nur, was sonst niemand sagt:
+
+| Was | Wann nicht |
+|---|---|
+| Stopp unterschritten, Ziel erreicht | der Plan hat dort einen Alarm, dann meldet sich dieser |
+| der Plan sagt „verkaufen“ | |
+| die geplante Zeit ist um | am letzten Tag selbst nur als stille Karte |
+
+Alarme an der Position, Verfall, Termine, Zeitwert und Barriere melden die Kursalarme und die Scheine (`ProductNotices`)
+selbst, Räte zum Aussteigen bleiben in den Fenstern.
+
+Jedes gibt es einmal, auch über einen Neustart hinweg (`ToldPositions`), und erst dann noch einmal, wenn es mehr als vier Tage
+vorbei war. Vor 7:30 Uhr bleibt es still. Bei mehreren Dingen an einer Position zählt nur das dringendste, und mehr als zwei
+Positionen teilen sich eine Karte. Ein Klick auf die Karte öffnet das Fenster bei der Position, der Knopf darauf ist derselbe
+wie dort. Ist die Sache erledigt, verschwindet die Karte.
+
 ## Wer was rechnet
 
 | Klasse (Paket `application.trading.position`) | Aufgabe |
@@ -62,14 +81,16 @@ wird, vor der Gebühr. Bei Scheinen gilt die Bewertung von heute.
 | `PositionWatch` | sammelt alles und erzählt es als `Board` weiter, sobald sich Kurse, Alarme, Pläne oder Konten ändern. Er ruht, solange niemand zuhört. |
 | `PositionMarks`, `PositionRange` | Stopp, Ziel, Kauf und Kurs in einer Währung |
 | `PositionRules` | die Sätze und was hilft |
+| `PositionNotices` | was davon gemeldet wird, und dass es nur einmal geschieht |
 | `PlanExits` (Paket `…trading.plan`) | was die Verkaufsregeln eines Handelsplans sagen |
 
 Aus anderen Fenstern: `context.research().find(PositionWatch.class)`, dann `now()` für den letzten Stand oder `follow(...)`,
 um mitzulesen. `follow` ruft auf einem Hintergrundfaden an.
 
 In der Oberfläche (`demo.ui.fx.trading`): `PositionsView` (Liste und Aufteilung), `PositionCard`, `PositionDetail`,
-`PositionChart`, `PositionNoteRow`, `PositionBar`, die Worte in `PositionWords` und alles, was ein Knopf tut, in
-`PositionDeeds`.
+`PositionChart`, `PositionNoteRow`, `PositionBar`, die Worte in `PositionWords`, die Karten der Meldungen in
+`PositionVoice` und alles, was ein Knopf tut, in `PositionDeeds`. `TradingActions.position(context, key)` öffnet das Fenster
+bei einer Position.
 
 ## Verkaufen
 
@@ -79,5 +100,6 @@ einer wartenden Verkaufsorder, heißt der Knopf „Order ansehen“ und öffnet 
 
 ## Tests
 
-`PositionRulesTest`, `PositionMarksTest`, `PositionWatchTest`, `WatchedPositionTest` (Kern), `PositionAlarmsTest` (Vorschläge
-für Stopp und Ziel) und `PositionsViewTest` (Bedienung im ganzen Programm mit Demo-Daten).
+`PositionRulesTest`, `PositionMarksTest`, `PositionWatchTest`, `WatchedPositionTest`, `PositionNoticesTest` (Kern),
+`PositionAlarmsTest` (Vorschläge für Stopp und Ziel), `PositionsViewTest` und `PositionNoticesInProgramTest` (Bedienung im
+ganzen Programm mit Demo-Daten).
