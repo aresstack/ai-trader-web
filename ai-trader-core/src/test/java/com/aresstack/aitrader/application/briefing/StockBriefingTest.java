@@ -3,8 +3,14 @@ package com.aresstack.aitrader.application.briefing;
 import com.aresstack.aitrader.application.briefing.BriefingFacts.Compared;
 import com.aresstack.aitrader.application.briefing.BriefingFacts.Neighbour;
 import com.aresstack.aitrader.application.briefing.BriefingFacts.Neighbourhood;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
+import com.aresstack.aitrader.application.currency.ReferenceRateSource;
+import com.aresstack.aitrader.application.currency.ReferenceRateTable;
+import com.aresstack.aitrader.application.currency.SharedCurrencyRates;
 import com.aresstack.aitrader.application.fundamentals.CompanyFigures;
 import com.aresstack.aitrader.application.research.history.DailyBar;
+import com.aresstack.aitrader.domain.AnalystConsensus;
+import com.aresstack.aitrader.domain.AnalystOpinions;
 import com.aresstack.aitrader.domain.CompanyProfile;
 import com.aresstack.aitrader.domain.DataAvailability;
 import com.aresstack.aitrader.domain.FundamentalFigure;
@@ -15,8 +21,11 @@ import com.aresstack.aitrader.domain.events.MarketPhase;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.MonthDay;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -126,6 +135,47 @@ class StockBriefingTest {
         assertEquals(4, page.peers().size());
         assertEquals(10, page.peers().getFirst().pe().doubleValue(), 0.2);
         assertNull(page.peers().getLast().price());
+    }
+
+    /** A Swiss company: its share is read in Germany in euros, its books are in francs, and so are its neighbours'. */
+    private static StockBriefing swiss(CurrencyRates rates) {
+        String isin = "CH0000000013";
+        Subject subject = Subject.of(Market.share(isin, "Demo Pharma"), Market.listing(isin, "ETR", "EUR"), Market.MAP);
+        List<DailyBar> bars = new ArrayList<>();
+        for (int year = 2023; year <= 2025; year++) bars.add(Samples.bar(LocalDate.of(year, 12, 30), 60 + 10 * (year - 2023)));
+        bars.addAll(Samples.bars(Samples.TODAY, 99, 100));
+        List<Neighbour> peers = new ArrayList<>();
+        for (String peer : List.of("CH0000000021", "CH0000000039", "CH0000000047")) {
+            peers.add(new Neighbour(peer, "Demo " + peer, Market.series(peer, "Demo", "EUR", Samples.bars(Samples.TODAY, 50, 50)), Samples.figures(Samples.years("Ergebnis je Aktie", "CHF", 4))));
+        }
+        AnalystConsensus consensus = new AnalystConsensus(8, 4, 0, 12, new BigDecimal("100"), new BigDecimal("120"), new BigDecimal("90"), "CHF", Samples.TODAY, false);
+        BriefingFacts facts = BriefingFacts.none().with(BriefingFacts.PRICES, Market.series(isin, "Demo Pharma", "EUR", bars), NOW)
+                .with(BriefingFacts.COMPANY, List.of(company(null, Samples.years("Ergebnis je Aktie", "CHF", 3, 3.5, 4))), NOW)
+                .with(BriefingFacts.PEERS, new Neighbourhood("Pharma", peers), NOW)
+                .with(BriefingFacts.ANALYSTS, new AnalystOpinions(isin, "Demo Pharma", NOW, "Demo", "", DataAvailability.AVAILABLE, false, consensus, List.of(), null), NOW);
+        return StockBriefing.of(subject, facts, null, NOW, rates);
+    }
+
+    @Test void aCompanyThatReportsInFrancsIsComparedWithItsPriceInEuros() {
+        CurrencyRates rates = new SharedCurrencyRates(ReferenceRateSource.fixed(ReferenceRateTable.of("Referenzkurs der EZB",
+                List.of(LocalDate.of(2023, 12, 29), LocalDate.of(2024, 12, 30), LocalDate.of(2025, 12, 30), LocalDate.of(2026, 3, 3)), Map.of("CHF", new double[]{0.75, 0.80, 0.90, 0.80}))),
+                Clock.fixed(NOW, ZoneId.of("Europe/Berlin")), Runnable::run);
+        StockBriefing page = swiss(rates);
+        Valuation.Measure earnings = page.valuation().measure(Valuation.Kind.EARNINGS).orElseThrow();
+        assertEquals(20, earnings.now().doubleValue(), 1e-9, "100 euros are 80 francs, the profit is 4");
+        assertEquals(16, earnings.usual().doubleValue(), 1e-9, "45 of 3, 56 of 3.50 and 72 of 4 at the rate of each year's last day are 15, 16 and 18");
+        assertEquals(10, earnings.peers().doubleValue(), 1e-9, "50 euros are 40 francs");
+        assertEquals(10, page.peers().getFirst().pe().doubleValue(), 1e-9);
+        assertEquals(25, page.toTarget(page.price(), page.currency()).orElseThrow(), 1e-9, "100 francs against 80");
+        assertTrue(page.assessment().strengths().stream().anyMatch(point -> point.text().equals("Analysten sehen Luft nach oben")));
+        assertTrue(BriefingDigest.text(page, "").contains("(+25 % zum Kurs)"), BriefingDigest.text(page, ""));
+    }
+
+    @Test void beforeTheRateHasArrivedNothingIsSetAgainstEachOther() {
+        StockBriefing page = swiss(CurrencyRates.none());
+        assertTrue(page.valuation().measures().isEmpty());
+        assertNull(page.peers().getFirst().pe());
+        assertTrue(page.toTarget(page.price(), page.currency()).isEmpty());
     }
 
     @Test void theFiscalYearsEndIsReadFromTheProfile() {

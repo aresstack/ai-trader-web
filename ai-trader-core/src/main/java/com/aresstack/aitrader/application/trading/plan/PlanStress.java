@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.trading.plan;
 import com.aresstack.aitrader.application.trading.derivative.DerivativeAnalysis;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.Money;
+import com.aresstack.aitrader.domain.trading.Sourced;
 import com.aresstack.aitrader.domain.trading.derivative.MarketInputs;
 import com.aresstack.aitrader.domain.trading.derivative.ProductCandidate;
 import com.aresstack.aitrader.domain.trading.derivative.Scenario;
@@ -15,6 +16,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiFunction;
 
 /**
  * The stress loss of a plan: the largest loss of a position of a given size over the standard
@@ -47,15 +49,24 @@ public record PlanStress(Optional<Scenario> worst, Optional<Money> loss, Optiona
         return loss.isPresent() && limit.isPresent() && loss.get().compareTo(limit.get()) <= 0;
     }
 
+    /** For a product and a limit in the same currency. */
+    public static PlanStress of(TradePlan plan, DerivativeAnalysis derivatives, ProductCandidate candidate, MarketInputs inputs,
+                                BigDecimal quantity) {
+        return of(plan, derivatives, candidate, inputs, quantity, (from, to) -> Sourced.unavailable("", "Kein Wechselkurs."));
+    }
+
     /**
      * @param candidate the plan's product with its frozen quote
      * @param quantity  pieces to buy
+     * @param rates     what one unit of the first currency costs in the second one; the loss is told in the currency of
+     *                  the limit, without a limit in euro
      */
     public static PlanStress of(TradePlan plan, DerivativeAnalysis derivatives, ProductCandidate candidate, MarketInputs inputs,
-                                BigDecimal quantity) {
+                                BigDecimal quantity, BiFunction<String, String, Sourced<BigDecimal>> rates) {
         PlanVersion version = plan.current();
         List<Finding> findings = new ArrayList<>();
-        Optional<ValuationProfile> profile = version.profile();
+        // A plan that names its prices needs no profile of its own; its allowed loss is meant for the stop, not for a dip.
+        Optional<ValuationProfile> profile = version.profile().or(() -> profile(version));
         Optional<Money> limit = Optional.empty();
         String origin = "";
         if (version.limits().maxStressLossPerPlan() != null) {
@@ -103,19 +114,33 @@ public record PlanStress(Optional<Scenario> worst, Optional<Money> loss, Optiona
                     : "Kein Szenario ließ sich für dieses Produkt rechnen; der Stressverlust ist unbekannt, nicht null."));
             return new PlanStress(Optional.empty(), Optional.empty(), limit, origin, results, findings);
         }
+        String home = limit.map(Money::currency).orElse("EUR");
+        if (!loss.currency().equals(home)) {
+            Sourced<BigDecimal> rate = rates.apply(loss.currency(), home);
+            if (rate.available()) loss = new Money(loss.amount().multiply(rate.value()), home).toCents();
+        }
         if (incomplete > 0) {
             findings.add(Finding.warning(UNKNOWN, incomplete + " von " + results.size() + " Szenarien ließen sich nicht rechnen; der ausgewiesene Stressverlust kann zu niedrig sein."));
         }
-        if (limit.isEmpty()) {
+        if (limit.isEmpty() && version.profile().isPresent()) {
             findings.add(Finding.warning(NO_LIMIT, "Der Plan nennt weder Verlustgrenze noch Risikobudget; der Stressverlust von " + text(loss) + " wird gegen nichts geprüft."));
-        } else if (!limit.get().currency().equals(loss.currency())) {
-            findings.add(Finding.warning(UNKNOWN, "Stressverlust (" + loss.currency() + ") und " + origin + " (" + limit.get().currency() + ") haben verschiedene Währungen und werden nicht verglichen."));
+        } else if (limit.isPresent() && !limit.get().currency().equals(loss.currency())) {
+            findings.add(Finding.warning(UNKNOWN, "Der Stressverlust steht in " + loss.currency() + ", " + origin + " in " + limit.get().currency()
+                    + ". Ohne Wechselkurs lässt sich beides nicht vergleichen."));
             limit = Optional.empty();
-        } else if (loss.compareTo(limit.get()) > 0) {
+        } else if (limit.isPresent() && loss.compareTo(limit.get()) > 0) {
             findings.add(Finding.blocking(EXCEEDED, "Der Stressverlust von " + text(loss) + " im Szenario „" + worst.label() + "“ liegt über "
                     + origin + " " + text(limit.get()) + ". Das betrifft den Kauf in dieser Größe, nie einen Verkauf."));
         }
         return new PlanStress(Optional.of(worst), Optional.of(loss), limit, origin, results, findings);
+    }
+
+    /** Target and time of a plan that was made without a valuation profile; empty when it names no prices either. */
+    private static Optional<ValuationProfile> profile(PlanVersion version) {
+        int days = version.thesis().maxHoldingDays();
+        if (version.levels().isEmpty() || days <= 0) return Optional.empty();
+        // Seven calendar days for five trading days.
+        return Optional.of(new ValuationProfile(version.levels().get().target(), Math.max(1, Math.round(days * 7 / 5f)), Money.eur("0"), null, null, 0, "", null));
     }
 
     private static Money larger(Money a, Money b) {

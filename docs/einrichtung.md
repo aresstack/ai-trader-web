@@ -22,7 +22,7 @@ kannst du überspringen, in beliebiger Reihenfolge anklicken und später nachhol
   zurück und startet das Programm neu. Danach fehlt nur noch, KeePass auf diesem Rechner zu koppeln
   ([mehr](architecture/sicherung.md)).
 
-Danach öffnet sich das Fenster „Heute“, sobald es dieses gibt.
+Danach öffnet sich das Fenster „Heute“ (`docs/architecture/startseite-heute.md`).
 
 ## Für neue Funktionen
 
