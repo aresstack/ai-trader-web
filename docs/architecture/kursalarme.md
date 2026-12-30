@@ -68,3 +68,38 @@ der Kurs war, das Hoch seit dem Setzen), gibt sie als `AlertMemory` zurück. So 
 
 Geprüft wird das ohne Oberfläche mit gestellter Uhr und gestellten Kursen: `AlertDeskTest`, `AlertReplayTest`,
 `AlertConditionsTest`.
+
+## Meldungen
+
+Was das Programm von sich aus zu sagen hat, geht über einen Weg, egal ob Alarm, ausgeführte Order, fertiger
+Bericht oder Störung:
+
+```java
+context.research().find(Notifications.class).ifPresent(meldungen -> meldungen.tell(
+        new Notice("bericht:" + tag, Notice.Kind.REPORT, "Morgenbericht ist fertig", "Drei Werte brauchen Aufmerksamkeit.",
+                wert, clock.instant(), () -> Stagehand.get().open(PanelKind.BRIEFING, null))
+                .offering(Notice.Action.of("Vorlesen", this::vorlesen))));
+```
+
+- Dieselbe `id` ersetzt die frühere Karte. `settle(id)` räumt sie weg, wenn die Sache anderswo erledigt wurde.
+- `open` ist der Ort, zu dem ein Klick auf die Karte führt. Er darf Zeit brauchen, der Aufruf kommt nicht aus
+  dem Oberflächen-Thread.
+- `saying` nennt die Sätze, die ein Berater ansagt, `moving` die Richtung des Kurses für den Ton, `offering`
+  kleine Knöpfe auf der Karte.
+
+Gezeigt werden sie in `demo.ui.fx.notify`: `NoticeCenter` stapelt die Karten unten rechts und führt den
+Verlauf hinter der Glocke in der Titelleiste. Alarme, Orders und Störungen bleiben stehen, bis sie jemand
+wegklickt, der Rest geht nach einigen Sekunden von selbst und zählt weiter als ungelesen.
+
+Ton, Ansage, Meldung des Betriebssystems, Wiederholen bis zur Bestätigung und Ruhezeiten stehen in
+`NoticeSettings` und auf der Seite „Meldungen“ in den Einstellungen. Ist der Ton des Programms aus
+(`SoundSwitch`), bleibt es still. Windows zeigt eine Meldung nur, wenn das Programm nicht im Vordergrund ist
+(`WindowsNotices`); geht das nicht, steht der Grund neben der Einstellung und die Karte bleibt.
+
+`AlertNotices` macht aus Alarmen Meldungen: ausgelöst, verpasst („während du weg warst“, alle auf einer Karte),
+gesetzt (mit „Rückgängig“), vorgeschlagen (mit „Setzen“ und „Ablehnen“). Karte und Alarm werden gemeinsam
+bestätigt. `AlertPlaces` weiß, wohin ein Alarm führt: zum Chart, zu den Nachrichten, zum Ereigniskalender.
+Warum ein Kurs sich bewegt, sagt `AlertReason` nur, wenn es im Ereigniskalender steht.
+
+Im ganzen Programm prüft das `AlertsInTheProgramTest`, die Karten einzeln `NoticeCenterTest` und
+`AlertNoticesTest`.

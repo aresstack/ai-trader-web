@@ -156,7 +156,12 @@ public final class NoticeHistory {
             if (file == null || !loaded) return;
         }
         if (!writing.compareAndSet(false, true)) return;
-        worker.execute(() -> {
+        worker.execute(this::write);
+    }
+
+    /** One after the other, and each with what counts by then, so that no earlier state is written last. */
+    private void write() {
+        synchronized (file) {
             writing.set(false);
             ObjectNode data = VersionedJsonFile.mapper().createObjectNode();
             ArrayNode nodes = data.putArray("notices");
@@ -166,7 +171,7 @@ public final class NoticeHistory {
             } catch (RuntimeException unwritten) {
                 LOG.log(System.Logger.Level.WARNING, "Verlauf der Meldungen nicht gespeichert", unwritten);
             }
-        });
+        }
     }
 
     private static ObjectNode write(Entry entry) {

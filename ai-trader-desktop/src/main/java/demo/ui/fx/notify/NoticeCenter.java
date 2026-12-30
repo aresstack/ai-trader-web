@@ -152,6 +152,11 @@ public final class NoticeCenter implements AutoCloseable {
         });
     }
 
+    /** Why the operating system shows no notices here, for the settings; empty when it does. */
+    public String systemProblem() {
+        return signals.systemProblem();
+    }
+
     /** What was told, also in earlier runs. */
     public NoticeHistory history() {
         return history;

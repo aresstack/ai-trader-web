@@ -25,6 +25,8 @@ import java.util.function.DoubleSupplier;
 final class NoticeCards extends Pane {
     static final int MOST = 4;
     private static final double EDGE = 12, GAP = 8;
+    /** The strip of symbols at the right edge of the window; it stays free. */
+    private static final double RAIL = 34;
 
     /** One card and the time it has left; {@code leaving} is null for one that stays. */
     private record Shown(NoticeCard card, PauseTransition leaving) {
@@ -157,6 +159,6 @@ final class NoticeCards extends Pane {
     @Override protected void layoutChildren() {
         double width = Math.min(stack.prefWidth(Region.USE_COMPUTED_SIZE), getWidth());
         double height = stack.prefHeight(width);
-        stack.resizeRelocate(snapPositionX(getWidth() - width - EDGE), snapPositionY(getHeight() - below.getAsDouble() - EDGE - height), width, height);
+        stack.resizeRelocate(snapPositionX(Math.max(0, getWidth() - width - EDGE - RAIL)), snapPositionY(getHeight() - below.getAsDouble() - EDGE - height), width, height);
     }
 }

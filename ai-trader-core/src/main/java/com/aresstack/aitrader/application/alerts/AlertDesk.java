@@ -545,7 +545,9 @@ public final class AlertDesk implements AutoCloseable {
         Instant now = clock.instant();
         Map<String, Listing> wanted = new HashMap<>();
         for (Alert alert : alerts.values()) {
-            if (!alert.on() || alert.expired(now) && !gap(alert, now)) continue;
+            boolean watched = alert.on() && (!alert.expired(now) || gap(alert, now));
+            // One that has just gone off is still looked at: how does the price stand now?
+            if (!watched && !alert.unseen()) continue;
             if (alert.listing() == null && alert.instrument() != null) findVenue(alert, now, step);
             Listing listing = alert.condition().follows(alert);
             if (listing != null) wanted.putIfAbsent(key(listing), listing);

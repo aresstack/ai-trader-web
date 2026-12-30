@@ -13,11 +13,16 @@ import demo.ui.fx.sound.VoiceActivity;
  * that it is not mistaken for the signal of an indicator, rising when the price went up and falling when it went
  * down; or the bell of the clock. It follows the switch for all sounds and is silent while the microphone is open.
  */
-final class NoticeSound {
+public final class NoticeSound {
     /** Milliseconds from the first call to the second. */
     private static final int AGAIN = 650;
 
     private NoticeSound() {
+    }
+
+    /** Lets a sound be heard while it is chosen. */
+    public static void sample(String sound) {
+        play(sound, Notice.Move.UP);
     }
 
     /** @param sound see {@link NoticeSettings.Choice#sound()} */
