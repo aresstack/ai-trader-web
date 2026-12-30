@@ -3,6 +3,7 @@ package demo.ui.fx.research.ideas;
 import com.aresstack.aitrader.application.ideas.IdeaText;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand.PickInstrument.Chart;
 import com.aresstack.aitrader.domain.ideas.Dislike;
 import com.aresstack.aitrader.domain.ideas.HeldPosition;
 import com.aresstack.aitrader.domain.ideas.IdeaDate;
@@ -168,7 +169,7 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
         search.setOnAction(action -> idea().ifPresent(idea -> products.wanted().ifPresent(kind -> actions.search(idea.security(), kind))));
         chartButton.setId("idea-chart-open");
         chartButton.setOnAction(action -> {
-            if (shown != null && shown.security() != null) actions.chart(shown.security());
+            if (shown != null && shown.security() != null) actions.pick(shown.security(), Chart.IN_FRONT);
         });
         aside.setId("idea-aside");
         aside.setText("Ausblenden");

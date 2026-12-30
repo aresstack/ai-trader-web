@@ -2,7 +2,6 @@ package demo.ui.fx.research.etf;
 
 import com.aresstack.aitrader.analysis.research.etf.EtfOrderCostPreview;
 import com.aresstack.aitrader.analysis.research.etf.EtfVariants;
-import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.research.etf.EtfCostComparison;
@@ -15,6 +14,8 @@ import com.aresstack.aitrader.domain.research.etf.EtfSpecial;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.cost.FeeSchedule;
 import com.aresstack.aitrader.domain.trading.cost.VolumeOperator;
+import demo.ui.fx.dnd.InstrumentTransfer;
+import demo.ui.fx.panel.ListPick;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.setup.access.AccessHint;
 import demo.ui.fx.setup.access.BrokerAccess;
@@ -24,6 +25,7 @@ import demo.ui.fx.ui.Dialogs;
 import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.SearchField;
 import demo.ui.fx.ui.Toolbar;
+import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Insets;
@@ -61,7 +63,6 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Executor;
-import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 
@@ -78,7 +79,7 @@ final class EtfScreenerView extends BorderPane {
     private final EtfWorkbench bench;
     private final Executor worker;
     private final BooleanSupplier connected;
-    private final BiConsumer<Instrument, Listing> openChart;
+    private final FxWorkspace workspace;
 
     private final CompactComboBox<EtfProfile> profiles = new CompactComboBox<>(EtfProfile::name);
     private final SearchField search = new SearchField("ETF bei comdirect suchen: Name, ISIN oder WKN");
@@ -115,13 +116,13 @@ final class EtfScreenerView extends BorderPane {
 
     /**
      * @param connected whether the broker can be asked right now
-     * @param openChart opens a chart for an instrument, on the given listing when one is passed
+     * @param workspace gets what a double click picks; null for a screener shown by itself
      */
-    EtfScreenerView(EtfWorkbench bench, Executor worker, BooleanSupplier connected, BiConsumer<Instrument, Listing> openChart) {
+    EtfScreenerView(EtfWorkbench bench, Executor worker, BooleanSupplier connected, FxWorkspace workspace) {
         this.bench = bench;
         this.worker = worker;
         this.connected = connected;
-        this.openChart = openChart;
+        this.workspace = workspace;
         setId("etf-screener");
         getStyleClass().add("etf-screener");
 
@@ -603,39 +604,29 @@ final class EtfScreenerView extends BorderPane {
                     && notes.stream().noneMatch(note -> note.contains(row.product().leverage().label()))) notes.add(row.product().leverage().label());
             return String.join("; ", notes);
         }));
-        results.setRowFactory(table -> {
-            TableRow<EtfScreening.Row> row = new TableRow<>() {
-                @Override protected void updateItem(EtfScreening.Row item, boolean empty) {
-                    super.updateItem(item, empty);
-                    getStyleClass().removeAll("etf-direct", "etf-unverified", "etf-alternative");
-                    setTooltip(null);
-                    if (empty || item == null) return;
-                    getStyleClass().add(switch (item.match().grade()) {
-                        case DIRECT -> "etf-direct";
-                        case UNVERIFIED -> "etf-unverified";
-                        case ALTERNATIVE -> "etf-alternative";
-                    });
-                    if (!item.match().reasons().isEmpty()) setTooltip(new Tooltip(item.match().grade().label() + ": " + item.match().explanation()));
-                }
-            };
-            row.setOnMouseClicked(event -> {
-                if (event.getClickCount() == 2 && !row.isEmpty()) row.getItem().product().instrument().ifPresent(instrument -> openChart.accept(instrument, null));
-            });
-            return row;
+        results.setRowFactory(table -> new TableRow<>() {
+            @Override protected void updateItem(EtfScreening.Row item, boolean empty) {
+                super.updateItem(item, empty);
+                getStyleClass().removeAll("etf-direct", "etf-unverified", "etf-alternative");
+                setTooltip(null);
+                if (empty || item == null) return;
+                getStyleClass().add(switch (item.match().grade()) {
+                    case DIRECT -> "etf-direct";
+                    case UNVERIFIED -> "etf-unverified";
+                    case ALTERNATIVE -> "etf-alternative";
+                });
+                if (!item.match().reasons().isEmpty()) setTooltip(new Tooltip(item.match().grade().label() + ": " + item.match().explanation()));
+            }
         });
+        ListPick.in(results, workspace, row -> row.product().instrument().map(InstrumentTransfer::of).orElse(null));
     }
 
     private void configureVariants() {
         variants.setPlaceholder(new Label("Ein Produkt wählen, das comdirect handelt."));
-        variants.setRowFactory(table -> {
-            TableRow<EtfVariants.Variant> row = new TableRow<>();
-            row.setOnMouseClicked(event -> {
-                if (event.getClickCount() == 2 && !row.isEmpty() && selected != null) {
-                    selected.instrument().ifPresent(instrument -> openChart.accept(instrument, row.getItem().listing()));
-                }
-            });
-            return row;
-        });
+        // The rows of the product before can still be there while those of the one just chosen are read.
+        ListPick.in(variants, workspace, variant -> Optional.ofNullable(selected).flatMap(EtfProduct::instrument)
+                .filter(instrument -> instrument.id().equals(variant.listing().instrumentId()))
+                .map(instrument -> InstrumentTransfer.of(instrument, variant.listing())).orElse(null));
         rebuildTargetColumns();
     }
 

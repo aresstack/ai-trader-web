@@ -6,11 +6,11 @@ import com.aresstack.aitrader.analysis.research.screener.Measure;
 import com.aresstack.aitrader.analysis.research.screener.ReadySearches;
 import com.aresstack.aitrader.analysis.research.screener.SearchResult;
 import com.aresstack.aitrader.analysis.research.screener.SearchRun;
-import com.aresstack.aitrader.analysis.research.screener.StockFacts;
 import com.aresstack.aitrader.analysis.research.screener.StockSearch;
 import com.aresstack.aitrader.analysis.research.screener.UsualConditions;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.research.sectors.Sector;
+import demo.ui.fx.panel.ListPick;
 import demo.ui.fx.research.screener.SearchDesk.Request;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.CompactComboBox;
@@ -18,7 +18,6 @@ import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.FitRow;
 import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.ToggleIconButton;
-import demo.ui.fx.ui.Ui;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.animation.PauseTransition;
@@ -26,7 +25,6 @@ import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
-import javafx.geometry.Side;
 import javafx.scene.Node;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ContextMenu;
@@ -92,7 +90,6 @@ public final class SearchView extends BorderPane implements AutoCloseable {
     private final SplitPlaces places;
 
     private final PauseTransition drafting = new PauseTransition(Duration.millis(200));
-    private final PauseTransition picking = new PauseTransition(Duration.millis(250));
     private final AtomicBoolean refreshing = new AtomicBoolean();
     private final SearchDesk.Listener heard = new SearchDesk.Listener() {
         @Override public void found(String changed, SearchResult result) {
@@ -185,12 +182,9 @@ public final class SearchView extends BorderPane implements AutoCloseable {
 
         table.setPlaceholder(empty);
         table.onShown(row -> detail.show(row.market(), row.stock(), asked()));
-        table.onPicked(row -> {
-            picking.setOnFinished(event -> StockInstruments.select(row.stock(), workspace));
-            picking.playFromStart();
-        });
-        table.onOpened(row -> openChart(row.stock()));
-        detail.onOpened(this::openChart);
+        ListPick.in(table, workspace, HitTable::transfer);
+        table.onOwnChart(row -> StockInstruments.ownChart(row.stock(), workspace));
+        detail.onOpened(stock -> StockInstruments.chart(stock, workspace));
 
         editor.onChanged(drafting::playFromStart);
         editor.onSaved(this::save);
@@ -337,10 +331,6 @@ public final class SearchView extends BorderPane implements AutoCloseable {
         undo.setManaged(revert != null);
         strip.setVisible(text != null);
         strip.setManaged(text != null);
-    }
-
-    private void openChart(StockFacts stock) {
-        StockInstruments.chart(stock, workspace);
     }
 
     // ── Own searches ────────────────────────────────────────────
@@ -575,7 +565,6 @@ public final class SearchView extends BorderPane implements AutoCloseable {
     @Override public void close() {
         closed = true;
         drafting.stop();
-        picking.stop();
         desk.forget(heard);
         desk.hide(owner);
         choice.close();

@@ -37,11 +37,9 @@ final class EventTile extends VBox {
     /** The space between a number and its unit, a day and its month, and the one in "je Aktie". */
     private static final Pattern UNIT = Pattern.compile("(?<=\\d) (?=%|€|\\$|£|Mrd\\.|Mio\\.|Tsd\\.|Uhr)|(?<=Mrd\\.|Mio\\.) (?=€|\\$|£)|(?<=\\d\\.) (?=\\p{Lu})|(?<=\\bje) (?=Aktie)");
 
-    /** What a click on a date does; the same in every view. */
+    /** What a click on a date does; the same in every view. Two pass its security on, see {@link demo.ui.fx.panel.ListPick}. */
     interface Clicks {
         void choose(CalendarItem item);
-
-        void open(CalendarItem item);
 
         void menu(CalendarItem item, Node owner, double screenX, double screenY);
     }
@@ -109,7 +107,6 @@ final class EventTile extends VBox {
     private void clicked(MouseEvent event, Clicks clicks) {
         if (event.getButton() != MouseButton.PRIMARY) return;
         if (event.getClickCount() == 1) clicks.choose(item);
-        else if (event.getClickCount() == 2) clicks.open(item);
         event.consume();
     }
 

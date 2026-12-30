@@ -70,6 +70,13 @@ public record WorkspaceState(String perspectiveId, String name, ToolArrangement 
         return panels.stream().filter(panel -> panel.panelId().equals(panelId)).findFirst();
     }
 
+    /** The window with this id, also for one of the views it hosts as a tab: those add their name after a colon. */
+    public Optional<PanelState> window(String panelId) {
+        if (panelId == null) return Optional.empty();
+        int view = panelId.indexOf(':');
+        return panel(panelId).or(() -> view < 0 ? Optional.empty() : panel(panelId.substring(0, view)));
+    }
+
     /** First panel of a kind; single-instance kinds have at most one. */
     public Optional<PanelState> panelOfKind(PanelKind kind) {
         return panels.stream().filter(panel -> panel.kind() == kind).findFirst();

@@ -25,6 +25,9 @@ interface WatchView {
      */
     void mark(Collection<WatchRow> rows, boolean intoView);
 
+    /** Bring a row into view, as far as it is there and not folded away; which rows are marked stays as it is. */
+    void see(WatchRow row);
+
     /** Begin with the first row, as another list does. */
     void toTop();
 

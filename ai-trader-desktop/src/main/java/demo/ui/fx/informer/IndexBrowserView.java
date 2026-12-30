@@ -6,7 +6,7 @@ import com.aresstack.aitrader.application.MarketMap;
 import com.aresstack.aitrader.application.OverviewScope;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
-import com.aresstack.aitrader.application.workspace.WorkspaceState;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand.PickInstrument.Chart;
 import com.aresstack.aitrader.domain.IndexComposition;
 import com.aresstack.aitrader.domain.IndexMember;
 import com.aresstack.aitrader.domain.Instrument;
@@ -14,6 +14,9 @@ import com.aresstack.aitrader.domain.MarketGeography;
 import com.aresstack.aitrader.domain.MarketIndex;
 import com.aresstack.aitrader.domain.MarketScope;
 import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.dnd.InstrumentDrag;
+import demo.ui.fx.dnd.InstrumentTransfer;
+import demo.ui.fx.panel.ListPick;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.CompactComboBox;
@@ -24,7 +27,6 @@ import demo.ui.fx.ui.TableColumns;
 import demo.ui.fx.ui.Toolbar;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
-import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
@@ -50,15 +52,12 @@ import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeTableColumn;
 import javafx.scene.control.TreeTableRow;
 import javafx.scene.control.TreeTableView;
-import javafx.scene.input.KeyEvent;
-import javafx.scene.input.MouseButton;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.util.Duration;
 
 import java.text.NumberFormat;
 import java.time.ZoneId;
@@ -79,7 +78,7 @@ import java.util.function.Function;
  * loaded automatically, stored data shows at once and old data is refreshed in the background
  * ({@link IndexAutoUpdate}); the refresh button only forces an update now.
  *
- * <p>Region, country and sector, and an index the user clicks, hold for the windows linked with this one, and
+ * <p>Region, country and sector, and an index the user picks, hold for the windows linked with this one, and
  * what is chosen in one of those holds here ({@link OverviewScope}); the text is the window's own.
  */
 public final class IndexBrowserView extends BorderPane implements AutoCloseable {
@@ -142,7 +141,6 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
     private final IconButton watchlist = new IconButton(Icons.STAR, "Mitglieder als Index-Watchlist anlegen oder abgleichen (Brokerverbindung nötig)");
     private final Subscription events;
     private final Subscription updateEvents;
-    private final PauseTransition stopped = new PauseTransition(Duration.millis(300));
     private boolean updatingChoices;
     private boolean rebuildRunning;
     private boolean rebuildAgain;
@@ -315,22 +313,16 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
                 .explain(count, "So viele Werte des Index nennt Comdirect.").explain(stamp, "Von diesem Tag ist die Liste der Werte. Sie erneuert sich jede Woche von selbst.")
                 .install();
         indexTable.setRowFactory(table -> new TableRow<>() {
-            {
-                setOnMouseClicked(event -> {
-                    if (event.getButton() == MouseButton.PRIMARY && getItem() != null) choose(getItem());
-                });
-            }
-
             @Override protected void updateItem(MarketMap.IndexEntry item, boolean empty) {
                 super.updateItem(item, empty);
                 setTooltip(empty || item == null ? null : new Tooltip(indexTooltip(item)));
             }
         });
-        // With the arrow keys the user passes many rows; the one where they stop is meant.
-        indexTable.addEventHandler(KeyEvent.KEY_RELEASED, event -> {
-            if (event.getCode().isNavigationKey()) stopped.playFromStart();
-        });
-        stopped.setOnFinished(event -> Optional.ofNullable(indexTable.getSelectionModel().getSelectedItem()).ifPresent(this::choose));
+        // An index is an instrument to a chart and its companies to a list.
+        ListPick.in(indexTable, workspace, entry -> transfer(entry.index().isin(), entry.index().name())).does((entry, chart) -> {
+            choose(entry);
+            pick(entry.index().isin(), entry.index().name(), chart);
+        }).also(this::narrowedTo);
         indexTable.setPlaceholder(new EmptyState(Icons.SEARCH, "Kein Index passt zu dieser Auswahl."));
         indexTable.getSelectionModel().selectedItemProperty().addListener((observable, oldValue, value) -> {
             showMembers(value);
@@ -347,14 +339,13 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
         memberTable.getColumns().addAll(List.of(memberName, country, isin));
         TableColumns.of(memberTable, "index-members").fills(memberName, 200).optional(country, isin).install();
         memberTable.setPlaceholder(noMembers);
-        memberTable.setOnMouseClicked(event -> {
-            IndexMember member = memberTable.getSelectionModel().getSelectedItem();
-            if (event.getClickCount() == 2 && member != null) select(member.isin(), member.name());
-        });
+        ListPick.in(memberTable, workspace, member -> transfer(member.isin(), member.name())).does((member, chart) -> pick(member.isin(), member.name(), chart));
         // A member goes into any instrument-bound window by drag-and-drop; the broker resolves its ISIN on drop.
-        demo.ui.fx.dnd.InstrumentDrag.source(memberTable, () -> Optional.ofNullable(memberTable.getSelectionModel().getSelectedItem())
-                .filter(member -> member.isin() != null && !member.isin().isBlank())
-                .map(member -> demo.ui.fx.dnd.InstrumentTransfer.byId(member.isin(), member.name())));
+        InstrumentDrag.source(memberTable, () -> Optional.ofNullable(memberTable.getSelectionModel().getSelectedItem()).map(member -> transfer(member.isin(), member.name())));
+    }
+
+    private static InstrumentTransfer transfer(String isin, String name) {
+        return isin == null || isin.isBlank() ? null : InstrumentTransfer.byId(isin, name);
     }
 
     private void configureCompanyTable() {
@@ -382,13 +373,8 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
             }
         });
         companyTable.setPlaceholder(new EmptyState(Icons.SEARCH, "Kein Unternehmen passt zu dieser Auswahl."));
-        companyTable.setOnMouseClicked(event -> {
-            MarketMap.Company company = companyTable.getSelectionModel().getSelectedItem();
-            if (event.getClickCount() == 2 && company != null) select(company.isin(), company.name());
-        });
-        demo.ui.fx.dnd.InstrumentDrag.source(companyTable, () -> Optional.ofNullable(companyTable.getSelectionModel().getSelectedItem())
-                .filter(company -> company.isin() != null && !company.isin().isBlank())
-                .map(company -> demo.ui.fx.dnd.InstrumentTransfer.byId(company.isin(), company.name())));
+        ListPick.in(companyTable, workspace, company -> transfer(company.isin(), company.name())).does((company, chart) -> pick(company.isin(), company.name(), chart));
+        InstrumentDrag.source(companyTable, () -> Optional.ofNullable(companyTable.getSelectionModel().getSelectedItem()).map(company -> transfer(company.isin(), company.name())));
     }
 
     private void configureTree(TreeTableView<TreeRow> tree, String id, String title) {
@@ -417,17 +403,22 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
                         : "Doppelklick: Unternehmen dieser Auswahl zeigen"));
             }
         });
-        tree.setOnMouseClicked(event -> {
-            if (event.getClickCount() != 2) return;
-            TreeItem<TreeRow> item = tree.getSelectionModel().getSelectedItem();
-            if (item == null) return;
-            TreeRow row = item.getValue();
-            if (row.index() != null) showIndex(row.index());
-            else if (row.drill() != null) {
-                choose(row.drill());
-                selectMode(Mode.COMPANIES);
-            }
-        });
+        ListPick.in(tree, workspace, row -> row.index() == null ? null : transfer(row.index().index().isin(), row.name()))
+                .by(row -> row.index() == null ? row.name() : row.index().index().isin()).everyRow().does((row, chart) -> {
+                    if (row.index() != null) {
+                        showIndex(row.index());
+                        pick(row.index().index().isin(), row.name(), chart);
+                    } else {
+                        choose(row.drill());
+                        selectMode(Mode.COMPANIES);
+                    }
+                }).also(row -> row.index() != null ? narrowedTo(row.index()) : tree == sectorTree ? row.name().equals(filter.sector())
+                        : row.name().equals(filter.country() == null ? filter.region() : filter.country()));
+    }
+
+    /** Whether the companies of this index are what the linked lists are narrowed to. */
+    private boolean narrowedTo(MarketMap.IndexEntry entry) {
+        return filter.index().filter(place -> place.index().equalsIgnoreCase(entry.index().isin())).isPresent();
     }
 
     private static TableColumn<MarketMap.IndexEntry, String> column(String title, Function<MarketMap.IndexEntry, String> value) {
@@ -550,7 +541,7 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
         if (!Objects.equals(before.branch(), chosen.branch())) workspace.showBranch(chosen.branch());
     }
 
-    /** An index the user clicked: its companies are meant. */
+    /** An index the user picked: its companies are meant. */
     private void choose(MarketMap.IndexEntry entry) {
         MarketIndex index = entry.index();
         String name = context.overview() == null ? index.name()
@@ -822,13 +813,13 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
         membersCaption.setTooltip(new Tooltip(membersText(entry.composition())));
         if (!members.isEmpty()) return;
         if (pending) noMembers.loading("Die Werte werden geladen.").action(null, null);
-        else noMembers.show(Icons.SEARCH, membersText(entry.composition())).action("Chart öffnen", () -> select(index.isin(), index.name()));
+        else noMembers.show(Icons.SEARCH, membersText(entry.composition())).action("Chart öffnen", () -> pick(index.isin(), index.name(), Chart.IN_FRONT));
     }
 
     // --------------------------------------------------------------------------------- actions
 
-    /** Resolve a company through the broker search and open it in a new, independent chart window. */
-    private void select(String isin, String name) {
+    /** Resolve an index or a company through the broker search and show it in the linked windows. */
+    private void pick(String isin, String name, Chart chart) {
         if (context.connection().state() != ConnectionController.State.CONNECTED) {
             status.setText("Für Kurse und Charts mit dem Broker verbinden.");
             return;
@@ -839,8 +830,7 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
                 Platform.runLater(() -> {
                     if (closed) return;
                     if (instrument.isEmpty()) status.setText(name + ": beim Broker nicht gefunden.");
-                    else workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(
-                            com.aresstack.aitrader.application.workspace.PanelKind.CHART, instrument.get(), null));
+                    else workspace.pick(instrument.get(), null, chart);
                 });
             } catch (RuntimeException failure) {
                 Platform.runLater(() -> status.setText(failure.getMessage() == null ? "Suche fehlgeschlagen." : failure.getMessage()));
@@ -882,7 +872,6 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
 
     @Override public void close() {
         closed = true;
-        stopped.stop();
         events.close();
         updateEvents.close();
     }

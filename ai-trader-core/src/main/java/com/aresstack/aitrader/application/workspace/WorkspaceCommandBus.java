@@ -482,7 +482,7 @@ public final class WorkspaceCommandBus implements CommandBus {
     }
 
     private static Optional<PanelState> list(WorkspaceState state, String panelId) {
-        return window(state, panelId).filter(panel -> panel.kind().lists());
+        return state.window(panelId).filter(panel -> panel.kind().lists());
     }
 
     /**
@@ -529,13 +529,6 @@ public final class WorkspaceCommandBus implements CommandBus {
 
     // ── Place and line of business of the lists ────────────────
 
-    /** The window with this id, also for one of the views it hosts as a tab: those add their name after a colon. */
-    private static Optional<PanelState> window(WorkspaceState state, String panelId) {
-        if (panelId == null) return Optional.empty();
-        int view = panelId.indexOf(':');
-        return state.panel(panelId).or(() -> view < 0 ? Optional.empty() : state.panel(panelId.substring(0, view)));
-    }
-
     /**
      * The user chose a place or a line of business in a window: it holds for the windows linked with it. The window
      * has the focus, so the plainly linked ones follow it also when it has a colour or is unlinked.
@@ -543,7 +536,7 @@ public final class WorkspaceCommandBus implements CommandBus {
     private CommandResult narrow(Workspace workspace, String panelId, UnaryOperator<MarketScope> choice) {
         synchronized (scopeLock) {
             WorkspaceState state = workspace.state();
-            PanelState window = window(state, panelId).orElse(null);
+            PanelState window = state.window(panelId).orElse(null);
             if (window == null && panelId != null) return CommandResult.failed(state, "Panel nicht gefunden: " + panelId);
             String group = window == null ? WorkspaceState.FOCUS_GROUP : window.selectionGroup();
             MarketScope before = state.scope(group), plain = state.scope(WorkspaceState.FOCUS_GROUP);

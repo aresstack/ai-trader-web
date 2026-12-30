@@ -19,7 +19,6 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.Tooltip;
-import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
 
 import java.time.LocalDate;
@@ -76,13 +75,6 @@ final class EventList extends TableView<CalendarItem> {
         setRowFactory(view -> new Row(clicks));
         getSelectionModel().selectedItemProperty().addListener((observable, before, item) -> {
             if (!filling && item != null) clicks.choose(item);
-        });
-        setOnKeyPressed(event -> {
-            CalendarItem item = getSelectionModel().getSelectedItem();
-            if (event.getCode() == KeyCode.ENTER && item != null) {
-                clicks.open(item);
-                event.consume();
-            }
         });
     }
 
@@ -216,10 +208,8 @@ final class EventList extends TableView<CalendarItem> {
             tip.setWrapText(true);
             tip.setMaxWidth(380);
             setOnMouseClicked(event -> {
-                if (isEmpty() || event.getButton() != MouseButton.PRIMARY) return;
-                if (event.getClickCount() == 2) clicks.open(getItem());
                 // The row stays marked after its details were closed; a click on it opens them again.
-                else if (event.getClickCount() == 1) clicks.choose(getItem());
+                if (!isEmpty() && event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 1) clicks.choose(getItem());
             });
             setOnContextMenuRequested(event -> {
                 if (isEmpty()) return;

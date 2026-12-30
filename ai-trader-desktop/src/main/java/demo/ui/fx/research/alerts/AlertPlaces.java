@@ -57,6 +57,15 @@ final class AlertPlaces implements AlertNotices.Places {
     }
 
     @Override public Runnable of(Alert alert) {
+        Runnable window = window(alert);
+        if (window != null) return window;
+        // The same goes for a barrier.
+        Runnable chart = chart(alert.condition().kind().equals(KnockOutCondition.KIND) ? about(alert) : alert.instrument());
+        return chart != null ? chart : list();
+    }
+
+    /** The window that shows what the alarm waited for; null where that is a chart. */
+    Runnable window(Alert alert) {
         if (alert.condition() instanceof ScreenerCondition search && searches.get().isPresent()) {
             return () -> worker.execute(() -> searches.get().ifPresent(found -> found.open(search.profile())));
         }
@@ -69,11 +78,12 @@ final class AlertPlaces implements AlertNotices.Places {
             };
         }
         PanelKind kind = kind(alert);
-        // News, figures and the barrier are about what moves the product, not about the product.
-        Instrument about = alert.instrument() == null ? null : subject.apply(alert.instrument());
-        if (kind != null && offered.test(kind)) return open(kind, kind.instrumentBound() ? about : null);
-        Runnable chart = chart(alert.condition().kind().equals(KnockOutCondition.KIND) ? about : alert.instrument());
-        return chart != null ? chart : list();
+        // News and figures are about what moves the product, not about the product.
+        return kind == null || !offered.test(kind) ? null : open(kind, kind.instrumentBound() ? about(alert) : null);
+    }
+
+    private Instrument about(Alert alert) {
+        return alert.instrument() == null ? null : subject.apply(alert.instrument());
     }
 
     @Override public Runnable list() {

@@ -22,7 +22,6 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.Tooltip;
-import javafx.scene.input.MouseButton;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -32,7 +31,6 @@ import javafx.scene.layout.VBox;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
@@ -55,9 +53,6 @@ final class IdeaList extends ListView<BoardLine> {
 
         /** Whether an alarm waits for this condition. */
         boolean watched(WatchIdea watch);
-
-        /** The user wants to see the chart of the share. */
-        void open(BoardLine line);
 
         /** What the user calls an idea source. */
         String source(String id);
@@ -148,12 +143,6 @@ final class IdeaList extends ListView<BoardLine> {
     // ---- the cards
 
     private final class Cell extends ListCell<BoardLine> {
-        Cell() {
-            setOnMouseClicked(event -> {
-                if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2 && getItem() != null && getItem().security() != null) actions.open(getItem());
-            });
-        }
-
         @Override protected void updateItem(BoardLine line, boolean empty) {
             super.updateItem(line, empty);
             setText(null);

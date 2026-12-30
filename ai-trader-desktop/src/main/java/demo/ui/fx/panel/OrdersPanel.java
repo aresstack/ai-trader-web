@@ -9,7 +9,7 @@ import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.value.ObservableValue;
 import javafx.scene.Node;
 
-/** Own orders; picking one shows its instrument in the windows linked with this one. */
+/** Own orders; a double click on one shows its instrument in the windows linked with this one. */
 final class OrdersPanel implements WorkspacePanel {
     private final OwnOrdersView view;
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Orders");
@@ -19,7 +19,7 @@ final class OrdersPanel implements WorkspacePanel {
                 context.research());
         view.attachAccounts(context.accountOverview());
         if (context.research() != null) context.research().find(demo.ui.fx.OrderDesk.class).ifPresent(view::attachOrderDesk);
-        view.setOnInstrument(workspace::pick);
+        view.attachPicks(workspace);
     }
 
     @Override public Node node() {

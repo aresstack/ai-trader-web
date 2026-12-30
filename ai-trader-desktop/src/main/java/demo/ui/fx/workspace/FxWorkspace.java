@@ -8,6 +8,7 @@ import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.Workspace;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand.PickInstrument.Chart;
 import com.aresstack.aitrader.application.workspace.WorkspaceEvent;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
@@ -141,32 +142,38 @@ public final class FxWorkspace implements AutoCloseable {
     // ── What the user chooses in a window ──────────────────────
 
     /**
-     * The user picked an instrument in this window's list. Every linked window and the order ticket go by it;
-     * from a list with a colour the windows of this colour do, and from an unlinked one no other window.
+     * The user picked an instrument in this window's list, with a double click or Enter: whoever goes by the list shows
+     * it, and there is a chart to be seen with it, see {@link WorkspaceCommand.PickInstrument}. A list does not call this
+     * itself; {@code ListPick} does, the same way for every list.
      *
      * @param listing the venue the list shows it at; null for the usual one
      */
     public CompletableFuture<CommandResult> pick(Instrument instrument, Listing listing) {
-        return execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing).from(panelId));
+        return pick(instrument, listing, Chart.THERE);
+    }
+
+    /** @param chart what happens to the chart: nothing when the caller opens another window for the pick */
+    public CompletableFuture<CommandResult> pick(Instrument instrument, Listing listing, Chart chart) {
+        return execute(WorkspaceCommand.PickInstrument.of(panelId, instrument, listing).with(chart));
     }
 
     /** The same for a list that knows an ISIN or another number only. */
-    public CompletableFuture<CommandResult> pick(String instrumentId) {
-        return execute(WorkspaceCommand.SelectInstrument.byId(WorkspaceState.DEFAULT_GROUP, instrumentId).from(panelId));
+    public CompletableFuture<CommandResult> pick(String instrumentId, Chart chart) {
+        return execute(WorkspaceCommand.PickInstrument.byId(panelId, instrumentId).with(chart));
     }
 
-    /** What was picked last in this window's list or in one that shares its picks. */
-    public Optional<Selection> picked() {
-        return selection(pickGroup());
-    }
-
-    /** Whether a selection under this key is a pick this window's list shares, to mark its row. */
+    /** Whether a selection under this key was picked in a list that speaks to the same windows as this one's. */
     public boolean picksInto(String key) {
-        return pickGroup().equals(key);
+        return state.get().window(panelId).filter(panel -> panel.kind().lists()).map(PanelState::pickGroup).orElse(WorkspaceState.DEFAULT_GROUP).equals(key);
     }
 
-    private String pickGroup() {
-        return panelId().flatMap(state.get()::panel).filter(panel -> panel.kind().lists()).map(PanelState::pickGroup).orElse(WorkspaceState.DEFAULT_GROUP);
+    /**
+     * What the windows that go by this one's list show right now, wherever it was chosen; for an unlinked list what was
+     * picked in it last. Before the login the instrument they wait for, without its venue.
+     */
+    public Optional<Selection> shown() {
+        String key = state.get().window(panelId).filter(panel -> panel.kind().lists()).map(PanelState::selectionGroup).orElse(WorkspaceState.FOCUS_GROUP);
+        return selection(key).or(() -> instrument(key).map(instrument -> new Selection(instrument, null)));
     }
 
     /**
@@ -192,7 +199,7 @@ public final class FxWorkspace implements AutoCloseable {
     public MarketScope scope() {
         WorkspaceState now = state.get();
         return panelId == null ? now.scope(WorkspaceState.FOCUS_GROUP)
-                : now.panel(panelId).map(now::scopeOf).orElse(MarketScope.ALL);
+                : now.window(panelId).map(now::scopeOf).orElse(MarketScope.ALL);
     }
 
     /** What the windows of a colour are narrowed to; everything while no window but the given one is narrowed by it. */

@@ -48,7 +48,7 @@ class EtfScreenerViewTest {
                 String suffix = theme == Theme.DARK ? "dark" : "metal";
                 EtfWorkbench bench = bench(home.resolve(suffix), costs());
                 EtfScreenerView view = onFx(() -> {
-                    EtfScreenerView created = new EtfScreenerView(bench, worker, () -> true, (instrument, listing) -> { });
+                    EtfScreenerView created = new EtfScreenerView(bench, worker, () -> true, null);
                     show(created, theme);
                     return created;
                 });
@@ -118,7 +118,7 @@ class EtfScreenerViewTest {
         try {
             EtfWorkbench bench = bench(home, CostPlanning.unavailable("Tarif nicht bestätigt."));
             EtfScreenerView view = onFx(() -> {
-                EtfScreenerView created = new EtfScreenerView(bench, worker, connected::get, (instrument, listing) -> { });
+                EtfScreenerView created = new EtfScreenerView(bench, worker, connected::get, null);
                 show(created, Theme.DARK);
                 return created;
             });
@@ -161,7 +161,7 @@ class EtfScreenerViewTest {
         try {
             EtfWorkbench bench = bench(home, costs(), "15.00");
             EtfScreenerView view = onFx(() -> {
-                EtfScreenerView created = new EtfScreenerView(bench, worker, () -> true, (instrument, listing) -> { });
+                EtfScreenerView created = new EtfScreenerView(bench, worker, () -> true, null);
                 show(created, Theme.DARK);
                 return created;
             });
@@ -216,7 +216,7 @@ class EtfScreenerViewTest {
         try {
             EtfWorkbench bench = bench(home, costs(), new EtfFixtures.StatedFacts());
             EtfScreenerView view = onFx(() -> {
-                EtfScreenerView created = new EtfScreenerView(bench, worker, () -> true, (instrument, listing) -> { });
+                EtfScreenerView created = new EtfScreenerView(bench, worker, () -> true, null);
                 show(created, Theme.DARK);
                 return created;
             });

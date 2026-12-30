@@ -10,6 +10,7 @@ import com.aresstack.aitrader.application.events.PastReport;
 import com.aresstack.aitrader.application.trading.data.VenueCalendars;
 import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.events.EventSubject;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand.PickInstrument.Chart;
 import demo.ui.fx.research.product.ProductView;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
@@ -79,7 +80,7 @@ final class EventDetail extends VBox implements AutoCloseable {
         own.setWrapText(true);
         own.setMinHeight(Region.USE_PREF_SIZE);
         chart.setId("events-chart");
-        chart.setOnAction(event -> actions.openChart(item));
+        chart.setOnAction(event -> actions.pick(item, Chart.IN_FRONT));
         chart.setTooltip(null);
         Tooltip.install(chartPlace, chartTip);
         bell.setId("events-remind");

@@ -4,13 +4,12 @@ import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
-import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.Watchlist;
 import com.aresstack.aitrader.domain.WatchlistEntry;
-import com.aresstack.aitrader.domain.pullback.Pullback;
 import com.aresstack.aitrader.domain.pullback.PullbackStock;
+import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.ui.MenuDividers;
 import demo.ui.fx.ui.MenuTips;
@@ -37,13 +36,10 @@ final class PullbackActions {
 
     private final DesktopContext context;
     private final FxWorkspace workspace;
-    private final String panel;
 
-    /** @param panel the id of the window this belongs to */
-    PullbackActions(DesktopContext context, FxWorkspace workspace, String panel) {
+    PullbackActions(DesktopContext context, FxWorkspace workspace) {
         this.context = context;
         this.workspace = workspace;
-        this.panel = panel;
     }
 
     /** "Warum gefallen?" in the right-click menu of every security; a warrant leads to its share. */
@@ -63,7 +59,7 @@ final class PullbackActions {
         Instrument instrument = stock.instrument();
         List<MenuItem> items = new ArrayList<>();
         items.add(item("Optionsscheine suchen", () -> open(PanelKind.WARRANTS, stock)));
-        items.add(item("Chart", () -> open(PanelKind.CHART, stock)));
+        items.add(item("Im neuen Chart zeigen", () -> open(PanelKind.CHART, stock)));
         items.add(item("Aktienüberblick", () -> open(PanelKind.STOCK_BRIEFING, stock)));
         items.add(item("Nachrichten", () -> open(PanelKind.NEWS, stock)));
         watchlist(instrument, stock.listing()).ifPresent(items::add);
@@ -76,7 +72,7 @@ final class PullbackActions {
     /** What other features offer for a product that was found for the stock. */
     List<MenuItem> items(Instrument product, Node owner) {
         List<MenuItem> items = new ArrayList<>();
-        items.add(item("Chart", () -> open(PanelKind.CHART, product)));
+        items.add(item("Im neuen Chart zeigen", () -> open(PanelKind.CHART, product)));
         items.add(new SeparatorMenuItem());
         InstrumentActions.Target target = new InstrumentActions.Target(product, null, null, PanelKind.PULLBACKS, owner);
         context.research().find(InstrumentActions.class).ifPresent(actions -> items.addAll(actions.items(target)));
@@ -91,13 +87,9 @@ final class PullbackActions {
         if (workspace != null) workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(kind, instrument, null));
     }
 
-    void chart(Pullback row) {
-        open(PanelKind.CHART, row.stock());
-    }
-
-    /** The windows that follow the selection show this stock too. */
-    void follow(PullbackStock stock) {
-        if (workspace != null) workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, stock.instrument(), stock.listing()).from(panel));
+    /** A stock at its venue: for a drag or the windows that go by the list. */
+    static InstrumentTransfer transfer(PullbackStock stock) {
+        return InstrumentTransfer.of(stock.instrument(), stock.listing());
     }
 
     private Optional<MenuItem> watchlist(Instrument instrument, Listing listing) {
