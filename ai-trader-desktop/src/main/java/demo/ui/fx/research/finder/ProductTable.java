@@ -17,6 +17,7 @@ import com.aresstack.aitrader.domain.trading.derivative.ProductAnswer.Outcome;
 import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.TableColumns;
+import demo.ui.fx.ui.TextWidths;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.geometry.Pos;
@@ -34,6 +35,7 @@ import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.shape.Circle;
+import javafx.scene.text.Font;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -60,6 +62,7 @@ final class ProductTable extends TreeTableView<ProductRow> {
     private static final int NEAR = 3;
     /** Room in which the name of every product can be read. */
     private static final double NAME_WIDTH = 300;
+    private static final Font NAME_FONT = Font.font("Segoe UI", 12);
     private static final double RING_WIDTH = 24;
 
     private final TreeItem<ProductRow> root = new TreeItem<>();
@@ -218,6 +221,16 @@ final class ProductTable extends TreeTableView<ProductRow> {
         getSelectionModel().select(item);
         scrollTo(getRow(item));
         return true;
+    }
+
+    /** What the user has chosen himself; empty while the best product is shown. */
+    String userChoice() {
+        return selected;
+    }
+
+    /** The product that is chosen as soon as it is found. */
+    void prefer(String key) {
+        selected = key;
     }
 
     Optional<ProductRow> selectedRow() {
@@ -520,7 +533,12 @@ final class ProductTable extends TreeTableView<ProductRow> {
             }
 
             @Override protected double computePrefWidth(double height) {
-                return (mark.isVisible() ? mark.prefWidth(-1) + GAP : 0) + name.prefWidth(-1) + twin.prefWidth(-1);
+                return (mark.isVisible() ? mark.prefWidth(-1) + GAP : 0) + wide(name) + wide(twin);
+            }
+
+            /** The columns ask how wide a name is before the first line is drawn; a label does not know that yet. */
+            private double wide(Label text) {
+                return text.getSkin() == null ? TextWidths.of(text.getText(), NAME_FONT) : text.prefWidth(-1);
             }
 
             @Override protected double computePrefHeight(double width) {
@@ -555,6 +573,7 @@ final class ProductTable extends TreeTableView<ProductRow> {
             mark.setVisible(marked);
             good.setVisible(marked && row.product().recommended());
             doubtful.setVisible(marked && !row.product().recommended());
+            line.requestLayout();
         }
     }
 

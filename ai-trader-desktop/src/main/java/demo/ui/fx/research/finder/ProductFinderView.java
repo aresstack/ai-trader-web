@@ -111,6 +111,16 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
     private long asks, look;
     private boolean searching, looking, waiting, closed;
     private Opinion next;
+    /** What the tab that is coming to the front showed when it was there last; null otherwise. */
+    private Stand returning;
+
+    /**
+     * What is looked for here and which product is chosen, for a tab that goes behind another one.
+     *
+     * @param product empty while the user has not chosen any
+     */
+    public record Stand(FinderDesk.Search search, String product) {
+    }
 
     public ProductFinderView(FinderKind window, FinderDesk desk, FxWorkspace workspace, String panelId) {
         this.window = window;
@@ -218,6 +228,34 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         room.follow(instrument);
     }
 
+    /** How the search stands now, for {@link #turnTo}. */
+    public Stand stand() {
+        return new Stand(desk.search(window, share), table.userChoice());
+    }
+
+    /**
+     * Another tab of the window is in front, or the window is new. A search somebody has just opened it for begins; otherwise it
+     * goes on where it was left.
+     *
+     * @param before how it stood when the tab was in front last; null for a new one, which begins like the one until now
+     * @return whether it was opened for a search
+     */
+    public boolean turnTo(Instrument instrument, Stand before) {
+        Optional<FinderDesk.Search> arrived = instrument == null ? Optional.empty() : desk.arrived(window, desk.underlying(instrument));
+        Stand next = arrived.map(search -> new Stand(search, "")).orElse(before);
+        boolean changes = next != null && !next.equals(stand());
+        Instrument until = share;
+        if (changes) {
+            returning = next;
+            desk.resume(window, next.search(), instrument == null ? null : desk.underlying(instrument));
+        }
+        room.follow(instrument);
+        // Another search on the same share: what it found takes the place of the other one at once.
+        if (changes && share != null && share == until) share(share);
+        returning = null;
+        return arrived.isPresent();
+    }
+
     private void share(Instrument next) {
         boolean first = share == null;
         share = next;
@@ -233,6 +271,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         closesFor = "";
         volatility = 0;
         table.clear();
+        if (returning != null && next != null && next.sameAs(returning.search().share())) table.prefer(returning.product());
         table.judge(null);
         chosen.clear();
         chart.show((Picture) null);
@@ -245,7 +284,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
             bar.state(false, "", "");
         } else if (!comeBack()) {
             room.loading("Passende Produkte werden gesucht …");
-            if (first) ask();
+            if (first || returning != null) ask();
             else later(SHARE_PAUSE);
         }
     }

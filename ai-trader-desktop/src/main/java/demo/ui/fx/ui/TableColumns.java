@@ -114,6 +114,8 @@ public final class TableColumns {
     private boolean installed;
     private boolean adjusting;
     private boolean measured;
+    /** Whether there were ever rows to read. */
+    private boolean read;
     private boolean fresh = true;
     private boolean userActs;
     private boolean settling;
@@ -645,6 +647,8 @@ public final class TableColumns {
             double content = Math.max(spec.content, spec.seen);
             // Columns of nodes only know their width once they were drawn; until then what the application set counts.
             if (content <= 0 && spec.nodes) content = column.getPrefWidth();
+            // Before the first rows the titles stand as they will with them, instead of leaving when the names arrive.
+            if (content <= 0 && !read && spec.fills) content = spec.comfort;
             double chosen = spec.chosen;
             boolean fixed = !column.isResizable() || column.getMinWidth() == column.getMaxWidth();
             if (fixed) chosen = Math.min(column.getMaxWidth(), Math.max(column.getMinWidth(), column.getPrefWidth()));
@@ -723,6 +727,7 @@ public final class TableColumns {
             // Nothing to read: the columns keep the widths they had, so an empty moment does not make the table jump.
             return;
         }
+        read = true;
         boolean again = fresh;
         fresh = false;
         int[] sample = sample(rows);

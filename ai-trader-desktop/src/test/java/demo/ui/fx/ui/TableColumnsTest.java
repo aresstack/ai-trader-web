@@ -159,6 +159,24 @@ class TableColumnsTest {
         }
     }
 
+    /** A table that opens empty shows the same titles as with its first rows: nothing leaves when the names arrive. */
+    @Test void theNameHasItsPlaceBeforeTheFirstRowsArrive() throws Exception {
+        width(480);
+        fx(() -> {
+            build();
+            columns.fills(name, 160);
+            stage.getScene().setRoot(new StackPane(table));
+            return null;
+        });
+        settle();
+        List<String> empty = fx(this::titles);
+        assertTrue(fx(name::getWidth) >= 160, "the name has room: " + fx(name::getWidth));
+        fx(() -> table.getItems().setAll(QUOTES));
+        settle();
+        assertEquals(empty, fx(this::titles));
+        assertEquals(List.of("Name", "Kurs", "Veränderung", "Volumen", "Zeit"), empty);
+    }
+
     @Test void inAVeryNarrowWindowOnlyTheNameIsShortened() throws Exception {
         width(270);
         assertEquals(List.of(), fx(() -> cut(price)));
