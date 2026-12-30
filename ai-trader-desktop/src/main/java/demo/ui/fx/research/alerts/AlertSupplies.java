@@ -10,6 +10,7 @@ import com.aresstack.aitrader.application.alerts.sources.Headlines;
 import com.aresstack.aitrader.application.alerts.sources.InsiderReports;
 import com.aresstack.aitrader.application.alerts.sources.OwnOrders;
 import com.aresstack.aitrader.application.alerts.sources.ProductBarriers;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.evidence.Evidence;
 import com.aresstack.aitrader.application.insider.InsiderTrades;
@@ -90,6 +91,18 @@ final class AlertSupplies implements AutoCloseable {
         return instrument == null ? Optional.empty() : Optional.ofNullable(paid.get(instrument.id()));
     }
 
+    private EntryCondition.Entries entries() {
+        return new EntryCondition.Entries() {
+            @Override public Optional<Money> entry(Instrument instrument) {
+                return AlertSupplies.this.entry(instrument);
+            }
+
+            @Override public Optional<Money> in(Money paid, String currency) {
+                return services.findOr(CurrencyRates.class, CurrencyRates.none()).convert(paid, currency);
+            }
+        };
+    }
+
     /** The security that moves this one: the underlying of a product, else the very one. */
     Instrument subject(Instrument instrument) {
         return links().subject(instrument);
@@ -102,7 +115,7 @@ final class AlertSupplies implements AutoCloseable {
     /** What the program can watch for, in the order in which it is offered. */
     AlertKinds kinds() {
         return new AlertKinds().register(new PriceCondition.Kind()).register(new ChangeCondition.Kind()).register(new TrailingCondition.Kind())
-                .register(new EntryCondition.Kind(this::entry)).register(new ExtremeCondition.Kind()).register(new VolumeCondition.Kind())
+                .register(new EntryCondition.Kind(entries())).register(new ExtremeCondition.Kind()).register(new VolumeCondition.Kind())
                 .register(new PatternCondition.Kind(() -> services.findOr(Evidence.class, Evidence.none())))
                 .register(new KnockOutCondition.Kind(new ProductBarriers(this::links)))
                 .register(new NearOrderCondition.Kind(new OwnOrders(() -> context.orders() == null ? List.of() : context.orders().feed().state().orders())))

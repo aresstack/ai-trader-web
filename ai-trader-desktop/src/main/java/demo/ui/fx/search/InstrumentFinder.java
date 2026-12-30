@@ -1,6 +1,8 @@
 package demo.ui.fx.search;
 
 import com.aresstack.aitrader.application.MarketOverview;
+import com.aresstack.aitrader.application.search.ProgramEntry;
+import com.aresstack.aitrader.application.search.ProgramSearch;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.InstrumentSearchResult;
 import demo.ui.fx.InstrumentText;
@@ -21,6 +23,8 @@ import javafx.scene.input.InputEvent;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -30,6 +34,7 @@ import javafx.util.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.Executor;
+import java.util.function.Consumer;
 
 /**
  * Finds instruments for a text field: searches while the user types and lists the hits in a popup, the best one first
@@ -40,6 +45,8 @@ import java.util.concurrent.Executor;
  * search. Enter never takes a hit that was found for another text than the one in the field. Pressed before there are
  * hits it searches at once and takes the hit by itself when there is no doubt: the only one, or the one whose number
  * or name was typed, "846900" as well as "dax".
+ *
+ * <p>The search in the title bar {@linkplain #alsoFind also finds} the windows, commands and settings of the program.
  */
 public final class InstrumentFinder {
     /** Shows the popup at its place below the field. */
@@ -74,7 +81,7 @@ public final class InstrumentFinder {
     private final Place place;
     private final Chosen chosen;
     private final HitTabs tabs = new HitTabs(this::openTab);
-    private final ListView<Instrument> hits = new ListView<>();
+    private final ListView<HitRow> hits = new ListView<>();
     private final Label status = new Label();
     /** Signed out there is nothing to find; the login is one click away, and the search goes on once it is done. */
     private final AccessHint signedOut = AccessHint.of(BrokerAccess.ID, "Gesucht wird bei comdirect.");
@@ -82,6 +89,9 @@ public final class InstrumentFinder {
     private final VBox content = new VBox(tabs, hits, status, login);
     private final Popup popup = new Popup();
     private Runnable cancelled = () -> { };
+    /** What the program itself offers, and what takes a chosen entry; null in a search for securities only. */
+    private ProgramSearch program;
+    private Consumer<ProgramEntry> opens;
     /** The text the listed hits were found for, and the one being searched for; null when there is none. */
     private String listed, running;
     /** Set when Enter was pressed for the search that is running. */
@@ -96,10 +106,7 @@ public final class InstrumentFinder {
         this.chosen = chosen;
         configurePopup();
         typing.setOnFinished(event -> search(text(), null));
-        waiting.setOnFinished(event -> {
-            say("Suche läuft …", "");
-            show();
-        });
+        waiting.setOnFinished(event -> searching());
         field.textProperty().addListener((observable, before, text) -> {
             forget();
             if (text().length() < SHORTEST) hide();
@@ -109,6 +116,17 @@ public final class InstrumentFinder {
             if (!focused) hide();
         });
         field.addEventFilter(KeyEvent.KEY_PRESSED, this::keyPressed);
+    }
+
+    /**
+     * Lists what the program itself has to offer with the securities, and on a tab of its own.
+     *
+     * @param takes opens a chosen entry
+     */
+    public void alsoFind(ProgramSearch search, Consumer<ProgramEntry> takes) {
+        program = search;
+        opens = takes;
+        tabs.addProgram();
     }
 
     /** Called when the user ends the search with Escape. */
@@ -133,9 +151,9 @@ public final class InstrumentFinder {
         return popup.isShowing();
     }
 
-    /** The hits of the open tab. */
+    /** The securities among the hits of the open tab. */
     public List<Instrument> hits() {
-        return List.copyOf(hits.getItems());
+        return HitRow.securities(hits.getItems());
     }
 
     private String text() {
@@ -153,7 +171,7 @@ public final class InstrumentFinder {
     private void keyPressed(KeyEvent event) {
         switch (event.getCode()) {
             case ENTER -> {
-                Instrument selected = hits.getSelectionModel().getSelectedItem();
+                HitRow selected = hits.getSelectionModel().getSelectedItem();
                 if (popup.isShowing() && selected != null && text().equals(listed)) choose(selected, Keys.of(event));
                 else search(text(), Keys.of(event));
                 event.consume();
@@ -202,53 +220,99 @@ public final class InstrumentFinder {
             try {
                 InstrumentSearchResult result = overview.findInstruments(text);
                 Instrument meant = SelectionDefaults.instrument(result.instruments(), text)
-                        .filter(best -> result.instruments().size() == 1 || overview.means(text, best)).orElse(null);
+                        .filter(best -> overview.means(text, best)).orElse(null);
                 Platform.runLater(() -> { if (request == version) found(text, result, meant); });
             } catch (RuntimeException failure) {
-                Platform.runLater(() -> { if (request == version) failed(failure); });
+                Platform.runLater(() -> { if (request == version) failed(text, failure); });
             }
         });
     }
 
-    /** @param meant the hit nobody can doubt; null when the user has to decide */
-    private void found(String text, InstrumentSearchResult result, Instrument meant) {
-        Keys keys = wanted;
-        forget();
-        list(text, result.instruments());
-        say(InstrumentText.hitNote(result), InstrumentText.missingHits(result));
-        if (keys != null && hits.getItems().contains(meant)) choose(meant, keys);
-        else show();
-    }
-
-    private void failed(RuntimeException failure) {
-        forget();
-        list(null, List.of());
-        boolean lacking = signedOut.isVisible();
-        say(lacking ? "" : InstrumentText.failure(failure), "");
-        login.setVisible(lacking);
+    /**
+     * The answer takes its time. What the program itself has under exactly this name can be chosen meanwhile; everything
+     * else waits for the securities, because no row may move under the mouse. Nothing is selected yet: Enter still
+     * means whatever will be found.
+     */
+    private void searching() {
+        List<ProgramSearch.Hit> named = offered(running).stream().filter(ProgramSearch.Hit::exact).toList();
+        if (!named.isEmpty()) {
+            list(running, HitRow.join(List.of(), null, named));
+            hits.getSelectionModel().clearSelection();
+        }
+        say("Suche läuft …", "");
         show();
     }
 
-    private void choose(Instrument instrument, Keys keys) {
-        hide();
-        field.clear();
-        chosen.accept(instrument, keys.shift(), keys.alt());
+    /** @param meant the security nobody can doubt; null when the user has to decide */
+    private void found(String text, InstrumentSearchResult result, Instrument meant) {
+        List<ProgramSearch.Hit> offered = offered(text);
+        List<Instrument> found = result.instruments();
+        Keys keys = wanted;
+        forget();
+        list(text, HitRow.join(found, meant, offered));
+        boolean programOnly = found.isEmpty() && result.unresolvedIds().isEmpty() && !offered.isEmpty();
+        say(programOnly ? "Kein Wertpapier gefunden" : InstrumentText.hitNote(result), InstrumentText.missingHits(result));
+        boolean only = found.size() == 1 && offered.stream().noneMatch(ProgramSearch.Hit::exact);
+        if (meant != null || only) take(new HitRow.Security(only ? found.getFirst() : meant), keys);
+        else take(found.isEmpty() ? named(offered) : null, keys);
     }
 
-    private void list(String text, List<Instrument> instruments) {
+    private void failed(String text, RuntimeException failure) {
+        List<ProgramSearch.Hit> offered = offered(text);
+        Keys keys = wanted;
+        forget();
+        list(offered.isEmpty() ? null : text, HitRow.join(List.of(), null, offered));
+        boolean lacking = signedOut.isVisible();
+        say(lacking ? "" : InstrumentText.failure(failure), "");
+        login.setVisible(lacking);
+        take(named(offered), keys);
+    }
+
+    private List<ProgramSearch.Hit> offered(String text) {
+        return program == null || text == null ? List.of() : program.find(text);
+    }
+
+    /** What the program calls exactly as it was typed; null when there is no such thing. */
+    private static HitRow named(List<ProgramSearch.Hit> offered) {
+        if (offered.isEmpty() || offered.getFirst().closeness() != ProgramSearch.Closeness.NAMED) return null;
+        return new HitRow.Program(offered.getFirst().entry());
+    }
+
+    /**
+     * Takes a hit at once when Enter was pressed for it already, otherwise shows the list.
+     *
+     * @param sure the hit nobody can doubt; null when the user has to decide
+     */
+    private void take(HitRow sure, Keys keys) {
+        if (keys != null && sure != null && hits.getItems().contains(sure)) choose(sure, keys);
+        else show();
+    }
+
+    private void choose(HitRow row, Keys keys) {
+        hide();
+        field.clear();
+        switch (row) {
+            case HitRow.Security security -> chosen.accept(security.instrument(), keys.shift(), keys.alt());
+            case HitRow.Program offer -> opens.accept(offer.entry());
+        }
+    }
+
+    private void list(String text, List<HitRow> rows) {
         listed = text;
-        tabs.sort(instruments);
+        tabs.sort(rows);
         openTab();
     }
 
     private void openTab() {
-        List<Instrument> shown = tabs.shown();
+        List<HitRow> shown = tabs.shown();
         hits.getItems().setAll(shown);
         hits.scrollTo(0);
         hits.setPrefHeight(Math.min(shown.size(), VISIBLE_HITS) * ROW + 2);
         hits.setVisible(!shown.isEmpty());
         hits.setManaged(!shown.isEmpty());
-        SelectionDefaults.instrument(shown, listed).ifPresent(hits.getSelectionModel()::select);
+        if (shown.isEmpty()) return;
+        if (shown.getFirst() instanceof HitRow.Program) hits.getSelectionModel().select(0);
+        else SelectionDefaults.instrument(hits(), listed).map(HitRow.Security::new).ifPresent(hits.getSelectionModel()::select);
     }
 
     /** The line below the hits, there only when it has something to say. */
@@ -269,13 +333,15 @@ public final class InstrumentFinder {
         hits.setFixedCellSize(ROW);
         // While the popup is open every key goes to it first; without the focus it leaves them to the field.
         hits.setFocusTraversable(false);
+        signedOut.getChildren().forEach(child -> child.setFocusTraversable(false));
         hits.setCellFactory(ignored -> new Hit());
         hits.addEventHandler(MouseEvent.MOUSE_CLICKED, event -> {
-            Instrument selected = hits.getSelectionModel().getSelectedItem();
+            HitRow selected = hits.getSelectionModel().getSelectedItem();
             if (event.getButton() == MouseButton.PRIMARY && event.isStillSincePress() && selected != null) choose(selected, Keys.of(event));
         });
-        // A hit can also be dragged into a particular window.
-        InstrumentDrag.source(hits, () -> Optional.ofNullable(hits.getSelectionModel().getSelectedItem()).map(InstrumentTransfer::of));
+        // A security can also be dragged into a particular window.
+        InstrumentDrag.source(hits, () -> hits.getSelectionModel().getSelectedItem() instanceof HitRow.Security security
+                ? Optional.of(InstrumentTransfer.of(security.instrument())) : Optional.empty());
         status.getStyleClass().add("caption");
         login.managedProperty().bind(login.visibleProperty());
         login.setVisible(false);
@@ -291,31 +357,62 @@ public final class InstrumentFinder {
         popup.setConsumeAutoHidingEvents(false);
     }
 
-    /** One hit: the name people know it by, below it what tells it from the others. */
-    private final class Hit extends ListCell<Instrument> {
+    /**
+     * One hit: the name people know it by, below it what tells it from the others. What the program offers says at
+     * the right what it is.
+     */
+    private final class Hit extends ListCell<HitRow> {
         private final Label name = new Label();
         private final Label details = new Label();
         private final VBox lines = new VBox(name, details);
+        private final Label kind = new Label();
+        private HBox offer;
 
         Hit() {
             getStyleClass().add("search-hit");
             details.getStyleClass().add("search-hit-details");
+            kind.getStyleClass().add("search-hit-kind");
+            kind.setMinWidth(Region.USE_PREF_SIZE);
             lines.setAlignment(Pos.CENTER_LEFT);
+            lines.setMinWidth(0);
             // As wide as the list: a long name ends in dots, nothing scrolls sideways.
             setPrefWidth(0);
         }
 
-        @Override protected void updateItem(Instrument instrument, boolean empty) {
-            super.updateItem(instrument, empty);
-            if (empty || instrument == null) {
-                setGraphic(null);
-                setTooltip(null);
-                return;
+        @Override protected void updateItem(HitRow row, boolean empty) {
+            super.updateItem(row, empty);
+            switch (empty ? null : row) {
+                case null -> {
+                    setGraphic(null);
+                    setTooltip(null);
+                }
+                case HitRow.Security security -> show(security.instrument());
+                case HitRow.Program program -> show(program.entry());
             }
+        }
+
+        private void show(Instrument instrument) {
             name.setText(overview.commonName(instrument));
             details.setText(InstrumentText.hit(instrument, name.getText()));
+            details.setManaged(true);
             setTooltip(new Tooltip(InstrumentText.details(instrument)));
             setGraphic(lines);
+        }
+
+        private void show(ProgramEntry entry) {
+            if (offer == null) {
+                offer = new HBox(8, lines, kind);
+                offer.setAlignment(Pos.CENTER_LEFT);
+                HBox.setHgrow(lines, Priority.ALWAYS);
+            }
+            // A cell that showed a security before has the lines alone.
+            if (lines.getParent() != offer) offer.getChildren().setAll(lines, kind);
+            name.setText(entry.title());
+            details.setText(entry.details());
+            details.setManaged(!entry.details().isEmpty());
+            kind.setText(entry.kind());
+            setTooltip(entry.details().isEmpty() ? null : new Tooltip(entry.title() + "\n" + entry.details()));
+            setGraphic(offer);
         }
     }
 }

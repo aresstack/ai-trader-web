@@ -120,8 +120,7 @@ public final class CalendarItems {
         // A day without the dividend moves the price by cents; a report by percent.
         double less = group == CalendarItem.Group.REPORT ? 0 : group == CalendarItem.Group.EX_DIVIDEND ? 15 : 25;
         if (group != CalendarItem.Group.REPORT && size == CalendarItem.Size.LARGE) size = CalendarItem.Size.MEDIUM;
-        String name = CompanyNames.shortName(subject.name());
-        return new CalendarItem(first.entry().id(), group, first.moment(), name.isEmpty() ? subject.display() : name, size,
+        return new CalendarItem(first.entry().id(), group, first.moment(), CompanyNames.of(subject), size,
                 (capital <= 0 ? 0 : 10 * Math.log10(capital)) - less, mine, sorted.stream().map(Read::entry).toList(), null, "");
     }
 

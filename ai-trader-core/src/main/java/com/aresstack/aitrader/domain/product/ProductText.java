@@ -218,18 +218,18 @@ public final class ProductText {
     }
 
     /** What one piece costs or brings: cents, and three digits for a product that costs less than a euro. */
-    private static String piece(BigDecimal price, ProductSituation situation) {
+    public static String piece(BigDecimal price, ProductSituation situation) {
         return AlertText.price(price.setScale(price.compareTo(BigDecimal.ONE) < 0 ? 3 : 2, RoundingMode.HALF_UP), situation.currency());
     }
 
     /** "4 %", "3,6 %", "0,4 %", "12 %"; without a sign. */
-    private static String percent(double fraction) {
+    public static String percent(double fraction) {
         double size = Math.abs(fraction) * 100;
         return new DecimalFormat(size < 9.95 ? "0.#" : "0", GERMAN).format(size) + " %";
     }
 
     /** "1,10 €" and, where cents say nothing, "135 €". */
-    private static String about(Money amount) {
+    public static String about(Money amount) {
         BigDecimal size = amount.amount().abs();
         return new DecimalFormat(size.compareTo(BigDecimal.valueOf(100)) < 0 ? "0.00" : "#,##0", GERMAN).format(size) + " " + AlertText.unit(amount.currency());
     }

@@ -1,5 +1,9 @@
 package com.aresstack.aitrader.application.chart;
 
+import com.aresstack.aitrader.application.currency.CurrencyRates;
+import com.aresstack.aitrader.application.currency.ReferenceRateSource;
+import com.aresstack.aitrader.application.currency.ReferenceRateTable;
+import com.aresstack.aitrader.application.currency.SharedCurrencyRates;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.Candle;
 import com.aresstack.aitrader.domain.ExecutionBookingStatus;
@@ -11,9 +15,13 @@ import com.aresstack.aitrader.domain.OrderLifecycleStatus;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -73,6 +81,21 @@ class ChartTradeMarkersTest {
         Listing withoutCurrency = new Listing(new ListingId("SYN.X"), "SYN", "XETR", "Xetra", "", BigDecimal.ONE);
         assertTrue(markers.markers(withoutCurrency, activity(), new TradeLayers(false, true, false), CANDLES,
                 AggregationPeriod.FIVE_MINUTES).isEmpty());
+    }
+
+    @Test void aCostInAnotherCurrencyIsDrawnAtTodaysRate() {
+        CurrencyRates rates = new SharedCurrencyRates(ReferenceRateSource.fixed(ReferenceRateTable.of("Referenzkurs der EZB",
+                List.of(LocalDate.of(2026, 12, 14)), Map.of("USD", new double[]{1.25}))), Clock.fixed(START, ZoneId.of("Europe/Berlin")), Runnable::run);
+        Listing nyse = new Listing(new ListingId("SYN.XNYS"), "SYN", "XNYS", "NYSE", "USD", BigDecimal.ONE);
+        TradeActivity held = new TradeActivity(null, null, List.of(
+                new TradeActivity.Position("SYN", new BigDecimal("10"), new BigDecimal("80"), "EUR"),
+                new TradeActivity.Position("SYN", new BigDecimal("30"), new BigDecimal("76"), "EUR")));
+        List<TradeMarker> drawn = new ChartTradeMarkers(rates).markers(nyse, held, TradeLayers.ALL, CANDLES, AggregationPeriod.FIVE_MINUTES);
+        assertEquals(1, drawn.size());
+        assertMarker(drawn.get(0), TradeMarker.Kind.POSITION_ENTRY, Side.BUY, "96.25");
+        assertTrue(markers.markers(nyse, held, TradeLayers.ALL, CANDLES, AggregationPeriod.FIVE_MINUTES).isEmpty(), "never at the wrong price");
+        assertMarker(new ChartTradeMarkers(rates).markers(XETRA, held, TradeLayers.ALL, CANDLES, AggregationPeriod.FIVE_MINUTES).get(0),
+                TradeMarker.Kind.POSITION_ENTRY, Side.BUY, "77");
     }
 
     @Test void closedOrShortPositionsAreHandled() {

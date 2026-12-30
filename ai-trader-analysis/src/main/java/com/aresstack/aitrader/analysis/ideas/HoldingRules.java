@@ -20,7 +20,7 @@ import java.util.Optional;
 /**
  * Hold or sell, by rules that look at the price alone and not at how much was paid: a stop that follows the highest
  * price at three times the usual daily movement, the long trend, and whether the price has run hot. The user's own
- * stop and target come first.
+ * stop and target come first. The price is that of the moment when it is known, so no stop is ever proposed beyond it.
  *
  * <p>A warrant is judged by its share, and by what the share cannot change: how much time is left, how much movement
  * it still needs and how close its knock-out is. One that gains when the share falls is judged the other way round.
@@ -34,6 +34,8 @@ public final class HoldingRules implements PositionAdvisor {
     private static final int TIME_TO_SWITCH = 45;
     /** A knock-out closer than so many usual days can be hit by a single bad one. */
     private static final double KNOCK_OUT_DAYS = 1.5;
+    /** A price further away from the last close than this is no price of this share, e.g. after a split. */
+    private static final double OTHER_PRICE = 0.4;
     /** Beyond twice the usual movement of the remaining time a share comes in one case of twenty. */
     private static final double REACH = 2;
 
@@ -58,6 +60,8 @@ public final class HoldingRules implements PositionAdvisor {
         private final Course course;
         private final int last;
         private final double price;
+        /** The price of the daily prices, a moment or a day older than {@link #price}. */
+        private final double close;
         private final double range;
         private final String currency;
         private final LocalDate today;
@@ -79,14 +83,16 @@ public final class HoldingRules implements PositionAdvisor {
             rising = needs == null || needs.rising();
             course = Course.of(stock);
             last = course.last();
-            price = stock.price().orElseThrow().doubleValue();
+            close = stock.price().orElseThrow().doubleValue();
+            double now = position.price() == null ? close : position.price().doubleValue();
+            price = Math.abs(now / close - 1) > OTHER_PRICE ? close : now;
             range = course.atr[last];
             currency = stock.security().currency();
-            today = stock.priceDay().orElseThrow();
+            today = stock.today();
             basis = "Tageskurse bis " + IdeaText.day(course.day(last), today);
             int from = Math.max(0, last - 59);
             if (position.since() != null) while (from < last && course.day(from).isBefore(position.since())) from++;
-            best = rising ? course.high[course.highest(from, last)] : course.low[course.lowest(from, last)];
+            best = rising ? Math.max(price, course.high[course.highest(from, last)]) : Math.min(price, course.low[course.lowest(from, last)]);
             trail = rising ? best - TRAIL * range : best + TRAIL * range;
         }
 
@@ -116,7 +122,8 @@ public final class HoldingRules implements PositionAdvisor {
                         + " dem 200-Tage-Schnitt von " + IdeaText.price(course.sma200[last], currency) + ".", null);
             }
             if (broken && weak) {
-                return say(PositionAdvice.Action.EXIT, subject + " ist vom " + (rising ? "Hoch" : "Tief") + " bei " + IdeaText.price(best, currency) + " um "
+                return say(PositionAdvice.Action.EXIT, subject + " ist vom " + (rising ? "Hoch" : "Tief") + (position.since() == null ? "" : " seit dem Kauf") + " bei "
+                        + IdeaText.price(best, currency) + " um "
                         + IdeaText.share(Math.abs(1 - price / best) * 100) + (rising ? " gefallen" : " gestiegen") + ", weit mehr als eine übliche Pause.", null);
             }
             if (needs != null && needs.daysLeft() != null && needs.daysLeft() <= TIME_TO_SWITCH && needs.lossPerDay() != null && needs.lossPerDay() > 0) {
@@ -133,13 +140,12 @@ public final class HoldingRules implements PositionAdvisor {
             double wanted = raised();
             double set = position.stop() == null ? Double.NaN : position.stop().doubleValue();
             if (Double.isNaN(set)) {
-                return say(PositionAdvice.Action.TRAIL_STOP, "Hier ist kein Stopp bekannt. " + IdeaText.price(wanted, currency)
-                        + (position.derivative() ? " für die Aktie" : "") + " passt zu den üblichen Schwankungen.", PriceLevels.price(wanted));
+                return say(PositionAdvice.Action.TRAIL_STOP, "Hier ist kein Stopp bekannt. Sinnvoll sind " + IdeaText.price(wanted, currency)
+                        + (position.derivative() ? " bei der Aktie, " : ", ") + distance(wanted) + ".", PriceLevels.price(wanted));
             }
             if (rising ? wanted >= set + 0.5 * range : wanted <= set - 0.5 * range) {
-                return say(PositionAdvice.Action.TRAIL_STOP, subject + " ist " + (rising ? "gestiegen" : "gefallen") + ", der Stopp kann "
-                        + (position.derivative() ? "bei ihr " : "") + "von " + IdeaText.price(set, currency) + " auf " + IdeaText.price(wanted, currency) + " mit.",
-                        PriceLevels.price(wanted));
+                return say(PositionAdvice.Action.TRAIL_STOP, "Dein Stopp kann " + (position.derivative() ? "bei der Aktie " : "") + "von " + IdeaText.price(set, currency)
+                        + " auf " + IdeaText.price(wanted, currency) + " mit, " + distance(wanted) + ".", PriceLevels.price(wanted));
             }
             String room = "bis zum Stopp sind es " + (position.derivative() ? "bei der Aktie " : "") + IdeaText.share(Math.abs(1 - set / price) * 100) + ".";
             return say(PositionAdvice.Action.LET_RUN, (inFavour() ? "Der " + (rising ? "Aufwärtstrend" : "Abwärtstrend") + " ist intakt, "
@@ -162,6 +168,13 @@ public final class HoldingRules implements PositionAdvisor {
         /** Where the stop belongs: at the trailing line, but at least one ordinary day away from the price. */
         private double raised() {
             return rising ? Math.max(price * 0.5, Math.min(trail, price - range)) : Math.min(price * 1.5, Math.max(trail, price + range));
+        }
+
+        /** What {@link #raised} rests on: the high since the purchase, or the price of now when that is close to the trailing line. */
+        private String distance(double stop) {
+            if (stop != trail) return "eine übliche Tagesschwankung " + (rising ? "unter" : "über") + " dem Kurs von " + IdeaText.price(price, currency);
+            return "drei übliche Tagesschwankungen " + (rising ? "unter dem Hoch" : "über dem Tief") + " von " + IdeaText.price(best, currency)
+                    + (position.since() == null ? "" : " seit dem Kauf");
         }
 
         /** What time and the terms alone say about a warrant, whatever the trend. */
@@ -230,7 +243,8 @@ public final class HoldingRules implements PositionAdvisor {
         }
 
         private PositionAdvice say(PositionAdvice.Action action, String sentence, BigDecimal stop) {
-            return new PositionAdvice(position, action, sentence, reasons, objections, stop, stock.price().orElseThrow(), today, dates);
+            return new PositionAdvice(position, action, sentence, reasons, objections, stop, price == close ? stock.price().orElseThrow() : position.price(),
+                    price == close ? stock.priceDay().orElseThrow() : today, dates);
         }
     }
 }

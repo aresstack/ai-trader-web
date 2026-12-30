@@ -105,6 +105,7 @@ public final class CandleChart extends Region {
     private String lowerFoldLook = "";
     private boolean lowerCollapsed;
     private java.util.function.Consumer<Readout> onReadout;
+    private boolean namesOutside;
     private boolean readoutOutside;
     private Readout lastReadout;
     /** Whether any candle carries a turnover; an index has none and its volume area takes no room. */
@@ -713,6 +714,12 @@ public final class CandleChart extends Region {
 
     public void setPlaceholder(String value) {
         placeholder = value == null ? "" : value;
+        draw();
+    }
+
+    /** Whether somebody else names the lines on the price scale, e.g. beside a small chart with always the same ones. */
+    public void setNamesOutside(boolean value) {
+        namesOutside = value;
         draw();
     }
 
@@ -1843,7 +1850,7 @@ public final class CandleChart extends Region {
     private void drawOverlayLegend(GraphicsContext graphics) {
         List<IndicatorResult> overlays = overlayIndicators();
         legendHeight = 0;
-        if (overlays.isEmpty() && comparisonLayer.empty()) return;
+        if (namesOutside || overlays.isEmpty() && comparisonLayer.empty()) return;
         boolean hovering = mouseX >= LEFT && mouseX < frame.plotRight && mouseY >= TOP && mouseY <= frame.volumeBottom;
         int index = hovering ? frame.first + hoveredIndex() : candles.size() - 1;
         double x = LEFT + 4;

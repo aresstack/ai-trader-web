@@ -1,7 +1,7 @@
 # Ein neues Fenster einhängen
 
 Neue Fenster kommen ins Programm, ohne dass jemand die gemeinsamen Dateien der Oberfläche ändern muss. Dafür
-gibt es vorbereitete Steckplätze und fünf gemeinsame Anschlüsse.
+gibt es vorbereitete Steckplätze und gemeinsame Anschlüsse.
 
 ## Steckplätze
 
@@ -76,6 +76,18 @@ Alle sind Dienste in `context.research()`, außer `Terms`, das direkt aufgerufen
   Im Chart gehört der Kurs unter dem Mauszeiger in `Target.price`. „Berater fragen“ ist schon angemeldet, die
   Watchlist zeigt die Einträge schon. Steht das Fenster für ein Wertpapier, gehört ein Knoten daraus in `Target.owner`: Daran
   erkennt „Zur Aktie …“ ([Schein und Basiswert](schein-und-basiswert.md)), welches Fenster wechselt.
+- **`application.search.ProgramSearch`**: was die Suche in der Titelleiste neben den Wertpapieren findet. Fenster stehen
+  von selbst darin, mit dem Satz und den Wörtern aus `PanelAbout`. Wer mehr hat, das jemand suchen könnte (Begriffe,
+  gespeicherte Suchen, eigene Listen), meldet es einmal an; finden, ordnen und zeigen übernimmt die Suche
+  ([Instrumentensuche](../domain/instrumentensuche.md#was-das-programm-selbst-bietet)):
+
+  ```java
+  setup.services().find(ProgramSearch.class).ifPresent(search -> search.register("searches", 450, () -> saved.stream()
+          .map(one -> new ProgramEntry("Suche", one.name(), one.summary(), List.of(), () -> open(one))).toList()));
+  ```
+
+  Gefragt wird bei jedem getippten Text im Oberflächenfaden: antworten, ohne zu warten, und weglassen, was gerade nicht
+  geht.
 - **`demo.ui.fx.workspace.ActiveDesk`**: die Fenster, die der Nutzer gerade vor sich hat, für ein Feature, das ein Fenster
   öffnet oder ihm ein anderes Wertpapier gibt. Jedes Mal neu fragen, denn der Nutzer wechselt die Ansicht.
 - **`application.notify.Notifications`**: eine Meldung an den Nutzer (`tell(new Notice(…))`), egal in welchem Fenster
@@ -89,6 +101,9 @@ Alle sind Dienste in `context.research()`, außer `Terms`, das direkt aufgerufen
 - **`application.news.NewsInGerman`**: fremde Überschriften auf Deutsch. `shown(headline)` zeigt die gespeicherte
   Übersetzung oder das Original, `wish(…)` bittet um die sichtbaren, `onChange(…)` meldet sie
   ([Nachrichten auf Deutsch](nachrichten-auf-deutsch.md)). Kein Fenster übersetzt selbst.
+- **`application.watchlist.WatchHints`**: der eine Grund, warum ein Wert der Watchlist heute einen Blick verdient. Wer
+  etwas weiß (Alarm, Termin, Idee, Verfall), meldet eine `Source` an; die Liste zeigt je Wert den dringendsten Hinweis,
+  und ein Klick darauf führt in das Fenster dazu ([Watchlist](../oberflaeche/watchlist.md)).
 - **`application.evidence.Evidence`**: wie oft ein Muster, ein Signal oder ein Rücksetzer in der Vergangenheit recht hatte, mit
   Fallzahl und Vergleich. Kein Fenster nennt eine eigene Quote oder gibt die Lesart aus dem Lehrbuch als Tatsache aus. Die
   fertige Karte öffnet `EvidenceCard.menuItem(context.research(), owner, subjectId, isin)`, alles Weitere steht unter

@@ -17,6 +17,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -27,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The eighteen chart strategies of the catalogue on synthetic price paths. Every strategy has a
+ * The chart strategies of the catalogue on synthetic price paths. Every strategy has a
  * path on which its buy signal must appear at a known bar, must not be visible one bar earlier, and must be reported as incomplete on too few bars.
  * The mirrored path gives the counter signal: a reason to sell what was bought, never a bet on falling prices.
  */
@@ -123,6 +124,31 @@ class CatalogRulesTest {
         return new BigDecimal("200").subtract(new BigDecimal(price)).toPlainString();
     }
 
+    /** Closes on straight lines from one turning point to the next: level, number of bars, level, … */
+    private static double[] lines(double start, double... legs) {
+        List<Double> closes = new ArrayList<>(List.of(start));
+        double from = start;
+        for (int leg = 0; leg < legs.length; leg += 2) {
+            for (int i = 1; i <= legs[leg]; i++) closes.add(from + (legs[leg + 1] - from) * i / legs[leg]);
+            from = legs[leg + 1];
+        }
+        return closes.stream().mapToDouble(Double::doubleValue).toArray();
+    }
+
+    private static final int ENGULFED = 26;
+
+    /** A slide by one point a bar to 100 at bar 25; the next bar opens lower and closes above the two before it. */
+    private static String[][] engulfingAtTheLow() {
+        String[][] rows = Arrays.copyOf(fromCloses(lines(125, 25, 100, 3, 104)), ENGULFED + 3);
+        rows[ENGULFED] = bar(99.7, 101.9, 99.5, 101.7);
+        return rows;
+    }
+
+    /** Two lows at the same level with a high of 96 between them, then the way up through it. */
+    private static double[] doubleBottom() {
+        return lines(105, 6, 110, 20, 90, 8, 96, 8, 90, 14, 102);
+    }
+
     static Stream<Case> cases() {
         return Stream.of(
                 // Opens above the previous close of 100 and closes above its open.
@@ -149,7 +175,10 @@ class CatalogRulesTest {
                 new Case(CatalogStrategyIds.SUPERTREND, valley(), TURN + 4),
                 // Nine-bar average 106 against a 21-bar average of 105.24.
                 new Case(CatalogStrategyIds.TWO_MA_CROSSOVER, valley(), TURN + 10),
-                new Case(CatalogStrategyIds.VOLATILITY_EXPANSION, jump(), JUMP));
+                new Case(CatalogStrategyIds.VOLATILITY_EXPANSION, jump(), JUMP),
+                new Case(CatalogStrategyIds.CANDLE_PATTERNS, engulfingAtTheLow(), ENGULFED),
+                // The second low is at bar 42; from there the closes rise by 0.86 a bar and pass the high of 96.2 with the eighth.
+                new Case(CatalogStrategyIds.CHART_PATTERNS, fromCloses(doubleBottom()), 50));
     }
 
     private static int barOf(StrategySignal signal) {
@@ -169,7 +198,7 @@ class CatalogRulesTest {
 
     // ── Entry: positive, negative, incomplete ───────────────────
 
-    @Test void allEighteenStrategiesAreCovered() {
+    @Test void everyStrategyIsCovered() {
         assertEquals(CatalogStrategyIds.entries(), cases().map(Case::id).toList());
     }
 
@@ -202,7 +231,7 @@ class CatalogRulesTest {
             assertTrue(scenario.evaluate(spec, signal.confirmedAt()).signals().contains(signal), "not delivered live: " + signal.confirmedAt());
         }
         // Later bars never change what was decided: the same history gives the same signal.
-        assertEquals(first, scan(Scenario.on(java.util.Arrays.copyOf(c.rows(), bar + 1)), spec).get(0));
+        assertEquals(first, scan(Scenario.on(Arrays.copyOf(c.rows(), bar + 1)), spec).get(0));
     }
 
     @ParameterizedTest @MethodSource("cases")
@@ -332,7 +361,7 @@ class CatalogRulesTest {
     @Test void theShortestAcceptedHistoryAlreadyDeliversItsSignal() {
         // Twenty quiet bars and the breakout on the twenty-first: exactly the history the channel needs.
         double[] closes = new double[21];
-        java.util.Arrays.fill(closes, 100);
+        Arrays.fill(closes, 100);
         closes[20] = 103;
         Scenario shortest = Scenario.on(fromCloses(closes));
         StrategySpec channel = Scenario.spec(CatalogStrategyIds.PRICE_CHANNEL);
@@ -340,11 +369,11 @@ class CatalogRulesTest {
         assertTrue(live.complete());
         assertEquals(1, live.signals().size());
         assertEquals(closeOf(20), live.signals().get(0).confirmedAt());
-        assertFalse(Scenario.on(fromCloses(java.util.Arrays.copyOf(closes, 20))).evaluate(channel).complete());
+        assertFalse(Scenario.on(fromCloses(Arrays.copyOf(closes, 20))).evaluate(channel).complete());
 
         // Momentum(12) needs fourteen bars; a rise on the fourteenth is delivered there.
         double[] rising = new double[14];
-        java.util.Arrays.fill(rising, 100);
+        Arrays.fill(rising, 100);
         rising[13] = 102;
         StrategyEvaluation momentum = Scenario.on(fromCloses(rising)).evaluate(Scenario.spec(CatalogStrategyIds.MOMENTUM));
         assertTrue(momentum.complete());
