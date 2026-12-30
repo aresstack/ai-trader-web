@@ -3,6 +3,7 @@ package demo.ui.fx.present;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -15,6 +16,8 @@ final class TourWindows {
 
     private final Stagehand hands;
     private final Map<PanelKind, String> opened = new EnumMap<>(PanelKind.class);
+    /** What {@link #frame} has framed already. */
+    private Move framed;
 
     TourWindows(Stagehand hands) {
         this.hands = hands;
@@ -44,9 +47,37 @@ final class TourWindows {
         return Stagehand.program(name) || hands.window(name).isPresent();
     }
 
+    /** Whether a window has yet to open for these moves, or to be filled anew; that takes a moment. */
+    boolean opens(List<Move> moves) {
+        return moves.stream().anyMatch(move -> switch (move) {
+            case Move.Open open -> !open.instrument().isEmpty() || !onScreen(open.window());
+            case Move.Set set -> !onScreen(set.window());
+            case Move.Press press -> !onScreen(press.window());
+            case Move.Select select -> !onScreen(select.window());
+            case Move.Point point -> !onScreen(point.window());
+            default -> false;
+        });
+    }
+
     /** Whether a window beside those of the desk, which the steps opened, is closed again. */
     boolean left(String name) {
         return hands.guided(name).isPresent() && !onScreen(name);
+    }
+
+    /**
+     * Frames what a move is going to be made with, when that is there already. {@link #make} does the rest, waits for what
+     * is still coming and says what is missing.
+     */
+    void frame(Move move) {
+        Move about = switch (move) {
+            case Move.Set set -> Move.point(set.window(), set.setting());
+            case Move.Press press -> Move.point(press.window(), press.button());
+            case Move.Select select -> Move.point(select.window(), select.row(), select.table());
+            default -> null;
+        };
+        if (about == null || missing(move).isPresent() || missing(about).isPresent()) return;
+        make(about, true);
+        framed = move;
     }
 
     /**
@@ -108,14 +139,16 @@ final class TourWindows {
     }
 
     private void set(Move.Set set, boolean seen) {
+        boolean framed = this.framed == set;
+        this.framed = null;
         await(set);
         String id = window(set.window());
-        boolean menu = false;
-        if (seen && hands.missing(id, set.setting()).isEmpty()) {
+        if (seen && !framed && hands.missing(id, set.setting()).isEmpty()) {
             hands.point(id, set.setting(), "");
-            menu = Stagehand.menuOpen();
-            Stagehand.pause(SEEN);
+            framed = true;
         }
+        boolean menu = framed && Stagehand.menuOpen();
+        if (seen && framed) Stagehand.pause(SEEN);
         hands.set(id, set.setting(), set.value(), seen);
         // An open menu would cover what has just changed.
         if (menu) hands.unpoint();

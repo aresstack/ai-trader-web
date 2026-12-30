@@ -163,9 +163,10 @@ class LessonInProgramTest {
         return Stagehand.get().window("chart").flatMap(Stagehand.get()::chart).orElseThrow();
     }
 
-    /** What the lesson has drawn into the chart in front. */
+    /** What the lesson has drawn into the chart in front; nothing while its window is still opening. */
     private static List<Drawing> pointedOut() throws Exception {
-        return onFx(() -> chart().drawings().drawings().stream().filter(DrawingLayer::passing).toList());
+        return onFx(() -> Stagehand.get().window("chart").flatMap(Stagehand.get()::chart)
+                .map(chart -> chart.drawings().drawings().stream().filter(DrawingLayer::passing).toList()).orElse(List.of()));
     }
 
     private static String active() throws Exception {
