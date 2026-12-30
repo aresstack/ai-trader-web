@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import demo.ui.fx.DemoDesk;
 import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
+import demo.ui.fx.present.Stagehand;
 import demo.ui.fx.theme.ThemeManager;
 import javafx.event.Event;
 import javafx.geometry.Point2D;
@@ -26,6 +27,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 
 import static demo.ui.fx.DemoDesk.await;
@@ -126,6 +128,11 @@ class DataSourcesWindowTest {
         String read = program.call("view_read", Map.of("panel", title()));
         assertTrue(read.contains("GDELT") && read.contains("Schlüssel eintragen") && read.contains("liefert nicht"), read);
 
+        // What the instructions of the school point at is there under these names.
+        for (String target : List.of("Stand", "Nächster Schritt", "Zugänge und Schlüssel")) {
+            assertEquals(Optional.empty(), Stagehand.get().missing("data_sources", target), target);
+        }
+
         // Switched on from its row, it delivers, and the row stays where it is.
         go("marketaux", "Einschalten");
         await("it delivers", () -> seen("marketaux").state() == SourceStatus.State.DELIVERS);
@@ -177,6 +184,5 @@ class DataSourcesWindowTest {
             row("gdelt").getContextMenu().hide();
             return null;
         });
-
     }
 }
