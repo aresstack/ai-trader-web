@@ -1,5 +1,6 @@
 package demo.ui.fx.trading;
 
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.ideas.TradeIdeas;
 import com.aresstack.aitrader.application.news.CombinedNews;
 import com.aresstack.aitrader.application.pullback.PullbackRadar;
@@ -55,10 +56,11 @@ final class PlanIdeaSources implements AutoCloseable {
         ideas.clear();
         ideas.addAll(PlanIdeas.course(basis));
         ResearchServices services = context.research();
+        CurrencyRates rates = services.findOr(CurrencyRates.class, CurrencyRates.none());
         List<Supplier<List<PlanIdea>>> sources = new ArrayList<>();
-        sources.add(() -> PlanIdeas.signals(past.check(desk, Optional.empty(), Map.of())));
+        sources.add(() -> PlanIdeas.signals(past.check(desk, Optional.empty(), Map.of()), past.daily().closedCandles(), desk.strategies()));
         services.find(PullbackRadar.class).ifPresent(radar -> sources.add(() -> setback(radar, basis.share())));
-        services.find(TradeIdeas.class).ifPresent(board -> sources.add(() -> PlanIdeas.ideas(board.board().buy(), basis.share())));
+        services.find(TradeIdeas.class).ifPresent(board -> sources.add(() -> PlanIdeas.ideas(board.board().buy(), basis, rates)));
         sources.add(() -> PlanIdeas.news(news(services, basis.share())));
         open = sources.size();
         tell();

@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.workspace;
 
+import com.aresstack.aitrader.application.timesales.TradeFilter;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.ChartRange;
 import com.aresstack.aitrader.domain.ChartStyle;
@@ -276,8 +277,8 @@ public sealed interface WorkspaceCommand {
         }
     }
 
-    /** Change window and/or minimum size of a Time-&amp;-Sales panel; null keeps the current value. */
-    record ConfigureTimeAndSales(String panelId, TimeAndSalesWindow window, BigDecimal minimumSize)
+    /** Change the time a Time-&amp;-Sales panel looks back on and/or which trades it shows; null keeps the current value. */
+    record ConfigureTimeAndSales(String panelId, TimeAndSalesWindow window, TradeFilter filter)
             implements WorkspaceCommand {
         public ConfigureTimeAndSales {
             Objects.requireNonNull(panelId, "panelId");

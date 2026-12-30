@@ -82,7 +82,7 @@ public final class TradingActions {
      */
     public static void planFor(DesktopContext context, FxWorkspace workspace, Instrument instrument,
                                Listing listing, String event, String source, java.time.Instant published) {
-        PlanIdea idea = event == null || event.isBlank() ? null : new PlanIdea(PlanIdea.Kind.NEWS, event, source, published, null, null, List.of());
+        PlanIdea idea = event == null || event.isBlank() ? null : new PlanIdea(PlanIdea.Kind.NEWS, event, source, published, null);
         if (instrument == null) openPlan(workspace);
         else plan(context, workspace, TradingWorkbench.PlanRequest.about(instrument, listing).with(idea));
     }

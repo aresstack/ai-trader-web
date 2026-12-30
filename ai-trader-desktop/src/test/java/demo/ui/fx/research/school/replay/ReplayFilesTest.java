@@ -28,8 +28,17 @@ class ReplayFilesTest {
                 LocalDate.of(2020, 1, 7), new ReplayResult(Ending.LEFT, 0, Double.NaN, 0, Double.NaN, 0, Double.NaN, -12, -2, true, 0.6, 0, -11, Double.NaN, false));
         ReplayRecord warrant = new ReplayRecord(ReplayExercise.WARRANT, 1, Instant.parse("2026-03-02T19:40:00Z"), "DEMO0003", "Erfundene Mühlen",
                 LocalDate.of(2021, 2, 1), new ReplayResult(Ending.LAST_DAY, -80, Double.NaN, 0, 100, 20, 97, -20, -40, false, 0.333333, 5, 0, Double.NaN, false, Rule.TERM));
-        new ReplayFiles(folder).save(List.of(bought, left, warrant));
-        assertEquals(List.of(bought, left, warrant), new ReplayFiles(folder).load());
+        ReplayRecord named = new ReplayRecord(ReplayExercise.PATTERN, 1, Instant.parse("2026-03-02T19:45:00Z"), "DEMO0004", "Erfundene Gärten",
+                LocalDate.of(2022, 3, 1), new ReplayResult(Ending.ANSWERED, 0, Double.NaN, 0, Double.NaN, 0, Double.NaN, 4, 1, false, 0.25, 0, 4, Double.NaN, false),
+                new ReplayRecord.Answer("rectangle", "double-top", "Doppeltop"));
+        new ReplayFiles(folder).save(List.of(bought, left, warrant, named));
+        assertEquals(List.of(bought, left, warrant, named), new ReplayFiles(folder).load());
+    }
+
+    @Test void everyExerciseLeadsToALessonThereIs() {
+        for (ReplayExercise exercise : ReplayExercise.values()) {
+            assertNotNull(ReplayFilesTest.class.getResource("/school/lessons/" + exercise.lesson() + ".json"), exercise.title() + ": " + exercise.lesson());
+        }
     }
 
     @Test void whatCannotBeReadIsLeftOutAndTheRestStays() throws Exception {

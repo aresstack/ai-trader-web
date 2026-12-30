@@ -177,7 +177,7 @@
     -fx-effect: -at-panel-shadow;
 }
 .panel-header {
-    -fx-padding: 0 3 0 8; -fx-spacing: 4;
+    -fx-padding: 0 3 0 8;
     -fx-background-color: -at-chrome;
     -fx-border-color: transparent transparent -at-chrome-border transparent; -fx-border-width: 0 0 1 0;
 }
@@ -457,7 +457,6 @@
 .advisor-stack { -fx-border-color: transparent; -fx-border-radius: 13; -fx-border-width: 1; -fx-border-insets: -2; }
 .advisor-stack:focus-visible { -fx-border-color: -at-accent; }
 .header-separator { -fx-background-color: -at-chrome-border; }
-.panel-header .header-separator { -fx-translate-x: 0; }
 .advisor-scroll, .advisor-scroll > .viewport { -fx-background-color: transparent; }
 /* The advisor in person: colours of the scene are the same in every theme, it is a picture. */
 .advisor-veil { -fx-background-color: -at-surface; -fx-opacity: 0.80; }

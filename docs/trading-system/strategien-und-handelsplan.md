@@ -12,13 +12,41 @@ war hier besser als halten. Aus jedem anderen Fenster führt der Rechtsklick „
 
 | Teil | Inhalt |
 |---|---|
-| Kopf | Kaufen oder Verkaufen, wie weit zurück (1, 3, 5, 10 Jahre), dazu die Antwort in einem Satz. Ein Klick darauf zeigt die Strategie mit dem Signal. |
-| Liste | Name und Satz; „Jetzt“ (Kaufsignal, hält, wartet); Ergebnis nach Kosten; Trefferquote bei allen Aktien; Käufe mit Gewinn; Abstand zum Halten |
+| Kopf | Kaufen oder Verkaufen, wie weit zurück (1, 3, 5, 10 Jahre), dazu die Antwort in einem Satz. Ein Klick darauf zeigt die Strategie, um die es geht. |
+| Liste | Name und Satz; „Jetzt“ (Kaufsignal, hält, wartet); Ergebnis nach Kosten; Käufe mit Gewinn; Trefferquote bei allen Aktien; Abstand zum Halten |
+| Urteil | ein Satz („Hat sich hier bewährt“, „Halten brachte hier mehr“ …), darunter, worauf er beruht: Zahl der Käufe, Zeitraum, Rückschläge und was ein guter Kauf üblicherweise brachte |
 | Bild | Kurs mit jedem Kauf als Linie bis zum Verkauf, grün oder rot, dazu das laufende Signal als Raute |
 | Reiter | jeder einzelne Kauf mit Grund, die Regel mit ihren Zahlen und Auswahlfeldern, die Prüfung mit kürzeren Kerzen |
 
 Das technische Kürzel steht nur im Tooltip. Seite, Zeitraum, gewählte Strategie und geänderte Zahlen
 bleiben gespeichert (`WindowMemory`, Datei `trading/desktop/windows.json`).
+
+### Wann eine Strategie sich bewährt hat
+
+Unter dreißig Strategien sieht immer eine gut aus, und sei es durch Zufall. Deshalb zählt ein gutes Ergebnis nur,
+wenn alles drei stimmt (`StrategyReview.proven`):
+
+1. nach Kosten besser als einfach halten,
+2. und zwar in beiden Hälften der geprüften Zeit (`StrategyTrial.Halves`),
+3. mit mindestens zehn abgeschlossenen Käufen (`StrategyTrial.FEW`).
+
+Nur Kaufsignale solcher Strategien (`StrategyReview.convincing`) stehen im Kopf, sind in der Liste fett und werden
+im Handelsplan als Idee angeboten. War keine Strategie besser als Halten, sagt der Kopf genau das. Zahlen aus weniger
+als zehn Käufen stehen blass da, und der Tooltip der Zeile nennt den Grund, warum sie sich nicht bewährt hat.
+
+### Von der Strategie zum Plan
+
+Der Knopf „Handelsplan“ öffnet das Planfenster mit der Strategie als Idee, ihrem Signal als Einstieg und ihrem
+Gegensignal als Ausstieg. Hatte sie hier mindestens fünf Käufe mit Gewinn, kommen auch Stopp, Ziel und Haltedauer von
+ihr (`TypicalTrade`):
+
+- **Stopp:** so weit unter dem Einstieg, wie vier von fünf guten Käufen unterwegs nie zurücklagen, und nie enger als
+  die gewöhnliche Schwankung,
+- **Ziel:** was jeder zweite gute Kauf mindestens brachte,
+- **Haltedauer:** wie lange die Käufe meistens liefen.
+
+Es bleiben Vorschläge: eigene Preise und eine gewählte Haltedauer behalten ihren Wert, und gespeichert wird erst im
+Planfenster.
 
 ### Woher die Zahlen kommen
 
@@ -111,3 +139,7 @@ Regeln, auf die sich andere verlassen:
 Produkt oder eine Strategie mit. `TradingActions.planFor(...)` ist der kurze Weg mit einer Meldung,
 `takeProduct(...)` der mit einem Papier. Geht es um denselben Wert, kommt das Neue zu dem hinzu, was schon
 eingetragen ist.
+
+Eine Idee (`PlanIdea`) darf Preise mitbringen. Sie gelten in der Währung des Plans: Handelsideen in Dollar rechnet
+`PlanIdeas` mit dem Kurs aus `CurrencyRates` um; ohne Kurs kommt die Idee ohne Preise. Eine Idee mit Strategie bringt
+statt fester Preise das übliche Verhalten der Strategie mit (`usual`).
