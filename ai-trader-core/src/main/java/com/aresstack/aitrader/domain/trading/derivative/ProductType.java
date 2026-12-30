@@ -100,7 +100,8 @@ public enum ProductType {
     public static String tariffGroupOf(String categoryText) {
         String type = categoryText == null ? "" : categoryText.toLowerCase(java.util.Locale.ROOT);
         if (type.contains("optionsschein") || type.contains("warrant")) return "WARRANT";
-        if (type.contains("zertifikat") || type.contains("certificate") || type.contains("knock") || type.contains("aktienanleihe")) return "CERTIFICATE";
+        if (type.contains("zertifikat") || type.contains("certificate") || type.contains("knock") || type.contains("aktienanleihe")
+                || type.contains("strukturiertes produkt") || type.contains("mini-future") || type.contains("mini future")) return "CERTIFICATE";
         if (type.contains("aktie") || type.contains("share") || type.contains("stock")) return "SHARE";
         return "";
     }
