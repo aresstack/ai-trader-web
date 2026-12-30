@@ -36,7 +36,7 @@ record LessonScript(String title, String advisor, Lesson lesson, String deeper, 
     }
 
     static LessonScript of(GlossaryTerm term) {
-        List<Act> acts = term.show() == null ? List.of() : List.of(new Act.Open(term.show().window(), null), term.show());
+        List<Act> acts = term.show() == null ? List.of() : List.of(new Act.Open(term.show().window(), term.showFor()), term.show());
         return new LessonScript(term.term(), Advisor.TRADE, null, term.lesson(), List.of(new LessonStep.Say(term.brief(), acts, "")));
     }
 

@@ -412,7 +412,7 @@ final class Look {
             Optional<Row> row = row(wanted, table);
             if (row.isPresent()) return at(row.get());
         }
-        return partly(wanted).orElseThrow(() -> new IllegalArgumentException("„" + wanted
+        return partly(wanted).or(() -> switchedOff(wanted)).orElseThrow(() -> new IllegalArgumentException("„" + wanted
                 + "“ finde ich in diesem Fenster nicht. view_read zeigt, was es gibt."));
     }
 
@@ -486,20 +486,36 @@ final class Look {
     }
 
     private Optional<Found> column(String heading) {
-        String wanted = heading.replaceFirst("(?i)^spalte\\s+", "");
+        String wanted = plainHeading(heading);
         for (Grid grid : reader.grids()) {
             Optional<TableColumnBase<?, ?>> column = grid.column(wanted);
-            if (column.isEmpty()) continue;
-            return Optional.of(() -> {
-                // The frame before goes first, so its column gives back the room it was lent.
-                Spotlight.get().clear();
-                Runnable back = grid.lend(wanted);
-                Presentable.Spot spot = grid.spot(column.get());
-                Spotlight.get().show(spot.node(), spot.area(), back);
-                return "Hervorgehoben: die Spalte „" + wanted + "“ in " + grid.name() + "." + explained(Grid.about(column.get()));
-            });
+            if (column.isPresent()) return Optional.of(() -> frame(grid, column.get(), wanted) + explained(Grid.about(column.get())));
         }
         return Optional.empty();
+    }
+
+    /** A column the user has switched off, for when there is nothing else of that name: it is back while it is pointed at. */
+    private Optional<Found> switchedOff(String heading) {
+        String wanted = plainHeading(heading);
+        for (Grid grid : reader.grids()) {
+            Optional<TableColumnBase<?, ?>> column = grid.switchedOff(wanted);
+            if (column.isPresent()) return Optional.of(() -> frame(grid, column.get(), wanted)
+                    + " Sie ist ausgeblendet und steht nur da, solange du darauf zeigst. Ein Rechtsklick auf die Spaltentitel blendet sie dauerhaft ein." + explained(Grid.about(column.get())));
+        }
+        return Optional.empty();
+    }
+
+    private static String plainHeading(String heading) {
+        return heading.replaceFirst("(?i)^spalte\\s+", "");
+    }
+
+    private static String frame(Grid grid, TableColumnBase<?, ?> column, String heading) {
+        // The frame before goes first, so its column gives back the room it was lent.
+        Spotlight.get().clear();
+        Runnable back = grid.lend(column);
+        Presentable.Spot spot = grid.spot(column);
+        Spotlight.get().show(spot.node(), spot.area(), back);
+        return "Hervorgehoben: die Spalte „" + heading + "“ in " + grid.name() + ".";
     }
 
     private Found at(Setting setting) {
@@ -615,7 +631,7 @@ final class Look {
             if (index < 0 || !grid.has(heading)) continue;
             return Optional.of(() -> {
                 Spotlight.get().clear();
-                Runnable back = grid.lend(heading);
+                Runnable back = grid.lend(grid.named(heading).orElse(null));
                 Presentable.Spot spot = grid.spot(index, heading).orElseThrow(() -> new IllegalArgumentException("Für die Spalte „" + heading
                         + "“ ist im Fenster gerade kein Platz."));
                 Spotlight.get().show(spot.node(), spot.area(), back);
