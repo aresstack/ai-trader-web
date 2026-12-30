@@ -6,6 +6,7 @@ import com.aresstack.aitrader.analysis.drawing.DrawingStyle;
 import com.aresstack.aitrader.analysis.indicator.IndicatorSpec;
 import com.aresstack.aitrader.analysis.indicator.IndicatorType;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.school.Act;
 import com.aresstack.aitrader.domain.school.Goal;
 import com.aresstack.aitrader.domain.school.HowTo;
@@ -15,12 +16,14 @@ import demo.ui.fx.DemoDesk;
 import demo.ui.fx.HistoricalChartView;
 import demo.ui.fx.assistant.AdvisorComposer;
 import demo.ui.fx.chart.DrawingLayer;
+import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.present.Narrator;
 import demo.ui.fx.present.Spotlight;
 import demo.ui.fx.present.Stagehand;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -396,6 +399,38 @@ class LessonInProgramTest {
         await("it is over", () -> player().running().isEmpty());
         assertEquals(range, hands.value(mine, "Zeitraum").orElse(""));
         hands.close(mine);
+    }
+
+    @Test void anOrderIsGivenInThePracticeAccount() throws Exception {
+        PracticeDesk practice = desk.services().find(PracticeDesk.class).orElseThrow();
+        var accounts = desk.context().accountOverview();
+        AccountId bank = new AccountId("DEMO-DEPOT-1");
+        onFx(() -> {
+            accounts.select(bank);
+            return null;
+        });
+        start(say("Hier gibst du Orders auf.", new Act.Open("order", null)),
+                task("Gib eine Limit-Order auf.", new Goal.PracticeOrder(Goal.PracticeOrder.Side.BUY, Goal.PracticeOrder.Type.LIMIT)));
+        await("it is the user's turn", () -> looking());
+        AccountId own = onFx(() -> accounts.selectedProperty().get());
+        assertTrue(practice.own(own), "nothing in a lesson reaches a bank");
+        int given = practice.broker().practiceOrders(own).size();
+        press("lesson-help");
+        await("the hint is there", () -> onCard(".article-note", note -> ((Label) note).getText()).contains("So geht es."));
+        press("lesson-help");
+        await("the ticket is filled in", () -> onFx(() -> DemoDesk.control("order-limit", TextField.class).filter(limit -> !limit.getText().isEmpty()).isPresent()));
+        await("the button is framed", () -> onFx(() -> Spotlight.get().target() != null));
+        Thread.sleep(700);
+        desk.shot("lesson-order.png");
+        assertEquals(given, practice.broker().practiceOrders(own).size(), "sending is left to the user");
+        assertTrue(looking());
+        DemoDesk.press("order-send");
+        DemoDesk.press("order-confirm-send");
+        await("it is noticed", () -> card().startsWith("Zum Merken"));
+        assertEquals(given + 1, practice.broker().practiceOrders(own).size());
+        press("lesson-done");
+        await("the lesson is over", () -> player().running().isEmpty());
+        assertEquals(bank, onFx(() -> accounts.selectedProperty().get()), "the depot the user had chosen");
     }
 
     @Test void anExerciseOnOldPricesFillsTheDesk() throws Exception {

@@ -55,6 +55,8 @@ final class LessonStage {
             Act.Example.SHARE, "DE0007164600", Act.Example.US_SHARE, "US0378331005", Act.Example.INDEX, "DE0008469008");
     private static final Map<Act.Example, String> DEMO = Map.of(
             Act.Example.SHARE, "DEMOA1", Act.Example.US_SHARE, "DEMOU1", Act.Example.INDEX, "Demo-Index 12");
+    /** The windows orders are given and watched in. */
+    private static final Set<String> ORDERS = Set.of("order", "orders");
     /** The colour of the frame an advisor points with, so that what is drawn reads as pointing too. */
     private static final DrawingStyle STYLE = DrawingStyle.DEFAULT.withColour("#f5a623").withWidth(2);
     /** The width of the windows at the side as long as nobody changes it, and the one with room for a table. */
@@ -75,6 +77,8 @@ final class LessonStage {
     /** Puts back what was changed besides settings, such as an indicator in a chart of the user's; on the JavaFX thread. */
     private final List<Runnable> undo = new ArrayList<>();
     private final Instrument worksWith;
+    /** Whether the lesson is about orders and is therefore given in the practice account. */
+    private boolean orders;
     private String home;
     private String own;
 
@@ -94,11 +98,13 @@ final class LessonStage {
             if (step instanceof LessonStep.Task task) {
                 task.shown().forEach(this::note);
                 if (task.goal() instanceof Goal.Setting goal) note(new Act.Put(goal.window(), goal.setting(), goal.value()));
+                orders |= task.goal() instanceof Goal.PracticeOrder;
             }
         }
     }
 
     private void note(Act act) {
+        orders |= act instanceof Act.Open open && ORDERS.contains(open.window().toLowerCase());
         if (act instanceof Act.Put put) kind(put.window()).ifPresent(kind -> script.computeIfAbsent(kind, some -> new HashSet<>()).add(put.setting().toLowerCase()));
     }
 
@@ -112,6 +118,7 @@ final class LessonStage {
     /** Opens the lesson's own perspective; what the user has open stays in theirs just as it is. */
     void enter() {
         if (!separate) return;
+        if (orders) goals.depot().ifPresent(depot -> depot.take(store));
         home = Fx.call(perspectives::activeId);
         CommandResult created = execute(new WorkspaceCommand.CreatePerspective(NAME, null));
         if (!created.ok()) throw new IllegalStateException(created.message());
@@ -147,6 +154,7 @@ final class LessonStage {
 
     /** Puts everything back as it was and returns to where the user came from, or leaves them where they went. */
     void leave() {
+        goals.depot().ifPresent(depot -> depot.giveBack(store));
         if (own == null) {
             restore();
             erase();
@@ -243,6 +251,17 @@ final class LessonStage {
         if (width >= WIDE_SIDE) return;
         execute(new WorkspaceCommand.ResizeTools(side, WIDE_SIDE, null));
         undo.add(() -> perspectives.execute(new WorkspaceCommand.ResizeTools(side, width, null)));
+    }
+
+    /**
+     * Fills in the ticket of a practice order the user was asked for and frames the button; sending it stays with them.
+     *
+     * @return whether it could be filled in
+     */
+    boolean fill(Goal.PracticeOrder order) {
+        if (goals.depot().isEmpty() || !goals.depot().get().fill(order, security(new Act.Open("chart", Act.Example.SHARE)))) return false;
+        hands.make(Move.point("order", "Übungsorder senden"), true);
+        return true;
     }
 
     private void restore() {

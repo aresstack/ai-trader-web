@@ -1,6 +1,7 @@
 package demo.ui.fx.research.school;
 
 import com.aresstack.aitrader.domain.school.Act;
+import com.aresstack.aitrader.domain.school.Goal;
 import com.aresstack.aitrader.domain.school.LessonStep;
 import demo.ui.fx.present.Move;
 import demo.ui.fx.present.Narrator;
@@ -58,7 +59,7 @@ final class LessonRun implements Runnable {
             if (!(part.from() instanceof LessonStep.Task task)) return null;
             if (help.compareTo(Help.HINT) < 0 && !task.hint().isEmpty()) return Help.HINT;
             if (help.compareTo(Help.FRAME) < 0 && task.place() != null) return Help.FRAME;
-            return help.compareTo(Help.SHOWN) < 0 && !task.shown().isEmpty() ? Help.SHOWN : null;
+            return help.compareTo(Help.SHOWN) < 0 && (!task.shown().isEmpty() || task.goal() instanceof Goal.PracticeOrder) ? Help.SHOWN : null;
         }
     }
 
@@ -356,6 +357,8 @@ final class LessonRun implements Runnable {
     /** The advisor does it. When that is not what the program waits for, e.g. because it cannot see it, the lesson goes on. */
     private void show(Turn at, LessonStep.Task task) {
         voice.hush();
+        // An order is only filled in. The user sends it, and then the task is done.
+        if (task.goal() instanceof Goal.PracticeOrder order && stage.fill(order)) return;
         for (Act act : task.shown()) {
             if (turn != at || leaving) return;
             make(stage.move(act));

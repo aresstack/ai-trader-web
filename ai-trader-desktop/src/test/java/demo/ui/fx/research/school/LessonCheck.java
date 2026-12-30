@@ -25,6 +25,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.BooleanSupplier;
+import java.util.stream.Collectors;
 
 /**
  * Goes through a lesson or an instruction in the running program, without a voice and as fast as the windows allow: does
@@ -44,6 +45,7 @@ final class LessonCheck {
     private final boolean together;
     private final List<String> framed = new ArrayList<>();
     private final Set<String> coming = new TreeSet<>();
+    private final List<String> times = new ArrayList<>();
     private String shared;
     private int played;
 
@@ -63,6 +65,11 @@ final class LessonCheck {
     /** What was framed for which words, to see whether it is what was meant; only noted in new perspectives. */
     List<String> framed() {
         return framed;
+    }
+
+    /** How long the windows took that were looked at for all that is meant to be in them. */
+    List<String> times() {
+        return times;
     }
 
     /** What is about windows the program does not have yet. It is left out and counts as soon as there is the window. */
@@ -100,24 +107,37 @@ final class LessonCheck {
                 }
             }
         }
-        places.forEach((open, acts) -> toPlay.addAll(missing(open, acts)));
-        return toPlay.stream().flatMap(script -> problems(script, null).stream()).toList();
+        List<String> problems = new ArrayList<>();
+        for (LessonScript script : toPlay) problems.addAll(problems(script, null));
+        places.forEach((open, acts) -> {
+            long begun = System.nanoTime();
+            for (Act act : missing(open, acts)) {
+                List<LessonScript> without = acts.get(act).stream().filter(script -> !toPlay.contains(script)).toList();
+                if (without.isEmpty()) continue;
+                List<String> found = new ArrayList<>(problems(without.getFirst(), null));
+                if (found.isEmpty()) continue;
+                // The same thing is missing for the others.
+                if (without.size() > 1) found.add(found.removeLast() + " Ebenso: " + without.stream().skip(1).map(LessonScript::title).collect(Collectors.joining(", ")) + ".");
+                problems.addAll(found);
+            }
+            times.add((System.nanoTime() - begun) / 1_000_000 + " ms " + open.window() + ", " + acts.size() + " Stellen");
+        });
+        return problems;
     }
 
-    /** Those that need something this window does not have. */
-    private Set<LessonScript> missing(Act.Open open, Map<Act, Set<LessonScript>> acts) {
-        Set<LessonScript> without = new LinkedHashSet<>();
+    /** What this window does not have of all that is looked for in it. */
+    private List<Act> missing(Act.Open open, Map<Act, Set<LessonScript>> acts) {
         Stagehand hands = Stagehand.get();
         if (!hands.offers(open.window())) {
             acts.values().forEach(some -> some.forEach(script -> coming(open.window(), script.title())));
-            return without;
+            return List.of();
         }
         if (played++ % TOGETHER == 0) renew();
         LessonStage stage = new LessonStage(store, perspectives, hands, new LessonGoals(context, perspectives, hands), false, List.of());
         stage.enter(shared);
+        List<Act> left = new ArrayList<>(acts.keySet());
         try {
             hands.make(stage.move(open), false);
-            List<Act> left = new ArrayList<>(acts.keySet());
             soon(() -> {
                 left.removeIf(act -> {
                     if (act instanceof Act.Point point) stage.makeRoom(point);
@@ -125,11 +145,10 @@ final class LessonCheck {
                 });
                 return left.isEmpty();
             });
-            left.forEach(act -> without.addAll(acts.get(act)));
         } catch (RuntimeException broken) {
-            acts.values().forEach(without::addAll);
+            // Playing one of them tells what it was.
         }
-        return without;
+        return left;
     }
 
     private void coming(String window, String title) {

@@ -78,7 +78,7 @@ class LessonsFitTheProgramTest {
     /** What only shows something need not be played one by one, unless that is wanted. */
     private static <T> void looked(String name, List<T> things, Function<T, String> id, Function<T, LessonScript> script) throws Exception {
         if (FRESH) all(name, things, id, script);
-        else report(name, check.problems(things.stream().map(script).toList()), List.of());
+        else report(name, check.problems(things.stream().map(script).toList()), check.times());
     }
 
     /** Whether this run is to play it. */
