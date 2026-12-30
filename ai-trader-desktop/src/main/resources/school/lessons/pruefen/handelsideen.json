@@ -15,7 +15,8 @@
     {"say": "Nimm nicht jede Idee. Zwei, die zu deinem Plan passen, sind besser als zehn, die nur schön klingen."},
     {"say": "Und dann bestimmst du selbst, wie viel du einsetzt. Die Stückzahl ergibt sich aus dem Stopp und aus dem Betrag, den du verlieren darfst."},
     {"say": "Am Ende schreibst du auf, was daraus geworden ist, auch bei den Ideen, die du liegen gelassen hast. Dabei hilft dir das Ideenbuch, es verfolgt jede Idee bis zum Schluss."},
-    {"say": "Wir drei Berater machen übrigens mit, jeder mit 10.000 € Spielgeld. Unter „Beraterdepots“ siehst du, wer vorn liegt. Trau aber keinem von uns nach fünf Geschäften."},
+    {"say": "Wir drei Berater machen übrigens mit, jeder mit 10.000 Euro Spielgeld. Unter „Beraterdepots“ siehst du, wer vorn liegt."},
+    {"say": "Trau aber keinem von uns nach fünf Geschäften. So weit kommt man auch mit Glück."},
     {"task": "Jetzt du: Such dir eine Idee aus und sag laut in einem Satz, was gegen sie spricht. Fällt dir nichts ein, kennst du sie noch nicht gut genug.", "until": {"opened": {"window": "ideas"}}, "hint": "Die Handelsideen stehen im Menü unter Fenster öffnen in der Gruppe Handel und Depot."}
   ],
   "remember": "Erst das Gegenargument, dann die Trefferquote mit der Zahl der Fälle, dann Chance gegen Risiko. Und die Stückzahl bestimmst immer du.",
