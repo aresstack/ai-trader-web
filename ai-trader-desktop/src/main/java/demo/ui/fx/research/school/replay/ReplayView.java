@@ -139,7 +139,7 @@ final class ReplayView implements SchoolReplay.View {
             }
         };
         start = new ReplayStart(this::begin, remedies);
-        round = new ReplayRound(record -> album.containsKey(record.key()), record -> lookAt(album.get(record.key())), this::nextRound, () -> desk.open(null), remedies);
+        round = new ReplayRound(record -> album.containsKey(record.key()), record -> lookAt(album.get(record.key())), this::nextRound, remedies);
         chart.setOnMoved(desk::stop, desk::target);
         chart.setOnMoving((stop, target) -> {
             if (again == null && current != null) side.moving(current, stop, target);
