@@ -7,8 +7,14 @@ import com.aresstack.aitrader.application.today.TodayMoment;
 import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
 import com.aresstack.aitrader.domain.briefing.daily.DailyReport;
 import com.aresstack.aitrader.domain.briefing.daily.DailySection;
+import com.aresstack.aitrader.domain.events.EventDetails;
+import com.aresstack.aitrader.domain.events.EventKind;
+import com.aresstack.aitrader.domain.events.EventSubject;
+import com.aresstack.aitrader.domain.events.EventTiming;
+import com.aresstack.aitrader.domain.events.MarketPhase;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -132,15 +138,40 @@ class ReportCardTest {
     }
 
     @Test
-    void whatTheMorningNamedStaysUntilItsDayIsOver() {
+    void whatTheMorningNamedStaysUntilItHasCome() {
         Bench bench = new Bench();
         DailyReport morning = bench.write(DailyFixtures.morning());
+        assertEquals(List.of("DAX", "Zahlen von Demo Halbleiter", "US-Inflation", "Demo Industrie"), texts(bench.at(DailyFixtures.TUESDAY, 8, 59)));
+        // From the opening on everybody sees for themselves how the day goes.
+        assertEquals(List.of("Zahlen von Demo Halbleiter", "US-Inflation", "Demo Industrie"), texts(bench.at(DailyFixtures.TUESDAY, 9, 0)));
         TodayContent noon = bench.at(DailyFixtures.TUESDAY, 14, 0);
         assertEquals("Bericht vor New York", noon.title());
         assertEquals("mit den Daten von jetzt", noon.head().note());
-        assertEquals(4, noon.lines().size());
+        assertEquals(List.of("Zahlen von Demo Halbleiter", "US-Inflation", "Demo Industrie"), texts(noon));
         assertEquals(morning.id(), wish(noon.lines().getFirst()).report());
+        assertEquals(List.of("Zahlen von Demo Halbleiter", "Demo Industrie"), texts(bench.at(DailyFixtures.TUESDAY, 14, 30)), "the figure is out");
+        // New York has closed: the price has held or not, and the company reports from now on.
+        assertEquals(List.of("Zahlen von Demo Halbleiter"), texts(bench.at(DailyFixtures.TUESDAY, 22, 20)));
         assertEquals(List.of(), bench.at(DailyFixtures.TUESDAY.plusDays(1), 7, 0).lines());
+    }
+
+    @Test
+    void resultsBeforeTheOpeningHaveComeWhenNewYorkTrades() {
+        Bench bench = new Bench();
+        bench.write(DailyFixtures.withDates(DailyFixtures.morning(), DailyFixtures.appointments(DailyFixtures.entry("eb", EventKind.EARNINGS_RELEASE,
+                EventSubject.company("DEMOB", "", "Demo Halbleiter SE").withMarketCap(new BigDecimal("96500000000"), "USD"), EventTiming.us(DailyFixtures.TUESDAY, MarketPhase.BEFORE_OPEN), EventDetails.NONE))));
+        assertEquals(List.of("Zahlen von Demo Halbleiter", "Demo Industrie"), texts(bench.at(DailyFixtures.TUESDAY, 15, 29)));
+        assertEquals(List.of("Demo Industrie"), texts(bench.at(DailyFixtures.TUESDAY, 15, 30)));
+    }
+
+    @Test
+    void aReportWhosePointsHaveComeDoesNotCallTheDayQuiet() {
+        Bench bench = new Bench();
+        bench.write(new DailyInputs(DailyKind.MORNING, DailyFixtures.at(DailyFixtures.TUESDAY, 7, 30), DailyFixtures.BERLIN, DailyFixtures.morningMarkets(), List.of(), List.of(), null, null, List.of(), List.of(), List.of()));
+        assertEquals(List.of("DAX"), texts(bench.at(DailyFixtures.TUESDAY, 8, 0)));
+        TodayContent trading = bench.at(DailyFixtures.TUESDAY, 9, 30);
+        assertEquals(List.of(), texts(trading));
+        assertEquals("Stand 7:30 Uhr", trading.head().note(), "it can still be read and listened to");
     }
 
     @Test

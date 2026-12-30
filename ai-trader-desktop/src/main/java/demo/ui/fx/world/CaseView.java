@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.impact.Companies;
 import com.aresstack.aitrader.application.impact.Company;
 import com.aresstack.aitrader.application.impact.WorldImpact.Since;
 import com.aresstack.aitrader.application.news.NewsInGerman;
+import com.aresstack.aitrader.application.world.CaseDates;
 import com.aresstack.aitrader.domain.world.CaseDirection;
 import com.aresstack.aitrader.domain.world.CaseReport;
 import com.aresstack.aitrader.domain.world.WorldCase;
@@ -18,6 +19,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.SplitPane;
@@ -31,10 +33,12 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * One event: what it is about, which countries take part, which shares it reaches with their prices since, why it does
@@ -43,7 +47,7 @@ import java.util.Optional;
 final class CaseView extends BorderPane {
     /** Wider than this the reasons stand beside the table, else below it. */
     private static final double BESIDE = 720;
-    private static final int MOST_COUNTRIES = 9;
+    private static final int MOST_COUNTRIES = 9, LATER_DATES = 5;
     /** Lower than this the reasons below the table would leave neither of them a line to read. */
     private static final double ROOM_FOR_REASONS = 230;
     /** Below this width the small course of reports would squeeze the title. */
@@ -57,6 +61,9 @@ final class CaseView extends BorderPane {
         void assume(CaseDirection direction);
 
         void since(Since moment);
+
+        /** Shows a date the event is heading for in the event calendar. */
+        void date(CaseDates.Ahead date);
 
         void chart(Company share);
 
@@ -75,9 +82,10 @@ final class CaseView extends BorderPane {
      * @param loading   true while prices are being read
      * @param ownShares how many shares the user holds or watches
      * @param about     how the event reaches the one share the list is about; null for none
+     * @param dates     what the event is heading for, the next first
      */
     record State(CaseImpact impact, List<Since> moments, Since since, CaseMoves.Reaction reaction, boolean loading, int ownShares,
-                 CaseImpact.CompanyStep about, Instant now) {
+                 CaseImpact.CompanyStep about, List<CaseDates.Ahead> dates, Instant now) {
         private String share() {
             return about == null ? "" : about.company().isin();
         }
@@ -89,6 +97,9 @@ final class CaseView extends BorderPane {
     private final IconButton back = new IconButton(Icons.ARROW_LEFT, "Zurück");
     private final Label title = new Label();
     private final Label course = new Label();
+    /** What the event is heading for next; a click opens the calendar there. */
+    private final Hyperlink nextDate = new Hyperlink();
+    private final Tooltip nextDateTip = tip("");
     private final CourseStrip strip = new CourseStrip();
     private final CompactComboBox<CaseDirection> assumption = new CompactComboBox<>();
     private final CompactComboBox<Since> since = new CompactComboBox<>(value -> value == null ? "" : value.label());
@@ -124,7 +135,16 @@ final class CaseView extends BorderPane {
         course.setWrapText(true);
         AdvisorMay.press(back).setOnAction(event -> actions.back());
         showBack(false, "Zurück");
-        VBox titles = new VBox(1, title, course);
+        nextDate.setId("world-next-date");
+        nextDate.getStyleClass().add("case-next");
+        nextDate.setGraphic(Icons.of(Icons.CALENDAR, 12));
+        nextDate.setWrapText(true);
+        nextDate.setTooltip(nextDateTip);
+        AdvisorMay.press(nextDate).setOnAction(event -> {
+            nextDate.setVisited(false);
+            if (state != null && !state.dates().isEmpty()) actions.date(state.dates().get(0));
+        });
+        VBox titles = new VBox(1, title, course, nextDate);
         titles.setMinWidth(0);
         HBox.setHgrow(titles, Priority.ALWAYS);
         HBox head = new HBox(6, back, titles, strip);
@@ -263,6 +283,7 @@ final class CaseView extends BorderPane {
         course.setText(CaseText.course(worldCase, next.now(), zone));
         course.setTooltip(worldCase.sources().isEmpty() ? null : tip("Quellen: " + String.join(", ", worldCase.sources())));
         strip.show(worldCase, next.now(), zone);
+        date(next);
         filling = true;
         try {
             List<CaseDirection> directions = worldCase.twoWays() ? List.of(CaseDirection.TOWARDS, CaseDirection.BACK) : List.of(CaseDirection.TOWARDS);
@@ -288,15 +309,36 @@ final class CaseView extends BorderPane {
         reports.show(worldCase.id(), worldCase.reports(), next.now(), zone);
     }
 
+    private void date(State shown) {
+        boolean known = !shown.dates().isEmpty();
+        nextDate.setVisible(known);
+        nextDate.setManaged(known);
+        if (!known) return;
+        CaseDates.Ahead date = shown.dates().get(0);
+        nextDate.getStyleClass().remove("bare");
+        if (!date.dayKnown()) nextDate.getStyleClass().add("bare");
+        nextDate.setText("Nächster Termin " + date.line(today(shown)));
+        String later = shown.dates().stream().skip(1).limit(LATER_DATES).map(other -> "\n" + other.line(today(shown))).collect(Collectors.joining());
+        nextDateTip.setText(date.meaning() + "\nQuelle: " + date.publisher() + (later.isEmpty() ? "" : "\n\nDanach:" + later)
+                + (date.dayKnown() ? "\n\nEin Klick öffnet den Ereigniskalender." : ""));
+    }
+
+    private LocalDate today(State shown) {
+        return LocalDate.ofInstant(shown.now(), zone);
+    }
+
     /** Shows why the event reaches the chosen line; for a group, and while none is chosen, what the event itself is about. */
     private void explain(ImpactRow row) {
         if (state == null) return;
         ImpactRow subject = row == null || row.effect() == null ? null : row;
         Company share = subject == null || subject.company() == null ? null : subject.company().company();
+        List<CaseReasons.Step> steps = new ArrayList<>(CaseReasons.of(state.impact(), subject, state.reaction(), companies, zone, this::words));
+        CaseReasons.Step ahead = CaseReasons.dates(state.dates(), today(state));
+        if (ahead != null) steps.add(ahead);
         reasons.show(new ReasonPane.Subject(state.impact().worldCase().id() + "|" + (subject == null ? "" : subject.key()),
                 subject == null ? "Worum es geht" : subject.name(), subject == null ? null : subject.effect(),
                 subject == null ? null : subject.certainty(), share, subject == null ? "" : subject.priced(),
-                subject == null || subject.move() == null ? "" : subject.move().verdict().meaning(subject.effect()), CaseReasons.of(state.impact(), subject, state.reaction(), companies, zone, this::words)));
+                subject == null || subject.move() == null ? "" : subject.move().verdict().meaning(subject.effect()), List.copyOf(steps)));
         if (share != null) actions.looked(share);
     }
 

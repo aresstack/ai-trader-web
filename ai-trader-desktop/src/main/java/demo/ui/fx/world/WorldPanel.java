@@ -19,6 +19,7 @@ import com.aresstack.aitrader.application.research.screener.IndexUniverses;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
+import com.aresstack.aitrader.application.world.CaseDates;
 import com.aresstack.aitrader.application.world.HeadlinePlaces;
 import com.aresstack.aitrader.application.world.WorldCases;
 import com.aresstack.aitrader.application.world.WorldCountries;
@@ -29,6 +30,7 @@ import com.aresstack.aitrader.domain.world.MarketRegion;
 import com.aresstack.aitrader.domain.world.WorldCase;
 import demo.ui.fx.DemoMode;
 import demo.ui.fx.panel.WorkspacePanel;
+import demo.ui.fx.research.events.EventViews;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.workspace.DesktopContext;
@@ -71,6 +73,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
@@ -694,6 +697,11 @@ public final class WorldPanel implements WorkspacePanel {
             turn();
             return;
         }
+        if (key.startsWith(GlobePane.DATE)) {
+            String date = key.substring(GlobePane.DATE.length());
+            calendar(() -> date);
+            return;
+        }
         if (key.startsWith(IndustryMap.MORE)) {
             industries.more(key);
             globe.show(industries);
@@ -713,6 +721,16 @@ public final class WorldPanel implements WorkspacePanel {
         if (row == null) return;
         chosen(row);
         opened(row);
+    }
+
+    /** Opens the event calendar at a date. @param key names it; asked on the worker, since the calendar may have to take the date over first */
+    private void calendar(Supplier<String> key) {
+        EventViews calendar = services == null ? null : services.find(EventViews.class).orElse(null);
+        if (calendar == null) return;
+        worker.execute(() -> {
+            String found = key.get();
+            Platform.runLater(() -> calendar.open(workspace, found));
+        });
     }
 
     /** A headline that ran by was clicked: the event it belongs to with its reports, and the globe turned there. */
@@ -867,6 +885,10 @@ public final class WorldPanel implements WorkspacePanel {
             shares.chart(share);
         }
 
+        @Override public void date(CaseDates.Ahead date) {
+            if (date.dayKnown()) calendar(() -> impact.dates().key(date));
+        }
+
         @Override public void menu(Company share, Node at) {
             shares.menu(share, at);
         }
@@ -994,7 +1016,7 @@ public final class WorldPanel implements WorkspacePanel {
         String wanted = past() ? pastWish : sinceWish;
         Since since = moments.stream().filter(moment -> moment.id().equals(wanted)).findFirst().orElse(moments.get(0));
         prices(shown, since, event.step());
-        caseView.show(new CaseView.State(shown, moments, since, reactions.get(since.time()), loadingPrices, view.ownShares(), event.step(), view.moment()));
+        caseView.show(new CaseView.State(shown, moments, since, reactions.get(since.time()), loadingPrices, view.ownShares(), event.step(), event.entry().dates(), view.moment()));
     }
 
     /** Looking back, "since then" is the first thing one wants to compare with. */

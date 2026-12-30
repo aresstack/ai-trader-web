@@ -73,11 +73,12 @@ public record PullbackList(PullbackUniverse universe, PullbackSpan span, List<Pu
     /**
      * The falls that deserve a look first: real losses of a single company with a known reason,
      * that no longer fall and after whose like the price recovered better than usual. What is no more
-     * than the usual up and down and what the user dismissed are left out.
+     * than the usual up and down and what the user dismissed are left out. A small fall comes behind every
+     * {@link Pullback#clear() clear} one: that there is nothing against it does not make it worth a look.
      */
     public List<Pullback> interesting(int count) {
         return rows.stream().filter(row -> !row.dismissed() && !row.noLoss() && !row.slight())
-                .sorted(Comparator.comparingDouble(PullbackList::interest).reversed())
+                .sorted(Comparator.comparing(Pullback::clear).thenComparingDouble(PullbackList::interest).reversed())
                 .limit(Math.max(0, count)).toList();
     }
 

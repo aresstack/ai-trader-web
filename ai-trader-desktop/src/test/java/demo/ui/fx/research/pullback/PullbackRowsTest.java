@@ -85,6 +85,15 @@ class PullbackRowsTest {
         assertEquals(Optional.of("Brook Utilities"), name(PullbackRows.first(list(List.of(brook)), List.of(brook), null)));
     }
 
+    /** Nothing speaks against a stock that has hardly moved, but it does not come before one that has really fallen. */
+    @Test void aSmallFallComesBehindEveryRealOne() {
+        Pullback cut = Falls.judged(fall("Halden Micro", -4.1, Falls.because(CauseKind.GUIDANCE, "", Falls.report("Halden Micro senkt den Ausblick", "2026-03-16T07:30:00Z"))), PullbackVerdict.Stance.AVOID);
+        Pullback small = Falls.judged(fall("Brook Utilities", -1.4, Falls.because(CauseKind.MARKET, "")), PullbackVerdict.Stance.LOOK);
+        List<Pullback> rows = List.of(cut, small);
+        assertEquals(List.of("Halden Micro", "Brook Utilities"), names(list(rows).interesting(5)));
+        assertEquals(Optional.of("Halden Micro"), name(PullbackRows.first(list(rows), rows, "")));
+    }
+
     @Test void afterDismissingTheNextOneBelowIsLookedAt() {
         List<Pullback> rows = List.of(halden, cedar, brook);
         assertEquals(Optional.of("Cedar Foods"), name(PullbackRows.beside(rows, halden.isin())));

@@ -10,6 +10,8 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 /** The comparison of the venues in words, the same in the window and in the answers of the advisors. */
@@ -83,10 +85,29 @@ public final class VenueText {
 
     /** The gap between bid and ask in cents and percent, e.g. "7 Cent (1,85 %)"; empty without both sides. */
     public static Optional<String> spread(VenueQuote quote) {
-        if (quote.bid().isEmpty() || quote.ask().isEmpty()) return Optional.empty();
-        BigDecimal gap = quote.ask().get().price().subtract(quote.bid().get().price());
-        return SpreadMemory.percent(quote.bid().get(), quote.ask().get())
-                .map(percent -> QuoteText.gap(gap, quote.currency()) + " (" + QuoteText.percent(percent) + ")");
+        return quote.bid().isEmpty() || quote.ask().isEmpty() ? Optional.empty() : spread(quote.bid().get().price(), quote.ask().get().price(), quote.currency());
+    }
+
+    /** The same for two prices; empty while they cross, as before an auction. */
+    public static Optional<String> spread(BigDecimal bid, BigDecimal ask, String currency) {
+        return SpreadMemory.percent(bid, ask).map(percent -> QuoteText.gap(ask.subtract(bid), currency) + " (" + QuoteText.percent(percent) + ")");
+    }
+
+    /**
+     * One venue of a comparison in full, as an advisor reads it out: "Demo Xetra: 2.001,50 €, 3,20 € mehr; Kurs 101,62 €, vor 20 s;
+     * Spanne 2 Cent (0,02 %); 1.200 Stück zu diesem Kurs; geöffnet bis 17:30".
+     */
+    public static String told(VenueOffer offer, boolean buy, Instant now, ZoneId zone) {
+        List<String> parts = new ArrayList<>();
+        parts.add(amount(offer).orElse("kein Kurs") + offer.behind().filter(VenueText::noticeable)
+                .map(difference -> ", " + QuoteText.money(difference) + (buy ? " mehr" : " weniger")).orElse(""));
+        offer.price().ifPresent(price -> parts.add("Kurs " + each(price.price(), offer.quote().currency())
+                + offer.priceTime().map(time -> ", " + QuoteText.age(time, now, zone)).orElse("")));
+        spread(offer.quote()).ifPresent(spread -> parts.add("Spanne " + spread));
+        if (offer.standing() != Standing.PARTLY) offer.pieces().ifPresent(size -> parts.add(pieces(size) + " zu diesem Kurs"));
+        caution(offer, buy, now, zone).or(() -> Optional.of(QuoteText.session(offer.session(), now, zone)).filter(until -> !until.isEmpty()).map(until -> "geöffnet " + until))
+                .ifPresent(parts::add);
+        return offer.listing().venue() + (offer.direct() ? " (Direkthandel)" : "") + ": " + String.join("; ", parts);
     }
 
     /** The same for the best offer of a comparison: only one that can be had now is worth the word. */

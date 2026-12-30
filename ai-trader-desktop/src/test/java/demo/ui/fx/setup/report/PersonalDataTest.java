@@ -67,6 +67,8 @@ class PersonalDataTest {
         assertEquals("peer [Adresse]:8080", clean("peer 192.168.178.21:8080"));
         assertEquals("OpenJDK (build 21.0.13.1+2-1), [Adresse].", clean("OpenJDK (build 21.0.13.1+2-1), 10.0.13.1."));
         assertEquals("C:\\Users\\Public\\Documents", clean("C:\\Users\\Public\\Documents"));
+        assertEquals("Java: 21.0.13, Ausgabe 1", clean("Java: " + ProgramState.version(Runtime.Version.parse("21.0.13.1+2"))));
+        assertEquals("21.0.5", ProgramState.version(Runtime.Version.parse("21.0.5+11-LTS")));
     }
 
     @Test void anOrdinaryWordIsNoUser() {

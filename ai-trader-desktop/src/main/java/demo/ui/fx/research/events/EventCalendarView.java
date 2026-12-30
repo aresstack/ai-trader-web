@@ -21,6 +21,7 @@ import demo.ui.fx.ui.ChoiceMenu;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.FitRow;
 import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.ui.OnScreen;
 import demo.ui.fx.ui.Ui;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.animation.PauseTransition;
@@ -191,7 +192,13 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
         if (reminders != null) subscriptions.add(reminders::close);
         desk.upkeep().read(query());
         load();
-        subscriptions.add(desk.onWanted(this::showWanted));
+        // A calendar left open in another perspective must not take the date the one before the user is asked for.
+        subscriptions.add(desk.onWanted(() -> {
+            if (OnScreen.seen(this)) showWanted();
+        }));
+        subscriptions.add(OnScreen.follow(this, seen -> {
+            if (seen) showWanted();
+        }));
         showWanted();
     }
 

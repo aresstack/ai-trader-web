@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.timesales;
 
 import com.aresstack.aitrader.application.timesales.TimeAndSalesView.Direction;
 import com.aresstack.aitrader.domain.TickHistorySnapshot;
+import com.aresstack.aitrader.domain.TimeAndSalesWindow;
 import com.aresstack.aitrader.domain.TradeTick;
 
 import java.math.BigDecimal;
@@ -32,16 +33,25 @@ public final class TimeAndSalesProjection {
     private TimeAndSalesProjection() {
     }
 
+    /** Everything the provider has sent. */
     public static TimeAndSalesView project(TickHistorySnapshot snapshot, QuoteTrail quotes) {
-        return project(snapshot, snapshot.ticks(), quotes, snapshot.request().start());
+        return project(snapshot, snapshot.ticks(), quotes, snapshot.request().start(), false);
     }
 
-    /** @param since earlier trades are left out: a list of the last ten minutes stays one while the window is open for hours */
-    public static TimeAndSalesView project(TickHistorySnapshot snapshot, QuoteTrail quotes, Instant since) {
-        return project(snapshot, snapshot.ticks().stream().filter(trade -> !trade.time().isBefore(since)).toList(), quotes, since);
+    /**
+     * What the provider has sent for the time the user has chosen. A list of the last ten minutes stays one while the window is open
+     * for hours, so earlier trades are left out; on a day without trades those of the days before stay.
+     *
+     * @param begins when that time begins, see {@link TimeAndSales#start}. If only the newest part of it was asked for, see
+     *               {@link TradeFeed}, the list is cut off.
+     */
+    public static TimeAndSalesView project(TickHistorySnapshot snapshot, QuoteTrail quotes, TimeAndSalesWindow window, Instant begins) {
+        boolean later = snapshot.request().start().isAfter(begins);
+        return window.minutes() ? project(snapshot, snapshot.ticks().stream().filter(trade -> !trade.time().isBefore(begins)).toList(), quotes, begins, later)
+                : project(snapshot, snapshot.ticks(), quotes, snapshot.request().start(), later);
     }
 
-    private static TimeAndSalesView project(TickHistorySnapshot snapshot, List<TradeTick> sent, QuoteTrail quotes, Instant since) {
+    private static TimeAndSalesView project(TickHistorySnapshot snapshot, List<TradeTick> sent, QuoteTrail quotes, Instant since, boolean later) {
         boolean some = sent.stream().anyMatch(TimeAndSalesProjection::sized);
         List<TradeTick> trades = sent.stream().filter(trade -> !some || sized(trade)).sorted(Comparator.comparing(TradeTick::time)).toList();
         List<TimeAndSalesView.Row> rows = new ArrayList<>(trades.size());
@@ -68,7 +78,7 @@ public final class TimeAndSalesProjection {
         Optional<BigDecimal> large = sizes.size() < ENOUGH ? Optional.empty()
                 : usual.map(middle -> middle.multiply(TIMES).max(sizes.get((int) (sizes.size() * TOP))));
         return new TimeAndSalesView(snapshot.listing(), rows, volume, Optional.ofNullable(vwap), usual, large, sizes.isEmpty() ? BigDecimal.ZERO : sizes.getLast(),
-                since, snapshot.incomplete(), snapshot.limitReached() && sent.size() == snapshot.ticks().size(), snapshot.receivedAt());
+                since, snapshot.incomplete(), later || snapshot.limitReached() && sent.size() == snapshot.ticks().size(), snapshot.receivedAt());
     }
 
     private static boolean sized(TradeTick trade) {
