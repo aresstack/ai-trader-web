@@ -15,10 +15,13 @@ import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
 
 import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
+import java.util.function.IntPredicate;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 /**
  * Leads from a line of the start page into the window it speaks of: the window comes to the front, and in it the very
@@ -30,6 +33,8 @@ import java.util.function.Predicate;
 final class TodayNavigator {
     /** So often a window that has just been opened is asked for the row; it may still be loading. */
     private static final int TRIES = 6;
+    /** News come from several sources; a quarter of a minute is not unusual for the first list. */
+    private static final int TRIES_FOR_NEWS = 25;
     private static final long PAUSE = 600;
 
     private final Predicate<PanelKind> offered;
@@ -59,11 +64,11 @@ final class TodayNavigator {
         return target.instrument() == null ? Optional.empty() : Optional.of(TodayTarget.chart(target.instrument(), target.listing()));
     }
 
-    /** @param words what the line says; finds its row in a window that knows no ids */
-    void go(TodayTarget target, String words) {
+    /** @param words what the line says, the most precise first; finds its row in a window that knows no ids */
+    void go(TodayTarget target, String... words) {
         reachable(target).ifPresent(place -> {
             if (place.window() == PanelKind.CHART && place.instrument() != null) chart(place.instrument(), place.listing());
-            else window(place, words);
+            else window(place, Stream.of(words).map(String::strip).filter(text -> !text.isEmpty()).distinct().toList());
         });
     }
 
@@ -101,9 +106,11 @@ final class TodayNavigator {
 
     // ── Other windows ──────────────────────────────────────────
 
-    private void window(TodayTarget place, String words) {
+    private void window(TodayTarget place, List<String> words) {
         PanelKind kind = place.window();
-        boolean there = workspace.state().panelOfKind(kind).isPresent();
+        WorkspaceState state = workspace.state();
+        // A window at the side that is closed exists for the workspace, but nothing has been loaded into it yet.
+        boolean there = state.panelOfKind(kind).filter(panel -> state.inCenter(panel.panelId()) ? !panel.minimized() : state.tools().isOpen(panel.panelId())).isPresent();
         boolean depot = kind == PanelKind.PORTFOLIO || kind == PanelKind.ORDERS;
         if (depot && depots != null) depots.choose(place.reference());
         boolean told = !place.reference().isEmpty() && tell(kind, place.reference());
@@ -111,7 +118,7 @@ final class TodayNavigator {
             front(id);
             if (told) return;
             if (kind == PanelKind.NEWS && !place.reference().isEmpty()) {
-                article(id, place.reference(), there);
+                article(id, place.reference());
             } else if (!depot && !place.reference().isEmpty() || place.instrument() != null) {
                 select(id, words, there ? 2 : TRIES);
             }
@@ -133,31 +140,32 @@ final class TodayNavigator {
         };
     }
 
-    private void article(String window, String article, boolean there) {
-        workspace.execute(new WorkspaceCommand.OpenNewsArticle(article));
-        if (there) return;
-        // A list that is still loading does not know the article yet.
-        repeat(() -> {
-            if (Stagehand.get().selected(window, "").isPresent()) return true;
+    /** A list that is still loading does not know the article yet; it is asked again until it does, or until the user has chosen another one. */
+    private void article(String window, String article) {
+        String[] before = {null};
+        repeat(attempt -> {
+            String chosen = Stagehand.get().selected(window, "").orElse("");
+            if (before[0] == null) before[0] = chosen;
+            else if (!chosen.isEmpty() && (!chosen.equals(before[0]) || attempt > 1)) return true;
             workspace.execute(new WorkspaceCommand.OpenNewsArticle(article));
             return false;
-        }, TRIES);
+        }, TRIES_FOR_NEWS);
     }
 
-    private void select(String window, String words, int tries) {
-        if (words.isBlank()) return;
-        repeat(() -> {
-            Stagehand.get().select(window, words, "");
+    private void select(String window, List<String> words, int tries) {
+        if (words.isEmpty()) return;
+        repeat(attempt -> {
+            Stagehand.get().select(window, words.get(attempt % words.size()), "");
             return true;
         }, tries);
     }
 
     /** Tries on a thread of its own until it worked. A window without such a row is still the right window. */
-    private void repeat(java.util.function.BooleanSupplier attempt, int tries) {
+    private void repeat(IntPredicate attempt, int tries) {
         worker.execute(() -> {
             for (int i = 0; i < tries; i++) {
                 try {
-                    if (attempt.getAsBoolean()) return;
+                    if (attempt.test(i)) return;
                 } catch (RuntimeException notYet) {
                     // The next try finds it, or it is not listed there.
                 }

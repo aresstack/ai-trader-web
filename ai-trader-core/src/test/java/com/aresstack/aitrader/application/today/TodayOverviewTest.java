@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.today;
 
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.tools.ToolTopic;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -309,6 +310,15 @@ class TodayOverviewTest {
         assertTrue(TodayTools.text(overview.page()).contains("Keine Verbindung zu comdirect; Kurse und Depot sind vom letzten Stand, 10:00 Uhr."),
                 TodayTools.text(overview.page()));
         assertEquals("today_read", TodayTools.read(overview).name());
+    }
+
+    @Test
+    void theQuickQuestionsHaveTheirToolAtHand() {
+        assertEquals(TodayTools.TOPIC.id(), ToolTopic.of("today_read"));
+        for (String question : List.of("Was ist heute wichtig für mich?", "Warum steigt oder fällt der Markt heute?", "Fass mir den Tag zusammen", "Wie steht der Markt?")) {
+            assertTrue(TodayTools.TOPIC.meant(question) > 0, question);
+        }
+        assertEquals(0, TodayTools.TOPIC.meant("Zeichne mir die Unterstützung in den Chart"));
     }
 
     @Test

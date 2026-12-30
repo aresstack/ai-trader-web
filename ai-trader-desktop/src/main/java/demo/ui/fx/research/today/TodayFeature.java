@@ -107,7 +107,7 @@ public final class TodayFeature {
         cards.register(new PullbacksCard(() -> services.find(PullbackRadar.class)));
         cards.register(new AlertsCard(() -> services.find(AlertDesk.class).map(AlertDesk::views)));
 
-        setup.tools().register(TodayTools.read(overview));
+        setup.tools().topic(TodayTools.TOPIC).register(TodayTools.read(overview));
         setup.views().panel(PanelKind.TODAY, (state, desktop, workspace) -> {
             TodayNavigator navigator = new TodayNavigator(kind -> ResearchPanels.offered(desktop, kind), services, worker, workspace, depots);
             List<WelcomeView.Invitation> invitations = first ? invitations(setup, depots, navigator) : List.of();
@@ -136,7 +136,7 @@ public final class TodayFeature {
         invitations.add(new WelcomeView.Invitation(Icons.PLUG, "Bei comdirect anmelden", "Deine Kurse, dein Depot und deine Orders", setup.context().connection()::connect));
         if (depots != null && depots.practice() != null) {
             invitations.add(new WelcomeView.Invitation(Icons.WALLET, "Mit dem Übungskonto beginnen", "Kaufen und verkaufen mit Spielgeld",
-                    () -> navigator.go(TodayTarget.in(PanelKind.PORTFOLIO, DepotCard.PRACTICE), "")));
+                    () -> navigator.go(TodayTarget.in(PanelKind.PORTFOLIO, DepotCard.PRACTICE))));
         }
         setup.services().find(SchoolDesk.class).ifPresent(school -> invitations.add(new WelcomeView.Invitation(Icons.SCHOOL, "Rundgang mit dem Berater",
                 "Das Programm in ein paar Minuten kennenlernen", () -> school.start("programm/erste-schritte"))));

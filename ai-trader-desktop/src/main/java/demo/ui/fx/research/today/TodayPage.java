@@ -191,7 +191,7 @@ final class TodayPage extends Region implements CardFrame.Host {
     }
 
     @Override public void go(TodayLine line) {
-        navigator.go(line.target(), line.text());
+        navigator.go(line.target(), line.text() + " " + line.note(), line.text());
     }
 
     @Override public boolean opens(CardFrame card) {
@@ -200,7 +200,7 @@ final class TodayPage extends Region implements CardFrame.Host {
     }
 
     @Override public void open(CardFrame card) {
-        navigator.go(card.shown().target(), "");
+        navigator.go(card.shown().target());
     }
 
     @Override public void menu(TodayLine line, Node owner, double screenX, double screenY) {

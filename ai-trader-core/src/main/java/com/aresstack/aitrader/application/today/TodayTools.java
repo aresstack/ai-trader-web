@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.today;
 
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
+import com.aresstack.aitrader.application.tools.ToolTopic;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.Instrument;
 
@@ -14,6 +15,10 @@ import java.util.Objects;
 public final class TodayTools {
     /** So long an advisor waits for the cards; what is not there by then is said to be missing. */
     private static final Duration PATIENCE = Duration.ofSeconds(12);
+    /** By these words of the user an advisor has the page at hand at once. */
+    public static final ToolTopic TOPIC = ToolTopic.of("today", "the user's day on one page: how the markets stand and why, the user's depot, what moves, "
+                    + "what is due and what is worth a second look", "",
+            "heute", "wichtig", "der Markt", "die Märkte", "die Börse", "Überblick", "zusammen", "den Tag", "Feierabend", "was ist los", "was gibt es Neues", "mein Depot");
 
     private TodayTools() {
     }

@@ -180,6 +180,23 @@ class TodayInProgramTest {
         await("the ideas tell about " + name, () -> shown("#idea-name").equals(name));
     }
 
+    @Test void aHeadlineAndAnAlarmLeadToTheirRows() throws Exception {
+        for (Map.Entry<String, String> place : Map.of(NewsCard.KEY, "news", AlertsCard.KEY, "alerts").entrySet()) {
+            TodayLine line = lines(place.getKey()).getFirst();
+            clickLine(place.getKey(), line.key());
+            await("chosen in its window: " + line.text(), () -> chosen(place.getValue()).contains(line.text()));
+        }
+    }
+
+    /** The row that is selected in a window; empty while there is none. */
+    private static String chosen(String window) {
+        try {
+            return Stagehand.get().selected(window, "").orElse("");
+        } catch (RuntimeException notOpenYet) {
+            return "";
+        }
+    }
+
     private static String shown(String label) throws Exception {
         return onFx(() -> desk.stage().getScene().lookup(label) instanceof Label found && found.isVisible() ? found.getText() : "");
     }
