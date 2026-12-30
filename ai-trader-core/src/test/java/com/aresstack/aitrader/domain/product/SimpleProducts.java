@@ -16,26 +16,26 @@ import java.util.OptionalDouble;
 import java.util.OptionalInt;
 
 /** For tests: a share at 100, products with a tenth of it and a curve simple enough to check every figure in the head. */
-final class SimpleProducts {
-    static final LocalDate TODAY = LocalDate.of(2026, 3, 2);
-    static final Instrument PRODUCT = new Instrument("DEMO-W", "Demo W", "", "EUR", "", "", null, List.of(), "", "Optionsschein");
-    static final Instrument SHARE = new Instrument("DEMO-A", "Demo Industrie AG", "", "EUR", "", "", null, List.of(), "", "Aktie");
-    static final double START = 100;
+public final class SimpleProducts {
+    public static final LocalDate TODAY = LocalDate.of(2026, 3, 2);
+    public static final Instrument PRODUCT = new Instrument("DEMO-W", "Demo W", "", "EUR", "", "", null, List.of(), "", "Optionsschein");
+    public static final Instrument SHARE = new Instrument("DEMO-A", "Demo Industrie AG", "", "EUR", "", "", null, List.of(), "", "Aktie");
+    public static final double START = 100;
     /** Time value of one piece, gone on the last day. */
-    static final double TIME = 0.5;
+    public static final double TIME = 0.5;
 
-    static DerivativeTerms terms(ProductType type, String strike, String cap, String barrier, Integer days) {
+    public static DerivativeTerms terms(ProductType type, String strike, String cap, String barrier, Integer days) {
         LocalDate end = days == null ? null : TODAY.plusDays(days);
         return new DerivativeTerms(InstrumentRef.of(PRODUCT), type, Optional.empty(), "EUR", "EUR", number(strike), number(cap), number(barrier), new BigDecimal("0.1"),
                 end, end, null, false, false, "", null, "Test", Instant.EPOCH);
     }
 
-    static BigDecimal number(String text) {
+    public static BigDecimal number(String text) {
         return text == null ? null : new BigDecimal(text);
     }
 
     /** The payout plus a time value that fades evenly. */
-    static ProductCurve curve(DerivativeTerms terms, Integer days) {
+    public static ProductCurve curve(DerivativeTerms terms, Integer days) {
         return new ProductCurve() {
             @Override public DerivativeTerms terms() { return terms; }
             @Override public double start() { return START; }
@@ -54,13 +54,13 @@ final class SimpleProducts {
         };
     }
 
-    static ProductSituation situation(DerivativeTerms terms, Integer days, Holding holding) {
+    public static ProductSituation situation(DerivativeTerms terms, Integer days, Holding holding) {
         ProductLink link = ProductLink.searching(PRODUCT).withTerms(terms, Optional.empty(), Instant.EPOCH).to(SHARE, Optional.empty());
         ProductCurve curve = curve(terms, days);
         return new ProductSituation(link, holding, new Prices(BigDecimal.valueOf(curve.price() - 0.01), BigDecimal.valueOf(curve.price() + 0.01), new BigDecimal("100"), null), curve, "", TODAY);
     }
 
-    static Holding pieces(int quantity, String cost) {
+    public static Holding pieces(int quantity, String cost) {
         return new Holding(BigDecimal.valueOf(quantity), Optional.ofNullable(number(cost)));
     }
 

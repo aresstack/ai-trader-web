@@ -1,5 +1,6 @@
 package demo.ui.fx.research.journal;
 
+import com.aresstack.aitrader.analysis.drawing.ChartProjection;
 import com.aresstack.aitrader.application.chart.PriceLines;
 import com.aresstack.aitrader.application.chart.TradeActivity;
 import com.aresstack.aitrader.application.chart.TradeMarker;
@@ -14,9 +15,12 @@ import com.aresstack.aitrader.domain.journal.JournalExecution;
 import com.aresstack.aitrader.domain.journal.JournalTrade;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import demo.ui.fx.chart.CandleChart;
+import demo.ui.fx.present.Presentable;
 import demo.ui.fx.theme.ThemeManager;
 import demo.ui.fx.workspace.DesktopContext;
 import javafx.application.Platform;
+import javafx.geometry.BoundingBox;
+import javafx.geometry.Bounds;
 import javafx.scene.layout.StackPane;
 
 import java.math.BigDecimal;
@@ -32,12 +36,14 @@ final class TradeChart extends StackPane implements AutoCloseable {
     /** Candles left free on both sides, as a share of the trade itself, and at least so many. */
     private static final double AROUND = 0.6;
     private static final int LEAST = 12;
+    private static final String STOP = "stop", TARGET = "target";
 
     private final DesktopContext context;
     private final CandleChart chart = new CandleChart();
     private final Subscription theme;
     private JournalTrade shown;
     private int asked;
+    private boolean loading;
     private List<Candle> candles = List.of();
 
     TradeChart(DesktopContext context) {
@@ -68,11 +74,13 @@ final class TradeChart extends StackPane implements AutoCloseable {
         chart.setCandles(List.of());
         chart.setPlaceholder("Kurse werden geladen …");
         int mine = ++asked;
+        loading = true;
         AggregationPeriod period = period(trade, now);
         context.worker().execute(() -> {
             List<Candle> loaded = load(trade, period, now);
             Platform.runLater(() -> {
                 if (mine != asked) return;
+                loading = false;
                 candles = loaded;
                 chart.setPeriod(period);
                 chart.setPlaceholder("Für diese Zeit gibt es keine Kurse.");
@@ -145,8 +153,8 @@ final class TradeChart extends StackPane implements AutoCloseable {
         chart.setTradeMarkers(marks);
         List<PriceLines.Shown> lines = new ArrayList<>();
         if (!candles.isEmpty()) {
-            line(lines, "stop", PriceLines.Kind.STOP, shown.stop(), "Stopp");
-            line(lines, "target", PriceLines.Kind.TARGET, shown.note().target(), "Ziel");
+            line(lines, STOP, PriceLines.Kind.STOP, shown.stop(), "Stopp");
+            line(lines, TARGET, PriceLines.Kind.TARGET, shown.note().target(), "Ziel");
         }
         chart.setPriceLines(lines);
     }
@@ -175,6 +183,55 @@ final class TradeChart extends StackPane implements AutoCloseable {
         int around = Math.max(LEAST, (int) Math.round((to - from) * AROUND));
         int first = Math.max(0, from - around);
         chart.showWindow(first, Math.min(candles.size() - 1, to + around) - first + 3);
+    }
+
+    // ── For an advisor ──────────────────────────────────────────
+
+    /** The purchases and sales in the picture, its stop and its target, for an advisor to name and point at. */
+    Presentable presentation() {
+        return new Presentable() {
+            @Override public String heading() {
+                return shown == null ? "Chart des Trades" : "Im Chart des Trades mit " + shown.instrument().name();
+            }
+
+            @Override public List<Item> items() {
+                if (shown == null || candles.isEmpty()) return List.of();
+                List<Item> items = new ArrayList<>();
+                for (int k = 0; k < shown.executions().size(); k++) {
+                    JournalExecution done = shown.executions().get(k);
+                    if (done.price() == null || candle(done.time()) < 0) continue;
+                    items.add(new Item("trade-" + k, (done.purchase() ? "Kauf" : "Verkauf") + " von " + JournalUi.pieces(done.quantity()) + " zu "
+                            + JournalUi.price(done.price(), done.currency()) + ", " + JournalUi.moment(done.time(), shown.timed())));
+                }
+                String currency = shown.first().currency();
+                if (shown.stop() != null) items.add(new Item(STOP, "Stopp bei " + JournalUi.price(shown.stop(), currency)));
+                if (shown.note().target() != null) items.add(new Item(TARGET, "Ziel bei " + JournalUi.price(shown.note().target(), currency)));
+                return items;
+            }
+
+            @Override public Optional<Spot> show(String id) {
+                if (items().stream().noneMatch(item -> item.id().equals(id))) return Optional.empty();
+                look();
+                if (id.equals(STOP) || id.equals(TARGET)) return Optional.of(new Spot(chart, () -> chart.priceLineTag(id)));
+                JournalExecution done = shown.executions().get(Integer.parseInt(id.substring(id.indexOf('-') + 1)));
+                return Optional.of(new Spot(chart, () -> area(candle(done.time()), done.price().doubleValue())));
+            }
+
+            @Override public void release() {
+            }
+
+            @Override public boolean loading() {
+                return loading;
+            }
+        };
+    }
+
+    /** Around one marked trade; null while it is not in the picture. */
+    private Bounds area(int candle, double price) {
+        ChartProjection place = chart.projection();
+        if (place == null || candle < 0) return null;
+        double x = place.xOfIndex(candle), y = place.y(price);
+        return new BoundingBox(x - 12, y - 14, 24, 28);
     }
 
     @Override public void close() {

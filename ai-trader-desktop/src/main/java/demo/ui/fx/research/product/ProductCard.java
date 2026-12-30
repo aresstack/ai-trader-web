@@ -1,5 +1,6 @@
 package demo.ui.fx.research.product;
 
+import com.aresstack.aitrader.application.product.ProductLines;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.domain.Instrument;
 import javafx.scene.Node;
@@ -48,6 +49,8 @@ final class ProductCard {
             if (visible && !card.isShowing() && owner.getScene() != null) card.show(owner, screenX, screenY);
         });
         view.show(product);
+        // Whoever looks at a product here finds its marks in the chart of its share.
+        services.find(ProductLines.class).ifPresent(lines -> lines.look(product));
         return card;
     }
 }

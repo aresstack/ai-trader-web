@@ -19,6 +19,7 @@ import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.derivative.Expectation;
 import com.aresstack.aitrader.domain.trading.derivative.ProductAnswer;
 import demo.ui.fx.present.AdvisorMay;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import javafx.animation.PauseTransition;
@@ -157,6 +158,7 @@ final class ProductBox extends VBox implements AutoCloseable {
         looking.setOnFinished(event -> search());
         purchase.setAlignment(Pos.CENTER_LEFT);
         pieces.setId("pullback-product-pieces");
+        Confidential.stake(pieces);
         practise.setId("pullback-product-practise");
         practise.setFocusTraversable(false);
         practise.setMinWidth(Button.USE_PREF_SIZE);

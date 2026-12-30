@@ -106,6 +106,30 @@ class PracticeOrderSafetyTest {
         assertEquals(List.of(), bankAsked);
     }
 
+    @Test void severalAreCancelledWithOneQuestionAndOnlyInPractice() {
+        flow().practise(buy(OrderDraft.Type.LIMIT, "90"), null, "", "Demo Aktie");
+        flow().practise(buy(OrderDraft.Type.LIMIT, "80"), null, "", "Demo Aktie");
+        List<BrokerOrder> waiting = practice.orders(account);
+        asked.clear();
+        chosen = REAL;
+        flow().cancelAll(waiting);
+        assertEquals(LOCKED, reports.getLast());
+        assertEquals(List.of(), asked);
+        chosen = account;
+        // The depot is changed while the question is open: nothing happens anywhere.
+        whileAsking = () -> chosen = REAL;
+        flow().cancelAll(waiting);
+        assertTrue(practice.orders(account).stream().allMatch(order -> order.status() == OrderLifecycleStatus.ACTIVE));
+        whileAsking = () -> { };
+        chosen = account;
+        asked.clear();
+        flow().cancelAll(waiting);
+        assertEquals(1, asked.size());
+        assertEquals("2 Orders gestrichen.", reports.getLast());
+        assertTrue(practice.orders(account).stream().allMatch(order -> order.status() == OrderLifecycleStatus.CANCELED));
+        assertEquals(List.of(), bankAsked);
+    }
+
     @Test void theRealDepotIsLockedTheMomentItIsChosen() {
         assertTrue(desk.open());
         chosen = REAL;

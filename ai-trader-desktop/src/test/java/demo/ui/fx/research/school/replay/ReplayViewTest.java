@@ -27,6 +27,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
@@ -65,6 +66,10 @@ class ReplayViewTest {
     private ReplayExercises exercises;
     private ReplayView view;
     private Stage stage;
+    /** What is left for the exercise among other windows, down to a school docked at the side of a screen of 1366 by 768. */
+    private static final double[][] SMALL = {{1080, 700}, {740, 370}, {700, 470}, {520, 560}, {415, 365}};
+    /** What goes into every case, in euros. */
+    private double amount = 2_000;
 
     /** The exercises on invented courses; the same cases in every run. */
     private void start(double width, double height, Theme theme) throws Exception {
@@ -88,7 +93,7 @@ class ReplayViewTest {
         onFx(() -> {
             ThemeManager.get().preview(theme);
             desk = new ReplayDesk(new RoundMaker(none, new InventedCourses(ReplayCast.bundled()), finders, new Random(5)), files,
-                    () -> ReplayCosts.USUAL.withAmount(2_000), Clock.systemUTC(), worker, Platform::runLater);
+                    () -> ReplayCosts.USUAL.withAmount(amount), Clock.systemUTC(), worker, Platform::runLater);
             exercises = new ReplayExercises(desk, files, worker, () -> { });
             stage = new Stage();
             Scene scene = new Scene(new StackPane(), width, height);
@@ -334,6 +339,15 @@ class ReplayViewTest {
         long right = onFx(() -> desk.table().played().stream().filter(record -> record.result().right()).count());
         assertTrue(says(right + " von 10 richtig"));
         assertTrue(says(last));
+        for (double[] size : SMALL) {
+            size(size);
+            shot("replay-dark-" + (int) size[0] + "-7-round");
+            assertTrue(onFx(() -> {
+                Node next = view.node().lookupAll(".replay-main").stream().filter(node -> node.getScene() != null && node != main() && node.isVisible()).findFirst().orElseThrow();
+                return view.node().sceneToLocal(next.localToScene(next.getLayoutBounds())).getMaxY() < size[1];
+            }), "one sees at once how to go on");
+        }
+        size(SMALL[0]);
         // The last one again, and back.
         onFx(() -> {
             List<Node> cases = new ArrayList<>(view.node().lookupAll(".replay-case"));
@@ -456,17 +470,17 @@ class ReplayViewTest {
 
     /** Pictures for looking at, and nothing that cannot be read in any of them. */
     @Test void everythingCanBeReadInEverySize() throws Exception {
+        // Results of four and five digits: the longest anybody is likely to see.
+        amount = 40_000;
         start(1080, 700, Theme.DARK);
         for (Theme theme : Theme.values()) {
-            // What fits in one theme fits in the other; the second one is only looked at. The smallest size is what is left for
-            // the exercise when the school stands among other windows on a screen of 1366 by 768.
-            for (double[] size : theme.dark() ? new double[][] {{1080, 700}, {700, 470}, {520, 560}, {415, 365}} : new double[][] {{1080, 700}}) {
-                onFx(() -> {
-                    ThemeManager.get().preview(theme);
-                    stage.setWidth(size[0]);
-                    stage.setHeight(size[1]);
-                    return null;
-                });
+            // What fits in one theme fits in the other; the second one is only looked at.
+            onFx(() -> {
+                ThemeManager.get().preview(theme);
+                return null;
+            });
+            for (double[] size : theme.dark() ? SMALL : new double[][] {{1080, 700}}) {
+                size(size);
                 String name = "replay-" + theme.name().toLowerCase(Locale.ROOT) + "-" + (int) size[0] + "-";
                 open(ReplayExercise.FALLING_KNIFE.id(), 0);
                 shot(name + "1-asked");
@@ -498,6 +512,14 @@ class ReplayViewTest {
         }
     }
 
+    private void size(double[] size) throws Exception {
+        onFx(() -> {
+            stage.setWidth(size[0]);
+            stage.setHeight(size[1]);
+            return null;
+        });
+    }
+
     private void shot(String name) throws Exception {
         Thread.sleep(200);
         onFx(() -> {
@@ -508,6 +530,13 @@ class ReplayViewTest {
             if (label.getText() == null || label.getText().isEmpty() || label.isWrapText() || label.getContentDisplay() == ContentDisplay.GRAPHIC_ONLY) continue;
             onFx(() -> {
                 assertTrue(label.getWidth() + 1 >= label.prefWidth(-1), () -> name + ": cut off: " + label.getText());
+                for (Node around = label.getParent(); around != null; around = around.getParent()) {
+                    if (!(around instanceof ScrollPane) && around != view.node()) continue;
+                    double end = around.sceneToLocal(label.localToScene(label.getLayoutBounds())).getMaxX();
+                    double room = around.getLayoutBounds().getWidth();
+                    assertTrue(end <= room + 1, () -> name + ": reaches out of its place: " + label.getText());
+                    break;
+                }
                 return null;
             });
         }

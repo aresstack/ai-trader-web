@@ -27,6 +27,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -39,7 +40,7 @@ class ProductSituationsTest {
     @BeforeEach void open() {
         broker.connect();
         DerivativeAnalysis analysis = DerivativeModule.create(environment, new FixtureCosts(TradingFixtures.tariff()));
-        ProductDirectory links = new ProductDirectory(new ProductLookup(broker.tradingData(), analysis, ListingPreference.first())::look, new ProductDirectory.Store() {
+        ProductDirectory links = new ProductDirectory(new ProductLookup(broker.tradingData(), analysis, ListingPreference.first(), UnaryOperator.identity())::look, new ProductDirectory.Store() {
             @Override public List<ProductLink> load() { return List.of(); }
             @Override public void save(List<ProductLink> all) { }
         }, Runnable::run, environment.clock(), () -> true);
