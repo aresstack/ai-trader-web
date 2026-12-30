@@ -9,6 +9,7 @@ import com.aresstack.aitrader.application.subscriptions.NewsSubscriptions;
 import com.aresstack.aitrader.application.subscriptions.SubscriptionFeeds.Engine;
 import com.aresstack.aitrader.application.workspace.PanelSettings.NewsSettings;
 import com.aresstack.aitrader.domain.news.NewsTimePrecision;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.ui.ChoiceMenu;
 import javafx.scene.control.MenuItem;
 
@@ -169,6 +170,7 @@ final class StoryScopes {
     /** Brings the entries up to date: which topics there are, what is new and which one can be cancelled. */
     void tell() {
         if (orders == null) return;
+        Confidential.mark(!current.followed().isEmpty(), menu);
         Collator german = Collator.getInstance(Locale.GERMAN);
         List<ChoiceMenu.Entry<Choice>> entries = new ArrayList<>();
         entries.add(new ChoiceMenu.Entry<>(EVERY, Scope.FOLLOWED.label(), count(""), ""));

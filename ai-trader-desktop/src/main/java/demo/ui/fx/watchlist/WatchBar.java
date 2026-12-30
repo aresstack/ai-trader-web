@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.workspace.PanelSettings.WatchlistSetti
 import com.aresstack.aitrader.application.workspace.PanelSettings.WatchlistSettings.Line;
 import com.aresstack.aitrader.application.workspace.PanelSettings.WatchlistSettings.View;
 import demo.ui.fx.present.AdvisorMay;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.IconButton;
@@ -141,6 +142,7 @@ final class WatchBar extends VBox {
             if (!lists.getItems().equals(all)) lists.getItems().setAll(all);
             lists.setValue(shown);
             explain(shown);
+            Confidential.mark(shown != null && shown.automatic() == null && !shown.index(), lists);
             // By itself the control would be as wide as an empty list of entries, not as its names.
             double longest = all.stream().mapToDouble(list -> TextWidths.of(list.name(), Font.font(12))).max().orElse(0);
             lists.setPrefWidth(Math.max(96, Math.min(WIDEST_NAME, longest + 40 + PICTURED)));

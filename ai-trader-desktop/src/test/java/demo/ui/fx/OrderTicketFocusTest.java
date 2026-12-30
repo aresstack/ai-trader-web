@@ -21,6 +21,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.input.KeyCode;
 import javafx.scene.robot.Robot;
 import org.junit.jupiter.api.AfterEach;
@@ -144,7 +145,7 @@ class OrderTicketFocusTest {
         desk.run(new WorkspaceCommand.PrepareOrder(WorkspaceState.DEFAULT_GROUP, OrderDraft.Side.SELL, OrderDraft.Type.LIMIT, null, new BigDecimal("21.00"), null, null));
         await("the price somebody clicked", () -> BANK.equals(security()) && "21,00".equals(entered("order-limit")));
         assertEquals(other.id(), venue().id(), "the price is of this venue");
-        assertTrue(onFx(() -> control("order-sell", javafx.scene.control.ToggleButton.class).orElseThrow().isSelected()));
+        assertTrue(onFx(() -> control("order-sell", ToggleButton.class).orElseThrow().isSelected()));
     }
 
     @Test void theButtonStaysInReachInALowWindow() throws Exception {
@@ -289,6 +290,79 @@ class OrderTicketFocusTest {
         });
         await("the search for warrants on it", () -> desk.workspace().state().panels().stream().anyMatch(panel -> panel.kind() == PanelKind.WARRANTS));
         assertEquals(share, desk.workspace().selection(WorkspaceState.DEFAULT_GROUP).orElseThrow().instrument());
+    }
+
+    @Test void aShareOfTheMoneyBecomesPiecesOfTheSecurityItWasChosenFor() throws Exception {
+        desk = DemoDesk.open(home);
+        practise();
+        PracticeDesk practice = desk.services().find(PracticeDesk.class).orElseThrow();
+        AccountId account = practice.broker().ownAccounts().getFirst();
+        desk.run(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
+        desk.run(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, named(CHEMISTRY), null));
+        await("a share with a price", () -> CHEMISTRY.equals(security()) && priced());
+        part("50 % des Guthabens");
+        await("as many as half of the money buys", () -> !entered("order-quantity").isEmpty());
+        BigDecimal half = practice.broker().available(account).multiply(new BigDecimal("0.5")), pieces = new BigDecimal(entered("order-quantity"));
+        Listing venue = venue();
+        assertTrue(cost(account, venue, pieces).compareTo(half) <= 0, pieces + " cost too much");
+        assertTrue(cost(account, venue, pieces.add(BigDecimal.ONE)).compareTo(half) > 0, pieces + " could be more");
+
+        // Somebody is faster than the answer.
+        Instrument other = named(INDUSTRY);
+        Listing elsewhere = desk.context().overview().listings(other).getFirst();
+        onFx(() -> {
+            choice("50 % des Guthabens").fire();
+            ticket().showSelection(other, elsewhere);
+            number("order-quantity").setText("1");
+            return null;
+        });
+        await("what the other one costs", () -> INDUSTRY.equals(security()) && onFx(() -> control("order-practice-costs", Label.class).isPresent()));
+        assertEquals("1", entered("order-quantity"), "the pieces were meant for " + CHEMISTRY);
+
+        onFx(() -> {
+            control("order-sell", ToggleButton.class).orElseThrow().fire();
+            return null;
+        });
+        part("Alles verkaufen");
+        await("there is nothing to sell", () -> onFx(() -> "Davon liegt nichts im Übungskonto.".equals(control("order-status", Label.class).map(Label::getText).orElse(""))));
+        Instrument held = practice.positions().getFirst().instrument();
+        desk.run(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, held, null));
+        await("one of the depot", () -> held.name().equals(security()));
+        onFx(() -> {
+            control("order-sell", ToggleButton.class).orElseThrow().fire();
+            return null;
+        });
+        part("Alles verkaufen");
+        assertEquals(practice.broker().held(account, held.id()).stripTrailingZeros().toPlainString(), entered("order-quantity"));
+    }
+
+    private static boolean priced() throws Exception {
+        return onFx(() -> control("order-ask", ButtonBase.class).filter(button -> !button.isDisabled()).isPresent());
+    }
+
+    private BigDecimal cost(AccountId account, Listing venue, BigDecimal pieces) {
+        return desk.services().find(PracticeDesk.class).orElseThrow().broker()
+                .check(account, OrderDraft.builder(venue, OrderDraft.Side.BUY, OrderDraft.Type.MARKET, pieces).build()).costs().orElseThrow().total();
+    }
+
+    /** Takes a share of what there is, from the menu behind the quantity. */
+    private static void part(String text) throws Exception {
+        onFx(() -> {
+            choice(text).fire();
+            return null;
+        });
+    }
+
+    private static MenuItem choice(String text) {
+        MenuButton unit = control("order-quantity-unit", MenuButton.class).orElseThrow();
+        unit.show();
+        unit.hide();
+        return unit.getItems().stream().filter(item -> text.equals(item.getText())).findFirst().orElseThrow();
+    }
+
+    private static OrderPreparationView ticket() {
+        for (Node step = number("order-quantity"); step != null; step = step.getParent()) if (step instanceof OrderPreparationView view) return view;
+        throw new AssertionError("no ticket");
     }
 
     /** What stands in the menu beside the share once everything is found. */
