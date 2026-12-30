@@ -26,6 +26,7 @@ import javafx.application.Platform;
 
 import java.math.BigDecimal;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -112,13 +113,12 @@ public final class InsightFeature {
                 return background().ask(task(brief, material)).text();
             }
         };
-        Insights insights = warehouse != null
-                ? new Insights(AnalysisCatalog.standard(), warehouse, warehouse, warehouse, warehouse,
-                new DeskEvidence(setup.context(), setup.services()), model, setup.environment().clock(), note)
-                : new Insights(AnalysisCatalog.standard(), passing, passing, passing, passing,
-                new DeskEvidence(setup.context(), setup.services()), model, setup.environment().clock(), note);
+        Clock clock = setup.environment().clock();
+        DeskEvidence evidence = new DeskEvidence(setup.context(), setup.services(), clock);
+        Insights insights = warehouse != null ? new Insights(AnalysisCatalog.standard(), warehouse, warehouse, warehouse, warehouse, evidence, model, clock, note)
+                : new Insights(AnalysisCatalog.standard(), passing, passing, passing, passing, evidence, model, clock, note);
         setup.services().provide(Insights.class, insights);
-        if (DemoMode.active()) seed(insights, setup.environment().clock().instant());
+        if (DemoMode.active()) seed(insights, clock.instant());
         WindowMemory memory = new WindowMemory(new VersionedJsonFile(setup.folder(FOLDER).resolve("window.json"), 1, "1.0.0", null), setup.environment().worker());
         // Closed with the other research services, which stops its timer.
         InsightUpkeep upkeep = new InsightUpkeep(insights, setup.folder(FOLDER).resolve("upkeep.txt"),

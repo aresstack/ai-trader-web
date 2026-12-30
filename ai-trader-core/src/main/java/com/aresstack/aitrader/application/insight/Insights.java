@@ -20,16 +20,17 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * The investment analysis as one service: hypotheses, the catalogue of analysis methods, the stored reports and
  * the data stock behind them. The window, a schedule and the assistant all go through here, so each gets the same
  * results and none computes what is already there.
  *
- * <p>A run first looks for a stored result. It is reused while it is younger than the method allows, was made
- * by the same method version with the same parameters and, for a condensing report, still rests on the newest
- * versions of its partial reports. Otherwise the method runs and its result is stored as a new version; earlier
- * versions stay. Nothing in here can place, change or cancel an order.
+ * <p>A run first looks for a stored result. It is reused while it is younger than the method allows, found data, knows
+ * the newest close, was made by the same method version with the same parameters and, for a condensing report, still
+ * rests on the newest versions of its partial reports. Otherwise the method runs and its result is stored as a new
+ * version; earlier versions stay. Nothing in here can place, change or cancel an order.
  *
  * <p>Blocking; call from a worker thread.
  */
@@ -46,6 +47,9 @@ public final class Insights {
     public record Freshness(boolean current, String reason) {
         static final Freshness CURRENT = new Freshness(true, "");
     }
+
+    /** How the subject of a report about a single security begins. */
+    private static final String ISIN = "isin:";
 
     private final AnalysisCatalog catalog;
     private final HypothesisStore hypotheses;
@@ -264,9 +268,15 @@ public final class Insights {
                 countries, observations::record, hypothesis == null ? null : worded(hypothesis)));
         // Without a connection a method finds nothing. What it found before stays the newest, however old it is.
         if (stored.isPresent() && draft.dataAsOf() == null && stored.get().dataAsOf() != null) return new Outcome(stored.get(), true);
+        // Asked again too early: a close that has not arrived yet, or still no data. That is no new version.
+        if (!force && stored.isPresent() && !expired(stored.get(), method) && says(stored.get()).equals(says(draft))) return new Outcome(stored.get(), true);
         Report saved = reports.save(draft);
         changed();
         return new Outcome(saved, false);
+    }
+
+    private static List<Object> says(Report report) {
+        return List.of(report.title(), report.parameters(), report.basedOn(), report.summary(), report.sections());
     }
 
     /** When a hypothesis was worded first; everything that is measured about it begins there. */
@@ -352,9 +362,11 @@ public final class Insights {
         if (!method.get().version().equals(report.methodVersion())) {
             return new Freshness(false, "Die Auswertung wurde seither verbessert.");
         }
-        Duration age = Duration.between(report.createdAt(), clock.instant());
-        if (age.compareTo(method.get().validFor()) > 0) {
-            return new Freshness(false, "Älter als " + span(method.get().validFor()) + ".");
+        if (expired(report, method.get())) return new Freshness(false, "Älter als " + span(method.get().validFor()) + ".");
+        // A source that had nothing to say may answer the next time.
+        if (report.dataAsOf() == null && report.kind() != ReportKind.SYNTHESIS) return new Freshness(false, "Beim letzten Mal waren keine Daten da.");
+        if (report.to() != null && measured(report, hypothesis).anyMatch(security -> evidence.closed(security).filter(day -> day.isAfter(report.to())).isPresent())) {
+            return new Freshness(false, "Seither gibt es einen neuen Schlusskurs.");
         }
         for (ReportRef ref : report.basedOn()) {
             Optional<Report> newest = reports.latest(ref.reportId());
@@ -375,6 +387,16 @@ public final class Insights {
             }
         }
         return Freshness.CURRENT;
+    }
+
+    private boolean expired(Report report, AnalysisMethod method) {
+        return Duration.between(report.createdAt(), clock.instant()).compareTo(method.validFor()) > 0;
+    }
+
+    /** The securities whose closes a report rests on. */
+    private static Stream<Hypothesis.Security> measured(Report report, Hypothesis hypothesis) {
+        if (report.kind() == ReportKind.TECHNICAL && report.subject().startsWith(ISIN)) return Stream.of(new Hypothesis.Security(report.subject().substring(ISIN.length()), "", ""));
+        return report.kind() == ReportKind.REVIEW && hypothesis != null ? hypothesis.instruments().stream() : Stream.empty();
     }
 
     private static String span(Duration duration) {

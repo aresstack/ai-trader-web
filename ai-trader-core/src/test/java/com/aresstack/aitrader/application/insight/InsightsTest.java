@@ -52,6 +52,8 @@ class InsightsTest {
     private final InMemoryInsightStore store = new InMemoryInsightStore();
     private int priceReads;
     private boolean withData = true;
+    /** The day of the last close there is, and the last trading day that is over; null when nobody knows. */
+    private LocalDate newest = LocalDate.of(2026, 12, 24), over;
     private final List<FundamentalFigure> more = new ArrayList<>();
     private final Evidence evidence = new Evidence() {
         @Override public Optional<Prices> prices(Hypothesis.Security security, int sessions) {
@@ -61,11 +63,15 @@ class InsightsTest {
             LocalDate day = LocalDate.of(2026, 12, 24).minusDays(259);
             // A steady rise of 0.2 % a day: every horizon is positive and the price is above both averages.
             double close = 50;
-            for (int index = 0; index < 260; index++) {
+            for (int index = 0; !day.plusDays(index).isAfter(newest); index++) {
                 close *= 1.002;
                 bars.add(new Bar(day.plusDays(index), BigDecimal.valueOf(close), BigDecimal.valueOf(1000 + index)));
             }
             return Optional.of(new Prices("broker-daily", "Xetra", "EUR", bars));
+        }
+
+        @Override public Optional<LocalDate> closed(Hypothesis.Security security) {
+            return Optional.ofNullable(over);
         }
 
         @Override public Headlines headlines(Instant since) {
@@ -136,6 +142,39 @@ class InsightsTest {
                 "other parameters are another result");
     }
 
+    @Test void aNewCloseIsFetchedAndNoVersionIsWrittenBeforeItIsThere() {
+        Insights insights = insights(InsightModel.none());
+        Hypothesis hypothesis = hypothesis(insights);
+        over = newest;
+        Report first = insights.run(TechnicalMethod.ID, hypothesis, SHARE, null, false).report();
+        assertTrue(insights.freshness(first).current());
+
+        clock.now = clock.now.plus(Duration.ofHours(7));
+        over = LocalDate.of(2026, 12, 28);
+        assertEquals("Seither gibt es einen neuen Schlusskurs.", insights.freshness(first).reason());
+        assertTrue(insights.run(TechnicalMethod.ID, hypothesis, SHARE, null, false).reused(), "the day is over, but its close has not arrived yet");
+        assertEquals(1, insights.versions(first.id()).size());
+
+        newest = over;
+        Insights.Outcome second = insights.run(TechnicalMethod.ID, hypothesis, SHARE, null, false);
+        assertFalse(second.reused());
+        assertEquals(LocalDate.of(2026, 12, 28), second.report().to());
+        assertTrue(insights.freshness(second.report()).current());
+    }
+
+    @Test void whatFoundNothingIsTriedAgainTheNextTime() {
+        Insights insights = insights(InsightModel.none());
+        withData = false;
+        Report nothing = insights.run(FundamentalMethod.ID, null, SHARE, null, false).report();
+        assertEquals("Beim letzten Mal waren keine Daten da.", insights.freshness(nothing).reason());
+        assertTrue(insights.run(FundamentalMethod.ID, null, SHARE, null, false).reused(), "still nothing is no new version");
+        withData = true;
+        Insights.Outcome found = insights.run(FundamentalMethod.ID, null, SHARE, null, false);
+        assertFalse(found.reused());
+        assertEquals(2, found.report().version());
+        assertTrue(insights.freshness(found.report()).current());
+    }
+
     @Test void theTechnicalPictureComputesReturnsAndKeepsThemInTheDataStore() {
         Insights insights = insights(InsightModel.none());
         Report report = insights.run(TechnicalMethod.ID, null, SHARE, null, false).report();
@@ -161,11 +200,12 @@ class InsightsTest {
     }
 
     @Test void onlyWholeYearsAreComparedAndARatioIsNoGrowth() {
-        more.addAll(List.of(figure("Umsatz", "Q3 2026", "40", "Mio. EUR"), figure("Umsatz", "letzte 12 Monate", "155", "Mio. EUR"),
+        more.addAll(List.of(figure("Umsatz", "Q3 2026", "40", "Mio. EUR"), figure("Umsatz", "letzte 12 Monate", "155", "Mio. EUR"), figure("Bilanzsumme", "2025", "41628", "Mio. USD"),
                 figure("Kurs-Gewinn-Verhältnis", "2024", "10", ""), figure("Kurs-Gewinn-Verhältnis", "2025", "20", ""),
                 figure("Dividendenrendite", "2024", "2", "%"), figure("Dividendenrendite", "2025", "4", "%")));
         Report report = insights(InsightModel.none()).run(FundamentalMethod.ID, null, SHARE, null, false).report();
         assertTrue(report.findings().stream().anyMatch(finding -> finding.text().equals("Umsatz: 130 Mio. € (2025), 30 % mehr als 2024.")), report.toString());
+        assertTrue(report.findings().stream().anyMatch(finding -> finding.text().equals("Bilanzsumme: 41,6 Mrd. $ (2025).")), "a large sum in the largest unit: " + report);
         assertTrue(report.findings().stream().noneMatch(finding -> finding.text().contains("Q3") && finding.signal() != Finding.Signal.NONE), "a quarter is not a year");
         assertEquals(2, report.findings().stream().filter(finding -> finding.signal() != Finding.Signal.NONE).count(), "a higher price for the profit is no better business");
     }
@@ -309,7 +349,7 @@ class InsightsTest {
 
         clock.now = clock.now.plus(Duration.ofHours(13));
         List<Report> renewed = insights.upkeep();
-        assertEquals(List.of(ReportKind.GEOPOLITICAL, ReportKind.TECHNICAL), renewed.stream().map(Report::kind).toList(),
+        assertEquals(List.of(ReportKind.TECHNICAL, ReportKind.GEOPOLITICAL), renewed.stream().map(Report::kind).toList(),
                 "the dossier and the price picture are past their time, the fundamentals are not, the closed hypothesis is left alone");
         assertEquals(1, asked.size(), "the model is asked only when the user starts it");
         assertFalse(insights.freshness(synthesis).current());

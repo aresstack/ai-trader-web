@@ -64,7 +64,7 @@ public final class FundamentalMethod implements AnalysisMethod {
         }
         Optional<SecurityFundamentals> found = run.evidence().fundamentals(security.isin());
         if (found.isEmpty()) {
-            return missing(reportId, run, now, "Zu " + security.name() + " sind noch keine Unternehmenskennzahlen da. Das Fenster „Unternehmen“ holt sie, sobald das Wertpapier dort geöffnet ist.");
+            return missing(reportId, run, now, "Zu " + security.name() + " sind keine Unternehmenskennzahlen da. Woran das liegt, steht im Fenster „Unternehmen“.");
         }
         SecurityFundamentals data = found.get();
         if (!data.available() || data.figures().isEmpty()) {
@@ -158,10 +158,11 @@ public final class FundamentalMethod implements AnalysisMethod {
         return (Text.signal(change) == Signal.NONE ? "fast wie " : Text.size(change) + (change > 0 ? " mehr als " : " weniger als ")) + before.period();
     }
 
-    /** The value with its unit; "Mio. €" is read faster than "Mio. EUR", and a provider's own text may bring the unit along. */
+    /** The value with its unit, a large sum as "41,6 Mrd. $"; a provider's own text may bring the unit along. */
     private static String shown(FundamentalFigure figure) {
         String unit = figure.unit().strip();
         boolean plain = figure.rawText().isBlank() || figure.rawText().equals(figure.value().toPlainString());
+        if (plain && unit.matches("(Mio|Mrd)\\. [A-Z]{3}")) return BriefingText.money(figure.value().movePointRight(unit.startsWith("Mio") ? 6 : 9), unit.substring(5));
         StringBuilder text = new StringBuilder(!plain ? figure.rawText().strip() : unit.matches("[A-Z]{3}") ? Text.price(figure.value(), "") : Text.number(figure.value()));
         for (String part : unit.split(" ")) if (!part.isEmpty() && text.indexOf(part) < 0) text.append(' ').append(BriefingText.sign(part));
         return text.toString().replace("EUR", "€").replace("USD", "$");
