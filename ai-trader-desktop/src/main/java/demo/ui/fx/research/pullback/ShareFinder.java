@@ -1,0 +1,55 @@
+package demo.ui.fx.research.pullback;
+
+import com.aresstack.aitrader.application.MarketOverview;
+import com.aresstack.aitrader.application.company.SecurityLookup;
+import com.aresstack.aitrader.application.product.ProductLinks;
+import com.aresstack.aitrader.application.pullback.PullbackTools;
+import com.aresstack.aitrader.application.research.ResearchServices;
+import com.aresstack.aitrader.application.tools.data.NamedSecurities;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.product.ProductLink;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Supplier;
+
+/** Finds the share an advisor names. A warrant or certificate leads to the share it is written on. */
+final class ShareFinder implements PullbackTools.Finder {
+    private static final Duration PATIENCE = Duration.ofSeconds(25);
+
+    private final MarketOverview overview;
+    private final ResearchServices services;
+    private final Supplier<Optional<Instrument>> viewed;
+
+    /** @param viewed the stock the user has open in the window of the radar */
+    ShareFinder(MarketOverview overview, ResearchServices services, Supplier<Optional<Instrument>> viewed) {
+        this.overview = overview;
+        this.services = services;
+        this.viewed = viewed;
+    }
+
+    @Override public PullbackTools.Found find(String text) {
+        if (text.isEmpty()) {
+            return new PullbackTools.Found(viewed.get().orElseThrow(() -> new IllegalArgumentException("Welche Aktie? view_list nennt die, die der Nutzer gerade ansieht.")), "");
+        }
+        NamedSecurities securities = new NamedSecurities(overview, services.findOr(SecurityLookup.class, new SecurityLookup(List.of(), null)));
+        NamedSecurities.Found found = securities.find(text);
+        if (!found.known()) throw new IllegalArgumentException("„" + text + "“: " + found.problem());
+        return about(DeskMarkets.identified(found.instrument()));
+    }
+
+    /** What a security is about: a share itself, a product its underlying. */
+    private PullbackTools.Found about(Instrument instrument) {
+        if (DeskMarkets.company(instrument.isin())) return new PullbackTools.Found(instrument, "");
+        if (instrument.isIndex()) throw new IllegalArgumentException("„" + instrument.name() + "“ ist ein Index. pullback_list zeigt, welche seiner Werte gefallen sind.");
+        ProductLink link = services.findOr(ProductLinks.class, ProductLinks.none()).await(instrument, PATIENCE);
+        if (link.underlying().isEmpty()) {
+            if (link.product()) throw new IllegalArgumentException("„" + instrument.name() + "“ ist ein Schein oder Zertifikat, und worauf es sich bezieht, ist nicht bekannt. Welche Aktie steht dahinter?");
+            return new PullbackTools.Found(instrument, "");
+        }
+        Instrument base = DeskMarkets.identified(link.underlying().get());
+        if (base.isIndex()) throw new IllegalArgumentException("„" + instrument.name() + "“ bezieht sich auf den Index „" + base.name() + "“. pullback_list zeigt, welche seiner Werte gefallen sind.");
+        return new PullbackTools.Found(base, "„" + instrument.name() + "“ bezieht sich auf " + base.name() + "; betrachtet wird diese Aktie.");
+    }
+}

@@ -69,7 +69,8 @@ class AdvisorChartToolsTest {
             String chartId = call(tools, "view_open", Map.of("kind", "chart", "instrument", "Demo Bank")).split(" ")[1];
             call(tools, "view_set", Map.of("panel", chartId, "setting", "Zeitraum", "value", "1 Jahr"));
             await("the chart found patterns", () -> call(tools, "view_read", Map.of("panel", chartId)).contains(" — "));
-            CandleChart chart = onFx(() -> find(stage.getScene().lookup("#instrument-panel-" + chartId)));
+            // The desk comes with charts of its own: the one that was opened here is meant.
+            CandleChart chart = onFx(() -> find(stage.getScene().getRoot().lookup("#instrument-panel-" + chartId)));
             assertNotNull(chart, "the chart is in the window");
 
             // Reading: what there is to work with.

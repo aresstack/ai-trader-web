@@ -56,7 +56,8 @@ class ChartTradingDayTest {
         // The last day with prices lies two trading days back: the calendar's day is empty, as on an unknown holiday.
         VenueHours hours = VenueHours.of(SHARE, NEW_YORK);
         LocalDate day = hours.before(hours.before(hours.dayAt(Instant.now())));
-        List<Candle> market = session(day);
+        List<Candle> market = new CopyOnWriteArrayList<>(session(day));
+        List<Runnable> updates = new CopyOnWriteArrayList<>();
         List<HistoryRequest> asked = new CopyOnWriteArrayList<>();
         HistoricalDataPort history = new HistoricalDataPort() {
             @Override public HistoricalDataSnapshot load(Listing listing, HistoryRequest request) {
@@ -67,7 +68,8 @@ class ChartTradingDayTest {
             @Override public Subscription subscribe(Listing listing, HistoryRequest request,
                     java.util.function.Consumer<HistoricalDataSnapshot> onSnapshot, java.util.function.Consumer<Throwable> onError) {
                 asked.add(request);
-                onSnapshot.accept(load(listing, request));
+                updates.add(() -> onSnapshot.accept(load(listing, request)));
+                updates.getLast().run();
                 return () -> { };
             }
         };
@@ -103,6 +105,14 @@ class ChartTradingDayTest {
             Label title = onFx(() -> (Label) view[0].lookup("#chart-day"));
             assertEquals(expected, onFx(title::getText));
             assertTrue(onFx(title::isVisible));
+
+            // A trade after all of that still belongs to the day and does not push its first minute out of the picture.
+            Candle last = market.getLast();
+            market.add(new Candle(last.time().plusSeconds(60), last.close(), last.close(), last.close(), last.close(), 100L));
+            updates.getLast().run();
+            await(() -> onFx(() -> chart.candles().size()) == market.size(), "the late trade");
+            assertEquals(0, (int) onFx(chart::firstVisible));
+            assertEquals(market.size(), (int) onFx(chart::visibleSlots));
 
             // After zooming in, a double click shows the whole day again.
             onFx(() -> { chart.zoomTime(true, 0.5); return null; });

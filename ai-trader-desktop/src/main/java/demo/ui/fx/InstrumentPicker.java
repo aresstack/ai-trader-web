@@ -100,6 +100,20 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
         onUserListingChange = handler == null ? listing -> { } : handler;
     }
 
+    /** For a narrow form: every choice takes a row of its own and all of its width, so no name is cut. */
+    public void stacked(String instrumentName, String listingName) {
+        choice(instruments, instrumentName);
+        choice(listings, listingName);
+    }
+
+    private void choice(ComboBox<?> box, String name) {
+        box.setAccessibleText(name);
+        box.setPromptText(name);
+        box.setMinWidth(0);
+        box.prefWidthProperty().bind(javafx.beans.binding.Bindings.createDoubleBinding(
+                () -> Math.max(0, getWidth() - getInsets().getLeft() - getInsets().getRight()), widthProperty(), insetsProperty()));
+    }
+
     /** Hide the free-text search when the instrument comes from the workspace selection. */
     public void setSearchVisible(boolean visible) {
         for (javafx.scene.Node node : List.of(query, searchButton)) {

@@ -1,0 +1,227 @@
+package demo.ui.fx.research.lab;
+
+import com.aresstack.aitrader.application.python.Calculation;
+import com.aresstack.aitrader.application.python.PythonReport;
+import demo.ui.fx.present.Presentable;
+import javafx.beans.binding.Bindings;
+import javafx.geometry.Bounds;
+import javafx.scene.Node;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Tooltip;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
+import javafx.scene.text.Font;
+
+import java.io.ByteArrayInputStream;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.IntConsumer;
+
+/** A result as the user reads it: texts, tables and charts below each other, in the order in which the script showed them. */
+final class LabPage extends ScrollPane implements Presentable {
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm");
+    /** Charts are drawn with two dots per unit of the screen, so that they stay sharp on a fine one. */
+    private static final double DOTS = 2;
+    /** So much larger than drawn a chart may become in a wide window. */
+    private static final double LARGEST = 1.5;
+    private static final int ORIGINS = 4;
+
+    /** Its fixed letter width keeps printed columns below each other. */
+    static final String MONO = "-fx-font-family: \"" + (Font.font("Consolas").getFamily().equals("Consolas") ? "Consolas" : "Monospaced") + "\";";
+
+    private record Shown(Item item, Node node) {
+    }
+
+    private final VBox page = new VBox();
+    private final List<Shown> shown = new ArrayList<>();
+
+    /** @param widened told how wide a chart may be whenever that changes */
+    LabPage(IntConsumer widened) {
+        page.getStyleClass().add("lab-page");
+        page.widthProperty().addListener((property, before, width) -> widened.accept((int) room()));
+        // A chart follows the page's width, so it must not hold the page at the width it has.
+        page.setMinWidth(0);
+        getStyleClass().add("lab-scroll");
+        setFitToWidth(true);
+        setHbarPolicy(ScrollBarPolicy.NEVER);
+        setContent(page);
+    }
+
+    /** The charts as pictures to draw. Takes its time, so not on the JavaFX thread. */
+    static Map<PythonReport.Picture, Image> decode(Calculation calculation) {
+        Map<PythonReport.Picture, Image> images = new IdentityHashMap<>();
+        for (PythonReport.Part part : calculation.report().parts()) {
+            if (part instanceof PythonReport.Picture picture) images.put(picture, new Image(new ByteArrayInputStream(picture.png())));
+        }
+        return images;
+    }
+
+    void show(Calculation calculation, Map<PythonReport.Picture, Image> images) {
+        PythonReport report = calculation.report();
+        shown.clear();
+        page.getChildren().clear();
+        if (!report.ok()) page.getChildren().addAll(problem(report));
+        boolean alone = report.parts().size() == 1 && report.parts().get(0) instanceof PythonReport.Table;
+        setFitToHeight(alone);
+        for (PythonReport.Part part : report.parts()) {
+            switch (part) {
+                case PythonReport.Text text -> add("Text", text.text().strip(), text(text.text()));
+                case PythonReport.Table table -> table(table, alone);
+                case PythonReport.Picture picture -> add("Diagramm" + (picture.title().isEmpty() ? "" : " „" + picture.title() + "“"),
+                        picture.about(), picture(picture, images.get(picture)));
+            }
+        }
+        if (report.ok() && report.parts().isEmpty()) page.getChildren().add(line("Das Skript hat gerechnet, aber nichts gezeigt.", "lab-note"));
+        if (report.cut()) page.getChildren().add(line("Es war mehr, als hier Platz hat. Ein Teil fehlt.", "lab-note"));
+        page.getChildren().add(origin(calculation));
+        setVvalue(0);
+    }
+
+    private void add(String kind, String about, Node node) {
+        shown.add(new Shown(new Item("teil-" + (shown.size() + 1), about.isEmpty() ? kind : kind + ": " + about), node));
+        page.getChildren().add(node);
+    }
+
+    private void table(PythonReport.Table table, boolean alone) {
+        if (!table.title().isEmpty()) page.getChildren().add(line(table.title(), "lab-heading"));
+        LabTable view = new LabTable(table);
+        if (alone) {
+            view.alone();
+            VBox.setVgrow(view, Priority.ALWAYS);
+        }
+        add("Tabelle" + (table.title().isEmpty() ? "" : " „" + table.title() + "“"),
+                String.join(", ", table.columns().stream().map(PythonReport.Column::name).filter(name -> !name.isEmpty()).toList()), view);
+        List<String> more = new ArrayList<>();
+        if (table.moreRows() > 0) more.add(String.format(Locale.GERMANY, "%,d weitere Zeilen", table.moreRows()));
+        if (table.moreColumns() > 0) more.add(String.format(Locale.GERMANY, "%,d weitere Spalten", table.moreColumns()));
+        if (!more.isEmpty()) page.getChildren().add(line("Nicht gezeigt: " + String.join(" und ", more), "lab-note"));
+    }
+
+    private static Node text(String text) {
+        Label label = line(text.stripTrailing(), "lab-text");
+        label.setStyle(MONO);
+        MenuItem copy = new MenuItem("Text kopieren");
+        copy.setOnAction(event -> LabFiles.copy(text));
+        label.setContextMenu(new ContextMenu(copy));
+        return label;
+    }
+
+    private Node picture(PythonReport.Picture picture, Image image) {
+        ImageView view = new ImageView(image);
+        view.getStyleClass().add("lab-picture");
+        view.setPreserveRatio(true);
+        view.setSmooth(true);
+        view.setAccessibleText(picture.title());
+        double most = image == null ? 0 : image.getWidth() / DOTS * LARGEST;
+        view.fitWidthProperty().bind(Bindings.createDoubleBinding(() -> Math.max(80, Math.min(most, room())),
+                page.widthProperty(), page.insetsProperty()));
+        MenuItem copy = new MenuItem("Diagramm kopieren");
+        copy.setOnAction(event -> LabFiles.copy(picture.png()));
+        MenuItem save = new MenuItem("Diagramm speichern …");
+        save.setOnAction(event -> LabFiles.savePicture(view, picture.title(), picture.png()));
+        ContextMenu menu = new ContextMenu(copy, save);
+        view.setOnContextMenuRequested(event -> {
+            menu.show(view, event.getScreenX(), event.getScreenY());
+            event.consume();
+        });
+        return view;
+    }
+
+    private double room() {
+        return page.getWidth() - page.snappedLeftInset() - page.snappedRightInset();
+    }
+
+    private static List<Node> problem(PythonReport report) {
+        List<Node> nodes = new ArrayList<>();
+        nodes.add(line(switch (report.end()) {
+            case ERROR -> report.error();
+            case TIME -> "Das Skript rechnete zu lange und wurde beendet.";
+            case MEMORY -> "Das Skript wollte zu viel Speicher und wurde beendet.";
+            case STOPPED -> "Angehalten.";
+            case BROKEN, OK -> report.error();
+        }, "lab-problem"));
+        if (!report.place().isEmpty()) {
+            Label place = line(String.join("\n", report.place()), "lab-text");
+            place.setStyle(MONO);
+            nodes.add(place);
+        }
+        return nodes;
+    }
+
+    /** When, by whom and from which data: one quiet line, all of it in its tooltip. */
+    private static Node origin(Calculation calculation) {
+        PythonReport report = calculation.report();
+        List<String> parts = new ArrayList<>();
+        parts.add(TIME.format(calculation.at().atZone(ZoneId.systemDefault())));
+        if (!calculation.by().isEmpty()) parts.add(calculation.by());
+        if (report.seconds() >= 0.1) parts.add(String.format(Locale.GERMANY, "%.1f s", report.seconds()));
+        List<String> origins = report.origins();
+        String data = String.join("; ", origins.stream().limit(ORIGINS).toList())
+                + (origins.size() > ORIGINS ? " und " + (origins.size() - ORIGINS) + " weitere" : "");
+        if (!origins.isEmpty()) parts.add("Daten: " + data);
+        Label label = line(String.join(" · ", parts), "lab-origin");
+        List<String> whole = new ArrayList<>();
+        if (origins.size() > ORIGINS) whole.add("Daten:\n" + String.join("\n", origins));
+        if (!report.notes().isEmpty()) whole.add("Hinweise der Rechenpakete:\n" + String.join("\n", report.notes()));
+        if (!whole.isEmpty()) {
+            Tooltip tip = new Tooltip(String.join("\n\n", whole));
+            tip.setWrapText(true);
+            tip.setMaxWidth(560);
+            label.setTooltip(tip);
+        }
+        return label;
+    }
+
+    private static Label line(String text, String style) {
+        Label label = new Label(text);
+        label.getStyleClass().add(style);
+        label.setWrapText(true);
+        label.setMinHeight(USE_PREF_SIZE);
+        return label;
+    }
+
+    // ── What an advisor names and points at ────────────────────
+
+    @Override public String heading() {
+        return "Ergebnis";
+    }
+
+    @Override public List<Item> items() {
+        return shown.stream().map(Shown::item).toList();
+    }
+
+    @Override public Optional<Spot> show(String id) {
+        return shown.stream().filter(one -> one.item().id().equals(id)).findFirst().map(one -> {
+            bringIn(one.node());
+            return new Spot(one.node(), () -> onScreen(one.node()));
+        });
+    }
+
+    @Override public void release() {
+        // Nothing of the page was changed to show something.
+    }
+
+    private void bringIn(Node node) {
+        double hidden = page.getHeight() - getViewportBounds().getHeight();
+        if (hidden > 0) setVvalue(Math.min(1, Math.max(0, (node.getBoundsInParent().getMinY() - 8) / hidden)));
+    }
+
+    /** The part of the node that is within the window; null when it is scrolled away. */
+    private Bounds onScreen(Node node) {
+        Bounds all = node.getBoundsInLocal(), view = node.sceneToLocal(localToScene(getBoundsInLocal()));
+        if (view == null || !all.intersects(view)) return null;
+        double left = Math.max(all.getMinX(), view.getMinX()), top = Math.max(all.getMinY(), view.getMinY());
+        return new javafx.geometry.BoundingBox(left, top, Math.min(all.getMaxX(), view.getMaxX()) - left, Math.min(all.getMaxY(), view.getMaxY()) - top);
+    }
+}

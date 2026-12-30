@@ -136,7 +136,7 @@
     "short": "Dein Gesprächspartner im Programm. Er liest, was auf dem Bildschirm steht, erklärt es und bedient die Fenster für dich.",
     "example": "„Such mir einen Optionsschein auf diese Aktie, die in zwei Monaten bei 110 stehen soll“: Er füllt die Suche aus und zeigt dir das Ergebnis.",
     "watch": "Er kann sich irren und weiß nichts über die Zukunft. Frag nach der Quelle und nach dem, was dagegen spricht.",
-    "show": {"window": "assistant", "target": "KI-Assistent"},
+    "show": {"window": "assistant", "target": "Nachricht an den Berater"},
     "related": ["Handelsberater", "Politikberater", "Forschungsberater"],
     "lesson": "programm/berater"
   },

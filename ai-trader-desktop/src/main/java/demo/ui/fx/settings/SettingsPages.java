@@ -2,14 +2,16 @@ package demo.ui.fx.settings;
 
 import com.aresstack.aitrader.adapter.comdirect.LoginLocatorSettings;
 import com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings;
-import com.aresstack.aitrader.adapter.keepass.KeePassLoginVault;
+import com.aresstack.aitrader.application.background.BackgroundModel;
 import com.aresstack.aitrader.application.defaults.Defaults;
 import com.aresstack.aitrader.application.profiles.IndicatorProfiles;
 import com.aresstack.aitrader.application.shortcut.Shortcuts;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
 import demo.ui.fx.informer.FinderDefaults;
 import demo.ui.fx.notify.NoticeSettings;
+import demo.ui.fx.research.evidence.PatternPreferences;
 import demo.ui.fx.setup.BackupDesk;
+import demo.ui.fx.setup.access.Accesses;
 import demo.ui.fx.shell.SearchFieldWidth;
 import demo.ui.fx.sound.SoundDevice;
 import demo.ui.fx.timeframe.TimeframeSettings;
@@ -25,7 +27,7 @@ import java.util.List;
  */
 public final class SettingsPages {
     private final BrokerLoginSettings login;
-    private final KeePassLoginVault vault;
+    private final Accesses accesses;
     private final LoginLocatorSettings locators;
     private Defaults defaults;
     private IndicatorProfiles profiles;
@@ -34,10 +36,12 @@ public final class SettingsPages {
     private BackupDesk backups;
     private NoticeSettings notices;
     private String systemNotices = "";
+    private BackgroundModel background;
 
-    public SettingsPages(BrokerLoginSettings login, KeePassLoginVault vault, LoginLocatorSettings locators) {
+    /** @param accesses every login and key the program can use */
+    public SettingsPages(BrokerLoginSettings login, Accesses accesses, LoginLocatorSettings locators) {
         this.login = login;
-        this.vault = vault;
+        this.accesses = accesses;
         this.locators = locators;
     }
 
@@ -82,21 +86,29 @@ public final class SettingsPages {
         return this;
     }
 
+    /** What the program asks a language model by itself; without it the advisors' page says nothing about costs. */
+    public SettingsPages background(BackgroundModel value) {
+        background = value;
+        return this;
+    }
+
     /** New pages with the values that hold now. */
     public List<SettingsPage> create() {
         List<SettingsPage> pages = new ArrayList<>(List.of(
                 new GeneralPage(SearchFieldWidth.get(), TooltipDelay.get()),
                 new AppearancePage(SnapSettings.get()),
                 new ChartPage(profiles, TimeframeSettings.get()),
+                new PatternsPage(PatternPreferences.get()),
                 new VenuePage(defaults)));
         if (trader != null) pages.add(new TraderPage(trader));
         pages.addAll(List.of(
                 new ResearchPage(login, FinderDefaults.get()),
                 new SoundPage(SoundDevice.get())));
         if (notices != null) pages.add(new NoticesPage(notices, systemNotices));
-        pages.add(new AdvisorsPage());
+        pages.add(new AdvisorsPage(background));
         if (shortcuts != null) pages.add(new ShortcutsPage(shortcuts));
-        pages.add(new LoginPage(login, vault, locators));
+        pages.add(new AccessPage(accesses));
+        pages.add(new LoginPage(login, accesses, locators));
         if (backups != null) pages.add(new BackupPage(backups));
         return pages;
     }

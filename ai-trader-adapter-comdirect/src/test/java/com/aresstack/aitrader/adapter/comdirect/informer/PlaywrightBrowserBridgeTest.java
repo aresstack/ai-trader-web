@@ -1,6 +1,6 @@
 package com.aresstack.aitrader.adapter.comdirect.informer;
 
-import com.microsoft.playwright.BrowserType;
+import com.aresstack.aitrader.adapter.browser.GivenBrowser;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,7 +13,6 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -49,13 +48,33 @@ class PlaywrightBrowserBridgeTest {
         });
     }
 
+    /** A page in an older encoding that says so only at its top, as many German pages do. */
+    private void latin(String path, String html, String contentType) {
+        server.createContext(path, exchange -> {
+            byte[] body = html.getBytes(StandardCharsets.ISO_8859_1);
+            exchange.getResponseHeaders().add("Content-Type", contentType);
+            exchange.sendResponseHeaders(200, body.length);
+            try (var out = exchange.getResponseBody()) {
+                out.write(body);
+            }
+        });
+    }
+
+    @Test void readsAPageWithoutShowingItInTheEncodingItNames() {
+        latin("/named", "<p>Fälligkeit</p>", "text/html; charset=ISO-8859-1");
+        latin("/top", "<html><head><meta charset=\"iso-8859-15\"></head><p>Fälligkeit</p></html>", "text/html");
+        page("/modern", "<body><p>Fälligkeit</p></body>");
+        try (BrowserBridge browser = browser()) {
+            for (String path : new String[]{"/named", "/top", "/modern"}) assertTrue(browser.fetch(base + path).contains("Fälligkeit"), path);
+        }
+    }
+
     @AfterEach void stop() {
         server.stop(0);
     }
 
     private static BrowserBridge browser() {
-        return new PlaywrightBrowserBridge(true, null, new BrowserType.LaunchOptions()
-                .setExecutablePath(Path.of(System.getenv("AITRADER_BROWSER"))).setArgs(List.of("--no-sandbox")));
+        return new PlaywrightBrowserBridge(true, null, () -> new GivenBrowser(Path.of(System.getenv("AITRADER_BROWSER"))));
     }
 
     @Test void waitsForWhatAScriptFillsInAndReadsFrames() {

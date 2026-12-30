@@ -51,6 +51,7 @@ public final class WorkspaceCommandBus implements CommandBus {
     /** The central window the user worked in last, by perspective id. */
     private final Map<String, String> lastWindow = new ConcurrentHashMap<>();
     private volatile ConnectionState connectionState = ConnectionState.DISCONNECTED;
+    private final WayBack wayBack;
 
     public WorkspaceCommandBus(Perspectives perspectives, MarketOverview overview, ListingPreference listingPreference,
                                Watchlists watchlists, ConnectionActions connection) {
@@ -71,6 +72,7 @@ public final class WorkspaceCommandBus implements CommandBus {
         this.watchlists = watchlists;
         this.connection = connection == null ? ConnectionActions.unavailable() : connection;
         this.executor = Objects.requireNonNull(executor, "executor");
+        wayBack = new WayBack(perspectives, watchlists, this::areaOrUsual, this::handle);
         perspectives.observe(event -> {
             if (event instanceof PerspectiveEvent.Opened opened) executor.execute(() -> restoreSelections(opened.perspective().id()));
         });
@@ -135,8 +137,10 @@ public final class WorkspaceCommandBus implements CommandBus {
     private CommandResult handle(WorkspaceCommand command) {
         Workspace before = workspace();
         Map<String, Selection> colours = colours(before.state());
+        var step = wayBack.before(command);
         CommandResult result = dispatch(command);
         if (!result.ok()) return result;
+        Optional.ofNullable(step.get()).ifPresent(perspectives.history()::add);
         rememberFocus(command, result);
         rememberWindow(command, result);
         Workspace shown = workspace();
@@ -144,6 +148,7 @@ public final class WorkspaceCommandBus implements CommandBus {
             if (shown != before) takeAlong(before, shown);
             if (command instanceof ClosePerspective close) activeWindows.forget(close.perspectiveId());
         }
+        if (command instanceof Undo) joinColours(shown);
         // Another venue for the picked one, e.g. in the order ticket, reaches the followers only while they show it.
         boolean picked = command instanceof SelectInstrument select && WorkspaceState.DEFAULT_GROUP.equals(select.group())
                 || command instanceof SelectListing choice && WorkspaceState.DEFAULT_GROUP.equals(choice.group())
@@ -176,6 +181,10 @@ public final class WorkspaceCommandBus implements CommandBus {
                     ? focusWindow(workspace(), focus.panelId())
                     : CommandResult.failed(workspace().state(), "Panel nicht gefunden: " + focus.panelId());
             case ConfigureChart configure -> configureChart(workspace(), configure);
+            case KeepChart keep -> updatePanel(workspace(), keep.panelId(),
+                    panel -> panel.settings() instanceof ChartSettings current ? panel.withSettings(keep.settings()
+                            .withAnalysis(current.analysis()).withContributions(current.contributions())) : panel,
+                    (version, panel) -> new PanelConfigured(version, panel));
             case ConfigureNews configure -> configureNews(workspace(), configure);
             case ConfigureTimeAndSales configure -> configureTimeAndSales(workspace(), configure);
             case ConfigureWatchlist configure -> updatePanel(workspace(), configure.panelId(),
@@ -202,10 +211,23 @@ public final class WorkspaceCommandBus implements CommandBus {
                 yield CommandResult.ok(workspace().state(), id);
             }
             case ClosePerspective close -> { perspectives.close(close.perspectiveId()); yield CommandResult.ok(workspace().state()); }
+            case ResetPerspective reset -> {
+                perspectives.reset(reset.perspectiveId());
+                restoreSelections(reset.perspectiveId());
+                perspectives.activate(reset.perspectiveId());
+                yield CommandResult.ok(workspace().state());
+            }
             case ActivatePerspective activate -> { perspectives.activate(activate.perspectiveId()); yield CommandResult.ok(workspace().state()); }
             case ReorderPerspectives reorder -> { perspectives.reorder(reorder.perspectiveIds()); yield CommandResult.ok(workspace().state()); }
             case AddToWatchlist add -> addToWatchlist(workspace(), add);
             case RemoveFromWatchlist remove -> removeFromWatchlist(workspace(), remove);
+            case DeleteWatchlist delete -> {
+                if (watchlists == null) yield CommandResult.failed(workspace().state(), "Watchlists nicht verfügbar.");
+                watchlists.delete(delete.watchlistId());
+                yield CommandResult.ok(workspace().state());
+            }
+            case Undo ignored -> perspectives.history().undo().map(step -> CommandResult.ok(workspace().state()))
+                    .orElseGet(() -> CommandResult.failed(workspace().state(), "Es gibt nichts mehr, was sich rückgängig machen lässt."));
             case PrepareOrder prepare -> prepareOrder(workspace(), prepare);
             case OpenNewsArticle open -> emit(workspace(), state -> new NewsArticleOpened(state.version(), open.articleId()));
             case Connect ignored -> { connection.connect(); yield CommandResult.ok(workspace().state()); }
@@ -391,6 +413,15 @@ public final class WorkspaceCommandBus implements CommandBus {
                 perspectives.workspace(id).filter(other -> other != changed
                         && !other.state().panelsInGroup(colour.id()).isEmpty()).ifPresent(other -> showInColour(other, colour, selection));
             }
+        }
+    }
+
+    /** A window or a perspective that comes back shows what its colour shows in the other perspectives by now. */
+    private void joinColours(Workspace back) {
+        for (ColourGroup colour : ColourGroup.values()) {
+            if (back.state().panelsInGroup(colour.id()).isEmpty()) continue;
+            wearing(colour, null).stream().filter(other -> other != back).flatMap(other -> other.state().selection(colour.id()).stream())
+                    .findFirst().ifPresent(selection -> showInColour(back, colour, selection));
         }
     }
 

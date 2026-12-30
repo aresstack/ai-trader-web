@@ -1,44 +1,55 @@
-# Zugangsdaten und Schlüssel
+# Zugänge und Schlüssel
 
-Stand 22.12.2026.
+Alle Zugänge stehen auf einer Seite: Menü ☰ → Einstellungen → **„Zugänge“**. Zu jedem Anbieter steht dort, wofür er gut
+ist, was er kostet und ob er funktioniert.
 
-Alle Zugangsdaten der Anwendung liegen in KeePass. In Einstellungsdateien steht höchstens der
-Titel des KeePass-Eintrags, nie der Schlüssel selbst.
+## So richtest du einen Zugang ein
 
-| Zugang | KeePass-Eintrag | Eingestellt unter |
-|---|---|---|
-| comdirect-Anmeldung | frei wählbar, Adresse des Eintrags muss comdirect sein | Einstellungen → „Anmeldung / KeePass“ |
-| Finviz-Export (nur Elite) | Vorgabe „Finviz Elite“, Token als Passwort | Marktübersicht → Screener → Profil → „Finviz-Exportzugang …“ |
+1. **KeePass koppeln.** Alle Schlüssel liegen in KeePass und nirgends sonst, darum kommt es zuerst. Du brauchst KeePass 2
+   und das Plugin KeePassRPC (beide Links stehen auf der Seite): Lege die Datei `KeePassRPC.plgx` in den Ordner `Plugins`
+   von KeePass und starte KeePass neu. Dann „Koppeln“ drücken und den Code eingeben, den KeePass zeigt.
+2. **Schlüssel holen.** Der Link neben dem Feld öffnet die Seite des Anbieters.
+3. **Schlüssel einfügen.** Er wird sofort in KeePass gespeichert und beim Anbieter geprüft. Danach steht dort
+   „funktioniert“ oder in einem Satz, was fehlt.
 
-Weitere Schlüssel gibt es derzeit nicht: Die SEC-Meldungen und die übrigen öffentlichen Quellen
-brauchen keinen, die Verbindung zu comdirect läuft über die angemeldete Sitzung.
+Ist KeePass geschlossen, bleibt ein eingefügter Schlüssel im Feld stehen und wird gespeichert, sobald KeePass offen ist.
+Einen vorhandenen Schlüssel ersetzt du über „⋯“ → „Anderen Schlüssel einfügen“.
 
-## So funktioniert es
+| Zugang | Wofür | Preis | Eintrag in KeePass |
+|---|---|---|---|
+| KeePass | bewahrt alle Schlüssel und die Anmeldung auf | kostenlos | |
+| comdirect | Kurse, Depot, Orderbuch, Schlagzeilen | mit deinem Depot | frei wählbar, siehe Seite „Anmeldung“ |
+| Finnhub | Nachrichten, Zahlentermine, Analysten zu US-Aktien | kostenlos | „Finnhub“ |
+| Marketaux | Finanznachrichten mit gemessener Stimmung | 25 Abfragen am Tag kostenlos | „Marketaux“ |
+| Finviz Elite | Schlagzeilen und Screener-Treffer ohne Kopieren | 39,50 $ im Monat | „Finviz Elite“ |
+| SEC | Insidergeschäfte und Pflichtmeldungen | kostenlos | kein Schlüssel, nur Name und E-Mail-Adresse |
+| Argos | öffnet für die Berater den ganzen Artikel | eigener Dienst | „Argos“, nur wenn es eine Anmeldung verlangt |
+| OpenRouter | Sprachmodelle der Berater | nach Verbrauch | „OpenRouter“ oder der gewählte Eintrag |
+| OpenRouter-Guthaben | zeigt, wie viel Geld noch da ist | kostenlos | „OpenRouter Guthaben“ |
 
-- Die Kopplung mit KeePass (KeePassRPC) richtest du einmal unter Einstellungen →
-  „Anmeldung / KeePass“ ein. Alle Schlüssel nutzen diese Kopplung; ein eigener Dialog erscheint
-  dafür nicht.
-- Einen Schlüssel trägst du entweder im jeweiligen Dialog ein, dann legt der Trader den Eintrag in
-  KeePass an, oder du legst den Eintrag selbst in KeePass an und nennst im Dialog nur den Titel.
-- Ist KeePass nicht gekoppelt oder die Datenbank gesperrt, wird nichts gespeichert und der Dialog
-  sagt es. Die Funktion arbeitet dann ohne Schlüssel weiter, der Screener zum Beispiel im
-  manuellen Modus.
-- Ein Finviz-Token aus einer früheren Version, das noch in `finviz-access.json` stand, wandert
-  beim nächsten Start nach KeePass und wird aus der Datei entfernt. Ist KeePass dann nicht
-  erreichbar, wird es nur entfernt und muss neu eingetragen werden.
+Der erste Schlüssel für OpenRouter wählt auch gleich die empfohlenen Modelle. Das Guthaben braucht einen eigenen
+Verwaltungsschlüssel, der nur „Billing: Read Only“ darf; mit ihm lässt sich nichts kaufen.
+
+## Die Zustände
+
+| Anzeige | Bedeutung |
+|---|---|
+| funktioniert | die letzte Abfrage hat geantwortet |
+| fehlt | es ist noch nichts hinterlegt |
+| Schlüssel abgelehnt | der Anbieter nimmt ihn nicht an; das Feld für einen neuen ist offen |
+| Tageslimit erreicht | morgen geht es weiter |
+| KeePass ist zu | der Schlüssel ist da, aber KeePass ist geschlossen |
+| ausgeschaltet | du hast den Anbieter selbst ausgeschaltet |
+| antwortet nicht | der Anbieter ist gerade nicht erreichbar |
 
 ## Für neue Funktionen
 
-Jeder neue Schlüssel läuft über den Port `AccessKeyVault` (core `application/port`), umgesetzt von
-`KeePassSecrets` (Modul `ai-trader-adapter-keepass`). Im Desktop liefert ihn
-`demo.ui.fx.connection.AccessKeys.shared()`, Recherche-Funktionen finden ihn über
-`setup.services().find(AccessKeyVault.class)`. Die Funktion speichert nur den Titel des Eintrags
-und liest den Schlüssel außerhalb des UI-Threads. Schlüssel gehören nicht in JSON-Dateien,
-`Preferences`, Logs oder Fehlermeldungen.
-
-## Guthaben bei OpenRouter
-
-Das Guthaben in der Titelleiste des Beraterfensters fragt OpenRouter mit einem eigenen Verwaltungsschlüssel ab
-(`GET /api/v1/credits`); der Schlüssel für die Modelle wird dort abgewiesen. Er liegt im KeePass-Eintrag
-„OpenRouter Guthaben“ und braucht nur das Recht „Billing: Read Only“. Ein Klick auf den Strich in der Titelleiste
-führt zur Seite, auf der OpenRouter ihn anlegt, und legt ihn nach einer Probe in KeePass ab.
+- Jeder neue Schlüssel läuft über den Port `AccessKeyVault` (core `application/port`), umgesetzt von `KeePassSecrets`
+  (Modul `ai-trader-adapter-keepass`). Im Desktop liefert ihn `demo.ui.fx.connection.AccessKeys.shared()`, Recherche-Funktionen
+  finden ihn über `setup.services().find(AccessKeyVault.class)`. Er wird außerhalb des UI-Threads gelesen und steht nie
+  in JSON-Dateien, `Preferences`, Logs oder Fehlermeldungen.
+- Eine neue Zeile auf der Seite ist ein `Access` (Paket `demo.ui.fx.setup.access`). Ein Anbieter, den das Verzeichnis
+  der Datenquellen schon kennt, braucht nur eine Zeile in `DataAccesses`: `SourceAccess` übersetzt seinen Zustand.
+- `Accesses` gibt es einmal im laufenden Programm: `context.research().find(Accesses.class)`. `find("finnhub")` liefert
+  einen Zugang, `state()` blockiert nie, `check()`, `enter()` und `take()` gehören auf `accesses.worker()`.
+- Die Seite öffnet `context.research().find(SettingsWindow.class).ifPresent(s -> s.show(owner, "access"))`.

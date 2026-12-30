@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.briefing;
 import com.aresstack.aitrader.application.MarketMap;
 import com.aresstack.aitrader.application.briefing.BriefingFacts.Part;
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.domain.Instrument;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -123,14 +124,15 @@ public final class StockBriefings implements AutoCloseable {
         steps.add(new Step<>(part, rank, reuse, EnumSet.copyOf(forms), source));
     }
 
-    /** Tells the watcher at once what is known, then about every change, until the subscription ends. */
+    /** Tells the watcher at once what is known and what is being asked, then about every change, until the subscription ends. */
     public Subscription watch(Subject subject, Watcher watcher) {
         Page page = page(subject);
-        synchronized (page) {
-            page.watchers.add(watcher);
-            watcher.changed(page.subject, page.facts);
+        page.watchers.add(watcher);
+        if (!load(page, false)) {
+            synchronized (page) {
+                watcher.changed(page.subject, page.facts);
+            }
         }
-        load(page, false);
         return () -> page.watchers.remove(watcher);
     }
 
@@ -225,10 +227,19 @@ public final class StockBriefings implements AutoCloseable {
 
     private Page page(Subject subject) {
         synchronized (pages) {
-            Page page = pages.computeIfAbsent(subject.key() + "|" + subject.home().id(), key -> new Page(subject));
+            String key = subject.key() + "|" + subject.home().id();
+            Page page = pages.computeIfAbsent(key, unknown -> new Page(subject));
             synchronized (page) {
-                // The venue the user looks at may have changed; it is no reason to read the page again.
-                if (page.subject.form() != SecurityForm.DERIVATIVE) page.subject = subject;
+                Instrument known = page.subject.company(), named = subject.company();
+                boolean product = subject.form() == SecurityForm.DERIVATIVE;
+                if (product && known != null && named != null && !known.id().equals(named.id())) {
+                    // The user has said that another underlying is meant: everything read so far was about the wrong one.
+                    page = new Page(subject);
+                    pages.put(key, page);
+                } else if (!product || named != null) {
+                    // The venue the user looks at may have changed; it is no reason to read the page again.
+                    page.subject = subject;
+                }
             }
             return page;
         }
@@ -240,7 +251,8 @@ public final class StockBriefings implements AutoCloseable {
         }
     }
 
-    private void load(Page page, boolean force) {
+    /** @return whether something is asked now and the watchers were told so */
+    private boolean load(Page page, boolean force) {
         List<Runnable> jobs = new ArrayList<>();
         synchronized (page) {
             Instant now = clock.instant();
@@ -260,6 +272,7 @@ public final class StockBriefings implements AutoCloseable {
             if (!jobs.isEmpty()) page.tell();
         }
         jobs.forEach(Runnable::run);
+        return !jobs.isEmpty();
     }
 
     private <T> void takeStored(Page page, Step<T> step, boolean changed) {

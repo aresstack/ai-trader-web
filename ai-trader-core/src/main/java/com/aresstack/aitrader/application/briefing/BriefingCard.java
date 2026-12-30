@@ -17,13 +17,13 @@ public enum BriefingCard {
     REASON("Warum bewegt sie sich?", EnumSet.of(SecurityForm.STOCK, SecurityForm.INDEX, SecurityForm.FUND, SecurityForm.DERIVATIVE, SecurityForm.OTHER)),
     MOVERS("Gewinner und Verlierer", EnumSet.of(SecurityForm.INDEX)),
     MEMBERS("Zusammensetzung", EnumSet.of(SecurityForm.INDEX)),
-    VALUATION("Teuer oder günstig?", EnumSet.of(SecurityForm.STOCK)),
-    BUSINESS("Läuft das Geschäft?", EnumSet.of(SecurityForm.STOCK)),
+    VALUATION("Teuer oder günstig?", EnumSet.of(SecurityForm.STOCK, SecurityForm.DERIVATIVE)),
+    BUSINESS("Läuft das Geschäft?", EnumSet.of(SecurityForm.STOCK, SecurityForm.DERIVATIVE)),
     AHEAD("Was steht an?", EnumSet.of(SecurityForm.STOCK, SecurityForm.INDEX, SecurityForm.DERIVATIVE)),
     OPINIONS("Was sagen andere?", EnumSet.of(SecurityForm.STOCK, SecurityForm.DERIVATIVE)),
     NEWS("Nachrichten", EnumSet.allOf(SecurityForm.class)),
-    STRENGTHS("Stärken und Schwächen", EnumSet.of(SecurityForm.STOCK)),
-    PEERS("Ähnliche Werte", EnumSet.of(SecurityForm.STOCK, SecurityForm.INDEX)),
+    STRENGTHS("Stärken und Schwächen", EnumSet.of(SecurityForm.STOCK, SecurityForm.DERIVATIVE)),
+    PEERS("Ähnliche Werte", EnumSet.of(SecurityForm.STOCK, SecurityForm.DERIVATIVE)),
     POSITION("Meine Position", EnumSet.allOf(SecurityForm.class)),
     NOTES("Notizen", EnumSet.allOf(SecurityForm.class));
 
@@ -50,8 +50,18 @@ public enum BriefingCard {
         return forms.contains(form);
     }
 
-    public static List<BriefingCard> forForm(SecurityForm form) {
-        return Arrays.stream(values()).filter(card -> card.suits(form)).toList();
+    /**
+     * The same for one security: behind a warrant on an index there is no business to ask about, and as long as nobody
+     * knows what a product is on, only the product itself can be shown.
+     */
+    public boolean suits(Subject subject) {
+        if (!suits(subject.form())) return false;
+        if (subject.form() != SecurityForm.DERIVATIVE || this == PRODUCT || this == POSITION || this == NOTES) return true;
+        return subject.company() != null && (!subject.company().isIndex() || suits(SecurityForm.INDEX));
+    }
+
+    public static List<BriefingCard> of(Subject subject) {
+        return Arrays.stream(values()).filter(card -> card.suits(subject)).toList();
     }
 
     public static Optional<BriefingCard> named(String name) {

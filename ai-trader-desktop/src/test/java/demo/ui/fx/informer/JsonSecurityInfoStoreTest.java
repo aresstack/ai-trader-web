@@ -9,6 +9,7 @@ import com.aresstack.aitrader.domain.DividendRecord;
 import com.aresstack.aitrader.domain.FundamentalFigure;
 import com.aresstack.aitrader.domain.InfoSection;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
+import com.aresstack.aitrader.domain.Trend;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -17,6 +18,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
 
@@ -59,11 +61,14 @@ class JsonSecurityInfoStoreTest {
                 "https://example.test/analysten", DataAvailability.AVAILABLE, false, provider,
                 List.of(new AnalystRating("Bank A", LocalDate.of(2026, 12, 10), null, "Kaufen", AnalystRating.Recommendation.HOLD,
                                 new BigDecimal("280"), "EUR", "Kursziel erhöht"),
-                        new AnalystRating("Bank B", null, null, "Neutral", null, null, "", "")), null);
+                        new AnalystRating("Bank B", null, null, "Neutral", null, null, "", ""),
+                        new AnalystRating("Bank C", LocalDate.of(2026, 12, 9), null, "Neutral", null, new BigDecimal("240"), "EUR", "Bank C senkt Ziel",
+                                Trend.SAME, new BigDecimal("250"), Trend.DOWN, LocalTime.of(9, 51), "https://example.test/meldung?ID=1")), null);
         store.appendAnalysts(snapshot);
         AnalystOpinions loaded = store.latestAnalysts("DE0007164600").orElseThrow();
+        assertEquals(snapshot.ratings(), loaded.ratings(), "every field comes back");
         assertEquals(provider, loaded.provider().orElseThrow());
-        assertEquals(2, loaded.ratings().size());
+        assertEquals(3, loaded.ratings().size());
         assertEquals(AnalystRating.Recommendation.BUY, loaded.ratings().get(0).recommendation());
         assertEquals(AnalystRating.Recommendation.HOLD, loaded.ratings().get(0).previous());
         assertEquals("Kursziel erhöht", loaded.ratings().get(0).note());

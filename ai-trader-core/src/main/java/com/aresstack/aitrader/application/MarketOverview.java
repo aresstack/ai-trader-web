@@ -17,6 +17,8 @@ import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.depth.MarketDepth;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 
 public final class MarketOverview {
     private final InstrumentSearchPort instruments;
@@ -25,6 +27,7 @@ public final class MarketOverview {
     private final ListingPort listings;
     private final HistoricalDataPort historicalData;
     private final MarketDataPort marketData;
+    private final List<Consumer<MarketDataSnapshot>> quoteListeners = new CopyOnWriteArrayList<>();
 
     public MarketOverview(InstrumentSearchPort instruments, HistoryPort history, NewsPort news) {
         this(instruments, history, news, null, null, null);
@@ -103,14 +106,35 @@ public final class MarketOverview {
 
     public MarketDataSnapshot marketData(Listing listing) {
         if (marketData == null) throw new IllegalStateException("Market data service is unavailable.");
-        return marketData.load(listing);
+        MarketDataSnapshot quote = marketData.load(listing);
+        heard(quote);
+        return quote;
     }
 
     public com.aresstack.aitrader.application.port.Subscription subscribeMarketData(
             Listing listing, java.util.function.Consumer<MarketDataSnapshot> onSnapshot,
             java.util.function.Consumer<Throwable> onError) {
         if (marketData == null) throw new IllegalStateException("Market data service is unavailable.");
-        return marketData.subscribe(listing, onSnapshot, onError);
+        return marketData.subscribe(listing, quote -> {
+            heard(quote);
+            onSnapshot.accept(quote);
+        }, onError);
+    }
+
+    /** Also hears every quote anybody asks for here, on the thread it arrives on; must be quick. */
+    public void onQuote(Consumer<MarketDataSnapshot> listener) {
+        quoteListeners.add(listener);
+    }
+
+    private void heard(MarketDataSnapshot quote) {
+        for (Consumer<MarketDataSnapshot> listener : quoteListeners) {
+            try {
+                listener.accept(quote);
+            } catch (RuntimeException failed) {
+                // Whoever only listens must not keep a quote from the one who asked for it.
+                System.getLogger(MarketOverview.class.getName()).log(System.Logger.Level.WARNING, "A listener failed on a quote", failed);
+            }
+        }
     }
 
     /** Normalised market depth; every subscription starts with an empty book of its own. */

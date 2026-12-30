@@ -45,7 +45,7 @@
     "short": "Eine Nachricht, die eine Firma sofort veröffentlichen muss, weil sie den Kurs stark bewegen kann.",
     "example": "Gewinnwarnung, Übernahme, Rücktritt des Chefs: Das kommt zuerst hier und erst danach in der Zeitung.",
     "watch": "Lies sie im Original. Sie ist kurz, trocken und ohne Meinung, und genau das ist ihr Vorteil.",
-    "show": {"window": "news", "target": "Quelle"},
+    "show": {"window": "news", "target": "Überschrift"},
     "related": ["Quelle", "Gewinnwarnung", "Gerücht"],
     "lesson": "nachrichten/geruecht-oder-meldung",
     "sources": [
@@ -93,7 +93,7 @@
     "short": "Der Zins, zu dem sich Banken bei der Notenbank Geld leihen oder es dort parken. Fast alle anderen Zinsen richten sich danach.",
     "example": "Senkung um einen Viertelpunkt, zum Beispiel von 3,00 auf 2,75 %: Kredite werden etwas billiger, Aktien etwas reizvoller.",
     "watch": "Steigende Zinsen treffen Firmen mit vielen Schulden und solche, deren Gewinne erst in vielen Jahren kommen.",
-    "show": {"window": "main", "target": "Leitzins der USA"},
+    "show": {"window": "event_calendar", "target": "Wirtschaftsdaten"},
     "related": ["Notenbank", "Inflation", "Renditekurve"],
     "lesson": "nachrichten/notenbanken"
   },
@@ -103,7 +103,7 @@
     "short": "Der Zins, den Banken bei der EZB für Geld bekommen, das sie über Nacht dort parken. Er ist im Euroraum der wichtigste Leitzins.",
     "example": "Bei 2 % gibt es für 1 Million € über ein ganzes Jahr 20.000 €. Danach richtet sich auch dein Tagesgeld.",
     "watch": "Spricht jemand vom „EZB-Zins“, ist heute fast immer dieser gemeint.",
-    "show": {"window": "main", "target": "Leitzins des Euroraums"},
+    "show": {"window": "event_calendar", "target": "Wirtschaftsdaten"},
     "related": ["Leitzins", "EZB"]
   },
   {

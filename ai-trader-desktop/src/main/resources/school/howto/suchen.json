@@ -1,0 +1,299 @@
+[
+  {
+    "id": "wertpapier-suchen",
+    "question": "Wie finde ich eine Aktie?",
+    "also": ["Wertpapier suchen", "Firma suchen", "Aktie nach Namen suchen", "nach WKN oder ISIN suchen"],
+    "window": "search",
+    "answer": "Tipp oben rechts den Namen, das Kürzel, die WKN oder die ISIN ein. Enter öffnet den ersten Treffer als Chart.\nMit Strg und K springst du von überall in das Suchfeld.",
+    "steps": [
+      {"say": "Hier oben tippst du los. Drei Buchstaben reichen meistens.", "do": [{"point": {"window": "main", "target": "Name, Symbol, ISIN oder WKN"}}]}
+    ],
+    "lesson": "programm/wertpapier-suchen"
+  },
+  {
+    "id": "suche-eingrenzen",
+    "question": "Warum finde ich mein Wertpapier nicht?",
+    "also": ["Suche findet nichts", "falsches Wertpapier", "zu viele Treffer", "Suche filtern"],
+    "window": "search",
+    "answer": "Nimm die ISIN, sie ist eindeutig. Firmennamen gibt es oft mehrfach, zum Beispiel als Stammaktie, Vorzugsaktie und Fonds.\nIm Fenster „Suche“ grenzt du mit dem Filter nach Art und Handelsplatz ein.",
+    "steps": [
+      {"say": "Hinter diesem Symbol steckt der Filter.", "do": [{"open": {"window": "search"}}, {"point": {"window": "search", "target": "Filter: Suchfeld, Typ, Handelsplatz"}}]}
+    ],
+    "lesson": "programm/wertpapier-suchen"
+  },
+  {
+    "id": "isin-herausfinden",
+    "question": "Wo finde ich die ISIN oder die WKN?",
+    "also": ["Kennnummer der Aktie", "WKN anzeigen", "Nummer eines Wertpapiers"],
+    "window": "search",
+    "answer": "Such den Namen, dann steht die WKN neben dem Treffer. In der Watchlist kannst du WKN und ISIN als Spalten einblenden.\nMit einem Rechtsklick auf einen Wert im Depot kopierst du die Kennung.",
+    "steps": [
+      {"say": "In der Watchlist blendest du die Spalten hier ein.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Spalten ein- und ausblenden"}}]}
+    ],
+    "lesson": "programm/wertpapier-suchen"
+  },
+  {
+    "id": "optionsschein-finden",
+    "question": "Wie finde ich einen passenden Optionsschein?",
+    "also": ["Call kaufen", "Put suchen", "Schein auswählen", "Derivat finden", "Hebel auf eine Aktie", "Optionsscheinfinder"],
+    "window": "warrants",
+    "answer": "Öffne „Optionsscheine“ und gib die Aktie ein.\nNimm eine Restlaufzeit, die mindestens dreimal so lang ist wie deine geplante Haltedauer, und einen Basispreis nah am heutigen Kurs. Das ist eine Faustregel.\nVergleich dann bei den Treffern Spanne und erwartete Schwankung.",
+    "steps": [
+      {"say": "Hier suchst du Optionsscheine. Zuerst kommt die Aktie, dann Laufzeit und Basispreis.", "do": [{"open": {"window": "warrants"}}]}
+    ],
+    "lesson": "derivate/optionsschein-auswaehlen"
+  },
+  {
+    "id": "restlaufzeit-waehlen",
+    "question": "Welche Laufzeit soll mein Optionsschein haben?",
+    "also": ["Restlaufzeit wählen", "wie lange soll der Schein laufen", "Verfallstag", "kurze oder lange Laufzeit"],
+    "window": "warrants",
+    "answer": "Als Faustregel dreimal so lang, wie du ihn halten willst. Für zwei Wochen also mindestens sechs Wochen, lieber drei Monate.\nIn den letzten vier Wochen verliert ein Schein am schnellsten an Zeitwert.",
+    "steps": [
+      {"say": "Am besten siehst du die Laufzeit gleich bei der Suche mit an.", "do": [{"open": {"window": "warrants"}}]}
+    ],
+    "lesson": "derivate/zeitwert"
+  },
+  {
+    "id": "basispreis-waehlen",
+    "question": "Welcher Basispreis ist der richtige?",
+    "also": ["Strike wählen", "im Geld oder aus dem Geld", "am Geld", "billige Scheine"],
+    "window": "warrants",
+    "answer": "Für den Anfang nah am heutigen Kurs. Liegt der Basispreis bei einem Call weit darüber, ist der Schein billig, aber die Aktie muss kräftig und schnell steigen.\nLiegt er deutlich darunter, bewegt sich der Schein fast wie die Aktie.",
+    "steps": [
+      {"say": "Vergleich den Basispreis immer mit dem Kurs der Aktie.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Basispreis"}}]}
+    ],
+    "lesson": "derivate/optionsschein-auswaehlen"
+  },
+  {
+    "id": "schein-pruefen",
+    "question": "Woran erkenne ich einen schlechten Optionsschein?",
+    "also": ["Schein zu teuer", "große Spanne", "hohe Volatilität", "Finger weg vom Schein", "guter Optionsschein"],
+    "window": "warrants",
+    "answer": "Drei Warnzeichen: Die Spanne ist größer als bei ähnlichen Scheinen, die erwartete Schwankung ist deutlich höher als bei den Nachbarn, oder er läuft keine vier Wochen mehr.\nEin Preis von wenigen Cent ist kein Schnäppchen, sondern eine Wette.",
+    "steps": [
+      {"say": "Stell ähnliche Scheine nebeneinander, dann fällt der teure sofort auf.", "do": [{"open": {"window": "warrants"}}]}
+    ],
+    "lesson": "derivate/spanne-und-emittent"
+  },
+  {
+    "id": "schein-rechnen",
+    "question": "Was ist mein Optionsschein wert, wenn die Aktie steigt?",
+    "also": ["Schein durchrechnen", "Optionsscheinrechner", "Gewinn ausrechnen", "was passiert bei plus zehn Prozent", "Szenario"],
+    "window": "warrants",
+    "answer": "Der Rechner in der Trading-Schule sagt es dir: Basispreis, Laufzeit und Schwankung eintragen, dann Kurs und Tage verschieben.\nRechne immer auch den schlechten Fall mit: Die Aktie steht einen Monat lang still.",
+    "steps": [
+      {"say": "Unter „Nachschlagen“ findest du die Rechner.", "do": [{"open": {"window": "school"}}, {"set": {"window": "school", "setting": "Reiter", "value": "Nachschlagen"}}]}
+    ],
+    "lesson": "derivate/durchrechnen"
+  },
+  {
+    "id": "zertifikat-finden",
+    "question": "Wie finde ich ein passendes Zertifikat?",
+    "also": ["Zertifikatefinder", "Zertifikat suchen", "Discount-Zertifikat finden", "Bonus-Zertifikat suchen", "Express suchen"],
+    "window": "certificates",
+    "answer": "Überleg zuerst, was du erwartest. Steigt es etwas oder geht es seitwärts, passt ein Discount. Glaubst du nur, dass es nicht stark fällt, passt ein Bonus.\nDann wählst du im Fenster „Zertifikate“ den Typ und gibst die Aktie ein.",
+    "steps": [
+      {"say": "Fang mit dem Typ an, danach kommt der Basiswert.", "do": [{"open": {"window": "certificates"}}]}
+    ],
+    "lesson": "derivate/zertifikat-finden"
+  },
+  {
+    "id": "zertifikat-typ",
+    "question": "Welche Arten von Zertifikaten gibt es?",
+    "also": ["Zertifikatetypen", "Unterschied Discount und Bonus", "was ist ein Expresszertifikat", "Index-Zertifikat", "Kapitalschutz"],
+    "window": "certificates",
+    "answer": "Drei Familien. Die eine bildet nur nach, zum Beispiel ein Index-Zertifikat. Die zweite tauscht etwas Gewinn gegen Puffer oder Zins: Discount, Bonus, Express, Aktienanleihe.\nDie dritte hebelt: Knock-out und Faktor.",
+    "steps": [
+      {"say": "Hier suchst du dir den Typ aus, nach dem gesucht wird.", "do": [{"open": {"window": "certificates"}}]}
+    ],
+    "lesson": "derivate/zertifikate-ueberblick"
+  },
+  {
+    "id": "knock-out-finden",
+    "question": "Wie finde ich einen Knock-out?",
+    "also": ["Turbo suchen", "Hebelzertifikat", "Mini Future", "Barriere wählen", "Knock-out auswählen"],
+    "window": "certificates",
+    "answer": "Such im Fenster „Zertifikate“ nach Hebel oder Knock-out und wähl eine Schwelle, die weit genug weg liegt.\nFaustregel: mindestens doppelt so weit, wie sich die Aktie in deiner Haltedauer sonst bewegt. Berührt der Kurs die Schwelle, ist fast alles weg.",
+    "steps": [
+      {"say": "Achte zuerst auf die Schwelle und erst danach auf den Hebel.", "do": [{"open": {"window": "certificates"}}, {"point": {"window": "certificates", "target": "Knock-Out"}}]}
+    ],
+    "lesson": "derivate/knock-out-auswaehlen"
+  },
+  {
+    "id": "produkte-vergleichen",
+    "question": "Wie vergleiche ich mehrere Scheine?",
+    "also": ["Optionsscheine nebeneinander", "welches Produkt ist besser", "Produktvergleich", "Zertifikate vergleichen"],
+    "window": "product_comparison",
+    "answer": "Klick einen Treffer in der Suche mit rechts an und nimm ihn in den Vergleich.\nSchau dort zuerst auf den schlechtesten Fall und erst danach auf den Gewinn.",
+    "steps": [
+      {"say": "Hier stehen die Produkte nebeneinander.", "do": [{"open": {"window": "product_comparison"}}, {"point": {"window": "product_comparison", "target": "Schlechtester Fall"}}]}
+    ],
+    "lesson": "derivate/produkt-waehlen"
+  },
+  {
+    "id": "aktie-oder-schein",
+    "question": "Soll ich die Aktie kaufen oder einen Optionsschein?",
+    "also": ["Aktie oder Derivat", "lohnt sich ein Schein", "mit oder ohne Hebel", "Direktanlage"],
+    "window": "product_comparison",
+    "answer": "Weißt du, wohin es geht, aber nicht wann, nimm die Aktie. Sie verfällt nicht.\nEin Schein lohnt nur, wenn du eine Bewegung in einer bestimmten Zeit erwartest und den ganzen Einsatz verlieren dürftest.",
+    "steps": [
+      {"say": "Der Vergleich zeigt, was in jedem Fall herauskommt.", "do": [{"open": {"window": "product_comparison"}}, {"point": {"window": "product_comparison", "target": "Zielergebnis"}}]}
+    ],
+    "lesson": "derivate/produkt-waehlen"
+  },
+  {
+    "id": "vergleich-schlechter-fall",
+    "question": "Wie viel kann ich mit einem Schein höchstens verlieren?",
+    "also": ["Totalverlust", "schlechtester Fall", "Risiko beim Optionsschein", "mehr als den Einsatz verlieren"],
+    "window": "product_comparison",
+    "answer": "Bei gekauften Optionsscheinen und Knock-outs den ganzen Einsatz, mehr nicht. Eine Nachschusspflicht gibt es dabei nicht.\nPlan deshalb so, dass dich dieser Verlust nur ärgert und nicht trifft.",
+    "steps": [
+      {"say": "In dieser Spalte steht, was im schlechten Fall übrig bleibt.", "do": [{"open": {"window": "product_comparison"}}, {"point": {"window": "product_comparison", "target": "Schlechtester Fall"}}]}
+    ],
+    "lesson": "derivate/durchrechnen"
+  },
+  {
+    "id": "emittent-pruefen",
+    "question": "Was passiert, wenn der Emittent pleitegeht?",
+    "also": ["Emittentenrisiko", "Bank insolvent", "ist mein Zertifikat sicher", "Einlagensicherung"],
+    "window": "certificates",
+    "answer": "Dann bist du Gläubiger der Bank und kannst alles verlieren, auch wenn die Aktie gestiegen ist. Eine Einlagensicherung gibt es für Zertifikate und Optionsscheine nicht.\nBei langer Laufzeit zählt das mehr als bei zwei Wochen.",
+    "steps": [
+      {"say": "Den Emittenten kannst du bei der Suche selbst auswählen.", "do": [{"open": {"window": "certificates"}}, {"point": {"window": "certificates", "target": "Emittent"}}]}
+    ],
+    "lesson": "derivate/spanne-und-emittent"
+  },
+  {
+    "id": "gefallene-aktien-finden",
+    "question": "Wie finde ich Aktien, die gefallen sind?",
+    "also": ["Rücksetzer suchen", "billige Aktien", "Aktien im Minus", "Screener benutzen", "günstig einsteigen"],
+    "window": "screener",
+    "answer": "Öffne den „Screener“ und wähl oben die Suche nach Rücksetzern.\nGefallen heißt noch nicht günstig: Schau bei jedem Treffer nach, warum er gefallen ist.",
+    "steps": [
+      {"say": "Oben wählst du, wonach gesucht wird, darunter stehen die Treffer.", "do": [{"open": {"window": "screener"}}]}
+    ],
+    "lesson": "usa/us-werte-finden"
+  },
+  {
+    "id": "us-aktien-finden",
+    "question": "Wie finde ich gute US-Aktien?",
+    "also": ["amerikanische Aktien", "große Firmen in Amerika", "S&P 500 durchsuchen", "Nasdaq-Aktien", "bekannte US-Werte"],
+    "window": "screener",
+    "answer": "Fang mit den fünfhundert größten an, dem S&P 500. Da kennst du viele Firmen, ohne es zu wissen, und der Handel ist flüssig.\nDer Screener durchsucht genau diese Liste.",
+    "steps": [
+      {"say": "Diese Suche läuft über die fünfhundert größten US-Firmen.", "do": [{"open": {"window": "screener"}}]}
+    ],
+    "lesson": "usa/us-werte-finden"
+  },
+  {
+    "id": "eigene-suche",
+    "question": "Wie lege ich eine eigene Suche an?",
+    "also": ["Screener-Profil", "eigene Filter", "Bedingungen festlegen", "Suche speichern"],
+    "window": "screener",
+    "answer": "Kopier eine fertige Suche, ändere die Bedingungen und speichere sie unter einem eigenen Namen.\nFang mit drei Bedingungen an. Bei acht bleibt meistens nichts übrig, und das liegt dann nicht am Markt.",
+    "steps": [
+      {"say": "Hier wechselst du zwischen den gespeicherten Suchen.", "do": [{"open": {"window": "screener"}}]}
+    ],
+    "lesson": "usa/us-werte-finden"
+  },
+  {
+    "id": "etf-finden",
+    "question": "Wie finde ich einen guten ETF?",
+    "also": ["ETF suchen", "Indexfonds", "ETF auf den S&P 500", "ETF-Screener", "Weltfonds"],
+    "window": "etf_screener",
+    "answer": "Öffne den „ETF-Screener“ und wähl den Index. Danach zählen vor allem drei Dinge: laufende Kosten, Größe des Fonds und die Spanne beim Handel.\nNimm im Zweifel den großen mit den niedrigen Kosten.",
+    "steps": [
+      {"say": "Hier vergleichst du Fonds auf denselben Index.", "do": [{"open": {"window": "etf_screener"}}, {"point": {"window": "etf_screener", "target": "Lfd. Kosten"}}]}
+    ],
+    "lesson": "unternehmen/wachstum-oder-dividende"
+  },
+  {
+    "id": "etf-ausschuettend",
+    "question": "Ausschüttend oder thesaurierend, was ist besser?",
+    "also": ["thesaurierend", "Dividenden im ETF", "Unterschied der Anteilsklassen", "ausschüttender Fonds"],
+    "window": "etf_screener",
+    "answer": "Ein ausschüttender Fonds überweist dir die Dividenden, ein thesaurierender legt sie gleich wieder an.\nSolange dein Freibetrag nicht voll ist, nutzt ihn der ausschüttende. Zum Ansparen ist der thesaurierende bequemer.",
+    "steps": [
+      {"say": "Hier legst du fest, welche Art du sehen willst.", "do": [{"open": {"window": "etf_screener"}}, {"point": {"window": "etf_screener", "target": "Ausschüttung"}}]}
+    ],
+    "lesson": "steuern/was-die-bank-einbehaelt"
+  },
+  {
+    "id": "etf-kosten",
+    "question": "Was kostet mich ein ETF wirklich?",
+    "also": ["TER", "laufende Kosten", "Gebühren beim ETF", "Spread beim ETF"],
+    "window": "etf_screener",
+    "answer": "Drei Dinge: die laufenden Kosten im Jahr, die Ordergebühr und die Spanne beim Kauf und Verkauf.\nWer nach zwei Wochen wieder verkauft, zahlt fast nur Gebühr und Spanne. Bei zehn Jahren zählen die laufenden Kosten.",
+    "steps": [
+      {"say": "Unten rechnet das Fenster dir den Weg vom Kauf bis zum Verkauf vor.", "do": [{"open": {"window": "etf_screener"}}, {"point": {"window": "etf_screener", "target": "Kostendeckung bei"}}]}
+    ],
+    "lesson": "order/gebuehren-und-gewinnschwelle"
+  },
+  {
+    "id": "ruecksetzer-finden",
+    "question": "Welche Aktien sind stark gefallen, und lohnt sich der Einstieg?",
+    "also": ["Rücksetzer kaufen", "Schnäppchen", "gefallene Aktie kaufen", "Aktie nach Kurssturz", "Einstieg nach Rückgang"],
+    "window": "pullbacks",
+    "answer": "Öffne das Fenster „Rücksetzer“. Es zeigt, was gefallen ist, warum, und was aus ähnlichen Fällen früher geworden ist.\nOhne Grund im Text und ohne ein Zeichen der Wende heißt die richtige Antwort meistens: warten.",
+    "steps": [
+      {"say": "Hier stehen die gefallenen Werte mit ihrem Grund.", "do": [{"open": {"window": "pullbacks"}}]}
+    ],
+    "lesson": "ruecksetzer/worauf-warten"
+  },
+  {
+    "id": "fallendes-messer",
+    "question": "Wie vermeide ich, in ein fallendes Messer zu greifen?",
+    "also": ["Aktie fällt weiter", "zu früh gekauft", "Boden erkennen", "wann dreht der Kurs"],
+    "window": "pullbacks",
+    "answer": "Warte, bis der Kurs einmal über dem Hoch des Vortags schließt oder ein höheres Tief bildet.\nDu verpasst damit die ersten paar Prozent. Dafür bist du nicht der, der auf dem Weg nach unten gekauft hat.",
+    "steps": [
+      {"say": "Achte auf die letzten Kerzen: Werden die Tiefs noch immer tiefer?", "do": [{"open": {"window": "chart"}}]}
+    ],
+    "lesson": "ruecksetzer/messer-oder-erholung"
+  },
+  {
+    "id": "in-stufen-kaufen",
+    "question": "Wie kaufe ich in mehreren Stufen?",
+    "also": ["in Tranchen kaufen", "nicht alles auf einmal", "gestaffelt einsteigen", "Teilkauf"],
+    "window": "pullbacks",
+    "answer": "Leg vorher fest, wie viele Stufen es gibt, zu welchen Kursen und wo Schluss ist. Drei gleich große Käufe reichen.\nDer Verlust am Stopp muss für alle Stufen zusammen passen, nicht für jede einzeln.",
+    "steps": [
+      {"say": "Zeichne dir die Stufen als Linien in den Chart.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Zeichenwerkzeuge"}}]}
+    ],
+    "lesson": "ruecksetzer/in-stufen"
+  },
+  {
+    "id": "idee-nachrechnen",
+    "question": "Wie lasse ich eine Vermutung nachrechnen?",
+    "also": ["stimmt eine Börsenregel", "Statistik rechnen lassen", "Forschungsberater fragen", "Idee überprüfen"],
+    "window": "lab",
+    "answer": "Frag den Forschungsberater in einem ganzen Satz, zum Beispiel: „Steigen Chipwerte öfter in der Woche vor ihren Zahlen?“\nEr rechnet es mit echten Kursen nach. Das Ergebnis steht danach im „Forschungslabor“.",
+    "steps": [
+      {"say": "Hier landen seine Rechnungen, mit Tabelle und Bild.", "do": [{"open": {"window": "lab"}}]}
+    ],
+    "lesson": "pruefen/forschungsberater"
+  },
+  {
+    "id": "ergebnis-beurteilen",
+    "question": "Wie sicher ist so ein Ergebnis?",
+    "also": ["wie viele Fälle", "Zufall oder nicht", "Trefferquote glauben", "Statistik verstehen"],
+    "window": "lab",
+    "answer": "Schau zuerst auf die Zahl der Fälle. Unter zwanzig sagt sie fast nichts, ab hundert wird es interessant.\nVergleich danach immer mit einem beliebigen Tag. Steigt die Aktie sowieso in sechs von zehn Fällen, ist eine Quote von sechzig Prozent nichts Besonderes.",
+    "steps": [
+      {"say": "Such im Ergebnis nach zwei Zahlen: Wie viele Fälle, und wie oft geht es sonst gut?", "do": [{"open": {"window": "lab"}}]}
+    ],
+    "lesson": "pruefen/fallzahl-und-zufall"
+  },
+  {
+    "id": "rechnung-aendern",
+    "question": "Wie ändere ich eine Rechnung im Forschungslabor?",
+    "also": ["Skript bearbeiten", "Python benutzen", "anderer Zeitraum", "selbst rechnen"],
+    "window": "lab",
+    "answer": "Du musst nichts programmieren. Sag dem Berater, was anders sein soll: „Nimm zehn Jahre und nur den DAX.“\nWer Python kann, ändert das Skript direkt im Fenster und lässt es neu rechnen.",
+    "steps": [
+      {"say": "Jede Rechnung bleibt hier liegen, du kannst also später weitermachen.", "do": [{"open": {"window": "lab"}}]}
+    ],
+    "lesson": "pruefen/forschungsberater"
+  }
+]

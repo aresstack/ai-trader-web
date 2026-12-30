@@ -33,7 +33,7 @@ Rollbereich und Meldungen kommen aus der Elternklasse. Jedes Bedienelement bekom
 | `SettingsSection` | eine Karte mit den erlaubten Zeilenarten: `row`, `check`, `choice`, `line`, `buttons`, `wide` |
 | `InfoSign` | das kleine i: Tooltip beim Zeigen, sofort beim Klick |
 | `SettingsNav` | die Reiter links |
-| `SettingsWindow` | das Fenster; `show(owner, "login")` öffnet eine bestimmte Seite |
+| `SettingsWindow` | das Fenster; `show(owner, "access")` öffnet eine bestimmte Seite; eine Seite selbst schickt mit `turnTo("access")` zu einer anderen |
 | `SettingsPages` | Reihenfolge der Seiten und die Speicher, aus denen sie lesen |
 | `settings.css` | nur die Anordnung; alle Farben kommen aus dem Thema |
 
@@ -42,12 +42,12 @@ Rollbereich und Meldungen kommen aus der Elternklasse. Jedes Bedienelement bekom
 - Jede Seite liegt in genau einem Rollbereich. Er rollt nur senkrecht, der Balken erscheint nur, wenn das Fenster
   zu niedrig ist. Seitlich rollt nichts: Was zu breit ist, bricht um.
 - Das Fenster öffnet so hoch wie seine höchste Seite, nie größer als der Bildschirm. Eine lange Liste
-  (`longList()`, zurzeit nur die Tastenkombinationen) zählt dabei nicht mit und rollt.
+  (`longList()`, zurzeit die Tastenkombinationen und die Toleranzen der Muster) zählt dabei nicht mit und rollt.
 - Das Fenster lässt sich an jedem Rand ziehen, kleinstens 700 × 320. Größe und zuletzt gewählte Seite bleiben gemerkt.
 - Keine Erklärtexte auf der Fläche, nur hinter dem i. Was nicht möglich ist, ist grau.
 - „Speichern“ prüft zuerst alle Seiten. Meldet eine ein Problem, kommt sie nach vorn, die Meldung steht unten, und
   nichts wird gespeichert. „Abbrechen“ lässt die gespeicherten Werte, wie sie sind. Ausnahmen gelten sofort, weil man
-  sie nur so beurteilen kann: Thema, Tooltip-Wartezeit, Ausgabegerät.
+  sie nur so beurteilen kann: Thema, Tooltip-Wartezeit, Ausgabegerät, Zugänge, Sicherung.
 - Tasten: Pfeile in der Reiterliste, Strg+Tab und Strg+Bild↑/Bild↓ von überall, Esc bricht ab.
 
 ## Was wo steht
@@ -57,6 +57,7 @@ Rollbereich und Meldungen kommen aus der Elternklasse. Jedes Bedienelement bekom
 | Allgemein | Suchfeld beim Reinklicken verbreitern, Wartezeit der Tooltips | Preferences |
 | Darstellung | Thema, Fensterraster | Preferences, `snap-layout.json` |
 | Chart | Standard-Indikatorprofil, Zeiträume und Farben | `indicator-profiles.json`, `timeframes.json` |
+| Muster | Strenge der Mustererkennung, was davon abweicht; eigene Reiter: jede Toleranz der Kerzenmuster und der Formationen | `patterns.json` |
 | Handelsplatz | bevorzugter Platz (sonst „Automatisch“ nach Art), Handelsplatz des Charts | `defaults.json` |
 | Mein Handel | Märkte, Haltedauer, Produkte, Bevorzugtes, höchster Verlust und Einsatz je Handel, Erfahrung | `research/trader/profile.json` |
 | Informer und Finder | Alter der Fundamentaldaten, Standardkriterien der Derivate-Finder | Preferences, `finder-defaults.json` |
@@ -64,7 +65,8 @@ Rollbereich und Meldungen kommen aus der Elternklasse. Jedes Bedienelement bekom
 | Meldungen | Ton und Ansage der Alarme, Klingeln bis zur Bestätigung, Windows-Benachrichtigung, Ruhezeit | `research/alerts/notice-settings.json` |
 | Berater | Rechte im Chart | Preferences |
 | Tastenkombinationen | Belegung aller Befehle | `shortcuts.json` |
-| Anmeldung / KeePass | Kopplung, automatische Anmeldung, Browser, Sitzung; eigener Reiter: Browser-Locatoren | Preferences, KeePass-Kopplung |
+| Zugänge | KeePass koppeln, Schlüssel und Adressen aller Anbieter, Zustand und Prüfung ([mehr](../zugangsdaten.md)); gilt sofort | KeePass, die Speicher der Anbieter |
+| Anmeldung | automatische Anmeldung und ihr KeePass-Eintrag, Wahl des Browsers (Edge oder Chrome, auch für Informer und Python), Sitzung; eigener Reiter: Browser-Locatoren | Preferences |
 | Sicherung | tägliche Kopie der eigenen Daten, Ordner dafür, Stand zurückholen, Umzug ([mehr](sicherung.md)); gilt sofort | `backup.json` |
 
 „Mein Handel“ gibt es auch als kleine Karte am Rand der Fenster (`TraderProfilePane`). Beide zeigen die Felder aus
@@ -75,6 +77,9 @@ Ein anderes Fenster öffnet eine Seite mit
 
 Die Zeiträume und Farben bearbeitet auch der Dialog am Zahnrad des Multi-Timeframe-Fensters; beide verwenden
 `TimeframeChoice`. Die dort gewählten Bezugslinien bleiben beim Speichern erhalten.
+
+Die Strenge der Mustererkennung steht auch als Auswahl in anderen Fenstern bereit (`StrictnessChoice.live()`). Dort gilt sie
+sofort, auf der Seite „Muster“ erst beim Speichern.
 
 ## Tests
 

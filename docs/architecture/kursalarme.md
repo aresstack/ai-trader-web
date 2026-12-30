@@ -43,6 +43,7 @@ der Kurs war, das Hoch seit dem Setzen), gibt sie als `AlertMemory` zurück. So 
 | `entry` | Abstand zum Einstandskurs |
 | `extreme` | neues 52-Wochen-Hoch oder -Tief |
 | `volume` | ein Vielfaches des üblichen Handels |
+| `pattern` | ein Muster im Tageschart: irgendein Kaufmuster, irgendein Verkaufsmuster oder ein bestimmtes |
 | `knock_out` | Abstand des Basiswerts zur Schwelle eines Knock-out-Produkts |
 | `order_near`, `order_done` | Kurs nahe an einer offenen Order, Order ausgeführt |
 | `news`, `insider`, `analysts`, `screener` | etwas, das einmal geschieht, siehe `AlertSource` |
@@ -54,6 +55,12 @@ Basiswert eines Knock-outs (`ProductBarriers`), Termine (`ComingDates`), offene 
 (`AnalystRatings`). `AlertSupplies` verbindet sie mit den laufenden Diensten. Bei einem Schein zählen Nachrichten,
 Termine und Zahlen des Basiswerts, denn die bewegen ihn.
 
+`pattern` wohnt als einzige Art nicht im Kern, sondern bei der Mustererkennung (`analysis.evidence.PatternCondition`).
+Sie sieht jeden fertigen Tag genau einmal an, mit denselben Regeln wie der Chart. Eine Kerzenform zählt mit ihrem
+letzten Tag, eine Formation erst, wenn ein Schlusskurs sie bestätigt. Einzelne Kerzen, die alle paar Tage vorkommen
+(Doji, lange Schatten), meldet sie nur, wenn man genau sie wählt. In der Meldung steht darunter, wie oft das Muster
+bisher recht hatte, sobald es genug Fälle gibt.
+
 Fehlt einer Bedingung etwas, sagt sie es mit `missing()` („Einstandskurs fehlt“, „noch kein Termin bekannt“);
 im Fenster steht der Alarm dann auf „wartet“.
 
@@ -63,6 +70,27 @@ dort ausschalten wie jeder andere.
 **Treffer einer gespeicherten Suche:** Wer Suchen ausführt, stellt `AlertSearches` bereit (Auswahl und Öffnen)
 und reicht neue Treffer mit `desk.happened(…)` herein, `source` = `Happening.SCREENER`, die Suche im Detail
 `profile`.
+
+## Eingabe, Linie, Spalte
+
+Überall, wo ein Wert steht, setzt ein Rechtsklick den Alarm: `AlertActions` hängt „Alarm …“ in das gemeinsame Menü
+der Werte (`InstrumentActions`). Zeigt der Mauszeiger im Chart auf einen Kurs, steht darüber „Alarm bei 48,20 €“
+und setzt ihn sofort. Wer aus einem eigenen Fenster heraus fragen will:
+
+```java
+context.research().find(AlertActions.class).ifPresent(alarme ->
+        alarme.open(knopf, x, y, wert, handelsplatz, kurs));        // wert, handelsplatz, kurs dürfen null sein
+```
+
+- `AlertInput` ist die kleine Eingabe an Ort und Stelle. Was sie fragt, liest sie aus `AlertKind.fields()`; eine neue
+  Art braucht keine eigene Oberfläche. Eine Art, die für den Wert nicht geht, steht grau in der Liste, mit dem Grund
+  aus `unavailable()` in Klammern dahinter.
+- `AlertPreset` nennt Kurse, auf die sich ein Alarm lohnt: Einstand, letztes Hoch und Tief, runde Marken, fünf Prozent.
+  Der beste steht schon im Feld. `AlertPreview` sagt vor dem Setzen, wann der Alarm käme und wie weit es noch ist.
+- `AlertLines` zeichnet jeden Alarm, der an einem Kurs hängt, in alle Charts des Werts (`PriceLines`), auch den, der
+  gerade eingegeben wird. Ziehen ändert ihn, ein Rechtsklick auf die Linie ändert oder löscht ihn. Ausgelöste bleiben
+  zwölf Stunden stehen. Die Schwelle eines Knock-outs liegt im Chart des Basiswerts.
+- `AlertColumn` füllt die Spalte „Alarm“ der Watchlist mit dem nächsten Alarm; ein Klick in die Zelle öffnet die Eingabe.
 
 ## Regeln der Überwachung
 

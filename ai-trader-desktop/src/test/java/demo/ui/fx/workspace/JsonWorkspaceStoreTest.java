@@ -88,9 +88,12 @@ class JsonWorkspaceStoreTest {
         List<PanelSettings.OverlaySpec> indicators = List.of(
                 new PanelSettings.OverlaySpec("SMA", Map.of("period", "50.0"), true, "#FF8A3D").withSound("harfe|SMA 200"),
                 new PanelSettings.OverlaySpec("MACD", Map.of("fast", "12.0", "slow", "26.0", "signal", "9.0")));
+        List<PanelSettings.ComparisonSpec> comparisons = List.of(new PanelSettings.ComparisonSpec("@index", "S&P 500"),
+                new PanelSettings.ComparisonSpec("US0000000010", "Demo Chip", "#0F9AA8", true));
         PanelConfiguration placed = new PanelConfiguration(PanelKind.CHART, "A",
                 new PanelSettings.ChartSettings(ChartRange.ONE_YEAR, AggregationPeriod.ONE_DAY, ChartStyle.LINE, false,
-                        indicators, List.of()), 0, 0, new PanelBounds(12.5, 20, 640, 400), true);
+                        indicators, comparisons).withPatterns(List.of("DOJI")).withPatternFilter("CONFIRMED").withPatternLines(40),
+                0, 0, new PanelBounds(12.5, 20, 640, 400), true);
         PanelConfiguration cascaded = new PanelConfiguration(PanelKind.QUOTE, null, null, 1, 0);
         PanelConfiguration analysing = new PanelConfiguration(PanelKind.CHART, "A",
                 PanelSettings.ChartSettings.defaults().withAnalysis(true), 2, 0);
@@ -116,6 +119,10 @@ class JsonWorkspaceStoreTest {
         assertEquals(ChartRange.TODAY, untouched.range());
         assertEquals(AggregationPeriod.ONE_MINUTE, untouched.period());
         assertEquals(indicators, ((PanelSettings.ChartSettings) chart.settings()).overlays(), "indicators persist with parameters, hidden flag and colour");
+        assertEquals(comparisons, ((PanelSettings.ChartSettings) chart.settings()).comparisons(), "comparisons persist with colour and hidden flag");
+        assertEquals(List.of("DOJI"), ((PanelSettings.ChartSettings) chart.settings()).patterns());
+        assertEquals("CONFIRMED", ((PanelSettings.ChartSettings) chart.settings()).patternFilter());
+        assertEquals(40, ((PanelSettings.ChartSettings) chart.settings()).patternLines());
         assertTrue(((PanelSettings.ChartSettings) chart.settings()).overlays().get(0).hidden());
         assertEquals("", ((PanelSettings.ChartSettings) chart.settings()).overlays().get(1).colour());
         PanelConfiguration news = loaded.perspectives().get(0).panels().get(1);

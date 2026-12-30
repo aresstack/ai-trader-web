@@ -328,27 +328,32 @@ public final class MarketIntel {
     }
 
     /** Given sources, e.g. synthetic ones for tests and the design preview; nothing is stored. */
-    public synchronized void install(ExternalNewsPort newsSource, InsiderTradesPort insiderSource, SymbolLookup proposals) {
+    public void install(ExternalNewsPort newsSource, InsiderTradesPort insiderSource, SymbolLookup proposals) {
+        install(newsSource, insiderSource, proposals, Clock.systemUTC());
+    }
+
+    /** @param clock the time these sources live in; the demo can stand still at a given moment */
+    public synchronized void install(ExternalNewsPort newsSource, InsiderTradesPort insiderSource, SymbolLookup proposals, Clock clock) {
         assignments = new SymbolAssignments(null);
         feeds = null;
         SymbolLookup symbols = lookup(proposals == null ? SymbolLookup.none() : proposals);
-        news = newsSource == null ? null : new CombinedNews(newsSource, null, symbols, Clock.systemUTC(), Duration.ofMinutes(5));
+        news = newsSource == null ? null : new CombinedNews(newsSource, null, symbols, clock, Duration.ofMinutes(5));
         providers = null;
         stopReading();
         // Invented feeds: subscribing, reading and cancelling work as usual, nothing is requested outside or stored.
-        subscriptions = newsSource == null ? null : demoSubscriptions();
+        subscriptions = newsSource == null ? null : demoSubscriptions(clock);
         // Synthetic sources, e.g. the demo: the advisors read the same invented headlines and no outside service.
         sources.clear();
         if (newsSource != null) DemoSources.fill(sources);
         context = newsSource == null ? null : new com.aresstack.aitrader.application.context.MarketContext(() -> List.of(newsSource),
-                null, List.of(), null, sources, Clock.systemUTC());
+                null, List.of(), null, sources, clock);
         insider = insiderSource == null ? null
-                : new InsiderTrades(insiderSource, null, symbols, Clock.systemUTC(), Duration.ofMinutes(15));
+                : new InsiderTrades(insiderSource, null, symbols, clock, Duration.ofMinutes(15));
     }
 
-    private static com.aresstack.aitrader.application.subscriptions.NewsSubscriptions demoSubscriptions() {
+    private static com.aresstack.aitrader.application.subscriptions.NewsSubscriptions demoSubscriptions(Clock clock) {
         var demo = new com.aresstack.aitrader.application.subscriptions.NewsSubscriptions(null, null,
-                new com.aresstack.aitrader.adapter.demo.app.DemoSubscriptionFeeds(), Clock.systemUTC(), Duration.ofMinutes(30));
+                new com.aresstack.aitrader.adapter.demo.app.DemoSubscriptionFeeds(), clock, Duration.ofMinutes(30));
         demo.subscribeFeed(com.aresstack.aitrader.adapter.demo.app.DemoSubscriptionFeeds.WORLD, "Demo-Weltnachrichten",
                 "Überblick über das Weltgeschehen", com.aresstack.aitrader.application.subscriptions.NewsSubscription.USER);
         demo.subscribeSearch("", "Zölle Halbleiter", "de", "DE", "", "Du hältst Chipwerte; neue Zölle träfen sie zuerst.", "Berater Politik");

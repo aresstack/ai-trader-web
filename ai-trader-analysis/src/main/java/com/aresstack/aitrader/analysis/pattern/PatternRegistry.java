@@ -31,8 +31,9 @@ public final class PatternRegistry {
         return kinds;
     }
 
+    /** Matches of the wanted kinds by the tolerances the application uses ({@link PatternRules}). */
     public List<PatternMatch> detect(PatternSeries series, Set<PatternKind> wanted) {
-        return detect(series, wanted, PatternSettings.defaults());
+        return detect(series, wanted, PatternRules.inForce());
     }
 
     /** Matches of the wanted kinds, ordered by the candle that made them known, then by start. */

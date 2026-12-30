@@ -24,11 +24,16 @@ import com.aresstack.aitrader.application.port.TickHistoryPort;
 import com.aresstack.aitrader.application.trading.data.TradingData;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.domain.AccountId;
+import com.aresstack.aitrader.domain.AggregationPeriod;
+import com.aresstack.aitrader.domain.Candle;
+import com.aresstack.aitrader.domain.HistoryRequest;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -42,8 +47,8 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>The session behaves like a real one towards the application: {@link #connect()} connects
  * at once, {@link #close()} disconnects and breaks the running streams, a later connect brings
- * everything back. There is no order function here at all: the demo depot changes only through
- * the scripting methods of {@link #supply()}, never through an order of the application.
+ * everything back. The orders of the demo depots are executed by the demo itself, see
+ * {@link #orderTradingPort()}; there is no bank anywhere.
  *
  * <p>With a fixed clock every answer is repeatable, which is what automated interface tests
  * need; with a running clock {@link #start(Duration)} moves the quotes along.
@@ -68,7 +73,7 @@ public final class DemoBroker implements BrokerSessionPort {
         supply = DemoDataSupply.create(environment);
         market = new DemoAppMarket(supply.market(), environment.clock());
         news = new DemoNews(environment.clock());
-        securityInfo = new DemoSecurityInfo(environment.clock(), this::lastPrice);
+        securityInfo = new DemoSecurityInfo(environment.clock(), this::lastPrice, this::yearEnds);
         derivatives = new DemoDerivatives(supply.market(), environment.clock());
         supply.products(derivatives);
         finders = new DemoDerivativeFinder(environment.clock(), derivatives);
@@ -78,8 +83,21 @@ public final class DemoBroker implements BrokerSessionPort {
                 DemoMarket.QUIET_VENUE, DemoOrderCapabilities.OFF_EXCHANGE, DemoUsCompanies.NYSE, DemoOrderCapabilities.EXCHANGE,
                 DemoUsCompanies.NASDAQ, DemoOrderCapabilities.EXCHANGE));
         liveTrading = new DemoLiveTrading();
+        fillDepot(new DemoPast(market, environment.clock()));
         // Like a broker before the login: nothing answers until the application connects.
         supply.disconnect();
+    }
+
+    /** Next to the reference product: another product and two shares, bought on some of the last days, so there is something to win and to lose. */
+    private void fillDepot(DemoPast past) {
+        hold(past, DemoMarket.TURBO, 500, 16);
+        hold(past, DemoCompanies.byInstrumentId("DEMO-G").orElseThrow().instrument(), 30, 26);
+        hold(past, DemoCompanies.byInstrumentId("DEMO-C").orElseThrow().instrument(), 25, 4);
+    }
+
+    private void hold(DemoPast past, Instrument instrument, int pieces, int tradingDaysAgo) {
+        supply.account().position(TradingFixtures.ACCOUNT, instrument.id(), Integer.toString(pieces),
+                past.close(instrument, tradingDaysAgo).toPlainString());
     }
 
     /** The demo broker, not yet connected. The environment's clock decides what "now" is. */
@@ -132,7 +150,10 @@ public final class DemoBroker implements BrokerSessionPort {
         });
         clockwork.scheduleWithFixedDelay(() -> {
             try {
-                if (connected) market.tick();
+                if (connected) {
+                    market.tick();
+                    supply.tick();
+                }
             } catch (RuntimeException ignored) {
                 // A failing reader must not stop the demo market.
             }
@@ -177,6 +198,19 @@ public final class DemoBroker implements BrokerSessionPort {
     /** Follow the account the application shows, as its account selector does. */
     public void selectAccount(AccountId account) {
         if (account != null && connected) supply.selectAccount(account);
+    }
+
+    /** The last close of every past year, for the price/earnings ratios of those years. */
+    private Map<Integer, BigDecimal> yearEnds(String instrumentId) {
+        Instrument instrument = supply.market().resolve(instrumentId).orElse(null);
+        if (instrument == null || instrument.exchangeIds().isEmpty()) return Map.of();
+        LocalDate today = LocalDate.now(environment.clock());
+        Map<Integer, BigDecimal> closes = new HashMap<>();
+        for (Candle candle : supply.market().load(DemoMarket.listing(instrument, instrument.exchangeIds().getFirst()),
+                new HistoryRequest(LocalDate.of(today.getYear() - 6, 12, 1), AggregationPeriod.ONE_DAY)).candles()) {
+            closes.put(candle.time().atZone(environment.clock().getZone()).getYear(), candle.close());
+        }
+        return closes;
     }
 
     private BigDecimal lastPrice(String instrumentId) {

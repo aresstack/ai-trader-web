@@ -2,6 +2,8 @@ package com.aresstack.aitrader.adapter.demo.app;
 
 import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
 import com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket;
+import com.aresstack.aitrader.application.research.history.DailyBar;
+import com.aresstack.aitrader.application.research.history.SplitRepair;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.Candle;
@@ -73,6 +75,33 @@ class DemoUsMarketTest {
         broker.shutdown();
     }
 
+    @Test void everySectorHasAnIndexWithPricesToCompareWith() {
+        DemoBroker broker = at("2026-12-30T17:00:00Z");
+        LocalDate from = LocalDate.of(2026, 11, 2);
+        Set<String> isins = new HashSet<>();
+        for (DemoIndexes.Basket index : DemoIndexes.priced()) {
+            Instrument instrument = index.instrument();
+            assertTrue(instrument.isIndex() && isins.add(instrument.isin()), instrument.name());
+            assertEquals(List.of(instrument.id()), broker.instrumentSearchPort().search(instrument.isin()).stream().map(Instrument::id).toList());
+            Listing listing = broker.listingPort().findListings(instrument).getFirst();
+            assertTrue(candles(broker, listing, from, AggregationPeriod.ONE_DAY).size() > 30, instrument.name());
+        }
+        assertEquals(2 + DemoIndexes.baskets().stream().mapToInt(market -> market.sectors().size()).sum(), isins.size());
+
+        // An index of a sector moves with its shares: its change is between the smallest and the greatest of theirs.
+        DemoIndexes.Basket technology = DemoIndexes.priced().stream().filter(index -> index.instrument().name().equals("Demo US Technologie")).findFirst().orElseThrow();
+        double sector = change(candles(broker, broker.listingPort().findListings(technology.instrument()).getFirst(), from, AggregationPeriod.ONE_DAY));
+        List<Double> members = technology.companies().stream().map(company -> change(candles(broker,
+                DemoMarket.listing(company.instrument(), company.instrument().exchangeIds().getFirst()), from, AggregationPeriod.ONE_DAY))).toList();
+        assertTrue(members.size() > 2 && sector > members.stream().min(Double::compare).orElseThrow() && sector < members.stream().max(Double::compare).orElseThrow(),
+                sector + " among " + members);
+        broker.shutdown();
+    }
+
+    private static double change(List<Candle> candles) {
+        return candles.getLast().close().doubleValue() / candles.getFirst().close().doubleValue() - 1;
+    }
+
     @Test void tenYearsOfDailyBarsThatNeverChangeAfterwards() {
         DemoBroker earlier = at("2026-09-04T21:00:00Z");
         DemoBroker later = at("2026-12-30T21:30:00Z");
@@ -90,6 +119,20 @@ class DemoUsMarketTest {
         }
         earlier.shutdown();
         later.shutdown();
+    }
+
+    /** The market has its crashes, and whoever stores its days must not take one for a split. */
+    @Test void noCrashLooksLikeASplit() {
+        DemoBroker broker = at("2026-12-30T21:30:00Z");
+        double worst = 0;
+        for (DemoUsCompanies.Share share : DemoUsCompanies.shares()) {
+            List<DailyBar> bars = days(broker, share, LocalDate.of(2016, 9, 1)).stream().map(day -> new DailyBar(day.time().atZone(NEW_YORK).toLocalDate(),
+                    day.open(), day.high(), day.low(), day.close(), day.volume())).toList();
+            assertEquals(List.of(), SplitRepair.of(bars, LocalDate.MAX).splits(), share.company().instrument().name());
+            for (int i = 1; i < bars.size(); i++) worst = Math.min(worst, bars.get(i).close().doubleValue() / bars.get(i - 1).close().doubleValue() - 1);
+        }
+        assertTrue(worst < -0.15, "the worst day lost " + worst);
+        broker.shutdown();
     }
 
     @Test void theMarketKeepsNewYorksHours() {

@@ -82,6 +82,8 @@ public final class DemoAppMarket implements InstrumentSearchPort, ListingPort, M
             market.course(share.company().instrument().id(), DemoUsPrices.course(share));
         }
         for (DemoEtfs.Fund fund : DemoEtfs.all()) market.list(fund.instrument(), fund.open(), "0.02");
+        // Quarterly figures move the companies of Demo Xetra as they move the American ones.
+        for (DemoCompanies.Company company : DemoCompanies.all()) market.shape(company.instrument().id(), DemoReports.course(company.instrument().id()));
         market.shape(DemoPullback.INSTRUMENT_ID, new DemoPullback());
     }
 
@@ -99,7 +101,7 @@ public final class DemoAppMarket implements InstrumentSearchPort, ListingPort, M
             if (fund.instrument().isin().contains(upper)) found.put(fund.instrument().id(), fund.instrument());
         }
         for (Instrument instrument : market.search(term)) found.putIfAbsent(instrument.id(), DemoCompanies.withIsin(instrument));
-        for (DemoIndexes.Basket basket : DemoIndexes.baskets()) {
+        for (DemoIndexes.Basket basket : DemoIndexes.priced()) {
             Instrument index = basket.instrument();
             if ((index.name() + " " + index.id() + " " + index.isin() + " " + index.symbol()).toUpperCase(Locale.ROOT).contains(upper)) {
                 found.put(index.id(), index);
