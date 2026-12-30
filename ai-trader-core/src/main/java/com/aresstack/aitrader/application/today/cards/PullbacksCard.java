@@ -67,10 +67,16 @@ public final class PullbacksCard implements TodayCard {
         List<TodayLine> lines = list.interesting(LOOKED).stream().filter(row -> row.drop().percent() <= fallen).limit(MOST).map(row -> line(row)).toList();
         String where = universe.equals(PullbackUniverse.USA) ? " in den USA" : universe.single() ? " im " + universe.label() : " in " + universe.label();
         String title = "Stark gefallen" + where + (moment.weekend() ? ", diese Woche" : "");
-        boolean pending = !list.progress().settled();
+        // Right after the connection the radar has not noticed it yet.
+        boolean pending = !list.progress().settled() || list.progress().state() == PullbackList.State.OFFLINE;
         if (!lines.isEmpty()) return TodayContent.of(lines).titled(title).pending(pending);
         if (pending) return TodayContent.PENDING.titled(title);
         return list.day() == null ? TodayContent.NOTHING : TodayContent.nothing("Nichts ist stark gefallen.").titled(title);
+    }
+
+    /** The prices of the day are the broker's; without them the falls of the last visit stay. */
+    @Override public boolean needsBroker() {
+        return true;
     }
 
     private static TodayLine line(Pullback row) {

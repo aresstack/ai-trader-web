@@ -57,6 +57,7 @@ class PerspectiveTabsTest {
                 List<Node> all = List.copyOf(tabs.lookupAll(".perspective-tab"));
                 assertEquals(PerspectiveTemplates.all().size(), all.size());
                 assertTrue(all.stream().allMatch(tab -> tab.lookup(".tab-close").isVisible()), "with room every tab can be closed");
+                lay(tabs, Region.USE_COMPUTED_SIZE);
                 double full = tabs.prefWidth(-1);
 
                 // So narrow that not every tab keeps its name and its glyph, but the names alone still fit.

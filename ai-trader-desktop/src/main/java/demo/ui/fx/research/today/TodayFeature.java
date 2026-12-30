@@ -6,7 +6,6 @@ import com.aresstack.aitrader.application.context.MarketContext;
 import com.aresstack.aitrader.application.events.CalendarReader;
 import com.aresstack.aitrader.application.events.EarningsHistory;
 import com.aresstack.aitrader.application.events.EventCalendar;
-import com.aresstack.aitrader.application.ideas.TradeIdeas;
 import com.aresstack.aitrader.application.pullback.PullbackRadar;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.today.TodayCards;
@@ -30,6 +29,7 @@ import com.aresstack.aitrader.application.today.cards.PullbacksCard;
 import com.aresstack.aitrader.application.today.cards.TodayInstruments;
 import com.aresstack.aitrader.application.today.cards.TodayQuotes;
 import com.aresstack.aitrader.application.today.cards.Underlyings;
+import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.events.EventKind;
 import demo.ui.fx.DemoMode;
@@ -37,6 +37,7 @@ import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.research.ResearchPanels;
 import demo.ui.fx.research.ResearchSetup;
+import demo.ui.fx.research.ideas.IdeasDesk;
 import demo.ui.fx.research.news.MarketIntel;
 import demo.ui.fx.research.school.SchoolDesk;
 import demo.ui.fx.toolwindow.Icons;
@@ -101,7 +102,8 @@ public final class TodayFeature {
         });
         cards.register(new NewsCard(headlines, values));
         // Those whose service is not there yet have nothing to show and so do not appear.
-        cards.register(new IdeasCard(() -> services.find(TradeIdeas.class).map(IdeasCard::of), instruments));
+        cards.register(new IdeasCard(() -> services.find(IdeasDesk.class).map(desk -> IdeasCard.of(desk.ideas(),
+                services.find(TraderProfiles.class).map(profiles -> profiles.current().preferred()).orElse(null))), instruments));
         cards.register(new PullbacksCard(() -> services.find(PullbackRadar.class)));
         cards.register(new AlertsCard(() -> services.find(AlertDesk.class).map(AlertDesk::views)));
 

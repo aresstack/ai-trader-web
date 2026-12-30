@@ -14,11 +14,14 @@ import com.aresstack.aitrader.domain.alerts.AlertHit;
 import com.aresstack.aitrader.domain.alerts.AlertMemory;
 import com.aresstack.aitrader.domain.alerts.Distance;
 import com.aresstack.aitrader.domain.alerts.conditions.PriceCondition;
+import com.aresstack.aitrader.domain.ideas.HeldPosition;
 import com.aresstack.aitrader.domain.ideas.Horizon;
 import com.aresstack.aitrader.domain.ideas.IdeaBoard;
 import com.aresstack.aitrader.domain.ideas.IdeaEntry;
+import com.aresstack.aitrader.domain.ideas.IdeaProduct;
 import com.aresstack.aitrader.domain.ideas.IdeaReason;
 import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
+import com.aresstack.aitrader.domain.ideas.PositionAdvice;
 import com.aresstack.aitrader.domain.ideas.PriceLevels;
 import com.aresstack.aitrader.domain.ideas.ReasonOrigin;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
@@ -32,6 +35,10 @@ import com.aresstack.aitrader.domain.pullback.PullbackReview;
 import com.aresstack.aitrader.domain.pullback.PullbackSpan;
 import com.aresstack.aitrader.domain.pullback.PullbackStock;
 import com.aresstack.aitrader.domain.pullback.PullbackUniverse;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
+import com.aresstack.aitrader.domain.trading.InstrumentRef;
+import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
+import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -41,6 +48,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -59,11 +67,24 @@ class IdeaAlertPullbackCardTest {
 
     // ---- ideas
 
-    private TradeIdea idea(String id) {
+    private TradeIdea idea(String id, IdeaProduct... products) {
         IdeaSecurity security = new IdeaSecurity(ALPHA, "I-" + ALPHA, "", "Demo Alpha AG", "EUR", "de", "");
         return new TradeIdea(id, security, Horizon.WEEKS, market.now, LocalDate.of(2026, 3, 3), BigDecimal.valueOf(100), PriceLevels.of(100, 95, 112), "Rücksetzer im Aufwärtstrend.",
                 List.of(new IdeaReason("ruecksetzer", ReasonOrigin.CHART, "Rücksetzer im Aufwärtstrend", "Tageskurse", 30)), List.of(), "Schluss unter 95 €", List.of(), null,
-                List.of("ruecksetzer"), TradeIdea.RULES, List.of(), List.of());
+                List.of("ruecksetzer"), TradeIdea.RULES, List.of(), List.of(), List.of(products));
+    }
+
+    /** A call on the share: 0.90 to buy, 1.60 at the target, 0.50 at the stop. */
+    private static IdeaProduct call() {
+        LocalDate day = LocalDate.of(2026, 3, 4);
+        DerivativeTerms terms = new DerivativeTerms(new InstrumentRef("", "DEMO01", "", "Call"), ProductType.CLASSIC_CALL, Optional.empty(), "EUR", "EUR", BigDecimal.valueOf(105), null, null,
+                new BigDecimal("0.1"), LocalDate.of(2026, 9, 18), LocalDate.of(2026, 9, 18), null, false, false, "Demobank", Set.of(), "", null);
+        return new IdeaProduct(TraderProfile.Product.WARRANT, terms, null, 0.3, 0.02, day, 100, 0.9, 0.02, day.plusDays(42), 1.6, 0.5);
+    }
+
+    private static PositionAdvice advice(String isin, String name, String product, boolean practice, PositionAdvice.Action action) {
+        HeldPosition position = new HeldPosition(new IdeaSecurity(isin, "I-" + isin, "", name, "EUR", "de", ""), product, BigDecimal.TEN, -8.0, null, null, null, practice, "");
+        return new PositionAdvice(position, action, "Der Kurs steht unter dem Stopp.", List.of(), List.of(), null, null, null, List.of());
     }
 
     private IdeaBoard board(List<IdeaEntry> buy, List<WatchIdea> watch) {
@@ -71,7 +92,7 @@ class IdeaAlertPullbackCardTest {
     }
 
     private TodayContent ideas(IdeaBoard board, boolean running) {
-        return new IdeasCard(() -> Optional.of(new IdeasCard.Ideas(board, running)), market.instruments()).load(market.moment());
+        return new IdeasCard(() -> Optional.of(new IdeasCard.Ideas(board, running, TraderProfile.Product.WARRANT)), market.instruments()).load(market.moment());
     }
 
     @Test
@@ -86,6 +107,34 @@ class IdeaAlertPullbackCardTest {
         assertEquals("idee-1", line.target().reference());
         assertEquals("I-" + ALPHA, line.target().instrument().id());
         assertTrue(line.detail().contains("Risiko 5,0 %, Chance 12,0 %"), line.detail());
+        assertEquals("Chance 12,0 %", line.value(), "without a product the figures are those of the share");
+        assertEquals("Risiko 5,0 %", line.change());
+        assertEquals(Trend.NONE, line.trend(), "a chance is no price move and so has no colour");
+    }
+
+    @Test
+    void whoBuysWarrantsSeesTheWarrantAndItsFigures() {
+        TodayLine line = ideas(board(List.of(IdeaEntry.open(idea("idee-1", call()))), List.of()), false).lines().get(0);
+        assertTrue(line.note().startsWith("Call 105 €, September 2026"), line.note());
+        assertEquals("Chance 78 %", line.value());
+        assertEquals("Risiko 44 %", line.change());
+        assertTrue(line.detail().contains("Aktie: Risiko 5,0 %, Chance 12,0 %"), line.detail());
+    }
+
+    @Test
+    void aPositionToSellIsNamedTheRealOneFirstOneToKeepIsNot() {
+        List<PositionAdvice> held = List.of(advice(BETA, "Demo Beta AG", "", true, PositionAdvice.Action.EXIT), advice(ALPHA, "Demo Alpha AG", "Call Demo Alpha", false, PositionAdvice.Action.EXIT),
+                advice(BETA, "Demo Beta AG", "", false, PositionAdvice.Action.EXIT), advice(BETA, "Demo Beta AG", "", false, PositionAdvice.Action.LET_RUN));
+        TodayContent content = ideas(new IdeaBoard(market.now, LocalDate.of(2026, 3, 3), List.of(), held, List.of(), List.of(), 40, 12, List.of()), false);
+        assertEquals(List.of("Heute nichts, was sich aufdrängt.", "Call Demo Alpha und 1 weitere"), content.lines().stream().map(TodayLine::text).toList());
+        TodayLine line = content.lines().get(1);
+        assertEquals("Aussteigen", line.lead());
+        assertEquals(ALPHA, line.target().reference());
+        assertFalse(line.note().contains("Übungskonto"), "practice and real money are never put together");
+        TodayContent practised = ideas(new IdeaBoard(market.now, LocalDate.of(2026, 3, 3), List.of(), held.subList(0, 1), List.of(), List.of(), 40, 12, List.of()), false);
+        assertTrue(practised.lines().get(1).note().startsWith("Übungskonto: "), practised.lines().get(1).note());
+        assertEquals("Heute nichts, was sich aufdrängt.", ideas(new IdeaBoard(market.now, LocalDate.of(2026, 3, 3), List.of(), held.subList(3, 4), List.of(), List.of(), 40, 12, List.of()),
+                false).empty());
     }
 
     @Test
@@ -97,6 +146,7 @@ class IdeaAlertPullbackCardTest {
         assertEquals("Heute nichts, was sich aufdrängt.", content.lines().get(0).text());
         assertEquals("Demo Beta AG", content.lines().get(1).text());
         assertFalse(content.lines().get(1).note().isEmpty());
+        assertEquals(BETA, content.lines().get(1).target().reference());
     }
 
     @Test
@@ -169,6 +219,7 @@ class IdeaAlertPullbackCardTest {
         assertTrue(content.title().startsWith("Stark gefallen"), content.title());
         assertEquals("Nichts ist stark gefallen.", pullbacks(PullbackList.State.READY, fallen(BETA, -1.1)).empty());
         assertTrue(pullbacks(PullbackList.State.LOADING).pending());
+        assertTrue(pullbacks(PullbackList.State.OFFLINE).pending(), "right after the connection the radar has not noticed it yet");
         assertFalse(pullbacks(PullbackList.State.UNKNOWN).visible());
         assertFalse(new PullbacksCard(Optional::empty).load(market.moment()).visible());
     }

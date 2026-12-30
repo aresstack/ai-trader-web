@@ -34,6 +34,8 @@ public final class TodayOverview implements AutoCloseable {
     private static final Logger LOG = Logger.getLogger(TodayOverview.class.getName());
     /** A card that is still fetching is asked again this soon. */
     private static final Duration SOON = Duration.ofSeconds(1);
+    /** And this soon once it has been fetching for longer than anybody waits for. */
+    private static final Duration LATER = Duration.ofSeconds(5);
     /** How long the content of the last start stays when the new one is not complete yet. */
     private static final Duration PATIENCE = Duration.ofSeconds(8);
     /** A card that has had nothing to show for this long gives its place away until it has. */
@@ -432,10 +434,10 @@ public final class TodayOverview implements AutoCloseable {
             boolean more = loaded != null && loaded.pending();
             if (more && slot.pendingSince == 0) slot.pendingSince = Math.max(1, now);
             if (!more) slot.pendingSince = 0;
-            slot.askAt = now + (more ? SOON : loaded == null ? Duration.ofSeconds(20) : card.every(moment.phase())).toNanos();
+            boolean patient = more && now - slot.pendingSince < PATIENCE.toNanos();
+            slot.askAt = now + (patient ? SOON : more ? LATER : loaded == null ? Duration.ofSeconds(20) : card.every(moment.phase())).toNanos();
             // What the last start showed stays until the new content is complete, or at least worth more than waiting.
-            boolean keep = more && !slot.fresh && slot.content != null && slot.content.visible()
-                    && now - slot.pendingSince < PATIENCE.toNanos();
+            boolean keep = patient && !slot.fresh && slot.content != null && slot.content.visible();
             if (loaded != null && !keep) {
                 news |= !loaded.equals(slot.content) || !slot.fresh;
                 slot.content = loaded;

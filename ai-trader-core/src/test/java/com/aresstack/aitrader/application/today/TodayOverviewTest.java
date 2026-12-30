@@ -252,10 +252,30 @@ class TodayOverviewTest {
         nanos.addAndGet(Duration.ofSeconds(9).toNanos());
         until(() -> overview.page().cards().get(0).content().lines().size() == 1);
         card.content = lines("DAX", "Dow", "Gold");
-        nanos.addAndGet(Duration.ofSeconds(2).toNanos());
+        nanos.addAndGet(Duration.ofSeconds(6).toNanos());
         until(() -> overview.page().cards().get(0).content().lines().size() == 3);
         assertFalse(overview.page().cards().get(0).loading());
         watching.close();
+    }
+
+    @Test
+    void aCardThatIsLongOnItsWayIsAskedLessOften() {
+        Fake slow = new Fake("a", 1, 1, true, TodayContent.PENDING);
+        cards.register(slow);
+        overview().read(Duration.ZERO);
+        askedAfter(1, slow, 2);
+        askedAfter(10, slow, 3);
+        askedAfter(1, slow, 3);
+        askedAfter(4, slow, 4);
+        slow.content = lines("da");
+        askedAfter(5, slow, 5);
+        assertEquals(List.of("a"), keys(overview.page()));
+    }
+
+    private void askedAfter(int seconds, Fake card, int loads) {
+        nanos.addAndGet(Duration.ofSeconds(seconds).toNanos());
+        overview.read(Duration.ZERO);
+        assertEquals(loads, card.loads.get());
     }
 
     @Test

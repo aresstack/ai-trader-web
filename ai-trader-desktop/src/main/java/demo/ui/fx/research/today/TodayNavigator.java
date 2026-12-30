@@ -11,6 +11,7 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.events.EventDetails;
 import demo.ui.fx.present.Stagehand;
+import demo.ui.fx.research.ideas.IdeasDesk;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
 
@@ -106,8 +107,12 @@ final class TodayNavigator {
         boolean there = workspace.state().panelOfKind(kind).isPresent();
         boolean depot = kind == PanelKind.PORTFOLIO || kind == PanelKind.ORDERS;
         if (depot && depots != null) depots.choose(place.reference());
+        // The window of ideas knows its lines by the same names as the page.
+        Optional<IdeasDesk> ideas = kind == PanelKind.IDEAS && !place.reference().isEmpty() ? services.find(IdeasDesk.class) : Optional.empty();
+        ideas.ifPresent(desk -> desk.show(null, place.reference()));
         done(WorkspaceCommand.OpenPanel.of(kind), id -> {
             front(id);
+            if (ideas.isPresent()) return;
             if (kind == PanelKind.NEWS && !place.reference().isEmpty()) {
                 article(id, place.reference(), there);
             } else if (!depot && !place.reference().isEmpty() || place.instrument() != null) {
