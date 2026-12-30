@@ -1,6 +1,7 @@
 package demo.ui.fx.chart.events;
 
 import com.aresstack.aitrader.application.SecurityInformation;
+import com.aresstack.aitrader.application.LiveNews;
 import com.aresstack.aitrader.application.briefing.ReportReactions;
 import com.aresstack.aitrader.application.chart.ChartEvents;
 import com.aresstack.aitrader.application.chart.ChartEvents.Event;
@@ -17,10 +18,21 @@ import com.aresstack.aitrader.application.events.OwnValue;
 import com.aresstack.aitrader.application.events.PastReport;
 import com.aresstack.aitrader.application.events.UpcomingEvent;
 import com.aresstack.aitrader.application.events.UpcomingEvents;
+import com.aresstack.aitrader.application.impact.Companies;
+import com.aresstack.aitrader.application.impact.Industries;
+import com.aresstack.aitrader.application.news.NewsInGerman;
+import com.aresstack.aitrader.application.news.PublicNews;
+import com.aresstack.aitrader.application.news.story.HeadlineReader;
+import com.aresstack.aitrader.application.news.story.NewsArchive;
+import com.aresstack.aitrader.application.news.story.NewsDesk;
+import com.aresstack.aitrader.application.news.story.NewsLook;
+import com.aresstack.aitrader.application.news.story.StoryFilter.Focus;
 import com.aresstack.aitrader.application.port.SecurityInfoPort;
 import com.aresstack.aitrader.application.port.SecurityInfoStore;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.product.ProductLinks;
+import com.aresstack.aitrader.application.world.HeadlinePlaces;
+import com.aresstack.aitrader.application.world.WorldTopics;
 import com.aresstack.aitrader.domain.AnalystOpinions;
 import com.aresstack.aitrader.domain.AnalystRating;
 import com.aresstack.aitrader.domain.DataAvailability;
@@ -28,6 +40,7 @@ import com.aresstack.aitrader.domain.DividendRecord;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
+import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.OrderDraft.Side;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
 import com.aresstack.aitrader.domain.events.EventDetails;
@@ -51,8 +64,10 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.Set;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -261,6 +276,122 @@ class EventSourcesTest {
         assertEquals("Mi 02.12., 14:30 Uhr", inflation.when());
         economy.open(inflation, SHARE, null);
         assertEquals("calendar 2026-12-02", opened.last());
+    }
+
+    // ── News ────────────────────────────────────────────────────
+
+    private static final Instrument PHARMA = new Instrument("US000DEMO018", "Sample Pharma Inc.", "", "USD", "US000DEMO018", "", null, List.of(), "", "Aktie");
+
+    private static NewsDesk desk(List<NewsHeadline> headlines, PublicNews pages) {
+        Companies companies = new Companies(List.of(new String[] {SHARE.isin(), SHARE.name(), "pharma", "US", "US", "1", "Demo Medizin"},
+                new String[] {PHARMA.isin(), PHARMA.name(), "pharma", "US", "US", "1", "Sample Pharma"}), Industries.bundled());
+        LiveNews feed = new LiveNews(() -> headlines);
+        return new NewsDesk(() -> feed, () -> null, new HeadlineReader(WorldTopics.bundled(), HeadlinePlaces.bundled(), companies), id -> id, NewsArchive.none(),
+                new NewsLook(NewsLook.Store.inMemory(new NewsLook.State(null, null, Set.of()))), Map::of, NewsInGerman::none, CLOCK, EventTime.ZONE).with(pages).start();
+    }
+
+    private NewsEvents news(NewsDesk desk) {
+        return news(desk, NewsInGerman.none());
+    }
+
+    private NewsEvents news(NewsDesk desk, NewsInGerman german) {
+        return new NewsEvents(() -> desk, german, subject, charted -> {
+            Instrument about = subject.of(charted);
+            return new Focus(about.id(), about.isin(), about.isIndex() ? "Demo-Index" : "", about.isIndex() ? "DE" : "", Set.of(), about.name());
+        }, settled, opened, CLOCK);
+    }
+
+    private static NewsHeadline headline(String id, String title, String time, String... tags) {
+        return new NewsHeadline(id, Instant.parse(time), title, "Agentur", List.of(tags), List.of());
+    }
+
+    @Test void onlyWhatIsAboutTheShareItselfStandsInItsChartAndOverWeeksOnlyWhatMatters() throws Exception {
+        try (NewsDesk desk = desk(List.of(headline("n1", "Demo Medizin hebt die Jahresprognose an", "2026-12-02T08:05:00Z", SHARE.id()),
+                headline("n2", "Demo Medizin lädt zum Tag der offenen Tür", "2026-12-01T10:00:00Z", SHARE.id()),
+                headline("n3", "Sample Pharma hebt die Jahresprognose an, auch Demo Medizin gefragt", "2026-12-01T12:00:00Z", PHARMA.id(), SHARE.id(), "A", "B", "C", "D"),
+                headline("n4", "Demo-Index eröffnet wenig verändert", "2026-12-01T08:00:00Z")), PublicNews.none())) {
+            NewsEvents news = news(desk);
+            await(() -> !desk.board().loading() && desk.board().stories().size() >= 4);
+
+            List<Event> days = news.events(query(SHARE, day(12, 1), false));
+            assertTrue(titles(days).containsAll(List.of("Demo Medizin hebt die Jahresprognose an", "Demo Medizin lädt zum Tag der offenen Tür")), "" + days);
+            Event outlook = days.getFirst();
+            assertEquals("Mi 02.12., 9:05 Uhr · Agentur", outlook.when());
+            assertTrue(outlook.strong(), "a forecast moves the price");
+            assertFalse(days.stream().filter(event -> event.title().contains("offenen Tür")).findFirst().orElseThrow().strong());
+            assertEquals(titles(days), titles(news.events(query(WARRANT, day(12, 1), false))), "the warrant has the news of its share");
+
+            assertFalse(titles(news.events(query(SHARE, day(11, 1), true))).contains("Demo Medizin lädt zum Tag der offenen Tür"), "weeks show only what matters");
+            assertEquals(List.of(), titles(news.events(query(INDEX, day(12, 1), false))), "the daily remark on the index is no event");
+            news.open(outlook, SHARE, null);
+            assertEquals("article n1", opened.last());
+        }
+        assertEquals("Es sind gerade keine Nachrichten da.", news(null).missing(Kind.NEWS, SHARE));
+    }
+
+    @Test void aForeignHeadlineIsReadInGermanAsSoonAsThatIsKnown() throws Exception {
+        String english = "Update 1: Demo Medizin raises full-year outlook", german = "Demo Medizin hebt den Ausblick für das Jahr an";
+        List<String> questions = new java.util.concurrent.CopyOnWriteArrayList<>();
+        NewsInGerman translations = new NewsInGerman(() -> {
+            questions.add("model");
+            return null;
+        }, NewsInGerman.Store.none(), CLOCK);
+        NewsHeadline foreign = new NewsHeadline("n1", Instant.parse("2026-12-02T08:05:00Z"), english, "Wire", List.of(SHARE.id()), List.of());
+        try (NewsDesk desk = desk(List.of(foreign), PublicNews.none()); translations) {
+            await(() -> desk.board().stories().size() == 1);
+            NewsEvents news = news(desk, translations);
+            Event event = news.events(query(SHARE, TODAY, false)).getFirst();
+            assertTrue(event.title().startsWith("Demo Medizin raises"), event.title());
+            assertEquals(List.of(), questions, "a mark alone costs nothing");
+            news.looked(event);
+            await(() -> !questions.isEmpty());
+        }
+        NewsInGerman.Store known = new NewsInGerman.Store() {
+            @Override public boolean on() { return true; }
+            @Override public void on(boolean wanted) { }
+            @Override public NewsInGerman.Texts load() {
+                return new NewsInGerman.Texts(Map.of(english, new NewsInGerman.Kept(german, CLOCK.instant())), Map.of());
+            }
+            @Override public void save(NewsInGerman.Texts texts) { }
+        };
+        try (NewsDesk desk = desk(List.of(foreign), PublicNews.none()); NewsInGerman later = new NewsInGerman(() -> null, known, CLOCK)) {
+            await(() -> desk.board().stories().size() == 1);
+            assertEquals(german, news(desk, later).events(query(SHARE, TODAY, false)).getFirst().title());
+        }
+    }
+
+    @Test void aLongerChartAsksForAFewOlderPages() throws Exception {
+        List<Integer> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
+        PublicNews pages = new PublicNews() {
+            @Override public Page about(String isin, Kind kind, int page) {
+                asked.add(page);
+                Instant time = CLOCK.instant().minus(Duration.ofDays(3 + 7L * page));
+                return new Page(List.of(new Headline("p" + page, "Sample Pharma hebt die Jahresprognose an, Teil " + page, time, "https://demo.invalid/" + page)), true);
+            }
+
+            @Override public Optional<Listing> next(boolean everything) {
+                return Optional.empty();
+            }
+        };
+        try (NewsDesk desk = desk(List.of(), pages)) {
+            NewsEvents news = news(desk);
+            Query months = query(PHARMA, day(9, 1), true);
+            charts.showing(this, months);
+            await(() -> news.events(months).size() == 3);
+            for (int again = 0; again < 5; again++) {
+                news.events(months);
+                Thread.sleep(30);
+            }
+            assertEquals(List.of(0, 1, 2), asked, "sparing with a public page");
+        }
+    }
+
+    private static void await(java.util.function.BooleanSupplier check) throws InterruptedException {
+        for (int tries = 0; tries < 250; tries++) {
+            if (check.getAsBoolean()) return;
+            Thread.sleep(40);
+        }
+        throw new AssertionError("not reached");
     }
 
     private static List<String> titles(List<Event> events) {

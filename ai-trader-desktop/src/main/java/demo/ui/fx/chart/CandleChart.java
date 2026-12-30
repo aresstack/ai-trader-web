@@ -1159,7 +1159,9 @@ public final class CandleChart extends Region {
         current();
         mouseX = event.getX();
         mouseY = event.getY();
-        eventLayer.pointAt(markAt(mouseX, mouseY).orElse(null));
+        var mark = markAt(mouseX, mouseY).orElse(null);
+        if (mark != null && mark != eventLayer.pointed()) mark.events().forEach(shown -> shown.source().looked(shown.event()));
+        eventLayer.pointAt(mark);
         boolean drawingFollows = false;
         if (projection != null) {
             drawingFollows = drawingLayer.hover(mouseX, mouseY, projection);

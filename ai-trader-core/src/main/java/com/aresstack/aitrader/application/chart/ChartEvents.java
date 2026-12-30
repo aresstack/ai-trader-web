@@ -103,6 +103,10 @@ public final class ChartEvents {
             return "";
         }
 
+        /** The user reads what is written about an event; there may be more to find out for him, e.g. its German version. Must not block. */
+        default void looked(Event event) {
+        }
+
         /** The user clicked an event. */
         default void open(Event event, Instrument instrument, Listing listing) {
         }

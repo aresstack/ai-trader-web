@@ -16,6 +16,7 @@ import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.research.events.EventViews;
 import demo.ui.fx.research.news.MarketIntelUi;
+import demo.ui.fx.research.news.NewsFocus;
 import demo.ui.fx.workspace.ActiveDesk;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
@@ -23,6 +24,7 @@ import demo.ui.fx.workspace.FxWorkspace;
 import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
@@ -60,12 +62,13 @@ public final class ChartEventsFeature {
         Subject subject = new Subject(links);
         Opening opening = new Windows(services);
         SecurityInformation companies = context.securityInfo();
+        NewsInGerman german = services.find(NewsInGerman.class).orElseGet(NewsInGerman::none);
 
         events.register(new ReportEvents(dates, subject, settled, opening, clock));
         events.register(new DividendEvents(dates, companies, subject, settled, opening, clock));
         if (companies != null) events.register(new AnalystEvents(companies, subject, settled, opening, clock));
-        events.register(new NewsEvents(() -> services.findOr(NewsDesk.class, null), () -> services.find(NewsInGerman.class).orElseGet(NewsInGerman::none),
-                subject, settled, opening, clock));
+        events.register(new NewsEvents(() -> services.findOr(NewsDesk.class, null), german, subject,
+                charted -> NewsFocus.of(charted, links.get(), context.overview(), Set.of()), settled, opening, clock));
         events.register(new TradeEvents(() -> own.executions(), () -> own.practising(), links, opening, clock));
         events.register(new EconomyEvents(() -> services.findOr(CalendarReader.class, null), subject, opening, clock));
 
@@ -73,6 +76,7 @@ public final class ChartEventsFeature {
         dates.get().onChange(events::changed);
         links.get().onChange(link -> events.changed());
         services.find(NewsDesk.class).ifPresent(news -> news.onChange(events::changed));
+        german.onChange(events::changed);
         if (companies != null) {
             companies.observe(change -> {
                 if (change instanceof SecurityInformation.Event.AnalystsUpdated || change instanceof SecurityInformation.Event.FundamentalsUpdated) events.changed();

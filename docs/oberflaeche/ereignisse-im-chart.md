@@ -9,7 +9,7 @@ ob hinter einem Sprung Quartalszahlen, ein Analyst oder eine Notenbank steckt, u
 | K, V | eigener Kauf, eigener Verkauf im gewählten Konto | das Orderfenster |
 | D | Dividende | den Termin im Kalender oder das Unternehmen |
 | A | Analysten | das Fenster Analysten |
-| N | Nachrichten | die Nachricht |
+| N | Nachrichten, die von dem Wert selbst handeln | die Nachricht |
 | W | Wirtschaftsdaten und Notenbanken | den Termin im Kalender |
 
 ## Bedienung
@@ -65,9 +65,18 @@ ereignisse.changed();                                               // es gibt e
 - Wer für einen Wert Seiten lesen muss, wartet, bis ein Chart eine Weile auf ihm steht (`ChartEvents.onScreen`, im Programm
   `Settled`). Beim Blättern durch eine Liste wird nichts gelesen.
 
+- `looked(Event)` sagt einer Quelle, dass jemand das Kästchen liest. Die Nachrichten lassen erst dann eine fremde
+  Überschrift übersetzen.
+
 Die Quellen des Programms stehen in `demo.ui.fx.chart.events`: Kalender und frühere Berichte (`ReportEvents`), Dividenden,
-Analysten, Nachrichten, eigene Ausführungen (`TradeEvents`) und Wirtschaftsdaten (`EconomyEvents`). Ein Chart über Monate
-zeigt nur wichtige Nachrichten und von der Wirtschaft nur die Notenbanken, bei einer einzelnen Aktie auch die nicht.
+Analysten, Nachrichten (`NewsEvents`), eigene Ausführungen (`TradeEvents`) und Wirtschaftsdaten (`EconomyEvents`). Ein Chart
+über Monate zeigt von der Wirtschaft nur die Notenbanken, bei einer einzelnen Aktie auch die nicht.
+
+Nachrichten kommen aus dem gemeinsamen `NewsDesk` ([Nachrichten](nachrichten.md)):
+
+- bei einer Aktie alles, was von ihr selbst handelt, nicht, was sie nur erwähnt; ab vier Tagen nur noch Wichtiges;
+- bei einem Index das Wichtige aus seinem Markt, bei Gold oder einer Währung, was ihren Namen in der Überschrift hat;
+- reicht der Chart weiter zurück als die Meldungen, werden höchstens zwei ältere Seiten nachgelesen.
 
 ## Berater
 
