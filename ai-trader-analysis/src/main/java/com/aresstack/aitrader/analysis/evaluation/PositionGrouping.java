@@ -47,6 +47,8 @@ final class PositionGrouping {
     static final String CURRENCY_MIXED = "CURRENCY_MIXED";
 
     private static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
+    /** How far, as a share, a printed price may lie from the booked amount per piece and still be in the same currency. */
+    private static final BigDecimal SAME_PRICE = new BigDecimal("0.02");
 
     private PositionGrouping() {
     }
@@ -101,6 +103,18 @@ final class PositionGrouping {
         if (trade.turnover() != null) return Optional.of(trade.turnover().amount().abs());
         if (trade.price() != null) return Optional.of(trade.price().multiply(trade.quantity()));
         return Optional.empty();
+    }
+
+    /**
+     * Price per piece in the currency of the booked amount: as printed, unless the file quotes it in another currency
+     * than it books, as it does for a purchase at a foreign exchange. {@code null} when the file states neither.
+     */
+    static BigDecimal price(ImportedTrade trade) {
+        if (trade.turnover() == null || trade.turnover().signum() == 0) return trade.price();
+        BigDecimal booked = trade.turnover().amount().abs().divide(trade.quantity(), MathContext.DECIMAL64);
+        if (trade.price() == null) return booked;
+        // Costs contained in the amount and rounding move it by little; another currency by more.
+        return trade.price().subtract(booked).abs().compareTo(booked.multiply(SAME_PRICE)) <= 0 ? trade.price() : booked;
     }
 
     static BigDecimal statedCosts(ImportedTrade trade) {
@@ -232,7 +246,7 @@ final class PositionGrouping {
                 return unknown(trade, "gleicher Tag und Kurs wie der vorige Kauf, ohne Zeit und Ordernummer");
             }
             BigDecimal average = lots.openCost().divide(lots.openQuantity(), MathContext.DECIMAL64);
-            return trade.price().compareTo(average) < 0 ? PositionGroup.Role.BUY_BELOW_COST : PositionGroup.Role.BUY_ABOVE_COST;
+            return price(trade).compareTo(average) < 0 ? PositionGroup.Role.BUY_BELOW_COST : PositionGroup.Role.BUY_ABOVE_COST;
         }
 
         private PositionGroup.Role unknown(ImportedTrade trade, String why) {

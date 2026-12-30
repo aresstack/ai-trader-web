@@ -118,6 +118,9 @@ Produkt gewählt wurde, sonst von der Stammdatenseite (`TradingData.productSheet
   Verkaufsgebühr, als Ausführung mit der Absicht `PRODUCT_TERMINATION` und dem Befund
   `PAYOUT_BY_TERMS`. Entschieden wird das mit der ersten Signalkerze nach dem Bewertungstag oder
   am Ende des Laufs. Wartende Verkaufsorders verfallen, das Kapital wird wieder frei.
+- Hängt das Produkt an einer fremden Währung, gilt der Wechselkurs des Bewertungstags
+  (`CurrencyRates.rateOn`, Referenzkurs der EZB), nie der heutige. Er steht als Befund an der
+  Position. Auch der Blick auf die Tage danach nimmt den Kurs des jeweiligen Tages.
 - Fehlt der Schlusskurs, die Zuordnung des Basiswerts, der Wechselkurs des Bewertungstags oder
   ein geprüftes Auszahlungsmodell, endet die Position ohne Ergebnis (`PRODUCT_ENDED_UNVALUED`,
   Ausgang unbestimmt). Ihr Kapital bleibt im Lauf gebunden. Ein Modellwert oder innerer Wert wird
@@ -199,6 +202,22 @@ mit Platzhaltern.
   eindeutige Zuordnung des Basiswerts oder ein Wechselkurs des Bewertungstags, bleibt der Ausgang
   unbestimmt.
 
+## Währungen
+
+- Ein Lauf rechnet in der Währung seines Anfangskapitals. Kurse, Limits und Ausstiegsregeln bleiben
+  in der Währung der Notierung; jeder Kauf und jeder Verkauf wird mit dem Wechselkurs seines Tages
+  auf den Cent gebucht, Gebühren ebenso. Der Lauf sagt das mit dem Befund `CURRENCY_CONVERTED`.
+- Der Vergleich mit Kaufen und Halten rechnet den Basiswert genauso um.
+- Jede abgeschlossene Position in einer fremden Aktie oder in einem Produkt auf sie nennt ihr
+  Ergebnis geteilt nach Kurs und Währung (`CURRENCY_EFFECT`), der Bericht nennt die Summe. Das gilt
+  auch, wenn in Euro gehandelt wurde. Währungsgesicherte Produkte (Quanto) haben keinen
+  Währungsanteil.
+- Fehlen die Wechselkurse, zählt der Lauf in der Währung der Notierung und sagt es (`FX_MISSING`).
+  Wird er später wieder gestartet, rechnet er neu. Ein laufender Schattenlauf wartet auf den Kurs
+  eines neuen Tages, statt einen alten zu nehmen.
+- Ein Index hat keine Währung: Ein Punkt zählt wie ein Euro (`POINTS_AS_MONEY`).
+- Der CSV-Export nennt die Währung der Gebühr und die des Ergebnisses in zwei eigenen Spalten.
+
 ## Abnahme
 
 | Fall | Test |
@@ -225,7 +244,7 @@ Neue Tests: 96 (analysis 67, adapter-comdirect 25, adapter-local 4), alle grün.
 | FIFO, Gruppen, Kennzahlen | nur Fixture |
 | Replay auf Kerzen von `TradingData` | nur Fixture |
 | Gebühren im Replay | nur Fixture (hängt am geprüften Tarif aus P1) |
-| Auszahlung bei Fälligkeit | nur Fixture; historischer Wechselkurs fehlt |
+| Auszahlung bei Fälligkeit | nur Fixture; Wechselkurs des Bewertungstags aus der EZB-Reihe |
 | Geld- und Briefkurse mit Volumen für Limit-Füllungen | fehlt (Kerzen liefern einen Kurs, kein Orderbuch) |
 
 ## Einschränkungen
@@ -235,8 +254,7 @@ Neue Tests: 96 (analysis 67, adapter-comdirect 25, adapter-local 4), alle grün.
   `ComdirectExportReader.Column` dazu.
 - Marktausführungen nehmen den Eröffnungskurs der Folgekerze statt Brief bzw. Geld; der Spread
   ist nur über die Slippage abgebildet. Jede solche Ausführung trägt den Befund `PRICE_FROM_BAR`.
-- Auszahlungen in Fremdwährung bleiben unbestimmt, solange es keine historischen Wechselkurse
-  gibt. Der Restwert eines Knock-outs oberhalb des Mindestbetrags ist nicht belegt und wird nicht
+- Der Restwert eines Knock-outs oberhalb des Mindestbetrags ist nicht belegt und wird nicht
   geschätzt. Eine Barriere zwischen zwei Kerzen (Kurslücke, Handel außerhalb der Signalnotierung)
   sieht der Lauf nicht.
 - Welche Kursart die Kerzen des Produkts zeigen, ist nicht belegt; jede Ausführung dort trägt
@@ -247,6 +265,9 @@ Neue Tests: 96 (analysis 67, adapter-comdirect 25, adapter-local 4), alle grün.
   dort stehen `original` und `full-sale` nebeneinander.
 - Trainings- und Prüfzeitraum stehen im Lauf; eine Parameteroptimierung über den Trainingszeitraum
   gibt es nicht.
-- Positionen in Fremdwährung zählen nicht in den Kennzahlen der echten Historie.
+- Positionen in Fremdwährung zählen in den Kennzahlen der echten Historie nur dann nicht, wenn es
+  für ihre Handelstage keinen Wechselkurs gibt.
+- Ob eine echte Position an einer fremden Währung hängt, liest die Historie aus dem Land der ISIN.
+  Nennt die Datei nur eine WKN, bleibt der Währungsanteil offen und wird nicht behauptet.
 - Die Gruppen-ID hängt an der ersten Zeile der Gruppe. Wird später ältere Historie importiert,
   ändert sie sich und eine Planzuordnung muss neu gesetzt werden.

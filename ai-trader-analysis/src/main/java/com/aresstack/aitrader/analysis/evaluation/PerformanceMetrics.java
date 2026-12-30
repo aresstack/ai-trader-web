@@ -30,7 +30,7 @@ final class PerformanceMetrics {
      * One finished position.
      *
      * @param key    what must not overlap for two positions to count as independent: the underlying, else the instrument
-     * @param stake  capital bound from {@code opened} to {@code closed}
+     * @param stake  capital bound from {@code opened} to {@code closed}; {@code null} when it is not known in the report's currency
      * @param result net result
      * @param costs  costs contained in the result; empty when they are not known
      */
@@ -97,7 +97,8 @@ final class PerformanceMetrics {
                 wins == 0 ? Optional.empty() : Optional.of(new Money(winSum.divide(BigDecimal.valueOf(wins), MathContext.DECIMAL64), currency).toCents()),
                 losses == 0 ? Optional.empty() : Optional.of(new Money(lossSum.negate().divide(BigDecimal.valueOf(losses), MathContext.DECIMAL64), currency).toCents()),
                 profitFactor, count == 0 ? Optional.empty() : Optional.of(new Money(drawdown, currency)),
-                count == 0 ? Optional.empty() : Optional.of(new Money(capitalBound(byClose), currency)), costShare,
+                count == 0 || byClose.stream().anyMatch(position -> position.stake() == null) ? Optional.empty()
+                        : Optional.of(new Money(capitalBound(byClose), currency)), costShare,
                 independent(byClose), skippedSignals,
                 largestResult == null ? Optional.empty() : Optional.of(new Money(net.subtract(largestResult), currency)), benchmark, all);
     }

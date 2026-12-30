@@ -106,9 +106,9 @@ final class TradingDeskAssembly {
         StrategyAnalysis strategies = StrategyModule.create(environment, new Ta4jIndicatorEngine());
         TradePlans plans = PlanModule.plans(environment, PlanStorage.plans(directory), data);
         PositionMonitor monitor = PlanModule.monitor(environment, plans, data, costs, strategies);
-        TradeHistory history = EvaluationModule.history(environment, ComdirectExports.readers(), HistoryStorage.trades(directory));
+        TradeHistory history = EvaluationModule.history(environment, ComdirectExports.readers(), HistoryStorage.trades(directory), rates);
         Evaluation evaluation = EvaluationModule.evaluation(environment, HistoryStorage.runs(directory), data, costs,
-                derivatives, strategies, plans, history);
+                derivatives, strategies, plans, history, rates);
         return new TradingDesk(environment, data, costs, derivatives, strategies, plans, monitor, history, evaluation);
     }
 }
