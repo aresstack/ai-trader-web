@@ -20,9 +20,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -121,7 +126,7 @@ class LabDataTest {
                 whole.bars().subList(0, whole.bars().size() - 30), whole.checkedAt()));
         lab.prices.kept.remove(never);
         lab.prices.asked.clear();
-        List<String> many = new java.util.ArrayList<>(names);
+        List<String> many = new ArrayList<>(names);
         many.addAll(DemoCompanies.all().stream().map(DemoCompanies.Company::isin).toList());
         PythonFrame frame = lab.data.answer("closes", Map.of("names", many, "days", 180));
         assertEquals(List.of(old, never), lab.prices.asked);
@@ -168,16 +173,16 @@ class LabDataTest {
 
         // A later reading shows the new call and no longer the oldest one; the program still knows it.
         AnalystOpinions kept = lab.context.securityInfo().analysts(BANK).orElseThrow();
-        List<AnalystRating> calls = new java.util.ArrayList<>(kept.ratings());
-        calls.sort(java.util.Comparator.comparing(AnalystRating::date));
+        List<AnalystRating> calls = new ArrayList<>(kept.ratings());
+        calls.sort(Comparator.comparing(AnalystRating::date));
         calls.removeFirst();
-        calls.add(new AnalystRating("Testhaus", TODAY, null, "Halten", AnalystRating.Recommendation.BUY, new java.math.BigDecimal("14"), "EUR",
-                "Testhaus senkt Demo Bank auf Halten", null, new java.math.BigDecimal("17"), null, java.time.LocalTime.of(8, 5), ""));
+        calls.add(new AnalystRating("Testhaus", TODAY, null, "Halten", AnalystRating.Recommendation.BUY, new BigDecimal("14"), "EUR",
+                "Testhaus senkt Demo Bank auf Halten", null, new BigDecimal("17"), null, LocalTime.of(8, 5), ""));
         new JsonSecurityInfoStore(home).appendAnalysts(new AnalystOpinions(BANK, kept.name(), kept.collectedAt().plusSeconds(60), kept.source(), "",
                 kept.availability(), true, null, calls, null));
         PythonFrame later = lab.data.answer("analysts", Map.of("name", BANK));
         assertEquals(first.rows() + 1, later.rows());
-        Map<String, Object> call = new java.util.LinkedHashMap<>();
+        Map<String, Object> call = new LinkedHashMap<>();
         later.columns().forEach((column, values) -> call.put(column, values.getFirst()));
         assertEquals("{time=2026-03-04T08:05, exact=true, house=Testhaus, advice=Halten, before=Kaufen, change=down, target=14.0, target_before=17.0, "
                 + "target_change=down, currency=EUR, headline=Testhaus senkt Demo Bank auf Halten}", call.toString());
