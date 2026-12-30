@@ -18,6 +18,8 @@ auftaucht. Kommentare, Namen im Code und englische Texte für Entwickler und Mod
 | **Rücklauf** (der Kurs kommt nach einem Ausbruch noch einmal zum alten Niveau zurück) | Rücktest | |
 | **Preisliste** (was die Bank für eine Order nimmt) | Gebührentarif, Preisverzeichnis | „Preis- und Leistungsverzeichnis“ als Name der Quelle |
 | **Anmelden** (bei comdirect, damit Kurse, Depot und Orders kommen) | Verbinden, mit dem Broker verbinden | Suchwort; „Verbindung trennen“ und „Nicht verbunden“, wo es um die Leitung geht |
+| **Order** (die eigene und die anderer Leute im Orderbuch) | Auftrag | Aufträge eines Unternehmens; Suchwort für das Fenster „Orders“ |
+| **Volumen** (Stücke, die an einem Tag gehandelt werden) | Umsatz | „Umsatz“ ist, was ein Unternehmen einnimmt; „Umsätze“ sind die einzelnen Geschäfte an der Börse |
 | **Fenster** | Panel | |
 | **Suche** (nach Optionsscheinen und Zertifikaten) | Finder | Suchwort für die Einstellungen |
 | **comdirect** (woher Firmendaten und Suchtreffer kommen) | Informer | „Comdirect Informer“ als Name der Quelle |
@@ -25,7 +27,7 @@ auftaucht. Kommentare, Namen im Code und englische Texte für Entwickler und Mod
 Orderarten heißen so, wie jede Bank sie nennt: **Stop**, **Stop-Limit**, **Trailing-Stop**, **OCO (Limit oder Stopp)**.
 Zusammengesetzt heißt es „Stop-Order“, aber „am Stopp“, „Anfangs-Stopp“ und „Folge-Stopp“.
 
-Diese Wörter bleiben, wie sie sind: Order, Basiswert, Basispreis, Handelsplatz, Übungskonto, Alarm, Perspektive,
+Diese Wörter bleiben, wie sie sind: Basiswert, Basispreis, Handelsplatz, Übungskonto, Alarm, Perspektive,
 Zeitebene, Echtzeit. **Entfernen** nimmt etwas aus einer Liste, **Löschen** wirft es weg.
 
 ## Ein Wort ändern

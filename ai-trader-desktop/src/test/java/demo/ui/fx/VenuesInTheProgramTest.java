@@ -60,6 +60,10 @@ class VenuesInTheProgramTest {
             enter("venue-amount", "500");
             await("the answer for 500 pieces", () -> onFx(() -> control("venue-answer-facts", Label.class).orElseThrow().getText().startsWith("500 Stück")));
 
+            // Nobody counts what the issuer sells; at the exchange somebody does.
+            assertEquals("–", onFx(() -> cell("volume", 0)));
+            assertTrue(onFx(() -> cell("volume", 1)).matches("[0-9.]+"), () -> cell("volume", 1));
+
             // An advisor who has opened no window says the same about the same order.
             String told = desk.call("venue_compare", Map.of("security", "DEMO01"));
             assertTrue(told.contains("Kauf von 500 Stück (so viel hat der Nutzer in den Kursfenstern eingestellt)."), told);
@@ -116,6 +120,10 @@ class VenuesInTheProgramTest {
     @SuppressWarnings("unchecked")
     private static TableView<VenueOffer> table() {
         return control("exchange-comparison", TableView.class).orElseThrow();
+    }
+
+    private static String cell(String column, int row) {
+        return (String) table().getColumns().stream().filter(found -> column.equals(found.getId())).findFirst().orElseThrow().getCellData(row);
     }
 
     private static void choose(String menu, String label) throws Exception {

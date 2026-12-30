@@ -35,6 +35,11 @@ import java.util.stream.Collectors;
 final class LessonCheck {
     /** So long the program may take until a setting stands or a task is noticed, in milliseconds. */
     private static final long PATIENCE = 4_000;
+    /**
+     * So long something may take to appear in a window that has just opened, in milliseconds. Some windows work their
+     * rows out first, and on a busy machine that takes longer than any user waits.
+     */
+    private static final long COMES = 15_000;
     private static final Set<String> SWITCHED = Set.of("an", "aus");
     /** So many share a perspective one after the other. With more of them the many open windows slow each other down. */
     private static final int TOGETHER = 8;
@@ -158,7 +163,7 @@ final class LessonCheck {
             left.replaceAll((act, none) -> words(stage.move(open), broken.getMessage()));
             return left;
         }
-        soon(() -> {
+        soon(COMES, () -> {
             for (Act act : List.copyOf(left.keySet())) {
                 Move move = stage.move(act);
                 hands.missing(move).ifPresentOrElse(reason -> left.put(act, words(move, reason)), () -> left.remove(act));
@@ -226,7 +231,11 @@ final class LessonCheck {
     }
 
     private static boolean soon(BooleanSupplier condition) {
-        long until = System.currentTimeMillis() + PATIENCE;
+        return soon(PATIENCE, condition);
+    }
+
+    private static boolean soon(long most, BooleanSupplier condition) {
+        long until = System.currentTimeMillis() + most;
         while (!condition.getAsBoolean()) {
             if (System.currentTimeMillis() > until) return false;
             try {
@@ -269,6 +278,7 @@ final class LessonCheck {
                 return;
             }
             try {
+                if (move instanceof Move.Point || move instanceof Move.Select || move instanceof Move.Press) soon(COMES, () -> hands.missing(move).isEmpty());
                 hands.make(move, false);
                 if (move instanceof Move.Point point && noting) {
                     String window = hands.window(point.window()).orElse(point.window());

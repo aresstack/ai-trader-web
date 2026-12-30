@@ -120,12 +120,16 @@ class PivotPointChartTest {
             assertEquals(pivot, result.line("pivot").orElseThrow().at(39), 1e-9);
             assertEquals(2 * pivot - 98, result.line("r1").orElseThrow().at(0), 1e-9);
             assertEquals(pivot - 12, result.line("s2").orElseThrow().at(0), 1e-9);
-            assertEquals(AggregationPeriod.ONE_DAY, dailyRequests.get(0).period());
-            assertTrue(dailyRequests.get(0).startDate().isBefore(today.toLocalDate().minusDays(7)), "far enough back for holidays");
+            // The trend in words asks for the closes of eight years, once as well; what the levels need comes without waiting for them.
+            LocalDate year = today.toLocalDate().minusYears(1);
+            List<HistoryRequest> asked = dailyRequests.stream().filter(request -> request.startDate().isAfter(year)).toList();
+            assertEquals(AggregationPeriod.ONE_DAY, asked.getFirst().period());
+            assertTrue(asked.getFirst().startDate().isBefore(today.toLocalDate().minusDays(7)), "far enough back for holidays");
             // Further lists of the same day do not ask again.
             onFx(() -> { callbacks.get(callbacks.size() - 1).accept(snapshot); return null; });
             await(() -> onFx(chart::indicators).isEmpty() ? null : Boolean.TRUE);
-            assertEquals(1, dailyRequests.size());
+            assertEquals(1, dailyRequests.stream().filter(request -> request.startDate().isAfter(year)).count());
+            assertTrue(dailyRequests.size() <= 2, () -> "asked " + dailyRequests);
             onFx(() -> { view[0].applyCss(); view[0].layout(); UiPreview.write(view[0], "chart-pivot-points-dark.png"); return null; });
         } finally {
             onFx(() -> {

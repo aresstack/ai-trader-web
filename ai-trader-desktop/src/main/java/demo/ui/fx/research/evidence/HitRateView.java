@@ -13,8 +13,7 @@ import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.application.workspace.PanelKind;
-import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
-import com.aresstack.aitrader.application.workspace.WorkspaceState;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand.PickInstrument.Chart;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.evidence.EvidenceFamily;
 import com.aresstack.aitrader.domain.evidence.EvidenceReport;
@@ -25,10 +24,10 @@ import com.aresstack.aitrader.domain.evidence.Verdict;
 import com.aresstack.aitrader.domain.product.ProductLink;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.connection.Offline;
+import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.research.screener.SplitPlaces;
-import demo.ui.fx.research.screener.StockInstruments;
 import demo.ui.fx.research.screener.ViewMemory;
 import demo.ui.fx.research.trader.TraderProfilePane;
 import demo.ui.fx.toolwindow.Icons;
@@ -112,7 +111,6 @@ final class HitRateView extends BorderPane implements AutoCloseable {
     private final ResearchServices services;
     private final Executor worker;
     private final FxWorkspace workspace;
-    private final String panel;
     private final Evidence evidence;
     private final ProductLinks links;
     private final ViewMemory.Window memory;
@@ -165,7 +163,6 @@ final class HitRateView extends BorderPane implements AutoCloseable {
         this.services = services;
         this.worker = worker;
         this.workspace = workspace;
-        this.panel = panel;
         evidence = services.findOr(Evidence.class, Evidence.none());
         links = services.findOr(ProductLinks.class, ProductLinks.none());
         ViewMemory all = services.findOr(ViewMemory.class, new ViewMemory(null, Runnable::run));
@@ -183,19 +180,18 @@ final class HitRateView extends BorderPane implements AutoCloseable {
         card = new EvidenceCard(evidence, warrants, days -> choose(choice.held(days)));
         card.offer(() -> table.selected().map(this::items).orElse(List.of()));
         StoredPrices prices = new StoredPrices(services, null);
-        shares = new SignalShares(evidence, worker, signal -> prices.recent(signal, SignalCourse.BARS), new SignalShares.Acts() {
-            @Override public void follow(SignalCourse.Prices one) {
-                followed = one.instrument().isin();
-                if (workspace != null) workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, one.instrument(), one.listing()).from(panel));
-            }
-
-            @Override public void open(SignalCourse.Prices one) {
-                if (workspace != null) StockInstruments.chart(one.instrument().id(), workspace);
+        shares = new SignalShares(evidence, worker, workspace, signal -> prices.recent(signal, SignalCourse.BARS), new SignalShares.Acts() {
+            @Override public void pick(String isin, InstrumentTransfer one, Chart chart) {
+                if (workspace == null) return;
+                // Nobody tells of a share the windows show already.
+                followed = focus != null && focus.isin().equalsIgnoreCase(isin) ? "" : isin;
+                if (one.resolved()) workspace.pick(one.instrument(), one.listing(), chart);
+                else workspace.pick(one.instrumentId(), chart);
             }
 
             @Override public List<MenuItem> menu(SignalCourse.Prices one, Node owner) {
                 List<MenuItem> items = new ArrayList<>();
-                items.add(item("Chart", () -> open(one)));
+                items.add(item("Chart", () -> pick(one.instrument().isin(), InstrumentTransfer.of(one.instrument(), one.listing()), Chart.IN_FRONT)));
                 items.add(new SeparatorMenuItem());
                 InstrumentActions.Target target = new InstrumentActions.Target(one.instrument(), one.listing(), null, PanelKind.HIT_RATES, owner);
                 services.find(InstrumentActions.class).ifPresent(actions -> items.addAll(actions.items(target)));
@@ -375,7 +371,6 @@ final class HitRateView extends BorderPane implements AutoCloseable {
         if (link.product() && !link.known()) return;
         Instrument meant = DemoCompanies.withIsin(InstrumentMasterData.withIsinFromId(link.subject()));
         if (meant.isIndex() || meant.isin().isBlank()) return;
-        shares.focus(meant.isin());
         boolean fromHere = meant.isin().equalsIgnoreCase(followed);
         followed = "";
         if (focus != null && focus.isin().equalsIgnoreCase(meant.isin())) return;

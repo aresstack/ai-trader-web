@@ -465,6 +465,8 @@ final class IdeasView extends BorderPane implements AutoCloseable {
         aside = ideas.putAside(idea.id(), reason).orElse(null);
         // The board has told of its change already, before the way back was known.
         read();
+        // The place goes to the next best one.
+        if (aside != null) desk.refresh();
     }
 
     // ---- for the window

@@ -1,16 +1,19 @@
 package demo.ui.fx.research.ideas;
 
 import com.aresstack.aitrader.application.ideas.IdeaResults;
+import com.aresstack.aitrader.application.ideas.IdeaSelection;
 import com.aresstack.aitrader.application.ideas.depots.AdvisorDepot;
 import com.aresstack.aitrader.application.ideas.depots.AdvisorDepots;
 import com.aresstack.aitrader.application.ideas.depots.DepotTrade;
 import com.aresstack.aitrader.domain.ideas.Horizon;
+import com.aresstack.aitrader.domain.ideas.IdeaBoard;
 import com.aresstack.aitrader.domain.ideas.IdeaEntry;
 import com.aresstack.aitrader.domain.ideas.IdeaOutcome;
 import com.aresstack.aitrader.domain.ideas.IdeaReason;
 import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
 import com.aresstack.aitrader.domain.ideas.PriceLevels;
 import com.aresstack.aitrader.domain.ideas.ReasonOrigin;
+import com.aresstack.aitrader.domain.ideas.RefusedIdea;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import org.junit.jupiter.api.Test;
@@ -67,6 +70,22 @@ class BoardLineTest {
     private static AdvisorDepot depot(String advisor, double cash, IdeaEntry... bought) {
         return new AdvisorDepot(advisor, cash, Stream.of(bought).map(entry -> new DepotTrade(advisor, entry, TraderProfile.Product.SHARE, entry.idea().reasons().getFirst(),
                 LocalDate.of(2026, 1, 5), 20, 100, 2009.90, entry.outcome().day(), 100, 2000)).toList(), List.of());
+    }
+
+    @Test void theHeadingNamesTheGoodOnesThereWasNoPlaceFor() {
+        assertEquals("Vorschläge.", buying());
+        assertEquals("Vorschläge.\n\nGut genug wäre auch Demo A AG. Blendest du hier eine Idee aus, rückt eine davon nach.", buying("A"));
+        assertEquals("Vorschläge.\n\nGut genug wären auch Demo A AG und Demo B AG. Blendest du hier eine Idee aus, rückt eine davon nach.", buying("A", "B"));
+        assertEquals("Vorschläge.\n\nGut genug wären auch Demo A AG, Demo B AG, Demo C AG, Demo D AG und 3 weitere. Blendest du hier eine Idee aus, rückt eine davon nach.",
+                buying("A", "B", "C", "D", "E", "F", "G"));
+    }
+
+    private static String buying(String... outdone) {
+        List<RefusedIdea> refused = new ArrayList<>();
+        for (String id : outdone) refused.add(new RefusedIdea(entry(id, IdeaOutcome.State.OPEN, "2026-02-27", 1).idea().security(), IdeaSelection.OUTDONE, "75 Punkte", List.of()));
+        refused.add(new RefusedIdea(entry("X", IdeaOutcome.State.OPEN, "2026-02-27", 1).idea().security(), "Pennystock", "Zu billig", List.of()));
+        IdeaBoard board = new IdeaBoard(WRITTEN, LocalDate.of(2026, 1, 5), List.of(entry("Z", IdeaOutcome.State.OPEN, "2026-02-27", 1)), List.of(), List.of(), refused, 40, 9, List.of());
+        return ((BoardLine.Heading) BoardLine.of(board, "Vorschläge.", null, "").getFirst()).meaning();
     }
 
     @Test void aBookOfRunningIdeasHasNoMonths() {

@@ -148,7 +148,7 @@ public final class VenueTools {
                 "Wo ein Kauf gerade am wenigsten kostet oder ein Verkauf am meisten bringt, rechnet venue_compare für alle Handelsplätze aus, mit Gebühr und in "
                         + "Euro; rechne das nie selbst. Nenn den Platz, den Betrag und was im Weg steht, etwa eine geschlossene Heimatbörse oder zu wenige Stücke, "
                         + "und rate zu einem Limit, vor allem bei einem Schein. venue_book liest das Orderbuch, venue_trades die einzelnen Umsätze. Beides gilt "
-                        + "nur für den Augenblick: Aufträge können in Sekunden verschwinden, und ein großer Umsatz sagt nicht, wohin der Kurs geht. Einen "
+                        + "nur für den Augenblick: Orders können in Sekunden verschwinden, und ein großer Umsatz sagt nicht, wohin der Kurs geht. Einen "
                         + "Optionsschein stellt sein Emittent; Orderbuch und Umsätze liest du dann bei der Aktie dahinter. Zeigen kannst du das alles in den "
                         + "Fenstern exchanges, depth und time_and_sales. Im Fenster exchanges übernimmt der Nutzer einen Platz mit einem Klick in Chart und Order.",
                 "handelsplatz", "handelsplätze", "börsenplatz", "börsenplätze", "wo kauf", "wo verkauf", "wo soll ich", "wo bekomme ich", "am günstigsten", "am billigsten",
