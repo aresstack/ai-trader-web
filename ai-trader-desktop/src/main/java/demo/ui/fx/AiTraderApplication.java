@@ -224,7 +224,7 @@ public final class AiTraderApplication extends Application {
                     () -> accountOverview.bankAccountProperty().get(), ownOrders.feed(), securityReader, derivativePort, securityInfo);
         }
         practice.attach(new com.aresstack.aitrader.application.practice.DeskPracticeMarket(trading.data(), trading.costs(), trading.derivatives(),
-                TradingDeskAssembly.dividends(securityInfo), practiceClock, demoMode ? exchange -> DemoMode.tradingHours() : null));
+                TradingDeskAssembly.dividends(securityInfo, rates), practiceClock, demoMode ? exchange -> DemoMode.tradingHours() : null));
         context = new DesktopContext(overview, new LiveNews(sources.news()),
                 new ReadNewsArticle(sources.articles()), watchlists, accountOverview, connection, preference, worker, indices,
                 sources.orderCapabilities(), liveTrading(sources, worker), ownOrders, trades, indicatorProfiles,
