@@ -172,7 +172,6 @@
 .course-bar { -fx-background-color: -at-text-faint; }
 .course-strip:hover .course-bar { -fx-background-color: -at-text-muted; }
 .case-split { -fx-background-color: transparent; -fx-padding: 0; }
-.case-tabs { -fx-background-color: transparent; }
 
 /* The table of the shares an event reaches. */
 .world-impact .tree-table-row-cell { -fx-indent: 8px; }
