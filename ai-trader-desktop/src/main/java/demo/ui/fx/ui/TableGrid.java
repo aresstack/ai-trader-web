@@ -60,6 +60,9 @@ abstract class TableGrid {
     /** Hand out the widths once more, e.g. because the entries have become wider. */
     abstract void refit();
 
+    /** Prepares every cell the column gets from now on. */
+    abstract void eachCell(TableColumnBase<?, ?> column, Consumer<IndexedCell<?>> prepare);
+
     /** Shows one cell of the column the entries of these rows, one after the other, without drawing them. */
     abstract void probe(TableColumnBase<?, ?> column, int[] rows, Consumer<IndexedCell<?>> visitor);
 
@@ -174,6 +177,20 @@ abstract class TableGrid {
         }
 
         @SuppressWarnings("unchecked")
+        @Override void eachCell(TableColumnBase<?, ?> column, Consumer<IndexedCell<?>> prepare) {
+            prepare((TableColumn<S, ?>) column, prepare);
+        }
+
+        private static <S, T> void prepare(TableColumn<S, T> column, Consumer<IndexedCell<?>> prepare) {
+            var factory = column.getCellFactory();
+            column.setCellFactory(asked -> {
+                TableCell<S, T> cell = factory.call(asked);
+                prepare.accept(cell);
+                return cell;
+            });
+        }
+
+        @SuppressWarnings("unchecked")
         @Override void probe(TableColumnBase<?, ?> column, int[] rows, Consumer<IndexedCell<?>> visitor) {
             probe((TableColumn<S, ?>) column, rows, visitor);
         }
@@ -279,6 +296,20 @@ abstract class TableGrid {
 
         @Override void refit() {
             table.getColumnResizePolicy().call(new TreeTableView.ResizeFeatures<>(table, null, 0.0));
+        }
+
+        @SuppressWarnings("unchecked")
+        @Override void eachCell(TableColumnBase<?, ?> column, Consumer<IndexedCell<?>> prepare) {
+            prepare((TreeTableColumn<S, ?>) column, prepare);
+        }
+
+        private static <S, T> void prepare(TreeTableColumn<S, T> column, Consumer<IndexedCell<?>> prepare) {
+            var factory = column.getCellFactory();
+            column.setCellFactory(asked -> {
+                TreeTableCell<S, T> cell = factory.call(asked);
+                prepare.accept(cell);
+                return cell;
+            });
         }
 
         @SuppressWarnings("unchecked")

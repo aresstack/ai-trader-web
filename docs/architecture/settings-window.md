@@ -39,7 +39,21 @@ Rahmen, Beschriftungsspalte, Rollbereich und Meldungen kommen aus der Elternklas
 | `SettingsPages` | Reihenfolge der Seiten und die Speicher, aus denen sie lesen |
 | `AccessRows`, `AutomaticLogin`, `ModelRows`, `VoiceRows` | Karten, die Einstellungen und Einrichtung beide zeigen |
 | `SettingsTopic` | je Seite ein Satz und Suchwörter für die Suche in der Titelleiste |
+| `SettingsGuide` | die Einstellungen, wie ein Berater sie erklärt und zeigt |
 | `settings.css` | nur die Anordnung; alle Farben kommen aus dem Thema |
+
+## Was ein Berater davon weiß
+
+Fragt der Nutzer „Wo stelle ich den Ton um?“, zeigt ihm ein Berater die Stelle
+([Fenster neben der Arbeitsfläche](berater-praesentation.md#fenster-neben-der-arbeitsfläche)). `SettingsGuide` liest dafür die Seiten: Jede
+Zeile einer Karte ist damit bekannt, mit ihrem Namen, der Erklärung hinter dem i und ihrem Platz. Eine neue Einstellung braucht nichts
+weiter, solange sie auf ihrer Karte einen eigenen Namen hat.
+
+- **`told()`**: Ob ein Berater lesen darf, worauf Schalter, Auswahl und Zahlen der Seite stehen. Ohne eigenes Wort: nein. So bleibt es
+  bei Zugängen, Anmeldung, Sicherung, Ton und „Mein Handel“ (dafür gibt es `trader_profile`).
+- **Getipptes** erfährt er auf keiner Seite, auch nicht, wenn sie `told()` erlaubt.
+- **`line(…)`** ist für Listen des Nutzers und bleibt ungenannt; was immer da ist, etwa eine Taste, kommt mit `entry(…)` hinein.
+- **`wide(…)`** mit einem eigenen Baustein: Er sagt mit `SettingsSection.Described` selbst, wie er heißt und wie es steht (`AccessRow`).
 
 ## Regeln
 
@@ -66,7 +80,7 @@ Rahmen, Beschriftungsspalte, Rollbereich und Meldungen kommen aus der Elternklas
 | Mein Handel | Märkte, Haltedauer, Produkte, Bevorzugtes, höchster Verlust und Einsatz je Handel, Erfahrung | `research/trader/profile.json` |
 | Informer und Finder | Alter der Fundamentaldaten, Standardkriterien der Derivate-Finder | Preferences, `finder-defaults.json` |
 | Ton | Ausgabegerät | Preferences |
-| Meldungen | Ton und Ansage der Alarme, Klingeln bis zur Bestätigung, Windows-Benachrichtigung, Ruhezeit; wann sich Scheine melden | `research/alerts/notice-settings.json`, `research/product/settings.json` |
+| Meldungen | Ton und Ansage der Alarme, Klingeln bis zur Bestätigung, Windows-Benachrichtigung, Frage nach Stopp und Ziel, Ruhezeit; wann sich Scheine melden | `research/alerts/notice-settings.json`, `research/product/settings.json` |
 | Berater | drei Reiter. Modelle: Sprachmodelle, Dienst, Forschung durch Claude. Stimmen: wer vorliest, mit welcher Stimme (der Lautsprecher spielt sie vor), Telefon, weitere Stimmen laden. Rechte und Kosten: was ein Berater löschen darf, [Tagesgrenze und Kosten](ki-im-hintergrund.md) | `assistant/models.json`, `assistant/voices.json`, Preferences |
 | Tagesberichte | ob Berichte von selbst kommen und wer sie schreibt (vorgegeben: aus), jeder Bericht mit Haken und Uhrzeit, höchster Preis je Bericht, Fenster beim Vorlesen ([mehr](../research/tagesberichte.md)) | `research/daily/settings.json` |
 | Tastenkombinationen | Belegung aller Befehle | `shortcuts.json` |
@@ -113,4 +127,5 @@ So sieht man auf jedem Rechner, wie ein Fenster auf einem hochauflösenden Bilds
 `SettingsWindowTest` (mit `AITRADER_FX_TEST=1`) prüft jede Seite bei großem, kleinem und kleinstem Fenster: Balken nur
 bei Bedarf, nichts abgeschnitten, das Ende erreichbar. Dazu Speichern und Wiederlesen aller Werte, Abbrechen,
 Meldungen, Tasten und das Ziehen an den Rändern. Was für jede Seite gelten muss, steht in `PagesOnScreen`; ein neuer
-Test einer Seite erbt davon. `MemoryPreferences` hält die Preferences des Rechners aus den Tests heraus.
+Test einer Seite erbt davon. `SettingsGuideTest` prüft, dass ein Berater jede Einstellung findet und nichts Getipptes erfährt.
+`MemoryPreferences` hält die Preferences des Rechners aus den Tests heraus.

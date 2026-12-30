@@ -13,6 +13,7 @@ import com.aresstack.aitrader.domain.trading.derivative.ProductAnswer;
 import com.aresstack.aitrader.domain.trading.derivative.ProductCandidate;
 import com.aresstack.aitrader.domain.trading.derivative.ProductComparison;
 import com.aresstack.aitrader.domain.trading.derivative.ProductCurve;
+import com.aresstack.aitrader.domain.trading.derivative.ProductPurchase;
 import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import com.aresstack.aitrader.domain.trading.derivative.Scenario;
 import com.aresstack.aitrader.domain.trading.derivative.ScenarioResult;
@@ -70,6 +71,17 @@ public interface DerivativeAnalysis {
      */
     default Optional<ProductAnswer> answer(DerivativeTerms terms, BigDecimal bid, BigDecimal ask, MarketInputs inputs, Expectation expectation,
                                            List<Finding> findings) {
+        return Optional.empty();
+    }
+
+    /**
+     * The purchase an answer speaks of, to look at it for every other price, day and volatility. Empty when terms
+     * or price do not allow it.
+     *
+     * @param stake  what the expectation of the answer wanted to put in; the usual place of trade and so the fees depend on it
+     * @param inputs those the answer was worked out with
+     */
+    default Optional<ProductPurchase> purchase(ProductAnswer answer, Money stake, MarketInputs inputs) {
         return Optional.empty();
     }
 

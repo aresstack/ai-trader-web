@@ -103,7 +103,8 @@ public class FitRow extends HBox {
         for (int k = shrinking.size() - 1; k >= 0; k--) {
             javafx.scene.layout.Region region = shrinking.get(k);
             if (!region.isManaged()) continue;
-            double width = k == 0 ? 0 : Math.floor(Math.min(region.prefWidth(-1), spare));
+            // Rounded up: a text that gets a part of a pixel less than it needs is cut.
+            double width = k == 0 ? 0 : Math.floor(Math.min(Math.ceil(region.prefWidth(-1)), spare));
             spare -= width;
             if (region.getMinWidth() != width) region.setMinWidth(width);
             // With no room left at all, a later control takes none either: not even the gap beside it.

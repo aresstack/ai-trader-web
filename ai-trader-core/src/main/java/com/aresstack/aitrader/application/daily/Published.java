@@ -19,6 +19,8 @@ final class Published {
     /** From this weight on it is worth saying that a figure is out although nobody knows it yet. */
     private static final int AWAITED = 9;
     private static final int LEAST = 6;
+    /** Results stand before whatever else a part has to say. */
+    private static final int BEFORE = 100;
 
     private Published() {
     }
@@ -35,10 +37,15 @@ final class Published {
             if (!item.day().equals(in.today()) || without.contains(item.key()) || !CalendarText.published(item) && !DatePart.over(in, item)) continue;
             DatePart.Due due = DatePart.weigh(in, appointment);
             String statement = due.weight() < LEAST ? "" : statement(in, due, names);
-            if (!statement.isEmpty()) facts.add(DatePart.fact(due, names, section, statement, 100 + due.weight()));
+            if (!statement.isEmpty()) facts.add(DatePart.fact(due, names, section, statement, BEFORE + due.weight()));
         }
         facts.sort(Comparator.comparingInt(DailyFact::weight).reversed());
         return facts;
+    }
+
+    /** How much a reader would miss a result: what everybody waited for stays, a lesser figure goes when time is short. */
+    static int rank(DailyFact result) {
+        return result.weight() >= BEFORE + AWAITED ? 8 : 6;
     }
 
     private static String statement(DailyInputs in, DatePart.Due due, Map<String, List<String>> names) {

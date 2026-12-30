@@ -83,10 +83,12 @@
     "question": "Was ist mein Optionsschein wert, wenn die Aktie steigt?",
     "also": ["Schein durchrechnen", "Optionsscheinrechner", "Gewinn ausrechnen", "was passiert bei plus zehn Prozent", "Szenario"],
     "window": "warrants",
-    "answer": "Trag im Fenster „Optionsscheine“ dein Kursziel ein, dann steht hinter jedem Schein, was herauskommt. Du darfst auch „plus zehn Prozent“ als Zahl mit Prozentzeichen schreiben.\nHast du den Schein schon, zeigt dir ein Rechtsklick und „Lage des Scheins …“ dasselbe für fünf und zehn Prozent, nach oben und nach unten.",
+    "answer": "Trag im Fenster „Optionsscheine“ dein Kursziel ein, dann steht hinter jedem Schein, was herauskommt. Für jeden anderen Kurs hilft das Auszahlungsbild: Zieh den Kurs dahin, wo du die Aktie siehst, und darunter den Tag.\nHast du den Schein schon, zeigt dir ein Rechtsklick und „Lage des Scheins …“ dasselbe für fünf und zehn Prozent, nach oben und nach unten.",
     "steps": [
       {"say": "Hier trägst du den Kurs ein, den die Aktie erreichen soll.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Kursziel"}}]},
-      {"say": "Und hier liest du, was dann übrig bleibt, Gebühren schon abgezogen.", "do": [{"point": {"window": "warrants", "target": "Ziel erreicht"}}]}
+      {"say": "Und hier liest du, was dann übrig bleibt, Gebühren schon abgezogen.", "do": [{"point": {"window": "warrants", "target": "Ziel erreicht"}}]},
+      {"say": "Dieses Bild zeigt dasselbe für jeden anderen Kurs. Fahr mit der Maus darüber oder klick auf einen Kurs.", "do": [{"point": {"window": "warrants", "target": "Auszahlungsbild"}}]},
+      {"say": "Und hier verschiebst du den Tag, an dem du verkaufst. Je später, desto weniger Zeitwert ist noch da.", "do": [{"point": {"window": "warrants", "target": "Tag"}}]}
     ],
     "lesson": "derivate/durchrechnen"
   },
@@ -130,10 +132,11 @@
     "question": "Wie vergleiche ich mehrere Scheine?",
     "also": ["Optionsscheine nebeneinander", "welches Produkt ist besser", "Produktvergleich", "Zertifikate vergleichen", "alle Arten vergleichen"],
     "window": "warrants",
-    "answer": "In der Suche stehen sie schon nebeneinander, alle für dieselbe Erwartung gerechnet. Ein Klick auf eine Überschrift sortiert die Liste danach.\nMit der Produktart „Alle Arten im Vergleich“ siehst du von jeder Sorte das beste Papier und ganz unten die Aktie selbst.",
+    "answer": "In der Liste stehen sie schon nebeneinander, alle für dieselbe Erwartung gerechnet. Klick auf den Ring hinter einem Schein, dann bleibt er im Auszahlungsbild, bis zu fünf nebeneinander, jeder in seiner Farbe.\nMit der Produktart „Alle Arten im Vergleich“ siehst du von jeder Sorte das beste Papier und ganz unten die Aktie selbst.",
     "steps": [
       {"say": "Hier stellst du auf alle Arten um.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Produktart"}}]},
-      {"say": "Vergleich zuerst diese Spalte und erst danach den Gewinn.", "do": [{"point": {"window": "warrants", "target": "Schlechter Fall"}}]}
+      {"say": "Vergleich zuerst diese Spalte und erst danach den Gewinn.", "do": [{"point": {"window": "warrants", "target": "Schlechter Fall"}}]},
+      {"say": "Und hier liegen die Papiere übereinander, dazu in Grau die Aktie selbst. Wer links weniger tief liegt, verliert weniger.", "do": [{"point": {"window": "warrants", "target": "Auszahlungsbild"}}]}
     ],
     "lesson": "derivate/produkt-waehlen"
   },
@@ -144,7 +147,8 @@
     "window": "warrants",
     "answer": "Weißt du, wohin es geht, aber nicht wann, nimm die Aktie. Sie verfällt nicht.\nEin Schein lohnt nur, wenn du eine Bewegung in einer bestimmten Zeit erwartest und den ganzen Einsatz verlieren dürftest.",
     "steps": [
-      {"say": "Ganz unten in der Liste steht die Aktie selbst, mit derselben Rechnung wie die Scheine darüber.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Die Aktie selbst"}}]}
+      {"say": "Ganz unten in der Liste steht die Aktie selbst, mit derselben Rechnung wie die Scheine darüber.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Die Aktie selbst"}}]},
+      {"say": "Steht die Aktie am Ende da, wo sie heute steht, verliert der Schein trotzdem. Das zeigt diese Spalte.", "do": [{"point": {"window": "warrants", "target": "Nichts passiert"}}]}
     ],
     "lesson": "derivate/produkt-waehlen"
   },
@@ -329,6 +333,17 @@
       {"say": "Zeichne dir jede Stufe als waagerechte Linie in den Chart.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Zeichenwerkzeuge > Horizontale Linie"}}]}
     ],
     "lesson": "ruecksetzer/in-stufen"
+  },
+  {
+    "id": "fertige-frage",
+    "question": "Wie tief fällt eine Aktie, bevor sie dreht?",
+    "also": ["wie weit bewegt sich der Kurs in einem Monat", "was geschah nach den Quartalszahlen", "laufen meine Werte im Gleichschritt", "wann bewegt sich der Kurs am meisten", "fertige Fragen"],
+    "window": "lab",
+    "answer": "Klick im „Forschungslabor“ auf diese Frage. Das Programm rechnet sie für die Aktie, die du gerade ansiehst, und antwortet in ein paar Sätzen, mit Bild und Tabelle.\nDort stehen noch mehr fertige Fragen, etwa wie weit sie sich in einem Monat bewegt oder ob deine Werte alle gleich laufen.",
+    "steps": [
+      {"say": "Das Plus führt immer zu den fertigen Fragen. Klick auf eine, die Antwort kommt nach ein paar Sekunden.", "do": [{"open": {"window": "lab"}}, {"point": {"window": "lab", "target": "Neue Auswertung"}}]}
+    ],
+    "lesson": "ruecksetzer/worauf-warten"
   },
   {
     "id": "idee-nachrechnen",

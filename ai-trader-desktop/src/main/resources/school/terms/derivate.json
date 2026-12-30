@@ -201,7 +201,7 @@
     "short": "Wie stark die Aktie laut Preis des Scheins noch schwanken wird, auf ein Jahr gerechnet. Je höher, desto teurer der Schein.",
     "example": "Derselbe Schein mit drei Monaten Laufzeit kostet bei 35 % etwa 0,72 €, bei 50 % etwa 1,02 €.",
     "watch": "Vor Quartalszahlen und nach Kursstürzen ist sie hoch und fällt danach schnell. Vergleich sie mit der historischen Volatilität und mit anderen Emittenten.",
-    "show": {"window": "volatility", "target": "expected"},
+    "show": {"window": "warrants", "target": "Implizite Volatilität"},
     "related": ["Vega", "Historische Volatilität", "VIX", "Quartalszahlen"],
     "lesson": "derivate/erwartete-schwankung"
   },
@@ -328,7 +328,7 @@
     "short": "Der Kurs, bei dem ein Knock-out sofort endet. Eine einzige Berührung reicht.",
     "example": "Schwelle 80 €: Fällt die Aktie um zehn Uhr kurz auf 79,90 € und schließt bei 85 €, ist das Papier trotzdem weg.",
     "watch": "Leg sie hinter das letzte Tief und mindestens drei normale Tagesspannen entfernt, besser mehr.",
-    "show": {"window": "certificates", "target": "Schwelle"},
+    "show": {"window": "certificates", "target": "Knock-out-Schwelle"},
     "related": ["Abstand zum Knock-out", "Restwert", "ATR", "Unterstützung"],
     "lesson": "derivate/knock-out-auswaehlen"
   },
@@ -338,7 +338,7 @@
     "short": "Wie weit die Aktie noch von der Schwelle entfernt ist, in Prozent.",
     "example": "Aktie 100 €, Schwelle 80 €: 20 %. Bei einer normalen Tagesspanne von 2 € sind das zehn Tagesspannen.",
     "watch": "Er schrumpft, wenn die Aktie auf die Schwelle zuläuft, und der Hebel wächst dabei. Setz einen Alarm darauf.",
-    "show": {"window": "certificates", "target": "Schwelle"},
+    "show": {"window": "certificates", "target": "Abstand zum Knock-out"},
     "related": ["Knock-out-Schwelle", "ATR", "Kursalarm"],
     "lesson": "derivate/knock-out-auswaehlen"
   },
@@ -476,7 +476,7 @@
     "short": "Die Obergrenze: Steigt die Aktie darüber, verdienst du daran nichts mehr.",
     "example": "Cap 105 €, die Aktie steigt auf 200 €: Du bekommst 105 €.",
     "watch": "Je tiefer der Cap, desto größer der Rabatt und desto kleiner die Chance. Erreicht wird der volle Betrag erst am Ende der Laufzeit.",
-    "show": {"window": "product_comparison", "target": "Cap"},
+    "show": {"window": "certificates", "target": "Cap"},
     "related": ["Discount-Zertifikat", "Maximalrendite", "Discount-Call"],
     "lesson": "derivate/discount-zertifikat"
   },
@@ -763,7 +763,7 @@
     "short": "Der Kurs von Dollar oder einer anderen Währung ändert nichts am Ergebnis. Es zählt nur die Bewegung der Aktie.",
     "example": "US-Aktie plus 10 %, Dollar minus 5 %: Ohne Absicherung bleiben in Euro 4,5 %, mit Absicherung 10 %.",
     "watch": "Die Absicherung kostet etwas, und sie nimmt dir auch die Gewinne, wenn der Dollar steigt.",
-    "show": {"window": "certificates", "target": "Währungsgesichert (Quanto)"},
+    "show": {"window": "certificates", "target": "Währungsgesichert"},
     "related": ["Währungsrisiko", "Wechselkurs", "US-Dollar"],
     "lesson": "usa/dollar-und-euro"
   },
@@ -773,7 +773,6 @@
     "short": "Was der Emittent oder die Fondsgesellschaft jedes Jahr für die Verwaltung abzieht.",
     "example": "1 % im Jahr auf 200 €: 2 € gehen jedes Jahr vom Wert ab, ohne dass eine Rechnung kommt.",
     "watch": "Bei Körben zu Modethemen ist sie oft höher als bei einem ETF mit ähnlichem Inhalt.",
-    "show": {"window": "certificates", "target": "Management"},
     "related": ["Laufende Kosten", "Basket-Zertifikat", "Index-Zertifikat"],
     "lesson": "derivate/index-und-kapitalschutz"
   },

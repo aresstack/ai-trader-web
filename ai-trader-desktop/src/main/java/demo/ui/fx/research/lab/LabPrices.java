@@ -95,6 +95,7 @@ final class LabPrices {
         Map<String, Object> about = about(found);
         about.put("venue", series.venue());
         about.put("currency", series.currency());
+        about.put("index", names.market(found));
         about.put("last_finished", series.finished() == series.candles().size());
         return new PythonFrame(columns, about, found.described() + ": " + kind(length) + " " + place(series) + ", " + span(series));
     }

@@ -3,6 +3,8 @@ package com.aresstack.aitrader.application.watchlist;
 import com.aresstack.aitrader.application.briefing.NewsRanking;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.WatchlistEntry;
 import com.aresstack.aitrader.domain.news.NewsEntry;
@@ -138,6 +140,7 @@ public final class WatchNews implements WatchHints.Source {
 
     @Override public List<WatchHint> hints(Watched value) {
         lookIfDue();
+        if (index(value.entry())) return List.of();
         List<NewsRanking.Ranked> about = about(value.entry());
         if (about.isEmpty()) return List.of();
         // A heavy one keeps its place for a day; among light ones only the newest counts.
@@ -147,10 +150,34 @@ public final class WatchNews implements WatchHints.Source {
         boolean heavy = shown.weight() >= HEAVY;
         boolean now = age.compareTo(JUST_NOW) <= 0;
         int rank = now ? heavy ? WatchHint.TODAY + 5 : WatchHint.LOOK + 6 : heavy ? WatchHint.LOOK + 4 : WatchHint.SOON + 2;
-        String what = shown.topic() == null ? "Meldung" : shown.topic().label();
-        String text = what + " " + ago(shown.time(), value.now());
+        String text = what(shown.topic()) + " " + ago(shown.time(), value.now());
         String detail = words(shown) + (shown.source().isBlank() ? "" : " (" + shown.source() + ")");
         return List.of(new WatchHint(rank, WatchHint.Symbol.NEWS, text, detail, new WorkspaceCommand.OpenNewsArticle(shown.id())));
+    }
+
+    /**
+     * An index has no results and makes no forecasts. The headlines that name it are about the whole market, and "Prognose"
+     * beside it would say something that is not so.
+     */
+    private static boolean index(WatchlistEntry entry) {
+        Listing listing = entry.listing();
+        return new Instrument(listing.instrumentId(), entry.instrumentName(), listing.venue(), listing.currency(), entry.isin(), entry.wkn(),
+                listing.priceFactor(), List.of(listing.exchangeId())).isIndex();
+    }
+
+    /** What has happened, in words that nobody takes for a date to come; only "Meldung" where the topic alone would be a riddle. */
+    private static String what(NewsRanking.Topic topic) {
+        return switch (topic) {
+            case FORECAST -> "Neue Prognose";
+            case RESULTS -> "Neue Zahlen";
+            case APPROVAL -> "Neues zur Zulassung";
+            case ADVICE -> "Analystenurteil";
+            case PEOPLE -> "Führungswechsel";
+            case ORDER -> "Neuer Auftrag";
+            case INSOLVENCY, TAKEOVER, LEGAL, RECALL -> topic.label();
+            case CAPITAL, JOBS, MOVE -> "Meldung";
+            case null -> "Meldung";
+        };
     }
 
     /** "vor 20 Min.", "vor 3 Std.", "gestern". */

@@ -70,16 +70,37 @@ public final class Calculations implements AutoCloseable {
         return Optional.of(now);
     }
 
+    /**
+     * Answers a ready question. Asked again about the same, the new result takes the place of the one before, so that
+     * looking every morning does not fill the list.
+     *
+     * @param key  finds the security or the list without doubt
+     * @param name how it is called
+     */
+    public Calculation answer(ReadyQuestion question, String key, String name, String by) {
+        return answered(question, key, name).flatMap(last -> again(last.number()))
+                .orElseGet(() -> run(question.title(name), question.script(key, name), by));
+    }
+
+    /** The answer to a ready question that is kept already; it may be from an earlier day. */
+    public Optional<Calculation> answered(ReadyQuestion question, String key, String name) {
+        String code = question.script(key, name);
+        return list().stream().filter(one -> one.code().equals(code)).findFirst();
+    }
+
     private PythonReport calculate(String title, String code) {
+        PythonReport report = null;
         turn.lock();
         try {
             running = new Running(title == null || title.isBlank() ? "Auswertung" : title.strip(), Instant.now());
             changed();
-            return room.run(new PythonScript(code, clock.instant().atZone(clock.getZone()).toLocalDateTime(), look.get()));
+            report = room.run(new PythonScript(code, clock.instant().atZone(clock.getZone()).toLocalDateTime(), look.get()));
+            return report;
         } finally {
             running = null;
             turn.unlock();
-            changed();
+            // With a report the listeners hear of the end once it is kept, so nobody sees a moment with neither.
+            if (report == null) changed();
         }
     }
 
