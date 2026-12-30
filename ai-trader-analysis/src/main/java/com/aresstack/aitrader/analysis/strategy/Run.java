@@ -3,6 +3,7 @@ package com.aresstack.aitrader.analysis.strategy;
 import com.aresstack.aitrader.analysis.indicator.IndicatorEngine;
 import com.aresstack.aitrader.analysis.indicator.IndicatorSpec;
 import com.aresstack.aitrader.analysis.indicator.IndicatorType;
+import com.aresstack.aitrader.analysis.pattern.PatternSettings;
 import com.aresstack.aitrader.domain.Candle;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.ObservationId;
@@ -49,6 +50,8 @@ final class Run {
     final StrategyDefinition definition;
     final StrategyContext context;
     final IndicatorEngine indicators;
+    /** The tolerances the chart recognises patterns with. */
+    final PatternSettings patterns;
     final TradingCalendar calendar;
     final List<Candle> bars;
     final int n;
@@ -113,11 +116,13 @@ final class Run {
         }
     }
 
-    Run(StrategySpec spec, StrategyDefinition definition, StrategyContext context, IndicatorEngine indicators, Instant notBeforeOverride) {
+    Run(StrategySpec spec, StrategyDefinition definition, StrategyContext context, IndicatorEngine indicators, PatternSettings patterns,
+        Instant notBeforeOverride) {
         this.spec = spec;
         this.definition = definition;
         this.context = context;
         this.indicators = indicators;
+        this.patterns = patterns;
         BarSeries series = context.signalBars();
         this.calendar = context.calendar() != null ? context.calendar()
                 : TradingCalendar.weekdays(series.zone(), LocalTime.MIN, LocalTime.MAX, null);

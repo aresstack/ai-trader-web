@@ -88,7 +88,7 @@ nutzen sie mit eigenen Schwellen in ATR.
 ## 4. Strenge und Toleranzen
 
 Es gibt **einen** Satz von Toleranzen für die ganze Anwendung. Ein Muster im Chart, ein Treffer in der Suche,
-ein Alarm und die gemessene Trefferquote meinen damit dieselbe Form.
+ein Alarm, ein Kauf im Fenster „Strategien“ und die gemessene Trefferquote meinen damit dieselbe Form.
 
 - Der Nutzer wählt eine von drei Stufen: **Locker**, **Normal** (Vorgabe) oder **Streng**. Das steht unter
   Einstellungen → Muster und als fertige Auswahl `StrictnessChoice.live()` für jedes Fenster bereit.
@@ -399,8 +399,10 @@ Auch hier beschreibt die Tabelle die Form. Ab der Stufe Normal kommt hinzu:
 ## 9. Folgeaufgaben
 
 1. Erledigt: Toleranzen in drei Stufen und einzeln einstellbar (Abschnitt 4).
-2. Treffer für Suche, Alarm und Berater stehen über den Dienst `Evidence` bereit
-   ([Trefferquoten](trefferquoten.md)); im Backtest als Regelbaustein der Strategien noch offen.
+2. Erledigt: Muster als Bedingung in der Suche, als Alarm („Muster erkannt“,
+   [Kursalarme](../architecture/kursalarme.md)) und als Kauf- und Verkaufssignal der Strategien (K24 und K25,
+   [Strategien](../trading-system/packages/p4-strategien.md)). Wie oft ein Muster recht hatte, sagt der Dienst
+   `Evidence` ([Trefferquoten](trefferquoten.md)).
 3. Elliott: Korrekturwellen, Fibonacci-Prüfungen, alternative Zählungen.
 4. Formationen mit mehr als zwei Berührungen je Begrenzung und mit Volumenbedingung.
 5. Optionaler TA-Lib-Adapter für die 38 abgedeckten Kerzenmuster samt Abgleich mit dessen
