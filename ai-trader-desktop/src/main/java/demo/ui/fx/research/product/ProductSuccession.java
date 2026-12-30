@@ -8,6 +8,7 @@ import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.domain.alerts.AlertText;
 import com.aresstack.aitrader.domain.finder.ProductRules;
 import com.aresstack.aitrader.domain.product.ProductFigures;
+import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.product.ProductSituation;
 import com.aresstack.aitrader.domain.product.ProductSituation.Level;
 import com.aresstack.aitrader.domain.product.ProductSwitch;
@@ -20,7 +21,6 @@ import demo.ui.fx.theme.ThemeManager;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.TableColumns;
 import demo.ui.fx.ui.Ui;
-import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Pos;
@@ -36,7 +36,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.PopupWindow;
-import javafx.util.Duration;
 
 import java.util.List;
 import java.util.Optional;
@@ -51,8 +50,6 @@ import java.util.stream.Collectors;
 final class ProductSuccession extends VBox {
     private static final String FOLDED = "M9 6 L15 12 L9 18";
     private static final double HEADER = 26;
-    /** A price of the old product is waited for this long; at night there may be none. */
-    private static final Duration PATIENCE = Duration.seconds(3);
 
     private static final String NOT_SENT = " Gesendet wird sie erst, wenn du es dort sagst.";
     private static final Answer SEARCHING = new Answer(false, List.of(), "Sucht einen Nachfolger …");
@@ -73,7 +70,6 @@ final class ProductSuccession extends VBox {
     private final Button buy = new Button("Kaufen");
     private final Button more = new Button("Mehr …");
     private final HBox orders = new HBox(8);
-    private final PauseTransition patience = new PauseTransition(PATIENCE);
     private ProductSituation situation;
     private String about = "";
     private boolean unfolded;
@@ -82,6 +78,9 @@ final class ProductSuccession extends VBox {
     /** Whether the next product is opened unfolded, because the user came for its successors. */
     private boolean wanted;
     private Subscription search;
+    /** Whether the search began before anybody knew what a sale brings. */
+    private boolean blind;
+    private int searches;
     private ProductSwitch told;
     private boolean filling;
 
@@ -149,7 +148,6 @@ final class ProductSuccession extends VBox {
         HBox.setHgrow(between, Priority.ALWAYS);
         orders.getChildren().addAll(more, between, sell, buy);
         orders.setAlignment(Pos.CENTER_LEFT);
-        patience.setOnFinished(event -> look());
         getChildren().addAll(head, message, table, comparison, orders);
         paint(null);
     }
@@ -169,7 +167,7 @@ final class ProductSuccession extends VBox {
         situation = next;
         visible(this, ProductSuccessors.possible(next));
         if (!decided && !unfolded && ProductSuccessors.due(next)) unfold(true);
-        if (unfolded && search == null && next.gap().isEmpty()) look();
+        if (unfolded && (search == null || blind && next.gap().isEmpty())) look();
         sell(next);
     }
 
@@ -185,10 +183,14 @@ final class ProductSuccession extends VBox {
     }
 
     private void stop() {
-        patience.stop();
+        end();
+        paint(null);
+    }
+
+    private void end() {
         if (search != null) search.close();
         search = null;
-        paint(null);
+        searches++;
     }
 
     private void unfold(boolean open) {
@@ -197,16 +199,17 @@ final class ProductSuccession extends VBox {
         stop();
         if (!open) return;
         paint(SEARCHING);
-        if (situation.gap().isEmpty()) look();
-        else patience.playFromStart();
+        look();
     }
 
+    /** Begins once the prices of the old product are there or known to be missing: they tell what a change costs. */
     private void look() {
-        if (!unfolded || search != null) return;
-        patience.stop();
-        String product = about;
+        if (situation.isLoading() || situation.link().state() == ProductLink.State.SEARCHING) return;
+        end();
+        blind = !situation.gap().isEmpty();
+        int mine = searches;
         search = desk.successors().find(situation, answer -> Platform.runLater(() -> {
-            if (unfolded && product.equals(about)) paint(answer);
+            if (mine == searches) paint(answer);
         }));
     }
 

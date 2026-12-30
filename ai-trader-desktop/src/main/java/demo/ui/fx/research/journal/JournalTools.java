@@ -32,7 +32,8 @@ final class JournalTools {
         JournalTools tools = new JournalTools(desk);
         toolbox.topic(ToolTopic.of("journal", "the trading journal: every finished and running trade of the user with reason, result, holding time and stop, "
                         + "key figures and habits that cost money", "", "tagebuch", "journal", "trades", "letzte käufe", "letzten käufe", "letzten zehn", "gelernt", "lernen",
-                "fehler", "gewohnheit", "trefferquote", "verlustserie", "abgeschlossen", "gewinne und verluste", "was habe ich verdient"));
+                "fehler", "gewohnheit", "trefferquote", "verlustserie", "abgeschlossen", "gewinne und verluste",
+                "gewinn gemacht", "verlust gemacht", "gewinn habe ich", "verlust habe ich", "verdient", "verloren", "gewonnen", "gehandelt", "abgeschnitten"));
         toolbox.register(new DeskTool("journal_read",
                 "The user's own trades from the trading journal, each from purchase to sale after fees, with the reason the user gave, the planned stop, what became of it and "
                         + "what the user learnt; also key figures and habits found by fixed rules. Play money and real money are separate accounts; never add them up "

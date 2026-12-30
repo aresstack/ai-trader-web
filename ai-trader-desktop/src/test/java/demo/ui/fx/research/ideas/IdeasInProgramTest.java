@@ -9,8 +9,10 @@ import com.aresstack.aitrader.domain.ideas.HeldPosition;
 import com.aresstack.aitrader.domain.ideas.IdeaBoard;
 import com.aresstack.aitrader.domain.ideas.IdeaEntry;
 import com.aresstack.aitrader.domain.ideas.IdeaProduct;
+import com.aresstack.aitrader.domain.ideas.IdeaReason;
 import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice;
+import com.aresstack.aitrader.domain.ideas.ReasonOrigin;
 import com.aresstack.aitrader.domain.ideas.RefusedIdea;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
@@ -39,6 +41,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
 
 import static demo.ui.fx.DemoDesk.await;
 import static demo.ui.fx.DemoDesk.control;
@@ -304,8 +308,17 @@ class IdeasInProgramTest {
         PositionAdvice held = board().positions().stream().filter(advice -> advice.position().practice() && advice.position().derivative()).findFirst().orElseThrow();
         choose(new BoardLine.Held(held));
         await("the position is explained", () -> text("idea-name").equals(held.position().label()));
+        // Not only its price is looked at: news, figures and what goes on in the world speak about it too.
+        List<IdeaReason> said = Stream.concat(held.reasons().stream(), held.objections().stream()).toList();
+        assertTrue(said.stream().anyMatch(reason -> reason.origin() == ReasonOrigin.NEWS) && said.stream().anyMatch(reason -> reason.origin() == ReasonOrigin.COMPANY), said.toString());
         Thread.sleep(900);
         program.shot("ideas-held-warrant.png");
+        List<String> beside = onFx(() -> {
+            List<Label> all = new ArrayList<>();
+            labels(control("idea-reasons", Parent.class).orElseThrow(), all);
+            return all.stream().map(label -> label.getText().replace('\u00a0', ' ')).toList();
+        });
+        for (IdeaReason reason : said) assertTrue(beside.contains(reason.text().replace('\u00a0', ' ')), reason + " is missing in " + beside);
         // An advisor asked by the number of the paper speaks of the same position.
         HeldPositions.Paper paper = desk().paper(held.position()).orElseThrow();
         String judged = tool("ideas_explain", Map.of("idea", paper.instrument().wkn()));
@@ -318,6 +331,28 @@ class IdeasInProgramTest {
         press("idea-sell");
         await("the sale is filled in", () -> onFx(() -> program.context().accountOverview().practising() && control("order-sell", ToggleButton.class).orElseThrow().isSelected())
                 && number("order-quantity") != null && number("order-quantity").compareTo(IdeaActions.pieces(held)) == 0);
+
+        // What the price lets run on, but bad news speaks against, says so in the list already.
+        IdeaReason bad = new IdeaReason("news", ReasonOrigin.NEWS, "Schlechte Nachricht vom 2. März: „Erfundene Meldung: Demo Industrie AG senkt den Ausblick“", "Demo Wire", 13);
+        PositionAdvice calm = new PositionAdvice(held.position(), PositionAdvice.Action.LET_RUN, "Der Aufwärtstrend ist intakt.", held.reasons(), List.of(bad), null, held.price(),
+                held.session(), List.of());
+        List<BoardLine> before = onFx(() -> List.copyOf(control("ideas-list", IdeaList.class).orElseThrow().getItems()));
+        onFx(() -> {
+            control("ideas-list", IdeaList.class).orElseThrow().show(List.of(new BoardLine.Held(calm), new BoardLine.Held(held)), Optional.empty());
+            return null;
+        });
+        Thread.sleep(500);
+        program.shot("ideas-held-warning.png");
+        assertTrue(onFx(() -> {
+            List<Label> all = new ArrayList<>();
+            labels(control("ideas-list", IdeaList.class).orElseThrow(), all);
+            return all.stream().anyMatch(label -> label.getText().replace('\u00a0', ' ').equals("Dagegen: " + bad.text()));
+        }), "bad news is not only in the detail");
+        assertEquals(List.of(), hiddenTexts());
+        onFx(() -> {
+            control("ideas-list", IdeaList.class).orElseThrow().show(before, Optional.empty());
+            return null;
+        });
 
         // Not interested: gone, and back again.
         choose(new BoardLine.Buy(board().buy().getFirst()));
