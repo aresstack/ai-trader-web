@@ -27,6 +27,7 @@ import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyTrial;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.present.AdvisorMay;
+import demo.ui.fx.present.Presentable;
 import demo.ui.fx.research.evidence.EvidenceCard;
 import demo.ui.fx.research.trader.TraderProfilePane;
 import demo.ui.fx.ui.ChoiceMenu;
@@ -132,6 +133,7 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
         rule = new StrategyRulePane(desk.strategies()::validate, this::settingsChanged);
         exact = new StrategyExactCheck(desk, context.worker(), () -> plan);
         detail = new StrategyDetail(rule, exact, this::takeIntoPlan);
+        detail.chart().setLoading(busy::isVisible);
         buying = new StrategyTable("strategies-buy", false, this::evidence);
         selling = new StrategyTable("strategies-sell", true, this::evidence);
         for (StrategyTable table : List.of(buying, selling)) {
@@ -207,11 +209,6 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
         return title.getReadOnlyProperty();
     }
 
-    /** What the picture shows, for an advisor. */
-    public demo.ui.fx.present.Presentable presentation() {
-        return detail.presentation();
-    }
-
     /** What belongs into the menu of the window. */
     public List<MenuItem> options() {
         List<MenuItem> items = new ArrayList<>();
@@ -229,6 +226,11 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
         });
         items.add(reset);
         return items;
+    }
+
+    /** The purchases in the chart, for an advisor. */
+    Presentable presentable() {
+        return detail.chart().presentation();
     }
 
     private StrategyTable shown() {

@@ -234,7 +234,7 @@ final class StrategyDetail extends VBox implements AutoCloseable {
         chart.placeholder(past == null ? "Kurse werden geladen …" : candles.isEmpty() ? "Keine Tageskurse vorhanden." : "");
         int first = checked ? firstShown(candles, review.from().atStartOfDay(zone).toInstant()) : 0;
         // Selling rules speak often: in the picture of a year their marks can still be told apart.
-        chart.show(candles, selling ? Math.max(first, candles.size() - SELLS_SHOWN) : first);
+        chart.show(candles, selling ? Math.max(first, candles.size() - SELLS_SHOWN) : first, zone);
         List<ReviewTrade> trades = !checked ? List.of() : hold ? List.of(holding(review, candles)) : trial.map(StrategyTrial::trades).orElse(List.of());
         List<StrategySignal> sells = checked && selling ? review.sells().getOrDefault(strategy.id(), List.of()) : List.of();
         picking = true;
@@ -337,11 +337,6 @@ final class StrategyDetail extends VBox implements AutoCloseable {
     void planAction(String tooltip, String reason) {
         toPlan.setDisable(!reason.isEmpty());
         toPlanTip.setText(reason.isEmpty() ? tooltip : reason);
-    }
-
-    /** What the picture shows, for an advisor. */
-    demo.ui.fx.present.Presentable presentation() {
-        return chart.presentation(zone);
     }
 
     SignalChart chart() {

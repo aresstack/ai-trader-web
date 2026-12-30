@@ -45,7 +45,7 @@ public final class TradingPanels {
                 StrategiesView view = new StrategiesView(context, workspace);
                 yield panel(view, view.titleProperty(), view, selection -> {
                     if (selection != null) view.showInstrument(selection.instrument(), selection.listing());
-                }, view::options, view::presentation);
+                }, view::options, view.presentable());
             }
             case PRODUCT_COMPARISON -> {
                 ProductComparisonView view = new ProductComparisonView(context, workspace);
@@ -78,17 +78,17 @@ public final class TradingPanels {
      */
     private static WorkspacePanel panel(Node node, ObservableValue<String> title, AutoCloseable closeable,
                                         Consumer<Selection> onSelection) {
-        return panel(node, title, closeable, onSelection, List::of, () -> null);
+        return panel(node, title, closeable, onSelection, List::of, null);
     }
 
-    /** @param painted what the view paints itself, for an advisor; null from it when there is nothing */
+    /** @param painted what the view paints rather than writes, for an advisor; {@code null} when it paints nothing */
     private static WorkspacePanel panel(Node node, ObservableValue<String> title, AutoCloseable closeable,
-                                        Consumer<Selection> onSelection, Supplier<List<MenuItem>> options, Supplier<Presentable> painted) {
+                                        Consumer<Selection> onSelection, Supplier<List<MenuItem>> options, Presentable painted) {
         return new WorkspacePanel() {
+            @Override public Presentable presentable() { return painted; }
             @Override public Node node() { return node; }
             @Override public ObservableValue<String> title() { return title; }
             @Override public List<MenuItem> options() { return options.get(); }
-            @Override public Presentable presentable() { return painted.get(); }
             @Override public boolean needsInstrument() { return false; }
             @Override public void apply(PanelState state) { }
             @Override public void selectionChanged(Selection selection) { onSelection.accept(selection); }
