@@ -22,17 +22,20 @@ import javafx.stage.Window;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 /**
  * The small card beside the frame while a {@link Walkthrough} runs: what is being said, so it can be read where the eyes
  * are, how far it is, and the buttons to go back, pause, go on and stop. It keeps clear of the frame, of an open menu
- * and of the advisors' window, and the user can push it out of the way.
+ * and of the advisors' window, and the user can push it out of the way. Whoever plays the tour can add something of
+ * their own to a step, such as a picture, a question or a button.
  */
-final class StepCard {
-    private static final double WIDTH = 320, GAP = 12, EDGE = 10;
+public final class StepCard {
+    private static final double WIDTH = 320, WIDEST = 520, GAP = 12, EDGE = 10;
     private static final String BACK = "M14.5 6 L8.5 12 L14.5 18", NEXT = "M9.5 6 L15.5 12 L9.5 18";
 
     private final WalkthroughPlayer player;
+    private final Function<WalkthroughPlayer.Now, Node> more;
     private final Label text = new Label();
     private final Label count = new Label();
     private final Label turn = new Label("Du bist dran");
@@ -54,9 +57,12 @@ final class StepCard {
     /** Where the user has put it; null while it finds its place itself. */
     private double[] put;
     private double grabX, grabY;
+    /** What stands under the sentence of this step, or null. */
+    private Node added;
 
-    private StepCard(WalkthroughPlayer player) {
+    private StepCard(WalkthroughPlayer player, Function<WalkthroughPlayer.Now, Node> more) {
         this.player = player;
+        this.more = more;
         text.setWrapText(true);
         text.getStyleClass().add("step-text");
         count.getStyleClass().add("step-count");
@@ -93,8 +99,17 @@ final class StepCard {
     }
 
     /** Shows a card for a tour from its first step to its end. Call it before the tour starts, from any thread. */
-    static void show(WalkthroughPlayer player) {
-        StepCard card = Stagehand.onFx(() -> new StepCard(player));
+    public static void show(WalkthroughPlayer player) {
+        show(player, now -> null);
+    }
+
+    /**
+     * @param more what else stands on the card in this state of the tour, between the sentence and the buttons; null for
+     *             nothing. Asked on the JavaFX thread with every change, in a step that waits every second, so a hint can
+     *             appear after a while; the same node returned again stays as it is.
+     */
+    public static void show(WalkthroughPlayer player, Function<WalkthroughPlayer.Now, Node> more) {
+        StepCard card = Stagehand.onFx(() -> new StepCard(player, more));
         player.onChange(now -> Platform.runLater(() -> card.changed(now)));
     }
 
@@ -111,6 +126,7 @@ final class StepCard {
         text.setText(now.what().say());
         text.setVisible(!silent);
         text.setManaged(!silent);
+        add(more.apply(now));
         count.setText(now.step() + " von " + now.steps());
         boolean paused = now.state() == WalkthroughPlayer.State.PAUSED;
         pause.setIcon(paused ? Icons.PLAY : Icons.PAUSE);
@@ -125,6 +141,13 @@ final class StepCard {
         card.getStyleClass().remove("step-met");
         if (now.state() == WalkthroughPlayer.State.MET) card.getStyleClass().add("step-met");
         place();
+    }
+
+    private void add(Node node) {
+        if (node == added) return;
+        if (added != null) card.getChildren().remove(added);
+        added = node;
+        if (node != null) card.getChildren().add(1, node);
     }
 
     private static void show(Node node, boolean on) {
@@ -149,7 +172,8 @@ final class StepCard {
         var children = layer.getChildren();
         if (children.get(children.size() - 1) != card) card.toFront();
         card.applyCss();
-        double width = Math.min(WIDTH, scene.getWidth() - 2 * EDGE), height = card.prefHeight(width);
+        double wide = added == null ? WIDTH : Math.max(WIDTH, Math.min(WIDEST, card.snappedLeftInset() + added.prefWidth(-1) + card.snappedRightInset()));
+        double width = Math.min(wide, scene.getWidth() - 2 * EDGE), height = card.prefHeight(width);
         double[] at = put != null ? put : best(width, height);
         double x = clamp(at[0], EDGE, scene.getWidth() - width - EDGE), y = clamp(at[1], EDGE, scene.getHeight() - height - EDGE);
         var here = layer.sceneToLocal(x, y);
