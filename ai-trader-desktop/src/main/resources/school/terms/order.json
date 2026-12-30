@@ -14,7 +14,7 @@
     "also": ["Orderart"],
     "short": "Legt fest, unter welcher Bedingung und zu welchem Preis deine Order ausgeführt wird.",
     "example": "Bei einem Kurs von 40 €: Limit 39 € wartet auf einen günstigeren Preis, Market kauft sofort zum nächsten Kurs.",
-    "watch": "Zum Kaufen reicht meistens ein Limit. Zum Absichern brauchst du einen Stopp.",
+    "watch": "Zum Kaufen reicht meistens ein Limit. Zum Absichern brauchst du eine Stop-Order.",
     "show": {"window": "order", "target": "Ordertyp"},
     "related": ["Market-Order", "Limit-Order", "Stop-Order", "Trailing-Stop", "OCO-Order"],
     "lesson": "order/market-oder-limit"
@@ -252,7 +252,7 @@
   },
   {
     "term": "Teilverkauf",
-    "also": ["Teilgewinn", "Teilgewinnmitnahme", "Einen Teil verkaufen"],
+    "also": ["Verkauf in Teilen", "Teilgewinn", "Teilgewinnmitnahme", "Einen Teil verkaufen"],
     "short": "Du verkaufst nur einen Teil und lässt den Rest weiterlaufen.",
     "example": "100 Stück, die Hälfte beim ersten Ziel verkauft, für die andere Hälfte rückt der Stopp auf den Kaufkurs.",
     "watch": "Beruhigt die Nerven, kostet aber zweimal Gebühr. Bei kleinen Positionen lohnt es sich nicht.",

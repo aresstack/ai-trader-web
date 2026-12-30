@@ -6,14 +6,14 @@
   "needs": ["order/market-oder-limit"],
   "opening": "Dein Kaufkurs ist nicht deine Null. Bis du bei null bist, muss der Kurs erst einmal ein Stück steigen.",
   "steps": [
-    {"say": "Drei Dinge kosten bei jedem Handel: die Gebühr beim Kauf, die Gebühr beim Verkauf und die Spanne dazwischen."},
+    {"say": "Drei Dinge kosten bei jedem Handel: die Gebühr beim Kauf, die Gebühr beim Verkauf und die Spanne dazwischen. Was deine Bank nimmt, sagt dir dieser Knopf, lange bevor du etwas absendest.", "do": [{"open": {"window": "order", "instrument": "aktie"}}, {"point": {"window": "order", "target": "Kosten"}}]},
     {"say": "Unser Beispiel: Du kaufst für fünfhundert Euro und zahlst zehn Euro für den Kauf und zehn für den Verkauf. Das sind vier Prozent, bevor irgendetwas passiert ist."},
     {"ask": "Dieselbe Gebühr, aber du kaufst für fünftausend Euro. Wie viel Prozent sind es dann?", "choices": ["0,4 Prozent", "Auch 4 Prozent", "40 Prozent"], "right": 0, "because": ["Genau. Dieselben 20 Euro tun bei 5.000 Euro kaum noch weh.", "Die Gebühr ist fest, der Einsatz ist zehnmal so groß.", "Dann würde sich wirklich niemand mehr bewegen."]},
     {"say": "Deshalb lohnen sich viele kleine Käufe selten. Und wer jede Woche hin und her handelt, arbeitet vor allem für seine Bank."},
     {"say": "Dazu kommt die Spanne. Kaufst du für zehn Euro zehn und bekommst sofort nur zehn Euro, fehlt dir gleich ein Prozent."},
     {"say": "Zusammen ergibt das deine Gewinnschwelle. In unserem ersten Beispiel muss die Aktie also um etwas mehr als fünf Prozent steigen, damit du wirklich bei null bist.", "picture": "gewinnschwelle.svg"},
     {"ask": "Eine Aktie steigt um vier Prozent, deine Gewinnschwelle liegt bei fünf. Was hast du verdient?", "choices": ["Nichts, ich bin noch im Minus", "Vier Prozent", "Vier Prozent minus Steuern"], "right": 0, "because": ["Genau. Der Chart ist grün, dein Konto nicht.", "Vor Gebühren und Spanne, ja. Nach Gebühren und Spanne nicht.", "Steuern zahlst du erst auf einen Gewinn, und den gibt es hier nicht."]},
-    {"say": "Rechne die Schwelle aus, bevor du kaufst. Bei einem Optionsschein mit großer Spanne ist sie oft viel höher, als man denkt."},
+    {"say": "Rechne die Schwelle aus, bevor du kaufst. Bei Optionsscheinen macht das die Suche für dich: In dieser Spalte steht, ab welchem Kurs der Aktie du im Plus bist.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Im Plus ab"}}]},
     {"say": "Und beim Verkaufen gilt das Gleiche. Ein Teilverkauf kostet noch einmal Gebühr, und beim kleinen Rest kann das mehr sein als der Gewinn."},
     {"task": "Jetzt du: Rechne deine Schwelle einmal selbst aus. Gebühr beim Kauf plus Gebühr beim Verkauf, geteilt durch den Einsatz, dazu die Spanne."}
   ],

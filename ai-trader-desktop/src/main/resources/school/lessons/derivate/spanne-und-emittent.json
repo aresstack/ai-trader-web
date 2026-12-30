@@ -12,6 +12,7 @@
     {"say": "Die Spanne ist nicht den ganzen Tag gleich. Ist die Heimatbörse der Aktie zu oder ist es stürmisch, wird sie breiter."},
     {"say": "Für US-Aktien heißt das: Vormittags zahlst du meistens mehr Spanne als abends. Wenn es nicht eilt, warte bis halb vier, dann öffnet New York."},
     {"say": "Hier siehst du Geld, Brief und Spanne für jeden Handelsplatz nebeneinander. Ein Blick darauf vor dem Kauf spart oft mehr als die Gebühr.", "do": [{"open": {"window": "exchanges"}}, {"point": {"window": "exchanges", "target": "Spanne"}}]},
+    {"say": "Bei Scheinen rechnet die Suche beides für dich zusammen. Diese Spalte sagt dir, was Kaufen und wieder Verkaufen kosten, Spanne und Gebühren in Euro.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Kosten"}}]},
     {"say": "Jetzt zum Emittenten. Ein Zertifikat ist rechtlich ein Kredit an ihn, und geht er pleite, kann dein ganzes Geld weg sein."},
     {"say": "Das ist schon passiert: Zweitausendacht verloren viele Sparer mit Zertifikaten der Bank Lehman einen großen Teil ihres Geldes. Auch Papiere mit Kapitalschutz waren dabei."},
     {"ask": "Nicht der Emittent, sondern die Bank mit deinem Depot geht pleite. Was ist mit deinen Aktien?", "choices": ["Sie gehören weiter mir", "Sie sind weg", "Sie sind nur bis 100.000 Euro sicher"], "right": 0, "because": ["Richtig. Die Bank verwahrt sie nur, sie ziehen dann zu einer anderen Bank um.", "Nein, sie gehören nicht der Bank und fallen nicht in ihre Pleite.", "Diese Grenze gilt für Guthaben auf Konten, nicht für Aktien."]},

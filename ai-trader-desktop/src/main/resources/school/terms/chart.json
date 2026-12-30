@@ -602,7 +602,7 @@
     "short": "Wie stark ein Kurs in der Vergangenheit wirklich geschwankt hat, umgerechnet auf ein Jahr.",
     "example": "Tägliche Schwankung von 2 % mal 16 ergibt rund 32 % im Jahr.",
     "watch": "Vergleich sie mit der erwarteten Schwankung im Schein. Ist die viel höher, bezahlst du für Aufregung, die noch gar nicht da ist.",
-    "show": {"window": "chart", "target": "Indikatoren"},
+    "show": {"window": "volatility", "target": "actual"},
     "related": ["Implizite Volatilität", "Volatilität", "Standardabweichung"],
     "lesson": "derivate/erwartete-schwankung"
   },

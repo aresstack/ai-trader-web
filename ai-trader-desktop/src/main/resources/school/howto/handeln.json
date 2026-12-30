@@ -6,9 +6,53 @@
     "window": "portfolio",
     "answer": "Öffne „Depot“ und wähl oben das Konto. Darunter stehen alle Positionen mit Kurs, Wert und Ergebnis.\nBewertet wird zum Geldkurs, also zu dem Preis, den dir jetzt jemand zahlen würde.",
     "steps": [
-      {"say": "Hier steht alles, was du besitzt.", "do": [{"open": {"window": "portfolio"}}]}
+      {"say": "So viel ist alles zusammen gerade wert. Darunter steht jede Position einzeln.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Positionswert"}}]}
     ],
     "lesson": "risiko/klumpen-erkennen"
+  },
+  {
+    "id": "depot-heute",
+    "question": "Was hat mir der heutige Tag gebracht?",
+    "also": ["Tagesgewinn", "heute verdient", "heute verloren", "Gewinn heute", "Verlust heute"],
+    "window": "portfolio",
+    "answer": "Oben im Depot steht, was alle Papiere zusammen heute gemacht haben. In der Spalte „Heute“ siehst du es für jedes einzeln, und die kleine Linie daneben zeigt den Verlauf des Tages.\nVerglichen wird immer mit dem Schluss vom vorigen Handelstag.",
+    "steps": [
+      {"say": "In dieser Spalte steht der heutige Tag für jedes Papier.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Heute"}}]}
+    ],
+    "lesson": "risiko/kopf-und-bauch"
+  },
+  {
+    "id": "depot-gegen-index",
+    "question": "Bin ich besser als der DAX?",
+    "also": ["Depot vergleichen", "Depotverlauf", "meine Rendite", "wie gut bin ich", "Index schlagen", "Vergleich mit dem Markt"],
+    "window": "portfolio",
+    "answer": "Neben den Beträgen zeichnet das Depot deinen Verlauf und daneben einen Index, beide in Prozent. Bleib mit der Maus darauf, dann steht da, wie weit du vorn oder hinten liegst. Ein Rechtsklick auf die Kurve wechselt den Index.\nDeine Bank verrät nicht, was dein Depot früher wert war. Die Kurve fängt deshalb erst an dem Tag an, an dem das Programm zum ersten Mal mitgeschrieben hat.",
+    "steps": [
+      {"say": "Die Kurve steht hier oben neben den Beträgen, sobald das Programm ein paar Tage kennt.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Positionswert"}}]}
+    ],
+    "lesson": "pruefen/ruecktest"
+  },
+  {
+    "id": "depot-saetze",
+    "question": "Was bedeuten die Sätze unter den Beträgen im Depot?",
+    "also": ["Warnung im Depot", "Risiko im Depot", "Dreieck im Depot", "was verliere ich, wenn der Markt fällt"],
+    "window": "portfolio",
+    "answer": "Das Programm rechnet dir vor, was schiefgehen kann: was ein schwacher Markt dich kostet, ob zu viel an einer Firma oder Branche hängt und welcher Schein bald ausläuft.\nBleib mit der Maus darauf, dann steht die Rechnung da. Ein Klick öffnet die Lektion dazu.",
+    "steps": [
+      {"say": "Das hier ist so ein Satz.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "verlierst du etwa"}}]}
+    ],
+    "lesson": "risiko/wie-viel-darf-es-kosten"
+  },
+  {
+    "id": "depot-namen",
+    "question": "Wie sehe ich im Depot den Namen statt der WKN?",
+    "also": ["Name im Depot", "ISIN anzeigen", "Spalten im Depot", "welche Aktie ist das", "WKN ausblenden"],
+    "window": "portfolio",
+    "answer": "Klick mit der rechten Maustaste auf die Kopfzeile der Tabelle und hak „Name“ an. In der Liste deiner Orders geht das genauso.\nWillst du nur kurz nachsehen, lass die Maus auf der Zeile ruhen. Dann steht alles da, bei einem Optionsschein auch, was er ist.",
+    "steps": [
+      {"say": "Klick hier in der Kopfzeile mit rechts, dann suchst du dir die Spalten aus.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "WKN"}}]}
+    ],
+    "lesson": "programm/wertpapier-suchen"
   },
   {
     "id": "konto-wechseln",
@@ -28,7 +72,7 @@
     "window": "portfolio",
     "answer": "Klick die Position im Depot mit rechts an und wähl den Verkauf. Die Ordermaske ist dann schon ausgefüllt.\nDu bekommst den Geldkurs. Mit einem Limit legst du fest, was du mindestens haben willst.",
     "steps": [
-      {"say": "Ein Rechtsklick auf die Zeile bringt dich zum Verkauf.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Zeile 1 > Rechtsklick > Verkauf vorbereiten"}}]}
+      {"say": "Ein Rechtsklick auf die Zeile, dann dieser Eintrag, und die Ordermaske ist schon ausgefüllt.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Zeile 1 > Rechtsklick > Verkauf vorbereiten"}}]}
     ],
     "lesson": "ruecksetzer/plan-vor-dem-kauf"
   },
@@ -39,7 +83,7 @@
     "window": "portfolio",
     "answer": "Wähl im Depot dein Übungskonto und dann im Menü daneben „Neu beginnen“. Dort siehst du auch alle Buchungen und stellst die Gebühr ein.\nSchau dir vorher an, woran es lag. Ein leeres Konto ist ein gutes Lehrbuch.",
     "steps": [
-      {"say": "Hinter diesem Knopf steckt alles rund um das Übungskonto.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Übungskonto"}}]}
+      {"say": "In diesem Menü steckt alles rund um das Übungskonto, auch der Neuanfang.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Übungskonto > Neu beginnen…"}}]}
     ],
     "lesson": "order/im-uebungskonto"
   },
@@ -50,7 +94,7 @@
     "window": "portfolio",
     "answer": "Nur, wenn du es vorher so geplant hattest und der Verlust für alles zusammen noch passt.\nNachkaufen aus Ärger macht aus einem kleinen Fehler einen großen.",
     "steps": [
-      {"say": "Rechne zuerst nach, was du am Stopp insgesamt verlieren würdest.", "do": [{"open": {"window": "school"}}, {"set": {"window": "school", "setting": "Reiter", "value": "Nachschlagen"}}]}
+      {"say": "Rechne zuerst nach, was du am Stopp insgesamt verlieren würdest.", "do": [{"open": {"window": "school"}}, {"set": {"window": "school", "setting": "Reiter", "value": "Nachschlagen"}}, {"select": {"window": "school", "row": "Wie viele Stücke?"}}]}
     ],
     "lesson": "ruecksetzer/nachkaufen"
   },
@@ -61,18 +105,19 @@
     "window": "portfolio",
     "answer": "Das Depot sagt dir unter den Beträgen selbst, wenn zu viel an einer Sache hängt. Der Knopf „Aufteilung“ zeigt es genauer, nach Basiswert, Art, Branche und Währung.\nFrag dich trotzdem bei jeder Position: Was würde sie zusammen mit den anderen fallen lassen? Fünf Chipwerte sind fast wie einer.\nHat eine einzige Idee mehr als ein Viertel deines Geldes, ist das viel.",
     "steps": [
-      {"say": "In der Spalte „Anteil“ siehst du, wie viel deines Geldes in jeder Position steckt.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Anteil"}}]}
+      {"say": "In der Spalte „Anteil“ siehst du, wie viel deines Geldes in jeder Position steckt.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Anteil"}}]},
+      {"say": "Und mit diesem Knopf zählt das Depot zusammen, was zusammengehört, zum Beispiel alle Scheine auf dieselbe Aktie.", "do": [{"point": {"window": "portfolio", "target": "Aufteilung"}}]}
     ],
     "lesson": "risiko/klumpen-erkennen"
   },
   {
     "id": "dollar-umrechnen",
     "question": "Was macht der Dollar mit meinem Gewinn?",
-    "also": ["Währungsrisiko", "Dollar in Euro", "Wechselkurs", "warum bin ich trotz Kursgewinn im Minus"],
+    "also": ["Währungsrisiko", "Dollar in Euro", "Wechselkurs", "warum bin ich trotz Kursgewinn im Minus", "Anteil der Währung"],
     "window": "portfolio",
-    "answer": "Bei US-Aktien hast du zwei Kurse: den der Aktie und den des Dollars. Steigt die Aktie um zehn Prozent und fällt der Dollar um zehn, stehst du wieder ungefähr bei null.\nDas Programm rechnet beides um, wenn es das Ergebnis in Euro zeigt.",
+    "answer": "Bei US-Aktien hast du zwei Kurse: den der Aktie und den des Dollars. Steigt die Aktie um zehn Prozent und fällt der Dollar um zehn, stehst du wieder ungefähr bei null.\nIm Depot steht in der Spalte „davon Währung“, wie viel von deinem Ergebnis der Dollar gemacht hat.",
     "steps": [
-      {"say": "Schau auf das Ergebnis in Euro und nicht nur auf den Kurs.", "do": [{"open": {"window": "portfolio"}}]}
+      {"say": "In dieser Spalte steht, welchen Teil deines Ergebnisses der Wechselkurs gemacht hat.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "davon Währung"}}]}
     ],
     "lesson": "usa/dollar-und-euro"
   },
@@ -83,7 +128,8 @@
     "window": "order",
     "answer": "Klick den Wert mit rechts an und wähl „Im Übungskonto kaufen“. Die Ordermaske öffnet sich und zeigt beim Tippen, was es kostet.\nErst wenn du dort bestätigst, geht die Order weg.",
     "steps": [
-      {"say": "Das ist die Ordermaske. Stückzahl, Ordertyp, Gültigkeit, mehr braucht es nicht.", "do": [{"open": {"window": "order"}}]}
+      {"say": "Ein Rechtsklick auf die Aktie, dann dieser Eintrag. Das geht in jeder Liste und im Chart.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Zeile 1 > Rechtsklick > Im Übungskonto kaufen"}}]},
+      {"say": "In der Ordermaske sagst du dann nur noch, wie viele Stück es sein sollen.", "do": [{"open": {"window": "order"}}, {"point": {"window": "order", "target": "Menge"}}]}
     ],
     "lesson": "order/im-uebungskonto"
   },
@@ -105,14 +151,14 @@
     "window": "order",
     "answer": "Leg einen Stopp unter eine Marke, an der deine Idee falsch wäre. Fällt der Kurs darunter, wird verkauft.\nÜber Nacht kann der Kurs den Stopp überspringen, dann bekommst du weniger.",
     "steps": [
-      {"say": "In der Ordermaske legst du den Stopp gleich beim Kauf mit fest.", "do": [{"open": {"window": "order"}}]}
+      {"say": "Im Übungskonto trägst du den Stopp gleich beim Kauf mit ein. Hast du die Aktie schon, wählst du hier die Stop-Order.", "do": [{"open": {"window": "order"}}, {"point": {"window": "order", "target": "Ordertyp"}}]}
     ],
     "lesson": "order/stop-und-stop-limit"
   },
   {
     "id": "stopp-nachziehen",
     "question": "Wie sichere ich einen Gewinn?",
-    "also": ["Trailing Stop", "Stopp mitziehen", "Gewinne laufen lassen", "Gewinnsicherung"],
+    "also": ["Trailing-Stop", "Stopp mitziehen", "Gewinne laufen lassen", "Gewinnsicherung"],
     "window": "order",
     "answer": "Zieh den Stopp nach, wenn der Kurs gestiegen ist, aber niemals zurück. Der Trailing-Stop macht das von allein.\nSetz ihn nicht zu eng, sonst wirft dich jedes Zucken aus der Aktie.",
     "steps": [
@@ -127,9 +173,28 @@
     "window": "order",
     "answer": "Leg beim Kauf im Übungskonto Ziel und Stopp gleich mit fest. Wird das eine ausgeführt, streicht das Programm das andere.\nFür einen Verkauf gibt es denselben Weg als Ordertyp „OCO“.",
     "steps": [
-      {"say": "Beides zusammen legst du in der Ordermaske fest.", "do": [{"open": {"window": "order"}}]}
+      {"say": "Beides in einer Order heißt hier OCO. Im Übungskonto trägst du Ziel und Stopp schon beim Kauf ein.", "do": [{"open": {"window": "order"}}, {"point": {"window": "order", "target": "Ordertyp"}}]}
     ],
     "lesson": "order/ziel-und-stopp-zusammen"
+  },
+  {
+    "id": "schein-in-kursen-der-aktie",
+    "question": "Wie setze ich bei einem Schein Ziel und Stopp im Kurs der Aktie?",
+    "also": ["Aktie bei", "Stopp für den Optionsschein", "Limit im Kurs der Aktie", "Schein umrechnen", "was kostet der Schein, wenn die Aktie dort steht"],
+    "window": "order",
+    "answer": "Bei einem Schein steht in der Order neben jedem Preis, wo die Aktie dafür stehen muss. Tipp dort deinen Kurs ein, dann folgt der Preis des Scheins von selbst.\nGerechnet wird mit dem heutigen Tag. In ein paar Wochen ist der Schein beim selben Kurs der Aktie etwas weniger wert.",
+    "steps": [
+      {"say": "Such dir hier einen Schein aus und drück auf Üben. Dann ist die Order fertig ausgefüllt, und unter Ziel und Stopp steht der Kurs der Aktie.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Üben"}}]}
+    ],
+    "lesson": "derivate/durchrechnen"
+  },
+  {
+    "id": "angefangene-order",
+    "question": "Wo ist meine angefangene Order hin?",
+    "also": ["Order verschwunden", "Eingaben weg", "Orderfenster leer", "Order wiederfinden"],
+    "window": "order",
+    "answer": "Das Orderfenster zeigt immer das Wertpapier, das du gerade ansiehst. Geh zurück zu dem alten, dann steht alles wieder so da, wie du es eingetippt hast.\nEine halbe Stunde lang bringt dich auch der Link „Angefangene Order“ dorthin.",
+    "lesson": "order/im-uebungskonto"
   },
   {
     "id": "order-kosten",
@@ -156,22 +221,22 @@
   {
     "id": "offene-orders",
     "question": "Wo sehe ich meine offenen Orders?",
-    "also": ["Orderbuch ansehen", "Orderstatus", "wartet meine Order noch", "Orderliste"],
+    "also": ["Orderbuch ansehen", "Orderstatus", "wartet meine Order noch", "Orderliste", "wie weit ist mein Limit noch weg"],
     "window": "orders",
-    "answer": "Öffne „Orders“. Jede Zeile sagt dir, worauf die Order wartet.\nMit dem Filter blendest du die erledigten aus.",
+    "answer": "Öffne „Orders“. Jede Zeile sagt dir, worauf die Order wartet und wie weit der Kurs noch weg ist, zum Beispiel „wartet, noch 1,4 % bis zum Limit“.\nMit dem Filter blendest du die erledigten aus.",
     "steps": [
-      {"say": "Hier stehen alle Orders mit ihrem Stand.", "do": [{"open": {"window": "orders"}}]}
+      {"say": "Hier wählst du, ob du alle Orders sehen willst oder nur die offenen.", "do": [{"open": {"window": "orders"}}, {"point": {"window": "orders", "target": "Welche Orders gezeigt werden"}}]}
     ],
     "lesson": "order/im-uebungskonto"
   },
   {
     "id": "order-streichen",
     "question": "Wie ändere oder streiche ich eine Order?",
-    "also": ["Order stornieren", "Order löschen", "Limit ändern", "Stopp verschieben", "Order anpassen"],
+    "also": ["Order stornieren", "Order löschen", "Limit ändern", "Stopp verschieben", "Order anpassen", "alle Orders streichen"],
     "window": "orders",
-    "answer": "Klick die Order in der Liste mit rechts an. Im Chart kannst du die Linie einer Übungsorder auch einfach mit der Maus verschieben.\nIst sie schon ausgeführt, geht beides nicht mehr.",
+    "answer": "Klick die Order in der Liste mit rechts an. Im Chart kannst du die Linie einer Übungsorder auch einfach mit der Maus verschieben. Ist sie schon ausgeführt, geht beides nicht mehr.\nIm Übungskonto markierst du mehrere auf einmal und streichst sie zusammen. Beim echten Depot fragt das Programm bei jeder einzeln.",
     "steps": [
-      {"say": "Ein Rechtsklick auf die Zeile zeigt, was möglich ist.", "do": [{"open": {"window": "orders"}}]}
+      {"say": "Ein Rechtsklick auf die Zeile, und du kannst die Order ändern oder streichen.", "do": [{"open": {"window": "orders"}}, {"point": {"window": "orders", "target": "Zeile 1 > Rechtsklick > Streichen…"}}]}
     ],
     "lesson": "order/im-uebungskonto"
   },
@@ -182,36 +247,62 @@
     "window": "orders",
     "answer": "Meistens liegt es an einem von drei Dingen: Der Handelsplatz hat zu, dein Limit ist noch nicht erreicht, oder der Kurs ist gerade veraltet.\nBeim Kauf zählt der Briefkurs, nicht der letzte Kurs im Chart.",
     "steps": [
-      {"say": "Die Liste sagt dir bei jeder Order, worauf sie wartet.", "do": [{"open": {"window": "orders"}}]}
+      {"say": "In dieser Spalte steht, was mit der Order gerade ist.", "do": [{"open": {"window": "orders"}}, {"point": {"window": "orders", "target": "Zustand"}}]}
     ],
     "lesson": "order/market-oder-limit"
   },
   {
     "id": "handelsplan-anlegen",
     "question": "Wie schreibe ich einen Plan für einen Kauf?",
-    "also": ["Handelsplan anlegen", "These festhalten", "vor dem Kauf aufschreiben", "Tradeplan"],
+    "also": ["Handelsplan anlegen", "These festhalten", "vor dem Kauf aufschreiben", "Tradeplan", "Idee festhalten"],
     "window": "trade_plan",
-    "answer": "Öffne „Handelsplan“ und halt vier Dinge fest: warum du kaufst, bis wohin du es laufen lässt, wo du aussteigst und wie viel du riskierst.\nPasst es nicht in vier Sätze, ist die Idee noch nicht fertig.",
+    "answer": "Öffne „Handelsplan“. Einstieg, Stopp, Ziel und Stückzahl schlägt dir das Programm schon vor, du schreibst nur noch in einem Satz dazu, warum du kaufst.\nÄnder, was dir nicht passt, und klick auf „Speichern“. Passt der Grund nicht in einen Satz, ist die Idee noch nicht fertig.\nIn der Perspektive „Handel planen“ liegen Watchlist, Chart, Strategien und Plan schon nebeneinander.",
     "steps": [
-      {"say": "Fang mit dem Grund an, dann kommen Ziel und Ausstieg.", "do": [{"open": {"window": "trade_plan"}}]}
+      {"say": "Fang mit der Idee an. Ein Satz genügt, und der Knopf daneben macht dir Vorschläge.", "do": [{"open": {"window": "trade_plan"}}, {"point": {"window": "trade_plan", "target": "Idee"}}]},
+      {"say": "Dann der Kurs, bei dem du aussteigst, falls du dich geirrt hast.", "do": [{"point": {"window": "trade_plan", "target": "Stopp"}}]},
+      {"say": "Und hier steht zu jedem Produkt, was du dabei verlieren kannst.", "do": [{"point": {"window": "trade_plan", "target": "Risiko"}}]}
     ],
     "lesson": "ruecksetzer/plan-vor-dem-kauf"
+  },
+  {
+    "id": "plan-in-die-tat",
+    "question": "Wie mache ich aus meinem Plan einen Kauf?",
+    "also": ["Plan umsetzen", "Order aus dem Handelsplan", "Handelsplan kaufen", "aus der Idee eine Order machen"],
+    "window": "trade_plan",
+    "answer": "Unten im Handelsplan stehen drei Knöpfe. „Üben“ füllt den Kauf im Übungskonto aus, mit Stückzahl, Stopp und Ziel. „Order“ füllt ihn für dein echtes Depot aus.\nLosgeschickt wird mit beiden noch nichts.",
+    "steps": [
+      {"say": "Dieser Knopf füllt den Kauf im Übungskonto aus.", "do": [{"open": {"window": "trade_plan"}}, {"point": {"window": "trade_plan", "target": "Üben"}}]},
+      {"say": "Und dieser im Orderfenster für dein echtes Depot.", "do": [{"point": {"window": "trade_plan", "target": "Order"}}]}
+    ],
+    "lesson": "ruecksetzer/plan-vor-dem-kauf"
+  },
+  {
+    "id": "alarme-aus-dem-plan",
+    "question": "Wie bekomme ich Alarme an Einstieg, Stopp und Ziel?",
+    "also": ["Alarme aus dem Plan", "Alarm am Stopp", "Alarm am Ziel", "Bescheid sagen wenn der Einstieg kommt", "drei Alarme auf einmal"],
+    "window": "trade_plan",
+    "answer": "Im Handelsplan setzt der Knopf „Alarme“ alle drei auf einmal. Verschiebst du später einen Preis im Plan oder im Chart, zieht sein Alarm mit.\nEin zweiter Klick nimmt sie wieder weg.",
+    "steps": [
+      {"say": "Ein Klick hier, und das Programm meldet sich an allen drei Stellen.", "do": [{"open": {"window": "trade_plan"}}, {"point": {"window": "trade_plan", "target": "Alarme"}}]}
+    ],
+    "lesson": "programm/alarm-setzen"
   },
   {
     "id": "stueckzahl-berechnen",
     "question": "Wie viele Stück soll ich kaufen?",
     "also": ["Positionsgröße", "Stückzahl ausrechnen", "wie viel Geld einsetzen", "Risiko je Handel"],
     "window": "trade_plan",
-    "answer": "Teil den Betrag, den du verlieren darfst, durch den Abstand zwischen Kaufkurs und Stopp. Bei hundert Euro und zwei Euro Abstand sind es fünfzig Stück.\nDer Rechner in der Trading-Schule macht das für dich.",
+    "answer": "Teil den Betrag, den du verlieren darfst, durch den Abstand zwischen Kaufkurs und Stopp. Bei hundert Euro und zwei Euro Abstand sind es fünfzig Stück.\nIm „Handelsplan“ steht die Zahl schon da, Gebühren eingerechnet. Nur mal eben nachrechnen kannst du auch in der Trading-Schule unter „Nachschlagen“.",
     "steps": [
-      {"say": "Unter „Nachschlagen“ wartet der Rechner für die Stückzahl.", "do": [{"open": {"window": "school"}}, {"set": {"window": "school", "setting": "Reiter", "value": "Nachschlagen"}}]}
+      {"say": "Hier trägst du ein, was dich der Handel höchstens kosten darf.", "do": [{"open": {"window": "trade_plan"}}, {"point": {"window": "trade_plan", "target": "Höchstens verlieren"}}]},
+      {"say": "Und hier steht, wie viele Stück dazu passen.", "do": [{"point": {"window": "trade_plan", "target": "Stückzahl"}}]}
     ],
     "lesson": "risiko/stueckzahl-berechnen"
   },
   {
     "id": "teilverkauf-planen",
     "question": "Wie plane ich einen Teilverkauf?",
-    "also": ["Hälfte verkaufen", "Teilgewinn", "gestaffelt aussteigen", "Rest laufen lassen"],
+    "also": ["Hälfte verkaufen", "Teilgewinn", "gestaffelt aussteigen", "Rest laufen lassen", "Verkauf in Teilen"],
     "window": "trade_plan",
     "answer": "Speicher zuerst den Handelsplan. Dann klappst du darin „Verkauf in Teilen“ auf und trägst ein, wie viele Stück zu welchem Kurs weggehen sollen. Mit dem Plus kommt die nächste Stufe dazu.\nBedenk, dass jede Stufe wieder eine Gebühr kostet.",
     "steps": [
@@ -224,7 +315,7 @@
     "question": "Woran merke ich, dass meine Idee falsch war?",
     "also": ["Ausstieg festlegen", "These widerlegt", "wann aussteigen", "Reißleine"],
     "window": "trade_plan",
-    "answer": "Schreib es vor dem Kauf auf, als Kurs oder als Ereignis: „Falsch, wenn sie unter vierzig schließt.“\nHinterher findet man immer einen Grund, noch einen Tag zu warten.",
+    "answer": "Schreib es vor dem Kauf auf, als Kurs oder als Ereignis: „Falsch, wenn sie unter vierzig schließt.“ Im „Handelsplan“ steht das Feld dafür unter „Begründung“.\nHinterher findet man immer einen Grund, noch einen Tag zu warten.",
     "steps": [
       {"say": "Unter „Begründung“ steht im Handelsplan das wichtigste Feld von allen: woran du merkst, dass die Idee falsch war.", "do": [{"open": {"window": "trade_plan"}}, {"set": {"window": "trade_plan", "setting": "Begründung", "value": "an"}}, {"point": {"window": "trade_plan", "target": "Widerlegt, wenn"}}]}
     ],
@@ -237,7 +328,7 @@
     "window": "positions",
     "answer": "Hat ein Wert einen Handelsplan und liegt er im Depot, erscheint er von selbst in der „Positionsüberwachung“.\nDort steht, ob Ziel, Stopp oder Frist erreicht sind.",
     "steps": [
-      {"say": "Hier stehen alle Positionen, zu denen es einen Plan gibt.", "do": [{"open": {"window": "positions"}}]}
+      {"say": "In dieser Spalte steht, ob Ziel, Stopp oder Frist erreicht sind.", "do": [{"open": {"window": "positions"}}, {"point": {"window": "positions", "target": "Signale"}}]}
     ],
     "lesson": "ruecksetzer/plan-vor-dem-kauf"
   },
@@ -301,7 +392,7 @@
     "question": "Wie viel habe ich wirklich verdient?",
     "also": ["Gewinn nach Gebühren", "Bilanz meiner Käufe", "echte Geschäfte auswerten", "Ergebnis im Jahr"],
     "window": "evaluation",
-    "answer": "Speicher bei comdirect die Umsätze als CSV-Datei und lies sie im Fenster „Auswertung“ ein. Die Datei bleibt auf deinem Rechner.\nDanach steht jeder Handel mit seinem Ergebnis da, Gebühren eingerechnet.",
+    "answer": "Speicher bei comdirect die Umsätze als CSV-Datei und lies sie im Fenster „Auswertung“ ein. Die Datei bleibt auf deinem Rechner.\nDanach steht jeder Handel mit seinem Ergebnis da, Gebühren eingerechnet, auch im Handelstagebuch.",
     "steps": [
       {"say": "Mit diesem Knopf liest du die Datei ein.", "do": [{"open": {"window": "evaluation"}}, {"point": {"window": "evaluation", "target": "Exportdatei einlesen …"}}]}
     ],
@@ -325,7 +416,7 @@
     "window": "evaluation",
     "answer": "Ja, die Bank verrechnet sie von allein. Verluste aus Aktien zählen dabei zurzeit nur gegen Gewinne aus Aktien, Verluste aus Optionsscheinen gegen alle Kapitalerträge.\nBei zwei Banken brauchst du eine Verlustbescheinigung, und die beantragst du bis Mitte Dezember.",
     "steps": [
-      {"say": "Was du verkauft hast und mit welchem Ergebnis, steht hier.", "do": [{"open": {"window": "evaluation"}}]}
+      {"say": "Hier steht für jeden Verkauf, welches Ergebnis für die Steuer zählt.", "do": [{"open": {"window": "evaluation"}}, {"point": {"window": "evaluation", "target": "Steuerliches Ergebnis laut Datei"}}]}
     ],
     "lesson": "steuern/verluste-verrechnen"
   },
@@ -336,7 +427,7 @@
     "window": "ideas",
     "answer": "Öffne „Handelsideen“. Dort stehen wenige Vorschläge, jeder mit Grund, Stopp, Ziel und dem, was dagegen spricht.\nSteht dort nichts, ist das auch eine Antwort: Heute drängt sich nichts auf.",
     "steps": [
-      {"say": "Hier stehen die Vorschläge von heute.", "do": [{"open": {"window": "ideas"}}]}
+      {"say": "Links stehen die Vorschläge von heute. Klick einen an, dann siehst du daneben Chart, Grund und Rechnung.", "do": [{"open": {"window": "ideas"}}, {"point": {"window": "ideas", "target": "Zeile 2"}}]}
     ],
     "lesson": "pruefen/handelsideen"
   },
@@ -347,7 +438,8 @@
     "window": "ideas",
     "answer": "Lies zuerst, was dagegen spricht. Dann kommt die Rechnung: Ist das Ziel mindestens doppelt so weit weg wie der Stopp?\nBist du unsicher, drück „Abwägen“, dann spricht ein Berater dafür und einer dagegen. Zum Schluss schau in den Kalender. Zwei Tage vor den Quartalszahlen ist jede Idee ein Münzwurf.",
     "steps": [
-      {"say": "Fang mit den Gegenargumenten an.", "do": [{"open": {"window": "ideas"}}]},
+      {"say": "Fang mit dem an, was dagegen spricht.", "do": [{"open": {"window": "ideas"}}, {"point": {"window": "ideas", "target": "Dagegen"}}]},
+      {"say": "Und hier erfährst du, warum das Programm ausgerechnet diese Aktie zeigt.", "do": [{"point": {"window": "ideas", "target": "Warum steht das hier?"}}]},
       {"say": "Dieser Knopf holt zwei Berater dazu. Einer ist dafür, einer dagegen.", "do": [{"point": {"window": "ideas", "target": "Abwägen"}}]}
     ],
     "lesson": "pruefen/handelsideen"
@@ -355,11 +447,12 @@
   {
     "id": "ideen-bilanz",
     "question": "Wie gut waren die alten Ideen?",
-    "also": ["Trefferquote der Vorschläge", "Bilanz", "hat sich das gelohnt", "Ideenbuch"],
+    "also": ["Trefferquote der Vorschläge", "Bilanz", "hat sich das gelohnt", "Ideenbuch", "welche Signale taugen etwas"],
     "window": "ideas",
-    "answer": "Jede Idee wird bis zum Ende verfolgt, auch die schlechten. Im Fenster „Handelsideen“ siehst du, wie sie ausgegangen sind.\nTrau dieser Bilanz mehr als dem schönsten Satz in einer neuen Idee.",
+    "answer": "Jede Idee wird bis zum Ende verfolgt, auch die schlechten. Unter „Bilanz“ steht für jede Art von Idee, was sie im Mittel gebracht hat.\nHat eine Art Geld verloren und war schlechter als der Markt, zählt sie nach fünfzehn abgeschlossenen Ideen nur noch halb und nach dreißig gar nicht mehr.",
     "steps": [
-      {"say": "Hier findest du auch, was aus den früheren geworden ist.", "do": [{"open": {"window": "ideas"}}]}
+      {"say": "Hier steht, was jede Art von Idee im Mittel gebracht hat.", "do": [{"open": {"window": "ideas"}}, {"set": {"window": "ideas", "setting": "Was das Fenster zeigt", "value": "Bilanz"}}, {"point": {"window": "ideas", "target": "Im Mittel"}}]},
+      {"say": "Und hier, wie viel Gewicht das Programm ihr noch gibt. Du kannst es auch selbst ändern.", "do": [{"point": {"window": "ideas", "target": "Zählt"}}]}
     ],
     "lesson": "pruefen/handelsideen"
   },
@@ -370,7 +463,7 @@
     "window": "ideas",
     "answer": "Jeder der drei führt ein Depot mit 10.000 € Spielgeld und kauft nur aus den Handelsideen. Wähl im Fenster „Handelsideen“ links oben „Beraterdepots“, dann siehst du, wer vorn liegt und warum er was gekauft hat.\nSchau auch auf die Zahl der Verkäufe. Nach fünf Geschäften ist der Erste oft nur der Glücklichste.",
     "steps": [
-      {"say": "Links oben in diesem Fenster wählst du „Beraterdepots“.", "do": [{"open": {"window": "ideas"}}]}
+      {"say": "Hier stellst du das Fenster auf „Beraterdepots“.", "do": [{"open": {"window": "ideas"}}, {"set": {"window": "ideas", "setting": "Was das Fenster zeigt", "value": "Beraterdepots"}}, {"point": {"window": "ideas", "target": "Was das Fenster zeigt"}}]}
     ],
     "lesson": "pruefen/handelsideen"
   },
@@ -381,7 +474,8 @@
     "window": "journal",
     "answer": "Käufe und Verkäufe trägt das Programm selbst ein. Von dir kommen nur zwei Sätze: vorher, warum du kaufst, und hinterher, was du gelernt hast.\nEhrlich ist wichtiger als schön.",
     "steps": [
-      {"say": "Hier entsteht dein Tagebuch, Handel für Handel.", "do": [{"open": {"window": "journal"}}]}
+      {"say": "Klick ein Geschäft an und schreib hier in einem Satz, warum du gekauft hast.", "do": [{"open": {"window": "journal"}}, {"point": {"window": "journal", "target": "Warum hast du gekauft?"}}]},
+      {"say": "Nach dem Verkauf kommt der zweite Satz dazu. Tippen musst du nicht, das Mikrofon daneben hört dir auch zu.", "do": [{"point": {"window": "journal", "target": "Was hast du daraus gelernt?"}}]}
     ],
     "lesson": "risiko/handelstagebuch"
   },
@@ -392,7 +486,7 @@
     "window": "journal",
     "answer": "Oben im Tagebuch steht, was sich bei dir wiederholt und was es gekostet hat. Lies die Geschäfte dazu hintereinander. Meistens ist es eins von dreien: zu früh gekauft, Verlust zu lange gehalten, Gewinn zu früh mitgenommen.\nDu darfst auch den Handelsberater darüberschauen lassen.",
     "steps": [
-      {"say": "Nimm dir die letzten zehn vor.", "do": [{"open": {"window": "journal"}}]}
+      {"say": "Das Teuerste steht ganz oben. Rechts daneben geht es zu den Geschäften dahinter und zu der Lektion, die dagegen hilft.", "do": [{"open": {"window": "journal"}}, {"point": {"window": "journal", "target": "Dazu lernen"}}]}
     ],
     "lesson": "risiko/kopf-und-bauch"
   },
@@ -401,10 +495,45 @@
     "question": "Ist meine Trefferquote gut?",
     "also": ["wie oft liege ich richtig", "Gewinnquote", "mehr Gewinner als Verlierer", "Statistik meiner Käufe"],
     "window": "journal",
-    "answer": "Allein sagt sie wenig. Mit vier Treffern aus zehn verdienst du Geld, wenn ein Gewinn doppelt so groß ist wie ein Verlust.\nVergleich deshalb immer den durchschnittlichen Gewinn mit dem durchschnittlichen Verlust.",
+    "answer": "Allein sagt sie wenig. Mit vier Treffern aus zehn verdienst du Geld, wenn ein Gewinn doppelt so groß ist wie ein Verlust.\nWie hoch sie bei dir sein müsste, steht im Tagebuch. Fahr dort mit der Maus über die Trefferquote.",
     "steps": [
-      {"say": "Beide Zahlen findest du in der Auswertung deines Tagebuchs.", "do": [{"open": {"window": "journal"}}]}
+      {"say": "Hier steht deine Trefferquote.", "do": [{"open": {"window": "journal"}}, {"point": {"window": "journal", "target": "Trefferquote"}}]},
+      {"say": "Und hier, wie groß ein Gewinn und ein Verlust bei dir im Schnitt sind. Nur zusammen sagen die beiden etwas.", "do": [{"point": {"window": "journal", "target": "Gewinn / Verlust im Mittel"}}]}
     ],
     "lesson": "risiko/chance-zu-risiko"
+  },
+  {
+    "id": "womit-verdiene-ich",
+    "question": "Womit verdiene ich Geld, und womit verliere ich es?",
+    "also": ["welche Käufe lohnen sich", "Auswertung nach Grund", "beste Tageszeit", "Aktien oder Optionsscheine", "eigene Statistik"],
+    "window": "journal",
+    "answer": "Das Tagebuch vergleicht deine Geschäfte nach Grund, Papierart, Wertpapier oder Tageszeit. Ganz oben steht, was am meisten gekostet hat.\nBlasse Zeilen haben weniger als fünf Geschäfte. Das kann reiner Zufall sein.",
+    "steps": [
+      {"say": "Dieser Schalter vergleicht deine Geschäfte miteinander.", "do": [{"open": {"window": "journal"}}, {"set": {"window": "journal", "setting": "Auswertung", "value": "an"}}, {"point": {"window": "journal", "target": "Auswertung"}}]},
+      {"say": "Und hier wählst du, wonach.", "do": [{"point": {"window": "journal", "target": "Wonach"}}]}
+    ],
+    "lesson": "pruefen/fallzahl-und-zufall"
+  },
+  {
+    "id": "fruehere-kaeufe-einlesen",
+    "question": "Wie kommen meine früheren Käufe ins Tagebuch?",
+    "also": ["Umsätze einlesen", "CSV-Datei von comdirect", "alte Geschäfte nachtragen", "Umsatzdatei importieren"],
+    "window": "journal",
+    "answer": "Speicher bei comdirect deine Umsätze als CSV-Datei und lies sie mit dem Plus oben rechts im Tagebuch ein. Das Programm sagt dir, wie viele Geschäfte neu sind, und übernimmt sie erst, wenn du Ja sagst.\nDie Datei bleibt auf deinem Rechner, und einmal einlesen genügt für alle Fenster.",
+    "steps": [
+      {"say": "Mit diesem Plus suchst du die Datei aus.", "do": [{"open": {"window": "journal"}}, {"point": {"window": "journal", "target": "Umsätze von comdirect einlesen"}}]}
+    ],
+    "lesson": "risiko/handelstagebuch"
+  },
+  {
+    "id": "warum-habe-ich-das-gekauft",
+    "question": "Warum habe ich das damals gekauft?",
+    "also": ["Kaufgrund nachsehen", "Eintrag im Tagebuch finden", "alte Notiz zum Kauf", "Geschichte eines Kaufs"],
+    "window": "portfolio",
+    "answer": "Klick den Wert mit der rechten Maustaste an, egal in welcher Liste. Von dort kommst du zu seinem Eintrag im Handelstagebuch.\nDort steht dein Satz von damals, dazu Kauf, Verkauf und der Chart.",
+    "steps": [
+      {"say": "Ein Rechtsklick auf die Zeile, dann dieser Eintrag.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Zeile 1 > Rechtsklick > Handelstagebuch"}}]}
+    ],
+    "lesson": "risiko/handelstagebuch"
   }
 ]

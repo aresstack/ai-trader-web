@@ -50,7 +50,7 @@
     "short": "Die weltweit eindeutige Kennnummer eines Wertpapiers mit zwölf Zeichen. Die ersten zwei Buchstaben nennen das Land.",
     "example": "DE steht für Deutschland, US für die USA. Danach folgen neun Zeichen und eine Prüfziffer, zusammen zwölf.",
     "watch": "Bei Fonds und Zertifikaten sagt das Land nur, wo sie aufgelegt wurden, und nicht, worin sie investieren.",
-    "show": {"window": "portfolio", "target": "WKN"},
+    "show": {"window": "main", "target": "Name, Symbol, ISIN oder WKN"},
     "related": ["WKN", "Symbol"],
     "lesson": "programm/wertpapier-suchen"
   },
@@ -553,8 +553,8 @@
   {
     "term": "Time & Sales",
     "also": ["Zeit und Umsatz", "Umsatzliste"],
-    "short": "Die Liste aller einzelnen Geschäfte mit Uhrzeit, Kurs und Stückzahl.",
-    "example": "Drei Geschäfte hintereinander über je 10.000 Stück zum Briefkurs: Da kauft jemand Großes und hat es eilig.",
+    "short": "Die Liste aller einzelnen Geschäfte mit Uhrzeit, Kurs und Stückzahl. „Kauf“ steht dort, wenn der Käufer es eilig hatte, „Verkauf“, wenn es der Verkäufer war.",
+    "example": "Drei Geschäfte hintereinander über je 10.000 Stück zum Briefkurs: Da kauft jemand Großes und wartet nicht.",
     "watch": "Ein einzelner großer Umsatz kann auch ein vereinbarter Tausch sein. Such nach einer Häufung.",
     "show": {"window": "time_and_sales", "target": "Kurs"},
     "related": ["Volumen", "Orderbuch", "VWAP"],
@@ -661,6 +661,7 @@
     "short": "Wie stark ein Kurs hin und her schwankt, meistens als Prozentzahl für ein Jahr. Sie sagt nichts über die Richtung.",
     "example": "Bei 32 % im Jahr sind an einem normalen Tag etwa 2 % üblich, denn man teilt durch 16.",
     "watch": "Hohe Schwankung heißt weiterer Stopp und deshalb weniger Stücke. Sie macht außerdem jeden Optionsschein teurer.",
+    "show": {"window": "volatility", "target": "curve"},
     "related": ["Historische Volatilität", "Implizite Volatilität", "ATR", "VIX"],
     "lesson": "derivate/erwartete-schwankung"
   },

@@ -14,6 +14,7 @@
     {"say": "Eine Market-Order ist in Ordnung, wenn die Aktie groß ist, die Börse offen und die Spanne klein. Bei kleinen Werten, früh am Morgen oder spät am Abend kann sie teuer werden."},
     {"ask": "Es ist halb acht am Morgen, du willst eine amerikanische Aktie, und die Spanne ist breit. Welche Order nimmst du?", "choices": ["Limit", "Market, dann ist sie sicher da", "Gar keine, das geht um diese Zeit nicht"], "right": 0, "because": ["Genau. Um diese Zeit handeln wenige, und ohne Limit kauft jeder Fehlkurs mit.", "Dabei bist du dann, nur zu welchem Preis?", "Doch, an einigen deutschen Handelsplätzen schon. Nur eben nicht blind."]},
     {"say": "Wohin mit dem Limit? Beim Kaufen reicht oft der Briefkurs, denn zu dem Preis verkauft gerade jemand."},
+    {"say": "Klick einfach hier auf den Brief, dann steht er schon als Limit in der Order. Gesendet wird dabei nichts.", "do": [{"open": {"window": "quote", "instrument": "aktie"}}, {"point": {"window": "quote", "target": "Brief"}}]},
     {"say": "Wer das Limit weit nach unten legt, spart selten Geld und wartet oft umsonst. Es sei denn, genau dort ist der Preis, den du wirklich willst."},
     {"task": "Jetzt du: Schau in die Markttiefe einer Aktie. Wie viele Stücke liegen auf der ersten Stufe, und wie weit ist es bis zur zweiten?", "until": {"opened": {"window": "depth"}}, "hint": "Die Markttiefe steht im Menü unter Fenster öffnen in der Gruppe Kurse und Charts."}
   ],

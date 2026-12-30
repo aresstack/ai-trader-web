@@ -97,6 +97,8 @@ public final class PanelReader {
     private final List<Press> presses = new ArrayList<>();
     /** The labels and texts outside tables and controls, in the order the window is built. */
     private final List<Node> words = new ArrayList<>();
+    /** Pictures with a description for someone who cannot see them, e.g. that of an advisor. */
+    private final List<Node> pictures = new ArrayList<>();
     /** Longer texts to read, e.g. the article of a headline. */
     private final List<TextInputControl> passages = new ArrayList<>();
     /** Labels that name a control: they are read with it and not a second time as text. */
@@ -211,6 +213,12 @@ public final class PanelReader {
         return Optional.ofNullable(best);
     }
 
+    /** The picture whose description contains the words; for pointing at what is neither a control nor a text. */
+    Optional<Node> picture(String wanted) {
+        String needle = wanted.toLowerCase(Locale.ROOT).strip();
+        return pictures.stream().filter(node -> node.getAccessibleText().toLowerCase(Locale.ROOT).contains(needle)).findFirst();
+    }
+
     /**
      * Whether the window paints a picture, e.g. a map or a chart. What is in a picture only the window itself
      * can say ({@link Presentable}); without that an advisor sees that there is one and no more.
@@ -323,6 +331,7 @@ public final class PanelReader {
         } else if (node instanceof Text text) {
             if (text.getText() != null && !text.getText().isBlank()) words.add(text);
         } else if (node instanceof Parent parent) {
+            if (parent.getAccessibleText() != null && !parent.getAccessibleText().isBlank()) pictures.add(parent);
             for (Node child : parent.getChildrenUnmodifiable()) walk(child);
         }
     }
@@ -348,6 +357,8 @@ public final class PanelReader {
         // A button nobody could name, e.g. the arrow inside a control, is none of the window's.
         if (nameOfButton(node).isEmpty()) return;
         presses.add(new Press(node, helpOf(node)));
+        // A star says in its tooltip what it does; "Stern" is what people call it.
+        if (node.getAccessibleText() != null && !node.getAccessibleText().isBlank()) pictures.add(node);
     }
 
     // ── Names ──────────────────────────────────────────────────
