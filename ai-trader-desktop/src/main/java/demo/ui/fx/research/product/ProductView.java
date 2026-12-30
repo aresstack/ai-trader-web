@@ -9,6 +9,7 @@ import com.aresstack.aitrader.domain.product.ProductLink.State;
 import com.aresstack.aitrader.domain.product.ProductSituation;
 import com.aresstack.aitrader.domain.product.ProductSwitch;
 import com.aresstack.aitrader.domain.product.ProductText;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.Facts;
 import demo.ui.fx.ui.IconButton;
@@ -180,6 +181,10 @@ public final class ProductView extends VBox implements AutoCloseable {
         ProductLink link = next.situation().link();
         visible(this, link.product() && (size != Size.LINE || !next.sentences().isEmpty()));
         if (!isVisible()) return;
+        // Of something in the depot they tell its value, what it has brought and what it costs each day.
+        boolean held = next.situation().holding().isPresent();
+        Confidential.mark(held, sentences, figures, outlook, whatIf);
+        if (succession != null) Confidential.mark(held, succession);
         if (size == Size.LINE) {
             sentences.show(next.sentences(), next.description());
             return;

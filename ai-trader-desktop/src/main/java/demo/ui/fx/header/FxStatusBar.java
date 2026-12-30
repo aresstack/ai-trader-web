@@ -5,6 +5,7 @@ import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.AccountPortfolio;
 import demo.ui.fx.account.AccountOverviewController;
 import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.setup.report.Confidential;
 import javafx.geometry.Insets;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
@@ -44,6 +45,7 @@ public final class FxStatusBar extends HBox {
         depotValueLabel.setMinWidth(Region.USE_PREF_SIZE);
         cashLabel.setId("status-cash");
         cashLabel.setMinWidth(0);
+        Confidential.mark(depotLabel, depotValueLabel, cashLabel);
         cashLabel.setTextOverrun(javafx.scene.control.OverrunStyle.ELLIPSIS);
         cashLabel.getTooltip().setOnShowing(event -> cashLabel.getTooltip().setText("Verfügbares Guthaben: " + cashLabel.getText() + reservedNote()));
         setSpacing(12);

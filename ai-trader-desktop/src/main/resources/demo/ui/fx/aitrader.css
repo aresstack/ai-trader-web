@@ -411,6 +411,8 @@
 .search-bar .button { -fx-background-color: transparent; -fx-border-color: transparent; -fx-padding: 1 6; }
 
 /* ── Dialogs ────────────────────────────────────────────── */
+.info-sign .icon { -fx-stroke: -at-text-muted; }
+.info-sign:hover .icon { -fx-stroke: -at-accent; }
 .dialog-pane { -fx-background-color: -at-surface; }
 .dialog-pane.themed-dialog { -fx-border-color: -at-chrome-border; -fx-border-width: 1; -fx-padding: 0; }
 .dialog-pane.themed-dialog > .content { -fx-padding: 12; }

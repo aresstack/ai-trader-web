@@ -1,4 +1,4 @@
-package demo.ui.fx.settings;
+package demo.ui.fx.ui;
 
 import javafx.scene.Cursor;
 import javafx.scene.input.MouseEvent;
@@ -9,7 +9,7 @@ import javafx.stage.Stage;
  * Lets a window without the system's frame be resized at its edges and corners. The outermost pixels of the
  * window belong to its edges, whatever lies below them.
  */
-final class WindowEdges {
+public final class WindowEdges {
     private static final double MARGIN = 5;
 
     private final Stage stage;
@@ -35,7 +35,7 @@ final class WindowEdges {
      * @param root    the region that fills the window
      * @param resized called when an edge is let go after the window got another size
      */
-    static void install(Stage stage, Region root, Runnable resized) {
+    public static void install(Stage stage, Region root, Runnable resized) {
         WindowEdges edges = new WindowEdges(stage, root, resized);
         root.addEventFilter(MouseEvent.MOUSE_MOVED, edges::moved);
         root.addEventFilter(MouseEvent.MOUSE_PRESSED, edges::pressed);
