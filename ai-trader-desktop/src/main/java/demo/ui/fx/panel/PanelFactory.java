@@ -30,9 +30,11 @@ public final class PanelFactory {
      */
     public WorkspacePanel create(PanelState state, FxWorkspace workspace) {
         FxWorkspace own = workspace.in(state.panelId());
-        WorkspacePanel panel = createContent(state, own);
-        if (state.kind().instrumentBound()) return new InstrumentPanelFrame(panel, state, context, own);
-        return state.kind().linkable() ? new ListPanelFrame(panel, state, context.overview(), own) : panel;
+        WorkspacePanel content = createContent(state, own);
+        WorkspacePanel panel = state.kind().instrumentBound() ? new InstrumentPanelFrame(content, state, context, own)
+                : state.kind().linkable() ? new ListPanelFrame(content, state, context.overview(), own) : content;
+        own.surround(panel.node());
+        return panel;
     }
 
     private WorkspacePanel createContent(PanelState state, FxWorkspace workspace) {

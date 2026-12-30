@@ -17,6 +17,7 @@ import com.aresstack.aitrader.domain.MarketScope;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.scene.Node;
 
 import java.util.List;
 import java.util.Objects;
@@ -36,6 +37,9 @@ import java.util.function.Consumer;
  * chain leads, without the window knowing its link.
  */
 public final class FxWorkspace implements AutoCloseable {
+    /** Under this key the node of a window keeps the workspace as the window sees it. */
+    private static final String SEEN_FROM_HERE = "aitrader.workspace";
+
     private final Workspace workspace;
     private final CommandBus bus;
     private final ReadOnlyObjectWrapper<WorkspaceState> state;
@@ -73,6 +77,22 @@ public final class FxWorkspace implements AutoCloseable {
     /** The same workspace seen from one window; closing it closes nothing. */
     public FxWorkspace in(String panelId) {
         return new FxWorkspace(whole, panelId);
+    }
+
+    /** Everything in this node, which is the content of a window, finds this workspace with {@link #around}. */
+    public void surround(Node window) {
+        window.getProperties().put(SEEN_FROM_HERE, this);
+    }
+
+    /**
+     * The workspace seen from the window a node is in, for what is shared by all windows, such as an entry of the
+     * right-click menu; empty for a node outside of all windows, such as the search in the title bar.
+     */
+    public static Optional<FxWorkspace> around(Node node) {
+        for (Node at = node; at != null; at = at.getParent()) {
+            if (at.hasProperties() && at.getProperties().get(SEEN_FROM_HERE) instanceof FxWorkspace seen) return Optional.of(seen);
+        }
+        return Optional.empty();
     }
 
     /** Whether both are the workspace of the same perspective, from whichever window it is seen. */
