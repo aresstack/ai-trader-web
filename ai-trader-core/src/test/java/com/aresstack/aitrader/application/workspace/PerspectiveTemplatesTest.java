@@ -80,6 +80,41 @@ class PerspectiveTemplatesTest {
         }
     }
 
+    @Test void aTemplateTheUserHasNotMetIsOpenedOnceAtItsPlace() {
+        AtomicReference<PerspectiveSet> saved = new AtomicReference<>();
+        WorkspaceStore store = new WorkspaceStore() {
+            @Override public PerspectiveSet load() { return saved.get(); }
+            @Override public void save(PerspectiveSet set) { saved.set(set); }
+        };
+        WorkspaceConfiguration market = PerspectiveTemplates.byId("market").orElseThrow();
+        WorkspaceConfiguration own = PerspectiveTemplates.blank("mine", "Meine");
+        WorkspaceConfiguration portfolio = PerspectiveTemplates.byId("portfolio").orElseThrow();
+        // This user has had every template but "trading" and "world"; the others were closed on purpose.
+        saved.set(new PerspectiveSet(List.of(own, market, portfolio), "mine", List.of("market", "analysis", "portfolio", "venues", "derivatives",
+                "from-a-newer-version")));
+        try (Perspectives perspectives = new Perspectives(store)) {
+            perspectives.load();
+            assertEquals(List.of("mine", "market", "trading", "portfolio", "world"), perspectives.ids().stream()
+                    .filter(id -> !id.equals("today")).toList(), "behind the templates that stand before it");
+            assertFalse(perspectives.activeId().equals("mine"), "what is new is shown once");
+            perspectives.close("trading");
+            perspectives.activate("mine");
+            perspectives.saveNow();
+        }
+        assertTrue(saved.get().introduced().contains("from-a-newer-version"), "what this version does not know stays recorded");
+        try (Perspectives again = new Perspectives(store)) {
+            again.load();
+            assertEquals("mine", again.activeId(), "from the second start on the last perspective is back");
+            assertFalse(again.ids().contains("trading"), "a closed perspective is not brought back");
+        }
+    }
+
+    @Test void aSetFromBeforeTheRecordKnowsTheFirstTemplates() {
+        PerspectiveSet old = new PerspectiveSet(List.of(PerspectiveTemplates.blank("mine", "Meine")), "mine");
+        assertEquals(List.of("market", "analysis", "trading", "portfolio", "venues", "derivatives", "world"), old.introduced());
+        assertEquals(List.of(), PerspectiveSet.empty().introduced(), "a new installation has met none");
+    }
+
     private static Set<PanelKind> openSide(WorkspaceConfiguration configuration) {
         Set<PanelKind> result = new HashSet<>();
         for (PanelConfiguration panel : configuration.panels()) if (!panel.inCenter() && panel.open()) result.add(panel.kind());

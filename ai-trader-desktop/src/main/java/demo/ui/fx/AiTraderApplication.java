@@ -220,6 +220,8 @@ public final class AiTraderApplication extends Application {
         // News, mandatory announcements, interest rates and single articles for US companies, straight from the sources.
         research.find(com.aresstack.aitrader.application.context.MarketContext.class).ifPresent(marketContext ->
                 com.aresstack.aitrader.application.context.ContextTools.register(toolbox, marketContext));
+        // Business figures and analysts' ratings of every share, joined from the companies' own reports and the broker's pages.
+        demo.ui.fx.informer.CompanyDesk.register(toolbox, context, !demoMode);
         // The world situation without its window: the headlines, releases and lead indexes the globe shows, by
         // country, region, topic and period. What the application already holds is asked before any outside source.
         var places = com.aresstack.aitrader.application.world.HeadlinePlaces.bundled();
