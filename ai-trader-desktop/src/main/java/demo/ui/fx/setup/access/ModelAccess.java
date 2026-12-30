@@ -64,11 +64,11 @@ public final class ModelAccess extends Access {
             return new Offer(ID, "OpenRouter", PURPOSE, "nach Verbrauch",
                     "Ein Schlüssel für die Modelle vieler Anbieter. Du kaufst Guthaben, abgerechnet wird jede Antwort; beim Aufladen nimmt "
                             + "OpenRouter 5,5 % Gebühr. Ohne Guthaben gehen nur die kostenlosen Modelle, höchstens 50 Fragen am Tag. "
-                            + "Ein anderer Dienst oder ein eigenes Modell lässt sich im Menü „…“ der Berater unter „Einstellungen“ wählen.", pages);
+                            + "Einen anderen Dienst oder andere Modelle wählst du in den Einstellungen unter „Berater“.", pages);
         }
         return new Offer(ID, page.map(KeyPage.Page::provider).orElse("Eigener Dienst"), PURPOSE,
                 page.isPresent() ? "nach Verbrauch" : "eigener Rechner",
-                "Der Dienst unter " + host(address) + ". Gewählt wird er im Menü „…“ der Berater unter „Einstellungen“.", pages);
+                "Der Dienst unter " + host(address) + ". Gewählt wird er in den Einstellungen unter „Berater“.", pages);
     }
 
     private static String host(String address) {
@@ -127,7 +127,7 @@ public final class ModelAccess extends Access {
         ModelSettings.Choice now = settings.get();
         settings.chooseRecommended(services.models(now.address(), settings.find(now.entry()).key().orElse("")));
         if (settings.get().model().isBlank()) {
-            throw new IllegalStateException("Dieser Dienst bietet keines der empfohlenen Modelle an. Wähle eines im Menü „…“ der Berater unter „Einstellungen“.");
+            throw new IllegalStateException("Dieser Dienst bietet keines der empfohlenen Modelle an. Wähle eines in den Einstellungen unter „Berater“.");
         }
     }
 

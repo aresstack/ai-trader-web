@@ -44,8 +44,7 @@ class ShortcutsPageTest {
             assertEquals(1, searches.get());
             assertEquals("Instrument suchen (Strg+K)", fx.tooltip(DeskShortcuts.SEARCH, "Instrument suchen").getText());
             MenuItem item = fx.decorate(new MenuItem("Chart"), DeskShortcuts.view(PanelKind.CHART));
-            assertEquals(new KeyCodeCombination(KeyCode.C, KeyCombination.CONTROL_DOWN, KeyCombination.SHIFT_DOWN),
-                    item.getAccelerator());
+            assertEquals("Strg+Umschalt+C", item.getAccelerator().getDisplayText(), "as it stands on a German keyboard");
 
             ShortcutsPage page = new ShortcutsPage(shortcuts);
             TextField resetField = page.field(DeskShortcuts.CHART_RESET);

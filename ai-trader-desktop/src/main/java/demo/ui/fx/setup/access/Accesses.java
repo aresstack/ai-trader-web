@@ -71,8 +71,12 @@ public final class Accesses {
                 worker);
     }
 
-    /** Invented accesses for the demo: the user's KeePass is not touched and no provider is asked. */
-    public static Accesses demo(ConnectionController broker, DataSources sources, Executor worker) {
+    /**
+     * Invented accesses for the demo: the user's KeePass is not touched and no provider is asked.
+     *
+     * @param models the demo's own, see {@link DemoModels}
+     */
+    public static Accesses demo(ConnectionController broker, DataSources sources, ModelSettings models, Executor worker) {
         AtomicBoolean coupled = new AtomicBoolean(true);
         KeePassAccess keePass = new KeePassAccess(new Coupling(coupled::get, () -> {
             coupled.set(true);
@@ -83,7 +87,7 @@ public final class Accesses {
                 new Group(DATA, "Nachrichten und Daten", DataAccesses.demo(sources, keePass)),
                 new Group(ADVISORS, "Berater", List.of(
                         // The advisors say themselves that nobody answers in the demo.
-                        new DemoAccess(ModelAccess.offer(ModelSettings.DEFAULT_ADDRESS), AccessState.of(Kind.WORKS), AccessState.of(Kind.WORKS)),
+                        new ModelAccess(models, DemoModels.services()),
                         new DemoAccess(CreditAccess.offer(CreditAccess.ID), AccessState.of(Kind.MISSING), AccessState.of(Kind.WORKS).saying("noch 12,40 $"))))),
                 worker);
     }

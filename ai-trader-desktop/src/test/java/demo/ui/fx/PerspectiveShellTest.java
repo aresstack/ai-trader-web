@@ -627,10 +627,7 @@ class PerspectiveShellTest {
             assertTrue(companyPanel.followsFocus(), "side windows follow the focus without a choice of their own");
             awaitTrue(() -> fx[0].active().state().selectionOf(companyPanel.panelId())
                     .map(selection -> usListing.equals(selection.listing())).orElse(false));
-            assertTrue(onFx(() -> {
-                javafx.scene.Node pin = stage[0].getScene().lookup("#instrument-pinned-" + companyPanel.panelId());
-                return pin == null || !pin.isVisible();
-            }), "a following side window shows no pin");
+            assertTrue(onFx(() -> chainOf(stage[0], companyPanel)).startsWith("Verknüpft mit dem aktiven Fenster"), "its chain says so");
             awaitTrue(() -> stage[0].getScene().lookup("#company-balance") != null);
             onFx(() -> {
                 ((javafx.scene.control.ToggleButton) stage[0].getScene().lookup("#company-balance")).setSelected(true);
@@ -652,25 +649,28 @@ class PerspectiveShellTest {
                 UiPreview.write(stage[0].getScene().getRoot(), "app-metal-analysts.png");
                 return null;
             });
-            // A deliberate choice in the side window pins it; the pin symbol lets it follow again.
+            // Naming an instrument in a side window unlinks it, and as the one worked in it leads the others.
             PanelState analystsPanel = fx[0].active().state().panelOfKind(PanelKind.ANALYSTS).orElseThrow();
             assertTrue(fx[0].execute(new WorkspaceCommand.AssignInstrument(analystsPanel.panelId(), index, listing, null))
                     .get(5, TimeUnit.SECONDS).ok());
-            javafx.scene.control.Button pin = (javafx.scene.control.Button) onFx(() ->
-                    stage[0].getScene().lookup("#instrument-pinned-" + analystsPanel.panelId()));
-            awaitTrue(pin::isVisible);
+            awaitTrue(() -> chainOf(stage[0], analystsPanel).startsWith("Unverknüpft"));
             assertEquals(listing, fx[0].active().state().selectionOf(analystsPanel.panelId()).orElseThrow().listing());
-            assertEquals(usListing, fx[0].active().state().selectionOf(companyPanel.panelId()).orElseThrow().listing(),
-                    "the other side window keeps following");
+            assertEquals(listing, fx[0].active().state().selectionOf(companyPanel.panelId()).orElseThrow().listing());
+            String venueChart = fx[0].active().state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART && !panel.linked())
+                    .filter(panel -> fx[0].active().state().selectionOf(panel.panelId()).map(selection -> usListing.equals(selection.listing())).orElse(false))
+                    .findFirst().orElseThrow().panelId();
+            fx[0].execute(new WorkspaceCommand.FocusPanel(venueChart)).get(5, TimeUnit.SECONDS);
+            // Back in the chart, the linked side window shows the chart's instrument again.
+            awaitTrue(() -> usListing.equals(fx[0].active().state().selectionOf(companyPanel.panelId()).orElseThrow().listing()));
+            assertEquals(listing, fx[0].active().state().selectionOf(analystsPanel.panelId()).orElseThrow().listing());
             onFx(() -> {
                 stage[0].getScene().getRoot().applyCss();
                 stage[0].getScene().getRoot().layout();
-                UiPreview.write(stage[0].getScene().getRoot(), "app-metal-analysts-pinned.png");
-                pin.fire();
+                UiPreview.write(stage[0].getScene().getRoot(), "app-metal-analysts-unlinked.png");
                 return null;
             });
-            awaitTrue(() -> fx[0].active().state().panel(analystsPanel.panelId()).map(PanelState::followsFocus).orElse(false));
-            awaitTrue(() -> !pin.isVisible());
+            fx[0].execute(new WorkspaceCommand.LinkPanel(analystsPanel.panelId(), WorkspaceState.FOCUS_GROUP)).get(5, TimeUnit.SECONDS);
+            awaitTrue(() -> chainOf(stage[0], analystsPanel).startsWith("Verknüpft mit dem aktiven Fenster"));
             assertEquals(usListing, fx[0].active().state().selectionOf(analystsPanel.panelId()).orElseThrow().listing());
 
             // Derivatives perspective: both finders take the selection as underlying; a search fills the table.
@@ -838,6 +838,11 @@ class PerspectiveShellTest {
             }
         }
         return report.append("\n  area ").append(panels.getWidth()).append('x').append(panels.getHeight()).toString();
+    }
+
+    /** What the chain in a window's title says about it. */
+    private static String chainOf(Stage stage, PanelState panel) {
+        return ((javafx.scene.control.Button) stage.getScene().lookup("#window-link-" + panel.panelId())).getAccessibleHelp();
     }
 
     private static <T> T onFx(Callable<T> operation) throws Exception {

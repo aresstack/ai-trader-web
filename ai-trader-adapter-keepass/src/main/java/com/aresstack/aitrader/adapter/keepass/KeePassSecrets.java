@@ -83,7 +83,7 @@ public final class KeePassSecrets implements AccessKeyVault {
      */
     @Override public void store(String title, String location, String secret) {
         if (!paired()) {
-            throw new IllegalStateException("KeePass ist nicht gekoppelt. Kopple es in den Einstellungen unter „Zugänge“.");
+            throw new IllegalStateException("KeePass ist noch nicht gekoppelt.");
         }
         char[] characters = secret.toCharArray();
         try (VaultEntryDraft entry = new VaultEntryDraft(title, "", characters, location, Map.of())) {
