@@ -44,6 +44,22 @@ public final class ContextSettings {
         return argos;
     }
 
+    /** Switches one provider on or off; everything else stays. */
+    public synchronized void enable(String provider, boolean on) {
+        Map<String, Boolean> choice = new LinkedHashMap<>(enabled);
+        choice.put(provider, on);
+        save(choice, argos);
+    }
+
+    /**
+     * Sets the address of the user's Argos; everything else stays.
+     *
+     * @throws IllegalArgumentException when it is neither empty nor an http(s) address
+     */
+    public synchronized void setArgos(String address) {
+        save(new LinkedHashMap<>(enabled), address);
+    }
+
     /** @throws IllegalArgumentException when the Argos address is neither empty nor an http(s) address */
     public synchronized void save(Map<String, Boolean> providers, String argosAddress) {
         String address = argosAddress == null ? "" : argosAddress.strip();

@@ -41,6 +41,16 @@ public final class DemoSources {
         waits(sources, SourceCatalog.ARGOS, SourceNeed.Kind.SETUP, "nicht eingerichtet, die Adresse fehlt");
     }
 
+    /** Someone tries out setting up a provider: whatever was entered, it delivers invented headlines from now on. */
+    public static void setUp(DataSources sources, DataSource source) {
+        delivers(sources, source, Watched.NEWS, 20, 600);
+    }
+
+    /** Someone switches a provider off: it is not asked any more until it is set up again. */
+    public static void switchOff(DataSources sources, DataSource source) {
+        waits(sources, source, SourceNeed.Kind.SWITCHED_OFF, "ausgeschaltet");
+    }
+
     private static void delivers(DataSources sources, DataSource source, String part, int items, long millis) {
         sources.add(source, null, () -> sources.answered(source.id(), part, items, Duration.ofMillis(millis)));
         sources.check(source.id());
