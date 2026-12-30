@@ -21,6 +21,7 @@ import javafx.util.Duration;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -43,11 +44,10 @@ final class WatchDrop {
         String closed();
 
         WatchView view();
-
-        void fold(String group, boolean folded);
     }
 
     private final WatchArrivals arrivals;
+    private final WatchPaste foreign;
     private final Owner owner;
     private final WatchMarks marks = new WatchMarks();
     private final PauseTransition opening = new PauseTransition(OPENS);
@@ -57,8 +57,10 @@ final class WatchDrop {
     private InstrumentLoad load;
     private Point2D mouse = Point2D.ZERO;
 
-    WatchDrop(StackPane body, WatchArrivals arrivals, Owner owner) {
+    /** @param foreign takes a file or a text that is dragged here from another program */
+    WatchDrop(StackPane body, WatchArrivals arrivals, WatchPaste foreign, Owner owner) {
         this.arrivals = arrivals;
+        this.foreign = foreign;
         this.owner = owner;
         opening.setOnFinished(event -> open());
         scrolling.setCycleCount(Animation.INDEFINITE);
@@ -78,7 +80,14 @@ final class WatchDrop {
 
     private void over(DragEvent event) {
         load = InstrumentDrag.load(event).orElse(null);
-        if (load == null) return;
+        if (load == null) {
+            brought(event).ifPresent(pasted -> {
+                event.acceptTransferModes(TransferMode.COPY);
+                marks.show(WatchLanding.nowhere(pasted.file() == null ? "Werte einfügen" : "Werte aus „" + pasted.file().getFileName() + "“ einfügen"), flow(), 0);
+                event.consume();
+            });
+            return;
+        }
         // Whoever stands behind the list, e.g. a window that shows one value, is not meant.
         event.consume();
         if (owner.view() == null) return;
@@ -89,6 +98,11 @@ final class WatchDrop {
         rest();
         if (speed() == 0) scrolling.stop();
         else if (scrolling.getStatus() != Animation.Status.RUNNING) scrolling.play();
+    }
+
+    /** A file or a text from another program. The buttons and tabs of this one carry texts as well, which mean nothing here. */
+    private Optional<Pasted> brought(DragEvent event) {
+        return event.getGestureSource() != null || owner.view() == null ? Optional.empty() : Pasted.of(event.getDragboard());
     }
 
     /** Rows of this list move, those of another list as well unless they are to stay there. */
@@ -208,7 +222,16 @@ final class WatchDrop {
 
     private void dropped(DragEvent event) {
         load = InstrumentDrag.load(event).orElse(null);
-        if (load == null) return;
+        if (load == null) {
+            brought(event).ifPresent(pasted -> {
+                event.setDropCompleted(true);
+                event.consume();
+                left();
+                // The other program waits until the drop is over; the preview comes after that.
+                Platform.runLater(() -> foreign.take(pasted));
+            });
+            return;
+        }
         event.consume();
         if (owner.view() == null) return;
         mouse = marks.sceneToLocal(event.getSceneX(), event.getSceneY());

@@ -62,6 +62,9 @@ final class WatchMenus {
         /** Bring the list with this id into the window. */
         void show(String listId);
 
+        /** Many values at once, from the clipboard or a file. */
+        void paste();
+
         List<MenuItem> exports();
     }
 
@@ -205,7 +208,8 @@ final class WatchMenus {
 
     /** What can be done with lists; the entries about index lists follow once they are read. */
     List<MenuItem> ofLists() {
-        List<MenuItem> items = new ArrayList<>(List.of(item("Neue Watchlist …", () -> create(owner::show))));
+        List<MenuItem> items = new ArrayList<>(List.of(item("Neue Watchlist …", () -> create(owner::show)),
+                MenuTips.tip(item("Werte einfügen …", owner::paste), "Mehrere auf einmal: eine kopierte Liste mit Namen, WKN oder ISIN, oder eine CSV-Datei")));
         SmartList filled = owner.automatic();
         if (filled == null) {
             MenuItem rename = item("Umbenennen …", () -> ask("Watchlist umbenennen", "Name der Watchlist", owner.list().name()).ifPresent(edits::rename));
