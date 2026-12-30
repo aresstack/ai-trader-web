@@ -81,8 +81,6 @@ class AlertInputTest {
 
     private void open() throws Exception {
         program = DemoDesk.open(home);
-        // Without the ones the demo has to show.
-        desk().all().stream().filter(alert -> alert.id().startsWith("demo-")).forEach(alert -> desk().remove(alert.id()));
         robot = onFx(Robot::new);
     }
 

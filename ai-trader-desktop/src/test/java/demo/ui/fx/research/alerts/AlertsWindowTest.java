@@ -63,7 +63,7 @@ class AlertsWindowTest {
     }
 
     private void open() throws Exception {
-        program = DemoDesk.open(home);
+        program = DemoDesk.openWithAlarms(home);
         program.run(new WorkspaceCommand.OpenPanel(PanelKind.ALERTS, null, null, true));
         await("the window is there", () -> onFx(() -> DemoDesk.control("alerts-table", TableView.class).isPresent()));
     }

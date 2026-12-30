@@ -321,7 +321,7 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
     /** Let the invented course of a listing go on after a scripted quote. */
     public void release(Listing listing) {
         if (scriptedQuotes.remove(listing.id().value()) == null || down) return;
-        MarketDataSnapshot goesOn = generated(listing);
+        MarketDataSnapshot goesOn = generated(listing, clock.instant());
         for (QuoteReader reader : quoteReaders) {
             if (reader.listing().id().equals(listing.id())) reader.onSnapshot().accept(goesOn);
         }
