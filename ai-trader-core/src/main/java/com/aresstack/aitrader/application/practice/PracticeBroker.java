@@ -134,7 +134,7 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort.P
 
         @Override public FeeQuote fee(FeeRequest request) {
             PracticeMarket current = market;
-            return current == null ? FeeQuote.unknown("", "Noch kein Tarif geladen.") : current.fee(request);
+            return current == null ? FeeQuote.unknown("", "Die Preisliste ist noch nicht geladen.") : current.fee(request);
         }
 
         @Override public String feeGroup(Instrument instrument) {
@@ -522,12 +522,24 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort.P
         PracticeOrder order;
         synchronized (this) {
             PracticeBook book = book(account);
-            PracticeInstrument instrument = book.order(orderId).flatMap(found -> book.instrument(found.terms().listing().instrumentId())).orElse(null);
-            BigDecimal market = instrument == null || instrument.price() == null ? null : instrument.price().bid();
-            order = book.change(orderId, change, market, clock.instant(), pricing);
+            order = change(book, orderId, change);
             save(book);
         }
         return settled(account, order, source);
+    }
+
+    /** Why a change would be refused now, in German; empty when it would be accepted. */
+    public String refusal(AccountId account, String orderId, OrderChange change) {
+        ready(account);
+        synchronized (this) {
+            return book(account).refusal(copy -> change(copy, orderId, change));
+        }
+    }
+
+    private PracticeOrder change(PracticeBook book, String orderId, OrderChange change) {
+        PracticeInstrument instrument = book.order(orderId).flatMap(found -> book.instrument(found.terms().listing().instrumentId())).orElse(null);
+        BigDecimal market = instrument == null || instrument.price() == null ? null : instrument.price().bid();
+        return book.change(orderId, change, market, clock.instant(), pricing);
     }
 
     @Override public BrokerOrder cancel(AccountId account, String requestId, String orderId) {
@@ -548,7 +560,7 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort.P
         PracticeCheck.Costs costs = check.costs().orElseThrow(() -> new IllegalStateException(check.missing()));
         return new CostEstimate(draft, Optional.of(costs.value()), "EUR", "EUR",
                 Optional.of(new CostEstimate.PriceBasis(costs.price(), costs.currency(), costs.basis())),
-                List.of(new CostEstimate.Item(CostEstimate.Phase.TRANSACTION, costs.assumed() ? "Ordergebühr (angenommen)" : "Ordergebühr laut Tarif",
+                List.of(new CostEstimate.Item(CostEstimate.Phase.TRANSACTION, costs.assumed() ? "Ordergebühr (angenommen)" : "Ordergebühr laut Preisliste",
                         costs.fee(), "EUR")), clock.instant());
     }
 
@@ -557,23 +569,32 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort.P
      * May ask the market for an exchange rate, so it is not for the UI thread.
      */
     public PracticeCheck check(AccountId account, OrderDraft draft) {
+        return check(account, draft, null);
+    }
+
+    /** @param exit where the pieces of a purchase are to be sold again; {@code null} for none */
+    public PracticeCheck check(AccountId account, OrderDraft draft, PracticeExit exit) {
         PracticeMarket source = ready(account);
         Listing listing = draft.listing();
         PracticeInstrument instrument = PracticeInstrument.of(instrumentFor(account, listing, source), listing);
         readRate(source, instrument.currency(), clock.instant());
-        Expected expected = expected(quote(source, listing), draft.side(), draft.type(), draft.limit(), draft.stop());
+        QuoteSnapshot quote = quote(source, listing);
+        Expected expected = expected(quote, draft.side(), draft.type(), draft.limit(), draft.stop());
+        Expected now = expected(quote, draft.side(), OrderDraft.Type.MARKET, null, null);
         synchronized (this) {
             PracticeBook book = book(account);
+            String refusal = book.refusal(copy -> copy.place("", draft, exit, "", instrument, now == null ? null : now.price(), clock.instant(), pricing));
             BigDecimal available = book.available(pricing);
             BigDecimal held = book.held(listing.instrumentId());
             BigDecimal free = book.free(listing.instrumentId(), "").max(BigDecimal.ZERO);
             List<PracticeCheck.Replaced> replaced = book.givingUp(PracticeOrder.Terms.of(draft));
-            if (expected == null) return new PracticeCheck(available, held, free, Optional.empty(), "Ohne Kurs lassen sich die Kosten nicht berechnen.", replaced);
+            if (expected == null) return new PracticeCheck(available, held, free, Optional.empty(), "Ohne Kurs lassen sich die Kosten nicht berechnen.", replaced,
+                    refusal);
             Optional<PracticeCheck.Costs> costs = book.charge(PracticeOrder.Terms.of(draft), instrument, expected.price(), clock.instant(), pricing)
                     .map(charge -> new PracticeCheck.Costs(charge.value(), charge.fee(), charge.assumed(), expected.price(), instrument.currency(),
                             expected.basis()));
             return new PracticeCheck(available, held, free, costs, costs.isPresent() ? "" : "Der Wechselkurs für " + instrument.currency() + " fehlt noch.",
-                    replaced);
+                    replaced, refusal);
         }
     }
 
@@ -948,6 +969,11 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort.P
             }
         }, verdict.filled());
         PracticeOrder after = working(account, order.id());
+        if (verdict.filled() && after != null) {
+            // Only its exchange rate is missing; it is found again once that is there.
+            retryAt.put(key, now.plus(RETRY));
+            return false;
+        }
         // A long time comes in coarse candles first; its end is looked at again in finer ones with the next turn.
         return after == null || !unwatched(after.checkedUntil(), end(after, now), calendar) || catchUp(account, after, source, calendar, now, events);
     }

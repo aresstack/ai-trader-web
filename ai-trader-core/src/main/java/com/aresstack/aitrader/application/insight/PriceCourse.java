@@ -17,6 +17,9 @@ import java.util.Optional;
  * @param late     the closes begin only after that day, so it is measured from the first there is
  */
 public record PriceCourse(Hypothesis.Security security, String currency, List<Point> points, boolean late) {
+    /** The closes of so many days before the start are needed as well, so that a weekend and holidays do not hide it. */
+    public static final int BEFORE = 12;
+
     /** One trading day. */
     public record Point(LocalDate day, BigDecimal close) {
     }

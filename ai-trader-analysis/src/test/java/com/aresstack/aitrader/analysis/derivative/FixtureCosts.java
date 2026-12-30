@@ -21,6 +21,7 @@ import com.aresstack.aitrader.domain.trading.data.AccountState;
 import com.aresstack.aitrader.domain.trading.data.UnderlyingLink;
 
 import java.math.BigDecimal;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -50,9 +51,9 @@ public final class FixtureCosts implements CostPlanning {
         return FeeQuote.unknown(tariff.version(), "Keine Regel.");
     }
 
-    /** Several names of one rule are separated by a bar. */
+    /** Several names are separated by a bar, in a rule and in a request: one in common is enough. */
     private static boolean matches(String rule, String value) {
-        return rule.isEmpty() || List.of(rule.split("\\|")).contains(value);
+        return rule.isEmpty() || !Collections.disjoint(List.of(rule.split("\\|")), List.of(value.split("\\|")));
     }
 
     @Override public SalePlan planExit(SalePlanRequest request) { throw new UnsupportedOperationException(); }

@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.domain.ideas.HeldPosition;
 import com.aresstack.aitrader.domain.ideas.HeldProduct;
 import com.aresstack.aitrader.domain.ideas.IdeaDate;
+import com.aresstack.aitrader.domain.ideas.IdeaReason;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice;
 import com.aresstack.aitrader.domain.ideas.ReasonOrigin;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice.Action;
@@ -17,6 +18,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -45,6 +47,19 @@ class HoldingRulesTest {
         assertEquals(Action.LET_RUN, advice.action(), advice.toString());
         assertTrue(advice.sentence().startsWith("Der Aufwärtstrend ist intakt, bis zum Stopp sind es 1,6 %"), advice.sentence());
         assertTrue(advice.reasons().getFirst().text().startsWith("Die Aktie steht über dem steigenden 200-Tage-Schnitt"));
+    }
+
+    /** The wide picture says the same of the share itself in other words, but of the whole market it knows more. */
+    @Test void onlyWhatIsNewIsAddedToTheAdvice() {
+        var trend = new IdeaReason(ChartPicture.ID, ReasonOrigin.CHART,
+                "Langfristig geht es aufwärts: Der Kurs steht über seinem steigenden 200-Tage-Schnitt von 90,00 €.", "Tageskurse", 8);
+        var market = new IdeaReason(ChartPicture.ID, ReasonOrigin.CHART,
+                "Der ganze Markt fällt: Der Demo-Index steht unter seinem fallenden 200-Tage-Schnitt.", "Demo-Index", 8);
+        var news = new IdeaReason("news", ReasonOrigin.NEWS, "Gute Nachricht", "Demo-Agentur", 8);
+
+        assertTrue(new HoldingRules().says(trend));
+        assertFalse(new HoldingRules().says(market));
+        assertFalse(new HoldingRules().says(news));
     }
 
     @Test void aStopThatStayedBehindIsRaised() {

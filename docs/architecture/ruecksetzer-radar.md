@@ -24,7 +24,8 @@ context.research().find(PullbackDesk.class).ifPresent(desk -> desk.show(workspac
 ```
 
 - `interesting(5)` sind die Fälle, die zuerst einen Blick verdienen: ein echter Verlust einer einzelnen Firma, Grund
-  bekannt, fällt nicht mehr, ähnliche Fälle liefen besser als üblich. Verworfenes und bloßes Auf und Ab fehlen darin.
+  bekannt, fällt nicht mehr, ähnliche Fälle liefen besser als üblich. Verworfenes und bloßes Auf und Ab fehlen darin, und
+  ein kleiner Rückgang (heute unter 2 %) steht hinter jedem deutlichen.
 - `explain(aktie, zeitraum)` sagt alles über einen Wert und wartet darauf, nie auf dem JavaFX-Thread aufrufen.
 - `changes(aktie)` sagt nur, wie weit sie über jeden Zeitraum gefallen ist; `PullbackSpan.notable(…)` nimmt daraus den
   kürzesten, über den sie auffällig verlor.
@@ -35,6 +36,10 @@ context.research().find(PullbackDesk.class).ifPresent(desk -> desk.show(workspac
 Wer eine Liste mit `follow` verfolgt, bekommt dafür laufende Kurse und Gründe, und der Markt wird vom Sammler der Tageskurse
 bevorzugt. Wer nicht zu sehen ist, schließt deshalb die Verfolgung. Das Fenster tut das, sobald es zehn Sekunden im Hintergrund
 steht. Kommt es zurück, bleiben die alten Zeilen stehen, bis die neue Liste vollständig ist.
+
+**Was rechts steht, bevor jemand etwas wählt,** ist der erste dieser Fälle, und zwar aus der fertigen Liste (`FirstLook`). Dauert
+das Lesen länger als zwei Sekunden, wird aus den vorhandenen Zeilen gewählt und am Ende noch einmal nachgesehen. Mit einem anderen
+Markt oder Zeitraum wechselt es mit. Sobald der Nutzer eine Zeile anklickt oder rechts zu lesen beginnt, bleibt es stehen.
 
 **Vor der Anmeldung** zeigt das Fenster, was gespeichert ist, und nennt den Tag dieser Kurse. Wo etwas fehlt, steht der Knopf
 „Anmelden“ (`BankLogin`), und danach geht es ohne weiteren Klick weiter. Der Dienst merkt spätestens nach einer halben Minute,
@@ -60,7 +65,7 @@ bekommt weder Vergleichsfälle noch eine Warnung.
 **Ähnliche Fälle.** Rückgänge gleicher Größe über denselben Zeitraum, mit oder ohne den Markt, auf derselben Seite des
 200-Tage-Schnitts, bei allen Aktien dieses Marktes. Eine Aktie zählt je Rückgang einmal, ein Tag, an dem alles fiel,
 höchstens fünfmal. Gekauft wird zum ersten Kurs danach. Daneben steht immer, was dieselben Aktien sonst taten. Unter 20
-Fällen heißt es „zu wenige Fälle“, ohne Prozentzahl.
+Fällen heißt es „zu wenige Fälle“, ohne Prozentzahl. Verglichen wird neu, sobald alle Kurse gelesen sind oder weiter zurückreichen.
 
 **Fällt noch, fängt sich, hat gedreht.** Gedreht hat sie mit dem ersten Schluss über dem Hoch des Vortags, solange kein
 späterer mehr als die Hälfte dieses Tages wieder abgibt. Nach zwei Tagen ohne neues Tief fängt sie sich.

@@ -241,10 +241,15 @@ final class WatchBar extends VBox {
     }
 
     void stopSearching() {
+        endSearch();
+        onStopped.accept(null);
+    }
+
+    /** The whole list is shown again; whoever has the keyboard keeps it. */
+    void endSearch() {
         searching = false;
         search.textField().clear();
         if (!wide) rebuild();
-        onStopped.accept(null);
     }
 
     private Consumer<Void> onStopped = nothing -> { };

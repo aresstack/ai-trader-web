@@ -201,7 +201,7 @@ class GlobePaneTest {
         settle();
         List<String> card = onFx(() -> texts("globe-card"));
         assertTrue(card.stream().anyMatch(text -> text.startsWith("DAX  ") && text.endsWith("\u00a0%")), card.toString());
-        assertTrue(card.contains("Do. 31.12. 08:00 · Einzelhandelsumsatz"), card.toString());
+        assertTrue(card.contains("Do. 31.12. 8:00 · Einzelhandelsumsatz Deutschland"), card.toString());
         // What stands on a country belongs to the map shown: here what its index did, not how much is going on there.
         assertTrue(standsOnGermany().matches("[+-]\\d+,\\d\u00a0%|0,0\u00a0%"), standsOnGermany());
         onFx(() -> {

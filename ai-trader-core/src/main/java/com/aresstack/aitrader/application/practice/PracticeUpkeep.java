@@ -11,6 +11,7 @@ import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.Sourced;
 import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
+import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
@@ -66,6 +67,9 @@ final class PracticeUpkeep {
     private final Map<Position, Touch> touches = new HashMap<>();
     /** The price of the underlying, by its time, that turned out not to have ended a product. */
     private final Map<Position, Instant> survived = new HashMap<>();
+    /** When candles that could not be read are asked for again. */
+    private final Map<Position, Instant> retryAt = new HashMap<>();
+    private final Map<Position, Integer> attempts = new HashMap<>();
     private final Map<AccountId, LocalDate> completed = new HashMap<>();
     private Instant often = Instant.EPOCH;
     private Instant seldom = Instant.EPOCH;
@@ -83,6 +87,7 @@ final class PracticeUpkeep {
     void lookAgain() {
         often = Instant.EPOCH;
         seldom = Instant.EPOCH;
+        retryAt.clear();
     }
 
     /** @return the accounts whose figures changed */
@@ -118,6 +123,8 @@ final class PracticeUpkeep {
         underlyings.keySet().retainAll(barriers);
         touches.keySet().retainAll(positions);
         survived.keySet().retainAll(positions);
+        retryAt.keySet().retainAll(positions);
+        attempts.keySet().retainAll(positions);
         return changed;
     }
 
@@ -194,30 +201,55 @@ final class PracticeUpkeep {
             return holding == null ? null : holding.since();
         }).orElse(null);
         if (bought == null) return null;
+        Position position = new Position(account, product.instrument().id());
         Instant from = product.watchedUntil() == null || product.watchedUntil().isBefore(bought) ? bought : product.watchedUntil();
         TradingCalendar calendar = market.calendar(underlying.exchangeId());
-        if (PracticeBroker.unwatched(from, now, calendar)) {
-            PracticeMarket.Candles history = market.candles(underlying, from, now).orElse(null);
-            if (history == null) return null;
-            for (Candle candle : history.candles()) {
-                if (candle.time().isBefore(from)) continue;
-                BigDecimal extreme = product.terms().type().gainsWhenUnderlyingRises() ? candle.low() : candle.high();
-                if (touched(product.terms(), extreme)) return new Touch(extreme, candle.time(), true, now);
+        Sourced<BigDecimal> last = broker.quoted(underlying) ? PracticeBroker.quote(market, underlying).last() : null;
+        boolean arriving = last != null && last.fresh().isPresent();
+        boolean gap = PracticeBroker.unwatched(from, now, calendar);
+        if (gap && !retryAt.getOrDefault(position, Instant.EPOCH).isAfter(now)) {
+            Optional<PracticeMarket.Candles> history = history(market, underlying, from, now);
+            if (history.isPresent()) {
+                for (Candle candle : history.get().candles()) {
+                    if (candle.time().isBefore(from)) continue;
+                    BigDecimal extreme = product.terms().type().gainsWhenUnderlyingRises() ? candle.low() : candle.high();
+                    if (touched(product.terms(), extreme)) return new Touch(extreme, candle.time(), true, now);
+                }
+                watchedUntil(account, product, now);
+                return null;
             }
-        } else {
-            if (!broker.quoted(underlying)) return null;
-            Sourced<BigDecimal> last = PracticeBroker.quote(market, underlying).last();
-            boolean usable = last.fresh().isPresent() && last.asOf() != null && !last.asOf().isBefore(bought)
-                    && last.asOf().isAfter(survived.getOrDefault(new Position(account, product.instrument().id()), Instant.EPOCH));
-            if (usable && touched(product.terms(), last.value())) return new Touch(last.value(), last.asOf(), false, now);
+            retryAt.put(position, now.plus(PracticeBroker.RETRY));
+            if (arriving) attempts.merge(position, 1, Integer::sum);
+        }
+        if (arriving) {
+            Instant made = made(last, now);
+            boolean news = !made.isBefore(bought) && made.isAfter(survived.getOrDefault(position, Instant.EPOCH));
+            if (news && touched(product.terms(), last.value())) return new Touch(last.value(), made, false, now);
+            // Where no candles are to be had, the gap is left open after a few attempts.
+            if (gap && attempts.getOrDefault(position, 0) < PracticeBroker.HISTORY_ATTEMPTS) return null;
+        } else if (gap || calendar.inSession(now)) {
             // Without a fresh price the time stays unwatched and is caught up from the candles.
-            if (last.fresh().isEmpty() && calendar.inSession(now)) return null;
+            return null;
         }
         watchedUntil(account, product, now);
         return null;
     }
 
+    private static Optional<PracticeMarket.Candles> history(PracticeMarket market, Listing underlying, Instant from, Instant now) {
+        try {
+            return market.candles(underlying, from, now);
+        } catch (RuntimeException unreachable) {
+            return Optional.empty();
+        }
+    }
+
+    /** When a price arose; one without a time of its own is as old as the prices of its venue usually are. */
+    private static Instant made(Sourced<BigDecimal> price, Instant now) {
+        return price.asOf() != null ? price.asOf() : price.quality() == DataQuality.DELAYED ? now.minus(OrderWatch.USUAL_DELAY) : now;
+    }
+
     private void watchedUntil(AccountId account, PracticeInstrument product, Instant now) {
+        attempts.remove(new Position(account, product.instrument().id()));
         broker.with(account, book -> {
             book.instrument(product.instrument().id()).ifPresent(current -> book.put(current.watchedUntil(now)));
             return true;
@@ -310,7 +342,7 @@ final class PracticeUpkeep {
         for (PracticeInstrument share : broker.with(account, book -> book.snapshot().instruments().values().stream()
                 .filter(entry -> entry.terms() == null).toList()).orElse(List.of())) {
             String group = market.feeGroup(share.instrument());
-            if (group.equals("WARRANT") || group.equals("CERTIFICATE")) continue;
+            if (ProductType.issued(group)) continue;
             List<PracticeMarket.Dividend> paid;
             try {
                 paid = market.dividends(share.instrument(), share.currency(), after, today);
@@ -344,7 +376,7 @@ final class PracticeUpkeep {
                 .reduce((first, second) -> second).orElse(null);
         if (last == null) return;
         Map<String, List<Candle>> closes = new HashMap<>();
-        for (PracticeInstrument instrument : broker.with(account, book -> List.copyOf(book.snapshot().instruments().values())).orElse(List.of())) {
+        for (PracticeInstrument instrument : broker.with(account, book -> book.heldSince(last, broker.zone())).orElse(List.of())) {
             Optional<List<Candle>> candles;
             try {
                 candles = market.days(instrument.listing(), last.minusDays(7));

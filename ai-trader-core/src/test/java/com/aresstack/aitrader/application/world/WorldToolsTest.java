@@ -62,7 +62,7 @@ class WorldToolsTest {
             return headlines;
         }, () -> null, () -> Optional.of(calendar));
         DeskToolbox toolbox = new DeskToolbox();
-        WorldTools.register(toolbox, situation, WorldCountries.bundled(places), MarketCentres.major(), BERLIN);
+        WorldTools.register(toolbox, situation, WorldCountries.bundled(places), MarketCentres.major(), WorldDates.none(situation.clock()), places, BERLIN);
         return toolbox;
     }
 

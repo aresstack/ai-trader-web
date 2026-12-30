@@ -23,6 +23,7 @@ import com.aresstack.aitrader.domain.MarketIndex;
 import com.aresstack.aitrader.domain.evidence.Situation;
 import com.aresstack.aitrader.domain.trading.TradingMode;
 import demo.ui.fx.research.ResearchSetup;
+import demo.ui.fx.research.ResearchViews;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -122,7 +123,7 @@ class EvidenceFeatureTest {
     }
 
     private ResearchSetup setup(ResearchServices services) {
-        return new ResearchSetup(new TradingEnvironment(TradingMode.DEMO, CLOCK, Runnable::run), folder, null, null, services, null);
+        return new ResearchSetup(new TradingEnvironment(TradingMode.DEMO, CLOCK, Runnable::run), folder, null, null, services, new ResearchViews());
     }
 
     private static MarketIndex index(String isin, String name) {

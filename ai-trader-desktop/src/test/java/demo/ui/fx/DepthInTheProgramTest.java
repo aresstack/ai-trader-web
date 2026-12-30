@@ -1,5 +1,6 @@
 package demo.ui.fx;
 
+import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.AccountId;
@@ -8,6 +9,7 @@ import com.aresstack.aitrader.domain.Listing;
 import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.scene.Node;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.TextField;
@@ -20,6 +22,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 import static demo.ui.fx.DemoDesk.await;
@@ -52,6 +55,10 @@ class DepthInTheProgramTest {
                 return null;
             });
             await("the order is about 40 pieces", () -> onFx(() -> text("depth-answer").startsWith("40 Stück ")));
+            // An advisor reads the same book without the window, for the same order.
+            String book = desk.call("venue_book", Map.of("security", "Demo Industrie AG"));
+            assertTrue(book.contains("\nOrderbuch bei Demo Xetra, Stand ") && book.contains("eingestellt): " + onFx(() -> text("depth-answer"))), book);
+            assertTrue(onFx(DepthInTheProgramTest::prices).stream().allMatch(price -> book.contains(" " + price + " €: ")), book);
 
             int bankOrders = desk.application().demoBroker().accountDataPort().orders(new AccountId("DEMO-DEPOT-1")).size();
             int practiceOrders = practice.broker().practiceOrders(practice.account()).size();
@@ -77,6 +84,19 @@ class DepthInTheProgramTest {
             assertEquals("Kein Orderbuch: Hier gilt allein der Kurs des Emittenten.", onFx(() -> text("depth-bookless")));
             assertTrue(onFx(() -> text("depth-answer")).startsWith("40 Stück kosten "), () -> text("depth-answer"));
             desk.shot("depth-program-warrant.png");
+            String without = desk.call("venue_book", Map.of("security", "DEMO01"));
+            assertTrue(without.contains("Kein Orderbuch: Hier gilt allein der Kurs des Emittenten.") && without.contains(onFx(() -> text("depth-answer"))), without);
+            assertTrue(without.endsWith("Gehandelt wird die Aktie dahinter: venue_book mit security=DEMOA1 (Demo Industrie AG)."), without);
+
+            // The book is that of the share, and it is one click away in a window of its own.
+            Hyperlink way = onFx(() -> control("underlying-depth", Hyperlink.class).orElseThrow());
+            assertEquals("Orderbuch von Demo Industrie zeigen", onFx(way::getText));
+            onFx(() -> {
+                way.fire();
+                return null;
+            });
+            await("a window about the share", () -> onFx(() -> workspace.state().panels().stream().anyMatch(panel -> panel.kind() == PanelKind.DEPTH && panel.group() == null
+                    && workspace.selection(panel.selectionGroup()).filter(selection -> selection.instrument().wkn().equals("DEMOA1")).isPresent())));
         }
     }
 

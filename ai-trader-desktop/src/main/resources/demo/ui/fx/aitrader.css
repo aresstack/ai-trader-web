@@ -210,6 +210,18 @@
 .link-violet { -at-group: #8d4bd6; -at-group-ink: #ffffff; }
 .link-turquoise { -at-group: #2bc9c4; -at-group-ink: #222222; }
 .link-pink { -at-group: #f58cc0; -at-group-ink: #222222; }
+/* What the list of a window is narrowed to, before the window's name: "Japan" and a cross that takes it away. */
+.button.scope-chip {
+    -fx-background-color: -at-accent-soft; -fx-background-radius: 9; -fx-border-color: transparent; -fx-effect: null;
+    -fx-min-width: 36; -fx-max-width: 140; -fx-min-height: 18; -fx-pref-height: 18; -fx-max-height: 18;
+    -fx-padding: 0 6 0 8; -fx-graphic-text-gap: 4; -fx-text-fill: -at-text; -fx-font-size: 11px; -fx-cursor: hand;
+}
+.scope-chip .icon { -fx-stroke: -at-text-muted; }
+.button.scope-chip:hover { -fx-background-color: -at-hover; }
+.button.scope-chip:hover .icon { -fx-stroke: -at-text; }
+.button.scope-chip:focus-visible { -fx-border-color: -at-accent; -fx-border-radius: 9; }
+/* The window cannot use it as things stand; the tooltip says why. */
+.button.scope-chip:unused { -fx-background-color: transparent; -fx-border-color: -at-border; -fx-border-radius: 9; -fx-text-fill: -at-text-faint; }
 /* What a code stands for, while the mouse rests on it (InstrumentCard). */
 .instrument-card { -fx-background-color: -at-surface-raised; -fx-border-color: -at-border-strong; -fx-padding: 8 10 8 10;
     -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 10, 0.15, 0, 3); }
@@ -230,6 +242,14 @@
 .center-tab.active { -fx-text-fill: -at-text; -fx-border-color: transparent transparent -at-accent transparent; -fx-border-width: 0 0 2 0; }
 .chart-header { -fx-padding: 6 8 2 10; -fx-spacing: 8; }
 .chart-header .value-large { -fx-font-size: 19px; }
+/* Trend in words beside the legend: a quiet line, only the sign before each phrase has a colour. */
+.trend-line .trend-entry { -fx-font-size: 12px; -fx-text-fill: -at-text-muted; -fx-graphic-text-gap: 4; -fx-padding: 3 0 3 0; }
+.trend-line .trend-entry.more { -fx-cursor: hand; }
+.trend-line .trend-entry.more:hover { -fx-text-fill: -at-text; }
+.trend-line .trend-entry.unknown { -fx-opacity: 0.55; }
+.trend-sign .icon { -fx-stroke: -at-text-muted; }
+.trend-sign.trend-up .icon { -fx-stroke: -at-up; }
+.trend-sign.trend-down .icon { -fx-stroke: -at-down; }
 .pill-row { -fx-padding: 0; }
 .pill {
     -fx-background-color: transparent; -fx-border-color: transparent; -fx-background-radius: 3;
@@ -334,6 +354,25 @@
 .tree-table-cell.quote-missing { -fx-text-fill: -at-text-faint; }
 .tree-table-cell.price-up { -fx-text-fill: -at-up; }
 .tree-table-cell.price-down { -fx-text-fill: -at-down; }
+
+/* ── Picked rows (ListPick): a dotted frame round what the windows that go by the list show ──
+   Pictures, not a border: a border takes room, and the text would jump when a row is picked. They lie on any colour a
+   row can have, and with white and black dots in turn they stand out in every theme. Each picture is four times as
+   large as it is shown, for screens with a fine resolution. A list with a line below each row moves the lower dots
+   above it. */
+.table-row-cell:picked, .tree-table-row-cell:picked, .list-cell:picked, .event-tile:picked, .position-card:picked {
+    -fx-background-image: url("lists/dots-across.png"), url("lists/dots-across.png"), url("lists/dots-down.png"), url("lists/dots-down.png");
+    -fx-background-size: 48px 1px, 48px 1px, 1px 48px, 1px 48px;
+    -fx-background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+    -fx-background-position: left top, left bottom, left top, right top;
+}
+/* The part that stands still covers the row below it, and it is where the row begins once the rest is scrolled. */
+.table-row-cell:filled:picked .table-cell:pinned {
+    -fx-background-image: url("lists/dots-across.png"), url("lists/dots-across.png"), url("lists/dots-down.png");
+    -fx-background-size: 48px 1px, 48px 1px, 1px 48px;
+    -fx-background-repeat: repeat-x, repeat-x, repeat-y;
+    -fx-background-position: left top, left bottom, left top;
+}
 .scroll-bar { -fx-background-color: transparent; }
 .scroll-bar .track { -fx-background-color: transparent; }
 .scroll-bar .thumb { -fx-background-color: -at-border-strong; -fx-background-radius: 3; }
@@ -363,6 +402,8 @@
     -fx-background-radius: 3; -fx-border-radius: 3; -fx-text-fill: -at-text; -fx-padding: 3 6;
     -fx-prompt-text-fill: -at-text-faint; -fx-highlight-fill: -at-selection;
 }
+/* JavaFX writes what is selected in white, which cannot be read on the pale colour behind it. */
+.text-field { -fx-highlight-text-fill: -at-text; }
 .combo-box-base { -fx-padding: 0; }
 .text-field:focused { -fx-border-color: -at-accent; }
 .combo-box .list-cell { -fx-background-color: transparent; -fx-text-fill: -at-text; -fx-padding: 3 6; }

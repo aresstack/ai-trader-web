@@ -50,11 +50,20 @@ final class WatchMenus {
         /** A group that gets members opens. */
         void open(String group);
 
+        /** Whether the user can put something on this list. */
+        boolean takes();
+
+        /** Let the user type a value for this group. */
+        void add(String group);
+
         /** The other lists of the user, for a value that is to go there. */
         List<Watchlist> others();
 
         /** Bring the list with this id into the window. */
         void show(String listId);
+
+        /** Many values at once, from the clipboard or a file. */
+        void paste();
 
         List<MenuItem> exports();
     }
@@ -183,6 +192,8 @@ final class WatchMenus {
     ContextMenu ofGroup(String group) {
         MenuItem fold = item("Alle Gruppen einklappen", () -> owner.foldAll(true)), unfold = item("Alle Gruppen ausklappen", () -> owner.foldAll(false));
         if (owner.automatic() != null) return new ContextMenu(fold, unfold);
+        MenuItem add = item("Wert hinzufügen …", () -> owner.add(group));
+        add.setDisable(!owner.takes() || WatchSection.URGENT.equals(group));
         boolean named = !group.isEmpty() && !WatchSection.URGENT.equals(group);
         MenuItem rename = item("Gruppe umbenennen …", () -> ask("Gruppe umbenennen", "Name der Gruppe", group)
                 .ifPresent(name -> edits.change(list -> list.renameGroup(group, name))));
@@ -190,14 +201,15 @@ final class WatchMenus {
         MenuItem down = item("Gruppe nach unten", () -> edits.change(list -> list.moveGroup(group, 1)));
         MenuItem dissolve = item("Gruppe auflösen", () -> edits.change(list -> list.renameGroup(group, "")));
         for (MenuItem item : List.of(rename, up, down, dissolve)) item.setDisable(!named);
-        return new ContextMenu(rename, up, down, dissolve, new SeparatorMenuItem(), fold, unfold);
+        return new ContextMenu(add, new SeparatorMenuItem(), rename, up, down, dissolve, new SeparatorMenuItem(), fold, unfold);
     }
 
     // ── Lists ──────────────────────────────────────────────────
 
     /** What can be done with lists; the entries about index lists follow once they are read. */
     List<MenuItem> ofLists() {
-        List<MenuItem> items = new ArrayList<>(List.of(item("Neue Watchlist …", () -> create(owner::show))));
+        List<MenuItem> items = new ArrayList<>(List.of(item("Neue Watchlist …", () -> create(owner::show)),
+                MenuTips.tip(item("Werte einfügen …", owner::paste), "Mehrere auf einmal: eine kopierte Liste mit Namen, WKN oder ISIN, oder eine CSV-Datei")));
         SmartList filled = owner.automatic();
         if (filled == null) {
             MenuItem rename = item("Umbenennen …", () -> ask("Watchlist umbenennen", "Name der Watchlist", owner.list().name()).ifPresent(edits::rename));

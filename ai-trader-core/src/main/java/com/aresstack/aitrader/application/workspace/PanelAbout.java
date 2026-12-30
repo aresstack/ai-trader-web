@@ -61,7 +61,7 @@ public record PanelAbout(String sentence, List<String> words) {
             case MARKET_MAP -> about("Der Markt als Karte: Große Felder sind große Firmen, die Farbe zeigt, wohin der Kurs läuft.",
                     "Heatmap", "Landkarte", "Treemap");
             case EVENT_CALENDAR -> about("Was ansteht: Quartalszahlen, Dividenden und Wirtschaftsdaten.", "Termine", "Earnings", "Quartalszahlen", "Zinsentscheid");
-            case ETF_SCREENER -> about("Findet ETFs und vergleicht, was sie kosten.", "Fonds", "ETF", "Sparplan", "Indexfonds");
+            case ETF_SCREENER -> about("Zeigt ETFs nach Regionen und Branchen und vergleicht sie.", "Fonds", "ETF", "Sparplan", "Indexfonds");
             case INSIDER_TRADES -> about("Käufe und Verkäufe, die Vorstände und andere Insider melden mussten.", "Vorstand", "Directors' Dealings", "SEC");
             case QUOTE_SOURCES -> about("Woher ein Kurs kommt, wie alt er ist, warum gerade dieser Handelsplatz gezeigt wird und ob die anderen dasselbe sagen.",
                     "Datenquelle", "Kursqualität", "Verzögerung");
@@ -77,6 +77,8 @@ public record PanelAbout(String sentence, List<String> words) {
                     "Dip", "Kursrutsch", "Einbruch", "Gelegenheit");
             case IDEAS -> about("Was sich gerade kaufen oder verkaufen ließe, jede Idee mit ihren Gründen.", "Vorschläge", "Chancen", "Tipps", "Musterdepot", "Beraterdepot");
             case JOURNAL -> about("Jedes Geschäft mit seinem Grund und seinem Ergebnis, damit du daraus lernst.", "Tagebuch", "Notizen", "Fehler");
+            case HIT_RATES -> about("Welche Muster und Signale früher recht hatten, wie oft, und welche Aktien sie gerade zeigen.",
+                    "Trefferquote", "Muster", "Signale", "Wahrscheinlichkeit", "Erfolgsquote", "Statistik", "Kerzenmuster", "Chartmuster", "Indikatoren");
             case LAB -> about("Was der Forschungsberater gerechnet hat, mit den Ergebnissen.", "Python", "Berechnung", "Forschung");
             case SCHOOL -> about("Lektionen, Begriffe und Hilfe zu jedem Fenster.", "Hilfe", "Lernen", "Lexikon", "Glossar", "Anleitung");
         };

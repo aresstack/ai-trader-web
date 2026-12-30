@@ -39,13 +39,14 @@ public final class TradingPanels {
             }
             case POSITIONS -> {
                 PositionsView view = new PositionsView(context, workspace);
-                yield panel(view, view.titleProperty(), view, selection -> { });
+                yield panel(view, view.titleProperty(), view, selection -> { }, view::options, view.presentable());
             }
             case STRATEGIES -> {
-                StrategiesView view = new StrategiesView(context, workspace);
-                yield panel(view, view.titleProperty(), view, selection -> {
-                    if (selection != null) view.showInstrument(selection.instrument(), selection.listing());
-                }, view::options, view.presentable());
+                // The frame around it names the security, and with a warrant chosen it hands over the share behind it.
+                StrategiesView view = new StrategiesView(context, workspace, () -> workspace.state().panel(state.panelId())
+                        .flatMap(panel -> workspace.instrument(panel.selectionGroup())).orElse(null));
+                yield panel(view, new ReadOnlyStringWrapper(state.kind().label()), view, selection -> view.showInstrument(
+                        selection == null ? null : selection.instrument(), selection == null ? null : selection.listing()), view::options, view.presentable());
             }
             case PRODUCT_COMPARISON -> {
                 ProductComparisonView view = new ProductComparisonView(context, workspace);
@@ -63,9 +64,9 @@ public final class TradingPanels {
 
     public static String icon(PanelKind kind) {
         return switch (kind) {
-            case TRADE_PLAN -> Icons.TICKET;
+            case TRADE_PLAN -> Icons.TARGET;
             case PRODUCT_COMPARISON -> Icons.LAYERS;
-            case POSITIONS -> Icons.BRIEFCASE;
+            case POSITIONS -> Icons.EYE;
             case STRATEGIES -> Icons.INDICATORS;
             case EVALUATION -> Icons.CLOCK;
             default -> Icons.LIST;

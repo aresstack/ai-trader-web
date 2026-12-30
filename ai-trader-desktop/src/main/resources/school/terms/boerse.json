@@ -136,7 +136,7 @@
     "short": "Ein Fonds, der einen Index nachbildet und wie eine Aktie an der Börse gehandelt wird. Mit einem Kauf hast du viele Werte auf einmal.",
     "example": "Kostet ein ETF auf 1.500 Firmen 80 €, gehört dir für 80 € ein winziges Stück von allen.",
     "watch": "Das Geld im Fonds ist getrennt vom Anbieter und bei dessen Pleite geschützt. Beim Index-Zertifikat ist das anders.",
-    "show": {"window": "etf_screener", "target": "Name"},
+    "show": {"window": "etf_screener", "target": "ETF"},
     "related": ["Index", "Index-Zertifikat", "Fondsvolumen", "Laufende Kosten", "Sondervermögen"],
     "lesson": "derivate/index-und-kapitalschutz"
   },
@@ -150,29 +150,38 @@
   },
   {
     "term": "Fondsvolumen",
-    "also": ["Fondsgröße", "min. Fondsvol. Mio."],
+    "also": ["Fondsgröße", "Größe des ETF"],
     "short": "Wie viel Geld insgesamt in einem Fonds liegt.",
     "example": "Ein ETF mit 500 Millionen Euro ist groß genug, einer mit 15 Millionen wird vielleicht bald geschlossen.",
     "watch": "Sehr kleine Fonds werden gern aufgelöst oder zusammengelegt. Dein Geld ist dann nicht weg, aber du musst dich kümmern.",
-    "show": {"window": "etf_screener", "target": "Fondsvolumen"},
+    "show": {"window": "etf_screener", "target": "Größe"},
     "related": ["ETF", "Laufende Kosten"]
   },
   {
     "term": "Laufende Kosten",
-    "also": ["Lfd. Kosten", "TER", "Gesamtkostenquote", "max. Kosten"],
+    "also": ["Lfd. Kosten", "Kosten im Jahr", "TER", "Gesamtkostenquote"],
     "short": "Was ein Fonds im Jahr kostet, in Prozent. Der Betrag wird nicht abgebucht, sondern jeden Tag ein kleines Stück vom Kurs abgezogen.",
     "example": "0,2 % auf 10.000 € sind 20 € im Jahr, 1,5 % sind 150 €.",
     "watch": "Kaufgebühr und Spanne stecken hier nicht drin. Bei kurzer Haltedauer sind die wichtiger.",
-    "show": {"window": "etf_screener", "target": "Lfd. Kosten"},
-    "related": ["ETF", "Gebühren", "Spanne"]
+    "show": {"window": "etf_screener", "target": "Kosten"},
+    "related": ["ETF", "Gebühren", "Spanne", "Abweichung vom Index"]
+  },
+  {
+    "term": "Abweichung vom Index",
+    "also": ["Zum Index", "Tracking-Differenz", "Tracking Difference"],
+    "short": "Wie weit ein ETF in einem Jahr hinter seinem Index zurückbleibt oder ihm voraus ist. Meistens fehlen ihm ungefähr seine Kosten.",
+    "example": "Der Index steigt um 8 %, der ETF um 7,8 %: Das sind −0,2 % im Jahr.",
+    "watch": "Sie sagt mehr als die laufenden Kosten allein. Manche ETFs holen einen Teil davon wieder herein, etwa indem sie Aktien verleihen.",
+    "show": {"window": "etf_screener", "target": "Zum Index"},
+    "related": ["ETF", "Laufende Kosten", "Replikation", "Index"]
   },
   {
     "term": "Replikation",
-    "also": ["physisch", "synthetisch", "Physische Replikation", "Synthetische Replikation"],
+    "also": ["Abbildung", "physisch", "synthetisch", "Physische Replikation", "Synthetische Replikation", "Swap-ETF"],
     "short": "Die Art, wie ein ETF seinen Index nachbildet: Er kauft die Aktien wirklich, oder er tauscht die Wertentwicklung mit einer Bank.",
-    "example": "Physisch: Der ETF hält 1.500 Aktien. Synthetisch: Er hält andere Werte, und eine Bank zahlt ihm genau das, was der Index macht.",
+    "example": "„Direkt“ heißt, der ETF hält alle 1.500 Aktien, „Auswahl“ nur die wichtigsten davon. Bei „Swap“ hält er andere Werte, und eine Bank zahlt ihm, was der Index macht.",
     "watch": "Beim Tausch mit der Bank bleibt ein kleines Restrisiko, wenn die Bank ausfällt. Bei europäischen Fonds ist es eng begrenzt.",
-    "show": {"window": "etf_screener", "target": "Replikation"},
+    "show": {"window": "etf_screener", "target": "Abbildung"},
     "related": ["ETF", "Emittentenrisiko"]
   },
   {
@@ -189,7 +198,6 @@
     "short": "Eine von mehreren Varianten desselben Fonds, zum Beispiel ausschüttend oder wieder anlegend, in Euro oder in Dollar.",
     "example": "Derselbe ETF kann es dreimal geben: Kurs 80 €, 95 € und 105 $. Der Inhalt ist gleich.",
     "watch": "Vergleich nicht den Kurs der Varianten, sondern Kosten, Ausschüttung und Währung.",
-    "show": {"window": "etf_screener", "target": "Anteilsklasse"},
     "related": ["ETF", "Ausschüttung", "Währungsgesichert"]
   },
   {
@@ -197,7 +205,6 @@
     "short": "Das europäische Siegel für Fonds mit festen Regeln zu Streuung und Verwahrung. Nur solche Fonds darf man hier Privatanlegern einfach verkaufen.",
     "example": "Eine der Regeln: Eine einzelne Firma darf in der Regel höchstens 10 % eines Fonds ausmachen, bei Indexfonds bis zu 20 %.",
     "watch": "US-Fonds ohne dieses Siegel kannst du bei den meisten deutschen Banken nicht kaufen. Das ist kein Fehler des Programms.",
-    "show": {"window": "etf_screener", "target": "UCITS"},
     "related": ["ETF", "Fonds", "Streuung"]
   },
   {

@@ -103,7 +103,7 @@ final class PullbackDetail extends StackPane implements AutoCloseable {
         PullbackUi.show(plan, false);
     }
 
-    /** A stock nobody listed: until something is known about it, only its name stands here. */
+    /** Until something is known, only this stands here: the name of a stock nobody listed, or what is being done. */
     void wait(String name) {
         isin = "";
         shown = null;

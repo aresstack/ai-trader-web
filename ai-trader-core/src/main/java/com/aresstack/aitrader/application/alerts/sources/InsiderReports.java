@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.alerts.sources;
 
 import com.aresstack.aitrader.application.alerts.AlertSource;
 import com.aresstack.aitrader.application.insider.InsiderTrades;
+import com.aresstack.aitrader.application.insider.InsiderWords;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.alerts.Alert;
 import com.aresstack.aitrader.domain.alerts.AlertText;
@@ -13,6 +14,7 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -29,6 +31,8 @@ public final class InsiderReports implements AlertSource {
 
     private final Supplier<Optional<InsiderTrades>> trades;
     private final UnaryOperator<Instrument> subject;
+    /** Why some alarms cannot hear anything, by their ids, as the last reading left it. */
+    private volatile Map<String, String> silent = Map.of();
 
     /** @param subject the company it is about: the underlying of a product, else the very security */
     public InsiderReports(Supplier<Optional<InsiderTrades>> trades, UnaryOperator<Instrument> subject) {
@@ -47,17 +51,35 @@ public final class InsiderReports implements AlertSource {
     @Override public List<Happening> read(List<Alert> waiting) {
         InsiderTrades source = trades.get().orElseThrow(() -> new IllegalStateException("Keine Quelle für Insidergeschäfte."));
         Map<String, Instrument> companies = new LinkedHashMap<>();
-        Map<String, Set<String>> followers = new LinkedHashMap<>();
+        Map<String, List<Alert>> followers = new HashMap<>();
         for (Alert alert : waiting) {
             if (alert.instrument() == null) continue;
             Instrument company = subject.apply(alert.instrument());
             companies.putIfAbsent(company.id(), company);
-            followers.computeIfAbsent(company.id(), id -> new HashSet<>()).addAll(Happening.keysOf(alert.instrument()));
+            followers.computeIfAbsent(company.id(), id -> new ArrayList<>()).add(alert);
         }
         List<Happening> reports = new ArrayList<>();
-        companies.forEach((id, company) -> reports.addAll(reports(source.load(company, false).ledger().lines(), followers.get(id))));
+        Map<String, String> without = new HashMap<>();
+        companies.forEach((id, company) -> {
+            InsiderTrades.Result found = source.load(company, false);
+            List<Alert> alerts = followers.get(id);
+            Set<String> about = new HashSet<>();
+            for (Alert alert : alerts) about.addAll(Happening.keysOf(alert.instrument()));
+            reports.addAll(reports(found.ledger().lines(), about));
+            String reason = !found.symbol().known() ? "keine Insidermeldungen für diesen Wert" : switch (found.state().status()) {
+                case OK -> "";
+                case OFF -> "Insidermeldungen werden gelesen";
+                case STALE, FAILED -> "Quelle antwortet nicht";
+            };
+            if (!reason.isEmpty()) for (Alert alert : alerts) without.put(alert.id(), reason);
+        });
+        silent = Map.copyOf(without);
         reports.sort(Comparator.comparing(Happening::time));
         return reports;
+    }
+
+    @Override public String missing(Alert alert) {
+        return silent.getOrDefault(alert.id(), "");
     }
 
     /** The lines of one report belong together: ten purchases of a morning are one message. */
@@ -71,7 +93,7 @@ public final class InsiderReports implements AlertSource {
         List<Happening> reports = new ArrayList<>();
         byReport.forEach((id, own) -> {
             InsiderTransaction first = own.getFirst();
-            String who = first.person() + (first.role().isEmpty() ? "" : ", " + first.role());
+            String office = InsiderWords.function(first.role()), who = InsiderWords.person(first.person()) + (office.isEmpty() ? "" : ", " + office);
             reports.add(new Happening(Happening.INSIDER, id, first.publishedAt(), who + amount(own), "", about,
                     Map.of(InsiderCondition.SIDE, first.type() == com.aresstack.aitrader.domain.insider.InsiderTransactionType.PURCHASE
                             ? InsiderCondition.BUY : InsiderCondition.SELL)));

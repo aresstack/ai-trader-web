@@ -72,8 +72,8 @@ wird beim nächsten Hinsehen neu gefragt.
 ## Von Aktie zu Aktie
 
 Wechselt die Aktie, steht sofort da, was zu ihr zuletzt gefunden wurde, mit der Uhrzeit dieser Preise. Neu gefragt wird erst,
-wenn sie älter als fünf Minuten sind, und nur für die Aktie, bei der man bleibt: Wer die Watchlist durchklickt, löst keine
-Suchen aus (`ProductFinderView`: 0,45 Sekunden Ruhe). `FinderDesk` merkt sich die letzten 60 Antworten nach Aktie, Erwartung,
+wenn sie älter als fünf Minuten sind, und nur für die Aktie, bei der man bleibt: Wer schnell von Aktie zu Aktie geht, löst
+nicht für jede eine Suche aus (`ProductFinderView`: 0,45 Sekunden Ruhe). `FinderDesk` merkt sich die letzten 60 Antworten nach Aktie, Erwartung,
 Produktart, Emittent und den Angaben aus „Mein Handel“; darunter hält die Suche die Listen der Bank fest (`FinderRows`).
 
 ## Das Fenster von anderswo öffnen

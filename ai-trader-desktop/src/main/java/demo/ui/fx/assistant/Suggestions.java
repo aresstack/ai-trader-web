@@ -67,7 +67,9 @@ public final class Suggestions {
             view(PanelKind.CHART, "Chart erklären", "Erklär mir diesen Chart: Was sehe ich hier, und wie steht der Wert gerade da?",
                     "Muster zeigen", "Zeig mir die wichtigsten Muster in diesem Chart und erklär sie mir."),
             view(PanelKind.TIMEFRAMES, "Zeitebenen erklären", "Erklär mir, was die Zeitebenen in diesem Fenster zusammen aussagen."),
-            view(PanelKind.QUOTE, "Kurs einordnen", "Ordne mir den Kurs in diesem Fenster ein: Wie steht der Wert heute da?"),
+            view(PanelKind.QUOTE, "Kurs einordnen", "Ordne mir den Kurs in diesem Fenster ein: Wie steht der Wert heute da?",
+                    "Wo am günstigsten?", "An welchem Handelsplatz kaufe ich den Wert in diesem Fenster gerade am günstigsten, mit allen Kosten?"),
+            view(PanelKind.QUOTE_SOURCES, "Stimmt der Kurs?", "Stimmt der Kurs in diesem Fenster, oder ist er alt oder verzögert?"),
             view(PanelKind.NEWS, "Nachrichten zusammenfassen", "Fass mir die Nachrichten in diesem Fenster kurz zusammen."),
             view(PanelKind.PORTFOLIO, "Depot einschätzen", "Schau dir mein Depot an: Was fällt dir auf?",
                     "Kurse fallen?", "Was wird aus meinem Depot, wenn die Kurse um 5 % fallen? Rechne auch die Scheine mit."),
@@ -91,6 +93,8 @@ public final class Suggestions {
             view(PanelKind.INSIGHT, "Das Wichtigste nennen", "Was ist in eurem neuesten Tagesbericht heute für mich wirklich wichtig?",
                     "Was ist eingetreten?", "Was habt ihr in euren letzten Tagesberichten vorhergesagt, und was ist davon eingetreten?"),
             view(PanelKind.JOURNAL, "Aus Trades lernen", "Was kann ich aus meinen letzten zehn Käufen lernen?"),
+            view(PanelKind.HIT_RATES, "Was taugt etwas?", "Welche Signale in diesem Fenster hatten einen messbaren Vorteil, und was davon hilft mir beim Kauf?",
+                    "Welche Aktien jetzt?", "Welche Aktien zeigen gerade ein Signal, das früher messbar besser war als sonst? Prüf sie kurz und sag, was dagegen spricht."),
             view(PanelKind.LAB, "Ergebnis erklären", "Erklär mir das Ergebnis in diesem Fenster.",
                     "Wie sicher ist das?", "Wie sicher ist das Ergebnis in diesem Fenster, und was spricht dagegen?",
                     "Rechne mir etwas aus", "Such dir eine spannende Frage zu den Werten meiner Watchlist, die du mit Python ausrechnen kannst, und rechne sie aus."),
@@ -109,13 +113,18 @@ public final class Suggestions {
                     "Analysten zusammenfassen", "Was sagen die Analysten zu diesem Unternehmen, zusammengefasst?"),
             view(PanelKind.STOCK_BRIEFING, "Überblick erklären", "Erklär mir den Aktienüberblick in diesem Fenster."),
             view(PanelKind.INSIDER_TRADES, "Insidergeschäfte einordnen", "Ordne mir die Insidergeschäfte in diesem Fenster ein."),
-            view(PanelKind.DEPTH, "Markttiefe erklären", "Erklär mir, was die Markttiefe in diesem Fenster gerade zeigt."),
-            view(PanelKind.TIME_AND_SALES, "Umsätze erklären", "Erklär mir, was die Umsätze in diesem Fenster gerade zeigen."),
+            view(PanelKind.DEPTH, "Markttiefe erklären", "Erklär mir, was die Markttiefe in diesem Fenster gerade zeigt.",
+                    "Limit oder sofort?", "Soll ich den Wert in diesem Fenster zum aktuellen Kurs kaufen oder mit einem Limit? Schau dir das Orderbuch an."),
+            view(PanelKind.TIME_AND_SALES, "Umsätze erklären", "Erklär mir, was die Umsätze in diesem Fenster gerade zeigen.",
+                    "Was fällt auf?", "Gibt es heute auffällige Umsätze bei dem Wert in diesem Fenster, und was sagen sie mir?"),
             view(PanelKind.VOLATILITY, "Volatilität einordnen", "Ordne mir die Volatilität in diesem Fenster ein: Ist das gerade viel oder wenig, und was heißt das für einen Optionsschein?"),
-            view(PanelKind.EXCHANGES, "Börsenplätze vergleichen", "Vergleich mir die Börsenplätze in diesem Fenster."),
+            view(PanelKind.EXCHANGES, "Wo am günstigsten?", "Wo kaufe ich den Wert in diesem Fenster gerade am günstigsten, und was spricht gegen diesen Platz?",
+                    "Wo verkaufen?", "Wo verkaufe ich den Wert in diesem Fenster gerade am besten?"),
             view(PanelKind.DATA_SOURCES, "Was fehlt mir?", "Welche Datenquellen liefern gerade nicht, was entgeht mir dadurch, und was richte ich am besten zuerst ein?"),
             view(PanelKind.SCREENER, "Treffer erklären", "Erklär mir die Treffer in diesem Screener."),
-            view(PanelKind.ETF_SCREENER, "Treffer erklären", "Erklär mir die Treffer in diesem ETF-Screener."));
+            view(PanelKind.ETF_SCREENER, "Was ist der Unterschied?", "Worin unterscheiden sich die ETFs, die in diesem Fenster nebeneinanderstehen, wirklich?",
+                    "Kaufe ich doppelt?", "Stecken in den ETFs, die ich hier vergleiche, dieselben Firmen, und wie viel davon habe ich schon im Depot?",
+                    "Welcher ETF wofür?", "Ich suche einen ETF. Frag mich, was ich damit vorhabe, und zeig mir dann, welche dafür infrage kommen."));
 
     private Suggestions() {
     }

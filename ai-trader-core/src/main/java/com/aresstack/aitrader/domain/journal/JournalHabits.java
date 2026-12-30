@@ -159,6 +159,9 @@ public final class JournalHabits {
         weakest(JournalReview.Aspect.PRODUCT, Kind.WEAK_PRODUCT, "%s: Hier verlierst du unterm Strich Geld.", "derivate/produkt-waehlen");
         weakest(JournalReview.Aspect.SECURITY, Kind.WEAK_SECURITY, "Mit %s liegst du immer wieder daneben.", "risiko/klumpen-erkennen");
         weakest(JournalReview.Aspect.HOUR, Kind.WEAK_HOUR, "Käufe zur Tageszeit „%s“ laufen schlecht.", "risiko/kopf-und-bauch");
+        // Only this one: that losses are held longer than gains is told by holding().
+        JournalReview.groups(trades, JournalReview.Aspect.HELD).stream().filter(group -> group.name().equals(JournalReview.SAME_DAY))
+                .forEach(group -> weak(group, Kind.DAY_TRADES, "Kaufen und am selben Tag verkaufen kostet dich Geld.", "pruefen/kosten"));
         List<JournalReview.Group> reasons = JournalReview.groups(trades, JournalReview.Aspect.REASON);
         if (reasons.isEmpty()) return;
         JournalReview.Group best = reasons.getLast();
@@ -168,15 +171,20 @@ public final class JournalHabits {
         }
     }
 
-    /** The group that cost most, as long as not simply everything is a loss. */
+    /** The group that cost most. */
     private void weakest(JournalReview.Aspect aspect, Kind kind, String sentence, String lesson) {
-        List<JournalReview.Group> groups = JournalReview.groups(trades, aspect);
-        JournalReview.Group worst = groups.stream().filter(JournalReview::known).filter(group -> group.trades().size() >= GROUP).findFirst().orElse(null);
-        if (worst == null || groups.size() < 2 || worst.figures().total() >= 0 || worst.figures().hitRate() >= 50) return;
-        double others = trades.size() == worst.trades().size() ? 0 : (figures.total() - worst.figures().total()) / (trades.size() - worst.trades().size());
-        if (others <= worst.figures().mean()) return;
-        add(kind, String.format(sentence, worst.name()), group(worst) + " Alles andere brachte im Schnitt " + JournalText.signed(others) + " je Geschäft.",
-                "Lass das eine Weile weg und schau, ob dein Ergebnis besser wird.", -worst.figures().total(), lesson, worst.trades());
+        JournalReview.groups(trades, aspect).stream().filter(JournalReview::known).filter(group -> group.trades().size() >= GROUP).findFirst()
+                .ifPresent(worst -> weak(worst, kind, String.format(sentence, worst.name()), lesson));
+    }
+
+    /** Tells of a group that lost money, as long as not simply everything is a loss. */
+    private void weak(JournalReview.Group group, Kind kind, String sentence, String lesson) {
+        int rest = trades.size() - group.trades().size();
+        if (rest == 0 || group.trades().size() < GROUP || group.figures().total() >= 0 || group.figures().hitRate() >= 50) return;
+        double others = (figures.total() - group.figures().total()) / rest;
+        if (others <= group.figures().mean()) return;
+        add(kind, sentence, group(group) + " Alles andere brachte im Schnitt " + JournalText.signed(others) + " je Geschäft.",
+                "Lass das eine Weile weg und schau, ob dein Ergebnis besser wird.", -group.figures().total(), lesson, group.trades());
     }
 
     private static String group(JournalReview.Group group) {

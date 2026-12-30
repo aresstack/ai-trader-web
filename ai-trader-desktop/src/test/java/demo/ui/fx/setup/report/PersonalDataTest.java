@@ -2,6 +2,8 @@ package demo.ui.fx.setup.report;
 
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Isin;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
+import com.aresstack.aitrader.domain.trading.Money;
 import demo.ui.fx.setup.report.PersonalData.Kind;
 import demo.ui.fx.setup.report.PersonalData.Known;
 import org.junit.jupiter.api.Test;
@@ -63,7 +65,10 @@ class PersonalDataTest {
         assertEquals("moved to ~\\Desktop", clean("moved to D:\\Users\\Paul\\Desktop"));
         assertEquals("signed in: [Benutzer] on [Rechner]", clean("signed in: erika on Erikas-PC"));
         assertEquals("peer [Adresse]:8080", clean("peer 192.168.178.21:8080"));
+        assertEquals("OpenJDK (build 21.0.13.1+2-1), [Adresse].", clean("OpenJDK (build 21.0.13.1+2-1), 10.0.13.1."));
         assertEquals("C:\\Users\\Public\\Documents", clean("C:\\Users\\Public\\Documents"));
+        assertEquals("Java: 21.0.13, Ausgabe 1", clean("Java: " + ProgramState.version(Runtime.Version.parse("21.0.13.1+2"))));
+        assertEquals("21.0.5", ProgramState.version(Runtime.Version.parse("21.0.5+11-LTS")));
     }
 
     @Test void anOrdinaryWordIsNoUser() {
@@ -110,6 +115,16 @@ class PersonalDataTest {
         PersonalData own = new PersonalData(new Known(List.of(), List.of(), "", "", "", List.of(new BigDecimal("1750"), new BigDecimal("62.50"))));
         for (String said : List.of("1.750 € · Risiko 40 €", "Einsatz 1750€", "1.750,00 EUR", "höchstens 62,50 €")) assertTrue(own.limit(said), said);
         for (String said : List.of("11.750 €", "1.750 Stück", "1.750,40 €", "62 €", "162,50 €")) assertFalse(own.limit(said), said);
+    }
+
+    /** 100 € for a trade tells something about the user, although it is also what everybody may lose with one at first. */
+    @Test void eachLimitIsComparedWithItsOwnProposal() {
+        TraderProfile usual = TraderProfile.standard();
+        BigDecimal loss = usual.lossPerTrade().amount(), stake = usual.stakePerTrade().amount();
+        assertEquals(List.of(), ProblemReports.limits(usual));
+        assertEquals(List.of(loss), ProblemReports.limits(usual.withStakePerTrade(usual.lossPerTrade())));
+        assertEquals(List.of(stake), ProblemReports.limits(usual.withLossPerTrade(usual.stakePerTrade())));
+        assertEquals(List.of(new BigDecimal("1750"), new BigDecimal("40")), ProblemReports.limits(usual.withStakePerTrade(Money.eur("1750")).withLossPerTrade(Money.eur("40"))));
     }
 
     @Test void securitiesStayWhenWanted() {

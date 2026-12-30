@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.events;
 
+import com.aresstack.aitrader.application.briefing.ReportDays;
 import com.aresstack.aitrader.application.trading.data.VenueCalendars;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.events.EventDetails;
@@ -10,6 +11,7 @@ import com.aresstack.aitrader.domain.events.EventSubject;
 import com.aresstack.aitrader.domain.events.EventTiming;
 import com.aresstack.aitrader.domain.events.MarketEvent;
 import com.aresstack.aitrader.domain.events.MarketPhase;
+import com.aresstack.aitrader.domain.events.MarketSession;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -38,9 +40,9 @@ class UpcomingEventsTest {
 
     private final EventCalendar calendar = new EventCalendar(Clock.fixed(NOW, ZoneId.of("Europe/Berlin")));
 
-    private static final class Links implements InstrumentLinks {
-        private Runnable listener = () -> { };
-        private boolean resolved;
+    private static class Links implements InstrumentLinks {
+        Runnable listener = () -> { };
+        boolean resolved;
 
         @Override public Link of(Instrument instrument) {
             if (instrument != WARRANT) return InstrumentLinks.direct().of(instrument);
@@ -120,6 +122,69 @@ class UpcomingEventsTest {
         calendar.record(List.of(MarketEvent.earnings(EventSubject.company("", "DE000DEMO109", "Demo Software SE"),
                 EventTiming.on(TODAY.plusDays(30), MarketPhase.UNKNOWN, GermanMoment.ZONE), EventStatus.CONFIRMED, EventSource.of("comdirect", NOW))));
         assertTrue(events.reportsKnown(german, TODAY.plusDays(5)), "the next report is known, so none comes before it");
+    }
+
+    /** Reports of a year, so the next one is due at the end of January, eighteen days from now. */
+    private ReportForecast forecast() {
+        List<LocalDate> days = List.of(LocalDate.of(2026, 10, 29), LocalDate.of(2026, 7, 30), LocalDate.of(2026, 4, 30), LocalDate.of(2026, 1, 30), LocalDate.of(2025, 10, 30));
+        ReportDays directory = (symbol, most) -> days.stream().map(day -> new ReportDays.ReportDay(day.atTime(16, 5).atZone(MarketSession.NEW_YORK).toInstant(), "8-K", "")).toList();
+        ReportForecast forecast = new ReportForecast(calendar, () -> directory, null, Runnable::run);
+        forecast.past("DMU", 8);
+        return forecast;
+    }
+
+    @Test void aReportNobodyHasAnnouncedIsStillWarnedOf() {
+        LocalDate expected = LocalDate.of(2027, 1, 29);
+        Links links = new Links() {
+            @Override public EventSubject company(Instrument instrument) {
+                return EventSubject.company("DMU", "US000DEMO019", "Demo US Corp");
+            }
+        };
+        links.resolved = true;
+        UpcomingEvents events = new CalendarUpcomingEvents(calendar, links, null, forecast());
+
+        UpcomingEvent report = events.nextReport(SHARE).orElseThrow();
+        assertTrue(report.guessed());
+        assertTrue(report.estimated());
+        assertEquals(expected, report.day());
+        assertEquals("Quartalszahlen voraussichtlich um den 29. Januar, vor einem Jahr kamen sie am 30. Januar.", report.sentence());
+        assertEquals("Quartalszahlen von Demo US voraussichtlich um den 29. Januar, vor einem Jahr kamen sie am 30. Januar.",
+                events.nextReport(WARRANT).orElseThrow().sentence());
+
+        assertEquals(List.of(report), events.warnings(SHARE, TODAY, expected.plusDays(20)), "said once");
+        assertEquals(List.of(report), events.warnings(SHARE, TODAY, expected.minusDays(10)), "it may come some days earlier");
+        assertTrue(events.warnings(SHARE, TODAY, expected.minusDays(11)).isEmpty());
+        assertTrue(events.between(SHARE, TODAY, expected.minusDays(1)).isEmpty(), "but its day is the one named");
+        assertTrue(events.reportsKnown(SHARE, TODAY.plusDays(3)), "nothing is due in the next three days");
+        assertEquals(List.of("Quartalszahlen voraussichtlich in diesen Tagen, vor einem Jahr kamen sie am 30. Januar."),
+                at(expected.minusDays(2), links).warnings(SHARE, expected.minusDays(2), expected).stream().map(UpcomingEvent::sentence).toList());
+
+        calendar.record(List.of(report(LocalDate.of(2027, 2, 3), EventStatus.CONFIRMED)));
+        assertEquals("Quartalszahlen am Mittwoch, 3. Februar, nach Börsenschluss (ab 22:00 Uhr).", events.nextReport(SHARE).orElseThrow().sentence());
+        assertTrue(events.warnings(SHARE, TODAY, expected).isEmpty(), "announced for a later day");
+    }
+
+    @Test void theGuessOfASourceRightAfterTheEndIsWarnedOfAsWell() {
+        calendar.record(List.of(report(THURSDAY, EventStatus.ESTIMATED)));
+        UpcomingEvents events = new CalendarUpcomingEvents(calendar, null, null);
+        assertEquals(List.of(THURSDAY), events.warnings(SHARE, TODAY, TODAY.plusDays(1)).stream().map(UpcomingEvent::day).toList(), "it may come some days earlier");
+        assertTrue(events.between(SHARE, TODAY, TODAY.plusDays(1)).isEmpty());
+
+        calendar.record(List.of(report(THURSDAY, EventStatus.CONFIRMED)));
+        assertTrue(events.warnings(SHARE, TODAY, TODAY.plusDays(1)).isEmpty(), "sold before it comes");
+    }
+
+    private UpcomingEvents at(LocalDate day, InstrumentLinks links) {
+        EventCalendar later = new EventCalendar(Clock.fixed(day.atTime(11, 0).atZone(GermanMoment.ZONE).toInstant(), GermanMoment.ZONE));
+        ReportForecast known = forecast();
+        ReportForecast forecast = new ReportForecast(later, () -> (symbol, most) -> List.of(), new ReportForecast.Store() {
+            @Override public java.util.Map<String, ReportForecast.Published> load() {
+                return java.util.Map.of("DMU", new ReportForecast.Published(NOW, known.past("DMU", 8).stream().map(report -> report.published().atZone(MarketSession.NEW_YORK).toLocalDate()).toList()));
+            }
+
+            @Override public void save(java.util.Map<String, ReportForecast.Published> companies) { }
+        }, Runnable::run);
+        return new CalendarUpcomingEvents(later, links, null, forecast);
     }
 
     @Test void whereNobodyReportsTheNextDatesOfTheMarketCount() {

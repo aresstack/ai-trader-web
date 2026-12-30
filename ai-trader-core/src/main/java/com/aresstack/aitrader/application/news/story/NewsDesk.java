@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.news.CombinedNews;
 import com.aresstack.aitrader.application.news.NewsInGerman;
 import com.aresstack.aitrader.application.news.NewsSourceState;
 import com.aresstack.aitrader.application.news.PublicNews;
+import com.aresstack.aitrader.application.news.story.StoryFilter.Focus;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.subscriptions.NewsSubscription;
 import com.aresstack.aitrader.application.subscriptions.NewsSubscriptions;
@@ -33,13 +34,17 @@ import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -54,6 +59,12 @@ import java.util.function.Supplier;
  *
  * <p>What a subscription brings is told at once ({@link NewsSubscriptions#onChange}) and is in the next picture without
  * another source being asked; what nobody else reported goes with the subscription when the user cancels it.
+ *
+ * <p>Three months of news are tens of thousands of reports, and every window goes through the picture again with every
+ * change. So it holds everything of the last two weeks only, and from the days before what somebody asks for: the news
+ * of one security ({@link #reachBack(Focus, LocalDate)}) or of one subscription ({@link #reachBackFor}). Whoever pages on
+ * gets whole days ({@link #reachBack(LocalDate)}), and a search goes through all days without bringing them in
+ * ({@link #search}).
  *
  * <p>Every answer is a finished picture ({@link Board}) that is told to {@link #onChange}; nobody waits for a source.
  * All work is done on one background thread, which is never interrupted: a broken off question can cost the
@@ -73,10 +84,6 @@ public final class NewsDesk implements AutoCloseable {
     private static final Duration PAGE_AGAIN = Duration.ofMinutes(30), LISTS_AGAIN = Duration.ofMinutes(5);
     /** So many lists of the site are read in a row once every one was read; the others wait for the next time. */
     private static final int LISTS_AT_ONCE = 2;
-    /** Two reports with the same title are the same report when they are no further apart than this. */
-    private static final Duration SAME_REPORT = Duration.ofHours(2);
-    /** So many headlines of a subscription are brought in however old they are; a rare topic has few in two weeks. */
-    private static final int A_SCREENFUL = 40;
     /** What the public pages are called among the sources. */
     private static final String SITE = "comdirect-Nachrichtenseiten";
     private static final System.Logger LOG = System.getLogger(NewsDesk.class.getName());
@@ -99,7 +106,7 @@ public final class NewsDesk implements AutoCloseable {
      * What there is at one moment.
      *
      * @param stories newest first
-     * @param reach   the day the stories go back to
+     * @param reach   the day the stories go back to; what is older is only about a security or a topic somebody asked for
      * @param readAt  when a source last delivered something; null as long as none did
      * @param sources every source with what it delivered, the broker first
      * @param own     ISINs of the user's shares, in the depot or on a watchlist
@@ -118,6 +125,12 @@ public final class NewsDesk implements AutoCloseable {
             followed = Set.copyOf(followed);
         }
 
+        /** The stories of the days that are here in full. */
+        public List<NewsStory> recent(ZoneId zone) {
+            Instant start = reach.atStartOfDay(zone).toInstant();
+            return stories.stream().filter(story -> !story.reports().getLast().time().isBefore(start)).toList();
+        }
+
         /** The story one of whose reports has this id. */
         public Optional<NewsStory> story(String reportId) {
             for (NewsStory story : stories) if (story.id().equals(reportId)) return Optional.of(story);
@@ -125,9 +138,29 @@ public final class NewsDesk implements AutoCloseable {
         }
     }
 
+    /**
+     * What a search found in the days before the board begins.
+     *
+     * @param stories newest first
+     * @param until   the first day that was not looked through any more, because the board has it
+     * @param first   the oldest day with news that was looked through so far; null while there was none
+     * @param done    whether that is all
+     */
+    public record Found(List<NewsStory> stories, LocalDate until, LocalDate first, boolean done) {
+        public Found {
+            stories = List.copyOf(stories);
+        }
+    }
+
+    /** What was brought in of older days beside what the board holds in full: how far back, and what belongs to it. */
+    private record Further(LocalDate back, Predicate<NewsReport> wanted) {
+    }
+
     private final Supplier<LiveNews> broker;
     private final Supplier<CombinedNews> more;
     private final StoryMaker maker;
+    /** The stories of a search are made beside those of the board. */
+    private final StoryMaker finder;
     private final HeadlineReader.Themes themes;
     private final NewsArchive archive;
     private final NewsLook look;
@@ -145,15 +178,23 @@ public final class NewsDesk implements AutoCloseable {
         thread.setDaemon(true);
         return thread;
     });
+    private final ThreadPoolExecutor searches = new ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), task -> {
+        Thread thread = new Thread(task, "news-search");
+        thread.setDaemon(true);
+        thread.setPriority(Thread.NORM_PRIORITY - 1);
+        return thread;
+    });
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
     private final AtomicInteger watching = new AtomicInteger();
     private final AtomicBoolean reading = new AtomicBoolean();
     private final AtomicBoolean arranging = new AtomicBoolean();
-    private final AtomicBoolean reachingBack = new AtomicBoolean();
     /** The securities whose next older page is on its way. */
     private final Set<String> goingBack = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final Map<String, Instant> companies = new HashMap<>();
     private volatile Function<NewsStory, Optional<Double>> moves = story -> Optional.empty();
+    private volatile Function<String, Optional<String>> names = isin -> Optional.empty();
+    /** The user's shares as of the last picture. */
+    private volatile Map<String, StoryWeight.Stake> own = Map.of();
     private volatile Board board;
     private volatile Instant attempted;
     private volatile PublicNews site = PublicNews.none();
@@ -183,6 +224,8 @@ public final class NewsDesk implements AutoCloseable {
     private List<Source> sources = List.of();
     private Instant readAt;
     private LocalDate reach;
+    /** By the security or the origin of the subscription. */
+    private final Map<Object, Further> further = new HashMap<>();
     private List<NewsStory> settled = List.of();
     private LocalDate settledUntil;
     private Map<String, StoryWeight.Stake> settledFor = Map.of();
@@ -204,6 +247,7 @@ public final class NewsDesk implements AutoCloseable {
         this.broker = broker;
         this.more = more;
         this.maker = new StoryMaker(reader, isins);
+        this.finder = new StoryMaker(reader, isins);
         this.themes = reader.themes();
         this.archive = archive;
         this.look = look;
@@ -213,6 +257,7 @@ public final class NewsDesk implements AutoCloseable {
         this.zone = zone;
         this.reach = today().minusDays(SHOWN_DAYS - 1);
         this.board = new Board(List.of(), reach, null, List.of(), Set.of(), List.of(), Set.of(), true);
+        searches.allowCoreThreadTimeOut(true);
     }
 
     /** The broker's public pages, read beside the feed; to be said before {@link #start}. */
@@ -224,6 +269,12 @@ public final class NewsDesk implements AutoCloseable {
     /** The user's subscriptions, whose headlines come in with the additional sources; to be said before {@link #start}. */
     public NewsDesk with(NewsSubscriptions subscriptions) {
         orders = subscriptions;
+        return this;
+    }
+
+    /** What the user calls a security, by its ISIN, so that its news are found by that name; to be said before {@link #start}. */
+    public NewsDesk with(Function<String, Optional<String>> calledSo) {
+        names = calledSo;
         return this;
     }
 
@@ -255,6 +306,11 @@ public final class NewsDesk implements AutoCloseable {
     /** Every theme a story can be filtered by. */
     public HeadlineReader.Themes themes() {
         return themes;
+    }
+
+    /** What a story can be found by. */
+    public StoryText text() {
+        return new StoryText(german.get(), maker.companies(), names);
     }
 
     /** What is known about the companies the stories name. */
@@ -301,42 +357,34 @@ public final class NewsDesk implements AutoCloseable {
         readFirstPage(instrument);
     }
 
-    /**
-     * Older news on this security, a step further with every call: the next page of the site, and where that has no more
-     * or cannot be read, older days as they were kept.
-     */
+    /** Older news on this security, a step further with every call, see {@link #olderAbout(Instrument, Focus)}. */
     public void olderAbout(Instrument instrument) {
-        if (instrument == null) return;
-        String isin = isin(instrument);
-        PublicNews.Kind kind = kind(instrument);
-        if (isin.isEmpty() || kind == null) {
-            reachFurther();
-            return;
-        }
-        if (!goingBack.add(isin)) return;
-        onSite(() -> {
-            boolean read = false;
-            try {
-                Progress known = progress.get(isin);
-                if (known != null && known.further()) {
-                    readPage(isin, kind, known.next());
-                    read = true;
-                }
-            } finally {
-                if (!read) reachFurther();
-                goingBack.remove(isin);
-            }
+        if (instrument != null) olderAbout(instrument, focus(instrument));
+    }
+
+    /**
+     * Older news on this security, a step further with every call: first everything that was kept about it, then one more
+     * page of the site.
+     *
+     * @param about what its news are; for an index that takes more than its id
+     */
+    public void olderAbout(Instrument instrument, Focus about) {
+        run(() -> {
+            if (bringIn(about, oldest())) arrange();
+            else readNextPage(instrument);
         });
     }
 
-    /** Another step into the archive; asked again before it is done, it stays one step. */
-    private void reachFurther() {
-        if (reachingBack.getAndSet(true)) return;
-        run(() -> {
+    private void readNextPage(Instrument instrument) {
+        String isin = isin(instrument);
+        PublicNews.Kind kind = kind(instrument);
+        if (isin.isEmpty() || kind == null || !goingBack.add(isin)) return;
+        onSite(() -> {
             try {
-                if (reachTo(reach.minusDays(SHOWN_DAYS))) arrange();
+                Progress known = progress.get(isin);
+                if (known != null && known.further()) readPage(isin, kind, known.next());
             } finally {
-                reachingBack.set(false);
+                goingBack.remove(isin);
             }
         });
     }
@@ -348,13 +396,46 @@ public final class NewsDesk implements AutoCloseable {
         });
     }
 
-    /** Brings in the days one screenful of a subscription's headlines goes back to, as far back as anything is kept. */
-    public void reachBackFor(NewsSubscription subscription) {
+    /** Brings in what older days hold on one security, as far back as they are kept; what else happened then stays put away. */
+    public void reachBack(Focus about, LocalDate day) {
         run(() -> {
-            if (orders == null) return;
-            Optional<Instant> time = orders.published(subscription.id(), A_SCREENFUL);
-            if (time.isPresent() && reachTo(time.get().atZone(zone).toLocalDate())) arrange();
+            if (bringIn(about, day)) arrange();
         });
+    }
+
+    /** Brings in every headline of a subscription that is kept. */
+    public void reachBackFor(NewsSubscription subscription) {
+        String origin = subscription.origin();
+        run(() -> {
+            if (bringIn(origin, oldest(), report -> report.orders().contains(origin))) arrange();
+        });
+    }
+
+    /**
+     * Looks for words in the days before the board begins, beginning with the newest of them. The answers come on a
+     * background thread, the first ones while older days are still being looked through.
+     *
+     * @param words as the user typed them, see {@link StoryText}
+     * @param from  the first day that counts; null for as far back as anything is kept
+     * @return closing it ends the search
+     */
+    public Subscription search(String words, LocalDate from, Consumer<Found> told) {
+        AtomicBoolean ended = new AtomicBoolean();
+        LocalDate until = board.reach(), first = from == null || from.isBefore(oldest()) ? oldest() : from;
+        try {
+            searches.execute(() -> {
+                try {
+                    new ArchiveSearch(archive, finder, text()).run(words, until, first, reports -> finder.stories(valid(reports), german.get()::headline, own, moves),
+                            ended::get, told);
+                } catch (RuntimeException failure) {
+                    LOG.log(System.Logger.Level.WARNING, "Gespeicherte Nachrichten nicht durchsucht", failure);
+                    if (!ended.get()) told.accept(new Found(List.of(), until, null, true));
+                }
+            });
+        } catch (RejectedExecutionException closed) {
+            // The program ends.
+        }
+        return () -> ended.set(true);
     }
 
     private boolean reachTo(LocalDate day) {
@@ -369,6 +450,44 @@ public final class NewsDesk implements AutoCloseable {
         return true;
     }
 
+    /** @return whether there was anything */
+    private boolean bringIn(Focus about, LocalDate day) {
+        Focus security = about.security();
+        return security.set() && bringIn(security, day, report -> security.mayHold(report, maker.companies(report)));
+    }
+
+    private boolean bringIn(Object what, LocalDate day, Predicate<NewsReport> wanted) {
+        LocalDate back = day.isBefore(oldest()) ? oldest() : day;
+        Further known = further.get(what);
+        LocalDate from = known != null && known.back().isBefore(reach) ? known.back() : reach;
+        if (!back.isBefore(from)) return false;
+        further.put(what, new Further(back, wanted));
+        boolean found = false;
+        for (LocalDate older = from.minusDays(1); !older.isBefore(back); older = older.minusDays(1)) {
+            for (NewsReport report : archive.read(older)) {
+                if (!wanted.test(report)) continue;
+                NewsReport before = reports.get(report.id());
+                NewsReport now = before == null ? report : before.and(report);
+                if (now.equals(before)) continue;
+                reports.put(now.id(), now);
+                found = true;
+            }
+        }
+        if (!found) return false;
+        settledTouched = true;
+        fold();
+        return true;
+    }
+
+    /** Whether somebody asked for this report although the board does not go back to its day. */
+    private boolean askedFor(NewsReport report, LocalDate day) {
+        return further.values().stream().anyMatch(one -> !day.isBefore(one.back()) && one.wanted().test(report));
+    }
+
+    private Focus focus(Instrument instrument) {
+        return new Focus(instrument.id(), isin(instrument), "", "", Set.of(), "");
+    }
+
     private LocalDate oldest() {
         return today().minusDays(KEPT_DAYS - 1);
     }
@@ -378,20 +497,20 @@ public final class NewsDesk implements AutoCloseable {
         LiveNews feed = broker.get();
         if (feed == null || !brokerState.ok()) return;
         try {
-            List<NewsHeadline> own = feed.about(instrument.id());
+            List<NewsReport> own = feed.about(instrument.id()).stream().map(headline -> NewsReport.of(headline, now)).toList();
             if (own.isEmpty()) return;
-            takeAll(own.stream().map(headline -> NewsReport.of(headline, now)).toList());
+            bringInFor(focus(instrument), own);
+            take(own);
+            fold();
             arrange();
         } catch (RuntimeException unanswered) {
             LOG.log(System.Logger.Level.DEBUG, "Der Broker nennt keine Meldungen zu einem einzelnen Wert", unanswered);
         }
     }
 
-    /** Takes reports on one security, bringing in the days they go back to. */
-    private void takeAll(List<NewsReport> found) {
-        found.stream().map(this::day).filter(day -> !day.isBefore(oldest())).min(LocalDate::compareTo).ifPresent(this::reachTo);
-        take(found);
-        fold();
+    /** Brings in what was kept on a security from the days a list of its news goes back to, so that the two do not differ. */
+    private void bringInFor(Focus about, List<NewsReport> list) {
+        list.stream().map(this::day).filter(day -> !day.isBefore(oldest())).min(LocalDate::compareTo).ifPresent(day -> bringIn(about, day));
     }
 
     // --- The broker's public pages -------------------------------------------------------------------
@@ -415,7 +534,7 @@ public final class NewsDesk implements AutoCloseable {
         boolean kept = answer.headlines().isEmpty() || !answer.headlines().getLast().time().atZone(zone).toLocalDate().isBefore(oldest());
         progress.put(isin, page == 0 && known != null ? new Progress(known.next(), known.further(), now)
                 : new Progress(page + 1, answer.further() && kept, known == null ? now : known.at()));
-        read(answer.headlines(), headline -> NewsReport.of(headline, isin, "", now), true, now);
+        read(answer.headlines(), headline -> NewsReport.of(headline, isin, "", now), new Focus("", isin, "", "", Set.of(), ""), now);
     }
 
     private String isin(Instrument instrument) {
@@ -449,7 +568,7 @@ public final class NewsDesk implements AutoCloseable {
         Instant now = clock.instant();
         Optional<PublicNews.Listing> list = site.next(!brokerState.ok());
         if (list.isEmpty()) return;
-        read(list.get().headlines(), headline -> NewsReport.of(headline, "", list.get().category(), now), false, now);
+        read(list.get().headlines(), headline -> NewsReport.of(headline, "", list.get().category(), now), Focus.none(), now);
         int left = listed.add(list.get().category()) ? most : most - 1;
         if (left > 0) onSite(() -> readList(left));
     }
@@ -488,18 +607,17 @@ public final class NewsDesk implements AutoCloseable {
         }
     }
 
-    /** @param bringsDays whether the days these headlines go back to are to be shown; a list of everything does not ask for that */
-    private void read(List<PublicNews.Headline> headlines, Function<PublicNews.Headline, NewsReport> report, boolean bringsDays, Instant now) {
+    /** @param about the security whose page it is; its older news are shown as well, those of a list of everything are not */
+    private void read(List<PublicNews.Headline> headlines, Function<PublicNews.Headline, NewsReport> report, Focus about, Instant now) {
         headlines.forEach(headline -> fromSite.add(headline.id()));
         siteState = new Source(SITE, fromSite.size(), "", now, false);
-        List<NewsReport> found = headlines.stream().filter(headline -> !headline.time().isAfter(now.plus(SAME_REPORT))).map(report).toList();
+        List<NewsReport> found = headlines.stream().filter(headline -> !headline.time().isAfter(now.plus(Twins.APART))).map(report).toList();
         run(() -> {
-            if (bringsDays) found.stream().map(this::day).filter(day -> !day.isBefore(oldest())).min(LocalDate::compareTo).ifPresent(this::reachTo);
-            Map<String, List<NewsReport>> known = byTitle();
+            if (about.set()) bringInFor(about, found);
+            Twins known = new Twins(reports.values());
             List<NewsReport> read = new ArrayList<>();
             for (NewsReport page : found) {
-                if (day(page).isBefore(reach)) continue;
-                read.add(twin(page, known).map(twin -> twin.also(page)).orElse(page));
+                if (!day(page).isBefore(reach) || about.set()) read.add(known.of(page).map(twin -> twin.also(page)).orElse(page));
             }
             if (!read.isEmpty()) readAt = now;
             take(read);
@@ -507,40 +625,9 @@ public final class NewsDesk implements AutoCloseable {
         });
     }
 
-    /** The reports other sources than the public pages brought, by their title. */
-    private Map<String, List<NewsReport>> byTitle() {
-        Map<String, List<NewsReport>> titles = new HashMap<>();
-        for (NewsReport report : reports.values()) if (!report.fromPages()) titles.computeIfAbsent(plain(report), key -> new ArrayList<>(1)).add(report);
-        return titles;
-    }
-
-    private static String plain(NewsReport report) {
-        return HeadlineReader.plain(report.title()).toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{Nd}]+", "");
-    }
-
-    /** The same report from a source that says more about it than a page does. */
-    private static Optional<NewsReport> twin(NewsReport page, Map<String, List<NewsReport>> known) {
-        return known.getOrDefault(plain(page), List.of()).stream().filter(other -> apart(page, other).compareTo(SAME_REPORT) <= 0)
-                .min(java.util.Comparator.comparing(other -> apart(page, other)));
-    }
-
-    private static Duration apart(NewsReport one, NewsReport other) {
-        return Duration.between(one.time(), other.time()).abs();
-    }
-
     /** A headline first read on a page may arrive from the feed later; from then on it is that report. */
     private void fold() {
-        List<NewsReport> alone = reports.values().stream().filter(NewsReport::fromPages).toList();
-        if (alone.isEmpty()) return;
-        Map<String, List<NewsReport>> known = byTitle();
-        for (NewsReport page : alone) {
-            twin(page, known).ifPresent(twin -> {
-                reports.remove(page.id());
-                // Another page may have added to it a moment ago.
-                reports.put(twin.id(), reports.get(twin.id()).also(page));
-                if (settledUntil != null && day(twin).isBefore(settledUntil)) settledTouched = true;
-            });
-        }
+        for (NewsReport twin : Twins.fold(reports)) if (settledUntil != null && day(twin).isBefore(settledUntil)) settledTouched = true;
     }
 
     /** Whoever knows what prices made of a story says so here; it makes stories important. */
@@ -668,7 +755,7 @@ public final class NewsDesk implements AutoCloseable {
             NewsReport now = known == null ? report : known.and(report);
             LocalDate day = day(now);
             if (now.equals(known) || day.isBefore(oldest())) continue;
-            if (!day.isBefore(reach)) {
+            if (!day.isBefore(reach) || known != null || askedFor(now, day)) {
                 reports.put(now.id(), now);
                 if (settledUntil != null && day.isBefore(settledUntil)) settledTouched = true;
             }
@@ -686,10 +773,11 @@ public final class NewsDesk implements AutoCloseable {
     private void arrange() {
         LocalDate live = today().minusDays(LIVE_DAYS - 1);
         Map<String, StoryWeight.Stake> own = stakes.get();
+        this.own = Map.copyOf(own);
         NewsInGerman translator = german.get();
         Function<String, Optional<String>> translated = translator::headline;
         Set<String> running = running();
-        List<NewsReport> wanted = reports.values().stream().filter(report -> orders == null || !report.cancelled(running)).toList();
+        Collection<NewsReport> wanted = valid(reports.values());
         if (settledTouched || !live.equals(settledUntil) || !own.equals(settledFor) || !running.equals(settledWith)) {
             settled = maker.stories(wanted.stream().filter(report -> day(report).isBefore(live)).toList(), translated, own, moves);
             settledUntil = live;
@@ -714,6 +802,12 @@ public final class NewsDesk implements AutoCloseable {
                 LOG.log(System.Logger.Level.WARNING, "Ein Fenster konnte die Nachrichten nicht zeigen", failure);
             }
         }
+    }
+
+    /** Without what only cancelled subscriptions brought. */
+    private Collection<NewsReport> valid(Collection<NewsReport> reports) {
+        Set<String> running = running();
+        return reports.stream().filter(report -> orders == null || !report.cancelled(running)).toList();
     }
 
     private LocalDate today() {
@@ -752,6 +846,7 @@ public final class NewsDesk implements AutoCloseable {
         if (translations != null) translations.close();
         if (orders != null) orders.removeListener(ordersChanged);
         pages.shutdown();
+        searches.shutdown();
         worker.shutdown();
         listeners.clear();
     }

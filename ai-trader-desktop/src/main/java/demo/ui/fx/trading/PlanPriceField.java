@@ -59,7 +59,7 @@ final class PlanPriceField extends VBox {
         field.setId(id);
         field.setAccessibleText(name);
         field.getStyleClass().add("plan-price-field");
-        field.setPrefColumnCount(7);
+        field.setPrefColumnCount(6);
         field.setMinWidth(70);
         field.setAlignment(Pos.CENTER_RIGHT);
         field.textProperty().addListener((observable, before, after) -> {

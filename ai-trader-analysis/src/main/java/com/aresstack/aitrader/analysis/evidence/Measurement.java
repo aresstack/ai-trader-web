@@ -43,7 +43,7 @@ import java.util.Optional;
  */
 final class Measurement {
     /** Trading days after the signal the price is looked at. */
-    static final int[] HORIZONS = {1, 5, 10, 20, 60};
+    static final int[] HORIZONS = EvidenceReport.HOLDING_DAYS.stream().mapToInt(Integer::intValue).toArray();
 
     private static final int TRENDS = Situation.Trend.values().length;
     private static final int PHASES = Situation.Phase.values().length;

@@ -74,6 +74,9 @@ class VenueAnswerTest {
         assertEquals(List.of("500 Stück zu 3,88 €, gebührenfrei", "4,90 € günstiger als bei Stuttgart", "Spanne 3 Cent (0,78 %)"), buy.facts());
         assertEquals("", buy.hint());
 
+        assertEquals("Am günstigsten bei Musterbank (Direkthandel): 1.940,00 €. 500 Stück zu 3,88 €, gebührenfrei; 4,90 € günstiger als bei Stuttgart; Spanne 3 Cent (0,78 %).",
+                buy.told());
+
         // The user sits at Tradegate: that is what he can save.
         VenueAnswer here = answer(FEES, Side.BUY, TRADEGATE.id(), SpreadMemory.fresh(), EVENING, quote(PARTNER, "3.85", "3.88", "10000", EVENING, EVENING),
                 quote(STUTTGART, "3.84", "3.88", "10000", EVENING, EVENING), quote(TRADEGATE, "3.80", "3.95", "10000", EVENING, EVENING));
@@ -100,8 +103,10 @@ class VenueAnswerTest {
         assertEquals("Zu diesem Kurs liegen dort nur 200 Stück, der Rest kann teurer werden.", answer(FEES, Side.BUY, null, SpreadMemory.fresh(), EVENING,
                 quote(STUTTGART, "3.80", "3.89", "200", EVENING, EVENING)).hint());
         // The issuer's own price is hours old while Stuttgart goes on.
-        assertEquals("Der Emittent stellt gerade keine Kurse.", answer(FEES, Side.BUY, null, SpreadMemory.fresh(), EVENING,
-                quote(PARTNER, "3.80", "3.89", "10000", EVENING.minusSeconds(7200), EVENING), quote(STUTTGART, "3.80", "3.89", "10000", EVENING, EVENING)).hint());
+        VenueAnswer without = answer(FEES, Side.BUY, null, SpreadMemory.fresh(), EVENING,
+                quote(PARTNER, "3.80", "3.89", "10000", EVENING.minusSeconds(7200), EVENING), quote(STUTTGART, "3.80", "3.89", "10000", EVENING, EVENING));
+        assertEquals("Der Emittent stellt gerade keine Kurse.", without.hint());
+        assertTrue(without.told().endsWith(". Der Emittent stellt gerade keine Kurse."), without.told());
     }
 
     @Test void atNightTheLastPricesAreNoOfferButAreShown() {
@@ -115,8 +120,9 @@ class VenueAnswerTest {
 
     @Test void withoutAPriceTheReasonIsSaid() {
         // Sold out: the issuer takes the warrant back but does not sell it any more.
-        assertEquals("Gerade wird nur zurückgekauft: Verkaufen geht, Kaufen nicht.",
-                answer(FEES, Side.BUY, null, SpreadMemory.fresh(), EVENING, quote(PARTNER, "3.80", null, "10000", EVENING, EVENING)).lead());
+        VenueAnswer sold = answer(FEES, Side.BUY, null, SpreadMemory.fresh(), EVENING, quote(PARTNER, "3.80", null, "10000", EVENING, EVENING));
+        assertEquals("Gerade wird nur zurückgekauft: Verkaufen geht, Kaufen nicht.", sold.lead());
+        assertEquals(sold.lead(), sold.told());
         assertEquals("Kurse werden geladen …", answer(FEES, Side.BUY, null, SpreadMemory.fresh(), EVENING,
                 new VenueQuote(PARTNER, Optional.empty(), Freshness.WAITING, Optional.empty())).lead());
         Instrument index = new Instrument("DEMO-I", "Demo Index", "", "Pkt", "", "", null, List.of("IX"), "", "Index");

@@ -15,8 +15,10 @@ import java.util.Optional;
  * @param costs     value and fee; empty while a price or an exchange rate is missing
  * @param missing   why there are no costs, in German; empty when there are
  * @param replaced  open sales that give up pieces for this one; empty when enough are free
+ * @param refusal   why the order would be refused, e.g. for a stop above the entry, in German; empty when it would be accepted
  */
-public record PracticeCheck(BigDecimal available, BigDecimal held, BigDecimal free, Optional<Costs> costs, String missing, List<Replaced> replaced) {
+public record PracticeCheck(BigDecimal available, BigDecimal held, BigDecimal free, Optional<Costs> costs, String missing, List<Replaced> replaced,
+                            String refusal) {
     public PracticeCheck {
         replaced = List.copyOf(replaced);
     }

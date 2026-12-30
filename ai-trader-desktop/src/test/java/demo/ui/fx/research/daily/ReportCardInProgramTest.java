@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.today.TodayLine;
 import com.aresstack.aitrader.application.today.TodayOverview;
 import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
 import com.aresstack.aitrader.domain.briefing.daily.DailyReport;
 import demo.ui.fx.DemoDesk;
 import demo.ui.fx.present.Stagehand;
@@ -41,6 +42,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ReportCardInProgramTest {
     /** Tuesday, eight o'clock in Frankfurt. */
     private static final String BREAKFAST = "2026-03-03T07:00:00Z";
+    /** The same day, twenty past ten at night: New York has closed. */
+    private static final String NIGHT = "2026-03-03T21:20:00Z";
 
     @TempDir Path home;
     private final SilentVoice voice = new SilentVoice();
@@ -48,7 +51,11 @@ class ReportCardInProgramTest {
     private Newsroom room;
 
     @BeforeEach void open() throws Exception {
-        program = DemoDesk.start(home, BREAKFAST);
+        open(home, BREAKFAST);
+    }
+
+    private void open(Path folder, String time) throws Exception {
+        program = DemoDesk.start(folder, time);
         room = program.services().find(Newsroom.class).orElseThrow();
         room.speakWith(() -> voice);
         await("the card", () -> content() != null);
@@ -79,6 +86,16 @@ class ReportCardInProgramTest {
         await("and in view", () -> onFx(() -> control("daily-scroll", ScrollPane.class).orElseThrow().getVvalue() > 0.5));
         program.shot("daily-card-point");
         assertEquals(1, voice.said.size(), "a point is there to be read");
+    }
+
+    @Test void atNightNothingIsExpectedOfADayThatIsOver() throws Exception {
+        program.close();
+        open(home.resolve("night"), NIGHT);
+        assertEquals("Abendbericht", content().title());
+        assertEquals(DailyKind.BEFORE_NEW_YORK, room.reports().newest().orElseThrow().kind(), "nobody has written the one of the evening yet");
+        assertEquals(List.of(), content().lines().stream().filter(line -> line.key().startsWith("watch-MARKET") || line.key().startsWith("watch-HOLDS") || line.key().startsWith("watch-RECOVERS"))
+                .map(line -> line.text() + ": " + line.note()).toList());
+        program.shot("daily-card-night");
     }
 
     /** Every perspective keeps its own windows. The one nobody sees must not begin to speak. */

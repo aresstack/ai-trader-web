@@ -5,6 +5,7 @@
 .ideas .idea-list { -fx-background-color: -at-surface; }
 .ideas .idea-list .list-cell { -fx-padding: 0; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
 .ideas .idea-list .list-cell:empty { -fx-border-color: transparent; }
+.ideas .idea-list .list-cell:picked { -fx-background-position: left top, left bottom 1px, left top, right top; }
 .ideas .idea-list .idea-card { -fx-padding: 6 6 7 8; }
 .ideas .idea-list .idea-heading, .ideas .idea-list .idea-heading:hover, .ideas .idea-list .idea-heading:selected { -fx-background-color: -at-surface-raised; }
 .ideas .idea-list .idea-heading .idea-card { -fx-padding: 5 6 4 8; }

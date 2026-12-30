@@ -7,147 +7,157 @@ import com.aresstack.aitrader.domain.trading.cost.FeeRule;
 import com.aresstack.aitrader.domain.trading.cost.FeeSchedule;
 import com.aresstack.aitrader.domain.trading.cost.FeeTariff;
 import com.aresstack.aitrader.domain.trading.cost.VolumeOperator;
+import demo.ui.fx.ui.Dialogs;
+import demo.ui.fx.ui.InfoSign;
+import demo.ui.fx.ui.TableColumns;
+import demo.ui.fx.ui.WindowEdges;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
-import javafx.geometry.Insets;
-import javafx.scene.Scene;
+import javafx.event.ActionEvent;
+import javafx.geometry.Pos;
 import javafx.scene.control.Button;
-import javafx.scene.control.CheckBox;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.control.cell.ComboBoxTableCell;
 import javafx.scene.control.cell.TextFieldTableCell;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.Window;
+import javafx.stage.WindowEvent;
+import javafx.util.converter.DefaultStringConverter;
 
 import java.math.BigDecimal;
-import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
- * The user's fee tariff in a table: read the rules, correct them against the broker's price list
- * and confirm them. Until confirmed, every fee stays "unbekannt"; nobody has to edit a file.
- * In demo mode the bundled synthetic tariff is shown read-only.
+ * The single rules of the price list in a table, for conditions that a discount or a fixed price cannot say. It begins
+ * with the rules that count now. Stored, they replace the bank's price list until the user goes back to it.
  */
 public final class TariffView extends VBox {
+    private static final String BOTH = "beide", BUY = "Kauf", SELL = "Verkauf";
+    /** The product groups in the user's words. */
+    private static final Map<String, String> GROUPS = groups();
+    private static final String HELP = "Ein Doppelklick ändert ein Feld. Was leer ist, gilt für alle. Mehrere Namen trennst du mit einem Komma.\n\n"
+            + "„ab 1.000“ schließt genau 1.000 € ein, „über 1.000“ nicht.\n\nIst leer, was die Börse nimmt, steht die Gebühr nur als „ab …“ da.\n\n"
+            + "Passen mehrere Regeln auf eine Order, zählt die genaueste.";
+
     /** One rule as the texts of its row; what the table does not show is kept from the original. */
     static final class Row {
         FeeRule base;
-        String venue, issuer, productGroup, side, minVolume, operator, fixed, percent, minimum, maximum, thirdParty, from, to;
+        String venue, issuer, group, side, size, fixed, percent, minimum, maximum, exchange, from, to;
 
         Row(FeeRule rule) {
             base = rule;
-            venue = rule.venue();
-            issuer = rule.issuer();
-            productGroup = rule.productGroup();
-            side = rule.side() == null ? "beide" : rule.side() == OrderDraft.Side.BUY ? "Kauf" : "Verkauf";
-            minVolume = TradingText.input(rule.minVolume());
-            operator = rule.operator() == null ? "" : rule.operator().label();
-            fixed = TradingText.input(rule.feeSchedule().fixed());
+            venue = listed(rule.venue());
+            issuer = listed(rule.issuer());
+            group = names(rule.productGroup()).map(name -> GROUPS.getOrDefault(name, name)).collect(Collectors.joining(", "));
+            side = rule.side() == null ? BOTH : rule.side() == OrderDraft.Side.BUY ? BUY : SELL;
+            size = rule.minVolume() == null || rule.operator() == null ? "" : rule.operator().label() + " " + TradingText.quantity(rule.minVolume());
+            fixed = euros(rule.feeSchedule().fixed());
             percent = TradingText.input(rule.feeSchedule().percent());
-            minimum = TradingText.input(rule.feeSchedule().minimum());
-            maximum = TradingText.input(rule.feeSchedule().maximum());
-            thirdParty = TradingText.input(rule.thirdPartyCosts());
+            minimum = euros(rule.feeSchedule().minimum());
+            maximum = euros(rule.feeSchedule().maximum());
+            exchange = euros(rule.thirdPartyCosts());
             from = rule.validFrom() == null ? "" : TradingText.date(rule.validFrom());
             to = rule.validTo() == null ? "" : TradingText.date(rule.validTo());
         }
 
         /** The rule as edited; a wrong entry names its column. */
-        FeeRule toRule(Instant checkedAt) {
-            OrderDraft.Side parsedSide = switch (side.strip().toLowerCase()) {
-                case "", "beide" -> null;
-                case "kauf" -> OrderDraft.Side.BUY;
-                case "verkauf" -> OrderDraft.Side.SELL;
-                default -> throw new IllegalArgumentException("Seite: bitte „Kauf“, „Verkauf“ oder „beide“.");
-            };
-            BigDecimal threshold = number("Schwelle", minVolume);
-            VolumeOperator parsedOperator = null;
-            if (threshold != null) {
-                String wanted = operator.strip().toLowerCase();
-                for (VolumeOperator candidate : VolumeOperator.values()) {
-                    if (candidate.label().equalsIgnoreCase(wanted)) parsedOperator = candidate;
-                }
-                if (parsedOperator == null) throw new IllegalArgumentException("Vergleich: bitte „ab“ oder „über“ zur Schwelle angeben.");
+        FeeRule toRule(String source, Instant checkedAt) {
+            OrderDraft.Side parsedSide = side.equals(BUY) ? OrderDraft.Side.BUY : side.equals(SELL) ? OrderDraft.Side.SELL : null;
+            VolumeOperator operator = null;
+            BigDecimal least = null;
+            if (!size.isBlank()) {
+                String wanted = size.strip().toLowerCase(Locale.GERMAN);
+                operator = Arrays.stream(VolumeOperator.values()).filter(each -> wanted.startsWith(each.label())).findFirst().orElse(VolumeOperator.GTE);
+                least = number("Ordergröße", wanted.startsWith(operator.label()) ? wanted.substring(operator.label().length()) : wanted);
             }
-            return new FeeRule(base.id(), base.broker(), base.depotModel(), venue, issuer, productGroup, parsedSide, base.orderType(),
-                    day("Gilt von", from), day("Gilt bis", to), base.currency(), threshold, parsedOperator, base.basis(),
-                    new FeeSchedule(number("Festbetrag", fixed), number("Prozent", percent), number("Minimum", minimum),
-                            number("Maximum", maximum)),
-                    number("Fremdkosten", thirdParty), base.partialFills(), base.source(), checkedAt);
+            return new FeeRule(base.id(), base.broker(), base.depotModel(), joined(names(venue)), joined(names(issuer)),
+                    joined(names(group).map(TariffView::group)), parsedSide, base.orderType(), day("Gilt von", from), day("Gilt bis", to), base.currency(),
+                    least, operator, base.basis(),
+                    new FeeSchedule(number("Fest", fixed), number("Prozent", percent), number("Mindestens", minimum), number("Höchstens", maximum)),
+                    number("Börse", exchange), base.partialFills(), source, checkedAt);
+        }
+
+        private static String euros(BigDecimal amount) {
+            return amount == null ? "" : TradingText.price(amount);
         }
 
         private static BigDecimal number(String column, String text) {
             if (text == null || text.isBlank()) return null;
-            // "1.000" could be a thousand or one; a fee rule must not rest on a guess.
-            if (text.strip().matches("\\d{1,3}(\\.\\d{3})+")) {
-                throw new IllegalArgumentException(column + ": „" + text + "“ ist mehrdeutig. Bitte ohne Tausenderpunkt schreiben, "
-                        + "z. B. 1000 oder 3,90.");
-            }
-            return TradingText.parse(text).orElseThrow(() -> new IllegalArgumentException(column + ": „" + text + "“ ist keine Zahl."));
+            return TradingText.parse(text).filter(value -> value.signum() >= 0)
+                    .orElseThrow(() -> new IllegalArgumentException(column + ": „" + text.strip() + "“ ist kein Betrag."));
         }
 
         private static LocalDate day(String column, String text) {
             if (text == null || text.isBlank()) return null;
             return TradingText.parseDate(text)
-                    .orElseThrow(() -> new IllegalArgumentException(column + ": „" + text + "“ ist kein Datum (TT.MM.JJJJ)."));
+                    .orElseThrow(() -> new IllegalArgumentException(column + ": „" + text + "“ ist kein Datum. Schreib zum Beispiel 31.12.2027."));
         }
     }
 
-    private final TradingMode mode;
     private final JsonFeeTariffSource source;
     private final Clock clock;
+    private final FeeTariff before;
     private final ObservableList<Row> rows = FXCollections.observableArrayList();
     private final TableView<Row> table = new TableView<>(rows);
-    private final Label state = new Label();
-    private final Label status = new Label();
-    private final TextField version = TradingUi.field("tariff-version", "z. B. 2026-01", 140);
-    private final TextField origin = TradingUi.field("tariff-source", "Preisverzeichnis, Stand und Fundstelle", 420);
-    private final CheckBox compared = new CheckBox("Ich habe diese Regeln mit dem aktuellen Preis- und Leistungsverzeichnis verglichen.");
-    private final Button confirm = new Button("Tarif bestätigen und speichern");
-    private final Button draft = new Button("Unbestätigt speichern");
-    private Runnable onSaved = () -> { };
-    private FeeTariff loaded;
+    private final Label problem = new Label();
 
-    public TariffView(TradingMode mode, JsonFeeTariffSource source, Clock clock) {
-        this.mode = mode;
+    public TariffView(JsonFeeTariffSource source, Clock clock) {
         this.source = source;
         this.clock = clock;
+        before = source.load(TradingMode.LIVE);
+        rows.setAll(before.rules().stream().map(Row::new).toList());
+        getStyleClass().add("tariff");
         setSpacing(8);
-        setPadding(new Insets(12));
-        setStyle("-fx-padding: 12;");
-        state.setId("tariff-state");
-        state.setWrapText(true);
-        status.setId("tariff-status");
-        status.setWrapText(true);
-        status.getStyleClass().add("caption");
         table.setId("tariff-rules");
-        table.setEditable(mode != TradingMode.DEMO);
-        table.setPlaceholder(TradingUi.placeholder("Keine Regeln. Ohne Regel bleibt jede Gebühr unbekannt."));
-        column("Handelsplatz", 110, row -> row.venue, (row, value) -> row.venue = value);
-        column("Emittent", 110, row -> row.issuer, (row, value) -> row.issuer = value);
-        column("Produktgruppe", 105, row -> row.productGroup, (row, value) -> row.productGroup = value);
-        column("Seite", 65, row -> row.side, (row, value) -> row.side = value);
-        column("Vergleich", 75, row -> row.operator, (row, value) -> row.operator = value);
-        column("Schwelle €", 80, row -> row.minVolume, (row, value) -> row.minVolume = value);
-        column("Festbetrag €", 95, row -> row.fixed, (row, value) -> row.fixed = value);
-        column("Prozent", 65, row -> row.percent, (row, value) -> row.percent = value);
-        column("Minimum €", 80, row -> row.minimum, (row, value) -> row.minimum = value);
-        column("Maximum €", 80, row -> row.maximum, (row, value) -> row.maximum = value);
-        column("Fremdkosten €", 105, row -> row.thirdParty, (row, value) -> row.thirdParty = value);
-        column("Gilt von", 85, row -> row.from, (row, value) -> row.from = value);
-        column("Gilt bis", 85, row -> row.to, (row, value) -> row.to = value);
+        table.setEditable(true);
+        table.setPlaceholder(TradingUi.placeholder("Ohne Regel wäre jede Gebühr unbekannt."));
+        TableColumn<Row, String> venue = column("Handelsplatz", row -> row.venue, (row, value) -> row.venue = value);
+        TableColumn<Row, String> issuer = column("Emittent", row -> row.issuer, (row, value) -> row.issuer = value);
+        TableColumn<Row, String> group = column("Art", row -> row.group, (row, value) -> row.group = value);
+        TableColumn<Row, String> side = column("Seite", row -> row.side, (row, value) -> row.side = value);
+        side.setCellFactory(ComboBoxTableCell.forTableColumn(BOTH, BUY, SELL));
+        TableColumn<Row, String> size = column("Ordergröße €", row -> row.size, (row, value) -> row.size = value);
+        TableColumn<Row, String> fixed = column("Fest €", row -> row.fixed, (row, value) -> row.fixed = value);
+        TableColumn<Row, String> percent = column("Prozent", row -> row.percent, (row, value) -> row.percent = value);
+        TableColumn<Row, String> minimum = column("Mindestens €", row -> row.minimum, (row, value) -> row.minimum = value);
+        TableColumn<Row, String> maximum = column("Höchstens €", row -> row.maximum, (row, value) -> row.maximum = value);
+        TableColumn<Row, String> exchange = column("Börse €", row -> row.exchange, (row, value) -> row.exchange = value);
+        TableColumn<Row, String> from = column("Gilt von", row -> row.from, (row, value) -> row.from = value);
+        TableColumn<Row, String> to = column("Gilt bis", row -> row.to, (row, value) -> row.to = value);
+        TableColumns.of(table, "fee-rules").scrolls().always(venue, issuer, group, side, size, fixed, percent, minimum, maximum, exchange, from, to)
+                .numbers(size, fixed, percent, minimum, maximum, exchange)
+                .explain(venue, "Name oder Kürzel des Handelsplatzes. „LiveTrading“ heißt: direkt mit der Bank gehandelt.")
+                .explain(size, "Ab welchem Betrag die Regel gilt, zum Beispiel „ab 1.000“")
+                .explain(fixed, "Dieser Betrag fällt bei jeder Order an, der Anteil in Prozent kommt dazu.")
+                .explain(percent, "Anteil am Betrag der Order").explain(minimum, "So viel kostet die Order wenigstens.")
+                .explain(maximum, "Mehr kostet die Order nie.").explain(exchange, "Was die Börse zusätzlich nimmt")
+                .install();
         VBox.setVgrow(table, Priority.ALWAYS);
 
         Button add = new Button("Regel hinzufügen");
@@ -155,150 +165,157 @@ public final class TariffView extends VBox {
         add.setOnAction(event -> addRule());
         Button remove = new Button("Regel entfernen");
         remove.setId("tariff-remove");
-        remove.setOnAction(event -> {
-            Row chosen = table.getSelectionModel().getSelectedItem();
-            if (chosen != null) rows.remove(chosen);
-            touched();
-        });
-        compared.setId("tariff-compared");
-        confirm.setId("tariff-confirm");
-        confirm.setDisable(true);
-        compared.selectedProperty().addListener((observable, before, checked) -> confirm.setDisable(!checked));
-        confirm.setOnAction(event -> save(true));
-        draft.setId("tariff-save-draft");
-        draft.setOnAction(event -> save(false));
-        boolean editable = mode != TradingMode.DEMO;
-        for (javafx.scene.Node node : List.of(add, remove, compared, confirm, draft, version, origin)) node.setDisable(!editable);
-        confirm.setDisable(true);
+        remove.disableProperty().bind(table.getSelectionModel().selectedItemProperty().isNull());
+        remove.setOnAction(event -> rows.remove(table.getSelectionModel().getSelectedItem()));
+        HBox tools = new HBox(6, add, remove, new InfoSign(HELP));
+        tools.setAlignment(Pos.CENTER_LEFT);
 
-        Label help = TradingUi.muted("Zelle doppelt anklicken zum Ändern. Leer heißt bei Handelsplatz, Emittent und Produktgruppe "
-                + "„für alle“, bei Fremdkosten „unbekannt“. Mehrere Namen mit | trennen, z. B. „STU|Stuttgart“. "
-                + "„ab 1.000“ schließt genau 1.000 € ein, „über 1.000“ nicht.");
-        help.setWrapText(true);
-        help.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
-        state.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
-        getChildren().addAll(state, table, help, new HBox(6, add, remove),
-                new HBox(6, TradingUi.caption("Version"), version, TradingUi.caption("Quelle"), origin),
-                compared, new HBox(6, confirm, draft), status);
-        reload();
+        problem.setId("tariff-problem");
+        problem.getStyleClass().add("tariff-problem");
+        problem.setWrapText(true);
+        problem.setMinHeight(Region.USE_PREF_SIZE);
+        problem.managedProperty().bind(problem.textProperty().isNotEmpty());
+        problem.visibleProperty().bind(problem.managedProperty());
+        getChildren().addAll(table, tools, problem);
     }
 
-    public void setOnSaved(Runnable handler) {
-        onSaved = handler == null ? () -> { } : handler;
-    }
-
-    private void column(String name, double width, Function<Row, String> read, BiConsumer<Row, String> write) {
+    private TableColumn<Row, String> column(String name, Function<Row, String> read, BiConsumer<Row, String> write) {
         TableColumn<Row, String> column = new TableColumn<>(name);
-        column.setPrefWidth(width);
         column.setSortable(false);
         column.setCellValueFactory(cell -> new ReadOnlyStringWrapper(read.apply(cell.getValue())));
-        column.setCellFactory(TextFieldTableCell.forTableColumn());
-        column.setOnEditCommit(event -> {
-            write.accept(event.getRowValue(), event.getNewValue() == null ? "" : event.getNewValue().strip());
-            touched();
-        });
+        column.setCellFactory(made -> new Cell(write));
+        column.setOnEditCommit(event -> write.accept(event.getRowValue(), event.getNewValue() == null ? "" : event.getNewValue().strip()));
         table.getColumns().add(column);
+        return column;
     }
 
-    /** Any change withdraws the tick: what is confirmed must be what was compared. */
-    private void touched() {
-        compared.setSelected(false);
-        status.setText("Geändert, noch nicht gespeichert.");
-        table.refresh();
-    }
-
+    /** A new rule begins as a copy of the chosen one, because most rules differ in one or two things. */
     private void addRule() {
         Row chosen = table.getSelectionModel().getSelectedItem();
-        String id = "regel-" + (rows.size() + 1) + "-" + clock.millis();
-        FeeRule base = chosen != null ? chosen.base : new FeeRule(id, "", "", "", "", "", null, null, null, null, "EUR", null, null,
+        FeeRule like = chosen != null ? chosen.base : new FeeRule("neu", "", "", "", "", "", null, null, null, null, "EUR", null, null,
                 FeeRule.Basis.ORDER_VOLUME, new FeeSchedule(null, null, null, null), null, FeeRule.PartialFillPolicy.UNKNOWN, "", null);
-        Row row = chosen != null ? new Row(chosen.base) : new Row(base);
-        row.base = new FeeRule(id, base.broker(), base.depotModel(), base.venue(), base.issuer(), base.productGroup(), base.side(),
-                base.orderType(), base.validFrom(), base.validTo(), base.currency(), base.minVolume(), base.operator(), base.basis(),
-                base.feeSchedule(), base.thirdPartyCosts(), base.partialFills(), "", null);
+        Row row = new Row(like);
+        row.base = new FeeRule("regel-" + (rows.size() + 1) + "-" + clock.millis(), like.broker(), like.depotModel(), like.venue(), like.issuer(),
+                like.productGroup(), like.side(), like.orderType(), like.validFrom(), like.validTo(), like.currency(), like.minVolume(), like.operator(),
+                like.basis(), like.feeSchedule(), like.thirdPartyCosts(), like.partialFills(), "", null);
         rows.add(row);
-        table.getSelectionModel().select(row);
-        touched();
+        table.getSelectionModel().clearAndSelect(rows.size() - 1);
+        table.scrollTo(row);
     }
 
-    public void reload() {
-        loaded = source.load(mode);
-        rows.setAll(loaded.rules().stream().map(Row::new).toList());
-        version.setText(loaded.version());
-        origin.setText(loaded.verified() || mode == TradingMode.DEMO ? loaded.source() : "");
-        compared.setSelected(false);
-        status.setText("");
-        showState();
-    }
-
-    private void showState() {
-        String problem = mode == TradingMode.DEMO ? "" : source.problem();
-        if (mode == TradingMode.DEMO) {
-            state.setText("Demo-Tarif mit erfundenen Werten. Im Demo-Modus gilt nur dieser; der eigene Tarif wird im Echtbetrieb gepflegt.");
-        } else if (!problem.isBlank()) {
-            state.setText(problem + " Bis ein Tarif gespeichert ist, steht jede Gebühr als „unbekannt“ da.");
-        } else if (loaded.verified()) {
-            state.setText("Tarif „" + loaded.version() + "“ ist bestätigt. Gebühren werden nach diesen Regeln geschätzt; "
-                    + "verbindlich ist nur die Kosteninformation des Brokers.");
-        } else {
-            state.setText("Dieser Tarif ist noch nicht bestätigt, die Werte sind Platzhalter. Bis zur Bestätigung steht jede Gebühr als "
-                    + "„unbekannt“ da. Bitte die Regeln mit dem aktuellen Preisverzeichnis vergleichen, anpassen und unten bestätigen.");
-        }
-    }
-
-    /** The tariff as the table shows it; throws with the row and column of a wrong entry. */
-    FeeTariff edited(boolean verified) {
+    /** The rules as the table shows them; throws with the row and column of a wrong entry. */
+    FeeTariff edited() {
+        // What still stands in an open field counts.
+        table.edit(-1, null);
+        if (rows.isEmpty()) throw new IllegalArgumentException("Ohne Regel wäre jede Gebühr unbekannt. Mit „Abbrechen“ bleibt alles, wie es war.");
         Instant now = clock.instant();
+        String named = "Eigene Regeln vom " + TradingText.date(LocalDate.ofInstant(now, before.zone()));
         List<FeeRule> rules = new ArrayList<>();
-        for (int index = 0; index < rows.size(); index++) {
+        for (Row row : rows) {
             try {
-                Row row = rows.get(index);
-                rules.add(row.toRule(verified ? now : row.base.checkedAt()));
+                rules.add(row.toRule(named, now));
             } catch (IllegalArgumentException wrong) {
-                throw new IllegalArgumentException("Regel " + (index + 1) + ": " + wrong.getMessage());
+                table.getSelectionModel().clearAndSelect(rows.indexOf(row));
+                table.scrollTo(row);
+                throw new IllegalArgumentException("Zeile " + (rows.indexOf(row) + 1) + ", " + wrong.getMessage());
             }
         }
-        if (verified && rules.isEmpty()) throw new IllegalArgumentException("Ein Tarif ohne Regel kann nicht bestätigt werden.");
-        if (verified && origin.getText().isBlank()) {
-            throw new IllegalArgumentException("Bitte die Quelle nennen, z. B. „Preisverzeichnis Stand 01.2026“.");
-        }
-        String name = version.getText().isBlank() ? LocalDate.now(clock).toString() : version.getText().strip();
-        return new FeeTariff(name, loaded.zone(), rules, origin.getText().strip(), verified);
+        return new FeeTariff(named, before.zone(), rules, named, true);
     }
 
-    private void save(boolean verified) {
+    /** Stores the rules; false when something in them is wrong, which the window then says. */
+    boolean save() {
         try {
-            FeeTariff tariff = edited(verified);
-            source.save(tariff);
-            reload();
-            status.setText(verified ? "Gespeichert und bestätigt. Die Vorschauen rechnen ab sofort damit."
-                    : "Gespeichert, aber unbestätigt: Gebühren bleiben „unbekannt“.");
-            onSaved.run();
+            source.save(edited());
+            return true;
         } catch (RuntimeException failure) {
-            status.setText(failure.getMessage() == null ? "Der Tarif konnte nicht gespeichert werden." : failure.getMessage());
+            problem.setText(failure.getMessage() == null ? "Die Regeln ließen sich nicht speichern." : failure.getMessage());
+            return false;
         }
     }
 
-    /** Where the trading system keeps its files: the same directory the desk was assembled on. */
-    static Path tradingDirectory() {
-        String home = System.getProperty("aitrader.home");
-        Path base = home != null && !home.isBlank() ? Path.of(home) : Path.of(System.getProperty("user.home"), ".ai-trader");
-        return base.resolve("trading");
+    /** Shows the rules in a window of their own and waits until it is closed; {@code saved} runs when they were stored. */
+    public static void open(Window owner, JsonFeeTariffSource source, Clock clock, Runnable saved) {
+        TariffView view = new TariffView(source, clock);
+        Dialog<Void> dialog = Dialogs.decorate(new Dialog<>());
+        if (owner != null) dialog.initOwner(owner);
+        dialog.setTitle("Preisliste ändern");
+        dialog.setResizable(true);
+        DialogPane pane = dialog.getDialogPane();
+        ButtonType save = new ButtonType("Speichern", ButtonBar.ButtonData.OK_DONE);
+        pane.getButtonTypes().addAll(save, new ButtonType("Abbrechen", ButtonBar.ButtonData.CANCEL_CLOSE));
+        pane.setContent(view);
+        pane.setPrefSize(Math.min(1230, Dialogs.screen(owner).getWidth() - 24), Math.min(560, Dialogs.screen(owner).getHeight() - 24));
+        boolean[] stored = new boolean[1];
+        pane.lookupButton(save).addEventFilter(ActionEvent.ACTION, event -> {
+            stored[0] = view.save();
+            if (!stored[0]) event.consume();
+        });
+        Stage stage = (Stage) pane.getScene().getWindow();
+        stage.addEventHandler(WindowEvent.WINDOW_SHOWN, event -> {
+            Dialogs.keepOn(Dialogs.screen(owner), stage);
+            WindowEdges.install(stage, pane, () -> { });
+        });
+        dialog.showAndWait();
+        if (stored[0]) saved.run();
     }
 
-    /** Open the tariff in a window of its own; {@code onSaved} lets the caller recalculate. */
-    public static void open(Window owner, TradingMode mode, Clock clock, Runnable onSaved) {
-        TariffView view = new TariffView(mode, new JsonFeeTariffSource(tradingDirectory()), clock);
-        view.setOnSaved(onSaved);
-        Stage stage = new Stage();
-        if (owner != null) {
-            stage.initOwner(owner);
-            stage.initModality(Modality.WINDOW_MODAL);
+    /** A field that keeps what was typed when the user goes on without pressing Enter; Esc drops it. */
+    private static final class Cell extends TextFieldTableCell<Row, String> {
+        private final BiConsumer<Row, String> write;
+        private boolean dropped;
+
+        Cell(BiConsumer<Row, String> write) {
+            super(new DefaultStringConverter());
+            this.write = write;
+            addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+                if (event.getCode() != KeyCode.ESCAPE || !isEditing()) return;
+                // Leaves the field and not the whole window.
+                event.consume();
+                dropped = true;
+                cancelEdit();
+                dropped = false;
+            });
         }
-        stage.setTitle("Gebührentarif prüfen und bestätigen");
-        Scene scene = new Scene(view, 1180, 520);
-        if (owner != null && owner.getScene() != null) scene.getStylesheets().setAll(owner.getScene().getStylesheets());
-        stage.setScene(scene);
-        stage.show();
+
+        @Override public void cancelEdit() {
+            String typed = !dropped && getGraphic() instanceof TextField field ? field.getText().strip() : null;
+            Row row = getTableRow() == null ? null : getTableRow().getItem();
+            super.cancelEdit();
+            if (typed == null || row == null || typed.equals(getItem())) return;
+            write.accept(row, typed);
+            getTableView().refresh();
+        }
+    }
+
+    private static Map<String, String> groups() {
+        Map<String, String> names = new LinkedHashMap<>();
+        names.put("SHARE", "Aktien");
+        names.put("ETF", "ETFs");
+        names.put("WARRANT", "Optionsscheine");
+        names.put("KNOCK_OUT", "Knock-outs");
+        names.put("CERTIFICATE", "Zertifikate");
+        return names;
+    }
+
+    /** "Optionsscheine", or "Optionsschein", as the price list calls it. */
+    private static String group(String written) {
+        String wanted = written.toLowerCase(Locale.GERMAN);
+        return GROUPS.entrySet().stream()
+                .filter(group -> group.getValue().toLowerCase(Locale.GERMAN).startsWith(wanted) && wanted.length() >= group.getValue().length() - 1)
+                .map(Map.Entry::getKey).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Art: „" + written + "“ gibt es hier nicht. Möglich sind " + String.join(", ", GROUPS.values()) + "."));
+    }
+
+    private static Stream<String> names(String text) {
+        return Arrays.stream((text == null ? "" : text).split("[|,;]")).map(String::strip).filter(name -> !name.isEmpty());
+    }
+
+    private static String listed(String names) {
+        return names(names).collect(Collectors.joining(", "));
+    }
+
+    private static String joined(Stream<String> names) {
+        return names.collect(Collectors.joining("|"));
     }
 }

@@ -1,307 +1,410 @@
 package demo.ui.fx.trading;
 
 import com.aresstack.aitrader.application.port.Subscription;
-import com.aresstack.aitrader.application.trading.desk.TradingDesk;
+import com.aresstack.aitrader.application.trading.position.PositionNote;
+import com.aresstack.aitrader.application.trading.position.PositionWatch;
+import com.aresstack.aitrader.application.trading.position.PositionWatch.Board;
+import com.aresstack.aitrader.application.trading.position.WatchedPosition;
 import com.aresstack.aitrader.application.workspace.PanelKind;
-import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
-import com.aresstack.aitrader.application.workspace.WorkspaceState;
-import com.aresstack.aitrader.domain.Instrument;
-import com.aresstack.aitrader.domain.OrderDraft;
-import com.aresstack.aitrader.domain.trading.Finding;
-import com.aresstack.aitrader.domain.trading.cost.BreakEven;
-import com.aresstack.aitrader.domain.trading.cost.Holdings;
-import com.aresstack.aitrader.domain.trading.cost.OrderIntent;
-import com.aresstack.aitrader.domain.trading.cost.PlannedOrder;
-import com.aresstack.aitrader.domain.trading.plan.ExitDecision;
-import com.aresstack.aitrader.domain.trading.plan.ExitSignal;
-import com.aresstack.aitrader.domain.trading.plan.PositionStatus;
+import demo.ui.fx.dnd.InstrumentTransfer;
+import demo.ui.fx.export.CsvExportDialog;
 import demo.ui.fx.export.ExportActions;
+import demo.ui.fx.export.PrintPages;
+import demo.ui.fx.export.PrintPreview;
 import demo.ui.fx.panel.InstrumentActions;
+import demo.ui.fx.panel.ListPick;
+import demo.ui.fx.present.AdvisorMay;
+import demo.ui.fx.present.Presentable;
+import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.ui.ChoiceMenu;
+import demo.ui.fx.ui.EmptyState;
+import demo.ui.fx.ui.InSight;
 import demo.ui.fx.ui.Toolbar;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
+import javafx.application.Platform;
+import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
-import javafx.geometry.Insets;
-import javafx.geometry.Orientation;
-import javafx.scene.control.Button;
+import javafx.scene.Node;
+import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.ProgressIndicator;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SplitPane;
-import javafx.scene.control.TableRow;
-import javafx.scene.control.TableView;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.GridPane;
-import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
-import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Collectors;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * The positions that belong to plans in one window: plan, next review, open limit, free pieces,
- * break-even of the remainder and the result so far. A missing valuation is written as missing
- * and a confirmed empty position as empty; the two never look alike. Exit signals lead to at
- * most one sell draft, which the user may take into the order ticket. Nothing is sent from here.
+ * Everything the user holds, in the depot of the bank and in the practice accounts. What cannot wait stands at the top;
+ * every position says in one sentence how it stands, and the button beside it does what helps. A click shows more about
+ * it: beside the list, in a narrow window in its place. A double click passes its value on to the windows that go by
+ * lists ({@link ListPick}). Nothing is sent from here.
  */
 public final class PositionsView extends BorderPane implements AutoCloseable {
+    private enum Place { ALL, DEPOT, PRACTICE }
+
+    private static final String NAME = "Positionsüberwachung";
+    private static final String PLACE = "positions.place", CHOSEN = "positions.chosen", DIVIDER = "positions.divider";
+    /** Below this width there is room for the list or for one position, not for both. */
+    private static final double SLIM = 660;
+
     private final DesktopContext context;
     private final FxWorkspace workspace;
-    private final TradingDesk desk;
-    private final Async async;
-    private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Positionsüberwachung");
-    private final TableView<PositionStatus> table = new TableView<>();
-    private final Label status = new Label();
-    private final Label planLine;
-    private final Label holdingsLine;
-    private final Label limitsLine;
-    private final Label breakEvenLine;
-    private final Label resultLine;
-    private final Label signalsLine;
-    private final Label decisionLine;
-    private final VBox findings = TradingUi.findings("positions-findings");
-    private final Button emergency = new Button("Notausstieg vorbereiten");
-    private final Button refuted = new Button("These widerlegt: Verkauf vorbereiten");
-    private final Button toTicket = new Button("Entwurf in die Ordermaske übernehmen");
-    private final Subscription changes;
-    private final Subscription account;
-    /** The products of the positions as the broker knows them, by the key of their reference. */
-    private Map<String, Instrument> products = Map.of();
-    private PlannedOrder draft;
+    private final WindowMemory memory;
+    private final PositionWatch watch;
+    /** Whether the watch belongs to this window, because the program has none. */
+    private final boolean own;
+    private final PositionDeeds deeds;
+    private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper(NAME);
+    private final Hyperlink summary = new Hyperlink();
+    private final ProgressIndicator busy = new ProgressIndicator();
+    private final ChoiceMenu<Place> place = new ChoiceMenu<>("Welche Positionen zu sehen sind");
+    private final VBox cards = new VBox();
+    private final Label unknown = TradingUi.muted("Dein Depot bei der Bank ist nicht verbunden.");
+    private final ScrollPane list = TradingUi.scroll(new VBox(cards, unknown));
+    private final PositionDetail detail;
+    private final ScrollPane beside;
+    private final SplitPane split = new SplitPane();
+    private final EmptyState empty = new EmptyState(Icons.BRIEFCASE, "");
+    private final ContextMenu menu = new ContextMenu();
+    private final Map<String, PositionCard> known = new HashMap<>();
+    private final AtomicReference<Board> arrived = new AtomicReference<>();
+    private final ListPick<WatchedPosition> picks;
+    private final InSight inSight;
+    private final ChangeListener<String> wanted = (observable, before, key) -> wanted();
+    private Subscription following = () -> { };
+    private Board board;
+    private List<WatchedPosition> shown = List.of();
+    private WatchedPosition clicked;
+    /** In a narrow window: what the last click opened, until the mouse is pressed anew. */
+    private WatchedPosition opened;
+    private String chosen;
+    /** In a narrow window: whether one position stands in the place of the list. */
+    private boolean inside;
+    private Boolean slim;
     private boolean closed;
 
     public PositionsView(DesktopContext context, FxWorkspace workspace) {
         this.context = context;
         this.workspace = workspace;
-        this.desk = context.trading();
-        this.async = new Async(context.worker());
+        memory = TradingWorkbench.of(context).windows();
+        PositionWatch shared = context.research().find(PositionWatch.class).orElse(null);
+        own = shared == null;
+        watch = own ? TradingFeature.positions(context) : shared;
+        deeds = new PositionDeeds(context, () -> workspace, this::problem);
+        detail = new PositionDetail(context, deeds, this::toList);
+        beside = TradingUi.scroll(detail);
+        beside.setFitToHeight(true);
+        beside.addEventFilter(MouseEvent.ANY, this::secondClick);
+        picks = ListPick.tiles(this, workspace, () -> shown, held -> InstrumentTransfer.of(held.position().instrument(), held.position().listing()))
+                .by(held -> held.position().key());
+        chosen = memory.text(CHOSEN, "");
         getStyleClass().add("positions-view");
         setId("positions-view");
 
-        Toolbar bar = new Toolbar(TradingUi.caption("Positionen mit Handelsplan"));
-        bar.spacer();
-        bar.getChildren().add(TradingUi.modeBadge(desk.mode()));
-        setTop(bar);
-
-        table.setId("positions-table");
-        TradingUi.column(table, "Plan", 150, row -> row.plan().underlyingInstrument().label());
-        TradingUi.column(table, "These", 90, row -> row.plan().current().state().label());
-        TradingUi.column(table, "Produkt", 160, row -> row.product().label());
-        TradingUi.column(table, "Bestand", 210, row -> TradingText.holdings(row.holdings()));
-        TradingUi.number(table, "Frei", 70, row -> row.holdings().free().map(TradingText::quantity).orElse(TradingText.UNKNOWN));
-        TradingUi.column(table, "Geldkurs", 170, row -> TradingText.sourced(row.bid()));
-        TradingUi.column(table, "Nächste Prüfung", 120, row -> row.nextCheck().map(TradingText::stamp).orElse(TradingText.MISSING));
-        TradingUi.column(table, "Offenes Limit", 150, PositionsView::limits);
-        TradingUi.number(table, "Rest-Gewinnschwelle", 100, row -> row.remainderBreakEven().flatMap(BreakEven::price)
-                .map(TradingText::price).orElse(TradingText.UNKNOWN));
-        TradingUi.number(table, "Realisiert", 100, row -> TradingText.signed(row.realised()));
-        TradingUi.number(table, "Offen zum Geld", 110, row -> row.unrealised().map(TradingText::signed).orElse("nicht bewertet"));
-        TradingUi.number(table, "Gesamt", 100, row -> row.total().map(TradingText::signed).orElse("nicht bewertet"));
-        TradingUi.column(table, "Signale", 160, row -> row.signals().stream().map(signal -> signal.intent().label())
-                .distinct().collect(Collectors.joining(", ")));
-        table.setPlaceholder(TradingUi.placeholder("Noch keine Position mit Handelsplan. Sobald ein Plan ein Produkt hat und das Depot"
-                + " dazu einen Bestand meldet, erscheint er hier von selbst."));
-        table.getSelectionModel().selectedItemProperty().addListener((observable, before, after) -> showDetail(after));
-        table.setRowFactory(view -> {
-            TableRow<PositionStatus> row = new TableRow<>();
-            row.setOnMouseClicked(click -> {
-                if (click.getClickCount() == 2 && !row.isEmpty()) openPlan(row.getItem());
-            });
-            return row;
+        setTop(toolbar());
+        cards.setId("positions-list");
+        cards.getStyleClass().add("position-cards");
+        unknown.getStyleClass().add("positions-unknown");
+        list.setMinWidth(0);
+        split.setId("positions-split");
+        split.getItems().setAll(list, beside);
+        SplitPane.setResizableWithParent(list, false);
+        split.setDividerPositions(memory.read(DIVIDER, Double.class).orElse(0.42));
+        split.getDividers().getFirst().positionProperty().addListener((observable, before, now) -> {
+            if (split.getScene() != null && split.getWidth() > 0) memory.keep(DIVIDER, Math.round(now.doubleValue() * 100) / 100.0);
         });
-        MenuItem open = new MenuItem("Handelsplan öffnen");
-        open.setOnAction(action -> Optional.ofNullable(table.getSelectionModel().getSelectedItem()).ifPresent(this::openPlan));
-        ContextMenu menu = new ContextMenu(open, InstrumentActions.place());
-        menu.getItems().addAll(ExportActions.table(table, () -> "Positionsüberwachung"));
-        InstrumentActions.attach(context.research(), menu, () -> Optional.ofNullable(table.getSelectionModel().getSelectedItem())
-                .flatMap(row -> Optional.ofNullable(products.get(row.product().key())))
-                .map(product -> new InstrumentActions.Target(product, null, null, PanelKind.POSITIONS, this)));
-        table.setContextMenu(menu);
+        empty.setId("positions-empty");
+        widthProperty().addListener(observable -> turn());
 
-        GridPane detail = TradingUi.form();
-        planLine = TradingUi.value(detail, "Plan", "positions-plan");
-        holdingsLine = TradingUi.value(detail, "Bestand", "positions-holdings");
-        limitsLine = TradingUi.value(detail, "Offene Limits", "positions-limits");
-        breakEvenLine = TradingUi.value(detail, "Gewinnschwelle Rest", "positions-break-even");
-        resultLine = TradingUi.value(detail, "Ergebnis", "positions-result");
-        signalsLine = TradingUi.value(detail, "Ausstiegssignale", "positions-signals");
-        decisionLine = TradingUi.value(detail, "Verkaufsentwurf", "positions-decision");
-        emergency.setId("positions-emergency");
-        emergency.setOnAction(action -> raise(OrderIntent.RISK_EXIT, "Notausstieg vom Nutzer ausgelöst"));
-        refuted.setId("positions-refuted");
-        refuted.setOnAction(action -> raise(OrderIntent.THESIS_EXIT, "These vom Nutzer als widerlegt gemeldet"));
-        toTicket.setId("positions-to-ticket");
-        toTicket.setOnAction(action -> takeToTicket());
-        VBox lower = new VBox(6, detail, new HBox(8, emergency, refuted, toTicket), findings,
-                TradingUi.muted("Risikoverkäufe bleiben immer möglich, auch unter der Gebührenschwelle und ohne Kostenauskunft."
-                        + " Gesendet wird von hier aus nichts."));
-        lower.setPadding(new Insets(8));
-        SplitPane split = new SplitPane(table, TradingUi.scroll(lower));
-        split.setOrientation(Orientation.VERTICAL);
-        split.setDividerPositions(0.55);
-        setCenter(split);
-        status.getStyleClass().add("panel-status");
-        status.setId("positions-status");
-        status.setMaxWidth(Double.MAX_VALUE);
-        setBottom(status);
+        MenuItem sell = ExportActions.item("Verkaufen …", () -> Optional.ofNullable(clicked).ifPresent(held -> deeds.sell(held, null)));
+        menu.getItems().addAll(sell, InstrumentActions.place());
+        menu.getItems().addAll(export());
+        menu.setOnShowing(event -> sell.setDisable(clicked == null || !deeds.gap(clicked, PositionNote.Step.SELL).isEmpty()));
+        InstrumentActions.attach(context.research(), menu, () -> Optional.ofNullable(clicked).map(WatchedPosition::position)
+                .map(held -> new InstrumentActions.Target(held.instrument(), held.listing(), null, PanelKind.POSITIONS, this)));
 
-        changes = desk.monitor().onChange(changed -> Async.onFx(this::reload));
-        account = desk.data().followAccount(state -> Async.onFx(this::reload));
-        showDetail(null);
-        reload();
+        show(watch.now());
+        TradingWorkbench.of(context).positionRequestProperty().addListener(wanted);
+        // Prices are only followed while somebody sees them.
+        inSight = new InSight(this, seen -> {
+            following.close();
+            following = seen ? watch.follow(this::arrived) : () -> { };
+        });
+    }
+
+    private Toolbar toolbar() {
+        summary.setId("positions-summary");
+        summary.getStyleClass().add("strategies-verdict");
+        summary.setMinWidth(0);
+        summary.setTooltip(PlanPriceField.tip("Bei so vielen Positionen solltest du etwas tun oder nachsehen. Klick: zur dringendsten."));
+        summary.setOnAction(event -> {
+            if (!shown.isEmpty()) choose(shown.getFirst(), true);
+        });
+        AdvisorMay.press(summary);
+        busy.setId("positions-busy");
+        busy.setPrefSize(14, 14);
+        busy.setMaxSize(14, 14);
+        busy.setMinSize(14, 14);
+        place.setId("positions-place");
+        place.add(Place.ALL, "Alle").add(Place.DEPOT, "Depot").add(Place.PRACTICE, "Übungskonto");
+        place.setWanted(memory.read(PLACE, Place.class).orElse(Place.ALL));
+        place.setOnChosen(wanted -> {
+            memory.keep(PLACE, wanted);
+            show(board);
+        });
+        Toolbar bar = new Toolbar(summary, busy);
+        bar.spacer();
+        Label mode = TradingUi.modeBadge(context.trading().mode());
+        mode.setMinWidth(Region.USE_PREF_SIZE);
+        bar.getChildren().addAll(place, mode);
+        return bar;
     }
 
     public ObservableValue<String> titleProperty() {
         return title.getReadOnlyProperty();
     }
 
-    private static String limits(PositionStatus row) {
-        if (row.openLimits().isEmpty()) return "keines";
-        return row.openLimits().stream().map(order -> TradingText.quantity(order.quantity()) + " zu "
-                + TradingText.price(order.draft().limit())).collect(Collectors.joining(", "));
+    /** What belongs into the menu of the window. */
+    public List<MenuItem> options() {
+        return export();
     }
 
-    /** Read the positions again; the selection stays on the same plan. */
-    public void reload() {
-        if (closed) return;
-        String selected = Optional.ofNullable(table.getSelectionModel().getSelectedItem())
-                .map(row -> row.plan().id().value()).orElse(null);
-        async.run(this::read, read -> {
-            List<PositionStatus> positions = read.positions();
-            products = read.products();
-            table.getItems().setAll(positions);
-            PositionStatus again = positions.stream().filter(row -> row.plan().id().value().equals(selected)).findFirst()
-                    .orElse(positions.isEmpty() ? null : positions.get(0));
-            if (again != null) table.getSelectionModel().select(again);
-            else showDetail(null);
-            status.setText(positions.isEmpty() ? "" : positions.size() + (positions.size() == 1 ? " Position" : " Positionen")
-                    + " · Stand " + TradingText.stamp(desk.environment().clock().instant()));
-        }, failure -> status.setText(failure.getMessage() == null ? "Die Positionen konnten nicht gelesen werden." : failure.getMessage()));
+    Presentable presentable() {
+        return detail.chart().presentation();
     }
 
-    private record Read(List<PositionStatus> positions, Map<String, Instrument> products) {
-    }
+    // ── What the watch says ─────────────────────────────────────
 
-    private Read read() {
-        List<PositionStatus> positions = desk.monitor().positions();
-        Map<String, Instrument> found = new HashMap<>();
-        for (PositionStatus row : positions) {
-            Optional.ofNullable(products.get(row.product().key())).or(() -> desk.data().instrument(row.product()))
-                    .ifPresent(product -> found.put(row.product().key(), product));
-        }
-        return new Read(positions, found);
-    }
-
-    private void showDetail(PositionStatus row) {
-        draft = null;
-        boolean none = row == null;
-        emergency.setDisable(none);
-        refuted.setDisable(none);
-        toTicket.setDisable(true);
-        decisionLine.setText("keiner");
-        if (none) {
-            for (Label label : List.of(planLine, holdingsLine, limitsLine, breakEvenLine, resultLine, signalsLine)) label.setText(TradingText.MISSING);
-            TradingUi.show(findings, List.of());
-            return;
-        }
-        planLine.setText(row.plan().underlyingInstrument().label() + " · These " + row.plan().current().state().label()
-                + " · Frist " + TradingText.date(row.plan().current().thesis().deadline())
-                + row.nextCheck().map(at -> " · nächste Prüfung " + TradingText.stamp(at)).orElse(""));
-        holdingsLine.setText(TradingText.holdings(row.holdings()) + " · Geld " + TradingText.sourced(row.bid()));
-        limitsLine.setText(limits(row));
-        breakEvenLine.setText(row.remainderBreakEven().map(found -> found.price().map(TradingText::price).orElse("nicht bestimmbar")
-                + found.surplus().map(surplus -> " · ergibt " + TradingText.signed(surplus)).orElse("")
-                + " · Gebühr " + TradingText.fee(found.fee())).orElse(TradingText.UNKNOWN));
-        resultLine.setText("realisiert " + TradingText.signed(row.realised()) + " · offen zum Geld "
-                + row.unrealised().map(TradingText::signed).orElse("nicht bewertet (kein frischer Geldkurs oder Gebühr unbekannt)")
-                + " · gesamt " + row.total().map(TradingText::signed).orElse("nicht bewertet"));
-        signalsLine.setText(row.signals().isEmpty() ? "keine" : row.signals().stream().map(PositionsView::signalText)
-                .collect(Collectors.joining("\n")));
-        List<Finding> all = new ArrayList<>(row.findings());
-        row.signals().forEach(signal -> all.addAll(signal.findings()));
-        TradingUi.show(findings, all);
-        // A position with pending signals shows what they resolve to without a click.
-        if (!row.signals().isEmpty()) decide(row, row.signals());
-    }
-
-    private static String signalText(ExitSignal signal) {
-        return signal.intent().label() + (signal.forced() ? " (zwingend)" : "") + " seit " + TradingText.stamp(signal.confirmedAt())
-                + (signal.explanation().isEmpty() ? "" : ": " + String.join("; ", signal.explanation()));
-    }
-
-    private void decide(PositionStatus row, List<ExitSignal> signals) {
-        try {
-            showDecision(desk.monitor().decide(row.plan().id(), signals));
-        } catch (RuntimeException failure) {
-            decisionLine.setText(failure.getMessage() == null ? "nicht verfügbar" : failure.getMessage());
-        }
-    }
-
-    private void raise(OrderIntent intent, String explanation) {
-        PositionStatus row = table.getSelectionModel().getSelectedItem();
-        if (row == null) return;
-        try {
-            showDecision(desk.monitor().raise(new ExitSignal(row.plan().id(), null, "", intent, null,
-                    desk.environment().clock().instant(), true, List.of(explanation), List.of())));
-        } catch (RuntimeException failure) {
-            decisionLine.setText(failure.getMessage() == null ? "nicht verfügbar" : failure.getMessage());
-        }
-    }
-
-    private void showDecision(ExitDecision decision) {
-        draft = decision.draft().orElse(null);
-        toTicket.setDisable(draft == null);
-        StringBuilder text = new StringBuilder();
-        decision.winner().ifPresent(winner -> text.append(winner.intent().label()).append(": "));
-        if (draft != null) {
-            text.append(TradingText.quantity(draft.quantity())).append(" Stück verkaufen")
-                    .append(draft.draft().limit() == null ? " (ohne Limit)" : " zu " + TradingText.price(draft.draft().limit()))
-                    .append(" · Entwurf, nicht gesendet");
-        } else {
-            text.append("kein Entwurf");
-            if (decision.holdings() != null && decision.holdings().status() != Holdings.Status.RECONCILED) {
-                text.append(" · ").append(TradingText.holdings(decision.holdings()));
-            }
-        }
-        if (!decision.superseded().isEmpty()) {
-            text.append("\nZurückgestellt: ").append(decision.superseded().stream().map(signal -> signal.intent().label())
-                    .collect(Collectors.joining(", ")));
-        }
-        if (decision.ambiguous()) text.append("\nReihenfolge innerhalb der Kerze unklar: beide Ausgänge sind ausgewiesen.");
-        decisionLine.setText(text.toString());
-        if (!decision.findings().isEmpty()) TradingUi.show(findings, decision.findings());
-    }
-
-    /** Fill the order ticket with the sell draft. The ticket shows it for review; sending stays with the user. */
-    private void takeToTicket() {
-        if (draft == null || workspace == null) return;
-        PlannedOrder order = draft;
-        String instrumentId = order.draft().listing().instrumentId();
-        BigDecimal limit = order.draft().limit();
-        workspace.execute(WorkspaceCommand.SelectInstrument.byId(WorkspaceState.DEFAULT_GROUP, instrumentId)).thenAccept(selected -> {
-            if (!selected.ok()) return;
-            workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
-            workspace.execute(new WorkspaceCommand.PrepareOrder(WorkspaceState.DEFAULT_GROUP, OrderDraft.Side.SELL,
-                    order.draft().type(), order.quantity(), limit, order.draft().stop(), null));
+    /** Boards come faster than anybody reads; only the newest is painted. */
+    private void arrived(Board next) {
+        if (arrived.getAndSet(next) == null) Platform.runLater(() -> {
+            Board newest = arrived.getAndSet(null);
+            if (newest != null && !closed) show(newest);
         });
     }
 
-    private void openPlan(PositionStatus row) {
-        TradingWorkbench.of(context).activePlanProperty().set(row.plan().id());
-        if (workspace != null) workspace.execute(new WorkspaceCommand.OpenPanel(PanelKind.TRADE_PLAN, null, null, true));
+    private void show(Board next) {
+        board = next;
+        boolean practising = next.positions().stream().anyMatch(held -> held.position().practising()), bank = next.positions().stream().anyMatch(held -> !held.position().practising());
+        visible(place, practising && bank);
+        Place wanted = practising && bank ? place.value() : Place.ALL;
+        shown = next.positions().stream().filter(held -> wanted == Place.ALL || held.position().practising() == (wanted == Place.PRACTICE)).toList();
+
+        LocalDate today = LocalDate.now(context.trading().environment().clock());
+        List<Node> order = new ArrayList<>();
+        Set<String> keys = new HashSet<>();
+        for (WatchedPosition held : shown) {
+            String key = held.position().key();
+            keys.add(key);
+            PositionCard card = known.computeIfAbsent(key, fresh -> card());
+            // Play money never looks like the real thing; what bears no name lies in the depot.
+            card.show(held, today, held.position().practising());
+            picks.tile(card, held);
+            order.add(card);
+        }
+        known.keySet().retainAll(keys);
+        arrange(order);
+
+        boolean none = shown.isEmpty();
+        visible(unknown, next.complete() && !next.depot() && !none);
+        visible(busy, !next.complete() && !none);
+        summary.setText(next.summary());
+        summary.setDisable(none || next.count(PositionNote.Urgency.ACT) + next.count(PositionNote.Urgency.LOOK) == 0);
+        if (none) nothing(next);
+        paint();
+        wanted();
+    }
+
+    /** Another part of the program wants one of them to be seen; one that is not known yet is waited for. */
+    private void wanted() {
+        ObjectProperty<String> request = TradingWorkbench.of(context).positionRequestProperty();
+        WatchedPosition held = request.get() == null ? null : board.find(request.get()).orElse(null);
+        if (held == null) return;
+        request.set(null);
+        if (!shown.contains(held)) {
+            place.setWanted(Place.ALL);
+            memory.keep(PLACE, Place.ALL);
+            show(board);
+        }
+        choose(held, true);
+    }
+
+    /** What is new or gone is seen at once; the order only changes while nobody is about to click. */
+    private void arrange(List<Node> order) {
+        List<Node> now = cards.getChildren();
+        if (now.equals(order)) return;
+        if (cards.isHover() && new HashSet<>(now).equals(new HashSet<>(order))) return;
+        cards.getChildren().setAll(order);
+    }
+
+    private void nothing(Board next) {
+        if (!next.complete()) {
+            empty.loading("Deine Positionen werden gelesen …").action(null, null);
+            return;
+        }
+        empty.show(Icons.BRIEFCASE, next.depot() ? "Du hältst gerade nichts." : "Dein Depot bei der Bank ist noch nicht verbunden.")
+                .reason(next.depot() ? "Sobald du etwas kaufst, steht hier, wie es läuft, und wann du etwas tun solltest."
+                        : "Nach der Anmeldung stehen deine Positionen von selbst hier. Was du im Übungskonto kaufst, steht sofort hier.");
+        empty.action("Handelsideen", workspace == null ? null : () -> workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.IDEAS)));
+    }
+
+    // ── One position ────────────────────────────────────────────
+
+    private PositionCard card() {
+        PositionCard[] made = new PositionCard[1];
+        PositionCard card = new PositionCard(deeds.of(() -> made[0].held()));
+        made[0] = card;
+        card.addEventHandler(MouseEvent.MOUSE_CLICKED, event -> {
+            if (event.getButton() != MouseButton.PRIMARY || !event.isStillSincePress() || onButton(event)) return;
+            card.requestFocus();
+            if (event.getClickCount() > 1) return;
+            choose(card.held(), true);
+            if (Boolean.TRUE.equals(slim)) opened = card.held();
+        });
+        card.setOnContextMenuRequested(event -> {
+            clicked = card.held();
+            menu.show(card, event.getScreenX(), event.getScreenY());
+            event.consume();
+        });
+        card.addEventHandler(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getTarget() != card) return;
+            int step = event.getCode() == KeyCode.DOWN ? 1 : event.getCode() == KeyCode.UP ? -1 : 0;
+            if (step != 0) {
+                int at = cards.getChildren().indexOf(card) + step;
+                if (at >= 0 && at < cards.getChildren().size() && cards.getChildren().get(at) instanceof PositionCard next) {
+                    next.requestFocus();
+                    if (!Boolean.TRUE.equals(slim)) choose(next.held(), false);
+                    reveal(next);
+                }
+            } else if (event.getCode() == KeyCode.ENTER || event.getCode() == KeyCode.SPACE) {
+                choose(card.held(), true);
+                if (event.getCode() == KeyCode.ENTER) picks.pick(card.held());
+            } else {
+                return;
+            }
+            event.consume();
+        });
+        return card;
+    }
+
+    private static boolean onButton(MouseEvent event) {
+        for (Node at = event.getPickResult().getIntersectedNode(); at != null; at = at.getParent()) if (at instanceof ButtonBase) return true;
+        return false;
+    }
+
+    /** The first of two clicks put the position in the place of its card, so the second one arrives here; it means the card, not a button that lies there now. */
+    private void secondClick(MouseEvent event) {
+        boolean pressed = event.getEventType() == MouseEvent.MOUSE_PRESSED, clicked = event.getEventType() == MouseEvent.MOUSE_CLICKED;
+        if (pressed && event.getClickCount() == 1) opened = null;
+        if (opened == null || event.getButton() != MouseButton.PRIMARY || event.getClickCount() < 2
+                || !pressed && !clicked && event.getEventType() != MouseEvent.MOUSE_RELEASED) return;
+        event.consume();
+        if (clicked && event.getClickCount() == 2) picks.pick(opened);
+    }
+
+    /** @param open whether a narrow window goes on to the position */
+    private void choose(WatchedPosition held, boolean open) {
+        chosen = held.position().key();
+        memory.keep(CHOSEN, chosen);
+        inside = open;
+        paint();
+        PositionCard card = known.get(chosen);
+        if (card != null) reveal(card);
+    }
+
+    private void toList() {
+        inside = false;
+        paint();
+        PositionCard card = known.get(chosen);
+        if (card != null) card.requestFocus();
+    }
+
+    private void reveal(PositionCard card) {
+        double all = list.getContent().getBoundsInLocal().getHeight(), seen = list.getViewportBounds().getHeight();
+        if (all <= seen) return;
+        double top = card.getBoundsInParent().getMinY(), bottom = card.getBoundsInParent().getMaxY(), at = list.getVvalue() * (all - seen);
+        if (top < at) list.setVvalue(top / (all - seen));
+        else if (bottom > at + seen) list.setVvalue((bottom - seen) / (all - seen));
+    }
+
+    // ── List and detail ─────────────────────────────────────────
+
+    private void turn() {
+        if (getWidth() <= 0 || slim != null && slim == getWidth() < SLIM) return;
+        slim = getWidth() < SLIM;
+        paint();
+    }
+
+    private void paint() {
+        WatchedPosition now = shown.stream().filter(held -> held.position().key().equals(chosen)).findFirst().orElse(shown.isEmpty() ? null : shown.getFirst());
+        if (now == null) {
+            inside = false;
+            setCenter(empty);
+            return;
+        }
+        boolean narrow = Boolean.TRUE.equals(slim);
+        // In a narrow window nothing is chosen while the list is on show, so nothing looks like it.
+        for (PositionCard card : known.values()) card.choose(!narrow && card.held().position().key().equals(now.position().key()));
+        detail.withBack(narrow);
+        if (!narrow || inside) detail.show(now, LocalDate.now(context.trading().environment().clock()), context.trading().environment().clock().getZone());
+        if (!narrow) {
+            if (split.getItems().size() < 2) {
+                double divider = memory.read(DIVIDER, Double.class).orElse(0.42);
+                split.getItems().setAll(list, beside);
+                split.setDividerPositions(divider);
+            }
+            setCenter(split);
+        } else {
+            split.getItems().clear();
+            setCenter(inside ? beside : list);
+        }
+    }
+
+    // ── Everything as a table ───────────────────────────────────
+
+    private List<MenuItem> export() {
+        return List.of(ExportActions.item("Als CSV exportieren …", () -> CsvExportDialog.export(ExportActions.window(this), NAME, 0, selection -> PositionWords.table(shown))),
+                ExportActions.item("Drucken …", () -> PrintPreview.show(ExportActions.window(this), NAME, area -> PrintPages.table(NAME, PositionWords.table(shown), area))));
+    }
+
+    private void problem(String text) {
+        if (workspace != null) workspace.reportFailure(text);
+    }
+
+    private static void visible(Node node, boolean value) {
+        node.setVisible(value);
+        node.setManaged(value);
     }
 
     @Override public void close() {
         closed = true;
-        changes.close();
-        account.close();
-        async.close();
+        TradingWorkbench.of(context).positionRequestProperty().removeListener(wanted);
+        inSight.close();
+        following.close();
+        detail.close();
+        deeds.close();
+        if (own) watch.close();
     }
 }
