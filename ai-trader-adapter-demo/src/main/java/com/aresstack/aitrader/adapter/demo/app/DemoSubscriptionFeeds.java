@@ -20,11 +20,22 @@ import java.util.List;
  */
 public final class DemoSubscriptionFeeds implements SubscriptionFeeds {
     public static final String WORLD = "https://feeds.demo.invalid/welt.xml";
-    private static final String[] TITLES = {
-            "Erfundene Meldung: Demo-Staaten vertagen ihre Gespräche",
-            "Erfundene Meldung: frei erdachtes Abkommen unterzeichnet",
-            "Erfundene Meldung: Demo-Parlament berät über neue Regeln",
-            "Erfundene Meldung: ausgedachter Gipfel endet ohne Ergebnis"};
+    private static final String[] NEWS = {
+            "Demo-Staaten vertagen ihre erfundenen Gespräche",
+            "Demo-Länder unterzeichnen ein frei erdachtes Abkommen",
+            "Demo-Parlament berät über neue Regeln",
+            "Demo-Gipfel endet ohne Ergebnis"};
+    private static final String[] POLITICS = {
+            "Demo-Kabinett beschließt einen Haushalt aus Spielgeld",
+            "Demo-Partei wählt ihren ausgedachten Vorstand",
+            "Demo-Parlament berät über neue Regeln",
+            "Demo: Wahl in einem Land, das es nicht gibt"};
+    /** What a search finds; the words asked for take the place of %s. */
+    private static final String[] FOUND = {
+            "%s: Demo-Fachleute sind sich uneins",
+            "Demo-Umfrage: %s beschäftigt jeden zweiten Anleger",
+            "Demo-Rückblick: So ging es mit %s weiter",
+            "%s: erdachte Demo-Zahlen besser als vermutet"};
 
     @Override public List<Engine> engines() {
         return List.of(new Engine("demo", "Demo-Suche", "erfundene Treffer, keine Abfrage nach außen"));
@@ -44,9 +55,11 @@ public final class DemoSubscriptionFeeds implements SubscriptionFeeds {
         if (!subscription.address().contains(".demo.invalid/")) {
             throw new IllegalStateException("Im Demo-Modus wird keine Adresse außerhalb gelesen.");
         }
+        boolean search = !subscription.query().isEmpty();
+        String[] titles = search ? FOUND : subscription.address().equalsIgnoreCase(WORLD) ? NEWS : POLITICS;
         List<ExternalNewsItem> items = new ArrayList<>();
-        for (int index = 0; index < TITLES.length; index++) {
-            String title = subscription.query().isEmpty() ? TITLES[index] : TITLES[index] + " (" + subscription.query() + ")";
+        for (int index = 0; index < titles.length; index++) {
+            String title = search ? titles[index].replace("%s", subscription.query()) : titles[index];
             items.add(new ExternalNewsItem(NewsSubscriptions.PROVIDER, NewsKind.NEWS, title, "Demo-Verlag " + (index % 2 + 1), "de",
                     "https://news.demo.invalid/" + subscription.id() + "/" + index, now.minus(Duration.ofMinutes(35L * (index + 1))),
                     null, now, List.of(NewsLink.market()), "Frei erfundener Kurztext zur Vorführung."));
