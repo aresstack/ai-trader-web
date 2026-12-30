@@ -36,6 +36,8 @@ public final class SourceChecks implements AutoCloseable {
 
     private final DataSources sources;
     private final Clock clock;
+    /** The last line about all of them, so that two checks in a row do not write the same one twice. */
+    private String told = "";
     private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(task -> {
         Thread thread = new Thread(task, "source-checks");
         thread.setDaemon(true);
@@ -79,7 +81,9 @@ public final class SourceChecks implements AutoCloseable {
             List<String> due = due(sources.untried(), sources.all(), clock.instant());
             if (due.isEmpty() && !anyway) return;
             ask(sources, due, id -> { });
-            LOG.info(sources.summary());
+            String summary = sources.summary();
+            if (!summary.equals(told)) LOG.info(summary);
+            told = summary;
         } catch (RuntimeException failure) {
             LOG.warning("Datenquellen konnten nicht geprüft werden: " + failure.getMessage());
         }

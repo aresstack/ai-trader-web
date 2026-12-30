@@ -100,7 +100,7 @@ public final class BriefingDigest {
         OpinionSummary opinions = briefing.opinions();
         if (opinions.advice() != null) lines.add("Analysten: " + opinions.advice().text());
         if (opinions.targets() != null) {
-            OptionalDouble distance = opinions.targets().distance(briefing.price(), briefing.currency());
+            OptionalDouble distance = briefing.toTarget(briefing.price(), briefing.currency());
             lines.add("Kursziele: " + BriefingText.price(opinions.targets().low(), "") + " bis " + BriefingText.price(opinions.targets().high(), opinions.targets().currency())
                     + ", im Schnitt " + BriefingText.price(opinions.targets().average(), opinions.targets().currency())
                     + (distance.isEmpty() ? "" : " (" + BriefingText.signed(distance.getAsDouble()) + " zum Kurs)"));

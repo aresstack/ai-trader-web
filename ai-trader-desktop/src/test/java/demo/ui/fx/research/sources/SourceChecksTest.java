@@ -16,6 +16,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -50,6 +53,28 @@ class SourceChecksTest {
         assertEquals(Set.of("gdelt", "informer"), Set.copyOf(asked));
         assertEquals(2, asked.size());
         assertEquals("2 von 5 Datenquellen liefern.", sources.summary().substring(0, 29));
+    }
+
+    @Test void twoChecksInARowWriteTheirLineOnce() {
+        DataSources sources = sources(Map.of());
+        List<String> lines = Collections.synchronizedList(new ArrayList<>());
+        Logger log = Logger.getLogger("com.aresstack.aitrader.sources");
+        Handler listening = new Handler() {
+            @Override public void publish(LogRecord line) { lines.add(line.getMessage()); }
+            @Override public void flush() { }
+            @Override public void close() { }
+        };
+        log.addHandler(listening);
+        try (SourceChecks checks = new SourceChecks(sources, clock)) {
+            checks.run();
+            checks.run();
+            assertEquals(1, lines.size(), lines.toString());
+            sources.failed("gdelt", "Teil", "weg", null, Duration.ZERO);
+            checks.run();
+            assertEquals(2, lines.size(), lines.toString());
+        } finally {
+            log.removeHandler(listening);
+        }
     }
 
     @Test void theUsersOwnCheckAsksEverythingAndTellsOfEachAnswer() {
