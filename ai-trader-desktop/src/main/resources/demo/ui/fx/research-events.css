@@ -84,3 +84,9 @@
 .reaction-bars .bar.up { -fx-background-color: -at-up; -fx-background-radius: 2 2 0 0; }
 .reaction-bars .bar.down { -fx-background-color: -at-down; -fx-background-radius: 0 0 2 2; }
 .reaction-bars .bar-label { -fx-font-size: 10px; }
+
+/* What lies ahead, in the windows where somebody is about to buy. */
+.dates-ahead { -fx-padding: 2 0 2 0; }
+.dates-ahead .dates-ahead-line { -fx-background-color: transparent; -fx-border-color: transparent; -fx-padding: 0; -fx-text-fill: -at-text; -fx-cursor: hand; }
+.dates-ahead .dates-ahead-line:hover, .dates-ahead .dates-ahead-line:focused { -fx-text-fill: -at-accent; -fx-underline: true; }
+.dates-ahead .dates-ahead-warning .icon { -fx-stroke: -at-warn; }

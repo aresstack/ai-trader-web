@@ -3,12 +3,17 @@ package demo.ui.fx.research.screener;
 import com.aresstack.aitrader.adapter.demo.app.DemoBroker;
 import com.aresstack.aitrader.adapter.demo.app.DemoIndexes;
 import com.aresstack.aitrader.adapter.demo.app.DemoStockFigures;
+import com.aresstack.aitrader.adapter.local.alerts.JsonAlertStore;
 import com.aresstack.aitrader.application.IndexDirectory;
 import com.aresstack.aitrader.application.LiveNews;
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.ReadNewsArticle;
 import com.aresstack.aitrader.application.SecurityInformation;
 import com.aresstack.aitrader.application.Watchlists;
+import com.aresstack.aitrader.application.alerts.AlertDesk;
+import com.aresstack.aitrader.application.alerts.AlertKinds;
+import com.aresstack.aitrader.application.alerts.AlertMarket;
+import com.aresstack.aitrader.application.alerts.AlertStore;
 import com.aresstack.aitrader.application.notify.Notifications;
 import com.aresstack.aitrader.application.port.IndexDataStore;
 import com.aresstack.aitrader.application.port.WatchlistStore;
@@ -21,9 +26,11 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.Watchlist;
 import com.aresstack.aitrader.domain.WatchlistEntry;
+import com.aresstack.aitrader.domain.alerts.conditions.ScreenerCondition;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.domain.trading.TradingMode;
 import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.research.alerts.AlertSearches;
 import demo.ui.fx.workspace.DesktopContext;
 import com.aresstack.aitrader.application.workspace.ListingPreference;
 
@@ -100,6 +107,8 @@ public final class DemoMarkets implements AutoCloseable {
     });
     public final DesktopContext context;
     public final StockServices stocks;
+    /** The program's alarms with the one kind the searches use. */
+    public final AlertDesk alerts;
 
     /**
      * @param folder     where searches and figures are kept; null keeps nothing
@@ -128,6 +137,11 @@ public final class DemoMarkets implements AutoCloseable {
         CachedDailyHistory history = new CachedDailyHistory(new BrokerDailySource(context, 0),
                 folder == null ? new Days() : new DailyHistoryFiles(folder.resolve("history")), online::get, clock);
         stocks = StockServices.create(services, context, history, online::get, folder, clock, new DemoStockFigures(LocalDate.now(clock)), true);
+        AlertKinds kinds = new AlertKinds().register(new ScreenerCondition.Kind(() -> services.find(AlertSearches.class).map(AlertSearches::choices).orElse(List.of())));
+        alerts = new AlertDesk(kinds, folder == null ? AlertStore.none() : new JsonAlertStore(folder.resolve("alerts.json")),
+                AlertMarket.of(overview, ListingPreference.first()), clock, worker);
+        services.provide(AlertDesk.class, alerts);
+        alerts.start();
     }
 
     public static DemoMarkets open(String instant) {

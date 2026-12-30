@@ -52,7 +52,15 @@ public record IndexWeights(Map<String, Double> weights, int anchorColumn, Qualit
         return new IndexWeights(weights, -1, quality, source, asOf);
     }
 
-    /** Price weighting (e.g. Dow Jones Industrial Average): the weight is the share of the price sum at the anchor. */
+    /** Price weighting with the prices at the last column, member id to price, all in one currency. */
+    public static IndexWeights byPrice(Map<String, Double> prices, String source) {
+        return byCapitalisation(prices, Quality.ESTIMATED, source, null);
+    }
+
+    /**
+     * Price weighting (e.g. Dow Jones Industrial Average): the weight is the share of the price sum at the anchor.
+     * The prices have to be in one currency.
+     */
     public static IndexWeights byPrice(java.util.List<MemberSeries> members, int column, String source) {
         double total = 0;
         Map<String, Double> prices = new LinkedHashMap<>();

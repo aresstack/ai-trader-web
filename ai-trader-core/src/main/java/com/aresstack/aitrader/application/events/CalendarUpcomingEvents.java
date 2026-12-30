@@ -7,6 +7,9 @@ import com.aresstack.aitrader.domain.events.EventKind;
 import com.aresstack.aitrader.domain.events.EventStatus;
 import com.aresstack.aitrader.domain.events.EventSubject;
 
+import java.time.DayOfWeek;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -17,6 +20,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /** {@link UpcomingEvents} from the shared calendar. */
 public final class CalendarUpcomingEvents implements UpcomingEvents {
@@ -26,6 +30,8 @@ public final class CalendarUpcomingEvents implements UpcomingEvents {
             .thenComparing(event -> event.moment().map(GermanMoment::order).orElse(java.time.LocalTime.MIN)).thenComparing(UpcomingEvent::type);
     /** How far ahead a next report is looked for; every company reports at least twice a year. */
     private static final int AHEAD_DAYS = 200;
+    /** So long whoever may wait is ready to wait for the company behind a product. */
+    private static final Duration LOOKUP = Duration.ofSeconds(12);
 
     private final EventCalendar calendar;
     private final InstrumentLinks links;
@@ -80,7 +86,7 @@ public final class CalendarUpcomingEvents implements UpcomingEvents {
             default -> {
                 OptionalDouble usual = usual(entry.subject());
                 yield new UpcomingEvent(UpcomingEvent.Type.REPORT, moment.day(), Optional.of(moment), estimated, "Quartalszahlen",
-                        report(entry, moment, today, estimated, usual), usual, Optional.of(entry));
+                        report(entry, moment, today, estimated, usual, product), usual, Optional.of(entry));
             }
         };
     }
@@ -97,18 +103,32 @@ public final class CalendarUpcomingEvents implements UpcomingEvents {
         return history == null || instrument == null ? Optional.empty() : history.known(company(instrument));
     }
 
+    @Override public Optional<EarningsRecord> readHistory(Instrument instrument) {
+        if (history == null || instrument == null) return Optional.empty();
+        // Only the underlying of a product leads to a company, and only the ticker to its documents.
+        Instant end = Instant.now().plus(LOOKUP);
+        try {
+            while (searching(instrument) && Instant.now().isBefore(end)) Thread.sleep(100);
+        } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+            return history(instrument);
+        }
+        return Optional.of(history.fresh(company(instrument)));
+    }
+
     /** As the calendar names it, because that is how it is looked for elsewhere, completed by what the security itself tells. */
     private EventSubject company(Instrument instrument) {
         EventSubject company = links.company(instrument);
         return nextReport(instrument).flatMap(UpcomingEvent::entry).map(entry -> entry.subject().completedBy(company)).orElse(company);
     }
 
-    /** "Quartalszahlen am Donnerstag, 15. Januar, nach Börsenschluss (ab 22:00 Uhr). Üblich sind danach ±6 %." */
-    static String report(CalendarEntry entry, GermanMoment moment, LocalDate today, boolean estimated, OptionalDouble usual) {
+    /** "Quartalszahlen am Donnerstag, 15. Januar, nach Börsenschluss (ab 22:00 Uhr). Üblich sind danach ±6 %."; for a product with the name of the company. */
+    private static String report(CalendarEntry entry, GermanMoment moment, LocalDate today, boolean estimated, OptionalDouble usual, boolean product) {
         boolean over = entry.details() instanceof EventDetails.Earnings earnings && earnings.epsActual() != null;
-        String text = estimated ? "Quartalszahlen voraussichtlich " + EventPhrases.on(moment.day(), today) + ", der Tag ist noch nicht bestätigt."
-                : over ? "Die Quartalszahlen kamen " + EventPhrases.on(moment.day(), today) + "." : "Quartalszahlen " + EventPhrases.on(moment, today) + ".";
-        return usual.isEmpty() ? text : text + " Üblich sind danach ±" + BriefingText.percent(usual.getAsDouble()) + ".";
+        String what = product ? "Quartalszahlen von " + CompanyNames.of(entry.subject()) : "Quartalszahlen";
+        String text = estimated ? what + " voraussichtlich " + EventPhrases.on(moment.day(), today) + ", der Tag ist noch nicht bestätigt."
+                : over ? "Die " + what + " kamen " + EventPhrases.on(moment.day(), today) + "." : what + " " + EventPhrases.on(moment, today) + ".";
+        return usual.isEmpty() ? text : text + " Üblich sind danach ±" + BriefingText.percent(usual.getAsDouble()) + (product ? " bei der Aktie." : ".");
     }
 
     private UpcomingEvent expiry(LocalDate day) {
@@ -124,8 +144,26 @@ public final class CalendarUpcomingEvents implements UpcomingEvents {
                 .findFirst();
     }
 
+    @Override public boolean reports(Instrument instrument) {
+        return instrument == null || links.reports(instrument);
+    }
+
+    @Override public boolean searching(Instrument instrument) {
+        return instrument != null && !links.of(instrument).settled();
+    }
+
+    @Override public List<UpcomingEvent> warnings(Instrument instrument, LocalDate from, LocalDate to) {
+        List<UpcomingEvent> own = UpcomingEvents.super.warnings(instrument, from, to);
+        if (instrument == null || links.reports(instrument) || !links.of(instrument).product() && !instrument.isIndex()) return own;
+        // Every month has several such dates; whoever buys now is surprised by the next ones only.
+        LocalDate next = from.plusDays(1);
+        while (next.getDayOfWeek().getValue() > DayOfWeek.FRIDAY.getValue()) next = next.plusDays(1);
+        return Stream.concat(own.stream(), market(from, to.isBefore(next) ? to : next).stream()).sorted(ORDER).toList();
+    }
+
     @Override public boolean reportsKnown(Instrument instrument, LocalDate to) {
         if (instrument == null) return false;
+        if (!links.reports(instrument)) return true;
         InstrumentLinks.Link link = links.of(instrument);
         LocalDate today = today();
         // A known next report also says that none comes before it.

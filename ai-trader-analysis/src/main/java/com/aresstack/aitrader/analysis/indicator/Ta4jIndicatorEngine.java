@@ -6,7 +6,6 @@ import org.ta4j.core.BaseBarSeriesBuilder;
 import org.ta4j.core.Indicator;
 import org.ta4j.core.indicators.ATRIndicator;
 import org.ta4j.core.indicators.CCIIndicator;
-import org.ta4j.core.indicators.ParabolicSarIndicator;
 import org.ta4j.core.indicators.ROCIndicator;
 import org.ta4j.core.indicators.MACDIndicator;
 import org.ta4j.core.indicators.RSIIndicator;
@@ -170,10 +169,9 @@ public final class Ta4jIndicatorEngine implements IndicatorEngine {
             }
             case PARABOLIC_SAR -> {
                 unstable = spec.warmUp() - 1;
-                Num step = series.numFactory().numOf(spec.value("step"));
-                Num maximum = series.numFactory().numOf(Math.max(spec.value("step"), spec.value("maximum")));
-                lines.add(line("value", spec.label(), new ParabolicSarIndicator(series, step, maximum, step), unstable,
-                        IndicatorLine.Style.DOTS));
+                // The library starts from the first candle again for every value; one pass gives the same.
+                lines.add(new IndicatorLine("value", spec.label(), IndicatorMath.parabolicSar(highs(candles), lows(candles), closes(candles),
+                        spec.value("step"), Math.max(spec.value("step"), spec.value("maximum"))), IndicatorLine.Style.DOTS));
             }
             case WEIGHTED_CLOSE -> {
                 unstable = 0;

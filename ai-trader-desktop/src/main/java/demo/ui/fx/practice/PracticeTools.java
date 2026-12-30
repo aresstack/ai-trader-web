@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.practice.PracticeReport;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
+import com.aresstack.aitrader.application.tools.ToolTopic;
 import com.aresstack.aitrader.application.workspace.ListingPreference;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.Instrument;
@@ -44,6 +45,10 @@ final class PracticeTools {
 
     static void register(DeskToolbox toolbox, PracticeDesk desk, MarketOverview overview, ListingPreference venues) {
         PracticeTools tools = new PracticeTools(desk, overview, venues);
+        toolbox.topic(ToolTopic.of("practice", "the practice account: play money at real prices; read how it stands, fill in an order ticket for the "
+                        + "user to send", "",
+                "übungskonto", "übungsdepot", "übungsgeld", "spielgeld", "demokonto", "musterdepot", "papierhandel", "ausprobieren", "ausprobier",
+                "ohne risiko", "ohne echtes geld", "probehalber", "zur übung", "üben"));
         toolbox.register(DeskTool.of("practice_read",
                 "The user's practice accounts: play money traded against real prices, never a real order. For each one its value, "
                         + "the result today and since the start after fees, the positions with entry, bid, result, stop and target, "

@@ -15,7 +15,7 @@ war hier besser als halten. Aus jedem anderen Fenster führt der Rechtsklick „
 | Kopf | Kaufen oder Verkaufen, wie weit zurück (1, 3, 5, 10 Jahre), dazu die Antwort in einem Satz. Ein Klick darauf zeigt die Strategie mit dem Signal. |
 | Liste | Name und Satz; „Jetzt“ (Kaufsignal, hält, wartet); Ergebnis nach Kosten; Trefferquote bei allen Aktien; Käufe mit Gewinn; Abstand zum Halten |
 | Bild | Kurs mit jedem Kauf als Linie bis zum Verkauf, grün oder rot, dazu das laufende Signal als Raute |
-| Reiter | jeder einzelne Kauf mit Grund, die Regel mit ihren Zahlen, die Prüfung mit kürzeren Kerzen |
+| Reiter | jeder einzelne Kauf mit Grund, die Regel mit ihren Zahlen und Auswahlfeldern, die Prüfung mit kürzeren Kerzen |
 
 Das technische Kürzel steht nur im Tooltip. Seite, Zeitraum, gewählte Strategie und geänderte Zahlen
 bleiben gespeichert (`WindowMemory`, Datei `trading/desktop/windows.json`).
@@ -32,6 +32,16 @@ bleiben gespeichert (`WindowMemory`, Datei `trading/desktop/windows.json`).
   sind; ohne Verbindung die gespeicherten Tageskurse (`DailyHistory`).
 - „Trefferquote“ ist das Messwerk (`Evidence`) über alle Aktien, nicht nur über diese. Ein Klick auf den Satz
   im Detail öffnet dessen Karte.
+
+### Kaufen nach einem Muster
+
+„Kaufmuster in den Kerzen“ und „Kaufmuster im Kursverlauf“ kaufen, was der Chart als Muster markiert. Im Reiter
+„Regel“ stehen drei Auswahlfelder: „Kaufen bei“ und „Verkaufen bei“ (jedes Muster oder ein bestimmtes) und „Strenge“
+(wie im Chart oder eine eigene). Der Grund jedes Kaufs nennt das Muster. Ändert der Nutzer im Chart oder in den
+Einstellungen die Strenge, rechnet das Fenster von selbst neu.
+
+Ein Parameter mit wenigen festen Werten bekommt mit `StrategyParameter.choice(...)` Namen statt Zahlen und wird
+überall ein Auswahlfeld. Gespeichert wird die Zahl, sie behält für immer ihre Bedeutung.
 
 ### Verkaufssignale
 
