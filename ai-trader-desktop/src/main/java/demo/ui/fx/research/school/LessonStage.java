@@ -107,7 +107,7 @@ final class LessonStage {
 
     private void note(Act act) {
         orders |= act instanceof Act.Open open && ORDERS.contains(open.window().toLowerCase());
-        if (act instanceof Act.Put put) kind(put.window()).ifPresent(kind -> script.computeIfAbsent(kind, some -> new HashSet<>()).add(put.setting().toLowerCase()));
+        if (act instanceof Act.Put put) kind(put.window()).ifPresent(kind -> script.computeIfAbsent(kind.window(), some -> new HashSet<>()).add(put.setting().toLowerCase()));
     }
 
     static Optional<PanelKind> kind(String window) {

@@ -318,7 +318,7 @@
     "short": "Zeigt Umsatz, Gewinn oder Dividende einer Firma über die Jahre als Balken und Linien.",
     "example": "Umsatz fünf Jahre lang plus 8 %, Gewinn seit zwei Jahren gleich: Die Marge schrumpft.",
     "watch": "Der Kurs folgt auf lange Sicht meistens dem Gewinn. Laufen beide auseinander, lohnt sich ein genauer Blick.",
-    "show": {"window": "fundamental_chart", "target": "Kennzahlen"},
+    "show": {"window": "fundamental_chart", "target": "Zahlen wählen"},
     "related": ["Umsatz", "Ergebnis je Aktie", "KGV"],
     "lesson": "unternehmen/umsatz-gewinn-marge"
   },

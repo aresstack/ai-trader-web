@@ -109,8 +109,11 @@ final class CardGrid extends Region {
         return columns;
     }
 
-    private List<List<Card>> columns() {
-        return shared(cards, Math.max(1, Math.min(columns(getWidth()), cards.size())));
+    /** As many columns as the page is wide enough for, and no more than leave every card the room it needs. */
+    static int columns(double width, List<Card> cards) {
+        double least = cards.stream().mapToDouble(Card::leastWidth).max().orElse(0);
+        int fitting = (int) Math.floor((width + GAP) / (least + GAP));
+        return Math.max(1, Math.min(Math.min(columns(width), fitting), cards.size()));
     }
 
     static List<List<Card>> shared(List<Card> cards, int count) {
@@ -126,8 +129,12 @@ final class CardGrid extends Region {
         return columns;
     }
 
-    private double columnWidth(int count) {
-        return Math.floor((getWidth() - snappedLeftInset() - snappedRightInset() - GAP * (count - 1)) / count);
+    private double inside(double width) {
+        return width - snappedLeftInset() - snappedRightInset();
+    }
+
+    private static double columnWidth(double inside, int count) {
+        return Math.floor((inside - GAP * (count - 1)) / count);
     }
 
     private static double height(List<Card> column, double width) {
@@ -158,9 +165,9 @@ final class CardGrid extends Region {
 
     @Override protected double computePrefHeight(double width) {
         if (cards.isEmpty()) return snappedTopInset() + snappedBottomInset();
-        double known = width > 0 ? width : getWidth();
-        int count = Math.max(1, Math.min(columns(known), cards.size()));
-        double each = Math.floor((known - snappedLeftInset() - snappedRightInset() - GAP * (count - 1)) / count);
+        double inside = inside(width > 0 ? width : getWidth());
+        int count = columns(inside, cards);
+        double each = columnWidth(inside, count);
         return shared(cards, count).stream().mapToDouble(column -> height(column, each)).max().orElse(0) + snappedTopInset() + snappedBottomInset();
     }
 
@@ -173,8 +180,9 @@ final class CardGrid extends Region {
     }
 
     @Override protected void layoutChildren() {
-        List<List<Card>> columns = columns();
-        double width = columnWidth(columns.size());
+        double inside = inside(getWidth());
+        List<List<Card>> columns = shared(cards, columns(inside, cards));
+        double width = columnWidth(inside, columns.size());
         double tallest = columns.stream().mapToDouble(column -> height(column, width)).max().orElse(0);
         double x = snappedLeftInset();
         for (List<Card> column : columns) {
