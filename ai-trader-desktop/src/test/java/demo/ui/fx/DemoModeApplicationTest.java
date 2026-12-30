@@ -103,7 +103,7 @@ class DemoModeApplicationTest {
             assertTrue(computed.accepted(), computed.message());
             assertTrue(computed.current().orElseThrow().rows().toString().contains("Demo "), computed.current().orElseThrow().rows().toString());
             var world = context.research().find(com.aresstack.aitrader.application.news.CombinedNews.class).orElseThrow();
-            assertEquals("demo", world.externalProvider());
+            assertEquals("Demo-Daten (frei erfunden)", world.labelOf("demo"));
             var insider = context.research().find(com.aresstack.aitrader.application.insider.InsiderTrades.class).orElseThrow();
             assertFalse(insider.load(found.getFirst(), true).ledger().lines().isEmpty(), "invented insider reports");
 

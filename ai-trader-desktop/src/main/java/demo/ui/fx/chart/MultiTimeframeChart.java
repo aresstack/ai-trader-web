@@ -45,6 +45,8 @@ public final class MultiTimeframeChart extends Region {
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm").withZone(ZoneId.systemDefault());
 
     private final Canvas canvas = new Canvas();
+    /** Six timeframes arrive one after the other and each asks for a new picture: together they cost one. */
+    private final FramePaint painter = new FramePaint(this::paint);
     private final MultiTimeframeAnalysis analysis;
     private final Set<Timeframe> visible = EnumSet.allOf(Timeframe.class);
     private TimeframeMode mode = TimeframeMode.ABSOLUTE;
@@ -65,7 +67,7 @@ public final class MultiTimeframeChart extends Region {
 
     public MultiTimeframeChart(MultiTimeframeAnalysis analysis) {
         this.analysis = analysis;
-        getChildren().add(canvas);
+        getChildren().addAll(canvas, painter);
         setMinSize(240, 160);
         canvas.setOnMouseMoved(event -> {
             mouseX = event.getX();
@@ -171,7 +173,12 @@ public final class MultiTimeframeChart extends Region {
 
     // ── Rendering ──────────────────────────────────────────────
 
+    /** Something changed: the picture is painted anew in the next frame. */
     private void draw() {
+        painter.request();
+    }
+
+    private void paint() {
         GraphicsContext graphics = canvas.getGraphicsContext2D();
         double width = canvas.getWidth();
         double height = canvas.getHeight();
