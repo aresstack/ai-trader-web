@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -39,22 +40,37 @@ class SourceChecksTest {
         return sources;
     }
 
-    @Test void onlyWhatIsUnknownIsAskedAndTheBrowserLast() {
+    @Test void onlyWhatIsUnknownIsAsked() {
         DataSources sources = sources(Map.of("us-treasury", NOW.minusSeconds(60), "gdelt", NOW.minus(Duration.ofHours(2)),
                 "marketaux", NOW.minus(Duration.ofHours(2)), "informer", NOW.minus(Duration.ofDays(2))));
         try (SourceChecks checks = new SourceChecks(sources, clock)) {
             checks.run();
         }
         // Delivered a minute ago: known. Marketaux allows few requests, two hours ago is enough. The key is missing: not asked.
-        assertEquals(List.of("gdelt", "informer"), asked);
+        assertEquals(Set.of("gdelt", "informer"), Set.copyOf(asked));
+        assertEquals(2, asked.size());
         assertEquals("2 von 5 Datenquellen liefern.", sources.summary().substring(0, 29));
     }
 
-    @Test void theUsersOwnCheckAsksEverythingThatCanAnswer() {
-        DataSources sources = sources(Map.of("us-treasury", NOW, "marketaux", NOW));
-        SourceChecks.all(sources);
-        assertEquals(4, asked.size());
-        assertEquals("informer", asked.get(3));
+    @Test void theUsersOwnCheckAsksEverythingAndTellsOfEachAnswer() {
+        DataSources sources = sources(Map.of("us-treasury", NOW, "marketaux", NOW.minus(Duration.ofHours(1))));
+        List<String> through = Collections.synchronizedList(new ArrayList<>());
+        SourceChecks.ask(sources, SourceChecks.all(sources, NOW), through::add);
+        assertEquals(Set.of("informer", "gdelt", "marketaux", "us-treasury"), Set.copyOf(asked));
+        // The one without its key is not asked; its row still learns that nothing more is coming.
+        assertEquals(Set.of("informer", "gdelt", "marketaux", "us-treasury", "finnhub"), Set.copyOf(through));
+        // Now it has just delivered one of its few answers of the day, so asking about all of them leaves it out.
+        assertEquals(List.of("informer", "finnhub", "gdelt", "us-treasury"), SourceChecks.all(sources, NOW.plusSeconds(60)));
+    }
+
+    @Test void oneThatFailsIsStillReportedAsAnswered() {
+        DataSources sources = sources(Map.of());
+        sources.add(SourceCatalog.ECB, null, () -> {
+            throw new IllegalStateException("weg");
+        });
+        List<String> through = Collections.synchronizedList(new ArrayList<>());
+        SourceChecks.ask(sources, List.of("ecb", "gdelt"), through::add);
+        assertEquals(Set.of("ecb", "gdelt"), Set.copyOf(through));
     }
 
     @Test void theLastDeliveriesSurviveARestartAndADamagedFile(@TempDir Path folder) throws Exception {

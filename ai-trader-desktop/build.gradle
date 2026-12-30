@@ -41,6 +41,8 @@ dependencies {
     implementation project(':ai-trader-launcher')
     // Windows' own sound output (winmm) for the bell and the market music.
     implementation 'net.java.dev.jna:jna:5.15.0'
+    // OwnScreen: a virtual screen for every Java that runs tests.
+    testImplementation 'org.junit.platform:junit-platform-launcher'
 }
 
 // The application needs the preview features at runtime for the native window integration, and the vector module
@@ -117,14 +119,18 @@ tasks.register('designPreview', JavaExec) {
 tasks.withType(Test).configureEach {
     // Same flags as the launcher sets, so the native window integration is exercised on Windows.
     jvmArgs previewFlags
+    // The test of the whole application opens every window at once; Gradle's 512 MB no longer hold them.
+    maxHeapSize = '1536m'
     // No test speaks through the loudspeakers, opens the microphone or fetches a voice.
     systemProperty 'aitrader.speech', 'off'
     // A machine without Edge and Chrome can name another Chromium for the tests that calculate in Python.
     if (System.getenv('AITRADER_BROWSER')) systemProperty 'aitrader.browser.path', System.getenv('AITRADER_BROWSER')
     if (System.getenv('AITRADER_FX_TEST') == '1') {
         forkEvery = 1
-        maxParallelForks = 1
-        // The whole program with every window open does not fit into the half gigabyte a test gets otherwise.
+        // Side by side only with a screen each (OwnScreen): on a shared one the windows take each other's focus.
+        maxParallelForks = (System.getenv('AITRADER_FX_SCREENS') ?: '1') as int
+        systemProperty 'aitrader.fx.own-screen', maxParallelForks > 1
+        // Some classes start the whole application several times; Gradle's 512 MB made them collect garbage for minutes.
         maxHeapSize = '2g'
     }
 }

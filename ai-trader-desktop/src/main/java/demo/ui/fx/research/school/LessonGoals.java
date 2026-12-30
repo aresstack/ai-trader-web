@@ -22,6 +22,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
+import java.util.stream.Collectors;
 
 /**
  * Sees in the running program whether the user has done what a task asks for. How they got there does not matter:
@@ -31,12 +32,19 @@ final class LessonGoals {
     private final DesktopContext context;
     private final FxPerspectives perspectives;
     private final Stagehand hands;
+    private final Optional<LessonDepot> depot;
     private final Set<String> practised = ConcurrentHashMap.newKeySet();
 
     LessonGoals(DesktopContext context, FxPerspectives perspectives, Stagehand hands) {
         this.context = context;
         this.perspectives = perspectives;
         this.hands = hands;
+        depot = LessonDepot.of(context);
+    }
+
+    /** Where orders are practised; empty without a practice account. */
+    Optional<LessonDepot> depot() {
+        return depot;
     }
 
     /** One goal, asked again and again while the user is at it. Not on the JavaFX thread. */
@@ -127,7 +135,7 @@ final class LessonGoals {
     boolean visible(Goal goal) {
         return switch (goal) {
             case null -> false;
-            case Goal.PracticeOrder order -> false;
+            case Goal.PracticeOrder order -> depot.isPresent();
             case Goal.AlarmSet alarm -> alerts().isPresent();
             default -> true;
         };
@@ -152,8 +160,27 @@ final class LessonGoals {
             case Goal.IndicatorShown indicator -> Fx.call(() -> charts().stream().anyMatch(chart -> shown(chart, indicator.name()).isPresent()));
             case Goal.Drawn drawn -> Fx.call(() -> drawings(drawn.tool()));
             case Goal.Watched watched -> watched();
-            case Goal.AlarmSet alarm -> alerts().map(desk -> (Set<String>) new HashSet<>(desk.all().stream().filter(alert -> alert.own() && !alert.proposed()).map(Alert::id).toList())).orElse(Set.of());
-            case Goal.PracticeOrder order -> false;
+            case Goal.AlarmSet alarm -> alarms();
+            case Goal.PracticeOrder order -> practised(order);
+        };
+    }
+
+    /**
+     * What there is of a goal right now, whatever window it is in: something new in it means that the user has reached
+     * the goal by themselves. Empty for a goal that says nothing about what they can do. On the JavaFX thread.
+     */
+    Set<String> things(Goal goal) {
+        return switch (goal) {
+            case Goal.Opened opened -> perspectives.active().state().panels().stream().filter(panel -> panel.kind().id().equalsIgnoreCase(opened.window()))
+                    .map(PanelState::panelId).collect(Collectors.toSet());
+            case Goal.IndicatorShown indicator -> perspectives.active().state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART)
+                    .map(PanelState::panelId).filter(id -> hands.chart(id).flatMap(chart -> shown(chart, indicator.name())).isPresent()).collect(Collectors.toSet());
+            case Goal.Drawn drawn -> drawings(drawn.tool());
+            case Goal.Watched watched -> watched();
+            case Goal.AlarmSet alarm -> alarms();
+            case Goal.PracticeOrder order -> practised(order);
+            case Goal.Setting setting -> Set.of();
+            case Goal.Selected selected -> Set.of();
         };
     }
 
@@ -198,6 +225,14 @@ final class LessonGoals {
         return context.research().find(AlertDesk.class);
     }
 
+    private Set<String> alarms() {
+        return alerts().map(desk -> desk.all().stream().filter(alert -> alert.own() && !alert.proposed()).map(Alert::id).collect(Collectors.toSet())).orElse(Set.of());
+    }
+
+    private Set<String> practised(Goal.PracticeOrder wanted) {
+        return depot.map(accounts -> accounts.orders(wanted)).orElse(Set.of());
+    }
+
     private Set<String> watched() {
         Set<String> entries = new HashSet<>();
         for (var list : context.watchlists().all()) {
@@ -235,7 +270,8 @@ final class LessonGoals {
     private Set<String> drawings(String tool) {
         Set<String> drawn = new HashSet<>();
         for (HistoricalChartView chart : charts()) {
-            chart.drawings().drawings().stream().filter(drawing -> !DrawingLayer.passing(drawing) && (tool.isEmpty() || drawing.tool().equalsIgnoreCase(tool)))
+            chart.drawings().drawings().stream().filter(drawing -> !DrawingLayer.passing(drawing) && !DrawingLayer.byAdvisor(drawing))
+                    .filter(drawing -> tool.isEmpty() || drawing.tool().equalsIgnoreCase(tool))
                     .forEach(drawing -> drawn.add(drawing.id()));
         }
         return drawn;

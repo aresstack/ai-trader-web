@@ -46,7 +46,7 @@ public final class CalendarText {
                 String amount = EventPhrases.dividend(item.entry().details());
                 yield amount.isEmpty() ? "Zahltag" : "Zahltag, " + amount;
             }
-            case MEETING -> "Hauptversammlung";
+            case MEETING, PRODUCT_END -> item.group().label();
             case ECONOMY, CENTRAL_BANK -> economic(keyFigure(item));
             case POLITICS, EXPIRY, HOLIDAY -> item.country();
         };
@@ -101,7 +101,9 @@ public final class CalendarText {
      */
     public static String line(CalendarItem item, LocalDate today) {
         StringBuilder text = new StringBuilder(when(item, today)).append(": ");
-        if (item.group().company() && item.group() != CalendarItem.Group.EX_DIVIDEND) text.append(item.group().label()).append(' ');
+        if (item.group().security() && item.group() != CalendarItem.Group.EX_DIVIDEND) {
+            text.append(item.group().label()).append(item.group() == CalendarItem.Group.PRODUCT_END ? " von " : " ");
+        }
         text.append(item.title());
         if (item.mine()) text.append(" (").append(item.own().text()).append(')');
         String note = note(item);

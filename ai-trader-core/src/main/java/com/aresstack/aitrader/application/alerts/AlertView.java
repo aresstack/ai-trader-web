@@ -16,9 +16,10 @@ import java.util.Comparator;
  * @param spot     the price it follows, or null
  * @param mark     where that price has to go, or null when it waits for something else
  * @param distance how far it still is, or null
+ * @param beyond   the price has passed the mark already and has to come back first
  * @param follows  the venue that price comes from, or null; for a knock-out product the underlying's
  */
-public record AlertView(Alert alert, State state, String waiting, Spot spot, BigDecimal mark, Distance distance, Listing follows) {
+public record AlertView(Alert alert, State state, String waiting, Spot spot, BigDecimal mark, Distance distance, boolean beyond, Listing follows) {
     public enum State {
         /** Has gone off, and the user has not confirmed it yet. */
         FRESH("ausgelöst"),

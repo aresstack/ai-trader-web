@@ -36,27 +36,31 @@ public record PanelSize(double leastWidth, double leastHeight, double goodWidth,
             case SEARCH, INDICES -> column(240, 200, 400, 420, 640);
             case NEWS -> column(260, 180, 460, 420, 760);
             case NEWS_SUBSCRIPTIONS -> open(400, 220, 760, 420);
+            case DATA_SOURCES -> open(420, 220, 820, 500);
             case COMPANY, ANALYSTS -> column(280, 240, 500, 520, 960);
             case INSIDER_TRADES -> open(360, 200, 720, 360);
             case ORDER -> new PanelSize(280, 380, 340, 560, 440, 760);
             case ORDERS, POSITIONS -> open(400, 160, 820, 340);
             case PORTFOLIO -> open(400, 240, 860, 520);
             // Four steps with a chart among them; what comes of the plan stands beside them once there is room.
-            case TRADE_PLAN -> open(380, 340, 1240, 820);
-            case ALERTS -> open(360, 200, 720, 420);
+            case TRADE_PLAN -> open(480, 420, 1240, 820);
+            case ALERTS -> open(400, 260, 720, 420);
             case ASSISTANT -> column(300, 300, 480, 600, 960);
-            case STOCK_BRIEFING -> open(360, 280, 760, 600);
-            case WARRANTS, CERTIFICATES, PRODUCT_COMPARISON, EVALUATION -> open(400, 280, 900, 520);
-            // A list and the picture to it: one above the other when it is narrow, side by side when it is wide.
-            case STRATEGIES -> open(480, 340, 1200, 760);
+            case WARRANTS, CERTIFICATES, PRODUCT_COMPARISON -> open(480, 320, 900, 520);
+            case ETF_SCREENER, SECTORS -> open(460, 320, 920, 540);
+            case EVENT_CALENDAR -> open(400, 260, 920, 540);
+            case MARKET_MAP -> open(400, 280, 920, 540);
+            case WORLD -> open(440, 340, 1100, 760);
+            // Pages one reads and works in, with a list beside what is chosen in it. In a corner beside a chart they are
+            // of no use: where the area cannot give them this much, they lie on other windows like a second tab.
+            case STOCK_BRIEFING -> open(480, 420, 900, 700);
+            case SCHOOL, IDEAS, JOURNAL, PULLBACKS -> open(620, 440, 1100, 720);
+            case LAB, INSIGHT, WHITEBOARD, EVALUATION -> open(560, 400, 1000, 660);
+            // One above the other when it is narrow, side by side when it is wide.
+            case STRATEGIES -> open(560, 420, 1200, 760);
             // Searches, their hits and the chart of a hit beside each other.
-            case SCREENER -> open(400, 300, 1160, 660);
-            case ETF_SCREENER, SECTORS, EVENT_CALENDAR -> open(400, 260, 920, 540);
-            case MARKET_MAP -> open(360, 240, 920, 540);
-            case WORLD -> open(400, 300, 1100, 760);
-            case INSIGHT, WHITEBOARD -> open(400, 300, 960, 640);
-            case PULLBACKS, IDEAS, JOURNAL, LAB, SCHOOL -> open(400, 300, 960, 640);
-            case TODAY -> open(520, 380, 1200, 860);
+            case SCREENER -> open(560, 400, 1160, 660);
+            case TODAY -> open(620, 460, 1200, 860);
         };
     }
 

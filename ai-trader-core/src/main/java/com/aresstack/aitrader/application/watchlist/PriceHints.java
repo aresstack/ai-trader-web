@@ -5,9 +5,13 @@ import com.aresstack.aitrader.application.briefing.NewsRanking;
 import com.aresstack.aitrader.application.briefing.PriceRange;
 import com.aresstack.aitrader.application.evidence.Evidence;
 import com.aresstack.aitrader.application.evidence.EvidenceText;
+import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
+import com.aresstack.aitrader.domain.pullback.CauseFinding;
+import com.aresstack.aitrader.domain.pullback.Pullback;
+import com.aresstack.aitrader.domain.pullback.PullbackTrend;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -16,8 +20,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * What the price itself says: a new low or high of the year, a move or a turnover far beyond the usual, a pattern the chart
- * completed. A move comes with its reason when figures or a heavy headline fall into the same session.
+ * What the price itself says: a new low or high of the year, a move or a turnover far beyond the usual, a fall over weeks, a
+ * pattern the chart completed. A move comes with its reason when figures or a heavy headline fall into the same session.
  */
 public final class PriceHints implements WatchHints.Source {
     /** How many times the usual move of a day makes a move remarkable. */
@@ -27,20 +31,29 @@ public final class PriceHints implements WatchHints.Source {
     private static final double MUCH_VOLUME = 2;
     /** This close to the low of the year, in percent, it is worth knowing. */
     private static final double NEAR_LOW = 1.5;
+    /** Over four weeks a price falls by this many percent, or by so many usual days, only when something is the matter. */
+    private static final double FALLEN_PERCENT = 9, FALLEN_DAYS = 10;
 
     private final WatchDates dates;
     private final WatchNews news;
+    private final WatchFalls falls;
     private final Evidence evidence;
 
     /**
      * @param dates    knows the reports a move may answer; may be null
      * @param news     knows the headlines behind a move; may be null
+     * @param falls    knows why a stock has fallen for days; may be null
      * @param evidence knows what came of a pattern in the past; may be null
      */
-    public PriceHints(WatchDates dates, WatchNews news, Evidence evidence) {
+    public PriceHints(WatchDates dates, WatchNews news, WatchFalls falls, Evidence evidence) {
         this.dates = dates;
         this.news = news;
+        this.falls = falls;
         this.evidence = evidence;
+    }
+
+    @Override public Subscription onChange(Runnable changed) {
+        return falls == null ? WatchHints.Source.super.onChange(changed) : falls.onChange(changed);
     }
 
     @Override public List<WatchHint> hints(Watched value) {
@@ -55,7 +68,34 @@ public final class PriceHints implements WatchHints.Source {
         move(value, figures, late).ifPresent(hints::add);
         range(value, figures, late).ifPresent(hints::add);
         volume(value, figures, late).ifPresent(hints::add);
+        fall(value, figures).ifPresent(hints::add);
         return hints;
+    }
+
+    /** A price that has come down over days, with the reason as far as the radar knows it. */
+    private Optional<WatchHint> fall(Watched value, WatchFigures figures) {
+        Pullback known = falls == null ? null : falls.of(value.entry()).orElse(null);
+        if (known != null) {
+            String size = BriefingText.signed(known.drop().percent());
+            String span = size + " " + known.span().phrase();
+            boolean turned = known.turn() == PullbackTrend.Turn.TURNED;
+            String detail = span + (known.turn() == null ? "" : ", " + known.turn().label()) + ".";
+            CauseFinding finding = known.finding();
+            if (finding.state() == CauseFinding.State.FOUND) detail += " Grund: " + sentence(finding.brief());
+            else if (finding.state() == CauseFinding.State.NONE) detail += " Ein Grund war nicht zu finden.";
+            if (known.verdict() != null) detail += " Einschätzung: " + sentence(known.verdict().text());
+            return Optional.of(new WatchHint(WatchHint.LOOK + 4, WatchHint.Symbol.PULLBACK, turned ? "dreht nach " + size : span, detail, open(PanelKind.PULLBACKS, value)));
+        }
+        List<BigDecimal> weeks = figures.weeksWith(value.session(), value.last().orElseThrow());
+        if (weeks.size() < WatchFigures.WEEKS || weeks.getFirst().signum() <= 0) return Optional.empty();
+        double change = (weeks.getLast().doubleValue() / weeks.getFirst().doubleValue() - 1) * 100;
+        if (-change < Math.max(FALLEN_PERCENT, figures.move() == null ? 0 : FALLEN_DAYS * figures.move())) return Optional.empty();
+        String text = BriefingText.signed(change) + " in vier Wochen";
+        return Optional.of(new WatchHint(WatchHint.LOOK + 3, WatchHint.Symbol.PULLBACK, text, text + ", viel mehr als sonst in dieser Zeit.", open(PanelKind.PULLBACKS, value)));
+    }
+
+    private static String sentence(String text) {
+        return text.isEmpty() || ".!?“".indexOf(text.charAt(text.length() - 1)) >= 0 ? text : text + ".";
     }
 
     private Optional<WatchHint> move(Watched value, WatchFigures figures, int late) {

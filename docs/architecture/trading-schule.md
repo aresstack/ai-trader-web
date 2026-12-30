@@ -40,7 +40,8 @@ Eine Lektion läuft in einer eigenen Perspektive „Trading-Schule“; die Fenst
 Anleitung („Zeig es mir“) und der Ort eines Begriffs werden dagegen in seinen eigenen Fenstern gezeigt. In beiden Fällen
 stellt `LessonStage` am Ende zurück, was verändert wurde, nimmt weg, was gezeichnet wurde, und geht dorthin zurück, wo der
 Nutzer war. Stürzt das Programm mittendrin ab, räumt der nächste Start die Perspektive auf. Das Wertpapier einer Lektion
-kommt nicht mit in die Fenster des Nutzers: Ihre Perspektive ist abgetrennt (`CreatePerspective(…, apart)`).
+kommt nicht mit in die Fenster des Nutzers: Ihre Perspektive ist abgetrennt (`CreatePerspective(…, apart)`), und Strg+Z
+holt sie nicht zurück.
 
 | Klasse | Aufgabe |
 |---|---|
@@ -49,14 +50,24 @@ kommt nicht mit in die Fenster des Nutzers: Ihre Perspektive ist abgetrennt (`Cr
 | `LessonRun` | der Ablauf: anhalten, vor, zurück, Hilfe in Stufen, Fragen, Ende |
 | `LessonStage` | die Fenster: betreten, Handgriffe ausführen, zeichnen, vor einer Aufgabe wegräumen, zurückstellen |
 | `LessonGoals` | merkt, dass der Nutzer die Aufgabe geschafft hat; es zählt nur, was er nach Beginn der Aufgabe tut |
+| `LessonDepot` | das Übungskonto für Lektionen über Orders |
 | `LessonCard`, `LessonBar` | die Karte neben dem gezeigten Ort und die Leiste am unteren Rand des Hauptfensters |
 
 - Gesprochen wird mit der Stimme des Beraters. Ohne Stimme steht der Text nur auf der Karte und wartet die Lesezeit ab.
 - Bei einer Aufgabe kommt nach 20 Sekunden der Hinweis, nach 40 der Rahmen um die Stelle; „Zeig es mir“ macht es
   vor. Wer früher Hilfe will, bekommt sie mit dem Knopf auf der Karte.
 - Ein Fenster oder eine Einstellung, die es nicht mehr gibt, wird übersprungen; der Satz wird trotzdem gesprochen.
+- Hat ein schmales Fenster keinen Platz für die Spalte, auf die gezeigt wird, macht `LessonStage.makeRoom` ihm vorher Platz.
 - „Fragen“ hält an und öffnet die Berater mit dem Berater der Lektion. Er bekommt Lektion und Schritt mit. Nur diese Frage
   geht an ein Sprachmodell, die Lektion selbst nie.
+
+### Orders nur im Übungskonto
+
+Öffnet eine Lektion die Ordermaske oder die Orderliste, oder verlangt sie eine Übungsorder, wählt `LessonDepot` für ihre
+Dauer das Übungskonto. Geht der Nutzer zwischendurch in seine eigenen Fenster, gilt dort wieder sein Depot, ebenso am Ende
+und nach einem Absturz beim nächsten Start. Von einem Depot der Bank merkt sich die Schule dabei nur, dass es eines war,
+nie die Nummer. „Zeig es mir“ füllt bei `practiceOrder` die Ordermaske aus und umrandet „Übungsorder senden“; senden muss
+der Nutzer selbst. Gibt es kein Übungskonto, erklärt der Berater den Schritt nur.
 
 ### Werkzeuge der Berater
 
@@ -64,6 +75,21 @@ kommt nicht mit in die Fenster des Nutzers: Ihre Perspektive ist abgetrennt (`Cr
 `school_control` (weiter, zurück, anhalten, fortsetzen, hilfe, beenden), `school_term` und `school_howto`. Fragt jemand „Wie
 wähle ich einen Optionsschein aus?“, findet der Berater so die passende Lektion und führt sie vor. Beginnt er eine, wartet
 sie, bis er ausgeredet hat.
+
+## Neben den Lektionen
+
+**Angebote.** `SchoolOffers` bietet eine Lektion an, wenn sie gerade hilft: beim ersten Öffnen der Optionsschein-Suche „Den
+richtigen Optionsschein finden“ (außer der Nutzer kennt sie schon) und nach dem ersten Verlust im eigenen Übungskonto „Was
+ist hier passiert?“. Welche Lektion zum Verlust passt, entscheidet `LossReview`: Barriere gerissen, Gebühren größer als der
+Verlust, Faktorprodukt, Spanne, Zeitwert, erwartete Schwankung oder schlicht die falsche Richtung. Ein Angebot ist eine
+gewöhnliche Meldung (`Notifications`), geht von selbst wieder und kommt jedes genau einmal. Abschalten: Menü „…“ der
+Trading-Schule, „Passende Lektionen anbieten“. Ein neuer Anlass ruft `Schooling.offer("name")` und zeigt nur dann etwas,
+wenn das `true` ergibt.
+
+**Was der Nutzer schon kann.** `SchoolHabits` schaut drei Sekunden nach einem Klick oder Tastendruck nach, ob etwas Neues da
+ist, das eine Lektion als Aufgabe stellt (Fenster offen, Indikator im Chart, Zeichnung, Wert auf der Watchlist, Alarm,
+Übungsorder), und merkt es mit `Schooling.did`. Lektionen, deren Aufgaben man alle schon beherrscht, überspringt der Lernweg.
+Was ein Berater tut, zählt nicht, und ohne Klick läuft nichts.
 
 ## Dateiformat
 
@@ -136,7 +162,7 @@ laufen nacheinander, während gesprochen wird.
 - `until` fehlt: der Nutzer bestätigt selbst mit „Weiter“ (für Handgriffe, die das Programm nicht erkennen kann).
 - `hint` ist Pflicht, sobald es `until` gibt.
 - `show` sind die Handgriffe für „Zeig es mir“. Fehlt es, nimmt das Programm den passenden Handgriff zu `until` (Fenster
-  öffnen, Einstellung setzen, Zeile wählen, Indikator einschalten).
+  öffnen, Einstellung setzen, Zeile wählen, Indikator einschalten, Übungsorder ausfüllen).
 - War die Bedingung schon vorher erfüllt, räumt die Schule das vor der Aufgabe weg (schließt das Fenster, stellt die
   Einstellung zurück). Darum muss sich der Text nicht kümmern.
 
@@ -145,7 +171,8 @@ laufen nacheinander, während gesprochen wird.
 Antworten verbreitete Irrtümer sind). Die Reihenfolge der Antworten mischt das Programm.
 
 **Zeitreise:** `{"replay":"<übung>","cases":3,"say":"…"}`; `say` und `cases` sind freiwillig, ohne Angabe sind es drei Fälle.
-Übungen: `fallendes-messer`, `stopp-setzen`, `trend-oder-seitwaerts`, `muster-erkennen`, `ausbruch`, `verkaufen-lernen`.
+Übungen: `fallendes-messer`, `stopp-setzen`, `trend-oder-seitwaerts`, `muster-erkennen`, `ausbruch`, `verkaufen-lernen`,
+`schein-waehlen`.
 
 ### Handgriffe (`do`, `show`)
 
@@ -160,7 +187,7 @@ Antworten verbreitete Irrtümer sind). Die Reihenfolge der Antworten mischt das 
 | `{"indicator":{"window":"chart","name":"rsi","show":true}}` | `name`: `sma`, `ema`, `bollinger`, `rsi`, `macd`, `volume`, `atr`, … (Kennungen aus `IndicatorType`); `show` freiwillig, sonst an |
 
 `window` ist die Kennung aus `PanelKind`, klein geschrieben (`warrants`, `event_calendar`). `main` ist das Hauptfenster
-selbst (Suchfeld, Menü, Reiter, Uhr); zeigen lässt sich darin, sobald der Thread „Beratern Werkzeuge“ das auf main hat.
+selbst (Suchfeld, Menü, Reiter, Uhr).
 Alles, was eine Lektion zeichnet, einstellt oder öffnet, räumt die Schule am Ende selbst auf.
 
 ### Bedingungen (`until`), genau eine

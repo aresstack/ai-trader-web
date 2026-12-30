@@ -8,6 +8,7 @@
     {"say": "Hier steht alles, was du beobachtest: der Name, der Kurs, und dazwischen als kleine Linie der Tag bis jetzt.", "do": [{"open": {"window": "watchlist"}}]},
     {"say": "Unter manchen Namen steht ein Grund, heute hinzuschauen, zum Beispiel „Zahlen heute Abend“ oder „neues Jahrestief“. Was wichtig ist, steht fett und ganz oben, und ein Klick darauf führt dich hin."},
     {"say": "Dafür sorgt die Reihenfolge „Wichtiges zuerst“. Du kannst auch nach der größten Bewegung oder nach dem nächsten Termin ordnen, deine eigene Reihenfolge geht dabei nie verloren.", "do": [{"point": {"window": "watchlist", "target": "Reihenfolge"}}]},
+    {"say": "Oben wählst du die Liste. Unter deinen eigenen stehen fünf, die sich selbst füllen, zum Beispiel „Mein Depot“ oder „Zahlen diese Woche“.", "do": [{"point": {"window": "watchlist", "target": "Watchlist"}}]},
     {"say": "Lass die Maus einen Moment auf einem Wert ruhen: Eine Karte zeigt dir den Chart, den nächsten Termin und die letzte Meldung. Sie geht von allein wieder weg."},
     {"say": "Hinein kommt ein Wert mit dem Stern neben seinem Namen, zum Beispiel oben im Chart. Ein zweiter Klick nimmt ihn wieder heraus."},
     {"task": "Jetzt du: Nimm einen Wert in deine Watchlist auf.", "until": {"watched": {}}, "hint": "Öffne einen Chart und klick oben neben dem Namen auf den Stern."},
@@ -19,6 +20,6 @@
   ],
   "remember": "Kurze Listen, jeder Wert mit einem Grund, und nach drei Monaten wird aufgeräumt. Der Stern im Chart ist der schnellste Weg hinein.",
   "next": ["programm/fenster-anordnen", "programm/alarm-setzen"],
-  "terms": ["Watchlist", "Veränderung", "Handelsplatz"],
+  "terms": ["Watchlist", "Smarte Liste", "Veränderung", "Handelsplatz"],
   "asOf": "2026-12-30"
 }

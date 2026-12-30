@@ -23,6 +23,8 @@ public final class PerspectiveTemplates {
     public static final String ORDER = PanelKind.ORDER.id();
     public static final String NEWS = PanelKind.NEWS.id();
     public static final String ASSISTANT = PanelKind.ASSISTANT.id();
+    /** Template id of the perspective the program starts with: the day on one page. */
+    public static final String TODAY_ID = "today";
     /** Template id of the perspective for one security, with all its venues; it was called venue comparison before. */
     public static final String VENUES_ID = "venues";
     /** Template id of the perspective with the globe as its stage. */
@@ -40,7 +42,7 @@ public final class PerspectiveTemplates {
             case NEWS, ORDERS, COMPANY, ANALYSTS, INSIDER_TRADES, ALERTS -> "RIGHT_BOTTOM";
             case CHART, FUNDAMENTAL_CHART, QUOTE, TIMEFRAMES, EXCHANGES, TIME_AND_SALES, DEPTH, WARRANTS, CERTIFICATES,
                  PRODUCT_COMPARISON, STRATEGIES, EVALUATION, SCREENER, SECTORS, MARKET_MAP, EVENT_CALENDAR,
-                 ETF_SCREENER, QUOTE_SOURCES, STOCK_BRIEFING, WORLD, INSIGHT, WHITEBOARD, NEWS_SUBSCRIPTIONS,
+                 ETF_SCREENER, QUOTE_SOURCES, STOCK_BRIEFING, WORLD, INSIGHT, WHITEBOARD, NEWS_SUBSCRIPTIONS, DATA_SOURCES,
                  TODAY, PULLBACKS, IDEAS, JOURNAL, LAB, SCHOOL, TRADE_PLAN -> null;
         });
     }
@@ -83,6 +85,7 @@ public final class PerspectiveTemplates {
      */
     public static List<WorkspaceConfiguration> all() {
         return List.of(
+                today(),
                 // The markets at the left, the chosen index or share in the middle with what is due today, the news at the right.
                 template("market", "Marktüberblick", Set.of(PanelKind.WATCHLIST, PanelKind.INDICES, PanelKind.NEWS),
                         window(PanelKind.CHART, 0, 0, 1, 0.62),
@@ -114,6 +117,11 @@ public final class PerspectiveTemplates {
                         window(PanelKind.WORLD, 0, 0, 1, 1)));
     }
 
+    /** The day on one page, the whole middle for it; every side window is one click away. */
+    private static WorkspaceConfiguration today() {
+        return template(TODAY_ID, "Heute", Set.of(), window(PanelKind.TODAY, 0, 0, 1, 1));
+    }
+
     private static WorkspaceConfiguration template(String id, String name, Set<PanelKind> open, PanelConfiguration... central) {
         return new WorkspaceConfiguration(id, name, defaultTools(), panels(open, List.of(central)), Map.of());
     }
@@ -123,7 +131,7 @@ public final class PerspectiveTemplates {
      * perspective, and a product finder looks for products on it.
      */
     private static PanelConfiguration window(PanelKind kind, double x, double y, double width, double height) {
-        boolean follows = kind.instrumentBound() || kind == PanelKind.WARRANTS || kind == PanelKind.CERTIFICATES;
+        boolean follows = kind.instrumentBound();
         return new PanelConfiguration(kind, follows ? WorkspaceState.DEFAULT_GROUP : null, null, 0, 0,
                 PanelBounds.share(x, y, width, height), false);
     }

@@ -115,7 +115,7 @@ class PerspectiveTemplatesTest {
         AtomicReference<PerspectiveSet> saved = new AtomicReference<>(new PerspectiveSet(List.of(trading, active), "mine"));
         try (Perspectives perspectives = new Perspectives(store(saved))) {
             perspectives.load(StartInstrument.DAX);
-            WorkspaceConfiguration opened = perspectives.perspectives().getFirst();
+            WorkspaceConfiguration opened = perspective(perspectives, "trading");
             assertEquals(seen, opened.selections().get(WorkspaceState.DEFAULT_GROUP), "not the first of the watchlist");
             assertEquals(central(trading), central(opened));
         }
@@ -129,10 +129,10 @@ class PerspectiveTemplatesTest {
         AtomicReference<PerspectiveSet> saved = new AtomicReference<>(new PerspectiveSet(List.of(market, venues), "market"));
         try (Perspectives perspectives = new Perspectives(store(saved))) {
             perspectives.load(StartInstrument.DAX);
-            WorkspaceConfiguration renewed = perspectives.perspectives().get(1);
+            WorkspaceConfiguration renewed = perspective(perspectives, "venues");
             assertEquals("Einzelwert", renewed.name());
             assertEquals(List.of(PanelKind.CHART, PanelKind.EXCHANGES, PanelKind.TIME_AND_SALES), central(renewed));
-            WorkspaceConfiguration kept = perspectives.perspectives().get(0);
+            WorkspaceConfiguration kept = perspective(perspectives, "market");
             assertEquals("Mein Markt", kept.name());
             assertEquals(List.of(PanelKind.QUOTE), central(kept), "its window was moved by the user");
             perspectives.close("market");
@@ -142,7 +142,7 @@ class PerspectiveTemplatesTest {
         saved.set(new PerspectiveSet(List.of(venues), "venues", saved.get().introduced()));
         try (Perspectives again = new Perspectives(store(saved))) {
             again.load(StartInstrument.DAX);
-            assertEquals(List.of(PanelKind.QUOTE), central(again.perspectives().getFirst()));
+            assertEquals(List.of(PanelKind.QUOTE), central(perspective(again, "venues")));
         }
     }
 
@@ -208,8 +208,8 @@ class PerspectiveTemplatesTest {
         WorkspaceStore store = store(saved);
         try (Perspectives fresh = new Perspectives(store)) {
             fresh.load();
-            assertEquals(List.of("market", "analysis", "trading", "portfolio", "venues", "derivatives", "world"), fresh.ids());
-            assertEquals("market", fresh.activeId());
+            assertEquals(List.of("today", "market", "analysis", "trading", "portfolio", "venues", "derivatives", "world"), fresh.ids());
+            assertEquals(PerspectiveTemplates.TODAY_ID, fresh.activeId(), "a new installation starts with the day on one page");
         }
 
         // An existing user's "market" from before: only the watchlist open, no quote panel.
@@ -219,8 +219,9 @@ class PerspectiveTemplatesTest {
         saved.set(new PerspectiveSet(List.of(oldMarket), "market"));
         try (Perspectives existing = new Perspectives(store)) {
             existing.load();
-            assertEquals(List.of("market"), existing.ids(), "no template is added to a stored set");
-            WorkspaceConfiguration loaded = existing.perspectives().get(0);
+            assertEquals(List.of("today", "market"), existing.ids(), "none of the first templates is added to a stored set, only what is new since then");
+            assertEquals(PerspectiveTemplates.TODAY_ID, existing.activeId(), "and that is shown once");
+            WorkspaceConfiguration loaded = perspective(existing, "market");
             assertEquals("Mein Markt", loaded.name());
             assertEquals(Set.of(PanelKind.WATCHLIST), openSide(loaded));
             assertEquals(List.of(), central(loaded), "a chart without an instrument is not opened again");
@@ -238,8 +239,7 @@ class PerspectiveTemplatesTest {
                 "from-a-newer-version")));
         try (Perspectives perspectives = new Perspectives(store)) {
             perspectives.load();
-            assertEquals(List.of("mine", "market", "trading", "portfolio", "world"), perspectives.ids().stream()
-                    .filter(id -> !id.equals("today")).toList(), "behind the templates that stand before it");
+            assertEquals(List.of("today", "mine", "market", "trading", "portfolio", "world"), perspectives.ids(), "behind the templates that stand before it");
             assertFalse(perspectives.activeId().equals("mine"), "what is new is shown once");
             perspectives.close("trading");
             perspectives.activate("mine");
@@ -257,6 +257,20 @@ class PerspectiveTemplatesTest {
         PerspectiveSet old = new PerspectiveSet(List.of(PerspectiveTemplates.blank("mine", "Meine")), "mine");
         assertEquals(List.of("market", "analysis", "trading", "portfolio", "venues", "derivatives", "world"), old.introduced());
         assertEquals(List.of(), PerspectiveSet.empty().introduced(), "a new installation has met none");
+    }
+
+    @Test void theStartPageHasTheWholeAreaToItself() {
+        WorkspaceConfiguration today = PerspectiveTemplates.all().getFirst();
+        assertEquals("Heute", today.name());
+        assertEquals(Set.of(), openSide(today));
+        assertEquals(List.of(PanelKind.TODAY), central(today));
+        PanelConfiguration page = today.panels().stream().filter(PanelConfiguration::inCenter).findFirst().orElseThrow();
+        assertEquals(PanelBounds.share(0, 0, 1, 1), page.bounds(), "all of it, but not maximized: a second window shares the room");
+        assertNull(page.group(), "the page follows no instrument selection");
+    }
+
+    private static WorkspaceConfiguration perspective(Perspectives perspectives, String id) {
+        return perspectives.perspectives().stream().filter(configuration -> configuration.id().equals(id)).findFirst().orElseThrow();
     }
 
     private static Set<PanelKind> openSide(WorkspaceConfiguration configuration) {

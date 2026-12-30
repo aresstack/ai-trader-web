@@ -66,6 +66,11 @@ public final class Schooling {
         return search;
     }
 
+    /** The program's time; in the demo it is not the time on the wall. */
+    public Clock clock() {
+        return clock;
+    }
+
     public synchronized SchoolProgress progress() {
         return progress;
     }

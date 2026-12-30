@@ -14,13 +14,13 @@ import java.util.stream.Collectors;
  * @param name       name as the user sees it in the depot or the watchlist
  * @param keys       ISINs and ticker symbols of the company
  * @param relation   how it became an own value
- * @param via        the product or list behind it, e.g. "Optionsschein DEMO12" or "Merkliste Technologie"; may be empty
+ * @param via        the product or list behind it, e.g. "Optionsschein DEMO12" or "Technologie"; may be empty
  * @param instrument the security to open; null when none is at hand
  */
 public record OwnValue(String name, Set<String> keys, Relation relation, String via, Instrument instrument) {
     /** Strongest first. */
     public enum Relation {
-        HELD("im Depot"), UNDERLYING("Basiswert einer Position"), WATCHED("auf der Merkliste");
+        HELD("im Depot"), UNDERLYING("Basiswert einer Position"), WATCHED("auf der Watchlist");
 
         private final String label;
 
@@ -45,9 +45,9 @@ public record OwnValue(String name, Set<String> keys, Relation relation, String 
         return subject.company() && (keys.contains(subject.isin()) || keys.contains(subject.symbol()));
     }
 
-    /** "im Depot", "Basiswert von Optionsschein DEMO12", "auf der Merkliste Technologie". */
+    /** "im Depot", "Basiswert von Optionsschein DEMO12", "auf der Watchlist Technologie". */
     public String text() {
         if (via.isEmpty()) return relation.label();
-        return relation == Relation.UNDERLYING ? "Basiswert von " + via : relation == Relation.WATCHED ? "auf der Merkliste „" + via + "“" : relation.label();
+        return relation == Relation.UNDERLYING ? "Basiswert von " + via : relation == Relation.WATCHED ? "auf der Watchlist „" + via + "“" : relation.label();
     }
 }

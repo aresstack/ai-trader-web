@@ -9,6 +9,7 @@ import com.aresstack.aitrader.application.events.MarketReactions;
 import com.aresstack.aitrader.application.events.PastReport;
 import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.events.EventSubject;
+import demo.ui.fx.research.product.ProductView;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import javafx.application.Platform;
@@ -38,9 +39,9 @@ import java.util.function.BiFunction;
 /**
  * One date in full. Before it: when it is, how sure that is, what is expected and how far the price usually jumps.
  * After it: what came out and what the price made of it. An economic figure says what it measures, why it counts and
- * what Dow, Dax and the dollar did the last time.
+ * what Dow, Dax and the dollar did the last time. The last day of an own warrant says what the warrant still needs.
  */
-final class EventDetail extends VBox {
+final class EventDetail extends VBox implements AutoCloseable {
     private final EventDesk desk;
     private final EventActions actions;
     private final EventTile.Clicks clicks;
@@ -54,6 +55,8 @@ final class EventDetail extends VBox {
     private final ContextMenu bellMenu = new ContextMenu();
     private final VBox body = new VBox(10);
     private final ScrollPane scroll = new ScrollPane(body);
+    /** How an own product stands, beside its last day. */
+    private final ProductView product;
     private CalendarItem item;
     private EventFacts facts;
     /** Counts what was asked for: an answer about a date shown before is dropped. */
@@ -63,6 +66,7 @@ final class EventDetail extends VBox {
         this.desk = desk;
         this.actions = actions;
         this.clicks = clicks;
+        product = ProductView.of(desk.context().research(), ProductView.Size.SMALL);
         setId("events-detail");
         getStyleClass().add("event-detail");
         title.getStyleClass().addAll("title-large", "event-detail-title");
@@ -115,6 +119,7 @@ final class EventDetail extends VBox {
             facts = null;
             scroll.setVvalue(0);
             if (shown.group() == CalendarItem.Group.REPORT) desk.history().request(shown.entry().subject());
+            product.show(shown.group() == CalendarItem.Group.PRODUCT_END ? shown.own().instrument() : null);
         }
         paintHead();
         if (facts == null) paint(EventFacts.quick(desk, shown));
@@ -145,6 +150,10 @@ final class EventDetail extends VBox {
         });
     }
 
+    @Override public void close() {
+        product.close();
+    }
+
     // --- Painting ------------------------------------------------------------------------------
 
     private void paintHead() {
@@ -154,10 +163,10 @@ final class EventDetail extends VBox {
         own.setText(item.mine() ? EventTile.first(item.own().text()) : "");
         own.setManaged(item.mine());
         own.setVisible(item.mine());
-        boolean company = item.group().company();
-        chartPlace.setManaged(company);
-        chartPlace.setVisible(company);
-        String gap = company ? actions.chartGap(item) : "";
+        boolean security = item.group().security();
+        chartPlace.setManaged(security);
+        chartPlace.setVisible(security);
+        String gap = security ? actions.chartGap(item) : "";
         chart.setDisable(!gap.isEmpty());
         chartTip.setText(gap.isEmpty() ? "Chart öffnen" : gap);
         boolean reminded = actions.reminded(item);
@@ -174,6 +183,7 @@ final class EventDetail extends VBox {
         switch (item.group()) {
             case REPORT -> report(parts);
             case EX_DIVIDEND, DIVIDEND_PAYMENT, MEETING -> holder(parts);
+            case PRODUCT_END -> end(parts);
             default -> economic(parts);
         }
         String from = CalendarText.sources(item);
@@ -185,7 +195,7 @@ final class EventDetail extends VBox {
         String on = EventPhrases.on(item.day(), desk.today());
         // "heute" and "morgen" alone leave the reader counting.
         if (!on.startsWith("am ")) on += ", " + BriefingText.day(item.day(), desk.today());
-        Label day = text(item.group().company() ? item.group().label() + " " + on : EventTile.first(on));
+        Label day = text(item.group().security() ? item.group().label() + " " + on : EventTile.first(on));
         day.getStyleClass().add("event-detail-when");
         VBox box = new VBox(1, day);
         if (!item.moment().phrase().isEmpty()) {
@@ -238,6 +248,13 @@ final class EventDetail extends VBox {
             default -> "Die Aktionäre stimmen über die Dividende und den Aufsichtsrat ab. Der Kurs bewegt sich deswegen selten.";
         }));
         portrait(parts);
+    }
+
+    /** The day itself says little; what the product still needs until then says whether to wait for it. */
+    private void end(List<Node> parts) {
+        parts.add(text(item.day().isBefore(desk.today()) ? "Der Schein ist ausgelaufen. Der Emittent zahlt aus, was er an diesem Tag wert war."
+                : "Dann endet der Schein. Der Emittent zahlt aus, was er an diesem Tag noch wert ist, und das kann auch nichts sein. Wer das nicht abwarten will, verkauft vorher."));
+        parts.add(product);
     }
 
     private void portrait(List<Node> parts) {
