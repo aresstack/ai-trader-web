@@ -114,8 +114,10 @@ Uhr der Bühne. Tag und Nacht, Handelsplätze, Kurse, Meldungen und Termine zeig
 - **Meldungen.** Schlagzeilen des Brokers und der Zusatzquellen aus den drei Tagen vor dem gezeigten
   Zeitpunkt, verortet über Namen im Titel, die Quelle und, wo der Broker ISO-Codes mitgibt, dessen
   Länderkennzeichen.
-- **Termine.** Wirtschaftsdaten aus dem Ereigniskalender für die sieben Tage ab dem gezeigten Tag.
-  Unternehmenstermine liegen nicht auf der Kugel, weil der Kalender Unternehmen ohne Land kennt.
+- **Termine.** Wirtschaftsdaten, Notenbanken und Politik aus dem Ereigniskalender für die sieben Tage ab dem gezeigten Tag,
+  so benannt und zusammengefasst wie dort (`WorldEvents`): ein Eintrag je Termin, auf Deutsch und in deutscher Zeit. Der
+  Länderkasten nennt die wichtigsten zuerst; ein Klick schlägt den Termin im Kalender auf. Ein Termin des Euroraums steht bei
+  jedem Mitglied. Unternehmenstermine liegen nicht auf der Kugel, weil der Kalender Unternehmen ohne Land kennt.
 - Was auf einem Land steht, gehört zum Kartenmodus: Zahl der Vorgänge, Bewegung des Leitindex, Zahl der Termine.
 - Ein Modus ohne Daten lässt sich nicht wählen. Was je Datenart vorliegt und von welchem Tag die Kurse sind,
   steht am Fensternamen; warum ein Modus blass ist, sagt der Tooltip seines Knopfes.
@@ -130,6 +132,24 @@ den Port `WorldMarketSource`, `WorldEvents` und `WorldNews` mit Zeitfenster. In 
 `research/history/index`), sodass die Kugel schon vor der Anmeldung den letzten Stand zeigt; im
 Demo-Modus liefert `DemoWorldMarkets` erfundene Verläufe. `WorldPanel` rechnet je Zeitpunkt und
 reicht der Kugel Farben und Karteninhalt (`showColours`, `showFacts`).
+
+## Politik-Kalender (2026-12-30)
+
+Zinsentscheide, Wahlen, Gipfel und Fristen für Zölle und Haushalte liefert kein Anbieter kostenlos. Sie stehen deshalb von Hand
+gepflegt in `application/world/politics-dates.tsv`, jede Zeile mit dem Satz, worum es geht, den Vorgängen, zu denen sie gehört,
+und der Seite, auf der der Tag steht (Stand 30.12.2026, 75 Zeilen für 2027). Der Kopf der Datei erklärt die Spalten.
+
+- **`WorldDates`** liest sie und ist eine Quelle des Ereigniskalenders. So erscheinen die Termine dort, auf der Kugel, im
+  Tagesbericht und bei den Beratern, ohne dass jemand davon wissen muss. Wird ein Tag in der Datei geändert, verschwindet der
+  alte von selbst.
+- **Ohne festen Tag** (`2027-02-01..2027-03-31`) steht etwas nicht im Kalender, denn dort hätte es einen erfundenen Tag. Es
+  steht am Vorgang („voraussichtlich im Februar oder März“) und in `world_events` unter „Noch ohne festen Tag“.
+- **`CaseDates`** sagt, worauf ein Vorgang zuläuft: aus der Datei, und aus dem Kalender die Zahlen, die `topics.txt` in der
+  Zeile `termine` nennt (zur Inflation der nächste Preisbericht). Es fragt keine Quelle und nimmt, was der Kalender schon weiß.
+- **Pflegen:** Die Liste reicht bis Dezember 2027 und muss für 2028 erneuert werden. `WorldDatesTest` prüft jede Zeile: lesbar,
+  mit Quelle, Vorgänge vorhanden, Land auffindbar.
+
+Im Demo-Modus erfindet `DemoWorldDates` Termine, die mit dem Tag mitwandern.
 
 ## Branchen auf der Kugel (2026-12-30)
 
@@ -158,6 +178,25 @@ Auswahl treffen oder eine Firma daraus nennen.
 - **Berater** lesen dasselbe mit `world_industries`, auch ohne offenes Fenster.
 - **Demo-Modus:** Die echten Firmen stehen da, weil sie die Länder ausmachen, haben aber keine Kurse und keinen Chart;
   die erfundenen stehen als kleinste daneben.
+
+## Verknüpft mit Marktübersicht und anderen Listen (2026-12-30)
+
+Die Weltkugel nimmt an der zweiten Stufe der Verknüpfung teil ([Arbeitsfläche](workspace-and-commands.md), „Ort und
+Branche"): Ein Land, eine Region oder eine Branche gilt für alle Listen mit derselben Kette, gleich wo man sie wählt.
+
+- **Von der Kugel aus:** Ein Klick auf ein Land zeigt sofort dessen Vorgänge und engt die Marktübersicht darauf ein. Ein
+  Klick ins Meer hebt es auf, hier wie dort.
+- **Zur Kugel hin:** Eine Region, ein Land oder ein Index der Marktübersicht dreht die Kugel dorthin. Ein Index steht
+  für das Land, dessen Leitindex er ist, sonst für die Länder seiner Mitglieder; im Titel bleibt der Name, den man
+  gewählt hat. Eine Branche schaltet die Karte auf „Branchen".
+- **Zu einer einzelnen Aktie** zeigt das Fenster die ganze Welt, ohne den anderen Listen ihre Wahl zu nehmen: Ihr Schild
+  im Titel ist dann grau und sagt es.
+- **Aufbau:** `WorldScope` (Kern) übersetzt zwischen den Orten und Branchen der Kugel und `MarketScope`; `LinkedScope`
+  (Oberfläche) sagt den anderen, was neu ist, und hört, was sie wählen. Während eine eigene Wahl unterwegs ist, zählt
+  nichts, was von außen kommt: Es könnte noch die Wahl davor sein. Ort und Branche merkt sich die Arbeitsfläche, nicht
+  mehr das Fenster.
+- **Die Liste der betroffenen Werte** verhält sich wie jede Liste (`ListPick`): Ein Klick zeigt rechts die Begründung,
+  ein Doppelklick gibt den Wert an die verknüpften Fenster.
 
 ## Ruhe beim Bedienen
 
@@ -281,7 +320,6 @@ ist, samt der ganzen Karte des Landes. Das Fenster öffnet sich dabei von selbst
   Schließungen fehlen.
 - Feiertage sind nur für Frankfurt, London, Paris, Zürich und New York hinterlegt. Die übrigen
   Plätze gelten nur am Wochenende als geschlossen; die Anzeige weist darauf hin.
-- Andere Fenster folgen dem gewählten Land noch nicht.
 - Live nicht geprüft: ob der Broker jeden Leitindex über die ISIN findet und Tageskerzen liefert, ob
   der laufende Tag darin steht und in welcher Form er Länderkennzeichen an Nachrichten gibt.
 - Ohne Leitindex beim Broker und damit ungefärbt: unter anderem Schweden, Dänemark, Singapur,
@@ -291,7 +329,7 @@ ist, samt der ganzen Karte des Landes. Das Fenster öffnet sich dabei von selbst
 
 ## Nächste Schritte
 
-1. Fokus in die Auswahl aufnehmen; Marktübersicht, Nachrichten und Branchen folgen dem Land.
+1. Auch Nachrichten, Screener und Ereigniskalender folgen dem Land (`PanelKind.narrowedBy()`).
 2. Fokus des Landes an die Meldungen weitergeben (Klick auf die Zahl öffnet die Meldungen des Landes).
 3. Suche lädt den besten Treffer sofort; leere „Kein Instrument ausgewählt"-Fenster entfallen in
    den Vorlagen.

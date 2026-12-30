@@ -39,6 +39,8 @@ import java.util.function.Supplier;
  */
 public final class Grid {
     private static final String NO_HEADING = "Zeichen";
+    /** Said behind a heading while the window is too narrow for its column. */
+    static final String NO_ROOM = " (gerade kein Platz)";
     /** Before what a click does, in the tooltip of a sign that first says how things are. */
     private static final String CLICK = "\nKlick: ";
     private final Control control;
@@ -80,7 +82,7 @@ public final class Grid {
         boolean empty = rows() == 0;
         for (TableColumnBase<?, ?> column : leaves()) {
             if (action(column).isEmpty() && !(empty && header(column).equals(NO_HEADING))) {
-                names.add(header(column) + (shows(column) ? "" : " (gerade kein Platz)"));
+                names.add(header(column) + (shows(column) ? "" : NO_ROOM));
             }
         }
         return names;
@@ -311,7 +313,12 @@ public final class Grid {
         else if (control instanceof ListView<?> list) list.getSelectionModel().clearAndSelect(index);
         else if (control instanceof TreeTableView<?> tree) tree.getSelectionModel().clearAndSelect(index);
         else if (control instanceof TreeView<?> tree) tree.getSelectionModel().clearAndSelect(index);
-        AdvisorMay.picked(control);
+        AdvisorMay.pickSelected(control);
+    }
+
+    /** As {@link AdvisorMay#picks}. */
+    int picks() {
+        return AdvisorMay.picks(control);
     }
 
     /** The menu a right-click opens on a row or on the table, as far as it stands before the click; or null. */

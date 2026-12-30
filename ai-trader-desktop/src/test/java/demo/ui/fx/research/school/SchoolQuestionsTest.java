@@ -1,0 +1,110 @@
+package demo.ui.fx.research.school;
+
+import com.aresstack.aitrader.application.school.SchoolLibrary;
+import com.aresstack.aitrader.application.school.SchoolSearch;
+import com.aresstack.aitrader.domain.school.HowTo;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+/**
+ * Questions as the user says them, and the instruction that has to come first in the school's search and when an advisor
+ * looks one up. When an instruction gets another question, or a new one is written, this shows what it pushes aside. The
+ * way to find an instruction by other words is its list {@code also}.
+ */
+class SchoolQuestionsTest {
+    private static final String QUESTIONS = """
+            Wie gebe ich eine Order auf? → order-aufgeben
+            Zeig mir, wie ich eine Order aufgebe. → order-aufgeben
+            Wie kaufe ich Aktien? → order-aufgeben
+            Wie kann ich ein Limit setzen? → limit-setzen
+            Wie wähle ich einen guten Optionsschein aus? → optionsschein-finden
+            Wie wählt man den richtigen Optionsschein aus? → optionsschein-finden
+            Wie finde ich einen Call auf SAP? → optionsschein-finden
+            Nach welchen Kriterien filtere ich Optionsscheine? → selbst-filtern
+            Welcher Schein ist besser? → produkte-vergleichen
+            Wie oft hätte sich mein Schein gelohnt? → schein-gelohnt
+            Wie groß ist die Chance, dass sich der Schein lohnt? → schein-gelohnt
+            Wie wahrscheinlich gewinne ich mit dem Optionsschein? → schein-gelohnt
+            Wie tief fällt SAP, bevor sie dreht? → fertige-frage
+            Wie weit bewegt sich SAP in einem Monat? → fertige-frage
+            Wie lange soll der Schein laufen? → restlaufzeit-waehlen
+            Welchen Basispreis nehme ich? → basispreis-waehlen
+            Wie finde ich einen Turbo? → knock-out-finden
+            Wie stelle ich den Stopp ein? → stopp-setzen
+            Wie setze ich einen Alarm? → alarm-setzen
+            Wie richte ich einen Alarm ein? → alarm-setzen
+            Wie lösche ich einen Alarm? → alarm-aendern
+            Wie zeichne ich eine Trendlinie ein? → linie-zeichnen
+            Wie blende ich den RSI ein? → indikator-einblenden
+            Wie füge ich einen Indikator hinzu? → indikator-einblenden
+            Wie stelle ich den Zeitraum im Chart ein? → zeitraum-aendern
+            Wie mache ich den Chart von SAP auf? → chart-oeffnen
+            Wie sehe ich den Chart meines Scheins? → schein-im-chart
+            Wie lege ich eine Watchlist an? → watchlist-anlegen
+            Wie füge ich eine Aktie zur Watchlist hinzu? → wert-beobachten
+            Wie nehme ich SAP in meine Watchlist auf? → wert-beobachten
+            Wie ordne ich die Fenster nebeneinander an? → fenster-verschieben
+            Wie mache ich ein Fenster auf? → fenster-oeffnen
+            Wie hole ich das Fenster zurück, das ich zugemacht habe? → rueckgaengig
+            Wie ziehe ich ein Fenster auf den zweiten Monitor? → zweiter-bildschirm
+            Wie kopple ich zwei Fenster? → fenster-verknuepfen
+            Wie verkaufe ich eine Position? → verkaufen
+            Wie verkaufe ich meinen Schein? → verkaufen
+            Wie verkaufe ich nur die Hälfte? → teilverkauf-planen
+            Wie storniere ich eine Order? → order-streichen
+            Wie breche ich eine Order ab? → order-streichen
+            Warum geht meine Order nicht durch? → order-nicht-ausgefuehrt
+            Wie rechne ich die Stückzahl aus? → stueckzahl-berechnen
+            Wie wechsle ich zum Übungskonto? → konto-wechseln
+            Wie stelle ich auf das Übungskonto um? → konto-wechseln
+            Wie lege ich einen Handelsplan an? → handelsplan-anlegen
+            Wie viel habe ich dieses Jahr verdient? → echtes-ergebnis
+            Welche Fehler mache ich beim Handeln? → aus-fehlern-lernen
+            Wie melde ich mich bei comdirect an? → anmelden
+            Wo stelle ich das Design um? → hell-oder-dunkel
+            Wie stelle ich die Schrift größer? → schrift-groesser
+            Wo finde ich die Einstellungen? → einstellungen-finden
+            Wie schalte ich den Ton aus? → ton-aus
+            Wie lese ich das Orderbuch? → orderbuch-lesen
+            Wann kommen die nächsten Quartalszahlen? → termin-quartalszahlen
+            Warum ist meine Aktie heute so gefallen? → warum-faellt-die-aktie
+            Was halten die Analysten von SAP? → analysten-meinung
+            Wie vergleiche ich zwei Aktien? → firmen-vergleichen
+            Wie filtere ich die Nachrichten? → nachrichten-filtern
+            Wie melde ich ein Abo ab? → abo-beenden
+            Wie frage ich einen Berater? → berater-fragen
+            Wieso sagt der Berater nichts? → berater-antwortet-nicht
+            Was kostet mich der Berater? → berater-kosten
+            Wie ändere ich die Stimme des Beraters? → berater-stimme
+            Muss ich bei meinen Positionen etwas tun? → position-ueberwachen
+            Wie setze ich nachträglich einen Stopp? → stopp-nachtraeglich
+            Wie komme ich schnell aus einer Position raus? → ausstieg-vorbereiten
+            Ab wann bin ich im Plus? → gewinnschwelle
+            Ist die Aktie im Aufwärtstrend? → trend-in-worten
+            Wie vergleiche ich eine Aktie mit dem DAX? → kurse-vergleichen
+            Welche Aktien bewegen den DAX? → index-treiber
+            Wie höre ich den Kurs als Musik? → kurs-als-musik
+            Wann ist die nächste Wahl in den USA? → termin-politik
+            Wann entscheidet die Notenbank über die Zinsen? → termin-wirtschaftsdaten
+            Warum ist der Termin nur geschätzt? → termin-geschaetzt
+            Welcher Handelsstil passt zu mir? → handelsstil-finden
+            Lohnt sich Daytrading? → handelsstil-finden
+            Wie melde ich einen Fehler? → fehler-melden
+            """;
+
+    @Test void whatTheUserAsksFindsItsInstruction() {
+        SchoolLibrary library = SchoolFiles.bundled().content().library();
+        SchoolSearch search = new SchoolSearch(library);
+        List<String> wrong = new ArrayList<>();
+        for (String line : QUESTIONS.lines().toList()) {
+            String[] parts = line.split(" → ");
+            List<String> found = search.howTos(parts[0]).stream().map(HowTo::id).limit(4).toList();
+            if (found.isEmpty() || !found.getFirst().equals(parts[1])) wrong.add(parts[0] + " finds " + found + " and not " + parts[1]);
+        }
+        assertEquals("", String.join("\n", wrong));
+    }
+}

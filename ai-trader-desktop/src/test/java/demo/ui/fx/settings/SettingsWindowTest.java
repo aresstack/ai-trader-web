@@ -81,7 +81,7 @@ class SettingsWindowTest extends PagesOnScreen {
     @Test void everySettingHasItsPlace() throws Exception {
         onFx(() -> stores.templates.create("Trend", Set.of(ChartTemplate.Part.INDICATORS), PanelSettings.ChartSettings.defaults()));
         open(null, LARGE);
-        assertEquals(List.of("Allgemein", "Darstellung", "Chart", "Muster", "Handelsplatz", "Mein Handel", "Firmen und Derivate", "Ton",
+        assertEquals(List.of("Allgemein", "Darstellung", "Chart", "Muster", "Handelsplatz", "Mein Handel", "Gebühren", "Firmen und Derivate", "Ton",
                 "Meldungen", "Berater", "Tagesberichte", "Tastenkombinationen", "Zugänge", "Anmeldung", "Sicherung"), pages().stream().map(SettingsPage::title).toList());
         Map<String, List<String>> expected = new LinkedHashMap<>();
         expected.put("general", List.of("search-field-grows", "tooltip-delay", "setup-again"));
@@ -98,6 +98,7 @@ class SettingsWindowTest extends PagesOnScreen {
         expected.put("venue", List.of("preferred-exchange", "chart-venue-preselect", "chart-exchanges"));
         expected.put("trader", List.of("trader-markets", "trader-horizon", "trader-products", "trader-preferred", "trader-loss",
                 "trader-stake", "trader-rising", "trader-experience"));
+        expected.put("fees", List.of("fees-amount", "fees-usual", "fees-discounted", "fees-discount", "fees-flat", "fees-price", "fees-until", "fees-rules"));
         expected.put("research", List.of("informer-days", "rating-months", "rating-forecasts", "finder-defaults-none"));
         expected.put("sound", List.of("sound-device"));
         expected.put("notices", List.of("notice-sound", "notice-repeat", "notice-speak", "notice-advisor", "notice-system", "notice-quiet",

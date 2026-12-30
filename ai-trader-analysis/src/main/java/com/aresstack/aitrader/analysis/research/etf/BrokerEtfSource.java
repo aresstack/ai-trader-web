@@ -62,11 +62,11 @@ public final class BrokerEtfSource implements EtfSourcePort {
         return new Result(List.copyOf(found.values()), clock.instant(), dropped, String.join("; ", notes));
     }
 
-    /** A fund by the broker's category, or without one, that calls itself an ETF. */
-    static boolean etf(Instrument instrument) {
+    /** A fund by the broker's category, or without one, that calls itself an ETF; for gold and other commodities an ETC. */
+    public static boolean etf(Instrument instrument) {
         String type = instrument.type().toLowerCase(Locale.ROOT);
-        boolean fund = type.isEmpty() || type.contains("fonds") || type.contains("etf") || type.contains("fund");
+        boolean traded = type.contains("etf") || type.contains("etc"), fund = traded || type.isEmpty() || type.contains("fonds") || type.contains("fund");
         if (instrument.isin().isEmpty() && instrument.wkn().isEmpty()) return false;
-        return fund && (type.contains("etf") || EtfNames.looksLikeEtf(instrument.name()));
+        return fund && (traded || EtfNames.looksLikeEtf(instrument.name()));
     }
 }

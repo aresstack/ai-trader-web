@@ -5,6 +5,7 @@ import com.aresstack.aitrader.domain.IndexComposition;
 import com.aresstack.aitrader.domain.IndexMember;
 import com.aresstack.aitrader.domain.MarketGeography;
 import com.aresstack.aitrader.domain.MarketIndex;
+import com.aresstack.aitrader.domain.MarketScope;
 
 import java.text.Collator;
 import java.util.ArrayList;
@@ -39,9 +40,14 @@ public final class MarketMap {
     /** Comdirect region filters that are categories, not places. */
     private static final Set<String> NON_GEOGRAPHIC = Set.of("Welt", "Rohstoffe");
 
-    /** Text plus optional region, country and sector; null or blank means "all". */
-    public record Filter(String text, String region, String country, String sector) {
-        public static final Filter ALL = new Filter(null, null, null, null);
+    /**
+     * Text plus optional region, country and sector; null or blank means "all".
+     *
+     * @param more what the names of Comdirect have no word for: one index, whose companies are meant then, a place such
+     *             as the euro area, or a line of business that is several sectors here. {@link OverviewScope} says when.
+     */
+    public record Filter(String text, String region, String country, String sector, MarketScope more) {
+        public static final Filter ALL = new Filter(null, null, null, null, MarketScope.ALL);
 
         public Filter {
             text = blankToNull(text);
@@ -51,24 +57,51 @@ public final class MarketMap {
         }
 
         public Filter withText(String value) {
-            return new Filter(value, region, country, sector);
+            return new Filter(value, region, country, sector, more);
         }
 
+        /** Another region takes the place of whichever was chosen before; the country stays. */
         public Filter withRegion(String value) {
-            return new Filter(text, value, country, sector);
+            return new Filter(text, value, country, sector, more.withPlace(null));
         }
 
+        /** A country within the region; it takes the place of an index. */
         public Filter withCountry(String value) {
-            return new Filter(text, region, value, sector);
+            return new Filter(text, region, value, sector, index().isPresent() ? more.withPlace(null) : more);
         }
 
         public Filter withSector(String value) {
-            return new Filter(text, region, country, value);
+            return new Filter(text, region, country, value, more.withBranch(null));
+        }
+
+        /** The same without a place, or with one there is no name for here. */
+        public Filter withPlace(MarketScope.Place value) {
+            return new Filter(text, null, null, sector, more.withPlace(value));
+        }
+
+        /** The same for all lines of business, or for one there is no name for here. */
+        public Filter withBranch(MarketScope.Branch value) {
+            return new Filter(text, region, country, null, more.withBranch(value));
+        }
+
+        /** The index whose companies are meant. */
+        public Optional<MarketScope.Place> index() {
+            return Optional.ofNullable(more.place()).filter(MarketScope.Place::isIndex);
+        }
+
+        /** The place of several countries that is no region of Comdirect. */
+        public Optional<MarketScope.Place> area() {
+            return Optional.ofNullable(more.place()).filter(place -> !place.isIndex());
+        }
+
+        /** Whether a sector of Comdirect is among those chosen. */
+        public boolean sectorChosen(String name) {
+            return sector != null ? sector.equals(name) : more.branch() == null || ComdirectSectors.belongs(List.of(name), more.branch());
         }
 
         /** True when any choice narrows the result. */
         public boolean narrowing() {
-            return text != null || region != null || country != null || sector != null;
+            return text != null || region != null || country != null || sector != null || !more.everything();
         }
     }
 
@@ -86,6 +119,22 @@ public final class MarketMap {
         /** Countries if known, otherwise regions, for a compact column. */
         public String geography() {
             return String.join(", ", countries.isEmpty() ? regions : countries);
+        }
+
+        /**
+         * The index as a place other windows can be narrowed to: its country, else the countries its companies come
+         * from, else those of its region; none for one of the whole world whose companies nobody lists.
+         *
+         * @param name the name people know it by, "DAX" rather than "DAX Performance-Index"
+         */
+        public MarketScope.Place place(String name) {
+            Set<String> codes = new TreeSet<>();
+            countries.forEach(country -> MarketGeography.countryNamed(country).ifPresent(known -> codes.add(known.code())));
+            if (codes.isEmpty() && composition != null) {
+                composition.members().forEach(member -> MarketGeography.countryOfIsin(member.isin()).ifPresent(known -> codes.add(known.code())));
+            }
+            if (codes.isEmpty()) regions.forEach(region -> codes.addAll(MarketGeography.codes(region)));
+            return MarketScope.Place.index(index.isin(), name, codes);
         }
     }
 
@@ -226,7 +275,12 @@ public final class MarketMap {
 
     /** Indexes whose members are not collected yet, among those the filter selects. */
     public List<IndexEntry> withoutMembers(Filter filter) {
-        return indexes(filter).stream().filter(entry -> entry.composition() == null).toList();
+        return behindCompanies(filter).stream().filter(entry -> entry.composition() == null).toList();
+    }
+
+    /** The indexes whose members make up the companies of a filter, whatever text it has. */
+    public List<IndexEntry> behindCompanies(Filter filter) {
+        return filter.index().map(place -> index(place.index()).stream().toList()).orElseGet(() -> indexes(filter.withText(null)));
     }
 
     /** Indexes that can only be placed in a region once their members are known (Comdirect's sector indexes). */
@@ -244,6 +298,13 @@ public final class MarketMap {
         List<String> ordered = new ArrayList<>(MarketGeography.REGIONS.stream().filter(present::contains).toList());
         present.stream().filter(region -> !ordered.contains(region)).sorted(GERMAN).forEach(ordered::add);
         return ordered;
+    }
+
+    /** Countries present in the data, within the region or the area the filter names. */
+    public List<String> countries(Filter filter) {
+        List<String> names = countries(filter.region());
+        return filter.area().map(area -> names.stream()
+                .filter(name -> MarketGeography.countryNamed(name).filter(country -> area.holds(country.code())).isPresent()).toList()).orElse(names);
     }
 
     /** Countries present in the data, within one region when given. */
@@ -274,7 +335,7 @@ public final class MarketMap {
         List<Company> matching = companies(filter.withSector(null));
         List<Group> groups = new ArrayList<>();
         for (String sector : sectors()) {
-            if (filter.sector() != null && !filter.sector().equals(sector)) continue;
+            if (!filter.sectorChosen(sector)) continue;
             List<IndexEntry> inSector = indexes.stream().filter(entry -> entry.sectors().contains(sector)).toList();
             List<Company> companiesInSector = matching.stream().filter(company -> company.sectors().contains(sector)).toList();
             if (!inSector.isEmpty() || !companiesInSector.isEmpty()) groups.add(new Group(sector, inSector, companiesInSector));
@@ -284,8 +345,9 @@ public final class MarketMap {
 
     /** Regions the filter allows, each with its countries; empty regions and countries are left out. */
     public List<RegionGroup> byRegion(Filter filter) {
-        List<IndexEntry> indexes = indexes(filter.withRegion(null).withCountry(null));
-        List<Company> matching = companies(filter.withRegion(null).withCountry(null));
+        Filter anywhere = new Filter(filter.text(), null, null, filter.sector(), filter.more());
+        List<IndexEntry> indexes = indexes(anywhere);
+        List<Company> matching = companies(anywhere);
         List<RegionGroup> groups = new ArrayList<>();
         for (String region : regions()) {
             if (filter.region() != null && !filter.region().equals(region)) continue;
@@ -310,9 +372,9 @@ public final class MarketMap {
     }
 
     private static boolean matches(IndexEntry entry, Filter filter) {
-        if (filter.region() != null && !entry.regions().contains(filter.region())) return false;
-        if (filter.country() != null && !entry.countries().contains(filter.country())) return false;
-        if (filter.sector() != null && !entry.sectors().contains(filter.sector())) return false;
+        // The index whose companies are meant stays in the list, among all the others.
+        boolean chosen = filter.index().filter(place -> place.index().equalsIgnoreCase(entry.index().isin())).isPresent();
+        if (!chosen && !matchesChoice(entry, filter)) return false;
         if (filter.text() == null) return true;
         StringBuilder haystack = new StringBuilder(entry.index().name()).append(' ').append(entry.index().isin());
         entry.regions().forEach(value -> haystack.append(' ').append(value));
@@ -321,10 +383,41 @@ public final class MarketMap {
         return containsAll(haystack.toString(), filter.text());
     }
 
+    private static boolean matchesChoice(IndexEntry entry, Filter filter) {
+        if (filter.region() != null && !entry.regions().contains(filter.region())) return false;
+        if (filter.country() != null && !entry.countries().contains(filter.country())) return false;
+        if (filter.sector() != null && !entry.sectors().contains(filter.sector())) return false;
+        if (filter.more().branch() != null && !ComdirectSectors.belongs(entry.sectors(), filter.more().branch())) return false;
+        return filter.area().map(area -> within(entry, area)).orElse(true);
+    }
+
+    /**
+     * Whether an index is one of an area: its country is, or nearly all of its companies come from there. As long as
+     * nobody has read them, a region decides that lies in the area for the most part.
+     */
+    private static boolean within(IndexEntry entry, MarketScope.Place area) {
+        if (!entry.countries().isEmpty()) {
+            return entry.countries().stream().anyMatch(name -> MarketGeography.countryNamed(name).filter(country -> area.holds(country.code())).isPresent());
+        }
+        IndexComposition list = entry.composition();
+        if (list != null && !list.members().isEmpty()) {
+            long inside = list.members().stream().filter(member -> MarketGeography.countryOfIsin(member.isin())
+                    .filter(country -> area.holds(country.code())).isPresent()).count();
+            return inside * 100 >= (long) DERIVED_SHARE_PERCENT * list.members().size();
+        }
+        return entry.regions().stream().map(MarketGeography::codes).anyMatch(codes -> !codes.isEmpty()
+                && codes.stream().filter(area::holds).count() * 3 >= codes.size() * 2L);
+    }
+
     private static boolean matches(Company company, Filter filter) {
         if (filter.region() != null && !inRegion(company, filter.region())) return false;
         if (filter.country() != null && (company.country() == null || !company.country().name().equals(filter.country()))) return false;
         if (filter.sector() != null && !company.sectors().contains(filter.sector())) return false;
+        if (filter.more().branch() != null && !ComdirectSectors.belongs(company.sectors(), filter.more().branch())) return false;
+        if (filter.area().filter(area -> company.country() == null || !area.holds(company.country().code())).isPresent()) return false;
+        if (filter.index().filter(place -> company.indexes().stream().noneMatch(entry -> entry.index().isin().equalsIgnoreCase(place.index()))).isPresent()) {
+            return false;
+        }
         if (filter.text() == null) return true;
         StringBuilder haystack = new StringBuilder(company.name()).append(' ').append(company.isin()).append(' ').append(company.countryName());
         company.sectors().forEach(value -> haystack.append(' ').append(value));

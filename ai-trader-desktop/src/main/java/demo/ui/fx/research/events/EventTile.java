@@ -37,11 +37,9 @@ final class EventTile extends VBox {
     /** The space between a number and its unit, a day and its month, and the one in "je Aktie". */
     private static final Pattern UNIT = Pattern.compile("(?<=\\d) (?=%|€|\\$|£|Mrd\\.|Mio\\.|Tsd\\.|Uhr)|(?<=Mrd\\.|Mio\\.) (?=€|\\$|£)|(?<=\\d\\.) (?=\\p{Lu})|(?<=\\bje) (?=Aktie)");
 
-    /** What a click on a date does; the same in every view. */
+    /** What a click on a date does; the same in every view. Two pass its security on, see {@link demo.ui.fx.panel.ListPick}. */
     interface Clicks {
         void choose(CalendarItem item);
-
-        void open(CalendarItem item);
 
         void menu(CalendarItem item, Node owner, double screenX, double screenY);
     }
@@ -109,7 +107,6 @@ final class EventTile extends VBox {
     private void clicked(MouseEvent event, Clicks clicks) {
         if (event.getButton() != MouseButton.PRIMARY) return;
         if (event.getClickCount() == 1) clicks.choose(item);
-        else if (event.getClickCount() == 2) clicks.open(item);
         event.consume();
     }
 
@@ -181,9 +178,7 @@ final class EventTile extends VBox {
         if (getProperties().get("tip") instanceof Tooltip shown) {
             shown.setText(tip);
         } else {
-            Tooltip tooltip = new Tooltip(tip);
-            tooltip.setWrapText(true);
-            tooltip.setMaxWidth(380);
+            Tooltip tooltip = tooltip(tip);
             getProperties().put("tip", tooltip);
             Tooltip.install(this, tooltip);
         }
@@ -202,11 +197,21 @@ final class EventTile extends VBox {
         if (!brief.usual().isEmpty()) text.append('\n').append(first(brief.usual())).append(" nach Zahlen");
         if (brief.reaction().isPresent()) text.append('\n').append("Kurs danach ").append(BriefingText.signed(brief.reaction().getAsDouble()));
         CalendarText.closed(item).forEach(exchange -> text.append('\n').append(exchange));
+        String story = CalendarText.story(item);
+        if (!story.isEmpty()) text.append('\n').append(story);
         String certainty = CalendarText.certainty(item);
         if (!certainty.isEmpty()) text.append('\n').append(certainty);
         String sources = CalendarText.sources(item);
         if (!sources.isEmpty()) text.append("\nQuelle: ").append(sources);
         return text.toString();
+    }
+
+    /** For whole sentences: they are read in several lines, not in one across the screen. */
+    static Tooltip tooltip(String text) {
+        Tooltip tooltip = new Tooltip(text);
+        tooltip.setWrapText(true);
+        tooltip.setMaxWidth(380);
+        return tooltip;
     }
 
     /** A number and its unit stay in one line: "um 2,4 / %" reads badly. */

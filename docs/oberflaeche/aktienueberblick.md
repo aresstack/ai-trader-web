@@ -14,12 +14,12 @@ Wert wissen will. Wer nur die fetten Zeilen liest, kennt das Wichtigste.
 | Gewinner und Verlierer, Zusammensetzung | nur beim Index | Indexmitglieder und ihre Tageskurse |
 | Teuer oder günstig? | gegenüber früher und gegenüber ähnlichen Firmen | Geschäftszahlen und Tageskurse |
 | Läuft das Geschäft? | Umsatz, Gewinn, Marge, Schulden über fünf Jahre | [Unternehmensdaten](../research/unternehmensdaten.md) |
-| Was steht an? | nächste Zahlen, Dividende, Hauptversammlung, Reaktion auf frühere Berichte | Terminkalender, SEC |
+| Was steht an? | nächste Zahlen, Dividende, Hauptversammlung, der letzte Bericht in Worten, Reaktion des Kurses auf die letzten acht | Terminkalender (`UpcomingEvents`, `EarningsHistory`) |
 | Was sagen andere? | Empfehlungen, Kursziele, Insider | Analysten, Insidermeldungen |
 | Nachrichten | die fünf wichtigsten, Listen und Doppeltes zuletzt | Nachrichtenbestand |
 | Stärken und Schwächen | je drei, aus Zahlen berechnet; auf Knopfdruck vom Berater mit Belegen | alles davor, `BackgroundModel` |
 | Ähnliche Werte | Firmen derselben Branche | `companies.tsv`, Tageskurse |
-| Meine Position | Depot, Scheine auf diese Aktie, Alarme | Depot, `ProductSituations`, `AlertDesk` |
+| Meine Position | Stücke, Scheine auf dieselbe Aktie, zum Schein auch die Aktie, je Konto eine eigene Zeile; Alarme | `PositionWatch.follow(security, …)`, `AlertDesk` |
 | Notizen | eigene und die der Berater | `SecurityNotes` |
 
 Beim Schein erzählen die Karten die Geschichte der Aktie dahinter. Solange der Basiswert nicht bekannt ist, stehen nur

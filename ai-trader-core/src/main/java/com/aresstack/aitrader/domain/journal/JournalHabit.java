@@ -15,7 +15,7 @@ import java.util.List;
 public record JournalHabit(Kind kind, String sentence, String why, String advice, double cost, String lesson, List<String> trades) {
     public enum Kind {
         HOLDS_LOSERS, IGNORES_STOP, NO_STOP, SMALL_GAINS, FEES, AVERAGES_DOWN, WORTHLESS_END, HURRIES_BACK, WEAK_REASON, WEAK_PRODUCT, WEAK_SECURITY,
-        WEAK_HOUR,
+        WEAK_HOUR, DAY_TRADES,
         KEEPS_STOPS, LETS_GAINS_RUN, STRONG_REASON;
 
         /** Whether it is worth keeping up. */

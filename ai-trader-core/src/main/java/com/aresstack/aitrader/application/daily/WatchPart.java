@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.daily;
 
+import com.aresstack.aitrader.application.events.CalendarItem;
 import com.aresstack.aitrader.application.events.CalendarText;
 import com.aresstack.aitrader.domain.briefing.daily.DailyFact;
 import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
@@ -10,6 +11,7 @@ import com.aresstack.aitrader.domain.events.EventDetails;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -29,7 +31,8 @@ final class WatchPart {
     private static final int POINTS = 4;
     /** Below this weight a date is worth a line among the dates, not a look ahead. */
     private static final int LEAST_DATE = 6;
-    private static final int WORDS_THAT_SAY_IT = 10;
+    /** "Der Leitzins bestimmt, was Kredite kosten und was sicheres Geld abwirft." does not say yet what that means for a price. */
+    private static final int WORDS_THAT_SAY_IT = 12;
 
     /** The part and the points it names. */
     record Outlook(PartDraft draft, List<WatchPoint> points) {
@@ -40,12 +43,15 @@ final class WatchPart {
     private final PartDraft draft = new PartDraft(DailySection.WATCH);
     private final List<WatchPoint> points = new ArrayList<>();
     private final LocalDate day;
+    /** When it is known what a price did that day. */
+    private final LocalTime closing;
     private int weight = 100;
 
     private WatchPart(DailyInputs in) {
         this.in = in;
         names = ValuePart.names(in);
         day = DatePart.span(in.kind(), in.today())[0];
+        closing = MarketHours.closing(day, in.zone());
     }
 
     static Outlook of(DailyInputs in) {
@@ -121,7 +127,7 @@ final class WatchPart {
         add(DailyFact.of(DailySection.WATCH, index.name(), statement, weight--).named(MarketPart.names(index.name())).from("eigene Auswertung", in.now(), "")
                         .shownIn(new DailyPlace(DailyPlace.Window.CHART, index.isin().isEmpty() ? index.name() : index.isin())),
                 new WatchPoint(up ? WatchPoint.Kind.MARKET_UP : WatchPoint.Kind.MARKET_DOWN, index.name(), MarketPart.names(index.name()), index.country(), null, statement,
-                        up ? "ein Tag im Plus" : "ein Tag im Minus", day), 7);
+                        up ? "ein Tag im Plus" : "ein Tag im Minus", day, MarketHours.opening(index.country(), day, in.zone())), 7);
     }
 
     /** The heaviest dates ahead with why they matter. */
@@ -140,17 +146,19 @@ final class WatchPart {
                         : "Der Kurs springt danach meist um " + DailyText.percent(usual) + ", nach oben oder nach unten";
                 String statement = "Auf die Zahlen von " + subject + when + ": " + jump + (product ? ", und dein Schein darauf bewegt sich um ein Vielfaches." : ".");
                 add(DatePart.fact(due, names, DailySection.WATCH, statement, weight--),
-                        new WatchPoint(WatchPoint.Kind.RESULTS, subject, DatePart.called(due, names), due.item().key(), null, statement, "Zahlen", due.day()), 8);
+                        new WatchPoint(WatchPoint.Kind.RESULTS, subject, DatePart.called(due, names), due.item().key(), null, statement, "Zahlen", due.day(), DatePart.latest(due.item())), 8);
                 told++;
             } else if (due.item().topic() != null && due.weight() >= LEAST_DATE) {
-                String why = why(due.item().topic().why());
+                // What this summit is about says more than what politics does to prices in general.
+                String story = due.item().group() == CalendarItem.Group.POLITICS ? CalendarText.story(due.item()) : "";
+                String why = story.isEmpty() ? why(due.item().topic().why()) : story;
                 if (why.isEmpty()) continue;
                 EventDetails.Economic figure = CalendarText.keyFigure(due.item());
                 EventDetails.Reading expected = figure == null ? null : figure.consensus();
                 String statement = "Auf „" + subject + "“" + when + hour + ": " + why;
                 add(DatePart.fact(due, names, DailySection.WATCH, statement, weight--),
                         new WatchPoint(WatchPoint.Kind.RELEASE, subject, DatePart.called(due, names), due.item().key(), expected == null ? null : expected.value(), statement,
-                                expected == null ? "" : DatePart.value(expected), due.day()), due.weight() > LEAST_DATE ? 6 : 4);
+                                expected == null ? "" : DatePart.value(expected), due.day(), DatePart.latest(due.item())), due.weight() > LEAST_DATE ? 6 : 4);
                 told++;
             }
         }
@@ -175,7 +183,7 @@ final class WatchPart {
             String statement = "Auf " + name + ": Fällt der Kurs auf " + mark + ", ist dein " + ValuePart.kind(value.type()) + " wertlos. Es fehlen nur noch "
                     + DailyText.percent(distance) + ".";
             add(fact(name, value.underlying(), statement), new WatchPoint(WatchPoint.Kind.HOLDS_ABOVE, name, names.getOrDefault(value.underlying().key(), List.of(name)),
-                    value.underlying().key(), barrier, statement, "die Marke von " + mark, day), 9);
+                    value.underlying().key(), barrier, statement, "die Marke von " + mark, day, closing), 9);
         }
     }
 
@@ -188,7 +196,7 @@ final class WatchPart {
             String name = ValuePart.spoken(names, value);
             String statement = "Auf " + name + ": Nach dem Rückgang um " + DailyText.percent(value.move(in.kind())) + " zeigt sich, ob Käufer zurückkommen.";
             add(fact(name, value, statement).withFigures(DailyText.price(value.price(), value.currency()), value.move(in.kind())),
-                    new WatchPoint(WatchPoint.Kind.RECOVERS, name, names.getOrDefault(value.key(), List.of(name)), value.key(), value.price(), statement, "eine Erholung", day), 5);
+                    new WatchPoint(WatchPoint.Kind.RECOVERS, name, names.getOrDefault(value.key(), List.of(name)), value.key(), value.price(), statement, "eine Erholung", day, closing), 5);
         }
     }
 
@@ -203,7 +211,7 @@ final class WatchPart {
             String mark = DailyText.price(value.low(), value.currency());
             String statement = "Auf " + name + ": Der Kurs liegt nur noch " + DailyText.percent(above) + " über dem tiefsten Stand seit einem Jahr. Entscheidend ist, ob " + mark + " halten.";
             add(fact(name, value, statement), new WatchPoint(WatchPoint.Kind.HOLDS_ABOVE, name, names.getOrDefault(value.key(), List.of(name)), value.key(), value.low(), statement,
-                    "die Marke von " + mark, day), 5);
+                    "die Marke von " + mark, day, closing), 5);
             return;
         }
     }

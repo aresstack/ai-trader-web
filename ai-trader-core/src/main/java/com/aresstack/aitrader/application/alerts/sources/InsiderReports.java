@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.alerts.sources;
 
 import com.aresstack.aitrader.application.alerts.AlertSource;
 import com.aresstack.aitrader.application.insider.InsiderTrades;
+import com.aresstack.aitrader.application.insider.InsiderWords;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.alerts.Alert;
 import com.aresstack.aitrader.domain.alerts.AlertText;
@@ -27,11 +28,16 @@ import java.util.function.UnaryOperator;
 /** Reported purchases and sales of a company's own people for the alarms that wait for them; one entry per report. */
 public final class InsiderReports implements AlertSource {
     private static final BigDecimal MILLION = BigDecimal.valueOf(1_000_000);
+    /** The register is asked for so many companies at a time; of a long list every one has its turn less often. */
+    private static final int COMPANIES = 12;
 
     private final Supplier<Optional<InsiderTrades>> trades;
     private final UnaryOperator<Instrument> subject;
     /** Why some alarms cannot hear anything, by their ids, as the last reading left it. */
     private volatile Map<String, String> silent = Map.of();
+    /** Which company was asked for when, counted; there is one reading at a time. */
+    private final Map<String, Long> asked = new HashMap<>();
+    private long questions;
 
     /** @param subject the company it is about: the underlying of a product, else the very security */
     public InsiderReports(Supplier<Optional<InsiderTrades>> trades, UnaryOperator<Instrument> subject) {
@@ -57,15 +63,16 @@ public final class InsiderReports implements AlertSource {
             companies.putIfAbsent(company.id(), company);
             followers.computeIfAbsent(company.id(), id -> new ArrayList<>()).add(alert);
         }
+        Set<String> turn = turn(source, companies);
         List<Happening> reports = new ArrayList<>();
         Map<String, String> without = new HashMap<>();
         companies.forEach((id, company) -> {
-            InsiderTrades.Result found = source.load(company, false);
+            InsiderTrades.Result found = turn.contains(id) ? source.load(company, false) : source.known(company).orElse(null);
             List<Alert> alerts = followers.get(id);
             Set<String> about = new HashSet<>();
             for (Alert alert : alerts) about.addAll(Happening.keysOf(alert.instrument()));
-            reports.addAll(reports(found.ledger().lines(), about));
-            String reason = !found.symbol().known() ? "keine Insidermeldungen für diesen Wert" : switch (found.state().status()) {
+            if (found != null) reports.addAll(reports(found.ledger().lines(), about));
+            String reason = found == null ? "Insidermeldungen werden gelesen" : !found.symbol().known() ? "keine Insidermeldungen für diesen Wert" : switch (found.state().status()) {
                 case OK -> "";
                 case OFF -> "Insidermeldungen werden gelesen";
                 case STALE, FAILED -> "Quelle antwortet nicht";
@@ -75,6 +82,20 @@ public final class InsiderReports implements AlertSource {
         silent = Map.copyOf(without);
         reports.sort(Comparator.comparing(Happening::time));
         return reports;
+    }
+
+    /** Who is asked for now: the ones that have waited longest, and all for whom there is nothing to ask. */
+    private Set<String> turn(InsiderTrades source, Map<String, Instrument> companies) {
+        asked.keySet().retainAll(companies.keySet());
+        Set<String> turn = new HashSet<>();
+        int left = COMPANIES;
+        for (String id : companies.keySet().stream().sorted(Comparator.comparing(id -> asked.getOrDefault(id, 0L))).toList()) {
+            boolean reported = source.symbolOf(companies.get(id)).known();
+            if (reported && left-- <= 0) continue;
+            turn.add(id);
+            if (reported) asked.put(id, ++questions);
+        }
+        return turn;
     }
 
     @Override public String missing(Alert alert) {
@@ -92,7 +113,7 @@ public final class InsiderReports implements AlertSource {
         List<Happening> reports = new ArrayList<>();
         byReport.forEach((id, own) -> {
             InsiderTransaction first = own.getFirst();
-            String who = first.person() + (first.role().isEmpty() ? "" : ", " + first.role());
+            String office = InsiderWords.function(first.role()), who = InsiderWords.person(first.person()) + (office.isEmpty() ? "" : ", " + office);
             reports.add(new Happening(Happening.INSIDER, id, first.publishedAt(), who + amount(own), "", about,
                     Map.of(InsiderCondition.SIDE, first.type() == com.aresstack.aitrader.domain.insider.InsiderTransactionType.PURCHASE
                             ? InsiderCondition.BUY : InsiderCondition.SELL)));

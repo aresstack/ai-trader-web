@@ -2,6 +2,7 @@ package demo.ui.fx.settings;
 
 import com.aresstack.aitrader.adapter.comdirect.LoginLocatorSettings;
 import com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings;
+import com.aresstack.aitrader.adapter.local.cost.JsonFeeTariffSource;
 import com.aresstack.aitrader.application.analysts.RatingWeight;
 import com.aresstack.aitrader.application.background.BackgroundModel;
 import com.aresstack.aitrader.application.chart.template.ChartTemplates;
@@ -11,6 +12,7 @@ import com.aresstack.aitrader.application.product.ProductMemory;
 import com.aresstack.aitrader.application.search.ProgramEntry;
 import com.aresstack.aitrader.application.shortcut.Shortcuts;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
+import com.aresstack.aitrader.domain.trading.Money;
 import demo.ui.fx.informer.FinderDefaults;
 import demo.ui.fx.notify.NoticeSettings;
 import demo.ui.fx.research.evidence.PatternPreferences;
@@ -23,6 +25,7 @@ import demo.ui.fx.timeframe.TimeframeSettings;
 import demo.ui.fx.ui.TooltipDelay;
 import demo.ui.fx.window.SnapSettings;
 
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -33,6 +36,9 @@ import java.util.function.Supplier;
  * class derived from {@link SettingsPage}, one line in {@link #create()} and one in {@link SettingsTopic}.
  */
 public final class SettingsPages {
+    /** What the fees are shown for where nobody says how much goes into one trade. */
+    private static final Money USUAL_STAKE = Money.eur("2000");
+
     private final BrokerLoginSettings login;
     private final Accesses accesses;
     private final LoginLocatorSettings locators;
@@ -40,6 +46,9 @@ public final class SettingsPages {
     private ChartTemplates templates;
     private Shortcuts shortcuts;
     private TraderProfiles trader;
+    private JsonFeeTariffSource fees;
+    private Clock feeClock;
+    private boolean demoFees;
     private BackupDesk backups;
     private NoticeSettings notices;
     private String systemNotices = "";
@@ -80,6 +89,18 @@ public final class SettingsPages {
     /** What the user trades; without it its page is left out. */
     public SettingsPages trader(TraderProfiles value) {
         trader = value;
+        return this;
+    }
+
+    /**
+     * What orders cost at the user's bank; without it its page is left out.
+     *
+     * @param demo whether the windows calculate with invented fees; the page then only shows the real ones
+     */
+    public SettingsPages fees(JsonFeeTariffSource value, Clock clock, boolean demo) {
+        fees = value;
+        feeClock = clock;
+        demoFees = demo;
         return this;
     }
 
@@ -167,6 +188,7 @@ public final class SettingsPages {
                 new PatternsPage(PatternPreferences.get()),
                 new VenuePage(defaults)));
         if (trader != null) pages.add(new TraderPage(trader));
+        if (fees != null) pages.add(new FeesPage(fees, stake(), feeClock, demoFees));
         pages.addAll(List.of(
                 new ResearchPage(login, ratings, FinderDefaults.get()),
                 new SoundPage(SoundDevice.get())));
@@ -180,6 +202,11 @@ public final class SettingsPages {
         return pages;
     }
 
+    /** What the user puts into one trade. */
+    private Money stake() {
+        return trader == null ? USUAL_STAKE : trader.current().stakePerTrade();
+    }
+
     /**
      * The same pages for the search in the title bar, without building them.
      *
@@ -188,6 +215,7 @@ public final class SettingsPages {
     public List<ProgramEntry> entries(Consumer<String> open) {
         return SettingsTopic.ALL.stream().filter(topic -> switch (topic.page()) {
             case "trader" -> trader != null;
+            case FeesPage.ID -> fees != null;
             case "notices" -> notices != null;
             case "daily" -> daily != null;
             case "shortcuts" -> shortcuts != null;

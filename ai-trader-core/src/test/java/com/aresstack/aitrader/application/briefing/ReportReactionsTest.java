@@ -80,6 +80,17 @@ class ReportReactionsTest {
         assertEquals(Surprise.UNKNOWN, releases.get(1).surprise());
     }
 
+    @Test void whatIsKnownStaysWhereTheCalendarSaysLess() {
+        Release known = new Release(REPORT, MarketPhase.AFTER_CLOSE, "Q4 2025", Surprise.BETTER, "https://example.org/a");
+        assertEquals(List.of(known), ReportReactions.join(List.of(known),
+                List.of(entry(EventKind.EARNINGS_RELEASE, REPORT.plusDays(1), MarketPhase.UNKNOWN, EventStatus.CONFIRMED, null)), TODAY));
+    }
+
+    @Test void anEstimatedDayThatPassedWithoutAResultWasAGuess() {
+        assertTrue(ReportReactions.join(List.of(), List.of(entry(EventKind.EARNINGS_RELEASE, REPORT, MarketPhase.AFTER_CLOSE, EventStatus.ESTIMATED, earnings("1.00", null))), TODAY).isEmpty());
+        assertEquals(1, ReportReactions.join(List.of(), List.of(entry(EventKind.EARNINGS_RELEASE, REPORT, MarketPhase.AFTER_CLOSE, EventStatus.ESTIMATED, earnings("1.00", "1.10"))), TODAY).size());
+    }
+
     @Test void theSurpriseIsMeasuredAgainstTheExpectation() {
         assertEquals(Surprise.WORSE, ReportReactions.surprise(earnings("1.00", "0.90")));
         assertEquals(Surprise.AS_EXPECTED, ReportReactions.surprise(earnings("1.00", "1.005")));
@@ -111,6 +122,19 @@ class ReportReactionsTest {
         assertTrue(report.estimated());
         assertEquals("voraussichtlich um den 7. Mai", report.when(TODAY));
         assertTrue(UpcomingDates.of(List.of(), past.subList(0, 1), TODAY).isEmpty(), "one report is no rhythm");
+    }
+
+    @Test void aReportThatIsDueIsNotPushedToTheNextQuarter() {
+        List<Release> past = java.util.stream.Stream.of("2026-10-29", "2026-07-30", "2026-04-30", "2026-01-29", "2025-10-30", "2025-07-31")
+                .map(LocalDate::parse).map(day -> release(day, MarketPhase.AFTER_CLOSE)).toList();
+        assertEquals(LocalDate.of(2027, 1, 28), next(past, LocalDate.of(2027, 1, 11)));
+        assertEquals(LocalDate.of(2027, 2, 1), next(past, LocalDate.of(2027, 2, 1)), "a year ago they had come by now, so they can come any day");
+        List<Release> gap = past.stream().filter(release -> release.date().getMonthValue() != 1).toList();
+        assertEquals(null, next(gap, LocalDate.of(2027, 1, 11)), "a missing January report must not make April look like the next one");
+    }
+
+    private static LocalDate next(List<Release> past, LocalDate today) {
+        return UpcomingDates.of(List.of(), past, today).of(EventKind.EARNINGS_RELEASE).map(UpcomingDates.Date::day).orElse(null);
     }
 
     @Test void anAnnouncedDayBeatsTheEstimate() {

@@ -70,7 +70,7 @@ public final class Stagehand {
     /** Windows that are shown and read but not operated. */
     private static final Set<PanelKind> SHOWN_ONLY = Set.of(PanelKind.ORDER, PanelKind.ASSISTANT);
     /** Windows without a chain in the title that nevertheless are about the security one hands them. */
-    private static final Set<PanelKind> ABOUT_ONE = Set.of(PanelKind.TRADE_PLAN, PanelKind.STRATEGIES, PanelKind.EVALUATION, PanelKind.PULLBACKS);
+    private static final Set<PanelKind> ABOUT_ONE = Set.of(PanelKind.TRADE_PLAN, PanelKind.EVALUATION, PanelKind.PULLBACKS);
     /** So long a button is framed before it is pressed, in milliseconds. */
     private static final long PRESS_AFTER = 500;
     /** So long after a change a window may begin with what follows from it: many wait until nothing more is typed, in milliseconds. */
@@ -450,6 +450,14 @@ public final class Stagehand {
     }
 
     /**
+     * How often a row of a table was handed on to the other windows, which takes the user a double click or Enter; -1 for
+     * a table in which selecting a row is all there is to do.
+     */
+    public int picks(String window, String table) {
+        return quietly(() -> Optional.of(lookAt(window).picks(text(table)))).orElse(-1);
+    }
+
+    /**
      * Leaves no row of a table selected, so that the user has one to choose. Many windows choose one themselves once
      * they have fetched what they show; that is waited for.
      */
@@ -619,7 +627,29 @@ public final class Stagehand {
         pause(150);
         String said = onFx(() -> select ? look(id).selectAndPoint(target, text(table)) : look(id).point(target, text(table)));
         bringIn(id);
-        return said + covered();
+        return said + unseen(id) + rolled() + covered();
+    }
+
+    /** What to know when the window has no room for what is framed, as for the last columns of an empty table; empty when it can be seen. */
+    private String unseen(String id) {
+        // A column comes into sight a moment later, and so does what lies in a part that has just opened.
+        for (int i = 0; i < 6; i++) {
+            if (onFx(() -> {
+                Spotlight.get().place();
+                return !Spotlight.get().showing() || Spotlight.get().bounds() != null;
+            })) return "";
+            pause(80);
+        }
+        PanelState state = onFx(() -> perspectives.active().state().panel(id).orElse(null));
+        String way = state == null || state.maximized() ? "" : onFx(() -> perspectives.active().state().inCenter(id))
+                ? " view_window mit maximieren macht es groß." : " Der Nutzer kann es größer ziehen.";
+        return "\nDer Rahmen ist gerade nicht zu sehen, weil das Fenster dafür zu klein ist." + way;
+    }
+
+    /** Where the user would have had to scroll to find it; empty when it was in sight. */
+    private static String rolled() {
+        double by = onFx(() -> Spotlight.get().rolled());
+        return by > 1 ? "\nDas steht weiter unten im Fenster; es ist dorthin gerollt." : by < -1 ? "\nDas steht weiter oben im Fenster; es ist dorthin gerollt." : "";
     }
 
     /** What to know when a window that only the user closes lies over the frame; empty when it can be seen. */
@@ -921,6 +951,7 @@ public final class Stagehand {
             if (target == null) return null;
             target.getScene().getRoot().applyCss();
             target.getScene().getRoot().layout();
+            Spotlight.get().place();
             Bounds wanted = Spotlight.get().wanted();
             PanelState state = perspectives.active().state().panel(id).orElse(null);
             if (wanted == null || state == null || state.maximized()) return null;

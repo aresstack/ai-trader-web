@@ -113,8 +113,13 @@ final class DatePart {
     /** What was due before the opening is over once the market trades. */
     static boolean over(DailyInputs in, CalendarItem item) {
         GermanMoment moment = item.moment();
-        LocalTime latest = moment.exact() ? moment.time() : moment.until();
+        LocalTime latest = latest(item);
         return moment.day().isBefore(in.today()) || latest != null && !moment.day().atTime(latest).atZone(GermanMoment.ZONE).toInstant().isAfter(in.now());
+    }
+
+    /** By when a date has come: its time, or the end of the part of the day it is due in; null when that is open. */
+    static LocalTime latest(CalendarItem item) {
+        return item.moment().exact() ? item.moment().time() : item.moment().until();
     }
 
     /** How much a date matters to this reader; 0 when it is not worth a word. */
@@ -124,7 +129,8 @@ final class DatePart {
         boolean small = item.size() == CalendarItem.Size.SMALL;
         boolean large = item.size() == CalendarItem.Size.LARGE;
         return new Due(appointment, own, switch (item.group()) {
-            case REPORT -> own != null ? 11 : !large ? 0 : item.score() >= GIANT ? 6 : 4;
+            // On which day a company reports that nobody follows here is only worth a word once the company has announced it.
+            case REPORT -> own != null ? 11 : !large || item.estimated() ? 0 : item.score() >= GIANT ? 6 : 4;
             case EX_DIVIDEND, SPLIT, CAPITAL -> own != null ? HEAVY : 0;
             case MEETING, LISTING -> own != null ? 4 : 0;
             case CENTRAL_BANK, ECONOMY -> large ? 10 : small ? 0 : 6;
@@ -243,7 +249,8 @@ final class DatePart {
         if (due.own() == null) {
             EventDetails.Economic figure = CalendarText.keyFigure(item);
             String text = when + ": " + item.title() + ".";
-            if (figure == null) return text;
+            // Whoever lists a meeting without its rate says what is special about it, e.g. what the last one brought.
+            if (figure == null) return item.group() == CalendarItem.Group.CENTRAL_BANK ? (text + " " + CalendarText.story(item)).strip() : text;
             String before = figure.previous() == null ? "" : DailyText.ended("beim letzten Mal waren es " + value(figure.previous()));
             if (figure.consensus() == null) return before.isEmpty() ? text : text + " " + DailyText.upper(before);
             String expected = text + " Erwartet werden " + value(figure.consensus());

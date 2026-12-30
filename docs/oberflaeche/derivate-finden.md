@@ -40,11 +40,33 @@ Papier, was es dann bringt. Der Knopf rechts oben führt zurück zur Erwartung. 
 (`DerivativeAnalysis.purchase`), darum stehen am Ziel in beiden dieselben Beträge.
 
 - **Bis zu fünf Papiere.** Der Ring am Ende der Zeile (oder „Im Auszahlungsbild behalten“ im Menü der Zeile) hält ein Papier
-  im Bild fest. Es behält seine Farbe, bis es wieder herausgenommen wird, und steht im Fenster für Optionsscheine und in dem
-  für Zertifikate. Das gewählte Papier ist immer dabei, die Aktie selbst immer grau.
+  im Bild fest. Es behält seine Farbe, bis es wieder herausgenommen wird, und steht im Fenster für Optionsscheine, in dem für
+  Zertifikate und im Produktvergleich. Das gewählte Papier ist immer dabei, die Aktie selbst immer grau.
 - **Rechenweg.** `ProductPurchase.sell(kurs, tag, schwankung)` sagt, was der Kauf dann wert ist, nach Spanne und Gebühren.
   Eine Barriere zählt für jeden Kurs, der auf dem Weg dorthin berührt würde. `Payoff.frame(...)` legt den Ausschnitt fest,
   `Payoff.line(...)` eine Linie.
+
+## Produktvergleich: bis zu fünf Papiere nebeneinander
+
+Das Fenster „Produktvergleich“ stellt Papiere Spalte neben Spalte, darunter oder daneben ihr Auszahlungsbild, und sagt in einem
+Satz, welches wofür am besten ist („Kommt es wie erwartet, bringt … am meisten. Kommt es anders, verlierst du mit … am
+wenigsten.“). Erwartung, Einsatz und Farben sind dieselben wie in den beiden Suchfenstern.
+
+- **Sofort gefüllt.** Zuerst steht da, was der Nutzer gewählt hat: das Papier, mit dem das Fenster geöffnet wurde, die mit dem
+  Ring festgehaltenen, das zuletzt angesehene. Bis drei füllen Vorschläge auf, jeder von einer anderen Art
+  (`application.finder.VariedChoice`); unter ihrem Namen steht „Vorschlag“.
+- **Ab der ersten Änderung gehört die Auswahl dem Nutzer.** Nimmt er eins mit dem Kreuz heraus oder holt er mit dem Plus eins dazu,
+  kommt nichts mehr von selbst. Andere Aktie, andere Erwartung: Die Zahlen ändern sich, die Auswahl bleibt bei ihrer Aktie.
+- **Die Zeilen** (`Question`) sind die Spalten der Liste, dazu die Kennzahlen des Lexikons. Der beste Wert einer Zeile ist fett. Was auf
+  ein Papier nicht zutrifft, bleibt leer.
+- **Auswählen.** Ein Klick in eine Spalte oder die Pfeiltasten wählen ein Papier: Im Bild tritt seine Linie hervor, unten steht es in
+  Worten mit „Üben“ und „Kaufen“.
+- **Eng.** Wird es schmal, weicht zuerst die Spalte der Aktie, dann rückt das Bild unter die Tabelle oder auf eine Karte daneben.
+- **Preise.** Vorschläge kommen aus der Suche, festgehaltene Papiere werden einzeln frisch bewertet (`FittingProducts.value`). Was
+  gerade keinen Kurs hat oder sich nicht berechnen lässt, behält seine Spalte und sagt den Grund.
+
+Geöffnet wird es aus dem Fenstermenü, mit dem Knopf im Auszahlungsbild der Suche, mit „Mit anderen Scheinen vergleichen“ im
+Aktienüberblick und aus den Treffern der Bank („Vergleichen“ im Menü der Zeile, auch für mehrere markierte).
 
 ## Alle Kriterien
 
@@ -72,8 +94,8 @@ wird beim nächsten Hinsehen neu gefragt.
 ## Von Aktie zu Aktie
 
 Wechselt die Aktie, steht sofort da, was zu ihr zuletzt gefunden wurde, mit der Uhrzeit dieser Preise. Neu gefragt wird erst,
-wenn sie älter als fünf Minuten sind, und nur für die Aktie, bei der man bleibt: Wer die Watchlist durchklickt, löst keine
-Suchen aus (`ProductFinderView`: 0,45 Sekunden Ruhe). `FinderDesk` merkt sich die letzten 60 Antworten nach Aktie, Erwartung,
+wenn sie älter als fünf Minuten sind, und nur für die Aktie, bei der man bleibt: Wer schnell von Aktie zu Aktie geht, löst
+nicht für jede eine Suche aus (`ProductFinderView`: 0,45 Sekunden Ruhe). `FinderDesk` merkt sich die letzten 60 Antworten nach Aktie, Erwartung,
 Produktart, Emittent und den Angaben aus „Mein Handel“; darunter hält die Suche die Listen der Bank fest (`FinderRows`).
 
 ## Das Fenster von anderswo öffnen
@@ -95,9 +117,9 @@ siehe [P3 Derivate](../trading-system/packages/p3-derivate.md).
 
 | Klasse (`demo.ui.fx.research.finder`) | Aufgabe |
 | --- | --- |
-| `FinderDesk` | was zu welcher Aktie gesagt, gefunden und festgehalten wurde, für beide Fenster gemeinsam; öffnet das Fenster von außen |
+| `FinderDesk` | was zu welcher Aktie gesagt, gefunden und festgehalten wurde, für alle drei Fenster gemeinsam; öffnet das Fenster von außen |
 | `ProductFinderView` | das Fenster: folgt der Aktie, fragt die Suche, legt Liste, Chart und Text an ihren Platz |
-| `ExpectationBar`, `SayField`, `KindBox` | die Leiste; ein Feld versteht „212“, „+10 %“, „3 Monate“, „30.3.“ (`application.finder.OpinionText`) |
+| `ExpectationBar`, `SayField`, `KindBox` | die Leiste; ein Feld versteht „212“, „+10 %“, „3 Monate“, „Ende Juni“, „30.3.“ (`application.finder.OpinionText`) |
 | `ProductTable`, `ProductRow` | die Liste |
 | `TargetChart` | der Chart mit Ziel und Stopp |
 | `ProductPane`, `HandOver` | das gewählte Papier in Worten und die Wege zu Order, Übungskonto, Alarm, Watchlist, Chart |
@@ -106,7 +128,11 @@ siehe [P3 Derivate](../trading-system/packages/p3-derivate.md).
 | `Companion` | die Karte neben dem Fenster, wenn darin kein Platz ist |
 | `CriteriaView` mit `CriteriaForm`, `CriteriaHits`, `CriteriaMemory` | „Alle Kriterien“: das Formular der Bank in Spalten, ihre Trefferliste, was davon gemerkt wird |
 | `FormLine` | wie ein Feld der Bank hier heißt und was es in Worten sagt |
-| `FinderPresentation` | was die Berater sehen und zeigen: Kursziel, Auszahlungsbild, jede Kennzahl unter ihrem Namen, auch die eines anderen Papiers der Liste |
+| `ComparisonView` | das Fenster „Produktvergleich“: stellt die Auswahl zusammen, fragt nach Vorschlägen und frischen Preisen |
+| `Lineup`, `ShareRoom` | welches Papier an welchem Platz und in welcher Farbe steht; was zu einer Aktie in allen Fenstern gilt |
+| `ComparisonSheet`, `ComparisonTable`, `Question` | die Zeilen mit dem besten Wert, und die Tabelle, die sie zeigt |
+| `application.finder.ComparisonText`, `PriceVerdict` | der Satz „welches ist wofür am besten“; günstig, üblich oder teuer |
+| `FinderPresentation`, `ComparisonPresentation` | was die Berater sehen und zeigen: Kursziel, Auszahlungsbild, jede Kennzahl unter ihrem Namen, auch die eines anderen Papiers der Liste |
 | `application.finder.AnswerText` | alle Sätze; dieselben für Fenster, Vorschläge und Berater |
 | `domain.finder.ProductNames` | wie ein Papier heißt |
 

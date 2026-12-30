@@ -18,10 +18,15 @@ Einträge im Menü gibt es weiter. Sie öffnen dasselbe Fenster gleich im passen
 - Ein Klick auf eine Zeile klappt sie auf. Es ist immer nur eine offen. ↑ und ↓ wählen, Enter oder Leertaste klappt um,
   → auf, ← und Esc zu. Die offene Zeile bleibt im sichtbaren Bereich.
 - Hinter einer Zahl der Bilanz stehen ihre Erklärung in einfachen Worten und die Jahre als Säulen.
+- Eine Firma, die neu an der Börse ist und noch kein ganzes Jahr berichtet hat, zeigt ihre Quartale: das letzte neben
+  demselben im Jahr davor.
+- Kennt die Quelle die Dividende je Aktie nicht, nennt der Reiter „Dividende“, was alle Aktien zusammen bekommen haben. Dass
+  eine Firma nichts zahlt, steht nur da, wenn die Quelle das sagt.
 - Ein Index und ein ETF haben keine Bilanz und keine Analysten. Dort ist nur „Kennzahlen“ wählbar, ein Satz führt zu den
   Aktien darin. Der gewünschte Reiter ist mit der nächsten Aktie wieder da.
 - Bei einem Schein zeigt das Fenster die Aktie dahinter. Das erledigt der Rahmen des Fensters, siehe
   [Schein und Basiswert](../architecture/schein-und-basiswert.md).
+- Ein Rechtsklick bietet dasselbe wie überall, im Reiter „Analysten“ dazu „Alarm bei neuer Analystenbewertung“.
 - Im schmalen Fenster fallen zuerst die älteren Jahre und die unwichtigeren Spalten weg. Namen und Zahlen werden nie
   abgeschnitten. Was wann weicht, steht in `ColumnPlan` und am Anfang des jeweiligen Reiters.
 
@@ -53,9 +58,10 @@ getrennt und hinter dem Info-Symbol zu lesen.
   Reiter vorn gehört. `FormerLayouts` übernimmt gespeicherte Arbeitsbereiche mit den alten Fenstern.
 - Was die Reiter sagen, berechnet `application.briefing` ohne Oberfläche: `CompanyFacts`, `CompanyPortrait`,
   `FigureTable`, `Expectations`, `DividendYears`, `PriceSpans`. Reihenfolge und Grenzen der Bewertungen stehen in
-  `application.analysts`: `RatingRow`, `RatingOrder`, `RatingColumn`, `RatingWeight`.
+  `application.analysts`: `RatingRow`, `RatingColumn`, `RatingWeight`; die Reihenfolge ist ein `application.list.ListOrder`.
 - Die Oberfläche liegt in `demo.ui.fx.research.company`. `CompanyWindow` hält die Reiter, `CompanyWork` rechnet im
-  Hintergrund, jeder Reiter ist ein `TabContent`. Eine aufklappbare Liste ist ein `FoldList` aus `Line`s.
+  Hintergrund, jeder Reiter ist ein `TabContent`. Eine aufklappbare Liste ist ein `FoldList` aus `Line`s, ihre Köpfe zum
+  Sortieren ein `SortHead`. Beides benutzt auch das Fenster [Insidergeschäfte](insidergeschaefte.md).
 - Berater lesen den Reiter vorn vollständig und finden jede Zeile der anderen Reiter über ihren Namen
   (`CompanyPresentation`). Zeigt einer auf eine Zeile eines anderen Reiters, kommt dieser nach vorn.
 - `RatingWeight` ist ein Dienst (`ResearchServices.find(RatingWeight.class)`): Wer Bewertungen woanders zeigt oder

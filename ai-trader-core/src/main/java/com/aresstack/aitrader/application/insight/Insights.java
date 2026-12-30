@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.insight.method.SynthesisMethod;
 import com.aresstack.aitrader.domain.insight.DataSource;
 import com.aresstack.aitrader.domain.insight.Finding;
 import com.aresstack.aitrader.domain.insight.Hypothesis;
+import com.aresstack.aitrader.domain.insight.Observation;
 import com.aresstack.aitrader.domain.insight.Report;
 import com.aresstack.aitrader.domain.insight.ReportKind;
 import com.aresstack.aitrader.domain.insight.ReportRef;
@@ -11,6 +12,8 @@ import com.aresstack.aitrader.domain.insight.ReportRef;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -27,8 +30,8 @@ import java.util.stream.Stream;
  * the data stock behind them. The window, a schedule and the assistant all go through here, so each gets the same
  * results and none computes what is already there.
  *
- * <p>A run first looks for a stored result. It is reused while it is younger than the method allows, found data, knows
- * the newest close, was made by the same method version with the same parameters and, for a condensing report, still
+ * <p>A run first looks for a stored result. It is reused while it is younger than the method allows, found data, knows the
+ * newest close of each security, was made by the same method version with the same parameters and, for a condensing report, still
  * rests on the newest versions of its partial reports. Otherwise the method runs and its result is stored as a new
  * version; earlier versions stay. Nothing in here can place, change or cancel an order.
  *
@@ -38,7 +41,8 @@ public final class Insights {
     /**
      * What a run returned.
      *
-     * @param reused true when the stored report was still current and nothing was computed
+     * @param report has version 0 when it is only an answer and not stored: its sources had nothing, and what is stored knows more
+     * @param reused true when the stored report was still current and nothing was computed, or nothing newer was to be had
      */
     public record Outcome(Report report, boolean reused) {
     }
@@ -48,6 +52,8 @@ public final class Insights {
         static final Freshness CURRENT = new Freshness(true, "");
     }
 
+    /** By as much two times that were the same may differ once they have been stored. */
+    private static final Duration ROUNDED = Duration.ofMillis(1);
     /** How the subject of a report about a single security begins. */
     private static final String ISIN = "isin:";
 
@@ -151,6 +157,11 @@ public final class Insights {
 
     public ObservationStore observations() {
         return observations;
+    }
+
+    /** The closes of a security in the data stock from a day on, oldest first. */
+    List<Observation> closes(Hypothesis.Security security, LocalDate from) {
+        return observations.read(security.subject(), Evidence.CLOSE, from.atStartOfDay().toInstant(ZoneOffset.UTC), null);
     }
 
     /** The name of a source for the reader. Older reports hold internal ids, those of a method with its version behind. */
@@ -266,13 +277,19 @@ public final class Insights {
         Report draft = method.run(reportId, new AnalysisMethod.Run(hypothesis,
                 method.scope() == AnalysisMethod.Scope.SECURITY ? security : null, settings, evidence, partials, model, clock,
                 countries, observations::record, hypothesis == null ? null : worded(hypothesis)));
-        // Without a connection a method finds nothing. What it found before stays the newest, however old it is.
-        if (stored.isPresent() && draft.dataAsOf() == null && stored.get().dataAsOf() != null) return new Outcome(stored.get(), true);
+        // Without a connection a method finds nothing. What it found before stays the newest, however old it is; to a question
+        // with other settings it is no answer, though.
+        if (stored.isPresent() && nothing(draft) && !nothing(stored.get())) return settings.equals(stored.get().parameters()) ? new Outcome(stored.get(), true) : new Outcome(draft, false);
         // Asked again too early: a close that has not arrived yet, or still no data. That is no new version.
         if (!force && stored.isPresent() && !expired(stored.get(), method) && says(stored.get()).equals(says(draft))) return new Outcome(stored.get(), true);
         Report saved = reports.save(draft);
         changed();
         return new Outcome(saved, false);
+    }
+
+    /** Whether no source had anything for it. */
+    private static boolean nothing(Report report) {
+        return report.dataAsOf() == null && report.kind() != ReportKind.SYNTHESIS;
     }
 
     private static List<Object> says(Report report) {
@@ -281,7 +298,11 @@ public final class Insights {
 
     /** When a hypothesis was worded first; everything that is measured about it begins there. */
     public Instant worded(Hypothesis hypothesis) {
-        return hypotheses.wordings(hypothesis.id()).stream().map(Hypothesis::changedAt).min(Comparator.naturalOrder()).orElse(hypothesis.changedAt());
+        return worded(hypothesis, hypotheses.wordings(hypothesis.id()));
+    }
+
+    static Instant worded(Hypothesis hypothesis, List<Hypothesis> wordings) {
+        return wordings.stream().map(Hypothesis::changedAt).min(Comparator.naturalOrder()).orElse(hypothesis.changedAt());
     }
 
     /**
@@ -318,7 +339,7 @@ public final class Insights {
      */
     public List<Report> upkeep() {
         return hypotheses.all().stream().filter(hypothesis -> hypothesis.state() == Hypothesis.State.OPEN).flatMap(hypothesis -> update(hypothesis, false).stream())
-                .filter(outcome -> !outcome.reused()).map(Outcome::report).toList();
+                .filter(outcome -> !outcome.reused()).map(Outcome::report).filter(report -> report.version() > 0).toList();
     }
 
     /** What an assessment by the language model would cost now, or why there would be none. Asks nobody; may look up prices. */
@@ -364,8 +385,8 @@ public final class Insights {
         }
         if (expired(report, method.get())) return new Freshness(false, "Älter als " + span(method.get().validFor()) + ".");
         // A source that had nothing to say may answer the next time.
-        if (report.dataAsOf() == null && report.kind() != ReportKind.SYNTHESIS) return new Freshness(false, "Beim letzten Mal waren keine Daten da.");
-        if (report.to() != null && measured(report, hypothesis).anyMatch(security -> evidence.closed(security).filter(day -> day.isAfter(report.to())).isPresent())) {
+        if (nothing(report)) return new Freshness(false, "Beim letzten Mal waren keine Daten da.");
+        if (report.to() != null && measured(report, hypothesis).anyMatch(security -> evidence.closed(security).filter(day -> day.isAfter(known(report, security))).isPresent())) {
             return new Freshness(false, "Seither gibt es einen neuen Schlusskurs.");
         }
         for (ReportRef ref : report.basedOn()) {
@@ -397,6 +418,17 @@ public final class Insights {
     private static Stream<Hypothesis.Security> measured(Report report, Hypothesis hypothesis) {
         if (report.kind() == ReportKind.TECHNICAL && report.subject().startsWith(ISIN)) return Stream.of(new Hypothesis.Security(report.subject().substring(ISIN.length()), "", ""));
         return report.kind() == ReportKind.REVIEW && hypothesis != null ? hypothesis.instruments().stream() : Stream.empty();
+    }
+
+    /**
+     * The day of the last close of a security a report was made with. A review has several, and not all of them end on the
+     * same day: when Frankfurt has closed, New York still trades.
+     */
+    private LocalDate known(Report report, Hypothesis.Security security) {
+        if (report.kind() != ReportKind.REVIEW) return report.to();
+        // Whatever a review reads goes into the data stock at its own time.
+        return closes(security, report.to().minusDays(PriceCourse.BEFORE)).stream().filter(close -> !close.importedAt().isAfter(report.createdAt().plus(ROUNDED)))
+                .map(close -> LocalDate.ofInstant(close.observedAt(), ZoneOffset.UTC)).max(Comparator.naturalOrder()).orElse(LocalDate.MIN);
     }
 
     private static String span(Duration duration) {

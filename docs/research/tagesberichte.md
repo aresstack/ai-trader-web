@@ -28,7 +28,9 @@ nicht, entsteht er in diesem Moment aus den Daten; das kostet nichts.
 
 Auf der Seite [„Heute“](../architecture/startseite-heute.md) genügt ein Klick auf „Vorlesen“. Gibt es den Bericht noch nicht,
 schreibt ihn dieser Klick aus Daten und liest ihn gleich vor; die Karte selbst schreibt nie etwas. Darunter steht, worauf der
-Bericht zu achten rät, und jede Zeile führt zu ihrem Satz. Was der Morgen genannt hat, bleibt dort, bis sein Tag vorbei ist.
+Bericht zu achten rät, und jede Zeile führt zu ihrem Satz. Was der Morgen genannt hat, bleibt dort, bis es eingetreten sein muss
+(`WatchPoint.until`): ein Termin bis zu seiner Uhrzeit, die Aussicht auf einen Markt bis zu seiner Eröffnung, eine Kursmarke bis
+zum Handelsschluss in New York.
 
 Neben jedem Abschnitt steht, worauf er sich stützt: Name, Kurs und Veränderung, mit Quelle und Uhrzeit im Tooltip. Fehlt eine
 Quelle, sagt ein Warnzeichen im Kopf, welche. Ein Bericht wird nie geändert; „neu schreiben“ legt eine weitere Fassung ab.
@@ -63,7 +65,8 @@ weiter als Beleg neben dem Abschnitt.
   den Beratern geschrieben“. Jeder Bericht hat dort Haken und Uhrzeit, und der höchste Preis je Bericht steht dabei.
 - Gefragt wird über [`BackgroundModel`](../architecture/ki-im-hintergrund.md), also mit der gemeinsamen Tagesgrenze (Vorgabe 10
   US-Cent) und dem sparsamen Modell. Ist die Grenze erreicht, entsteht der Bericht aus Daten und sagt, warum.
-- Ein Klick auf „Von den Beratern“ zählt mit, die Grenze hält ihn nicht auf. Der höchste Preis steht im Menü.
+- Ein Klick auf „Von den Beratern“ zählt mit, die Grenze hält ihn nicht auf. Wählbar ist er erst, wenn der höchste Preis im Menü
+  steht (`PaidItem`).
 - Verpasst das Programm eine Uhrzeit, weil es nicht lief, holt es den Bericht nach, solange er noch etwas Neues sagt
   (`DailySchedule`): den Morgenbericht bis 12 Uhr, den vor New York 90 Minuten lang, den Abendbericht bis Mitternacht.
 
@@ -73,9 +76,14 @@ Ist ein Bericht von selbst entstanden, meldet er sich über `Notifications`, mit
 
 Unter „Worauf ich achten würde“ nennt ein Bericht Punkte, an denen man später sehen kann, ob sie eingetreten sind (`WatchPoint`):
 eine Konjunkturzahl mit ihrer Erwartung, Quartalszahlen, die Richtung eines Marktes, eine Kursmarke, die halten soll, ein
-gefallener Wert, der sich erholt. Punkte und Marken folgen aus Regeln, nie aus einer Vermutung des Modells. Der Abendbericht schlägt die Punkte vom Morgen nach und sagt, was eingetreten ist
-und was nicht; der Wochenbericht zählt sie zusammen. Es gilt, was zuerst gesagt wurde: Eine neue Fassung vom Mittag kann den
-Morgen nicht mehr verbessern (`WatchBook`).
+gefallener Wert, der sich erholt. Punkte und Marken folgen aus Regeln, nie aus einer Vermutung des Modells. Der Abendbericht
+schlägt die Punkte vom Morgen nach und sagt, was eingetreten ist und was nicht; der Wochenbericht zählt sie zusammen. Es gilt,
+was zuerst gesagt wurde: Eine neue Fassung vom Mittag kann den Morgen nicht mehr verbessern (`WatchBook`).
+
+Für einen Gipfel oder eine Wahl nennt nie jemand eine Zahl, und Destatis und comdirect nennen zu deutschen Zahlen nur den Tag.
+Solche Termine sagt der Bericht mit dem an, worum es geht (`politics-dates.tsv`), zählt sie aber nicht mit. Gibt es abends
+Meldungen dazu, steht ihr Thema unter „Weltlage und Politik“: was im Kalender stand, wohin die Meldungen deuten und die
+Überschrift, die es am besten sagt (`DailyInputs.Occasion`).
 
 ## Optionsscheine
 

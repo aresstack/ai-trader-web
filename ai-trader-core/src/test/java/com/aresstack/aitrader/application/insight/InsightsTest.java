@@ -26,6 +26,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -54,6 +55,12 @@ class InsightsTest {
     private boolean withData = true;
     /** The day of the last close there is, and the last trading day that is over; null when nobody knows. */
     private LocalDate newest = LocalDate.of(2026, 12, 24), over;
+    /** The same for a security that has a home market of its own, by its ISIN. */
+    private final Map<String, LocalDate> newestOf = new HashMap<>(), overOf = new HashMap<>();
+    /** The source of the news answers and has nothing. */
+    private boolean silent;
+    /** Why the source of the news did not answer; empty when it did. */
+    private String unread = "";
     private final List<FundamentalFigure> more = new ArrayList<>();
     private final Evidence evidence = new Evidence() {
         @Override public Optional<Prices> prices(Hypothesis.Security security, int sessions) {
@@ -63,7 +70,7 @@ class InsightsTest {
             LocalDate day = LocalDate.of(2026, 12, 24).minusDays(259);
             // A steady rise of 0.2 % a day: every horizon is positive and the price is above both averages.
             double close = 50;
-            for (int index = 0; !day.plusDays(index).isAfter(newest); index++) {
+            for (int index = 0; !day.plusDays(index).isAfter(newestOf.getOrDefault(security.isin(), newest)); index++) {
                 close *= 1.002;
                 bars.add(new Bar(day.plusDays(index), BigDecimal.valueOf(close), BigDecimal.valueOf(1000 + index)));
             }
@@ -71,10 +78,11 @@ class InsightsTest {
         }
 
         @Override public Optional<LocalDate> closed(Hypothesis.Security security) {
-            return Optional.ofNullable(over);
+            return Optional.ofNullable(overOf.getOrDefault(security.isin(), over));
         }
 
         @Override public Headlines headlines(Instant since) {
+            if (silent || !unread.isEmpty()) return new Headlines("news", List.of(), unread);
             return new Headlines("news", List.of(
                     new NewsHeadline("1", clock.now.minus(Duration.ofDays(1)), "USA verhängen neue Zölle auf Halbleiter aus China", "Demo-Agentur"),
                     new NewsHeadline("2", clock.now.minus(Duration.ofDays(2)), "China prüft Sanktionen gegen US-Firmen", "Demo-Agentur"),
@@ -84,9 +92,12 @@ class InsightsTest {
 
         @Override public Optional<SecurityFundamentals> fundamentals(String isin) {
             if (!withData) return Optional.empty();
-            List<FundamentalFigure> figures = new ArrayList<>(List.of(figure("Umsatz", "2024", "100", "Mio. EUR"), figure("Umsatz", "2025", "130", "Mio. EUR"),
+            // As the providers list them: the newest year first.
+            List<FundamentalFigure> figures = new ArrayList<>(List.of(
+                    new FundamentalFigure("Umsatz", "2027e", new BigDecimal("170"), "Mio. EUR", FundamentalFigure.Kind.ESTIMATE, null),
                     new FundamentalFigure("Umsatz", "2026e", new BigDecimal("150"), "Mio. EUR", FundamentalFigure.Kind.ESTIMATE, null),
-                    figure("Gewinn je Aktie", "2024", "2.00", "EUR"), figure("Gewinn je Aktie", "2025", "1.50", "EUR")));
+                    figure("Umsatz", "2025", "130", "Mio. EUR"), figure("Umsatz", "2024", "100", "Mio. EUR"),
+                    figure("Gewinn je Aktie", "2025", "1.50", "EUR"), figure("Gewinn je Aktie", "2024", "2.00", "EUR")));
             figures.addAll(more);
             return Optional.of(new SecurityFundamentals(isin, "", "Demo Chip AG", clock.now.minus(Duration.ofDays(2)), "Demo-Informer", "",
                     DataAvailability.AVAILABLE, true, null, figures, List.of(), null));
@@ -160,6 +171,30 @@ class InsightsTest {
         assertFalse(second.reused());
         assertEquals(LocalDate.of(2026, 12, 28), second.report().to());
         assertTrue(insights.freshness(second.report()).current());
+    }
+
+    @Test void aReviewIsMadeAnewWhenTheLastOfItsHomeMarketsHasClosed() {
+        Insights insights = insights(InsightModel.none());
+        Hypothesis.Security american = new Hypothesis.Security("US0000000001", "", "Demo Inc.");
+        Hypothesis hypothesis = insights.save(new Hypothesis("", 0, "Rechenzentren brauchen Chips", "", Hypothesis.Direction.RISING, List.of(), List.of(), List.of(SHARE, american), "", List.of(), null, null,
+                Instant.parse("2026-12-21T09:00:00Z")));
+        // Half past six in Germany: Frankfurt has closed, New York still trades.
+        clock.now = Instant.parse("2026-12-28T17:30:00Z");
+        newest = over = LocalDate.of(2026, 12, 28);
+        newestOf.put(american.isin(), LocalDate.of(2026, 12, 24));
+        overOf.put(american.isin(), LocalDate.of(2026, 12, 24));
+        Report evening = insights.run(ReviewMethod.ID, hypothesis, null, null, false).report();
+        assertTrue(insights.freshness(evening).current(), "it knows every close there is");
+        assertTrue(insights.run(ReviewMethod.ID, hypothesis, null, null, false).reused());
+
+        clock.now = Instant.parse("2026-12-28T21:40:00Z");
+        overOf.put(american.isin(), over);
+        assertEquals("Seither gibt es einen neuen Schlusskurs.", insights.freshness(evening).reason());
+        assertTrue(insights.run(ReviewMethod.ID, hypothesis, null, null, false).reused(), "New York has closed, but the close has not arrived yet");
+        newestOf.put(american.isin(), newest);
+        Report night = insights.run(ReviewMethod.ID, hypothesis, null, null, false).report();
+        assertEquals(2, night.version());
+        assertTrue(insights.freshness(night).current());
     }
 
     @Test void whatFoundNothingIsTriedAgainTheNextTime() {
@@ -292,6 +327,30 @@ class InsightsTest {
         assertEquals(before.stream().filter(line -> line.startsWith("technical") || line.startsWith("fundamental")).toList(),
                 insights.reports(hypothesis).stream().map(report -> report.ref() + " " + report.summary()).sorted().filter(line -> line.startsWith("technical") || line.startsWith("fundamental")).toList());
         assertFalse(insights.freshness(insights.report("technical/isin:" + ISIN).orElseThrow()).current(), "but it is not taken for a current one");
+    }
+
+    @Test void noNewsIsAnAnswerAndASourceThatFailedIsNone() {
+        Insights insights = insights(InsightModel.none());
+        Hypothesis hypothesis = hypothesis(insights);
+        insights.run(GeopoliticalMethod.ID, hypothesis, null, null, false);
+        clock.now = clock.now.plus(Duration.ofHours(7));
+        silent = true;
+        Insights.Outcome quiet = insights.run(GeopoliticalMethod.ID, hypothesis, null, null, false);
+        assertFalse(quiet.reused(), "what was reported before is out of date");
+        assertEquals("Es liegen keine Meldungen vor.", quiet.report().summary());
+        assertEquals(2, quiet.report().version());
+        assertTrue(insights.freshness(quiet.report()).current());
+
+        clock.now = clock.now.plus(Duration.ofHours(7));
+        unread = "Die Nachrichten konnten nicht gelesen werden.";
+        Insights.Outcome failed = insights.run(GeopoliticalMethod.ID, hypothesis, null, null, true);
+        assertTrue(failed.reused());
+        assertEquals(quiet.report().ref(), failed.report().ref(), "nobody knows better");
+        // Whoever asks for something else gets no answer to another question.
+        Insights.Outcome other = insights.run(GeopoliticalMethod.ID, hypothesis, null, Map.of("days", "3"), false);
+        assertEquals("3", other.report().parameters().get("days"));
+        assertTrue(other.report().findings().stream().anyMatch(finding -> finding.text().equals(unread)));
+        assertEquals(2, insights.versions(quiet.report().id()).size(), "and nothing takes the place of the one that is there");
     }
 
     @Test void theDossierTiesTheHypothesisCountriesToItsSecuritiesThroughEnteredLinks() {

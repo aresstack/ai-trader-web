@@ -102,7 +102,8 @@ final class StandIns {
         return replace(WKN, said, false);
     }
 
-    private String known(String text) {
+    /** The same without what only looks like the code of a security. */
+    String known(String text) {
         if (names.isEmpty()) return text;
         StringBuilder said = null;
         int copied = 0;

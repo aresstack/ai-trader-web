@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.product;
 
+import com.aresstack.aitrader.application.events.GuessedReport;
 import com.aresstack.aitrader.application.events.UpcomingEvent;
 import com.aresstack.aitrader.application.events.UpcomingEvents;
 import com.aresstack.aitrader.application.port.Subscription;
@@ -259,15 +260,31 @@ class ProductWatchTest {
         assertEquals(List.of(), titles());
         assertEquals(List.of("Demo Corp"), prepared, "how far the price usually goes is read first");
         report = figures(LocalDate.of(2026, 3, 12), 6.0);
+        world.quotes.put("STU", quote(WARRANT_VENUE, "2.00", "2.02", null, DataQuality.LIVE, now));
         minutes(1);
         assertEquals("""
                 Quartalszahlen am Donnerstag.
-                Call 110,00 $, bis 19.06.2026 (DEMOW1): jetzt 360 €, bei +6 % etwa 780 €, bei −6 % etwa 420 €
-                Turbo Long 95,00 $ (DEMOT): jetzt 120 €, bei +6 % etwa 260 €, bei −6 % Knock-out""", hints.getFirst().text());
+                Call 110,00 $, bis 19.06.2026 (DEMOW1): jetzt 600 €, danach bei +6 % etwa 780 €, ohne Bewegung etwa 600 €, bei −6 % etwa 420 €
+                Turbo Long 95,00 $ (DEMOT): jetzt 200 €, danach bei +6 % etwa 260 €, ohne Bewegung etwa 200 €, bei −6 % Knock-out""", hints.getFirst().text());
         assertEquals(List.of("Quartalszahlen in 3 Tagen: Demo Corp"), titles());
         minutes(20);
         on(LocalDate.of(2026, 3, 11));
         assertEquals(List.of(), titles());
+    }
+
+    @Test void ofASingleProductItIsSaidHowFarTheShareHasToRise() {
+        world.holds("DEMO-W", "300", "1.00");
+        world.curve = melting(world.links.get("DEMO-W").terms().orElseThrow(), 0.005);
+        memory.change(state -> state.with(new ProductReminders(0, 0, 0, 3, false)));
+        report = figures(LocalDate.of(2026, 3, 12), null);
+        on(LocalDate.of(2026, 3, 9));
+        world.quotes.put("STU", quote(WARRANT_VENUE, "1.00", "1.02", null, DataQuality.LIVE, now));
+        report = figures(LocalDate.of(2026, 3, 12), 6.0);
+        minutes(1);
+        assertEquals("""
+                Quartalszahlen am Donnerstag.
+                Call 110,00 $, bis 19.06.2026 (DEMOW1): jetzt 300 €, danach bei +6 % etwa 314 €, ohne Bewegung etwa 296 €, bei −6 % etwa 278 €
+                Erst wenn die Aktie danach um etwa 1,5 % steigt, ist der Schein mehr wert als jetzt.""", hints.getFirst().text());
     }
 
     @Test void figuresAfterTheEndOrWithoutAUsualMove() {
@@ -280,6 +297,21 @@ class ProductWatchTest {
         minutes(20);
         assertEquals("Quartalszahlen am Donnerstag.", hints.getFirst().text(), "nobody knows the usual move");
         assertEquals(List.of("Quartalszahlen morgen: Demo Corp"), titles());
+    }
+
+    @Test void figuresNobodyHasAnnouncedAreToldOnceEvenWhenTheyAreLate() {
+        world.holds("DEMO-W", "300", "1.00");
+        memory.change(state -> state.with(new ProductReminders(0, 0, 0, 7, false)));
+        LocalDate reckoned = LocalDate.of(2026, 3, 12);
+        report = GuessedReport.of(reckoned, reckoned, 6);
+        on(LocalDate.of(2026, 3, 6));
+        assertEquals(List.of("Quartalszahlen voraussichtlich um den 12. März: Demo Corp"), titles());
+        // The day has passed without figures: they can come any day now, and that is no news.
+        for (LocalDate today = reckoned.plusDays(1); today.isBefore(reckoned.plusDays(5)); today = today.plusDays(1)) {
+            report = GuessedReport.of(today, reckoned, 6);
+            on(today);
+        }
+        assertEquals(List.of(), titles());
     }
 
     // ── Quotes ──────────────────────────────────────────────────

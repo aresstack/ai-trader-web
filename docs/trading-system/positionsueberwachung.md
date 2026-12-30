@@ -12,8 +12,10 @@ Position steht da, was los ist, und daneben der eine Knopf, der hilft. Gesendet 
 | Position | Ergebnis, Ergebnis am Stopp und am Ziel, alle Hinweise, Knöpfe, Kursverlauf mit den Marken, bei einem Schein seine Lage, dazu was dafür und was dagegen spricht. |
 
 Ist das Fenster breit, stehen Liste und Position nebeneinander. In der Seitenspalte steht die Position an der Stelle der
-Liste, ein Pfeil führt zurück. Ein Klick auf eine Karte wählt den Wert auch in den anderen Fenstern, ein Doppelklick öffnet
-seinen Chart. Mit den Pfeiltasten geht es von Karte zu Karte, die Eingabetaste öffnet sie.
+Liste, ein Pfeil führt zurück. Ein Klick auf eine Karte zeigt nur die Position. Ein Doppelklick gibt ihren Wert an alle
+verknüpften Fenster weiter, und ein gepunkteter Rahmen zeigt, welche Position das ist
+([`ListPick`](../oberflaeche/bausteine.md#listen-die-andere-fenster-steuern-listpick)). Mit den Pfeiltasten geht es von Karte
+zu Karte. Die Leertaste wirkt wie ein Klick, die Eingabetaste wie ein Doppelklick.
 
 Dringendes steht oben. Die Reihenfolge ändert sich nur, solange die Maus nicht über der Liste ist, damit niemand
 danebenklickt.
@@ -34,7 +36,8 @@ Stopp ist nur ein Hinweis. Wer seinen Stopp eben erst gesetzt hat, bekommt weder
 nachziehen“ zu lesen, bevor sich der Kurs bewegt hat.
 
 Von wann an ein Verfall, ein Termin oder eine Barriere erwähnt wird, steht in den Einstellungen für Scheine
-(`ProductReminders`).
+(`ProductReminders`). Bei Quartalszahlen steht dabei, wie weit die Aktie danach steigen muss, damit der Schein nicht verliert
+([`ReportOutcome`](../architecture/schein-und-basiswert.md#was-die-quartalszahlen-aus-einem-schein-machen)).
 
 ## Stopp und Ziel
 
@@ -52,6 +55,25 @@ verschieben.
 „Ergebnis am Stopp“ rechnet `WatchedPosition.resultAt`: was unterm Strich bleibt, wenn der Kurs dort steht und dann verkauft
 wird, vor der Gebühr. Bei Scheinen gilt die Bewertung von heute.
 
+## Meldungen
+
+Bei Positionen mit einem Handelsplan meldet sich das Programm auch, wenn das Fenster zu ist (`PositionNotices`, einmal in der
+Minute). Es meldet nur, was sonst niemand sagt:
+
+| Was | Wann nicht |
+|---|---|
+| Stopp unterschritten, Ziel erreicht | der Plan hat dort einen Alarm, dann meldet sich dieser |
+| der Plan sagt „verkaufen“ | |
+| die geplante Zeit ist um | am letzten Tag selbst nur als stille Karte |
+
+Alarme an der Position, Verfall, Termine, Zeitwert und Barriere melden die Kursalarme und die Scheine (`ProductNotices`)
+selbst, Räte zum Aussteigen bleiben in den Fenstern.
+
+Jedes gibt es einmal, auch über einen Neustart hinweg (`ToldPositions`), und erst dann noch einmal, wenn es mehr als vier Tage
+vorbei war. Vor 7:30 Uhr bleibt es still. Bei mehreren Dingen an einer Position zählt nur das dringendste, und mehr als zwei
+Positionen teilen sich eine Karte. Ein Klick auf die Karte öffnet das Fenster bei der Position, der Knopf darauf ist derselbe
+wie dort. Ist die Sache erledigt, verschwindet die Karte.
+
 ## Wer was rechnet
 
 | Klasse (Paket `application.trading.position`) | Aufgabe |
@@ -59,15 +81,24 @@ wird, vor der Gebühr. Bei Scheinen gilt die Bewertung von heute.
 | `PositionSource`, `BankPositions`, `PracticePositions` | was gehalten wird, mit Kauf, Wert und wartenden Orders |
 | `PositionWatch` | sammelt alles und erzählt es als `Board` weiter, sobald sich Kurse, Alarme, Pläne oder Konten ändern. Er ruht, solange niemand zuhört. |
 | `PositionMarks`, `PositionRange` | Stopp, Ziel, Kauf und Kurs in einer Währung |
+| `RelatedPositions` | was sich mit einem Wertpapier bewegt, für Seiten über dieses Wertpapier |
 | `PositionRules` | die Sätze und was hilft |
+| `PositionNotices` | was davon gemeldet wird, und dass es nur einmal geschieht |
 | `PlanExits` (Paket `…trading.plan`) | was die Verkaufsregeln eines Handelsplans sagen |
 
 Aus anderen Fenstern: `context.research().find(PositionWatch.class)`, dann `now()` für den letzten Stand oder `follow(...)`,
 um mitzulesen. `follow` ruft auf einem Hintergrundfaden an.
 
+Wer nur ein Wertpapier zeigt, nimmt `follow(security, listener)`. Er bekommt `RelatedPositions`: die Stücke selbst, die
+Aktie hinter einem Schein und andere Scheine auf dieselbe Aktie, aus dem Depot und den Übungskonten. `sentence(chosen)` ist
+die Antwort in einem Satz („Du hast im Übungskonto einen Schein darauf“), `lines(chosen)` sind die übrigen Positionen. Geld
+und Spielgeld werden nie zusammengezählt. Gefolgt wird nur den Kursen dieser Positionen, deshalb darf eine Seite damit
+den ganzen Tag offen bleiben.
+
 In der Oberfläche (`demo.ui.fx.trading`): `PositionsView` (Liste und Aufteilung), `PositionCard`, `PositionDetail`,
-`PositionChart`, `PositionNoteRow`, `PositionBar`, die Worte in `PositionWords` und alles, was ein Knopf tut, in
-`PositionDeeds`.
+`PositionChart`, `PositionNoteRow`, `PositionBar`, die Worte in `PositionWords`, die Karten der Meldungen in
+`PositionVoice` und alles, was ein Knopf tut, in `PositionDeeds`. `TradingActions.position(context, key)` öffnet das Fenster
+bei einer Position.
 
 ## Verkaufen
 
@@ -77,5 +108,6 @@ einer wartenden Verkaufsorder, heißt der Knopf „Order ansehen“ und öffnet 
 
 ## Tests
 
-`PositionRulesTest`, `PositionMarksTest`, `PositionWatchTest`, `WatchedPositionTest` (Kern), `PositionAlarmsTest` (Vorschläge
-für Stopp und Ziel) und `PositionsViewTest` (Bedienung im ganzen Programm mit Demo-Daten).
+`PositionRulesTest`, `PositionMarksTest`, `PositionWatchTest`, `RelatedPositionsTest`, `WatchedPositionTest`, `PositionNoticesTest` (Kern),
+`PositionAlarmsTest` (Vorschläge für Stopp und Ziel), `PositionsViewTest` und `PositionNoticesInProgramTest` (Bedienung im
+ganzen Programm mit Demo-Daten).

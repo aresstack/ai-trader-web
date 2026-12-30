@@ -4,8 +4,6 @@ import com.aresstack.aitrader.application.trading.desk.TradingDesk;
 import com.aresstack.aitrader.application.trading.plan.PlanIdea;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
-import com.aresstack.aitrader.domain.finder.DerivativeHit;
-import com.aresstack.aitrader.domain.finder.FinderKind;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.PlanId;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
@@ -16,28 +14,15 @@ import javafx.beans.property.SimpleObjectProperty;
 
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.time.Instant;
 import java.util.IdentityHashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
  * What the trading panels of one application share on the JavaFX thread: the plan being worked
- * on and the products a finder handed over for comparison. The panels stay independent windows;
- * this is only how one tells the others what the user just chose.
+ * on and what other windows ask it for. The panels stay independent windows; this is only how one
+ * tells the others what the user just chose.
  */
 public final class TradingWorkbench {
-    /**
-     * Finder rows frozen at the moment the user asked to compare them.
-     *
-     * @param underlying the finder's underlying; {@code null} when the search had none
-     */
-    public record Offer(FinderKind kind, Instrument underlying, List<DerivativeHit> hits, Instant frozenAt) {
-        public Offer {
-            hits = List.copyOf(hits);
-        }
-    }
-
     /**
      * A wish from another window to plan for a security. The trade plan takes it over and clears it.
      *
@@ -71,26 +56,36 @@ public final class TradingWorkbench {
         return planRequest;
     }
 
+    private final ObjectProperty<String> positionRequest = new SimpleObjectProperty<>();
+
+    /** The key of a position another part of the program wants to show. The window of the positions takes it over and clears it. */
+    ObjectProperty<String> positionRequestProperty() {
+        return positionRequest;
+    }
+
     private static final Map<TradingDesk, TradingWorkbench> INSTANCES = new IdentityHashMap<>();
 
     private final ObjectProperty<PlanId> activePlan = new SimpleObjectProperty<>();
-    private final ObjectProperty<Offer> offer = new SimpleObjectProperty<>();
     private final ExitPlanStore exitPlans;
     private final PlanObservationStore observations;
     private final WindowMemory windows;
     private final WindowMemory drafts;
+    private final StrategySettings strategySettings;
 
-    private TradingWorkbench(ExitPlanStore exitPlans, PlanObservationStore observations, WindowMemory windows, WindowMemory drafts) {
+    private TradingWorkbench(ExitPlanStore exitPlans, PlanObservationStore observations, WindowMemory windows, WindowMemory drafts, StrategySettings strategySettings) {
         this.exitPlans = exitPlans;
         this.observations = observations;
         this.windows = windows;
         this.drafts = drafts;
+        this.strategySettings = strategySettings;
     }
 
     public static synchronized TradingWorkbench of(DesktopContext context) {
-        return INSTANCES.computeIfAbsent(context.trading(), desk -> new TradingWorkbench(
-                new ExitPlanStore(storeFile(desk, "exit-previews")), new PlanObservationStore(storeFile(desk, "plan-observations")),
-                new WindowMemory(storeFile(desk, "windows"), context.worker()), new WindowMemory(storeFile(desk, "plan-drafts"), context.worker())));
+        return INSTANCES.computeIfAbsent(context.trading(), desk -> {
+            WindowMemory windows = new WindowMemory(storeFile(desk, "windows"), context.worker());
+            return new TradingWorkbench(new ExitPlanStore(storeFile(desk, "exit-previews")), new PlanObservationStore(storeFile(desk, "plan-observations")),
+                    windows, new WindowMemory(storeFile(desk, "plan-drafts"), context.worker()), new StrategySettings(windows, desk.strategies()::defaults));
+        });
     }
 
     /** Demo inputs stay apart from the user's own; a test without a home directory keeps them in memory. */
@@ -110,9 +105,9 @@ public final class TradingWorkbench {
         return activePlan;
     }
 
-    /** The newest hand-over from a finder; the product comparison shows it. */
-    public ObjectProperty<Offer> offerProperty() {
-        return offer;
+    /** The numbers the user has changed in the rules of the strategies, the same in every window. */
+    StrategySettings strategySettings() {
+        return strategySettings;
     }
 
     public ExitPlanStore exitPlans() {

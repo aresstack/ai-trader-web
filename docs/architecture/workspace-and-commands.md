@@ -105,7 +105,7 @@ Bestehende Views bleiben erhalten und werden eingebettet. Was sich an ihnen änd
 |---|---|
 | `HistoricalChartView` → `ChartPanel` | eigener `InstrumentPicker` entfällt; Toolbar behält Handelsplatz, Zeitraum, Intervall, Darstellung, Volumen; Instrument kommt aus der Gruppe |
 | `OrderPreparationView` → `OrderPanel` | Picker entfällt; Kopfzeile zeigt Instrument/Handelsplatz der Gruppe, Handelsplatz bleibt wählbar |
-| `WatchlistView` → `WatchlistExplorer` | Picker und Suchzeile entfallen (Hinzufügen über Suche/Explorer-Kontextmenü); Zeilenauswahl löst `SelectInstrument` aus |
+| `WatchlistView` → `WatchlistExplorer` | Picker und Suchzeile entfallen (Hinzufügen über Suche/Explorer-Kontextmenü); Doppelklick oder Enter gibt den Wert weiter (`PickInstrument`) |
 | `InstrumentSearchView` → `SearchExplorer` | Spalten und Aktionen bleiben; Enter/Doppelklick löst `SelectInstrument` aus, Aktionsspalten rufen Commands |
 | `LiveNewsView` → `NewsPanel` | seit 30.12.2026 durch `StoriesView` ersetzt, siehe [Nachrichten](../oberflaeche/nachrichten.md) |
 | `PortfolioView` | unverändert, zweifach verwendbar (Explorer und Panel) |
@@ -171,34 +171,80 @@ Fenster zuwendet oder etwas in einer Liste wählt. Was dahinter liegt, spielt ke
 Fenster ohne Instrument (Marktübersicht, Screener) ändert nichts.
 Nach jedem Command gibt der Bus das Instrument des führenden Fensters an die verknüpften weiter (`followFocus`).
 
-**Wahl in einer Liste.** Ein Klick in Watchlist, Depot, Suche oder Index setzt die Gruppe A (`DEFAULT_GROUP`). Sie ist keine
-Gruppe von Fenstern mehr, sondern die letzte Wahl in einer Liste. Ihr folgen auch alle Fenster mit Kette ohne Farbe, bis der
-Nutzer sich einem führenden Fenster zuwendet. Die Finder hören weiter direkt auf A.
+**Wahl in einer Liste.** In jeder Liste, die andere Fenster steuert (`PanelKind.lists()`), markieren ein Klick und die Pfeiltasten
+nur. So lässt sie sich in Ruhe durchsehen, sortieren und ordnen. Ein Doppelklick oder Enter gibt den Wert weiter, und um seine
+Zeile steht ein gepunkteter Rahmen (`ListPick`, siehe
+[Listen, die andere Fenster steuern](../oberflaeche/bausteine.md#listen-die-andere-fenster-steuern-listpick)). Auch Listen haben links
+im Titel eine Kette. Sie sagt, wohin der Wert geht:
+
+| Kette der Liste | Wer den Wert zeigt | Gemerkt unter |
+|---|---|---|
+| ohne Farbe | alle Fenster mit Kette ohne Farbe, bis der Nutzer sich einem führenden Fenster zuwendet, und die Ordermaske | `A` (`DEFAULT_GROUP`) |
+| farbig | nur die Fenster dieser Farbe | der Farbe |
+| durchgestrichen | kein anderes Fenster; es öffnet sich ein eigener Chart | `"@" + panelId` |
+
+A ist keine Gruppe von Fenstern, sondern die letzte Wahl in einer Liste. Folgt der Liste kein Chart, öffnet sich einer mit ihrer Kette;
+ein verdeckter kommt nach vorn, wenn auch sonst kein Fenster der Mitte zu sehen ist, das ihr folgt (`PickInstrument`, `Chart.THERE`).
+Was ein Fenster in sich selbst zeigt, etwa Einzelheiten neben der Liste, geht weiter nach der Markierung.
 
 **Die Ordermaske** (`OrderPanel`) folgt wie ein Fenster mit Kette ohne Farbe, damit niemand einen Chart ansieht und ein anderes
 Papier kauft. Den Handelsplatz eines Charts übernimmt sie nur, wenn der Nutzer ihn dort selbst gewählt hat; sonst gilt der
 übliche. Eingaben gehören zu ihrem Papier: Ein anderes beginnt leer, und eine angefangene Order steht wieder da, sobald ihr
 Papier zurück ist, eine halbe Stunde lang auch über den Link „Angefangene Order“. Ein `PrepareOrder` gilt der letzten Wahl in A.
 
+**Zweite Stufe: Ort und Branche.** Fenster mit Listen teilen auch, worauf sie eingegrenzt sind: auf ein Land, eine Region oder einen
+Index, und auf eine Branche (`MarketScope`). Wählt der Nutzer in einem Fenster „Japan“, zeigen alle Fenster mit derselben Kette nur noch
+Japan, soweit sie das können (`PanelKind.narrowedBy()`).
+
+- **Ein Fenster mit Instrument reagiert nie darauf.** Ein Chart kann sich nicht nach einem Land richten. Den Chart eines Index öffnet
+  nur, wer den Index selbst doppelklickt.
+- **Was gilt, steht vor dem Namen des Fensters** (`ScopeChips`) und geht dort mit einem Klick weg, auch in den verknüpften Fenstern. Kann
+  ein Fenster gerade nichts damit anfangen, steht es dort grau und nennt den Grund (`WorkspacePanel.outOfScope()`).
+- **Die Kette wirkt wie beim Instrument.** Eine Farbe bleibt unter sich, ein durchgestrichenes Fenster für sich. Fenster mit Kette ohne
+  Farbe folgen auch einem farbigen oder durchgestrichenen, sobald es im Fokus steht und eingegrenzt ist. Eines, das alles zeigt, ändert nichts.
+- **Verknüpfen und Lösen.** Wer sich verknüpft, übernimmt, worauf die anderen eingegrenzt sind; das erste Fenster einer Farbe bringt
+  seinen Filter mit. Beim Lösen bleibt er stehen. Er bleibt auch über den Neustart.
+
+Ein Fenster meldet seine Wahl mit `workspace.showPlace(ort)` und `workspace.showBranch(branche)` (`null` hebt sie auf) und bekommt, was gilt, mit
+`WorkspacePanel.scopeChanged(scope)`. Die Namen der Branchen sind die aus `CompanyDirectory`, die Länder zweistellige ISO-Codes.
+
+**Reiter mit eigener Kette.** „Optionsscheine“ und „Zertifikate“ haben Reiter (`PanelKind.tabbed()`), jeder mit einem Instrument und
+einer Kette (`PanelTab`). Der vordere Reiter ist das Fenster: Seine Kette steht auch im Titel, und das Fenster führt oder folgt mit
+seinem Instrument. Für die Reiter dahinter gilt:
+
+| Kette des Reiters | Was er zeigt |
+|---|---|
+| ohne Farbe | geht mit, sobald anderswo etwas gewählt wird, in einer Liste oder mit einem Klick in ein anderes führendes Fenster. Wechselt der Nutzer nur zwischen den Reitern eines Fensters, behält jeder, was er zeigt |
+| farbig | was die Farbe zeigt |
+| durchgestrichen | behält sein Instrument |
+
+Das Plus öffnet ganz rechts einen verknüpften Reiter und holt ihn nach vorn. Von selbst öffnet, schließt oder löst sich keiner, und der
+letzte bleibt offen. Was ein Reiter zeigt, sagt `WorkspaceState.selectionOf(panelId, tabId)`; was er für sich behält, steht unter
+`"@" + panelId + "#" + tabId` und zieht um, sobald er nach vorn kommt (`TabKeys`). Wer etwas nennt, während er schon weiterblättert, meint
+den Reiter, der dabei vorn stand. In der Oberfläche füllt `WindowTabs` die Zeile mit den Reitern, siehe
+[Reiter](../oberflaeche/bausteine.md#reiter-tabpane-und-tabrow).
+
 **Andere Perspektive.** Beim Wechsel behält eine Farbe ihr Instrument. Führt drüben kein Fenster, kommt das Instrument mit, mit dem
 der Nutzer gerade gearbeitet hat. Aus einer abgetrennten Perspektive (`CreatePerspective(name, vorlage, apart)`, so läuft eine
 Lektion der Trading-Schule) kommt nichts mit, und ihre Farben gelten nur in ihr.
 
-**Regeln.** Verknüpft wird nur das Instrument samt Handelsplatz. Zeitraum und Intervall gehören jedem Chart selbst, deshalb
+**Regeln.** Verknüpft wird das Instrument samt Handelsplatz. Zeitraum und Intervall gehören jedem Chart selbst, deshalb
 kann derselbe Wert in mehreren Charts mit verschiedenen Zeiträumen stehen.
 
 | Aktion | Verhalten | Command |
 |---|---|---|
 | Fenster über Menü, Rechtsklick oder Tastenkürzel öffnen | neues Fenster mit Kette ohne Farbe; das Suchfeld steht nur im Titel, wenn noch nirgends ein Instrument offen ist | `OpenPanel.fresh(kind)` |
 | Instrument im Titel eingeben oder hineinziehen | ein verknüpftes Fenster wird unverknüpft, ein unverknüpftes wechselt sein Instrument, bei einer Farbe wechselt die ganze Farbe | `AssignInstrument(panelId, …)` |
-| Doppelklick auf eine Aktie, Treffer der Suche | neuer Chart mit eigenem Instrument (durchgestrichene Kette) an dem Platz, der zu Charts passt | `OpenInstrumentPanel.of(CHART, …)` |
+| Doppelklick oder Enter in einer Liste, die andere Fenster steuert | der Wert geht an alle Fenster mit der Kette der Liste | `PickInstrument` |
+| in einer Liste Land, Region, Index oder Branche wählen | alle Listen mit derselben Kette zeigen nur noch das | `ShowPlace`, `ShowBranch` |
+| Treffer der Suche, „Im neuen Chart zeigen“ im Menü einer Zeile | neuer Chart mit eigenem Instrument (durchgestrichene Kette) an dem Platz, der zu Charts passt | `OpenInstrumentPanel.of(CHART, …)` |
 | Doppelklick auf einen Handelsplatz | neuer Chart an genau diesem Platz; er behält ihn auch nach einem Neustart (`Selection.venueChosen`) | `OpenInstrumentPanel.at(CHART, …)` |
 | Kette ohne Farbe wählen | das Fenster mit dem Fokus behält sein Instrument, bis anderswo etwas gewählt wird; ein anderes zeigt, was die verknüpften Fenster zeigen | `LinkPanel(panelId, FOKUS)` |
 | Farbe wählen | das Fenster zeigt, was die Farbe zeigt; das erste Fenster einer Farbe bringt sein Instrument mit | `LinkPanel(panelId, group)` |
 | durchgestrichene Kette wählen | das Fenster kehrt zu seinem letzten eigenen Instrument zurück; es bleibt gemerkt, solange das Fenster verknüpft ist | `LinkPanel(panelId, null)` |
 
 **Speichern.** Das eigene Instrument steht als `selection` am Fenster (`PanelConfiguration.selection`), weil Fenster-IDs bei jedem
-Laden neu vergeben werden; `selections` der Perspektive enthält die Gruppen. Alte Dateien werden beim Laden übersetzt
+Laden neu vergeben werden, und ebenso am Reiter (`TabConfiguration`); `selections` der Perspektive enthält die Gruppen. Alte Dateien werden beim Laden übersetzt
 (`Perspectives.loadedGroup`): A wird zur Kette ohne Farbe, B zu Gelb, C zu Rot. Ein unverknüpftes Seitenfenster steht als
 `FEST` (`PanelConfiguration.PINNED`) in der Datei. Der Chart einer Vorlage ist verknüpft wie alle anderen; nur neben einem Fenster, das
 führt, behält er das Instrument aus A als eigenes. Vor dem Login wartet jede Gruppe und jedes Fenster auf sein Instrument
@@ -229,10 +275,15 @@ Projektion. Kein Command löst Netzwerkkommunikation auf dem FX-Thread aus.
 |---|---|---|
 | `SelectInstrument` | `group`, `instrumentId` oder `listingId`, optional `source` | setzt Auswahl der Gruppe; Listing wird nach `SelectionDefaults` ergänzt |
 | `SelectListing` | `group`, `listingId` | wechselt Handelsplatz der Gruppe |
+| `PickInstrument` | `panelId` der Liste, Instrument und optional `listing`, `chart` | gibt einen Wert dorthin, wohin die Kette der Liste führt; `chart` sagt, ob ein Chart ihn zeigen soll: `NONE`, `THERE` (einer soll da sein) oder `IN_FRONT` |
+| `ShowPlace` / `ShowBranch` | `panelId`, `place` oder `branch`, null für alles | grenzt die Listen mit derselben Kette ein, siehe [Verknüpfung der Fenster](#verknüpfung-der-fenster) |
 | `OpenPanel` | `kind`, `group`, optional `settings` | fügt Panel hinzu oder fokussiert vorhandenes |
 | `ClosePanel` | `panelId` | |
 | `UndockPanel` | `panelId`, `undocked` | Mehrmonitor: Panel in eigenes Fenster oder zurück |
 | `LinkPanel` | `panelId`, `group` oder null | Kette ohne Farbe (`FOKUS`), eine Farbe oder unverknüpft, siehe [Verknüpfung der Fenster](#verknüpfung-der-fenster); Instanz bleibt |
+| `OpenTab` | `panelId`, auf Wunsch `instrument` und `listing` | neuer Reiter ganz rechts und vorn; ohne Instrument verknüpft, mit einem behält er es |
+| `ShowTab` / `CloseTab` | `panelId`, `tabId` | holt einen Reiter nach vorn oder schließt ihn; geschlossene kommen mit `Strg+Z` zurück |
+| `LinkTab` | `panelId`, `tabId`, `group` oder null | wie `LinkPanel` für einen Reiter, auch einen dahinter; er behält dabei, was er zeigt |
 | `ShowTool` | `panelId` oder Art-Id, `visible` | Panel im Slot ein-/ausblenden; fehlende Einzelinstanz-Art wird im Standardslot geöffnet |
 | `MoveTool` | `panelId` oder Art-Id, Slot oder `CENTER`, `index` | dieselbe Instanz in einen Slot oder als Fenster in die Mitte |
 | `MovePanel` | `panelId`, `bounds` (x, y, Breite, Höhe) | Position und Größe des Panel-Fensters im Arbeitsbereich |
@@ -657,9 +708,9 @@ Zeilen × Spalten-Raster und je Perspektive eine Wahl; Einstellungen → Darstel
 ☰ → Fenster anordnen → Raster beim Ziehen. Die Zonen beziehen sich nur auf die zentrale Fläche;
 Seitenleisten und Statusleiste bleiben unberührt. `DockPane`/`DockWidget` bleiben bestehen;
 der Widget bekommt dafür den Hook `SnapZones` neben `DragDock`.
-Chartfenster je Wertpapier (`OpenInstrumentPanel(CHART, …)`): Jede explizite, instrumentbezogene
-Öffnungsaktion (Doppelklick in Watchlist, Suche, globaler Suche, Index-Browser,
-Optionsschein-/Zertifikatefinder, Depot) erzeugt ein neues, unabhängiges Chartfenster. Der
+Chartfenster je Wertpapier (`OpenInstrumentPanel(CHART, …)`): Jede ausdrückliche
+Öffnungsaktion (Treffer der Suche, „Im neuen Chart zeigen“ im Menü einer Zeile, Doppelklick im
+Optionsschein-/Zertifikatefenster) erzeugt ein neues, unabhängiges Chartfenster. Der
 Bus legt das Panel unverknüpft an, wählt das Instrument samt Handelsplatz unter dem eigenen
 Schlüssel des Fensters (`PanelState.ownGroup`, Präfix `@`) aus und wendet die
 Chart-Regeln und das Standardprofil an. Bereits offene Charts behalten Instrument und
@@ -781,8 +832,9 @@ Desktop: Panel „Marktübersicht“ (`PanelKind.INDICES`, Slot links unten, fr�
 Bedienkonzept (2026-12-19 überarbeitet): Öffnen genügt. Ansichten Indizes, Branchen, Regionen
 und Unternehmen über eine gemeinsame Filterzeile (Freitext, Region, Land, Branche),
 kombinierbar (`MarketMap.Filter`). Doppelklick auf eine Branche, eine Region oder ein Land zeigt
-deren Unternehmen, auf einen Index dessen Mitglieder, auf einen Wert wählt ihn über die
-Brokersuche in Gruppe A; der Stern legt die Index-Watchlist an.
+deren Unternehmen, auf einen Index dessen Mitglieder; Index und Unternehmen gehen dabei wie aus
+jeder Liste an die verknüpften Fenster. Was gewählt ist, gilt auch für die anderen Listen
+([Verknüpfung der Fenster](#verknüpfung-der-fenster)). Der Stern legt die Index-Watchlist an.
 
 - Datenbeschaffung unsichtbar: `IndexAutoUpdate` (Core) lädt die Indexliste, wenn keine da ist,
   aktualisiert sie im Hintergrund, wenn sie älter als 7 Tage ist, und holt Mitglieder, sobald

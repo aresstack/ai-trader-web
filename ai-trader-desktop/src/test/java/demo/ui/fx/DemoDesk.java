@@ -184,7 +184,13 @@ public final class DemoDesk implements AutoCloseable {
 
     /** Does what a click somewhere in the program does, waits for it and names the window it was about. */
     public String run(WorkspaceCommand command) throws Exception {
-        return application.workspaces().execute(command).get(30, TimeUnit.SECONDS).reference();
+        String reference = application.workspaces().execute(command).get(30, TimeUnit.SECONDS).reference();
+        // The windows of a perspective come one after another when it is shown for the first time; a test looks at them at once.
+        onFx(() -> {
+            application.desk().active().complete();
+            return null;
+        });
+        return reference;
     }
 
     /** Calls one of the desk's tools as a model would. */
@@ -268,15 +274,15 @@ public final class DemoDesk implements AutoCloseable {
         });
         demo.ui.fx.research.news.MarketIntel.get().uninstall();
         System.setProperties(before);
-        settle();
+        settle(home);
     }
 
     /** Waits until nobody writes to the folder any more: some files are saved in the background, and the test deletes it next. */
-    private void settle() throws InterruptedException {
+    static void settle(Path home) throws InterruptedException {
         long deadline = System.currentTimeMillis() + 5_000;
         String last = null;
         while (System.currentTimeMillis() < deadline) {
-            String now = files();
+            String now = files(home);
             if (now != null && now.equals(last)) return;
             last = now;
             Thread.sleep(150);
@@ -284,7 +290,7 @@ public final class DemoDesk implements AutoCloseable {
     }
 
     /** How many files there are and when the last one was written; null while one is being replaced. */
-    private String files() {
+    private static String files(Path home) {
         try (Stream<Path> all = Files.walk(home)) {
             List<Path> files = all.toList();
             long newest = 0;

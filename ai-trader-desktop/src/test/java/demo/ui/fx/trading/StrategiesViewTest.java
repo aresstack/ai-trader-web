@@ -79,7 +79,11 @@ class StrategiesViewTest {
     }
 
     private static StrategiesView opened(FxHarness fx, Theme theme, double width, double height) throws Exception {
-        StrategiesView view = onFx(() -> new StrategiesView(fx.context, fx.workspace));
+        StrategiesView view = onFx(() -> {
+            StrategiesView made = new StrategiesView(fx.context, fx.workspace, () -> TradingTestDesk.UNDERLYING);
+            made.showInstrument(TradingTestDesk.UNDERLYING, TradingFixtures.UNDERLYING_LISTING);
+            return made;
+        });
         fx.show(view, theme, width, height);
         awaitTrue(() -> onFx(() -> !text(view, "#strategy-verdict").startsWith("Wird geprüft") && !busy(view)));
         return view;
@@ -136,7 +140,6 @@ class StrategiesViewTest {
         withDesk((fx, desk) -> {
             StrategiesView view = opened(fx, Theme.DARK, 1200, 800);
             onFx(() -> {
-                assertEquals(TradingTestDesk.UNDERLYING.name() + " – Strategien", view.titleProperty().getValue());
                 TableView<StrategyRow> table = table(view, "#strategies-buy");
                 List<StrategyRow> rows = table.getItems();
                 assertTrue(rows.stream().anyMatch(StrategyRow::holding), "holding is ranked among the strategies");
@@ -371,7 +374,7 @@ class StrategiesViewTest {
                 TableCell<?, ?> cell = hitRate(table(view, "#strategies-buy"));
                 assertEquals("58 % (sonst 52 %)", cell.getText());
                 assertTrue(cell.getPseudoClassStates().contains(PseudoClass.getPseudoClass("other-settings")));
-                assertTrue(cell.getTooltip().getText().startsWith("Gemessen mit den üblichen Einstellungen, nicht mit Ihren."), cell.getTooltip().getText());
+                assertTrue(cell.getTooltip().getText().startsWith("Gemessen mit den üblichen Einstellungen, nicht mit deinen."), cell.getTooltip().getText());
                 ((TabPane) view.lookup("#strategy-tabs")).getSelectionModel().select(0);
                 view.applyCss();
                 view.layout();

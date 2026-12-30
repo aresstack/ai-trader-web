@@ -9,6 +9,7 @@ import com.aresstack.aitrader.analysis.research.sectors.map.HeatMapLayout;
 import com.aresstack.aitrader.analysis.research.sectors.map.HeatMapLayout.Box;
 import com.aresstack.aitrader.analysis.research.sectors.map.Treemap.Rect;
 import com.aresstack.aitrader.application.events.CompanyNames;
+import demo.ui.fx.research.screener.Change;
 import demo.ui.fx.ui.TextWidths;
 import javafx.geometry.BoundingBox;
 import javafx.geometry.Bounds;
@@ -17,6 +18,7 @@ import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
+import javafx.scene.shape.StrokeLineCap;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.scene.text.TextAlignment;
@@ -51,7 +53,7 @@ final class MapCanvas extends Pane {
     private HeatMapLayout layout;
     private ColorScale scale;
     private Dress dress = Dress.LIGHT;
-    private String hovered, focused;
+    private String hovered, marked, picked;
 
     MapCanvas() {
         getStyleClass().add("market-map");
@@ -84,11 +86,23 @@ final class MapCanvas extends Pane {
         place();
     }
 
-    /** Frames the tile of the share the user is busy with; null for none. */
-    void focus(String isin) {
-        if (Objects.equals(isin, focused)) return;
-        focused = isin;
+    /** Draws a dotted frame around the tile of the share the other windows show, like around the row of a list; null for none. */
+    void pick(String isin) {
+        if (Objects.equals(isin, picked)) return;
+        picked = isin;
         draw();
+    }
+
+    /** Frames the tile the user has clicked on or was led to; null for none. */
+    void mark(String isin) {
+        if (Objects.equals(isin, marked)) return;
+        marked = isin;
+        draw();
+    }
+
+    /** The share of the marked tile; empty while none is marked or it is not on the map. */
+    Optional<StockFacts> marked() {
+        return layout == null || marked == null ? Optional.empty() : layout.tileOf(marked).flatMap(box -> box.cell().row().stock());
     }
 
     /** Frames the tile or the caption under the mouse; null for none. */
@@ -133,7 +147,8 @@ final class MapCanvas extends Pane {
             else tile(g, box);
         }
         layout.boxes().stream().filter(box -> box.cell().key().equals(hovered)).findFirst().ifPresent(box -> outline(g, box.frame() ? box.caption() : box.bounds(), 1.5, false));
-        layout.tileOf(focused).ifPresent(box -> outline(g, box.bounds(), 2.5, true));
+        layout.tileOf(marked).ifPresent(box -> outline(g, box.bounds(), 2.5, true));
+        layout.tileOf(picked).ifPresent(box -> dotted(g, box.bounds(), picked.equals(marked) ? 4 : 0));
     }
 
     private void caption(GraphicsContext g, Box box) {
@@ -143,7 +158,7 @@ final class MapCanvas extends Pane {
         boolean sector = cell.level() == Level.SECTOR;
         double room = band.width() - 6;
         Font bold = captionFont(cell.name(), sector, room);
-        String change = Double.isNaN(cell.change()) ? "" : Texts.percent(cell.change(), 1);
+        String change = Double.isNaN(cell.change()) ? "" : Change.percent(cell.change(), 1);
         double wide = TextWidths.of(change, bold);
         boolean both = TextWidths.of(cell.name(), bold) + 6 + wide <= room;
         String name = fitted(cell.name(), bold, room);
@@ -199,7 +214,7 @@ final class MapCanvas extends Pane {
      */
     private static List<Rect> label(GraphicsContext g, Cell cell, Color ink, double x, double y, double w, double h) {
         if (w < 20 || h < SMALLEST + 3) return List.of();
-        String change = Double.isNaN(cell.change()) ? "" : Texts.percent(cell.change(), Math.abs(cell.change()) < 100 ? 1 : 0);
+        String change = Double.isNaN(cell.change()) ? "" : Change.percent(cell.change(), Math.abs(cell.change()) < 100 ? 1 : 0);
         double wanted = Math.max(SMALLEST, Math.min(LARGEST, Math.min(h / 3.2, Math.sqrt(w * h) / 6.5)));
         String symbol = cell.stocks().getFirst().symbol();
         String name = null;
@@ -279,6 +294,22 @@ final class MapCanvas extends Pane {
         g.setStroke(dress.inner());
         g.setLineWidth(1);
         g.strokeRect(x + line + 0.5, y + line + 0.5, w - 2 * line - 1, h - 2 * line - 1);
+    }
+
+    /** Dots on a line of the opposite colour, so that they stand out from every tile. */
+    private void dotted(GraphicsContext g, Rect r, double inside) {
+        double w = Math.rint(r.x() + r.width()) - Math.rint(r.x()) - 1, h = Math.rint(r.y() + r.height()) - Math.rint(r.y()) - 1;
+        double inset = Math.min(inside, Math.max(0, Math.min(w, h) / 2 - 4)), x = Math.rint(r.x()) + inset + 1, y = Math.rint(r.y()) + inset + 1;
+        w = Math.max(1, w - 2 * inset - 2);
+        h = Math.max(1, h - 2 * inset - 2);
+        g.setLineWidth(2);
+        g.setStroke(dress.inner());
+        g.strokeRect(x, y, w, h);
+        g.setStroke(dress.frame());
+        g.setLineCap(StrokeLineCap.BUTT);
+        g.setLineDashes(2, 2);
+        g.strokeRect(x, y, w, h);
+        g.setLineDashes();
     }
 
     /** As much of a text as fits, with dots where something is missing; empty when not even a few letters do. */

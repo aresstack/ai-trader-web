@@ -13,44 +13,43 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.UnaryOperator;
 
 /**
- * What the user has set in the window: the filters, the chosen event, the map and the borders. Read once, written on a
+ * What the user has set in the window: the filters, the chosen event, the map and the borders. The place and the industry
+ * are not among them: the windows linked with this one share them, so the workspace keeps them. Read once, written on a
  * worker after every change; of several open windows the last change counts.
  */
 final class WorldMemory {
     /**
-     * @param place  name of the chosen region or country; empty for the whole world
-     * @param industry name of the chosen industry; empty for all
      * @param share  ISIN of the share the list is about when one was chosen here
      * @param event  the chosen line of the list
      * @param since  id of the moment prices are compared with; empty for the sensible one
      * @param look   what of the window is to be seen
      */
-    record State(Set<String> themes, String place, String industry, WorldSubject.Kind subject, String share, String event, GlobePane.Mode map,
+    record State(Set<String> themes, WorldSubject.Kind subject, String share, String event, GlobePane.Mode map,
                  WorldLayout.Borders borders, String since, Look look) {
-        static final State STANDARD = new State(Set.of(), "", "", WorldSubject.Kind.ALL, "", "", GlobePane.Mode.CASES, WorldLayout.Borders.STANDARD, "", Look.STANDARD);
+        static final State STANDARD = new State(Set.of(), WorldSubject.Kind.ALL, "", "", GlobePane.Mode.CASES, WorldLayout.Borders.STANDARD, "", Look.STANDARD);
 
-        State withFilter(Set<String> themes, String place, String industry, WorldSubject.Kind subject, String share) {
-            return new State(Set.copyOf(themes), place, industry, subject, share, event, map, borders, since, look);
+        State withFilter(Set<String> themes, WorldSubject.Kind subject, String share) {
+            return new State(Set.copyOf(themes), subject, share, event, map, borders, since, look);
         }
 
         State withEvent(String value) {
-            return new State(themes, place, industry, subject, share, value, map, borders, since, look);
+            return new State(themes, subject, share, value, map, borders, since, look);
         }
 
         State withMap(GlobePane.Mode value) {
-            return new State(themes, place, industry, subject, share, event, value, borders, since, look);
+            return new State(themes, subject, share, event, value, borders, since, look);
         }
 
         State withBorders(WorldLayout.Borders value) {
-            return new State(themes, place, industry, subject, share, event, map, value, since, look);
+            return new State(themes, subject, share, event, map, value, since, look);
         }
 
         State withSince(String value) {
-            return new State(themes, place, industry, subject, share, event, map, borders, value, look);
+            return new State(themes, subject, share, event, map, borders, value, look);
         }
 
         State withLook(UnaryOperator<Look> change) {
-            return new State(themes, place, industry, subject, share, event, map, borders, since, change.apply(look));
+            return new State(themes, subject, share, event, map, borders, since, change.apply(look));
         }
     }
 
@@ -116,8 +115,6 @@ final class WorldMemory {
             if (next == null) return;
             ObjectNode data = VersionedJsonFile.mapper().createObjectNode();
             next.themes().stream().sorted().forEach(data.putArray("themes")::add);
-            data.put("place", next.place());
-            data.put("industry", next.industry());
             data.put("subject", next.subject().name().toLowerCase(Locale.ROOT));
             data.put("share", next.share());
             data.put("event", next.event());
@@ -147,7 +144,7 @@ final class WorldMemory {
         data.path("themes").forEach(theme -> themes.add(theme.asText()));
         JsonNode borders = data.path("borders");
         WorldLayout.Borders standard = usual.borders();
-        return new State(Set.copyOf(themes), data.path("place").asText(""), data.path("industry").asText(""), value(WorldSubject.Kind.class, data.path("subject"), usual.subject()),
+        return new State(Set.copyOf(themes), value(WorldSubject.Kind.class, data.path("subject"), usual.subject()),
                 data.path("share").asText(""), data.path("event").asText(""), value(GlobePane.Mode.class, data.path("map"), usual.map()),
                 new WorldLayout.Borders(size(borders.path("list"), 100, 1000, standard.list()), size(borders.path("detail"), 0.1, 0.9, standard.detail()),
                         size(borders.path("top"), 0.1, 0.9, standard.top()), size(borders.path("below"), 0.1, 0.9, standard.below())),

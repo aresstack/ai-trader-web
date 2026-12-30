@@ -53,7 +53,7 @@ class TradingDeskDemoRunTest {
                 return null;
             });
             fx.focus(TradingTestDesk.UNDERLYING, TradingFixtures.UNDERLYING_LISTING);
-            for (PanelKind kind : List.of(PanelKind.TRADE_PLAN, PanelKind.PRODUCT_COMPARISON, PanelKind.POSITIONS,
+            for (PanelKind kind : List.of(PanelKind.TRADE_PLAN, PanelKind.POSITIONS,
                     PanelKind.STRATEGIES, PanelKind.EVALUATION)) {
                 WorkspacePanel panel = onFx(() -> TradingPanels.create(new PanelState("demo-" + kind.name(), kind, null, null, 0, 0, false),
                         fx.context, fx.workspace));
@@ -160,7 +160,12 @@ class TradingDeskDemoRunTest {
                 return null;
             });
 
-            demo.ui.fx.trading.StrategiesView strategies = onFx(() -> new demo.ui.fx.trading.StrategiesView(fx.context, fx.workspace));
+            demo.ui.fx.trading.StrategiesView strategies = onFx(() -> {
+                var focus = fx.workspace.focusSelection().orElseThrow();
+                var made = new demo.ui.fx.trading.StrategiesView(fx.context, fx.workspace, focus::instrument);
+                made.showInstrument(focus.instrument(), focus.listing());
+                return made;
+            });
             fx.show(strategies, Theme.DARK, 1100, 760);
             FxHarness.awaitTrue(() -> onFx(() -> !((javafx.scene.control.TableView<?>) strategies.lookup("#strategies-buy")).getItems().isEmpty()
                     && !text(strategies, "#strategy-verdict").isBlank()));

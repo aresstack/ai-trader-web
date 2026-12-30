@@ -5,7 +5,9 @@ import com.aresstack.aitrader.application.trading.derivative.UnderlyingLink;
 import com.aresstack.aitrader.application.trading.desk.TradingDesk;
 import com.aresstack.aitrader.application.trading.plan.PlanIdea;
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.finder.DerivativeHit;
@@ -50,27 +52,17 @@ public final class TradingActions {
         }));
     }
 
-    /** Open the strategies at this security; the window that is open already takes it over. */
+    /**
+     * Open the strategies at this security; the window that is open already takes it over. One that goes along with the
+     * others takes them with it, as a click in a list does, so the chart beside it is about the same share.
+     */
     public static void checkStrategies(FxWorkspace workspace, Instrument instrument, Listing listing) {
-        show(workspace, PanelKind.STRATEGIES, instrument, listing);
-    }
-
-    /** Open a window of this kind at a security; one that is open already takes it over. */
-    static void show(FxWorkspace workspace, PanelKind kind, Instrument instrument, Listing listing) {
-        workspace.execute(new WorkspaceCommand.OpenPanel(kind, null, null, true)).thenAccept(opened -> {
-            if (opened.ok() && opened.reference() != null) {
-                workspace.execute(WorkspaceCommand.AssignInstrument.of(opened.reference(), instrument, listing));
-            }
+        workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.STRATEGIES)).thenAccept(opened -> {
+            if (!opened.ok() || opened.reference() == null) return;
+            boolean follows = opened.state().panel(opened.reference()).filter(PanelState::followsFocus).isPresent();
+            workspace.execute(follows ? WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing)
+                    : WorkspaceCommand.AssignInstrument.of(opened.reference(), instrument, listing));
         });
-    }
-
-    /** Freeze the finder rows as shown and open the product comparison with them. */
-    public static void compare(DesktopContext context, FxWorkspace workspace, FinderKind kind, Instrument underlying,
-                               List<DerivativeHit> hits) {
-        TradingDesk desk = context.trading();
-        TradingWorkbench.of(context).offerProperty()
-                .set(new TradingWorkbench.Offer(kind, underlying, hits, desk.environment().clock().instant()));
-        workspace.execute(new WorkspaceCommand.OpenPanel(PanelKind.PRODUCT_COMPARISON, null, null, true));
     }
 
     /** Open the trade plan; it takes over the instrument in focus or the plan in work. */
@@ -94,6 +86,18 @@ public final class TradingActions {
         return () -> Async.onFx(() -> context.research().find(ActiveDesk.class).map(ActiveDesk::get).ifPresent(workspace -> {
             TradingWorkbench.of(context).activePlanProperty().set(plan);
             openPlan(workspace);
+        }));
+    }
+
+    /**
+     * What brings a position on screen, on the desk in front, e.g. from a notice; any thread.
+     *
+     * @param key of the position; {@code null} for the list of all
+     */
+    public static Runnable position(DesktopContext context, String key) {
+        return () -> Async.onFx(() -> context.research().find(ActiveDesk.class).map(ActiveDesk::get).ifPresent(workspace -> {
+            TradingWorkbench.of(context).positionRequestProperty().set(key);
+            workspace.execute(new WorkspaceCommand.OpenPanel(PanelKind.POSITIONS, null, null, true));
         }));
     }
 

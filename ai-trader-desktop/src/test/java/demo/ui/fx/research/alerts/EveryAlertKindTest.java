@@ -144,8 +144,11 @@ class EveryAlertKindTest {
         moves(share, 1.2);
         goesOff(alert, share.name() + " über SMA 20");
 
+        // The price does not wait until its course of the last months has been fetched.
         share = company("Demo Versicherung AG");
-        alert = follow("rsi", share, "side", "above", "level", "70");
+        alert = set("rsi", share, "side", "above", "level", "70");
+        String fresh = alert.id();
+        await("its first price is known", () -> desk().find(fresh).orElseThrow().createdPrice() != null);
         moves(share, 1.5);
         goesOff(alert, share.name() + " RSI über 70");
 

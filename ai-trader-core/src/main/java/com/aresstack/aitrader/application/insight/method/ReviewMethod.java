@@ -105,6 +105,8 @@ public final class ReviewMethod implements AnalysisMethod {
             Evidence.Prices prices = found.get();
             if (!sources.contains(prices.sourceId())) sources.add(prices.sourceId());
             currencies.put(security, prices.currency());
+            // The page shows the course from the data stock, and a hypothesis may be older than all the price picture has read into it.
+            derived.addAll(prices.closes(security, since.minusDays(PriceCourse.BEFORE), now));
             Optional<PriceCourse> measured = course(security, prices, since);
             if (measured.isEmpty()) {
                 gaps.add(Finding.gap("Für " + security.name() + " gibt es seit dem " + start + " noch keinen Tageskurs."));

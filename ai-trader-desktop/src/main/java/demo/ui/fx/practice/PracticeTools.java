@@ -66,6 +66,8 @@ final class PracticeTools {
                         parameter("amount", "Instead of pieces: euros to spend, the fee included.", DeskTool.Kind.NUMBER, false),
                         parameter("limit", "Limit price in the currency of the venue; without one the order takes the next price.",
                                 DeskTool.Kind.NUMBER, false),
+                        parameter("rises_to", "Buying only, instead of a limit: wait with the purchase until the price has risen to this, "
+                                + "e.g. above a resistance.", DeskTool.Kind.NUMBER, false),
                         parameter("stop", "Buying: price at which the pieces are sold again to limit the loss, for a warrant its own price "
                                 + "and not that of the share behind it. Selling: price below which they are sold.", DeskTool.Kind.NUMBER, false),
                         parameter("target", "Buying only: price at which the pieces are sold again with a profit.", DeskTool.Kind.NUMBER, false),
@@ -160,29 +162,34 @@ final class PracticeTools {
         Listing listing = sale ? held.get().listing() : venues.choose(instrument, offered)
                 .orElseThrow(() -> new IllegalArgumentException("Für " + instrument.name() + " ist kein Handelsplatz bekannt."));
         BigDecimal limit = number(arguments, "limit");
+        BigDecimal from = sale ? null : number(arguments, "rises_to");
+        if (limit != null && from != null) throw new IllegalArgumentException("limit und rises_to schließen sich aus.");
         BigDecimal stop = number(arguments, "stop");
         BigDecimal target = sale ? null : number(arguments, "target");
         BigDecimal pieces = number(arguments, "pieces");
         BigDecimal amount = number(arguments, "amount");
+        OrderDraft.Side side = sale ? OrderDraft.Side.SELL : OrderDraft.Side.BUY;
+        // The stop of a purchase belongs to the sale after it; the one it waits for is the price it rises to.
+        BigDecimal trigger = sale ? stop : from;
+        OrderDraft.Type type = trigger == null ? limit == null ? OrderDraft.Type.MARKET : OrderDraft.Type.LIMIT
+                : limit == null ? OrderDraft.Type.STOP : OrderDraft.Type.OCO;
         if (pieces == null && amount != null) {
-            pieces = broker.affordable(account, listing, limit, amount)
+            pieces = broker.affordable(account, OrderDraft.builder(listing, side, type, BigDecimal.ONE).limit(limit).stop(trigger).build(), amount)
                     .orElseThrow(() -> new IllegalArgumentException("Ohne Kurs lässt sich die Menge für diesen Betrag nicht berechnen."));
             if (pieces.signum() == 0) throw new IllegalArgumentException("Der Betrag reicht nicht für ein Stück.");
         }
         if (pieces == null && sale) pieces = held.get().quantity();
-        OrderDraft.Side side = sale ? OrderDraft.Side.SELL : OrderDraft.Side.BUY;
-        OrderDraft.Type type = !sale || stop == null ? limit == null ? OrderDraft.Type.MARKET : OrderDraft.Type.LIMIT
-                : limit == null ? OrderDraft.Type.STOP : OrderDraft.Type.OCO;
-        OrderDraft draft = OrderDraft.builder(listing, side, type, pieces == null ? BigDecimal.ONE : pieces).limit(limit).stop(sale ? stop : null).build();
+        OrderDraft draft = OrderDraft.builder(listing, side, type, pieces == null ? BigDecimal.ONE : pieces).limit(limit).stop(trigger).build();
         // An advisor can correct itself; the user would find a ticket that cannot be sent.
         String refusal = broker.check(account, draft, sale ? null : new PracticeExit(stop, target)).refusal();
         if (!refusal.isEmpty()) throw new IllegalArgumentException(refusal);
         String reason = text(arguments, "reason");
-        desk.prepare(new PracticeTicket(instrument, listing, side, pieces, limit, stop, target, reason == null ? "" : "Berater: " + reason));
+        desk.prepare(new PracticeTicket(instrument, listing, side, pieces, limit, stop, target, reason == null ? "" : "Berater: " + reason, from, null));
         String currency = listing.currency();
         return "Die Ordermaske ist für das Übungskonto „" + broker.name(account) + "“ ausgefüllt: " + (sale ? "Verkauf" : "Kauf") + " "
                 + (pieces == null ? "ohne Stückzahl" : PracticeWords.pieces(pieces)) + " " + instrument.name() + " an " + listing.venue()
-                + (limit == null ? "" : ", Limit " + PracticeWords.price(limit, currency)) + (stop == null ? "" : ", Stopp " + PracticeWords.price(stop, currency))
+                + (limit == null ? "" : ", Limit " + PracticeWords.price(limit, currency))
+                + (from == null ? "" : ", sobald der Kurs auf " + PracticeWords.price(from, currency) + " gestiegen ist") + (stop == null ? "" : ", Stopp " + PracticeWords.price(stop, currency))
                 + (target == null ? "" : ", Ziel " + PracticeWords.price(target, currency))
                 + ". Gesendet ist noch nichts, das macht der Nutzer mit „Übungsorder senden“.";
     }

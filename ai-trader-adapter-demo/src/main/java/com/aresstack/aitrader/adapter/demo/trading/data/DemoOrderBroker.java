@@ -192,9 +192,8 @@ public final class DemoOrderBroker implements OrderTradingPort.PlayMoney {
             }
             return;
         }
-        BigDecimal price = OrderConditions.of(draft).purchasePrice();
-        BigDecimal[] quote = price != null ? null : bidAsk.apply(draft.listing());
-        if (price == null && quote != null) price = quote[1];
+        BigDecimal[] quote = bidAsk.apply(draft.listing());
+        BigDecimal price = OrderConditions.of(draft).purchasePrice(quote == null ? null : quote[1]);
         BigDecimal rate = perEuro.apply(draft.listing().currency());
         if (price == null || rate == null) return;
         BigDecimal volume = euros(price.multiply(quantity), rate);

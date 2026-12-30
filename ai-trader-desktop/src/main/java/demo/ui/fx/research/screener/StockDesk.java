@@ -32,6 +32,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
@@ -70,6 +71,8 @@ public final class StockDesk implements AutoCloseable {
     private static final long PUBLISH_EVERY = Duration.ofMillis(700).toNanos();
     /** With so many of its shares a market can be judged while the rest is still being collected. */
     private static final double MOST = 0.7;
+    /** Once the last day of a market is stored, its state follows within this time. */
+    private static final Duration SETTLING = Duration.ofSeconds(2);
 
     private record Key(String home, String isin) {
     }
@@ -182,10 +185,19 @@ public final class StockDesk implements AutoCloseable {
         long until = System.nanoTime() + patience.toNanos();
         String owner = "await:" + market;
         boolean first = false;
+        long behind = 0;
         try {
             while (true) {
                 MarketFacts known = facts.get(market);
-                if (known != null && enough(known) || System.nanoTime() > until) return Optional.ofNullable(known);
+                long now = System.nanoTime();
+                if (known != null && enough(known) || now > until) {
+                    // The days are stored a moment before this state is computed from them.
+                    if (known == null || now > until || !behind(known)) return Optional.ofNullable(known);
+                    if (behind == 0) behind = now;
+                    else if (now - behind > SETTLING.toNanos()) return Optional.of(known);
+                } else {
+                    behind = 0;
+                }
                 if (!first && keeper != null) {
                     first = true;
                     keeper.show(owner, market);
@@ -207,6 +219,11 @@ public final class StockDesk implements AutoCloseable {
         if (busy()) return false;
         HistoryKeeper.State state = progress(known.code()).map(HistoryKeeper.Progress::state).orElse(HistoryKeeper.State.LOADING);
         return keeper == null || state != HistoryKeeper.State.LOADING || there >= known.members() * MOST;
+    }
+
+    /** Whether everything has been read, but not all of it has arrived in this state. */
+    private boolean behind(MarketFacts known) {
+        return progress(known.code()).filter(read -> read.state() == HistoryKeeper.State.READY && known.stocks().size() < read.current()).isPresent();
     }
 
     /** Whether something is still being read or computed. */
@@ -248,7 +265,7 @@ public final class StockDesk implements AutoCloseable {
         }
         try {
             builder.execute(this::work);
-        } catch (java.util.concurrent.RejectedExecutionException closed) {
+        } catch (RejectedExecutionException closed) {
             synchronized (work) {
                 building = false;
             }
@@ -272,6 +289,9 @@ public final class StockDesk implements AutoCloseable {
             try {
                 build.addAll(reread(read));
                 for (String market : build) build(market);
+            } catch (RejectedExecutionException ending) {
+                // The program ends.
+                return;
             } catch (RuntimeException failure) {
                 System.getLogger(StockDesk.class.getName()).log(System.Logger.Level.WARNING, "Marktdaten nicht lesbar: " + failure.getMessage(), failure);
             }
@@ -396,9 +416,17 @@ public final class StockDesk implements AutoCloseable {
         return curve.share(Duration.between(opened, read).toSeconds() / 60d);
     }
 
-    /** Whether the figures of the American companies should be asked for again, and doing it. */
+    /** Asks who among the American companies has reported since, at most once a day. */
     void refreshFigures() {
-        if (!figures.old()) return;
+        if (figures.old()) readFigures();
+    }
+
+    /** Asks once more if the last attempt failed. */
+    void figuresAgain() {
+        if (!figures.failure().isEmpty()) readFigures();
+    }
+
+    private void readFigures() {
         Set<String> isins = new LinkedHashSet<>();
         for (StockMarkets.Market market : markets.all()) {
             markets.group(market.id()).ifPresent(group -> group.members().stream().filter(member -> member.market().equals(HomeMarket.US))

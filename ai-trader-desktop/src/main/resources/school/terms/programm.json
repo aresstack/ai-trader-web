@@ -3,7 +3,7 @@
     "term": "Watchlist",
     "also": ["Beobachtungsliste", "Merkliste", "Watchlists"],
     "short": "Deine Liste mit Wertpapieren, die du im Auge behalten willst. Die Kurse darin laufen von allein weiter.",
-    "example": "Fünf US-Aktien, die gerade gefallen sind: Mit einem Klick springt der Chart von einer zur nächsten.",
+    "example": "Fünf US-Aktien, die gerade gefallen sind: Mit einem Doppelklick springt der Chart von einer zur nächsten.",
     "watch": "Zehn Werte, die du kennst, sind mehr wert als hundert, die du nie anschaust.",
     "show": {"window": "watchlist", "target": "Watchlist"},
     "related": ["Kursalarm", "Verknüpfung", "Smarte Liste"],
@@ -43,7 +43,7 @@
     "short": "Der Zeitpunkt, von dem eine Zahl stammt. Jede Zahl ist nur so gut wie ihr Alter.",
     "example": "Kurs 41,20 €, Stand 9:02 Uhr. Um 15:40 Uhr weiß niemand, ob das noch stimmt.",
     "watch": "Steht der Stand weit zurück, entscheide erst, wenn frische Zahlen da sind.",
-    "show": {"window": "product_comparison", "target": "Datenstand"},
+    "show": {"window": "data_sources", "target": "Stand"},
     "related": ["Kursqualität", "Quelle", "Kurszeit"]
   },
   {
@@ -79,7 +79,7 @@
     "term": "Verknüpfung",
     "also": ["Kette", "Farbgruppe", "Gruppe", "Unverknüpft", "Eigenes Wertpapier"],
     "short": "Woher ein Fenster sein Wertpapier hat. Die Kette im Titel zeigt es: Ohne Farbe ist es das, mit dem du gerade arbeitest.",
-    "example": "Du klickst in der Watchlist auf eine Aktie, und Chart, Nachrichten und Analysten zeigen sie sofort.",
+    "example": "Du klickst in der Watchlist doppelt auf eine Aktie, und Chart, Nachrichten und Analysten zeigen sie sofort.",
     "watch": "Springt ein Fenster ständig um? Gib ihm über das Kürzel im Titel ein eigenes Wertpapier oder über die Kette eine Farbe.",
     "show": {"window": "chart", "target": "Verknüpfung"},
     "related": ["Fenster", "Perspektive", "Watchlist"],
@@ -241,7 +241,7 @@
   {
     "term": "ETF-Screener",
     "also": ["ETF-Suche"],
-    "short": "Vergleicht ETFs auf denselben Index nach Kosten, Größe und Spanne.",
+    "short": "Zeigt die wichtigsten ETFs nach Regionen und Branchen und stellt mehrere nebeneinander, mit Kosten, Größe und Verlauf.",
     "example": "Zwei ETFs auf denselben Index mit 0,07 und 0,20 % Kosten: Bei 10.000 € sind das 13 € Unterschied im Jahr.",
     "watch": "Die laufenden Kosten sind nicht alles. Bei kurzer Haltedauer zählt die Spanne mehr.",
     "show": {"window": "etf_screener", "target": "ETF-Screener"},
@@ -296,11 +296,11 @@
   },
   {
     "term": "Produktvergleich",
-    "short": "Stellt mehrere Optionsscheine, Knock-outs und Zertifikate nebeneinander, mit dem Ergebnis für dein eigenes Szenario.",
+    "short": "Stellt bis zu fünf Optionsscheine, Knock-outs und Zertifikate nebeneinander, alle für dieselbe Erwartung gerechnet.",
     "example": "Kursziel 110 in zwei Monaten: Schein A bringt 180 €, Schein B 240 €, aber B verliert im schlechten Fall alles.",
-    "watch": "Schau zuerst auf die Spalte mit dem schlechtesten Fall und erst danach auf das Ergebnis am Ziel.",
-    "show": {"window": "product_comparison", "target": "Urteil"},
-    "related": ["Szenario", "Modellgüte", "Handelsplan"],
+    "watch": "Schau zuerst auf die Zeile „Schlechter Fall“ und erst danach auf „Ziel erreicht“.",
+    "show": {"window": "product_comparison", "target": "Schlechter Fall"},
+    "related": ["Drei Fälle", "Auszahlungsbild", "Preisurteil", "Handelsplan"],
     "lesson": "derivate/durchrechnen"
   },
   {

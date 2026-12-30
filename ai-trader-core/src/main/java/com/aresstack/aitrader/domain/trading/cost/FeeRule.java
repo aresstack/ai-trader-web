@@ -16,7 +16,7 @@ import java.util.Objects;
  * @param depotModel       the broker's depot or price model; empty for all
  * @param venue            exchange id or LiveTrading partner the rule applies to; empty for all
  * @param issuer           issuer the rule is tied to (partner conditions); empty for all
- * @param productGroup     e.g. "WARRANT", "CERTIFICATE", "SHARE"; empty for all
+ * @param productGroup     e.g. "WARRANT", "KNOCK_OUT", "CERTIFICATE", "SHARE", "ETF"; empty for all
  * @param side             buy or sell; {@code null} for both
  * @param orderType        order type; {@code null} for all
  * @param validFrom        first day the rule applies, in the tariff's time zone; {@code null} for open

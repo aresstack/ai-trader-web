@@ -7,7 +7,6 @@ import com.aresstack.aitrader.domain.pullback.PullbackDrop;
 import com.aresstack.aitrader.domain.pullback.PullbackMark;
 import com.aresstack.aitrader.domain.pullback.SimilarCases;
 import demo.ui.fx.dnd.InstrumentDrag;
-import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.Sparkline;
 import demo.ui.fx.ui.TableColumns;
@@ -24,7 +23,8 @@ import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.skin.VirtualFlow;
 import javafx.scene.input.KeyCode;
-import javafx.scene.input.MouseButton;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
 
 import java.text.Collator;
 import java.util.Comparator;
@@ -41,13 +41,13 @@ import java.util.function.Consumer;
 final class PullbackTable {
     private static final PseudoClass UNSEEN = PseudoClass.getPseudoClass("unseen"), DISMISSED = PseudoClass.getPseudoClass("dismissed"), QUIET = PseudoClass.getPseudoClass("quiet");
     private static final double ROW = 40, NAME = 240, REASON = 182, COURSE = 84;
+    /** Names and moves as the style sheet writes them; the name of a fall nobody has looked at yet is bold. */
+    static final Font READ = Font.font("Segoe UI", 12.5), BOLD = Font.font("Segoe UI", FontWeight.BOLD, 12.5);
     /** The horizon of the column; the detail shows the others too. */
     static final int AFTER = 20;
 
     /** What the user can do with a row. */
     interface Acts {
-        void open(Pullback row);
-
         void dismiss(Pullback row);
 
         ContextMenu menu(Pullback row);
@@ -86,14 +86,11 @@ final class PullbackTable {
         table.setRowFactory(view -> new Row());
         table.setOnKeyPressed(event -> {
             Pullback row = table.getSelectionModel().getSelectedItem();
-            if (row == null) return;
-            if (event.getCode() == KeyCode.ENTER) acts.open(row);
-            else if (event.getCode() == KeyCode.DELETE) acts.dismiss(row);
-            else return;
+            if (row == null || event.getCode() != KeyCode.DELETE) return;
+            acts.dismiss(row);
             event.consume();
         });
-        InstrumentDrag.source(table, () -> Optional.ofNullable(table.getSelectionModel().getSelectedItem())
-                .map(row -> InstrumentTransfer.of(row.stock().instrument(), row.stock().listing())));
+        InstrumentDrag.source(table, () -> Optional.ofNullable(table.getSelectionModel().getSelectedItem()).map(row -> PullbackActions.transfer(row.stock())));
     }
 
     private TableColumn<Pullback, Pullback> column(String title, Comparator<Pullback> order, java.util.function.Supplier<TableCell<Pullback, Pullback>> cell) {
@@ -196,7 +193,7 @@ final class PullbackTable {
     private final class NameCell extends NodeCell<TwoLines> {
         NameCell() {
             super(new TwoLines(false).keepsFirstWhole(), (lines, row) -> {
-                lines.show(row.stock().name(), row.stock().sector());
+                lines.writes(row.mark() == null ? BOLD : READ).show(row.stock().name(), row.stock().sector());
                 boolean watched = row.mark() != null && row.mark().kind() == PullbackMark.Kind.WATCHED;
                 lines.first.setGraphic(watched ? Icons.of(Icons.EYE, 11) : null);
                 lines.first.setContentDisplay(ContentDisplay.RIGHT);
@@ -217,10 +214,9 @@ final class PullbackTable {
         return text.isEmpty() ? text : Character.toUpperCase(text.charAt(0)) + text.substring(1);
     }
 
-    private static final class PriceCell extends NodeCell<Label> {
+    private static final class PriceCell extends NodeCell<TwoLines> {
         PriceCell() {
-            super(new Label(), (label, row) -> label.setText(PullbackText.price(row.drop().price(), row.stock().currency())));
-            node.setAlignment(javafx.geometry.Pos.CENTER_RIGHT);
+            super(new TwoLines(true), (lines, row) -> lines.show(PullbackText.price(row.drop().price(), row.stock().currency()), ""));
         }
 
         @Override protected void updateItem(Pullback row, boolean empty) {
@@ -236,7 +232,7 @@ final class PullbackTable {
 
     private static final class DropCell extends NodeCell<TwoLines> {
         DropCell() {
-            super(new TwoLines(true), (lines, row) -> {
+            super(new TwoLines(true).writes(BOLD), (lines, row) -> {
                 lines.show(PullbackText.percent(row.drop().percent()), row.noLoss() || row.turn() == null ? "" : row.turn().label());
                 PullbackUi.colour(lines.first, row.drop().percent());
             });
@@ -276,9 +272,9 @@ final class PullbackTable {
         }
     }
 
-    private static final class AloneCell extends NodeCell<Label> {
+    private static final class AloneCell extends NodeCell<TwoLines> {
         AloneCell() {
-            super(new Label(), (label, row) -> label.setText(row.company()));
+            super(new TwoLines(false), (lines, row) -> lines.show(row.company(), ""));
         }
 
         @Override protected void updateItem(Pullback row, boolean empty) {
@@ -323,9 +319,6 @@ final class PullbackTable {
         private ContextMenu menu;
 
         Row() {
-            setOnMouseClicked(event -> {
-                if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2 && getItem() != null) acts.open(getItem());
-            });
             setOnContextMenuRequested(event -> {
                 if (getItem() == null) return;
                 if (menu != null) menu.hide();

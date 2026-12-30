@@ -99,7 +99,8 @@ def prices(name, days=365, period="1d", start=None):
     """Candles of one instrument by name, ISIN, WKN or US symbol: open, high, low, close, volume by time.
 
     period: 1m (today), 5m (3 days back), 15m or 30m (7 days), 1h (14 days), 1d (10 years). Prices are adjusted for
-    splits, not for dividends. attrs: name, isin, venue, currency, last_finished (False while the last candle moves).
+    splits, not for dividends. attrs: name, isin, venue, currency (empty for an index, which is quoted in points), index
+    (the one to compare a share with), last_finished (False while the last candle moves).
     """
     return _frame(_ask("prices", name=str(name), days=int(days), period=str(period), start=_day(start)), "time")
 
@@ -174,7 +175,8 @@ def earnings(name):
     day (of the report), period, eps, eps_forecast, revenue, revenue_forecast, currency, surprise (in percent), verdict
     (besser als erwartet, schlechter als erwartet, wie erwartet or empty), session (the trading day that answered), move
     (of the price on it, in percent), two_days (True: the hour of the report is unknown, the move covers two trading
-    days). attrs: name, isin, next (the day of the next report as text, empty when unknown), note (what is missing).
+    days). attrs: name, isin, next (the day of the next report as text, empty when unknown), next_estimated (True while
+    the company has not announced that day), note (what is missing).
     """
     frame = _frame(_ask("earnings", name=str(name)))
     # Without any reaction the column holds nothing, and nothing has no type.
@@ -204,7 +206,9 @@ def product(name, days=None, touched=False):
     attrs: name, isin, wkn, kind, rises (False: gains when prices fall), underlying (for desk.prices), underlying_name,
     price (of the underlying now), price_currency, bid, ask, currency, strike, cap, barrier, watched (True: touching the
     barrier on the way counts), factor (of the daily moves), break_even (price of the underlying from which a purchase now
-    pays on the last day), last_day (as text), days (until then), volatility (the one the price contains, in percent).
+    pays on the last day), last_day (as text), days (until then), volatility (the one the price contains, in percent), stake
+    (what the user usually puts into one trade), fee_buy, fee_sell and fee_share (one order of that size, of the product or
+    of its share; all in euro, the payout on the last day is free), fees_assumed (True: the price list has no answer).
     """
     if days is not None:
         days = [int(day) for day in (days if hasattr(days, "__iter__") else [days])]

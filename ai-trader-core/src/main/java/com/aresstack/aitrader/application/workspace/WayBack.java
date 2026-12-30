@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.workspace;
 import com.aresstack.aitrader.application.Watchlists;
 import com.aresstack.aitrader.application.workspace.UndoHistory.Step;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand.*;
+import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.SelectionReference;
 import com.aresstack.aitrader.application.workspace.WorkspaceEvent.*;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.Watchlist;
@@ -20,6 +21,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 /**
  * Looks at a command that takes something away before it runs, and afterwards says how to bring that back.
@@ -34,17 +36,21 @@ final class WayBack {
     private final Watchlists watchlists;
     private final Function<String, CentralWindows.Area> area;
     private final Consumer<WorkspaceCommand> run;
+    private final Consumer<String> restore;
     private Removal lastRemoval;
 
     /**
-     * @param area the central area of a perspective, by its id
-     * @param run  carries out a command in the active perspective at once
+     * @param area    the central area of a perspective, by its id
+     * @param run     carries out a command in the active perspective at once
+     * @param restore looks up what a perspective waits for, by its id
      */
-    WayBack(Perspectives perspectives, Watchlists watchlists, Function<String, CentralWindows.Area> area, Consumer<WorkspaceCommand> run) {
+    WayBack(Perspectives perspectives, Watchlists watchlists, Function<String, CentralWindows.Area> area, Consumer<WorkspaceCommand> run,
+            Consumer<String> restore) {
         this.perspectives = perspectives;
         this.watchlists = watchlists;
         this.area = area;
         this.run = run;
+        this.restore = restore;
     }
 
     /** @return to be asked for the step once the command has succeeded; it gives null when nothing was taken away */
@@ -52,12 +58,14 @@ final class WayBack {
         return switch (command) {
             case ClosePanel close when close.forgotten() -> () -> null;
             case ClosePanel close -> closing(perspectives.active(), close.panelId());
+            case CloseTab close -> closing(perspectives.active(), close.panelId(), close.tabId());
             case ArrangeWindows ignored -> rearranging(perspectives.active(), "Fenster neu angeordnet");
             case ResetPerspective reset -> perspectives.workspace(reset.perspectiveId())
                     .map(workspace -> rearranging(workspace, "Anordnung von „" + workspace.state().name() + "“ zurückgesetzt")).orElse(() -> null);
             case ClosePerspective close -> closing(close.perspectiveId());
             case RemoveFromWatchlist remove -> removing(remove);
             case MoveWatchlistEntries move -> moving(move);
+            case AddManyToWatchlist add -> adding(add);
             case DeleteWatchlist delete -> deleting(delete.watchlistId());
             default -> () -> null;
         };
@@ -69,26 +77,69 @@ final class WayBack {
         WorkspaceState before = workspace.state();
         PanelState gone = before.panel(panelId).orElse(null);
         if (gone == null) return () -> null;
-        String shown = before.selectionOf(panelId).map(selection -> " „" + selection.instrument().name() + "“").orElse("");
+        String shown = named(before.selectionOf(panelId));
+        Map<String, SelectionReference> awaited = new LinkedHashMap<>(perspectives.pendingSelections(before.perspectiveId()));
+        awaited.keySet().removeIf(key -> !PanelState.belongsTo(panelId, key));
         return () -> {
             WorkspaceState after = workspace.state();
             return new Step(gone.kind().label() + shown + " geschlossen", () -> {
                 if (!change(workspace, current -> current.panel(panelId).isPresent() ? Workspace.Transition.unchanged(current)
                         : reopened(current, before, after, gone))) return false;
+                awaitAgain(before.perspectiveId(), awaited);
                 if (before.inCenter(panelId) && !gone.minimized()) run.accept(new FocusPanel(panelId));
                 return true;
             });
         };
     }
 
+    /** What was still waited for when it was closed, e.g. before the login. */
+    private void awaitAgain(String perspectiveId, Map<String, SelectionReference> references) {
+        if (references.isEmpty()) return;
+        references.forEach((key, reference) -> perspectives.awaitSelection(perspectiveId, key, reference));
+        restore.accept(perspectiveId);
+    }
+
+    private static String named(Optional<Selection> shown) {
+        return shown.map(selection -> " „" + selection.instrument().name() + "“").orElse("");
+    }
+
+    /** A tab comes back to its place with what it showed, and to the front if it was there. */
+    private Supplier<Step> closing(Workspace workspace, String panelId, String tabId) {
+        WorkspaceState before = workspace.state();
+        PanelState window = before.panel(panelId).orElse(null);
+        PanelTab gone = window == null ? null : window.tab(tabId).orElse(null);
+        if (gone == null) return () -> null;
+        String key = PanelState.tabGroup(panelId, tabId);
+        boolean own = gone.colour().isEmpty(), front = tabId.equals(window.tab());
+        Optional<SelectionReference> awaited = perspectives.awaited(before, window, tabId);
+        Optional<Selection> shown = awaited.isPresent() ? Optional.empty() : before.selectionOf(panelId, tabId);
+        String name = awaited.map(reference -> " „" + reference.instrumentName() + "“").orElse(named(shown));
+        return () -> new Step("Reiter" + name + " geschlossen", () -> {
+            if (!change(workspace, current -> {
+                PanelState now = current.panel(panelId).orElse(null);
+                if (now == null || now.tab(tabId).isPresent()) return Workspace.Transition.unchanged(current);
+                List<PanelTab> tabs = new ArrayList<>(now.tabs());
+                tabs.add(Math.min(window.tabs().indexOf(gone), tabs.size()), gone);
+                PanelState back = now.withTabs(tabs, now.tab());
+                WorkspaceState next = (own && shown.isPresent() ? current.withSelection(key, shown.get()) : current).withPanel(back);
+                return new Workspace.Transition(next, List.of(new PanelConfigured(next.version(), back)));
+            })) return false;
+            awaitAgain(before.perspectiveId(), own ? awaited.map(reference -> Map.of(key, reference)).orElse(Map.of()) : Map.of());
+            if (front) run.accept(new ShowTab(panelId, tabId));
+            return true;
+        });
+    }
+
     private Workspace.Transition reopened(WorkspaceState current, WorkspaceState before, WorkspaceState after, PanelState gone) {
-        String id = gone.panelId(), own = PanelState.ownGroup(id);
+        String id = gone.panelId();
         List<WorkspaceEvent> events = new ArrayList<>();
         // One that had left the main window comes back into it.
         PanelState back = gone.withUndocked(false);
         List<PanelState> panels = new ArrayList<>(current.panels());
         panels.add(Math.min(before.panels().indexOf(gone), panels.size()), back);
-        WorkspaceState next = before.selection(own).map(selection -> current.withSelection(own, selection)).orElse(current).withPanels(panels);
+        Map<String, Selection> selections = new LinkedHashMap<>(current.selections());
+        keptBy(before, id).forEach(selections::put);
+        WorkspaceState next = current.withSelections(selections).withPanels(panels);
         if (!before.inCenter(id)) {
             String slot = before.placement(id);
             next = next.withTools(next.tools().placed(id, slot, before.tools().order().get(slot).indexOf(id)));
@@ -110,6 +161,13 @@ final class WayBack {
             events.add(new PanelMoved(next.version(), now.withBounds(then.bounds())));
         }
         return new Workspace.Transition(next, events);
+    }
+
+    /** What a window and its tabs had for themselves. */
+    private static Map<String, Selection> keptBy(WorkspaceState state, String panelId) {
+        Map<String, Selection> kept = new LinkedHashMap<>(state.selections());
+        kept.keySet().removeIf(key -> !PanelState.belongsTo(panelId, key));
+        return kept;
     }
 
     /** Where the windows of the middle stand, by id. */
@@ -135,23 +193,27 @@ final class WayBack {
         Map<String, Selection> selections = new LinkedHashMap<>(current.selections());
         List<PanelState> panels = new ArrayList<>();
         for (PanelState then : before.panels()) {
-            String id = then.panelId(), own = PanelState.ownGroup(id);
+            String id = then.panelId();
             Optional<PanelState> now = current.panel(id), put = after.panel(id);
             if (now.isEmpty() && put.isPresent()) {
                 tools = tools.without(id);
                 continue;
             }
-            before.selection(own).ifPresent(selection -> selections.putIfAbsent(own, selection));
+            // Tabs the user opened, closed, linked or turned over since stay as they are now.
+            boolean turned = now.isPresent() && put.isPresent()
+                    && !(now.get().tabs().equals(put.get().tabs()) && Objects.equals(now.get().tab(), put.get().tab()));
+            if (!turned) keptBy(before, id).forEach(selections::putIfAbsent);
             panels.add(now.map(panel -> {
                 boolean relinked = put.isPresent() && !Objects.equals(put.get().group(), panel.group());
-                return then.withSettings(panel.settings()).withUndocked(panel.undocked()).withGroup(relinked ? panel.group() : then.group());
+                PanelState back = then.withSettings(panel.settings()).withUndocked(panel.undocked());
+                return (turned ? back.withTabsOf(panel) : back).withGroup(relinked || turned ? panel.group() : then.group());
             }).orElse(then.withUndocked(false)));
         }
         for (PanelState panel : current.panels()) {
             String id = panel.panelId();
             if (before.panel(id).isPresent()) continue;
             if (after.panel(id).isPresent()) {
-                selections.remove(PanelState.ownGroup(id));
+                selections.keySet().removeIf(key -> PanelState.belongsTo(id, key));
             } else if (current.inCenter(id)) {
                 panels.add(panel.withBounds(null));
             } else {
@@ -238,6 +300,30 @@ final class WayBack {
         List<WatchlistEntry> entries = new ArrayList<>(list.entries());
         for (int i = gone.size() - 1; i >= 0; i--) insert(entries, gone.get(i));
         return list.withEntries(entries);
+    }
+
+    /** Many values at once are as much work to take off as to put on; a list that was made for them goes with them. */
+    private Supplier<Step> adding(AddManyToWatchlist command) {
+        if (watchlists == null) return () -> null;
+        String id = command.watchlistId();
+        Set<ListingId> before = watchlists.find(id).map(list -> list.entries().stream().map(entry -> entry.listing().id()).collect(Collectors.toSet())).orElse(null);
+        return () -> {
+            Watchlist list = watchlists.find(id).orElse(null);
+            if (list == null) return null;
+            List<WatchlistEntry> added = list.entries().stream().filter(entry -> before == null || !before.contains(entry.listing().id())).toList();
+            if (before != null && added.isEmpty()) return null;
+            int count = added.size();
+            String what = before == null ? "„" + list.name() + "“ mit " + (count == 1 ? "einem Wert" : count + " Werten") + " angelegt"
+                    : (count == 1 ? "„" + added.getFirst().instrumentName() + "“" : count + " Werte") + " zu „" + list.name() + "“ hinzugefügt";
+            Set<ListingId> ids = added.stream().map(entry -> entry.listing().id()).collect(Collectors.toSet());
+            return new Step(what, () -> {
+                Watchlist now = watchlists.find(id).orElse(null);
+                if (now == null) return false;
+                if (before == null && now.entries().stream().allMatch(entry -> ids.contains(entry.listing().id()))) watchlists.delete(id);
+                else watchlists.update(id, current -> current.withEntries(current.entries().stream().filter(entry -> !ids.contains(entry.listing().id())).toList()));
+                return true;
+            });
+        };
     }
 
     /** Values that went to another list, into another group or only past their neighbours. */

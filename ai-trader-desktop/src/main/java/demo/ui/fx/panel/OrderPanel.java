@@ -13,6 +13,7 @@ import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.practice.ShareOffer;
 import demo.ui.fx.research.events.EventViews;
 import demo.ui.fx.research.product.UnderlyingPrices;
+import demo.ui.fx.settings.FeeSettings;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.geometry.Pos;
@@ -43,6 +44,7 @@ public final class OrderPanel implements AutoCloseable {
         view.attachLiveTrading(context.liveTrading());
         if (context.trading() != null) view.attachTrading(context.trading());
         if (context.research() != null) context.research().find(CurrencyRates.class).ifPresent(view::attachRates);
+        if (context.research() != null) view.attachFees(after -> FeeSettings.open(context.research(), view, after));
         view.attachAccounts(context.accountOverview());
         PracticeDesk practice = context.research() == null ? null : context.research().find(PracticeDesk.class).orElse(null);
         view.attachPractice(practice);
@@ -66,7 +68,7 @@ public final class OrderPanel implements AutoCloseable {
             return;
         }
         // An order another window has prepared; this one may only have been opened for it.
-        Runnable fetch = () -> practice.take(workspace).ifPresent(handed -> view.prepare(handed.ticket(), handed.send()));
+        Runnable fetch = () -> practice.take(workspace).ifPresent(view::prepare);
         tickets = practice.onTicket(fetch);
         fetch.run();
         view.setOnSent(result -> {

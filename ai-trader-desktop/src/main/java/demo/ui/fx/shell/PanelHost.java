@@ -21,6 +21,7 @@ import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.input.TransferMode;
+import javafx.scene.layout.Region;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -38,6 +39,9 @@ import java.util.Optional;
  * <p>Where a new window goes is decided by the workspace ({@code WindowPlaces}); this pane only says
  * how much room there is. Every window keeps its share of the area: when the main window or a side
  * column changes size, all windows move along.
+ *
+ * <p>When a perspective is shown for the first time, its windows are built one after another ({@link WindowQueue}); until
+ * then their places are marked. A window the user opens is built at once.
  */
 public final class PanelHost extends DockPane {
     private static final Map<String, String> SLOT_LABELS = Map.of(
@@ -46,6 +50,8 @@ public final class PanelHost extends DockPane {
     private final FxWorkspace workspace;
     private final PanelRegistry registry;
     private final Map<String, Entry> entries = new LinkedHashMap<>();
+    /** The places of windows that are still to be built. */
+    private final Map<String, ComingWindow> coming = new LinkedHashMap<>();
     /** Windows whose docking or maximising the user just changed and the workspace has not answered yet. */
     private final java.util.Set<String> pendingDocking = new java.util.HashSet<>();
     private final java.util.Set<String> pendingMaximize = new java.util.HashSet<>();
@@ -87,7 +93,8 @@ public final class PanelHost extends DockPane {
         events = workspace.onEvent(this::onEvent);
         // The stacking order of the frames is the z-order; it decides which window is active or covered.
         getChildren().addListener((ListChangeListener<Node>) change -> refreshTaskbar());
-        sync(workspace.state());
+        sync(workspace.state(), false);
+        registry.queue().follow(this);
         acceptRailDrops();
         installSnapOverlay();
         areaSettled.setOnFinished(event -> reportArea(true));
@@ -110,6 +117,7 @@ public final class PanelHost extends DockPane {
         placing = true;
         try {
             entries.forEach(this::place);
+            coming.forEach(this::mark);
         } finally {
             placing = false;
         }
@@ -144,17 +152,34 @@ public final class PanelHost extends DockPane {
         }
         // Not while the user holds the window: a report in the middle of a drag would tear it from the pointer.
         if (state.bounds() == null || getWidth() <= 0 || getHeight() <= 0 || widget.isPressed()) return;
-        PanelBounds bounds = state.bounds().in(getWidth(), getHeight(), gap());
+        DockWidget.Geometry wanted = share(state.bounds());
+        DockWidget.Geometry current = widget.geometry();
+        if (Math.abs(current.x() - wanted.x()) > 0.5 || Math.abs(current.y() - wanted.y()) > 0.5
+                || Math.abs(current.width() - wanted.width()) > 0.5 || Math.abs(current.height() - wanted.height()) > 0.5) {
+            widget.setGeometry(wanted);
+        }
+    }
+
+    /** The share of a window in the area as large as it is now. */
+    private DockWidget.Geometry share(PanelBounds share) {
+        PanelBounds bounds = share.in(getWidth(), getHeight(), gap());
         double width = Math.max(bounds.width(), Math.min(DockWidget.MIN_WIDTH, getWidth()));
         double height = Math.max(bounds.height(), Math.min(DockWidget.MIN_HEIGHT, getHeight()));
         // Only a window that had to stay larger than its share could stick out; it moves in by that much.
         double x = width > bounds.width() ? Math.min(bounds.x(), getWidth() - width) : bounds.x();
         double y = height > bounds.height() ? Math.min(bounds.y(), getHeight() - height) : bounds.y();
-        DockWidget.Geometry current = widget.geometry();
-        if (Math.abs(current.x() - x) > 0.5 || Math.abs(current.y() - y) > 0.5
-                || Math.abs(current.width() - width) > 0.5 || Math.abs(current.height() - height) > 0.5) {
-            widget.setGeometry(new DockWidget.Geometry(x, y, width, height));
-        }
+        return new DockWidget.Geometry(x, y, width, height);
+    }
+
+    /** Marks where a window will stand that is still to be built. */
+    private void mark(String panelId, ComingWindow place) {
+        PanelState state = registry.state(panelId);
+        boolean seen = state != null && !state.minimized() && !state.undocked() && (state.maximized() || state.bounds() != null)
+                && getWidth() > 0 && getHeight() > 0;
+        place.setVisible(seen);
+        if (!seen) return;
+        DockWidget.Geometry geometry = state.maximized() ? new DockWidget.Geometry(0, 0, getWidth(), getHeight()) : share(state.bounds());
+        place.resizeRelocate(geometry.x(), geometry.y(), geometry.width(), geometry.height());
     }
 
     /** The user let go of a window: its place is now their own, unless it was only a click on the title bar. */
@@ -169,18 +194,24 @@ public final class PanelHost extends DockPane {
     }
 
     public int openPanelCount() {
-        return entries.size();
+        return entries.size() + coming.size();
     }
 
     public Node panelNode(String panelId) {
-        Entry entry = entries.get(panelId);
+        Entry entry = entry(panelId);
         return entry == null ? null : entry.panel().node();
     }
 
     /** The window frame of a central panel, also while it is minimized. */
     public DockWidget widget(String panelId) {
-        Entry entry = entries.get(panelId);
+        Entry entry = entry(panelId);
         return entry == null ? null : entry.widget();
+    }
+
+    /** The window for whoever needs it now; one whose turn has not come is built for that. */
+    private Entry entry(String panelId) {
+        if (coming.containsKey(panelId)) registry.queue().now(panelId);
+        return entries.get(panelId);
     }
 
     /** Minimized windows of this perspective in the order they were opened. */
@@ -286,16 +317,16 @@ public final class PanelHost extends DockPane {
 
     private void onEvent(WorkspaceEvent event) {
         switch (event) {
-            case WorkspaceEvent.PanelOpened opened -> sync(workspace.state());
-            case WorkspaceEvent.PanelClosed closed -> sync(workspace.state());
-            case WorkspaceEvent.ToolsChanged changed -> sync(workspace.state());
-            case WorkspaceEvent.LayoutReplaced replaced -> sync(replaced.state());
+            case WorkspaceEvent.PanelOpened opened -> sync(workspace.state(), true);
+            case WorkspaceEvent.PanelClosed closed -> sync(workspace.state(), true);
+            case WorkspaceEvent.ToolsChanged changed -> sync(workspace.state(), true);
+            case WorkspaceEvent.LayoutReplaced replaced -> sync(replaced.state(), false);
             case WorkspaceEvent.PanelDockingChanged changed -> applyState(changed.panel());
             case WorkspaceEvent.PanelMoved moved -> applyState(moved.panel());
             case WorkspaceEvent.PanelMinimized changed -> applyState(changed.panel());
             case WorkspaceEvent.PanelConfigured configured -> applyState(configured.panel());
             case WorkspaceEvent.PanelFocused focused -> {
-                Entry entry = entries.get(focused.panelId());
+                Entry entry = entry(focused.panelId());
                 // A window of its own that the user already works in is in front; asking again could take the focus
                 // back from the one they have turned to in the meantime.
                 if (entry != null && !entry.widget().isWindowFocused()) entry.widget().bringToFront();
@@ -304,17 +335,28 @@ public final class PanelHost extends DockPane {
         }
     }
 
-    /** Show exactly the panels that float in the centre; others are only taken out of their frame. */
-    private void sync(WorkspaceState state) {
+    /**
+     * Show exactly the panels that float in the centre; others are only taken out of their frame.
+     *
+     * @param atOnce whether windows that are missing are built now, or one after another
+     */
+    private void sync(WorkspaceState state, boolean atOnce) {
         List<String> central = state.panels().stream().map(PanelState::panelId).filter(state::inCenter).toList();
         for (String id : new ArrayList<>(entries.keySet())) {
             if (!central.contains(id)) dispose(id);
         }
+        for (String id : new ArrayList<>(coming.keySet())) {
+            if (!central.contains(id)) forget(id);
+        }
+        List<PanelState> missing = new ArrayList<>();
         for (PanelState panel : state.panels()) {
             if (!state.inCenter(panel.panelId())) continue;
-            if (!entries.containsKey(panel.panelId())) create(panel);
-            else applyState(panel);
+            if (entries.containsKey(panel.panelId())) applyState(panel);
+            else if (coming.containsKey(panel.panelId())) mark(panel.panelId(), coming.get(panel.panelId()));
+            else if (atOnce) create(panel);
+            else missing.add(panel);
         }
+        announce(missing, state);
         stack(state);
         refreshTaskbar();
         // Opened before the workspace knew this area; it asks for its place now.
@@ -322,25 +364,82 @@ public final class PanelHost extends DockPane {
                 && !panel.minimized() && !panel.undocked() && state.inCenter(panel.panelId()))) reportArea(false);
     }
 
+    /** Marks the places of these windows and lets them wait for their turn: the large ones the user sees come first. */
+    private void announce(List<PanelState> missing, WorkspaceState state) {
+        List<PanelState> frontToBack = state.fromBackToFront().reversed();
+        java.util.Set<String> covered = new java.util.HashSet<>();
+        List<WindowOcclusion.Rect> above = new ArrayList<>();
+        for (PanelState panel : frontToBack) {
+            if (panel.minimized() || panel.undocked() || !state.inCenter(panel.panelId())) continue;
+            WindowOcclusion.Rect rect = rect(panel);
+            if (WindowOcclusion.isCovered(rect, above)) covered.add(panel.panelId());
+            above.add(rect);
+        }
+        java.util.Comparator<PanelState> large = java.util.Comparator.comparingDouble(panel -> -rect(panel).width() * rect(panel).height());
+        missing.stream().sorted(large).forEach(panel -> {
+            String id = panel.panelId();
+            ComingWindow place = new ComingWindow(panel.kind().label());
+            place.setOnMousePressed(event -> registry.queue().now(id));
+            coming.put(id, place);
+            getChildren().add(place);
+            mark(id, place);
+            registry.queue().add(id, panel.minimized() || covered.contains(id) ? WindowQueue.Turn.HIDDEN : WindowQueue.Turn.MIDDLE, () -> {
+                // Closed a moment ago, the news of it is still on its way.
+                PanelState now = registry.state(id);
+                if (now == null) forget(id);
+                else create(now);
+            });
+        });
+    }
+
+    /** Where a window lies, in an area of any size; good enough to compare windows with each other. */
+    private static WindowOcclusion.Rect rect(PanelState panel) {
+        double side = 1000;
+        if (panel.maximized() || panel.bounds() == null) return new WindowOcclusion.Rect(0, 0, side, side);
+        PanelBounds bounds = panel.bounds().in(side, side, 0);
+        return new WindowOcclusion.Rect(bounds.x(), bounds.y(), bounds.width(), bounds.height());
+    }
+
+    /** A window that was still to be built is not wanted any more. */
+    private void forget(String id) {
+        registry.queue().drop(id);
+        ComingWindow place = coming.remove(id);
+        if (place != null) getChildren().remove(place);
+    }
+
     /** The windows lie over each other as the workspace has them, also after a start, which builds them one by one. */
     private void stack(WorkspaceState state) {
-        List<Node> wanted = state.fromBackToFront().stream().map(panel -> entries.get(panel.panelId())).filter(Objects::nonNull)
-                .<Node>map(Entry::widget).filter(getChildren()::contains).toList();
-        if (!wanted.equals(getChildren().stream().filter(DockWidget.class::isInstance).toList())) wanted.forEach(Node::toFront);
+        List<Node> wanted = state.fromBackToFront().stream().<Node>map(panel -> {
+            Entry entry = entries.get(panel.panelId());
+            return entry == null ? coming.get(panel.panelId()) : entry.widget();
+        }).filter(Objects::nonNull).filter(getChildren()::contains).toList();
+        if (!wanted.equals(windows())) wanted.forEach(Node::toFront);
+    }
+
+    /** What stands in this pane from back to front: windows and the places of coming ones. */
+    private List<Node> windows() {
+        return getChildren().stream().filter(node -> node instanceof DockWidget || node instanceof ComingWindow).toList();
     }
 
     /** As narrow as the row of tools above a chart gets. */
     private static final double CHART_WIDTH = 240;
 
     private void create(PanelState state) {
-        WorkspacePanel panel = registry.panel(state);
+        ComingWindow place = coming.remove(state.panelId());
+        WorkspacePanel panel;
+        try {
+            panel = registry.panel(state);
+        } catch (RuntimeException | Error failure) {
+            if (place != null) getChildren().remove(place);
+            throw failure;
+        }
         PanelRegistry.detach(panel.node());
         DockWidget widget = new DockWidget(panel.title().getValue(), panel.node());
         panel.title().addListener((observable, oldValue, value) -> {
             widget.setTitle(value);
             refreshTaskbar();
         });
-        if (panel.titleLead() != null) widget.setTitleLead(panel.titleLead(), state.kind().label());
+        if (panel.titleLead() != null) widget.setTitleLead(panel.titleLead(), panel.titleName());
         widget.setTitleCard(panel::titleCard);
         widget.setHeaderContent(panel.headerCentre(), panel.titleControls(), panel.headerControls());
         if (state.kind() == PanelKind.CHART) widget.setLeastContentWidth(CHART_WIDTH);
@@ -374,8 +473,12 @@ public final class PanelHost extends DockPane {
         entries.put(state.panelId(), new Entry(widget, panel));
         widget.setOptions(() -> options(state.panelId()));
         widget.setVisible(false);
-        addWidget(widget);
+        int at = place == null ? -1 : getChildren().indexOf(place);
+        if (at < 0) addWidget(widget);
+        else getChildren().set(at, widget);
         applyState(state);
+        // A maximized window goes to the front by itself, also over one that has been opened since.
+        if (place != null) stack(workspace.state());
     }
 
     /**
@@ -430,36 +533,39 @@ public final class PanelHost extends DockPane {
     }
 
     private void refreshTaskbar() {
-        List<DockWidget> stacked = getChildren().stream().filter(DockWidget.class::isInstance).map(DockWidget.class::cast).toList();
-        DockWidget top = stacked.isEmpty() ? null : stacked.get(stacked.size() - 1);
+        List<Node> stacked = windows();
+        Node top = stacked.isEmpty() ? null : stacked.getLast();
         boolean stageFocused = entries.values().stream().anyMatch(entry -> entry.widget().isWindowFocused());
         List<TaskbarWindow> windows = new ArrayList<>();
         List<MinimizedWindow> parked = new ArrayList<>();
-        entries.forEach((id, entry) -> {
-            PanelState state = registry.state(id);
-            if (state == null) return;
-            String title = entry.panel().title().getValue();
-            WindowState windowState = windowState(entry.widget(), state, stacked, top, stageFocused);
+        // In the order they were opened, not in the one they were built in.
+        for (PanelState state : workspace.state().panels()) {
+            String id = state.panelId();
+            Entry entry = entries.get(id);
+            ComingWindow place = coming.get(id);
+            if (entry == null && place == null) continue;
+            String title = entry == null ? state.kind().label() : entry.panel().title().getValue();
+            WindowState windowState = windowState(entry == null ? place : entry.widget(), state, stacked, top, stageFocused);
             windows.add(new TaskbarWindow(id, state.kind(), title, windowState));
             if (windowState == WindowState.MINIMIZED) parked.add(new MinimizedWindow(id, state.kind(), title));
-        });
+        }
         if (!windows.equals(taskbar)) taskbar.setAll(windows);
         if (!parked.equals(minimized)) minimized.setAll(parked);
     }
 
     /** Minimized beats everything; an undocked stage knows its own focus; docked frames follow the stacking order. */
-    private static WindowState windowState(DockWidget widget, PanelState state, List<DockWidget> stacked, DockWidget top, boolean stageFocused) {
+    private static WindowState windowState(Region window, PanelState state, List<Node> stacked, Node top, boolean stageFocused) {
         if (state.minimized()) return WindowState.MINIMIZED;
-        if (widget.isUndocked()) return widget.isWindowFocused() ? WindowState.FOCUSED : WindowState.VISIBLE;
-        int index = stacked.indexOf(widget);
+        if (window instanceof DockWidget widget && widget.isUndocked()) return widget.isWindowFocused() ? WindowState.FOCUSED : WindowState.VISIBLE;
+        int index = stacked.indexOf(window);
         if (index < 0) return WindowState.VISIBLE;
-        if (widget == top && !stageFocused) return WindowState.FOCUSED;
+        if (window == top && !stageFocused) return WindowState.FOCUSED;
         List<WindowOcclusion.Rect> above = stacked.subList(index + 1, stacked.size()).stream().map(PanelHost::rect).toList();
-        return WindowOcclusion.isCovered(rect(widget), above) ? WindowState.COVERED : WindowState.VISIBLE;
+        return WindowOcclusion.isCovered(rect(window), above) ? WindowState.COVERED : WindowState.VISIBLE;
     }
 
-    private static WindowOcclusion.Rect rect(DockWidget widget) {
-        return new WindowOcclusion.Rect(widget.getLayoutX(), widget.getLayoutY(), widget.getWidth(), widget.getHeight());
+    private static WindowOcclusion.Rect rect(Node window) {
+        return new WindowOcclusion.Rect(window.getLayoutX(), window.getLayoutY(), ((Region) window).getWidth(), ((Region) window).getHeight());
     }
 
     /** The window's menu: what its panel offers, where to put it, the help. */
@@ -496,6 +602,7 @@ public final class PanelHost extends DockPane {
         events.close();
         snapSettings.close();
         areaSettled.stop();
+        for (String id : new ArrayList<>(coming.keySet())) forget(id);
         for (String id : new ArrayList<>(entries.keySet())) dispose(id);
     }
 }

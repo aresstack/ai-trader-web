@@ -8,6 +8,7 @@ import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.AccountPortfolio;
 import com.aresstack.aitrader.domain.AccountPosition;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.journal.JournalTrade;
 import com.aresstack.aitrader.domain.trading.Money;
 import demo.ui.fx.DemoDesk;
 import demo.ui.fx.research.ResearchPanels;
@@ -16,6 +17,8 @@ import demo.ui.fx.settings.MemoryPreferences;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Parent;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.text.Text;
 import org.junit.jupiter.api.Test;
@@ -29,6 +32,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
@@ -97,6 +101,39 @@ class PicturesOfEveryWindowTest {
         }
         assertEquals("", String.join("\n", readable));
         assertTrue(covered.size() > 60, "the depot shows itself in many windows: " + covered);
+    }
+
+    /** The table of the journal has a column for each of the two sentences the user writes about a trade. */
+    @Test void whatTheUserWritesAboutATradeStaysCoveredEvenWhenSecuritiesAreShown() throws Exception {
+        try (DemoDesk desk = DemoDesk.start(home, "2026-03-02T11:30:00Z")) {
+            JournalDesk journal = desk.context().research().find(JournalDesk.class).orElseThrow();
+            await("the journal has its trades", () -> journal.journal().pages().stream().anyMatch(page -> !page.trades().trades().isEmpty()));
+            var trade = journal.journal().pages().stream().flatMap(page -> page.trades().trades().stream()).filter(JournalTrade::closed).findFirst().orElseThrow();
+            journal.journal().note(trade.id(), note -> note.why("Billig war " + trade.instrument().name()).lesson("Nie wieder nachts kaufen"));
+            securities = onFx(() -> new UserSecurities(desk.context(), desk.perspectives()));
+            String id = desk.run(WorkspaceCommand.OpenPanel.of(PanelKind.JOURNAL));
+            desk.run(new WorkspaceCommand.MaximizePanel(id, true));
+            TableView<?> table = found("the table", () -> (TableView<?>) desk.stage().getScene().lookup("#journal-trades"));
+            onFx(() -> {
+                for (TableColumn<?, ?> column : table.getColumns()) column.setVisible(Set.of("name", "result", "why", "lesson").contains(column.getId()));
+                return null;
+            });
+            for (String said : List.of("Billig war", "Nie wieder")) {
+                Text text = found(said, () -> table.lookupAll(".text").stream().filter(Text.class::isInstance).map(Text.class::cast)
+                        .filter(one -> one.getText().startsWith(said)).findFirst().orElse(null));
+                onFx(() -> {
+                    Bounds place = text.localToScene(text.getLayoutBounds());
+                    WindowPicture picture = WindowPictures.take(desk.stage(), ProblemReports.data(desk.context(), securities)).getFirst();
+                    assertTrue(picture.covers().stream().filter(cover -> cover.holds(false)).anyMatch(cover -> cover.area().contains(place.getMinX() + 5, place.getCenterY())), said);
+                    return null;
+                });
+            }
+        }
+    }
+
+    private static <T> T found(String what, Callable<T> looking) throws Exception {
+        await(what, () -> onFx(looking) != null);
+        return onFx(looking);
     }
 
     private static String start(String name) {
@@ -176,13 +213,15 @@ class PicturesOfEveryWindowTest {
         return false;
     }
 
-    /** Whether nothing cuts this point off: a table shows no more than its own area. */
+    /** Whether nothing cuts this point off or lies on it: a table shows no more than its own area. */
     private static boolean seen(Node node, double x, double y) {
         if (x < 0 || y < 0 || x > node.getScene().getWidth() || y > node.getScene().getHeight()) return false;
         for (Node step = node; step != null; step = step.getParent()) {
             if (step.getClip() != null && !step.localToScene(step.getClip().getBoundsInParent()).contains(x, y)) return false;
+            if (step.getStyleClass().contains("notice-card")) return true;
         }
-        return true;
+        // A notice lies on everything else.
+        return node.getScene().getRoot().lookupAll(".notice-card").stream().noneMatch(card -> card.localToScene(card.getLayoutBounds()).contains(x, y));
     }
 
     private static String way(Node node) {

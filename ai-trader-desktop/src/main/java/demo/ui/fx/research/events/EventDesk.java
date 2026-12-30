@@ -16,6 +16,7 @@ import com.aresstack.aitrader.application.events.GermanMoment;
 import com.aresstack.aitrader.application.events.InstrumentLinks;
 import com.aresstack.aitrader.application.events.OwnValue;
 import com.aresstack.aitrader.application.events.PastFigures;
+import com.aresstack.aitrader.application.events.ReportForecast;
 import com.aresstack.aitrader.application.events.UpcomingEvents;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.research.history.DailyBar;
@@ -36,6 +37,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -54,6 +56,10 @@ import java.util.stream.Stream;
  * and what the leading markets did after an economic figure.
  */
 final class EventDesk implements CalendarReader {
+    /** So many former reports are read at a time; the largest of several hundred companies come first and the last after some hours. */
+    private static final int HISTORIES = 40;
+    /** Sources tell reports five weeks ahead; their guesses for the figures of a year are weeks too early. */
+    private static final int GUESSED_DAYS = 75;
     /** Indexes whose members are large companies wherever a source gives no market capitalisation: DAX and Euro Stoxx 50. */
     private static final List<String> LEADING_INDEXES = List.of(LeadingMarkets.DAX_ISIN, "EU0009658145");
 
@@ -74,8 +80,16 @@ final class EventDesk implements CalendarReader {
         }
     }
 
-    /** A date another window wants the calendar to show; the entry is empty when only the day matters. */
-    record Wanted(LocalDate day, String entryId) {
+    /**
+     * A date another window wants the calendar to show; the entry is empty when only the day matters.
+     *
+     * @param item the date itself when the calendar may not have it, because the program estimated it for a security
+     *             that is none of the user's; null otherwise
+     */
+    record Wanted(LocalDate day, String entryId, CalendarItem item) {
+        Wanted(LocalDate day, String entryId) {
+            this(day, entryId, null);
+        }
     }
 
     private final DesktopContext context;
@@ -85,21 +99,29 @@ final class EventDesk implements CalendarReader {
     private final DateLinks links;
     private final OwnValues ownValues;
     private final CompanyFinder companies;
+    private final ReportForecast forecast;
     private final EarningsHistory history;
     private final CalendarUpcomingEvents upcoming;
     private final LeadingMarkets markets;
     private final CalendarUpkeep upkeep;
+    /** The sources have had their turn: a report nobody names by now has to be estimated. */
+    private volatile boolean asked;
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>(), connectionListeners = new CopyOnWriteArrayList<>();
     private final List<Runnable> wantedListeners = new CopyOnWriteArrayList<>();
     private Wanted wanted;
     private final AtomicBoolean looking = new AtomicBoolean();
-    private final AtomicLong asked = new AtomicLong();
+    private final AtomicLong looks = new AtomicLong();
     private long answered;
     private volatile OwnValues.Own own = OwnValues.Own.NOTHING;
     /** ISIN and name of every member of a leading index. */
     private volatile Map<String, String> leading = Map.of();
 
     EventDesk(DesktopContext context, EventCalendar calendar, Executor worker, Sources sources) {
+        this(context, calendar, worker, sources, ReportForecast.Store.none());
+    }
+
+    /** @param reportDays keeps over the end of the program when companies published results */
+    EventDesk(DesktopContext context, EventCalendar calendar, Executor worker, Sources sources, ReportForecast.Store reportDays) {
         this.context = context;
         this.calendar = calendar;
         this.worker = worker;
@@ -107,11 +129,23 @@ final class EventDesk implements CalendarReader {
         links = new DateLinks(() -> context.research().findOr(ProductLinks.class, ProductLinks.none()),
                 new UsTickers(sources.tickers(), worker, calendar.clock()));
         companies = new CompanyFinder(context.overview(), this::own, sources.isinOfTicker(), calendar.clock());
-        history = new EarningsHistory(calendar, sources.reportDays(), sources.figures(), this::bars, worker, calendar.clock());
-        upcoming = new CalendarUpcomingEvents(calendar, links, history);
+        forecast = new ReportForecast(calendar, sources.reportDays(), reportDays, worker);
+        history = new EarningsHistory(calendar, () -> forecast, sources.figures(), this::bars, worker, calendar.clock());
+        upcoming = new CalendarUpcomingEvents(calendar, links, history, forecast);
         markets = new LeadingMarkets(sources.leading(), calendar.clock());
         upkeep = new CalendarUpkeep(calendar, worker,
                 (delay, task) -> CompletableFuture.delayedExecutor(delay.toMillis(), TimeUnit.MILLISECONDS, Runnable::run).execute(task));
+        upkeep.onChange(() -> {
+            if (upkeep.busy()) return;
+            asked = true;
+            lookForReports();
+        });
+        calendar.setForecast(forecast::better);
+        forecast.onChange(() -> {
+            // The dates of the own values are other ones now, and so are the days of large companies in the calendar itself.
+            calendar.groupsChanged();
+            listeners.forEach(Runnable::run);
+        });
         ownValues = new OwnValues(context, links, this::lookAtOwn);
         links.onChange(this::lookAtOwn);
         if (context.watchlists() != null) context.watchlists().observe(lists -> lookAtOwn());
@@ -149,7 +183,7 @@ final class EventDesk implements CalendarReader {
         return () -> connectionListeners.remove(listener);
     }
 
-    /** Asks the calendar window for a date: the one that is open, else the next that opens. FX thread. */
+    /** Asks the calendar window for a date: the one on the screen, else the next that comes there. FX thread. */
     void want(Wanted date) {
         wanted = date;
         wantedListeners.forEach(Runnable::run);
@@ -186,7 +220,7 @@ final class EventDesk implements CalendarReader {
     }
 
     private void ownChanged() {
-        long number = asked.incrementAndGet();
+        long number = looks.incrementAndGet();
         OwnValues.Own fresh = ownValues.all();
         synchronized (this) {
             // Two changes at a time: the one that started later has seen both.
@@ -198,6 +232,20 @@ final class EventDesk implements CalendarReader {
         // Readers of the group "Offene Positionen" look again as well.
         calendar.groupsChanged();
         for (Runnable listener : listeners) listener.run();
+        if (asked) lookForReports();
+    }
+
+    /** Reads how companies reported before where nobody has announced their next report: the own values, then the names many people look at. */
+    private void lookForReports() {
+        forecast.look(reporting(), Integer.MAX_VALUE);
+        LocalDate today = today();
+        forecast.look(items(calendar.entries(EventQuery.between(today, today.plusDays(GUESSED_DAYS)).ofKinds(Set.of(EventKind.EARNINGS_RELEASE)))).stream()
+                .filter(item -> item.estimated() && item.size() != CalendarItem.Size.SMALL).sorted(CalendarItems.BY_IMPORTANCE).map(item -> item.entry().subject()).toList(), HISTORIES);
+    }
+
+    /** The companies behind the own values as far as they publish reports; never blocks. */
+    private List<EventSubject> reporting() {
+        return own().stream().map(OwnValue::instrument).filter(Objects::nonNull).filter(links::reports).map(links::company).filter(EventSubject::company).distinct().toList();
     }
 
     private Map<String, String> leadingNow() {
@@ -252,6 +300,12 @@ final class EventDesk implements CalendarReader {
         return own.values();
     }
 
+    /** What of the user moves with the figures of a company, as long as they are ahead; never blocks. */
+    List<OwnValues.Stake> stakes(CalendarItem report) {
+        if (report.group() != CalendarItem.Group.REPORT || !report.moment().ahead(calendar.clock().instant())) return List.of();
+        return ownValues.stakes(report.entries().stream().map(CalendarEntry::subject).toList());
+    }
+
     /** ISINs, identifiers and tickers of everything in the depot. */
     Set<String> positionKeys() {
         return ownValues.positionKeys();
@@ -286,8 +340,20 @@ final class EventDesk implements CalendarReader {
     @Override public List<CalendarItem> between(LocalDate from, LocalDate to) {
         // An event late in New York or early in Tokyo is another day here: read one day wider, then sort out by the German day.
         List<CalendarItem> dates = items(calendar.entries(EventQuery.between(from.minusDays(1), to.plusDays(1))));
-        return Stream.concat(dates.stream(), own.ends().stream()).filter(item -> !item.day().isBefore(from) && !item.day().isAfter(to))
+        return Stream.of(dates, own.ends(), expected()).flatMap(List::stream).filter(item -> !item.day().isBefore(from) && !item.day().isAfter(to))
                 .sorted(CalendarItems.BY_TIME).toList();
+    }
+
+    /** The next reports of the own values that no source names, estimated from the former ones. */
+    private List<CalendarItem> expected() {
+        Map<String, CalendarEntry> reports = new LinkedHashMap<>();
+        for (EventSubject company : reporting()) forecast.next(company).ifPresent(entry -> reports.putIfAbsent(entry.id(), entry));
+        return reports.isEmpty() ? List.of() : items(reports.values());
+    }
+
+    /** The report to reckon with where no source names the next one of a company; never blocks. */
+    Optional<CalendarEntry> expected(EventSubject company) {
+        return forecast.next(company);
     }
 
     @Override public void readFirst(LocalDate from, LocalDate to) {
@@ -299,7 +365,7 @@ final class EventDesk implements CalendarReader {
         return LocalDate.now(calendar.clock().withZone(GermanMoment.ZONE));
     }
 
-    /** Called on any thread when the own values changed. */
+    /** Called on any thread when the own values changed or more is known about their next reports. */
     AutoCloseable onOwnChange(Runnable listener) {
         listeners.add(listener);
         return () -> listeners.remove(listener);

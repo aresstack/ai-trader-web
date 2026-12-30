@@ -236,5 +236,115 @@
     "show": {"window": "strategies", "target": "Strategie"},
     "evidence": ["strategy/k23-volatility-expansion/buy", "strategy/k23-volatility-expansion/sell"],
     "related": ["ATR", "Kurslücke", "Volatilität"]
+  },
+  {
+    "term": "Handelsstil",
+    "also": ["Tradingstil", "Trading-Stil", "Handelsart"],
+    "short": "Wie lange du hältst und wonach du kaufst. Vom Stil hängt ab, wie oft du Kosten zahlst und wie viel Zeit du brauchst.",
+    "example": "Zwei Geschäfte im Monat mit 2.000 € und 1,5 % Spanne kosten 720 € im Jahr. Eins an jedem Börsentag kostet 7.500 €.",
+    "watch": "Misch die Stile nicht. Aus einem Geschäft für drei Tage wird sonst eine Anlage für drei Jahre, sobald es im Minus ist.",
+    "related": ["Swing-Trading", "Daytrading", "Trendfolge", "Kaufen und Halten", "Haltedauer"],
+    "lesson": "pruefen/handelsstil"
+  },
+  {
+    "term": "Swing-Trading",
+    "also": ["Swing-Trader", "Swingtrading", "Swing Trading"],
+    "short": "Eine Bewegung von einigen Tagen bis wenigen Wochen mitnehmen. Tageskerzen reichen dafür, entscheiden kannst du abends.",
+    "example": "Eine Aktie fällt ohne schlechten Grund von 100 auf 90 €. Du kaufst, sobald sie dreht, und verkaufst zwei Wochen später bei 96 €.",
+    "watch": "Über Nacht kann der Kurs springen. Dann verkauft auch ein Stopp erst zum nächsten Kurs, und der kann tiefer liegen.",
+    "related": ["Rücksetzer", "Ausbruch", "Haltedauer", "Kurslücke"],
+    "lesson": "pruefen/handelsstil"
+  },
+  {
+    "term": "Daytrading",
+    "also": ["Daytrader", "Tageshandel", "Intraday-Handel", "Day Trading"],
+    "short": "Am selben Tag kaufen und wieder verkaufen, über Nacht bleibt nichts liegen.",
+    "example": "Von allen Daytradern in Taiwan verdiente von 1992 bis 2006 nicht einmal einer von hundert verlässlich Geld, wenn man die Kosten abzieht.",
+    "watch": "Du zahlst die Spanne an jedem Tag neu. Probier es im Übungskonto und rechne nach fünfzig Geschäften ab.",
+    "related": ["Scalping", "Swing-Trading", "Spanne", "Übungskonto"],
+    "lesson": "pruefen/handelsstil",
+    "sources": [
+      {"title": "Barber, Lee, Liu und Odean: Alle Daytrader Taiwans, 1992 bis 2006", "url": "https://ideas.repec.org/a/eee/finmar/v18y2014icp1-24.html"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Scalping",
+    "also": ["Scalper", "Sekundenhandel"],
+    "short": "Viele Male am Tag kaufen und verkaufen und jedes Mal nur wenige Cent mitnehmen.",
+    "example": "Zehn Geschäfte am Tag mit 2.000 € und 1,5 % Spanne kosten 300 € am Tag, auch wenn die Bank keine Gebühr nimmt.",
+    "watch": "Bei Optionsscheinen geht das nicht auf: Die Spanne ist größer als der Gewinn, um den es geht.",
+    "related": ["Daytrading", "Spanne", "Hochfrequenzhandel"],
+    "lesson": "pruefen/handelsstil"
+  },
+  {
+    "term": "Trendfolge",
+    "also": ["Trendfolger", "Trend Following", "Trendfolgestrategie"],
+    "short": "Kaufen, was schon steigt, und erst verkaufen, wenn der Trend bricht. Vorhergesagt wird dabei nichts.",
+    "example": "Sechs Käufe verlieren je 50 €, vier gewinnen im Schnitt 200 €: Unterm Strich bleiben 500 €, obwohl die meisten schiefgingen.",
+    "watch": "Lange zu halten kostet bei einem Optionsschein Zeitwert. Als Filter taugt der Trend trotzdem: Kauf Rücksetzer nur in seine Richtung.",
+    "related": ["Trend", "Momentum", "Relative Stärke", "Mitwandernder Stopp"],
+    "lesson": "chart/trend",
+    "sources": [
+      {"title": "Moskowitz, Ooi und Pedersen: Trends in 58 Märkten", "url": "https://econpapers.repec.org/RePEc:eee:jfinec:v:104:y:2012:i:2:p:228-250"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Rückkehr zum Mittelwert",
+    "also": ["Mean Reversion", "Mittelwertrückkehr", "Kurzfristige Umkehr"],
+    "short": "Die Idee, dass sich ein Kurs nach einem starken Ausschlag wieder seinem Durchschnitt nähert.",
+    "example": "Eine große Aktie fällt in drei Tagen von 100 auf 92 €, ohne dass es eine schlechte Nachricht gibt. Eine Woche später steht sie bei 96 €.",
+    "watch": "Das klappt nur, wenn der Grund vorübergeht. Eine Gewinnwarnung verschiebt den Durchschnitt gleich mit.",
+    "related": ["Rücksetzer", "Überverkauft", "Zurück in die übliche Spanne"],
+    "lesson": "ruecksetzer/messer-oder-erholung",
+    "sources": [
+      {"title": "de Groot, Huij und Zhou: Umkehr nach Kosten", "url": "https://ideas.repec.org/a/eee/jbfina/v36y2012i2p371-382.html"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Paare handeln",
+    "also": ["Pairs-Trading", "Paarhandel", "Pair Trade", "Pairs Trading"],
+    "short": "Zwei Aktien laufen sonst gleich. Gehen sie auseinander, kauft man die schwache und setzt auf den Fall der starken.",
+    "example": "Zwei Autobauer steigen und fallen seit Jahren zusammen. Jetzt steht der eine 8 % tiefer als der andere, ohne dass etwas passiert ist.",
+    "watch": "Der Vorteil ist über die Jahrzehnte stark geschrumpft. Mit zwei Scheinen zahlst du außerdem zweimal Spanne und zweimal Zeitwert.",
+    "related": ["Korrelation", "Relative Stärke", "Put"],
+    "sources": [
+      {"title": "Do und Faff: Funktioniert einfaches Pairs-Trading noch?", "url": "https://econpapers.repec.org/RePEc:taf:ufajxx:v:66:y:2010:i:4:p:83-95"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Netz aus Orders",
+    "also": ["Grid-Trading", "Grid", "Netzhandel", "Raster-Handel"],
+    "short": "Alle paar Prozent tiefer nachkaufen und jedes Stück etwas höher wieder verkaufen.",
+    "example": "Käufe bei 100, 95 und 90 €, Verkäufe je 5 € darüber: Solange der Kurs pendelt, kommt jedes Mal etwas herein.",
+    "watch": "Viele kleine Gewinne, bis der Kurs einmal weiterfällt. Dann liegt alles im Depot, und ein Schein verfällt beim Warten.",
+    "related": ["Nachkaufen", "In Stufen kaufen", "Zeitwert"],
+    "lesson": "ruecksetzer/nachkaufen"
+  },
+  {
+    "term": "Arbitrage",
+    "also": ["Arbitrageur", "Kursunterschiede ausnutzen"],
+    "short": "Dasselbe Papier an einer Börse billig kaufen und im selben Moment an einer anderen teurer verkaufen.",
+    "example": "An einer Börse kostet die Aktie 50,00 €, an einer anderen bekommst du 50,02 €. Bei 100 Stück sind das 2 €, und zwei Orders kosten rund 20 €.",
+    "watch": "Solche Unterschiede schließen Rechner in Sekundenbruchteilen. Für dich zählt der Vergleich nur beim Kaufen: Nimm den günstigsten Platz.",
+    "show": {"window": "exchanges", "target": "Unterschied"},
+    "related": ["Handelsplatz", "Market Maker", "Hochfrequenzhandel"],
+    "lesson": "order/handelsplatz"
+  },
+  {
+    "term": "Hochfrequenzhandel",
+    "also": ["HFT", "High Frequency Trading", "Computerhandel"],
+    "short": "Rechner direkt neben der Börse handeln schneller, als ein Mensch blinzeln kann, und leben von winzigen Unterschieden.",
+    "example": "Bei den großen Aktien in London gibt es etwa jede Minute ein Wettrennen um einen Kurs. Es dauert 5 bis 10 Millionstelsekunden.",
+    "watch": "Mit Schnelligkeit gewinnst du dagegen nie. Setz lieber ein Limit, vor allem, wenn wenig gehandelt wird.",
+    "related": ["Market Maker", "Limit-Order", "Liquidität"],
+    "lesson": "order/market-oder-limit",
+    "sources": [
+      {"title": "Aquilina, Budish und O’Neill: Wettrennen an der Londoner Börse", "url": "https://www.nber.org/papers/w29011"}
+    ],
+    "asOf": "2026-12-30"
   }
 ]

@@ -24,7 +24,7 @@ import java.util.function.IntConsumer;
  */
 public final class PercentPlot extends Pane {
     /**
-     * @param style  of its line, its dot and its last value, e.g. "own"
+     * @param style  of its line and its dots, e.g. "own"
      * @param values one for each day; NaN where there is none
      */
     public record Course(String style, double[] values) {
@@ -34,8 +34,10 @@ public final class PercentPlot extends Pane {
     }
 
     private static final double FOOT = 15, TOP = 6, TEXT = 14;
-    /** With more days the foot names months, with still more years. */
-    private static final int MONTHS = 45, YEARS = 400;
+    /** With more days the foot names months. */
+    private static final int MONTHS = 45;
+    /** The room of the longest name of a month with a gap behind it. */
+    private static final double NAMED = 38;
     private static final DateTimeFormatter SHORT = DateTimeFormatter.ofPattern("d.M.", Locale.GERMAN);
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MMM", Locale.GERMAN);
 
@@ -149,7 +151,7 @@ public final class PercentPlot extends Pane {
         while (lines.size() < courses.size()) {
             Path line = new Path();
             Circle dot = new Circle(3);
-            Label end = new Label();
+            Label end = new Label("", new Circle(3));
             for (Node node : List.of(line, dot, end)) node.setManaged(false);
             // Lines below the hair, dots and numbers above it.
             getChildren().add(getChildren().indexOf(hair), line);
@@ -161,8 +163,10 @@ public final class PercentPlot extends Pane {
         for (int i = 0; i < courses.size(); i++) {
             String style = courses.get(i).style();
             lines.get(i).getStyleClass().setAll("group-line", style);
-            dots.get(i).getStyleClass().setAll(style);
-            ends.get(i).getStyleClass().setAll("label", "end", style);
+            dots.get(i).getStyleClass().setAll("dot", style);
+            // The numbers are written like all others; the dot before them says whose they are.
+            ends.get(i).getStyleClass().setAll("label", "end");
+            ends.get(i).getGraphic().getStyleClass().setAll("dot", style);
         }
     }
 
@@ -196,7 +200,7 @@ public final class PercentPlot extends Pane {
             double last = courses.get(i).last();
             if (Double.isNaN(last)) continue;
             Label end = ends.get(i);
-            end.setText(percent(last, 1));
+            end.setText(Change.percent(last, 1));
             end.setVisible(true);
             end.applyCss();
             widest = Math.max(widest, Math.ceil(end.prefWidth(-1)));
@@ -244,7 +248,7 @@ public final class PercentPlot extends Pane {
         for (double level = Math.ceil(low / step) * step; level <= high; level += step) {
             Label label = text(scale, count++, "tick");
             double value = Math.abs(level) < step / 2 ? 0 : level;
-            label.setText(percent(value, step < 1 ? 1 : 0));
+            label.setText(Change.percent(value, step < 1 ? 1 : 0));
             label.applyCss();
             widest = Math.max(widest, Math.ceil(label.prefWidth(-1)));
             label.setUserData(value);
@@ -313,17 +317,15 @@ public final class PercentPlot extends Pane {
         }
     }
 
-    /** The days of a short period, the months of a longer one, the years of a long one, as far as there is room. */
+    /** The days of a short period, the months of a longer one, as many as there is room for, always equally far apart. */
     private void foot(double left, double right) {
         double free = left, y = getHeight() - FOOT + 1;
         int count = 0;
-        boolean months = xs.length > MONTHS, years = xs.length > YEARS;
-        // Between two years there is room for the quarters only in a wide window.
-        boolean quarters = years && (right - left) / (xs.length / 252d) > 130;
+        boolean months = xs.length > MONTHS;
+        int step = months((right - left) / xs.length * 21);
         for (int i = 0; i < xs.length; i++) {
             LocalDate day = days.get(i);
-            boolean turned = i > 0 && day.getMonth() != days.get(i - 1).getMonth();
-            boolean named = !months ? i % 5 == 0 : !years ? turned : turned && (day.getMonthValue() == 1 || quarters && day.getMonthValue() % 3 == 1);
+            boolean named = months ? i > 0 && day.getMonth() != days.get(i - 1).getMonth() && (day.getMonthValue() - 1) % step == 0 : i % 5 == 0;
             if (!named) continue;
             Label label = text(dates, count, "tick");
             label.setText(!months ? SHORT.format(day) : day.getMonthValue() == 1 ? String.valueOf(day.getYear()) : MONTH.format(day));
@@ -334,12 +336,14 @@ public final class PercentPlot extends Pane {
                 continue;
             }
             put(label, x, y);
-            free = x + wide + 10;
+            free = x + wide + 6;
             count++;
         }
     }
 
-    private static String percent(double value, int decimals) {
-        return HitTable.signed(value, decimals) + " %";
+    /** Every how many months one is named, so that the names do not touch: all of them, or those of a quarter, a half or a whole year. */
+    static int months(double width) {
+        for (int step : new int[] {1, 2, 3, 6}) if (step * width >= NAMED) return step;
+        return 12;
     }
 }

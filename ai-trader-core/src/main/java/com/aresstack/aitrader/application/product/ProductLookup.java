@@ -22,6 +22,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -37,17 +38,25 @@ public final class ProductLookup {
     private final DerivativeAnalysis derivatives;
     private final ListingPreference venues;
     private final UnaryOperator<Instrument> master;
+    private final Predicate<String> companies;
+
+    /** Without a list of companies: whether something is a share is up to the broker and the product page. */
+    public ProductLookup(TradingData data, DerivativeAnalysis derivatives, ListingPreference venues, UnaryOperator<Instrument> master) {
+        this(data, derivatives, venues, master, isin -> false);
+    }
 
     /**
-     * @param venues chooses between the venues of an underlying that trade in the currency of the strike
-     * @param master fills in what is missing of an underlying, as for every security the user chooses, see
-     *               {@link InstrumentMasterData#complete}: ratings and company figures are found by its ISIN
+     * @param venues    chooses between the venues of an underlying that trade in the currency of the strike
+     * @param master    fills in what is missing of an underlying, as for every security the user chooses, see
+     *                  {@link InstrumentMasterData#complete}: ratings and company figures are found by its ISIN
+     * @param companies whether an ISIN is that of a company the program knows without asking anybody
      */
-    public ProductLookup(TradingData data, DerivativeAnalysis derivatives, ListingPreference venues, UnaryOperator<Instrument> master) {
+    public ProductLookup(TradingData data, DerivativeAnalysis derivatives, ListingPreference venues, UnaryOperator<Instrument> master, Predicate<String> companies) {
         this.data = Objects.requireNonNull(data, "data");
         this.derivatives = Objects.requireNonNull(derivatives, "derivatives");
         this.venues = Objects.requireNonNull(venues, "venues");
         this.master = Objects.requireNonNull(master, "master");
+        this.companies = Objects.requireNonNull(companies, "companies");
     }
 
     /**
@@ -56,8 +65,10 @@ public final class ProductLookup {
      */
     public ProductLink look(ProductLink before) {
         Optional<Instrument> details = data.instrument(reference(before.instrument()));
-        Instrument instrument = details.map(found -> completed(found, before.instrument())).orElse(before.instrument());
-        if (!before.known() && ProductKinds.itself(instrument)) return ProductLink.itself(instrument);
+        Instrument instrument = details.map(found -> completed(found, before.instrument()))
+                .orElseGet(() -> InstrumentMasterData.withIsinFromId(before.instrument()));
+        // Whoever looks at a whole market asks about its shares, too: one the broker does not have must not cost a page again and again.
+        if (!before.known() && (ProductKinds.itself(instrument) || companies.test(instrument.isin()))) return ProductLink.itself(instrument);
 
         InstrumentRef product = reference(instrument);
         ProductLink link = data.productSheet(product)

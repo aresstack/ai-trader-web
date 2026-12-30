@@ -1,7 +1,12 @@
 package demo.ui.fx.research.lab;
 
+import com.aresstack.aitrader.adapter.demo.app.DemoIndexes;
 import com.aresstack.aitrader.application.python.PythonData;
 import com.aresstack.aitrader.application.python.PythonFrame;
+import com.aresstack.aitrader.application.trader.TraderProfiles;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
+import com.aresstack.aitrader.domain.trading.Money;
+import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -9,6 +14,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -62,7 +68,7 @@ class LabProductsTest {
         List<?> prices = call.columns().get("underlying");
         assertEquals(prices.stream().sorted().toList(), prices);
         assertTrue((Double) prices.getFirst() < now * 0.21 && (Double) prices.getLast() > now * 2.99);
-        assertTrue(call.origin().startsWith("Discount-Call auf Demo Industrie AG, Basispreis 78,00 €, Höchstbetrag ab 110,00 €, läuft bis 19.06.2026 (DEMO01): Kurse von 04.03.2026 "), call.origin());
+        assertTrue(call.origin().startsWith("Discount-Call auf Demo Industrie AG, Basispreis 78,00 €, Höchstbetrag ab 110,00 €, läuft bis 19.06.2026 (DEMO01): Kurs vom 04.03.2026, "), call.origin());
     }
 
     @Test void aKnockOutEndsAtItsBarrier() {
@@ -80,6 +86,31 @@ class LabProductsTest {
     @Test void afterTheLastDayThereIsNothingToAsk() {
         assertEquals(List.of("underlying", "2", "107"), List.copyOf(product(CALL, List.of(400, 2, -3 + 5, 9999), false).columns().keySet()));
         assertEquals("Höchstens 60 Tage auf einmal, nicht 90.", missing(Map.of("name", CALL, "days", IntStream.range(0, 90).boxed().toList())));
+    }
+
+    /** For an order as large as the user's usually are; how many pieces the user has nobody learns. */
+    @Test void whatAnOrderOfTheUsualSizeCosts() {
+        List<String> fees = List.of("stake", "fee_buy", "fee_sell", "fee_share", "fees_assumed");
+        Map<String, Object> unknown = product(CALL, List.of(0), false).about();
+        assertTrue(fees.stream().allMatch(one -> unknown.containsKey(one) && unknown.get(one) == null), unknown.toString());
+        lab.services.provide(TraderProfiles.class, new TraderProfiles(new TraderProfiles.Store() {
+            @Override public Optional<TraderProfile> load() {
+                return Optional.of(TraderProfile.standard().withStakePerTrade(Money.eur("1500")));
+            }
+
+            @Override public void save(TraderProfile profile) {
+            }
+        }, Runnable::run));
+        Map<String, Object> about = product(CALL, List.of(0), false).about();
+        assertEquals(List.of(1500.0, 10.0, 10.0, 10.0, true), fees.stream().map(about::get).toList(), "there is no price list in this test, so every order counts as ten euros");
+    }
+
+    /** Whoever speaks of an index says its article, and it counts in points. */
+    @Test void aProductOnAnIndexNamesItAsPeopleDo() {
+        lab.commonNames.put(DemoIndexes.ALL_ISIN, "Demo 12");
+        Map<String, Object> about = product(lab.product(DemoIndexes.ALL_ISIN, ProductType.CLASSIC_CALL), List.of(30), false).about();
+        assertEquals(List.of("Call auf den Demo 12", "Demo 12", "", "EUR"),
+                List.of(about.get("name"), about.get("underlying_name"), about.get("price_currency"), about.get("currency")));
     }
 
     @Test void aShareIsNoProduct() {

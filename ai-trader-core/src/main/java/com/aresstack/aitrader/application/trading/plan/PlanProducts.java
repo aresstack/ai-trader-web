@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.trading.plan;
 
 import com.aresstack.aitrader.application.finder.FittingProduct;
 import com.aresstack.aitrader.application.finder.FittingProducts;
+import com.aresstack.aitrader.application.trading.cost.DirectTrading;
 import com.aresstack.aitrader.domain.finder.ProductFamily;
 import com.aresstack.aitrader.application.ideas.TypicalProducts;
 import com.aresstack.aitrader.application.port.Subscription;
@@ -122,7 +123,7 @@ public final class PlanProducts {
         private String unpriced = "";
         private List<PlanProduct> stopgap = List.of();
         /** Where the user would buy what is found; {@code null} until somebody has asked. */
-        private volatile String exchange;
+        private volatile Optional<Listing> bought;
         private Subscription searching;
         private volatile boolean closed;
 
@@ -165,8 +166,8 @@ public final class PlanProducts {
         private void heard(FittingProducts.Result result) {
             if (closed) return;
             // The fees depend on the venue. Asking for the one of the first product is enough, the others are bought there too.
-            if (exchange == null && !result.all().isEmpty()) exchange = venue(result.all().get(0).product()).map(Listing::exchangeId).orElse("");
-            List<PlanProduct> found = result.all().stream().flatMap(product -> found(wish, product, result.inputs(), exchange).stream()).toList();
+            if (bought == null && !result.all().isEmpty()) bought = venue(result.all().get(0).product());
+            List<PlanProduct> found = result.all().stream().flatMap(product -> found(wish, product, result.inputs(), bought.orElse(null)).stream()).toList();
             if (found.isEmpty() && result.finished()) found = known(wish);
             say(result, found);
         }
@@ -219,7 +220,7 @@ public final class PlanProducts {
         if (basis.share().isIndex() || basis.price() == null || basis.euros() == null) return Optional.empty();
         String group = ProductType.tariffGroupOf(basis.share().type());
         return Optional.of(new PlanProduct(PlanProduct.Source.SHARE, TraderProfile.Product.SHARE, InstrumentRef.of(basis.share()), basis.share().name(), null, basis.price(),
-                basis.currency(), 1, List.of(), PlanOutlook.Piece.share(basis.euros()), fees(basis.listing().exchangeId(), "", group.isEmpty() ? TypicalCosts.SHARE : group)));
+                basis.currency(), 1, List.of(), PlanOutlook.Piece.share(basis.euros()), fees(basis.listing(), "", group.isEmpty() ? TypicalCosts.SHARE : group)));
     }
 
     /** What one would look for, worked out for these prices; empty while the share has too short a past for it. */
@@ -242,18 +243,18 @@ public final class PlanProducts {
         BigDecimal rate = BigDecimal.valueOf(1 / product.euros());
         MarketInputs inputs = inputs(wish.levels().entry(), rate);
         // It is bought with the share at the entry, so that is where it starts from.
-        return priced(PlanProduct.Source.CALCULATED, wish.kind(), null, product.terms(), bid, ask, inputs, 1, List.of(), "");
+        return priced(PlanProduct.Source.CALCULATED, wish.kind(), null, product.terms(), bid, ask, inputs, 1, List.of(), null);
     }
 
     private Optional<Listing> venue(InstrumentRef product) {
         return venues.choose(ProductLinks.instrument(product), desk.data().listings(product));
     }
 
-    private Optional<PlanProduct> found(Wish wish, FittingProduct product, MarketInputs inputs, String exchangeId) {
+    private Optional<PlanProduct> found(Wish wish, FittingProduct product, MarketInputs inputs, Listing venue) {
         if (inputs == null || product.answer().ask() == null) return Optional.empty();
         List<String> concerns = product.broken().stream().map(ProductRules.Check::text).toList();
         return priced(PlanProduct.Source.FOUND, wish.kind(), product.product(), product.answer().terms(), product.answer().bid(), product.answer().ask(), inputs,
-                perUnit(wish.basis(), inputs), concerns, exchangeId);
+                perUnit(wish.basis(), inputs), concerns, venue);
     }
 
     /** Products on this share somebody has looked at before. Blocking, reads a quote for each. */
@@ -288,14 +289,15 @@ public final class PlanProducts {
                 : basis.euros() == null ? 0 : basis.euros() / PlanBasis.euros(desk, strike).orElse(Double.NaN);
         if (!(perUnit > 0)) return Optional.empty();
         BigDecimal rate = !known.needsFx() ? null : desk.data().fxRate(known.settlementCurrency(), strike).known().orElse(null);
-        return priced(PlanProduct.Source.KNOWN, kind(known.type()), product, known, bid, ask, inputs(times(basis.price(), perUnit), rate), perUnit, List.of(), listing.exchangeId());
+        return priced(PlanProduct.Source.KNOWN, kind(known.type()), product, known, bid, ask, inputs(times(basis.price(), perUnit), rate), perUnit, List.of(), listing);
     }
 
     /**
      * @param perUnit units of the currency its strike is in for one unit of the plan's currency
+     * @param venue   where it is bought; {@code null} while none is chosen
      */
     private Optional<PlanProduct> priced(PlanProduct.Source source, TraderProfile.Product kind, InstrumentRef product, DerivativeTerms terms, BigDecimal bid, BigDecimal ask,
-                                         MarketInputs inputs, double perUnit, List<String> concerns, String exchangeId) {
+                                         MarketInputs inputs, double perUnit, List<String> concerns, Listing venue) {
         BigDecimal middle = bid == null ? ask : bid.add(ask).divide(BigDecimal.TWO, MathContext.DECIMAL64);
         DerivativeTerms complete = desk.derivatives().complete(terms, middle, inputs);
         Optional<ProductCurve> curve = desk.derivatives().curve(complete, bid, ask, inputs, new ArrayList<>());
@@ -305,7 +307,7 @@ public final class PlanProducts {
         ProductCurve worth = curve.get();
         double leverage = worth.price() <= 0 ? 0 : (worth.worth(worth.start() * 1.005, 0) - worth.worth(worth.start() * 0.995, 0)) / worth.price() * 100;
         return Optional.of(new PlanProduct(source, kind, product, PlanProduct.name(complete), complete, ask, currency, leverage, concerns,
-                PlanOutlook.Piece.product(worth, perUnit, euros.get()), fees(exchangeId, complete.issuer(), complete.type().tariffGroup())));
+                PlanOutlook.Piece.product(worth, perUnit, euros.get()), fees(venue, complete.issuer(), complete.type().tariffGroup())));
     }
 
     static TraderProfile.Product kind(ProductType type) {
@@ -328,9 +330,10 @@ public final class PlanProducts {
         return new MarketInputs(Sourced.of(share, now, "", DataQuality.MODEL), null, null, rate == null ? null : Sourced.of(rate, now, "", DataQuality.MODEL), now);
     }
 
-    private PlanOutlook.Fees fees(String exchangeId, String issuer, String group) {
+    /** @param venue {@code null} while none is chosen */
+    private PlanOutlook.Fees fees(Listing venue, String issuer, String group) {
         Instant now = desk.environment().clock().instant();
-        return (side, pieces, volume) -> TypicalCosts.fee(desk.costs(), exchangeId, issuer, group, side, pieces, volume, now);
+        return (side, pieces, volume) -> TypicalCosts.fee(desk.costs(), DirectTrading.names(venue, issuer), issuer, group, side, pieces, volume, now);
     }
 
     private static BigDecimal price(double value) {

@@ -2,6 +2,8 @@ package demo.ui.fx.informer;
 
 import com.aresstack.aitrader.adapter.sec.SecCompanies;
 import com.aresstack.aitrader.application.InstrumentMasterData;
+import com.aresstack.aitrader.application.analysts.RatingLimits;
+import com.aresstack.aitrader.application.analysts.RatingWeight;
 import com.aresstack.aitrader.application.company.CompanyTools;
 import com.aresstack.aitrader.application.company.SecurityLookup;
 import com.aresstack.aitrader.application.currency.CurrencyRates;
@@ -29,9 +31,9 @@ public final class CompanyDesk {
         SecurityLookup lookup = lookup(context, outside);
         context.research().provide(SecurityLookup.class, lookup);
         new CompanyTools(lookup, context.securityInfo(),
-                outside ? symbol -> MarketIntel.get().companyReports().bySymbol(symbol) : null,
-                () -> MarketIntel.get().context(), context.research().findOr(CurrencyRates.class, CurrencyRates.none()), context.worker(),
-                ZoneId.systemDefault()).register(toolbox);
+                outside ? symbol -> MarketIntel.get().companyFigures(symbol) : null,
+                () -> MarketIntel.get().context(), context.research().findOr(CurrencyRates.class, CurrencyRates.none()),
+                context.research().findOr(RatingWeight.class, new RatingWeight(RatingLimits.USUAL)), context.worker(), ZoneId.systemDefault()).register(toolbox);
     }
 
     /** Watchlists and collected index members first: they carry the names the user reads every day. */

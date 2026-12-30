@@ -38,7 +38,7 @@ public final class ThemeManager {
     /** One stylesheet per research feature, so parallel work on them never meets in one file. */
     private final List<String> research = java.util.stream.Stream.of("screener", "sectors", "events", "news", "etf", "quotes", "insight", "daily",
                     "today", "alerts", "pullback", "ideas", "journal", "school", "lab", "briefing", "company", "trader", "product", "watchlist", "finder",
-                    "sources", "volatility")
+                    "sources", "volatility", "evidence")
             .map(name -> Theme.class.getResource("research-" + name + ".css").toExternalForm()).toList();
     private boolean watchingWindows;
 
@@ -82,6 +82,12 @@ public final class ThemeManager {
         scene.getStylesheets().setAll(stylesheets());
         SceneBackdrop.follow(scene);
         watchWindows();
+    }
+
+    /** Only the colours of the active theme, for the first moment of a start; {@link #style} brings the rest. */
+    public void colour(Scene scene) {
+        scene.getStylesheets().setAll(theme().stylesheet());
+        SceneBackdrop.follow(scene);
     }
 
     /** Switch every open window and notify listeners; the choice is not persisted. */

@@ -12,8 +12,11 @@ import com.aresstack.aitrader.application.workspace.ToolArrangement;
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration;
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.PanelConfiguration;
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.SelectionReference;
+import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.TabConfiguration;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
+import com.aresstack.aitrader.domain.MarketScope;
 import com.aresstack.aitrader.domain.NewsPeriod;
+import com.aresstack.aitrader.domain.research.sectors.Sector;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -100,7 +103,8 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
             panels.add(new PanelConfiguration(kind, topics ? WorkspaceState.DEFAULT_GROUP : panel.path("group").asText(null),
                     topics ? PanelSettings.NewsSettings.following("") : readSettings(kind, panel.path("settings")), panel.path("row").asInt(0), panel.path("column").asInt(0),
                     placed, panel.path("maximized").asBoolean(false), placement, panel.path("open").asBoolean(false),
-                    panel.path("minimized").asBoolean(false), readReference(panel.path("selection")), panel.path("layer").asInt(0)));
+                    panel.path("minimized").asBoolean(false), readReference(panel.path("selection")), panel.path("layer").asInt(0),
+                    readScope(panel.path("scope")), readTabs(panel.path("tabs")), frontTab(panel.path("tabs"))));
         }
         // Schema 2 kept side tools as ids in the arrangement; they are panels with a placement now.
         JsonNode legacyOrder = node.path("tools").path("order");
@@ -121,8 +125,51 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
             SelectionReference reference = readReference(entry.getValue());
             if (reference != null) selections.put(entry.getKey(), reference);
         });
+        Map<String, MarketScope> scopes = new LinkedHashMap<>();
+        node.path("scopes").fields().forEachRemaining(entry -> {
+            MarketScope scope = readScope(entry.getValue());
+            if (!scope.everything()) scopes.put(entry.getKey(), scope);
+        });
         return new WorkspaceConfiguration(node.path("id").asText(), node.path("name").asText(null),
-                readTools(node.path("tools")), panels, selections);
+                readTools(node.path("tools")), panels, selections, scopes);
+    }
+
+    /** The tabs of a window from left to right; none in a file from before there were some. */
+    private static List<TabConfiguration> readTabs(JsonNode node) {
+        Map<String, TabConfiguration> tabs = new LinkedHashMap<>();
+        for (JsonNode tab : node) {
+            String id = tab.path("id").asText("");
+            if (!id.isBlank()) tabs.putIfAbsent(id, new TabConfiguration(id, tab.path("group").asText(null), readReference(tab.path("selection"))));
+        }
+        return List.copyOf(tabs.values());
+    }
+
+    private static String frontTab(JsonNode node) {
+        for (JsonNode tab : node) if (tab.path("front").asBoolean(false)) return tab.path("id").asText(null);
+        return null;
+    }
+
+    private static MarketScope readScope(JsonNode node) {
+        JsonNode place = node.path("place"), branch = node.path("branch");
+        Sector sector = enumValue(Sector.class, branch.path("sector").asText(""));
+        java.util.Set<String> industries = readStrings(branch.path("industries"));
+        return new MarketScope(place.path("name").asText("").isBlank() ? null
+                : new MarketScope.Place(place.path("name").asText(), readStrings(place.path("countries")), place.path("index").asText("")),
+                branch.path("name").asText("").isBlank() || sector == null && industries.isEmpty() ? null
+                : new MarketScope.Branch(branch.path("name").asText(), sector, industries));
+    }
+
+    private static void writeScope(ObjectNode written, MarketScope scope) {
+        if (scope.place() != null) {
+            ObjectNode place = written.putObject("place").put("name", scope.place().name());
+            writeStrings(place.putArray("countries"), scope.place().countries());
+            if (scope.place().isIndex()) place.put("index", scope.place().index());
+        }
+        if (scope.branch() != null) {
+            ObjectNode branch = written.putObject("branch").put("name", scope.branch().name());
+            if (scope.branch().sector() != null) branch.put("sector", scope.branch().sector().name());
+            if (!scope.branch().industries().isEmpty()) writeStrings(branch.putArray("industries"), scope.branch().industries());
+        }
     }
 
     private static SelectionReference readReference(JsonNode value) {
@@ -216,11 +263,27 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
             if (panel.minimized()) written.put("minimized", true);
             if (panel.layer() > 0) written.put("layer", panel.layer());
             if (panel.selection() != null) writeReference(written.putObject("selection"), panel.selection());
+            if (panel.scope() != null) writeScope(written.putObject("scope"), panel.scope());
+            if (!panel.tabs().isEmpty()) writeTabs(written.putArray("tabs"), panel);
             writeSettings(written.putObject("settings"), panel.settings());
         }
         ObjectNode selections = node.putObject("selections");
         configuration.selections().forEach((group, reference) -> writeReference(selections.putObject(group), reference));
+        if (!configuration.scopes().isEmpty()) {
+            ObjectNode scopes = node.putObject("scopes");
+            configuration.scopes().forEach((group, scope) -> writeScope(scopes.putObject(group), scope));
+        }
         return node;
+    }
+
+    /** The link and the security of the tab in front are those of the window and stand there. */
+    private static void writeTabs(ArrayNode written, PanelConfiguration panel) {
+        for (TabConfiguration tab : panel.tabs()) {
+            ObjectNode node = written.addObject().put("id", tab.id());
+            if (tab.id().equals(panel.tab())) node.put("front", true);
+            if (tab.group() != null) node.put("group", tab.group());
+            if (tab.selection() != null) writeReference(node.putObject("selection"), tab.selection());
+        }
     }
 
     private static void writeSettings(ObjectNode node, PanelSettings settings) {

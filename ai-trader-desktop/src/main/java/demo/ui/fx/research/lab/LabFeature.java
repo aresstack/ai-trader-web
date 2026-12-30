@@ -37,7 +37,7 @@ public final class LabFeature {
         Clock clock = setup.environment().clock().withZone(ZoneId.systemDefault());
         boolean outside = !DemoMode.active();
         Function<String, Optional<SecurityFundamentals>> bySymbol = outside
-                ? symbol -> MarketIntel.get().companyReports().bySymbol(symbol) : symbol -> Optional.empty();
+                ? symbol -> MarketIntel.get().companyFigures(symbol) : symbol -> Optional.empty();
         LabData data = new LabData(setup.context(), setup.services(), CompanyDesk.lookup(setup.context(), outside), bySymbol, clock);
         install(setup, new BrowserPythonRoom(() -> BrowserChoice.get().current(), data), clock);
     }
@@ -50,7 +50,9 @@ public final class LabFeature {
         setup.services().provide(Calculations.class, calculations);
         PythonTools.register(setup.tools(), calculations, LabFeature::show);
         LabMarkets markets = new LabMarkets(setup.services());
-        setup.views().panel(PanelKind.LAB, (state, context, workspace) -> new LabPanel(calculations, width::set, markets, context, workspace));
+        AskLab ask = new AskLab();
+        ask.register(setup.services());
+        setup.views().panel(PanelKind.LAB, (state, context, workspace) -> new LabPanel(calculations, width::set, markets, ask, context, workspace));
         return calculations;
     }
 

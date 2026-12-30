@@ -2,6 +2,8 @@ package com.aresstack.aitrader.domain.briefing.daily;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Objects;
 
@@ -17,11 +19,13 @@ import java.util.Objects;
  * @param text     the sentence of the report that named it
  * @param expected what was expected, as the end of a sentence, e.g. "ein schwacher Tag"
  * @param day      the day it is about
+ * @param until    from this time of that day on there is nothing left to watch for, by German clocks: the figure is out, or
+ *                 the exchange trades and everybody sees how the day goes; null when nobody knows more than the day
  */
 public record WatchPoint(Kind kind, String subject, List<String> names, String key, BigDecimal mark, String text,
-                         String expected, LocalDate day) {
+                         String expected, LocalDate day, LocalTime until) {
     public enum Kind {
-        /** An economic figure comes in as expected. */
+        /** A date of the calendar: a figure comes in as expected, or something is decided that no figure tells. */
         RELEASE,
         /** A company publishes its results. */
         RESULTS,
@@ -43,5 +47,10 @@ public record WatchPoint(Kind kind, String subject, List<String> names, String k
         key = key == null ? "" : key.strip();
         text = text == null ? "" : text.strip();
         expected = expected == null ? "" : expected.strip();
+    }
+
+    /** Whether it is still to come at this moment, by German clocks. */
+    public boolean ahead(LocalDateTime now) {
+        return now.isBefore(until == null ? day.plusDays(1).atStartOfDay() : day.atTime(until));
     }
 }

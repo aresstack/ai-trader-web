@@ -1,6 +1,6 @@
 # Datenquellen: wer liefert, wer nicht und warum
 
-Stand: 2026-12-30. Das Programm liest Daten von achtzehn Anbietern außerhalb: comdirect, die US-Börsenaufsicht,
+Stand: 2026-12-30. Das Programm liest Daten von rund zwanzig Anbietern außerhalb: comdirect, die US-Börsenaufsicht,
 Nachrichtendienste, Notenbanken, Kalender. Ein Verzeichnis im Programm weiß zu jedem, ob er gerade wirklich liefert. Daraus
 speisen sich das Fenster „Datenquellen“, die Seite [„Zugänge“](../zugangsdaten.md), das Protokoll und das Werkzeug
 `data_sources` der Berater. Alle vier sagen dasselbe in denselben Worten.
@@ -39,6 +39,9 @@ lesen neu, ohne dass jemand etwas aktualisieren muss.
 Ist KeePass nur geschlossen, schaut das Fenster alle zehn Sekunden nach, solange es im Vordergrund steht. Wer KeePass öffnet und
 zurückkommt, findet die wartenden Quellen schon gefragt.
 
+Vor der Anmeldung und nach einer Trennung wartet comdirect. Dass ein Fenster dann schon nach Kursen fragt, ist keine gescheiterte
+Abfrage: Sie hat comdirect nie erreicht.
+
 ## Wann gefragt wird
 
 Der Zustand entsteht aus den Abfragen, die das Programm ohnehin macht. Nur was niemand gebraucht hat, wird eigens geprüft, mit
@@ -49,8 +52,10 @@ einer kleinen Frage je Anbieter (`SourceChecks`):
 - nachdem er einen Zugang, einen Feed oder einen Schalter geändert hat (`MarketIntel.sourcesChanged`),
 - wenn er es verlangt: eine Zeile oder alle zusammen.
 
-Wechselkurse und Zinskurven holt sich das Programm nach eigenem Plan im Hintergrund. Auch diese Abrufe stehen hier, als Teile der EZB und
-des US-Finanzministeriums. Ist der letzte gescheitert, holt „Erneut prüfen“ sie gleich noch einmal.
+Manches holt sich das Programm im Hintergrund, nach eigenem Plan oder sobald ein Fenster es braucht: Wechselkurse und Zinskurven,
+die Geschäftszahlen für den Screener, Berichtstage und erwartete Quartalszahlen, Stammdaten der Optionsscheine. Auch diese Abrufe
+stehen hier, jeder als Teil seines Anbieters. Ist der letzte bei Wechselkursen, Zinskurven oder Geschäftszahlen gescheitert, holt
+„Erneut prüfen“ sie gleich noch einmal.
 
 Informer und Kundenbereich brauchen den Browser und werden nacheinander gelesen, Marketaux gibt nur 25 Antworten am Tag. Von
 selbst fragt das Programm diese drei höchstens einmal am Tag.
@@ -62,7 +67,7 @@ Jeder Wechsel eines Zustands steht einmal in `logs/aitrader-0.log`, nach den Pr�
 ```
 Datenquelle SEC EDGAR: liefert (Pflichtmeldungen 40 in 0,6 s)
 Datenquelle Finnhub: wartet: KeePass ist noch nicht mit dem Programm gekoppelt
-12 von 18 Datenquellen liefern. comdirect-Kundenbereich wartet: nicht angemeldet | …
+12 von 19 Datenquellen liefern. comdirect-Kundenbereich wartet: nicht angemeldet | …
 ```
 
 Im Protokoll stehen nur Anbieter und Umstände, nie eine abgerufene Adresse, ein Schlüssel, Cookies oder etwas aus dem Konto. Was

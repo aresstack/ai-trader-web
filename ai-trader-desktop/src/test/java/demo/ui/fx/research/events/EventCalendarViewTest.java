@@ -2,6 +2,7 @@ package demo.ui.fx.research.events;
 
 import com.aresstack.aitrader.application.events.CalendarItem;
 import com.aresstack.aitrader.application.events.CalendarSelection;
+import com.aresstack.aitrader.application.events.CalendarText;
 import com.aresstack.aitrader.application.events.EventCalendarSource;
 import com.aresstack.aitrader.application.events.EventFeed;
 import com.aresstack.aitrader.application.events.EventQuery;
@@ -268,6 +269,60 @@ class EventCalendarViewTest {
             settle(view);
             assertEquals("19. – 23. April", onFx(view::periodText));
             assertTrue(text(view, "#events-detail").startsWith("Nordlicht Energy"));
+        }
+    }
+
+    @Test void aReportNobodyHasAnnouncedStandsInTheWeekItIsDue() throws Exception {
+        try (CalendarBench bench = new CalendarBench(home, LocalDateTime.of(2026, 12, 8, 17, 45))) {
+            bench.calendar.addSource(new EventCalendarSource() {
+                @Override public String name() { return "Testquelle"; }
+                @Override public EventFeed load(EventQuery query) {
+                    return EventFeed.of(List.of(report("GROS", "Grossmann Optik", 900, LocalDate.of(2026, 12, 9), MarketPhase.BEFORE_OPEN, "4.10", null)));
+                }
+            });
+            bench.watch();
+            EventCalendarView view = bench.open(1180, 640);
+            await("the estimate", () -> text(view, ".empty-state").contains("Als Nächstes"));
+            String empty = text(view, ".empty-state");
+            assertTrue(empty.contains("Als Nächstes: Nordlicht Energy, Quartalszahlen um den 20. Januar."), empty);
+            onFx(() -> {
+                ((javafx.scene.control.Button) view.lookup(".empty-state .button")).fire();
+                return null;
+            });
+            settle(view);
+            assertEquals("18. – 22. Januar", onFx(view::periodText));
+            await("the usual move", () -> text(view, ".week-board").contains("Tag geschätzt · üblich ±5,5 %"));
+            assertTrue(onFx(() -> tile(view, "Nordlicht Energy").getStyleClass().contains("estimated")));
+            String detail = text(view, "#events-detail");
+            assertTrue(detail.startsWith("Nordlicht Energy\nAuf der Watchlist „Beobachtet“\nQuartalszahlen um den 20. Januar\n"), detail);
+            assertTrue(detail.contains("Der Tag ist geschätzt, weil die Zahlen vor einem Jahr am 21. Januar kamen. Meist stimmt das auf eine Woche genau."), detail);
+            assertTrue(detail.contains("Quelle: eigene Schätzung"), detail);
+
+            // The company announces another day: the estimate is gone.
+            bench.calendar.record(List.of(report("NORD", "Nordlicht Energy", 12, LocalDate.of(2027, 1, 27), MarketPhase.AFTER_CLOSE, "1.20", null)));
+            await("the announced day", () -> tiles(view).isEmpty());
+        }
+    }
+
+    /** The source guesses a quarter after the last report; the company has reported three weeks later every year. */
+    @Test void aLargeCompanyStandsWhereItReportsEveryYearNotWhereASourceGuessesIt() throws Exception {
+        try (CalendarBench bench = new CalendarBench(home, LocalDateTime.of(2026, 12, 29, 17, 45))) {
+            MarketEvent guess = report("NORD", "Nordlicht Energy", 120, LocalDate.of(2026, 12, 30), MarketPhase.UNKNOWN, "1.20", null);
+            bench.calendar.addSource(new EventCalendarSource() {
+                @Override public String name() { return guess.source().name(); }
+                @Override public EventFeed load(EventQuery query) {
+                    return EventFeed.of(List.of(new MarketEvent(guess.kind(), guess.subject(), guess.timing(), EventStatus.ESTIMATED, guess.source(), "", guess.details())));
+                }
+            });
+            EventCalendarView view = bench.open(1180, 640);
+            await("the former reports", () -> !bench.desk.between(LocalDate.of(2027, 1, 20), LocalDate.of(2027, 1, 20)).isEmpty());
+            assertTrue(bench.desk.between(LocalDate.of(2026, 12, 28), LocalDate.of(2027, 1, 3)).stream().noneMatch(item -> item.title().equals("Nordlicht Energy")));
+            await("the empty week", () -> !tiles(view).contains("Nordlicht Energy"));
+
+            CalendarItem item = bench.desk.between(LocalDate.of(2027, 1, 20), LocalDate.of(2027, 1, 20)).getFirst();
+            assertTrue(item.estimated());
+            assertEquals("Der Tag ist geschätzt, weil die Zahlen vor einem Jahr am 21. Januar kamen. Meist stimmt das auf eine Woche genau.", CalendarText.certainty(item));
+            assertEquals(new BigDecimal("1.20"), CalendarText.earnings(item).epsEstimate(), "what the source expects stays");
         }
     }
 

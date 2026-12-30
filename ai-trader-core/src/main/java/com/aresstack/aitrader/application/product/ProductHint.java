@@ -1,24 +1,22 @@
 package com.aresstack.aitrader.application.product;
 
+import com.aresstack.aitrader.application.events.EventPhrases;
 import com.aresstack.aitrader.application.events.UpcomingEvent;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.alerts.AlertText;
 import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.product.ProductSituation;
-import com.aresstack.aitrader.domain.product.ProductSituation.Level;
 import com.aresstack.aitrader.domain.product.ProductText;
-import com.aresstack.aitrader.domain.trading.Money;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -80,35 +78,17 @@ public record ProductHint(String id, Topic topic, List<ProductLink> products, St
         return new ProductHint(id, Topic.DECAY, links(melting), title, lines(melting, one -> perDay(one.situation()) + " vom Wert am Tag"), title + ".");
     }
 
-    /** What the usual move after the figures of a company does to every product on it. */
+    /** What the usual move after the figures of a company does to every product on it; of a single one also what it takes. */
     static ProductHint report(String id, String company, UpcomingEvent report, List<OwnProduct> concerned) {
         long days = ChronoUnit.DAYS.between(concerned.getFirst().situation().today(), report.day());
-        String title = report.title() + (days <= 0 ? " heute: " : days == 1 ? " morgen: " : " in " + days + " Tagen: ") + company;
-        String outcomes = report.usualMove().isEmpty() ? "" : concerned.stream()
-                .map(one -> outcome(one, report.usualMove().getAsDouble(), report.day())).flatMap(Optional::stream).collect(Collectors.joining("\n"));
-        return new ProductHint(id, Topic.REPORT, links(concerned), title, report.sentence() + (outcomes.isEmpty() ? "" : "\n" + outcomes),
-                company + ": " + report.sentence());
-    }
-
-    private static Optional<String> outcome(OwnProduct one, double usualMove, LocalDate day) {
-        ProductSituation situation = one.situation();
-        Optional<BigDecimal> now = situation.underlying();
-        Optional<Money> value = situation.value();
-        if (now.isEmpty() || value.isEmpty() || usualMove <= 0) return Optional.empty();
-        String size = ProductText.percent(usualMove / 100);
-        Optional<String> up = after(situation, now.get(), usualMove, day);
-        Optional<String> down = after(situation, now.get(), -usualMove, day);
-        if (up.isEmpty() || down.isEmpty()) return Optional.empty();
-        return Optional.of(one.line("jetzt " + ProductText.about(value.get()) + ", bei +" + size + " " + up.get() + ", bei −" + size + " " + down.get()));
-    }
-
-    private static Optional<String> after(ProductSituation situation, BigDecimal now, double move, LocalDate day) {
-        // The barrier ends the product on the way, whatever the price is afterwards.
-        boolean ended = situation.link().type().hasBarrier() && situation.barrier().map(Level::move).filter(way -> move < 0 ? way.doubleValue() < 0 && move / 100 <= way.doubleValue()
-                : way.doubleValue() > 0 && move / 100 >= way.doubleValue()).isPresent();
-        if (ended) return Optional.of("Knock-out");
-        BigDecimal then = now.multiply(BigDecimal.valueOf(1 + move / 100));
-        return situation.valueAt(then, day).map(value -> "etwa " + ProductText.about(value));
+        String title = report.title() + (report.guessed() ? " voraussichtlich " + EventPhrases.around(report.day(), concerned.getFirst().situation().today()) + ": "
+                : days <= 0 ? " heute: " : days == 1 ? " morgen: " : " in " + days + " Tagen: ") + company;
+        List<String> lines = new ArrayList<>(List.of(report.sentence()));
+        concerned.forEach(one -> report.outcome(one.situation()).ifPresent(outcome -> {
+            lines.add(one.line(outcome.amounts()));
+            if (concerned.size() == 1 && !outcome.sentence().isEmpty()) lines.add(outcome.sentence());
+        }));
+        return new ProductHint(id, Topic.REPORT, links(concerned), title, String.join("\n", lines), company + ": " + report.sentence());
     }
 
     static ProductHint quotes(String id, ProductLink link, String depot, Listing venue, Instant since) {

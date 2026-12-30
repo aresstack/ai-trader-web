@@ -25,7 +25,7 @@ Fenster (LabPanel) ───┘       │              ▲                      
 | `PythonTools` | Kern | `python_run`, `python_question`, `python_help`, `python_results` für die Berater. Die Anleitung ist `python-guide.md` daneben. |
 | `BrowserPythonRoom` | `ai-trader-adapter-python` | Python als WebAssembly (Pyodide) in einer Seite des gewählten Browsers. |
 | `WebBrowser`, `BrowserChoice` | `ai-trader-adapter-browser` | Edge oder Chrome hinter einem Interface, für Anmeldung, Informer und Python. |
-| `LabData`, `LabPanel`, `QuestionPage`, `CalculationFiles` | Oberfläche, `demo.ui.fx.research.lab` | Daten des Programms, Fenster, Seite mit den Fragen, Ablage unter `research/lab/<Nummer>.json`. |
+| `LabData`, `LabPanel`, `QuestionPage`, `AskLab`, `CalculationFiles` | Oberfläche, `demo.ui.fx.research.lab` | Daten des Programms, Fenster, Seite mit den Fragen, Menüeintrag dorthin, Ablage unter `research/lab/<Nummer>.json`. |
 
 Welcher Rechenraum gilt, entscheidet nur `LabFeature`. Ein anderer Weg (ein installiertes Python, ein Dienst) ist eine
 weitere Umsetzung von `PythonRoom`; Werkzeuge, Fenster und Daten bleiben, wie sie sind.
@@ -50,6 +50,8 @@ Satz, der sagt, was die Zahlen heißen; Diagramm und Tabelle stehen darunter.
 - **Wovon sie handeln**, steht über den Fragen: das Wertpapier, das der Nutzer gerade ansieht. Der Name ist der Link zur
   Suche, und jedes Wertpapier lässt sich auf die Seite ziehen. Bei einem Schein oder Zertifikat zählt die Aktie dahinter
   (`ProductLinks`), auch im Depot. Nur `product` fragt nach dem Papier selbst; seine Nummer steht hinter dem Namen.
+- **„Im Forschungslabor fragen“** im Rechtsklick-Menü jedes Wertpapiers führt zu den Fragen über genau dieses (`AskLab`),
+  auch wenn die anderen Fenster etwas anderes zeigen.
 - **Dieselbe Frage zum selben Wert** ersetzt ihre frühere Antwort. Diese steht sofort da, bis die neue kommt.
 - **Was gerade nicht geht**, ist grau, und der Tooltip nennt den Grund.
 - **Berater** stellen dieselben Fragen mit `python_question`, das kostet kein selbst geschriebenes Skript. Ihre Antwort
@@ -67,6 +69,15 @@ Satz, der sagt, was die Zahlen heißen; Diagramm und Tabelle stehen darunter.
 
 So antwortet ein Skript: zuerst der Satz mit der Antwort, dann, wie viele Fälle dahinterstehen. „Üblicherweise“ heißt
 Median. Sind es zu wenige Fälle, sagt es das (`desk.DataError`) und rät nicht. Es beschreibt, was war, und empfiehlt nichts.
+Ein Index hat keine Währung (`attrs["currency"]` ist leer), zählt in Punkten und bekommt seinen Artikel: „der DAX“.
+
+Ob ein Unterschied Zufall sein kann, misst ein Skript an der Streuung der Fälle selbst (`slump`: Wilcoxon-Test), nicht am
+Vergleich mit zufällig gezogenen Tagen. Unruhige Tage kommen in Gruppen, und nach einem Kurssturz schwankt alles stärker. An
+Kursen ohne jeden Zusammenhang nachgestellt (2026-12-30, dreimal 400 Reihen über zehn Jahre) meldete der Vergleich mit
+Zufallstagen in 32 bis 37 von 100 Reihen ein Muster, wo es 10 sein dürften; der Test an den Fällen in 6 bis 10.
+
+Alle Fragen sind mit echten Kursen durchgesehen: S&P 500, Nasdaq, Google, Öl und EUR/USD, auch mitten in der Krise von 2008.
+Erfundene Kurse zeigen nicht, was dort auffiel: mehrere Stürze in einer Woche, ein Abstieg in Stufen, vier Nachkommastellen.
 
 ### Wie `product` rechnet
 
@@ -78,6 +89,8 @@ jedem gleich langen Zeitraum der letzten zehn Jahre und liest in der Tabelle ab,
 - Gehalten wird bis zum letzten Tag, längstens ein Jahr; ein Papier ohne letzten Tag einen Monat. Die Tabelle nennt die
   anderen Fristen.
 - Ob die Barriere unterwegs berührt wurde, sagen Tageshoch und Tagestief. Ein Knock-out zählt als Totalverlust.
+- Gebühren gehen ab: die der [Preisliste](../domain/gebuehren.md) für den Einsatz, den der Nutzer unter „Mein Handel“ je Trade
+  angibt. Die Auszahlung am letzten Tag kostet nichts. Auch die Aktie zum Vergleich zahlt ihre Gebühren.
 - Ein Faktor-Zertifikat rechnet mit der Bewegung jedes einzelnen Tages, höchstens drei Monate weit: Zinsen fehlen darin.
 - Ein Express-Zertifikat kann vorzeitig enden; dafür passt die Rechnung nicht, und das sagt die Antwort.
 - Die Zeiträume überschneiden sich, und die Aktie ist in ihnen meist gestiegen. Beides steht dabei.
@@ -133,6 +146,7 @@ statt es in der Anleitung zu verbieten:
 - **Tabellen**: `print(tabelle)` zeigt eine richtige Tabelle. Zeilennummern, die nach dem Sortieren nichts mehr sagen,
   fallen weg. `LabWords` übersetzt die Spaltennamen des Programms und von pandas für den Nutzer; Skript und Berater
   sehen weiter die kurzen.
+- **Zahlen in Sätzen** liest der Nutzer wie überall im Programm: Aus `12.3` wird 12,3, aus `2,674` wird 2.674.
 - **Text in Spalten**, etwa die Zusammenfassung einer Regression, bricht nicht um.
 - **Fehler** nennen, was es stattdessen gibt: die Spalten der Tabelle, die Funktionen von `desk` und ihre Angaben.
 

@@ -32,7 +32,14 @@ Der erste Stand erscheint nach den ersten 48 Aktien, der Rest folgt. Danach wird
 
 Bausteine für ein weiteres Fenster über einen ganzen Markt: `MarketChoice` (Auswahl des Markts mit Stand im Tooltip),
 `FocusedShare` (die Aktie im Fokus, hinter einem Optionsschein der Basiswert), `StockDetail` (Chart und Zahlen einer
-Aktie), `StockInstruments` (Aktie anklicken, Chart öffnen) und `ViewMemory` (was sich ein Fenster merkt).
+Aktie), `PercentPlot` (mehrere Verläufe in Prozent seit einem Tag, ihre Farben stehen im Stylesheet des Fensters),
+`StockInstruments` (eine Aktie weitergeben, ihren Chart öffnen) und `ViewMemory` (was sich ein Fenster merkt).
+
+`ViewMemory.window(panelId)` merkt sich etwas je Fenster, auch über einen Neustart. Fenster bekommen dabei neue Kennungen.
+Deshalb übernimmt jedes, was ein Fenster seiner Art mit derselben Kennung zuletzt gezeigt hat, sonst das zuletzt benutzte.
+
+Eigene Gruppen neben den Indizes und Watchlists, etwa die ETFs eines Bereichs, trägt `StockMarkets.beside(prefix, gruppen)` ein.
+Ihre Kurse sammelt dann derselbe `HistoryKeeper`, und `StockDesk` rechnet sie wie jeden Markt.
 
 ## Watchlists
 
@@ -44,9 +51,14 @@ dahinter (`ProductLinks`). Fonds, Indizes und Währungen bleiben draußen.
 - `stock-sectors.tsv` (Kern) ordnet jede Aktie der angebotenen Indizes einem von elf Sektoren zu, 711 Aktien. Die
   Branche kommt aus dem gemeinsamen Unternehmensverzeichnis (`CompanyDirectory`). Kommt ein neues Indexmitglied dazu,
   schlägt `StockDeskTest.everyMemberOfTheShippedIndexesHasASectorAndAnIndustry` an: Zeile ergänzen.
-- `us-figures.tsv` (adapter-sec) enthält die Geschäftszahlen von 517 US-Unternehmen aus den Meldungen an die
-  Börsenaufsicht SEC. `SecMarketFiguresSeed` (Testquellen von adapter-sec) schreibt die Datei neu, das dauert knapp
-  eine Minute. Im Programm holt `FigureBook` die Zahlen einmal in der Woche frisch, drei Minuten nach der Anmeldung.
+- `us-figures.tsv` (adapter-sec) enthält die Geschäftszahlen der 518 US-Aktien aus den Berichten an die Börsenaufsicht
+  SEC, jede in der Währung, in der ihr Unternehmen berichtet. Gerechnet wird wie im Fenster „Unternehmen“ (`SecFigures`),
+  deshalb nennen Screener und Fenster dieselbe Zahl.
+- Mit dieser Datei startet das Programm. Einmal am Tag, drei Minuten nach der Anmeldung, liest `FigureBook` die
+  Unternehmen neu, die seither berichtet haben. Welche das sind, sagen wenige Antworten der SEC für alle zusammen
+  (`SecFrames`). In den Wochen der Quartalszahlen dauert das einige Minuten, an den übrigen Tagen wenige Sekunden.
+- `SecMarketFiguresSeed` (Testquellen von adapter-sec) schreibt die Datei für eine neue Fassung des Programms, das dauert
+  etwa zehn Minuten. Nötig ist es nicht, sie erspart nur dem ersten Start das Nachlesen.
 - Für deutsche und europäische Unternehmen gelten die gespeicherten Unternehmensseiten (`CompanyPageFigures`). Dort steht der
   Börsenwert in Euro, der Gewinn aber in der Währung, in der die Firma berichtet; alles kommt in eine Währung.
 - Was niemand weiß, bleibt unbekannt. Eine unbekannte Zahl macht nie einen Treffer und schließt nie stillschweigend

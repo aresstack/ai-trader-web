@@ -178,12 +178,16 @@ final class WorldFilters extends FitRow {
         };
     }
 
-    /** Sets everything without telling the window. */
-    void set(Set<String> wantedThemes, String wantedPlace, WorldSubject.Kind wantedKind, Company wantedShare) {
+    /** The share somebody asked the window for; null while it is about all events, the user's shares or the one in focus. */
+    Company asked() {
+        return kind == WorldSubject.Kind.SHARE ? share : null;
+    }
+
+    /** Sets what the window is about without telling it; the place and the industry stay. */
+    void set(Set<String> wantedThemes, WorldSubject.Kind wantedKind, Company wantedShare) {
         Set<String> known = new LinkedHashSet<>(wantedThemes);
         known.retainAll(themes);
-        WorldCountries.Place found = countries.place(wantedPlace);
-        filter = filter.withThemes(known).withPlace(found.everywhere() || !found.known() ? "" : found.label(), found.known() ? found.codes() : Set.of());
+        filter = filter.withThemes(known);
         kind = wantedKind == WorldSubject.Kind.SHARE && wantedShare == null ? WorldSubject.Kind.ALL : wantedKind;
         share = wantedShare;
         name();

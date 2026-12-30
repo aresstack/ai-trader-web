@@ -3,6 +3,7 @@ package demo.ui.fx.settings;
 import com.aresstack.aitrader.adapter.comdirect.LoginLocatorSettings;
 import com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings;
 import com.aresstack.aitrader.adapter.local.background.JsonSpendingStore;
+import com.aresstack.aitrader.adapter.local.cost.JsonFeeTariffSource;
 import com.aresstack.aitrader.adapter.local.product.JsonProductMemoryStore;
 import com.aresstack.aitrader.adapter.local.trader.JsonTraderProfileStore;
 import com.aresstack.aitrader.application.advisors.Advisor;
@@ -55,6 +56,7 @@ final class SettingsFixture {
     final ChartTemplates templates;
     final Shortcuts shortcuts;
     final TraderProfiles trader;
+    final JsonFeeTariffSource fees;
     final BackgroundModel background;
     final ProductMemory products;
     final RatingSettings ratings;
@@ -81,6 +83,7 @@ final class SettingsFixture {
         templates = new ChartTemplates(new JsonChartTemplateStore(directory.resolve("chart-templates.json"), directory.resolve("indicator-profiles.json"), List.of()));
         shortcuts = new Shortcuts(DeskShortcuts.catalog(), new JsonShortcutStore(directory.resolve("shortcuts.json")));
         trader = new TraderProfiles(new JsonTraderProfileStore(directory.resolve("trader.json")), Runnable::run);
+        fees = new JsonFeeTariffSource(directory.resolve("trading"));
         background = new BackgroundModel(PlainModel.none(""), new JsonSpendingStore(directory.resolve("spending.json")), BackgroundModel.Shelf.none(),
                 BackgroundModel.Teller.silent(), Clock.systemDefaultZone());
         products = new ProductMemory(new JsonProductMemoryStore(directory.resolve("products.json")), Runnable::run);
@@ -98,6 +101,7 @@ final class SettingsFixture {
 
     SettingsPages pages() {
         return new SettingsPages(login, accesses, locators).defaults(defaults).chartTemplates(templates).shortcuts(shortcuts).trader(trader)
+                .fees(fees, Clock.systemDefaultZone(), false)
                 .notices(NoticeSettings.get(), "").products(products).ratings(ratings.weight()).daily(daily, () -> new BackgroundModel.Quote("demo/schnell", ModelPrice.UNKNOWN, 0.8, "")).background(background).backups(backups).advisors(advisors).setUp(() -> setUps++)
                 .restart(() -> restarts++);
     }

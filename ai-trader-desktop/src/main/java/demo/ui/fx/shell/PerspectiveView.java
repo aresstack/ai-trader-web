@@ -18,7 +18,6 @@ import demo.ui.fx.toolwindow.ToolWindowLayout;
 import demo.ui.fx.toolwindow.ToolWindowModel;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
-import javafx.scene.Node;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
@@ -43,14 +42,17 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
     private final Runnable modelListener;
     private final Runnable sizeListener;
     private boolean applying;
+    /** The whole desk is being set up, not a single window opened by the user: its windows come one after another. */
+    private boolean settingUp = true;
 
     public PerspectiveView(DesktopContext context, FxWorkspace workspace) {
         this.workspace = workspace;
         registry = new PanelRegistry(workspace, new PanelFactory(context));
         panels = new PanelHost(workspace, registry);
         syncTools(workspace.state());
-        layout = new ToolWindowLayout(model, panels);
-        layout.setOnFloat(id -> workspace.execute(new WorkspaceCommand.MoveTool(id, ToolArrangement.CENTER, 0)));
+        layout = new ToolWindowLayout(model, panels, id -> workspace.execute(new WorkspaceCommand.MoveTool(id, ToolArrangement.CENTER, 0)),
+                this::inTurn);
+        settingUp = false;
         // A side window has the focus like one in the centre: the linked windows can follow it too.
         layout.setOnWorkedIn(id -> workspace.execute(new WorkspaceCommand.FocusPanel(id)));
         // Central windows and minimized ones dock through the same command as a rail drag.
@@ -100,9 +102,28 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
                 javafx.application.Platform.runLater(() -> registry.existing(opened.panel().panelId()).ifPresent(WorkspacePanel::opened));
             }
             case WorkspaceEvent.PanelClosed closed -> syncTools(workspace.state());
-            case WorkspaceEvent.LayoutReplaced replaced -> syncTools(replaced.state());
+            case WorkspaceEvent.LayoutReplaced replaced -> {
+                settingUp = true;
+                try {
+                    syncTools(replaced.state());
+                } finally {
+                    settingUp = false;
+                }
+            }
             default -> { }
         }
+    }
+
+    /** Builds the windows whose turn has not come yet, for whoever needs the whole desk at once. */
+    public void complete() {
+        registry.queue().all();
+    }
+
+    /** A window in a side column: at once for the user who opens it, in its turn when the whole desk is set up. */
+    private void inTurn(String id, Runnable build) {
+        WindowQueue queue = registry.queue();
+        if (settingUp || queue.contains(id)) queue.add(id, WindowQueue.Turn.SIDE, build);
+        else build.run();
     }
 
     /** Register a tool window for every slot panel, drop the others, then apply the arrangement. */
@@ -147,7 +168,7 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
     /** What a panel puts into the bar of its side window; null for the plain name. */
     private static ToolHeader header(WorkspacePanel panel, PanelKind kind) {
         if (panel.headerCentre() != null) {
-            return new ToolHeader(panel.title(), panel.titleLead(), panel.titleControls(), panel.headerCentre(), panel.headerControls(), panel::titleCard);
+            return new ToolHeader(panel.titleName(), panel.titleLead(), panel.titleControls(), panel.headerCentre(), panel.headerControls(), panel::titleCard);
         }
         return new ToolHeader(new ReadOnlyStringWrapper(kind.label()), panel.titleLead(), List.of(), null, panel.headerControls(), panel::titleCard);
     }
@@ -173,10 +194,11 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
             case FUNDAMENTAL_CHART -> Icons.INDICATORS;
             case WARRANTS -> Icons.WARRANT;
             case CERTIFICATES -> Icons.CERTIFICATE;
+            case PRODUCT_COMPARISON -> Icons.LAYERS;
             case WORLD -> Icons.GLOBE;
             case WHITEBOARD -> Icons.WHITEBOARD;
             case SCREENER, SECTORS, MARKET_MAP, EVENT_CALENDAR, ETF_SCREENER, INSIDER_TRADES, QUOTE_SOURCES,
-                 STOCK_BRIEFING, INSIGHT, DATA_SOURCES, TODAY, ALERTS, PULLBACKS, IDEAS, JOURNAL, LAB, SCHOOL, VOLATILITY ->
+                 STOCK_BRIEFING, INSIGHT, DATA_SOURCES, TODAY, ALERTS, PULLBACKS, IDEAS, JOURNAL, HIT_RATES, LAB, SCHOOL, VOLATILITY ->
                     demo.ui.fx.research.ResearchPanels.icon(kind);
             default -> demo.ui.fx.trading.TradingPanels.icon(kind);
         };

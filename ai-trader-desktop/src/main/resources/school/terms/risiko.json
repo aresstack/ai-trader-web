@@ -72,17 +72,17 @@
     "short": "Der schlechteste Kurs, mit dem du ernsthaft rechnest. Frag dich vor dem Kauf, was du dort verlieren würdest.",
     "example": "Kauf bei 40 €, Stresskurs 32 €: Mit 50 Stück wären das 400 € Verlust.",
     "watch": "Er liegt tiefer als dein Stopp, denn über Nacht kann der Kurs ihn einfach überspringen.",
-    "show": {"window": "product_comparison", "target": "Schlechtester Fall"},
+    "show": {"window": "product_comparison", "target": "Schlechter Fall"},
     "related": ["Sicherheitspuffer", "Kurslücke", "Schlechtester Fall"],
     "lesson": "ruecksetzer/plan-vor-dem-kauf"
   },
   {
     "term": "Chance-Risiko-Verhältnis",
-    "also": ["CRV", "Chance/Risiko", "Chance zu Risiko", "Chance-Risiko", "Verhältnis von Chance zu Risiko"],
+    "also": ["CRV", "Chance und Risiko", "Chance/Risiko", "Chance zu Risiko", "Chance-Risiko", "Verhältnis von Chance zu Risiko"],
     "short": "Wie viel du gewinnen kannst, verglichen mit dem, was du riskierst.",
     "example": "Kauf 40 €, Stopp 38 €, Ziel 46 €: 6 € Chance für 2 € Risiko, also 3 zu 1. Dann genügt es, wenn jeder vierte Handel klappt.",
     "watch": "Ein Ziel hinter dem nächsten Widerstand macht nur auf dem Papier ein gutes Verhältnis.",
-    "show": {"window": "ideas", "target": "Chance/Risiko"},
+    "show": {"window": "chart", "target": "Zeichenwerkzeuge > Chance und Risiko"},
     "related": ["Trefferquote", "Kursziel", "Stopp", "Erwartungswert"],
     "lesson": "risiko/chance-zu-risiko"
   },

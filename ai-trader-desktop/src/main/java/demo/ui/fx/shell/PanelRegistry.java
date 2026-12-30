@@ -22,8 +22,9 @@ import java.util.Optional;
 /**
  * The panel instances of one perspective, one per panel id, independent of where they are
  * shown. Each panel sees the selection of its {@link PanelState#selectionGroup()}: its own
- * instrument, or that of the group it is explicitly linked to. One that listens to the lists, such as the trade plan,
- * also hears of the security in focus: it is about what the user is at, whichever window that came from.
+ * instrument, or that of the group it is explicitly linked to; one with tabs sees that of the tab in front. One that
+ * listens to the lists, such as the trade plan, also hears of the security in focus: it is about what the user is at,
+ * whichever window that came from. One with a list hears of the place and the line of business its group is narrowed to.
  * Tool slots and the central area only borrow a panel's node; moving a panel re-parents
  * the same instance, so subscriptions, inputs and scroll positions survive the move.
  */
@@ -34,6 +35,8 @@ public final class PanelRegistry implements AutoCloseable {
     private final Map<String, PanelState> states = new LinkedHashMap<>();
     /** The selection each panel was told of last. */
     private final Map<String, Selection> told = new HashMap<>();
+    /** The windows of the perspective whose turn to be built has not come. */
+    private final WindowQueue queue = new WindowQueue();
     private final Subscription events;
 
     public PanelRegistry(FxWorkspace workspace, PanelFactory factory) {
@@ -57,6 +60,7 @@ public final class PanelRegistry implements AutoCloseable {
             states.put(state.panelId(), state);
             WorkspacePanel created = panel;
             selection(state).ifPresent(selection -> tell(id, created, selection));
+            narrow(panel, state);
         }
         return panel;
     }
@@ -76,8 +80,14 @@ public final class PanelRegistry implements AutoCloseable {
         panel.selectionChanged(selection);
     }
 
+    /** The panel of a window that is open; one that is only waiting for its turn is built for whoever asks. */
     public Optional<WorkspacePanel> existing(String panelId) {
+        if (!panels.containsKey(panelId)) queue.now(panelId);
         return Optional.ofNullable(panels.get(panelId));
+    }
+
+    WindowQueue queue() {
+        return queue;
     }
 
     /** Last state the registry saw for a panel; the workspace state is authoritative. */
@@ -110,6 +120,11 @@ public final class PanelRegistry implements AutoCloseable {
                 demo.ui.fx.assistant.AdvisorComposer.get().refresh();
             }
             case WorkspaceEvent.ListingSelected selected -> route(selected.group(), selected.selection(), selected.sourcePanelId());
+            case WorkspaceEvent.ScopeChanged changed -> panels.forEach((id, panel) -> {
+                // Also the window it was chosen in: a list has one way only to be narrowed.
+                PanelState state = states.get(id);
+                if (state != null && changed.group().equals(state.selectionGroup())) narrow(panel, state);
+            });
             default -> { }
         }
     }
@@ -126,9 +141,15 @@ public final class PanelRegistry implements AutoCloseable {
         WorkspacePanel panel = panels.get(state.panelId());
         if (panel == null) return;
         panel.apply(state);
-        if (previous != null && !Objects.equals(previous.selectionGroup(), state.selectionGroup())) {
-            tell(state.panelId(), panel, selection(state).orElse(null));
-        }
+        if (previous == null) return;
+        boolean relinked = !Objects.equals(previous.selectionGroup(), state.selectionGroup());
+        // Another tab in front has an instrument of its own, also where the window's key stays the same.
+        if (relinked || !Objects.equals(previous.tab(), state.tab())) tell(state.panelId(), panel, selection(state).orElse(null));
+        if (relinked) narrow(panel, state);
+    }
+
+    private void narrow(WorkspacePanel panel, PanelState state) {
+        if (!state.kind().narrowedBy().isEmpty()) panel.scopeChanged(workspace.state().scopeOf(state));
     }
 
     private void route(String group, Selection selection, String sourcePanelId) {
@@ -156,6 +177,7 @@ public final class PanelRegistry implements AutoCloseable {
 
     @Override public void close() {
         events.close();
+        queue.clear();
         for (String id : new ArrayList<>(panels.keySet())) release(id);
     }
 }

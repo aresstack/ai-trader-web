@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.exchanges;
 import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.exchanges.VenueOffer.Standing;
 import com.aresstack.aitrader.application.trading.cost.CostPlanning;
+import com.aresstack.aitrader.application.trading.cost.DirectTrading;
 import com.aresstack.aitrader.application.trading.cost.TariffCostPlanning;
 import com.aresstack.aitrader.application.trading.cost.VenueComparison;
 import com.aresstack.aitrader.domain.Instrument;
@@ -10,6 +11,7 @@ import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.MarketDataSnapshot.Quote;
 import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.currency.ExchangeRate;
 import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.cost.OrderValue;
@@ -20,7 +22,6 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -42,20 +43,6 @@ public final class VenueOffers {
     public static final String ACCOUNT = "EUR";
     /** The last prices of a day arrive with the closing auction; one made this long after the end means longer hours. */
     private static final Duration LONGER_HOURS = Duration.ofMinutes(10);
-    private static final Set<String> DIRECT_WORDS = Set.of("livetrading", "live trading", "direkthandel", "direkt", "außerbörslich",
-            "ausserbörslich", "over the counter");
-    private static final Set<String> DIRECT_IDS = Set.of("LT", "LTR", "OTC");
-    /**
-     * Names of banks that quote securities themselves. No exchange is called after a bank, so a venue with such a name is the
-     * trade with it. "LS Exchange" is an exchange, "Lang &amp; Schwarz" the house behind it.
-     */
-    private static final Set<String> BANKS = Set.of("bank", "société générale", "societe generale", "bnp", "unicredit", "hypovereinsbank", "hvb",
-            "hsbc", "vontobel", "ubs", "citi", "goldman", "morgan stanley", "j.p. morgan", "jp morgan", "jpmorgan", "lbbw", "barclays",
-            "natixis", "lang & schwarz");
-    /** Words of a company's name that do not tell it from another one. */
-    private static final Set<String> COMMON_WORDS = Set.of("bank", "banque", "group", "gruppe", "holding", "international", "markets",
-            "securities", "emittent", "issuer", "europe", "deutschland", "germany", "börse", "london", "frankfurt", "stuttgart", "düsseldorf",
-            "münchen", "hamburg", "hannover", "berlin", "demo");
 
     /**
      * What is asked for.
@@ -77,8 +64,9 @@ public final class VenueOffers {
 
         /** With the issuer and the kind of a product from its terms, where the broker names neither. */
         public static Order of(ProductLink link, OrderDraft.Side side, BigDecimal quantity) {
-            String group = VenueOffers.productGroup(link.instrument());
-            return new Order(side, quantity, VenueOffers.issuer(link), group.isEmpty() ? link.type().tariffGroup() : group);
+            // The terms tell a knock-out from a factor certificate; the broker calls both the same.
+            String group = link.type().tariffGroup();
+            return new Order(side, quantity, VenueOffers.issuer(link), ProductType.issued(group) ? group : VenueOffers.productGroup(link.instrument()));
         }
 
         public boolean buy() {
@@ -108,6 +96,13 @@ public final class VenueOffers {
             return rows.stream().filter(row -> row.behind().isPresent()).reduce((first, second) -> second);
         }
 
+        /** The exchange rates behind the amounts, and those nobody has, in words, each once. */
+        public List<String> rates(CurrencyRates rates) {
+            return rows.stream().flatMap(row -> row.value().stream())
+                    .map(value -> value.rate().map(ExchangeRate::describe).orElseGet(() -> rates.missing(value.volume().currency(), currency)))
+                    .filter(words -> !words.isEmpty()).distinct().toList();
+        }
+
         /** Whether at least one venue has a price and none of them a known fee, e.g. before the tariff is confirmed. */
         public boolean feesMissing() {
             List<VenueOffer> priced = rows.stream().filter(row -> row.value().isPresent()).toList();
@@ -124,7 +119,7 @@ public final class VenueOffers {
     }
 
     /** Who has issued a product, from its terms where the broker does not say; empty when nobody does. */
-    static String issuer(ProductLink link) {
+    public static String issuer(ProductLink link) {
         String issuer = link.instrument().issuer();
         return issuer.isBlank() ? link.terms().map(DerivativeTerms::issuer).orElse("") : issuer;
     }
@@ -135,7 +130,7 @@ public final class VenueOffers {
         if (!known.isEmpty()) return known;
         String type = instrument.type().toLowerCase(Locale.ROOT);
         if (type.contains("etf") || type.contains("fonds") || type.contains("fund")) return "ETF";
-        return type.contains("mini-future") || type.contains("strukturiert") ? "CERTIFICATE" : "";
+        return type.contains("strukturiert") ? "CERTIFICATE" : "";
     }
 
     /**
@@ -143,18 +138,16 @@ public final class VenueOffers {
      * broker lists such a partner as a venue of its own, so its name decides: it says so, it is the issuer's, or a bank's.
      */
     public static boolean direct(Listing listing, String issuer) {
-        if (DIRECT_IDS.contains(listing.exchangeId().strip().toUpperCase(Locale.ROOT))) return true;
-        String venue = listing.venue().toLowerCase(Locale.ROOT);
-        if (DIRECT_WORDS.stream().anyMatch(venue::contains)) return true;
-        if (BANKS.stream().anyMatch(venue::contains)) return true;
-        Set<String> words = words(venue);
-        if (words.contains("lt") || words.contains("otc")) return true;
-        if (issuer != null && !issuer.isBlank() && venue.contains(issuer.strip().toLowerCase(Locale.ROOT))) return true;
-        return words(issuer == null ? "" : issuer).stream().filter(word -> word.length() >= 3 && !COMMON_WORDS.contains(word)).anyMatch(words::contains);
+        return DirectTrading.at(listing, issuer);
     }
 
-    private static Set<String> words(String text) {
-        return Arrays.stream(text.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{Nd}]+")).filter(word -> !word.isEmpty()).collect(Collectors.toSet());
+    /**
+     * The same for a sum of money or a number of pieces.
+     *
+     * @param before the number of pieces found last, or null; see {@link OrderAmount#at}
+     */
+    public Answer compare(ExchangeBoard board, ProductLink link, OrderDraft.Side side, OrderAmount amount, BigDecimal before) {
+        return compare(board, Order.of(link, side, amount.at(piece(board, side).map(Money::amount).orElse(null), before)));
     }
 
     public Answer compare(ExchangeBoard board, Order order) {

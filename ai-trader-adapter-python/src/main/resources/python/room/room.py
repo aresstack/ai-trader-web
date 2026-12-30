@@ -44,6 +44,8 @@ MONTHS = {"Mar": "Mär", "May": "Mai", "Oct": "Okt", "Dec": "Dez", "January": "J
 
 # A number as Python prints it, 12.3 or 1,234.5, but no time and no version.
 DECIMAL = re.compile(r"(?<![\w.,:])([+\-−]?)(\d{1,3}(?:,\d{3})+|\d+)\.(\d+)(?![\w:]|\.\d| Uhr)(\.?)")
+# A whole number with the thousands apart, 2,674: left alone, it would read as two and a bit in German.
+THOUSANDS = re.compile(r"(?<![\w.,:])[1-9]\d{0,2}(?:,\d{3})+(?![\w:]|[.,]\d)")
 # A dict or a list of numbers, printed as Python writes it.
 CODE = re.compile(r"['\"]: |\d\.\d+, ?[+\-]?\d")
 
@@ -110,13 +112,14 @@ class _Out(io.TextIOBase):
 
 
 def _german(text):
-    """Printed numbers the way the user reads them everywhere else in the program: 12,3 instead of 12.3."""
+    """Printed numbers the way the user reads them everywhere else in the program: 12,3 instead of 12.3, 2.674 instead of 2,674."""
     def comma(found):
         sign, whole, part, dot = found.groups()
         day = dot and len(part) == 2 and 1 <= int(part) <= 12 and whole.isdigit() and 1 <= int(whole) <= 31
-        thousands = len(part) == 3 and "," not in whole and whole != "0"  # 12.345 is German already
+        thousands = len(part) == 3 and whole.isdigit() and len(whole) <= 3 and whole != "0"  # 12.345 is German already
         return found[0] if day or thousands else sign + whole.replace(",", ".") + "," + part + dot
-    return "".join(line if CODE.search(line) else DECIMAL.sub(comma, line) for line in text.splitlines(keepends=True))
+    return "".join(line if CODE.search(line) else DECIMAL.sub(comma, THOUSANDS.sub(lambda found: found[0].replace(",", "."), line))
+                   for line in text.splitlines(keepends=True))
 
 
 # --- tables --------------------------------------------------------------------------------------------------
@@ -152,7 +155,7 @@ def _plain(value):
 
 def _short(number):
     try:
-        return f"{number:.4g}".replace(".", ",")
+        return (f"{number:.0f}" if 10_000 <= abs(number) < 1e15 else f"{number:.5g}").replace(".", ",")
     except (TypeError, ValueError):
         return str(number)
 
@@ -183,7 +186,7 @@ def _missing(value):
     return value is None or value is pd.NaT or value is pd.NA or isinstance(value, (numbers.Real, decimal.Decimal)) and value != value
 
 
-def _digits(values):
+def _digits(values, name=""):
     """How many decimals a column needs: as few as keep neighbouring values apart, at most four for small ones."""
     known = [v for v in values if isinstance(v, float) and v == v and v != 0]
     if not known or all(v == int(v) for v in known if abs(v) < 1e15):
@@ -191,10 +194,10 @@ def _digits(values):
     middle = sorted(map(abs, known))[len(known) // 2]
     if middle >= 1000:
         return 0 if middle >= 100_000 else 1
-    if middle >= 1:
+    if middle >= 2 or middle >= 0.1 and "%" in name:
         return 2
     if middle >= 0.1:
-        # An exchange rate such as 0,8512 moves in its last decimals, a correlation or a percentage does not.
+        # An exchange rate such as 0,8512 or 1,0662 moves in its last decimals, a correlation or a ratio does not.
         return 2 if max(known) - min(known) >= 0.2 * middle or all(v == round(v, 2) for v in known) else 4
     if middle >= 0.01:
         return 4
@@ -240,7 +243,7 @@ def _table(value, title):
         for row in counted:
             if isinstance(column[row], float) and column[row].is_integer():
                 column[row] = int(column[row])
-    heads = [{"name": n, "kind": k, "digits": _digits(c) if k == "number" else 0}
+    heads = [{"name": n, "kind": k, "digits": _digits(c, n) if k == "number" else 0}
              for n, k, c in zip(names, kinds, content)]
     return {"kind": "table", "title": title or "", "columns": heads,
             "rows": [list(row) for row in zip(*content)] if content else [],
