@@ -3,7 +3,6 @@ package com.aresstack.aitrader.application.events;
 import com.aresstack.aitrader.domain.Instrument;
 
 import java.time.LocalDate;
-import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Set;
 
@@ -37,13 +36,13 @@ public interface InstrumentLinks {
         };
     }
 
-    /** ISIN and symbol of the security itself. */
+    /**
+     * The ISIN of the security itself. A broker's short symbol is the one of the German exchange, where it can
+     * mean another company than in New York; it is used only when there is nothing else.
+     */
     static Set<String> keys(Instrument instrument) {
-        Set<String> keys = new LinkedHashSet<>();
-        if (instrument == null) return keys;
-        for (String text : new String[]{instrument.isin(), instrument.symbol()}) {
-            if (text != null && !text.isBlank()) keys.add(text.strip().toUpperCase(Locale.ROOT));
-        }
-        return keys;
+        if (instrument == null) return Set.of();
+        String key = instrument.isin().isBlank() ? instrument.symbol() : instrument.isin();
+        return key.isBlank() ? Set.of() : Set.of(key.strip().toUpperCase(Locale.ROOT));
     }
 }

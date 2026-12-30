@@ -54,12 +54,12 @@ class UpcomingEventsTest {
     }
 
     private MarketEvent report(LocalDate day, EventStatus status) {
-        return MarketEvent.earnings(EventSubject.company("DMU", "", "Demo US Corp"), EventTiming.us(day, MarketPhase.AFTER_CLOSE), status, FINVIZ);
+        return MarketEvent.earnings(EventSubject.company("DMU", "US000DEMO019", "Demo US Corp"), EventTiming.us(day, MarketPhase.AFTER_CLOSE), status, FINVIZ);
     }
 
     @Test void aReportInsideTheHoldingTimeIsSaidInOneSentence() {
         calendar.record(List.of(report(THURSDAY, EventStatus.CONFIRMED),
-                MarketEvent.of(EventKind.EX_DIVIDEND, EventSubject.ofSymbol("DMU"), EventTiming.us(THURSDAY.plusDays(5), MarketPhase.UNKNOWN), EventStatus.CONFIRMED, FINVIZ)
+                MarketEvent.of(EventKind.EX_DIVIDEND, EventSubject.company("DMU", "US000DEMO019", "Demo US Corp"), EventTiming.us(THURSDAY.plusDays(5), MarketPhase.UNKNOWN), EventStatus.CONFIRMED, FINVIZ)
                         .withDetails(new EventDetails.Dividend(new BigDecimal("0.25"), "USD"))));
         UpcomingEvents events = new CalendarUpcomingEvents(calendar, null, null);
 

@@ -42,7 +42,7 @@ class EarningsHistoryTest {
     private final EventCalendar calendar = new EventCalendar(CLOCK);
     private final List<Runnable> work = new ArrayList<>();
 
-    private static List<DailyBar> bars(EventSubject subject, int sessions) {
+    private static List<DailyBar> bars(EventSubject subject, MarketSession market, int sessions) {
         List<DailyBar> bars = new ArrayList<>();
         double price = 100;
         for (LocalDate day = LocalDate.of(2025, 11, 3); day.isBefore(LocalDate.of(2027, 1, 9)); day = day.plusDays(1)) {
@@ -113,7 +113,7 @@ class EarningsHistoryTest {
 
         EarningsRecord withoutPrices = history(documents(), (symbol, most) -> {
             throw new IllegalStateException("no key");
-        }, (subject, sessions) -> List.of()).read(COMPANY);
+        }, (subject, market, sessions) -> List.of()).read(COMPANY);
         assertEquals(4, withoutPrices.reports().size());
         assertEquals(OptionalDouble.empty(), withoutPrices.usual());
         assertTrue(withoutPrices.gap().contains("Tageskurse"));

@@ -49,8 +49,12 @@ public final class EarningsHistory {
     /** Daily prices of a company at its home exchange. */
     @FunctionalInterface
     public interface Prices {
-        /** Oldest first; empty when the company cannot be found or there is no source. Blocking. */
-        List<DailyBar> bars(EventSubject subject, int sessions);
+        /**
+         * Oldest first; empty when the company cannot be found or there is no source. Blocking.
+         *
+         * @param market the exchange the company reports at, New York or Xetra
+         */
+        List<DailyBar> bars(EventSubject subject, MarketSession market, int sessions);
     }
 
     private final EventCalendar calendar;
@@ -72,7 +76,7 @@ public final class EarningsHistory {
         this.calendar = Objects.requireNonNull(calendar, "calendar");
         this.days = days == null ? ReportDays::none : days;
         this.figures = figures == null ? PastFigures::none : figures;
-        this.prices = prices == null ? (subject, sessions) -> List.of() : prices;
+        this.prices = prices == null ? (subject, market, sessions) -> List.of() : prices;
         this.worker = Objects.requireNonNull(worker, "worker");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
@@ -152,7 +156,7 @@ public final class EarningsHistory {
             }
         }
         releases.sort(java.util.Comparator.comparing(ReportReactions.Release::date).reversed());
-        List<DailyBar> bars = releases.isEmpty() ? List.of() : quietly(() -> prices.bars(subject, SESSIONS));
+        List<DailyBar> bars = releases.isEmpty() ? List.of() : quietly(() -> prices.bars(subject, market, SESSIONS));
         ReportReactions reactions = ReportReactions.of(releases, bars, releases.size());
         List<PastReport> reports = new ArrayList<>();
         for (ReportReactions.Release release : releases) {
