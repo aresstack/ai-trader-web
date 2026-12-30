@@ -1,0 +1,55 @@
+package com.aresstack.aitrader.application.events;
+
+import com.aresstack.aitrader.domain.Instrument;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * What lies ahead for a security, asked by whatever is about to buy it: the order, the trade plan, a trade
+ * idea, a search. For a derivative the dates of its underlying count, and the day the product itself ends.
+ * Every method answers at once from what is known and never reads from the network; {@link #onChange} tells
+ * when more is known.
+ */
+public interface UpcomingEvents {
+    /** Dates of the security between two days in Germany, both included, nearest first. */
+    List<UpcomingEvent> between(Instrument instrument, LocalDate from, LocalDate to);
+
+    /** The next report of the company behind the security, today included. */
+    Optional<UpcomingEvent> nextReport(Instrument instrument);
+
+    /**
+     * Whether the calendar would know a report of this company up to that day. When it does not, "no report
+     * found" is no all-clear, and whoever warns should say so.
+     */
+    boolean reportsKnown(Instrument instrument, LocalDate to);
+
+    /** Dates that move the whole market: rate decisions, inflation, labour market. */
+    List<UpcomingEvent> market(LocalDate from, LocalDate to);
+
+    /**
+     * Reads in the background what the sentences for one security still lack, above all the usual move after its
+     * reports. For a window that shows this security, not for lists of hundreds; {@link #onChange} follows.
+     */
+    default void prepare(Instrument instrument) {
+    }
+
+    /** Called on any thread after something may have changed. */
+    AutoCloseable onChange(Runnable listener);
+
+    /** Only what deserves a warning before buying: reports and the end of the product. */
+    default List<UpcomingEvent> warnings(Instrument instrument, LocalDate from, LocalDate to) {
+        return between(instrument, from, to).stream().filter(UpcomingEvent::critical).toList();
+    }
+
+    static UpcomingEvents none() {
+        return new UpcomingEvents() {
+            @Override public List<UpcomingEvent> between(Instrument instrument, LocalDate from, LocalDate to) { return List.of(); }
+            @Override public Optional<UpcomingEvent> nextReport(Instrument instrument) { return Optional.empty(); }
+            @Override public boolean reportsKnown(Instrument instrument, LocalDate to) { return false; }
+            @Override public List<UpcomingEvent> market(LocalDate from, LocalDate to) { return List.of(); }
+            @Override public AutoCloseable onChange(Runnable listener) { return () -> { }; }
+        };
+    }
+}

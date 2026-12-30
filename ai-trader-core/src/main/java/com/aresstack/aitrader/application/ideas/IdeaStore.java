@@ -23,5 +23,6 @@ public interface IdeaStore {
     /** A single value kept under a name, such as the last board or the settings. */
     <T> Optional<T> value(String name, Class<T> type);
 
-    void value(String name, Object value);
+    /** Keeps a value under its name; {@code null} removes it. */
+    void keep(String name, Object value);
 }

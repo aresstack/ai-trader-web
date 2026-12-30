@@ -86,6 +86,17 @@ public final class DemoMode {
         return System.getProperty(TIME_PROPERTY, "").isBlank();
     }
 
+    /** The demo's prices move day and night, so its practice orders are executed day and night. */
+    static com.aresstack.aitrader.domain.trading.data.TradingCalendar tradingHours() {
+        return new com.aresstack.aitrader.domain.trading.data.TradingCalendar() {
+            @Override public ZoneId zone() { return ZoneId.of("Europe/Berlin"); }
+            @Override public boolean tradingDay(java.time.LocalDate day) { return true; }
+            @Override public java.time.LocalTime sessionOpen(java.time.LocalDate day) { return java.time.LocalTime.MIN; }
+            @Override public java.time.LocalTime sessionClose(java.time.LocalDate day) { return java.time.LocalTime.MAX; }
+            @Override public boolean holidaysKnown() { return true; }
+        };
+    }
+
     /**
      * The weights of the demo indexes: exact, because their level is defined as the sum of the members'
      * prices times their index factors. The demo therefore shows the contribution view with point
@@ -150,12 +161,5 @@ public final class DemoMode {
             watchlists.add(id, new WatchlistEntry(instrument.name(), listing, "", instrument.isin(), instrument.wkn()));
         }
         watchlists.update(id, list -> new com.aresstack.aitrader.domain.Watchlist(list.id(), name, list.entries()));
-    }
-
-    /** Put the demo share into focus when the perspective shows nothing yet, so the first chart is not empty. */
-    static void focusFirstInstrument(FxPerspectives perspectives) {
-        if (perspectives.active().state().selection(WorkspaceState.DEFAULT_GROUP).isPresent()) return;
-        Instrument share = DemoCompanies.withIsin(DemoMarket.UNDERLYING);
-        perspectives.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, share, DemoMarket.listing(share, "XETRA")));
     }
 }

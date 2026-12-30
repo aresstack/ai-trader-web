@@ -223,11 +223,12 @@ public final class EvidenceTools {
 
     // ---- reading the arguments ----
 
-    private static Situation situation(Map<String, Object> arguments) {
+    /** The situation the arguments market, trend and phase name; the same words for everybody who asks. */
+    public static Situation situation(Map<String, Object> arguments) {
         return new Situation(market(string(arguments, "market")), trend(string(arguments, "trend")), phase(string(arguments, "phase")));
     }
 
-    private static Situation.Market market(String text) {
+    public static Situation.Market market(String text) {
         return switch (plain(text)) {
             case "", "alle", "all", "any" -> Situation.Market.ANY;
             case "us", "usa", "amerika", "america" -> Situation.Market.US;

@@ -18,6 +18,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -255,6 +256,11 @@ public final class EventCalendar {
      * read before untouched; its state says what happened.
      */
     public List<SourceState> refresh(EventQuery query) {
+        return refresh(query, name -> true);
+    }
+
+    /** The same for some of the providers only, chosen by their names. */
+    public List<SourceState> refresh(EventQuery query, java.util.function.Predicate<String> wanted) {
         List<SourceState> states = new ArrayList<>();
         for (EventCalendarSource source : sources) {
             String name;
@@ -263,6 +269,7 @@ public final class EventCalendar {
             } catch (RuntimeException failure) {
                 name = source.getClass().getSimpleName();
             }
+            if (!wanted.test(name)) continue;
             Instant now = clock.instant();
             SourceState before = sourceState(name).orElse(null);
             Instant lastSuccess = before == null ? null : before.lastSuccess();
@@ -365,10 +372,9 @@ public final class EventCalendar {
 
     /** Events of the query, by day, within a day by market capitalisation (largest first), then by name. */
     public List<CalendarEntry> entries(EventQuery query) {
-        List<Asked> asked = query.subjects() == null ? null : query.subjects().stream().map(this::asked).toList();
-        return known().filter(entry -> query.kinds().contains(entry.kind()))
+        return (query.subjects() == null ? known() : known(query.subjects().stream().map(this::asked).toList()))
+                .filter(entry -> query.kinds().contains(entry.kind()))
                 .filter(entry -> entry.timing().dated() && !entry.timing().date().isBefore(query.from()) && !entry.timing().date().isAfter(query.to()))
-                .filter(entry -> asked == null || asked.stream().anyMatch(key -> key.identifies(entry.subject())))
                 .filter(entry -> query.industry().isEmpty() || query.industry().equalsIgnoreCase(entry.subject().industry()))
                 .sorted(ORDER).toList();
     }
@@ -383,13 +389,34 @@ public final class EventCalendar {
         return tracked.stream().map(Tracked::entry).filter(entry -> entry.status() != EventStatus.WITHDRAWN).toList().stream();
     }
 
+    /** The same for the subjects asked for only: looked up by their keys, so asking for one company after another stays quick. */
+    private synchronized Stream<CalendarEntry> known(List<Asked> asked) {
+        Set<Tracked> found = new LinkedHashSet<>();
+        for (Asked reader : asked) {
+            for (String key : reader.keys()) {
+                for (Tracked item : bySubject.getOrDefault(key, List.of())) {
+                    if (reader.identifies(item.subject)) found.add(item);
+                }
+            }
+        }
+        return found.stream().sorted(Comparator.comparingInt(item -> item.number)).map(Tracked::entry)
+                .filter(entry -> entry.status() != EventStatus.WITHDRAWN).toList().stream();
+    }
+
     public synchronized Optional<CalendarEntry> entry(String id) {
         return tracked.stream().filter(item -> item.id.equals(id)).findFirst().map(Tracked::entry);
     }
 
     /** Every event of one company or country, dated or not. */
-    public List<CalendarEntry> eventsOf(EventSubject subject) {
-        return known().filter(entry -> entry.subject().sameAs(subject)).sorted(ORDER).toList();
+    public synchronized List<CalendarEntry> eventsOf(EventSubject subject) {
+        return subject == null ? List.of() : same(subject).map(Tracked::entry).filter(entry -> entry.status() != EventStatus.WITHDRAWN)
+                .sorted(ORDER).toList();
+    }
+
+    /** The events filed under what is known of a subject and really belonging to it, in the order they became known. */
+    private Stream<Tracked> same(EventSubject subject) {
+        return keys(subject).stream().flatMap(key -> bySubject.getOrDefault(key, List.of()).stream()).distinct()
+                .filter(item -> item.subject.sameAs(subject)).sorted(Comparator.comparingInt(item -> item.number));
     }
 
     /**
@@ -407,8 +434,7 @@ public final class EventCalendar {
     public synchronized String industryOf(EventSubject subject) {
         if (subject == null) return "";
         if (!subject.industry().isEmpty()) return subject.industry();
-        return tracked.stream().filter(item -> item.subject.sameAs(subject) && !item.subject.industry().isEmpty())
-                .map(item -> item.subject.industry()).findFirst().orElse("");
+        return same(subject).map(item -> item.subject.industry()).filter(text -> !text.isEmpty()).findFirst().orElse("");
     }
 
     /** Industries of all companies with events, sorted. */
@@ -434,6 +460,14 @@ public final class EventCalendar {
             if (subject.identifiedBy(key)) return true;
             return !ticker.isEmpty() && subject.isin().isEmpty() && ticker.equalsIgnoreCase(subject.symbol());
         }
+
+        /** Under which keys such subjects are filed, see {@link EventCalendar#keys}. */
+        List<String> keys() {
+            if (key == null || key.isBlank()) return List.of();
+            String text = key.strip().toUpperCase(Locale.ROOT);
+            return ticker.isEmpty() ? List.of("isin " + text, "symbol " + text)
+                    : List.of("isin " + text, "symbol " + text, "symbol " + ticker.toUpperCase(Locale.ROOT));
+        }
     }
 
     /** Asks for the ticker once, before the events are gone through, and never while the calendar is locked. */
@@ -458,8 +492,7 @@ public final class EventCalendar {
      */
     public EarningsOutlook earnings(String symbolOrIsin, Instant now) {
         Asked asked = asked(symbolOrIsin);
-        List<CalendarEntry> reports = known()
-                .filter(entry -> entry.kind() == EventKind.EARNINGS_RELEASE && asked.identifies(entry.subject())).toList();
+        List<CalendarEntry> reports = known(List.of(asked)).filter(entry -> entry.kind() == EventKind.EARNINGS_RELEASE).toList();
         Optional<CalendarEntry> next = reports.stream().filter(entry -> entry.when(now) == CalendarEntry.When.TODAY
                 || entry.when(now) == CalendarEntry.When.UPCOMING).min(Comparator.comparing(entry -> entry.timing().date()));
         Optional<CalendarEntry> last = reports.stream().filter(entry -> entry.when(now) == CalendarEntry.When.PAST)

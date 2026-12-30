@@ -31,6 +31,7 @@ public final class NewsFeature {
         // The export access is the one the screener settings hold; symbols assigned through a screener hit count as confirmed.
         var access = new demo.ui.fx.research.screener.FinvizAccessSettings(setup.folder("screener").resolve("finviz-access.json"));
         intel.setFinvizAccess(access::get);
+        intel.setFinvizEntry(access::entry);
         intel.setScreenerSymbols(instrument -> setup.services()
                 .find(com.aresstack.aitrader.application.research.screener.Screeners.class)
                 .flatMap(screeners -> screeners.symbolOf(instrument.id(), instrument.isin()))
@@ -38,7 +39,7 @@ public final class NewsFeature {
                 .orElseGet(() -> com.aresstack.aitrader.application.news.SymbolMatch.none("")));
         if (demo.ui.fx.DemoMode.active()) {
             // The demo asks no outside source: invented insider reports and invented international headlines.
-            intel.install(new com.aresstack.aitrader.adapter.demo.app.DemoWorldNews(), new com.aresstack.aitrader.adapter.demo.app.DemoInsiderTrades(setup.environment().clock()),
+            intel.install(new com.aresstack.aitrader.adapter.demo.app.DemoWorldNews(setup.environment().clock()), new com.aresstack.aitrader.adapter.demo.app.DemoInsiderTrades(setup.environment().clock()),
                     com.aresstack.aitrader.adapter.demo.app.DemoInsiderTrades.symbols());
         } else {
             intel.install(setup.folder("news"));

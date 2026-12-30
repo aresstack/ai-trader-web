@@ -9,6 +9,7 @@ import com.aresstack.aitrader.domain.trading.data.BarSeries;
 import com.aresstack.aitrader.domain.HistoryRequest;
 import com.aresstack.aitrader.domain.trading.plan.TradePlan;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyContext;
+import com.aresstack.aitrader.domain.trading.strategy.StrategyDefinition;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySignal;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
 import demo.ui.fx.chart.CandleChart;
@@ -55,7 +56,7 @@ public final class PlanSignalMarks {
                     for (StrategySignal signal : signals) {
                         if (signal.referencePrice() == null) continue;
                         marks.add(new CandleChart.SignalMark(signal.confirmedAt(), signal.referencePrice(),
-                                signal.type() == StrategySignal.Type.ENTRY, signal.strategyId()));
+                                signal.type() == StrategySignal.Type.ENTRY, name(desk, signal.strategyId())));
                     }
                 } catch (RuntimeException unavailable) {
                     // One rule without data leaves the others and the chart untouched.
@@ -63,5 +64,9 @@ public final class PlanSignalMarks {
             }
         }
         return marks;
+    }
+
+    private static String name(TradingDesk desk, String strategyId) {
+        return desk.strategies().definition(strategyId).map(StrategyDefinition::name).orElse(strategyId);
     }
 }

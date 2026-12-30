@@ -42,6 +42,8 @@ final class ResearchAssembly {
                 new com.aresstack.aitrader.application.notify.Notifications());
         services.provide(com.aresstack.aitrader.application.chart.PriceLines.class,
                 new com.aresstack.aitrader.application.chart.PriceLines());
+        // Which outside sources deliver right now: every feature that reads one makes it known there.
+        services.provide(com.aresstack.aitrader.application.sources.DataSources.class, demo.ui.fx.research.news.MarketIntel.get().sources());
         return services;
     }
 
@@ -53,14 +55,17 @@ final class ResearchAssembly {
         // each looks its partners up at the moment it needs them.
         Map<String, Consumer<ResearchSetup>> features = new LinkedHashMap<>();
         features.put("Mein Handel", demo.ui.fx.research.trader.TraderFeature::install);
+        features.put("KI im Hintergrund", demo.ui.fx.research.background.BackgroundFeature::install);
         features.put("Schein und Basiswert", demo.ui.fx.research.product.ProductFeature::install);
         features.put("Kursquellen", QuotesFeature::install);
         features.put("Ereigniskalender", EventsFeature::install);
         features.put("Screener", ScreenerFeature::install);
+        features.put("Schwankung und Beta je Aktie", demo.ui.fx.research.statistics.StatisticsFeature::install);
         features.put("Branchen und Marktkarte", SectorsFeature::install);
         features.put("Nachrichten und Insidergeschäfte", NewsFeature::install);
         features.put("ETF-Screener", EtfFeature::install);
         features.put("Investmentanalyse", demo.ui.fx.research.insight.InsightFeature::install);
+        features.put("Weltlage", demo.ui.fx.world.WorldFeature::install);
         features.put("Belege", demo.ui.fx.research.evidence.EvidenceFeature::install);
         features.put("Kursalarme", demo.ui.fx.research.alerts.AlertsFeature::install);
         features.put("Rücksetzer", demo.ui.fx.research.pullback.PullbackFeature::install);
@@ -70,6 +75,8 @@ final class ResearchAssembly {
         features.put("Forschungslabor", demo.ui.fx.research.lab.LabFeature::install);
         features.put("Trading-Schule", demo.ui.fx.research.school.SchoolFeature::install);
         features.put("Heute", demo.ui.fx.research.today.TodayFeature::install);
+        // After all features that made their sources known.
+        features.put("Datenquellen", demo.ui.fx.research.sources.DataSourcesFeature::install);
         features.put("Berater fragen", all -> demo.ui.fx.assistant.AskAboutInstrument.install(all.services()));
         features.forEach((name, feature) -> {
             try {

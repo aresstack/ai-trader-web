@@ -3,11 +3,13 @@ package demo.ui.fx.research.evidence;
 import com.aresstack.aitrader.adapter.warehouse.H2EvidenceStore;
 import com.aresstack.aitrader.analysis.evidence.EvidenceLab;
 import com.aresstack.aitrader.analysis.evidence.SignalCatalog;
+import com.aresstack.aitrader.analysis.pattern.PatternRules;
 import com.aresstack.aitrader.application.evidence.Evidence;
 import com.aresstack.aitrader.application.evidence.EvidenceSearch;
 import com.aresstack.aitrader.application.evidence.EvidenceStore;
 import com.aresstack.aitrader.application.evidence.EvidenceTools;
 import com.aresstack.aitrader.application.evidence.InMemoryEvidenceStore;
+import com.aresstack.aitrader.application.evidence.ShareReading;
 import com.aresstack.aitrader.application.research.history.HistoryGroup;
 import com.aresstack.aitrader.application.research.history.HistoryKeeper;
 import com.aresstack.aitrader.application.research.screener.IndexUniverses;
@@ -34,6 +36,13 @@ public final class EvidenceFeature {
     private static final Logger LOG = Logger.getLogger(EvidenceFeature.class.getName());
     private static final String OWNER = "evidence";
 
+    /** Measures anew whenever the user recognises patterns more or less strictly. */
+    private record Following(Runnable end) implements AutoCloseable {
+        @Override public void close() {
+            end.run();
+        }
+    }
+
     private EvidenceFeature() {
     }
 
@@ -44,9 +53,12 @@ public final class EvidenceFeature {
     static void install(ResearchSetup setup, EvidenceLab.Pace pace) {
         StoredPrices prices = new StoredPrices(setup.services(), setup.context() == null ? null : setup.context().securityInfo());
         EvidenceLab lab = new EvidenceLab(SignalCatalog.standard(), prices, store(setup), setup.environment().clock(), EvidenceLab.COSTS, pace);
+        ShareReader reader = new ShareReader(lab, prices, setup.services(), setup.context() == null ? null : setup.context().overview());
         // Closed with the other research services when the application ends.
         setup.services().provide(Evidence.class, lab);
-        EvidenceTools.register(setup.tools(), lab, new ShareReader(lab, prices, setup.services(), setup.context() == null ? null : setup.context().overview()));
+        setup.services().provide(ShareReading.Reader.class, reader);
+        setup.services().provide(Following.class, new Following(PatternRules.observe(() -> lab.use(SignalCatalog.standard()))));
+        EvidenceTools.register(setup.tools(), lab, reader);
         setup.tools().register(show(setup, lab));
         setup.services().find(HistoryKeeper.class).ifPresent(keeper -> follow(keeper, setup, prices, lab));
         lab.start();

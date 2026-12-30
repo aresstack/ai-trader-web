@@ -19,6 +19,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 
 /**
@@ -32,6 +33,9 @@ public final class InformerCollector implements IndexCatalogPort, IndexMembersPo
 
     private final Path pythonHome;
     private final Supplier<BrowserBridge> browsers;
+    /** Held while a script runs. */
+    private final ReentrantLock running = new ReentrantLock();
+    private volatile boolean closed;
     private PythonRuntime python;
     private Value bridge;
 
@@ -44,7 +48,7 @@ public final class InformerCollector implements IndexCatalogPort, IndexMembersPo
         this.browsers = browsers;
     }
 
-    private synchronized Value bridge() {
+    private Value bridge() {
         if (bridge == null) {
             try {
                 python = PythonRuntime.start(pythonHome);
@@ -124,11 +128,16 @@ public final class InformerCollector implements IndexCatalogPort, IndexMembersPo
         }
     }
 
-    private synchronized Value call(String function, Object... arguments) {
+    private Value call(String function, Object... arguments) {
+        running.lock();
         try {
+            if (closed) throw new IllegalStateException("Das Programm wird beendet.");
             return bridge().getMember(function).execute(arguments);
         } catch (PolyglotException failure) {
             throw new IllegalStateException(failure.getMessage() == null ? "Python-Fehler" : failure.getMessage().strip(), failure);
+        } finally {
+            running.unlock();
+            if (closed) close();
         }
     }
 
@@ -169,9 +178,16 @@ public final class InformerCollector implements IndexCatalogPort, IndexMembersPo
         return value.isTextual() && !value.asText().isBlank() ? value.asText() : null;
     }
 
-    @Override public synchronized void close() {
-        if (python != null) python.close();
-        python = null;
-        bridge = null;
+    /** Does not wait for a script that still reads web pages, which can take minutes; it lets go of Python itself when it is done. */
+    @Override public void close() {
+        closed = true;
+        if (!running.tryLock()) return;
+        try {
+            if (python != null) python.close();
+            python = null;
+            bridge = null;
+        } finally {
+            running.unlock();
+        }
     }
 }

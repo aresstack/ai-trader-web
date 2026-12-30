@@ -1,22 +1,50 @@
 package demo.ui.fx.research.events;
 
+import com.aresstack.aitrader.adapter.comdirect.events.ComdirectCalendar;
+import com.aresstack.aitrader.adapter.demo.app.DemoEventCalendar;
+import com.aresstack.aitrader.adapter.feeds.events.DestatisCalendar;
+import com.aresstack.aitrader.adapter.finviz.calendar.FinvizCalendar;
+import com.aresstack.aitrader.adapter.sec.SecCompanies;
+import com.aresstack.aitrader.application.briefing.ReportDays;
+import com.aresstack.aitrader.application.events.CalendarReader;
+import com.aresstack.aitrader.application.events.EarningsHistory;
 import com.aresstack.aitrader.application.events.EventCalendar;
+import com.aresstack.aitrader.application.events.EventCalendarSource;
+import com.aresstack.aitrader.application.events.EventQuery;
 import com.aresstack.aitrader.application.events.EventWatch;
+import com.aresstack.aitrader.application.events.ExpiryDays;
+import com.aresstack.aitrader.application.events.PastFigures;
+import com.aresstack.aitrader.application.events.SourceState;
+import com.aresstack.aitrader.application.events.UpcomingEvents;
+import com.aresstack.aitrader.application.news.SymbolLookup;
+import com.aresstack.aitrader.application.research.ResearchServices;
+import com.aresstack.aitrader.application.research.history.DailyHistory;
+import com.aresstack.aitrader.application.research.history.DailySeries;
+import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.application.research.screener.Screeners;
+import com.aresstack.aitrader.application.sources.DataSource;
+import com.aresstack.aitrader.application.sources.DataSources;
+import com.aresstack.aitrader.application.sources.Watched;
+import com.aresstack.aitrader.application.trading.data.VenueCalendars;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
-import com.aresstack.aitrader.domain.AccountPortfolio;
-import com.aresstack.aitrader.domain.AccountPosition;
+import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.research.ResearchViews;
+import demo.ui.fx.research.news.MarketIntel;
+import demo.ui.fx.research.sources.SourceCatalog;
 import javafx.beans.value.ObservableValue;
 import javafx.scene.Node;
 
-import java.util.ArrayList;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Entry point of the feature "S8: Ereigniskalender mit Berichtsterminen". The application calls {@link #install} once at
@@ -25,74 +53,74 @@ import java.util.Set;
  * signature. A failure in here is reported and leaves every other feature running.
  *
  * <p>Provides {@link EventCalendar} (every feature records its dated events there and reads report
- * dates from it) and {@link EventWatch} (holding periods checked against the calendar).
+ * dates from it), {@link CalendarReader} (the same as a person reads it, own securities marked), {@link EventWatch}
+ * (holding periods checked against the calendar), {@link UpcomingEvents} (what happens to a security before a given
+ * day) and {@link EarningsHistory} (what former reports did to its price).
  */
 public final class EventsFeature {
-    /** Name of the list of open positions in the calendar's scope selection. */
+    /** Name of the group of everything in the depot, for readers that filter the calendar by it. */
     public static final String POSITIONS = "Offene Positionen";
+    /** The folder and market under which all features keep the closes of the leading indexes. */
+    private static final HomeMarket INDEXES = new HomeMarket("index", "Leitindizes", "", List.of(), List.of(), ZoneId.of("Europe/Berlin"));
 
     private EventsFeature() {
+    }
+
+    /** Adds a source to the calendar and to the list of the program's data sources, where it says whether it delivers. */
+    private static void known(ResearchSetup setup, EventCalendar calendar, DataSource source, EventCalendarSource port) {
+        DataSources told = setup.services().find(DataSources.class).orElse(null);
+        if (told == null) {
+            calendar.addSource(port);
+            return;
+        }
+        calendar.addSource(Watched.calendar(told, source.id(), port));
+        // The calendar knows from earlier runs when a source last answered.
+        calendar.sourceState(port.name()).map(SourceState::lastSuccess).ifPresent(at -> told.deliveredBefore(source.id(), at));
+        told.add(source, null, () -> {
+            LocalDate today = LocalDate.now(calendar.clock().withZone(ZoneId.systemDefault()));
+            calendar.refresh(EventQuery.between(today, today.plusDays(14)), port.name()::equals);
+        });
     }
 
     public static void install(ResearchSetup setup) {
         EventCalendar calendar = EventCalendarHome.install(setup.folder("events").resolve("calendar.json"), setup.environment().clock());
         setup.services().provide(EventCalendar.class, calendar);
         setup.services().provide(EventWatch.class, EventCalendarHome.watch());
-        // Sources such as Finviz name US tickers only, readers ask by ISIN: the ticker assigned by hand
-        // or linked by the screener bridges the two. An unconfirmed proposal is not used.
-        calendar.setTickerOfIsin(isin -> {
-            var assigned = setup.services().find(com.aresstack.aitrader.application.news.SymbolLookup.class)
-                    .map(lookup -> lookup.symbolOf(new com.aresstack.aitrader.domain.Instrument(isin, "", "", "", isin, "", null, List.of(), "", "")))
-                    .filter(match -> match != null && match.known() && match.certain())
-                    .map(com.aresstack.aitrader.application.news.SymbolMatch::symbol);
-            return assigned.isPresent() ? assigned
-                    : setup.services().find(Screeners.class).flatMap(screeners -> screeners.symbolOf(isin, isin));
-        });
-        var accounts = setup.context().accountOverview();
-        var trading = setup.context().trading();
-        if (accounts != null || trading != null) {
-            // A position counts by its own identifier and by its underlying, resolved by the trading data
-            // on the worker: a certificate on a share shows the share's report date.
-            PositionSubjects subjects = new PositionSubjects(
-                    product -> trading == null ? null : trading.data().underlying(product),
-                    setup.environment().worker(), setup.environment().clock(), calendar::groupsChanged);
-            calendar.registerGroup(POSITIONS, () -> {
-                List<AccountPosition> positions = new ArrayList<>();
-                AccountPortfolio portfolio = accounts == null ? null : accounts.portfolioProperty().get();
-                if (portfolio != null) positions.addAll(portfolio.positions());
-                if (trading != null) {
-                    var account = trading.data().account();
-                    if (account != null && account.positionsKnown()) positions.addAll(account.positions());
-                }
-                Set<String> keys = subjects.keys(positions);
-                // The screener knows the ticker of instruments it assigned: events that carry a ticker only match as well.
-                setup.services().find(Screeners.class).ifPresent(screeners -> {
-                    for (String key : List.copyOf(keys)) screeners.symbolOf(key, key).ifPresent(keys::add);
-                });
-                return keys;
-            });
-        }
+        boolean demo = "demo".equals(System.getProperty("aitrader.events"));
+        EventDesk desk = new EventDesk(setup.context(), calendar, setup.environment().worker(), demo ? DemoEvents.sources(setup) : sources(setup));
+        setup.services().provide(CalendarReader.class, desk);
+        setup.services().provide(UpcomingEvents.class, desk.upcoming());
+        setup.services().provide(EarningsHistory.class, desk.history());
+        // Sources such as Finviz name US tickers only, readers ask by ISIN: what the desk knows bridges the two.
+        calendar.setTickerOfIsin(isin -> desk.links().of(new Instrument(isin, "", "", "", isin, "", null, List.of())).keys().stream()
+                .filter(key -> !key.equalsIgnoreCase(isin)).findFirst());
+        // A position counts by its own identifier and by its underlying: a certificate on a share shows the share's report.
+        calendar.registerGroup(POSITIONS, desk::positionKeys);
+        // Known from the exchanges' own calendars, so they are there without any provider.
+        calendar.addSource(new ExpiryDays(VenueCalendars.newYork(), VenueCalendars.of("ETR"), calendar.clock()));
         // Synthetic events for UI work; never mixed into a normal start.
-        if ("demo".equals(System.getProperty("aitrader.events"))) {
-            calendar.addSource(new com.aresstack.aitrader.adapter.demo.DemoEventCalendar(calendar.clock()));
+        if (demo) {
+            calendar.addSource(new DemoEventCalendar(calendar.clock()));
         } else {
             boolean finviz = !"off".equals(System.getProperty("aitrader.events.finviz"));
             if (finviz) {
                 // Report dates, ex-days and US economic releases from the public calendar pages, read sparingly.
-                calendar.addSource(new com.aresstack.aitrader.adapter.finviz.calendar.FinvizCalendar(
+                known(setup, calendar, SourceCatalog.FINVIZ_CALENDAR, new FinvizCalendar(
                         calendar.clock(), setup.folder("events").resolve("finviz-fetches.properties")));
             }
             if (!"off".equals(System.getProperty("aitrader.events.comdirect"))) {
                 // German report dates and general meetings, economic figures of all countries; US figures only when Finviz is off.
-                calendar.addSource(new com.aresstack.aitrader.adapter.comdirect.events.ComdirectCalendar(
+                known(setup, calendar, SourceCatalog.COMDIRECT_CALENDAR, new ComdirectCalendar(
                         calendar.clock(), setup.folder("events").resolve("comdirect-fetches.properties"), !finviz));
             }
             if (!"off".equals(System.getProperty("aitrader.events.destatis"))) {
                 // Release dates of German official statistics.
-                calendar.addSource(new com.aresstack.aitrader.adapter.feeds.events.DestatisCalendar(
+                known(setup, calendar, SourceCatalog.DESTATIS, new DestatisCalendar(
                         calendar.clock(), setup.folder("events").resolve("destatis-fetches.properties")));
             }
         }
+        // A warning in an order needs the dates before anybody has looked at the calendar; the start of the program goes first.
+        desk.upkeep().start(demo ? Duration.ZERO : Duration.ofSeconds(15));
         setup.views().panel(PanelKind.EVENT_CALENDAR, (state, context, workspace) -> {
             EventCalendarView view = new EventCalendarView(context, workspace);
             return new WorkspacePanel() {
@@ -114,5 +142,28 @@ public final class EventsFeature {
                 @Override public void close() { view.close(); }
             };
         });
+    }
+
+    /** What the program reads for the real calendar. */
+    private static EventDesk.Sources sources(ResearchSetup setup) {
+        ResearchServices services = setup.services();
+        ReportDays official = (symbol, most) -> MarketIntel.get().companyReports().resultReports(symbol, most).stream()
+                .map(report -> new ReportDays.ReportDay(report.published(), report.form(), report.url())).toList();
+        TickerNumbers numbers = new TickerNumbers(() -> MarketIntel.get().companyReports().listed().stream()
+                .collect(Collectors.toMap(SecCompanies.Listed::symbol, SecCompanies.Listed::isin, (one, other) -> one)));
+        return new EventDesk.Sources(
+                instrument -> {
+                    Set<String> tickers = new LinkedHashSet<>();
+                    services.find(SymbolLookup.class).map(lookup -> lookup.symbolOf(instrument)).filter(match -> match != null && match.known())
+                            .ifPresent(match -> tickers.add(match.symbol()));
+                    services.find(Screeners.class).flatMap(screeners -> screeners.symbolOf(instrument.id(), instrument.isin())).ifPresent(tickers::add);
+                    return tickers;
+                },
+                numbers::isinOf,
+                () -> services.findOr(ReportDays.class, official),
+                () -> services.findOr(PastFigures.class, PastFigures.none()),
+                () -> services.findOr(DailyHistory.class, null),
+                (isin, name, sessions) -> services.find(DailyHistory.class).flatMap(history -> history.series(isin, name, INDEXES, sessions))
+                        .map(DailySeries::bars).orElse(List.of()));
     }
 }

@@ -15,7 +15,9 @@ import com.aresstack.aitrader.domain.DataAvailability;
 import com.aresstack.aitrader.domain.DividendRecord;
 import com.aresstack.aitrader.domain.FundamentalFigure;
 import com.aresstack.aitrader.domain.FundamentalFigure.Kind;
+import com.aresstack.aitrader.domain.InfoSection;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
+import com.aresstack.aitrader.domain.Trend;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -23,6 +25,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
@@ -98,6 +101,24 @@ class CompanyToolsTest {
         assertTrue(text.contains("Empfehlungen der Analysten (Schätzer"), "the course over the months stands next to the broker's ratings: " + text);
     }
 
+    @Test void everyCallSaysWhichWayItWent() throws Exception {
+        LocalDate day = LocalDate.now().minusDays(5);
+        AnalystOpinions rated = new AnalystOpinions(ISIN, "Demo Chips", Instant.now(), "Comdirect Informer", "", DataAvailability.AVAILABLE, true, null,
+                List.of(new AnalystRating("Demo Bank", day, null, "Neutral", AnalystRating.Recommendation.BUY, new BigDecimal("190"), "USD", "Demo Bank senkt Demo Chips auf 'Neutral'",
+                                null, new BigDecimal("210"), null, LocalTime.of(9, 51), ""),
+                        new AnalystRating("Demo Haus", day, null, "Buy", null, new BigDecimal("250"), "USD", "Demo Haus hebt Ziel", Trend.SAME, null, Trend.UP, null, ""),
+                        new AnalystRating("Demo Research", day.minusYears(1), null, "", null, null, "", "Demo Research setzt Demo Chips auf die Liste")),
+                List.of(new InfoSection(AnalystOpinions.REASONS, List.of("Tag", "Haus", "Begründung"), List.of(List.of("01.12.26", "Demo Bank", "Die Nachfrage lässt nach."))),
+                        new InfoSection("Rahmen", List.of(), List.of(List.of("Navigation")))), null);
+        String text = call(tools(isin -> filled(), isin -> rated), "data_analysts", Map.of("security", ISIN));
+        assertTrue(text.contains(" 09:51 | Demo Bank | Neutral (Halten), herabgestuft von Kaufen | 190,00 USD, gesenkt von 210,00\n"), text);
+        assertTrue(text.contains(" | Demo Haus | Buy (Kaufen), belassen | 250,00 USD, angehoben\n"), text);
+        assertTrue(text.contains(" | Demo Research | – | – | Demo Research setzt Demo Chips auf die Liste"), text);
+        assertTrue(text.contains("In den letzten 3 Monaten (2 Bewertungen): 1 mal herabgestuft, 1 mal Kursziel angehoben, 1 mal Kursziel gesenkt"), text);
+        assertTrue(text.contains("Die Nachfrage lässt nach."), text);
+        assertFalse(text.contains("Navigation"), text);
+    }
+
     // ── Helpers ────────────────────────────────────────────────
 
     private static SecurityFundamentals filled() {
@@ -147,7 +168,7 @@ class CompanyToolsTest {
                 return List.of(new Part("Empfehlungen der Analysten", List.of("2026-12-01: kaufen 30"), ""), new Part("Nächster Zahlentermin", List.of("2027-02-24"), ""));
             }
         };
-        MarketContext context = new MarketContext(List::of, null, List.of(), null, List.of(), Clock.systemUTC()).withFacts(List.of(facts));
+        MarketContext context = new MarketContext(List::of, null, List.of(), null, null, Clock.systemUTC()).withFacts(List.of(facts));
         return new CompanyTools(lookup, new SecurityInformation(port, store, () -> Duration.ofDays(7)), null, () -> context, worker, ZoneId.of("Europe/Berlin"));
     }
 

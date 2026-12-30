@@ -1,0 +1,25 @@
+{
+  "id": "unternehmen/falle-erkennen",
+  "title": "Schnäppchen oder Falle?",
+  "minutes": 4,
+  "advisor": "handel",
+  "needs": ["unternehmen/kgv"],
+  "opening": "Eine Aktie ist um sechzig Prozent gefallen und sieht spottbillig aus. Das dachten auch alle, die nach den ersten dreißig Prozent gekauft haben.",
+  "steps": [
+    {"say": "Billig kann noch viel billiger werden. Fällt eine Aktie von hundert auf vierzig Euro und dann noch einmal um sechzig Prozent, stehst du bei sechzehn."},
+    {"say": "Eine Falle ist eine Aktie, die billig aussieht, weil die Firma jedes Jahr weniger wert wird. Das Schnäppchen dagegen ist gesund und nur gerade unbeliebt."},
+    {"say": "Das erste Warnzeichen ist schrumpfender Umsatz, und zwar über Jahre. Ein schlechtes Quartal hat jeder, drei schlechte Jahre haben einen Grund."},
+    {"say": "Das zweite sind steigende Schulden bei fallendem Gewinn. Das dritte ist eine Dividende, die höher ist als der Gewinn."},
+    {"ask": "Der Umsatz fällt seit drei Jahren, und das KGV liegt bei fünf. Was ist das eher?", "choices": ["Eine Falle", "Ein Schnäppchen", "Beides ist gleich wahrscheinlich"], "right": 0, "because": ["Genau. Der Gewinn von heute ist nicht der von morgen, und das weiß der Kurs schon.", "Billig ist es nur, wenn der Gewinn bleibt. Danach sieht es gerade nicht aus.", "Drei Jahre in dieselbe Richtung sind schon ein deutlicher Hinweis."]},
+    {"say": "Weitere Zeichen: Der Finanzchef geht plötzlich, der Bericht kommt später als angekündigt, oder die Firma gibt ständig neue Aktien aus. Eines davon ist Pech, zwei sind eine Warnung."},
+    {"say": "Für ein Schnäppchen spricht, wenn die ganze Branche gefallen ist und diese Firma die gesündeste darin ist. Oder wenn der Grund für den Sturz einmalig ist."},
+    {"ask": "Der ganze Markt fällt um zehn Prozent, eine gesunde Firma fällt mit, und an ihren Zahlen hat sich nichts geändert. Was ist das eher?", "choices": ["Ein Rücksetzer, den ich mir ansehe", "Eine Falle", "Ein Grund zum sofortigen Kauf"], "right": 0, "because": ["Richtig. Hier ist der Markt der Grund und nicht die Firma.", "Dafür müsste mit der Firma selbst etwas nicht stimmen.", "Ansehen ja. Gekauft wird erst, wenn der Boden hält."]},
+    {"say": "Der schnellste Test ist eine einzige Frage: Verdient diese Firma in drei Jahren mehr oder weniger als heute? Hast du keine Antwort, ist das auch eine."},
+    {"say": "Vergiss dabei den alten Höchstkurs. Eine Aktie hat kein Gedächtnis und schuldet dir keine Rückkehr dorthin."},
+    {"task": "Jetzt du: Nimm die Aktie aus deiner Liste, die am stärksten gefallen ist, und zähl die Warnzeichen. Wie viele findest du?", "until": {"opened": {"window": "company"}}, "hint": "Umsatz, Gewinn und Eigenkapital stehen im Fenster Unternehmen, die Meldungen findest du bei den Nachrichten."}
+  ],
+  "remember": "Schrumpft der Umsatz, wachsen die Schulden, und zahlt die Dividende jemand anders? Zwei Warnzeichen genügen, um die Finger wegzulassen.",
+  "next": ["ruecksetzer/messer-oder-erholung", "unternehmen/schulden-und-liquiditaet"],
+  "terms": ["Wertfalle", "Umsatz", "Eigenkapitalquote", "Ausschüttungsquote", "Kapitalerhöhung"],
+  "asOf": "2026-12-30"
+}

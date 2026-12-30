@@ -1,0 +1,288 @@
+package demo.ui.fx.research.alerts;
+
+import com.aresstack.aitrader.application.alerts.AlertDesk;
+import com.aresstack.aitrader.application.alerts.AlertKinds;
+import com.aresstack.aitrader.application.alerts.AlertMarket;
+import com.aresstack.aitrader.application.alerts.AlertReason;
+import com.aresstack.aitrader.application.alerts.AlertRequest;
+import com.aresstack.aitrader.application.alerts.AlertStore;
+import com.aresstack.aitrader.application.notify.Notice;
+import com.aresstack.aitrader.application.notify.Notifications;
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.domain.AggregationPeriod;
+import com.aresstack.aitrader.domain.Candle;
+import com.aresstack.aitrader.domain.HistoricalDataSnapshot;
+import com.aresstack.aitrader.domain.HistoryRequest;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.ListingId;
+import com.aresstack.aitrader.domain.MarketDataSnapshot;
+import com.aresstack.aitrader.domain.alerts.Alert;
+import com.aresstack.aitrader.domain.alerts.conditions.PriceCondition;
+import com.aresstack.aitrader.domain.alerts.conditions.TimeCondition;
+import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
+import com.aresstack.aitrader.application.trading.data.VenueCalendars;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Consumer;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** What the user is told about the alarms, from the desk that watches to the notices. */
+class AlertNoticesTest {
+    private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
+    private static final Instrument DEMO = new Instrument("demo-a", "Demo Industrie AG", "Demo", "EUR", "DEMO00000001", "DEMO01", BigDecimal.ONE, List.of("DEMO"));
+    private static final Instrument OTHER = new Instrument("demo-b", "Demo Handel AG", "Demo", "EUR", "DEMO00000002", "DEMO02", BigDecimal.ONE, List.of("DEMO"));
+
+    private static final class Time extends Clock {
+        Instant now = LocalDateTime.parse("2027-03-10T10:00").atZone(BERLIN).toInstant();
+
+        @Override public ZoneId getZone() {
+            return BERLIN;
+        }
+
+        @Override public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override public Instant instant() {
+            return now;
+        }
+    }
+
+    private static final class Market implements AlertMarket {
+        final Map<String, Consumer<MarketDataSnapshot>> open = new HashMap<>();
+        List<Candle> minutes = List.of();
+
+        @Override public Subscription quotes(Listing listing, Consumer<MarketDataSnapshot> onQuote, Consumer<Throwable> onError) {
+            open.put(listing.instrumentId(), onQuote);
+            return () -> open.remove(listing.instrumentId(), onQuote);
+        }
+
+        @Override public HistoricalDataSnapshot candles(Listing listing, HistoryRequest request) {
+            return new HistoricalDataSnapshot(listing, request.period(), request.period() == AggregationPeriod.ONE_MINUTE ? minutes : List.of(), null, null);
+        }
+
+        @Override public Optional<Listing> venue(Instrument instrument) {
+            return Optional.of(listing(instrument));
+        }
+
+        @Override public TradingCalendar calendar(Listing listing) {
+            return VenueCalendars.of("XETRA");
+        }
+    }
+
+    private final Time clock = new Time();
+    private final Market market = new Market();
+    private final Notifications notifications = new Notifications();
+    private final List<Notice> told = new ArrayList<>();
+    private final List<Notice> mentioned = new ArrayList<>();
+    private final List<String> settled = new ArrayList<>();
+    private final List<String> opened = new ArrayList<>();
+    private List<AlertStore.Stored> kept = List.of();
+    private AlertReason reason = AlertReason.NONE;
+    private AlertDesk desk;
+    private AlertNotices notices;
+
+    private static Listing listing(Instrument instrument) {
+        return new Listing(new ListingId(instrument.id() + ".DEMO"), instrument.id(), "DEMO", "Demo", "EUR", BigDecimal.ONE);
+    }
+
+    @BeforeEach void begin() {
+        notifications.listen(told::add);
+        notifications.onSettled(settled::add);
+        start();
+    }
+
+    /** The program starts, a second time after it was closed. */
+    private void start() {
+        if (desk != null) {
+            notices.close();
+            desk.close();
+        }
+        desk = new AlertDesk(new AlertKinds().register(new PriceCondition.Kind()).register(new TimeCondition.Kind(clock)), new AlertStore() {
+            @Override public List<Stored> load() {
+                return kept;
+            }
+
+            @Override public void save(List<Stored> alerts) {
+                kept = List.copyOf(alerts);
+            }
+        }, market, clock, Runnable::run);
+        notices = new AlertNotices(desk, notifications, (notice, stays) -> mentioned.add(notice), new AlertNotices.Places() {
+            @Override public Runnable of(Alert alert) {
+                return () -> opened.add(alert.name());
+            }
+
+            @Override public Runnable list() {
+                return () -> opened.add("Liste");
+            }
+        }, instrument -> reason, clock);
+        desk.start(notices::remind);
+    }
+
+    private void price(Instrument instrument, String price) {
+        clock.now = clock.now.plusSeconds(5);
+        market.open.get(instrument.id()).accept(new MarketDataSnapshot(listing(instrument), "realtime",
+                Optional.of(new MarketDataSnapshot.Quote(new BigDecimal(price), BigDecimal.TEN, clock.now)), Optional.empty(), Optional.empty(),
+                Optional.of(new BigDecimal("100")), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), clock.now));
+    }
+
+    private Alert below(Instrument instrument, String mark) {
+        return desk.add(AlertRequest.below(instrument, listing(instrument), new BigDecimal(mark)));
+    }
+
+    private void pass(Duration time) {
+        Instant end = clock.now.plus(time);
+        while (clock.now.isBefore(end)) {
+            clock.now = clock.now.plusSeconds(30);
+            desk.tick();
+        }
+    }
+
+    @Test void anAlarmSaysWhatHappenedAndWhy() {
+        reason = new AlertReason("nach den Zahlen von heute Morgen", "seit den Zahlen von heute Morgen");
+        desk.add(AlertRequest.below(DEMO, listing(DEMO), new BigDecimal("98.50")).note("Nachkauf prüfen"));
+        price(DEMO, "99.80");
+        assertTrue(told.isEmpty());
+        price(DEMO, "98.20");
+        Notice notice = told.getFirst();
+        assertEquals("Demo Industrie AG unter 98,50 €", notice.title());
+        assertEquals("98,20 €, −1,8 % heute, nach den Zahlen von heute Morgen\nNachkauf prüfen", notice.text());
+        assertEquals("Demo Industrie ist unter 98,50 Euro gefallen, minus 1,8 Prozent, seit den Zahlen von heute Morgen.", notice.spoken());
+        assertEquals(Notice.Kind.ALARM, notice.kind());
+        assertEquals(Notice.Move.DOWN, notice.move());
+        notice.open().run();
+        assertEquals(List.of("Demo Industrie AG"), opened);
+    }
+
+    @Test void aCardAndItsAlarmAreConfirmedTogether() {
+        Alert first = below(DEMO, "98.50"), second = below(OTHER, "50");
+        price(DEMO, "99.80");
+        price(OTHER, "51");
+        price(DEMO, "98.20");
+        price(OTHER, "49");
+        assertEquals(2, told.size());
+        notifications.settle(told.getFirst().id());
+        assertFalse(desk.find(first.id()).orElseThrow().unseen(), "the card was put away");
+        assertTrue(desk.find(second.id()).orElseThrow().unseen());
+        settled.clear();
+        desk.allSeen();
+        assertEquals(List.of(AlertNotices.ALERT + second.id()), settled, "confirmed in the window, the card goes");
+    }
+
+    @Test void whatWasJustSetCanBeTakenBack() {
+        below(DEMO, "98.50");
+        Notice notice = mentioned.getFirst();
+        assertEquals("Alarm gesetzt", notice.title());
+        assertEquals("Demo Industrie AG unter 98,50 €", notice.text());
+        assertEquals("Rückgängig", notice.actions().getFirst().label());
+        notice.actions().getFirst().run().run();
+        assertTrue(desk.all().isEmpty());
+
+        mentioned.clear();
+        desk.addAll(List.of(AlertRequest.below(DEMO, listing(DEMO), new BigDecimal("98")), AlertRequest.above(OTHER, listing(OTHER), new BigDecimal("60"))));
+        assertEquals(List.of("2 Alarme gesetzt"), mentioned.stream().map(Notice::title).toList(), "one step, one card");
+        assertEquals("Demo Industrie AG, Demo Handel AG", mentioned.getFirst().text());
+    }
+
+    @Test void aProposalAsksAndItsCardGoesWithTheAnswer() {
+        Alert proposed = desk.propose(AlertRequest.below(DEMO, listing(DEMO), new BigDecimal("95")).by("Handelsberater").note("Letztes Tief"));
+        Notice notice = mentioned.getFirst();
+        assertEquals("Handelsberater schlägt einen Alarm vor", notice.title());
+        assertEquals("Demo Industrie AG unter 95,00 €\nLetztes Tief", notice.text());
+        price(DEMO, "94");
+        assertTrue(told.isEmpty(), "it watches nothing before the user has agreed");
+        assertEquals(List.of("Setzen", "Ablehnen"), notice.actions().stream().map(Notice.Action::label).toList());
+        notice.actions().getFirst().run().run();
+        assertFalse(desk.find(proposed.id()).orElseThrow().proposed());
+        assertEquals(List.of(notice.id()), settled);
+
+        desk.propose(AlertRequest.below(DEMO, listing(DEMO), new BigDecimal("90")).by("Handelsberater"));
+        mentioned.getLast().actions().getLast().run().run();
+        assertEquals(1, desk.all().size(), "declined, gone");
+    }
+
+    @Test void anAlarmPutOffComesAgainAndLeavesNothingBehind() {
+        below(DEMO, "98.50");
+        price(DEMO, "99.80");
+        price(DEMO, "98.20");
+        mentioned.clear();
+        Notice.Action later = told.getFirst().actions().getFirst();
+        assertEquals(List.of("In 5 Minuten", "In 15 Minuten", "In einer Stunde", "Morgen um 9 Uhr"), later.choices().stream().map(Notice.Action::label).toList());
+        later.choices().get(1).run().run();
+        notifications.settle(told.getFirst().id());
+        assertEquals("Erinnerung gesetzt", mentioned.getFirst().title());
+        pass(Duration.ofMinutes(14));
+        assertEquals(1, told.size());
+        price(DEMO, "97.40");
+        pass(Duration.ofMinutes(2));
+        Notice again = told.getLast();
+        assertEquals("Demo Industrie AG: unter 98,50 €", again.title());
+        assertEquals("97,40 €, −2,6 % heute", again.text(), "with the price of now");
+        assertEquals(2, desk.all().size());
+        notifications.settle(again.id());
+        assertEquals(1, desk.all().size(), "the reminder has done its work");
+    }
+
+    @Test void whatWasMissedStandsOnOneCard() {
+        below(DEMO, "98.50");
+        below(OTHER, "50");
+        price(DEMO, "99.80");
+        price(OTHER, "51");
+        // Closed at ten, opened again at noon; at half past ten both had fallen for a while.
+        Instant half = LocalDateTime.parse("2027-03-10T10:30").atZone(BERLIN).toInstant();
+        List<Candle> fallen = new ArrayList<>();
+        for (int minute = 1; minute < 119; minute++) {
+            Instant time = LocalDateTime.parse("2027-03-10T10:00").atZone(BERLIN).toInstant().plusSeconds(60L * minute);
+            BigDecimal low = new BigDecimal(time.equals(half) ? "49" : "99");
+            fallen.add(new Candle(time, new BigDecimal("99"), new BigDecimal("99"), low, new BigDecimal("99"), 100L));
+        }
+        market.minutes = fallen;
+        clock.now = LocalDateTime.parse("2027-03-10T12:00").atZone(BERLIN).toInstant();
+        mentioned.clear();
+        start();
+        assertEquals(1, told.size(), told.stream().map(Notice::title).toList().toString());
+        Notice notice = told.getFirst();
+        assertEquals("2 Alarme, während du weg warst", notice.title());
+        assertEquals("Demo Industrie AG unter 98,50 €, 10:30 Uhr\nDemo Handel AG unter 50,00 €, 10:30 Uhr", notice.text());
+        notice.open().run();
+        assertEquals(List.of("Liste"), opened);
+        assertTrue(mentioned.isEmpty(), "nothing was set now");
+
+        // Not confirmed: the next start tells it again.
+        told.clear();
+        clock.now = clock.now.plusSeconds(60);
+        start();
+        assertEquals(List.of("2 Alarme, während du weg warst"), told.stream().map(Notice::title).toList());
+        notifications.settle(told.getFirst().id());
+        assertTrue(desk.all().stream().noneMatch(Alert::unseen));
+    }
+
+    @Test void aSingleMissedOneSaysWhenAndHowItStandsNow() {
+        below(DEMO, "98.50");
+        price(DEMO, "99.80");
+        Instant fell = LocalDateTime.parse("2027-03-10T10:30").atZone(BERLIN).toInstant();
+        market.minutes = List.of(new Candle(fell, new BigDecimal("99"), new BigDecimal("99"), new BigDecimal("98"), new BigDecimal("98.9"), 100L));
+        clock.now = LocalDateTime.parse("2027-03-10T12:00").atZone(BERLIN).toInstant();
+        start();
+        Notice notice = told.getFirst();
+        assertEquals("Demo Industrie AG unter 98,50 €", notice.title());
+        assertEquals("10:30 Uhr, während du weg warst", notice.text());
+        assertEquals("Während du weg warst: Demo Industrie ist unter 98,50 Euro gefallen.", notice.spoken());
+    }
+}

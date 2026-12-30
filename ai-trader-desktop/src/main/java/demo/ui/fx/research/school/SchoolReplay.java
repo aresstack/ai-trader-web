@@ -24,10 +24,15 @@ public interface SchoolReplay {
 
     List<Exercise> exercises();
 
+    /** Puts an exercise on the table, or none with null: that is what a view opened without one shows. Called on the FX thread. */
+    default void choose(String exerciseId) {
+    }
+
     /**
      * Builds the view of an exercise. Called on the FX thread.
      *
-     * @param exerciseId the exercise, or null for the start page with all series and the results so far
+     * @param exerciseId the exercise, or null for where the user left off: a case on the table, or the start page with
+     *                   all series and the results so far
      * @param cases      how many cases are played; 0 for a whole round
      * @param finished   called on the FX thread once the user is through or turns back; the school then goes on
      */

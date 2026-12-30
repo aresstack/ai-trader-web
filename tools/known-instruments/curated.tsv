@@ -1,0 +1,619 @@
+# Everyday names of well-known instruments, written by hand: ISIN <tab> kind <tab> rank <tab> name <tab> other names (|)
+#
+# kind   Index, Aktie, Fonds, Rohstoff, Währung or Future; empty = Aktie
+# rank   how well known, 1 to 100; empty = taken from the indexes a share belongs to
+# name   what the search shows; empty = the name in the bundled index data
+# others short names, tickers and former names under which people look for it
+#
+# build_known_instruments.py joins this with the index data and a ticker list. Every ISIN not in the index data
+# was looked up on the web or in the ticker list (2026-12-30); a number the broker does not know is simply not shown.
+
+# Indexes. The order within one name counts: "DAX" is the performance index first, the bank's indication second.
+DE0008469008	Index	100	DAX Performance-Index	DAX|DAX 40|DAX 30|DAX Index|GDAXI|GER40|DE40|Deutscher Aktienindex|Deutschland 40|GERMANY DAX
+DE000GVEDAX4	Index	97	DAX Indikation (Société Générale)	DAX|DAX vorbörslich|DAX nachbörslich|DAX Indikation
+DE0008467440	Index	70	DAX Kursindex	DAX Kurs
+DE0008467416	Index	93	MDAX Performance-Index	MDAX|MDAX 50|MDAXI
+DE0007203275	Index	91	TecDAX	TecDAX 30|TDXP|Tec DAX
+DE0009653386	Index	90	SDAX Performance-Index	SDAX|SDAX 70|SDXP
+DE000A0DMX99	Index	62	VDAX-New Volatilitätsindex	VDAX|VDAX-New|Volatilität DAX
+DE0008469016	Index	58	HDAX Performance-Index	HDAX
+DE0008469602	Index	57	CDAX	CDAX Performance-Index
+DE000A0C33D1	Index	56	DivDAX Performance-Index	DivDAX|Dividenden-DAX
+DE0008467531	Index	40	MDAX Kursindex	MDAX Kurs
+EU0009658145	Index	92	Euro Stoxx 50	EuroStoxx|EuroStoxx 50|Euro Stoxx|SX5E|STOXX50E|EU50|Eurozone 50|Stoxx
+EU0009658160	Index	74	Stoxx Europe 50	Stoxx 50|SX5P
+EU0009658202	Index	82	Stoxx Europe 600	Stoxx 600|SXXP|Europa 600
+EU0009658186	Index	45	Euro Stoxx (Gesamtmarkt)	Euro Stoxx Index|SXXE
+US2605661048	Index	96	Dow Jones Industrial Average	Dow Jones|Dow|DJIA|DJI|Dow Jones 30|Dow 30|US30|Wall Street|Dow Jones Index
+DE000GVEDJI6	Index	72	Dow Jones Indikation (Société Générale)	Dow Jones Indikation|Dow Jones vorbörslich|Dow Jones nachbörslich
+US6311011026	Index	95	Nasdaq 100	Nasdaq|NDX|NDX 100|Nasdaq100|US100|US Tech 100
+XC0009694271	Index	84	Nasdaq Composite	Nasdaq|IXIC|Nasdaq Gesamtmarkt|CCMP
+DE000GVENDX7	Index	72	Nasdaq-100-Indikation (Société Générale)	US Tech 100 Indikation|Nasdaq 100 Indikation|Nasdaq Indikation|US Tech 100|Nasdaq vorbörslich|Nasdaq nachbörslich
+US6488151084	Index	94	S&P 500	S&P|SPX|GSPC|SP500|US500|Standard & Poor's 500|Standard and Poors 500|S and P 500
+DE000GVESPX0	Index	72	S&P-500-Indikation (Société Générale)	S&P 500 Indikation|S&P Indikation|S&P 500 vorbörslich|S&P 500 nachbörslich
+US78380F1021	Index	60	S&P 100	OEX
+XC0009694214	Index	52	Dow Jones Transportation Average	Dow Jones Transport|Dow Transports|DJT
+XC0009694222	Index	48	Dow Jones Utility Average	Dow Jones Versorger|DJU
+XC0009694198	Index	46	Dow Jones Composite Average	DJA
+CH0009980894	Index	82	SMI	Swiss Market Index|SMI 20|SSMI|Schweiz|Schweizer Index
+CH0009987501	Index	50	Swiss Performance Index	SPI|SSHI
+AT0000999982	Index	80	ATX	Austrian Traded Index|Österreich|Wien
+AT0000999925	Index	45	ATX Prime	ATXPrime
+FR0003500008	Index	80	CAC 40	CAC|FCHI|Frankreich 40|FRA40
+QS0010989109	Index	42	CAC Next 20	
+NL0000000107	Index	74	AEX	AEX 25|Amsterdam
+DE000SLA1748	Index	80	Cboe UK 100 (statt FTSE 100)	FTSE 100|FTSE|FTSE100|UKX|UK100|Footsie|Cboe UK 100|Großbritannien
+DE000SLA2QL2	Index	74	Cboe Italy 40 (statt FTSE MIB)	FTSE MIB|MIB|FTSEMIB|Cboe Italy 40|Italien
+ES0SI0000005	Index	74	IBEX 35	IBEX|Spanien|Madrid IBEX
+BE0389555039	Index	60	BEL 20	BEL20|Belgien
+PTING0200002	Index	50	PSI 20	PSI|PSI20|Portugal
+NO0000000021	Index	58	OBX (Oslo)	OBX|Norwegen|Oslo
+FI0008900212	Index	50	OMX Helsinki 25	OMXH25|Finnland
+GRI99119A000	Index	50	Athex Composite	Athex|Griechenland
+XC0006887621	Index	40	Dow Jones Ireland	Irland
+IS0000004463	Index	38	OMX Iceland All-Share	Island
+PL9999999995	Index	50	WIG (Warschau)	WIG|Polen
+AT0000726450	Index	45	PTX (Polen, in Euro)	PTX
+AT0000726443	Index	45	CTX (Tschechien, in Euro)	CTX|Tschechien
+AT0000726435	Index	45	HTX (Ungarn, in Euro)	HTX|Ungarn
+AT0000600473	Index	45	ROTX (Rumänien, in Euro)	ROTX|Rumänien
+AT0000726476	Index	45	CECE (Osteuropa, in Euro)	CECE|Osteuropa
+JP9010C00002	Index	84	Nikkei 225	Nikkei|N225|NKY|Nikkei225|Japan 225|JP225
+HK0000004322	Index	82	Hang Seng	HSI|Hang Seng Index|HK50|Hongkong
+HK0000004330	Index	66	Hang Seng China Enterprises	HSCEI|H-Aktien|China
+XC0009698199	Index	62	Sensex 30 (Indien)	Sensex|BSE Sensex|Indien
+KRD020020008	Index	62	KOSPI (Südkorea)	KOSPI|Südkorea
+XC0009693018	Index	56	ASX All Ordinaries	ASX|All Ordinaries|Australien
+XC0009695252	Index	58	TSX (Toronto)	TSX|Toronto TSX|Kanada
+BRIBOVINDM18	Index	62	Bovespa	Ibovespa|IBOV|Brasilien
+ARMERV160025	Index	50	Merval (Buenos Aires)	Merval|Argentinien
+IL00BIDX1378	Index	45	TA-100 (Tel Aviv)	TA-100|TA100|Israel
+XC0009655199	Index	42	SET (Bangkok)	SET|Thailand
+XC0006974320	Index	40	Dow Jones Indonesia	Indonesien
+GB00BJDQQQ59	Index	86	MSCI World	MSCI|MSCI World Index|Weltindex
+
+# Sector and other indexes whose names the index data cuts off.
+DE0009660084	Index		DAXsector Automobile	DAX Autowerte
+DE0007238230	Index		DAXsubsector Electronic Components & Hardware	
+DE0007238081	Index		DAXsubsector Retail Internet	
+XC0006881061	Index		Dow Jones U.S. Automobiles & Parts	
+DE000A0AER09	Index		German Entrepreneurial Index	GEX
+DE0001717049	Index		LevDAX (L/E-DAX)	LevDAX|Hebel-DAX
+DE0001717056	Index		LevMDAX (L/E-MDAX)	LevMDAX
+DE0001717064	Index		LevSDAX (L/E-SDAX)	LevSDAX
+DE0001717072	Index		LevTecDAX (L/E-TecDAX)	LevTecDAX
+AT0000999628	Index		HTX (Ungarn, in Forint)	HTX in Landeswährung
+
+# Funds many investors look for by the name of the index.
+IE00B4L5Y983	Fonds	64	iShares Core MSCI World ETF (Acc)	EUNL|SWDA|IWDA|MSCI World ETF|iShares MSCI World|iShares Core MSCI World
+IE00BJ0KDQ92	Fonds	58	Xtrackers MSCI World ETF (1C)	XDWD|Xtrackers MSCI World
+IE00B3RBWM25	Fonds	63	Vanguard FTSE All-World ETF (Dist)	VGWL|VWRL|FTSE All-World|All World|Vanguard All-World|FTSE All World ETF
+IE00BK5BQT80	Fonds	62	Vanguard FTSE All-World ETF (Acc)	VWCE|FTSE All-World|All World|Vanguard All-World|FTSE All World ETF
+IE00B6R52259	Fonds	55	iShares MSCI ACWI ETF (Acc)	IUSQ|SSAC|MSCI ACWI|ACWI
+IE00BKM4GZ66	Fonds	55	iShares Core MSCI EM IMI ETF (Acc)	IS3N|EIMI|MSCI Emerging Markets|Emerging Markets|Schwellenländer|MSCI EM
+IE00B5BMR087	Fonds	60	iShares Core S&P 500 ETF (Acc)	SXR8|CSPX|S&P 500 ETF|iShares S&P 500|iShares Core S&P 500
+IE00B3XXRP09	Fonds	57	Vanguard S&P 500 ETF (Dist)	VUSA|S&P 500 ETF|Vanguard S&P 500
+IE00B53SZB19	Fonds	58	iShares Nasdaq 100 ETF (Acc)	SXRV|CNDX|Nasdaq 100 ETF|Nasdaq ETF|iShares Nasdaq 100
+DE0005933931	Fonds	60	iShares Core DAX ETF	EXS1|DAX ETF|iShares DAX|iShares Core DAX
+DE0002635307	Fonds	54	iShares Stoxx Europe 600 ETF	EXSA|Stoxx 600 ETF|iShares Stoxx Europe 600
+
+# Commodities, currencies and the Bund future.
+XC0009655157	Rohstoff	88	Gold (Unze in US-Dollar)	Gold|Goldpreis|XAUUSD|XAU/USD|XAU|Feinunze Gold
+XC0009653103	Rohstoff	84	Silber (Unze in US-Dollar)	Silber|Silberpreis|Silver|XAGUSD|XAG/USD|XAG
+XC0009665545	Rohstoff	70	Platin (Unze in US-Dollar)	Platin|Platinpreis|Platinum|XPT
+XC0009665529	Rohstoff	66	Palladium (Unze in US-Dollar)	Palladium|Palladiumpreis|XPD
+XC0009677409	Rohstoff	82	Brent-Öl (Barrel in US-Dollar)	Brent|Öl|Ölpreis|Rohöl|Oil|Brent Öl|Brent Crude|Brent Crude Oil|Nordseeöl
+XC0007924514	Rohstoff	78	WTI-Öl (Barrel in US-Dollar)	WTI|WTI Öl|Öl|Ölpreis|Rohöl|WTI Crude|Crude Oil|US-Öl
+DE000A0S9GB0	Fonds	66	Xetra-Gold	4GLD|Xetra Gold|Gold ETC
+DE000EWG2LD7	Fonds	52	EUWAX Gold II	EWG2|Euwax Gold
+EU0009652759	Währung	88	Euro in US-Dollar (EUR/USD)	EUR/USD|EURUSD|EUR USD|Euro Dollar|Euro US-Dollar|Eurokurs|Dollarkurs|Euro|Dollar|US-Dollar
+EU0009654078	Währung	70	Euro in Schweizer Franken (EUR/CHF)	EUR/CHF|EURCHF|EUR CHF|Euro Franken|Franken|Schweizer Franken|Frankenkurs
+EU0009653088	Währung	70	Euro in britischen Pfund (EUR/GBP)	EUR/GBP|EURGBP|EUR GBP|Euro Pfund|Pfund|Britisches Pfund|Pfundkurs
+EU0009652627	Währung	70	Euro in japanischen Yen (EUR/JPY)	EUR/JPY|EURJPY|EUR JPY|Euro Yen|Yen|Japanischer Yen|Yenkurs
+DE0009652644	Future	76	Euro-Bund-Future	Bund-Future|Bundfuture|FGBL|Bund
+
+# DAX
+DE000A1EWWW0			Adidas	ADS
+NL0000235190			Airbus	AIR|EADS
+DE0008404005			Allianz	ALV
+DE000BASF111			BASF	BAS
+DE000BAY0017			Bayer	BAYN|BAY
+DE0005200000			Beiersdorf	BEI|Nivea
+DE0005190003			BMW	BMW St|BMW Stammaktie|Bayerische Motoren Werke|Bay. Motoren Werke
+DE000A1DAHH0			Brenntag	BNR
+DE000CBK1001			Commerzbank	CBK|Coba
+DE0005439004			Continental	CON|Conti
+DE000DTR0CK8			Daimler Truck	DTG|Daimler
+DE0005140008			Deutsche Bank	DBK
+DE0005810055			Deutsche Börse	DB1
+DE0005557508			Deutsche Telekom	DTE|Telekom|T-Aktie|Dt. Telekom
+DE0005552004			DHL Group	DHL|Deutsche Post|Post|DPW|Deutsche Post DHL|Dt. Post
+DE000ENAG999			E.ON	EOAN|EON
+DE000FRE5EN2			Fresenius	FRE
+DE0005785802			Fresenius Medical Care	FME|FMC
+DE0006602006			GEA Group	G1A
+DE0008402215			Hannover Rück	HNR1|Hannover Re|Hannoversche Rück
+DE0006047004			Heidelberg Materials	HEI|HeidelbergCement|Heidelberger Zement
+DE0006048432			Henkel (Vorzugsaktie)	HEN3|Henkel|Henkel Vz
+DE0006070006			Hochtief	HOT
+DE0006231004			Infineon	IFX|Infineon Technologies
+DE0007100000			Mercedes-Benz Group	MBG|Mercedes|Mercedes-Benz|Daimler-Benz|Mercedes Benz Group
+DE0006599905			Merck KGaA	MRK|Merck Darmstadt
+DE000A0D9PT0			MTU Aero Engines	MTX|MTU
+DE0008430026			Münchener Rück	MUV2|Munich Re|Münchner Rück|Münchener Rückversicherung|Muenchener Rueckversicherung
+NL0015002SN0			Qiagen	QIA|QGEN
+DE0007030009			Rheinmetall	RHM
+DE0007037129			RWE	
+DE0007164600			SAP	
+DE000A12DM80			Scout24	G24|ImmoScout24|ImmobilienScout24|Immoscout
+DE0007236101			Siemens	SIE
+DE000ENER6Y0			Siemens Energy	ENR|Siemens Energie
+DE000SHL1006			Siemens Healthineers	SHL|Healthineers
+DE000SYM9999			Symrise	SY1
+DE0007664039			Volkswagen (Vorzugsaktie)	VOW3|VW|Volkswagen|VW Vz|Volkswagen Vz|VW Vorzüge
+DE0007664005		82	Volkswagen (Stammaktie)	VOW|VW|Volkswagen|VW St|Volkswagen St|VW Stämme
+DE000A1ML7J1			Vonovia	VNA
+DE000ZAL1111			Zalando	ZAL
+
+# MDAX, SDAX, TecDAX and other German shares
+DE000AUM0V10			Aumovio	AMV0
+DE000A2LQ884			Auto1 Group	AG1|Auto1|Autohero
+DE000PAG9113			Porsche AG (Vorzugsaktie)	P911|Porsche|Porsche AG|Dr. Ing. h.c. F. Porsche
+DE000PAH0038			Porsche Holding SE (Vorzugsaktie)	PAH3|Porsche SE|Porsche Holding|Porsche Automobil Holding
+DE000DWS1007			DWS Group	DWS
+DE000FTG1111			flatexDEGIRO	FTK|flatex|Degiro
+DE000RENK730			Renk Group	R3NK|Renk
+DE000TKMS001			TKMS	Thyssenkrupp Marine Systems
+DE0007500001			Thyssenkrupp	TKA|Thyssen|Krupp
+DE0008232125			Lufthansa	LHA|Deutsche Lufthansa|Dt. Lufthansa
+DE000KSAG888			K+S	SDF|Kali und Salz|K und S
+DE000TUAG505			TUI	TUI1
+DE000HAG0005			Hensoldt	HAG
+DE0005677108			Elmos Semiconductor	ELG|Elmos
+DE000A1K0235			Süss MicroTec	SMHN|Süss
+DE0007493991			Ströer	SAX
+DE0006452907			Nemetschek	NEM
+DE0005470306			CTS Eventim	EVD|Eventim
+DE0006305006			Deutz	DEZ
+DE0006202005			Salzgitter	SZG
+DE000SHA0100			Schaeffler	SHA0|SHA
+DE0006969603			Puma	PUM
+DE000A0D6554			Nordex	NDX1
+DE0005773303			Fraport	FRA|Flughafen Frankfurt
+DE000A3E5D64			Fuchs (Vorzugsaktie)	FPE3|Fuchs|Fuchs Petrolub
+DE000BCK2223			Ottobock	OBCK|Otto Bock
+DE000A41YHG1			Alzchem	ACT
+DE0005102008			Basler	BSL
+LU1704650164			Befesa	BFSA
+DE000BEAU1Y4			Douglas	DOU
+DE000A40ESU3			Einhell (Vorzugsaktie)	EIN3|Einhell
+DE0005772206			Fielmann	FIE
+DE000A255F11			Friedrich Vorwerk	VH2|Vorwerk
+DE0006083405			Hornbach Holding	HBH|Hornbach
+DE0005759807			init	IXX
+DE0006450000			LPKF Laser	LPK|LPKF
+DE000A1MMCC8			Medios	ILM1
+DE0005936124			OHB	
+DE0006223407			ProCredit Holding	PCZ
+DE0007235301			SGL Carbon	SGL
+BG1100003166			Shelly Group	SLYG|Shelly|Allterco
+DE000STAB1L8			Stabilus	STM
+LU2333563281			Tonies	TNIE
+DE000A0JL9W6			Verbio	VBK
+DE000VNC0014			Vincorion	
+DE0005103006			Adtran Networks	ADV|Adva Optical
+DE000A1TNUT7			Deutsche Beteiligungs AG	DBAN|DBAG
+DE0007480204			Deutsche EuroShop	DEQ
+DE0005493365			Hypoport	HYQ
+AT0000A0E9W5			Kontron	SANT
+DE0006292030			KSB (Vorzugsaktie)	KSB3|KSB
+DE000A0ETBQ4			MBB	MBB SE
+DE0006569908			MLP	MLP SE
+DE000A2NB650			Mutares	MUX
+DE000A3ENQ51			Schott Pharma	1SXP
+DE0007276503			secunet	YSN
+DE0007568578			SFC Energy	F3C
+DE000SPG1003			Springer Nature	SPG|Springer
+DE0007667107			Vossloh	VOS
+DE0005313506			Energiekontor	EKT
+DE0005800601			GFT Technologies	GFT
+DE0007314007			Heidelberger Druck	HDD|Heidelberger Druckmaschinen|HeidelDruck
+DE0007297004			Südzucker	SZU
+DE0005545503			1&1	1U1|Drillisch|1&1 Drillisch|1und1
+DE0005493092			Borussia Dortmund	BVB|Dortmund
+DE000A0TGJ55			Varta	VAR1
+DE0007257503			Ceconomy	CEC|MediaMarkt|Media Markt|Saturn
+DE000PSM7770			ProSiebenSat.1	PSM|ProSieben|ProSieben Sat1
+
+# United States: everyday names, former names and tickers the ticker list lacks
+US0378331005			Apple	AAPL|iPhone
+US5949181045			Microsoft	MSFT
+US67066G1040			Nvidia	NVDA
+US0231351067			Amazon	AMZN|Amazon.com
+US02079K3059			Alphabet A (Google)	GOOGL|Google|Alphabet|YouTube
+US02079K1079			Alphabet C (Google)	GOOG|Google|Alphabet
+US30303M1027			Meta Platforms (Facebook)	META|Meta|Facebook|Instagram|WhatsApp
+US88160R1014			Tesla	TSLA
+US64110L1061			Netflix	NFLX
+US0846707026			Berkshire Hathaway B	BRK.B|BRKB|Berkshire|Berkshire Hathaway|Buffett
+US1912161007			Coca-Cola	KO|Coke|Coca Cola
+US5801351017			McDonald's	MCD|McDonalds|Mc Donalds
+US46625H1005			JPMorgan Chase	JPM|JP Morgan|J.P. Morgan
+US38141G1040			Goldman Sachs	GS|Goldman
+US4781601046			Johnson & Johnson	JNJ|J&J
+US7427181091			Procter & Gamble	PG|P&G|Procter and Gamble
+US2546871060			Walt Disney	DIS|Disney
+US0970231058			Boeing	BA
+US4592001014			IBM	International Business Machines
+US0258161092			American Express	AXP|Amex
+US92826C8394			Visa	V
+US57636Q1040			Mastercard	MA|Master Card
+US58933Y1055			Merck & Co. (USA)	MRK|Merck USA|MSD|Merck & Co|Merck
+US4385162056			Honeywell	HON
+US43849R1059			Honeywell Aerospace	HONA
+US88579Y1010			3M	MMM
+US0079031078			AMD	Advanced Micro Devices
+US11135F1012			Broadcom	AVGO
+US4581401001			Intel	INTC
+US0605051046			Bank of America	BAC|BofA
+US00206R1023			AT&T	T|ATT
+US3696043013			GE Aerospace	GE|General Electric
+US36828A1016			GE Vernova	GEV
+US3453708600			Ford	F|Ford Motor
+US37045V1008			General Motors	GM
+US7170811035			Pfizer	PFE
+US5324571083			Eli Lilly	LLY|Lilly
+US7134481081			PepsiCo	PEP|Pepsi
+US8522341036			Block (Square)	XYZ|Block|Square|SQ
+US75513E1010			RTX (Raytheon)	RTX|Raytheon
+US5949724083			Strategy (MicroStrategy)	MSTR|MicroStrategy|Strategy
+US19260Q1076			Coinbase	COIN
+US7707001027			Robinhood	HOOD
+US69608A1088			Palantir	PLTR
+US90353T1007			Uber	UBER
+US0090661010			Airbnb	ABNB
+US70450Y1038			PayPal	PYPL
+US79466L3024			Salesforce	CRM
+US0420682058			Arm Holdings	ARM|Arm
+US7223041028			PDD Holdings (Temu)	PDD|Pinduoduo|Temu
+US84615Q1031			SpaceX	SPCX|Space X|Space Exploration Technologies|Starlink
+US7731211089			Rocket Lab	RKLB
+US21873S1087			CoreWeave	CRWV
+NL0009805522			Nebius	NBIS|Yandex
+US04626A1034			Astera Labs	ALAB
+US86800U3023			Super Micro Computer	SMCI|Supermicro|Super Micro
+US0404132054			Arista Networks	ANET|Arista
+US5128073062			Lam Research	LRCX
+US92537N1081			Vertiv	VRT
+US21037T1097			Constellation Energy	CEG
+US75734B1008			Reddit	RDDT
+US90138F1021			Twilio	TWLO
+US6792951054			Okta	OKTA
+US77311W1018			Rocket Companies	RKT
+US0937121079			Bloom Energy	BE
+US74624M1027			Everpure (Pure Storage)	P|PSTG|Pure Storage|Everpure
+US92892R1086			Vylor (Corteva)	VYLR|Vylor|Corteva
+US30233Q1085			ExxonMobil	XOM|Exxon|Exxon Mobil
+US2605571031			Dow Inc.	DOW|Dow Chemical
+US26614N2018			DuPont	DD|DuPont de Nemours
+US3143521058			FedEx Freight	FDXF
+US55024U1097			Lumentum	LITE
+US02043Q1076			Alnylam Pharmaceuticals	ALNY
+USN070592100			ASML (ADR)	ASML ADR
+NL0015001FS8			Ferrovial	FER
+US49271V1008			Keurig Dr Pepper	KDP
+CA8849038812			Thomson Reuters	TRI
+US0152711091			Alexandria Real Estate	ARE
+US0188021085			Alliant Energy	LNT
+JE00BV7DQ550			Amcor	AMCR
+IE00BLP1HW54			Aon	AON
+US03769M1062			Apollo Global Management	APO|Apollo
+JE00BTDN8H13			Aptiv	APTV
+US04621X1081			Assurant	AIZ
+US11133T1034			Broadridge	BR
+US1156372096			Brown-Forman B	BF.B|Jack Daniels
+US1331311027			Camden Property Trust	CPT
+BMG2004J1036			Carnival	CCL
+US1475281036			Casey's General Stores	CASY
+US1720621010			Cincinnati Financial	CINF
+US1258961002			CMS Energy	CMS
+US19247G1076			Coherent	COHR
+US1999081045			Comfort Systems USA	FIX
+US2166485019			Cooper Companies	COO
+US2199481068			Corpay	CPAY
+US23918K1088			DaVita	DVA
+US2787681061			EchoStar	SATS
+US26884L1098			EQT	
+US29530P1021			Erie Indemnity	ERIE
+US30034W1062			Evergy	EVRG
+US30040W1080			Eversource Energy	ES
+US1651677353			Expand Energy	EXE|Chesapeake Energy
+US30212P3038			Expedia	EXPE
+US30225T1025			Extra Space Storage	EXR
+US3137451015			Federal Realty	FRT
+SG9999000020			Flex	FLEX|Flextronics
+US6687711084			Gen Digital	GEN|Norton|Symantec
+US3687361044			Generac	GNRC
+US37959E1029			Globe Life	GL
+US4461501045			Huntington Bancshares	HBAN
+US45784P1012			Insulet	PODD
+US46187W1071			Invitation Homes	INVH
+US8326964058			J.M. Smucker	SJM
+US4262811015			Jack Henry	JKHY
+US46982L1089			Jacobs Solutions	J
+US49446R1095			Kimco Realty	KIM
+US5049221055			Labcorp	LH
+US55261F1049			M&T Bank	MTB
+US59522J1034			Mid-America Apartment	MAA
+US6558441084			Norfolk Southern	NSC
+BMG667211046			Norwegian Cruise Line	NCLH
+US62944T1051			NVR	
+US30609A1097			ONEOK	OKE
+US74743L1008			Qnity Electronics	Q
+US74762E1029			Quanta Services	PWR
+US7547301090			Raymond James	RJF
+US7588491032			Regency Centers	REG
+US7140461093			Revvity	RVTY|PerkinElmer
+US7757111049			Rollins	ROL
+US78410G1040			SBA Communications	SBAC
+US8288061091			Simon Property Group	SPG
+US8318652091			A. O. Smith	AOS
+US83444M1018			Solventum	SOLV
+US87165B1035			Synchrony Financial	SYF
+US8760301072			Tapestry	TPR|Coach
+US88262P1021			Texas Pacific Land	TPL
+US87256C1018			TKO Group	TKO|WWE|UFC
+IE00BK9ZQ967			Trane Technologies	TT
+US9022521051			Tyler Technologies	TYL
+US9026531049			UDR	
+US9224751084			Veeva Systems	VEEV
+US92276F1003			Ventas	VTR
+US92338C1036			Veralto	VLTO
+US92939U1060			WEC Energy	WEC
+US9553061055			West Pharmaceutical	WST
+US31488V1070			Ferguson	FERG
+US4523271090			Illumina	ILMN
+KYG8068L1086			SharkNinja	SN
+
+US02209S1033			Altria (Marlboro)	MO|Altria|Marlboro
+US7181721090			Philip Morris	PM|Philip Morris International|Marlboro
+US5486611073			Lowe's	LOW|Lowes
+US31428X1063			FedEx	FDX|Federal Express
+US2441991054			Deere (John Deere)	DE|Deere|John Deere
+US9113121068			UPS	United Parcel Service
+US0268747849			AIG	American International Group
+US35137L2043			Fox Corp. B	FOX
+US65249B2088			News Corp. B	NWS
+US40434L1052			HP Inc.	HPQ|HP|Hewlett Packard
+US42824C1099			Hewlett Packard Enterprise	HPE|HP Enterprise
+
+# Popular shares outside the large indexes
+US1667641005			Chevron	CVX
+US6541061031			Nike	NKE
+US09290D1019			BlackRock	BLK
+US87612E1064			Target	TGT
+US05722G1004			Baker Hughes	BKR
+US20030N1019			Comcast	CMCSA|NBC|Sky
+US22160K1051			Costco	COST|Costco Wholesale
+US22788C1053			CrowdStrike	CRWD
+US23804L1035			Datadog	DDOG
+US25809K1051			DoorDash	DASH
+US03831W1080			AppLovin	APP
+US5719032022			Marriott	MAR|Marriott International
+US80004C2008			Sandisk	SNDK
+US4824801009			KLA	KLAC|KLA-Tencor
+IE00BKVD2N49			Seagate	STX|Seagate Technology
+US0846701086		76	Berkshire Hathaway A	BRK.A|Berkshire Hathaway
+IT0003128367			Enel	
+IT0003132476			Eni	Agip
+US5657881067		54	MARA Holdings	MARA|Marathon Digital
+DE000A1TNV91		54	Bitcoin Group	ADE|Bitcoin
+AT0000A3FW25		52	Steyr Motors	4X0|Steyr
+US5533681012		52	MP Materials	MP
+SE0000106270		56	H&M	HM B|HMSB|Hennes & Mauritz
+SE0000115446		56	Volvo B	VOLV B|Volvo
+DK0010244508		56	Maersk B	MAERSK B|Maersk|A.P. Møller-Mærsk|Moeller Maersk
+SE0012673267		52	Evolution AB	EVO|Evolution Gaming
+SE0021921269		50	Saab B	SAAB B|Saab
+SE0000667891		50	Sandvik	SAND
+SE0000108201		50	SKF B	SKF
+SE0000667925		50	Telia	TELIA|Telia Company
+SE0009922156		50	Essity B	ESSITY B|Essity
+SE0012853455		50	EQT AB	EQT
+SE0000695876		50	Alfa Laval	ALFA
+US01609W1027		72	Alibaba (ADR)	BABA|Alibaba|AliExpress|AHLA
+KYG017191142			Alibaba (Hongkong)	Alibaba|Alibaba Group
+US8740391003		76	Taiwan Semiconductor (TSMC, ADR)	TSM|TSMC|TSFA|Taiwan Semiconductor
+US7960508882		72	Samsung Electronics (GDR)	SMSN|Samsung|SSU
+KYG875721634		70	Tencent	TCEHY|WeChat|700
+CNE100000296		72	BYD	BYDDY|1211|Build Your Dreams
+KYG9830T1067		68	Xiaomi	1810
+US0567521085		54	Baidu (ADR)	BIDU|Baidu
+US47215P1066		54	JD.com (ADR)	JD|JD.com|Jingdong
+US62914V1061		62	NIO (ADR)	NIO
+US09075V1026		64	BioNTech (ADR)	BNTX|BioNTech|22UA
+LU1778762911		68	Spotify	SPOT
+US72919P2020		58	Plug Power	PLUG
+NO0010081235		58	Nel	Nel ASA|Nel Hydrogen|D7G
+CA0585861085		50	Ballard Power	BLDP|Ballard
+US36467W1099		58	GameStop	GME|Game Stop
+US76954A1034		56	Rivian	RIVN
+US5494982029		54	Lucid	LCID|Lucid Motors
+US83406F1021		56	SoFi	SOFI
+US8334451098		62	Snowflake	SNOW
+US18915M1071		62	Cloudflare	NET
+US60937P1066		56	MongoDB	MDB
+US7710491033		56	Roblox	RBLX
+US91332U1016		52	Unity Software	U|Unity
+US46222L1089		58	IonQ	IONQ
+US26740W1099		56	D-Wave Quantum	QBTS|D-Wave|DWave
+US76655K1034		54	Rigetti Computing	RGTI|Rigetti
+US74766W1080		50	Quantum Computing Inc.	QUBT
+US02156V1098		56	Oklo	OKLO
+US67079K1007		52	NuScale Power	SMR|NuScale
+US00217D1000		54	AST SpaceMobile	ASTS|AST Space
+US46125A1007		50	Intuitive Machines	LUNR
+KYG651631007		50	Joby Aviation	JOBY|Joby
+US03945R1023		50	Archer Aviation	ACHR
+US4330001060		54	Hims & Hers Health	HIMS|Hims
+US88339J1051		54	The Trade Desk	TTD|Trade Desk
+US91680M1071		48	Upstart	UPST
+CA06849F1080		62	Barrick Mining	B|GOLD|Barrick|Barrick Gold
+CA13321L1085		58	Cameco	CCJ|CCO
+CA82509L1076			Shopify	SHOP
+US88688T2096		46	Tilray	TLRY
+CA1380357048		42	Canopy Growth	CGC
+DK0062498333			Novo Nordisk B	NOVO B|NOVO|Novo Nordisk|NVO|Novo-Nordisk|Ozempic|Wegovy
+DK0061539921		60	Vestas	VWS|Vestas Wind Systems
+DK0060094928		56	Ørsted	ORSTED|Orsted|Oersted|DONG Energy
+JP3633400001		62	Toyota	TM|7203|Toyota Motor
+JP3435000009		60	Sony	SONY|6758
+JP3756600007		60	Nintendo	NTDOY|7974
+JP3436100006		56	SoftBank Group	9984|Softbank
+
+# Europe: everyday names and tickers the ticker list lacks or has wrong
+NL0010273215			ASML	ASML Holding
+FR0000121014			LVMH	MC|Louis Vuitton|Moët Hennessy|Moet Hennessy Louis Vuitton
+FR0000052292			Hermès	RMS|Hermes International|Hermes
+FR0000120321			L'Oréal	OR|Loreal
+FR001400AJ45			Michelin	ML|Compagnie Générale des Établissements Michelin
+FR0000130452			Eiffage	FGR
+FR0014000MR3			Eurofins Scientific	ERF|Eurofins
+FR0014003TT8			Dassault Systèmes	DSY|Dassault Systemes
+NL0006294274			Euronext	ENX
+NL0000226223			STMicroelectronics	STM|STMPA|ST Microelectronics
+NL00150001Q9			Stellantis	STLA|STLAP|Fiat|Peugeot|Opel|Chrysler|Citroën
+FR0000120271			TotalEnergies	TTE|Total
+NL0011821202			ING	INGA|ING Group|ING Groep|ING Diba
+FR0000131104			BNP Paribas	BNP|Consorsbank
+FR0000130809			Société Générale	GLE|SocGen
+NL0011585146			Ferrari	RACE
+BE0974293251			AB InBev	ABI|Anheuser-Busch InBev|Anheuser-Busch|Becks
+CH0038863350			Nestlé	NESN|Nestle|Nespresso
+CH0012005267			Novartis	NOVN
+CH1499059983			Roche (Genussschein)	ROG|Roche|Roche Holding
+CH0244767585			UBS	UBSG|UBS Group|Credit Suisse
+CH0011075394			Zurich Insurance	ZURN|Zürich Versicherung|Zürich
+CH1430134226			Amrize	AMRZ
+CH1335392721			Galderma	GALD
+CH1243598427			Sandoz	SDZ
+GB00BSZBP530			Reckitt Benckiser	RKT|Reckitt
+GB00BVZK7T90			Unilever	ULVR|UNA
+GB0007188757			Rio Tinto	RIO
+GB0007980591			BP	British Petroleum
+GB00BP6MXD84			Shell	SHEL|Royal Dutch Shell
+GB00B63H8491			Rolls-Royce	RR|Rolls Royce
+GB00BTK05J60			Anglo American	AAL
+GB00BPQY8M80			Aviva	AV
+GB00B0SWJX34			London Stock Exchange Group	LSEG|LSE
+GB0031274896			Marks & Spencer	MKS|M&S
+GB00BF8Q6K64			Aberdeen Group	ABDN
+GB00BNGDN821			Melrose Industries	MRO
+GB00BMWC6P49			Mondi	MNDI
+GB00BYW0PQ60			Land Securities	LAND|Landsec
+GB00BM8Q5M07			JD Sports	JD.|JD Sports Fashion
+GB00B1WY2338			Smiths Group	SMIN
+IT0005218380			Banco BPM	BAMI
+IT0000066123			BPER Banca	BPE|Bper
+IT0000072170			FinecoBank	FBK|Fineco
+IT0001347308			Buzzi	BZU
+IT0001233417			A2A	
+IT0003261697			Azimut	AZM
+IT0001031084			Banca Generali	BGN
+IT0004776628			Banca Mediolanum	BMED|Mediolanum
+IT0005508921			Monte dei Paschi	BMPS|MPS|Banca Monte dei Paschi di Siena
+IT0004764699			Brunello Cucinelli	BC
+NL0015435975			Campari	CPR|Davide Campari-Milano
+IT0003115950			De'Longhi	DLG|Delonghi
+IT0000062072			Generali	G|Assicurazioni Generali
+IT0001250932			Hera	HER
+IT0005090300			INWIT	INW|Infrastrutture Wireless Italiane
+IT0001078911			Interpump Group	IP|Interpump
+IT0005211237			Italgas	IG
+IT0003856405			Leonardo	LDO|Finmeccanica
+IT0005541336			Lottomatica	LTMC
+IT0004965148			Moncler	MONC
+IT0005366767			Nexi	NEXI
+IT0005278236			Pirelli	PIRC
+IT0003796171			Poste Italiane	PST
+IT0004176001			Prysmian	PRY
+IT0005495657			Saipem	SPM
+IT0003153415			Snam	SRG
+IT0005482333			Technoprobe	TPRO
+IT0005712671			Telecom Italia	TIT|TIM
+LU2598331598			Tenaris	TEN
+IT0003242622			Terna	TRN
+IT0004810054			Unipol	UNI
+ES0105046017			Aena	AENA
+ES0139140174			Colonial	COL
+ES0173093024			Redeia	RED|Red Eléctrica
+BE0974349814			Warehouses De Pauw	WDP
+NL0011540547			ABN AMRO	ABN
+NL0000852564			Aalberts	AALB
+NL0000360618			SBM Offshore	SBMO
+JE00BRX98089			CVC Capital Partners	CVC
+NL0015002MS2			Magnum Ice Cream	MICC|Magnum|Langnese
+BE0003851681			Aedifica	AED
+BE0003822393			Elia Group	ELI|Elia
+BE0003604155			Lotus Bakeries	LOTB
+BE0003853703			Montea	MONT
+BE0003739530			UCB	
+ES0148396007			Inditex (Zara)	ITX|Inditex|Zara
+FR0000125007			Saint-Gobain	SGO|Compagnie de Saint-Gobain
+FR0000120628			AXA	CS
+FR0010208488			Engie	ENGI|GDF Suez
+CH0210483332			Richemont	CFR|Cartier|Compagnie Financière Richemont
+ES0113900J37			Banco Santander	SAN|Santander
+ES0113211835			BBVA	Banco Bilbao Vizcaya Argentaria
+ES0178430E18			Telefónica	TEF|O2
+FR0000133308			Orange	ORA|France Telecom
+FR0000131906			Renault	RNO|Dacia
+FI0009000681			Nokia	NOKIA
+GB0002374006			Diageo	DGE|Johnnie Walker|Guinness
+NL0000009165			Heineken	HEIA
+ES0113860A34			Banco Sabadell	SAB|Sabadell
+GB00BVYVFW23			Auto Trader Group	AUTO|Autotrader
+NL0000009538			Philips	PHIA|Koninklijke Philips
+
+# Austria
+AT0000652011			Erste Group Bank	EBS|Erste Bank|Erste Group
+AT0000908504			Vienna Insurance Group	VIG|Wiener Städtische
+AT0000641352			CA Immo	CAI
+AT0000730007			Andritz	ANDR
+AT0000969985			AT&S	ATS|AT&S Austria Technologie
+AT0000BAWAG2			BAWAG Group	BG|BAWAG
+AT0000818802			DO & CO	DOC|Do&Co
+AT0000741053			EVN	
+AT0000644505			Lenzing	LNZ
+AT0000938204			Mayr-Melnhof Karton	MMK|Mayr-Melnhof
+AT0000APOST4			Österreichische Post	POST
+AT0000743059			OMV	
+AT0000758305			Palfinger	PAL
+AT0000609607			Porr	POS
+AT0000606306			Raiffeisen Bank International	RBI|Raiffeisen
+AT000000STR1			Strabag	STR
+AT0000821103			Uniqa	UQA
+AT0000746409			Verbund	VER
+AT0000937503			voestalpine	VOE|Voest
+AT0000831706			Wienerberger	WIE
+
+# Norway
+NO0010161896			DNB Bank	DNB
+NO0010208051			Yara International	YAR|Yara
+NO0003055501			Nordic Semiconductor	NOD|Nordic Semi
+NO0010234552			Aker ASA	AKER
+NO0010345853			Aker BP	AKRBP
+NO0010096985			Equinor	EQNR|Statoil
+CY0200352116			Frontline	FRO
+NO0013536151			Kongsberg Gruppen	KOG|Kongsberg
+NO0003054108			Mowi	MOWI|Marine Harvest
+NO0005052605			Norsk Hydro	NHY
+NO0010196140			Norwegian Air Shuttle	NAS|Norwegian
+NO0003733800			Orkla	ORK
+NO0010310956			SalMar	SALM
+NO0003053605			Storebrand	STB
+LU0075646355			Subsea 7	SUBC
+NO0010063308			Telenor	TEL
+NO0003078800			TGS	
+NO0012470089			Tomra Systems	TOM|Tomra
+NO0011202772			Vår Energi	VAR

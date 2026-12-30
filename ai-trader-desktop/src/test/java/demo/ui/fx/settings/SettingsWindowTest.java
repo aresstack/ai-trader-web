@@ -1,9 +1,14 @@
 package demo.ui.fx.settings;
 
 import com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings;
+import com.aresstack.aitrader.analysis.pattern.PatternRules;
+import com.aresstack.aitrader.analysis.pattern.PatternSettings;
+import com.aresstack.aitrader.analysis.pattern.PatternStrictness;
+import com.aresstack.aitrader.analysis.pattern.PatternTolerance;
 import com.aresstack.aitrader.analysis.reference.AnalysisLayer;
 import com.aresstack.aitrader.analysis.timeframe.Timeframe;
 import com.aresstack.aitrader.analysis.timeframe.TimeframePreferences;
+import com.aresstack.aitrader.application.background.BackgroundModel;
 import com.aresstack.aitrader.application.shortcut.DeskShortcuts;
 import com.aresstack.aitrader.application.shortcut.KeyChord;
 import com.aresstack.aitrader.application.shortcut.ShortcutAction;
@@ -11,11 +16,12 @@ import com.aresstack.aitrader.application.workspace.SnapLayout;
 import com.aresstack.aitrader.domain.finder.FinderKind;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trading.Money;
-import demo.ui.fx.SelectionDefaults;
 import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
 import demo.ui.fx.informer.FinderDefaults;
+import demo.ui.fx.notify.NoticeSettings;
 import demo.ui.fx.present.AdvisorRights;
+import demo.ui.fx.research.evidence.StrictnessChoice;
 import demo.ui.fx.shell.SearchFieldWidth;
 import demo.ui.fx.theme.ThemeManager;
 import demo.ui.fx.timeframe.TimeframeSettings;
@@ -35,6 +41,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.OverrunStyle;
 import javafx.scene.control.ScrollBar;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Spinner;
@@ -56,6 +63,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -95,6 +103,7 @@ class SettingsWindowTest {
         onFx(() -> {
             if (dialog != null && dialog.isShowing()) dialog.close();
             ThemeManager.get().preview(Theme.METAL);
+            PatternRules.use(PatternSettings.defaults());
             return null;
         });
     }
@@ -103,8 +112,8 @@ class SettingsWindowTest {
     @Test void everySettingHasItsPlace() throws Exception {
         onFx(() -> stores.profiles.create("Trend", List.of()));
         open(null, LARGE);
-        assertEquals(List.of("Allgemein", "Darstellung", "Chart", "Handelsplatz", "Mein Handel", "Informer und Finder", "Ton",
-                "Berater", "Tastenkombinationen", "Anmeldung / KeePass"), pages().stream().map(SettingsPage::title).toList());
+        assertEquals(List.of("Allgemein", "Darstellung", "Chart", "Muster", "Handelsplatz", "Mein Handel", "Informer und Finder", "Ton",
+                "Meldungen", "Berater", "Tastenkombinationen", "Anmeldung / KeePass", "Sicherung"), pages().stream().map(SettingsPage::title).toList());
         Map<String, List<String>> expected = new LinkedHashMap<>();
         expected.put("general", List.of("search-field-grows", "tooltip-delay"));
         expected.put("appearance", List.of("theme", "snap-layout", "snap-rows", "snap-columns", "snap-gap"));
@@ -114,18 +123,25 @@ class SettingsWindowTest {
             chart.add("timeframe-colour-" + timeframe.name());
         }
         expected.put("chart", chart);
+        List<String> patterns = new ArrayList<>(List.of("pattern-strictness", "pattern-own-none"));
+        for (PatternTolerance tolerance : PatternTolerance.values()) patterns.add("pattern-" + tolerance.id());
+        expected.put("patterns", patterns);
         expected.put("venue", List.of("preferred-exchange", "chart-venue-preselect", "chart-exchanges"));
         expected.put("trader", List.of("trader-markets", "trader-horizon", "trader-products", "trader-preferred", "trader-loss",
                 "trader-stake", "trader-rising", "trader-experience"));
         expected.put("research", List.of("informer-days", "finder-defaults-none"));
         expected.put("sound", List.of("sound-device"));
-        expected.put("advisors", List.of("advisor-erase-drawings"));
+        expected.put("notices", List.of("notice-sound", "notice-repeat", "notice-speak", "notice-advisor", "notice-system", "notice-quiet",
+                "notice-quiet-from", "notice-quiet-until"));
+        expected.put("advisors", List.of("advisor-erase-drawings", "background-on", "background-cents"));
         List<String> keys = new ArrayList<>(List.of("shortcut-reset-all"));
         for (ShortcutAction action : DeskShortcuts.catalog()) keys.add("shortcut-" + action.id().replace('.', '-'));
         expected.put("shortcuts", keys);
         expected.put("login", List.of("keepass-state", "keepass-pair", "keepass-refresh", "keepass-unpair", "keepass-entry",
-                "login-automatic", "login-headless", "keep-alive", "keep-alive-minutes",
+                "login-automatic", "browser-choice", "login-headless", "keep-alive", "keep-alive-minutes",
                 "locator-form", "locator-username", "locator-pin", "locator-submit", "locator-cookie", "locator-reset"));
+        expected.put("backup", List.of("backup-daily", "backup-folder", "backup-change", "backup-last", "backup-now",
+                "backup-states", "backup-look", "backup-file", "backup-take"));
         assertEquals(new ArrayList<>(expected.keySet()), pages().stream().map(SettingsPage::id).toList());
         for (SettingsPage page : pages()) {
             choose(page.id());
@@ -193,6 +209,8 @@ class SettingsWindowTest {
                     for (Labeled text : below(cards, Labeled.class)) {
                         // A choice may shorten its entry, its list shows it whole.
                         if (!shown(text) || text.getText() == null || inside(text, ComboBox.class) || inside(text, ColorPicker.class)) continue;
+                        // A path may be shortened in its middle, its tooltip shows it whole.
+                        if (text.getTextOverrun() == OverrunStyle.CENTER_ELLIPSIS && text.getTooltip() != null) continue;
                         if (text.lookup(".text") instanceof Text drawn) {
                             assertEquals(text.getText().replaceAll("\\s", ""), drawn.getText().replaceAll("\\s", ""), where + ": shortened");
                         }
@@ -241,9 +259,25 @@ class SettingsWindowTest {
             this.<ColorPicker>control("timeframe-colour-ONE_DAY").setValue(Color.web("#00C853"));
             return null;
         });
+        choose("patterns");
+        onFx(() -> {
+            StrictnessChoice strictness = control("pattern-strictness");
+            strictness.setValue(strictness.getItems().stream().filter(degree -> degree.label().equals("Streng")).findFirst().orElseThrow());
+            return null;
+        });
+        select(page("patterns"), 1);
+        onFx(() -> {
+            // Typed, not confirmed with Enter.
+            this.<Spinner<Integer>>control("pattern-doji-body").getEditor().setText("12");
+            return null;
+        });
         choose("venue");
         onFx(() -> {
-            this.<TextField>control("preferred-exchange").setText("xtr");
+            ComboBox<String> preferred = control("preferred-exchange");
+            assertEquals("Automatisch", preferred.getConverter().toString(preferred.getValue()), "nothing is preferred at first");
+            assertEquals(List.of("Automatisch", "Xetra", "Frankfurt", "Tradegate", "Stuttgart"), preferred.getItems().stream()
+                    .map(preferred.getConverter()::toString).limit(5).toList());
+            preferred.setValue("XTR");
             this.<TextField>control("chart-exchanges").setText("tdg; fra,  xtr");
             return null;
         });
@@ -269,9 +303,21 @@ class SettingsWindowTest {
         });
         settle();
         assertNotNull(find("finder-defaults-none"), "the list follows at once");
+        choose("notices");
+        onFx(() -> {
+            assertFalse(this.<ComboBox<String>>control("notice-advisor").isDisabled());
+            this.<ComboBox<String>>control("notice-sound").setValue(NoticeSettings.BELL);
+            this.<CheckBox>control("notice-speak").setSelected(false);
+            assertTrue(this.<ComboBox<String>>control("notice-advisor").isDisabled(), "nobody speaks, nobody to choose");
+            this.<ComboBox<LocalTime>>control("notice-quiet-from").setValue(LocalTime.of(21, 30));
+            assertEquals(NoticeSettings.Choice.STANDARD, NoticeSettings.get().current(), "heard at once, kept only on saving");
+            return null;
+        });
         choose("advisors");
         onFx(() -> {
             this.<ComboBox<AdvisorRights.Level>>control("advisor-erase-drawings").setValue(AdvisorRights.Level.NEVER);
+            this.<ComboBox<Integer>>control("background-cents").setValue(50);
+            assertEquals(BackgroundModel.Limits.STANDARD, stores.background.limits(), "kept only on saving");
             return null;
         });
         choose("shortcuts");
@@ -307,7 +353,8 @@ class SettingsWindowTest {
         assertFalse(timeframes.enabled(Timeframe.FOUR_YEARS));
         assertEquals("#00C853", timeframes.colour(Timeframe.ONE_DAY));
         assertEquals(layers.layers(), timeframes.layers(), "the reference layers chosen in the panels stay");
-        assertEquals("XTR", SelectionDefaults.preferredExchange());
+        assertEquals(PatternSettings.of(PatternStrictness.STRICT).with(PatternTolerance.DOJI_BODY, 0.12), PatternRules.inForce());
+        assertEquals("XTR", restarted.defaults.policy().preferredExchange());
         assertTrue(restarted.defaults.policy().preselectChartVenue());
         assertEquals(List.of("TDG", "FRA", "XTR"), restarted.defaults.policy().chartExchanges());
         TraderProfile trader = restarted.trader.current();
@@ -316,9 +363,12 @@ class SettingsWindowTest {
         assertEquals(TraderProfile.standard().stakePerTrade(), trader.stakePerTrade(), "a word is no amount");
         assertFalse(trader.risingOnly());
         assertEquals(TraderProfile.Experience.BEGINNER, trader.experience(), "what was not touched here stays");
+        assertEquals(NoticeSettings.Choice.STANDARD.withSound(NoticeSettings.BELL).withSpeak(false).withQuiet(true, LocalTime.of(21, 30), LocalTime.of(7, 0)),
+                NoticeSettings.get().current());
         assertEquals(30, restarted.login.informerRefreshDays());
         assertTrue(FinderDefaults.get().all().isEmpty());
         assertEquals(AdvisorRights.Level.NEVER, AdvisorRights.eraseUserDrawings());
+        assertEquals(new BackgroundModel.Limits(true, 50), restarted.background.limits());
         assertEquals(KeyChord.parse("Ctrl+Alt+R"), restarted.shortcuts.binding(DeskShortcuts.CHART_RESET).orElseThrow());
         assertEquals("Mein comdirect-Eintrag", restarted.login.entryTitle());
         assertFalse(restarted.login.automatic());
@@ -331,6 +381,7 @@ class SettingsWindowTest {
         assertEquals("Mein comdirect-Eintrag", this.<ComboBox<String>>control("keepass-entry").getEditor().getText());
         assertFalse(this.<CheckBox>control("keep-alive").isSelected());
         choose("venue");
+        assertEquals("XTR", this.<ComboBox<String>>control("preferred-exchange").getValue());
         assertEquals("TDG, FRA, XTR", this.<TextField>control("chart-exchanges").getText());
         choose("chart");
         assertFalse(this.<CheckBox>control("timeframe-enabled-FOUR_YEARS").isSelected());
@@ -341,7 +392,6 @@ class SettingsWindowTest {
 
     @Test void cancellingLeavesTheStoredValues() throws Exception {
         TimeframeSettings.get().update(TimeframePreferences.defaults());
-        SelectionDefaults.setPreferredExchange("FRA");
         BrokerLoginSettings login = stores.login;
         login.saveKeepAlive(true, 4);
         int[] reloads = new int[1];
@@ -354,7 +404,7 @@ class SettingsWindowTest {
         });
         choose("venue");
         onFx(() -> {
-            this.<TextField>control("preferred-exchange").setText("STU");
+            this.<ComboBox<String>>control("preferred-exchange").setValue("STG");
             return null;
         });
         choose("trader");
@@ -370,7 +420,7 @@ class SettingsWindowTest {
         });
         assertFalse(dialog.isShowing());
         assertTrue(SearchFieldWidth.get().grows());
-        assertEquals("FRA", SelectionDefaults.preferredExchange());
+        assertEquals("", stores.defaults.policy().preferredExchange());
         assertEquals(4, login.keepAliveMinutes());
         assertFalse(stores.trader.chosen());
 
@@ -383,7 +433,6 @@ class SettingsWindowTest {
     }
 
     @Test void aProblemKeepsTheWindowOpenAndShowsItsPage() throws Exception {
-        SelectionDefaults.setPreferredExchange("FRA");
         open("shortcuts", LARGE);
         onFx(() -> {
             this.<TextField>control("shortcut-chart-reset").fireEvent(
@@ -401,14 +450,14 @@ class SettingsWindowTest {
         choose("venue");
         assertFalse(message.isVisible(), "another page is not blamed");
         onFx(() -> {
-            this.<TextField>control("preferred-exchange").setText("STU");
+            this.<ComboBox<String>>control("preferred-exchange").setValue("STG");
             return null;
         });
         save();
         assertTrue(dialog.isShowing(), "nothing is lost");
         assertEquals("shortcuts", nav().chosen().id());
         assertTrue(message.isVisible());
-        assertEquals("FRA", SelectionDefaults.preferredExchange(), "nothing is stored by halves");
+        assertEquals("", stores.defaults.policy().preferredExchange(), "nothing is stored by halves");
 
         onFx(() -> {
             this.<TextField>control("shortcut-chart-reset").fireEvent(
@@ -417,7 +466,38 @@ class SettingsWindowTest {
         });
         save();
         assertFalse(dialog.isShowing());
-        assertEquals("STU", SelectionDefaults.preferredExchange());
+        assertEquals("STG", stores.defaults.policy().preferredExchange());
+    }
+
+    /** What the language models cost today stands below the limit, the dearest first, and follows while the window is open. */
+    @Test void theCostsOfTheDayFollowWhileTheWindowIsOpen() throws Exception {
+        open("advisors", LARGE);
+        assertTrue(texts().contains("Heute wurde noch kein Sprachmodell gefragt."), texts().toString());
+        ComboBox<Integer> most = control("background-cents");
+        assertEquals("höchstens 10 US-Cent am Tag", most.getConverter().toString(most.getValue()));
+        assertEquals("höchstens 1,00 $ am Tag", most.getConverter().toString(100));
+
+        stores.background.note("Gespräche mit den Beratern", 0.184, false);
+        stores.background.note("Zeichnungen am Whiteboard", 0.012, true);
+        settle();
+        List<String> shown = texts();
+        assertEquals(List.of("Gespräche mit den Beratern", "18 US-Cent", "Zeichnungen am Whiteboard", "etwa 1,2 US-Cent", "Zusammen", "20 US-Cent"),
+                shown.subList(shown.indexOf("Gespräche mit den Beratern"), shown.size()));
+        onFx(() -> {
+            this.<CheckBox>control("background-on").setSelected(false);
+            assertTrue(most.isDisabled(), "nobody asks, nothing to limit");
+            UiPreview.write(dialog.getDialogPane(), "settings-ai-costs.png");
+            return null;
+        });
+        save();
+        assertEquals(new BackgroundModel.Limits(false, 10), stores.background.limits());
+        stores.background.note("Gespräche mit den Beratern", 0.01, false);
+        settle();
+    }
+
+    /** The texts of the page in front, from top to bottom. */
+    private List<String> texts() throws Exception {
+        return onFx(() -> below(nav().chosen().view(), Label.class).stream().map(Label::getText).toList());
     }
 
     /** What cannot work is grey: the automatic login needs the coupling, the last timeframe has to stay. */
@@ -468,10 +548,10 @@ class SettingsWindowTest {
         assertEquals("appearance", nav().chosen().id(), "from inside a page as well");
         press(KeyCode.PAGE_UP, true, false);
         press(KeyCode.PAGE_UP, true, false);
-        assertEquals("login", nav().chosen().id(), "before the first comes the last");
+        assertEquals("backup", nav().chosen().id(), "before the first comes the last");
         close();
         open(null, LARGE);
-        assertEquals("login", nav().chosen().id());
+        assertEquals("backup", nav().chosen().id());
         close();
         open("sound", LARGE);
         assertEquals("sound", nav().chosen().id(), "a caller can ask for a page");

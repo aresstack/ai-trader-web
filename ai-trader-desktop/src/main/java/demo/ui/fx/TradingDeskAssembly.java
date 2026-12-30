@@ -76,11 +76,16 @@ final class TradingDeskAssembly {
         // Interest rates from the public reference publications, dividends from the event calendar and the stored company data.
         CarrySupply carry = new CarrySupply().rates(CarryStorage.rates(directory, environment));
         if (!demo() && companyData != null) {
-            carry.dividends(new KnownDividends(companyData::fundamentalsHistory, EventCalendarHome::get,
-                    // Calendar sources that know a share by its exchange symbol only are matched through the screener's assignment.
-                    isin -> demo.ui.fx.research.screener.ScreenerDesk.get().screeners().symbolOf(isin, isin)));
+            carry.dividends(dividends(companyData));
         }
         return create(environment, directory, data, carry, rates);
+    }
+
+    /** Dividends from the event calendar and the stored company data. */
+    static KnownDividends dividends(SecurityInformation companyData) {
+        return new KnownDividends(companyData::fundamentalsHistory, EventCalendarHome::get,
+                // Calendar sources that know a share by its exchange symbol only are matched through the screener's assignment.
+                isin -> demo.ui.fx.research.screener.ScreenerDesk.get().screeners().symbolOf(isin, isin));
     }
 
     /** Lets the exchange rates know the pairs a data supply quotes that needs no completion, e.g. the demo's. */
@@ -101,7 +106,7 @@ final class TradingDeskAssembly {
 
     /** The desk with given sources for interest rates, dividends and exchange rates. */
     static TradingDesk create(TradingEnvironment environment, Path directory, TradingData data, CarrySupply carry, CurrencyRates rates) {
-        CostPlanning costs = CostModule.create(environment, CostStorage.tariffs(directory));
+        CostPlanning costs = CostModule.create(environment, CostStorage.tariffs(directory), rates);
         DerivativeAnalysis derivatives = DerivativeModule.create(environment, costs, carry);
         StrategyAnalysis strategies = StrategyModule.create(environment, new Ta4jIndicatorEngine());
         TradePlans plans = PlanModule.plans(environment, PlanStorage.plans(directory), data);

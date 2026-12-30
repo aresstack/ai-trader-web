@@ -25,8 +25,12 @@ import java.util.Set;
 public final class WorldCountries {
     private static final String RESOURCE = "countries.tsv";
 
-    /** @param name the country in German, as the user reads it */
-    public record Country(String code, String name, MarketRegion region) {
+    /**
+     * @param name   the country in German, as the user reads it
+     * @param dative the name within a sentence, "den USA", "der Schweiz", "Japan"
+     * @param brief  a short name for narrow places, "USA"; the name itself where there is none
+     */
+    public record Country(String code, String name, MarketRegion region, String dative, String brief) {
     }
 
     /**
@@ -62,14 +66,20 @@ public final class WorldCountries {
         }
     }
 
-    /** @param lines {@code code <tab> name <tab> region}; lines starting with {@code #} and blank lines are skipped */
+    /**
+     * @param lines {@code code <tab> name <tab> region}, optionally followed by the name in a sentence and a short
+     *              name; lines starting with {@code #} and blank lines are skipped
+     */
     public WorldCountries(List<String> lines, HeadlinePlaces places) {
         this.places = places;
         for (String line : lines) {
             if (line.isBlank() || line.startsWith("#")) continue;
             String[] parts = line.split("\t");
             if (parts.length < 3) continue;
-            byCode.put(parts[0].strip(), new Country(parts[0].strip(), parts[1].strip(), MarketRegion.valueOf(parts[2].strip())));
+            String name = parts[1].strip();
+            byCode.put(parts[0].strip(), new Country(parts[0].strip(), name, MarketRegion.valueOf(parts[2].strip()),
+                    parts.length > 3 && !parts[3].isBlank() ? parts[3].strip() : name,
+                    parts.length > 4 && !parts[4].isBlank() ? parts[4].strip() : name));
         }
     }
 
@@ -81,6 +91,25 @@ public final class WorldCountries {
     public String name(String code) {
         Country country = byCode.get(code);
         return country == null ? code : country.name();
+    }
+
+    /** A short name for a chip or a narrow column, "USA"; {@link HeadlinePlaces#EURO_AREA} is "EU". */
+    public String brief(String code) {
+        Country country = byCode.get(code);
+        return country == null ? code : country.brief();
+    }
+
+    /** The country within a sentence: "den USA", "der EU", "Japan". */
+    public String dative(String code) {
+        if (HeadlinePlaces.EURO_AREA.equals(code)) return "der EU";
+        Country country = byCode.get(code);
+        return country == null ? code : country.dative();
+    }
+
+    /** "in den USA", "im Iran", "in Japan". */
+    public String inside(String code) {
+        String dative = dative(code);
+        return dative.startsWith("dem ") ? "im " + dative.substring(4) : "in " + dative;
     }
 
     public List<Country> in(MarketRegion region) {
