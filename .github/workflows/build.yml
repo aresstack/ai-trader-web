@@ -7,20 +7,26 @@ on:
   push:
     branches: [main, develop]
   pull_request:
+    types: [opened, synchronize, reopened, closed]
   workflow_dispatch:
 
-# A newer push replaces the build of a pull request, but never one that runs on main or develop: with many
-# merges in a row no build there would ever finish, and nobody would see that main is red. The newest push waits.
+# A newer push replaces the build of a pull request, and merging or closing it ends its build: main builds the merged
+# state anyway and needs the machine for it. A build that runs on main or develop is never replaced: with many merges
+# in a row none would ever finish, and nobody would see that main is red. The newest push waits.
 concurrency:
-  group: build-${{ github.ref }}
+  # The number, not github.ref: that one names main once a pull request is merged.
+  group: build-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     env:
       AITRADER_FX_TEST: "1"
+      # So many tests of the interface run side by side, each on a virtual screen of its own.
+      AITRADER_FX_SCREENS: "3"
       # The Edge of this machine is installed without the rights its sandbox needs and refuses to start, its Chrome is fine.
       AITRADER_BROWSER: /opt/google/chrome/chrome
       JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=de -Duser.country=DE

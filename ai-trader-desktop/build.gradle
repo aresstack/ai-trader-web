@@ -41,6 +41,8 @@ dependencies {
     implementation project(':ai-trader-launcher')
     // Windows' own sound output (winmm) for the bell and the market music.
     implementation 'net.java.dev.jna:jna:5.15.0'
+    // OwnScreen: a virtual screen for every Java that runs tests.
+    testImplementation 'org.junit.platform:junit-platform-launcher'
 }
 
 // The application needs the preview features at runtime for the native window integration, and the vector module
@@ -123,6 +125,8 @@ tasks.withType(Test).configureEach {
     if (System.getenv('AITRADER_BROWSER')) systemProperty 'aitrader.browser.path', System.getenv('AITRADER_BROWSER')
     if (System.getenv('AITRADER_FX_TEST') == '1') {
         forkEvery = 1
-        maxParallelForks = 1
+        // Side by side only with a screen each (OwnScreen): on a shared one the windows take each other's focus.
+        maxParallelForks = (System.getenv('AITRADER_FX_SCREENS') ?: '1') as int
+        systemProperty 'aitrader.fx.own-screen', maxParallelForks > 1
     }
 }
