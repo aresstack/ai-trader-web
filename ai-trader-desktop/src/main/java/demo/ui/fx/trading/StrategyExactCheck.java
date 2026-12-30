@@ -25,6 +25,8 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.Executor;
@@ -138,8 +140,9 @@ final class StrategyExactCheck extends VBox implements AutoCloseable {
             Listing used = venue != null ? venue : desk.data().listings(InstrumentRef.of(target)).stream().findFirst()
                     .orElseThrow(() -> new IllegalStateException("Für " + target.name() + " ist kein Handelsplatz bekannt."));
             boolean daily = period == AggregationPeriod.ONE_DAY;
-            BarSeries days = desk.data().bars(used, HistoryRequest.recentDays(400, AggregationPeriod.ONE_DAY));
-            BarSeries bars = daily ? days : desk.data().bars(used, HistoryRequest.recentDays(30, period));
+            LocalDate today = LocalDate.ofInstant(now, ZoneId.systemDefault());
+            BarSeries days = desk.data().bars(used, new HistoryRequest(today.minusDays(400), AggregationPeriod.ONE_DAY));
+            BarSeries bars = daily ? days : desk.data().bars(used, new HistoryRequest(today.minusDays(30), period));
             StrategyContext context = new StrategyContext(bars, Optional.of(days), known, Optional.empty(), List.of(),
                     desk.data().calendar(used.exchangeId()), now);
             return new Checked(desk.strategies().evaluate(checked, context), desk.strategies().patterns(bars, now), bars);

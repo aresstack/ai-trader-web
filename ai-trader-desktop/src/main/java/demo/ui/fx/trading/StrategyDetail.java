@@ -56,6 +56,7 @@ final class StrategyDetail extends VBox implements AutoCloseable {
     private final BigFigure won = new BigFigure("strategy-won", "Käufe mit Gewinn");
     private final HBox figures = new HBox(28, result, hold, won);
     private final Label summary = new Label();
+    private final Label measured = TradingUi.muted("");
     private final SignalChart chart = new SignalChart("strategy-chart");
     private final TabPane tabs = new TabPane();
     private final Tab entriesTab = new Tab("Käufe");
@@ -129,7 +130,10 @@ final class StrategyDetail extends VBox implements AutoCloseable {
         });
         tabs.setPrefHeight(190);
         tabs.setMinHeight(150);
-        getChildren().addAll(head, sentence, figures, summary, chart, tabs);
+        measured.setId("strategy-evidence");
+        measured.setMinHeight(Region.USE_PREF_SIZE);
+        evidence("");
+        getChildren().addAll(head, sentence, figures, summary, measured, chart, tabs);
     }
 
     private static TableColumn<Entry, String> text(TableColumn<Entry, String> column, double width, java.util.function.Function<Entry, String> text) {
@@ -287,6 +291,13 @@ final class StrategyDetail extends VBox implements AutoCloseable {
         if (strategy == null || strategy.kind() == StrategyDefinition.Kind.EXIT) return "";
         if (trial == null) return "";
         return review == null ? trial.note() : StrategyWords.summary(trial, review);
+    }
+
+    /** What came of the signal at all measured shares; empty when nothing is measured. */
+    void evidence(String text) {
+        measured.setText(text);
+        measured.setVisible(!text.isEmpty());
+        measured.setManaged(!text.isEmpty());
     }
 
     /** @param reason why it is not possible at the moment; empty when it is */

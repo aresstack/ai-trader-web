@@ -1,0 +1,257 @@
+package demo.ui.fx.trading;
+
+import com.aresstack.aitrader.application.evidence.EvidenceText;
+import com.aresstack.aitrader.domain.evidence.EvidenceReport;
+import com.aresstack.aitrader.domain.evidence.Outcome;
+import com.aresstack.aitrader.domain.trading.strategy.StrategyReview;
+import com.aresstack.aitrader.domain.trading.strategy.StrategyTrial;
+import demo.ui.fx.ui.TableColumns;
+import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.css.PseudoClass;
+import javafx.scene.control.Label;
+import javafx.scene.control.TableCell;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableRow;
+import javafx.scene.control.TableView;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.Region;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
+
+/** The list of strategies: name and one sentence, what each says now, and how it did at this security. */
+final class StrategyTable {
+    private static final PseudoClass UNUSABLE = PseudoClass.getPseudoClass("unusable"), SIGNAL = PseudoClass.getPseudoClass("signal");
+    /** Up to this width the sentence is worth more than the less important columns. */
+    private static final double SENTENCE = 250;
+
+    private final TableView<StrategyRow> table = new TableView<>();
+    private final TableColumns columns;
+    private final Function<StrategyRow, Optional<EvidenceReport>> evidence;
+    private final TableColumn<StrategyRow, Double> hits = new TableColumn<>("Trefferquote");
+
+    StrategyTable(String id, boolean selling, Function<StrategyRow, Optional<EvidenceReport>> evidence) {
+        this.evidence = evidence;
+        table.setId(id);
+        table.getStyleClass().add("strategy-table");
+        TableColumn<StrategyRow, StrategyRow> name = new TableColumn<>("Strategie");
+        name.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(cell.getValue()));
+        name.setComparator(Comparator.comparing(StrategyRow::name));
+        name.setCellFactory(column -> new NameCell());
+        name.setPrefWidth(SENTENCE);
+        TableColumn<StrategyRow, StrategyRow> now = new TableColumn<>("Jetzt");
+        now.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(cell.getValue()));
+        now.setComparator(Comparator.comparing((StrategyRow row) -> !row.signal()).thenComparing(row -> row.now().isEmpty()).thenComparing(StrategyRow::now));
+        now.setCellFactory(column -> new NowCell());
+        TableColumn<StrategyRow, Double> result = percent("Ergebnis", StrategyRow::result, true);
+        TableColumn<StrategyRow, Double> ahead = percent("Gegen Halten", row -> row.holding() ? null : row.ahead(), false);
+        TableColumn<StrategyRow, String> won = new TableColumn<>("Mit Gewinn");
+        won.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(cell.getValue().won()));
+        won.setComparator(Comparator.comparing(StrategyTable::share));
+        TableColumn<StrategyRow, Double> setback = percent("Rückschlag", row -> row.trial().filter(trial -> row.result() != null).map(trial -> -trial.setback()).orElse(null), false);
+        TableColumn<StrategyRow, Double> invested = percent("Zeit investiert", row -> row.trial().filter(trial -> row.result() != null).map(StrategyTrial::invested).orElse(null), false);
+        invested.setCellFactory(column -> new TableCell<>() {
+            @Override protected void updateItem(Double value, boolean empty) {
+                super.updateItem(value, empty);
+                setText(empty || value == null ? "" : TradingText.wholePercent(value));
+            }
+        });
+        hits.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(outcome(cell.getValue()).map(found -> found.outcome().hits(found.report().subject().expectation())).orElse(null)));
+        hits.setComparator(Comparator.nullsLast(Comparator.<Double>naturalOrder().reversed()));
+        hits.setCellFactory(column -> new HitsCell());
+        TableColumn<StrategyRow, String> inPlan = new TableColumn<>("Im Plan");
+        inPlan.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(cell.getValue().inPlan() ? "ja" : ""));
+
+        table.getColumns().add(name);
+        table.getColumns().add(now);
+        if (selling) {
+            table.getColumns().add(inPlan);
+            table.getColumns().add(hits);
+            columns = TableColumns.of(table, id).always(now).fills(name, SENTENCE).optional(inPlan, hits);
+        } else {
+            table.getColumns().add(result);
+            table.getColumns().add(won);
+            table.getColumns().add(ahead);
+            table.getColumns().add(hits);
+            table.getColumns().add(setback);
+            table.getColumns().add(invested);
+            columns = TableColumns.of(table, id).always(now, result).fills(name, SENTENCE).optional(won, ahead, hits, setback, invested)
+                    .numbers(result, won, ahead, setback, invested).offAtFirst(setback, invested)
+                    .explain(result, "Was aus dem Einsatz geworden wäre, nach Kosten")
+                    .explain(won, "Beendete Käufe, die nach Kosten im Plus lagen")
+                    .explain(ahead, "Prozentpunkte besser oder schlechter, als am ersten Tag zu kaufen und zu behalten")
+                    .explain(setback, "Größter Fall vom Höchststand auf dem Weg")
+                    .explain(invested, "An so vielen Tagen war etwas gekauft");
+        }
+        columns.explain(now, "Was die Strategie nach dem letzten fertigen Börsentag sagt")
+                .explain(hits, "Wie oft der Kurs bei allen gemessenen Aktien nach zehn Tagen so lief, wie das Signal erwarten lässt").numbers(hits).install();
+        table.setRowFactory(view -> new Row());
+        table.setPlaceholder(new Label("Die Strategien sind hier nicht verfügbar."));
+    }
+
+    TableView<StrategyRow> view() {
+        return table;
+    }
+
+    TableColumns columns() {
+        return columns;
+    }
+
+    /** Other figures for the same list: the selection is the caller's business, the scroll position stays. */
+    void show(List<StrategyRow> rows, boolean measured) {
+        columns.show(hits, measured);
+        boolean sorted = !table.getSortOrder().isEmpty();
+        table.getItems().setAll(rows);
+        if (sorted) table.sort();
+        columns.refresh();
+    }
+
+    /** What to look at when nothing was picked before: a strategy that says to act, else the best one that beats nothing but itself. */
+    StrategyRow firstPick(StrategyReview review) {
+        return table.getItems().stream().filter(StrategyRow::signal).findFirst()
+                .or(() -> table.getItems().stream().filter(row -> !row.holding() && row.usable()).findFirst())
+                .orElse(table.getItems().isEmpty() ? null : table.getItems().get(0));
+    }
+
+    private static double share(String won) {
+        if (won.isEmpty()) return -1;
+        String[] parts = won.split(" von ");
+        return Double.parseDouble(parts[0]) / Double.parseDouble(parts[1]);
+    }
+
+    private record Measured(EvidenceReport report, Outcome outcome) {
+    }
+
+    private Optional<Measured> outcome(StrategyRow row) {
+        return evidence.apply(row).map(report -> new Measured(report, report.headline())).filter(found -> found.outcome().enough());
+    }
+
+    private static TableColumn<StrategyRow, Double> percent(String title, Function<StrategyRow, Double> value, boolean coloured) {
+        TableColumn<StrategyRow, Double> column = new TableColumn<>(title);
+        column.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(value.apply(cell.getValue())));
+        // The best one first with the first click; what has no figure stays below either way.
+        column.setComparator(Comparator.nullsLast(Comparator.<Double>naturalOrder().reversed()));
+        column.setCellFactory(cells -> new TableCell<>() {
+            @Override protected void updateItem(Double figure, boolean empty) {
+                super.updateItem(figure, empty);
+                setText(empty || figure == null ? "" : TradingText.signedPercent(figure));
+                getStyleClass().removeAll("price-up", "price-down");
+                if (coloured && !empty && figure != null && Math.abs(figure) >= 0.05) getStyleClass().add(figure > 0 ? "price-up" : "price-down");
+            }
+        });
+        return column;
+    }
+
+    private final class HitsCell extends TableCell<StrategyRow, Double> {
+        @Override protected void updateItem(Double figure, boolean empty) {
+            super.updateItem(figure, empty);
+            StrategyRow row = empty || getIndex() < 0 || getIndex() >= table.getItems().size() ? null : table.getItems().get(getIndex());
+            Optional<EvidenceReport> report = row == null ? Optional.empty() : evidence.apply(row);
+            if (figure == null || report.isEmpty()) {
+                setText("");
+                setTooltip(null);
+                return;
+            }
+            Outcome outcome = report.get().headline();
+            setText(EvidenceText.share(figure) + " (sonst " + EvidenceText.share(outcome.usualHits(report.get().subject().expectation())) + ")");
+            Tooltip tip = new Tooltip(EvidenceText.sentence(report.get()) + "\n" + EvidenceText.basis(report.get()));
+            tip.setWrapText(true);
+            tip.setMaxWidth(420);
+            setTooltip(tip);
+        }
+    }
+
+    /** Name above its sentence; where the room does not suffice, only the sentence is cut. */
+    private static final class NameCell extends TableCell<StrategyRow, StrategyRow> {
+        private final Label name = new Label();
+        private final Label sentence = new Label();
+        private final Region both = new Region() {
+            {
+                getChildren().addAll(name, sentence);
+            }
+
+            @Override protected double computePrefWidth(double height) {
+                return Math.max(name.prefWidth(-1), sentence.prefWidth(-1));
+            }
+
+            @Override protected double computeMinWidth(double height) {
+                return 0;
+            }
+
+            @Override protected double computePrefHeight(double width) {
+                return name.prefHeight(-1) + sentence.prefHeight(-1);
+            }
+
+            @Override protected void layoutChildren() {
+                double top = name.prefHeight(-1);
+                name.resizeRelocate(0, 0, getWidth(), top);
+                sentence.resizeRelocate(0, top, getWidth(), sentence.prefHeight(-1));
+            }
+
+            @Override protected double computeMaxWidth(double height) {
+                return Double.MAX_VALUE;
+            }
+        };
+
+        NameCell() {
+            name.getStyleClass().add("strategy-row-name");
+            sentence.getStyleClass().add("strategy-row-sentence");
+            setContentDisplay(javafx.scene.control.ContentDisplay.GRAPHIC_ONLY);
+        }
+
+        @Override protected void updateItem(StrategyRow row, boolean empty) {
+            super.updateItem(row, empty);
+            if (empty || row == null) {
+                setGraphic(null);
+                setText(null);
+                return;
+            }
+            name.setText(row.name());
+            sentence.setText(row.summary());
+            // Kept as the cell's text as well, for a reader of the table that asks for words.
+            setText(row.name() + ": " + row.summary());
+            setGraphic(both);
+        }
+
+        @Override protected void layoutChildren() {
+            super.layoutChildren();
+            if (getGraphic() == both) {
+                double left = snappedLeftInset(), width = getWidth() - left - snappedRightInset();
+                both.resizeRelocate(left, (getHeight() - both.prefHeight(-1)) / 2, Math.max(0, width), both.prefHeight(-1));
+            }
+        }
+    }
+
+    private static final class NowCell extends TableCell<StrategyRow, StrategyRow> {
+        @Override protected void updateItem(StrategyRow row, boolean empty) {
+            super.updateItem(row, empty);
+            boolean signal = !empty && row != null && row.signal();
+            setText(empty || row == null ? null : row.now());
+            pseudoClassStateChanged(SIGNAL, signal);
+            if (!getStyleClass().contains("strategy-now")) getStyleClass().add("strategy-now");
+        }
+    }
+
+    private static final class Row extends TableRow<StrategyRow> {
+        private final Tooltip tip = new Tooltip();
+
+        Row() {
+            tip.setWrapText(true);
+            tip.setMaxWidth(420);
+        }
+
+        @Override protected void updateItem(StrategyRow row, boolean empty) {
+            super.updateItem(row, empty);
+            pseudoClassStateChanged(UNUSABLE, !empty && row != null && !row.usable());
+            if (empty || row == null) {
+                setTooltip(null);
+                return;
+            }
+            String code = row.strategy() == null || row.strategy().code().isBlank() ? "" : "\nAuch bekannt als " + row.strategy().code();
+            tip.setText(row.summary() + (row.tip().isBlank() || row.tip().equals(row.summary()) ? "" : "\n" + row.tip()) + code);
+            setTooltip(tip);
+        }
+    }
+}

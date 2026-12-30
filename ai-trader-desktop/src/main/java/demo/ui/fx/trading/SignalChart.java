@@ -44,6 +44,8 @@ final class SignalChart extends StackPane implements AutoCloseable {
         setId(id);
         chart.setId(id + "-canvas");
         chart.setShowVolume(false);
+        // The line with open, high, low and close says nothing here; the picture gets its room.
+        chart.setOnReadout(readout -> { });
         chart.setPeriod(AggregationPeriod.ONE_DAY);
         chart.setDark(ThemeManager.get().dark());
         chart.drawings().tools().register(purchases);

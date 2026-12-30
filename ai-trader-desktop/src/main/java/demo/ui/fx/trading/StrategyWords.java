@@ -47,11 +47,11 @@ final class StrategyWords {
     }
 
     /** What a buying strategy says at the moment, short enough for a table. */
-    static String now(StrategyTrial trial, LocalDate today, ZoneId zone) {
+    static String now(StrategyTrial trial) {
         return switch (trial.state()) {
             case BUY -> "Kaufsignal";
             case SELL -> "Ausstieg";
-            case HOLD -> "seit " + day(trial.since(), today, zone) + " gekauft";
+            case HOLD -> "hält";
             case WAIT -> "wartet";
             case NOT_CHECKED -> "";
         };

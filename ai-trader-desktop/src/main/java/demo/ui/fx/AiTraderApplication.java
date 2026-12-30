@@ -206,6 +206,8 @@ public final class AiTraderApplication extends Application {
         var toolbox = demo.ui.fx.assistant.DeskTools.create(stage, fxPerspectives);
         research.provide(com.aresstack.aitrader.application.tools.DeskToolbox.class, toolbox);
         ResearchAssembly.install(context, home.resolve("research"), sources.comdirect());
+        // "Handelsplan" and "Strategien prüfen" in the right-click menu of every security.
+        demo.ui.fx.trading.TradingActions.install(context, fxPerspectives::active);
         // Index watchlists follow newly collected members; a fresh installation gets the presets.
         indexWatchlists = demo.ui.fx.informer.IndexWatchlistSupport.follow(context);
         // The advisors answer with the model chosen in the assistant's settings; the demo asks no outside service.

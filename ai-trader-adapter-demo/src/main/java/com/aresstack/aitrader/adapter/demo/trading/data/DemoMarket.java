@@ -92,6 +92,8 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
     }
 
     private static final LocalDate ANCHOR = LocalDate.of(2025, 1, 1);
+    /** How far daily prices reach back before the anchor, for whoever looks back over years. */
+    private static final LocalDate EARLIEST = ANCHOR.minusYears(10);
     private static final List<Instrument> INSTRUMENTS = List.of(UNDERLYING, US_UNDERLYING, TWIN_A, TWIN_B, PRODUCT, SECOND_PRODUCT,
             USD_PRODUCT, TURBO, TWIN_PRODUCT, EURUSD);
     /** Opening price of the walk and half the spread, per instrument. */
@@ -337,6 +339,9 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
         LocalDate first = request.startDate().isBefore(ANCHOR) ? ANCHOR : request.startDate();
         Map<LocalDate, BigDecimal[]> days = days(listing.instrumentId(), today);
         List<Candle> candles = new ArrayList<>();
+        if (request.period() == AggregationPeriod.ONE_DAY && request.startDate().isBefore(ANCHOR)) {
+            candles.addAll(earlier(listing.instrumentId(), session, request.startDate(), today));
+        }
         Duration step = BarSeries.nominal(request.period());
         for (Map.Entry<LocalDate, BigDecimal[]> day : days.entrySet()) {
             if (day.getKey().isBefore(first)) continue;
@@ -371,6 +376,33 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
                 BigDecimal to = intraday(listing.instrumentId(), ohlc, open, close, end.isAfter(close) ? close : end);
                 candles.add(new Candle(start, from, from.max(to), from.min(to), to, 1_000L));
             }
+        }
+        return candles;
+    }
+
+    /**
+     * The years before the anchor, oldest first: a walk backwards from the anchor's opening price, so that no price from
+     * the anchor on changes and a longer request only adds days in front. It rises over the years, in waves, with gaps
+     * between the days. Products did not exist then and the exchange rate stands still, so neither has any.
+     */
+    private List<Candle> earlier(String instrumentId, Session session, LocalDate from, LocalDate today) {
+        String[] base = base(instrumentId);
+        if (instrumentId.equals("DEMO-EURUSD") || base[1].equals("0.01") && new BigDecimal(base[0]).compareTo(BigDecimal.TEN) < 0) return List.of();
+        DayShape shape = shapes.get(instrumentId);
+        double next = Double.parseDouble(base[0]) * (shape == null ? 1 : shape.factor(ANCHOR, today));
+        Random random = new Random(instrumentId.hashCode() * 31L + 7);
+        double phase = random.nextDouble() * Math.PI * 2;
+        java.util.LinkedList<Candle> candles = new java.util.LinkedList<>();
+        int count = 0;
+        for (LocalDate day = ANCHOR.minusDays(1); !day.isBefore(from) && !day.isBefore(EARLIEST); day = day.minusDays(1)) {
+            if (day.getDayOfWeek() == DayOfWeek.SATURDAY || day.getDayOfWeek() == DayOfWeek.SUNDAY) continue;
+            double close = next / (1 + random.nextGaussian() * 0.003);
+            double open = close / (1 + 0.0004 + 0.0024 * Math.sin(count++ / 34.0 + phase) + random.nextGaussian() * 0.011);
+            double high = Math.max(open, close) * (1.001 + Math.abs(random.nextGaussian()) * 0.004);
+            double low = Math.min(open, close) * (0.999 - Math.abs(random.nextGaussian()) * 0.004);
+            candles.addFirst(new Candle(session.at(day, session.open()), scaled(open, 2), scaled(high, 2), scaled(low, 2), scaled(close, 2),
+                    60_000L + random.nextInt(90_000)));
+            next = open;
         }
         return candles;
     }
