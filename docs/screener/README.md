@@ -200,14 +200,13 @@ Handelstag gilt der Tag des Abrufs in New York, vor Handelsbeginn der Handelstag
 
 ## Branche und Abstand zur Branche
 
-Die Spalten „Branche“ und „Abstand zur Branche“ kommen aus dem Branchenvergleich (`SectorBoards`),
-nicht aus den Spalten des Screeners: Tagesrendite der Aktie minus Tagesrendite ihrer Branche in
-Prozentpunkten, mit dem Stand und der Quelle der Branchentafel im Tooltip. Führt keine geladene Tafel
-die Aktie, bleiben beide Spalten leer; fehlt eine vergleichbare Rendite, steht „k. A.“ mit dem
-Grund. Trifft eine Tafel später ein, füllen sich die Spalten von selbst.
+Die Spalten „Branche“ und „Abstand zur Branche“ kommen aus dem [Datenstand ganzer Märkte](../architecture/ganze-maerkte.md)
+(`HitIndustry`), nicht aus den Spalten von Finviz: Veränderung der Aktie am Tag minus Veränderung ihrer
+Branche in Prozentpunkten. Gehört die Aktie zu keinem der Märkte des Programms, bleiben beide Spalten
+leer. Treffen die Kurse später ein, füllen sich die Spalten von selbst.
 
 Umgekehrt stellt der Screener die Treffer des zuletzt übernommenen Laufs als `ScreenerHits` bereit
-(`ScreenerEvents.hits`); Branchenansicht und Marktkarte markieren sie.
+(`ScreenerEvents.hits`).
 
 ## Zugriff auf Finviz
 

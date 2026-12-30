@@ -3,7 +3,6 @@ package demo.ui.fx.research.sectors;
 import com.aresstack.aitrader.application.SecurityInformation;
 import com.aresstack.aitrader.application.port.SecurityInfoPort;
 import com.aresstack.aitrader.application.port.SecurityInfoStore;
-import com.aresstack.aitrader.application.research.sectors.IndexSectorSource;
 import com.aresstack.aitrader.domain.AnalystOpinions;
 import com.aresstack.aitrader.domain.CompanyProfile;
 import com.aresstack.aitrader.domain.DataAvailability;
@@ -84,11 +83,11 @@ class MasterDataTopUpTest {
     }
 
     @Test void capitalisationIsReadInFullUnitsWithItsCurrency() {
-        IndexSectorSource.Profile profile = StoredMasterData.profile(snapshot("XX0000000011", NOW, "12,5", "Mrd. EUR", "Testmaschinenbau")).orElseThrow();
+        StoredMasterData.Profile profile = StoredMasterData.profile(snapshot("XX0000000011", NOW, "12,5", "Mrd. EUR", "Testmaschinenbau")).orElseThrow();
         assertEquals(0, new BigDecimal("12500000000").compareTo(profile.marketCap()));
         assertEquals("EUR", profile.currency());
         assertEquals("Testmaschinenbau", profile.industry());
-        IndexSectorSource.Profile bare = StoredMasterData.profile(snapshot("XX0000000012", NOW, null, null, "Testbanken")).orElseThrow();
+        StoredMasterData.Profile bare = StoredMasterData.profile(snapshot("XX0000000012", NOW, null, null, "Testbanken")).orElseThrow();
         assertNull(bare.marketCap(), "no capitalisation is not zero");
         assertTrue(StoredMasterData.profile(snapshot("XX0000000013", NOW, null, null, "")).isEmpty());
     }

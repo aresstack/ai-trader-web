@@ -1,19 +1,53 @@
-/* Market overview: sector comparison, market map and their shared detail area. Colours come from
-   the theme tokens; the map's own colours are computed by ColorScale. */
-.market-up { -fx-text-fill: -at-up; }
-.market-down { -fx-text-fill: -at-down; }
-.table-row-cell:selected .market-up, .table-row-cell:selected .market-down { -fx-text-fill: -at-text; }
-.table-row-cell.screener-hit { -fx-border-color: transparent transparent transparent #ffd23f; -fx-border-width: 0 0 0 3; }
-.market-banner { -fx-background-color: -at-accent-soft; -fx-text-fill: -at-text; -fx-font-size: 11px; }
-.market-empty .label { -fx-text-fill: -at-text-muted; -fx-text-alignment: center; }
-.market-switch .toggle-button.pill { -fx-font-weight: bold; }
-.map-hover { -fx-background-color: rgba(20, 22, 26, 0.94); -fx-text-fill: #f2f4f7; -fx-padding: 6 8; -fx-font-size: 11px;
-    -fx-background-radius: 3; -fx-border-color: rgba(255, 255, 255, 0.25); -fx-border-radius: 3; }
-.map-legend { -fx-text-fill: white; -fx-font-size: 10px; -fx-padding: 2 5; -fx-min-width: 34; -fx-alignment: center; }
-.map-legend-missing { -fx-border-color: rgba(255, 255, 255, 0.55); -fx-border-style: dashed; -fx-border-width: 1; }
-.market-detail { -fx-background-color: -at-surface; -fx-background: -at-surface; -fx-border-color: -at-border transparent transparent transparent; }
-.market-detail > .viewport { -fx-background-color: -at-surface; }
-.market-detail-title { -fx-font-size: 13px; -fx-font-weight: bold; }
-.market-detail-number { -fx-font-size: 13px; -fx-font-weight: bold; }
-.market-detail-hint { -fx-text-fill: -at-warn; }
-.market-detail-reason { -fx-text-fill: -at-text-muted; }
+/* Sectors and market map. What both have in common with the screener stands in research-screener.css; the colours of the
+   tiles are computed by ColorScale. */
+
+/* The list: the whole market on top, below it the sectors, inside them industries and shares. */
+/* The indent is the one a new row starts with; another one arrives after its first layout and leaves names out of line. */
+.sector-table .tree-table-row-cell { -fx-cell-size: 25; -fx-indent: 10; }
+/* JavaFX moves the content of rows higher than 24 pixels to the top unless a stylesheet says where it belongs. */
+.sector-table .tree-table-cell { -fx-alignment: CENTER_LEFT; }
+.sector-table .tree-table-cell.number { -fx-alignment: CENTER_RIGHT; }
+.sector-table .tree-table-row-cell > .tree-disclosure-node { -fx-padding: 8 6 4 8; }
+.sector-table .tree-table-row-cell:group .tree-table-cell.sector-title { -fx-font-weight: bold; }
+.sector-table .tree-table-row-cell:market { -fx-background-color: -at-surface-raised; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
+.sector-table .tree-table-row-cell:market .tree-table-cell { -fx-font-weight: bold; }
+.sector-table .tree-table-row-cell:filled:hover { -fx-background-color: -at-hover; }
+.sector-table .tree-table-row-cell:filled:selected { -fx-background-color: -at-selection; }
+.sector-table .tree-table-row-cell:filled:selected .tree-table-cell { -fx-text-fill: -at-text; }
+.sector-table .tree-table-row-cell:filled:selected .tree-table-cell.price-up { -fx-text-fill: -at-up; }
+.sector-table .tree-table-row-cell:filled:selected .tree-table-cell.price-down { -fx-text-fill: -at-down; }
+
+/* The course of a sector against the market. */
+.group-chart .group-line { -fx-stroke-width: 1.8; -fx-fill: null; -fx-stroke-line-join: round; }
+.group-chart .group-line.own { -fx-stroke: -at-accent; }
+.group-chart .group-line.other { -fx-stroke: -at-text-faint; }
+.group-chart .between { -fx-stroke: null; -fx-fill: -at-accent-soft; }
+.group-chart .level { -fx-stroke: -at-border; -fx-stroke-width: 0.6; }
+.group-chart .zero { -fx-stroke: -at-text-faint; -fx-stroke-width: 0.9; -fx-stroke-dash-array: 3 3; }
+.group-chart .hair { -fx-stroke: -at-text-faint; -fx-stroke-width: 0.8; }
+.group-chart Circle.own { -fx-fill: -at-accent; }
+.group-chart Circle.other { -fx-fill: -at-text-faint; }
+.group-chart .tick { -fx-font-size: 10px; -fx-text-fill: -at-text-faint; -fx-padding: 0; }
+.group-chart .end { -fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 0; }
+.group-chart .end.own { -fx-text-fill: -at-accent; }
+.group-chart .end.other { -fx-text-fill: -at-text-muted; }
+
+/* What a share or a sector did, above everything it is part of. */
+.period-table .period-main { -fx-font-weight: bold; }
+.period-table .period-name { -fx-text-fill: -at-text-muted; }
+.ranking .hyperlink { -fx-padding: 0; -fx-border-width: 0; -fx-text-fill: -at-text; -fx-underline: false; }
+.ranking .hyperlink:hover { -fx-text-fill: -at-accent; -fx-underline: true; }
+.sector-fund .hyperlink { -fx-padding: 0; -fx-border-width: 0; -fx-text-fill: -at-accent; -fx-underline: false; }
+.sector-fund .hyperlink:hover { -fx-underline: true; }
+
+/* The map. */
+.map-view .map-path { -fx-font-weight: bold; }
+.map-preview { -fx-background-color: -at-surface-raised; -fx-border-color: -at-border-strong; -fx-background-radius: 4; -fx-border-radius: 4;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 10, 0, 0, 3); }
+.map-preview .label { -fx-text-fill: -at-text; }
+.map-preview .caption { -fx-text-fill: -at-text-muted; }
+.map-preview .period-table .period-name { -fx-text-fill: -at-text-muted; }
+.map-preview .label.price-up { -fx-text-fill: -at-up; }
+.map-preview .label.price-down { -fx-text-fill: -at-down; }
+.map-preview .preview-name { -fx-font-size: 13px; -fx-font-weight: bold; }
+.map-preview .preview-price { -fx-font-size: 13px; -fx-font-weight: bold; }
