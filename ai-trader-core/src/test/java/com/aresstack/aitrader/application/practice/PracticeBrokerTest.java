@@ -380,6 +380,74 @@ class PracticeBrokerTest {
         same("99.40", order(waiting).averageExecutionPrice());
     }
 
+    /** Who changes a purchase from 10 to 20 pieces wants the stop for 20, not for the 10 of before. */
+    @Test void stopAndTargetFollowTheNumberOfPiecesOfTheirPurchase() {
+        BrokerOrder waiting = broker.place(account, "exit", draft(BUY, OrderDraft.Type.LIMIT, "10").limit(d("95")).build(), new PracticeExit(d("90"), d("120")), "");
+        broker.change(account, "more", waiting.id(), new OrderChange(d("20"), null, null, null));
+        same("20", broker.orders(account).get(1).quantity());
+        broker.change(account, "less", waiting.id(), new OrderChange(d("4"), d("96"), null, null));
+        same("4", broker.orders(account).get(1).quantity());
+        market.quote(XETRA, "94", "95");
+        broker.tick();
+        PracticePosition position = broker.positions().getFirst();
+        same("4", position.quantity());
+        same("90", position.stop());
+        same("120", position.target());
+        assertEquals(OrderLifecycleStatus.UNTRIGGERED, broker.orders(account).get(1).status());
+    }
+
+    @Test void aSaleThatWaitsForItsPurchaseNeverAsksForMoreThanThereIs() {
+        broker.place(account, "exit", draft(BUY, OrderDraft.Type.LIMIT, "10").limit(d("95")).build(), new PracticeExit(d("90"), null), "");
+        broker.change(account, "more", broker.orders(account).get(1).id(), new OrderChange(d("15"), null, null, null));
+        market.quote(XETRA, "94", "95");
+        broker.tick();
+        BrokerOrder stop = broker.orders(account).get(1);
+        same("10", stop.quantity());
+        market.quote(XETRA, "89", "90");
+        broker.tick();
+        assertEquals(OrderLifecycleStatus.FILLED, order(stop).status());
+        assertTrue(broker.positions().isEmpty());
+    }
+
+    /** Otherwise the stop would go off together with the purchase, and the user would pay twice for nothing. */
+    @Test void aPurchaseStaysBetweenItsStopAndItsTarget() {
+        BrokerOrder waiting = broker.place(account, "exit", draft(BUY, OrderDraft.Type.LIMIT, "10").limit(d("95")).build(), new PracticeExit(d("90"), d("97")), "");
+        BrokerOrder sleeping = broker.orders(account).get(1);
+        assertEquals("Der Stopp muss unter dem Einstieg liegen.", assertThrows(OrderRejectedException.class,
+                () -> broker.change(account, "below", waiting.id(), new OrderChange(null, d("89"), null, null))).getMessage());
+        assertEquals("Das Ziel muss über dem Einstieg liegen.", assertThrows(OrderRejectedException.class,
+                () -> broker.change(account, "above", waiting.id(), new OrderChange(null, d("98"), null, null))).getMessage());
+        assertThrows(OrderRejectedException.class, () -> broker.change(account, "stop", sleeping.id(), new OrderChange(null, null, d("96"), null)));
+        assertThrows(OrderRejectedException.class, () -> broker.change(account, "target", sleeping.id(), new OrderChange(null, d("94"), null, null)));
+        same("95", order(waiting).limit());
+        same("90", order(sleeping).stop());
+        broker.change(account, "both", sleeping.id(), new OrderChange(null, d("130"), d("85"), null));
+        same("89", broker.change(account, "now", waiting.id(), new OrderChange(null, d("89"), null, null)).limit());
+    }
+
+    @Test void aSaleEnteredAsAnOrderAfterThePurchaseHasToFitItsPriceToo() {
+        OrderDraft above = draft(SELL, OrderDraft.Type.STOP, "10").stop(d("101")).build();
+        assertThrows(OrderRejectedException.class, () -> place(draft(BUY, OrderDraft.Type.MARKET, "10").followUp(above)));
+        OrderDraft below = draft(SELL, OrderDraft.Type.LIMIT, "10").limit(d("99")).build();
+        assertThrows(OrderRejectedException.class, () -> place(draft(BUY, OrderDraft.Type.MARKET, "10").followUp(below)));
+        assertTrue(broker.orders(account).isEmpty());
+        // A limit above the present price is not used up: the pieces cost 100, so 105 is a target and 102 no stop.
+        broker.place(account, "a", draft(BUY, OrderDraft.Type.LIMIT, "1").limit(d("110")).build(), new PracticeExit(null, d("105")), "");
+        assertThrows(OrderRejectedException.class,
+                () -> broker.place(account, "b", draft(BUY, OrderDraft.Type.LIMIT, "1").limit(d("110")).build(), new PracticeExit(d("102"), null), ""));
+    }
+
+    @Test void whatWasBoughtOfAnImmediateOrderGetsItsStopAndTarget() {
+        market.quote(XETRA, "99", "100", DataQuality.LIVE, market.now, "4");
+        OrderDraft some = draft(BUY, OrderDraft.Type.LIMIT, "10").limit(d("100")).restriction(OrderDraft.Restriction.IMMEDIATE_OR_CANCEL).build();
+        BrokerOrder part = broker.place(account, "part", some, new PracticeExit(d("90"), d("120")), "");
+        same("4", part.executedQuantity());
+        BrokerOrder exit = broker.orders(account).get(1);
+        assertEquals(OrderLifecycleStatus.UNTRIGGERED, exit.status());
+        same("4", exit.quantity());
+        same("90", broker.positions().getFirst().stop());
+    }
+
     @Test void anImmediateOrderTakesWhatIsThereOrExpires() {
         market.quote(XETRA, "99", "100", DataQuality.LIVE, market.now, "4");
         BrokerOrder all = place(draft(BUY, OrderDraft.Type.LIMIT, "10").limit(d("100")).restriction(OrderDraft.Restriction.FILL_OR_KILL));
@@ -459,6 +527,19 @@ class PracticeBrokerTest {
         assertEquals("Geldkurs", check.costs().orElseThrow().basis());
         assertFalse(check.costs().orElseThrow().assumed());
         assertTrue(check.replaced().isEmpty());
+    }
+
+    /** Said while the user still types, not after the question before sending. */
+    @Test void theTicketIsToldWhenStopOrTargetDoNotFitThePrice() {
+        OrderDraft buy = draft(BUY, OrderDraft.Type.MARKET, "10").build();
+        assertEquals("", broker.check(account, buy, new PracticeExit(d("90"), d("120"))).refusal());
+        assertEquals("Der Stopp muss unter dem Einstieg liegen.", broker.check(account, buy, new PracticeExit(d("101"), d("120"))).refusal());
+        assertEquals("Das Ziel muss über dem Einstieg liegen.", broker.check(account, buy, new PracticeExit(d("90"), d("99"))).refusal());
+        PracticeCheck followed = broker.check(account, draft(BUY, OrderDraft.Type.LIMIT, "10").limit(d("95"))
+                .followUp(draft(SELL, OrderDraft.Type.STOP, "10").stop(d("96")).build()).build());
+        assertEquals("Der Stopp muss unter dem Einstieg liegen.", followed.refusal());
+        same("950", followed.costs().orElseThrow().value());
+        assertTrue(broker.orders(account).isEmpty());
     }
 
     // ── Which prices count ──────────────────────────────────────
@@ -551,6 +632,26 @@ class PracticeBrokerTest {
         assertTrue(broker.portfolio(account).positions().isEmpty());
         assertEquals(Instant.parse("2026-03-02T13:00:00Z"), broker.orders(account).get(1).executions().getFirst().time());
         same("20", broker.report(account).realisedResult());
+    }
+
+    /** The exchange rates come after the candles when the program starts; what was found meanwhile must not get lost. */
+    @Test void anExecutionFoundAfterwardsWaitsForItsExchangeRate() {
+        BrokerOrder waiting = place(OrderDraft.builder(NEW_YORK, BUY, OrderDraft.Type.LIMIT, d("10")).limit(d("95")).validity(OrderDraft.Validity.GOOD_TILL_CANCELLED));
+        broker.close();
+        market.minute(NEW_YORK, "2026-03-02T12:01:00Z", "96", "96", "94", "96");
+        market.now = Instant.parse("2026-03-02T14:00:00Z");
+        market.quote(NEW_YORK, "99", "100");
+        broker = open();
+        assertEquals(OrderLifecycleStatus.ACTIVE, order(waiting).status());
+        assertEquals("Wartet auf den Wechselkurs für USD.", reason(waiting));
+        int asked = market.historyRequests;
+        next(Duration.ofSeconds(10));
+        assertEquals(asked, market.historyRequests, "asked again too soon");
+        market.rates.put("USD", d("1.25"));
+        broker.lookAgain();
+        assertEquals(OrderLifecycleStatus.FILLED, order(waiting).status());
+        same("95", order(waiting).averageExecutionPrice());
+        assertEquals(Instant.parse("2026-03-02T12:01:00Z"), order(waiting).executions().getFirst().time());
     }
 
     @Test void aDayOrderThatWasMissedEndsOnItsOwnDay() {
@@ -649,6 +750,43 @@ class PracticeBrokerTest {
         same("60", report.todayResult());
         same("90", report.result());
         assertEquals(2, report.days().size());
+    }
+
+    @Test void aDayWithoutTheProgramCountsWithItsOwnExchangeRate() {
+        market.rates.put("USD", d("1.25"));
+        market.quote(NEW_YORK, "99", "100");
+        broker.place(account, "dollar", OrderDraft.builder(NEW_YORK, BUY, OrderDraft.Type.MARKET, d("10")).build());
+        next(Duration.ofMinutes(1));
+        broker.close();
+        market.days.put(NEW_YORK.id().value(), List.of(new Candle(Instant.parse("2026-03-02T08:00:00Z"), d("100"), d("105"), d("98"), d("100"), 1),
+                new Candle(Instant.parse("2026-03-03T08:00:00Z"), d("100"), d("105"), d("98"), d("100"), 1)));
+        market.pastRates.put("USD2026-03-02", d("1.25"));
+        market.pastRates.put("USD2026-03-03", d("1.00"));
+        market.rates.put("USD", d("2.00"));
+        market.now = Instant.parse("2026-03-04T09:00:00Z");
+        broker = open();
+        broker.tick();
+        // 10,000 less 800 for the pieces and 10 for the order, and 1,000 dollars at the rate of each day.
+        same("9990", broker.report(account).days().get(0).value());
+        same("10190", broker.report(account).days().get(1).value());
+    }
+
+    /** After a year there are hundreds of securities in the books; each question is a request to the bank. */
+    @Test void onlyWhatWasInTheAccountIsAskedForItsClosingPrices() {
+        market.rates.put("USD", d("1.25"));
+        market.quote(NEW_YORK, "99", "100");
+        place(draft(BUY, OrderDraft.Type.MARKET, "10"));
+        place(draft(SELL, OrderDraft.Type.MARKET, "10"));
+        Instrument other = new Instrument("DEMO-B", "Demo Zweite", "", "EUR", "DE000DEMO0B9", "DEMO0B", BigDecimal.ONE, List.of("XETRA"), "", "Aktie");
+        Listing second = new Listing(new ListingId("DEMO-B@XETRA"), "DEMO-B", "XETRA", "Xetra", "EUR", BigDecimal.ONE);
+        market.instruments.put("DEMO-B", other);
+        market.quote(second, "49", "50");
+        broker.place(account, "second", OrderDraft.builder(second, BUY, OrderDraft.Type.MARKET, d("10")).build());
+        next(Duration.ofMinutes(1));
+        market.now = Instant.parse("2026-03-03T09:00:00Z");
+        market.closesAsked.clear();
+        broker.tick();
+        assertEquals(List.of("DEMO-B@XETRA"), market.closesAsked);
     }
 
     @Test void aDividendIsBookedOnceForThePiecesHeldBeforeTheExDay() {
@@ -782,6 +920,50 @@ class PracticeBrokerTest {
         assertEquals(PracticeBooking.Kind.KNOCK_OUT, end.kind());
         assertEquals(Instant.parse("2026-03-02T12:01:00Z"), end.time());
         assertTrue(end.note().contains("Nachträglich"), end.note());
+    }
+
+    /** An index often comes without candles; its running price has to do then. */
+    @Test void aKnockOutIsNoticedWithoutAnyCandles() {
+        turbo(ProductType.TURBO_LONG, "90", null);
+        next(Duration.ofSeconds(40));
+        broker.close();
+        market.historyDown = true;
+        market.now = Instant.parse("2026-03-02T12:00:00Z");
+        market.quote(XETRA, "95", "96");
+        broker = open();
+        broker.tick();
+        int asked = market.historyRequests;
+        next(Duration.ofSeconds(5));
+        assertEquals(asked, market.historyRequests, "asked again too soon");
+        market.quote(XETRA, "89.90", "90.10");
+        next(Duration.ofSeconds(5));
+        next(Duration.ofMinutes(2));
+        PracticeBooking end = broker.bookings(account).getLast();
+        assertEquals(PracticeBooking.Kind.KNOCK_OUT, end.kind());
+        assertEquals(Instant.parse("2026-03-02T12:00:05Z"), end.time());
+    }
+
+    @Test void aBarrierGoesOnBeingWatchedWhenItsCandlesNeverCome() {
+        turbo(ProductType.TURBO_LONG, "90", null);
+        next(Duration.ofSeconds(40));
+        broker.close();
+        market.historyDown = true;
+        market.now = Instant.parse("2026-03-02T12:00:00Z");
+        market.quote(XETRA, "95", "96");
+        broker = open();
+        for (int i = 0; i < PracticeBroker.HISTORY_ATTEMPTS; i++) {
+            next(PracticeBroker.RETRY);
+            market.quote(XETRA, "95", "96");
+        }
+        int asked = market.historyRequests;
+        for (int i = 0; i < 5; i++) {
+            next(PracticeBroker.RETRY);
+            market.quote(XETRA, "95", "96");
+        }
+        broker.tick();
+        // The purchase of the test has an open sale as well, which gives up in the same way.
+        assertEquals(asked, market.historyRequests, "the gap is left open, nobody asks for ever");
+        assertEquals(1, broker.portfolio(account).positions().size());
     }
 
     @Test void aProductPaysOutAfterItsLastDay() {
