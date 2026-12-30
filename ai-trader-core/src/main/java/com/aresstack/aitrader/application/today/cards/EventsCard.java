@@ -250,7 +250,7 @@ public final class EventsCard implements TodayCard {
 
     /** Leads to the date in the calendar; a date of an own value also names the security, for its menu. */
     private static TodayTarget target(CalendarItem item, List<OwnValues.Own> own) {
-        TodayTarget target = TodayTarget.in(PanelKind.EVENT_CALENDAR, item.id());
+        TodayTarget target = TodayTarget.in(PanelKind.EVENT_CALENDAR, item.key());
         if (!item.mine()) return target;
         return own.stream().filter(value -> !Collections.disjoint(value.keys(), item.own().keys())).findFirst()
                 .map(value -> target.about(value.instrument(), value.listing())).orElse(target);

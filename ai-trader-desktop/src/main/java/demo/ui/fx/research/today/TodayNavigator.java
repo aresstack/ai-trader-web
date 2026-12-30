@@ -1,6 +1,5 @@
 package demo.ui.fx.research.today;
 
-import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.today.TodayTarget;
 import com.aresstack.aitrader.application.workspace.PanelKind;
@@ -9,8 +8,8 @@ import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
-import com.aresstack.aitrader.domain.events.EventDetails;
 import demo.ui.fx.present.Stagehand;
+import demo.ui.fx.research.events.EventViews;
 import demo.ui.fx.research.ideas.IdeasDesk;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
@@ -107,26 +106,31 @@ final class TodayNavigator {
         boolean there = workspace.state().panelOfKind(kind).isPresent();
         boolean depot = kind == PanelKind.PORTFOLIO || kind == PanelKind.ORDERS;
         if (depot && depots != null) depots.choose(place.reference());
-        // The window of ideas knows its lines by the same names as the page.
-        Optional<IdeasDesk> ideas = kind == PanelKind.IDEAS && !place.reference().isEmpty() ? services.find(IdeasDesk.class) : Optional.empty();
-        ideas.ifPresent(desk -> desk.show(null, place.reference()));
+        boolean told = !place.reference().isEmpty() && tell(kind, place.reference());
         done(WorkspaceCommand.OpenPanel.of(kind), id -> {
             front(id);
-            if (ideas.isPresent()) return;
+            if (told) return;
             if (kind == PanelKind.NEWS && !place.reference().isEmpty()) {
                 article(id, place.reference(), there);
             } else if (!depot && !place.reference().isEmpty() || place.instrument() != null) {
-                select(id, row(place, words), there ? 2 : TRIES);
+                select(id, words, there ? 2 : TRIES);
             }
         });
     }
 
-    /** What the row of the thing says in its window. */
-    private String row(TodayTarget place, String words) {
-        if (place.window() != PanelKind.EVENT_CALENDAR) return words;
-        return services.find(EventCalendar.class).flatMap(calendar -> calendar.entry(place.reference()))
-                .map(entry -> entry.details() instanceof EventDetails.Economic figure ? figure.title() : entry.subject().name())
-                .filter(name -> !name.isBlank()).orElse(words);
+    /** Some windows know their lines by the same names as the page and show the one they are told, now or as soon as they are open. */
+    private boolean tell(PanelKind kind, String reference) {
+        return switch (kind) {
+            case IDEAS -> services.find(IdeasDesk.class).map(desk -> {
+                desk.show(null, reference);
+                return true;
+            }).orElse(false);
+            case EVENT_CALENDAR -> services.find(EventViews.class).map(calendar -> {
+                calendar.open(null, reference);
+                return true;
+            }).orElse(false);
+            default -> false;
+        };
     }
 
     private void article(String window, String article, boolean there) {

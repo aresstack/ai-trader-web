@@ -19,13 +19,13 @@ anstehen und welcher Wert einen zweiten Blick verdient. Jede Zeile führt in das
 | Karte | Woher | Platz |
 |---|---|---|
 | Märkte | Kurse und Tagesverlauf der Indizes, Euro/Dollar, Öl, Gold, Zinsen | immer oben |
-| Heute wichtig | Ereigniskalender: wichtige Termine und die eigener Werte; an ruhigen Tagen auch die nächsten sieben Tage | morgens vorn, abends und am Wochenende an zweiter Stelle |
+| Heute wichtig | Ereigniskalender: wichtige Termine und die eigener Werte; an ruhigen Tagen auch die nächsten sieben Tage | morgens vorn, sonst in der ersten Reihe |
 | Nachrichten für mich | `CombinedNews`, deutsche Schlagzeilen, eigene Werte zuerst | in der Mitte |
-| Mein Depot | Depot der Bank: Wert, heute, gesamt, stärkster und schwächster Wert, nah an Stopp oder Knock-out, offene Orders | während des Handels vorn |
-| Übungskonto | das Übungskonto, sobald es benutzt wurde; nie mit dem Depot verrechnet | direkt nach dem Depot |
+| Mein Depot | Depot der Bank: Wert, heute, gesamt, stärkster und schwächster Wert, nah an Stopp oder Knock-out, offene Orders | während des Handels vorn, abends an zweiter Stelle |
+| Übungskonto | das Übungskonto, sobald es benutzt wurde; nie mit dem Depot verrechnet | hinter dem, was das echte Geld betrifft |
 | Meine Werte in Bewegung | Depot, Übungskonto und Watchlists, mit dem Grund, wenn einer bekannt ist | abends und am Wochenende vorn |
-| Stark gefallen | `PullbackRadar`, höchstens fünf, mit Grund | in der Mitte |
-| Ideen | `TradeIdeas`, höchstens drei, oder „Heute nichts, was sich aufdrängt“ | morgens weit vorn |
+| Stark gefallen | `PullbackRadar`, höchstens fünf ab 2 % Minus, mit Grund; an einem ruhigen Tag fehlt sie | in der Mitte |
+| Ideen | `IdeasDesk`, höchstens drei, oder „Heute nichts, was sich aufdrängt“; mit Chance und Risiko des Produkts, das der Nutzer meistens kauft, dazu eigene Positionen, bei denen dieselben Regeln zum Ausstieg raten | morgens weit vorn |
 | Alarme | `AlertDesk`: ausgelöste und die nächsten | hinten |
 
 Regeln, die für alle gelten:
@@ -74,7 +74,8 @@ final class ReportCard implements TodayCard {
 ```
 
 - `load` läuft im Hintergrund und antwortet sofort mit dem, was bekannt ist. Fehlt noch etwas, holt die Karte es selbst
-  im Hintergrund und antwortet mit `pending(true)`; dann wird sie nach einer Sekunde wieder gefragt.
+  im Hintergrund und antwortet mit `pending(true)`; dann wird sie nach einer Sekunde wieder gefragt, nach
+  acht Sekunden nur noch alle fünf.
 - Ein Fehler lässt den letzten Inhalt stehen.
 - Die Zeit kommt aus `TodayMoment`, nie aus `Instant.now()`: Der Demo-Modus hält die Uhr an.
 - Kleine Tageslinie: `TodayLine.course(…)`. Grün und Rot nur für Kursbewegungen (`Trend.of(prozent)`), sonst `Trend.NONE`.
@@ -90,7 +91,7 @@ final class ReportCard implements TodayCard {
 | `TodayFeature` (Desktop) | hängt alles ein |
 | `TodayPage`, `CardFrame`, `CardView`, `MarketsView` | die Seite; `PageFit` rechnet aus, wie die Karten ohne Scrollen passen |
 | `BrokerDepot`, `PracticeDepot`, `Depots` | lesen Depot und Übungskonto getrennt und wählen beim Öffnen das richtige aus |
-| `TodayNavigator` | führt eine Zeile in ihr Fenster |
+| `TodayNavigator` | führt eine Zeile in ihr Fenster. Handelsideen und Ereigniskalender bekommen gesagt, welche Idee und welcher Termin gemeint ist (`tell`); in den anderen Fenstern wird die Zeile mit demselben Text gewählt |
 | `TodayPresentation` | Karten und Zeilen für den Berater: jede lässt sich zeigen, die Kennung ist der Schlüssel der Karte |
 
 `BrokerDepot` liest das Depot der Bank auch dann, wenn gerade das Übungskonto gewählt ist. Beträge der beiden stehen nie

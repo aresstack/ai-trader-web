@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.today.TodayOverview;
 import com.aresstack.aitrader.application.today.cards.AlertsCard;
 import com.aresstack.aitrader.application.today.cards.DepotCard;
 import com.aresstack.aitrader.application.today.cards.EventsCard;
+import com.aresstack.aitrader.application.today.cards.IdeasCard;
 import com.aresstack.aitrader.application.today.cards.MarketsCard;
 import com.aresstack.aitrader.application.today.cards.MoversCard;
 import com.aresstack.aitrader.application.today.cards.NewsCard;
@@ -21,6 +22,7 @@ import demo.ui.fx.workspace.FxWorkspace;
 import javafx.event.Event;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
+import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
@@ -126,7 +128,9 @@ class TodayInProgramTest {
         assertEquals(10, lines(MarketsCard.KEY).size());
         assertTrue(lines(MarketsCard.KEY).stream().allMatch(line -> !line.value().isEmpty() && !line.change().isEmpty()), "every market has a price and a change");
         assertEquals(5, lines(EventsCard.KEY).size());
+        // A large screen shows everything at once, a small one what counts most at this time of the day.
         for (int[] size : new int[][]{{1920, 1080}, {1366, 768}}) {
+            List<String> wanted = size[0] == 1920 ? cards : List.of(MarketsCard.KEY, DepotCard.KEY, MoversCard.KEY, EventsCard.KEY);
             onFx(() -> {
                 desk.stage().setWidth(size[0]);
                 desk.stage().setHeight(size[1]);
@@ -136,9 +140,9 @@ class TodayInProgramTest {
             desk.shot("today-" + size[0] + ".png");
             onFx(() -> {
                 Bounds window = page().localToScene(page().getLayoutBounds());
-                for (CardFrame card : page().frames()) {
-                    Bounds at = card.localToScene(card.getLayoutBounds());
-                    assertTrue(window.contains(at), card.key() + " is not wholly on a screen of " + size[0] + " × " + size[1]);
+                for (String card : wanted) {
+                    CardFrame frame = card(card);
+                    assertTrue(window.contains(frame.localToScene(frame.getLayoutBounds())), card + " is not wholly on a screen of " + size[0] + " × " + size[1]);
                 }
                 return null;
             });
@@ -161,6 +165,23 @@ class TodayInProgramTest {
         }
         assertEquals(1, workspace().state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART).count(), "charts are not piled up");
         desk.shot("today-with-chart.png");
+    }
+
+    @Test void aDateLeadsToExactlyThisDateInTheCalendar() throws Exception {
+        TodayLine line = lines(EventsCard.KEY).get(2);
+        clickLine(EventsCard.KEY, line.key());
+        await("the calendar tells about " + line.text(), () -> shown("#events-detail .event-detail-title").equals(line.text()));
+    }
+
+    @Test void whatTheRulesSayAboutAPositionLeadsToItAmongTheIdeas() throws Exception {
+        TodayLine line = lines(IdeasCard.KEY).stream().filter(one -> one.key().equals("held")).findFirst().orElseThrow(() -> new AssertionError("nothing to sell in the demo"));
+        clickLine(IdeasCard.KEY, line.key());
+        String name = line.text().split(" und ")[0];
+        await("the ideas tell about " + name, () -> shown("#idea-name").equals(name));
+    }
+
+    private static String shown(String label) throws Exception {
+        return onFx(() -> desk.stage().getScene().lookup(label) instanceof Label found && found.isVisible() ? found.getText() : "");
     }
 
     @Test void theTitleOfACardLeadsToTheWindowWithTheWholeOfIt() throws Exception {
