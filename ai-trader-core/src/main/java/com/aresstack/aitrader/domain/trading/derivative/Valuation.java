@@ -19,12 +19,24 @@ import java.util.Optional;
  * @param breakEvenUnderlying underlying price at the valuation date at which a purchase at the ask pays back
  * @param maxPayout     highest possible payout per piece, e.g. at or above the cap
  * @param deviationFromMid model value minus observed mid price; the measure of model quality
+ * @param greeks        sensitivities calculated by the model, for sources that do not list them
  */
 public record Valuation(String modelId, String modelVersion, Calibration calibration, Optional<BigDecimal> modelValue,
                         Optional<BigDecimal> intrinsic, Optional<BigDecimal> timeValue, Optional<BigDecimal> delta,
                         Optional<BigDecimal> omega, Optional<BigDecimal> impliedVolatility,
                         Optional<BigDecimal> breakEvenUnderlying, Optional<BigDecimal> maxPayout,
-                        Optional<BigDecimal> deviationFromMid, List<Finding> findings) {
+                        Optional<BigDecimal> deviationFromMid, List<Finding> findings, Optional<Greeks> greeks) {
+    /**
+     * How the value of one piece reacts, in the settlement currency.
+     *
+     * @param delta change when the underlying rises by one unit
+     * @param gamma change of the delta when the underlying rises by one unit
+     * @param theta change when a day passes and nothing else happens; negative for a loss
+     * @param vega  change when the volatility rises by one percentage point
+     */
+    public record Greeks(BigDecimal delta, BigDecimal gamma, BigDecimal theta, BigDecimal vega) {
+    }
+
     /** How far the model could be fitted to the observed prices. */
     public enum Calibration {
         /** The model reproduces the observed prices within tolerance. */
@@ -63,6 +75,16 @@ public record Valuation(String modelId, String modelVersion, Calibration calibra
         maxPayout = or(maxPayout);
         deviationFromMid = or(deviationFromMid);
         findings = findings == null ? List.of() : List.copyOf(findings);
+        greeks = greeks == null ? Optional.empty() : greeks;
+    }
+
+    /** Without sensitivities, when nothing could be calculated. */
+    public Valuation(String modelId, String modelVersion, Calibration calibration, Optional<BigDecimal> modelValue, Optional<BigDecimal> intrinsic,
+                     Optional<BigDecimal> timeValue, Optional<BigDecimal> delta, Optional<BigDecimal> omega, Optional<BigDecimal> impliedVolatility,
+                     Optional<BigDecimal> breakEvenUnderlying, Optional<BigDecimal> maxPayout, Optional<BigDecimal> deviationFromMid,
+                     List<Finding> findings) {
+        this(modelId, modelVersion, calibration, modelValue, intrinsic, timeValue, delta, omega, impliedVolatility, breakEvenUnderlying,
+                maxPayout, deviationFromMid, findings, Optional.empty());
     }
 
     private static Optional<BigDecimal> or(Optional<BigDecimal> value) {

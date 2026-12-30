@@ -11,9 +11,13 @@ import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.data.ProductSheet;
 import com.aresstack.aitrader.domain.trading.data.QuoteSnapshot;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
+import com.aresstack.aitrader.domain.trading.derivative.Expectation;
 import com.aresstack.aitrader.domain.trading.derivative.MarketInputs;
+import com.aresstack.aitrader.domain.trading.derivative.ProductAnswer;
 import com.aresstack.aitrader.domain.trading.derivative.ProductCandidate;
 import com.aresstack.aitrader.domain.trading.derivative.ProductComparison;
+import com.aresstack.aitrader.domain.trading.derivative.ProductCurve;
+import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import com.aresstack.aitrader.domain.trading.derivative.Scenario;
 import com.aresstack.aitrader.domain.trading.derivative.ScenarioResult;
 import com.aresstack.aitrader.domain.trading.derivative.Valuation;
@@ -30,12 +34,14 @@ final class DefaultDerivativeAnalysis implements DerivativeAnalysis {
     private final Valuer valuer;
     private final ScenarioEngine engine;
     private final ProductComparer comparer;
+    private final ExpectationEngine expectations;
 
     DefaultDerivativeAnalysis(TradingEnvironment environment, CostPlanning costs, CarrySupply carry) {
         this.environment = environment;
         this.valuer = new Valuer(environment.clock().getZone(), carry);
         this.engine = new ScenarioEngine(valuer, costs);
         this.comparer = new ProductComparer(valuer, engine, environment.clock().getZone());
+        this.expectations = new ExpectationEngine(valuer, engine);
     }
 
     @Override public String modelVersion() {
@@ -50,12 +56,35 @@ final class DefaultDerivativeAnalysis implements DerivativeAnalysis {
         return TermsReader.read(kind, hit, environment.clock().instant());
     }
 
+    @Override public Optional<DerivativeTerms> terms(FinderKind kind, DerivativeHit hit, ProductType searched) {
+        return TermsReader.read(kind, hit, searched, environment.clock().instant());
+    }
+
+    @Override public DerivativeTerms complete(DerivativeTerms terms, BigDecimal price, MarketInputs inputs) {
+        return TermsCompleter.complete(terms, price, inputs);
+    }
+
+    @Override public Optional<ProductCurve> curve(DerivativeTerms terms, BigDecimal bid, BigDecimal ask, MarketInputs inputs, List<Finding> findings) {
+        return FittedCurve.of(valuer, terms, bid, ask, inputs, findings).map(curve -> curve);
+    }
+
+    @Override public Optional<ProductAnswer> answer(DerivativeTerms terms, BigDecimal bid, BigDecimal ask, MarketInputs inputs, Expectation expectation,
+                                                    List<Finding> findings) {
+        return expectations.answer(terms, bid, ask, inputs, expectation, findings);
+    }
+
+    @Override public List<ProductAnswer> ranked(List<ProductAnswer> answers) {
+        return ExpectationEngine.ranked(answers);
+    }
+
     @Override public List<Finding> modelGaps(DerivativeTerms terms) {
         return PricingModel.gaps(terms).stream().filter(Finding::blocks).toList();
     }
 
     @Override public Optional<Money> payoutAtMaturity(DerivativeTerms terms, BigDecimal underlyingAtMaturity, BigDecimal fxRate) {
         if (Finding.anyBlocks(PricingModel.gaps(terms)) || terms.settlementCurrency().isBlank()) return Optional.empty();
+        // What such a product pays depends on prices before the last day; one price alone does not tell.
+        if (PricingModel.dependsOnTheWay(terms) || terms.type() == ProductType.FACTOR_LONG || terms.type() == ProductType.FACTOR_SHORT) return Optional.empty();
         return PricingModel.payout(terms, underlyingAtMaturity, fxRate).map(amount -> new Money(amount, terms.settlementCurrency()));
     }
 

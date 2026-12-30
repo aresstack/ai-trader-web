@@ -138,7 +138,7 @@ class TimeAndSalesPanelTest {
                 panel[0].selectionChanged(new Selection(instrument, xetra));
                 return null;
             });
-            assertEquals("Für Time & Sales mit dem Broker verbinden.", onFx(() -> panel[0].placeholderText()));
+            assertTrue(onFx(() -> panel[0].placeholderText()).startsWith("Umsätze gibt es, sobald du mit dem Broker verbunden bist"));
             assertTrue(streams.isEmpty(), "no subscription without connection");
 
             onFx(() -> { connection[0].connect(); return null; });

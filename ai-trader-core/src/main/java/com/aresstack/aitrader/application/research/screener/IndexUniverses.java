@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.research.screener;
 
+import com.aresstack.aitrader.application.research.history.HistoryGroup;
 import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.domain.IndexCatalog;
 import com.aresstack.aitrader.domain.IndexComposition;
@@ -39,8 +40,8 @@ public final class IndexUniverses {
         }
     }
 
-    /** Code of the demo mode's index. */
-    public static final String DEMO = "demo";
+    /** Codes of the demo mode's two indexes: twelve invented shares at Demo Xetra, sixty at a demo New York. */
+    public static final String DEMO = "demo", DEMO_US = "demo-us";
 
     private static final HomeMarket EURO = new HomeMarket("eur", "Euro-Handelsplätze", "EUR", HomeMarket.GERMANY.exchangeIds(),
             HomeMarket.GERMANY.venueWords(), HomeMarket.GERMANY.zone());
@@ -57,7 +58,8 @@ public final class IndexUniverses {
                 new Definition("sdax", "SDAX", "SDAX Performance-Index", HomeMarket.GERMANY),
                 new Definition("tecdax", "TecDAX", "TecDAX", HomeMarket.GERMANY),
                 new Definition("estoxx50", "EURO STOXX 50", "EURO STOXX 50 Index (Kurs) (EUR)", EURO),
-                // The invented index of the application's demo mode; it is only ever collected there.
+                // The invented indexes of the application's demo mode; they are only ever collected there.
+                new Definition(DEMO_US, "Demo-US-Index", "Demo-US-Index", HomeMarket.US),
                 new Definition(DEMO, "Demo-Index 12", "Demo-Index 12", HomeMarket.GERMANY));
     }
 
@@ -101,5 +103,12 @@ public final class IndexUniverses {
         Integer expected = composition.get().expectedCount() != null ? composition.get().expectedCount()
                 : index.get().constituentCount();
         return Optional.of(new Universe(definition.get(), composition.get().members(), expected));
+    }
+
+    /** The members of the index as the collector of daily bars reads them; empty like {@link #find}. */
+    public Optional<HistoryGroup> group(String code) {
+        return find(code).map(universe -> new HistoryGroup(universe.definition().code(), universe.definition().label(),
+                universe.members().stream().filter(member -> member.isin() != null && !member.isin().isBlank())
+                        .map(member -> new HistoryGroup.Member(member.isin(), member.name(), universe.definition().market())).toList()));
     }
 }

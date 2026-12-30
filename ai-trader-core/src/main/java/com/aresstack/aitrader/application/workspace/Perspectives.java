@@ -38,6 +38,8 @@ public final class Perspectives implements AutoCloseable {
     private final java.util.concurrent.atomic.AtomicLong panelIds = new java.util.concurrent.atomic.AtomicLong(100_000);
     private ConnectionState connection = ConnectionState.DISCONNECTED;
     private String activeId;
+    /** Templates this user already got; a new one is opened once and then listed here. */
+    private final java.util.Set<String> introduced = new java.util.LinkedHashSet<>();
     private volatile java.util.function.UnaryOperator<PanelSettings.ChartSettings> freshChart = java.util.function.UnaryOperator.identity();
     private ScheduledFuture<?> pendingSave;
     private boolean closed;
@@ -46,7 +48,11 @@ public final class Perspectives implements AutoCloseable {
         this.store = Objects.requireNonNull(store, "store");
     }
 
-    /** Load the stored set, falling back to the templates; restore the last active perspective. */
+    /**
+     * Load the stored set, falling back to the templates; restore the last active perspective. A
+     * built-in template this user has not met yet is opened once, at its place among the others,
+     * and is the one to look at in this start.
+     */
     public synchronized void load() {
         PerspectiveSet stored;
         try {
@@ -54,12 +60,34 @@ public final class Perspectives implements AutoCloseable {
         } catch (RuntimeException failure) {
             stored = PerspectiveSet.empty();
         }
-        List<WorkspaceConfiguration> configurations = stored.perspectives().isEmpty()
-                ? PerspectiveTemplates.all() : stored.perspectives();
+        List<WorkspaceConfiguration> templates = PerspectiveTemplates.all();
+        boolean fresh = stored.perspectives().isEmpty();
+        List<WorkspaceConfiguration> configurations = fresh ? templates : stored.perspectives();
         for (WorkspaceConfiguration configuration : configurations) add(configuration, workspaces.size(), false);
-        String restore = stored.activeId() != null && workspaces.containsKey(stored.activeId())
+        activeId = stored.activeId() != null && workspaces.containsKey(stored.activeId())
                 ? stored.activeId() : configurations.get(0).id();
-        activeId = restore;
+        introduced.addAll(stored.introduced());
+        if (!fresh) introduce(templates);
+        for (WorkspaceConfiguration template : templates) introduced.add(template.id());
+    }
+
+    /** Opens the templates that came with an update, each behind the templates that stand before it. */
+    private void introduce(List<WorkspaceConfiguration> templates) {
+        String first = null;
+        for (int i = 0; i < templates.size(); i++) {
+            WorkspaceConfiguration template = templates.get(i);
+            // An open perspective of that id is this template already, or one the user named so: neither gets a twin.
+            if (introduced.contains(template.id()) || workspaces.containsKey(template.id())) continue;
+            List<String> open = new ArrayList<>(workspaces.keySet());
+            int place = 0;
+            for (WorkspaceConfiguration before : templates.subList(0, i)) place = Math.max(place, open.indexOf(before.id()) + 1);
+            add(template, place, false);
+            if (first == null) first = template.id();
+        }
+        if (first == null) return;
+        activeId = first;
+        // Recorded right away: a start that changes nothing else must not introduce it a second time.
+        scheduleSave();
     }
 
     /** New perspectives start with the current session state. */
@@ -205,7 +233,7 @@ public final class Perspectives implements AutoCloseable {
     public void saveNow() {
         PerspectiveSet snapshot;
         synchronized (this) {
-            snapshot = new PerspectiveSet(perspectives(), activeId);
+            snapshot = new PerspectiveSet(perspectives(), activeId, List.copyOf(introduced));
         }
         store.save(snapshot);
     }

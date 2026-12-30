@@ -87,4 +87,16 @@ public record EventSubject(String symbol, String isin, String name, String secto
                 industry.isEmpty() ? other.industry : industry, marketCap == null ? other.marketCap : marketCap,
                 marketCap == null ? other.marketCapCurrency : marketCapCurrency, country.isEmpty() ? other.country : country);
     }
+
+    /**
+     * The same subject after a newer observation: what identifies it stays as it was known first, what
+     * changes over time (industry, market value) is taken from the newer one as far as it knows it.
+     */
+    public EventSubject updatedBy(EventSubject newer) {
+        if (newer == null) return this;
+        EventSubject known = completedBy(newer);
+        return new EventSubject(known.symbol, known.isin, known.name, newer.sector.isEmpty() ? sector : newer.sector,
+                newer.industry.isEmpty() ? industry : newer.industry, newer.marketCap == null ? marketCap : newer.marketCap,
+                newer.marketCap == null ? marketCapCurrency : newer.marketCapCurrency, known.country);
+    }
 }
