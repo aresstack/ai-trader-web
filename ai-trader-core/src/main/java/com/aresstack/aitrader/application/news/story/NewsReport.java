@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.news.story;
 
 import com.aresstack.aitrader.application.news.NewsMerger;
+import com.aresstack.aitrader.application.news.PublicNews;
 import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.news.NewsEntry;
 import com.aresstack.aitrader.domain.news.NewsEvidence;
@@ -30,10 +31,11 @@ import java.util.Set;
  * @param instruments ids of the securities the broker tagged it with
  * @param links       companies, sectors or markets the additional sources relate it to
  * @param countries   the broker's country tags as they came
+ * @param categories  the categories the broker's site files it under, in its words, e.g. "Top News"; empty while unknown
  */
 public record NewsReport(String id, String title, String teaser, String language, Instant time, NewsTimePrecision precision,
                          Instant seen, NewsKind kind, List<Carrier> carriers, List<String> instruments, List<NewsLink> links,
-                         List<String> countries) {
+                         List<String> countries, List<String> categories) {
     /**
      * One place a report was read at.
      *
@@ -64,6 +66,26 @@ public record NewsReport(String id, String title, String teaser, String language
         instruments = instruments == null ? List.of() : List.copyOf(instruments);
         links = links == null ? List.of() : List.copyOf(links);
         countries = countries == null ? List.of() : List.copyOf(countries);
+        categories = categories == null ? List.of() : List.copyOf(categories);
+    }
+
+    /** A report no category is known of. */
+    public NewsReport(String id, String title, String teaser, String language, Instant time, NewsTimePrecision precision, Instant seen, NewsKind kind,
+                      List<Carrier> carriers, List<String> instruments, List<NewsLink> links, List<String> countries) {
+        this(id, title, teaser, language, time, precision, seen, kind, carriers, instruments, links, countries, List.of());
+    }
+
+    /**
+     * A headline of the broker's public pages.
+     *
+     * @param isin     the security whose page lists it; empty when it comes from a general list. The page names one of
+     *                 several securities a report is tagged with, so this alone does not say what the report is about.
+     * @param category the category whose list it stands in; empty for none
+     */
+    public static NewsReport of(PublicNews.Headline headline, String isin, String category, Instant now) {
+        return new NewsReport(PublicNews.PROVIDER + ":" + headline.id(), headline.title(), "", "de", headline.time(), NewsTimePrecision.EXACT, now, NewsKind.NEWS,
+                List.of(new Carrier(PublicNews.PROVIDER, headline.id(), "", headline.url())), List.of(),
+                isin.isEmpty() ? List.of() : List.of(NewsLink.company(isin, true)), List.of(), category.isEmpty() ? List.of() : List.of(category));
     }
 
     /** The reports of one row of the merged list: the article itself and those bundled under it, each on its own. */
@@ -102,7 +124,19 @@ public record NewsReport(String id, String title, String teaser, String language
         return new NewsReport(id, later.title, later.teaser.isEmpty() ? teaser : later.teaser,
                 later.language.isEmpty() ? language : later.language, later.precision == NewsTimePrecision.OBSERVED ? time : later.time,
                 later.precision, seen.isBefore(later.seen) ? seen : later.seen, later.kind, List.copyOf(places.values()),
-                union(instruments, later.instruments), union(links, later.links), union(countries, later.countries));
+                union(instruments, later.instruments), union(links, later.links), union(countries, later.countries), union(categories, later.categories));
+    }
+
+    /** The same report found at another place: all of this one stays, and what the other place knows beyond it is added. */
+    public NewsReport also(NewsReport other) {
+        NewsReport all = other.and(this);
+        return new NewsReport(id, title, all.teaser, all.language, time, precision, all.seen, kind, all.carriers, all.instruments, all.links, all.countries,
+                union(categories, other.categories));
+    }
+
+    /** Whether it is known from the broker's public pages only. */
+    public boolean fromPages() {
+        return !carriers.isEmpty() && carriers.stream().allMatch(carrier -> carrier.provider().equals(PublicNews.PROVIDER));
     }
 
     private static <T> List<T> union(List<T> one, List<T> other) {
@@ -118,9 +152,37 @@ public record NewsReport(String id, String title, String teaser, String language
                 .filter(item -> !item.isBlank()).findFirst();
     }
 
-    /** The first address at a publisher; empty when none is known. */
+    /**
+     * Where a report can be read.
+     *
+     * @param publisher who published it there; empty when only the address is known
+     * @param url       its address for the browser; empty when the source gives none
+     */
+    public record Place(String publisher, String url) {
+    }
+
+    /** Every place it was published at, each once. The broker's feed gives no address, but its public page has the same article. */
+    public List<Place> places() {
+        String page = carriers.stream().filter(carrier -> carrier.provider().equals(PublicNews.PROVIDER)).map(Carrier::url).findFirst().orElse("");
+        boolean fed = atBroker().isPresent();
+        Map<String, Place> places = new LinkedHashMap<>();
+        for (Carrier carrier : carriers) {
+            boolean feed = carrier.provider().equals(NewsMerger.COMDIRECT);
+            if (fed && carrier.provider().equals(PublicNews.PROVIDER)) continue;
+            Place place = new Place(carrier.publisher(), feed && carrier.url().isEmpty() ? page : carrier.url());
+            places.merge(place.publisher().isEmpty() ? place.url() : place.publisher().toLowerCase(java.util.Locale.ROOT), place, (one, other) -> one.url().isEmpty() ? other : one);
+        }
+        return List.copyOf(places.values());
+    }
+
+    /** The first place with an address; empty when no source gives one. */
+    public Optional<Place> page() {
+        return places().stream().filter(place -> !place.url().isEmpty()).findFirst();
+    }
+
+    /** The first address it can be read at; empty when none is known. */
     public String url() {
-        return carriers.stream().map(Carrier::url).filter(url -> !url.isEmpty()).findFirst().orElse("");
+        return page().map(Place::url).orElse("");
     }
 
     /** Who published it, as the first source says; empty when none says so. */

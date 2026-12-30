@@ -277,7 +277,7 @@ public final class InstrumentSearchView extends BorderPane implements AutoClosea
     }
 
     private void configureResults() {
-        results.setFixedCellSize(25);
+        results.fixedCellSizeProperty().bind(demo.ui.fx.theme.ThemeManager.get().row(25));
         results.getColumns().add(actionColumn("📈", "Chart öffnen", actions.openChart()));
         results.getColumns().add(actionColumn("📋", "Order vorbereiten", actions.openOrder()));
         results.getColumns().add(actionColumn("☆", "Zur Watchlist hinzufügen", actions.addToWatchlist()));

@@ -3,6 +3,7 @@ package demo.ui.fx.research.today;
 import com.aresstack.aitrader.adapter.demo.app.DemoTodayMarkets;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.context.MarketContext;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.events.CalendarReader;
 import com.aresstack.aitrader.application.events.EarningsHistory;
 import com.aresstack.aitrader.application.events.EventCalendar;
@@ -99,8 +100,9 @@ public final class TodayFeature {
         services.provide(TodayOverview.class, overview);
         cards.register(new MarketsCard(DemoMode.active() ? DemoTodayMarkets.entries() : MarketEntry.all(), () -> overview.chosen(MarketsCard.KEY),
                 keys -> overview.choose(MarketsCard.KEY, keys), instruments, quotes, courses, rates(clock), worker, nanos));
-        cards.register(new DepotCard(depot, instruments, quotes, courses, underlyings));
-        if (practice instanceof PracticeDepot) cards.register(DepotCard.practice(practice, instruments, quotes, courses, underlyings));
+        CurrencyRates currencies = services.findOr(CurrencyRates.class, CurrencyRates.none());
+        cards.register(new DepotCard(depot, instruments, quotes, courses, underlyings, currencies));
+        if (practice instanceof PracticeDepot) cards.register(DepotCard.practice(practice, instruments, quotes, courses, underlyings, currencies));
         services.find(EventCalendar.class).ifPresent(calendar -> {
             services.find(CalendarReader.class).ifPresent(dates -> cards.register(new EventsCard(dates,
                     day -> calendar.covered(EventKind.EARNINGS_RELEASE, day) || calendar.covered(EventKind.ECONOMIC_RELEASE, day), reports(services), values, nanos)));

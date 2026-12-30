@@ -7,6 +7,8 @@ public enum CalendarSelection {
     REPORTS("Quartalszahlen"),
     ECONOMY("Notenbanken und Konjunktur"),
     DIVIDENDS("Dividenden"),
+    /** What else a company announces: general meetings, splits, new shares, its first day at an exchange. */
+    COMPANY("Weitere Firmentermine"),
     EXPIRY("Verfallstage"),
     ALL("Alles");
 
@@ -29,6 +31,8 @@ public enum CalendarSelection {
             case REPORTS -> item.group() == CalendarItem.Group.REPORT;
             case ECONOMY -> !item.group().security() && item.group() != CalendarItem.Group.EXPIRY;
             case DIVIDENDS -> item.group() == CalendarItem.Group.EX_DIVIDEND || item.group() == CalendarItem.Group.DIVIDEND_PAYMENT;
+            case COMPANY -> item.group() == CalendarItem.Group.MEETING || item.group() == CalendarItem.Group.SPLIT
+                    || item.group() == CalendarItem.Group.CAPITAL || item.group() == CalendarItem.Group.LISTING;
             case EXPIRY -> item.group() == CalendarItem.Group.EXPIRY || item.group() == CalendarItem.Group.PRODUCT_END;
         };
     }

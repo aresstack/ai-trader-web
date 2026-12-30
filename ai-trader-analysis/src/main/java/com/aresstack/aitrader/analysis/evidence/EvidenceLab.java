@@ -572,6 +572,10 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
         return status;
     }
 
+    @Override public boolean current() {
+        return !superseded;
+    }
+
     @Override public Subscription observe(Runnable changed) {
         observers.add(changed);
         return () -> observers.remove(changed);
@@ -589,9 +593,11 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
             state = EvidenceStatus.State.PAUSED;
             if (trouble.isEmpty()) message = "Die Messung ist angehalten.";
         } else {
-            if (total > 0 || outdated && !recent.isEmpty()) state = EvidenceStatus.State.MEASURING;
+            // Answers by other rules are not the last word, not even while nobody has begun with the new ones.
+            boolean renewed = superseded && current.measuredAt() != null;
+            if (renewed || total > 0 || outdated && !recent.isEmpty()) state = EvidenceStatus.State.MEASURING;
             else state = current.measuredAt() == null ? EvidenceStatus.State.WAITING : EvidenceStatus.State.READY;
-            if (superseded && current.measuredAt() != null) message = RENEWED;
+            if (renewed) message = RENEWED;
         }
         status = new EvidenceStatus(state, done, total, current.securities(), current.newestDay(), current.measuredAt(), message);
     }

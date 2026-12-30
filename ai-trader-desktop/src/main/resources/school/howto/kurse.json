@@ -110,6 +110,17 @@
     "lesson": "order/handelsplatz"
   },
   {
+    "id": "volatilitaet-ansehen",
+    "question": "Wie sehe ich, wie stark ein Kurs schwankt?",
+    "also": ["Volatilität anzeigen", "implizite Volatilität", "sind Optionsscheine gerade teuer", "wie unruhig ist die Aktie"],
+    "window": "volatility",
+    "answer": "Öffne im Menü unter „Kurse und Charts“ das Fenster „Volatilität“. Es zeigt immer den Wert, den du gerade ansiehst.\nLinks steht, womit der Markt rechnet, rechts, wie stark der Kurs zuletzt geschwankt hat.",
+    "steps": [
+      {"say": "Links die erwartete Schwankung, rechts die tatsächliche. Ist die erwartete viel höher, sind Optionsscheine teuer.", "do": [{"open": {"window": "volatility"}}, {"point": {"window": "volatility", "target": "Erwartet"}}]}
+    ],
+    "lesson": "derivate/erwartete-schwankung"
+  },
+  {
     "id": "handelsplatz-wechseln",
     "question": "Wie wechsle ich den Handelsplatz?",
     "also": ["andere Börse wählen", "Tradegate statt Xetra", "Kurs aus New York", "Börse umstellen"],

@@ -60,6 +60,15 @@ class ProductTextTest {
                 ProductText.sentence(new ProductSituation(link, null, new Prices(null, null, new BigDecimal("100"), null), null, "Kein Kurs.", TODAY)));
     }
 
+    @Test void whoseItIs() {
+        assertEquals("des Scheins", ProductText.possessive("der Schein"));
+        assertEquals("des Zertifikats", ProductText.possessive("das Zertifikat"));
+        assertEquals("der Aktie", ProductText.possessive("die Aktie"));
+        assertEquals("des Index", ProductText.possessive("der Index"));
+        assertEquals("des Fonds", ProductText.possessive("der Fonds"));
+        assertEquals("des Basiswerts", ProductText.possessive("der Basiswert"));
+    }
+
     @Test void whatIfIsOneSentenceToo() {
         ProductSituation call = situation(terms(ProductType.CLASSIC_CALL, "100", null, null, 100), 100, null);
         assertEquals("Aktie bei 110,00 € am 21. April: Der Schein ist dann etwa 1,24 € wert.", ProductText.whatIf(call, new BigDecimal("110"), TODAY.plusDays(50)).orElseThrow());

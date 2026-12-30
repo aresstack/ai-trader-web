@@ -40,6 +40,14 @@ public interface OrderTradingPort {
         throw new UnsupportedOperationException("Dieser Broker hält keine Orders zur Bestätigung zurück.");
     }
 
+    /**
+     * A broker with no bank behind it: a practice account or an invented market. Only such a broker may stand behind
+     * an order desk that takes orders, which the desk asks for by this type, so that the connection of a real bank
+     * cannot be handed over there by mistake. No connection to a bank may ever carry it.
+     */
+    interface PlayMoney extends OrderTradingPort {
+    }
+
     /** The broker refused the request; nothing was executed. */
     final class OrderRejectedException extends RuntimeException {
         public OrderRejectedException(String reason) { super(reason); }

@@ -33,8 +33,6 @@ import java.util.stream.Stream;
 final class TodayNavigator {
     /** So often a window that has just been opened is asked for the row; it may still be loading. */
     private static final int TRIES = 6;
-    /** News come from several sources; a quarter of a minute is not unusual for the first list. */
-    private static final int TRIES_FOR_NEWS = 25;
     private static final long PAUSE = 600;
 
     private final Predicate<PanelKind> offered;
@@ -145,20 +143,10 @@ final class TodayNavigator {
         };
     }
 
-    /**
-     * The article appears for reading and is selected in the list. A list that is still loading does not know it yet; it
-     * is asked again until it does, or until the user has chosen another one.
-     */
+    /** The window opens the article for reading by itself, now or as soon as its news are loaded. */
     private void article(String window, TodayTarget place) {
         about(window, place);
-        String[] before = {null};
-        repeat(attempt -> {
-            String chosen = Stagehand.get().selected(window, "").orElse("");
-            if (before[0] == null) before[0] = chosen;
-            else if (!chosen.isEmpty() && (!chosen.equals(before[0]) || attempt > 1)) return true;
-            workspace.execute(new WorkspaceCommand.OpenNewsArticle(place.reference()));
-            return false;
-        }, TRIES_FOR_NEWS);
+        workspace.execute(new WorkspaceCommand.OpenNewsArticle(place.reference()));
     }
 
     /** A window that shows another security only, e.g. the one of the chart in front, has nothing about this one: it changes over. */

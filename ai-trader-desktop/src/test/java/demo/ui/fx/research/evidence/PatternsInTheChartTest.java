@@ -30,6 +30,7 @@ import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
@@ -81,6 +82,7 @@ class PatternsInTheChartTest {
             await("the list is open", () -> onFx(() -> control("pattern-strictness", ComboBox.class).isPresent()));
             Thread.sleep(200);
             picture("pattern-list.png");
+            assertEquals("54 % (52 %)", onFx(() -> control("pattern-rate-double-bottom", Label.class).orElseThrow().getText()), "every pattern of the list says it");
             choose(PatternStrictness.LOOSE);
             await("more shapes pass", () -> onFx(() -> chart.patterns().size() > normal));
             choose(PatternStrictness.STRICT);
@@ -110,7 +112,7 @@ class PatternsInTheChartTest {
             fx(() -> move(chart, symbol));
             await("the box at the symbol", () -> !said(chart).isEmpty());
             List<String> said = said(chart);
-            assertEquals("Trefferquote 54 % (sonst 52 %)", said.getLast(), said.toString());
+            assertEquals("Trefferquote 54% (sonst 52%)", said.getLast(), said.toString());
             assertTrue(said.size() <= 3, said.toString());
             program.shot("pattern-hit-rate.png");
             fx(() -> ThemeManager.get().preview(Theme.DARK));

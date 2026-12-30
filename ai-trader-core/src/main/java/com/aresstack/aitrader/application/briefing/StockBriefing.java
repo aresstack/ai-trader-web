@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.briefing;
 import com.aresstack.aitrader.application.briefing.BriefingFacts.Compared;
 import com.aresstack.aitrader.application.briefing.BriefingFacts.Neighbour;
 import com.aresstack.aitrader.application.briefing.BriefingFacts.Neighbourhood;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.fundamentals.CompanyFigures;
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.application.research.history.DailySeries;
@@ -25,6 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
@@ -87,18 +89,29 @@ public final class StockBriefing {
     private final BriefingFacts facts;
     private final Quote quote;
     private final Instant now;
+    private final CurrencyRates rates;
     private final Map<String, Object> answers = new HashMap<>();
 
-    private StockBriefing(Subject subject, BriefingFacts facts, Quote quote, Instant now) {
+    private StockBriefing(Subject subject, BriefingFacts facts, Quote quote, Instant now, CurrencyRates rates) {
         this.subject = subject;
         this.facts = facts;
         this.quote = quote;
         this.now = now;
+        this.rates = Objects.requireNonNull(rates, "rates");
     }
 
-    /** @param quote the live price; null without one */
+    /** A page that sets nothing against each other that is in two currencies. */
     public static StockBriefing of(Subject subject, BriefingFacts facts, Quote quote, Instant now) {
-        return new StockBriefing(subject, facts, quote, now);
+        return of(subject, facts, quote, now, CurrencyRates.none());
+    }
+
+    /**
+     * @param quote the live price; null without one
+     * @param rates for companies that report in another currency than their share is quoted in; a rate that is not there
+     *              yet leaves the figure of the provider, whoever shows the page makes a new one when it has arrived
+     */
+    public static StockBriefing of(Subject subject, BriefingFacts facts, Quote quote, Instant now, CurrencyRates rates) {
+        return new StockBriefing(subject, facts, quote, now, rates);
     }
 
     @SuppressWarnings("unchecked")
@@ -228,14 +241,24 @@ public final class StockBriefing {
     }
 
     public Valuation valuation() {
-        return once("valuation", () -> Valuation.of(price(), currency(), figures(), yearEndPrices(), peers().stream().map(this::multiples).toList()));
+        return once("valuation", () -> Valuation.of(prices(price(), currency(), yearEndPrices()), figures(), peers().stream().map(this::multiples).toList()));
+    }
+
+    /** Prices of the company's share, which find their way into the currency of its figures. */
+    private SharePrices prices(BigDecimal price, String currency, Map<Integer, SharePrices.Close> yearEnds) {
+        return new SharePrices(price, currency, yearEnds, subject.company() == null ? "" : subject.company().isin(), rates);
     }
 
     private Valuation.Peer multiples(PeerRow row) {
         Neighbour neighbour = facts.value(BriefingFacts.PEERS).orElseThrow().neighbours().stream().filter(entry -> entry.isin().equals(row.isin())).findFirst().orElseThrow();
         if (neighbour.figures() == null) return new Valuation.Peer(null, null, null);
-        Valuation own = Valuation.of(row.price(), row.currency(), neighbour.figures(), Map.of(), List.of());
+        Valuation own = valuation(neighbour, row.price(), row.currency());
         return new Valuation.Peer(now(own, Valuation.Kind.EARNINGS), now(own, Valuation.Kind.SALES), now(own, Valuation.Kind.DIVIDEND));
+    }
+
+    /** What a similar company costs today; its past is not known. */
+    private Valuation valuation(Neighbour neighbour, BigDecimal price, String currency) {
+        return Valuation.of(new SharePrices(price, currency, Map.of(), neighbour.isin(), rates), neighbour.figures(), List.of());
     }
 
     private static BigDecimal now(Valuation valuation, Valuation.Kind kind) {
@@ -243,9 +266,9 @@ public final class StockBriefing {
     }
 
     /** The close at the end of each past fiscal year, as far back as the daily prices reach. */
-    private Map<Integer, BigDecimal> yearEndPrices() {
+    private Map<Integer, SharePrices.Close> yearEndPrices() {
         MonthDay end = fiscalYearEnd();
-        Map<Integer, BigDecimal> closes = new HashMap<>();
+        Map<Integer, SharePrices.Close> closes = new HashMap<>();
         for (int year = today().getYear() - YEARS_BACK; year <= today().getYear(); year++) {
             LocalDate day = end.atYear(year);
             if (day.isAfter(today())) continue;
@@ -254,7 +277,7 @@ public final class StockBriefing {
                 if (bar.session().isAfter(day)) break;
                 at = bar;
             }
-            if (at != null && at.session().isAfter(day.minusDays(10))) closes.put(year, at.close());
+            if (at != null && at.session().isAfter(day.minusDays(10))) closes.put(year, new SharePrices.Close(at.session(), at.close()));
         }
         return closes;
     }
@@ -305,7 +328,18 @@ public final class StockBriefing {
     // ── Others ────────────────────────────────────────────────
 
     public OpinionSummary opinions() {
-        return once("opinions", () -> OpinionSummary.of(facts.value(BriefingFacts.ANALYSTS).orElse(null), facts.value(BriefingFacts.INSIDERS).orElse(null), today()));
+        return once("opinions", () -> OpinionSummary.of(facts.value(BriefingFacts.ANALYSTS).orElse(null), facts.value(BriefingFacts.INSIDERS).orElse(null), today(), rates));
+    }
+
+    /**
+     * How far the analysts' average price target is from a price, in percent of that price.
+     *
+     * @param price in {@code currency}; the targets may be in another one, empty when there is no rate between the two
+     */
+    public OptionalDouble toTarget(BigDecimal price, String currency) {
+        OpinionSummary.Targets targets = opinions().targets();
+        if (targets == null) return OptionalDouble.empty();
+        return prices(price, currency, Map.of()).today(targets.currency()).map(told -> targets.distance(told.value(), targets.currency())).orElse(OptionalDouble.empty());
     }
 
     public List<NewsRanking.Ranked> news() {
@@ -313,16 +347,16 @@ public final class StockBriefing {
     }
 
     public List<PeerRow> peers() {
-        return once("peers", () -> facts.value(BriefingFacts.PEERS).map(Neighbourhood::neighbours).orElse(List.of()).stream().map(StockBriefing::row).toList());
+        return once("peers", () -> facts.value(BriefingFacts.PEERS).map(Neighbourhood::neighbours).orElse(List.of()).stream().map(this::row).toList());
     }
 
-    private static PeerRow row(Neighbour neighbour) {
+    private PeerRow row(Neighbour neighbour) {
         DailySeries series = neighbour.series();
         BigDecimal price = series == null || series.bars().isEmpty() ? null : series.bars().getLast().close();
         String currency = series == null ? "" : series.listing().currency();
         Double percent = series == null ? null : SessionMove.last(series.bars()).map(SessionMove::percent).orElse(null);
         BigDecimal pe = price == null || neighbour.figures() == null ? null
-                : now(Valuation.of(price, currency, neighbour.figures(), Map.of(), List.of()), Valuation.Kind.EARNINGS);
+                : now(valuation(neighbour, price, currency), Valuation.Kind.EARNINGS);
         return new PeerRow(neighbour.isin(), neighbour.name(), price, currency, percent, pe, series);
     }
 

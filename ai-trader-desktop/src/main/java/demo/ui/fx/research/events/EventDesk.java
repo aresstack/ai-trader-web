@@ -30,9 +30,11 @@ import demo.ui.fx.workspace.DesktopContext;
 
 import java.time.LocalDate;
 import java.util.Collection;
-import java.util.LinkedHashSet;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -93,7 +95,8 @@ final class EventDesk implements CalendarReader {
     private final AtomicLong asked = new AtomicLong();
     private long answered;
     private volatile OwnValues.Own own = OwnValues.Own.NOTHING;
-    private volatile Set<String> leadingIsins = Set.of();
+    /** ISIN and name of every member of a leading index. */
+    private volatile Map<String, String> leading = Map.of();
 
     EventDesk(DesktopContext context, EventCalendar calendar, Executor worker, Sources sources) {
         this.context = context;
@@ -114,7 +117,7 @@ final class EventDesk implements CalendarReader {
         if (context.accountOverview() != null) context.accountOverview().portfolioProperty().addListener((observable, before, now) -> lookAtOwn());
         if (context.indices() != null) {
             context.indices().observe(event -> {
-                if (event instanceof IndexDirectory.Event.CompositionUpdated) later(() -> leadingIsins = leadingNow());
+                if (event instanceof IndexDirectory.Event.CompositionUpdated) later(() -> leading = leadingNow());
             });
         }
         if (context.connection() != null) {
@@ -123,7 +126,7 @@ final class EventDesk implements CalendarReader {
                 connectionListeners.forEach(Runnable::run);
             });
         }
-        later(() -> leadingIsins = leadingNow());
+        later(() -> leading = leadingNow());
         lookAtOwn();
     }
 
@@ -196,14 +199,19 @@ final class EventDesk implements CalendarReader {
         for (Runnable listener : listeners) listener.run();
     }
 
-    private Set<String> leadingNow() {
-        if (context.indices() == null) return Set.of();
-        Set<String> isins = new LinkedHashSet<>();
+    private Map<String, String> leadingNow() {
+        if (context.indices() == null) return Map.of();
+        Map<String, String> members = new LinkedHashMap<>();
         for (String index : LEADING_INDEXES) {
             context.indices().composition(index).ifPresent(composition ->
-                    composition.members().forEach(member -> isins.add(member.isin().toUpperCase(Locale.ROOT))));
+                    composition.members().forEach(member -> members.putIfAbsent(member.isin().toUpperCase(Locale.ROOT), member.name())));
         }
-        return isins;
+        return Collections.unmodifiableMap(members);
+    }
+
+    /** ISIN and name of the members of leading indexes, in the order of the index lists; never blocks. */
+    Map<String, String> leading() {
+        return leading;
     }
 
     private List<DailyBar> bars(EventSubject subject, MarketSession market, int sessions) {
@@ -271,7 +279,7 @@ final class EventDesk implements CalendarReader {
 
     /** One item per date from the calendar's rows, with own values and large names marked. */
     List<CalendarItem> items(Collection<CalendarEntry> entries) {
-        return new CalendarItems(EconomicTopics.standard(), own(), leadingIsins).of(entries);
+        return new CalendarItems(EconomicTopics.standard(), own(), leading.keySet()).of(entries);
     }
 
     @Override public List<CalendarItem> between(LocalDate from, LocalDate to) {

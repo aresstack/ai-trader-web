@@ -96,6 +96,11 @@ public final class SharedCurrencyRates implements CurrencyRates {
         return (base, quote) -> waiting(taken, base, quote);
     }
 
+    /** Asks for the reference rates once more if the last attempt failed. */
+    public void readAgain() {
+        references.readAgain();
+    }
+
     @Override public Optional<ExchangeRate> rate(String from, String to) {
         return find(from, to, today(), true);
     }
