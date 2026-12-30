@@ -43,6 +43,11 @@ public final class PerspectiveTabs extends HBox {
         rebuild();
     }
 
+    /** The least all tabs and the plus button can show side by side. */
+    double leastWidth() {
+        return computeMinWidth(-1);
+    }
+
     private void rebuild() {
         getChildren().clear();
         for (FxPerspectives.Tab tab : perspectives.tabs()) getChildren().add(tab(tab));

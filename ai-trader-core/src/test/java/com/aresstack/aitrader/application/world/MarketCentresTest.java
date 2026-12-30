@@ -40,13 +40,16 @@ class MarketCentresTest {
         assertTrue(centre("london").calendar().holidaysKnown());
     }
 
-    @Test void newYorkMovesFixedHolidaysOffTheWeekend() {
-        assertEquals(Set.of(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 19), LocalDate.of(2026, 2, 16),
-                LocalDate.of(2026, 4, 3), LocalDate.of(2026, 5, 25), LocalDate.of(2026, 6, 19), LocalDate.of(2026, 7, 3),
-                LocalDate.of(2026, 9, 7), LocalDate.of(2026, 11, 26), LocalDate.of(2026, 12, 25)), MarketCentres.newYork(2026));
-        // New Year 2022 fell on a Saturday; the exchange did not close the Friday before.
-        assertFalse(MarketCentres.newYork(2022).contains(LocalDate.of(2021, 12, 31)));
-        assertFalse(MarketCentres.newYork(2022).contains(LocalDate.of(2022, 1, 1)));
+    @Test void newYorkClosesEarlyOnTheDayAfterThanksgiving() {
+        MarketCentre newYork = centre("newyork");
+        ZoneId zone = newYork.calendar().zone();
+        MarketCentre.Session session = newYork.sessionAt(LocalDateTime.parse("2026-11-27T10:00").atZone(zone).toInstant());
+        assertEquals(MarketCentre.Phase.OPEN, session.phase());
+        assertEquals(LocalDateTime.parse("2026-11-27T13:00"), session.nextChange().atZone(zone).toLocalDateTime());
+        // Thanksgiving itself: closed until the shortened Friday.
+        MarketCentre.Session holiday = newYork.sessionAt(LocalDateTime.parse("2026-11-26T10:00").atZone(zone).toInstant());
+        assertEquals(MarketCentre.Phase.CLOSED, holiday.phase());
+        assertEquals(LocalDateTime.parse("2026-11-27T09:30"), holiday.nextChange().atZone(zone).toLocalDateTime());
     }
 
     @Test void londonMakesUpChristmasDaysThatFallOnAWeekend() {
