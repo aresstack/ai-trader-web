@@ -33,7 +33,7 @@ Rollbereich und Meldungen kommen aus der Elternklasse. Jedes Bedienelement bekom
 | `SettingsSection` | eine Karte mit den erlaubten Zeilenarten: `row`, `check`, `choice`, `line`, `buttons`, `wide` |
 | `InfoSign` | das kleine i: Tooltip beim Zeigen, sofort beim Klick |
 | `SettingsNav` | die Reiter links |
-| `SettingsWindow` | das Fenster; `show(owner, "login")` öffnet eine bestimmte Seite |
+| `SettingsWindow` | das Fenster; `show(owner, "access")` öffnet eine bestimmte Seite; eine Seite selbst schickt mit `turnTo("access")` zu einer anderen |
 | `SettingsPages` | Reihenfolge der Seiten und die Speicher, aus denen sie lesen |
 | `settings.css` | nur die Anordnung; alle Farben kommen aus dem Thema |
 
@@ -47,7 +47,7 @@ Rollbereich und Meldungen kommen aus der Elternklasse. Jedes Bedienelement bekom
 - Keine Erklärtexte auf der Fläche, nur hinter dem i. Was nicht möglich ist, ist grau.
 - „Speichern“ prüft zuerst alle Seiten. Meldet eine ein Problem, kommt sie nach vorn, die Meldung steht unten, und
   nichts wird gespeichert. „Abbrechen“ lässt die gespeicherten Werte, wie sie sind. Ausnahmen gelten sofort, weil man
-  sie nur so beurteilen kann: Thema, Tooltip-Wartezeit, Ausgabegerät.
+  sie nur so beurteilen kann: Thema, Tooltip-Wartezeit, Ausgabegerät, Zugänge, Sicherung.
 - Tasten: Pfeile in der Reiterliste, Strg+Tab und Strg+Bild↑/Bild↓ von überall, Esc bricht ab.
 
 ## Was wo steht
@@ -65,7 +65,8 @@ Rollbereich und Meldungen kommen aus der Elternklasse. Jedes Bedienelement bekom
 | Meldungen | Ton und Ansage der Alarme, Klingeln bis zur Bestätigung, Windows-Benachrichtigung, Ruhezeit | `research/alerts/notice-settings.json` |
 | Berater | Rechte im Chart | Preferences |
 | Tastenkombinationen | Belegung aller Befehle | `shortcuts.json` |
-| Anmeldung / KeePass | Kopplung, automatische Anmeldung, Wahl des Browsers (Edge oder Chrome, auch für Informer und Python), Sitzung; eigener Reiter: Browser-Locatoren | Preferences, KeePass-Kopplung |
+| Zugänge | KeePass koppeln, Schlüssel und Adressen aller Anbieter, Zustand und Prüfung ([mehr](../zugangsdaten.md)); gilt sofort | KeePass, die Speicher der Anbieter |
+| Anmeldung | automatische Anmeldung und ihr KeePass-Eintrag, Wahl des Browsers (Edge oder Chrome, auch für Informer und Python), Sitzung; eigener Reiter: Browser-Locatoren | Preferences |
 | Sicherung | tägliche Kopie der eigenen Daten, Ordner dafür, Stand zurückholen, Umzug ([mehr](sicherung.md)); gilt sofort | `backup.json` |
 
 „Mein Handel“ gibt es auch als kleine Karte am Rand der Fenster (`TraderProfilePane`). Beide zeigen die Felder aus

@@ -23,7 +23,9 @@ import java.util.List;
  */
 public final class MoveReasons {
     public enum Kind {
-        REPORT, DIVIDEND, ANALYST, NEWS
+        REPORT, DIVIDEND, ANALYST, NEWS,
+        /** What pulls an index: its own members. */
+        MEMBERS
     }
 
     /**
@@ -55,6 +57,12 @@ public final class MoveReasons {
         boolean covers(Instant time) {
             return time != null && !time.isBefore(from) && !time.isAfter(to);
         }
+
+        /** Whether this session was the first that could answer a report of that day. */
+        boolean answers(LocalDate date, MarketPhase phase) {
+            return date.equals(previous) && phase == MarketPhase.AFTER_CLOSE || date.equals(session) && phase != MarketPhase.AFTER_CLOSE
+                    || date.isAfter(previous) && date.isBefore(session);
+        }
     }
 
     private static final int NEWS_MINIMUM = 5;
@@ -78,19 +86,51 @@ public final class MoveReasons {
             if (entry.kind() == EventKind.EX_DIVIDEND && window.session().equals(entry.timing().date())) reasons.add(dividend(own, entry.details(), close));
         }
         for (AnalystRating rating : ratings) analyst(own, window, rating, reasons);
+        headlines(window, news, reasons);
+        return sorted(reasons);
+    }
+
+    /**
+     * An index publishes nothing itself: the industries that went furthest its way pull it, and what its members
+     * reported that day may be behind it.
+     *
+     * @param pulse the moves of the members; null while they are unknown
+     */
+    public static List<Reason> ofIndex(double own, Window window, Collection<CalendarEntry> entries, IndexPulse pulse, List<NewsRanking.Ranked> news) {
+        List<Reason> reasons = new ArrayList<>();
+        String leaders = pulse == null || !window.session().equals(pulse.session()) ? "" : pulse.leaders(own);
+        if (!leaders.isEmpty()) reasons.add(new Reason(Kind.MEMBERS, leaders, null, "", "", 50));
+        List<String> reported = entries.stream().filter(entry -> entry.kind() == EventKind.EARNINGS_RELEASE && entry.timing().dated()
+                        && window.answers(entry.timing().date(), entry.timing().phase()))
+                .sorted(Comparator.comparing((CalendarEntry entry) -> entry.subject().marketCap(), Comparator.nullsFirst(Comparator.naturalOrder())).reversed())
+                .map(entry -> entry.subject().name().isBlank() ? entry.subject().display() : entry.subject().name()).distinct().toList();
+        if (!reported.isEmpty()) reasons.add(new Reason(Kind.REPORT, "Zahlen von " + named(reported), null, "", "", 30));
+        headlines(window, news, reasons);
+        return sorted(reasons);
+    }
+
+    private static String named(List<String> names) {
+        return switch (names.size()) {
+            case 1 -> names.getFirst();
+            case 2 -> names.getFirst() + " und " + names.getLast();
+            default -> names.size() + " Unternehmen, darunter " + names.get(0) + " und " + names.get(1);
+        };
+    }
+
+    private static void headlines(Window window, List<NewsRanking.Ranked> news, List<Reason> reasons) {
         news.stream().filter(item -> window.covers(item.time()) && item.weight() >= NEWS_MINIMUM)
                 .sorted(Comparator.comparingInt(NewsRanking.Ranked::weight).reversed()).limit(NEWS_MOST)
                 .forEach(item -> reasons.add(new Reason(Kind.NEWS, item.headline(), item.time(), item.id(), item.url(), 40 + item.weight() * 3)));
+    }
+
+    private static List<Reason> sorted(List<Reason> reasons) {
         reasons.sort(Comparator.comparingInt(Reason::strength).reversed());
         return List.copyOf(reasons);
     }
 
     private static java.util.Optional<Reason> report(Window window, Collection<CalendarEntry> entries, List<ReportReactions.Release> reports) {
         for (ReportReactions.Release release : reports) {
-            boolean before = release.date().equals(window.previous()) && release.phase() == MarketPhase.AFTER_CLOSE;
-            boolean same = release.date().equals(window.session()) && release.phase() != MarketPhase.AFTER_CLOSE;
-            boolean between = release.date().isAfter(window.previous()) && release.date().isBefore(window.session());
-            if (!before && !same && !between) continue;
+            if (!window.answers(release.date(), release.phase())) continue;
             String text = "Neue Quartalszahlen" + switch (release.surprise()) {
                 case BETTER -> ", besser als erwartet";
                 case WORSE -> ", schlechter als erwartet";
@@ -106,8 +146,8 @@ public final class MoveReasons {
 
     private static String numbers(EventDetails details) {
         if (!(details instanceof EventDetails.Earnings earnings) || earnings.epsActual() == null || earnings.epsEstimate() == null) return "";
-        return ": Gewinn je Aktie " + BriefingText.price(earnings.epsActual(), earnings.currency()) + " statt "
-                + BriefingText.price(earnings.epsEstimate(), earnings.currency());
+        return ": Gewinn je Aktie " + BriefingText.price(earnings.epsActual(), earnings.currency())
+                + (ReportReactions.surprise(details) == ReportReactions.Surprise.AS_EXPECTED ? "" : " statt " + BriefingText.price(earnings.epsEstimate(), earnings.currency()));
     }
 
     /** On the ex day a share is worth its dividend less; that alone can be the whole fall. */

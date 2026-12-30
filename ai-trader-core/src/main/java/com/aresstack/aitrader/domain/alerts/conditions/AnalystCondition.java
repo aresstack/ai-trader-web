@@ -65,8 +65,8 @@ public record AnalystCondition() implements AlertCondition {
         }
 
         @Override public Optional<String> unavailable(Instrument instrument) {
-            return instrument.isIndex() ? Optional.of("Für einen Index gibt es keine Analystenbewertungen.")
-                    : instrument.isin().isBlank() ? Optional.of("Ohne ISIN lassen sich keine Bewertungen finden.") : Optional.empty();
+            return instrument.isIndex() ? Optional.of("nicht bei einem Index")
+                    : instrument.isin().isBlank() ? Optional.of("ohne ISIN nicht möglich") : Optional.empty();
         }
 
         @Override public AlertCondition read(Map<String, String> settings) {

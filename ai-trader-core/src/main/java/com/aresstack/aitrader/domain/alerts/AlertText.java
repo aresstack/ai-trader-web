@@ -26,6 +26,11 @@ public final class AlertText {
                 .format(value.setScale(4, RoundingMode.HALF_UP));
     }
 
+    /** A price that was worked out, with no more digits than a venue would write. */
+    public static BigDecimal rounded(BigDecimal price) {
+        return price.setScale(price.abs().compareTo(BigDecimal.TEN) < 0 ? 4 : 2, RoundingMode.HALF_UP);
+    }
+
     /** "€", "$", "Pkt."; other currencies keep their code. */
     public static String unit(String currency) {
         String code = currency == null ? "" : currency.strip().toUpperCase(Locale.ROOT);

@@ -245,7 +245,7 @@ final class StateFile {
             JsonNode tree = VersionedJsonFile.mapper().readTree(text);
             if (tree == null || !APPLICATION.equals(tree.path("application").asText())) throw noState(null);
             if (tree.path("format").asInt() > FORMAT) {
-                throw new BackupException("Diese Sicherung stammt aus einer neueren Programmversion. Aktualisieren Sie zuerst das Programm.");
+                throw new BackupException("Diese Sicherung stammt aus einer neueren Programmversion. Aktualisiere zuerst das Programm.");
             }
             contents = VersionedJsonFile.mapper().readerFor(Contents.class)
                     .without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).readValue(tree);
