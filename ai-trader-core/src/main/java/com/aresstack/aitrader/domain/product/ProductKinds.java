@@ -12,11 +12,11 @@ import java.util.Set;
  */
 public final class ProductKinds {
     private static final Set<String> ITSELF = Set.of("aktie", "index", "fonds", "anleihe", "referenzinstrument", "spot", "etf");
-    private static final Set<String> DERIVED = Set.of("optionsschein", "mini-future", "strukturiertes produkt", "option", "future",
-            "bezugs-/optionsrecht", "swap", "forward");
+    private static final Set<String> ISSUED = Set.of("optionsschein", "mini-future", "strukturiertes produkt");
     /** Parts of longer category names, e.g. "Discount-Zertifikat" or "Turbo-Optionsschein". */
-    private static final List<String> DERIVED_WORDS = List.of("optionsschein", "zertifikat", "warrant", "certificate", "knock-out", "turbo",
+    private static final List<String> ISSUED_WORDS = List.of("optionsschein", "zertifikat", "warrant", "certificate", "knock-out", "turbo",
             "hebelprodukt", "aktienanleihe");
+    private static final Set<String> CONTRACTS = Set.of("option", "future", "bezugs-/optionsrecht", "swap", "forward");
 
     private ProductKinds() {
     }
@@ -28,9 +28,14 @@ public final class ProductKinds {
 
     /** A warrant, a knock-out, a certificate or another product whose price follows a different security. */
     public static boolean derived(Instrument instrument) {
+        return instrument != null && (issued(instrument) || CONTRACTS.contains(type(instrument)));
+    }
+
+    /** What a bank issues on a different security, in short "Schein": a warrant, a knock-out or a certificate, but no future. */
+    public static boolean issued(Instrument instrument) {
         if (instrument == null) return false;
         String type = type(instrument);
-        return DERIVED.contains(type) || DERIVED_WORDS.stream().anyMatch(type::contains);
+        return ISSUED.contains(type) || ISSUED_WORDS.stream().anyMatch(type::contains);
     }
 
     private static String type(Instrument instrument) {

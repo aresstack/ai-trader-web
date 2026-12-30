@@ -48,6 +48,22 @@ der Kurs war, das Hoch seit dem Setzen), gibt sie als `AlertMemory` zurück. So 
 | `news`, `insider`, `analysts`, `screener` | etwas, das einmal geschieht, siehe `AlertSource` |
 | `date`, `time` | ein Termin rückt näher, eine Uhrzeit ist da |
 
+Was die Arten vom übrigen Programm wissen müssen, holen sie über `application.alerts.sources`: Schwelle und
+Basiswert eines Knock-outs (`ProductBarriers`), Termine (`ComingDates`), offene und ausgeführte Orders
+(`OwnOrders`), Nachrichten (`Headlines`), Insidergeschäfte (`InsiderReports`) und Bewertungen
+(`AnalystRatings`). `AlertSupplies` verbindet sie mit den laufenden Diensten. Bei einem Schein zählen Nachrichten,
+Termine und Zahlen des Basiswerts, denn die bewegen ihn.
+
+Fehlt einer Bedingung etwas, sagt sie es mit `missing()` („Einstandskurs fehlt“, „noch kein Termin bekannt“);
+im Fenster steht der Alarm dann auf „wartet“.
+
+Beim ersten Start gibt es genau einen Alarm: „eine Order wird ausgeführt“. Er steht in der Liste und lässt sich
+dort ausschalten wie jeder andere.
+
+**Treffer einer gespeicherten Suche:** Wer Suchen ausführt, stellt `AlertSearches` bereit (Auswahl und Öffnen)
+und reicht neue Treffer mit `desk.happened(…)` herein, `source` = `Happening.SCREENER`, die Suche im Detail
+`profile`.
+
 ## Regeln der Überwachung
 
 - **Nur der Wechsel zählt.** Ein Alarm löst aus, wenn der Kurs die Marke von der anderen Seite erreicht oder
