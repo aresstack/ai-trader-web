@@ -261,6 +261,17 @@ public final class AlertDesk implements AutoCloseable {
         return new AlertOutlook(market, clock, worker, arrived);
     }
 
+    /**
+     * The same at once, for a caller that may wait, e.g. an advisor's tool: the candles it takes are fetched first.
+     *
+     * @param spot the price of the request's own venue now, or null while it is not known
+     */
+    public AlertPreview preview(AlertRequest request, Spot spot) {
+        AlertOutlook outlook = new AlertOutlook(market, clock, Runnable::run, () -> { });
+        outlook.of(request, spot);
+        return outlook.of(request, spot);
+    }
+
     /** Another condition, note or end for an alarm; it is watched anew from now on. */
     public Optional<Alert> change(String id, AlertRequest request) {
         return edit(id, (alert, now) -> new Alert(alert.id(), request.instrument(), request.listing(), request.condition(), request.note(),

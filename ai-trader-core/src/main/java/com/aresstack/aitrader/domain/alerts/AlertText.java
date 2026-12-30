@@ -62,6 +62,14 @@ public final class AlertText {
     }
 
     /**
+     * A number as a setting keeps it, so that {@link #read} finds the very same one again: "1.234" would be more than a
+     * thousand to a German reader, "1.2340" is not.
+     */
+    public static String plain(BigDecimal value) {
+        return (value.scale() == 3 ? value.setScale(4) : value).toPlainString();
+    }
+
+    /**
      * Reads what a user or a model writes: "1.234,50", "1234.5", "200 €", "5 %".
      *
      * @throws IllegalArgumentException with a message for the user
