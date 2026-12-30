@@ -18,6 +18,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +26,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -47,6 +50,8 @@ class HistoryKeeperTest {
         final Set<String> unknown = new HashSet<>();
         final Set<String> failing = new HashSet<>();
         double factor = 1;
+        /** Runs once, in the middle of the next request. */
+        Runnable meanwhile;
 
         @Override public Optional<CachedDailyHistory.Target> resolve(String isin, String name, HomeMarket market) {
             if (unknown.contains(isin)) {
@@ -63,6 +68,9 @@ class HistoryKeeperTest {
             long days = java.time.temporal.ChronoUnit.DAYS.between(from, today);
             asked.add(isin + (days > 1000 ? " deep" : days > 100 ? " year" : " top-up"));
             if (failing.contains(isin)) throw new IllegalStateException("Zeitüberschreitung");
+            Runnable other = meanwhile;
+            meanwhile = null;
+            if (other != null) other.run();
             List<DailyBar> bars = new ArrayList<>();
             for (LocalDate day = from; !day.isAfter(today); day = day.plusDays(1)) {
                 if (day.getDayOfWeek() == DayOfWeek.SATURDAY || day.getDayOfWeek() == DayOfWeek.SUNDAY) continue;
@@ -297,6 +305,14 @@ class HistoryKeeperTest {
         history.series("US4", "US4", HomeMarket.US, 30);
         keeper.step(false);
         assertEquals(Set.of("US4"), all(updates, "small", Update::all));
+
+        // Read further back, for a chart over years: nothing new about the latest days.
+        updates.clear();
+        history.series("US4", "US4", HomeMarket.US, 1_000);
+        keeper.step(false);
+        assertEquals(Set.of("US4"), all(updates, "small", Update::earlier));
+        assertEquals(Set.of(), all(updates, "small", Update::rewritten));
+        assertEquals(Set.of("US4"), all(updates, "small", Update::all));
     }
 
     private static Set<String> all(List<Update> updates, String group, java.util.function.Function<Update, Set<String>> part) {
@@ -315,6 +331,63 @@ class HistoryKeeperTest {
         assertEquals(1, work());
         assertEquals(List.of("US5 year"), broker.take());
         assertEquals(2, progress("small").total());
+    }
+
+    @Test void whatOthersReadWhileTheMarketsAreLookedUpAnewIsToldAsWell() {
+        keeper.want("lab", "big", 300);
+        keeper.want("lab", "dax", 300);
+        pass(Duration.ofSeconds(10));
+        work();
+        List<Update> told = new ArrayList<>();
+        keeper.listen(new HistoryKeeper.Listener() {
+            @Override public void updated(Update update) {
+                told.add(update);
+            }
+        });
+
+        // While the new member of one market is read, somebody asks for the earlier years of a share in another.
+        groups.put("big", group("big", HomeMarket.US, "US1", "US2", "US3", "US5"));
+        keeper.regroup();
+        broker.meanwhile = () -> history.series("DE1", "DE1", HomeMarket.GERMANY, 2600);
+        pass(Duration.ofSeconds(10));
+        work();
+
+        assertEquals(Set.of("US5"), told.stream().filter(update -> update.groupId().equals("big")).findFirst().orElseThrow().all());
+        assertEquals(Set.of("DE1"), told.stream().filter(update -> update.groupId().equals("dax")).findFirst().orElseThrow().earlier());
+    }
+
+    @Test void anOldStateIsNeverToldAfterANewerOne() throws Exception {
+        CountDownLatch heldUp = new CountDownLatch(1), goOn = new CountDownLatch(1);
+        List<State> told = Collections.synchronizedList(new ArrayList<>());
+        keeper.listen(new HistoryKeeper.Listener() {
+            @Override public void progressed(Progress progress) {
+                if (progress.current() != 1) return;
+                heldUp.countDown();
+                try {
+                    goOn.await(20, TimeUnit.SECONDS);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        });
+        keeper.listen(new HistoryKeeper.Listener() {
+            @Override public void progressed(Progress progress) {
+                told.add(progress.state());
+            }
+        });
+
+        // One lane is held up while it says that one of two securities is there. Meanwhile the other lane finishes the market.
+        keeper.show("window", "small");
+        Thread slow = new Thread(() -> keeper.step(true));
+        slow.start();
+        assertTrue(heldUp.await(20, TimeUnit.SECONDS));
+        work();
+        goOn.countDown();
+        slow.join(20_000);
+
+        assertEquals(List.of("US2 year", "US4 year"), broker.take());
+        assertEquals(State.READY, told.getLast(), "told: " + told);
+        assertEquals(State.READY, progress("small").state());
     }
 
     @Test void itsOwnThreadsFillEverything() throws Exception {

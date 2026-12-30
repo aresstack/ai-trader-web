@@ -48,11 +48,12 @@
   {
     "id": "thema-verfolgen",
     "question": "Wie behalte ich ein Thema im Blick?",
-    "also": ["Nachrichten abonnieren", "Feed hinzufügen", "Thema verfolgen", "Meldungen zu Zöllen", "Abo anlegen"],
-    "window": "news_subscriptions",
-    "answer": "Öffne „Nachrichten-Abos“ und leg mit dem Plus eine Suche oder eine Feed-Adresse an.\nDu kannst auch einen Berater bitten: „Behalte Chips aus Taiwan für mich im Auge.“",
+    "also": ["Nachrichten abonnieren", "Feed hinzufügen", "RSS-Feed", "Google News", "Thema verfolgen", "Meldungen zu Zöllen", "Abo anlegen"],
+    "window": "news",
+    "answer": "Klick im Fenster „Nachrichten“ auf das Feed-Zeichen neben der Suche, gib Suchwörter oder die Adresse einer Webseite ein und nimm „Verfolgen“. Den RSS-Feed der Seite findet das Programm selbst. Bei einer Meldung oder einer Aktie geht es auch mit der rechten Maustaste.\nDu kannst auch einen Berater bitten: „Behalte Chips aus Taiwan für mich im Auge.“",
     "steps": [
-      {"say": "Hier siehst du, was deine Berater für dich verfolgen und warum.", "do": [{"open": {"window": "news_subscriptions"}}, {"point": {"window": "news_subscriptions", "target": "Wofür"}}]}
+      {"say": "Mit diesem Zeichen verfolgst du ein Thema. Was du gerade gesucht hast, steht schon da.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Thema verfolgen"}}]},
+      {"say": "Danach steht das Thema hier in der Liste, zusammen mit allem, was deine Berater für dich verfolgen.", "do": [{"point": {"window": "news", "target": "Welche Nachrichten"}}]}
     ],
     "lesson": "nachrichten/zoelle-wahlen-konflikte"
   },
@@ -60,10 +61,10 @@
     "id": "abo-beenden",
     "question": "Wie bestelle ich ein Nachrichten-Abo ab?",
     "also": ["Abo löschen", "weniger Nachrichten", "Feed entfernen", "abbestellen"],
-    "window": "news_subscriptions",
-    "answer": "Wähl das Abo in der Liste aus und klick auf „Abbestellen“. Auch Abos, die ein Berater angelegt hat, darfst du jederzeit beenden.",
+    "window": "news",
+    "answer": "Wähl das Thema im Fenster „Nachrichten“ oben links aus und öffne die Liste noch einmal: Ganz unten steht „abbestellen“. Auch Abos, die ein Berater angelegt hat, darfst du jederzeit beenden.",
     "steps": [
-      {"say": "Dieser Knopf beendet das Abo, das du ausgewählt hast.", "do": [{"open": {"window": "news_subscriptions"}}, {"point": {"window": "news_subscriptions", "target": "Abbestellen"}}]}
+      {"say": "Hier wählst du das Thema. Ist es ausgewählt, steht am Ende derselben Liste „abbestellen“.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Welche Nachrichten"}}]}
     ],
     "lesson": "nachrichten/zoelle-wahlen-konflikte"
   },
@@ -71,10 +72,10 @@
     "id": "abos-lesen",
     "question": "Wie lese ich die neuesten Meldungen aus meinen Abos?",
     "also": ["Abos aktualisieren", "neue Meldungen holen", "Feeds lesen"],
-    "window": "news_subscriptions",
-    "answer": "Wähl links ein Abo, darunter stehen die Schlagzeilen. Der runde Pfeil holt sofort neue Meldungen, sonst geschieht das von allein.",
+    "window": "news",
+    "answer": "Wähl oben links „Alle Abos“ oder ein einzelnes Thema. Hinter dem Namen steht, wie viele Meldungen neu sind.\nNeue Meldungen kommen von allein, etwa alle halbe Stunde. „Aktualisieren“ holt sie sofort.",
     "steps": [
-      {"say": "Unten stehen die Schlagzeilen zum gewählten Abo.", "do": [{"open": {"window": "news_subscriptions"}}, {"point": {"window": "news_subscriptions", "target": "Überschrift"}}]}
+      {"say": "Unter dem Strich stehen deine Abos.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Welche Nachrichten"}}]}
     ],
     "lesson": "nachrichten/zoelle-wahlen-konflikte"
   },

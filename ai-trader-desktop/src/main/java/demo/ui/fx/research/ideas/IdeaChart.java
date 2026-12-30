@@ -13,6 +13,7 @@ import javafx.css.PseudoClass;
 import javafx.geometry.BoundingBox;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
+import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.layout.Region;
 import javafx.scene.shape.Circle;
@@ -22,6 +23,7 @@ import javafx.scene.shape.LineTo;
 import javafx.scene.shape.MoveTo;
 import javafx.scene.shape.Path;
 import javafx.scene.shape.Rectangle;
+import javafx.scene.text.Font;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -112,15 +114,14 @@ final class IdeaChart extends Region implements Presentable {
     private Marks marks = Marks.NONE;
     private Scale scale;
     private String pointed;
+    private Painted painted;
 
     IdeaChart(boolean small) {
         this.small = small;
         getStyleClass().add(small ? "idea-spark" : "idea-chart");
         pointer.getStyleClass().add("pointer");
-        pointer.setManaged(false);
         pointer.setVisible(false);
         told.getStyleClass().add("caption");
-        told.setManaged(false);
         told.setVisible(false);
         setMinSize(small ? 60 : 160, small ? 24 : 120);
         if (small) {
@@ -167,6 +168,14 @@ final class IdeaChart extends Region implements Presentable {
 
     // ---- drawing
 
+    /** Everything the picture depends on. The labels are measured in it, so the font counts, and in another scene they get another style. */
+    private record Painted(double width, double height, List<DailyBar> bars, Marks marks, String pointed, Scene scene, Font font) {
+    }
+
+    private Painted now() {
+        return new Painted(getWidth(), getHeight(), bars, marks, pointed, getScene(), told.getFont());
+    }
+
     /** Days to pixels and prices to pixels. */
     private record Scale(double left, double step, double low, double high, double height, int first, int last) {
         double x(double index) {
@@ -179,6 +188,13 @@ final class IdeaChart extends Region implements Presentable {
     }
 
     @Override protected void layoutChildren() {
+        // The window around is laid out again and again; that alone changes nothing here.
+        if (now().equals(painted)) return;
+        paint();
+        painted = now();
+    }
+
+    private void paint() {
         getChildren().clear();
         double width = getWidth(), height = getHeight() - TOP - (small ? 4 : BOTTOM);
         if (bars.isEmpty() || width <= 0 || height <= 0) return;
@@ -212,7 +228,8 @@ final class IdeaChart extends Region implements Presentable {
         if (!small) {
             pointer.setStartY(TOP);
             pointer.setEndY(TOP + height);
-            getChildren().addAll(pointer, told);
+            add(pointer);
+            add(told);
         }
     }
 

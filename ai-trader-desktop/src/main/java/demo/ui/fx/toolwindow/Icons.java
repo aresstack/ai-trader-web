@@ -16,6 +16,8 @@ public final class Icons {
     public static final String BRIEFCASE = "M4 8 H20 V19 H4 Z M9 8 V5.5 H15 V8 M4 13 H20";
     public static final String CANDLES = "M6 4 V7 M6 13 V20 M4 7 H8 V13 H4 Z M12 3 V6 M12 16 V21 M10 6 H14 V16 H10 Z M18 5 V9 M18 15 V19 M16 9 H20 V15 H16 Z";
     public static final String NEWS = "M4 5 H18 V19 H6 A2 2 0 0 1 4 17 Z M18 9 H20 V17 A2 2 0 0 1 18 19 M7 9 H12 V13 H7 Z M14 9 H15.5 M14 12 H15.5 M7 16 H15.5";
+    /** Following a topic: a feed that sends out news, the usual sign for it. */
+    public static final String FEED = "M6 18 H6.01 M5 11.5 A7.5 7.5 0 0 1 12.5 19 M5 5 A14 14 0 0 1 19 19";
     public static final String CHAT = "M4 5 H20 V16 H10 L6 19.5 V16 H4 Z";
     public static final String TICKET = "M5 5 H19 V19 L17 17.5 L15 19 L13 17.5 L11 19 L9 17.5 L7 19 L5 17.5 Z M8 9 H16 M8 12.5 H13";
     public static final String LIST = "M8 6 H20 M8 12 H20 M8 18 H20 M4 6 H4.01 M4 12 H4.01 M4 18 H4.01";

@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -13,9 +14,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
@@ -39,7 +43,7 @@ import java.util.function.LongSupplier;
  * each time, and it goes on by itself.
  *
  * <p>All methods may be called from any thread and return at once; listeners are called on the
- * keeper's threads.
+ * keeper's threads, one message after the other and in the order in which things happened.
  */
 public final class HistoryKeeper implements AutoCloseable {
     /** Trading days read first of every wanted security; enough for a year's high and the slowest indicators. */
@@ -82,12 +86,14 @@ public final class HistoryKeeper implements AutoCloseable {
      * The securities of one market whose series changed since the last message.
      *
      * @param newDays   ISINs with additional trading days
+     * @param earlier   ISINs read further back than before; what was derived from their latest days still holds
      * @param rewritten ISINs read completely, also because prices were adjusted; what was derived before is void
      * @param lastDay   ISINs of which only the newest, still running day changed
      */
-    public record Update(String groupId, Set<String> newDays, Set<String> rewritten, Set<String> lastDay) {
+    public record Update(String groupId, Set<String> newDays, Set<String> earlier, Set<String> rewritten, Set<String> lastDay) {
         public Set<String> all() {
             Set<String> all = new LinkedHashSet<>(rewritten);
+            all.addAll(earlier);
             all.addAll(newDays);
             all.addAll(lastDay);
             return all;
@@ -141,6 +147,9 @@ public final class HistoryKeeper implements AutoCloseable {
 
     private record Read(HistoryGroup group, long at) { }
 
+    /** What one look at the markets found out. The changed securities are told first. */
+    private record Message(List<Progress> news, List<Update> changed) { }
+
     private static final long GROUP_REUSE = Duration.ofMinutes(5).toNanos();
     private static final long UNKNOWN_AGAIN = Duration.ofHours(12).toNanos();
     private static final long FAILED_AGAIN = Duration.ofMinutes(5).toNanos();
@@ -159,6 +168,9 @@ public final class HistoryKeeper implements AutoCloseable {
     private final Pace pace;
     private final List<Listener> listeners = new CopyOnWriteArrayList<>();
     private final Map<String, Progress> latest = new ConcurrentHashMap<>();
+    /** Filled under this keeper's monitor, so it is in the order in which things happened. */
+    private final Queue<Message> outbox = new ConcurrentLinkedQueue<>();
+    private final AtomicBoolean telling = new AtomicBoolean();
 
     /** Guards wishes and windows; held only for a moment, so the interface thread never waits. */
     private final Object wishes = new Object();
@@ -177,7 +189,8 @@ public final class HistoryKeeper implements AutoCloseable {
     private final Map<Key, Long> notBefore = new HashMap<>();
     private final Set<Key> unknown = new HashSet<>();
     private final Set<Key> busy = new HashSet<>();
-    private final Map<String, Update> updates = new LinkedHashMap<>();
+    /** What happened to which security since the last message. Whose market that concerns is looked up when it is told. */
+    private final Map<Key, Set<CachedDailyHistory.Change>> altered = new HashMap<>();
     private long updatedAt;
     private int failures;
     private long pausedUntil;
@@ -361,8 +374,6 @@ public final class HistoryKeeper implements AutoCloseable {
             wake = false;
         }
         Task task = null;
-        List<Progress> news;
-        List<Update> changed;
         boolean reachable = online.getAsBoolean();
         synchronized (this) {
             long tick = ticker.getAsLong();
@@ -374,12 +385,13 @@ public final class HistoryKeeper implements AutoCloseable {
             }
             if (reachable && tick - pausedUntil >= 0) task = next(standing, visible, helper, tick);
             if (task != null) busy.add(task.key());
-            changed = task == null ? flush(tick, true) : List.of();
             // A market nobody has looked at yet says at once how much there is to do.
             boolean first = visible.stream().anyMatch(id -> !latest.containsKey(id));
-            news = helper || task != null && !first ? List.of() : survey(standing, visible, reachable, tick);
+            boolean rest = task == null && !altered.isEmpty();
+            List<Progress> news = rest || !helper && (task == null || first) ? survey(standing, visible, reachable, tick) : List.of();
+            outbox.add(new Message(news, rest ? flush(tick, true) : List.of()));
         }
-        tell(news, changed);
+        tell();
         if (task == null) return Optional.empty();
 
         HistoryGroup.Member member = task.member();
@@ -410,10 +422,10 @@ public final class HistoryKeeper implements AutoCloseable {
                 unknown.add(task.key());
                 notBefore.put(task.key(), tick + UNKNOWN_AGAIN);
             }
-            changed = flush(tick, false);
-            news = survey(standing, visible, online.getAsBoolean(), tick);
+            List<Progress> news = survey(standing, visible, online.getAsBoolean(), tick);
+            outbox.add(new Message(news, flush(tick, false)));
         }
-        tell(news, changed);
+        tell();
         return Optional.of(switch (task.urgency()) {
             case EMPTY_ON_SCREEN -> Duration.ZERO;
             case SHOWN -> pace.shown();
@@ -422,9 +434,23 @@ public final class HistoryKeeper implements AutoCloseable {
         });
     }
 
-    private void tell(List<Progress> news, List<Update> changed) {
-        for (Update update : changed) for (Listener listener : listeners) listener.updated(update);
-        for (Progress progress : news) {
+    /**
+     * One lane speaks for all of them, the others go on: an older state told after a newer one would stand until
+     * the next look, and a market that is complete would seem to be loading all that time.
+     */
+    private void tell() {
+        while (!outbox.isEmpty() && telling.compareAndSet(false, true)) {
+            try {
+                for (Message message = outbox.poll(); message != null; message = outbox.poll()) tell(message);
+            } finally {
+                telling.set(false);
+            }
+        }
+    }
+
+    private void tell(Message message) {
+        for (Update update : message.changed()) for (Listener listener : listeners) listener.updated(update);
+        for (Progress progress : message.news()) {
             if (!progress.equals(latest.put(progress.groupId(), progress))) {
                 for (Listener listener : listeners) listener.progressed(progress);
             }
@@ -563,30 +589,35 @@ public final class HistoryKeeper implements AutoCloseable {
             own = busy.contains(key);
             stands.put(key, Optional.of(Stand.of(series)));
             unknown.remove(key);
-            if (change != CachedDailyHistory.Change.NOTHING) {
-                read.forEach((id, known) -> {
-                    if (known.group() == null) return;
-                    boolean member = known.group().members().stream()
-                            .anyMatch(candidate -> candidate.isin().equalsIgnoreCase(series.isin()) && candidate.market().id().equals(market.id()));
-                    if (!member) return;
-                    Update update = updates.computeIfAbsent(id, group -> new Update(group, new LinkedHashSet<>(), new LinkedHashSet<>(), new LinkedHashSet<>()));
-                    (switch (change) {
-                        case NEW_DAYS -> update.newDays();
-                        case REWRITTEN -> update.rewritten();
-                        default -> update.lastDay();
-                    }).add(series.isin());
-                });
-            }
+            if (change != CachedDailyHistory.Change.NOTHING) altered.computeIfAbsent(key, security -> EnumSet.noneOf(CachedDailyHistory.Change.class)).add(change);
         }
         if (!own) signal();
     }
 
-    /** What changed since the last message, collected so that a market does not cause hundreds of them. */
+    /**
+     * What changed since the last message, collected so that a market does not cause hundreds of them. Comes after a {@link #survey}:
+     * only then all markets are known, and a change that finds none it belongs to is gone.
+     */
     private List<Update> flush(long tick, boolean now) {
-        if (updates.isEmpty() || !now && tick - updatedAt < UPDATE_EVERY) return List.of();
+        if (altered.isEmpty() || !now && tick - updatedAt < UPDATE_EVERY) return List.of();
         updatedAt = tick;
-        List<Update> ready = List.copyOf(updates.values());
-        updates.clear();
+        List<Update> ready = new ArrayList<>();
+        read.forEach((id, known) -> {
+            if (known.group() == null) return;
+            Update update = new Update(id, new LinkedHashSet<>(), new LinkedHashSet<>(), new LinkedHashSet<>(), new LinkedHashSet<>());
+            for (HistoryGroup.Member member : known.group().members()) {
+                for (CachedDailyHistory.Change change : altered.getOrDefault(Key.of(member.market(), member.isin()), Set.of())) {
+                    (switch (change) {
+                        case NEW_DAYS -> update.newDays();
+                        case EARLIER_DAYS -> update.earlier();
+                        case REWRITTEN -> update.rewritten();
+                        default -> update.lastDay();
+                    }).add(member.isin());
+                }
+            }
+            if (!update.all().isEmpty()) ready.add(update);
+        });
+        altered.clear();
         return ready;
     }
 }

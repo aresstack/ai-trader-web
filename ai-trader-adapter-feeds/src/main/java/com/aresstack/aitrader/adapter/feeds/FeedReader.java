@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -88,6 +89,21 @@ final class FeedReader {
         return result;
     }
 
+    /** What a feed calls itself, an empty text when it says nothing; no value when this is no feed. */
+    static Optional<String> title(String xml) {
+        Element root;
+        try {
+            root = parse(xml).getDocumentElement();
+        } catch (IllegalStateException otherText) {
+            return Optional.empty();
+        }
+        return switch (local(root)) {
+            case "feed" -> Optional.of(clean(text(root, "title")));
+            case "rss", "rdf" -> Optional.of(child(root, "channel").map(channel -> clean(text(channel, "title"))).orElse(""));
+            default -> Optional.empty();
+        };
+    }
+
     /** A relative link resolved against the nearest {@code xml:base}, itself resolved against the feed address. */
     private static String absolute(String link, Element entry, String address) {
         if (link.isEmpty() || link.startsWith("https://") || link.startsWith("http://")) return link;
@@ -140,14 +156,15 @@ final class FeedReader {
 
     /** Text of the first direct child with that name, whatever its namespace. */
     private static String text(Element parent, String name) {
+        return child(parent, name).map(Element::getTextContent).orElse("");
+    }
+
+    private static Optional<Element> child(Element parent, String name) {
         NodeList children = parent.getChildNodes();
         for (int index = 0; index < children.getLength(); index++) {
-            if (children.item(index) instanceof Element child && local(child).equals(name.toLowerCase(Locale.ROOT))) {
-                String value = child.getTextContent();
-                return value == null ? "" : value;
-            }
+            if (children.item(index) instanceof Element child && local(child).equals(name.toLowerCase(Locale.ROOT))) return Optional.of(child);
         }
-        return "";
+        return Optional.empty();
     }
 
     private static String atomLink(Element entry) {

@@ -207,10 +207,10 @@ final class Captions {
         return false;
     }
 
-    /** Without a colon at the end, and without a unit that belongs to the field before: "%, Kursziel". */
+    /** Without a colon or an explanation in brackets at the end, and without a unit that belongs to the field before: "%, Kursziel". */
     private static String clean(String text) {
         if (text == null) return "";
-        String words = text.replace('\n', ' ').strip();
+        String words = text.replace('\n', ' ').strip().replaceFirst("\\s*\\([^)]{12,}\\)$", "");
         words = words.replaceFirst("^(%|€|EUR|USD|Stück|Tage|Tagen)\\s*,\\s*", "");
         return words.replaceFirst("\\s*[:：]$", "").strip();
     }

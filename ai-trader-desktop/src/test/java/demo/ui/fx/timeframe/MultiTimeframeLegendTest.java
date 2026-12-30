@@ -9,12 +9,20 @@ import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
 import demo.ui.fx.connection.ConnectionController;
 import javafx.application.Platform;
+import javafx.geometry.Bounds;
+import javafx.scene.Group;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Label;
+import javafx.scene.control.Labeled;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -150,6 +158,70 @@ class MultiTimeframeLegendTest {
             });
             TimeframeSettings.get().update(TimeframePreferences.defaults());
         }
+    }
+
+    @Test void inANarrowWindowTheRowBelowLosesWholeControlsAndTheMenuKeepsThem() throws Exception {
+        try {
+            Platform.startup(() -> Platform.setImplicitExit(false));
+        } catch (IllegalStateException alreadyRunning) {
+            // Another FX test started the toolkit.
+        }
+        TimeframeSettings.get().update(TimeframePreferences.defaults());
+        MarketOverview overview = new MarketOverview(query -> List.of(), instrument -> List.of(), null, null, List::of);
+        onFx(() -> {
+            MultiTimeframeView view = new MultiTimeframeView(overview, new ConnectionController(new BrokerSessionPort() {
+                @Override public void connect() { }
+                @Override public boolean isConnected() { return false; }
+                @Override public void close() { }
+            }));
+            StackPane frame = new StackPane(view);
+            frame.getStyleClass().add("root");
+            Group root = new Group(frame);
+            root.setAutoSizeChildren(false);
+            Stage stage = new Stage();
+            stage.setScene(new Scene(root, 1500, 300));
+            Theme.METAL.apply(stage.getScene());
+            stage.show();
+            // As if the prices of every timeframe had arrived.
+            view.lookupAll(".legend-pill").stream().filter(node -> !node.getStyleClass().contains("layer-pill")).forEach(pill ->
+                    ((Label) ((HBox) ((ToggleButton) pill).getGraphic()).getChildren().getLast()).setText("+258,3 %"));
+            Region footer = (Region) view.lookup("#timeframe-footer");
+            Node settings = view.lookup("#timeframe-settings"), last = view.lookup("#layer-FIGURES");
+            int before = Integer.MAX_VALUE;
+            for (int width : new int[] {2000, 1290, 1000, 800, 560, 400, 240}) {
+                frame.resize(width, 260);
+                for (int pass = 0; pass < 4; pass++) {
+                    frame.applyCss();
+                    frame.layout();
+                }
+                UiPreview.write(frame, "timeframes-footer-" + width + ".png");
+                int seen = 0;
+                for (Node node : footer.lookupAll("*")) {
+                    if (!(node instanceof Labeled) || !shown(node, footer)) continue;
+                    Region region = (Region) node;
+                    assertTrue(region.getWidth() >= region.prefWidth(-1) - 0.5, node + " is squeezed at " + width);
+                    Bounds bounds = node.localToScene(node.getBoundsInLocal());
+                    assertTrue(bounds.getMinX() >= -0.5 && bounds.getMaxX() <= width + 0.5, node + " is cut at " + width + ": " + bounds);
+                    seen++;
+                }
+                assertTrue(shown(settings, footer), "the settings stay at " + width);
+                assertEquals(width == 2000, shown(last, footer), "the layers leave first, at " + width);
+                assertTrue(seen <= before, "the narrower, the less");
+                before = seen;
+            }
+            ((Button) settings).fire();
+            List<String> offered = openMenu().getItems().stream().map(MenuItem::getText).toList();
+            assertTrue(offered.containsAll(List.of("Zeiträume", "Kursachse", com.aresstack.aitrader.analysis.reference.AnalysisLayer.FIGURES.label())), offered.toString());
+            openMenu().hide();
+            view.close();
+            stage.close();
+            return null;
+        });
+    }
+
+    private static boolean shown(Node node, Region row) {
+        for (Node at = node; at != null && at != row; at = at.getParent()) if (!at.isVisible() || !at.isManaged()) return false;
+        return true;
     }
 
     private static ToggleButton pill(MultiTimeframeView view, String abbreviation) {

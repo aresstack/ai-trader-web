@@ -199,7 +199,7 @@ final class EventTile extends VBox {
         if (item.mine()) text.append('\n').append(first(item.own().text()));
         String note = CalendarText.note(item);
         if (!note.isEmpty() && !note.equals(item.group().label())) text.append('\n').append(first(note));
-        if (brief.text().startsWith("üblich")) text.append('\n').append(first(brief.text())).append(" nach Zahlen");
+        if (!brief.usual().isEmpty()) text.append('\n').append(first(brief.usual())).append(" nach Zahlen");
         if (brief.reaction().isPresent()) text.append('\n').append("Kurs danach ").append(BriefingText.signed(brief.reaction().getAsDouble()));
         CalendarText.closed(item).forEach(exchange -> text.append('\n').append(exchange));
         String certainty = CalendarText.certainty(item);

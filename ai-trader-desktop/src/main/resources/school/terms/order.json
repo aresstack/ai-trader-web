@@ -257,7 +257,7 @@
     "short": "Du verkaufst nur einen Teil und lässt den Rest weiterlaufen.",
     "example": "100 Stück, die Hälfte beim ersten Ziel verkauft, für die andere Hälfte rückt der Stopp auf den Kaufkurs.",
     "watch": "Beruhigt die Nerven, kostet aber zweimal Gebühr. Bei kleinen Positionen lohnt es sich nicht.",
-    "show": {"window": "trade_plan", "target": "Geplanter Verkauf: Grund"},
+    "show": {"window": "trade_plan", "target": "Verkauf in Teilen"},
     "related": ["Kursziel", "Rest-Break-even", "Gebühren"],
     "lesson": "order/gebuehren-und-gewinnschwelle"
   },
@@ -267,7 +267,7 @@
     "short": "Der Ort, an dem deine Wertpapiere verwahrt werden. Das Geld liegt daneben auf einem Verrechnungskonto.",
     "example": "Depotwert 8.000 €, Guthaben 2.000 €: Du hast 10.000 € Kapital, davon sind 80 % angelegt.",
     "watch": "Aktien und Fonds darin gehören dir, auch wenn die Bank pleitegeht. Zertifikate hängen zusätzlich am Emittenten.",
-    "show": {"window": "portfolio", "target": "Instrument"},
+    "show": {"window": "portfolio", "target": "Depot"},
     "related": ["Positionswert", "Verfügbares Guthaben", "Sondervermögen"],
     "lesson": "programm/fenster-anordnen"
   },
@@ -338,7 +338,7 @@
     "short": "Woher eine Meldung oder eine Zahl stammt. Je näher am Ursprung, desto mehr zählt sie.",
     "example": "Die Pflichtmitteilung der Firma ist der Ursprung, der Artikel darüber ist Station zwei, der Beitrag im Forum Station fünf.",
     "watch": "Steht irgendwo nur „laut Berichten“, such die erste Stelle, bevor du handelst.",
-    "show": {"window": "news", "target": "Überschrift"},
+    "show": {"window": "news", "target": "Zeile 1"},
     "related": ["Pflichtmitteilung", "Gerücht"],
     "lesson": "nachrichten/geruecht-oder-meldung"
   }

@@ -112,8 +112,24 @@ final class IdeaReport {
 
     // ---- everything about one of them
 
-    /** An idea as it was written down, and what became of it so far. */
+    /** An idea as it was written down, what became of it so far, and how it came to its place. */
     String full(IdeaEntry entry) {
+        TradeIdea idea = entry.idea();
+        List<String> lines = new ArrayList<>(List.of(grounds(entry, true)));
+        if (!idea.score().isEmpty()) {
+            lines.add("Rang: " + String.join("; ", idea.score().stream().map(IdeaReport::points).toList()) + ". Zusammen " + idea.points() + " Punkte, nötig sind "
+                    + IdeaSelection.ENOUGH_POINTS + ".");
+        }
+        if (!idea.checks().isEmpty()) lines.add("Geprüft: " + String.join(", ", idea.checks()) + ".");
+        return String.join("\n", lines);
+    }
+
+    /** What speaks for an idea and against it, for those who weigh it up. */
+    String grounds(IdeaEntry entry) {
+        return grounds(entry, false);
+    }
+
+    private String grounds(IdeaEntry entry, boolean links) {
         TradeIdea idea = entry.idea();
         List<String> lines = new ArrayList<>();
         lines.add(title(idea.security()) + ": Idee " + (idea.byAdvisor() ? "vom Berater " + ideas.authorName(idea.author()) : "der Regeln") + " vom " + moment(idea.createdAt())
@@ -122,17 +138,12 @@ final class IdeaReport {
         lines.add(plan(idea));
         lines.add("Stand: " + standing(entry.outcome()) + ".");
         entry.disliked().ifPresent(reason -> lines.add("Der Nutzer hat sie ausgeblendet: " + reason.label() + "."));
-        reasons("Dafür", idea.reasons(), lines);
-        reasons("Dagegen", idea.objections(), lines);
+        reasons("Dafür", idea.reasons(), links, lines);
+        reasons("Dagegen", idea.objections(), links, lines);
         lines.add("Gemessen: " + IdeaText.sentence(idea.record()));
         dates(idea.dates(), lines);
         if (!idea.lapses().isEmpty()) lines.add("Hinfällig: " + sentence(idea.lapses()));
         products(idea, lines);
-        if (!idea.score().isEmpty()) {
-            lines.add("Rang: " + String.join("; ", idea.score().stream().map(IdeaReport::points).toList()) + ". Zusammen " + idea.points() + " Punkte, nötig sind "
-                    + IdeaSelection.ENOUGH_POINTS + ".");
-        }
-        if (!idea.checks().isEmpty()) lines.add("Geprüft: " + String.join(", ", idea.checks()) + ".");
         return String.join("\n", lines);
     }
 
@@ -148,8 +159,8 @@ final class IdeaReport {
         if (advice.price() != null) {
             lines.add("Kurs der Aktie " + IdeaText.price(advice.price(), advice.position().security().currency()) + (advice.session() == null ? "" : " vom " + day(advice.session())) + ".");
         }
-        reasons("Dafür", advice.reasons(), lines);
-        reasons("Dagegen", advice.objections(), lines);
+        reasons("Dafür", advice.reasons(), true, lines);
+        reasons("Dagegen", advice.objections(), true, lines);
         dates(advice.dates(), lines);
         return String.join("\n", lines);
     }
@@ -165,7 +176,7 @@ final class IdeaReport {
         lines.add(title(watch.security()) + ": noch keine Idee, " + IdeaText.condition(watch) + ". Der Kurs steht bei "
                 + IdeaText.price(watch.price(), watch.security().currency()) + " (" + day(watch.session()) + "), noch " + IdeaText.share(watch.distancePercent()) + " entfernt.");
         watch.then().ifPresent(levels -> lines.add("Dann: " + levels(levels, watch.security().currency()) + "."));
-        reasons("Dafür", watch.reasons(), lines);
+        reasons("Dafür", watch.reasons(), true, lines);
         return String.join("\n", lines);
     }
 
@@ -188,13 +199,13 @@ final class IdeaReport {
                 : ideas.sourceName(idea.leadSource())) + ": " + standing(entry.outcome()) + (products.isEmpty() ? "" : ", " + products);
     }
 
-    private static void reasons(String title, Collection<IdeaReason> reasons, List<String> lines) {
+    private static void reasons(String title, Collection<IdeaReason> reasons, boolean links, List<String> lines) {
         if (reasons.isEmpty()) return;
         lines.add(title + ":");
         for (IdeaReason reason : reasons) {
             // What a measurement says against the idea rests on the sentence that follows as "Gemessen".
             lines.add("- " + reason.origin().label() + ": " + sentence(reason.text()) + (reason.source().equals("messung") ? ""
-                    : " [" + reason.basis() + (reason.link().isEmpty() ? "" : ", " + reason.link()) + "]"));
+                    : " [" + reason.basis() + (reason.link().isEmpty() || !links ? "" : ", " + reason.link()) + "]"));
         }
     }
 
@@ -203,8 +214,9 @@ final class IdeaReport {
         lines.add("Termine in dieser Zeit: " + String.join("; ", dates.stream().map(date -> day(date.day()) + " " + date.title()).toList()) + ".");
     }
 
+    /** Of each kind the one the window shows as well: what can be bought, and the calculated one only where nothing was found. */
     private void products(TradeIdea idea, List<String> lines) {
-        List<IdeaProduct> derived = idea.products().stream().filter(product -> product.kind().derivative()).toList();
+        List<IdeaProduct> derived = Stream.of(TraderProfile.Product.values()).filter(TraderProfile.Product::derivative).flatMap(kind -> idea.product(kind).stream()).toList();
         if (derived.isEmpty()) return;
         lines.add("Statt der Aktie, mit den Preisen vom " + day(derived.get(0).day()) + ":");
         TraderProfile.Product usual = preference();

@@ -145,14 +145,18 @@ auf der Karte, und `view_steps` ohne `steps` sagt, wie weit er ist und am Ende, 
 Nichts, in den meisten Fällen. `PanelReader` liest ein Fenster aus dem, woraus es gebaut ist: Tabellen, Listen
 und Bäume werden Zeilen aus Text (so wie sie auf dem Bildschirm stehen, auch herausgerollte Zeilen und Spalten, für
 die gerade kein Platz ist), Auswahlfelder, Text- und Datumsfelder, Schalter, Auswahlmenüs, aufklappbare Bereiche und
-Reiter werden Einstellungen, Knöpfe, Links und Befehlsmenüs lassen sich nennen und zeigen.
+Reiter werden Einstellungen, Knöpfe, Links und Befehlsmenüs lassen sich nennen und zeigen. Zeigt ein Berater auf eine
+Spalte, für die kein Platz ist, nimmt sie in einem schmalen Fenster den Platz weniger wichtiger ein, bis der Rahmen geht.
 
 Ein Bedienelement heißt so, wie der Nutzer es liest (`Captions`): nach der Beschriftung davor oder darüber, auch
 „Laufzeit bis“ für das zweite Datum einer Zeile; sonst nach der ersten Zeile seines Tooltips, seinem Platzhalter oder
 seiner Id. Ein `setAccessibleText` geht allem vor. Ein neues Fenster ist damit ohne eigenen Code lesbar und bedienbar. Es braucht nur:
 
 1. **Beschriftung oder Tooltip an jedem Bedienelement.** Was weder das eine noch das andere hat, versteht auch der
-   Nutzer nicht. Wo die Beschriftung etwas anderes meint, gibt `setAccessibleText` den Namen.
+   Nutzer nicht. Wo die Beschriftung etwas anderes meint, gibt `setAccessibleText` den Namen. Dasselbe gilt für Tabellen:
+   Steht keine Überschrift direkt darüber und hat das Fenster mehrere, nennt `setAccessibleText`, was in ihr steht. Eine
+   Reihe von Knöpfen, von denen einer gedrückt ist, heißt nach der Beschriftung davor oder mit
+   `AdvisorMay.name(gruppe, "Karte zeigt")`.
 2. **`AdvisorMay.press(knopf)` an jedem Knopf, der nur holt, rechnet oder blättert** (Suchen, Neu laden, Tag zurück).
    Ein Berater kann dann eine Suche von den Kriterien bis zum Ergebnis vorführen. Nie an einem Knopf, der eine Order
    sendet, ändert oder streicht, etwas des Nutzers löscht oder das Programm umstellt.
@@ -170,7 +174,16 @@ Jedes Fenster mit Wertpapier hat zwei Einstellungen in der Titelleiste, um die e
 oder ISIN und löst wie beim Nutzer die Verknüpfung, siehe
 [Verknüpfung der Fenster](workspace-and-commands.md#verknüpfung-der-fenster).
 
-`PanelReaderTest` zeigt an einem erfundenen Fenster, was daraus wird.
+Gleich benannte Knöpfe unterscheidet die Überschrift des Teils, in dem sie stehen: „Karte verschieben (Ideen)“. Als
+Überschrift gilt ein `Label` ganz oben oder in der obersten Zeile, dessen Stilklasse `title` oder `heading` enthält. In einer
+Tabellenspalte ohne Überschrift ist ein Zeichen mit Tooltip ein Knopf in jeder Zeile („Im Chart ansehen“); sagt der Tooltip
+zuerst, wie es steht, und dann `Klick: …`, ist das Zeichen ein Wert der Zeile („Wird beobachtet“).
+
+`PanelReaderTest` zeigt an einem erfundenen Fenster, was daraus wird. **`EveryWindowTest` prüft jedes Fenster des Programms**,
+auch ein neues, ohne dass es jemand einträgt: Es muss sich öffnen und etwas Lesbares zeigen, und jede Einstellung, jeder Knopf
+und jede Tabelle braucht einen Namen, der ein Name ist (keine Id, kein Zeichen, keine Adresse) und zu genau diesem Element
+führt. Dazu muss jedes Thema der Werkzeuge beschrieben sein, siehe [Themen](desk-tools.md#ein-neues-werkzeug). Schlägt er
+fehl, steht in der Meldung, was wo fehlt und welche Zeile es behebt.
 
 Kennwortfelder werden nie gelesen, genannt oder gestellt.
 

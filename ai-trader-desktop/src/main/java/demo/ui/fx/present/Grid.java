@@ -7,6 +7,7 @@ import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Control;
 import javafx.scene.control.IndexedCell;
+import javafx.scene.control.Labeled;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TableCell;
@@ -36,7 +37,9 @@ import java.util.function.Supplier;
  * the JavaFX thread.
  */
 public final class Grid {
-    private static final String NO_HEADING = "–";
+    private static final String NO_HEADING = "Zeichen";
+    /** Before what a click does, in the tooltip of a sign that first says how things are. */
+    private static final String CLICK = "\nKlick: ";
     private final Control control;
     private final String id;
     private String name = "";
@@ -199,7 +202,7 @@ public final class Grid {
     }
 
     /** The column with this heading, also without what stands above it, or the one with this sign in every row. */
-    private Optional<TableColumnBase<?, ?>> named(String heading) {
+    Optional<TableColumnBase<?, ?>> named(String heading) {
         String wanted = heading.strip();
         return column(wanted).or(() -> leaves().stream().filter(column -> action(column).equalsIgnoreCase(wanted)).findFirst());
     }
@@ -236,6 +239,27 @@ public final class Grid {
         List<TableColumnBase<?, ?>> leaves = leaves();
         return leaves.stream().filter(column -> header(column).equalsIgnoreCase(wanted)).findFirst()
                 .or(() -> leaves.stream().filter(column -> own(column).equalsIgnoreCase(wanted)).findFirst());
+    }
+
+    /** The column with this heading among those the user has switched off. */
+    Optional<TableColumnBase<?, ?>> switchedOff(String heading) {
+        TableColumns arranged = TableColumns.on(control);
+        if (arranged == null) return Optional.empty();
+        List<TableColumnBase<?, ?>> there = arranged.wanted();
+        return arranged.all().stream().filter(column -> !there.contains(column) && header(column).equalsIgnoreCase(heading.strip())).findFirst();
+    }
+
+    /**
+     * Gives a column the room the window has none for, at the cost of less important ones, or brings back one that is
+     * switched off.
+     *
+     * @return takes it back; null when the column is on screen anyway
+     */
+    Runnable lend(TableColumnBase<?, ?> column) {
+        TableColumns arranged = TableColumns.on(control);
+        if (column == null || arranged == null || shows(column)) return null;
+        arranged.prefer(column, true);
+        return () -> arranged.prefer(column, false);
     }
 
     /** Where a column is, from its heading down to the end of the table; it is scrolled into view. */
@@ -295,7 +319,7 @@ public final class Grid {
         return leaves;
     }
 
-    /** Whether a column is on screen; one without room can be read but not pointed at. */
+    /** Whether a column is on screen; one without room can be read, and gets some while it is pointed at. */
     boolean shows(TableColumnBase<?, ?> column) {
         return control instanceof TableView<?> table ? table.getVisibleLeafColumns().contains(column)
                 : control instanceof TreeTableView<?> tree && tree.getVisibleLeafColumns().contains(column);
@@ -360,7 +384,15 @@ public final class Grid {
         } catch (RuntimeException onlyOnScreen) {
             // A cell that needs its window around it: the value's own words do.
         }
-        return drawn.isBlank() ? plain(value) : drawn;
+        // Where every column gets the whole line, what one of them leaves empty is empty and not the line's own name.
+        return drawn.isBlank() && value != line(index) ? plain(value) : drawn;
+    }
+
+    /** What a row of a table stands for. */
+    private Object line(int index) {
+        if (control instanceof TableView<?> table) return table.getItems().get(index);
+        TreeItem<?> item = control instanceof TreeTableView<?> tree ? tree.getTreeItem(index) : null;
+        return item == null ? null : item.getValue();
     }
 
     /** The same for an entry of a list. */
@@ -405,9 +437,17 @@ public final class Grid {
         return null;
     }
 
+    /** A cell that shows nothing but a sign says what the sign means. */
     private static String cellText(IndexedCell<?> row, TableColumnBase<?, ?> column) {
         Node cell = cell(row, column);
-        return cell == null ? null : PanelReader.textOf(cell);
+        if (cell == null) return null;
+        String text = PanelReader.textOf(cell), tip = text.isEmpty() ? tipOfSign(cell) : "";
+        return tip.isEmpty() ? text : PanelReader.nameIn(tip);
+    }
+
+    private static String tipOfSign(Node cell) {
+        Node sign = cell instanceof Labeled labeled ? labeled.getGraphic() : null;
+        return sign == null || !sign.isVisible() ? "" : PanelReader.helpOf(sign);
     }
 
     private static Node cell(IndexedCell<?> row, TableColumnBase<?, ?> column) {
@@ -418,16 +458,18 @@ public final class Grid {
         return null;
     }
 
-    /** What the signs of a column without a heading do, by the tooltip of one of them; empty for a column of data. */
+    /**
+     * What the signs of a column without a heading do, by the tooltip of one of them; empty for a column of data. A
+     * sign that first says how things are and then what a click does ("Wird beobachtet, Klick: ausschalten") is data.
+     */
     private String action(TableColumnBase<?, ?> column) {
         if (!header(column).equals(NO_HEADING)) return "";
         if (actions == null) actions = new HashMap<>();
         return actions.computeIfAbsent(column, unnamed -> {
             for (IndexedCell<?> row : cells().values()) {
                 Node cell = cell(row, column);
-                Node sign = cell instanceof javafx.scene.control.Labeled labeled ? labeled.getGraphic() : null;
-                String tip = sign == null ? "" : PanelReader.helpOf(sign);
-                if (!tip.isEmpty()) return PanelReader.nameIn(tip);
+                String tip = cell == null ? "" : tipOfSign(cell);
+                if (!tip.isEmpty()) return tip.contains(CLICK) ? "" : PanelReader.nameIn(tip);
             }
             return "";
         });

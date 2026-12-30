@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 /**
  * The broker's headlines together with the additional sources. The broker feed stays the base: when
@@ -81,6 +82,11 @@ public final class CombinedNews {
         lastAttempt.clear();
     }
 
+    /** Read this one source again with the next load, because it holds something new. */
+    public void readAgain(String provider) {
+        lastAttempt.keySet().removeIf(key -> key.startsWith(provider + "/"));
+    }
+
     /** Label of the source hand-copied lists belong to. */
     public String importLabel() {
         return external.label();
@@ -97,9 +103,11 @@ public final class CombinedNews {
         return text.toString();
     }
 
-    /** Name of an additional source for its provider id; the id itself when unknown. */
+    /** Name of an additional source for its provider id, also for a part of it, e.g. one subscription; the id itself when unknown. */
     public String labelOf(String provider) {
-        for (ExternalNewsPort source : sources) if (source.provider().equals(provider)) return source.label();
+        for (ExternalNewsPort source : sources) {
+            if (source.provider().equals(provider) || provider.startsWith(source.provider() + "/")) return source.label();
+        }
         return provider;
     }
 
@@ -156,6 +164,21 @@ public final class CombinedNews {
      * @param instrument     selected instrument whose company news are added; null for market news only
      */
     public Result combine(List<NewsHeadline> comdirect, NewsSourceState comdirectState, Instrument instrument) {
+        return combine(comdirect, comdirectState, instrument, source -> true);
+    }
+
+    /**
+     * The list put together with what this one source holds right now, while every other source stands as it was read
+     * last. For a source that says by itself when it has something new, e.g. the user's subscriptions: whoever wants to
+     * see that does not wait for the others.
+     */
+    public Result combineAgain(String provider, List<NewsHeadline> comdirect, NewsSourceState comdirectState) {
+        readAgain(provider);
+        return combine(comdirect, comdirectState, null, source -> source.provider().equals(provider));
+    }
+
+    /** @param asked whether a source may be read when it is due; the others stand as they were read last */
+    private Result combine(List<NewsHeadline> comdirect, NewsSourceState comdirectState, Instrument instrument, Predicate<ExternalNewsPort> asked) {
         Instant now = clock.instant();
         SymbolMatch symbol = instrument == null ? SymbolMatch.none("") : Objects.requireNonNullElse(
                 symbols.symbolOf(instrument), SymbolMatch.none(""));
@@ -163,13 +186,13 @@ public final class CombinedNews {
         List<SourceResult> results = new ArrayList<>();
         NewsSourceState state = null;
         for (ExternalNewsPort source : sources) {
-            Listing market = listing(source.provider() + "/market", () -> source.marketNews(now), now);
+            Listing market = listing(source.provider() + "/market", () -> source.marketNews(now), now, asked.test(source));
             int count = market.items().size();
             items.addAll(market.items());
             NewsSourceState own = market.state();
             if (symbol.known()) {
                 Listing company = listing(source.provider() + "/company/" + symbol.symbol(),
-                        () -> source.companyNews(symbol.symbol(), now), now);
+                        () -> source.companyNews(symbol.symbol(), now), now, asked.test(source));
                 for (ExternalNewsItem item : company.items()) items.add(item.withLinks(companyLinks(item, symbol)));
                 count += company.items().size();
                 // One source alone counts as it always did: a failing part makes it stale or failed.
@@ -270,11 +293,13 @@ public final class CombinedNews {
     /**
      * Read one listing, at most once per refresh interval. An empty or failed read keeps the last
      * valid list and reports it as stale; first observations survive every refresh.
+     *
+     * @param asked false to take what was read last, however old it is
      */
-    private Listing listing(String key, Source source, Instant now) {
+    private Listing listing(String key, Source source, Instant now, boolean asked) {
         Optional<ExternalNewsStore.Listing> known = store.read(key);
         Instant attempted = lastAttempt.get(key);
-        if (attempted != null && Duration.between(attempted, now).compareTo(refreshAfter) < 0) {
+        if (!asked || attempted != null && Duration.between(attempted, now).compareTo(refreshAfter) < 0) {
             NewsSourceState failure = lastFailure.get(key);
             if (failure != null) return withKept(known, failure);
             return known.isEmpty() || known.get().items().isEmpty() ? new Listing(List.of(), NewsSourceState.failed(""))

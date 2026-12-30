@@ -39,6 +39,7 @@ final class StrategyTable {
     StrategyTable(String id, boolean selling, Function<StrategyRow, Optional<HitRate>> hitRate) {
         this.hitRate = hitRate;
         table.setId(id);
+        table.setAccessibleText(selling ? "Strategien zum Verkaufen" : "Strategien zum Kaufen");
         table.getStyleClass().add("strategy-table");
         TableColumn<StrategyRow, StrategyRow> name = new TableColumn<>("Strategie");
         name.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(cell.getValue()));
@@ -73,7 +74,7 @@ final class StrategyTable {
         if (selling) {
             table.getColumns().add(inPlan);
             table.getColumns().add(hits);
-            columns = TableColumns.of(table, id).always(now).fills(name, SENTENCE).optional(inPlan, hits);
+            columns = TableColumns.of(table, id).names(name).scrolls().always(now).fills(name, SENTENCE).optional(inPlan, hits);
         } else {
             table.getColumns().add(result);
             table.getColumns().add(won);
@@ -83,7 +84,7 @@ final class StrategyTable {
             table.getColumns().add(invested);
             // Figures that rest on a handful of purchases stand paler.
             for (TableColumn<?, ?> figure : List.of(result, won, ahead, setback, invested)) figure.getStyleClass().add("strategy-figure");
-            columns = TableColumns.of(table, id).always(now, result).fills(name, SENTENCE).optional(won, hits, ahead, setback, invested)
+            columns = TableColumns.of(table, id).names(name).scrolls().always(now, result).fills(name, SENTENCE).optional(won, hits, ahead, setback, invested)
                     .numbers(result, won, ahead, setback, invested).offAtFirst(setback, invested)
                     .explain(result, "Was aus dem Einsatz geworden wäre, nach Kosten")
                     .explain(won, "Beendete Käufe, die nach Kosten im Plus lagen. Weniger als " + StrategyTrial.FEW + " beweisen nichts und stehen blass da.")
