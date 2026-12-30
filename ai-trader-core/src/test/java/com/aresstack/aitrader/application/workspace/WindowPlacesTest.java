@@ -1,0 +1,175 @@
+package com.aresstack.aitrader.application.workspace;
+
+import com.aresstack.aitrader.application.workspace.WindowPlaces.Arrangement;
+import com.aresstack.aitrader.application.workspace.WindowPlaces.Window;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class WindowPlacesTest {
+    /** What a full HD screen leaves between two side columns. */
+    private static final double W = 1240, H = 900;
+
+    /** Opens windows one after another, as the user does, and keeps the places of all of them. */
+    private static List<Window> open(WindowPlaces places, PanelKind... kinds) {
+        List<Window> open = new ArrayList<>();
+        for (int i = 0; i < kinds.length; i++) {
+            Map<String, PanelBounds> answer = places.open(open, "w" + i, kinds[i]);
+            open = moved(open, answer);
+            open.add(new Window("w" + i, kinds[i], answer.get("w" + i)));
+        }
+        return open;
+    }
+
+    private static List<Window> moved(List<Window> windows, Map<String, PanelBounds> places) {
+        List<Window> result = new ArrayList<>();
+        for (Window window : windows) {
+            result.add(new Window(window.id(), window.kind(), places.getOrDefault(window.id(), window.place())));
+        }
+        return result;
+    }
+
+    private static void assertInOrder(List<Window> windows, double width, double height, double gap, boolean coveringAllowed) {
+        for (int i = 0; i < windows.size(); i++) {
+            PanelBounds a = windows.get(i).place().in(width, height, gap);
+            assertTrue(a.x() >= 0 && a.y() >= 0 && a.right() <= width && a.bottom() <= height, windows.get(i) + " leaves the area: " + a);
+            for (int j = i + 1; j < windows.size(); j++) {
+                PanelBounds b = windows.get(j).place().in(width, height, gap);
+                boolean covers = coveringAllowed && a.near(b);
+                assertTrue(covers || !a.overlaps(b), windows.get(i).kind() + " " + a + " lies on " + windows.get(j).kind() + " " + b);
+            }
+        }
+    }
+
+    @Test
+    void tenWindowsOpenedOneAfterAnotherStandSideBySide() {
+        List<Window> open = open(new WindowPlaces(W, H, 0), PanelKind.CHART, PanelKind.CHART, PanelKind.QUOTE, PanelKind.SCREENER,
+                PanelKind.TIME_AND_SALES, PanelKind.DEPTH, PanelKind.NEWS, PanelKind.EXCHANGES, PanelKind.CHART, PanelKind.COMPANY);
+        assertInOrder(open, W, H, 0, false);
+        for (Window window : open) {
+            PanelBounds place = window.place().in(W, H);
+            assertTrue(PanelSize.of(window.kind()).fits(place.width() + 1, place.height() + 1), window.kind() + " is cut: " + place);
+        }
+        double used = open.stream().map(window -> window.place().in(W, H)).mapToDouble(place -> place.width() * place.height()).sum();
+        assertEquals(W * H, used, W * H * 0.02, "no hole is left between them");
+    }
+
+    @Test
+    void anyMixOfWindowsStaysInOrderOnEveryScreen() {
+        Random random = new Random(7);
+        for (int round = 0; round < 300; round++) {
+            double width = 600 + random.nextInt(1700), height = 420 + random.nextInt(1000);
+            double gap = random.nextInt(3) * 6;
+            PanelKind[] kinds = new PanelKind[2 + random.nextInt(11)];
+            for (int i = 0; i < kinds.length; i++) kinds[i] = PanelKind.values()[random.nextInt(PanelKind.values().length)];
+            WindowPlaces places = new WindowPlaces(width, height, gap);
+            List<Window> open = open(places, kinds);
+            assertInOrder(open, width, height, gap, true);
+            // The same shares on another screen, e.g. after the main window was made smaller.
+            assertInOrder(open, width * 0.7, height * 0.8, gap, true);
+            while (!open.isEmpty()) {
+                Window gone = open.remove(random.nextInt(open.size()));
+                open = moved(open, places.closed(open, gone.place()));
+                assertInOrder(open, width, height, gap, true);
+            }
+        }
+    }
+
+    @Test
+    void aSmallWindowKeepsItsSizeAndLeavesTheRestFree() {
+        WindowPlaces places = new WindowPlaces(W, H, 0);
+        List<Window> open = open(places, PanelKind.QUOTE, PanelKind.CHART);
+        PanelBounds quote = open.get(0).place().in(W, H), chart = open.get(1).place().in(W, H);
+        assertTrue(quote.width() <= 480 && quote.height() <= 340, "prices need no whole screen: " + quote);
+        assertTrue(chart.width() > 700 && chart.height() == H, "the chart takes the largest free area: " + chart);
+    }
+
+    @Test
+    void theNeighbourTakesBackWhatAClosedWindowHad() {
+        WindowPlaces places = new WindowPlaces(W, H, 0);
+        List<Window> open = open(places, PanelKind.CHART, PanelKind.SCREENER, PanelKind.NEWS);
+        Window news = open.remove(2);
+        open = moved(open, places.closed(open, news.place()));
+        Window screener = open.remove(1);
+        open = moved(open, places.closed(open, screener.place()));
+        assertEquals(new PanelBounds(0, 0, W, H, W, H), open.get(0).place().in(W, H), "the first chart is alone again");
+    }
+
+    @Test
+    void severalNeighboursTogetherCloseAGap() {
+        WindowPlaces places = new WindowPlaces(1000, 800, 0);
+        List<Window> open = List.of(new Window("a", PanelKind.CHART, PanelBounds.share(0, 0, 0.5, 0.5)),
+                new Window("b", PanelKind.CHART, PanelBounds.share(0, 0.5, 0.5, 0.5)));
+        Map<String, PanelBounds> grown = places.closed(open, PanelBounds.share(0.5, 0, 0.5, 1));
+        assertEquals(PanelBounds.share(0, 0, 1, 0.5), grown.get("a"));
+        assertEquals(PanelBounds.share(0, 0.5, 1, 0.5), grown.get("b"));
+    }
+
+    @Test
+    void aWindowPlacedByHandNeverGrowsByItself() {
+        WindowPlaces places = new WindowPlaces(1000, 800, 0);
+        List<Window> open = List.of(new Window("mine", PanelKind.CHART, new PanelBounds(0, 0, 500, 800, 1000, 800)));
+        assertTrue(places.closed(open, PanelBounds.share(0.5, 0, 0.5, 1)).isEmpty());
+        assertEquals(Map.of("new", PanelBounds.share(0.5, 0, 0.5, 1)), places.open(open, "new", PanelKind.CHART),
+                "but its free neighbourhood is used");
+    }
+
+    @Test
+    void withoutRoomForAnotherReadableWindowTheNewOneCoversAnOpenOneExactly() {
+        WindowPlaces places = new WindowPlaces(520, 420, 0);
+        List<Window> open = open(places, PanelKind.CHART, PanelKind.CHART);
+        assertEquals(open.get(0).place(), open.get(1).place());
+        assertEquals(PanelBounds.share(0, 0, 1, 1), open.get(1).place());
+    }
+
+    @Test
+    void everyArrangementShowsAllWindowsWithoutOverlap() {
+        for (double gap : new double[]{0, 8}) {
+            WindowPlaces places = new WindowPlaces(W, H, gap);
+            for (int count = 1; count <= 12; count++) {
+                List<Window> open = new ArrayList<>();
+                for (int i = 0; i < count; i++) open.add(new Window("w" + i, PanelKind.CHART, PanelBounds.share(0, 0, 1, 1)));
+                for (Arrangement arrangement : Arrangement.values()) {
+                    Map<String, PanelBounds> arranged = places.arrange(arrangement, open);
+                    assertEquals(count, arranged.size());
+                    assertInOrder(moved(open, arranged), W, H, gap, false);
+                }
+            }
+        }
+    }
+
+    @Test
+    void theArrangementsLookAsTheyAreCalled() {
+        WindowPlaces places = new WindowPlaces(1200, 800, 0);
+        List<Window> three = new ArrayList<>();
+        for (int i = 0; i < 3; i++) three.add(new Window("w" + i, PanelKind.CHART, PanelBounds.share(0, 0, 1, 1)));
+        assertEquals(new PanelBounds(400, 0, 400, 800, 1200, 800), places.arrange(Arrangement.COLUMNS, three).get("w1").in(1200, 800));
+        PanelBounds main = places.arrange(Arrangement.MAIN_AND_STACK, three).get("w0").in(1200, 800);
+        assertTrue(main.width() > 600 && main.height() == 800, "the main window is the largest: " + main);
+        three.add(new Window("w3", PanelKind.CHART, PanelBounds.share(0, 0, 1, 1)));
+        assertEquals(new PanelBounds(600, 400, 600, 400, 1200, 800), places.arrange(Arrangement.GRID, three).get("w3").in(1200, 800));
+    }
+
+    @Test
+    void placesKeepTheirShareOfTheAreaAndNeighboursKeepTouching() {
+        PanelBounds left = new PanelBounds(0, 0, 401, 700, 1201, 700), right = new PanelBounds(401, 0, 800, 700, 1201, 700);
+        for (int width = 500; width < 2600; width += 37) {
+            assertEquals(left.in(width, 600).right(), right.in(width, 600).x(), "no gap and no overlap at " + width);
+            assertEquals(width, right.in(width, 600).right());
+        }
+        assertSame(left, left.in(1201, 700), "back at the old size everything is exactly where it was");
+    }
+
+    @Test
+    void aPlaceFromAnOlderFileKeepsItsPixelsAndMovesInsideTheArea() {
+        PanelBounds old = new PanelBounds(900, 100, 600, 400);
+        assertEquals(new PanelBounds(900, 100, 600, 400, 1600, 900), old.in(1600, 900));
+        assertEquals(new PanelBounds(600, 100, 600, 400, 1200, 900), old.in(1200, 900));
+        assertEquals(new PanelBounds(0, 0, 500, 300, 500, 300), old.in(500, 300));
+    }
+}

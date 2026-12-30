@@ -65,7 +65,8 @@ public final class PanelRegistry implements AutoCloseable {
 
     /** Detach a node from whichever container shows it, so the next container can take it. */
     public static void detach(Node node) {
-        if (node.getParent() instanceof BorderPane border && border.getCenter() == node) border.setCenter(null);
+        if (node.getParent() instanceof demo.ui.fx.ui.FittedContent fitted) fitted.release();
+        else if (node.getParent() instanceof BorderPane border && border.getCenter() == node) border.setCenter(null);
         else if (node.getParent() instanceof Pane pane) pane.getChildren().remove(node);
     }
 

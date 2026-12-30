@@ -1,9 +1,13 @@
 package com.aresstack.aitrader.analysis.evaluation;
 
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.trading.history.TradeExportReader;
 import com.aresstack.aitrader.application.trading.history.TradeHistory;
 import com.aresstack.aitrader.application.trading.history.TradeHistoryStore;
 import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.currency.CurrencyNotes;
+import com.aresstack.aitrader.domain.currency.ExchangeRate;
+import com.aresstack.aitrader.domain.currency.HomeCurrency;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.PlanId;
@@ -27,17 +31,24 @@ import java.util.Set;
  * content adds nothing, and a row that an earlier file of the same export type already delivered
  * (overlapping periods) is not stored a second time. Inside one file equal rows stay separate
  * executions.
+ *
+ * <p>Positions are counted in euros: a row booked in another currency is converted at the exchange
+ * rate of its trade day. The stored rows keep what the file states.
  */
 final class ImportedHistory implements TradeHistory {
     static final String ALREADY_IMPORTED = "IMPORT_ALREADY_PRESENT";
     static final String NO_READER = "IMPORT_NO_READER";
 
+    private static final String ACCOUNT = "EUR";
+
     private final List<TradeExportReader> readers;
     private final TradeHistoryStore store;
+    private final CurrencyRates rates;
 
-    ImportedHistory(List<TradeExportReader> readers, TradeHistoryStore store) {
+    ImportedHistory(List<TradeExportReader> readers, TradeHistoryStore store, CurrencyRates rates) {
         this.readers = List.copyOf(readers);
         this.store = store;
+        this.rates = rates;
     }
 
     @Override public ImportPreview preview(String fileName, byte[] content) {
@@ -110,7 +121,64 @@ final class ImportedHistory implements TradeHistory {
     }
 
     @Override public List<PositionGroup> groups() {
-        return PositionGrouping.groups(store.trades(), store.assignments());
+        Map<String, ExchangeRate> converted = new HashMap<>();
+        List<ImportedTrade> booked = store.trades().stream().map(trade -> inEuros(trade, converted)).toList();
+        return PositionGrouping.groups(booked, store.assignments()).stream().map(group -> noted(group, converted)).toList();
+    }
+
+    /** A row with its booked amounts in euros; unchanged when they are, or when its day has no exchange rate. */
+    private ImportedTrade inEuros(ImportedTrade trade, Map<String, ExchangeRate> converted) {
+        if (trade.turnover() == null || trade.turnover().currency().equals(ACCOUNT)) return trade;
+        Optional<ExchangeRate> rate = rates.rateOn(trade.turnover().currency(), ACCOUNT, PositionGrouping.date(trade));
+        if (rate.isEmpty()) return trade;
+        converted.put(trade.id(), rate.get());
+        return new ImportedTrade(trade.id(), trade.source(), trade.sourceLine(), trade.account(), trade.instrument(), trade.side(), trade.quantity(),
+                trade.price(), inEuros(trade.turnover(), rate.get()), trade.tradeDate(), trade.bookingDate(), trade.taxDate(), trade.executionTime(),
+                trade.costs().map(costs -> inEuros(costs, rate.get())), trade.taxes().map(taxes -> inEuros(taxes, rate.get())),
+                trade.reportedTaxResult().map(result -> inEuros(result, rate.get())), trade.orderId());
+    }
+
+    private static Money inEuros(Money amount, ExchangeRate rate) {
+        return amount.currency().equals(ACCOUNT) ? amount : rate.convert(amount).toCents();
+    }
+
+    /** Says what was converted and, for a finished position in a foreign share, what the exchange rate did to it. */
+    private PositionGroup noted(PositionGroup group, Map<String, ExchangeRate> converted) {
+        List<Finding> notes = new ArrayList<>(group.findings());
+        List<ExchangeRate> used = group.legs().stream().map(leg -> converted.get(leg.trade().id())).filter(java.util.Objects::nonNull).toList();
+        if (!used.isEmpty()) {
+            notes.add(used.size() == 1 ? CurrencyNotes.converted(used.get(0)) : Finding.info(CurrencyNotes.CONVERTED, "Umsätze in "
+                    + used.get(0).from() + " sind mit dem Wechselkurs ihres Handelstags umgerechnet (" + used.get(0).source() + ")."));
+        }
+        split(group).ifPresent(split -> notes.add(CurrencyNotes.effect(new Money(split.price(), ACCOUNT), new Money(split.exchange(), ACCOUNT), foreign(group))));
+        return notes.size() == group.findings().size() ? group : new PositionGroup(group.id(), group.account(), group.instrument(), group.planId(),
+                group.legs(), group.matches(), group.openLots(), group.openQuantity(), group.realised(), group.reportedTaxResult(), group.variants(), notes);
+    }
+
+    /** The other currency the instrument is known to depend on, from the country in its ISIN; empty when the file names none. */
+    private static String foreign(PositionGroup group) {
+        return HomeCurrency.of(group.instrument().isin()).filter(currency -> !currency.equals(ACCOUNT)).orElse("");
+    }
+
+    /** The result of a finished position in its two parts; empty when it is not known to depend on another currency. */
+    private Optional<Books.Split> split(PositionGroup group) {
+        String foreign = foreign(group);
+        if (foreign.isEmpty() || !group.closed() || !group.realised().currency().equals(ACCOUNT) || incomplete(group)) return Optional.empty();
+        List<Books.Deal> bought = new ArrayList<>();
+        List<Books.Deal> sold = new ArrayList<>();
+        for (PositionGroup.Leg leg : group.legs()) {
+            ImportedTrade trade = leg.trade();
+            if (trade.side() == OrderDraft.Side.SELL) sold.add(new Books.Deal(PositionGrouping.date(trade), trade.quantity(), null));
+            else bought.add(new Books.Deal(PositionGrouping.date(trade), trade.quantity(),
+                    PositionGrouping.amount(trade).orElse(BigDecimal.ZERO).add(PositionGrouping.statedCosts(trade))));
+        }
+        return Books.split(rates, foreign, ACCOUNT, group.realised().amount(), bought, sold);
+    }
+
+    private static boolean incomplete(PositionGroup group) {
+        return Finding.contains(group.findings(), PositionGrouping.HISTORY_INCOMPLETE)
+                || Finding.contains(group.findings(), PositionGrouping.AMOUNT_MISSING)
+                || Finding.contains(group.findings(), PositionGrouping.CURRENCY_MIXED);
     }
 
     @Override public Optional<PositionGroup> group(String id) {
@@ -128,10 +196,10 @@ final class ImportedHistory implements TradeHistory {
         int open = 0;
         int incomplete = 0;
         int foreign = 0;
+        SplitSum sum = new SplitSum(ACCOUNT);
+        int divided = 0;
         for (PositionGroup group : groups()) {
-            if (Finding.contains(group.findings(), PositionGrouping.HISTORY_INCOMPLETE)
-                    || Finding.contains(group.findings(), PositionGrouping.AMOUNT_MISSING)
-                    || Finding.contains(group.findings(), PositionGrouping.CURRENCY_MIXED)) {
+            if (incomplete(group)) {
                 incomplete++;
                 continue;
             }
@@ -139,9 +207,14 @@ final class ImportedHistory implements TradeHistory {
                 open++;
                 continue;
             }
-            if (!"EUR".equals(group.realised().currency())) {
+            if (!ACCOUNT.equals(group.realised().currency())) {
                 foreign++;
                 continue;
+            }
+            Optional<Books.Split> split = split(group);
+            if (split.isPresent()) {
+                sum.add(group.realised().amount(), foreign(group), split);
+                divided++;
             }
             positions.add(position(group));
         }
@@ -152,9 +225,10 @@ final class ImportedHistory implements TradeHistory {
             findings.add(Finding.warning(PositionGrouping.HISTORY_INCOMPLETE, incomplete + " Positionen mit unvollständiger Historie oder fehlenden Beträgen sind nicht enthalten."));
         }
         if (foreign > 0) {
-            findings.add(Finding.warning(PositionGrouping.CURRENCY_MIXED, foreign + " Positionen in anderer Währung sind nicht enthalten."));
+            findings.add(Finding.warning(PositionGrouping.CURRENCY_MIXED, foreign + " Positionen in anderer Währung, für deren Tage kein Wechselkurs vorliegt, sind nicht enthalten."));
         }
-        return PerformanceMetrics.report(PerformanceReport.Origin.REAL, Optional.empty(), "EUR", positions, 0, Optional.empty(), findings);
+        sum.part(divided).ifPresent(findings::add);
+        return PerformanceMetrics.report(PerformanceReport.Origin.REAL, Optional.empty(), ACCOUNT, positions, 0, Optional.empty(), findings);
     }
 
     /** A closed group as a position for the key figures: stake is everything bought, costs are what the file states. */

@@ -1,0 +1,359 @@
+package com.aresstack.aitrader.analysis.pullback;
+
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.pullback.CauseCandidate;
+import com.aresstack.aitrader.application.pullback.CauseSource;
+import com.aresstack.aitrader.application.pullback.CauseWriter;
+import com.aresstack.aitrader.application.pullback.PullbackCompanies;
+import com.aresstack.aitrader.application.pullback.PullbackList;
+import com.aresstack.aitrader.application.pullback.PullbackMarkets;
+import com.aresstack.aitrader.application.pullback.PullbackQuotes;
+import com.aresstack.aitrader.application.pullback.PullbackStore;
+import com.aresstack.aitrader.application.research.history.DailyBar;
+import com.aresstack.aitrader.application.research.history.DailyHistory;
+import com.aresstack.aitrader.application.research.history.DailySeries;
+import com.aresstack.aitrader.application.research.history.HomeMarket;
+import com.aresstack.aitrader.application.research.history.SessionTimes;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.ListingId;
+import com.aresstack.aitrader.domain.pullback.CauseFinding;
+import com.aresstack.aitrader.domain.pullback.CauseKind;
+import com.aresstack.aitrader.domain.pullback.CauseReport;
+import com.aresstack.aitrader.domain.pullback.Pullback;
+import com.aresstack.aitrader.domain.pullback.PullbackCase;
+import com.aresstack.aitrader.domain.pullback.PullbackFacts;
+import com.aresstack.aitrader.domain.pullback.PullbackMark;
+import com.aresstack.aitrader.domain.pullback.PullbackNature;
+import com.aresstack.aitrader.domain.pullback.PullbackReview;
+import com.aresstack.aitrader.domain.pullback.PullbackSpan;
+import com.aresstack.aitrader.domain.pullback.PullbackStock;
+import com.aresstack.aitrader.domain.pullback.PullbackUniverse;
+import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Thirty invented American stocks and their index, seen in the evening after the close. */
+class LocalPullbackRadarTest {
+    private static final HomeMarket HOME = HomeMarket.US;
+    private static final HomeMarket INDEXES = new HomeMarket("index", "Leitindizes", "", List.of(), List.of(), ZoneId.of("Europe/Berlin"));
+    private static final TradingCalendar CALENDAR = SessionTimes.calendar(HOME);
+    private static final LocalDate TODAY = LocalDate.of(2026, 3, 16);
+    private static final Instant EVENING = CALENDAR.sessionEnd(TODAY).plusSeconds(3_600);
+    private static final int SIZE = 700, STOCKS = 30;
+    private static final Duration LONG = Duration.ofSeconds(20);
+
+    private Instant now = EVENING;
+    private final Clock clock = new Clock() {
+        @Override public ZoneId getZone() {
+            return ZoneId.of("UTC");
+        }
+
+        @Override public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override public Instant instant() {
+            return now;
+        }
+    };
+    private final Map<String, double[]> changes = new HashMap<>();
+    private final Map<String, List<CauseCandidate>> reports = new ConcurrentHashMap<>();
+    private final Map<String, Consumer<PullbackQuotes.Quote>> followed = new ConcurrentHashMap<>();
+    private final List<String> asked = Collections.synchronizedList(new ArrayList<>());
+    private final PullbackStore store = PullbackStore.inMemory();
+    private List<PullbackMarkets.Member> own = List.of();
+    private LocalDate newest = TODAY;
+    private CauseWriter writer = CauseWriter.none();
+    private LocalPullbackRadar radar;
+
+    LocalPullbackRadarTest() {
+        double[] market = Invented.changes(SIZE, 0.0004, 0.007, 1);
+        market[SIZE - 1] = -0.01;
+        changes.put("INDEX", market);
+        for (int i = 0; i < STOCKS; i++) {
+            double[] stock = Invented.plus(Invented.changes(SIZE, 0, 0.009, 10 + i), 1, market);
+            stock[SIZE - 1] = -0.01 + i * 0.0001;
+            changes.put(isin(i), stock);
+        }
+        changes.get(isin(3))[SIZE - 1] = -0.09;
+        changes.get(isin(7))[SIZE - 1] = -0.06;
+    }
+
+    @AfterEach void close() {
+        if (radar != null) radar.close();
+    }
+
+    private static String isin(int stock) {
+        return "USDEMO%05d".formatted(stock) + "0";
+    }
+
+    private static List<LocalDate> days(LocalDate newest) {
+        List<LocalDate> days = new ArrayList<>();
+        for (LocalDate day = newest; days.size() < SIZE; day = day.minusDays(1)) if (CALENDAR.tradingDay(day)) days.addFirst(day);
+        return days;
+    }
+
+    private Optional<DailySeries> stored(String isin, HomeMarket market) {
+        double[] course = changes.get(isin);
+        if (course == null) return Optional.empty();
+        List<LocalDate> days = days(newest);
+        List<DailyBar> bars = new ArrayList<>();
+        double before = 100;
+        for (int i = 0; i < SIZE; i++) {
+            double close = before * (1 + course[i]);
+            bars.add(Invented.bar(days.get(i), before, Math.max(before, close) * 1.004, Math.min(before, close) * 0.996, close, 1_000_000));
+            before = close;
+        }
+        Listing listing = new Listing(new ListingId("L-" + isin), "ID-" + isin, "NYSE", "Demo NYSE", "USD", BigDecimal.ONE);
+        return Optional.of(new DailySeries(isin, "ID-" + isin, "", "Demo " + isin, "", listing, true, days.getFirst(), bars, now));
+    }
+
+    private LocalPullbackRadar radar() {
+        PullbackMarkets markets = new PullbackMarkets() {
+            @Override public List<Member> members(PullbackUniverse universe) {
+                if (universe.equals(PullbackUniverse.MINE)) return own;
+                if (!universe.equals(PullbackUniverse.USA)) return List.of();
+                List<Member> members = new ArrayList<>();
+                for (int i = 0; i < STOCKS; i++) members.add(new Member(isin(i), "Demo " + i, HOME, "sp500"));
+                return members;
+            }
+
+            @Override public List<String> groups(PullbackUniverse universe) {
+                return List.of();
+            }
+
+            @Override public String sector(String isin) {
+                return "";
+            }
+
+            @Override public HomeMarket market(String isin, String currency) {
+                return HOME;
+            }
+
+            @Override public Optional<Benchmark> benchmark(HomeMarket market) {
+                return Optional.of(new Benchmark("INDEX", "Demo-Index", INDEXES));
+            }
+        };
+        DailyHistory history = new DailyHistory() {
+            @Override public Optional<DailySeries> series(String isin, String name, HomeMarket market, int sessions) {
+                return LocalPullbackRadarTest.this.stored(isin, market);
+            }
+
+            @Override public Optional<DailySeries> stored(String isin, HomeMarket market) {
+                return LocalPullbackRadarTest.this.stored(isin, market);
+            }
+        };
+        PullbackQuotes quotes = (listing, listener) -> {
+            followed.put(listing.id().value(), listener);
+            return () -> followed.remove(listing.id().value());
+        };
+        CauseSource source = new CauseSource() {
+            @Override public String name() {
+                return "Demo-Ticker";
+            }
+
+            @Override public Effort effort() {
+                return Effort.REQUEST;
+            }
+
+            @Override public Answer reports(PullbackStock stock, Instant from, Instant until) {
+                asked.add(stock.isin());
+                return Answer.of(reports.getOrDefault(stock.isin(), List.of()));
+            }
+        };
+        PullbackCompanies companies = new PullbackCompanies() {
+            @Override public List<ExDividend> dividends(PullbackStock stock, LocalDate from, LocalDate to) {
+                return List.of();
+            }
+
+            @Override public PullbackFacts facts(PullbackStock stock, boolean thorough) {
+                return thorough ? new PullbackFacts(TODAY.plusDays(40), true, 45.0, "2025", null) : PullbackFacts.NONE;
+            }
+        };
+        return radar = new LocalPullbackRadar(new LocalPullbackRadar.Parts(markets, history, null, quotes, List.of(source), companies, writer, store, () -> true, clock));
+    }
+
+    private void report(int stock, String headline) {
+        reports.put(isin(stock), List.of(CauseCandidate.headline(CauseReport.at("report-" + stock, headline, "Demo-Ticker", EVENING.minusSeconds(20_000), CALENDAR.zone(),
+                "https://example.org/" + stock, "de", true))));
+    }
+
+    private static <T> T until(java.util.function.Supplier<T> value, Predicate<T> wanted) {
+        long end = System.nanoTime() + LONG.toNanos();
+        while (System.nanoTime() < end) {
+            T found = value.get();
+            if (found != null && wanted.test(found)) return found;
+            try {
+                Thread.sleep(20);
+            } catch (InterruptedException interrupted) {
+                throw new IllegalStateException(interrupted);
+            }
+        }
+        return fail("not reached, last: " + value.get());
+    }
+
+    @Test void theListStandsFirstAndTheReasonsFollow() {
+        report(3, "Demo 3 senkt Prognose für das laufende Jahr");
+        List<PullbackList> told = Collections.synchronizedList(new ArrayList<>());
+        try (Subscription ignored = radar().follow(PullbackUniverse.USA, PullbackSpan.TODAY, 10, told::add)) {
+            PullbackList settled = until(() -> told.isEmpty() ? null : told.get(told.size() - 1), list -> list.progress().settled());
+            assertEquals(PullbackList.State.LOADING, told.getFirst().progress().state());
+            assertTrue(told.stream().anyMatch(list -> !list.rows().isEmpty() && list.progress().searched() == 0), "shown before anybody was asked");
+            assertEquals(10, settled.rows().size());
+            assertEquals(STOCKS, settled.fallen());
+            assertEquals(TODAY, settled.day());
+            assertEquals("Demo-Index", settled.market());
+            assertEquals(-1, settled.change(), 0.05);
+
+            Pullback worst = settled.rows().getFirst();
+            assertEquals("Demo 3", worst.stock().name());
+            assertEquals(-9, worst.drop().percent(), 0.05);
+            assertEquals(PullbackNature.ALONE, worst.parts().nature());
+            assertEquals(CauseFinding.State.FOUND, worst.finding().state());
+            assertEquals(CauseKind.GUIDANCE, worst.finding().leading().orElseThrow().kind());
+            assertEquals("Demo 3 senkt Prognose für das laufende Jahr", worst.finding().brief());
+            assertNotNull(worst.cases());
+            assertNotNull(worst.verdict());
+            assertEquals(CauseFinding.State.NONE, settled.rows().get(1).finding().state(), "asked and nothing found");
+            assertEquals("kein Grund gefunden", settled.rows().get(1).finding().brief());
+            assertEquals(CauseKind.MARKET, settled.rows().get(2).finding().leading().orElseThrow().kind(), "a stock that fell with its market needs no news");
+            assertTrue(settled.interesting(5).stream().noneMatch(Pullback::noLoss));
+        }
+    }
+
+    @Test void theSameQuestionIsNotAskedTwice() {
+        PullbackList first = radar().await(PullbackUniverse.USA, PullbackSpan.TODAY, 10, LONG);
+        assertTrue(first.progress().settled(), first.progress().toString());
+        int requests = asked.size();
+        PullbackList again = radar.await(PullbackUniverse.USA, PullbackSpan.TODAY, 10, LONG);
+        assertEquals(first.rows().size(), again.rows().size());
+        assertEquals(requests, asked.size());
+        assertEquals(again.rows().size(), radar.list(PullbackUniverse.USA, PullbackSpan.TODAY, 10).rows().size());
+    }
+
+    @Test void oneStockIsExplainedWithEverythingThereIs() {
+        report(7, "Demo 7 von Musterbank herabgestuft");
+        writer = new CauseWriter() {
+            @Override public boolean ready() {
+                return true;
+            }
+
+            @Override public String answer(String role, String question) {
+                assertTrue(question.contains("[1]") && question.contains("Demo 7 von Musterbank herabgestuft"), question);
+                return "1\nMusterbank rät nicht mehr zum Kauf";
+            }
+        };
+        PullbackCase found = radar().explain(new Instrument("ID-" + isin(7), "Demo 7", "NYSE", "USD", isin(7), "", BigDecimal.ONE, List.of()), PullbackSpan.TODAY).orElseThrow();
+        Pullback row = found.pullback();
+        assertEquals(-6, row.drop().percent(), 0.05);
+        assertEquals("Musterbank rät nicht mehr zum Kauf", row.finding().brief());
+        assertEquals(CauseKind.DOWNGRADE, row.finding().leading().orElseThrow().kind());
+        assertEquals(260, found.days().size());
+        assertNotNull(found.plan());
+        assertTrue(found.pros().stream().anyMatch(point -> point.text().startsWith("Eigenkapitalquote 45 %")), found.points().toString());
+        assertEquals(row.parts().total(), row.parts().market() + row.parts().company() + (row.parts().sector() == null ? 0 : row.parts().sector()), 1e-9);
+
+        writer = CauseWriter.none();
+        radar.close();
+        PullbackList later = radar().await(PullbackUniverse.USA, PullbackSpan.TODAY, 5, LONG);
+        assertEquals("Musterbank rät nicht mehr zum Kauf", later.rows().get(1).finding().brief(), "found once, kept over the restart");
+    }
+
+    @Test void aStockWithoutPricesIsSaidPlainly() {
+        List<String> said = Collections.synchronizedList(new ArrayList<>());
+        try (Subscription ignored = radar().examine(new Instrument("X", "Unbekannt AG", "", "EUR", "DE000DEMO999", "", BigDecimal.ONE, List.of()), PullbackSpan.WEEK, found -> fail("nothing to tell"), said::add);
+             Subscription other = radar.examine(new Instrument("Y", "Schein", "", "EUR"), PullbackSpan.WEEK, found -> fail("nothing to tell"), said::add)) {
+            until(said::size, count -> count == 2);
+            assertTrue(said.stream().anyMatch(text -> text.equals("Zu „Unbekannt AG“ gibt es keine Tageskurse.")), said.toString());
+            assertTrue(said.stream().anyMatch(text -> text.contains("keine ISIN bekannt")), said.toString());
+        }
+    }
+
+    @Test void whatTheUserDidWithAFallIsKept() {
+        PullbackList list = radar().await(PullbackUniverse.USA, PullbackSpan.TODAY, 5, LONG);
+        Pullback worst = list.rows().getFirst();
+        radar.mark(worst, PullbackMark.Kind.DISMISSED);
+        radar.mark(worst, PullbackMark.Kind.SEEN);
+        PullbackList changed = until(() -> radar.list(PullbackUniverse.USA, PullbackSpan.TODAY, 5), now -> !now.rows().isEmpty() && now.rows().getFirst().mark() != null);
+        assertTrue(changed.rows().getFirst().dismissed(), "looking at it again does not bring it back");
+        assertTrue(changed.interesting(5).stream().noneMatch(row -> row.isin().equals(worst.isin())));
+        assertEquals(TODAY, store.marks().getFirst().fallDay());
+        radar.mark(worst, null);
+        until(store::marks, List::isEmpty);
+    }
+
+    @Test void afterTwentyDaysOneSeesWhatBecameOfIt() {
+        PullbackList list = radar().await(PullbackUniverse.USA, PullbackSpan.TODAY, 5, LONG);
+        radar.mark(list.rows().getFirst(), PullbackMark.Kind.DISMISSED);
+        until(store::marks, marks -> !marks.isEmpty());
+        assertTrue(radar.reviews().isEmpty(), "nothing has happened yet");
+        radar.close();
+
+        // Twenty-five trading days later: 24 % higher after twenty of them, while the market stood still.
+        newest = CALENDAR.plusTradingDays(TODAY, 25);
+        now = CALENDAR.sessionEnd(newest).plusSeconds(3_600);
+        for (String isin : List.of("INDEX", isin(3))) {
+            double[] course = changes.get(isin), moved = new double[SIZE];
+            System.arraycopy(course, 25, moved, 0, SIZE - 25);
+            if (!isin.equals("INDEX")) for (int i = SIZE - 25; i < SIZE - 5; i++) moved[i] = 0.0108;
+            changes.put(isin, moved);
+        }
+        radar();
+        radar.await(PullbackUniverse.USA, PullbackSpan.TODAY, 5, LONG);
+        PullbackReview review = radar.reviews().getFirst();
+        assertTrue(review.due());
+        assertEquals(25, review.sessions());
+        assertEquals(CALENDAR.plusTradingDays(TODAY, 20), review.day());
+        assertEquals(PullbackMark.Kind.DISMISSED, review.mark().kind());
+        // The invented series starts at 100 again, so the price then differs a little from the one noted.
+        double then = stored(isin(3), HOME).orElseThrow().bars().get(SIZE - 26).close().doubleValue();
+        double after = stored(isin(3), HOME).orElseThrow().bars().get(SIZE - 6).close().doubleValue();
+        assertEquals((after / review.mark().price() - 1) * 100, review.percent(), 0.1);
+        assertEquals(24, (after / then - 1) * 100, 1);
+        assertEquals(0, review.market(), 0.01);
+    }
+
+    @Test void aRunningPriceMovesTheRowOfOneOfTheUsersStocks() {
+        newest = LocalDate.of(2026, 3, 13);
+        now = LocalDate.of(2026, 3, 16).atTime(11, 0).atZone(CALENDAR.zone()).toInstant();
+        own = List.of(new PullbackMarkets.Member(isin(12), "Demo 12", HOME, ""));
+        List<PullbackList> told = Collections.synchronizedList(new ArrayList<>());
+        try (Subscription ignored = radar().follow(PullbackUniverse.MINE, PullbackSpan.TODAY, 5, told::add)) {
+            PullbackList before = until(() -> told.isEmpty() ? null : told.get(told.size() - 1), list -> !list.rows().isEmpty());
+            assertEquals(LocalDate.of(2026, 3, 13), before.day());
+            Consumer<PullbackQuotes.Quote> stock = until(() -> followed.get("L-" + isin(12)), listener -> true);
+            double close = before.rows().getFirst().drop().price();
+            stock.accept(new PullbackQuotes.Quote(close * 0.93, close, close * 0.97, close * 0.98, close * 0.92, 500_000.0, now));
+            PullbackList after = until(() -> told.get(told.size() - 1), list -> TODAY.equals(list.day()));
+            assertEquals(-7, after.rows().getFirst().drop().percent(), 0.05);
+            assertTrue(after.rows().getFirst().drop().running());
+        }
+        until(followed::size, count -> count == 0);
+    }
+
+    @Test void aMarketWhoseStocksAreNotKnownSaysSo() {
+        radar();
+        PullbackList list = until(() -> radar.list(PullbackUniverse.EUROPE, PullbackSpan.TODAY, 5), found -> found.progress().state() == PullbackList.State.UNKNOWN);
+        assertEquals("Welche Werte zu „Europa“ gehören, ist noch nicht geladen.", list.progress().note());
+        assertTrue(list.progress().settled());
+    }
+}

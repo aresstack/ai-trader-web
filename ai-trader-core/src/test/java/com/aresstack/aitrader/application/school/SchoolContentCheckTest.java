@@ -7,6 +7,7 @@ import com.aresstack.aitrader.domain.school.Goal;
 import com.aresstack.aitrader.domain.school.HowTo;
 import com.aresstack.aitrader.domain.school.Lesson;
 import com.aresstack.aitrader.domain.school.LessonStep;
+import com.aresstack.aitrader.domain.school.PathQuestion;
 import com.aresstack.aitrader.domain.school.WindowHelp;
 import org.junit.jupiter.api.Test;
 
@@ -58,18 +59,30 @@ class SchoolContentCheckTest {
         HowTo howTo = new HowTo("probe", "Wie geht das?", List.of(), "chart", "So geht das.",
                 List.of(new LessonStep.Task("Mach es selbst.", null, "", List.of())), "");
         SchoolContent content = new SchoolContent(List.of(), List.of(), List.of(), List.of(howTo),
-                List.of(new WindowHelp("chart", "Zeigt Kurse.", List.of("probe"), "", List.of())), Set.of());
+                List.of(new WindowHelp("chart", "Zeigt Kurse.", List.of("probe"), "", List.of())), Set.of(), List.of());
         assertEquals(List.of("howto, „probe“, Schritt 1: Eine Anleitung zeigt nur; Aufgaben gehören in eine Lektion."),
                 new SchoolContentCheck(content, "chart"::equals, "volume"::equals).problems().stream().map(Object::toString).toList());
     }
 
     @Test void aLessonStandsInOneCourse() {
         SchoolContent content = new SchoolContent(List.of(new Course("chart", "Chart", "Für alle.", List.of("chart/probe", "usa/andere", "chart/probe"))),
-                List.of(), List.of(), List.of(), List.of(), Set.of());
+                List.of(), List.of(), List.of(), List.of(), Set.of(), List.of());
         List<String> found = new SchoolContentCheck(content, "chart"::equals, "volume"::equals).problems().stream().map(Object::toString).toList();
         assertTrue(found.contains("courses.json, Kurs chart: Die Lektion „usa/andere“ gehört nicht zu diesem Kurs."), found.toString());
         assertTrue(found.contains("courses.json, Kurs chart: Die Lektion „chart/probe“ steht zweimal in den Kursen."), found.toString());
         assertFalse(found.isEmpty());
+    }
+
+    @Test void anAnswerOfTheFirstVisitLeadsToCoursesThatExist() {
+        SchoolContent content = new SchoolContent(List.of(new Course("chart", "Chart", "Für alle.", List.of())), List.of(), List.of(), List.of(),
+                List.of(), Set.of(), List.of(
+                new PathQuestion(PathQuestion.About.GOAL, "Was willst du zuerst?", List.of(new PathQuestion.Choice("Charts", List.of(), List.of("chart")),
+                        new PathQuestion.Choice("Angeln", List.of(), List.of("angeln")))),
+                new PathQuestion(PathQuestion.About.EXPERIENCE, "Wie viel weißt du?", List.of(new PathQuestion.Choice("Wenig", List.of("BEGINNER"), List.of()),
+                        new PathQuestion.Choice("Viel", List.of("GURU"), List.of())))));
+        assertEquals(List.of("path.json, Frage 1: Einen Kurs „angeln“ gibt es nicht.",
+                "path.json, Frage 2: „means“ kennt „GURU“ nicht. Zur Wahl: BEGINNER, EXPERT, SOME."),
+                new SchoolContentCheck(content, "chart"::equals, "volume"::equals).problems().stream().map(Object::toString).toList());
     }
 
     private static Lesson lesson(List<LessonStep> steps) {
@@ -87,7 +100,7 @@ class SchoolContentCheckTest {
 
     private static List<SchoolContentCheck.Problem> check(Lesson lesson, List<GlossaryTerm> terms) {
         SchoolContent content = new SchoolContent(List.of(new Course("chart", "Chart", "Für alle.", List.of(lesson.id()))), List.of(lesson), terms,
-                List.of(), List.of(), Set.of());
+                List.of(), List.of(), Set.of(), List.of());
         return new SchoolContentCheck(content, "chart"::equals, "volume"::equals).problems();
     }
 }

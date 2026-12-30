@@ -2,6 +2,7 @@ package com.aresstack.aitrader.analysis.evaluation;
 
 import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
 import com.aresstack.aitrader.adapter.demo.trading.history.HistoryFixtures;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.trading.history.TradeExportReader;
 import com.aresstack.aitrader.application.trading.history.TradeHistory;
 import com.aresstack.aitrader.application.trading.history.TradeHistoryStore;
@@ -62,7 +63,7 @@ class ImportedHistoryTest {
     }
 
     private static TradeHistory history(TradeHistoryStore store) {
-        return new ImportedHistory(List.of(reader(Map.of("first", ImportedHistoryTest::reference, "second", ImportedHistoryTest::referenceAndRest))), store);
+        return new ImportedHistory(List.of(reader(Map.of("first", ImportedHistoryTest::reference, "second", ImportedHistoryTest::referenceAndRest))), store, CurrencyRates.none());
     }
 
     private static byte[] file(String name) {

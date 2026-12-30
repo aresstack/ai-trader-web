@@ -656,8 +656,11 @@ public final class TableColumns {
             if (node instanceof TableColumnHeader header && header.getTableColumn() != null) {
                 TableColumnBase<?, ?> column = header.getTableColumn();
                 String title = title(column);
-                String explanation = spec(column).explanation != null ? spec(column).explanation : Terms.of(title).orElse(null);
-                boolean cut = !title.isBlank() && column.getWidth() < TextWidths.of(title, TITLE_FONT) + TITLE_PADDING + (grid.sorted(column) ? ARROW : 0);
+                String explanation = spec(column).explanation;
+                // What the glossary knows stands in its card, which names the title as well and leads to the whole entry.
+                boolean known = explanation == null && Terms.of(title).isPresent();
+                if (known || Terms.termOf(header).isPresent()) Terms.explain(header, known ? title : "");
+                boolean cut = !known && !title.isBlank() && column.getWidth() < TextWidths.of(title, TITLE_FONT) + TITLE_PADDING + (grid.sorted(column) ? ARROW : 0);
                 String text = explanation == null ? cut ? title : null : cut ? title + ": " + explanation : explanation;
                 Object before = header.getProperties().get(CUT_TIP);
                 if (text == null ? before == null : before instanceof Tooltip tip && tip.getText().equals(text)) return;

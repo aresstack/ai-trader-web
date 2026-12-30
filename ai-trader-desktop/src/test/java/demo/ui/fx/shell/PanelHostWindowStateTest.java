@@ -181,6 +181,91 @@ class PanelHostWindowStateTest {
         assertTrue(fx(() -> inView(widget)), "the window follows the shrinking pane: " + fx(widget::geometry));
     }
 
+    private String open(PanelKind kind) throws Exception {
+        String id = bus.execute(WorkspaceCommand.OpenPanel.fresh(kind)).get(5, TimeUnit.SECONDS).reference();
+        await(() -> host.widget(id) != null);
+        return id;
+    }
+
+    /** Where the windows stand on screen, after checking that all are seen whole and none lies on another. */
+    private java.util.Map<String, DockWidget.Geometry> inOrder(List<String> ids) throws Exception {
+        settle();
+        return fx(() -> {
+            java.util.Map<String, DockWidget.Geometry> places = new java.util.LinkedHashMap<>();
+            for (String id : ids) {
+                DockWidget widget = host.widget(id);
+                DockWidget.Geometry place = widget.geometry();
+                assertTrue(widget.isVisible(), id + " is shown");
+                assertTrue(place.x() >= 0 && place.y() >= 0 && place.x() + place.width() <= host.getWidth()
+                        && place.y() + place.height() <= host.getHeight(), id + " stands inside the pane: " + place);
+                places.forEach((other, there) -> assertFalse(
+                        Math.min(there.x() + there.width(), place.x() + place.width()) - Math.max(there.x(), place.x()) > 1
+                                && Math.min(there.y() + there.height(), place.y() + place.height()) - Math.max(there.y(), place.y()) > 1,
+                        id + " " + place + " lies on " + other + " " + there));
+                places.put(id, place);
+            }
+            return places;
+        });
+    }
+
+    @Test void newWindowsStandBesideEachOtherAndFollowTheArea() throws Exception {
+        List<String> ids = new java.util.ArrayList<>(List.of(panelId));
+        for (PanelKind kind : List.of(PanelKind.QUOTE, PanelKind.DEPTH, PanelKind.TIME_AND_SALES)) ids.add(open(kind));
+        var before = inOrder(ids);
+        fx(() -> {
+            host.resize(820, 600);
+            return null;
+        });
+        inOrder(ids);
+        fx(() -> {
+            host.resize(1000, 700);
+            return null;
+        });
+        assertEquals(before, inOrder(ids), "back at its old size, the pane looks as before");
+        PanelBounds stored = perspectives.active().state().panel(ids.get(1)).orElseThrow().bounds();
+        assertTrue(stored.shared(), "a place chosen for the user is a share of the area: " + stored);
+    }
+
+    @Test void aClosedNeighbourLeavesNoHole() throws Exception {
+        for (var panel : perspectives.active().state().panels()) {
+            if (perspectives.active().state().inCenter(panel.panelId())) {
+                bus.execute(new WorkspaceCommand.ClosePanel(panel.panelId())).get(5, TimeUnit.SECONDS);
+            }
+        }
+        String first = open(PanelKind.EXCHANGES), second = open(PanelKind.EXCHANGES);
+        var both = inOrder(List.of(first, second));
+        assertTrue(both.get(first).width() < 1000 || both.get(first).height() < 700, "the first made room: " + both);
+        bus.execute(new WorkspaceCommand.ClosePanel(second)).get(5, TimeUnit.SECONDS);
+        assertEquals(new DockWidget.Geometry(0, 0, 1000, 700), inOrder(List.of(first)).get(first));
+    }
+
+    @Test void aClickOnTheTitleBarIsNoMove() throws Exception {
+        String id = open(PanelKind.QUOTE);
+        settle();
+        fx(() -> {
+            javafx.scene.Node bar = host.widget(id).lookup(".panel-header");
+            javafx.geometry.Point2D at = bar.localToScene(60, 10);
+            for (var type : List.of(javafx.scene.input.MouseEvent.MOUSE_PRESSED, javafx.scene.input.MouseEvent.MOUSE_RELEASED)) {
+                bar.fireEvent(new javafx.scene.input.MouseEvent(type, at.getX(), at.getY(), at.getX(), at.getY(),
+                        javafx.scene.input.MouseButton.PRIMARY, 1, false, false, false, false,
+                        type == javafx.scene.input.MouseEvent.MOUSE_PRESSED, false, false, true, false, true, null));
+            }
+            return null;
+        });
+        settle();
+        assertTrue(perspectives.active().state().panel(id).orElseThrow().bounds().shared(), "the place still follows the others");
+    }
+
+    @Test void contentThatIsTooWideIsCutAtTheFrame() throws Exception {
+        boolean clipped = fx(() -> {
+            javafx.scene.Node content = registry.existing(panelId).orElseThrow().node();
+            javafx.scene.Node frame = content.getParent();
+            return frame.getClip() != null && frame.getClip().getLayoutBounds().getWidth() <= host.widget(panelId).getWidth()
+                    && content.getLayoutX() == 0;
+        });
+        assertTrue(clipped);
+    }
+
     /** The title bar lies within the pane's height and at least a grip of it within its width. */
     private boolean inView(DockWidget widget) {
         double left = Math.max(0, widget.getLayoutX());
