@@ -27,6 +27,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -179,6 +180,55 @@ class EventCalendarTest {
         List<EventNotice> notices = watch.takeNotices();
         assertEquals(2, notices.size());
         assertEquals(EventExposure.INSIDE, notices.get(1).after());
+    }
+
+    /** Finviz names tickers, a plan knows the ISIN: without the ticker of the ISIN no plan on an American share would hear of its report. */
+    @Test void aPlanKnownByIsinHearsOfWhatASourceNamesByTicker() {
+        EventCalendar calendar = new EventCalendar(clock);
+        calendar.setTickerOfIsin(isin -> isin.equals("US000DEMO018") ? java.util.Optional.of("TESTA") : java.util.Optional.empty());
+        calendar.record(List.of(report(TESTCO, REPORT_DAY, MarketPhase.AFTER_CLOSE, "Finviz")));
+        EventWatch watch = new EventWatch(calendar);
+        HoldingPeriod holding = HoldingPeriod.until(berlin(2027, 1, 18, 16, 0), berlin(2027, 1, 22, 16, 0));
+        assertEquals(EventExposure.INSIDE, watch.watch("PLAN-1", EventSubject.company("", "US000DEMO018", "Test AG"), holding).reportExposure());
+        watch.watch("PLAN-2", EventSubject.company("", "US000DEMO026", "Andere AG"), holding);
+
+        now = berlin(2027, 1, 19, 9, 0);
+        calendar.record(List.of(report(TESTCO, REPORT_DAY.plusDays(7), MarketPhase.AFTER_CLOSE, "Finviz")));
+        assertEquals(List.of("PLAN-1"), watch.takeNotices().stream().map(EventNotice::watchId).toList());
+        assertEquals(EventExposure.OUTSIDE, watch.current("PLAN-1").orElseThrow().reportExposure());
+    }
+
+    @Test void aGuessedReportLiesOnlyPossiblyInTheHoldingTimeAndAnotherGuessIsNoNews() {
+        EventCalendar calendar = new EventCalendar(clock);
+        calendar.record(List.of(guess(REPORT_DAY)));
+        EventWatch watch = new EventWatch(calendar);
+        assertEquals(EventExposure.POSSIBLY, watch.watch("PLAN-1", TESTCO, HoldingPeriod.until(berlin(2027, 1, 18, 16, 0), berlin(2027, 1, 28, 16, 0))).reportExposure());
+        assertEquals(EventExposure.POSSIBLY, watch.assess(TESTCO, HoldingPeriod.until(berlin(2027, 1, 18, 16, 0), berlin(2027, 1, 19, 16, 0))).reportExposure(),
+                "it may come earlier");
+        assertEquals(EventExposure.OUTSIDE, watch.assess(TESTCO, HoldingPeriod.until(berlin(2027, 1, 31, 16, 0), berlin(2027, 2, 5, 16, 0))).reportExposure());
+
+        now = now.plusSeconds(3600);
+        calendar.record(List.of(guess(REPORT_DAY.plusDays(2))));
+        assertTrue(watch.takeNotices().isEmpty());
+        now = now.plusSeconds(3600);
+        calendar.record(List.of(MarketEvent.earnings(TESTCO, EventTiming.us(REPORT_DAY.plusDays(9), MarketPhase.AFTER_CLOSE), EventStatus.CONFIRMED, source("Finviz"))));
+        List<EventNotice> notices = watch.takeNotices();
+        assertEquals(1, notices.size());
+        assertEquals(EventChange.Type.CORRECTED, notices.getFirst().change().type());
+        assertEquals("TESTA: Quartalszahlen am 29.01.2027 nach Handelsschluss, bisher war der Tag nur geschätzt, zum Haltezeitraum jetzt außerhalb (zuvor möglicherweise).",
+                notices.getFirst().text());
+    }
+
+    @Test void whereNoSourceNamesTheNextReportAPlanReckonsWithTheEstimate() {
+        EventCalendar calendar = new EventCalendar(clock);
+        EventWatch watch = new EventWatch(calendar);
+        HoldingPeriod holding = HoldingPeriod.until(berlin(2027, 1, 18, 16, 0), berlin(2027, 3, 1, 16, 0));
+        assertEquals(EventExposure.UNKNOWN, watch.assess(TESTCO, holding).reportExposure());
+        CalendarEntry estimate = GuessedReport.of(LocalDate.of(2027, 2, 24), LocalDate.of(2027, 2, 24), 0).entry().orElseThrow();
+        watch.setForecast(company -> company.sameAs(TESTCO) ? java.util.Optional.of(estimate) : java.util.Optional.empty());
+        assertEquals(EventExposure.POSSIBLY, watch.assess(TESTCO, holding).reportExposure());
+        assertEquals(EventExposure.OUTSIDE, watch.assess(TESTCO, HoldingPeriod.until(berlin(2027, 1, 18, 16, 0), berlin(2027, 2, 5, 16, 0))).reportExposure());
+        assertEquals(EventExposure.UNKNOWN, watch.assess(EventSubject.ofSymbol("ANDERE"), holding).reportExposure());
     }
 
     @Test void theNextQuarterAfterAReportIsANewEventNotAPostponement() {
@@ -417,6 +467,111 @@ class EventCalendarTest {
 
         calendar.setSourcePriority(List.of("Finviz", "comdirect"));
         assertEquals(REPORT_DAY.plusDays(1), calendar.earnings("TESTA").next().orElseThrow().timing().date());
+    }
+
+    /** The first source is ranked higher, but it only derives the day from earlier years. */
+    @Test void anAnnouncedDayComesBeforeAGuessedOneAndTheGuessIsNoContradiction() {
+        EventCalendar calendar = new EventCalendar(clock);
+        EventTiming guess = EventTiming.us(REPORT_DAY.plusDays(3), MarketPhase.UNKNOWN);
+        calendar.record(List.of(MarketEvent.earnings(TESTCO, guess, EventStatus.ESTIMATED, source("comdirect"))));
+        calendar.record(List.of(MarketEvent.earnings(TESTCO, EventTiming.us(REPORT_DAY, MarketPhase.AFTER_CLOSE), EventStatus.CONFIRMED, source("Finviz"))));
+        CalendarEntry entry = calendar.earnings("TESTA").next().orElseThrow();
+        assertEquals(REPORT_DAY, entry.timing().date());
+        assertEquals(EventStatus.CONFIRMED, entry.status());
+        assertEquals("Finviz", entry.source().name());
+        assertFalse(entry.conflicting(), entry.conflict());
+
+        // As soon as the first source knows it announced as well, its day counts and the two contradict each other.
+        now = now.plusSeconds(3600);
+        calendar.record(List.of(MarketEvent.earnings(TESTCO, guess, EventStatus.CONFIRMED, source("comdirect"))));
+        entry = calendar.earnings("TESTA").next().orElseThrow();
+        assertEquals(REPORT_DAY.plusDays(3), entry.timing().date());
+        assertTrue(entry.conflicting());
+    }
+
+    private MarketEvent guess(LocalDate day) {
+        return MarketEvent.earnings(TESTCO, EventTiming.us(day, MarketPhase.UNKNOWN), EventStatus.ESTIMATED, source("Finviz"))
+                .withDetails(new EventDetails.Earnings(new BigDecimal("1.10"), null, null, null, "USD"));
+    }
+
+    private MarketEvent announced(LocalDate day) {
+        return MarketEvent.earnings(TESTCO, EventTiming.us(day, MarketPhase.AFTER_CLOSE), EventStatus.CONFIRMED, source("Finviz"));
+    }
+
+    @Test void aGuessThatComesOutDifferentlyIsNoPostponementButAnAnnouncedDayThatMovesIs() {
+        EventCalendar calendar = new EventCalendar(clock);
+        calendar.record(List.of(guess(REPORT_DAY)));
+        now = now.plusSeconds(3600);
+        List<EventChange> changes = calendar.record(List.of(announced(REPORT_DAY.plusDays(20))));
+        assertEquals(List.of(EventChange.Type.CORRECTED), changes.stream().map(EventChange::type).toList());
+        CalendarEntry entry = calendar.earnings("TESTA").next().orElseThrow();
+        assertEquals(EventStatus.CONFIRMED, entry.status());
+        assertFalse(entry.rescheduled());
+
+        now = now.plusSeconds(3600);
+        changes = calendar.record(List.of(announced(REPORT_DAY.plusDays(22))));
+        assertEquals(List.of(EventChange.Type.RESCHEDULED), changes.stream().map(EventChange::type).toList());
+        entry = calendar.earnings("TESTA").next().orElseThrow();
+        assertTrue(entry.rescheduled());
+        assertEquals(REPORT_DAY.plusDays(20), entry.previous().date(), "the day that had been announced, not the one that had been guessed");
+        now = now.plusSeconds(3600);
+        calendar.record(List.of(announced(REPORT_DAY.plusDays(20))));
+        assertFalse(calendar.earnings("TESTA").next().orElseThrow().rescheduled(), "back on its first day");
+    }
+
+    /** The screener's table gives the day of a hit and nothing else, under the name of the same source. */
+    @Test void aTableThatOnlyNamesTheDayTakesNothingBack() {
+        EventCalendar calendar = new EventCalendar(clock);
+        calendar.record(List.of(guess(REPORT_DAY)));
+        CalendarEntry before = calendar.earnings("TESTA").next().orElseThrow();
+        now = now.plusSeconds(3600);
+        assertTrue(calendar.record(List.of(report(TESTCO, REPORT_DAY, MarketPhase.AFTER_CLOSE, "Finviz"))).isEmpty());
+        assertEquals(before, calendar.earnings("TESTA").next().orElseThrow());
+
+        // It names another day than the calendar did: that one had only been guessed, so nothing was postponed.
+        now = now.plusSeconds(3600);
+        calendar.record(List.of(report(TESTCO, REPORT_DAY.plusDays(5), MarketPhase.AFTER_CLOSE, "Finviz")));
+        CalendarEntry moved = calendar.earnings("TESTA").next().orElseThrow();
+        assertEquals(REPORT_DAY.plusDays(5), moved.timing().date());
+        assertEquals(EventStatus.UNKNOWN, moved.status());
+        assertFalse(moved.rescheduled());
+
+        now = now.plusSeconds(3600);
+        calendar.record(List.of(announced(REPORT_DAY.plusDays(5)).withDetails(new EventDetails.Earnings(new BigDecimal("1.20"), null, null, null, "USD"))));
+        now = now.plusSeconds(3600);
+        calendar.record(List.of(report(TESTCO, REPORT_DAY.plusDays(5), MarketPhase.UNKNOWN, "Finviz")));
+        CalendarEntry known = calendar.earnings("TESTA").next().orElseThrow();
+        assertEquals(EventStatus.CONFIRMED, known.status());
+        assertEquals(MarketPhase.AFTER_CLOSE, known.timing().phase());
+        assertEquals(new BigDecimal("1.20"), ((EventDetails.Earnings) known.details()).epsEstimate());
+    }
+
+    @Test void aGuessedDayThatPassedWithoutAResultIsNoReport() {
+        EventCalendar calendar = new EventCalendar(clock);
+        calendar.record(List.of(guess(REPORT_DAY)));
+        now = berlin(2027, 1, 21, 9, 0);
+        assertEquals(1, calendar.entries(EventQuery.day(REPORT_DAY)).size(), "the figures of last night may not have been read yet");
+        now = berlin(2027, 1, 22, 9, 0);
+        assertTrue(calendar.entries(EventQuery.day(REPORT_DAY)).isEmpty());
+        assertTrue(calendar.earnings("TESTA").last().isEmpty());
+        assertTrue(calendar.eventsOf(TESTCO).isEmpty());
+
+        calendar.record(List.of(announced(REPORT_DAY).withDetails(new EventDetails.Earnings(new BigDecimal("1.10"), new BigDecimal("1.30"), null, null, "USD"))));
+        assertEquals(REPORT_DAY, calendar.earnings("TESTA").last().orElseThrow().timing().date(), "it did come that day");
+    }
+
+    @Test void theDayNamedAfterAGuessCameToNothingIsThatOfTheSameReport() {
+        EventCalendar calendar = new EventCalendar(clock);
+        String id = calendar.record(List.of(guess(REPORT_DAY))).getFirst().eventId();
+        now = berlin(2027, 1, 25, 9, 0);
+        EventChange known = calendar.record(List.of(announced(REPORT_DAY.plusDays(20)))).getFirst();
+        assertEquals(id, known.eventId(), "whoever noted the guess hears of the real day");
+        assertEquals(EventChange.Type.CORRECTED, known.type());
+        assertEquals(List.of(REPORT_DAY.plusDays(20)), calendar.eventsOf(TESTCO).stream().map(entry -> entry.timing().date()).toList());
+
+        now = berlin(2027, 2, 12, 9, 0);
+        EventChange next = calendar.record(List.of(announced(REPORT_DAY.plusDays(70)))).getFirst();
+        assertNotEquals(id, next.eventId(), "an announced day that passed was a report, and the next one is another");
     }
 
     @Test void aPastDateIsNeverTheNextReport() {

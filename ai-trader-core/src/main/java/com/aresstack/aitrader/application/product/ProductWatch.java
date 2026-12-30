@@ -237,7 +237,9 @@ public final class ProductWatch {
         UpcomingEvent report = calendar.nextReport(company).orElse(null);
         if (report == null || report.day().isBefore(today) || report.day().isAfter(today.plusDays(findings.wanted.reportDays()))) return;
         List<OwnProduct> concerned = products.stream().filter(one -> one.link().lastDay().map(last -> !report.day().isAfter(last)).orElse(true)).toList();
-        String about = "report:" + InstrumentRef.of(company).key() + ":" + report.day();
+        // A guessed day that has passed moves along with today, and it is told once.
+        LocalDate named = report.entry().filter(entry -> report.guessed()).map(entry -> entry.firstKnown().date()).orElse(report.day());
+        String about = "report:" + InstrumentRef.of(company).key() + ":" + named;
         if (concerned.isEmpty() || findings.told.containsKey(about)) return;
         if (report.usualMove().isEmpty() && asked.add(about)) {
             // How far the price usually goes then is worth one more look.

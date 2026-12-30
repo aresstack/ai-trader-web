@@ -242,6 +242,22 @@ class CalendarItemsTest {
         assertFalse(items.get(1).conflicting());
     }
 
+    /** The guess brings the expected profit, so it is the entry that tells most; the day is the announced one all the same. */
+    @Test void aGuessedDayBesideAnAnnouncedOneIsNeitherAContradictionNorMakesTheReportAGuess() {
+        MarketEvent guessed = MarketEvent.earnings(EventSubject.company("DMS", "", "Demo Software SE ADR"), EventTiming.us(DAY.plusDays(4), MarketPhase.UNKNOWN),
+                EventStatus.ESTIMATED, FINVIZ).withDetails(new EventDetails.Earnings(new BigDecimal("1.50"), null, null, null, "USD"));
+        calendar.record(List.of(guessed, MarketEvent.earnings(EventSubject.company("", "DE000DEMO109", "Demo Software SE"),
+                EventTiming.on(DAY, MarketPhase.UNKNOWN, MarketSession.BERLIN), EventStatus.CONFIRMED, COMDIRECT)));
+        CalendarItem report = items().getFirst();
+
+        assertEquals(1, items().size());
+        assertEquals(DAY, report.day());
+        assertEquals(EventStatus.ESTIMATED, report.entry().status());
+        assertFalse(report.estimated() || report.conflicting());
+        assertEquals("", CalendarText.certainty(report));
+        assertEquals("erwartet 1,50 $ je Aktie", ItemBrief.of(report, null).text());
+    }
+
     @Test void twoCompaniesThatShareAShortNameStayTwo() {
         calendar.record(List.of(report("DMO", "Demo & Co. Inc", 200, DAY, MarketPhase.BEFORE_OPEN), report("DMT", "Demo Test Inc", 200, DAY, MarketPhase.BEFORE_OPEN),
                 MarketEvent.earnings(EventSubject.company("", "DE000DEMO117", "Demo KGaA"), EventTiming.on(DAY, MarketPhase.UNKNOWN, MarketSession.BERLIN), EventStatus.CONFIRMED, COMDIRECT),

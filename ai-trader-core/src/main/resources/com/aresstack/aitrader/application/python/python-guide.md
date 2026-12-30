@@ -63,7 +63,8 @@ desk.dividends(name): period, day, amount, currency, note.
 desk.earnings(name): the last quarterly reports, at most 8, newest first, with what the price made of each: day, period, eps,
   eps_forecast, revenue, revenue_forecast, currency, surprise (percent), verdict (besser als erwartet, schlechter als
   erwartet, wie erwartet, empty), session (the trading day that answered), move (percent on it), two_days (True: the hour
-  is unknown, move covers two days). attrs["next"]: the day of the next report, empty when unknown.
+  is unknown, move covers two days). attrs["next"]: the day of the next report, empty when unknown;
+  attrs["next_estimated"]: True while the company has not announced that day, it can be off by a week.
 desk.analysts(name): analysts' calls on a share, newest first: time, exact (False: only the day is known), house, advice
   (Kaufen, Halten, Verkaufen), before, change (up, same, down, new, empty when unknown), target, target_before,
   target_change, currency, headline. attrs["consensus"]: how many say buy, hold, sell.
