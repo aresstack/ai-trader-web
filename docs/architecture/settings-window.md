@@ -66,9 +66,13 @@ Rollbereich und Meldungen kommen aus der Elternklasse. Jedes Bedienelement bekom
 | Berater | Rechte im Chart | Preferences |
 | Tastenkombinationen | Belegung aller Befehle | `shortcuts.json` |
 | Anmeldung / KeePass | Kopplung, automatische Anmeldung, Browser, Sitzung; eigener Reiter: Browser-Locatoren | Preferences, KeePass-Kopplung |
+| Sicherung | tägliche Kopie der eigenen Daten, Ordner dafür, Stand zurückholen, Umzug ([mehr](sicherung.md)); gilt sofort | `backup.json` |
 
 „Mein Handel“ gibt es auch als kleine Karte am Rand der Fenster (`TraderProfilePane`). Beide zeigen die Felder aus
 `TraderFields`. Die Karte übernimmt sofort, die Seite erst beim Speichern, und nur, was dort geändert wurde.
+
+Ein anderes Fenster öffnet eine Seite mit
+`context.research().find(SettingsWindow.class).ifPresent(settings -> settings.show(owner, "backup"))`.
 
 Die Zeiträume und Farben bearbeitet auch der Dialog am Zahnrad des Multi-Timeframe-Fensters; beide verwenden
 `TimeframeChoice`. Die dort gewählten Bezugslinien bleiben beim Speichern erhalten.

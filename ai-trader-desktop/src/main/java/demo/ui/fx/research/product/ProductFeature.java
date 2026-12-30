@@ -4,7 +4,9 @@ import com.aresstack.aitrader.adapter.local.product.JsonProductLinkStore;
 import com.aresstack.aitrader.application.product.ProductDirectory;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.product.ProductLookup;
+import com.aresstack.aitrader.application.product.ProductSituations;
 import com.aresstack.aitrader.application.trading.desk.TradingDesk;
+import com.aresstack.aitrader.application.trading.marketdata.MarketDataModule;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.research.ResearchSetup;
 import javafx.animation.KeyFrame;
@@ -24,7 +26,11 @@ public final class ProductFeature {
     }
 
     public static void install(ResearchSetup setup) {
-        setup.services().provide(ProductLinks.class, links(setup));
+        TradingDesk desk = setup.context().trading();
+        ProductLinks links = links(setup);
+        setup.services().provide(ProductLinks.class, links);
+        setup.services().provide(ProductSituations.class, new ProductSituations(links, desk.data(), desk.derivatives(),
+                MarketDataModule.create(desk.environment(), desk.data()), setup.context().listingPreference(), setup.environment()));
     }
 
     /** The broker answers only while connected; until then, and after a lost connection, the questions wait. */

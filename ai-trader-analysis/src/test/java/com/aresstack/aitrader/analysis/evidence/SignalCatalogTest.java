@@ -67,12 +67,15 @@ class SignalCatalogTest {
         }
     }
 
-    @Test void onlyKnownSignalsAreReported() {
-        Set<String> ids = catalog.subjects().stream().map(EvidenceSubject::id).collect(Collectors.toSet());
+    /** A signal that never shows is a rule that broke unnoticed; only the rarest formations may be missing in so little history. */
+    @Test void everySignalIsKnownAndShowsSomewhere() {
+        Set<String> ids = catalog.subjects().stream().map(EvidenceSubject::id).collect(Collectors.toCollection(TreeSet::new));
         Set<String> seen = new HashSet<>();
-        for (int share = 0; share < 4; share++) seen.addAll(catalog.find(market.share(share)).keySet());
+        for (int share = 0; share < 16; share++) seen.addAll(catalog.find(market.share(share)).keySet());
         assertTrue(ids.containsAll(seen));
-        assertTrue(seen.size() > 0.8 * ids.size(), "seen: " + seen.size() + " of " + ids.size());
+        ids.removeAll(seen);
+        ids.removeIf(id -> id.contains("pennant") || id.contains("kicking") || id.contains("abandoned-baby"));
+        assertEquals(Set.of(), ids);
     }
 
     @Test void theIdOfAChartPatternLeadsToItsMeasurement() {

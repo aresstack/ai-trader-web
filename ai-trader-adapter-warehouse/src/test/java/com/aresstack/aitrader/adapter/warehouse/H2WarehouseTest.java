@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.math.BigDecimal;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -20,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class H2WarehouseTest {
@@ -52,6 +54,24 @@ class H2WarehouseTest {
             assertEquals(1, store.of(subject).size());
             assertEquals(NOW.plusSeconds(60), store.changed(subject), "a withdrawal counts as a change");
             assertEquals(null, store.changed("isin:UNKNOWN"));
+        }
+    }
+
+    @Test void aCopyMadeWhileTheStoreIsOpenHoldsEverything(@TempDir Path folder) throws Exception {
+        Path other = Files.createDirectories(folder.resolve("other"));
+        try (H2Warehouse store = H2Warehouse.open(folder.resolve("it's open"))) {
+            String empty = store.fingerprint();
+            store.save(draft("erste", List.of()));
+            String one = store.fingerprint();
+            assertNotEquals(empty, one);
+            assertEquals(one, store.fingerprint());
+            store.copyTo(other.resolve(H2Warehouse.FILE));
+            store.save(draft("zweite", List.of()));
+            assertNotEquals(one, store.fingerprint());
+            try (H2Warehouse copy = H2Warehouse.open(other)) {
+                assertEquals("erste", copy.latest("technical/isin:DEMO00000001").orElseThrow().summary());
+                assertEquals(one, copy.fingerprint());
+            }
         }
     }
 
