@@ -84,6 +84,7 @@ class ChartPriceLinesTest {
                 Bounds tag = chart.priceLineTag(id);
                 assertNotNull(tag, id);
                 tags.forEach(other -> assertFalse(other.intersects(tag), id + " lies on another tag"));
+                assertTrue(chart.ownTags().contains(tag), id + " can be read in the picture of a problem report");
                 tags.add(tag);
             }
             assertNull(chart.priceLineTag("far2"), "the rest at an edge is only counted");
@@ -114,6 +115,7 @@ class ChartPriceLinesTest {
             UiPreview.write(chart, "price-lines-listed-" + (dark ? "dark" : "light") + ".png");
             List<Bounds> rows = List.of("even", "alarm", "barrier2", "barrier1").stream().map(chart::priceLineTag).toList();
             for (int i = 1; i < rows.size(); i++) assertTrue(rows.get(i).getMinY() >= rows.get(i - 1).getMaxY(), "by price, each in a row of its own");
+            for (Bounds row : rows) assertTrue(chart.ownTags().stream().anyMatch(tag -> tag.contains(row)), "the list can be read in the picture of a problem report");
             // The way to a row leads through the list, which stays open; one that may be moved is pulled into the picture.
             Bounds row = rows.get(1);
             mouse(canvas, MouseEvent.MOUSE_MOVED, MouseButton.NONE, row.getCenterX(), row.getCenterY());

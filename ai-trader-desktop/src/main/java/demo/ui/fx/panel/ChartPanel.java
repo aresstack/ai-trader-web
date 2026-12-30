@@ -22,6 +22,7 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.HBox;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Chart following its group, with a switch beside the volume: off shows the classic chart (candles, bars, lines,
@@ -80,6 +81,9 @@ final class ChartPanel implements WorkspacePanel {
             }
             workspace.execute(new WorkspaceCommand.SelectListing(
                     this.state.selectionGroup(), listing, null, this.state.panelId()));
+        });
+        view.venueProperty().addListener((observable, before, venue) -> {
+            if (selection != null && selection.listing() == null && timeframes != null && timeframes.isVisible()) showTimeframes();
         });
         if (context.indices() != null) {
             view.setIndexContributions(demo.ui.fx.chart.DesktopIndexContributions.of(context, workspace));
@@ -295,8 +299,7 @@ final class ChartPanel implements WorkspacePanel {
                 timeframes.setViewSwitch(new TimeframeSwitch(analysis), view.viewSwitchX());
                 root.getChildren().add(timeframes);
             }
-            if (selection == null) timeframes.show(null, null);
-            else timeframes.show(selection.instrument(), selection.listing());
+            showTimeframes();
             timeframes.setVisible(true);
             view.setVisible(false);
         } else {
@@ -304,6 +307,13 @@ final class ChartPanel implements WorkspacePanel {
             view.setVisible(true);
         }
         retitle();
+    }
+
+    /** The analysis of what is selected. The share behind a warrant comes without a venue: then it is the one the chart finds. */
+    private void showTimeframes() {
+        if (selection == null) timeframes.show(null, null);
+        else timeframes.show(selection.instrument(), selection.listingIfKnown().or(() -> Optional.ofNullable(view.venueProperty().get())
+                .filter(venue -> venue.instrumentId().equals(selection.instrument().id()))).orElse(null));
     }
 
     private long signalRequest;
@@ -343,8 +353,7 @@ final class ChartPanel implements WorkspacePanel {
         }
         loadSignalMarks(selected);
         if (timeframes != null && timeframes.isVisible()) {
-            if (selected == null) timeframes.show(null, null);
-            else timeframes.show(selected.instrument(), selected.listing());
+            showTimeframes();
             retitle();
         }
     }

@@ -696,7 +696,11 @@ public final class AlertDesk implements AutoCloseable {
                     return;
                 }
                 venueRetry.remove(id);
-                alerts.put(id, current.at(venue));
+                Alert placed = current.at(venue);
+                alerts.put(id, placed);
+                // Others may watch this venue already: the alarm begins with the price known there, not with the next one.
+                Instant then = clock.instant();
+                if (!gap(placed, then)) look(placed, then, List.of(), next);
                 changed(next);
             });
         });
@@ -958,10 +962,11 @@ public final class AlertDesk implements AutoCloseable {
             if (!step.quote) arrange(step);
             if (unsaved && started) save(clock.instant(), step);
         }
-        for (Runnable job : step.jobs) execute(job);
+        // Told before anything that follows from it begins: an alarm is set before it goes off, however fast that is.
         tell(addListeners, step.added);
         tell(hitListeners, step.hits);
         if (step.changed) changeListeners.forEach(AlertDesk::run);
+        for (Runnable job : step.jobs) execute(job);
     }
 
     private void execute(Runnable job) {

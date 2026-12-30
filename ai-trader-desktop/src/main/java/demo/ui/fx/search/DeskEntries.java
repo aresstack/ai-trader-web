@@ -31,6 +31,7 @@ public final class DeskEntries {
     private static final Map<String, List<String>> WORDS = Map.of(
             DeskShortcuts.SETTINGS, List.of("Einstellungen", "Optionen", "Konfiguration"),
             DeskShortcuts.HELP, List.of("Hilfe", "Anleitung", "Handbuch"),
+            DeskShortcuts.REPORT, List.of("Fehler melden", "Problem", "Bericht", "Protokoll", "Bildschirmfoto", "Log", "Support", "Absturz"),
             DeskShortcuts.UNDO, List.of("Rückgängig", "Wiederherstellen", "Zurückholen", "Geschlossenes Fenster wieder öffnen"),
             DeskShortcuts.WINDOWS_RESET, List.of("Anordnung zurücksetzen", "Layout zurücksetzen", "Fenster zurücksetzen"),
             DeskShortcuts.WINDOW_MAXIMIZE, List.of("Vollbild", "Maximieren"),

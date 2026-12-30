@@ -35,7 +35,9 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import static demo.ui.fx.DemoDesk.await;
 import static demo.ui.fx.DemoDesk.onFx;
@@ -156,8 +158,8 @@ class AlertsWindowTest {
         assertEquals("Demo Technologie AG", names.get(1), "then the nearest one");
         Thread.sleep(700);
         assertTrue(onFx(() -> table().getStyleClass().contains("two-lines")), "in the narrow column the alarm stands below the name");
-        assertTrue(onFx(() -> table().lookupAll(".table-cell, .label").stream().filter(Labeled.class::isInstance).map(Labeled.class::cast)
-                .noneMatch(cell -> cell.getText() != null && cell.getText().startsWith("Demo") && cut(cell))), "no name is cut");
+        assertEquals(List.of(), cut(), "neither a name nor what is waited for");
+        assertEquals(middle("Demo Technologie AG", ".alert-name .label"), middle("Demo Technologie AG", ".alert-stand"), 1, "how far it still is stands beside the name");
         program.shot("alerts-window-narrow.png");
         String id = onFx(() -> program.workspace().state().panels().stream().filter(panel -> panel.kind() == PanelKind.ALERTS).findFirst().orElseThrow().panelId());
         String read = program.call("view_read", Map.of("panel", id));
@@ -183,6 +185,18 @@ class AlertsWindowTest {
         wide(0.25);
         program.shot("alerts-window-fresh.png");
 
+        // As wide as it is on a small screen: also a name beside the time and the price stays whole.
+        wide(0.213);
+        assertEquals(300, onFx(() -> table().getWidth()), 12);
+        assertEquals(List.of(), cut());
+        assertTrue(shown(".alert-name .label").containsAll(List.of("Demo Chemie AG", "Demo Versicherung AG", "5 % unter dem Hoch (78,22 €)  ·  Gewinn absichern")),
+                String.valueOf(shown(".alert-name .label")));
+        program.shot("alerts-window-fresh-narrow.png");
+        wide(0);
+        assertTrue(shown(".alert-name .label").contains("Demo Tec."), "shortened the way the watchlist does it: " + shown(".alert-name .label"));
+        program.shot("alerts-window-fresh-narrowest.png");
+        wide(0.25);
+
         // The bell of the row confirms it.
         onFx(() -> {
             ((ButtonBase) row("Demo Chemie AG").orElseThrow().lookup(".alert-state").lookup(".icon-button")).fire();
@@ -192,9 +206,27 @@ class AlertsWindowTest {
         await("it has gone down again", () -> !names().getFirst().equals("Demo Chemie AG"));
     }
 
-    /** Whether the text is drawn with an ellipsis. */
-    private static boolean cut(Labeled cell) {
-        return cell.getChildrenUnmodifiable().stream().filter(Text.class::isInstance).map(Text.class::cast).anyMatch(text -> !text.getText().equals(cell.getText()));
+    /** The height at which the text of this part of a row is drawn. */
+    private double middle(String name, String part) throws Exception {
+        return onFx(() -> {
+            Node text = row(name).orElseThrow().lookup(part).lookup(".text");
+            return text.localToScene(text.getLayoutBounds()).getCenterY();
+        });
+    }
+
+    /** What in the list is not drawn as a whole; only a note behind an alarm may end early. */
+    private List<String> cut() throws Exception {
+        return onFx(() -> {
+            List<Labeled> texts = Stream.of(".table-cell", ".label").flatMap(part -> table().lookupAll(part).stream()).filter(Labeled.class::isInstance)
+                    .map(Labeled.class::cast).filter(one -> one.getText() != null && !one.getText().isEmpty()).toList();
+            assertTrue(texts.size() > 20, "the list was read: " + texts.size());
+            return texts.stream().flatMap(one -> one.getChildrenUnmodifiable().stream().filter(Text.class::isInstance).map(Text.class::cast).map(Text::getText)
+                    .filter(drawn -> !drawn.startsWith(one.getText().split(" {2}· {2}")[0])).map(drawn -> one.getText() + " as " + drawn)).toList();
+        });
+    }
+
+    private List<String> shown(String part) throws Exception {
+        return onFx(() -> table().lookupAll(part).stream().map(Labeled.class::cast).map(Labeled::getText).filter(Objects::nonNull).toList());
     }
 
     @Test void everythingCanBeDoneInTheList() throws Exception {

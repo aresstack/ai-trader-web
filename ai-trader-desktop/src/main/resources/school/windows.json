@@ -50,7 +50,7 @@
   },
   {
     "window": "quote_sources",
-    "purpose": "Sagt dir, woher ein Kurs kommt, wie alt er ist und ob die Quellen sich einig sind.",
+    "purpose": "Sagt dir, woher ein Kurs kommt, wie alt er ist, warum gerade dieser Handelsplatz gezeigt wird und ob die anderen dasselbe sagen.",
     "howto": ["kurs-woher", "kurs-alter", "nur-frische-kurse"],
     "lesson": "derivate/spanne-und-emittent",
     "terms": ["Kursquelle", "Kursqualität", "Abweichung", "Basiswert"]
@@ -121,7 +121,7 @@
   {
     "window": "company",
     "purpose": "Was die Firma tut, was sie verdient und welche Dividende sie zahlt.",
-    "howto": ["was-verdient-die-firma", "kgv-finden", "dividende-finden", "firmen-vergleichen"],
+    "howto": ["was-verdient-die-firma", "kgv-finden", "dividende-finden", "analysten-meinung", "firmen-vergleichen", "kennzahlen-neu-laden"],
     "lesson": "unternehmen/umsatz-gewinn-marge",
     "terms": ["Umsatz", "Gewinn", "KGV", "Bilanz", "Dividende"]
   },
@@ -135,13 +135,13 @@
   {
     "window": "analysts",
     "purpose": "Was Analysten von der Aktie halten und welches Kursziel sie nennen.",
-    "howto": ["analysten-meinung", "kursziel-verstehen", "analysten-aenderung"],
+    "howto": ["analysten-meinung", "analysten-trefferquote", "blasse-bewertungen", "kursziel-verstehen", "analysten-aenderung"],
     "lesson": "nachrichten/insider-und-analysten",
     "terms": ["Analyst", "Kursziel", "Konsens", "Analystenbewertung"]
   },
   {
     "window": "fundamental_chart",
-    "purpose": "Zeichnet Umsatz, Gewinn, Dividende und Bewertung einer Firma über die Jahre unter ihren Kurs.",
+    "purpose": "Wie sich der Kurs über verschiedene Zeiten geschlagen hat, und die Zahlen der Firma über die Jahre als Chart.",
     "howto": ["umsatz-ueber-jahre", "gewinn-und-kurs", "kennzahlen-neu-laden"],
     "lesson": "unternehmen/kgv",
     "terms": ["Kennzahl", "Umsatz", "Ergebnis je Aktie", "KGV"]
@@ -289,7 +289,7 @@
   {
     "window": "ideas",
     "purpose": "Wenige begründete Vorschläge, was du kaufen oder verkaufen könntest, und eine ehrliche Bilanz der alten.",
-    "howto": ["was-koennte-ich-kaufen", "idee-pruefen", "ideen-bilanz"],
+    "howto": ["was-koennte-ich-kaufen", "idee-pruefen", "ideen-bilanz", "beraterdepots"],
     "lesson": "pruefen/handelsideen",
     "terms": ["Handelsidee", "Chance-Risiko-Verhältnis", "Trefferquote"]
   },

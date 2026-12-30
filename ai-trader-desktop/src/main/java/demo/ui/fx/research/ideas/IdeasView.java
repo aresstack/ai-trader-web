@@ -3,7 +3,9 @@ package demo.ui.fx.research.ideas;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.ideas.IdeaResults;
 import com.aresstack.aitrader.application.ideas.IdeaText;
+import com.aresstack.aitrader.application.ideas.IdeaTools;
 import com.aresstack.aitrader.application.ideas.TradeIdeas;
+import com.aresstack.aitrader.application.ideas.depots.AdvisorDepots;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.research.statistics.SecurityStatistics;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
@@ -13,9 +15,11 @@ import com.aresstack.aitrader.domain.ideas.IdeaEntry;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
 import com.aresstack.aitrader.domain.ideas.WatchIdea;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
+import demo.ui.fx.assistant.Staff;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.present.Presentable;
 import demo.ui.fx.research.trader.TraderProfilePane;
+import demo.ui.fx.sound.VoiceActivity;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.ChoiceMenu;
 import demo.ui.fx.ui.EmptyState;
@@ -54,7 +58,8 @@ import java.util.function.Predicate;
  * {@link IdeasDesk}; what was there stays until the new ones are.
  *
  * <p>The same window shows the idea book: on the left its balance and every idea ever written down, on the right what
- * became of the chosen one, or which source and which advisor was right.
+ * became of the chosen one, or which source and which advisor was right. And it shows the practice depots of the three
+ * advisors: who is ahead, and what each of them bought for which reason.
  */
 final class IdeasView extends BorderPane implements AutoCloseable {
     /** Below this width the list and the chosen idea stand one above the other. */
@@ -65,7 +70,7 @@ final class IdeasView extends BorderPane implements AutoCloseable {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMANY);
 
     private enum Mode {
-        IDEAS("Ideen"), BALANCE("Bilanz");
+        IDEAS("Ideen"), BALANCE("Bilanz"), DEPOTS("Beraterdepots");
 
         private final String label;
 
@@ -78,8 +83,8 @@ final class IdeasView extends BorderPane implements AutoCloseable {
     private record Shown(String mode, String scope) {
     }
 
-    /** The idea book as it was read last. */
-    private record Book(List<IdeaEntry> entries, IdeaResults results, List<TradeIdeas.SourceInfo> sources) {
+    /** The idea book as it was read last, with what the advisors made of it. */
+    private record Book(List<IdeaEntry> entries, IdeaResults results, List<TradeIdeas.SourceInfo> sources, AdvisorDepots depots) {
     }
 
     private final DesktopContext context;
@@ -91,9 +96,12 @@ final class IdeasView extends BorderPane implements AutoCloseable {
     private final IdeaList list;
     private final IdeaDetail detail;
     private final BalanceView balance;
+    private final DepotView depots;
+    private final ReadAloud voice = new ReadAloud(Staff::voice, VoiceActivity.get(), Platform::runLater);
     private final BorderPane right = new BorderPane();
     private final SplitPane split = new SplitPane();
-    private final ChoiceMenu<Mode> mode = new ChoiceMenu<>("Was das Fenster zeigt: was sich gerade anbietet, oder was aus früheren Ideen wurde");
+    private final ChoiceMenu<Mode> mode = new ChoiceMenu<>("Was das Fenster zeigt: was sich gerade anbietet, was aus früheren Ideen wurde, "
+            + "oder was die drei Berater mit Spielgeld daraus gemacht haben");
     private final HBox scopes = new HBox();
     private final Label state = IdeaList.label("", "muted");
     private final ProgressIndicator busy = new ProgressIndicator();
@@ -111,7 +119,7 @@ final class IdeasView extends BorderPane implements AutoCloseable {
     private String scope = EVERYTHING;
     /** The entries of the choice of ideas as they are offered now. */
     private Map<String, String> offered = Map.of();
-    /** What was chosen in each of the two lists. */
+    /** What was chosen in each of the lists. */
     private final Map<Mode, String> chosen = new EnumMap<>(Mode.class);
     private final AtomicBoolean told = new AtomicBoolean();
     private boolean closed;
@@ -149,12 +157,13 @@ final class IdeasView extends BorderPane implements AutoCloseable {
             }
         });
         detail = new IdeaDetail(context.research(), actions, courses, this::today, this::profile, desk::euros, desk::paper, desk::atStop,
-                new MarketProducts(ideas, () -> context.research().findOr(SecurityStatistics.class, SecurityStatistics.none())), debates);
+                new MarketProducts(ideas, () -> context.research().findOr(SecurityStatistics.class, SecurityStatistics.none())), debates, voice);
         detail.setOnAside(this::putAside);
         balance = new BalanceView(this::today, this::profile, (source, choice) -> {
             ideas.choose(source, choice);
             desk.refresh();
         });
+        depots = new DepotView(this::today, voice, trade -> list.choose(BoardLine.Deal.key(trade)));
         list.chosenProperty().addListener((observable, before, now) -> explain(now));
         right.setCenter(detail);
         split.getItems().addAll(list, right);
@@ -249,7 +258,7 @@ final class IdeasView extends BorderPane implements AutoCloseable {
         board = now;
         if (fresh) courses.forget();
         state();
-        if (mode.value() == Mode.BALANCE) {
+        if (mode.value() != Mode.IDEAS) {
             // Every step of a run is told; the book changes when it is through.
             if (book == null || !progress.running()) readBook();
             return;
@@ -282,7 +291,7 @@ final class IdeasView extends BorderPane implements AutoCloseable {
         var when = board.computedAt().atZone(ZONE);
         String day = when.toLocalDate().equals(today()) ? "" : IdeaText.day(when.toLocalDate(), today()) + ", ";
         String stand = "Stand " + day + TIME.format(when) + " Uhr";
-        return mode.value() == Mode.BALANCE ? stand : stand + ", " + IdeaText.count(board.looked(), "Aktie", "Aktien") + " geprüft";
+        return mode.value() != Mode.IDEAS ? stand : stand + ", " + IdeaText.count(board.looked(), "Aktie", "Aktien") + " geprüft";
     }
 
     private String notes() {
@@ -304,11 +313,12 @@ final class IdeasView extends BorderPane implements AutoCloseable {
 
     /** What belongs to the chosen line, on the right. */
     private void explain(BoardLine line) {
-        if (line != null) chosen.put(mode.value(), line.key());
+        if (line != null && !line.key().equals(chosen.put(mode.value(), line.key()))) voice.stop();
         // An advisor who is asked about "this idea" looks here.
         desk.viewed(switch (line) {
             case BoardLine.Buy buy -> buy.entry().idea().id();
             case BoardLine.Past past -> past.entry().idea().id();
+            case BoardLine.Deal deal -> deal.trades().getFirst().entry().idea().id();
             case BoardLine.Held held -> held.advice().position().label();
             case null -> "";
             default -> line.security() == null ? "" : line.security().key();
@@ -319,7 +329,16 @@ final class IdeasView extends BorderPane implements AutoCloseable {
             if (right.getCenter() != balance) right.setCenter(balance);
             return;
         }
-        detail.show(line);
+        if (line instanceof BoardLine.Depot depot) {
+            depots.show(depot.all(), depot.depot());
+            if (right.getCenter() != depots) right.setCenter(depots);
+            return;
+        }
+        if (line instanceof BoardLine.Deal deal) {
+            IdeaEntry entry = deal.trades().getFirst().entry();
+            // What still stands under "Kaufen" can be bought from here as well.
+            detail.show(board.idea(entry.idea().id()).<BoardLine>map(BoardLine.Buy::new).orElseGet(() -> new BoardLine.Past(entry)), deal.trades());
+        } else detail.show(line);
         if (right.getCenter() != detail) right.setCenter(detail);
     }
 
@@ -329,24 +348,26 @@ final class IdeasView extends BorderPane implements AutoCloseable {
     private void readBook() {
         int asked = ++bookRound;
         IdeasDesk.aside(() -> {
-            Book read = new Book(ideas.book().entries(), ideas.results(), ideas.sources());
+            Book read = new Book(ideas.book().entries(), ideas.results(), ideas.sources(), ideas.depots(ZONE));
             IdeasDesk.ui(() -> {
                 if (closed || asked != bookRound) return;
                 book = read;
-                if (mode.value() == Mode.BALANCE) showBook();
+                if (mode.value() != Mode.IDEAS) showBook();
             });
         });
     }
 
     private void showBook() {
+        boolean balance = mode.value() == Mode.BALANCE;
         if (book.entries().isEmpty()) {
-            waiting.show(Icons.BULB, "Im Ideenbuch steht noch nichts.").reason("Jede vorgeschlagene Idee wird aufgeschrieben und bis zu ihrem Ende verfolgt.");
+            waiting.show(Icons.BULB, balance ? "Im Ideenbuch steht noch nichts." : "Die Berater haben noch nichts gekauft.").reason(balance
+                    ? "Jede vorgeschlagene Idee wird aufgeschrieben und bis zu ihrem Ende verfolgt." : "Sie kaufen mit Spielgeld aus den Ideen, sobald es welche gibt.");
             if (getCenter() != waiting) setCenter(waiting);
             return;
         }
         offer(true);
         if (getCenter() != split) setCenter(split);
-        list.show(BoardLine.of(title(), counted(book), entries(book)), looking);
+        list.show(balance ? BoardLine.of(title(), counted(book), entries(book)) : BoardLine.of(book.depots()), looking);
         looking = Optional.empty();
         explain(list.chosenProperty().get());
     }
@@ -405,9 +426,15 @@ final class IdeasView extends BorderPane implements AutoCloseable {
 
     /**
      * Chooses an idea by its id, a position by its name, or whatever is about a share by its ISIN; an idea that is no longer on the
-     * board is found in the book.
+     * board is found in the book. {@link IdeaTools#DEPOT} and an advisor choose the practice depot of that one.
      */
     private void choose(String idOrIsin) {
+        if (idOrIsin.startsWith(IdeaTools.DEPOT)) {
+            looking = Optional.of(line -> line instanceof BoardLine.Depot && line.key().startsWith(idOrIsin));
+            mode.setWanted(Mode.DEPOTS);
+            read();
+            return;
+        }
         looking = Optional.of(line -> line.key().equals("idea:" + idOrIsin) || line.key().equals("past:" + idOrIsin)
                 || line instanceof BoardLine.Held held && held.advice().position().label().equalsIgnoreCase(idOrIsin)
                 || line.security() != null && !line.security().isin().isEmpty() && line.security().isin().equalsIgnoreCase(idOrIsin));
@@ -436,7 +463,7 @@ final class IdeasView extends BorderPane implements AutoCloseable {
     // ---- for the window
 
     Presentable presentable() {
-        return right.getCenter() == balance ? balance.chart() : detail.chart();
+        return right.getCenter() == balance ? balance.chart() : right.getCenter() == depots ? depots.chart() : detail.chart();
     }
 
     List<MenuItem> options() {
@@ -449,6 +476,7 @@ final class IdeasView extends BorderPane implements AutoCloseable {
         closed = true;
         desk.viewed("");
         closing.forEach(Runnable::run);
+        voice.stop();
         detail.close();
     }
 }

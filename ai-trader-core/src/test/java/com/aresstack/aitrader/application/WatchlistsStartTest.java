@@ -88,6 +88,15 @@ class WatchlistsStartTest {
         assertEquals(Optional.of(DAY), watchlists.find(second).orElseThrow().entries().getLast().since());
     }
 
+    @Test void whatStandsOnTheOtherListAlreadyGoesToThePlaceThatIsNamed() {
+        String first = watchlists.create("Erste").id(), second = watchlists.create("Zweite").id();
+        for (String name : List.of("A", "B")) watchlists.add(first, entry(name));
+        for (String name : List.of("C", "D", "B")) watchlists.add(second, entry(name));
+        watchlists.move(first, second, List.of(id("B"), id("A")), new WatchlistPlace("", id("D")));
+        assertEquals(List.of(), venues(first));
+        assertEquals(List.of("C.ETR", "B.ETR", "A.ETR", "D.ETR"), venues(second));
+    }
+
     @Test void aListThatFollowsAnIndexGivesNothingAwayAndTakesNothing() {
         String own = watchlists.create("Eigene").id(), index = watchlists.create("Index").id();
         watchlists.update(index, current -> new Watchlist(index, "Index", List.of(entry("A"), entry("B")), new IndexWatchlistLink("XX000000IDX1", "Demo-Index", Instant.EPOCH, Instant.EPOCH)));

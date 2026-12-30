@@ -4,7 +4,6 @@ import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.Watchlist;
 import com.aresstack.aitrader.domain.WatchlistEntry;
-import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
@@ -29,12 +28,6 @@ final class WatchEdits {
         this.context = context;
         this.workspace = workspace;
         this.shown = shown;
-    }
-
-    /** Something dropped on the list joins it, on the exchange it came with or else on the preferred one. */
-    void add(InstrumentTransfer dropped) {
-        Watchlist list = shown.get();
-        if (list != null) Stars.of(context).add(workspace, list.id(), dropped, null, null);
     }
 
     /** Take entries to another list; they keep the day since which they are watched. */

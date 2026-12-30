@@ -27,6 +27,7 @@ import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import demo.ui.fx.chart.CandleChart;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.research.trader.TraderProfilePane;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.MenuTips;
 import demo.ui.fx.ui.Terms;
@@ -216,6 +217,7 @@ public final class TradeCard implements CandleChart.Companion, AutoCloseable {
         HBox actions = new HBox(6, plan, practise);
         actions.setAlignment(Pos.CENTER_LEFT);
         card.getChildren().addAll(what, amount, figures, rows, note, actions);
+        Confidential.mark(card);
         show();
     }
 

@@ -62,6 +62,8 @@ public final class DrawingLayer {
     private boolean changed;
     /** The drawing with prices of its own under the mouse; their labels show as long as it stays there. */
     private String pointedId;
+    /** Where the last pass wrote these labels: left, top, right, bottom. */
+    private final List<double[]> tags = new ArrayList<>();
     private boolean dark;
 
     public DrawingLayer(DrawingTools tools) {
@@ -549,18 +551,24 @@ public final class DrawingLayer {
 
     /** What lies over the picture: the prices of the trade in hand or under the mouse, at its edges and on the axis. */
     void drawHover(GraphicsContext graphics, ChartPlot plot, ChartProjection projection) {
+        tags.clear();
         Drawing whole = named(projection).orElse(null);
         if (whole == null) return;
         ChanceRiskTool.Box box = ChanceRiskTool.box(whole, projection).orElseThrow();
         ChanceRiskTool.Levels levels = ChanceRiskTool.levels(whole).orElseThrow();
         double middle = Math.max(plot.left(), box.left()) / 2 + Math.min(plot.right(), box.right()) / 2;
-        PriceLineLayer.name(graphics, plot, Kind.ENTRY, PriceLineLayer.name(Kind.ENTRY), levels.entry(), middle);
+        tags.addAll(PriceLineLayer.name(graphics, plot, Kind.ENTRY, PriceLineLayer.name(Kind.ENTRY), levels.entry(), middle));
         for (Kind kind : List.of(Kind.TARGET, Kind.STOP)) {
             double price = kind == Kind.STOP ? levels.stop() : levels.target();
             double percent = (price / levels.entry() - 1) * 100;
-            PriceLineLayer.name(graphics, plot, kind, PriceLineLayer.name(kind) + String.format(java.util.Locale.GERMANY, " %s%.1f %%", percent < 0 ? "−" : "+", Math.abs(percent)),
-                    price, middle);
+            tags.addAll(PriceLineLayer.name(graphics, plot, kind, PriceLineLayer.name(kind)
+                    + String.format(java.util.Locale.GERMANY, " %s%.1f %%", percent < 0 ? "−" : "+", Math.abs(percent)), price, middle));
         }
+    }
+
+    /** Where the picture names the prices of a trade right now: what the user means to buy is nobody else's business. */
+    List<double[]> tags() {
+        return List.copyOf(tags);
     }
 
     static Color colour(DrawingStyle style, Color themeColour) {

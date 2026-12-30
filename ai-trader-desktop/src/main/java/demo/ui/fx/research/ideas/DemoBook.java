@@ -45,11 +45,11 @@ import java.util.function.Supplier;
 
 /**
  * The idea book of the demonstration: the program's own rules run once more as of days long ago, seeing no price that
- * came later, and every idea is followed to its end. Nothing is picked, so it shows losses as well as gains, the way a
- * real book does.
+ * came later, and every idea is followed to its end or until today. Nothing is picked, so it shows losses as well as gains,
+ * the way a real book does.
  */
 final class DemoBook {
-    private static final int FIRST_WEEK = 34, LAST_WEEK = 5;
+    private static final int FIRST_WEEK = 34, LAST_WEEK = 3;
     /** So many bars are needed before the first of those days for a rule to say anything. */
     private static final int ENOUGH_BARS = 500;
 
@@ -138,11 +138,10 @@ final class DemoBook {
         then.weeksAgo(0);
         past.until(then.instant());
         ideas.book().follow(past, facts);
-        // What still runs is left out: the ideas of today are found by the rules of today.
-        List<IdeaEntry> ended = written.entries().stream().filter(entry -> !entry.open()).toList();
-        for (int i = 0; i < ended.size(); i++) {
-            IdeaEntry entry = ended.get(i);
-            store.add(i % 9 == 4 ? entry.aside(Dislike.NOT_NOW, entry.idea().createdAt().plus(Duration.ofHours(3))) : entry);
+        List<IdeaEntry> entries = written.entries();
+        for (int i = 0; i < entries.size(); i++) {
+            IdeaEntry entry = entries.get(i);
+            store.add(i % 9 == 4 && !entry.open() ? entry.aside(Dislike.NOT_NOW, entry.idea().createdAt().plus(Duration.ofHours(3))) : entry);
         }
         return true;
     }

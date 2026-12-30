@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.MarketMap;
 import com.aresstack.aitrader.application.briefing.CompanyDirectory;
 import com.aresstack.aitrader.application.briefing.SecurityForm;
 import com.aresstack.aitrader.application.chart.ComparisonPartners;
+import com.aresstack.aitrader.application.company.NamedShare;
 import com.aresstack.aitrader.application.company.SecurityLookup;
 import com.aresstack.aitrader.application.python.PythonData;
 import com.aresstack.aitrader.application.research.ResearchServices;
@@ -42,20 +43,27 @@ final class LabNames {
     /**
      * Something with a price.
      *
-     * @param isin       empty when it has none, e.g. an exchange rate
+     * @param isin       empty when it has none, e.g. an exchange rate, or when the program knows only the symbol of an American company
      * @param market     where it is at home; decides which of its listings is read
      * @param instrument the broker's description when the broker was asked, otherwise null
      */
     record Found(String isin, String wkn, String symbol, String name, String type, HomeMarket market, Instrument instrument) {
         /** "Siemens AG (DE0007236101)". */
         String described() {
+            if (isin.isEmpty() && !american().isEmpty()) return name + " (US-Symbol " + american() + ")";
             return isin.isEmpty() || isin.equals(name) ? name : name + " (" + isin + ")";
+        }
+
+        /** The symbol on the American exchanges; what the broker calls a symbol may be another company's there. */
+        String american() {
+            return instrument == null ? symbol : "";
         }
     }
 
     private final DesktopContext context;
     private final ResearchServices services;
     private final SecurityLookup shares;
+    private final NamedShare named;
     private final Map<String, Found> found = new ConcurrentHashMap<>();
     /** The indexes shares are compared with, by the names a script got for them. */
     private final Map<String, Found> compared = new ConcurrentHashMap<>();
@@ -69,6 +77,7 @@ final class LabNames {
         this.context = context;
         this.services = services;
         this.shares = shares;
+        named = new NamedShare(context.overview());
     }
 
     /** @throws PythonData.Missing when nothing goes by that name, or more than one company */
@@ -77,13 +86,16 @@ final class LabNames {
         if (wanted.isEmpty()) throw new PythonData.Missing("Es fehlt der Name des Werts.");
         String key = wanted.toLowerCase(Locale.ROOT);
         Found known = found.get(key);
-        if (known == null) found.put(key, known = index(wanted).orElseGet(() -> share(wanted)));
+        if (known != null) return known;
+        known = index(wanted).orElseGet(() -> share(wanted));
+        // Without an ISIN it is looked for again: the user may log in only after the first question.
+        if (!known.isin().isEmpty() || known.instrument() != null) found.put(key, known);
         return known;
     }
 
     private Found share(String wanted) {
         SecurityLookup.Answer answer = shares.find(wanted);
-        if (answer.found()) return found(answer.security());
+        if (answer.found()) return listed(answer.security());
         if (!answer.others().isEmpty()) {
             throw new PythonData.Missing("„" + wanted + "“ passt auf mehrere Werte: " + answer.others().stream()
                     .map(SecurityLookup.Security::described).collect(Collectors.joining(", ")) + ". Eine ISIN ist eindeutig.");
@@ -105,18 +117,39 @@ final class LabNames {
         Map<String, Found> hits = new LinkedHashMap<>();
         index(text).ifPresent(one -> add(hits, one));
         SecurityLookup.Answer answer = shares.find(text);
-        if (answer.found()) add(hits, found(answer.security()));
-        for (SecurityLookup.Security other : answer.others()) add(hits, found(other));
+        if (answer.found()) add(hits, listed(answer.security()));
+        List<Found> others = answer.others().stream().map(this::found).toList();
+        others.stream().filter(one -> !one.isin().isEmpty()).forEach(one -> add(hits, one));
         try {
             for (Instrument hit : context.overview().findInstruments(text).instruments()) add(hits, found(hit));
         } catch (RuntimeException unreachable) {
-            if (hits.isEmpty()) throw new PythonData.Missing("Die Suche beim Broker geht gerade nicht, und sonst kennt das Programm „" + text + "“ nicht.");
+            if (hits.isEmpty() && others.isEmpty()) {
+                throw new PythonData.Missing("Die Suche beim Broker geht gerade nicht, und sonst kennt das Programm „" + text + "“ nicht.");
+            }
         }
+        // Of these only the symbol is known, so what has an ISIN comes first.
+        others.forEach(one -> add(hits, one));
         return hits.values().stream().limit(Math.max(1, limit)).toList();
     }
 
     private static void add(Map<String, Found> hits, Found one) {
         hits.putIfAbsent(one.isin().isEmpty() ? one.name() : one.isin(), one);
+    }
+
+    /**
+     * Of most smaller American companies the program knows only symbol and name; prices go by the ISIN, and that the broker has.
+     * Without it the symbol still leads to what the company reports.
+     */
+    private Found listed(SecurityLookup.Security share) {
+        if (!share.isin().isEmpty()) return found(share);
+        // A preferred share or a warrant goes by the name of its company, too; the share of that name is another security.
+        SecurityLookup.Security main = shares.find(share.name()).security();
+        if (main != null && !main.symbol().isEmpty() && !main.symbol().equals(share.symbol())) return found(share);
+        try {
+            return found(named.find(share.name()).map(hit -> new SecurityLookup.Security(hit.isin(), hit.wkn(), share.symbol(), share.name())).orElse(share));
+        } catch (RuntimeException unreachable) {
+            return found(share);
+        }
     }
 
     private Found found(SecurityLookup.Security share) {
@@ -143,6 +176,10 @@ final class LabNames {
     /** The broker's instrument behind it; needed for everything but the daily prices of the shared store. */
     Instrument instrument(Found one) {
         if (one.instrument() != null) return one.instrument();
+        if (one.isin().isEmpty() && !one.american().isEmpty()) {
+            throw new PythonData.Missing("Zu " + one.described() + " ist beim Broker keine Aktie eindeutig zu finden. "
+                    + "Mit der ISIN klappt es; desk.search(\"…\") zeigt, was der Broker hat.");
+        }
         return BrokerInstruments.byIsin(context.overview(), one.isin())
                 .orElseThrow(() -> new PythonData.Missing("Der Broker führt " + one.described() + " nicht."));
     }

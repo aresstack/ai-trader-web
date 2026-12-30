@@ -207,6 +207,7 @@ class ChanceRiskInteractionTest {
         Node canvas = canvas(chart);
         Drawing drawn = draw(chart, 300, 220, 460, 270);
         assertEquals(3, chart.drawings().namedPrices(chart.projection()).size(), "in hand");
+        assertEquals(6, chart.ownTags().size(), "a problem report covers its three tags and the prices on the axis");
         mouse(canvas, MouseEvent.MOUSE_PRESSED, 800, 430);
         mouse(canvas, MouseEvent.MOUSE_RELEASED, 800, 430);
         mouse(canvas, MouseEvent.MOUSE_MOVED, 800, 430);
@@ -215,6 +216,7 @@ class ChanceRiskInteractionTest {
         assertFalse(card.card.isVisible(), "a click beside it puts it down, the card goes");
         assertEquals("", chart.companionWords(drawn));
         assertEquals(List.of(), chart.drawings().namedPrices(chart.projection()));
+        assertEquals(List.of(), chart.ownTags());
         mouse(canvas, MouseEvent.MOUSE_MOVED, 380, 230);
         chart.layout();
         assertEquals(List.of(levels(drawn).entry(), levels(drawn).stop(), levels(drawn).target()), chart.drawings().namedPrices(chart.projection()));

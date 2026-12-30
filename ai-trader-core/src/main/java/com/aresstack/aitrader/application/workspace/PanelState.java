@@ -24,7 +24,10 @@ public record PanelState(String panelId, PanelKind kind, String group, PanelSett
         Objects.requireNonNull(panelId, "panelId");
         Objects.requireNonNull(kind, "kind");
         group = group == null || group.isBlank() || isOwnGroup(group) ? null : group;
-        settings = settings == null ? PanelSettings.defaultsFor(kind) : settings;
+        boolean tabless = kind.window() == PanelKind.COMPANY && !(settings instanceof PanelSettings.CompanySettings);
+        settings = settings == null || tabless ? PanelSettings.defaultsFor(kind) : settings;
+        // An entry such as "Analysten" is a tab and never a window of its own.
+        kind = kind.window();
         row = Math.max(0, row);
         column = Math.max(0, column);
     }
@@ -80,6 +83,17 @@ public record PanelState(String panelId, PanelKind kind, String group, PanelSett
      */
     public boolean showsUnderlying() {
         return kind.aboutUnderlying() || settings instanceof PanelSettings.ChartSettings chart && !chart.productPrices();
+    }
+
+    /** Whether this is the window an entry means: one of the kind, and on the tab the entry leads to, if it leads to one. */
+    public boolean shows(PanelKind entry) {
+        return kind == entry.window() && CompanyTab.of(entry)
+                .map(tab -> settings instanceof PanelSettings.CompanySettings company && company.tab() == tab).orElse(true);
+    }
+
+    /** The entry that leads to what the window shows: that of the tab in front, where a tab has one, else the kind. */
+    public PanelKind entry() {
+        return settings instanceof PanelSettings.CompanySettings company ? company.tab().entry() : kind;
     }
 
     public Optional<String> groupIfLinked() {

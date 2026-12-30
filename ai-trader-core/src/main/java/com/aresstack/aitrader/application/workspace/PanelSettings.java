@@ -21,7 +21,7 @@ import java.util.Set;
 
 /** Typed, persistable settings of one panel. */
 public sealed interface PanelSettings permits PanelSettings.ChartSettings, PanelSettings.NewsSettings,
-        PanelSettings.TimeAndSalesSettings, PanelSettings.WatchlistSettings, PanelSettings.NoSettings {
+        PanelSettings.TimeAndSalesSettings, PanelSettings.WatchlistSettings, PanelSettings.CompanySettings, PanelSettings.NoSettings {
 
     /** Indicator or drawing placed over the price series; computed later by the analysis module. */
     /**
@@ -533,6 +533,13 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
         }
     }
 
+    /** The tab a window "Unternehmen" stands on; every such window keeps its own. */
+    record CompanySettings(CompanyTab tab) implements PanelSettings {
+        public CompanySettings {
+            tab = tab == null ? CompanyTab.PROFILE : tab;
+        }
+    }
+
     record NoSettings() implements PanelSettings {
         public static final NoSettings INSTANCE = new NoSettings();
     }
@@ -543,6 +550,7 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
             case NEWS -> new NewsSettings(StoryFilter.Scope.THIS);
             case TIME_AND_SALES -> TimeAndSalesSettings.defaults();
             case WATCHLIST -> WatchlistSettings.defaults();
+            case COMPANY, ANALYSTS, FUNDAMENTAL_CHART -> new CompanySettings(CompanyTab.of(kind).orElse(null));
             default -> NoSettings.INSTANCE;
         };
     }
