@@ -3,16 +3,12 @@ package demo.ui.fx.research.screener;
 import com.aresstack.aitrader.analysis.research.screener.MarketFacts;
 import com.aresstack.aitrader.analysis.research.screener.ReadySearches;
 import com.aresstack.aitrader.analysis.research.screener.SearchResult;
-import com.aresstack.aitrader.analysis.research.screener.SearchResult.Hit;
 import com.aresstack.aitrader.analysis.research.screener.SearchRun;
-import com.aresstack.aitrader.analysis.research.screener.StockFacts;
 import com.aresstack.aitrader.analysis.research.screener.StockSearch;
-import com.aresstack.aitrader.application.notify.Notice;
-import com.aresstack.aitrader.application.notify.Notifications;
 
-import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -22,7 +18,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
-import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -40,6 +35,10 @@ public final class SearchDesk implements AutoCloseable {
         /** Somebody wants the user to see a search, e.g. a notice about a new hit. */
         default void asked(Request request) {
         }
+
+        /** A search was added, changed or deleted, or its bell was switched. */
+        default void searchesChanged() {
+        }
     }
 
     /** @param search id of a search, or null for just the market */
@@ -48,13 +47,11 @@ public final class SearchDesk implements AutoCloseable {
 
     /** Below this part of a market a result is a beginning, not something to tell the user about. */
     private static final double COMPLETE = 0.9;
-    private static final int NAMED = 4;
 
     private final StockDesk stocks;
     private final SearchBook book;
-    private final Supplier<Optional<Notifications>> notifications;
+    private final SearchBells bells;
     private final Runnable openWindow;
-    private final Clock clock;
     private final List<Listener> listeners = new CopyOnWriteArrayList<>();
     /** Owner to the market its window shows and the search selected there. */
     private final Map<String, Request> watching = new ConcurrentHashMap<>();
@@ -69,20 +66,27 @@ public final class SearchDesk implements AutoCloseable {
     private volatile Request request;
 
     /** @param openWindow brings the window of the searches on screen */
-    SearchDesk(StockDesk stocks, SearchBook book, Supplier<Optional<Notifications>> notifications, Runnable openWindow, Clock clock) {
+    SearchDesk(StockDesk stocks, SearchBook book, SearchBells bells, Runnable openWindow) {
         this.stocks = stocks;
         this.book = book;
-        this.notifications = notifications;
+        this.bells = bells;
         this.openWindow = openWindow;
-        this.clock = clock;
         stocks.listen(new StockDesk.Listener() {
             @Override public void changed(String market) {
                 if (used(market)) later(market);
             }
         });
         book.onChange(() -> {
-            watchBells();
             watching.values().stream().map(Request::market).distinct().forEach(this::later);
+            listeners.forEach(Listener::searchesChanged);
+        });
+        bells.onChange(() -> {
+            // What somebody waits for is looked for without any window.
+            bells.watched().forEach(place -> {
+                stocks.need(place.market());
+                if (result(place.market(), place.search()).isEmpty()) later(place.market());
+            });
+            listeners.forEach(Listener::searchesChanged);
         });
     }
 
@@ -100,11 +104,6 @@ public final class SearchDesk implements AutoCloseable {
 
     public void forget(Listener listener) {
         listeners.remove(listener);
-    }
-
-    /** Starts looking for new hits in the markets the user wants to hear from. */
-    void watchBells() {
-        book.watched().forEach(stocks::need);
     }
 
     /** The owner's window shows this market with this search; the search is run first. */
@@ -145,7 +144,7 @@ public final class SearchDesk implements AutoCloseable {
     }
 
     private boolean used(String market) {
-        return watching.values().stream().anyMatch(shown -> shown.market().equals(market)) || book.watched().contains(market);
+        return watching.values().stream().anyMatch(shown -> shown.market().equals(market)) || bells.watched().stream().anyMatch(place -> place.market().equals(market));
     }
 
     private void later(String market) {
@@ -176,7 +175,8 @@ public final class SearchDesk implements AutoCloseable {
             SearchResult result = SearchRun.run(search, facts);
             results.put(new Request(market, search.id()), result);
             listeners.forEach(listener -> listener.found(market, result));
-            tell(result, facts);
+            // Below that part of a market the hits are remembered, but nobody is told yet.
+            bells.found(result, facts.stocks().stream().filter(facts::current).count() >= COMPLETE * facts.members());
         }
     }
 
@@ -186,48 +186,72 @@ public final class SearchDesk implements AutoCloseable {
                 .map(Request::search).collect(Collectors.toSet());
         boolean shown = watching.values().stream().anyMatch(one -> one.market().equals(market));
         List<StockSearch> searches = new ArrayList<>(book.all());
-        if (!shown) searches.removeIf(search -> book.bell(search.id()).filter(bell -> bell.on() && bell.market().equals(market)).isEmpty());
+        if (!shown) {
+            Set<Request> waited = bells.watched();
+            searches.removeIf(search -> !waited.contains(new Request(market, search.id())));
+        }
         searches.sort(java.util.Comparator.comparingInt(search -> selected.contains(search.id()) ? 0 : search.id().equals(ReadySearches.PATTERN.id()) ? 2 : 1));
         return searches;
     }
 
-    // ── Telling the user ────────────────────────────────────────
+    // ── The user's own searches and the bells ───────────────────
+
+    /** Whether the user is told about new hits of this search in this market. */
+    public boolean rings(String market, String search) {
+        return market != null && search != null && bells.on(new Request(market, search));
+    }
 
     /** Switches the notices of a search on or off for this market; hits that are there already are no news. */
     public void ring(String search, String market, boolean on) {
-        if (on) result(market, search).filter(result -> result.session() != null)
-                .ifPresent(result -> book.tell(search, result.session(), fresh(result).stream().map(hit -> hit.stock().isin()).collect(Collectors.toSet())));
-        book.ring(search, market, on);
+        Request place = new Request(market, search);
+        bells.ring(place, label(place), on);
     }
 
-    private static List<Hit> fresh(SearchResult result) {
-        return result.hits().stream().filter(Hit::fresh).toList();
+    /** What the user calls a search in a market, e.g. "Stark gefallen, DAX". */
+    public String label(Request place) {
+        return book.find(place.search()).map(StockSearch::name).orElse("Suche")
+                + stocks.markets().find(place.market()).map(market -> ", " + market.label()).orElse("");
     }
 
-    private void tell(SearchResult result, MarketFacts facts) {
-        String search = result.search().id();
-        if (book.bell(search).filter(bell -> bell.on() && bell.market().equals(result.market())).isEmpty()) return;
-        long current = facts.stocks().stream().filter(facts::current).count();
-        if (result.session() == null || current < COMPLETE * facts.members()) return;
-        List<Hit> fresh = fresh(result);
-        Set<String> news = book.tell(search, result.session(), fresh.stream().map(hit -> hit.stock().isin()).collect(Collectors.toSet()));
-        if (news.isEmpty()) return;
-        List<Hit> told = fresh.stream().filter(hit -> news.contains(hit.stock().isin())).toList();
-        notifications.get().ifPresent(center -> center.tell(notice(result, told)));
+    /**
+     * Keeps an own search. A new one tells about new hits in the market it was made for until the user switches that off.
+     *
+     * @return the search as it is kept; its name may have got a number so that no two have the same
+     */
+    public StockSearch save(StockSearch search, String market) {
+        boolean fresh = !book.isOwn(search.id());
+        StockSearch kept = book.save(search, market);
+        if (fresh && market != null) ring(kept.id(), market, true);
+        else bells.renamed(kept.id(), this::label);
+        return kept;
     }
 
-    private Notice notice(SearchResult result, List<Hit> hits) {
-        String name = result.search().name();
-        Request place = new Request(result.market(), result.search().id());
-        boolean single = hits.size() == 1;
-        String title = single ? hits.getFirst().stock().name() + ": " + name : name + ": " + hits.size() + " neue Treffer";
-        String text = single ? hits.getFirst().reason()
-                : hits.stream().limit(NAMED).map(Hit::stock).map(StockFacts::name).collect(Collectors.joining(", "))
-                  + (hits.size() > NAMED ? " und " + (hits.size() - NAMED) + " weitere" : "") + " (" + result.marketLabel() + ")";
-        return new Notice("search:" + place.market() + ":" + place.search(), Notice.Kind.NEWS, title, text, null, clock.instant(), () -> open(place));
+    /** Takes a deletion back, with its bell. */
+    public void restore(StockSearch search, String market, boolean rang) {
+        StockSearch kept = book.save(search, market);
+        if (rang && market != null) ring(kept.id(), market, true);
+    }
+
+    public void delete(String search) {
+        bells.forget(search);
+        book.delete(search);
+    }
+
+    /** What an alarm can wait for: every search in the markets on screen, the own ones where they were made, and what has one. */
+    public List<Request> places() {
+        Set<Request> places = new LinkedHashSet<>();
+        List<String> markets = watching.values().stream().map(Request::market).distinct().toList();
+        if (markets.isEmpty()) markets = stocks.markets().all().stream().limit(1).map(StockMarkets.Market::id).toList();
+        for (StockSearch search : book.all()) {
+            for (String market : markets) places.add(new Request(market, search.id()));
+            book.market(search.id()).ifPresent(market -> places.add(new Request(market, search.id())));
+        }
+        places.addAll(bells.watched());
+        return List.copyOf(places);
     }
 
     @Override public void close() {
+        bells.close();
         worker.shutdownNow();
     }
 }
