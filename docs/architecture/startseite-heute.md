@@ -36,10 +36,11 @@ Regeln, die für alle gelten:
 - Der Satz über den Markt entsteht aus den Zahlen (`MarketSentence`), nicht aus einem Sprachmodell.
 - Abends stehen die US-Märkte vorn, am Wochenende heißen die Karten „Die Woche an den Märkten“ und „Nächste Woche“.
 - Die kleinen Tageslinien zeigen den Handelstag nach der Regel aller Charts (`docs/domain/boersentage.md`): der letzte
-  ganz, bis der neue Kurse hat, dann nur der neue. Die Veränderung daneben gehört zu diesem Tag. Rechnet die Bank nachts
-  schon mit dem neuen Vortagesschluss, kommt der richtige aus den Tageskerzen (`DayCourses.settled`); bis sie da sind,
-  steht keine Veränderung da statt einer falschen Null. Eine Linie, die weiter zurückreicht als die Veränderung daneben,
-  ist grau.
+  ganz, bis der neue Kurse hat, dann nur der neue. Linie und Veränderung daneben gehören immer zum selben Tag; bis zur
+  ersten Kerze eines neuen Tages gibt es keine Linie. Rechnet die Bank nachts schon mit dem neuen Vortagesschluss,
+  kommt der richtige aus den Tageskerzen (`DayCourses.settled`); bis sie da sind, steht keine Veränderung da statt
+  einer falschen Null. Eine Linie, die weiter zurückreicht als die Veränderung daneben, ist grau. Hat ein Wert im
+  Depot heute noch keinen Kurs, zählt er für „heute“ mit null, nicht mit dem Gewinn von gestern.
 - Ohne Kurse behauptet keine Karte etwas: „Heute nichts, was sich aufdrängt“ steht erst da, wenn gesucht wurde.
 - „Xetra öffnet in 2 Stunden“ und „Heute Feiertag in den USA“ kommen aus `VenueCalendars` und `TradingCalendar`.
 
