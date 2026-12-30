@@ -115,6 +115,18 @@ class PracticeBrokerTest {
         same("101", broker.portfolio(account).positions().getFirst().averageCost());
     }
 
+    /** The line in the chart stands at the price that was paid, without fees and only for what is still held. */
+    @Test void thePurchasePriceIsThatOfThePiecesStillHeld() {
+        place(draft(BUY, OrderDraft.Type.MARKET, "10"));
+        market.quote(XETRA, "109", "110");
+        place(draft(BUY, OrderDraft.Type.MARKET, "10"));
+        same("105", broker.positions(account).getFirst().entry());
+        assertTrue(broker.positions(account).getFirst().averageCost().compareTo(d("105")) > 0, "the cost contains the fees");
+        place(draft(SELL, OrderDraft.Type.MARKET, "10"));
+        // What was bought first is sold first.
+        same("110", broker.positions(account).getFirst().entry());
+    }
+
     @Test void sellingBringsTheBidAndTheResultIsAfterBothFees() {
         place(draft(BUY, OrderDraft.Type.MARKET, "10"));
         market.quote(XETRA, "120", "121");
