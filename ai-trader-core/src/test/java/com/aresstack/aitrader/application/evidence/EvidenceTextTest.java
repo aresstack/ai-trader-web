@@ -72,6 +72,8 @@ class EvidenceTextTest {
         assertEquals("Bisher nur 12 Fälle, das sind zu wenige für eine Aussage.", EvidenceText.sentence(few));
         assertEquals("Erst 12 Fälle, zu wenige für eine Aussage", EvidenceText.brief(few));
         assertFalse(EvidenceText.buyAnswer(few, few.headline()).contains("%"));
+        EvidenceReport crowded = report(Expectation.HIGHER, 0.7, outcome(60, 85, 4.8, 83, 0.6, 52, Verdict.TOO_FEW));
+        assertEquals("Es gibt 85 Fälle, aber sie stammen aus zu wenigen verschiedenen Zeiträumen für eine Aussage.", EvidenceText.sentence(crowded));
         EvidenceReport none = report(Expectation.HIGHER, 0.7, outcome(10, 0, 0, 0, 0.6, 52, Verdict.TOO_FEW));
         assertEquals("Noch kein Fall gemessen", EvidenceText.brief(none));
     }

@@ -23,7 +23,6 @@ import java.util.Optional;
 import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The sources that hand the rules' findings out, as a run sees them. */
@@ -52,12 +51,10 @@ class ChartIdeasTest {
 
     /** A rule that fires whenever it is told to. */
     private static final class Told implements ChartRule {
-        private final boolean alone;
         private final Function<Course, List<Integer>> days;
         private int asked;
 
-        Told(boolean alone, Function<Course, List<Integer>> days) {
-            this.alone = alone;
+        Told(Function<Course, List<Integer>> days) {
             this.days = days;
         }
 
@@ -77,14 +74,6 @@ class ChartIdeasTest {
         @Override public void explain(Course course, Signal signal, IdeaSecurity security, Candidate.Builder idea, LocalDate today) {
             idea.because(new IdeaReason("told", ReasonOrigin.CHART, "Signal vom " + course.day(signal.index()), "Tageskurse", 20)).lapses("nie");
         }
-
-        @Override public boolean standsAlone() {
-            return alone;
-        }
-
-        @Override public boolean supportsUnproven() {
-            return true;
-        }
     }
 
     private static List<Integer> every(int step, int from, int to) {
@@ -94,7 +83,7 @@ class ChartIdeasTest {
     }
 
     @Test void whatWasComputedForAShareIsKeptUntilItsPricesChange() {
-        Told rule = new Told(true, course -> List.of(course.last()));
+        Told rule = new Told(course -> List.of(course.last()));
         RuleSource source = new RuleSource("told", "Erfunden", "", List.of(rule));
         List<DailyBar> bars = Prices.random(5, 300, START);
         IdeaSecurity share = share(1, "");
@@ -112,13 +101,13 @@ class ChartIdeasTest {
 
     @Test void onlyASignalOfTheLastDaysIsAnIdea() {
         List<DailyBar> bars = Prices.random(5, 300, START);
-        assertEquals(1, run(new RuleSource("told", "", "", List.of(new Told(true, course -> List.of(course.last() - 2)))), stock(share(1, ""), bars)).size());
-        assertEquals(0, run(new RuleSource("told", "", "", List.of(new Told(true, course -> List.of(course.last() - 3)))), stock(share(1, ""), bars)).size());
+        assertEquals(1, run(new RuleSource("told", "", "", List.of(new Told(course -> List.of(course.last() - 2)))), stock(share(1, ""), bars)).size());
+        assertEquals(0, run(new RuleSource("told", "", "", List.of(new Told(course -> List.of(course.last() - 3)))), stock(share(1, ""), bars)).size());
     }
 
     @Test void aSignalWhoseStopWasReachedSinceIsOver() {
         List<DailyBar> bars = Prices.from(START).to(100, 80).to(90, 1).to(94, 1).bars();
-        assertEquals(0, run(new RuleSource("told", "", "", List.of(new Told(true, course -> List.of(79)))), stock(share(1, ""), bars)).size());
+        assertEquals(0, run(new RuleSource("told", "", "", List.of(new Told(course -> List.of(79)))), stock(share(1, ""), bars)).size());
     }
 
     /** Prices that rise after every signal and fall before it: the rule is right every time. */
@@ -128,32 +117,21 @@ class ChartIdeasTest {
         return prices.bars();
     }
 
-    @Test void aRuleThatHasToProveItselfLeadsOnlyWithAMeasuredAdvantage() {
-        List<DailyBar> bars = waves();
-        Told clever = new Told(false, course -> every(32, 59, course.last()));
-        Candidate proven = run(new RuleSource("told", "", "", List.of(clever)), stock(share(1, ""), bars)).getFirst();
-        assertEquals(Candidate.Role.LEAD, proven.role());
-        assertTrue(proven.record().proven(3), proven.record().toString());
-        assertEquals("Erfundene Regel", proven.record().rule());
-        assertEquals(20, proven.points());
+    @Test void anIdeaCarriesTheMeasurementOfItsRule() {
+        Told clever = new Told(course -> every(32, 59, course.last()));
+        Candidate idea = run(new RuleSource("told", "", "", List.of(clever)), stock(share(1, ""), waves())).getFirst();
+        assertEquals(Candidate.Role.LEAD, idea.role());
+        assertEquals("Erfundene Regel", idea.record().rule());
+        assertTrue(idea.record().followed() && idea.record().proven(), idea.record().toString());
 
-        // Fires on the way down, just before the low: nothing gained.
-        Told blind = new Told(false, course -> {
+        // Fires on the way down, just before the low: worse than buying on any day, and the idea says so.
+        Told blind = new Told(course -> {
             List<Integer> days = every(32, 69, course.last());
             days.add(course.last());
             return days;
         });
-        List<Candidate> judged = run(new RuleSource("told", "", "", List.of(blind)), stock(share(1, ""), bars));
-        assertEquals(0, judged.size(), "schlechter als üblich, also kein Wort: " + judged);
-    }
-
-    @Test void withoutEnoughCasesAFormationOnlySupportsAtHalfWeight() {
-        Told rare = new Told(false, course -> List.of(100, course.last()));
-        Candidate candidate = run(new RuleSource("told", "", "", List.of(rare)), stock(share(1, ""), waves())).getFirst();
-        assertEquals(Candidate.Role.SUPPORT, candidate.role());
-        assertEquals(10, candidate.points());
-        assertNull(candidate.record());
-        assertNull(candidate.levels());
+        Candidate poor = run(new RuleSource("told", "", "", List.of(blind)), stock(share(1, ""), waves())).getFirst();
+        assertTrue(poor.record().advantage() < 0, poor.record().toString());
     }
 
     // ---- branches

@@ -14,6 +14,7 @@ import java.util.Optional;
  * buys at the ask, the result of selling at once at the bid and the bid needed to cover the costs
  * or to keep a chosen profit. Result = q × (bid − ask) − purchase costs − sale costs; the spread
  * is in the two prices and is not deducted again. An unknown fee leaves every figure built on it empty.
+ * Prices are in the listing's currency, every amount is in the currency of the budget.
  *
  * @param quantity        largest whole number of pieces the budget pays for including purchase costs; zero when none
  * @param purchaseVolume  quantity times ask
