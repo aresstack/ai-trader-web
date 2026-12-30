@@ -31,6 +31,11 @@ setup.views().panel(PanelKind.TODAY, (state, context, workspace) -> new TodayPan
 Erst damit erscheint es im Menü, in den Tastenkombinationen und bei den Beratern (`ResearchPanels.offered`). Vorher
 gibt es keinen Weg zu einem leeren Fenster. Wirft `install`, bleibt nur dieses Feature aus.
 
+Zeigt das Fenster ein einzelnes Wertpapier, steht seine Art in `PanelKind.instrumentBound()`. Mehr braucht es nicht: Kette, Kürzel mit
+Suche, Drop-Ziel und das Merken über Neustarts erbt es dann vom gemeinsamen Rahmen (`InstrumentPanelFrame`), und sein Inhalt reagiert nur auf
+`selectionChanged(…)`. Kein Fenster baut dafür eine eigene Auswahl ein. Die Kette ist als Symbol für diese
+[Verknüpfung](workspace-and-commands.md#verknüpfung-der-fenster) reserviert; ein Link auf eine Webseite bekommt ein anderes.
+
 Daten liegen unter `setup.folder("<name>")` und werden mit `VersionedJsonFile` geschrieben. Sie sind damit von selbst Teil
 der [täglichen Sicherung](sicherung.md); was das Programm jederzeit wieder laden kann, kommt in den Unterordner `cache` und
 bleibt draußen. Eine Datenbank, die offen bleibt, meldet sich bei `LiveFiles` an. Die Uhrzeit kommt aus
