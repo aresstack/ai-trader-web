@@ -10,6 +10,7 @@ import com.aresstack.aitrader.domain.trading.TradingMode;
 import com.aresstack.aitrader.domain.trading.cost.RiskLimits;
 import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import com.aresstack.aitrader.domain.trading.derivative.ValuationProfile;
+import com.aresstack.aitrader.domain.trading.plan.PlanLevels;
 import com.aresstack.aitrader.domain.trading.plan.PlanVersion;
 import com.aresstack.aitrader.domain.trading.plan.ThesisState;
 import com.aresstack.aitrader.domain.trading.plan.TradePlan;
@@ -28,6 +29,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Plans survive a restart unchanged, with every version and every part of a version. */
@@ -45,7 +47,9 @@ class JsonTradePlanStoreTest {
                 Optional.of(TradingFixtures.discountCall()),
                 Optional.of(new ValuationProfile(new BigDecimal("105"), 21, Money.eur("50"), Money.eur("2000"), Money.eur("400"), 14,
                         "demo", Set.of(ProductType.DISCOUNT_CALL))),
-                Optional.of(entry), List.of(exit), new RiskLimits(Money.eur("2000"), Money.eur("2020"), null), TradingContracts.VERSION);
+                Optional.of(entry), List.of(exit), new RiskLimits(Money.eur("2000"), Money.eur("2020"), null), TradingContracts.VERSION,
+                Optional.of(new PlanLevels(new BigDecimal("100.50"), new BigDecimal("95"), new BigDecimal("111.50"), "EUR", "DEMO-A.X",
+                        Money.eur("50"), new BigDecimal("400"))));
         return new TradePlan(new PlanId(id), Optional.of(TradingFixtures.UNDERLYING_ID), TradingFixtures.UNDERLYING, TradingMode.DEMO,
                 TradePlan.OpenedFrom.NEWS, List.of(first, second));
     }
@@ -58,6 +62,17 @@ class JsonTradePlanStoreTest {
         // The version key of the stored strategy is the one it was saved with.
         assertEquals(plan.current().entry().orElseThrow().parameterVersion(),
                 reopened.load().get(0).current().entry().orElseThrow().parameterVersion());
+    }
+
+    /** Plans written before there were levels have none, and stay as they were. */
+    @Test void aPlanFromBeforeTheLevelsReads() throws IOException {
+        PlanStorage.plans(directory).save(fullPlan("DEMO-PLAN-1"));
+        Path file = directory.resolve("plans.json");
+        Files.writeString(file, Files.readString(file).replaceAll("(?s),\\s*\"levels\"\\s*:\\s*(null|\\{[^{}]*(\\{[^{}]*\\}[^{}]*)*\\})", ""));
+        assertFalse(Files.readString(file).contains("levels"));
+        TradePlan old = PlanStorage.plans(directory).load().get(0);
+        assertEquals(Optional.empty(), old.current().levels());
+        assertEquals(fullPlan("DEMO-PLAN-1").current().exits(), old.current().exits());
     }
 
     @Test void savingReplacesOnePlanAndKeepsTheOthers() {

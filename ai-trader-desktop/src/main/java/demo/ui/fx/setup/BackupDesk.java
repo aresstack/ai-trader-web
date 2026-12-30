@@ -13,13 +13,7 @@ import com.aresstack.aitrader.application.notify.Notifications;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import demo.ui.fx.DemoMode;
-import demo.ui.fx.header.FxStatusBar;
-import demo.ui.fx.header.FxStatusBarRegistry;
-import demo.ui.fx.ui.Dialogs;
 import demo.ui.fx.workspace.DesktopContext;
-import javafx.application.Platform;
-import javafx.scene.control.Alert;
-import javafx.stage.Window;
 
 import java.io.IOException;
 import java.nio.file.DirectoryStream;
@@ -129,7 +123,7 @@ public final class BackupDesk implements AutoCloseable {
         describe(context);
         Notifications notices = context.research().findOr(Notifications.class, new Notifications());
         worker.scheduleWithFixedDelay(() -> daily(notices, open), FIRST.toMillis(), AGAIN.toMillis(), TimeUnit.MILLISECONDS);
-        backups.restored().ifPresent(this::tell);
+        backups.restored().ifPresent(result -> tell(notices, result, open));
     }
 
     private void daily(Notifications notices, Runnable open) {
@@ -147,22 +141,13 @@ public final class BackupDesk implements AutoCloseable {
         }
     }
 
-    /** What became of the state that was to be brought back; only what went wrong stands in the way. */
-    private void tell(RestoreResult result) {
+    /** What became of the state that was to be brought back. */
+    private void tell(Notifications notices, RestoreResult result, Runnable open) {
         String when = StateWords.when(result.state(), clock.instant(), zone);
-        Platform.runLater(() -> {
-            FxStatusBar bar = FxStatusBarRegistry.get();
-            if (result.worked()) {
-                if (bar != null) bar.showMessage("Zurückgeholt: Stand " + when);
-                return;
-            }
-            Alert alert = new Alert(Alert.AlertType.WARNING, result.problem());
-            alert.setTitle("Stand " + when + " nicht zurückgeholt");
-            alert.setHeaderText(null);
-            Window.getWindows().stream().filter(Window::isFocused).findFirst().ifPresent(alert::initOwner);
-            Dialogs.decorate(alert);
-            alert.show();
-        });
+        notices.tell(result.worked()
+                ? new Notice("backup-restored", Notice.Kind.INFO, "Stand zurückgeholt: " + when,
+                "Der Stand von vorher ist auch noch da.", null, clock.instant(), open)
+                : new Notice("backup-restored", Notice.Kind.PROBLEM, "Stand nicht zurückgeholt: " + when, result.problem(), null, clock.instant(), open));
     }
 
     // ── How much there is of each kind ────────────────────────

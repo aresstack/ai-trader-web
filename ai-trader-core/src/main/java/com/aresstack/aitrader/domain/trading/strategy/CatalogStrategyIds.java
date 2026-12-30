@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.domain.trading.strategy;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Stable ids of the chart strategies from the catalogue of issue #37. Each exists twice: as an
@@ -43,6 +44,11 @@ public final class CatalogStrategyIds {
     /** Id of the exit strategy that closes a long position on the opposite signal of an entry strategy. */
     public static String exitOf(String entryId) {
         return "e-" + entryId;
+    }
+
+    /** The entry strategy whose counter signal an exit strategy sells on; empty for any other id. */
+    public static Optional<String> entryOf(String exitId) {
+        return exitId != null && exitId.startsWith("e-") && ENTRIES.contains(exitId.substring(2)) ? Optional.of(exitId.substring(2)) : Optional.empty();
     }
 
     /** Number of the strategy in the list of issue #37. */

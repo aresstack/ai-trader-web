@@ -256,6 +256,25 @@ class EventCalendarTest {
         assertEquals(2, calendar.entries(EventQuery.day(REPORT_DAY)).size());
     }
 
+    /** A check of one provider leaves the others in peace and keeps their state. */
+    @Test void onlyTheWantedProvidersAreAsked() {
+        EventCalendar calendar = new EventCalendar(clock);
+        List<String> asked = new java.util.ArrayList<>();
+        for (String name : List.of("Finviz", "comdirect")) {
+            calendar.addSource(new EventCalendarSource() {
+                @Override public String name() { return name; }
+                @Override public EventFeed load(EventQuery query) {
+                    asked.add(name);
+                    return EventFeed.of(List.of(report(TESTCO, REPORT_DAY, MarketPhase.UNKNOWN, name)));
+                }
+            });
+        }
+        assertEquals(1, calendar.refresh(EventQuery.day(REPORT_DAY), "comdirect"::equals).size());
+        assertEquals(List.of("comdirect"), asked);
+        assertTrue(calendar.sourceState("Finviz").isEmpty());
+        assertEquals(2, calendar.refresh(EventQuery.day(REPORT_DAY)).size());
+    }
+
     @Test void t14_anEmptyDeliveryKeepsTheLastValidStateAndWarns() {
         EventCalendar calendar = new EventCalendar(clock);
         calendar.record(List.of(report(TESTCO, REPORT_DAY, MarketPhase.AFTER_CLOSE, "Finviz")));

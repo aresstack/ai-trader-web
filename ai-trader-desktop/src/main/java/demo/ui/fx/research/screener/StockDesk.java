@@ -1,0 +1,355 @@
+package demo.ui.fx.research.screener;
+
+import com.aresstack.aitrader.analysis.research.screener.MarketFacts;
+import com.aresstack.aitrader.analysis.research.screener.StockFacts;
+import com.aresstack.aitrader.analysis.research.screener.VolumeCurve;
+import com.aresstack.aitrader.application.research.history.DailyHistory;
+import com.aresstack.aitrader.application.research.history.DailySeries;
+import com.aresstack.aitrader.application.research.history.HistoryGroup;
+import com.aresstack.aitrader.application.research.history.HistoryKeeper;
+import com.aresstack.aitrader.application.research.history.HomeMarket;
+import com.aresstack.aitrader.application.research.history.SessionTimes;
+import com.aresstack.aitrader.application.research.sectors.StockSectors;
+import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * The one state that screener, sectors, market map and the advisors' tools look at: for every market in use the facts of
+ * its shares, computed from the shared daily bars, the application's sectors and the companies' figures.
+ *
+ * <p>A market is read when somebody needs it ({@link #show}, {@link #need}) and kept from then on. The first state appears
+ * while the rest is still being read; afterwards only the shares are read again whose days the {@link HistoryKeeper} says
+ * have changed. Whatever was shown stays until something newer is there. Nothing here asks the broker.
+ *
+ * <p>May be used from any thread; listeners are called on the desk's own threads.
+ */
+public final class StockDesk implements AutoCloseable {
+    public interface Listener {
+        /** A newer state of the market is there. */
+        default void changed(String market) {
+        }
+
+        /** The collection of the market's daily bars has moved on. */
+        default void progressed(HistoryKeeper.Progress progress) {
+        }
+
+        /** Another market can be chosen, or one is gone. */
+        default void marketsChanged() {
+        }
+    }
+
+    private static final int LANES = 3;
+    private static final int BATCH = 48;
+    private static final long PUBLISH_EVERY = Duration.ofMillis(700).toNanos();
+
+    private record Key(String home, String isin) {
+    }
+
+    private final DailyHistory history;
+    private final HistoryKeeper keeper;
+    private final StockMarkets markets;
+    private final StockSectors sectors;
+    private final FigureBook figures;
+    private final ReportDates reports;
+    private final Clock clock;
+    private final List<Listener> listeners = new CopyOnWriteArrayList<>();
+    private final ExecutorService lanes = Executors.newFixedThreadPool(LANES, task -> thread(task, "stock-desk-read"));
+    private final ExecutorService builder = Executors.newSingleThreadExecutor(task -> thread(task, "stock-desk"));
+
+    private final Map<Key, StockFacts> stocks = new ConcurrentHashMap<>();
+    private final Map<String, MarketFacts> facts = new ConcurrentHashMap<>();
+    /** Markets somebody has asked for; they are kept current. */
+    private final Set<String> used = ConcurrentHashMap.newKeySet();
+    /** Guards the two sets below, which collect the work while the builder is busy. */
+    private final Object work = new Object();
+    private final Set<String> marketsToBuild = new LinkedHashSet<>();
+    private final Set<String> sharesToRead = new LinkedHashSet<>();
+    private boolean building;
+
+    StockDesk(DailyHistory history, HistoryKeeper keeper, StockMarkets markets, StockSectors sectors, FigureBook figures, ReportDates reports,
+              Clock clock) {
+        this.history = history;
+        this.keeper = keeper;
+        this.markets = markets;
+        this.sectors = sectors;
+        this.figures = figures;
+        this.reports = reports;
+        this.clock = clock;
+        builder.execute(figures::open);
+        figures.onChange(isins -> later(Set.of(), isins));
+        markets.onChange(() -> {
+            // The members of a shown watchlist or index may be others now.
+            later(used, Set.of());
+            listeners.forEach(Listener::marketsChanged);
+        });
+        if (keeper != null) keeper.listen(new HistoryKeeper.Listener() {
+            @Override public void updated(HistoryKeeper.Update update) {
+                later(Set.of(), update.all());
+            }
+
+            @Override public void progressed(HistoryKeeper.Progress progress) {
+                listeners.forEach(listener -> listener.progressed(progress));
+            }
+        });
+    }
+
+    private static Thread thread(Runnable task, String name) {
+        Thread thread = new Thread(task, name);
+        thread.setDaemon(true);
+        thread.setPriority(Thread.NORM_PRIORITY - 1);
+        return thread;
+    }
+
+    public StockMarkets markets() {
+        return markets;
+    }
+
+    public void listen(Listener listener) {
+        listeners.add(listener);
+    }
+
+    public void forget(Listener listener) {
+        listeners.remove(listener);
+    }
+
+    /** The owner's window shows this market: its days are collected first, and it is read if it is not yet. */
+    public void show(String owner, String market) {
+        if (keeper != null) keeper.show(owner, market);
+        need(market);
+    }
+
+    /** The owner's window is closed or out of sight. */
+    public void hide(String owner) {
+        if (keeper != null) keeper.hide(owner);
+    }
+
+    /** Keep the facts of this market from now on; they arrive through {@link Listener#changed}. */
+    public void need(String market) {
+        if (market != null && (used.add(market) || !facts.containsKey(market))) later(Set.of(market), Set.of());
+    }
+
+    /** The newest state; empty while nothing has been read yet. */
+    public Optional<MarketFacts> facts(String market) {
+        return market == null ? Optional.empty() : Optional.ofNullable(facts.get(market));
+    }
+
+    /**
+     * The state of a market, waited for when it is not there yet. For worker threads, e.g. an advisor's tool.
+     *
+     * @return empty when nothing of the market is known within that time
+     */
+    public Optional<MarketFacts> await(String market, Duration patience) {
+        need(market);
+        long until = System.nanoTime() + patience.toNanos();
+        while (true) {
+            MarketFacts known = facts.get(market);
+            if (known != null && (known.stocks().size() >= known.members() || !busy()) || System.nanoTime() > until) return Optional.ofNullable(known);
+            try {
+                Thread.sleep(50);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return Optional.ofNullable(known);
+            }
+        }
+    }
+
+    /** Whether something is still being read or computed. */
+    public boolean busy() {
+        synchronized (work) {
+            return building;
+        }
+    }
+
+    public Optional<HistoryKeeper.Progress> progress(String market) {
+        return keeper == null || market == null ? Optional.empty() : keeper.progress(market);
+    }
+
+    /** A share of any market in use. */
+    public Optional<StockFacts> stock(String isin) {
+        return stocks.entrySet().stream().filter(entry -> entry.getKey().isin().equals(isin)).map(Map.Entry::getValue).findFirst();
+    }
+
+    // ── Reading and computing, on the desk's threads ────────────
+
+    private void later(Collection<String> build, Collection<String> read) {
+        synchronized (work) {
+            marketsToBuild.addAll(build);
+            sharesToRead.addAll(read);
+            if (building || marketsToBuild.isEmpty() && (sharesToRead.isEmpty() || used.isEmpty())) return;
+            building = true;
+        }
+        try {
+            builder.execute(this::work);
+        } catch (java.util.concurrent.RejectedExecutionException closed) {
+            synchronized (work) {
+                building = false;
+            }
+        }
+    }
+
+    private void work() {
+        while (true) {
+            Set<String> build;
+            Set<String> read;
+            synchronized (work) {
+                if (marketsToBuild.isEmpty() && sharesToRead.isEmpty()) {
+                    building = false;
+                    return;
+                }
+                build = new LinkedHashSet<>(marketsToBuild);
+                read = Set.copyOf(sharesToRead);
+                marketsToBuild.clear();
+                sharesToRead.clear();
+            }
+            try {
+                build.addAll(reread(read));
+                for (String market : build) build(market);
+            } catch (RuntimeException failure) {
+                System.getLogger(StockDesk.class.getName()).log(System.Logger.Level.WARNING, "Marktdaten nicht lesbar: " + failure.getMessage(), failure);
+            }
+        }
+    }
+
+    /** Reads the shares whose days or figures have changed; returns the markets in use that hold one of them. */
+    private Set<String> reread(Set<String> isins) {
+        Set<String> touched = new LinkedHashSet<>();
+        if (isins.isEmpty()) return touched;
+        Map<Key, HistoryGroup.Member> changed = new LinkedHashMap<>();
+        for (String market : used) {
+            markets.group(market).ifPresent(group -> group.members().forEach(member -> {
+                if (!isins.contains(member.isin())) return;
+                changed.put(key(member), member);
+                touched.add(market);
+            }));
+        }
+        read(List.copyOf(changed.values()), () -> { });
+        return touched;
+    }
+
+    private void build(String market) {
+        HistoryGroup group = markets.group(market).orElse(null);
+        if (group == null) return;
+        List<HistoryGroup.Member> missing = group.members().stream().filter(member -> !stocks.containsKey(key(member))).toList();
+        MarketFacts before = facts.get(market);
+        // A first state after the first batch; later ones only replace a smaller state.
+        read(missing, () -> {
+            if (before == null || before.stocks().size() < known(group).size()) publish(group, List.of());
+        });
+        List<StockFacts> neighbours = new ArrayList<>();
+        List<HistoryGroup.Member> further = new ArrayList<>();
+        for (String other : StockMarkets.neighbours(market)) {
+            if (!other.equals(market)) markets.group(other).ifPresent(peers -> further.addAll(peers.members()));
+        }
+        List<HistoryGroup.Member> unread = further.stream().filter(member -> !stocks.containsKey(key(member))).toList();
+        if (!unread.isEmpty()) {
+            if (!missing.isEmpty() || before == null) publish(group, List.of());
+            read(unread, () -> { });
+        }
+        further.forEach(member -> Optional.ofNullable(stocks.get(key(member))).ifPresent(neighbours::add));
+        publish(group, neighbours);
+    }
+
+    private void publish(HistoryGroup group, List<StockFacts> neighbours) {
+        List<StockFacts> shares = known(group);
+        LocalDate today = LocalDate.now(clock.withZone(group.members().isEmpty() ? clock.getZone() : group.members().getFirst().market().zone()));
+        facts.put(group.id(), new MarketFacts(group.id(), group.label(), group.members().size(), shares, neighbours, today, stock -> reports.next(stock, today)));
+        listeners.forEach(listener -> listener.changed(group.id()));
+    }
+
+    private List<StockFacts> known(HistoryGroup group) {
+        return group.members().stream().map(member -> stocks.get(key(member))).filter(java.util.Objects::nonNull).toList();
+    }
+
+    private static Key key(HistoryGroup.Member member) {
+        return new Key(member.market().id(), member.isin());
+    }
+
+    /** Reads these shares side by side; {@code meanwhile} is called on this thread now and then while it goes on. */
+    private void read(List<HistoryGroup.Member> members, Runnable meanwhile) {
+        List<Future<?>> parts = new ArrayList<>();
+        for (int from = 0; from < members.size(); from += BATCH) {
+            List<HistoryGroup.Member> part = members.subList(from, Math.min(members.size(), from + BATCH));
+            parts.add(lanes.submit(() -> part.forEach(this::read)));
+        }
+        long told = System.nanoTime() - PUBLISH_EVERY;
+        for (Future<?> part : parts) {
+            try {
+                part.get();
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return;
+            } catch (ExecutionException failure) {
+                System.getLogger(StockDesk.class.getName()).log(System.Logger.Level.DEBUG, "Tageskurse nicht lesbar", failure.getCause());
+            }
+            if (part != parts.getLast() && System.nanoTime() - told >= PUBLISH_EVERY) {
+                meanwhile.run();
+                told = System.nanoTime();
+            }
+        }
+    }
+
+    private void read(HistoryGroup.Member member) {
+        DailySeries series = history.stored(member.isin(), member.market(), StockFacts.KEPT).orElse(null);
+        if (series == null || series.bars().isEmpty()) return;
+        stocks.put(key(member), new StockFacts(member.isin(), member.name(), series, sectors.find(member.isin()).orElse(null),
+                figures.of(member.isin()).orElse(null), dayShare(series, member.market())));
+    }
+
+    /** The part of a usual day's volume that was traded when the newest bar was read; 1 when that day is over. */
+    static double dayShare(DailySeries series, HomeMarket home) {
+        TradingCalendar calendar = SessionTimes.calendar(home);
+        LocalDate newest = series.bars().getLast().session();
+        Instant read = series.checkedAt();
+        if (!newest.equals(calendar.dayOf(read)) || !read.isBefore(calendar.sessionEnd(newest))) return 1;
+        Instant opened = newest.atTime(calendar.sessionOpen(newest)).atZone(calendar.zone()).toInstant();
+        VolumeCurve curve = HomeMarket.US.zone().equals(home.zone()) ? VolumeCurve.US : VolumeCurve.EUROPE;
+        return curve.share(Duration.between(opened, read).toSeconds() / 60d);
+    }
+
+    /** Whether the figures of the American companies should be asked for again, and doing it. */
+    void refreshFigures() {
+        if (!figures.old()) return;
+        Set<String> isins = new LinkedHashSet<>();
+        for (StockMarkets.Market market : markets.all()) {
+            markets.group(market.id()).ifPresent(group -> group.members().stream().filter(member -> member.market().equals(HomeMarket.US))
+                    .forEach(member -> isins.add(member.isin())));
+        }
+        if (!isins.isEmpty()) figures.refresh(isins);
+    }
+
+    @Override public void close() {
+        builder.shutdownNow();
+        lanes.shutdownNow();
+        try {
+            builder.awaitTermination(500, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** For tests and tools: the ISINs by market that are known at the moment. */
+    Map<String, Integer> known() {
+        Map<String, Integer> sizes = new LinkedHashMap<>();
+        facts.forEach((market, state) -> sizes.put(market, state.stocks().size()));
+        return sizes;
+    }
+}

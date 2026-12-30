@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.events.EventCalendarSource;
 import com.aresstack.aitrader.application.events.EventCoverage;
 import com.aresstack.aitrader.application.events.EventFeed;
 import com.aresstack.aitrader.application.events.EventQuery;
+import com.aresstack.aitrader.application.sources.Unreached;
 import com.aresstack.aitrader.domain.events.EventKind;
 import com.aresstack.aitrader.domain.events.EventSource;
 import com.aresstack.aitrader.domain.events.MarketEvent;
@@ -279,7 +280,7 @@ public final class FinvizCalendar implements EventCalendarSource {
             }
             return FinvizCalendarPage.read(response.body(), request.view(), new EventSource(NAME, address.toString(), now));
         } catch (IOException unreachable) {
-            throw new IllegalStateException("Finviz ist nicht erreichbar: " + unreachable.getMessage());
+            throw new IllegalStateException(Unreached.describe("Finviz", unreachable));
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Der Abruf wurde abgebrochen.");

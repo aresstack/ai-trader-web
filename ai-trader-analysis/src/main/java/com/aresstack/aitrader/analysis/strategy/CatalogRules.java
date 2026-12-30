@@ -12,9 +12,10 @@ import java.util.function.Function;
 
 /**
  * The chart strategies of the catalogue. Each rule marks, bar by bar and from the past only, the
- * bars whose close gives a long or a short signal. The same marks serve two strategies: the entry
- * strategy hands out the signals of the chosen side, the exit strategy closes a long position on
- * the first short signal after the entry.
+ * bars whose close speaks for rising or for falling prices. The same marks serve two strategies:
+ * the entry strategy buys on the rising ones, the exit strategy closes a purchase on the first
+ * falling one after it. A falling mark is only ever a reason to sell what was bought, never to bet
+ * on falling prices.
  *
  * <p>All rules decide at the close of a bar. Where the well-known description of a strategy
  * enters with a stop order inside the next bar, the rule here waits for a close beyond that level.
@@ -50,26 +51,33 @@ final class CatalogRules {
     // ── Entry and exit on the same marks ────────────────────────
 
     static void entry(Run run, Function<Run, Marks> rule) {
-        int wanted = run.whole("direction");
-        int now = thesisSide(run, run.context.asOf());
-        if (wanted != 0 && now != 0 && wanted != now) {
-            run.findings.add(Finding.blocking(StrategyCodes.DIRECTION_UNSUPPORTED, "Die Richtung der Strategie widerspricht der These des Plans."));
+        if (run.counterSide()) {
+            counterSignals(run, rule);
             return;
         }
+        if (!run.longOnly()) return;
         Marks marks = rule.apply(run);
         if (marks == null) return;
         // A mark on a bar the shortest accepted history could not have delivered live is left out,
         // so a scan over the history never contains an entry the live evaluation could not give.
         for (int i = marks.first; i < run.n; i++) {
-            if (marks.side[i] == 0 || wanted != 0 && marks.side[i] != wanted) continue;
             // The thesis as it stood at that bar decides, so a later revision rewrites no earlier decision.
-            int planned = thesisSide(run, run.closedAt[i]);
-            if (planned != 0 && marks.side[i] != planned) continue;
+            if (marks.side[i] <= 0 || thesisSide(run, run.closedAt[i]) < 0) continue;
             if (!run.mayStart(i) || run.thesisBlock(run.closedAt[i]) != null) continue;
             Run.Watch watch = run.watch(i).level("entryReference", run.close[i]).say(marks.why[i]);
-            run.confirm(watch, StrategySignal.Type.ENTRY, marks.side[i] > 0 ? Direction.LONG : Direction.SHORT, OrderIntent.ENTRY,
-                    run.closedAt[i], run.close[i], null);
+            run.confirm(watch, StrategySignal.Type.ENTRY, Direction.LONG, OrderIntent.ENTRY, run.closedAt[i], run.close[i], null);
             if (run.planId != null) return;
+        }
+    }
+
+    /** Every falling mark of the rule as an exit, whether something is held or not; see {@link StrategyScan#sells}. */
+    private static void counterSignals(Run run, Function<Run, Marks> rule) {
+        Marks marks = rule.apply(run);
+        if (marks == null) return;
+        for (int i = marks.first; i < run.n; i++) {
+            if (marks.side[i] >= 0) continue;
+            Run.Watch watch = run.watch(i).level("exitReference", run.close[i]).say(marks.why[i]);
+            run.confirm(watch, StrategySignal.Type.EXIT, Direction.LONG, OrderIntent.PATTERN_EXIT, run.closedAt[i], run.close[i], null);
         }
     }
 
@@ -82,7 +90,7 @@ final class CatalogRules {
     static void exit(Run run, Function<Run, Marks> rule) {
         if (run.context.position().isEmpty()) {
             run.findings.add(Finding.blocking(StrategyCodes.POSITION_REQUIRED,
-                    run.definition.name() + " braucht eine offene Position mit Einstiegszeit und Einstiegskurs."));
+                    "„" + run.definition.name() + "“ braucht eine offene Position mit Einstiegszeit und Einstiegskurs."));
             return;
         }
         StrategyContext.Position position = run.context.position().get();

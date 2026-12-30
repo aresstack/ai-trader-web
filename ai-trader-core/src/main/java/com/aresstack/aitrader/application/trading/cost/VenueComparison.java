@@ -76,7 +76,7 @@ public final class VenueComparison {
 
     private static VenueProceeds row(CostPlanning costs, QuoteSnapshot quote, BigDecimal quantity, String issuer, String productGroup, Instant at) {
         Listing listing = quote.listing();
-        String currency = listing.currency() == null || listing.currency().isBlank() ? "EUR" : listing.currency();
+        String currency = Exchange.unit(listing);
         List<Finding> findings = new ArrayList<>();
         Optional<BigDecimal> bid = quote.bid().fresh().filter(value -> value.signum() > 0);
         if (bid.isEmpty()) {

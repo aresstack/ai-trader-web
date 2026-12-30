@@ -1,0 +1,165 @@
+package demo.ui.fx.research.screener;
+
+import com.aresstack.aitrader.adapter.local.VersionedJsonFile;
+import com.aresstack.aitrader.application.SecurityInformation;
+import com.aresstack.aitrader.application.research.screener.CompanyPageFigures;
+import com.aresstack.aitrader.application.research.screener.StockFiguresPort;
+import com.aresstack.aitrader.domain.research.screener.StockFigures;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
+
+/**
+ * Shares, profit, revenue and dividend of every company as far as anyone the application knows can say: first the source
+ * that answers for a whole market, shipped with the application and read again once a week, then the company pages the
+ * application has stored anyway. Looking something up never waits for a request.
+ */
+final class FigureBook {
+    private static final Duration FRESH = Duration.ofDays(7);
+    /** After a failure the next start may try again, but not every minute of this one. */
+    private static final Duration AGAIN = Duration.ofHours(6);
+
+    private final StockFiguresPort port;
+    private final VersionedJsonFile file;
+    private final SecurityInformation pages;
+    private final Clock clock;
+    private final List<Consumer<Set<String>>> listeners = new CopyOnWriteArrayList<>();
+    private final Map<String, Optional<StockFigures>> ofPages = new ConcurrentHashMap<>();
+    private volatile Map<String, StockFigures> market = Map.of();
+    private volatile Instant loadedAt = Instant.EPOCH;
+    private volatile Instant triedAt = Instant.EPOCH;
+    private volatile String failure = "";
+
+    /**
+     * @param file  where the figures loaded last are kept; null keeps none
+     * @param pages the stored company pages; null without any
+     */
+    FigureBook(StockFiguresPort port, Path file, SecurityInformation pages, Clock clock) {
+        this.port = port;
+        this.file = file == null ? null : new VersionedJsonFile(file, 1, "stock-figures/1", null);
+        this.pages = pages;
+        this.clock = clock;
+        if (pages != null) pages.observe(event -> {
+            if (event instanceof SecurityInformation.Event.FundamentalsUpdated updated) {
+                String isin = updated.snapshot().isin();
+                ofPages.remove(isin);
+                // Where the market's source answers, a page changes nothing.
+                if (!market.containsKey(isin)) tell(Set.of(isin));
+            }
+        });
+    }
+
+    /** Reads what is shipped and what was loaded before; call once from a worker thread. */
+    void open() {
+        Map<String, StockFigures> figures = new HashMap<>(port.shipped());
+        if (file != null) {
+            try {
+                file.read().ifPresent(stored -> {
+                    for (JsonNode row : stored.path("figures")) {
+                        StockFigures one = read(row);
+                        figures.put(one.isin(), one);
+                    }
+                    loadedAt = Instant.parse(stored.path("loadedAt").asText());
+                });
+            } catch (RuntimeException unreadable) {
+                // The shipped ones are there; the next load writes the file anew.
+                loadedAt = Instant.EPOCH;
+            }
+        }
+        market = Map.copyOf(figures);
+    }
+
+    Optional<StockFigures> of(String isin) {
+        StockFigures known = market.get(isin);
+        if (known != null) return Optional.of(known);
+        return pages == null ? Optional.empty() : ofPages.computeIfAbsent(isin, key -> pages.fundamentals(key).flatMap(CompanyPageFigures::of));
+    }
+
+    /** Whether the market-wide source should be asked again. */
+    boolean old() {
+        Instant now = clock.instant();
+        return Duration.between(loadedAt, now).compareTo(FRESH) > 0 && Duration.between(triedAt, now).compareTo(AGAIN) > 0;
+    }
+
+    /** Asks the market-wide source; takes a minute and belongs on a worker thread. What it does not state stays as it was. */
+    void refresh(Collection<String> isins) {
+        triedAt = clock.instant();
+        Map<String, StockFigures> loaded;
+        try {
+            loaded = port.load(isins);
+            failure = "";
+        } catch (RuntimeException unreachable) {
+            failure = unreachable.getMessage() == null ? "Die Geschäftszahlen sind nicht erreichbar." : unreachable.getMessage();
+            return;
+        }
+        if (loaded.isEmpty()) return;
+        Map<String, StockFigures> merged = new HashMap<>(market);
+        merged.putAll(loaded);
+        market = Map.copyOf(merged);
+        loadedAt = clock.instant();
+        if (file != null) file.write(write(loaded));
+        tell(loaded.keySet());
+    }
+
+    /** Why the last refresh failed; empty when it did not. */
+    String failure() {
+        return failure;
+    }
+
+    /** Called with the ISINs whose figures changed, on the thread that brought them. */
+    void onChange(Consumer<Set<String>> listener) {
+        listeners.add(listener);
+    }
+
+    private void tell(Set<String> isins) {
+        listeners.forEach(listener -> listener.accept(isins));
+    }
+
+    private JsonNode write(Map<String, StockFigures> figures) {
+        ObjectNode root = VersionedJsonFile.mapper().createObjectNode();
+        root.put("loadedAt", loadedAt.toString());
+        ArrayNode rows = root.putArray("figures");
+        for (StockFigures one : figures.values()) {
+            ObjectNode row = rows.addObject().put("isin", one.isin()).put("currency", one.currency()).put("source", one.source());
+            if (one.asOf() != null) row.put("asOf", one.asOf().toString());
+            number(row, "shares", one.shares());
+            number(row, "marketCap", one.marketCap());
+            number(row, "netIncome", one.netIncome());
+            number(row, "revenue", one.revenue());
+            number(row, "netIncomeGrowth", one.netIncomeGrowth());
+            number(row, "revenueGrowth", one.revenueGrowth());
+            number(row, "dividend", one.dividend());
+            number(row, "equity", one.equity());
+        }
+        return root;
+    }
+
+    private static void number(ObjectNode row, String name, double value) {
+        if (!Double.isNaN(value)) row.put(name, value);
+    }
+
+    private static StockFigures read(JsonNode row) {
+        return new StockFigures(row.path("isin").asText(), row.path("currency").asText(), row.has("asOf") ? LocalDate.parse(row.path("asOf").asText()) : null,
+                number(row, "shares"), number(row, "marketCap"), number(row, "netIncome"), number(row, "revenue"), number(row, "netIncomeGrowth"),
+                number(row, "revenueGrowth"), number(row, "dividend"), number(row, "equity"), row.path("source").asText());
+    }
+
+    private static double number(JsonNode row, String name) {
+        return row.has(name) ? row.path(name).asDouble() : Double.NaN;
+    }
+}

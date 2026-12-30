@@ -3,6 +3,7 @@ package com.aresstack.aitrader.adapter.feeds.events;
 import com.aresstack.aitrader.application.events.EventCalendarSource;
 import com.aresstack.aitrader.application.events.EventFeed;
 import com.aresstack.aitrader.application.events.EventQuery;
+import com.aresstack.aitrader.application.sources.Unreached;
 import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.events.EventKind;
 import com.aresstack.aitrader.domain.events.EventSource;
@@ -117,7 +118,7 @@ public final class DestatisCalendar implements EventCalendarSource {
         try {
             response = transport.get(address);
         } catch (IOException unreachable) {
-            throw new IllegalStateException("Destatis ist nicht erreichbar: " + unreachable.getMessage());
+            throw new IllegalStateException(Unreached.describe("Destatis", unreachable));
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Der Abruf wurde abgebrochen.");
