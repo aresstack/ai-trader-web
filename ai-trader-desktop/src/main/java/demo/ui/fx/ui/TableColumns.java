@@ -2,6 +2,7 @@ package demo.ui.fx.ui;
 
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
+import javafx.css.PseudoClass;
 import javafx.scene.Node;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ContentDisplay;
@@ -49,6 +50,8 @@ import java.util.function.BiConsumer;
  * fills its window without being scrolled sideways, less important columns leave where there is no room and come back,
  * a text that is cut shows itself whole in its tooltip. The user can drag widths and columns, switch columns on and off
  * with a right click on the titles (or {@link #menu()} in the window's menu) and sort; all of that is remembered.
+ *
+ * <p>A table that {@link #scrolls()} keeps every column the user has switched on and is scrolled sideways instead.
  *
  * <p>Columns that are not named count as optional, less important than the named ones, the rightmost least. Without any
  * word about the columns the first one stays and fills. Columns may be added later; they fit in by themselves.
@@ -102,6 +105,12 @@ public final class TableColumns {
     private boolean drawnSince;
     private final Map<TableColumnBase<?, ?>, Boolean> watched = new java.util.WeakHashMap<>();
     private int optional;
+    private boolean scrolls;
+    /** The columns that tell what a row is about, the most welcome first; see {@link #names}. */
+    private List<TableColumnBase<?, ?>> naming = List.of();
+    /** How far such a column has to be moved to stay at the left edge while the others are scrolled sideways. */
+    private final Map<TableColumnBase<?, ?>, javafx.beans.property.DoubleProperty> pinned = new java.util.IdentityHashMap<>();
+    private javafx.scene.control.ScrollBar sideways;
     private boolean installed;
     private boolean adjusting;
     private boolean measured;
@@ -167,6 +176,26 @@ public final class TableColumns {
         spec.fills = true;
         spec.comfort = comfort;
         if (spec.rank < 0) spec.rank = 0;
+        return changed();
+    }
+
+    /**
+     * These columns all tell what a row is about, e.g. WKN, name and ISIN; the first named is the most welcome. One of them
+     * is always there: the last one cannot be switched off, and where the room does not suffice, the first wanted one stays
+     * while the others may leave.
+     */
+    public TableColumns names(TableColumnBase<?, ?>... names) {
+        naming = List.of(names);
+        return changed();
+    }
+
+    /**
+     * Whatever is switched on stays: where the room does not suffice, the table is scrolled sideways. For tables in which
+     * the user looks things up, like the depot. Only of the {@link #names} those that say it once more leave before anything
+     * has to be scrolled; the one that stays stands still at the left edge when it is the first column.
+     */
+    public TableColumns scrolls() {
+        scrolls = true;
         return changed();
     }
 
@@ -243,9 +272,74 @@ public final class TableColumns {
             if (userActs) Platform.runLater(this::released);
         });
         table.addEventFilter(MouseEvent.MOUSE_ENTERED_TARGET, this::entered);
+        if (scrolls) pin();
         adopt();
         arrange();
         return this;
+    }
+
+    // ---- sideways ----
+
+    private static final PseudoClass PINNED = PseudoClass.getPseudoClass("pinned");
+    private static final String PINNED_STYLE = "pinned";
+
+    /** The first column is moved against the scrolling, cell by cell and with its title. */
+    private void pin() {
+        for (TableColumnBase<?, ?> name : naming) {
+            javafx.beans.property.DoubleProperty moved = new javafx.beans.property.SimpleDoubleProperty();
+            pinned.put(name, moved);
+            moved.addListener((observable, before, now) -> pinning(name, now.doubleValue() > 0));
+            grid.eachCell(name, cell -> {
+                cell.getProperties().put(PINNED_STYLE, name);
+                cell.translateXProperty().bind(moved);
+                pinning(cell, moved.get() > 0);
+            });
+        }
+        table.skinProperty().addListener((observable, before, now) -> {
+            sideways = null;
+            Platform.runLater(this::followScrolling);
+        });
+    }
+
+    private void pinning(TableColumnBase<?, ?> name, boolean on) {
+        for (Node node : table.lookupAll(".indexed-cell")) if (node.hasProperties() && node.getProperties().get(PINNED_STYLE) == name) pinning(node, on);
+    }
+
+    /** Only while the table is scrolled the cell lies above the others and hides them. */
+    private static void pinning(Node node, boolean on) {
+        node.setViewOrder(on ? -1 : 0);
+        node.pseudoClassStateChanged(PINNED, on);
+    }
+
+    private void followScrolling() {
+        if (sideways == null) {
+            for (Node node : table.lookupAll(".scroll-bar")) {
+                if (node instanceof javafx.scene.control.ScrollBar bar && bar.getOrientation() == javafx.geometry.Orientation.HORIZONTAL) sideways = bar;
+            }
+            if (sideways == null) return;
+            sideways.valueProperty().addListener(observable -> followScrolling());
+            sideways.visibleProperty().addListener(observable -> followScrolling());
+        }
+        List<TableColumnBase<?, ?>> shown = grid.shown();
+        TableColumnBase<?, ?> first = shown.isEmpty() ? null : shown.getFirst();
+        double scrolled = sideways.isVisible() ? Math.max(0, sideways.getValue()) : 0;
+        pinned.forEach((name, moved) -> moved.set(name == first ? scrolled : 0));
+        pinTitle();
+    }
+
+    private void pinTitle() {
+        for (Node node : table.lookupAll(".column-header")) {
+            if (!(node instanceof TableColumnHeader header) || header.getTableColumn() == null) continue;
+            double moved = pinned.containsKey(header.getTableColumn()) ? pinned.get(header.getTableColumn()).get() : 0;
+            pinning(header, moved > 0);
+            header.setTranslateX(moved);
+        }
+    }
+
+    /** The widths for this room; a table that may be scrolled gives every column what it needs, also beyond the edge. */
+    private double[] share(List<ColumnFit.Column> fits, double width) {
+        double needed = fits.stream().mapToDouble(ColumnFit.Column::need).sum();
+        return scrolls && needed > width ? fits.stream().mapToDouble(column -> Math.ceil(column.need())).toArray() : ColumnFit.widths(fits, width);
     }
 
     // ---- what the user and the application may do with the columns ----
@@ -261,6 +355,7 @@ public final class TableColumns {
     /** Switch columns on or off because the user has said so in the window's own menu; it is remembered like a click in {@link #menu()}. */
     public void choose(boolean on, TableColumnBase<?, ?>... columns) {
         for (TableColumnBase<?, ?> column : columns) {
+            if (!on && lastName(column)) continue;
             Spec spec = spec(column);
             spec.known = true;
             spec.wanted = on;
@@ -472,7 +567,7 @@ public final class TableColumns {
         arrangedAt = System.nanoTime();
         measure();
         List<TableColumnBase<?, ?>> wanted = wanted();
-        boolean[] stays = ColumnFit.staying(fits(wanted, 0), width);
+        boolean[] stays = scrolls ? named(wanted, fits(wanted, 0), width) : ColumnFit.staying(fits(wanted, 0), width);
         adjusting = true;
         try {
             for (TableColumnBase<?, ?> column : grid.leaves()) {
@@ -490,6 +585,27 @@ public final class TableColumns {
             adjusting = false;
         }
         grid.refit();
+        if (scrolls) followScrolling();
+    }
+
+    /** All of them stay but those that say once more what the row is about, the least welcome first. */
+    private boolean[] named(List<TableColumnBase<?, ?>> wanted, List<ColumnFit.Column> fits, double width) {
+        boolean[] stays = new boolean[wanted.size()];
+        Arrays.fill(stays, true);
+        double needed = fits.stream().mapToDouble(ColumnFit.Column::need).sum();
+        List<TableColumnBase<?, ?>> names = naming.stream().filter(wanted::contains).toList();
+        for (int k = names.size() - 1; k > 0 && needed > width + 0.5; k--) {
+            if (spec(names.get(k)).preferred) continue;
+            int at = wanted.indexOf(names.get(k));
+            stays[at] = false;
+            needed -= fits.get(at).need();
+        }
+        return stays;
+    }
+
+    /** Whether the user would no longer know what the rows are about without this column. */
+    private boolean lastName(TableColumnBase<?, ?> column) {
+        return naming.contains(column) && spec(column).wanted && naming.stream().filter(name -> spec(name).wanted).count() == 1;
     }
 
     private List<ColumnFit.Column> fits(List<TableColumnBase<?, ?>> columns, double newRoom) {
@@ -502,7 +618,10 @@ public final class TableColumns {
             if (newRoom > 0 && Math.abs(newRoom - room) > 1) spec.held = 0;
             boolean lead = k == 0 && !anyNamed;
             // What the user has asked for is worth more than what came by itself, among each other as named.
-            int rank = spec.rank == 0 || spec.preferred || spec.rank < 0 && lead ? 0 : (spec.rank > 0 ? spec.rank : UNNAMED + k) + (spec.asked ? 0 : ASKED);
+            int rank = spec.rank == 0 || spec.rank < 0 && lead ? 0 : (spec.rank > 0 ? spec.rank : UNNAMED + k) + (spec.asked ? 0 : ASKED);
+            if (naming.contains(column)) rank = column == naming.stream().filter(columns::contains).findFirst().orElse(null) ? 0 : Math.max(rank, 1);
+            // Somebody points at it right now.
+            if (spec.preferred) rank = 0;
             double header = TextWidths.of(title(column), TITLE_FONT) + TITLE_PADDING + (grid.sorted(column) ? ARROW : 0);
             double content = Math.max(spec.content, spec.seen);
             // Columns of nodes only know their width once they were drawn; until then what the application set counts.
@@ -524,7 +643,7 @@ public final class TableColumns {
         if (table.getWidth() > newRoom) overhead = Math.min(40, table.getWidth() - newRoom);
         if (column != null) return drag(shown, column, delta, newRoom, width);
         measure();
-        double[] widths = ColumnFit.widths(fits(shown, newRoom), newRoom);
+        double[] widths = share(fits(shown, newRoom), newRoom);
         room = newRoom;
         for (int k = 0; k < widths.length; k++) width.accept(shown.get(k), widths[k]);
         return true;
@@ -534,19 +653,21 @@ public final class TableColumns {
     private boolean drag(List<TableColumnBase<?, ?>> shown, TableColumnBase<?, ?> column, double delta, double newRoom,
                          BiConsumer<TableColumnBase<?, ?>, Double> width) {
         int at = shown.indexOf(column);
-        if (at < 0 || at == shown.size() - 1 || delta == 0) return false;
+        if (at < 0 || at == shown.size() - 1 && !scrolls || delta == 0) return false;
         double left = 0;
         for (int k = 0; k < at; k++) left += shown.get(k).getWidth();
         List<TableColumnBase<?, ?>> right = shown.subList(at + 1, shown.size());
-        double most = newRoom - left - right.size() * ColumnFit.FLOOR;
+        double most = scrolls ? Double.MAX_VALUE : newRoom - left - right.size() * ColumnFit.FLOOR;
         double next = Math.min(most, Math.max(ColumnFit.FLOOR, column.getWidth() + delta));
+        // The last column may grow beyond the edge, but leaves no gap before it.
+        if (right.isEmpty()) next = Math.max(next, newRoom - left);
         if (Math.abs(next - column.getWidth()) < 0.5) return false;
         for (int k = 0; k < at; k++) spec(shown.get(k)).held = shown.get(k).getWidth();
         for (TableColumnBase<?, ?> other : right) spec(other).held = 0;
         next = Math.rint(next);
         spec(column).chosen = next;
         room = newRoom;
-        double[] widths = ColumnFit.widths(fits(right, 0), newRoom - left - next);
+        double[] widths = share(fits(right, 0), newRoom - left - next);
         width.accept(column, next);
         for (int k = 0; k < widths.length; k++) width.accept(right.get(k), widths[k]);
         double chosen = next;
@@ -755,8 +876,8 @@ public final class TableColumns {
             CheckMenuItem item = new CheckMenuItem(isSqueezedOut(column) ? title + "  (im Moment kein Platz)" : title);
             item.setMnemonicParsing(false);
             item.setSelected(spec(column).wanted);
-            // The last column cannot be taken away: the table would have no titles left to bring one back.
-            item.setDisable(spec(column).wanted && wanted.size() == 1);
+            // The last column cannot be taken away: the table would have no titles left to bring one back. Nor can the last name.
+            item.setDisable(spec(column).wanted && wanted.size() == 1 || lastName(column));
             item.setOnAction(event -> choose(item.isSelected(), column));
             items.add(item);
         }

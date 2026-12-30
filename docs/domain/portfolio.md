@@ -77,6 +77,6 @@ Die Spalte „davon Währung“ nennt den Teil von Gewinn oder Verlust, den der 
 
 Gerechnet wird in `DepotCurrency` (Core, `application/currency`):
 
-- **Kauftage.** Im Übungskonto kommen sie aus den Buchungen, dort steht auch der Wechselkurs des Kaufs. Beim Depot der Bank kommen sie aus den eingelesenen Umsätzen (Fenster „Auswertung“). Sie zählen nur, wenn deren offene Stückzahl genau der im Depot entspricht.
-- **Mehrere Käufe.** Es gilt der durchschnittliche Wechselkurs, gewichtet mit dem Betrag in fremder Währung.
+- **Kauftage.** Im Übungskonto kommen sie aus den Buchungen, dort steht auch der Wechselkurs des Kaufs. Beim Depot der Bank kommen sie aus den eingelesenen Umsätzen (Fenster „Auswertung“). Sie zählen nur, wenn deren offene Stückzahl genau der im Depot entspricht. Nennen die Dateien das Depot beim Namen, gelten nur dessen Umsätze und die aus Dateien ohne Depotangabe. Nennen sie es nicht und passen zwei Depots gleich gut, bleibt der Anteil offen, statt die Käufe des falschen Depots zu nehmen.
+- **Mehrere Käufe.** Es gilt der durchschnittliche Wechselkurs, gewichtet mit dem Betrag in fremder Währung. Dafür müssen alle Beträge in der Währung des Depots vorliegen; Umsätze in fremder Währung rechnet die Handelshistorie vorher zum Kurs ihres Tages um.
 - **Lücken.** Ist der Kauftag, der Basiswert oder der Wechselkurs nicht bekannt, steht in der Spalte „–“ und im Tooltip der Zeile der Grund. Die Summe sagt, wie viele Werte fehlen.

@@ -59,6 +59,18 @@ public final class ProductText {
         return String.join(", ", parts);
     }
 
+    /**
+     * The product by itself in a list, e.g. "Discount-Call auf Demo Industrie 78,00 €, bis 19.06.2026".
+     *
+     * @param share how the list calls the underlying, usually in short
+     */
+    public static String name(ProductLink link, String share) {
+        if (!link.known()) return link.product() ? kind(link) : link.instrument().name();
+        String kind = link.type() == ProductType.UNKNOWN ? product(link).substring(4) : link.type().label();
+        String price = kind(link).substring(kind.length());
+        return kind + " auf " + share + price + link.lastDay().map(day -> ", bis " + SHORT_DAY.format(day)).orElse("");
+    }
+
     /** Its kind and the price that tells it from others of this kind, e.g. "Discount-Call 78,00 €"; of a knock-out the barrier. */
     public static String kind(ProductLink link) {
         String kind = link.type() == ProductType.UNKNOWN ? product(link).substring(4) : link.type().label();
