@@ -81,6 +81,19 @@ class ProductSituationTest {
         assertEquals(Optional.empty(), call.underlyingAt(new BigDecimal("500"), day), "and that at none");
     }
 
+    @Test void aPurchaseCostsMoreThanASaleBrings() {
+        ProductSituation call = situation(terms(ProductType.CLASSIC_CALL, "100", null, null, 100), 100, null);
+        LocalDate day = TODAY.plusDays(50);
+        near(1.26, call.costAt(new BigDecimal("110"), day).orElseThrow());
+        near(110, call.underlyingForCost(new BigDecimal("1.26"), day).orElseThrow());
+        assertEquals(call.prices().ask().doubleValue(), call.costAt(new BigDecimal("100"), TODAY).orElseThrow().doubleValue(), 1e-9, "as it is offered now");
+        assertEquals(Optional.empty(), call.costAt(new BigDecimal("110"), TODAY.plusDays(100)), "on the last day nobody sells it");
+        assertEquals(Optional.empty(), call.underlyingForCost(new BigDecimal("1.26"), TODAY.plusDays(100)));
+        ProductSituation turbo = situation(terms(ProductType.TURBO_LONG, "90", null, "90", null), null, null);
+        assertEquals(Optional.empty(), turbo.costAt(new BigDecimal("89"), TODAY), "knocked out");
+        near(95, turbo.underlyingForCost(new BigDecimal("0.51"), TODAY).orElseThrow());
+    }
+
     @Test void aKnockOutEndsAtItsBarrier() {
         ProductSituation turbo = situation(terms(ProductType.TURBO_LONG, "90", null, "90", null), null, pieces(100, "1.20"));
         near(-0.1, turbo.barrier().orElseThrow().move());

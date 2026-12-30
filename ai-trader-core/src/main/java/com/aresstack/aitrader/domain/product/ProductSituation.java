@@ -17,6 +17,7 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalLong;
 import java.util.function.DoublePredicate;
+import java.util.function.DoubleUnaryOperator;
 
 /**
  * How a product stands at this moment: what it is worth, what a passing day costs, how far strike, barrier and
@@ -260,12 +261,34 @@ public final class ProductSituation {
         return curve == null || price == null || price.signum() <= 0 ? Optional.empty() : reaching(price.doubleValue(), offset(day));
     }
 
+    /**
+     * What one piece costs on a day when the underlying stands at a price: more than a sale brings, by the difference
+     * between ask and bid. Empty when there is nothing left to buy.
+     */
+    public Optional<BigDecimal> costAt(BigDecimal underlying, LocalDate day) {
+        if (curve == null || underlying == null || underlying.signum() <= 0) return Optional.empty();
+        double cost = cost(underlying.doubleValue(), offset(day));
+        return cost <= 0 ? Optional.empty() : Optional.of(BigDecimal.valueOf(cost).setScale(4, RoundingMode.HALF_UP));
+    }
+
+    /** Where the underlying has to stand on a day for one piece to cost a price; empty when that happens at no price, or at any. */
+    public Optional<BigDecimal> underlyingForCost(BigDecimal price, LocalDate day) {
+        int then = offset(day);
+        return curve == null || price == null || price.signum() <= 0 ? Optional.empty() : reaching(price.doubleValue(), level -> cost(level, then));
+    }
+
     private int offset(LocalDate day) {
         return (int) Math.max(0, ChronoUnit.DAYS.between(today, day));
     }
 
     private double sale(double underlying, int day) {
         return curve.sale(underlying, day, 0, touched(underlying));
+    }
+
+    /** Zero once the product is paid out or knocked out. */
+    private double cost(double underlying, int day) {
+        boolean gone = curve.settled(day) || curve.terms().type().hasBarrier() && touched(underlying);
+        return gone ? 0 : sale(underlying, day) + curve.spread();
     }
 
     /** Whether going straight there touches a barrier that counts on the way and not only on the last day. */
@@ -277,8 +300,12 @@ public final class ProductSituation {
 
     /** The first price of the underlying, seen from the losing side, at which one piece brings enough on a day. */
     private Optional<BigDecimal> reaching(double price, int day) {
+        return reaching(price, level -> sale(level, day));
+    }
+
+    private Optional<BigDecimal> reaching(double price, DoubleUnaryOperator piece) {
         // A cent's fraction lost in the model must not hide the level.
-        DoublePredicate enough = level -> sale(level, day) >= price - 1e-9;
+        DoublePredicate enough = level -> piece.applyAsDouble(level) >= price - 1e-9;
         double before = level(0);
         if (enough.test(before)) return Optional.empty();
         for (int step = 1; step <= SEARCH_STEPS; step++) {
