@@ -16,7 +16,7 @@
     {"ask": "In einer Beschreibung steht: Cap bei hundertzwanzig Euro. Was heißt das für dich?", "choices": ["Steigt die Aktie über 120 Euro, verdiene ich daran nichts mehr", "Unter 120 Euro verfällt das Papier wertlos", "Das Papier kostet höchstens 120 Euro"], "right": 0, "because": ["Richtig, der Cap ist der Deckel auf deinem Gewinn.", "Das wäre eine Knock-out-Schwelle. Ein Cap deckelt nur nach oben.", "Es geht nicht um den Preis heute, sondern um das meiste, was du am Ende bekommst."]},
     {"say": "Noch ein Wort zum Preis: Aktienanleihen und Expresszertifikate lauten oft auf hundert oder tausend Euro je Stück und stehen in Prozent in der Liste. Hundertzwei heißt dort also hundertzwei Prozent vom Nennwert."},
     {"say": "Und rechtlich sind sie alle dasselbe: Der Emittent schuldet dir Geld. Die Einlagensicherung für Sparkonten gilt dafür nicht."},
-    {"task": "Jetzt du: Öffne die Suche für Zertifikate und schau dir an, welche Arten zur Wahl stehen.", "until": {"opened": {"window": "certificates"}}, "hint": "Du findest sie im Menü unter Panel öffnen in der Gruppe Suche und Screener."}
+    {"task": "Jetzt du: Öffne die Suche für Zertifikate und schau dir an, welche Arten zur Wahl stehen.", "until": {"opened": {"window": "certificates"}}, "hint": "Du findest sie im Menü unter Fenster öffnen in der Gruppe Suche und Screener."}
   ],
   "remember": "Nachbilden, tauschen oder hebeln: Jedes Zertifikat tut eins davon. Frag dich zuerst, was davon du brauchst.",
   "next": ["derivate/discount-zertifikat", "derivate/zertifikat-finden"],

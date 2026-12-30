@@ -23,8 +23,9 @@ final class ExamplePage extends SettingsPage {
 }
 ```
 
-Eine neue Seite braucht dazu eine Zeile in `SettingsPages.create()`. Mehr ist nicht nötig: Rahmen, Beschriftungsspalte,
-Rollbereich und Meldungen kommen aus der Elternklasse. Jedes Bedienelement bekommt eine Id und steht in
+Eine neue Seite braucht dazu eine Zeile in `SettingsPages.create()` und eine in `SettingsTopic`: Dort steht, was man auf ihr
+einstellt und mit welchen Wörtern man danach sucht, damit die Suche in der Titelleiste sie findet. Mehr ist nicht nötig:
+Rahmen, Beschriftungsspalte, Rollbereich und Meldungen kommen aus der Elternklasse. Jedes Bedienelement bekommt eine Id und steht in
 `SettingsWindowTest.everySettingHasItsPlace`.
 
 | Baustein | Aufgabe |
@@ -35,6 +36,7 @@ Rollbereich und Meldungen kommen aus der Elternklasse. Jedes Bedienelement bekom
 | `SettingsNav` | die Reiter links |
 | `SettingsWindow` | das Fenster; `show(owner, "access")` öffnet eine bestimmte Seite, `show(owner, "access/access-finnhub")` rollt dort zu einem Bedienelement; eine Seite selbst schickt mit `turnTo("access")` zu einer anderen |
 | `SettingsPages` | Reihenfolge der Seiten und die Speicher, aus denen sie lesen |
+| `SettingsTopic` | je Seite ein Satz und Suchwörter für die Suche in der Titelleiste |
 | `settings.css` | nur die Anordnung; alle Farben kommen aus dem Thema |
 
 ## Regeln

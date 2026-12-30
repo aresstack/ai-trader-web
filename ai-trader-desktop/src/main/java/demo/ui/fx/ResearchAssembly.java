@@ -36,8 +36,10 @@ final class ResearchAssembly {
         ResearchServices services = new ResearchServices();
         services.provide(ResearchViews.class, new ResearchViews());
         // What features offer each other without knowing one another: the entries of a security's
-        // right-click menu, notices to the user, and price lines in the charts.
+        // right-click menu, what the search finds in the program, notices to the user, and price lines in the charts.
         services.provide(demo.ui.fx.panel.InstrumentActions.class, new demo.ui.fx.panel.InstrumentActions());
+        services.provide(com.aresstack.aitrader.application.search.ProgramSearch.class,
+                new com.aresstack.aitrader.application.search.ProgramSearch());
         services.provide(com.aresstack.aitrader.application.notify.Notifications.class,
                 new com.aresstack.aitrader.application.notify.Notifications());
         services.provide(com.aresstack.aitrader.application.chart.PriceLines.class,
