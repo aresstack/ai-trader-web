@@ -106,7 +106,8 @@ public final class PullbackReport {
         if (row.slight()) lines.add("Das ist nicht mehr als die übliche Schwankung.");
         if (row.parts() != null) lines.add("Zerlegung in Prozentpunkten: " + PullbackText.parts(row.parts()) + ". Also " + row.parts().nature().label() + ".");
         reasons(row.finding(), lines);
-        cases(row.cases(), product, lines);
+        if (row.finding().grave().isEmpty()) cases(row.cases(), product, lines);
+        else lines.add("Ähnliche Fälle und ein Einstieg: keine Angabe, mit einem gewöhnlichen Rückgang ist das nicht zu vergleichen.");
         points("Dafür spricht", found.pros(), lines);
         points("Dagegen spricht", found.contras(), lines);
         if (found.plan() != null) lines.add(plan(found.plan(), currency));
