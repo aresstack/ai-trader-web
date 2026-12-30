@@ -63,7 +63,7 @@
     "window": "warrants",
     "answer": "Für den Anfang nah am heutigen Kurs. Liegt der Basispreis bei einem Call weit darüber, ist der Schein billig, aber die Aktie muss kräftig und schnell steigen.\nLiegt er deutlich darunter, bewegt sich der Schein fast wie die Aktie.",
     "steps": [
-      {"say": "Vergleich den Basispreis immer mit dem Kurs der Aktie.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Basispreis"}}]}
+      {"say": "Der Basispreis steht im Namen, gleich hinter Call oder Put. Vergleich ihn immer mit dem Kurs der Aktie.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Zeile 1 > Produkt"}}]}
     ],
     "lesson": "derivate/optionsschein-auswaehlen"
   },
@@ -79,14 +79,27 @@
     "lesson": "derivate/spanne-und-emittent"
   },
   {
+    "id": "selbst-filtern",
+    "question": "Wie filtere ich Scheine nach eigenen Kriterien?",
+    "also": ["Filter für Optionsscheine", "Basispreis von bis", "Omega einstellen", "nach Emittent filtern", "Suche wie bei der Bank", "Kriterien speichern", "Suchmaske"],
+    "window": "warrants",
+    "answer": "Klick oben auf den Trichter „Alle Kriterien“. Dann stehen alle Felder da, nach denen auch die Bank sucht, und die Liste lädt nach jeder Änderung von selbst neu.\nFür den Anfang genügen drei: Restlaufzeit mindestens dreimal so lang, wie du halten willst, Basispreis nah am Kurs und eine kleine Spanne.\nSuchst du immer gleich, nimm unter den drei Punkten „Kriterien als Standard merken“. Zurück zur Suche nach deiner Erwartung kommst du mit demselben Trichter.",
+    "steps": [
+      {"say": "Hinter diesem Trichter stehen alle Kriterien der Bank.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Alle Kriterien"}}]}
+    ],
+    "lesson": "derivate/optionsschein-auswaehlen"
+  },
+  {
     "id": "schein-rechnen",
     "question": "Was ist mein Optionsschein wert, wenn die Aktie steigt?",
     "also": ["Schein durchrechnen", "Optionsscheinrechner", "Gewinn ausrechnen", "was passiert bei plus zehn Prozent", "Szenario"],
     "window": "warrants",
-    "answer": "Das Auszahlungsbild im Fenster „Optionsscheine“ zeigt es dir: Zieh dort den Kurs dahin, wo du die Aktie siehst, und darunter den Tag. Über dem Bild steht, was du dann gewinnst oder verlierst.\nSchau dir immer auch den schlechten Fall an: Die Aktie steht einen Monat lang still.",
+    "answer": "Trag im Fenster „Optionsscheine“ dein Kursziel ein, dann steht hinter jedem Schein, was herauskommt. Für jeden anderen Kurs hilft das Auszahlungsbild: Zieh den Kurs dahin, wo du die Aktie siehst, und darunter den Tag.\nHast du den Schein schon, zeigt dir ein Rechtsklick und „Lage des Scheins …“ dasselbe für fünf und zehn Prozent, nach oben und nach unten.",
     "steps": [
-      {"say": "Hier siehst du für jeden Kurs, was der Schein bringt. Fahr mit der Maus darüber oder klick auf einen Kurs.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Auszahlungsbild"}}]},
-      {"say": "Und hier verschiebst du den Tag, an dem du verkaufst. Je später, desto weniger Zeitwert ist noch da.", "do": [{"point": {"window": "warrants", "target": "Tag"}}]}
+      {"say": "Hier trägst du den Kurs ein, den die Aktie erreichen soll.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Kursziel"}}]},
+      {"say": "Und hier liest du, was dann übrig bleibt, Gebühren schon abgezogen.", "do": [{"point": {"window": "warrants", "target": "Ziel erreicht"}}]},
+      {"say": "Dieses Bild zeigt dasselbe für jeden anderen Kurs. Fahr mit der Maus darüber oder klick auf einen Kurs.", "do": [{"point": {"window": "warrants", "target": "Auszahlungsbild"}}]},
+      {"say": "Und hier verschiebst du den Tag, an dem du verkaufst. Je später, desto weniger Zeitwert ist noch da.", "do": [{"point": {"window": "warrants", "target": "Tag im Auszahlungsbild"}}]}
     ],
     "lesson": "derivate/durchrechnen"
   },
@@ -118,20 +131,23 @@
     "question": "Wie finde ich einen Knock-out?",
     "also": ["Turbo suchen", "Hebelzertifikat", "Mini Future", "Barriere wählen", "Knock-out auswählen"],
     "window": "certificates",
-    "answer": "Wähl im Fenster „Zertifikate“ oben bei der Produktart die Knock-outs und nimm eine Schwelle, die weit genug weg liegt.\nFaustregel: mindestens doppelt so weit, wie sich die Aktie in deiner Haltedauer sonst bewegt. Berührt der Kurs die Schwelle, ist fast alles weg.",
+    "answer": "Wähl im Fenster „Zertifikate“ oben bei der Produktart die Knock-outs und nimm eine Schwelle, die weit genug weg liegt.\nFaustregel: weiter, als sich die Aktie bis zu deinem Tag sonst bewegt, mindestens aber fünf Prozent, und am besten hinter dem letzten Tief. Berührt der Kurs die Schwelle, ist fast alles weg.",
     "steps": [
-      {"say": "Achte zuerst auf die Schwelle und erst danach auf den Hebel.", "do": [{"open": {"window": "certificates"}}, {"point": {"window": "certificates", "target": "Schwelle"}}]}
+      {"say": "Hier wählst du die Knock-outs aus.", "do": [{"open": {"window": "certificates"}}, {"point": {"window": "certificates", "target": "Produktart"}}]},
+      {"say": "Achte zuerst auf den Abstand zur Schwelle und erst danach auf den Gewinn.", "do": [{"point": {"window": "certificates", "target": "Schwelle"}}]}
     ],
     "lesson": "derivate/knock-out-auswaehlen"
   },
   {
     "id": "produkte-vergleichen",
     "question": "Wie vergleiche ich mehrere Scheine?",
-    "also": ["Optionsscheine nebeneinander", "welches Produkt ist besser", "Produktvergleich", "Zertifikate vergleichen"],
+    "also": ["Optionsscheine nebeneinander", "welches Produkt ist besser", "Produktvergleich", "Zertifikate vergleichen", "alle Arten vergleichen"],
     "window": "warrants",
-    "answer": "Klick in der Liste auf den Ring hinter einem Schein. Dann bleibt er im Auszahlungsbild, bis zu fünf nebeneinander, jeder in seiner Farbe.\nSchau dort zuerst links auf den schlechten Fall und erst danach auf den Gewinn.",
+    "answer": "In der Liste stehen sie schon nebeneinander, alle für dieselbe Erwartung gerechnet. Klick auf den Ring hinter einem Schein, dann bleibt er im Auszahlungsbild, bis zu fünf nebeneinander, jeder in seiner Farbe.\nMit der Produktart „Alle Arten im Vergleich“ siehst du von jeder Sorte das beste Papier und ganz unten die Aktie selbst.",
     "steps": [
-      {"say": "Hier liegen die Produkte übereinander, dazu in Grau die Aktie selbst. Wer links weniger tief liegt, verliert weniger.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Auszahlungsbild"}}]}
+      {"say": "Hier stellst du auf alle Arten um.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Produktart"}}]},
+      {"say": "Vergleich zuerst diese Spalte und erst danach den Gewinn.", "do": [{"point": {"window": "warrants", "target": "Schlechter Fall"}}]},
+      {"say": "Und hier liegen die Papiere übereinander, dazu in Grau die Aktie selbst. Wer links weniger tief liegt, verliert weniger.", "do": [{"point": {"window": "warrants", "target": "Auszahlungsbild"}}]}
     ],
     "lesson": "derivate/produkt-waehlen"
   },
@@ -142,7 +158,7 @@
     "window": "warrants",
     "answer": "Weißt du, wohin es geht, aber nicht wann, nimm die Aktie. Sie verfällt nicht.\nEin Schein lohnt nur, wenn du eine Bewegung in einer bestimmten Zeit erwartest und den ganzen Einsatz verlieren dürftest.",
     "steps": [
-      {"say": "Ganz unten in der Liste steht zum Vergleich die Aktie selbst.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Die Aktie selbst"}}]},
+      {"say": "Ganz unten in der Liste steht die Aktie selbst, mit derselben Rechnung wie die Scheine darüber.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Die Aktie selbst"}}]},
       {"say": "Steht die Aktie am Ende da, wo sie heute steht, verliert der Schein trotzdem. Das zeigt diese Spalte.", "do": [{"point": {"window": "warrants", "target": "Nichts passiert"}}]}
     ],
     "lesson": "derivate/produkt-waehlen"
@@ -152,9 +168,22 @@
     "question": "Wie viel kann ich mit einem Schein höchstens verlieren?",
     "also": ["Totalverlust", "schlechtester Fall", "Risiko beim Optionsschein", "mehr als den Einsatz verlieren"],
     "window": "warrants",
-    "answer": "Bei gekauften Optionsscheinen und Knock-outs den ganzen Einsatz, mehr nicht. Eine Nachschusspflicht gibt es dabei nicht.\nPlan deshalb so, dass dich dieser Verlust nur ärgert und nicht trifft.",
+    "answer": "Bei gekauften Optionsscheinen und Knock-outs den ganzen Einsatz, mehr nicht. Eine Nachschusspflicht gibt es dabei nicht.\nSteigst du an deinem Stopp aus, verlierst du weniger. Die Suche nimmt nur so viele Stück, dass es dann nicht mehr kostet, als du in „Mein Handel“ erlaubt hast.",
     "steps": [
-      {"say": "Diese Spalte zeigt, was du verlierst, wenn du am Stopp verkaufst. Ohne Stopp kann alles weg sein.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Schlechter Fall"}}]}
+      {"say": "In dieser Spalte steht, was es dich kostet, wenn du am Stopp verkaufst.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Schlechter Fall"}}]},
+      {"say": "Und das ist der ganze Einsatz. Mehr als dieser Betrag kann nicht weg sein.", "do": [{"point": {"window": "warrants", "target": "Einsatz"}}]}
+    ],
+    "lesson": "derivate/durchrechnen"
+  },
+  {
+    "id": "vergleich-fuellen",
+    "question": "Warum ist der Produktvergleich leer?",
+    "also": ["Produktvergleich füllen", "Szenarien rechnen", "Stresstest für Scheine", "Scheine übergeben", "Mit Handelsplan vergleichen"],
+    "window": "product_comparison",
+    "answer": "Er rechnet nur mit Scheinen, die du ihm gibst. Klick in der Suche auf den Trichter „Alle Kriterien“ und such dort bei der Bank.\nKlick dann mit der rechten Maustaste in die Treffer und wähl „Mit Handelsplan vergleichen“. Der Vergleich rechnet auch vor, was ein Rücksetzer unterwegs kostet.",
+    "steps": [
+      {"say": "Hinter diesem Trichter stehen alle Kriterien der Bank.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Alle Kriterien"}}]},
+      {"say": "Danach steht hier, was im schlechtesten Fall passiert.", "do": [{"open": {"window": "product_comparison"}}, {"point": {"window": "product_comparison", "target": "Schlechtester Fall"}}]}
     ],
     "lesson": "derivate/durchrechnen"
   },
@@ -170,13 +199,68 @@
     "lesson": "derivate/spanne-und-emittent"
   },
   {
+    "id": "lage-des-scheins",
+    "question": "Wie steht es um meinen Optionsschein?",
+    "also": ["Lage des Scheins", "lohnt sich das Halten noch", "wie weit muss die Aktie steigen", "was kostet mich jeder Tag", "Schein im Minus"],
+    "window": "portfolio",
+    "answer": "Klick den Schein mit der rechten Maustaste an und wähl „Lage des Scheins …“. Eine Karte sagt dir, wie weit die Aktie bis zum letzten Tag noch steigen muss und was dich jeder ruhige Tag kostet.\nDarunter steht, was aus ihm wird, wenn sich die Aktie um fünf oder zehn Prozent bewegt. Das Wichtigste davon liest du auch im Fenster „Kurse“, gleich unter dem Preis des Scheins.",
+    "steps": [
+      {"say": "Ein Rechtsklick auf den Schein, dann dieser Eintrag. Das geht in jeder Liste.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Zeile 1 > Rechtsklick > Lage"}}]}
+    ],
+    "lesson": "derivate/halten-oder-wechseln"
+  },
+  {
+    "id": "schein-laeuft-aus",
+    "question": "Mein Schein läuft bald aus, was mache ich?",
+    "also": ["Schein tauschen", "Nachfolger finden", "in einen längeren Schein wechseln", "rollen", "letzter Handelstag", "Zeitwert schmilzt"],
+    "window": "portfolio",
+    "answer": "Öffne mit einem Rechtsklick die „Lage des Scheins …“. Wird die Zeit knapp, stehen dort unter „Nachfolger“ bis zu drei passende Scheine mit mehr Laufzeit.\nDaneben steht, was der Wechsel kostet und ab welchem Kurs der Aktie das Halten mehr bringt. „Verkaufen“ und „Kaufen“ füllen nur die Order aus, gesendet wird dabei nichts.",
+    "steps": [
+      {"say": "Hinter diesem Eintrag stehen auch die Nachfolger.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Zeile 1 > Rechtsklick > Lage"}}]}
+    ],
+    "lesson": "derivate/halten-oder-wechseln"
+  },
+  {
+    "id": "schein-hinweise",
+    "question": "Warnt mich das Programm, bevor mein Schein ausläuft?",
+    "also": ["Hinweise zu Scheinen", "Erinnerung vor dem Verfall", "Warnung vor dem Knock-out", "kein Geldkurs", "Meldung zum Zeitwert"],
+    "window": "portfolio",
+    "answer": "Ja, von selbst: dreißig, zehn und drei Tage vor dem letzten Tag, wenn der Zeitwert schnell schmilzt, vor Quartalszahlen und wenn gerade niemand einen Geldkurs stellt. Für jeden Knock-out im Depot liegt außerdem schon ein Alarm bereit.\nWas davon kommt, wählst du in den Einstellungen unter „Meldungen“ bei „Deine Scheine“.",
+    "steps": [
+      {"say": "Die Tage und den Abstand änderst du in den Einstellungen unter „Meldungen“.", "do": [{"point": {"window": "main", "target": "Menü > Einstellungen"}}]}
+    ],
+    "lesson": "derivate/halten-oder-wechseln"
+  },
+  {
+    "id": "passender-schein",
+    "question": "Wie finde ich schnell einen passenden Schein zum Üben?",
+    "also": ["passenden Schein kaufen", "Schein im Übungskonto", "Optionsschein per Rechtsklick", "schnell einen Call finden"],
+    "window": "watchlist",
+    "answer": "Klick eine Aktie mit der rechten Maustaste an und zeig auf „Passenden Schein im Übungskonto kaufen“. Das Programm schlägt bis zu drei vor und sagt dazu, was sie am Ziel bringen und am Stopp kosten.\nEin Klick füllt die Ordermaske aus, mit Stückzahl, Ziel und Stopp. Im Chart gilt der Kurs unter der Maus als dein Ziel.",
+    "steps": [
+      {"say": "Hinter diesem Eintrag stehen die Vorschläge zu der Aktie, die du angeklickt hast.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Zeile 1 > Rechtsklick > Passenden Schein im Übungskonto kaufen"}}]}
+    ],
+    "lesson": "derivate/produkt-waehlen"
+  },
+  {
+    "id": "schein-statt-aktie",
+    "question": "Wie komme ich in der Ordermaske von der Aktie zu einem Schein?",
+    "also": ["Schein statt Aktie kaufen", "Zeichen neben dem Namen der Aktie", "Optionsschein in der Ordermaske", "Alle Optionsscheine"],
+    "window": "order",
+    "answer": "Klick auf das Zeichen neben dem Namen der Aktie. Im Übungskonto stehen dort die besten Scheine auf sie, gerechnet für das Ziel und den Stopp, die du schon eingetragen hast. Ein Klick füllt die Maske neu aus.\nIm echten Depot führt das Zeichen zu den beiden Suchen, eine für Optionsscheine, eine für Zertifikate.",
+    "steps": [
+      {"say": "Hinter diesem Zeichen neben dem Namen stehen die Scheine auf die Aktie.", "do": [{"open": {"window": "order", "instrument": "aktie"}}, {"point": {"window": "order", "target": "Statt der Aktie einen Schein darauf kaufen"}}]}
+    ],
+    "lesson": "derivate/produkt-waehlen"
+  },
+  {
     "id": "gefallene-aktien-finden",
     "question": "Wie finde ich Aktien, die gefallen sind?",
     "also": ["Rücksetzer suchen", "billige Aktien", "Aktien im Minus", "Screener benutzen", "günstig einsteigen"],
     "window": "screener",
     "answer": "Öffne den „Screener“ und nimm „Stark gefallen“ oder „Rücksetzer im Aufwärtstrend“. Unter jedem Treffer steht, warum er gefunden wurde, und rechts sein Chart.\nGefallen heißt noch nicht günstig: Schau nach, warum er gefallen ist.",
     "steps": [
-      {"say": "Hier wählst du, wonach gesucht wird, daneben stehen die Treffer und der Chart dazu.", "do": [{"open": {"window": "screener"}}]}
+      {"say": "Hier wählst du, wonach gesucht wird. Daneben stehen die Treffer und der Chart dazu.", "do": [{"open": {"window": "screener"}}, {"point": {"window": "screener", "target": "Suche"}}]}
     ],
     "lesson": "usa/us-werte-finden"
   },
@@ -250,6 +334,19 @@
     "lesson": "ruecksetzer/worauf-warten"
   },
   {
+    "id": "schein-zum-ruecksetzer",
+    "question": "Welcher Schein passt zu einer gefallenen Aktie?",
+    "also": ["Optionsschein zum Rücksetzer", "Schein für die Erholung", "Rebound mit Optionsschein", "auf Erholung setzen"],
+    "window": "pullbacks",
+    "answer": "Klick im Fenster „Rücksetzer“ die Aktie an. Unter der Einschätzung steht ein passender Schein, mit der Stückzahl, die zu deinem erlaubten Verlust passt.\nSind Scheine gerade teuer, steht das dabei. Dann kann es sein, dass sich die Aktie erholt und du trotzdem wenig davon hast.",
+    "steps": [
+      {"say": "Hier steht der Schein, der zu diesem Rückgang passt.", "do": [{"open": {"window": "pullbacks"}}, {"point": {"window": "pullbacks", "target": "Passender Schein"}}]},
+      {"say": "Hier, wie viele Stück du davon nehmen kannst.", "do": [{"point": {"window": "pullbacks", "target": "Stück für"}}]},
+      {"say": "Und mit diesem Knopf übst du den Kauf erst einmal.", "do": [{"point": {"window": "pullbacks", "target": "Üben"}}]}
+    ],
+    "lesson": "ruecksetzer/kandidaten-finden"
+  },
+  {
     "id": "fallendes-messer",
     "question": "Wie vermeide ich, in ein fallendes Messer zu greifen?",
     "also": ["Aktie fällt weiter", "zu früh gekauft", "Boden erkennen", "wann dreht der Kurs"],
@@ -257,7 +354,7 @@
     "answer": "Warte, bis der Kurs einmal über dem Hoch des Vortags schließt oder ein höheres Tief bildet.\nDu verpasst damit die ersten paar Prozent. Dafür bist du nicht der, der auf dem Weg nach unten gekauft hat.",
     "steps": [
       {"say": "Unter jedem Rückgang steht, ob die Aktie noch fällt, sich fängt oder schon gedreht hat.", "do": [{"open": {"window": "pullbacks"}}, {"point": {"window": "pullbacks", "target": "Rückgang"}}]},
-      {"say": "Im Chart achtest du auf die letzten Kerzen: Werden die Tiefs noch immer tiefer?", "do": [{"open": {"window": "chart"}}]}
+      {"say": "Und im Chart schaust du auf die letzte Kerze. Liegt ihr Tief noch unter dem der Kerze davor, wartest du.", "do": [{"open": {"window": "chart"}}, {"draw": {"window": "chart", "what": "letzte-kerze", "text": "Noch ein tieferes Tief?"}}]}
     ],
     "lesson": "ruecksetzer/messer-oder-erholung"
   },
@@ -268,7 +365,7 @@
     "window": "pullbacks",
     "answer": "Leg vorher fest, wie viele Stufen es gibt, zu welchen Kursen und wo Schluss ist. Drei gleich große Käufe reichen.\nDer Verlust am Stopp muss für alle Stufen zusammen passen, nicht für jede einzeln.",
     "steps": [
-      {"say": "Zeichne dir die Stufen als Linien in den Chart.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Zeichenwerkzeuge"}}]}
+      {"say": "Zeichne dir jede Stufe als waagerechte Linie in den Chart.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Zeichenwerkzeuge > Horizontale Linie"}}]}
     ],
     "lesson": "ruecksetzer/in-stufen"
   },
@@ -290,7 +387,7 @@
     "window": "lab",
     "answer": "Frag den Forschungsberater in einem ganzen Satz, zum Beispiel: „Steigen Chipwerte öfter in der Woche vor ihren Zahlen?“\nEr rechnet es mit echten Kursen nach. Das Ergebnis steht danach im „Forschungslabor“.",
     "steps": [
-      {"say": "Hier landen seine Rechnungen, mit Tabelle und Bild.", "do": [{"open": {"window": "lab"}}]}
+      {"say": "Dieser Knopf bringt dich zu ihm. Seine Rechnung landet danach hier, mit Tabelle und Bild.", "do": [{"open": {"window": "lab"}}, {"point": {"window": "lab", "target": "Berater fragen"}}]}
     ],
     "lesson": "pruefen/forschungsberater"
   },
@@ -301,7 +398,7 @@
     "window": "lab",
     "answer": "Schau zuerst auf die Zahl der Fälle. Unter zwanzig sagt sie fast nichts, ab hundert wird es interessant.\nVergleich danach immer mit einem beliebigen Tag. Steigt die Aktie sowieso in sechs von zehn Fällen, ist eine Quote von sechzig Prozent nichts Besonderes.",
     "steps": [
-      {"say": "Such im Ergebnis nach zwei Zahlen: Wie viele Fälle, und wie oft geht es sonst gut?", "do": [{"open": {"window": "lab"}}]}
+      {"say": "Hier wählst du die Rechnung. Such darin nach zwei Zahlen: Wie viele Fälle, und wie oft geht es sonst gut?", "do": [{"open": {"window": "lab"}}, {"point": {"window": "lab", "target": "Auswertung"}}]}
     ],
     "lesson": "pruefen/fallzahl-und-zufall"
   },
@@ -312,7 +409,7 @@
     "window": "lab",
     "answer": "Du musst nichts programmieren. Sag dem Berater, was anders sein soll: „Nimm zehn Jahre und nur den DAX.“\nWer Python kann, ändert das Skript direkt im Fenster und lässt es neu rechnen.",
     "steps": [
-      {"say": "Jede Rechnung bleibt hier liegen, du kannst also später weitermachen.", "do": [{"open": {"window": "lab"}}]}
+      {"say": "Dieser Schalter zeigt dir das Skript. Jede Rechnung bleibt liegen, du kannst also später weitermachen.", "do": [{"open": {"window": "lab"}}, {"point": {"window": "lab", "target": "Skript zeigen und ändern"}}]}
     ],
     "lesson": "pruefen/forschungsberater"
   }

@@ -512,12 +512,14 @@ class ReplayViewTest {
         }
     }
 
+    /** The screen answers later than the stage: only then is what the window shows laid out for its new size. */
     private void size(double[] size) throws Exception {
         onFx(() -> {
             stage.setWidth(size[0]);
             stage.setHeight(size[1]);
             return null;
         });
+        await("the window has its size", () -> onFx(() -> Math.abs(stage.getScene().getWidth() - size[0]) < 50 && Math.abs(stage.getScene().getHeight() - size[1]) < 50));
     }
 
     private void shot(String name) throws Exception {

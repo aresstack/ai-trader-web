@@ -117,7 +117,7 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
     private final FlowPane buttons = new FlowPane(6, 4);
     private final IdeaChart chart = new IdeaChart(false);
     private final ProductTable products = new ProductTable();
-    private final Label paper = IdeaList.sentence("", "muted");
+    private final Label paper = IdeaList.sentence("", "muted"), calm = IdeaList.sentence("");
     private final Hyperlink search = new Hyperlink();
     private final VBox body = new VBox(8);
     private final ScrollPane scroll = new ScrollPane(body);
@@ -163,6 +163,7 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
         name.setId("idea-name");
         sentence.setId("idea-sentence");
         paper.setId("idea-paper");
+        calm.setId("idea-calm");
         practice.setId("idea-practice");
         practice.getStyleClass().add("primary");
         practice.setOnAction(action -> idea().ifPresent(idea -> way().ifPresent(way -> actions.practise(idea, way))));
@@ -306,16 +307,18 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
         sentence.setText(IdeaList.glue(idea.summary()));
         offer(idea);
 
-        body.getChildren().addAll(new VBox(3, products, paper, search), facts(idea.levels(), idea.security().currency(), IdeaText.ends(idea)));
+        body.getChildren().addAll(new VBox(3, products, paper, calm, search), facts(idea.levels(), idea.security().currency(), IdeaText.ends(idea)));
         if (entry.outcome().sessions() > 0) body.getChildren().add(IdeaList.sentence("Seit dem Vorschlag: " + IdeaText.outcome(entry.outcome(), today.get())));
         grounds(idea);
     }
 
     /** What the idea rests on: the measurement of its rule, reasons and objections, dates, and how it came to its place. */
     private void grounds(TradeIdea idea) {
-        Label measured = IdeaList.sentence(IdeaText.brief(idea.record()), "muted");
-        measured.setTooltip(IdeaList.tip(IdeaText.sentence(idea.record())));
-        body.getChildren().addAll(measured, reasons(idea.reasons(), idea.objections()));
+        Label share = IdeaList.sentence(IdeaText.brief(idea.record()), "muted"), warrant = IdeaList.sentence("", "muted");
+        share.setTooltip(IdeaList.tip(IdeaText.sentence(idea.record())));
+        warrant.setId("idea-measured-warrant");
+        say(warrant, profile.get().preferred() == TraderProfile.Product.WARRANT ? IdeaText.warrant(idea.record()) : "", IdeaList.tip(IdeaText.WARRANT));
+        body.getChildren().addAll(new VBox(1, share, warrant), reasons(idea.reasons(), idea.objections()));
         dates(idea.dates());
         if (!idea.lapses().isEmpty()) body.getChildren().add(IdeaList.sentence(idea.lapses(), "muted"));
         body.getChildren().add(why);
@@ -386,11 +389,16 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
 
     /** Another line of the table is chosen, or the same one has other figures. */
     private void chosen() {
-        String known = way().map(ProductTable.Way::paper).orElse("");
-        paper.setText(IdeaList.glue(known));
-        paper.setTooltip(way().map(ProductTable.Way::basis).filter(basis -> !basis.isEmpty()).map(IdeaList::tip).orElse(null));
-        show(paper, !known.isEmpty());
+        Tooltip basis = way().map(ProductTable.Way::basis).filter(text -> !text.isEmpty()).map(IdeaList::tip).orElse(null);
+        say(paper, way().map(ProductTable.Way::paper).orElse(""), basis);
+        say(calm, way().map(ProductTable.Way::calm).orElse(""), basis);
         refreshActions();
+    }
+
+    private static void say(Label label, String text, Tooltip tip) {
+        label.setText(IdeaList.glue(text));
+        label.setTooltip(tip);
+        show(label, !text.isEmpty());
     }
 
     private Node explanation(TradeIdea idea) {

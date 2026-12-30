@@ -76,7 +76,7 @@ public final class InstrumentCodeLink extends Label {
         if (value == null || !value.equals(instrument)) card.hide();
         instrument = value;
         setText(InstrumentCode.of(value));
-        setAccessibleText(value == null ? "Instrument wählen" : value.name() + ", anderes Instrument wählen");
+        setAccessibleText(value == null ? "Wertpapier wählen" : value.name() + ", anderes Wertpapier wählen");
     }
 
     public Instrument instrument() {

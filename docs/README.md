@@ -22,6 +22,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Trefferquoten: wie oft Muster, Signale und Rücksetzer recht hatten, wie gemessen wird, Grenzen](domain/trefferquoten.md)
 - [Börsenmusik: der laufende Kurs als Musik, Regeln, Klang ändern, Klangbank](domain/boersenmusik.md)
 - [Bausteine der Oberfläche: lesbare Tabellen (`TableColumns`) und leere Fenster (`EmptyState`)](oberflaeche/bausteine.md)
+- [Je Sache ein Wort: wie die Dinge im Programm heißen, und der Test darüber](oberflaeche/woerter.md)
 - [Kurse und Börsenplätze: wo der Kauf am wenigsten kostet, was die Fenster zeigen, wie sie rechnen](oberflaeche/kurse-und-boersenplaetze.md)
 - [Wo Fenster stehen: freier Platz, Anteile statt Pixel, Größen je Fensterart](oberflaeche/fensterplaetze.md)
 - [Aktienüberblick: ein Wert auf einen Blick, Karten, Laden, eine Karte ergänzen](oberflaeche/aktienueberblick.md)
@@ -58,7 +59,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [US-Marktdaten für die Berater](research/us-marktdaten.md): Anbieter, Kosten, Werkzeuge `data_*`, Artikel lesen über Argos, Anbieter tauschen
 - [Unternehmensdaten](research/unternehmensdaten.md): Geschäftszahlen und Analystenbewertungen jeder Aktie, Quellen, Zusammenführung, Werkzeuge `data_company` und `data_analysts`
 - [Tagesberichte: vier Berichte der Berater zum Lesen und Anhören, Prüfung jeder Zahl, Kosten, Archiv](research/tagesberichte.md)
-- [Investmentanalyse: Hypothesen, Teilberichte, Synthese, Berichtsspeicher (Issue 50)](research/investmentanalyse.md)
+- [Investmentanalyse: Hypothesen aufstellen, an Kursen messen, Meldung, wenn eine widerlegt ist; Verfahren und Berichtsspeicher](research/investmentanalyse.md)
 
 - [Migrationsstrategie für dieses neue Repository](architecture/migration-strategy.md)
 - [Wiederverwendbare Indikatorprofile](architecture/indicator-profiles.md)

@@ -28,6 +28,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -91,6 +92,28 @@ class BackupPageTest {
                 return null;
             });
         }
+    }
+
+    @Test void theStateJustMadeIsTheOneOffered() throws Exception {
+        ComboBox<BackupState> states = onFx(() -> control("backup-states"));
+        press("backup-now");
+        await("the first copy is there", () -> states.getItems().size() == 1);
+        await("another one can be made", () -> !find("backup-now").isDisable());
+        BackupState first = onFx(states::getValue);
+        press("backup-now");
+        await("the second copy is there", () -> states.getItems().size() == 2);
+        BackupState second = onFx(states::getValue);
+        assertNotEquals(first, second);
+        assertEquals(states.getItems().getFirst(), second);
+        // An older one that was picked by hand stays.
+        await("another one can be made", () -> !find("backup-now").isDisable());
+        onFx(() -> {
+            states.setValue(first);
+            return null;
+        });
+        press("backup-now");
+        await("the third copy is there", () -> states.getItems().size() == 3);
+        assertEquals(first, onFx(states::getValue));
     }
 
     @Test void theDailyCopyIsSwitchedAtOnce() throws Exception {

@@ -1,9 +1,12 @@
-/* The daily reports in the window "Investmentanalyse". Styles of the package demo.ui.fx.research.daily only; every rule starts below .daily. */
+/* The window "Investmentanalyse" and the daily reports in it. The hypotheses beside them look the same and add what is theirs in research-insight.css. */
 .daily { -fx-background-color: -at-bg; }
 
+/* A list, and the page of what was chosen in it */
+.list-and-page .side-list { -fx-background-color: -at-surface; -fx-border-color: transparent -at-border transparent transparent; -fx-border-width: 1; }
+.list-and-page .side-list:over { -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 16, 0, 3, 0); }
+.list-and-page .curtain { -fx-background-color: rgba(0, 0, 0, 0.25); }
+
 /* All reports by day */
-.daily .archive { -fx-background-color: -at-surface; -fx-border-color: transparent -at-border transparent transparent; -fx-border-width: 1; }
-.daily .archive:over { -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 16, 0, 3, 0); }
 .daily .archive-top { -fx-padding: 9 6 7 8; }
 .daily .archive .list-view { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0 0 6 0; -fx-border-width: 0; }
 .daily .archive .list-cell { -fx-background-color: transparent; -fx-padding: 5 10 5 12; -fx-font-size: 12.5px; -fx-cursor: hand; }
@@ -18,7 +21,6 @@
 .daily .archive .list-cell.archive-later { -fx-cursor: default; -fx-opacity: 0.55; }
 .daily .archive .list-cell.archive-later:hover { -fx-background-color: transparent; }
 .daily .archive .list-cell.archive-wanted .archive-time { -fx-text-fill: -at-accent; }
-.daily .daily-curtain { -fx-background-color: rgba(0, 0, 0, 0.25); }
 
 /* Head of a report */
 .daily .report-head { -fx-background-color: -at-surface; -fx-padding: 9 10 9 14; }

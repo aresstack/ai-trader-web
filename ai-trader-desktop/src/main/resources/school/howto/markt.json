@@ -6,7 +6,7 @@
     "window": "today",
     "answer": "Öffne das Fenster „Heute“, das ist die erste Perspektive oben links. Es zeigt Märkte, dein Depot, was stark gefallen ist und was heute noch ansteht. Ein Klick auf eine Zeile führt weiter.\nSteht dort nichts Besonderes, musst du auch nichts tun.",
     "steps": [
-      {"say": "Diese Seite beantwortet eine Frage: Muss ich heute etwas tun?", "do": [{"open": {"window": "today"}}, {"point": {"window": "today", "target": "Heute"}}]},
+      {"say": "Diese Seite beantwortet eine Frage: Muss ich heute etwas tun? Fang oben an.", "do": [{"open": {"window": "today"}}, {"point": {"window": "today", "target": "heute"}}]},
       {"say": "Jede Zeile führt weiter. Ein Klick auf einen Wert öffnet seinen Chart, ein Klick auf den Titel das ganze Thema.", "do": [{"point": {"window": "today", "target": "movers"}}]}
     ],
     "lesson": "programm/seite-heute"
@@ -38,8 +38,9 @@
     "window": "today",
     "answer": "Erst „Heute“, dann dein Depot, dann die gefallenen Werte, und zum Schluss höchstens eine Idee genauer prüfen.\nEine halbe Stunde reicht. Wer länger sucht, findet meistens nur Gründe zum Handeln.",
     "steps": [
-      {"say": "Fang immer mit derselben Seite an.", "do": [{"open": {"window": "today"}}]},
-      {"say": "Danach kommt der Blick ins Depot.", "do": [{"open": {"window": "portfolio"}}]}
+      {"say": "Fang immer mit derselben Seite an. Diese Karte fasst den Tag in zwei Sätzen zusammen.", "do": [{"open": {"window": "today"}}, {"point": {"window": "today", "target": "heute"}}]},
+      {"say": "Dann deine eigenen Werte: Was hat sich bewegt, und warum?", "do": [{"point": {"window": "today", "target": "movers"}}]},
+      {"say": "Und erst danach das Depot.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Positionswert"}}]}
     ],
     "lesson": "programm/mein-alltag"
   },
@@ -50,7 +51,7 @@
     "window": "indices",
     "answer": "Die Marktübersicht zeigt alle wichtigen Indizes. Ein Klick auf einen Index zeigt die Aktien darin.\nMit „Region“ und „Branche“ grenzt du ein.",
     "steps": [
-      {"say": "Hier siehst du auf einen Blick, wo es heute nach oben geht.", "do": [{"open": {"window": "indices"}}]}
+      {"say": "Hier stehen alle Indizes mit ihrer Veränderung von heute. Mit dieser Auswahl siehst du nur Europa oder nur Amerika.", "do": [{"open": {"window": "indices"}}, {"point": {"window": "indices", "target": "Region"}}]}
     ],
     "lesson": "programm/seite-heute"
   },
@@ -83,7 +84,8 @@
     "window": "sectors",
     "answer": "Klick die Aktie an und schau ins Fenster „Branchen“: Dort stehen sie, ihre Branche und der ganze Markt untereinander, für heute, die Woche, den Monat und das Quartal.\nFällt nur sie, steckt etwas in der Firma. Fallen alle, liegt es am Markt, und die Aktie kann mit ihm zurückkommen.",
     "steps": [
-      {"say": "Dieses Fenster geht von selbst zu der Aktie, die du dir gerade ansiehst, und stellt sie neben ihre Branche.", "do": [{"open": {"window": "sectors"}}]}
+      {"say": "Dieses Fenster geht von selbst zu der Aktie, die du dir gerade ansiehst, und stellt sie neben ihre Branche.", "do": [{"open": {"window": "sectors"}}, {"point": {"window": "sectors", "target": "Branche"}}]},
+      {"say": "In einem Satz steht es auch im Aktienüberblick, auf dieser Karte.", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}, {"point": {"window": "stock_briefing", "target": "Warum bewegt sie sich?"}}]}
     ],
     "lesson": "ruecksetzer/warum-faellt-sie"
   },
@@ -103,7 +105,7 @@
     "question": "Wann legt eine Firma ihre Zahlen vor?",
     "also": ["Quartalszahlen Termin", "Earnings Date", "wann kommen die Zahlen", "Bericht der Firma", "üblicher Kurssprung nach Zahlen"],
     "window": "event_calendar",
-    "answer": "Öffne den Ereigniskalender und wähl „Quartalszahlen“. Bei „Meine Werte“ siehst du nur die Termine der Firmen, die du hast oder beobachtest.\nEin Klick auf den Termin zeigt, was erwartet wird und wie weit die Aktie nach früheren Berichten gesprungen ist. Schau vor jedem Kauf nach, ob in deiner Haltedauer Zahlen kommen.",
+    "answer": "Öffne den Ereigniskalender und wähl „Quartalszahlen“. Bei „Meine Werte“ siehst du nur die Termine der Firmen, die du hast oder beobachtest.\nEin Klick auf den Termin zeigt, was erwartet wird und wie weit die Aktie nach früheren Berichten gesprungen ist. Danach steht dort auch, wie der Kurs diesmal reagiert hat. Schau vor jedem Kauf nach, ob in deiner Haltedauer Zahlen kommen.",
     "steps": [
       {"say": "Hier wählst du aus, welche Termine du sehen willst.", "do": [{"open": {"window": "event_calendar"}}, {"set": {"window": "event_calendar", "setting": "Welche Termine", "value": "Quartalszahlen"}}, {"point": {"window": "event_calendar", "target": "Welche Termine"}}]},
       {"say": "Klick eine Firma an, dann steht daneben, was erwartet wird und welche Bewegung nach Zahlen üblich ist."}
@@ -137,9 +139,10 @@
     "question": "Wie lasse ich mich an einen Termin erinnern?",
     "also": ["Erinnerung an Quartalszahlen", "Termin merken", "Bescheid vor den Zahlen", "Termin im Handy", "Termine in Outlook"],
     "window": "event_calendar",
-    "answer": "Klick im Ereigniskalender auf den Termin und dann auf die Glocke daneben. Die Erinnerung kommt wie ein Alarm.\nFür Outlook oder das Handy speicherst du den Termin als Kalenderdatei. Der Knopf dafür sitzt gleich neben der Glocke.",
+    "answer": "Klick im Ereigniskalender auf den Termin und dann auf die Glocke daneben. Die Erinnerung kommt wie ein Alarm.\nFür Outlook oder das Handy speicherst du ihn als Kalenderdatei. Der Knopf dafür sitzt gleich neben der Glocke.",
     "steps": [
-      {"say": "Klick einen Termin an, dann erscheint daneben die Glocke zum Erinnern.", "do": [{"open": {"window": "event_calendar"}}]}
+      {"say": "Klick einen Termin an. Daneben erscheinen die Glocke und der Knopf für die Kalenderdatei.", "do": [{"open": {"window": "event_calendar"}}, {"point": {"window": "event_calendar", "target": "Welche Termine"}}]},
+      {"say": "Alle gezeigten Termine auf einmal speicherst du in diesem Menü.", "do": [{"point": {"window": "event_calendar", "target": "Weitere Befehle"}}]}
     ],
     "lesson": "programm/alarm-setzen"
   },

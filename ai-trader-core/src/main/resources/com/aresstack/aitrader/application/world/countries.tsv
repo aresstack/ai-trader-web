@@ -65,3 +65,138 @@ VN	Vietnam	ASIA_PACIFIC
 PH	Philippinen	ASIA_PACIFIC	den Philippinen
 AU	Australien	ASIA_PACIFIC
 NZ	Neuseeland	ASIA_PACIFIC
+# Countries without a lead index of their own; they are in the news and on the globe all the same.
+BO	Bolivien	AMERICAS
+EC	Ecuador	AMERICAS
+PY	Paraguay	AMERICAS
+UY	Uruguay	AMERICAS
+GY	Guyana	AMERICAS
+SR	Suriname	AMERICAS
+GT	Guatemala	AMERICAS
+HN	Honduras	AMERICAS
+SV	El Salvador	AMERICAS
+NI	Nicaragua	AMERICAS
+CR	Costa Rica	AMERICAS
+PA	Panama	AMERICAS
+BZ	Belize	AMERICAS
+DO	Dominikanische Republik	AMERICAS	der Dominikanischen Republik
+HT	Haiti	AMERICAS
+JM	Jamaika	AMERICAS
+TT	Trinidad und Tobago	AMERICAS
+BS	Bahamas	AMERICAS	den Bahamas
+GL	Grönland	AMERICAS
+BG	Bulgarien	EUROPE_AFRICA
+HR	Kroatien	EUROPE_AFRICA
+SI	Slowenien	EUROPE_AFRICA
+RS	Serbien	EUROPE_AFRICA
+BA	Bosnien und Herzegowina	EUROPE_AFRICA
+ME	Montenegro	EUROPE_AFRICA
+MK	Nordmazedonien	EUROPE_AFRICA
+AL	Albanien	EUROPE_AFRICA
+EE	Estland	EUROPE_AFRICA
+LV	Lettland	EUROPE_AFRICA
+LT	Litauen	EUROPE_AFRICA
+BY	Belarus	EUROPE_AFRICA
+MD	Moldawien	EUROPE_AFRICA
+CY	Zypern	EUROPE_AFRICA
+MT	Malta	EUROPE_AFRICA
+LI	Liechtenstein	EUROPE_AFRICA
+GE	Georgien	EUROPE_AFRICA
+AM	Armenien	EUROPE_AFRICA
+AZ	Aserbaidschan	EUROPE_AFRICA
+IQ	Irak	EUROPE_AFRICA	dem Irak
+SY	Syrien	EUROPE_AFRICA
+LB	Libanon	EUROPE_AFRICA	dem Libanon
+JO	Jordanien	EUROPE_AFRICA
+PS	Palästina	EUROPE_AFRICA
+KW	Kuwait	EUROPE_AFRICA
+BH	Bahrain	EUROPE_AFRICA
+OM	Oman	EUROPE_AFRICA
+YE	Jemen	EUROPE_AFRICA	dem Jemen
+UZ	Usbekistan	EUROPE_AFRICA
+TM	Turkmenistan	EUROPE_AFRICA
+KG	Kirgisistan	EUROPE_AFRICA
+TJ	Tadschikistan	EUROPE_AFRICA
+DZ	Algerien	EUROPE_AFRICA
+TN	Tunesien	EUROPE_AFRICA
+LY	Libyen	EUROPE_AFRICA
+SD	Sudan	EUROPE_AFRICA	dem Sudan
+SS	Südsudan	EUROPE_AFRICA	dem Südsudan
+ET	Äthiopien	EUROPE_AFRICA
+ER	Eritrea	EUROPE_AFRICA
+DJ	Dschibuti	EUROPE_AFRICA
+SO	Somalia	EUROPE_AFRICA
+UG	Uganda	EUROPE_AFRICA
+RW	Ruanda	EUROPE_AFRICA
+BI	Burundi	EUROPE_AFRICA
+TZ	Tansania	EUROPE_AFRICA
+CD	Demokratische Republik Kongo	EUROPE_AFRICA	der Demokratischen Republik Kongo	DR Kongo
+CG	Republik Kongo	EUROPE_AFRICA	der Republik Kongo
+CM	Kamerun	EUROPE_AFRICA
+GA	Gabun	EUROPE_AFRICA
+GQ	Äquatorialguinea	EUROPE_AFRICA
+CF	Zentralafrikanische Republik	EUROPE_AFRICA	der Zentralafrikanischen Republik
+TD	Tschad	EUROPE_AFRICA	dem Tschad
+NE	Niger	EUROPE_AFRICA
+ML	Mali	EUROPE_AFRICA
+BF	Burkina Faso	EUROPE_AFRICA
+MR	Mauretanien	EUROPE_AFRICA
+SN	Senegal	EUROPE_AFRICA
+GM	Gambia	EUROPE_AFRICA
+GW	Guinea-Bissau	EUROPE_AFRICA
+GN	Guinea	EUROPE_AFRICA
+SL	Sierra Leone	EUROPE_AFRICA
+LR	Liberia	EUROPE_AFRICA
+CI	Elfenbeinküste	EUROPE_AFRICA	der Elfenbeinküste
+GH	Ghana	EUROPE_AFRICA
+TG	Togo	EUROPE_AFRICA
+BJ	Benin	EUROPE_AFRICA
+AO	Angola	EUROPE_AFRICA
+ZM	Sambia	EUROPE_AFRICA
+ZW	Simbabwe	EUROPE_AFRICA
+MZ	Mosambik	EUROPE_AFRICA
+MW	Malawi	EUROPE_AFRICA
+BW	Botswana	EUROPE_AFRICA
+NA	Namibia	EUROPE_AFRICA
+LS	Lesotho	EUROPE_AFRICA
+SZ	Eswatini	EUROPE_AFRICA
+MG	Madagaskar	EUROPE_AFRICA
+MU	Mauritius	EUROPE_AFRICA
+AF	Afghanistan	ASIA_PACIFIC
+BD	Bangladesch	ASIA_PACIFIC
+LK	Sri Lanka	ASIA_PACIFIC
+NP	Nepal	ASIA_PACIFIC
+BT	Bhutan	ASIA_PACIFIC
+MM	Myanmar	ASIA_PACIFIC
+KH	Kambodscha	ASIA_PACIFIC
+LA	Laos	ASIA_PACIFIC
+BN	Brunei	ASIA_PACIFIC
+TL	Osttimor	ASIA_PACIFIC
+MN	Mongolei	ASIA_PACIFIC	der Mongolei
+PG	Papua-Neuguinea	ASIA_PACIFIC
+FJ	Fidschi	ASIA_PACIFIC
+AD	Andorra	EUROPE_AFRICA
+SM	San Marino	EUROPE_AFRICA
+EH	Westsahara	EUROPE_AFRICA	der Westsahara
+CV	Kap Verde	EUROPE_AFRICA
+KM	Komoren	EUROPE_AFRICA	den Komoren
+SC	Seychellen	EUROPE_AFRICA	den Seychellen
+ST	São Tomé und Príncipe	EUROPE_AFRICA
+PR	Puerto Rico	AMERICAS
+AG	Antigua und Barbuda	AMERICAS
+BB	Barbados	AMERICAS
+DM	Dominica	AMERICAS
+GD	Grenada	AMERICAS
+KN	St. Kitts und Nevis	AMERICAS
+LC	St. Lucia	AMERICAS
+VC	St. Vincent und die Grenadinen	AMERICAS
+NC	Neukaledonien	ASIA_PACIFIC
+SB	Salomonen	ASIA_PACIFIC	den Salomonen
+VU	Vanuatu	ASIA_PACIFIC
+FM	Mikronesien	ASIA_PACIFIC
+KI	Kiribati	ASIA_PACIFIC
+MH	Marshallinseln	ASIA_PACIFIC	den Marshallinseln
+NR	Nauru	ASIA_PACIFIC
+PW	Palau	ASIA_PACIFIC
+TO	Tonga	ASIA_PACIFIC
+WS	Samoa	ASIA_PACIFIC

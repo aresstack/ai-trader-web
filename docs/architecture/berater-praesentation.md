@@ -28,6 +28,7 @@ bedienen und darin etwas einrahmen, wie bei einer Präsentation. Die Werkzeuge s
 | `chart_draw(panel, tool, points, text?, colour?, dash?, extend?)` | zeichnet mit einem Zeichenwerkzeug des Charts; Anker als `Zeit Kurs; Zeit Kurs` |
 | `chart_erase(panel, drawings)` | löscht Zeichnungen: eigene frei, die des Nutzers nach dessen Einstellung |
 | `chart_indicator(panel, indicator, show?, parameters?)` | blendet einen Indikator ein (fügt ihn nötigenfalls hinzu) oder aus |
+| `chart_compare(panel, with?, show?)` | stellt in Prozent daneben, was `with` nennt: `index`, `branche`, `basiswert` oder ein Name, eine WKN, eine ISIN; sagt, was jeder Kurs seit dem Anfang des Bildes gemacht hat und wer besser lief. Ohne `with` nur lesen, mit `show=false` wieder wegnehmen |
 | `chart_highlight(panel, pattern, colour?)` | lässt alle Muster einer Art in einer Neonfarbe leuchten |
 | `chart_highlight_end(panel, highlight?)` | nimmt eine Hervorhebung oder alle wieder weg |
 
@@ -37,7 +38,8 @@ Ziel von `view_point` ist eines davon:
 - eine Zeilennummer oder Worte einer Zeile; `Zeile 2 > Kurs` ist eine einzelne Zelle,
 - der Name einer Einstellung, eines Knopfs, eines Reiters oder einer Spalte,
 - ein Weg in ein Menü: `Optionen > Drucken`, `Chart-Einstellungen > Intervall`, `Zeile 2 > Rechtsklick > Chart öffnen`.
-  Das Menü geht auf, der Eintrag ist markiert, ausgewählt wird nichts; es schließt sich mit dem Rahmen,
+  Das Menü geht auf, der Eintrag ist markiert, ausgewählt wird nichts; es schließt sich mit dem Rahmen.
+  Der Name des Eintrags allein reicht auch: `Nebeneinander` findet den Weg `Menü > Fenster anordnen > Nebeneinander`,
 - was in einem Auswahlfeld oder Menü zur Wahl steht, z. B. „Limit“: eingerahmt ist dann das Feld „Ordertyp“,
 - ein Wort aus den Texten des Fensters.
 
@@ -130,7 +132,8 @@ player.start();                                                                 
   ohne etwas zu sagen oder zu rahmen, etwa in einem Test.
 - **Die Karte** (`StepCard`) steht neben dem Rahmen, nie auf ihm, und meidet offene Menüs und das Beraterfenster. Der Nutzer
   kann sie wegschieben, Esc beendet. Wer den Ablauf spielt, kann je Schritt etwas Eigenes daraufstellen, etwa ein Bild oder
-  eine Frage: `StepCard.show(player, now -> knoten)`.
+  eine Frage: `StepCard.show(player, now -> knoten)`. Geht der Rahmen, bleibt sie, wo sie steht. Ist gar kein Fenster offen, kann
+  sie mit dem Bild dessen, der spricht, zur Tafel in der Mitte werden: `StepCard.showBeside(player, knoten, now -> sprecher)`.
 
 ### `view_steps`: ein Berater zeigt etwas in Schritten
 
@@ -247,6 +250,7 @@ Antwort binnen 90 Sekunden bleibt alles stehen. Das Werkzeug sagt dem Berater, w
 `Spotlight` zeichnet überall denselben bernsteinfarbenen Rahmen, immer nur einen. Er folgt seinem Ziel nach
 jedem Layout, endet an der Kante des Fensters, und er verschwindet, wenn der Berater auf etwas anderes zeigt
 oder der Nutzer in dem Fenster eine Maustaste drückt. Während eines Ablaufs in Schritten bleibt er dabei stehen.
+Das Fenster bleibt dabei an seinem Platz; nur eines, das über den Rand des Schreibtischs hinausragt, rückt so weit herein.
 Liegt ein anderes Fenster über dem Ziel, ist der Rahmen nicht zu sehen, bis das Ziel wieder vorn liegt.
 
 ## Grenzen, mit Absicht

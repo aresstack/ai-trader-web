@@ -276,7 +276,7 @@ final class PracticeBook {
         PracticeOrder order = openOrder(orderId);
         PracticeOrder.Terms old = order.terms();
         if (change.stop() != null && old.type() == OrderDraft.Type.TRAILING_STOP) {
-            throw new OrderRejectedException("Der Stop einer Trailing-Order folgt dem Kurs von selbst. Für einen anderen Abstand bitte streichen und neu anlegen.");
+            throw new OrderRejectedException("Der Stopp einer Trailing-Order folgt dem Kurs von selbst. Für einen anderen Abstand bitte streichen und neu anlegen.");
         }
         PracticeOrder.Terms next;
         try {
@@ -287,7 +287,7 @@ final class PracticeBook {
                     change.validUntil() == null ? old.validUntil() : change.validUntil(), old.restriction());
             next.draft();
         } catch (IllegalArgumentException contradictory) {
-            throw new OrderRejectedException("Diese Werte passen nicht zusammen: Bei einer OCO-Order liegt der Stop auf der anderen Seite des Kurses als das Limit.");
+            throw new OrderRejectedException("Diese Werte passen nicht zusammen: Bei einer OCO-Order liegt der Stopp auf der anderen Seite des Kurses als das Limit.");
         }
         TradingCalendar calendar = pricing.calendar(next.listing().exchangeId());
         checkValidity(next, now, calendar);
