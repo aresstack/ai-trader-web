@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.world;
 
+import com.aresstack.aitrader.domain.world.GeoPoint;
 import com.aresstack.aitrader.domain.world.MarketRegion;
 
 import java.io.BufferedReader;
@@ -18,12 +19,12 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * The countries by name and by the trading session they belong to, so a question about "Japan", "JP", "Asien" or
- * "Euroraum" finds the same countries the globe shows. The list is a text resource; the names a headline may use
- * for a country come from {@link HeadlinePlaces}.
+ * The countries by name and by the trading session they belong to, so a question about "Japan", "JP", "Südostasien",
+ * "Straße von Hormus" or "Euroraum" finds the same countries the globe shows. The lists are text resources; the names a
+ * headline may use for a country come from {@link HeadlinePlaces}.
  */
 public final class WorldCountries {
-    private static final String RESOURCE = "countries.tsv";
+    private static final String RESOURCE = "countries.tsv", AREAS = "areas.tsv";
 
     /**
      * @param name   the country in German, as the user reads it
@@ -38,8 +39,14 @@ public final class WorldCountries {
      *
      * @param label the place as it is repeated in an answer, e.g. "Japan" or "Asien-Pazifik"
      * @param codes ISO codes of its countries; empty together with {@code known} false when the words name no place
+     * @param spot  where it is when it is a strait, a canal or a sea; {@code codes} are the countries beside it then.
+     *              Null for countries
      */
-    public record Place(String label, Set<String> codes, boolean known) {
+    public record Place(String label, Set<String> codes, boolean known, GeoPoint spot) {
+        public Place(String label, Set<String> codes, boolean known) {
+            this(label, codes, known, null);
+        }
+
         /** True for the whole world, which leaves nothing out. */
         public boolean everywhere() {
             return known && codes.isEmpty();
@@ -51,27 +58,48 @@ public final class WorldCountries {
     }
 
     private final Map<String, Country> byCode = new LinkedHashMap<>();
+    /** Parts of the world by every name they have, in small letters. */
+    private final Map<String, Place> areas = new LinkedHashMap<>();
     private final HeadlinePlaces places;
 
     public static WorldCountries bundled(HeadlinePlaces places) {
-        try (InputStream in = WorldCountries.class.getResourceAsStream(RESOURCE)) {
-            if (in == null) throw new IllegalStateException("Länderliste fehlt: " + RESOURCE);
+        return new WorldCountries(lines(RESOURCE), lines(AREAS), places);
+    }
+
+    private static List<String> lines(String resource) {
+        try (InputStream in = WorldCountries.class.getResourceAsStream(resource)) {
+            if (in == null) throw new IllegalStateException("Länderliste fehlt: " + resource);
             List<String> lines = new ArrayList<>();
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
                 for (String line; (line = reader.readLine()) != null; ) lines.add(line);
             }
-            return new WorldCountries(lines, places);
+            return lines;
         } catch (IOException unreadable) {
             throw new UncheckedIOException(unreadable);
         }
     }
 
-    /**
-     * @param lines {@code code <tab> name <tab> region}, optionally followed by the name in a sentence and a short
-     *              name; lines starting with {@code #} and blank lines are skipped
-     */
     public WorldCountries(List<String> lines, HeadlinePlaces places) {
+        this(lines, List.of(), places);
+    }
+
+    /**
+     * @param lines     {@code code <tab> name <tab> region}, optionally followed by the name in a sentence and a short
+     *                  name; lines starting with {@code #} and blank lines are skipped
+     * @param areaLines parts of the world: {@code name <tab> other names, apart by | <tab> codes}, optionally followed by
+     *                  {@code latitude,longitude} of a spot
+     */
+    public WorldCountries(List<String> lines, List<String> areaLines, HeadlinePlaces places) {
         this.places = places;
+        for (String line : areaLines) {
+            if (line.isBlank() || line.startsWith("#")) continue;
+            String[] columns = line.split("\t");
+            String[] spot = columns.length > 3 ? columns[3].split(",") : null;
+            Place area = new Place(columns[0].strip(), Set.copyOf(List.of(columns[2].strip().split("\\s+"))), true,
+                    spot == null ? null : new GeoPoint(Double.parseDouble(spot[0].strip()), Double.parseDouble(spot[1].strip())));
+            areas.put(area.label().toLowerCase(Locale.ROOT), area);
+            for (String other : columns[1].split("\\|")) if (!other.isBlank()) areas.put(other.strip().toLowerCase(Locale.ROOT), area);
+        }
         for (String line : lines) {
             if (line.isBlank() || line.startsWith("#")) continue;
             String[] parts = line.split("\t");
@@ -87,8 +115,14 @@ public final class WorldCountries {
         return Optional.ofNullable(byCode.get(code));
     }
 
-    /** The country's German name; the code itself for a country the list does not hold. */
+    /** The parts of the world that have a name, e.g. "Südostasien" and "Suezkanal", each once and in the order of their list. */
+    public List<Place> areas() {
+        return areas.values().stream().distinct().toList();
+    }
+
+    /** The country's German name, "Euroraum" for {@link HeadlinePlaces#EURO_AREA}; the code itself for a country the list does not hold. */
     public String name(String code) {
+        if (HeadlinePlaces.EURO_AREA.equals(code)) return "Euroraum";
         Country country = byCode.get(code);
         return country == null ? code : country.name();
     }
@@ -117,8 +151,8 @@ public final class WorldCountries {
     }
 
     /**
-     * Understand a place given in words: nothing or "Welt" is everywhere, a region is all its countries, anything
-     * else a country by code, by its German name or by a name headlines use for it.
+     * Understand a place given in words: nothing or "Welt" is everywhere, a region or a part of the world is all its
+     * countries, anything else a country by code, by its German name or by a name headlines use for it.
      */
     public Place place(String words) {
         String text = words == null ? "" : words.strip();
@@ -129,22 +163,10 @@ public final class WorldCountries {
         for (MarketRegion region : MarketRegion.values()) {
             if (region.name().equalsIgnoreCase(text) || region.label().equalsIgnoreCase(text)) return region(region);
         }
-        if (lower.startsWith("asien") || lower.contains("pazifik") || lower.equals("asia") || lower.equals("fernost")) {
-            return region(MarketRegion.ASIA_PACIFIC);
-        }
-        if (lower.equals("amerika") || lower.equals("americas") || lower.equals("nordamerika") || lower.equals("südamerika")
-                || lower.equals("lateinamerika")) {
-            Place all = region(MarketRegion.AMERICAS);
-            if (lower.equals("amerika") || lower.equals("americas")) return all;
-            Set<String> part = new LinkedHashSet<>(all.codes());
-            if (lower.equals("nordamerika")) part.retainAll(Set.of("US", "CA", "MX"));
-            else part.removeAll(Set.of("US", "CA"));
-            return new Place(text, part, true);
-        }
-        if (lower.equals("europa") || lower.equals("europe") || lower.equals("afrika") || lower.equals("africa")
-                || lower.equals("nahost") || lower.equals("naher osten")) {
-            return region(MarketRegion.EUROPE_AFRICA);
-        }
+        Place area = areas.get(lower);
+        if (area != null) return area;
+        if (lower.startsWith("asien") || lower.contains("pazifik")) return region(MarketRegion.ASIA_PACIFIC);
+        if (lower.equals("amerika") || lower.equals("americas")) return region(MarketRegion.AMERICAS);
         String upper = text.toUpperCase(Locale.ROOT);
         if (byCode.containsKey(upper)) return new Place(byCode.get(upper).name(), Set.of(upper), true);
         for (Country country : byCode.values()) {

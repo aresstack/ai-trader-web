@@ -12,6 +12,8 @@ import javafx.scene.control.Menu;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.input.ContextMenuEvent;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
 
@@ -102,12 +104,23 @@ final class MenuGuide {
             item.setStyle(MARKED);
             undo.add(() -> item.setStyle(style));
             if (item instanceof Menu sub) {
-                sub.show();
+                open(sub);
                 undo.add(sub::hide);
                 level = sub.getItems();
             } else level = List.of();
         }
         return new Way(shown, Press.entries(level));
+    }
+
+    /**
+     * Opens a submenu as the mouse does when it reaches the entry. JavaFX places a submenu beside the entry the mouse stood on
+     * last: {@link Menu#show()} alone opens it nowhere, or fails when that entry belongs to a menu that is gone.
+     */
+    private static void open(Menu sub) {
+        Node entry = sub.getStyleableNode();
+        if (entry != null) Event.fireEvent(entry, new MouseEvent(MouseEvent.MOUSE_ENTERED, 0, 0, 0, 0, MouseButton.NONE, 0,
+                false, false, false, false, false, false, false, false, false, false, null));
+        else sub.show();
     }
 
     /**

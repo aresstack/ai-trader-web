@@ -123,6 +123,7 @@ public final class CandleChart extends Region {
     private List<TradeMarker> tradeMarkers = List.of();
     /** Edge hints of off-screen lines from the last pass: marker and tag bounds {left, top, right, bottom}. */
     private final List<java.util.Map.Entry<TradeMarker, double[]>> edgeTags = new ArrayList<>();
+    private final PriceScale scale = new PriceScale();
     /** The tags of the user's positions and orders and their prices on the axis, as painted last. */
     private final List<double[]> ownTags = new ArrayList<>();
     /** The box with the details of the position, order or execution under the mouse, null without one. */
@@ -241,6 +242,7 @@ public final class CandleChart extends Region {
             mouseX = -1;
             mouseY = -1;
             priceLines.leave();
+            drawingLayer.point(-1, -1, null);
             eventLayer.pointAt(null);
             if (patternLayer.point(-1, -1, -1, candles.size() - 1)) drawPatterns();
             else drawHover();
@@ -728,6 +730,37 @@ public final class CandleChart extends Region {
         draw();
     }
 
+    /** Where a drawing lies in this chart, in its own coordinates; null while none of it is in view. */
+    public javafx.geometry.Bounds drawingArea(String id) {
+        current();
+        if (frame == null || projection == null) return null;
+        double[] box = drawingLayer.area(id, projection);
+        if (box == null) return null;
+        double left = Math.max(LEFT, box[0]), top = Math.max(TOP, box[1]), right = Math.min(frame.plotRight, box[2]), bottom = Math.min(frame.priceBottom, box[3]);
+        return right < left || bottom < top ? null : new javafx.geometry.BoundingBox(left, top, right - left, bottom - top);
+    }
+
+    /** An advisor points at a drawing: the window moves until all of it is in view. The drawing itself stays as it is. */
+    public void presentDrawing(String id) {
+        current();
+        var found = drawingLayer.drawings().stream().filter(drawing -> drawing.id().equals(id)).findFirst().orElse(null);
+        if (found == null || projection == null || candles.isEmpty()) return;
+        var places = found.anchors().stream().mapToDouble(anchor -> projection.index(anchor.time())).summaryStatistics();
+        int from = (int) Math.floor(places.getMin()), to = (int) Math.ceil(places.getMax());
+        for (int tries = 0; tries < 24 && viewport.slots() < to - from + 9; tries++) viewport.zoomTime(1.25, 1);
+        if (from < viewport.start() + 2 || to > viewport.start() + viewport.slots() - 3) {
+            viewport.panCandles(from - (viewport.slots() - (to - from + 1)) / 2 - viewport.start());
+        }
+        draw();
+        reveal(found.anchors().stream().mapToDouble(com.aresstack.aitrader.analysis.drawing.ChartPoint::price));
+    }
+
+    /** The plain values that can be read at the price axis; for tests. */
+    List<PriceScale.Value> axisValues() {
+        current();
+        return scale.shown();
+    }
+
     /** What the box beside a mark says at the moment, line by line; empty while there is none. */
     List<String> eventBox() {
         return eventLayer.said();
@@ -862,12 +895,183 @@ public final class CandleChart extends Region {
         TOOLTIP = dark ? Color.web("#2f343c") : Color.web("#ffffff");
         patternLayer.setPalette(UP, DOWN, TEXT, TOOLTIP, AXIS);
         glowLayer.setDark(dark);
+        drawingLayer.setDark(dark);
         draw();
     }
 
     /** Drawings of this chart: model access, tool selection and change notifications. */
     public DrawingLayer drawings() {
         return drawingLayer;
+    }
+
+    // ── A card beside the drawing in hand ──────────────────────
+
+    /** Goes along with the drawing the user makes or has selected, e.g. to say what a trade means in money. */
+    public interface Companion {
+        /** A small card that lies over the chart; it is made visible and placed by the chart. */
+        Region card();
+
+        /**
+         * Once per picture, on the JavaFX thread.
+         *
+         * @param drawing the drawing in hand as it stands now, null when there is none
+         * @return whether the card belongs to it
+         */
+        boolean follow(com.aresstack.aitrader.analysis.drawing.Drawing drawing);
+
+        /** Pixels the card may be high at most, before it is measured. */
+        default void room(double height) {
+        }
+
+        /** What the card says of the drawing it followed last, in one line; empty when it says nothing. */
+        default String words() {
+            return "";
+        }
+    }
+
+    private Companion companion;
+    /** The drawing the card stands beside, where that lies, and on which side of it the card is. */
+    private String cardFor;
+    private com.aresstack.aitrader.analysis.drawing.ChanceRiskTool.Box cardBox;
+    private int cardSide;
+    private boolean placingCard, cardWaits;
+    /**
+     * Something on the card has changed, a number or, with another theme, its fonts, and so perhaps its size: it finds its
+     * place anew. The picture is not painted again for that.
+     */
+    private final javafx.beans.value.ChangeListener<Boolean> cardChanged = (observed, before, needed) -> {
+        if (!needed || placingCard || cardWaits) return;
+        cardWaits = true;
+        javafx.application.Platform.runLater(() -> {
+            cardWaits = false;
+            placeCard();
+        });
+    };
+    /** Pixels between the card and the drawing or the edge of the picture. */
+    private static final double CARD_GAP = 8;
+
+    /** @param value null for none */
+    public void setCompanion(Companion value) {
+        if (companion != null) {
+            companion.card().needsLayoutProperty().removeListener(cardChanged);
+            getChildren().remove(companion.card());
+        }
+        companion = value;
+        if (value != null) {
+            value.card().setVisible(false);
+            value.card().setManaged(false);
+            getChildren().add(value.card());
+            value.card().needsLayoutProperty().addListener(cardChanged);
+        }
+        draw();
+    }
+
+    /** Brings the card up to date with the drawing in hand; it stands beside it, on the side with more room. */
+    private void accompany() {
+        if (companion == null) return;
+        var drawing = frame == null || projection == null ? null : drawingLayer.inHand()
+                .map(found -> com.aresstack.aitrader.analysis.drawing.ChanceRiskTool.ID.equals(found.tool())
+                        ? com.aresstack.aitrader.analysis.drawing.ChanceRiskTool.whole(found, projection) : found).orElse(null);
+        placingCard = true;
+        try {
+            boolean wanted = companion.follow(drawing) && drawing != null;
+            var box = wanted ? com.aresstack.aitrader.analysis.drawing.ChanceRiskTool.box(drawing, projection).orElse(null) : null;
+            // Out of the picture with its drawing: only what the user sees has a card.
+            cardBox = box != null && box.right() > LEFT && box.left() < frame.plotRight ? box : null;
+            if (cardBox != null && !drawing.id().equals(cardFor)) {
+                cardFor = drawing.id();
+                cardSide = 0;
+            }
+        } finally {
+            placingCard = false;
+        }
+        placeCard();
+    }
+
+    private void placeCard() {
+        if (companion == null) return;
+        Region card = companion.card();
+        boolean shown = cardBox != null && frame != null;
+        if (card.isVisible() != shown) card.setVisible(shown);
+        if (!shown) return;
+        placingCard = true;
+        try {
+            card.applyCss();
+            double lowest = canvas.getHeight() - 2;
+            companion.room(lowest - TOP);
+            double width = card.prefWidth(-1), height = card.prefHeight(width);
+            CardPlace place = cardPlace(cardBox, width, height, frame.priceBottom - 2);
+            if (place.covered() > 0 || place.y() < TOP) {
+                // Better over the volume and the time axis than over the drawing.
+                CardPlace lower = cardPlace(cardBox, width, height, lowest);
+                if (lower.covered() < place.covered() || place.y() < TOP) place = lower;
+            }
+            cardSide = place.side();
+            card.resizeRelocate(Math.round(place.x()), Math.round(Math.max(TOP, place.y())), width, height);
+        } finally {
+            placingCard = false;
+        }
+    }
+
+    /** @param covered pixels of the drawing that the card would lie on */
+    private record CardPlace(int side, double x, double y, double covered) {
+    }
+
+    /** Right of the drawing, left of it, below or above it: the first place where the card covers nothing of it, else the one where it covers least. */
+    private CardPlace cardPlace(com.aresstack.aitrader.analysis.drawing.ChanceRiskTool.Box box, double width, double height, double lowest) {
+        double[][] places = {{box.right() + CARD_GAP, box.entry() - height / 2}, {box.left() - CARD_GAP - width, box.entry() - height / 2},
+                {box.middle() - width / 2, box.stop() + 2 * CARD_GAP}, {box.middle() - width / 2, box.target() - 2 * CARD_GAP - height}};
+        CardPlace best = null;
+        for (int i = 0; i < places.length; i++) {
+            // The side it has keeps it as long as it is good, so that the card does not jump about while the mouse draws.
+            int side = (cardSide + i) % places.length;
+            double x = Math.max(LEFT + 2, Math.min(frame.plotRight - width - 2, places[side][0])), y = Math.min(lowest - height, Math.max(TOP, places[side][1]));
+            double across = Math.min(x + width, box.right() + 2) - Math.max(x, box.left() - 2);
+            double down = Math.min(y + height, box.stop() + CARD_GAP) - Math.max(y, box.target() - CARD_GAP);
+            double covered = across <= 0 || down <= 0 ? 0 : across * down;
+            if (best == null || covered < best.covered()) best = new CardPlace(side, x, y, covered);
+        }
+        return best;
+    }
+
+    /** What the card beside a drawing says while it is shown, for whoever cannot see it; empty for another drawing. */
+    public String companionWords(com.aresstack.aitrader.analysis.drawing.Drawing drawing) {
+        current();
+        return companion == null || !companion.card().isVisible() || drawingLayer.selected().filter(drawing::equals).isEmpty() ? "" : companion.words();
+    }
+
+    /** Widens the visible prices just enough for these, e.g. for something new that lies partly outside; never narrows them. */
+    private void reveal(java.util.stream.DoubleStream prices) {
+        current();
+        if (frame == null) return;
+        double[] all = prices.toArray();
+        double low = java.util.Arrays.stream(all).min().orElse(frame.minimum), high = java.util.Arrays.stream(all).max().orElse(frame.maximum);
+        if (low >= frame.minimum && high <= frame.maximum) return;
+        viewport.holdPrice(frame.minimum, frame.maximum);
+        viewport.widen(low, high);
+        draw();
+    }
+
+    /**
+     * Puts entry, stop and target of a trade into the chart, as if the user had clicked there with the tool: entry at
+     * the price, stop and target as the candles suggest. The new drawing is selected.
+     *
+     * @param candle index of the candle the box begins at
+     */
+    public void planFrom(int candle, double price) {
+        current();
+        if (projection == null || candles.isEmpty()) return;
+        var tool = new com.aresstack.aitrader.analysis.drawing.ChanceRiskTool();
+        var at = new com.aresstack.aitrader.analysis.drawing.ChartPoint(projection.time(candle), price);
+        addInHand(tool.finish(com.aresstack.aitrader.analysis.drawing.Drawing.create(tool.id(), List.of(at), drawingLayer.defaultStyle()), projection));
+    }
+
+    /** Adds a drawing, selects it and brings its prices into view. */
+    public void addInHand(com.aresstack.aitrader.analysis.drawing.Drawing drawing) {
+        drawingLayer.add(drawing);
+        drawingLayer.select(drawing.id());
+        draw();
+        reveal(drawing.anchors().stream().mapToDouble(com.aresstack.aitrader.analysis.drawing.ChartPoint::price));
     }
 
     /** Repaint after the drawing layer changed outside a mouse gesture, e.g. from a menu. */
@@ -1171,6 +1375,7 @@ public final class CandleChart extends Region {
         boolean drawingFollows = false;
         if (projection != null) {
             drawingFollows = drawingLayer.hover(mouseX, mouseY, projection);
+            drawingLayer.point(mouseX, mouseY, inPriceArea(mouseX, mouseY) ? projection : null);
             canvas.setCursor(cursorAt(mouseX, mouseY));
         }
         // Only a drawing under construction belongs to the picture; everything else the mouse moves lies on top.
@@ -1196,7 +1401,10 @@ public final class CandleChart extends Region {
         ChartPlot plot = plot();
         boolean prices = plot.inPrices(event.getX(), event.getY());
         var line = prices ? priceLines.at(event.getX(), event.getY()).map(com.aresstack.aitrader.application.chart.PriceLines.Shown::line).orElse(null) : null;
-        BigDecimal price = !prices ? null : line != null ? line.price() : PriceLineLayer.round(plot.price(event.getY()), plot);
+        // On the edge of a drawn trade its exact price counts, not the one of the pixel.
+        var edge = !prices || line != null || projection == null ? java.util.Optional.<Double>empty() : drawingLayer.priceAt(event.getX(), event.getY(), projection);
+        BigDecimal price = !prices ? null : line != null ? line.price() : edge.isPresent() ? BigDecimal.valueOf(edge.get())
+                : PriceLineLayer.round(plot.price(event.getY()), plot);
         return new Spot(price, plot.indexAt(event.getX()), line, event.getScreenX(), event.getScreenY());
     }
 
@@ -1260,11 +1468,17 @@ public final class CandleChart extends Region {
             draw();
             return;
         }
+        boolean inHand = drawingLayer.selected().isPresent();
         if (projection != null && inPriceArea(event.getX(), event.getY())
                 && drawingLayer.press(event.getX(), event.getY(), projection)) {
             dragMode = DragMode.DRAWING;
             draw();
             return;
+        }
+        if (inHand && event.getX() < frame.plotRight) {
+            // A press beside it puts a drawing down, below the prices as well; the price axis only changes how it is seen.
+            drawingLayer.select(null);
+            draw();
         }
         if (rangeSelection && event.isShiftDown() && inPriceArea(event.getX(), event.getY())) {
             selectionAnchor = frame.first + Math.max(0, Math.min(frame.count - 1, (int) Math.floor((event.getX() - frame.origin) / frame.step)));
@@ -1352,8 +1566,13 @@ public final class CandleChart extends Region {
             moved.ifPresent(line -> onPriceLineMoved.accept(line.shown(), line.price()));
         }
         if (dragMode == DragMode.DRAWING && projection != null) {
+            int before = drawingLayer.drawings().size();
             drawingLayer.release(event.getX(), event.getY(), projection);
             draw();
+            if (drawingLayer.drawings().size() > before) {
+                drawingLayer.selected().flatMap(com.aresstack.aitrader.analysis.drawing.ChanceRiskTool::levels)
+                        .ifPresent(levels -> reveal(java.util.stream.DoubleStream.of(levels.stop(), levels.target())));
+            }
         }
         dragMode = DragMode.NONE;
         if (!right) return;
@@ -1451,6 +1670,7 @@ public final class CandleChart extends Region {
             patternDirty = true;
             scenePasses++;
             paintScene();
+            accompany();
         }
         if (patternDirty) {
             patternDirty = false;
@@ -1506,6 +1726,7 @@ public final class CandleChart extends Region {
         graphics.setFont(LABEL);
         frame = null;
         edgeTags.clear();
+        scale.clear();
         ownTags.clear();
         projection = null;
         if (width < 150 || height < 120 || candles.isEmpty() || viewport.count() == 0) {
@@ -1523,7 +1744,7 @@ public final class CandleChart extends Region {
         drawSelection(graphics);
         List<TimeTicks.Tick> times = timeTicks();
         drawTimeLines(graphics, times);
-        drawGrid(graphics);
+        List<PriceScale.Value> values = drawGrid(graphics);
         comparisonLayer.drawBase(graphics, plot());
         patternLayer.drawBehind(graphics, patternView(), candles);
         drawSeries(graphics);
@@ -1544,6 +1765,7 @@ public final class CandleChart extends Region {
         for (TradeMarker marker : tradeMarkers) if (marker.kind().isLine()) onAxis.add(frame.y(marker.price().doubleValue()));
         comparisonLayer.drawLabels(graphics, plot(), onAxis);
         priceLines.draw(graphics, plot(), tags, onAxis);
+        scale.draw(graphics, values, frame.plotRight + 7, onAxis, TEXT);
         drawLastPriceLabel(graphics);
         // Whatever reached above the plot is covered; the header texts lie on the layer on top.
         graphics.setFill(background);
@@ -1580,8 +1802,13 @@ public final class CandleChart extends Region {
         drawOverlayLegend(graphics);
         drawPaneReadouts(graphics);
         // A line the mouse holds or points at stands out; with one in hand or a list of them open the crosshair would only be in the way.
-        priceLines.drawHover(graphics, plot());
         boolean busy = priceLines.dragging() || priceLines.listing();
+        List<Double> onAxis = new ArrayList<>(projection == null ? List.of() : drawingLayer.namedPrices(projection).stream().map(frame::y).toList());
+        priceLines.held().ifPresent(moved -> onAxis.add(frame.y(moved.price().doubleValue())));
+        if (!busy && mouseX >= LEFT && mouseX < frame.plotRight && mouseY >= TOP && mouseY <= frame.priceBottom) onAxis.add(mouseY);
+        if (!onAxis.isEmpty()) scale.cover(graphics, frame.plotRight + 5, RIGHT - 5, onAxis, background);
+        priceLines.drawHover(graphics, plot());
+        if (projection != null) drawingLayer.drawHover(graphics, plot(), projection);
         if (!busy) drawCrosshair(graphics, overlay.getHeight());
         if (!busy && mouseX >= LEFT && mouseX < frame.plotRight && mouseY >= TOP && mouseY <= frame.priceBottom) {
             patternLayer.drawHover(graphics, patternView(), frame.first + hoveredIndex(), candles.size() - 1, mouseX, mouseY, legendHeight);
@@ -1636,24 +1863,24 @@ public final class CandleChart extends Region {
         graphics.setTextBaseline(VPos.BASELINE);
     }
 
-    private void drawGrid(GraphicsContext graphics) {
+    /** The lines of the prices; their values follow when everything else at the axis has its place. */
+    private List<PriceScale.Value> drawGrid(GraphicsContext graphics) {
         AxisTicks ticks = AxisTicks.between(frame.minimum, frame.maximum,
                 Math.max(2, (int) ((frame.priceBottom - TOP) / 45)));
         frame.priceFormat = AxisTicks.priceFormat(Math.max(2, ticks.decimals()));
         graphics.setLineWidth(1);
-        graphics.setTextBaseline(VPos.CENTER);
+        List<PriceScale.Value> values = new ArrayList<>();
         for (double value : ticks.values()) {
             double y = snap(frame.y(value));
             graphics.setStroke(GRID);
             graphics.strokeLine(LEFT, y, frame.plotRight, y);
             graphics.setStroke(AXIS);
             graphics.strokeLine(frame.plotRight, y, frame.plotRight + 4, y);
-            graphics.setFill(TEXT);
-            graphics.fillText(frame.priceFormat.format(value), frame.plotRight + 7, y);
+            values.add(new PriceScale.Value(y, frame.priceFormat.format(value)));
         }
         graphics.setStroke(AXIS);
         graphics.strokeLine(snap(frame.plotRight), TOP, snap(frame.plotRight), frame.volumeBottom);
-        graphics.setTextBaseline(VPos.BASELINE);
+        return values;
     }
 
     private void drawSeries(GraphicsContext graphics) {
@@ -1939,7 +2166,8 @@ public final class CandleChart extends Region {
                 increasingTimes(candles), com.aresstack.aitrader.analysis.drawing.TradingTimeAxis.duration(period));
         DecimalFormat format = frame.priceFormat;
         projection = new com.aresstack.aitrader.analysis.drawing.LinearChartProjection(timeAxis, candles, LEFT,
-                frame.plotRight, TOP, frame.priceBottom, frame.first - frame.lead, frame.step, frame.minimum, frame.maximum, format::format);
+                frame.plotRight, TOP, frame.priceBottom, frame.first - frame.lead, frame.step, frame.minimum, frame.maximum, format::format,
+                format.getMaximumFractionDigits());
         drawingLayer.render(graphics, projection, LINE, background);
     }
 
@@ -2241,6 +2469,7 @@ public final class CandleChart extends Region {
         if (frame == null) return List.of();
         List<double[]> boxes = new ArrayList<>(ownTags);
         boxes.addAll(priceLines.tags());
+        boxes.addAll(drawingLayer.tags());
         if (ownDetails != null) boxes.add(ownDetails);
         double[] told = eventLayer.ownBox();
         if (told != null) boxes.add(told);

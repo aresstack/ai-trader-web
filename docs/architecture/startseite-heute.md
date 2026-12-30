@@ -93,6 +93,8 @@ Ein Beispiel aus dem Programm, mit großer Zeile und eigenem Ziel je Zeile: `app
 - `load` läuft im Hintergrund und antwortet sofort mit dem, was bekannt ist. Fehlt noch etwas, holt die Karte es selbst
   im Hintergrund und antwortet mit `pending(true)`; dann wird sie nach einer Sekunde wieder gefragt, nach
   acht Sekunden nur noch alle fünf.
+- `NOTHING` heißt, dass es gerade nichts zu sagen gibt. Die Karte wird dann erst nach `every(…)` wieder gefragt, ohne
+  eigene Angabe nach 30 Sekunden. Rechnet ihr Dienst nach dem Start noch, antwortet sie deshalb mit `PENDING`.
 - Ein Fehler lässt den letzten Inhalt stehen.
 - Die Zeit kommt aus `TodayMoment`, nie aus `Instant.now()`: Der Demo-Modus hält die Uhr an.
 - Kleine Tageslinie: `TodayLine.course(…)`. Grün und Rot nur für Kursbewegungen (`Trend.of(prozent)`), sonst `Trend.NONE`.

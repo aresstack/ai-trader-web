@@ -14,9 +14,10 @@
     {"say": "Und wenn es schiefgeht? Fällt die Aktie auf sechzig, bekommst du sechzig, das ist ein Drittel Verlust statt vierzig Prozent."},
     {"say": "Schlechter als die Aktie bist du, wenn sie stark steigt, in unserem Beispiel über etwa hundertsiebzehn Euro. Und die Dividende bekommst du nicht, die steckt schon im Rabatt."},
     {"say": "Zum Vergleichen gibt es die Seitwärtsrendite. Sie sagt dir, was du verdienst, wenn die Aktie am Ende genau da steht, wo sie heute steht."},
+    {"say": "In der Suche heißt die passende Spalte: Nichts passiert. Dort steht in Euro, was dir der Stillstand bis zu deinem Tag bringt.", "do": [{"open": {"window": "certificates"}}, {"set": {"window": "certificates", "setting": "Produktart", "value": "Discount-Zertifikate"}}, {"point": {"window": "certificates", "target": "Nichts passiert"}}]},
     {"ask": "Zwei Discount-Zertifikate auf dieselbe Aktie, gleiche Laufzeit. Eines hat den Cap bei achtzig, das andere bei hundertzehn, was stimmt?", "choices": ["Cap 80 hat mehr Puffer und weniger Gewinn", "Cap 110 hat mehr Puffer", "Beide sind gleich riskant"], "right": 0, "because": ["Richtig. Je tiefer der Cap, desto größer der Rabatt und desto kleiner der höchste Gewinn.", "Umgekehrt. Ein hoher Cap lässt dir mehr Chance, dafür ist der Rabatt klein.", "Nein, der Abstand zum Cap entscheidet, wie viel Rabatt du bekommst."]},
     {"say": "Ein Punkt überrascht viele: Steigt die Aktie früh über den Cap, ist das Zertifikat noch nicht am Ziel. Der volle Gewinn kommt erst zum Ende der Laufzeit."},
-    {"task": "Jetzt du: Such zu einer Aktie ein Discount-Zertifikat mit ungefähr einem Jahr Laufzeit. Was bekommst du, wenn sie am Ende genau da steht, wo sie heute steht?"}
+    {"task": "Jetzt du: Sag der Suche, dass die Aktie ungefähr da bleibt, wo sie ist. Dann rücken die Papiere nach vorn, die am Warten verdienen.", "until": {"setting": {"window": "certificates", "setting": "Ich erwarte: Die Aktie", "value": "bleibt gleich"}}, "hint": "Ganz links oben im Fenster steht das Wort steigt. Klick darauf und wähl bleibt gleich."}
   ],
   "remember": "Discount heißt Rabatt und Puffer gegen eine Obergrenze. Gut für seitwärts, schwach bei einem kräftigen Anstieg.",
   "next": ["derivate/bonus-zertifikat", "derivate/aktienanleihe"],
