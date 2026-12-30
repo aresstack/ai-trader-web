@@ -157,7 +157,7 @@ final class PracticeBook {
         for (PracticeOrder order : orders.values()) {
             if (!order.working() || order.terms().side() != OrderDraft.Side.BUY || order.id().equals(exceptOrder)) continue;
             PracticeInstrument instrument = instruments.get(instrumentOf(order));
-            BigDecimal price = expectedPrice(order.conditions(), instrument == null || instrument.price() == null ? null : instrument.price().bid());
+            BigDecimal price = order.conditions().purchasePrice(instrument == null || instrument.price() == null ? null : instrument.price().bid());
             if (instrument == null || price == null) continue;
             Optional<Charge> charge = charge(order.terms(), instrument, price, order.since(), pricing);
             if (charge.isPresent()) sum = sum.add(charge.get().value()).add(charge.get().fee());
@@ -176,10 +176,6 @@ final class PracticeBook {
 
     private static String instrumentOf(PracticeOrder order) {
         return order.terms().listing().instrumentId();
-    }
-
-    private static BigDecimal expectedPrice(OrderConditions conditions, BigDecimal market) {
-        return conditions.purchasePrice() == null ? market : conditions.purchasePrice();
     }
 
     /** What an execution at a price means in euros; empty while the exchange rate is unknown. */
@@ -267,6 +263,7 @@ final class PracticeBook {
             if (replaced.left().signum() == 0) dropFollowUps(earlier, now, "Die Order davor wurde ersetzt.");
         }
         cover(terms, OrderConditions.of(draft), traded, market, now, pricing, "");
+        ahead(terms, market);
         PracticeOrder order = new PracticeOrder(nextId(), requestId, "", origin, terms, State.WORKING, null, false, now, now, now, now,
                 expiry(terms, now, calendar), List.of(), "");
         orders.put(order.id(), order);
@@ -330,6 +327,7 @@ final class PracticeBook {
             followUps(order).forEach(sleeping -> fitting(next, sleeping.terms(), market));
         }
         if (order.working()) cover(next, changed.conditions(), instruments.get(instrumentOf(order)), market, now, pricing, order.id());
+        if (order.working() && change.stop() != null) ahead(next, market);
         orders.put(orderId, changed);
         for (PracticeOrder sleeping : followUps(order)) {
             // It is about the same pieces, unless the user has given it a number of its own.
@@ -380,7 +378,7 @@ final class PracticeBook {
             }
             return;
         }
-        BigDecimal price = expectedPrice(conditions, market);
+        BigDecimal price = conditions.purchasePrice(market);
         if (price == null) return;
         Optional<Charge> charge = charge(terms, instrument, price, now, pricing);
         if (charge.isEmpty()) return;
@@ -390,6 +388,19 @@ final class PracticeBook {
             throw new OrderRejectedException("Dafür reicht das Übungsgeld nicht: Nötig sind etwa " + PracticeText.euros(needed)
                     + ", frei sind " + PracticeText.euros(available) + ".");
         }
+    }
+
+    /**
+     * Refuse a stop that the price has already passed. It would go off at once and at another price than the one entered:
+     * whoever takes a stop for a target would sell now instead of later.
+     */
+    private static void ahead(PracticeOrder.Terms terms, BigDecimal market) {
+        if (terms.stop() == null || market == null) return;
+        boolean buy = terms.side() == OrderDraft.Side.BUY;
+        int above = terms.stop().compareTo(market);
+        if (buy ? above > 0 : above < 0) return;
+        throw new OrderRejectedException("Der Stopp muss " + (buy ? "über" : "unter") + " dem Kurs von " + PracticeText.price(market) + " liegen, sonst wird sofort "
+                + (buy ? "gekauft." : "verkauft."));
     }
 
     /** End of an order's validity at its venue; {@code null} when it stays until cancelled. */

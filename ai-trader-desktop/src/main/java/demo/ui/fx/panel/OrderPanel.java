@@ -66,7 +66,7 @@ public final class OrderPanel implements AutoCloseable {
             return;
         }
         // An order another window has prepared; this one may only have been opened for it.
-        Runnable fetch = () -> practice.take(workspace).ifPresent(handed -> view.prepare(handed.ticket(), handed.send()));
+        Runnable fetch = () -> practice.take(workspace).ifPresent(view::prepare);
         tickets = practice.onTicket(fetch);
         fetch.run();
         view.setOnSent(result -> {
