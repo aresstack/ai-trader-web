@@ -34,6 +34,7 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -48,7 +49,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
 class WindowPicturesTest {
     private static final PersonalData DATA = new PersonalData(new PersonalData.Known(List.of("7000123456"),
-            List.of(new Instrument("DEMO-A", "Demo Industrie AG", "", "EUR")), "", "", ""));
+            List.of(new Instrument("DEMO-A", "Demo Industrie AG", "", "EUR")), "", "", "", List.of(new BigDecimal("1750"))));
     private Stage stage;
 
     @BeforeAll static void startToolkit() {
@@ -104,11 +105,13 @@ class WindowPicturesTest {
     }
 
     @Test void inAnOrdinaryWindowOnlyWhatIsRecognisedIsCovered() throws Exception {
-        Label account = new Label("Depot 7000123456"), name = new Label("Demo Industrie AG"), price = new Label("97,02 €"), heading = new Label("Watchlist");
-        WindowPicture picture = picture(() -> new VBox(10, account, name, price, heading));
+        Label account = new Label("Depot 7000123456"), name = new Label("Demo Industrie AG"), price = new Label("97,02 €"), heading = new Label("Watchlist"),
+                stake = new Label("1.750 € · Risiko 40 €");
+        WindowPicture picture = picture(() -> new VBox(10, account, name, price, heading, stake));
         assertEquals("Hauptfenster", picture.title());
         assertEquals(Why.PRIVATE, cover(picture, account));
         assertEquals(Why.SECURITY, cover(picture, name));
+        assertEquals(Why.MONEY, cover(picture, stake), "what the user puts into one trade");
         assertNull(cover(picture, price));
         assertNull(cover(picture, heading));
     }
@@ -169,6 +172,24 @@ class WindowPicturesTest {
         assertEquals(Why.PRIVATE, cover(picture, held));
         assertNull(cover(picture, other));
         assertNull(cover(picture, never));
+    }
+
+    @Test void whatFollowsFromTheUsersStakeIsCoveredOnceTheUserHasSetIt() throws Exception {
+        Label pieces = new Label("120 Stück");
+        TextField amount = new TextField("1.750");
+        TableView<String[]> table = table(List.of("Name", "Kosten"), new String[] {"Stuttgart", "1.748,20 €"});
+        Confidential.stake(pieces);
+        Confidential.stake(table.getColumns().getLast());
+        VBox window = new VBox(10, pieces, amount, table);
+        WindowPicture own = picture(() -> window);
+        List<TableCell<?, ?>> cells = cells(table);
+        assertEquals(Why.PRIVATE, cover(own, pieces));
+        assertEquals(Why.MONEY, cover(own, amount), "its unit stands beside the field");
+        assertNull(cover(own, cells.getFirst().lookup(".text")));
+        assertEquals(Why.PRIVATE, cover(own, cells.getLast().lookup(".text")));
+        // The amount the program proposes to everybody is no secret.
+        WindowPicture usual = onFx(() -> WindowPictures.take(stage, new PersonalData(new PersonalData.Known(List.of(), List.of(), "", "", "", List.of())))).getFirst();
+        for (Node part : List.of(pieces, amount, cells.getLast().lookup(".text"))) assertNull(cover(usual, part));
     }
 
     @Test void whatIsPaintedIsCoveredWhereItsOwnerSays() throws Exception {

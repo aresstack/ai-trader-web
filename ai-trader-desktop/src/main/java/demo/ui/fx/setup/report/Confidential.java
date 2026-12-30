@@ -4,6 +4,8 @@ import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
+import javafx.scene.control.TreeTableCell;
+import javafx.scene.control.TreeTableColumn;
 import javafx.util.Callback;
 
 import java.util.List;
@@ -15,7 +17,7 @@ import java.util.function.Supplier;
  * money need not say it, there every number is covered anyway ({@link WindowPictures}).
  */
 public final class Confidential {
-    private static final Object WORDS = new Object(), PAINTED = new Object(), NAMES = new Object();
+    private static final Object WORDS = new Object(), STAKE = new Object(), PAINTED = new Object(), NAMES = new Object();
 
     private Confidential() {
     }
@@ -35,10 +37,37 @@ public final class Confidential {
 
     /** The same for one column of a table; call after its cells have got their look. */
     public static <S, T> void mark(TableColumn<S, T> column) {
+        cells(column, WORDS);
+    }
+
+    /**
+     * For what follows from how much the user puts into one trade, e.g. how many pieces suit the user. It is covered once
+     * the user has set that amount in "Mein Handel"; what the program proposes to everybody is no secret.
+     */
+    public static void stake(Node... parts) {
+        for (Node part : parts) part.getProperties().put(STAKE, true);
+    }
+
+    /** The same for one column of a table; call after its cells have got their look. */
+    public static <S, T> void stake(TableColumn<S, T> column) {
+        cells(column, STAKE);
+    }
+
+    /** The same for a table whose rows unfold. */
+    public static <S, T> void stake(TreeTableColumn<S, T> column) {
+        Callback<TreeTableColumn<S, T>, TreeTableCell<S, T>> usual = column.getCellFactory();
+        column.setCellFactory(shown -> {
+            TreeTableCell<S, T> cell = usual.call(shown);
+            cell.getProperties().put(STAKE, true);
+            return cell;
+        });
+    }
+
+    private static <S, T> void cells(TableColumn<S, T> column, Object mark) {
         Callback<TableColumn<S, T>, TableCell<S, T>> usual = column.getCellFactory();
         column.setCellFactory(shown -> {
             TableCell<S, T> cell = usual.call(shown);
-            mark(cell);
+            cell.getProperties().put(mark, true);
             return cell;
         });
     }
@@ -57,8 +86,9 @@ public final class Confidential {
         canvas.getProperties().put(NAMES, places);
     }
 
-    static boolean marked(Node node) {
-        return node.hasProperties() && node.getProperties().containsKey(WORDS);
+    /** @param stake whether what follows from the user's stake counts */
+    static boolean marked(Node node, boolean stake) {
+        return node.hasProperties() && (node.getProperties().containsKey(WORDS) || stake && node.getProperties().containsKey(STAKE));
     }
 
     static List<Bounds> places(Node node) {

@@ -63,7 +63,7 @@ class ReportWindowTest {
     }
 
     private static final PersonalData DATA = new PersonalData(new PersonalData.Known(List.of("7000123456"),
-            List.of(new Instrument("DEMO-A", "Demo Industrie AG", "", "EUR")), "", "", ""));
+            List.of(new Instrument("DEMO-A", "Demo Industrie AG", "", "EUR")), "", "", "", List.of()));
     @TempDir Path folder;
     private final Preferences store = Preferences.userRoot().node("report-window-test");
     private final StringProperty said = new SimpleStringProperty("");

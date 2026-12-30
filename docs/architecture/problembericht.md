@@ -58,12 +58,14 @@ Lieber geht zu viel weg als zu wenig: Eine Zahl, die lang genug für ein Konto i
 - in den Fenstern über das eigene Geld (Depot, Order, Orders, Positionen, Auswertung, Handelstagebuch, Handelsplan): jede Zahl,
   jede Zeile einer Tabelle, größere Zeichnungen und alles, was der Nutzer eingetippt hat.
 - in den Teilen anderer Fenster, die sich selbst als vertraulich melden (nächster Abschnitt): alles.
+- Einsatz und höchster Verlust aus „Mein Handel“ und was daraus folgt, zum Beispiel eine Stückzahl. Das gilt, sobald der Nutzer
+  eigene Beträge eingestellt hat; der Vorschlag des Programms verrät nichts über ihn.
 
 **Welche Wertpapiere** etwas über den Nutzer sagen, weiß `UserSecurities`: die aus den eigenen Listen, dem Depot, den Orders,
-Plänen und Alarmen, den offenen Fenstern und die Aktien hinter den Scheinen darin. Die Werte eines Index verraten nichts.
+Plänen und Alarmen, dem Handelstagebuch, den offenen Fenstern und die Aktien hinter den Scheinen darin. Die Werte eines Index
+verraten nichts.
 
-Sichtbar bleiben absichtlich: Kurse, Beispielbeträge, mit denen ein Fenster rechnet („2.000 €“ bei den Börsenplätzen), der Rat
-an einem Wert („Stopp setzen“) und die Namen auf der Marktkarte. Was der Nutzer selbst in die Beschreibung schreibt, bleibt,
+Sichtbar bleiben absichtlich: Kurse, der Rat an einem Wert („Stopp setzen“) und die Namen auf der Marktkarte. Was der Nutzer selbst in die Beschreibung schreibt, bleibt,
 wie es ist.
 
 ## Was ein neues Fenster tun muss
@@ -77,6 +79,8 @@ Confidential.mark(balance, notes);
 Confidential.mark(held, figures);
 // eine Spalte, nachdem ihre Zellen ihr Aussehen haben
 Confidential.mark(profitColumn);
+// was aus dem Einsatz in „Mein Handel“ folgt: Stückzahl, Summe
+Confidential.stake(pieces);
 // Gemaltes, in dem kein Text zu finden ist: Stellen mit Beträgen und Stellen mit Namen
 Confidential.painted(canvas, () -> placesOfAmounts());
 Confidential.names(canvas, () -> placesOfNames());

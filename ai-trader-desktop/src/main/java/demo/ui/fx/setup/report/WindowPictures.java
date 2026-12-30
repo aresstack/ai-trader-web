@@ -114,6 +114,8 @@ final class WindowPictures {
             if (why != null) cover(text.localToScene(text.getLayoutBounds()), seen, why);
         } else if (node instanceof TextInputControl field) {
             Why why = why(field.getText(), reading, false);
+            // What it is an amount of stands behind the field.
+            if (why == null && data.limit(field.getText() + " €")) why = Why.MONEY;
             // Beside the user's money stands what the user thinks of it.
             if (why == null && reading == Reading.NUMBERS && field.getText() != null && !field.getText().isBlank()) why = Why.PRIVATE;
             if (why != null) cover(field.localToScene(field.getLayoutBounds()), seen, why);
@@ -132,8 +134,8 @@ final class WindowPictures {
         }
     }
 
-    private static Reading reading(Node node, Reading around) {
-        if (Confidential.marked(node) || around == Reading.ALL) return Reading.ALL;
+    private Reading reading(Node node, Reading around) {
+        if (around == Reading.ALL || Confidential.marked(node, data.limited())) return Reading.ALL;
         return node.hasProperties() && node.getProperties().get(PanelKind.class) instanceof PanelKind kind && MONEY.contains(kind) ? Reading.NUMBERS : around;
     }
 
@@ -142,6 +144,7 @@ final class WindowPictures {
         if (said == null || said.isBlank()) return null;
         if (reading == Reading.ALL) return Why.PRIVATE;
         if (reading == Reading.NUMBERS && said.chars().anyMatch(Character::isDigit)) return Why.MONEY;
+        if (data.limit(said)) return Why.MONEY;
         if (data.in(said, PersonalData.PRIVATE)) return Why.PRIVATE;
         if (data.in(said, PersonalData.SECURITIES) || row && reading == Reading.NUMBERS) return Why.SECURITY;
         return null;

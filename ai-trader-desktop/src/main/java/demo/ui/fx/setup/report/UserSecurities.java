@@ -6,9 +6,11 @@ import com.aresstack.aitrader.domain.AccountPosition;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.WatchlistEntry;
 import com.aresstack.aitrader.domain.alerts.Alert;
+import com.aresstack.aitrader.domain.journal.JournalTrade;
 import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.plan.TradePlan;
+import demo.ui.fx.research.journal.JournalDesk;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxPerspectives;
 
@@ -27,7 +29,7 @@ import java.util.function.Supplier;
 
 /**
  * The securities that say something about the user: those in the watchlists, in the depot, behind orders, plans and alarms,
- * and those the open windows show. Whatever stands in the list of an index is nobody's secret.
+ * those of earlier trades and those the open windows show. Whatever stands in the list of an index is nobody's secret.
  *
  * <p>Used on the JavaFX thread. Nothing is looked up when the securities are asked for; the names of the positions, which
  * the account knows by a number only, are fetched beforehand.
@@ -83,6 +85,8 @@ final class UserSecurities {
         gather(found, () -> held().stream().map(id -> named.getOrDefault(id, new Instrument(id, "", "", ""))).toList());
         gather(found, () -> context.trading().plans().plans().stream().map(TradePlan::underlyingInstrument).map(UserSecurities::of).toList());
         gather(found, () -> context.research().find(AlertDesk.class).map(alerts -> alerts.all().stream().map(Alert::instrument).toList()).orElse(List.of()));
+        gather(found, () -> context.research().find(JournalDesk.class).map(desk -> desk.journal().pages().stream().flatMap(page -> page.trades().trades().stream())
+                .map(JournalTrade::instrument).distinct().map(UserSecurities::of).toList()).orElse(List.of()));
         // Who holds a warrant has an opinion about the share behind it.
         ProductLinks links = context.research().findOr(ProductLinks.class, ProductLinks.none());
         for (Instrument instrument : List.copyOf(found)) {

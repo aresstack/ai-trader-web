@@ -19,7 +19,7 @@ class PersonalDataTest {
     private static final Instrument INDUSTRY = new Instrument("7654321", "Demo Industrie AG", "", "EUR", isin("DE000DEMA10"), "DEMA10", BigDecimal.ONE, List.of(), "DMI", "Aktie");
     private static final Instrument BLOCK = new Instrument("81", "Block", "", "USD", isin("US0DEMB2222"), "", BigDecimal.ONE, List.of(), "NOW", "Aktie");
 
-    private final PersonalData data = new PersonalData(new Known(List.of("7000123456"), List.of(INDUSTRY, BLOCK), "Erika", "ERIKAS-PC", "C:\\Users\\Erika"));
+    private final PersonalData data = new PersonalData(new Known(List.of("7000123456"), List.of(INDUSTRY, BLOCK), "Erika", "ERIKAS-PC", "C:\\Users\\Erika", List.of()));
 
     private String clean(String text) {
         return data.clean(text, true);
@@ -67,7 +67,7 @@ class PersonalDataTest {
     }
 
     @Test void anOrdinaryWordIsNoUser() {
-        PersonalData other = new PersonalData(new Known(List.of(), List.of(), "user", null, null));
+        PersonalData other = new PersonalData(new Known(List.of(), List.of(), "user", null, null, List.of()));
         assertEquals("Recovery cancelled by the user", other.clean("Recovery cancelled by the user", true));
     }
 
@@ -88,7 +88,7 @@ class PersonalDataTest {
         assertEquals("the block now holds DEMOCRACY", clean("the block now holds DEMOCRACY"));
         // Headlines leave out what lawyers add to a name.
         assertEquals("Wertpapier 1 legt Zahlen vor", clean("Demo Industrie legt Zahlen vor"));
-        PersonalData broker = new PersonalData(new Known(List.of(), List.of(new Instrument("8", "DEMO ENERGIE AG NA O.N.", "", "EUR")), "", "", ""));
+        PersonalData broker = new PersonalData(new Known(List.of(), List.of(new Instrument("8", "DEMO ENERGIE AG NA O.N.", "", "EUR")), "", "", "", List.of()));
         assertEquals("Wertpapier 1 steigt, Demo Energiewende nicht", broker.clean("Demo Energie steigt, Demo Energiewende nicht", true));
         assertEquals("Wertpapier 2 81 mal", clean("NOW 81 mal"));
         // One the program does not know is recognised by its number.
@@ -99,11 +99,17 @@ class PersonalDataTest {
     @Test void aCompanyIsRecognisedByItsFirstWordAsInAHeadline() {
         PersonalData shares = new PersonalData(new Known(List.of(), List.of(new Instrument("1", "Lumoptic Devices Inc", "", "USD"),
                 new Instrument("2", "Marlowick AG", "", "EUR"), new Instrument("3", "Marlowick Motors AG", "", "EUR"),
-                new Instrument("4", "Call Pantrivo 80 September 2026", "", "EUR"), new Instrument("5", "Deutsche Demowerke AG", "", "EUR")), "", "", ""));
+                new Instrument("4", "Call Pantrivo 80 September 2026", "", "EUR"), new Instrument("5", "Deutsche Demowerke AG", "", "EUR")), "", "", "", List.of()));
         assertEquals("Wertpapier 1 hebt die Prognose an", shares.clean("Lumoptic hebt die Prognose an", true));
         assertEquals("Wertpapier 2 und Wertpapier 3", shares.clean("Marlowick Motors und Marlowick", true));
         // Half the list is called by its country, and what a bank issues by its kind.
         assertEquals("Deutsche Börse: Call gekauft", shares.clean("Deutsche Börse: Call gekauft", true));
+    }
+
+    @Test void theUsersOwnLimitsAreKnownHoweverTheyAreWritten() {
+        PersonalData own = new PersonalData(new Known(List.of(), List.of(), "", "", "", List.of(new BigDecimal("1750"), new BigDecimal("62.50"))));
+        for (String said : List.of("1.750 € · Risiko 40 €", "Einsatz 1750€", "1.750,00 EUR", "höchstens 62,50 €")) assertTrue(own.limit(said), said);
+        for (String said : List.of("11.750 €", "1.750 Stück", "1.750,40 €", "62 €", "162,50 €")) assertFalse(own.limit(said), said);
     }
 
     @Test void securitiesStayWhenWanted() {

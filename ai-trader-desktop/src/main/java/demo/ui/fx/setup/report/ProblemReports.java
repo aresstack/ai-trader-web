@@ -4,8 +4,11 @@ import com.aresstack.aitrader.application.notify.Notice;
 import com.aresstack.aitrader.application.notify.Notifications;
 import com.aresstack.aitrader.application.shortcut.DeskShortcuts;
 import com.aresstack.aitrader.application.sources.DataSources;
+import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.practice.PracticeAccounts;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
+import com.aresstack.aitrader.domain.trading.Money;
 import demo.ui.fx.MainWindow;
 import demo.ui.fx.setup.StateWords;
 import demo.ui.fx.workspace.DesktopContext;
@@ -15,6 +18,7 @@ import javafx.beans.property.StringProperty;
 import javafx.stage.Stage;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
@@ -26,6 +30,7 @@ import java.util.concurrent.Executor;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.prefs.Preferences;
+import java.util.stream.Stream;
 
 /**
  * "Etwas stimmt nicht": pictures of the windows, the log and the state of the program in one file, without what is
@@ -74,7 +79,7 @@ public final class ProblemReports {
     /** Opens the window of the report, on the JavaFX thread. */
     public void open() {
         if (open) return;
-        PersonalData data = new PersonalData(PersonalData.Known.here(accounts(), securities.all()));
+        PersonalData data = data(context, securities);
         List<WindowPicture> pictures = WindowPictures.take(main, data);
         List<String> desk = desk(pictures);
         open = true;
@@ -92,9 +97,21 @@ public final class ProblemReports {
         }
     }
 
+    /** What is personal right now. On the JavaFX thread. */
+    static PersonalData data(DesktopContext context, UserSecurities securities) {
+        return new PersonalData(PersonalData.Known.here(accounts(context), securities.all(), limits(context)));
+    }
+
     /** Practice accounts are no secret, their names are the same for everybody. */
-    private List<String> accounts() {
+    private static List<String> accounts(DesktopContext context) {
         return context.accountOverview().accounts().stream().filter(account -> !PracticeAccounts.isPractice(account)).map(AccountId::value).toList();
+    }
+
+    /** From "Mein Handel". What the program proposes to everybody says nothing about the user. */
+    private static List<BigDecimal> limits(DesktopContext context) {
+        TraderProfile usual = TraderProfile.standard(), own = context.research().find(TraderProfiles.class).map(TraderProfiles::current).orElse(usual);
+        return Stream.of(own.stakePerTrade(), own.lossPerTrade()).filter(limit -> !limit.sameValue(usual.stakePerTrade()) && !limit.sameValue(usual.lossPerTrade()))
+                .map(Money::amount).toList();
     }
 
     private final class Texts implements ReportWindow.Texts {

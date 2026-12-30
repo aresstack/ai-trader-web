@@ -1,14 +1,17 @@
 package demo.ui.fx.setup.report;
 
 import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
+import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.AccountPortfolio;
 import com.aresstack.aitrader.domain.AccountPosition;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.trading.Money;
 import demo.ui.fx.DemoDesk;
 import demo.ui.fx.research.ResearchPanels;
+import demo.ui.fx.research.journal.JournalDesk;
 import demo.ui.fx.settings.MemoryPreferences;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
@@ -36,14 +39,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Opens every window of the program, with a depot of numbers nobody else has, and looks for what can still be read in the
- * pictures of a problem report: how many pieces the user has, what they are worth, and what they are called. A new window
- * that shows such a number says so with {@link Confidential#mark}.
+ * pictures of a problem report: how many pieces the user has, what they are worth, what they are called, what was traded
+ * before and how much a trade may cost. A new window that shows such a number says so with {@link Confidential#mark}.
  */
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
 class PicturesOfEveryWindowTest {
     static {
         MemoryPreferences.use();
     }
+
+    /** The most the user puts into one trade. */
+    private static final int STAKE = 7313;
+    private static final Pattern EUROS = Pattern.compile("(\\d{1,3}(?:\\.\\d{3})*)(?:,\\d+)?[ \\u00a0]?€");
 
     @TempDir Path home;
     private final Set<String> amounts = ConcurrentHashMap.newKeySet();
@@ -68,7 +75,12 @@ class PicturesOfEveryWindowTest {
             await("the depot has the new numbers", () -> amounts.contains("1.733"));
             List<Instrument> held = new ArrayList<>();
             for (AccountPosition position : positions(desk)) held.add(desk.context().overview().instrument(position.instrumentId()).orElseThrow());
-            for (Instrument instrument : held) names.add(instrument.name().substring(0, Math.min(12, instrument.name().length())));
+            for (Instrument instrument : held) names.add(start(instrument.name()));
+            desk.context().research().find(TraderProfiles.class).orElseThrow().change(own -> own.withStakePerTrade(Money.eur(Integer.toString(STAKE))).withLossPerTrade(Money.eur("271")));
+            amounts.addAll(List.of("7.313", "271 €"));
+            JournalDesk journal = desk.context().research().find(JournalDesk.class).orElseThrow();
+            await("the journal has its trades", () -> journal.journal().pages().stream().anyMatch(page -> !page.trades().trades().isEmpty()));
+            journal.journal().pages().forEach(page -> page.trades().trades().forEach(trade -> names.add(start(trade.instrument().name()))));
             look(desk, "the start page");
 
             // One window at a time, so that none hides another.
@@ -85,6 +97,10 @@ class PicturesOfEveryWindowTest {
         }
         assertEquals("", String.join("\n", readable));
         assertTrue(covered.size() > 60, "the depot shows itself in many windows: " + covered);
+    }
+
+    private static String start(String name) {
+        return name.substring(0, Math.min(12, name.length()));
     }
 
     private static List<AccountPosition> positions(DemoDesk desk) {
@@ -130,7 +146,7 @@ class PicturesOfEveryWindowTest {
             before = now;
         }
         onFx(() -> {
-            PersonalData data = new PersonalData(PersonalData.Known.here(List.of(), securities.all()));
+            PersonalData data = ProblemReports.data(desk.context(), securities);
             read(desk.stage().getScene().getRoot(), WindowPictures.take(desk.stage(), data).getFirst(), window);
             return null;
         });
@@ -152,6 +168,8 @@ class PicturesOfEveryWindowTest {
 
     private boolean tells(String said) {
         if (names.stream().anyMatch(said::contains)) return true;
+        // What a trade costs that is as large as the user allows.
+        if (EUROS.matcher(said).results().mapToInt(found -> Integer.parseInt(found.group(1).replace(".", ""))).anyMatch(euros -> euros > STAKE * 0.95 && euros <= STAKE)) return true;
         for (String amount : amounts) {
             if (said.contains(amount) && Pattern.compile("(?<![\\d.,])" + Pattern.quote(amount) + "(?!\\d|[.,]\\d)").matcher(said).find()) return true;
         }

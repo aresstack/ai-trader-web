@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.workspace.PanelGroup;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.Instrument;
 
+import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -51,21 +52,23 @@ public final class PersonalData {
      * @param user       the name the user is signed in with at the computer
      * @param computer   the name of the computer
      * @param home       the user's folder
+     * @param limits     how much the user puts into one trade and wants to lose with it at most; a window says so without being about the depot
      */
-    public record Known(Collection<String> accounts, Collection<Instrument> securities, String user, String computer, String home) {
+    public record Known(Collection<String> accounts, Collection<Instrument> securities, String user, String computer, String home, Collection<BigDecimal> limits) {
         public Known {
             accounts = List.copyOf(accounts);
             securities = List.copyOf(securities);
             user = user == null ? "" : user.strip();
             computer = computer == null ? "" : computer.strip();
             home = home == null ? "" : home.strip();
+            limits = List.copyOf(limits);
         }
 
         /** With the names this computer goes by. */
-        public static Known here(Collection<String> accounts, Collection<Instrument> securities) {
+        public static Known here(Collection<String> accounts, Collection<Instrument> securities, Collection<BigDecimal> limits) {
             String computer = System.getenv("COMPUTERNAME");
             return new Known(accounts, securities, System.getProperty("user.name"),
-                    computer == null ? System.getenv("HOSTNAME") : computer, System.getProperty("user.home"));
+                    computer == null ? System.getenv("HOSTNAME") : computer, System.getProperty("user.home"), limits);
         }
     }
 
@@ -153,6 +156,7 @@ public final class PersonalData {
     private final List<Rule> depots = new ArrayList<>();
     private final List<Rule> names = new ArrayList<>();
     private final StandIns securities;
+    private final List<Pattern> limits;
 
     public PersonalData(Known known) {
         home = home(known.home());
@@ -163,6 +167,13 @@ public final class PersonalData {
         if (known.computer().length() >= 3) names.add(word(Kind.COMPUTER, known.computer()));
         if (known.user().length() >= 3 && !NOBODY.contains(known.user().toLowerCase(Locale.ROOT))) names.add(word(Kind.USER, known.user()));
         securities = new StandIns(known.securities());
+        limits = known.limits().stream().map(PersonalData::euros).toList();
+    }
+
+    /** 750 €, 1.750 € or 1750,00 EUR */
+    private static Pattern euros(BigDecimal amount) {
+        String whole = String.format(Locale.GERMANY, "%,d", amount.toBigInteger()), cents = String.format("%02d", amount.remainder(BigDecimal.ONE).movePointRight(2).intValue());
+        return Pattern.compile("(?<![\\d.,])" + whole.replace(".", "\\.?") + (cents.equals("00") ? "(?:,00)?" : "," + cents) + "[ \\u00a0\\u202f]?(?:€|EUR|Euro)");
     }
 
     private static Rule word(Kind kind, String name) {
@@ -208,6 +219,16 @@ public final class PersonalData {
     /** Whether something of these kinds is in the text. */
     boolean in(String text, Set<Kind> kinds) {
         return text != null && !text.isBlank() && !clean(text, kinds).equals(text);
+    }
+
+    /** Whether the user has set how much to put into a trade or to lose with it. */
+    boolean limited() {
+        return !limits.isEmpty();
+    }
+
+    /** Whether it names one of these amounts. */
+    boolean limit(String text) {
+        return text != null && limits.stream().anyMatch(limit -> limit.matcher(text).find());
     }
 
     /** Whether nobody would have chosen this name: it changes between letters and figures all the time, or is a long row of hexadecimal figures. */

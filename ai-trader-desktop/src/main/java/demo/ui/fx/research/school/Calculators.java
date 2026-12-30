@@ -8,6 +8,7 @@ import com.aresstack.aitrader.domain.school.LossRecovery;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trading.Money;
 import demo.ui.fx.research.trader.TraderProfilePane;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.trading.TradingText;
 import demo.ui.fx.ui.Terms;
@@ -97,6 +98,7 @@ final class Calculators {
             fields();
             VBox result = new VBox(figure, sentence, more);
             result.getStyleClass().addAll("article-box", "result");
+            if (kind == Kind.SIZE) Confidential.stake(result);
             page.add(result);
             calculate();
             return page;

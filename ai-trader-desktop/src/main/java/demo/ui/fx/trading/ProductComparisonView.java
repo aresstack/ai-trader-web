@@ -23,6 +23,7 @@ import com.aresstack.aitrader.domain.trading.plan.PlanChange;
 import com.aresstack.aitrader.domain.trading.plan.Thesis;
 import com.aresstack.aitrader.domain.trading.plan.TradePlan;
 import demo.ui.fx.export.ExportActions;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.ui.Toolbar;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
@@ -182,8 +183,8 @@ public final class ProductComparisonView extends BorderPane implements AutoClose
         TradingUi.number(table, "Abstand", 70, row -> row.strikeDistancePercent().map(TradingText::percent).orElse(TradingText.MISSING));
         TradingUi.number(table, "Omega", 60, row -> row.valuation().omega().map(value -> TradingText.number(value, 1)).orElse(TradingText.MISSING));
         TradingUi.number(table, "Spread", 70, row -> row.spread().map(value -> TradingText.price(value) + " €").orElse(TradingText.MISSING));
-        TradingUi.number(table, "Stück", 70, row -> row.chosenQuantity().map(TradingText::quantity).orElse(TradingText.MISSING));
-        TradingUi.number(table, "Einsatz", 90, row -> row.stake().map(TradingText::money).orElse(TradingText.MISSING));
+        Confidential.stake(TradingUi.number(table, "Stück", 70, row -> row.chosenQuantity().map(TradingText::quantity).orElse(TradingText.MISSING)));
+        Confidential.stake(TradingUi.number(table, "Einsatz", 90, row -> row.stake().map(TradingText::money).orElse(TradingText.MISSING)));
         TradingUi.number(table, "Zielergebnis", 100, row -> row.targetResult().map(TradingText::signed).orElse(TradingText.UNKNOWN));
         TradingUi.number(table, "Zwischenverlust", 100, row -> row.interimLoss().map(TradingText::money).orElse(TradingText.UNKNOWN));
         TradingUi.number(table, "Schlechtester Fall", 110, row -> row.worstScenarioLoss().map(TradingText::money).orElse(TradingText.UNKNOWN));
