@@ -206,7 +206,7 @@
     "question": "Warum sind manche Bewertungen blasser?",
     "also": ["graue Zeilen bei Analysten", "ausgegraute Bewertung", "alte Bewertung", "Grenze für alte Bewertungen einstellen"],
     "window": "analysts",
-    "answer": "Eine blasse Bewertung ist älter als ein halbes Jahr, oder von diesem Haus sind erst wenige Prognosen gezählt. Halt die Maus darüber, dann steht der Grund da.\nAb wann eine Zeile blasser wird, stellst du in den Einstellungen unter „Informer und Finder“ ein. Beides lässt sich auch ausschalten.",
+    "answer": "Eine blasse Bewertung ist älter als ein halbes Jahr, oder von diesem Haus sind erst wenige Prognosen gezählt. Halt die Maus darüber, dann steht der Grund da.\nAb wann eine Zeile blasser wird, stellst du in den Einstellungen unter „Firmen und Derivate“ ein. Beides lässt sich auch ausschalten.",
     "steps": [
       {"say": "Hinter den drei Punkten führt „Blasse Zeilen einstellen“ direkt zu den Einstellungen.", "do": [{"open": {"window": "analysts"}}, {"point": {"window": "analysts", "target": "Optionen > Blasse Zeilen einstellen …"}}]}
     ],
@@ -312,7 +312,7 @@
     "answer": "Vergleich nur Firmen, die dasselbe tun. Im „Aktienüberblick“ stehen unter „Ähnliche Werte“ schon ein paar passende, mit ihren Zahlen daneben.\nNimm für den genauen Vergleich vier Zahlen: Umsatzwachstum, Marge, Schulden und KGV.",
     "steps": [
       {"say": "Hier stehen Firmen, die ihr ähnlich sind.", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}, {"point": {"window": "stock_briefing", "target": "Ähnliche Werte"}}]},
-      {"say": "Und hier stehen die genauen Zahlen einer Firma. Für die zweite öffnest du das Fenster noch einmal und tippst hinter diesem Kürzel ihren Namen ein.", "do": [{"open": {"window": "company", "instrument": "aktie"}}, {"set": {"window": "company", "setting": "Reiter", "value": "Bilanz"}}, {"point": {"window": "company", "target": "Instrument"}}]}
+      {"say": "Und hier stehen die genauen Zahlen einer Firma. Für die zweite öffnest du das Fenster noch einmal und tippst hinter diesem Kürzel ihren Namen ein.", "do": [{"open": {"window": "company", "instrument": "aktie"}}, {"set": {"window": "company", "setting": "Reiter", "value": "Bilanz"}}, {"point": {"window": "company", "target": "Wertpapier"}}]}
     ],
     "lesson": "unternehmen/firmen-vergleichen"
   },

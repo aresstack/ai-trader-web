@@ -259,7 +259,7 @@
     "watch": "Ein guter Anlass, den Stopp nachzuziehen. Für einen Verkauf allein reicht er nicht.",
     "show": {"window": "chart", "target": "Muster"},
     "evidence": ["pattern/shooting-star"],
-    "related": ["Inverted Hammer", "Gravestone Doji", "Trailing Stop"]
+    "related": ["Inverted Hammer", "Gravestone Doji", "Trailing-Stop"]
   },
   {
     "term": "Langer unterer Schatten",
@@ -359,7 +359,7 @@
     "watch": "Nach einem langen Anstieg ist es ein Grund, den Stopp nachzuziehen.",
     "show": {"window": "chart", "target": "Muster"},
     "evidence": ["pattern/dark-cloud-cover"],
-    "related": ["Piercing", "Engulfing", "Trailing Stop"]
+    "related": ["Piercing", "Engulfing", "Trailing-Stop"]
   },
   {
     "term": "On-Neck",
