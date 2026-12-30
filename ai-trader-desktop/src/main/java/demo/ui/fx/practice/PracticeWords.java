@@ -165,6 +165,11 @@ public final class PracticeWords {
                 : euros(costs.value()) + " − " + fee + " = " + euros(costs.value().subtract(costs.fee()));
     }
 
+    /** The last figure of {@link #costs} alone. */
+    static String total(OrderDraft.Side side, PracticeCheck check) {
+        return check.costs().map(costs -> euros(side == OrderDraft.Side.BUY ? costs.total() : costs.value().subtract(costs.fee()))).orElse("");
+    }
+
     /** What a sale takes from the sales that are still waiting; empty when enough pieces are free. */
     static String replaced(PracticeCheck check) {
         return check.replaced().stream().map(change -> {

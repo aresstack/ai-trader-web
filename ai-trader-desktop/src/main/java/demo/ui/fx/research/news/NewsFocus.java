@@ -16,12 +16,12 @@ import java.util.Set;
  * What the news of a security are about: the share itself, the share or index behind a warrant, the market of an index,
  * or simply the name of anything else, e.g. gold.
  */
-final class NewsFocus {
+public final class NewsFocus {
     private NewsFocus() {
     }
 
     /** @param own ISINs of the user's shares, for the news on them */
-    static Focus of(Instrument chosen, ProductLinks links, MarketOverview overview, Set<String> own) {
+    public static Focus of(Instrument chosen, ProductLinks links, MarketOverview overview, Set<String> own) {
         if (chosen == null) return Focus.none(own);
         Instrument subject = links.subject(DemoMode.active() ? DemoCompanies.withIsin(chosen) : chosen);
         String name = overview == null ? subject.name() : overview.commonName(subject);
