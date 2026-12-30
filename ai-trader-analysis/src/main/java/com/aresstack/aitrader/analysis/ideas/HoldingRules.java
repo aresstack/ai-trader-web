@@ -51,6 +51,11 @@ public final class HoldingRules implements PositionAdvisor {
         return new Judgement(position, stock.get(), dates).advice();
     }
 
+    /** Trend and movement of the share are judged here already, from the side of the position. */
+    @Override public boolean says(IdeaReason reason) {
+        return ChartPicture.ID.equals(reason.source()) && !ChartPicture.beyond(reason);
+    }
+
     /** One position on one day. */
     private static final class Judgement {
         private final HeldPosition position;
@@ -149,7 +154,7 @@ public final class HoldingRules implements PositionAdvisor {
             }
             String room = "bis zum Stopp sind es " + (position.derivative() ? "bei der Aktie " : "") + IdeaText.share(Math.abs(1 - set / price) * 100) + ".";
             return say(PositionAdvice.Action.LET_RUN, (inFavour() ? "Der " + (rising ? "Aufwärtstrend" : "Abwärtstrend") + " ist intakt, "
-                    : "Nichts spricht für einen Verkauf, ") + room, position.stop());
+                    : "Am Kurs spricht nichts für einen Verkauf, ") + room, position.stop());
         }
 
         /** Whether one price of the share is better for the position than another. */

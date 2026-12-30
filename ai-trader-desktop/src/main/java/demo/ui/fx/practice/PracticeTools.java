@@ -170,25 +170,21 @@ final class PracticeTools {
             if (pieces.signum() == 0) throw new IllegalArgumentException("Der Betrag reicht nicht für ein Stück.");
         }
         if (pieces == null && sale) pieces = held.get().quantity();
-        if (!sale) fitting(account, listing, limit, new PracticeExit(stop, target));
+        OrderDraft.Side side = sale ? OrderDraft.Side.SELL : OrderDraft.Side.BUY;
+        OrderDraft.Type type = !sale || stop == null ? limit == null ? OrderDraft.Type.MARKET : OrderDraft.Type.LIMIT
+                : limit == null ? OrderDraft.Type.STOP : OrderDraft.Type.OCO;
+        OrderDraft draft = OrderDraft.builder(listing, side, type, pieces == null ? BigDecimal.ONE : pieces).limit(limit).stop(sale ? stop : null).build();
+        // An advisor can correct itself; the user would find a ticket that cannot be sent.
+        String refusal = broker.check(account, draft, sale ? null : new PracticeExit(stop, target)).refusal();
+        if (!refusal.isEmpty()) throw new IllegalArgumentException(refusal);
         String reason = text(arguments, "reason");
-        desk.prepare(new PracticeTicket(instrument, listing, sale ? OrderDraft.Side.SELL : OrderDraft.Side.BUY, pieces, limit, stop, target,
-                reason == null ? "" : "Berater: " + reason));
+        desk.prepare(new PracticeTicket(instrument, listing, side, pieces, limit, stop, target, reason == null ? "" : "Berater: " + reason));
         String currency = listing.currency();
         return "Die Ordermaske ist für das Übungskonto „" + broker.name(account) + "“ ausgefüllt: " + (sale ? "Verkauf" : "Kauf") + " "
                 + (pieces == null ? "ohne Stückzahl" : PracticeWords.pieces(pieces)) + " " + instrument.name() + " an " + listing.venue()
                 + (limit == null ? "" : ", Limit " + PracticeWords.price(limit, currency)) + (stop == null ? "" : ", Stopp " + PracticeWords.price(stop, currency))
                 + (target == null ? "" : ", Ziel " + PracticeWords.price(target, currency))
                 + ". Gesendet ist noch nichts, das macht der Nutzer mit „Übungsorder senden“.";
-    }
-
-    /** An advisor can correct itself; the user would find a ticket that cannot be sent. */
-    private void fitting(AccountId account, Listing listing, BigDecimal limit, PracticeExit exit) {
-        if (exit.empty()) return;
-        OrderDraft purchase = OrderDraft.builder(listing, OrderDraft.Side.BUY, limit == null ? OrderDraft.Type.MARKET : OrderDraft.Type.LIMIT, BigDecimal.ONE)
-                .limit(limit).build();
-        String refusal = desk.broker().check(account, purchase, exit).refusal();
-        if (!refusal.isEmpty()) throw new IllegalArgumentException(refusal);
     }
 
     private static boolean sale(String side) {

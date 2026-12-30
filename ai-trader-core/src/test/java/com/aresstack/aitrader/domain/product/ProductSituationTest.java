@@ -3,6 +3,7 @@ package com.aresstack.aitrader.domain.product;
 import com.aresstack.aitrader.domain.AccountPosition;
 import com.aresstack.aitrader.domain.product.ProductSituation.Prices;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
+import com.aresstack.aitrader.domain.trading.derivative.ProductCurve;
 import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import org.junit.jupiter.api.Test;
 
@@ -128,6 +129,47 @@ class ProductSituationTest {
         ProductSituation blind = new ProductSituation(link, null, Prices.NONE, null, "Kein Kurs.", TODAY);
         assertNull(blind.strike().orElseThrow().move(), "nothing to compare the strike with");
         assertFalse(blind.knockedOut());
+    }
+
+    @Test void whatNobodyBuysHasAPriceButNoValue() {
+        DerivativeTerms terms = terms(ProductType.CLASSIC_CALL, "100", null, null, 100);
+        ProductLink link = ProductLink.searching(PRODUCT).withTerms(terms, Optional.empty(), Instant.EPOCH).to(SHARE, Optional.empty());
+        Prices offered = new Prices(null, new BigDecimal("0.50"), new BigDecimal("100"), null);
+        ProductSituation held = new ProductSituation(link, pieces(1000, "0.40"), offered, curve(terms, 100), "", TODAY);
+        assertTrue(held.price().isEmpty() && held.value().isEmpty() && held.profit().isEmpty() && held.profitShare().isEmpty());
+        ProductFigures.Figure value = ProductFigures.of(held).getFirst();
+        assertEquals("Wert –: Gerade gibt es keinen Geldkurs, also keinen Käufer.", value.name() + " " + value.text() + ": " + value.explanation());
+        assertTrue(value.missing());
+        ProductFigures.Figure price = ProductFigures.of(new ProductSituation(link, null, offered, curve(terms, 100), "", TODAY)).getFirst();
+        assertEquals("Preis 0,500 €", price.name() + " " + price.text(), "what it costs is known");
+    }
+
+    @Test void whileThePricesAreLoadingTheTermsStillTell() {
+        DerivativeTerms terms = terms(ProductType.CLASSIC_CALL, "110", null, null, 30);
+        ProductLink link = ProductLink.searching(PRODUCT).withTerms(terms, Optional.empty(), Instant.EPOCH).to(SHARE, Optional.empty());
+        ProductSituation loading = ProductSituation.loading(link, pieces(10, "1"), TODAY);
+        assertTrue(loading.isLoading());
+        assertEquals("Der Schein läuft noch 30 Tage.", ProductText.sentence(loading));
+        assertEquals(List.of("Die Kurse werden geladen."), ProductFigures.of(loading).stream().filter(ProductFigures.Figure::missing).map(ProductFigures.Figure::explanation).distinct().toList());
+        assertFalse(situation(terms, 30, null).isLoading());
+    }
+
+    @Test void aCurrencyIsToldWithMoreDigitsThanAShare() {
+        ProductSituation call = situation(terms(ProductType.CLASSIC_CALL, "1.10", null, null, 100), 100, null);
+        assertEquals("1,0834 €", ProductFigures.underlying(new BigDecimal("1.08341"), call));
+        assertEquals("0,45", ProductFigures.underlying(new BigDecimal("0.45")));
+        assertEquals("3,46", ProductFigures.underlying(new BigDecimal("3.4567")));
+        assertEquals("24.300,50", ProductFigures.underlying(new BigDecimal("24300.5")));
+    }
+
+    @Test void aPennyShareStillMoves() {
+        DerivativeTerms terms = terms(ProductType.CLASSIC_CALL, "0.00001", null, null, 100);
+        ProductCurve one = curve(terms, 100);
+        ProductCurve tiny = (ProductCurve) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {ProductCurve.class},
+                (proxy, method, arguments) -> method.getName().equals("start") ? 0.00002
+                        : method.isDefault() ? java.lang.reflect.InvocationHandler.invokeDefault(proxy, method, arguments) : method.invoke(one, arguments));
+        ProductSituation call = new ProductSituation(situation(terms, 100, null).link(), null, new Prices(null, null, new BigDecimal("0.00002"), null), tiny, "", TODAY);
+        assertEquals(List.of("0.00001800", "0.00001900", "0.000020", "0.00002100", "0.00002200"), call.outlook().stream().map(row -> row.underlying().toPlainString()).toList());
     }
 
     @Test void aDepotPositionIsAHolding() {

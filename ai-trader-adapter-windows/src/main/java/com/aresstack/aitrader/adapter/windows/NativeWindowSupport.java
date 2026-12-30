@@ -62,6 +62,14 @@ public interface NativeWindowSupport {
         return 0;
     }
 
+    /**
+     * Pass the right to come to the front on to another process. Windows gives it to the program in use only, so
+     * that no window pushes itself between the user and their work.
+     */
+    default boolean letComeUp(long process) {
+        return false;
+    }
+
     /** What {@link #applyIcon} found on the window before and whether it set the icon. */
     record IconState(boolean hadIconBefore, boolean windowIconSet, boolean classIconSet) {
         public static final IconState NOTHING = new IconState(false, false, false);

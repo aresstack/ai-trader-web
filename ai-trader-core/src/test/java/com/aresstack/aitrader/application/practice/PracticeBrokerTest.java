@@ -12,6 +12,7 @@ import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.OrderLifecycleStatus;
 import com.aresstack.aitrader.domain.TrailingOffset;
 import com.aresstack.aitrader.domain.practice.PracticeBooking;
+import com.aresstack.aitrader.domain.practice.PracticeOrder;
 import com.aresstack.aitrader.domain.trading.DataQuality;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.Money;
@@ -527,6 +528,22 @@ class PracticeBrokerTest {
         assertEquals("Geldkurs", check.costs().orElseThrow().basis());
         assertFalse(check.costs().orElseThrow().assumed());
         assertTrue(check.replaced().isEmpty());
+    }
+
+    @Test void whatWouldBeRefusedIsKnownBeforeAnythingIsSent() {
+        place(draft(BUY, OrderDraft.Type.MARKET, "10"));
+        BrokerOrder waiting = place(draft(SELL, OrderDraft.Type.LIMIT, "4").limit(d("120")).validity(OrderDraft.Validity.GOOD_TILL_CANCELLED));
+        List<PracticeOrder> before = broker.practiceOrders(account);
+        assertEquals("Dafür reicht das Übungsgeld nicht: Nötig sind etwa 10.010,00 €, frei sind 8.990,00 €.",
+                broker.check(account, draft(BUY, OrderDraft.Type.MARKET, "100").build()).refusal());
+        assertEquals("Im Übungskonto liegen davon nur 10 Stück.", broker.check(account, draft(SELL, OrderDraft.Type.MARKET, "11").build()).refusal());
+        assertEquals("Der letzte Gültigkeitstag ist schon vorbei.", broker.check(account, draft(BUY, OrderDraft.Type.LIMIT, "1").limit(d("90"))
+                .validity(OrderDraft.Validity.GOOD_TILL_DATE).validUntil(LocalDate.of(2026, 2, 27)).build()).refusal());
+        assertEquals("", broker.check(account, draft(SELL, OrderDraft.Type.MARKET, "10").build()).refusal(), "the waiting sale would give up its pieces");
+        assertEquals("Im Übungskonto liegen davon nur 10 Stück.", broker.refusal(account, waiting.id(), new OrderChange(d("11"), null, null, null)));
+        assertEquals("", broker.refusal(account, waiting.id(), new OrderChange(d("9"), d("130"), null, null)));
+        assertEquals("Diese Order gibt es im Übungskonto nicht.", broker.refusal(account, "none", new OrderChange(d("9"), null, null, null)));
+        assertEquals(before, broker.practiceOrders(account), "nothing has changed by asking");
     }
 
     /** Said while the user still types, not after the question before sending. */
