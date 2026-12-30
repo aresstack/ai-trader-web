@@ -204,7 +204,9 @@ def product(name, days=None, touched=False):
     attrs: name, isin, wkn, kind, rises (False: gains when prices fall), underlying (for desk.prices), underlying_name,
     price (of the underlying now), price_currency, bid, ask, currency, strike, cap, barrier, watched (True: touching the
     barrier on the way counts), factor (of the daily moves), break_even (price of the underlying from which a purchase now
-    pays on the last day), last_day (as text), days (until then), volatility (the one the price contains, in percent).
+    pays on the last day), last_day (as text), days (until then), volatility (the one the price contains, in percent), stake
+    (what the user usually puts into one trade), fee_buy, fee_sell and fee_share (one order of that size, of the product or
+    of its share; all in euro, the payout on the last day is free), fees_assumed (True: the price list has no answer).
     """
     if days is not None:
         days = [int(day) for day in (days if hasattr(days, "__iter__") else [days])]
