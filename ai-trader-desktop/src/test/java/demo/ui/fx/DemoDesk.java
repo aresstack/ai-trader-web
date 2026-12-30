@@ -184,7 +184,13 @@ public final class DemoDesk implements AutoCloseable {
 
     /** Does what a click somewhere in the program does, waits for it and names the window it was about. */
     public String run(WorkspaceCommand command) throws Exception {
-        return application.workspaces().execute(command).get(30, TimeUnit.SECONDS).reference();
+        String reference = application.workspaces().execute(command).get(30, TimeUnit.SECONDS).reference();
+        // The windows of a perspective come one after another when it is shown for the first time; a test looks at them at once.
+        onFx(() -> {
+            application.desk().active().complete();
+            return null;
+        });
+        return reference;
     }
 
     /** Calls one of the desk's tools as a model would. */

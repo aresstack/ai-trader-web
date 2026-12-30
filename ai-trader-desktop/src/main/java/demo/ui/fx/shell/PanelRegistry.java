@@ -35,6 +35,8 @@ public final class PanelRegistry implements AutoCloseable {
     private final Map<String, PanelState> states = new LinkedHashMap<>();
     /** The selection each panel was told of last. */
     private final Map<String, Selection> told = new HashMap<>();
+    /** The windows of the perspective whose turn to be built has not come. */
+    private final WindowQueue queue = new WindowQueue();
     private final Subscription events;
 
     public PanelRegistry(FxWorkspace workspace, PanelFactory factory) {
@@ -78,8 +80,14 @@ public final class PanelRegistry implements AutoCloseable {
         panel.selectionChanged(selection);
     }
 
+    /** The panel of a window that is open; one that is only waiting for its turn is built for whoever asks. */
     public Optional<WorkspacePanel> existing(String panelId) {
+        if (!panels.containsKey(panelId)) queue.now(panelId);
         return Optional.ofNullable(panels.get(panelId));
+    }
+
+    WindowQueue queue() {
+        return queue;
     }
 
     /** Last state the registry saw for a panel; the workspace state is authoritative. */
@@ -168,6 +176,7 @@ public final class PanelRegistry implements AutoCloseable {
 
     @Override public void close() {
         events.close();
+        queue.clear();
         for (String id : new ArrayList<>(panels.keySet())) release(id);
     }
 }
