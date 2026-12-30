@@ -4,10 +4,12 @@ import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.research.history.DailySeries;
 import com.aresstack.aitrader.application.research.history.HomeMarket;
+import com.aresstack.aitrader.application.research.statistics.SecurityStatistics;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.HistoryRequest;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.statistics.VolatilityProfile;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import demo.ui.fx.research.finder.TargetChart.Close;
 import demo.ui.fx.workspace.DesktopContext;
@@ -23,26 +25,28 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 /**
- * The closes of a share or index for the small chart, in the currency or the points its target is said in. They come from the daily prices
- * the program keeps anyway; only a share without any is read from the broker.
+ * What a share or index did so far: its closes for the small chart, in the currency or the points its target is said in, and how much it usually
+ * fluctuates, to judge the price of a product by. Both come from the daily prices the program keeps anyway; only the closes of a share without any
+ * are read from the broker. What was read once is there at once for every window.
  */
-final class ShareCloses {
-    private static final System.Logger LOG = System.getLogger(ShareCloses.class.getName());
+final class SharePast {
+    private static final System.Logger LOG = System.getLogger(SharePast.class.getName());
     private static final int SESSIONS = 300;
 
     private final DesktopContext context;
     private final Clock clock;
     private final Map<String, List<Close>> kept = new HashMap<>();
+    private final Map<String, VolatilityProfile> profiles = new HashMap<>();
 
-    ShareCloses(DesktopContext context, Clock clock) {
+    SharePast(DesktopContext context, Clock clock) {
         this.context = context;
         this.clock = clock;
     }
 
     /** Tells the closes on the FX thread, at once when they were read before; an empty list when there are none. */
-    void of(Instrument share, String currency, Consumer<List<Close>> told) {
+    void closes(Instrument share, String currency, Consumer<List<Close>> told) {
         LocalDate today = LocalDate.now(clock);
-        String key = share.id() + "|" + currency + "|" + today;
+        String key = key(share, currency, today);
         List<Close> known = kept.get(key);
         if (known != null) {
             told.accept(known);
@@ -63,8 +67,40 @@ final class ShareCloses {
         });
     }
 
+    /** Tells how much the share usually fluctuates, on the FX thread, at once when that is known; null when nobody can say it. */
+    void fluctuation(Instrument share, String currency, Consumer<VolatilityProfile> told) {
+        String key = key(share, currency, LocalDate.now(clock));
+        VolatilityProfile known = profiles.get(key);
+        if (known != null || share.isin().isBlank()) {
+            told.accept(known);
+            return;
+        }
+        SecurityStatistics statistics = context.research().findOr(SecurityStatistics.class, SecurityStatistics.none());
+        context.worker().execute(() -> {
+            Optional<VolatilityProfile> profile = Optional.empty();
+            try {
+                // Reads the days of a share nobody has looked at yet, so that there is something to compare with.
+                if (statistics.home(share.isin()).isEmpty()) {
+                    context.research().find(DailyHistory.class).ifPresent(history -> market(currency).ifPresent(market -> history.series(share.isin(), share.name(), market, SESSIONS)));
+                }
+                profile = statistics.volatility(share.isin());
+            } catch (RuntimeException unavailable) {
+                LOG.log(System.Logger.Level.DEBUG, "Ohne die übliche Schwankung wird kein Preis beurteilt.", unavailable);
+            }
+            VolatilityProfile found = profile.orElse(null);
+            Platform.runLater(() -> {
+                if (found != null) profiles.put(key, found);
+                told.accept(found);
+            });
+        });
+    }
+
+    private static String key(Instrument share, String currency, LocalDate today) {
+        return share.id() + "|" + currency + "|" + today;
+    }
+
     /** The home market whose prices are in this currency. */
-    static Optional<HomeMarket> market(String currency) {
+    private static Optional<HomeMarket> market(String currency) {
         return List.of(HomeMarket.US, HomeMarket.GERMANY).stream().filter(each -> each.currency().equalsIgnoreCase(currency)).findFirst();
     }
 

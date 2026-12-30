@@ -23,6 +23,7 @@ import com.aresstack.aitrader.domain.product.ProductSituation;
 import com.aresstack.aitrader.domain.product.ProductSituation.Level;
 import com.aresstack.aitrader.domain.product.ProductSwitch;
 import com.aresstack.aitrader.domain.product.ProductText;
+import com.aresstack.aitrader.domain.product.ReportOutcome;
 import com.aresstack.aitrader.domain.product.SwitchText;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.Money;
@@ -125,7 +126,8 @@ public final class ProductTools {
                         + "of it when the share moves, whether to keep, sell or change it",
                 "Bei einem Optionsschein, Knock-out oder Zertifikat zählt die Aktie dahinter. product_read sagt, worauf es sich bezieht, wie viel "
                         + "Zeit und Bewegung es noch braucht und was ein Tag kostet. Was daraus wird, wenn die Aktie steigt oder fällt, rechnet "
-                        + "product_what_if, auch für alle Scheine des Nutzers auf einmal; rechne das nie selbst. Auf „Halten, verkaufen oder "
+                        + "product_what_if, auch für alle Scheine des Nutzers auf einmal; rechne das nie selbst. Vor Quartalszahlen sagt "
+                        + "product_read, wie weit die Aktie danach steigen muss, damit der Schein nicht verliert. Auf „Halten, verkaufen oder "
                         + "wechseln?“ stellt product_switch die drei Wege nebeneinander, und ob die Aktie selbst noch etwas verspricht, sagt "
                         + "ideas_explain. Sag dann, was du tun würdest, warum, und was dagegen spricht. Mit show legst du dem Nutzer die Karte "
                         + "dazu auf den Bildschirm. Sprich von Schein und Aktie, nicht von Delta oder Theta.",
@@ -136,7 +138,8 @@ public final class ProductTools {
         toolbox.register(new DeskTool("product_read",
                 "How a warrant, knock-out or certificate stands: the share or index behind it, its terms, the user's pieces with gain or loss, how far the "
                         + "share still has to move and until when, what a day without movement costs, strike, knock-out, break-even and leverage, and what a sale "
-                        + "brings after moves of 5 and 10 percent. Without a security all products the user holds, each in a line or two.",
+                        + "brings after moves of 5 and 10 percent and after the company's next figures. Without a security all products the user holds, each "
+                        + "in a line or two.",
                 List.of(parameter("security", "Name, WKN or ISIN of the product, or of the share for the user's products on it. Left out: all the user holds.",
                         DeskTool.Kind.TEXT), show),
                 arguments -> DeskToolResult.text(read(ToolArguments.of(arguments)))));
@@ -260,7 +263,13 @@ public final class ProductTools {
     private Optional<String> report(ProductSituation situation) {
         LocalDate last = situation.lastDay().orElse(LocalDate.MAX);
         return events.get().nextReport(situation.link().subject()).filter(report -> !report.day().isBefore(situation.today()) && !report.day().isAfter(last))
-                .map(report -> (situation.lastDay().isPresent() ? "Vor dem letzten Tag: " : "Als Nächstes: ") + report.sentence());
+                .map(report -> (situation.lastDay().isPresent() ? "Vor dem letzten Tag: " : "Als Nächstes: ") + report.sentence()
+                        + report.outcome(situation).map(ProductTools::outcome).orElse(""));
+    }
+
+    private static String outcome(ReportOutcome outcome) {
+        return (" " + (outcome.held() ? "Ein Verkauf" : "Ein Stück") + " bringt " + outcome.amounts() + ". " + outcome.sentence() + " " + outcome.reason())
+                .replaceAll(" +", " ").stripTrailing();
     }
 
     private static String unknown(ProductLink link) {
@@ -279,7 +288,7 @@ public final class ProductTools {
         Meant meant = meant(given.text("security"));
         if (meant.products().isEmpty()) return meant.problem();
         LocalDate today = LocalDate.now(environment.clock());
-        LocalDate day = given.day("day", today).orElse(null);
+        LocalDate day = given.dayFrom("day", today, today).orElse(null);
         if (day != null && day.isBefore(today)) throw new IllegalArgumentException("Der Tag liegt in der Vergangenheit.");
         Move move = new Move(given.number("change_percent").orElse(null), positive(given, "price"), positive(given, "product_price"));
         if (move.percent() != null && move.percent().doubleValue() <= -100) throw new IllegalArgumentException("Um 100 % oder mehr kann eine Aktie nicht fallen.");

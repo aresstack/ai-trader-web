@@ -118,8 +118,9 @@ Derivate, Strategien, Pläne, Überwachung, Historie, Auswertung.
 ## Oberfläche
 
 Neue Panel-Arten (bereits registriert, über „Panel öffnen“ erreichbar): Handelsplan
-(`TRADE_PLAN`), Produktvergleich (`PRODUCT_COMPARISON`), Positionsüberwachung (`POSITIONS`),
-Strategien (`STRATEGIES`), Auswertung (`EVALUATION`). `TradingPanels.create` baut sie.
+(`TRADE_PLAN`), Positionsüberwachung (`POSITIONS`), Strategien (`STRATEGIES`), Auswertung
+(`EVALUATION`). `TradingPanels.create` baut sie. Der Produktvergleich (`PRODUCT_COMPARISON`) gehört
+zur Suche nach Optionsscheinen und Zertifikaten (`panel.ProductComparisonPanel`).
 Eigene Styles in `trading.css`; es wird nach `aitrader.css` geladen.
 
 Panel-Arten der Marktrecherche: Screener (`SCREENER`), Branchen (`SECTORS`), Marktkarte

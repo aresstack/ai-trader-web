@@ -76,9 +76,14 @@ Ist ein Bericht von selbst entstanden, meldet er sich über `Notifications`, mit
 
 Unter „Worauf ich achten würde“ nennt ein Bericht Punkte, an denen man später sehen kann, ob sie eingetreten sind (`WatchPoint`):
 eine Konjunkturzahl mit ihrer Erwartung, Quartalszahlen, die Richtung eines Marktes, eine Kursmarke, die halten soll, ein
-gefallener Wert, der sich erholt. Punkte und Marken folgen aus Regeln, nie aus einer Vermutung des Modells. Der Abendbericht schlägt die Punkte vom Morgen nach und sagt, was eingetreten ist
-und was nicht; der Wochenbericht zählt sie zusammen. Es gilt, was zuerst gesagt wurde: Eine neue Fassung vom Mittag kann den
-Morgen nicht mehr verbessern (`WatchBook`).
+gefallener Wert, der sich erholt. Punkte und Marken folgen aus Regeln, nie aus einer Vermutung des Modells. Der Abendbericht
+schlägt die Punkte vom Morgen nach und sagt, was eingetreten ist und was nicht; der Wochenbericht zählt sie zusammen. Es gilt,
+was zuerst gesagt wurde: Eine neue Fassung vom Mittag kann den Morgen nicht mehr verbessern (`WatchBook`).
+
+Für einen Gipfel oder eine Wahl nennt nie jemand eine Zahl, und Destatis und comdirect nennen zu deutschen Zahlen nur den Tag.
+Solche Termine sagt der Bericht mit dem an, worum es geht (`politics-dates.tsv`), zählt sie aber nicht mit. Gibt es abends
+Meldungen dazu, steht ihr Thema unter „Weltlage und Politik“: was im Kalender stand, wohin die Meldungen deuten und die
+Überschrift, die es am besten sagt (`DailyInputs.Occasion`).
 
 ## Optionsscheine
 

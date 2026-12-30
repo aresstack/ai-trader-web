@@ -249,7 +249,8 @@ final class DatePart {
         if (due.own() == null) {
             EventDetails.Economic figure = CalendarText.keyFigure(item);
             String text = when + ": " + item.title() + ".";
-            if (figure == null) return text;
+            // Whoever lists a meeting without its rate says what is special about it, e.g. what the last one brought.
+            if (figure == null) return item.group() == CalendarItem.Group.CENTRAL_BANK ? (text + " " + CalendarText.story(item)).strip() : text;
             String before = figure.previous() == null ? "" : DailyText.ended("beim letzten Mal waren es " + value(figure.previous()));
             if (figure.consensus() == null) return before.isEmpty() ? text : text + " " + DailyText.upper(before);
             String expected = text + " Erwartet werden " + value(figure.consensus());
