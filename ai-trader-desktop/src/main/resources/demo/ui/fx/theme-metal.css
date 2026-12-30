@@ -19,9 +19,9 @@
     -at-tick-up: rgba(30, 142, 62, 0.16);
     -at-tick-down: rgba(198, 40, 40, 0.14);
     -at-warn: #e58a00;
-    /* A star on some of the lists that count, in the 24 units of an icon. */
-    -at-star-partly: linear-gradient(from 0px 0px to 4px 4px, repeat, -at-warn 0%, -at-warn 50%, transparent 50%, transparent 100%);
     -at-favourite: #e3a700;
+    /* A star that holds for some of several lists, hatched in the 24 units of an icon. */
+    -at-favourite-partly: linear-gradient(from 1px 1px to 4.5px 4.5px, repeat, -at-favourite 0%, -at-favourite 50%, transparent 50%, transparent 100%);
     -at-icon: #444444;
     -at-icon-active: #000000;
     /* Chrome: metallic gradients for bars and rails */

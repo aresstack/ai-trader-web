@@ -139,13 +139,13 @@
 .icon-button.drawing-active { -fx-background-color: -at-accent-soft; -fx-border-color: transparent; }
 .icon-button.drawing-active .icon { -fx-stroke: -at-accent; }
 /* The watchlist star: filled on every list that counts, hatched on some of them (see also .watch-star in research-watchlist.css). */
-.icon-button.watchlist-on .icon, .icon-button.watchlist-on:hover .icon { -fx-fill: -at-warn; -fx-stroke: -at-warn; }
-.icon-button.watchlist-partly .icon, .icon-button.watchlist-partly:hover .icon { -fx-stroke: -at-warn; -fx-fill: -at-star-partly; }
+.icon-button.watchlist-on .icon, .icon-button.watchlist-on:hover .icon { -fx-fill: -at-favourite; -fx-stroke: -at-favourite; }
+.icon-button.watchlist-partly .icon, .icon-button.watchlist-partly:hover .icon { -fx-stroke: -at-favourite; -fx-stroke-width: 1.9; -fx-fill: -at-favourite-partly; }
 /* In a table row, no higher than the text beside it. */
-.icon-button.row-star { -fx-min-width: 18; -fx-min-height: 18; -fx-max-width: 18; -fx-max-height: 18; }
+.icon-button.row-button { -fx-min-width: 18; -fx-min-height: 18; -fx-max-width: 18; -fx-max-height: 18; }
 /* The menu below a star: a tick for each list. The small star beside a name marks the standard list. */
-.watch-ticks .check-box { -fx-font-size: 12px; -fx-graphic-text-gap: 6; -fx-content-display: right; }
-.standard-star .icon, .icon.standard-star { -fx-stroke: -at-warn; -fx-fill: -at-warn; }
+.watch-ticks .check-box, .watch-ticks .menu-item:focused .check-box { -fx-text-fill: -at-text; -fx-graphic-text-gap: 6; -fx-content-display: right; }
+.standard-star .icon { -fx-stroke: -at-favourite; -fx-fill: -at-favourite; }
 .toolbar { -fx-padding: 0 6; -fx-spacing: 6; -fx-alignment: center-left; -fx-min-height: 30; -fx-pref-height: 30; -fx-max-height: 30; }
 .toolbar .combo-box-base, .toolbar .text-field, .toolbar .date-picker, .toolbar .button, .toolbar .toggle-button, .compact-combo {
     -fx-min-height: 24; -fx-pref-height: 24; -fx-max-height: 24; -fx-font-size: 11px; }
@@ -402,7 +402,9 @@
 .dialog-pane .tab-pane .tab .tab-label { -fx-text-fill: -at-text-muted; }
 .dialog-pane .tab-pane .tab:selected .tab-label { -fx-text-fill: -at-text; }
 .dialog-pane .tab-pane > .tab-content-area { -fx-background-color: -at-surface; }
-.radio-button .radio, .check-box .box { -fx-background-color: -at-field; -fx-border-color: -at-field-border; -fx-border-radius: 8; -fx-background-radius: 8; }
+.radio-button .radio { -fx-background-color: -at-field; -fx-border-color: -at-field-border; -fx-border-radius: 8; -fx-background-radius: 8; }
+/* Square, so that several to tick never look like one to choose. */
+.check-box .box { -fx-background-color: -at-field; -fx-border-color: -at-field-border; -fx-border-radius: 3; -fx-background-radius: 3; }
 .radio-button:selected .radio .dot { -fx-background-color: -at-accent; -fx-background-insets: 0; }
 .check-box:selected .box .mark { -fx-background-color: -at-accent; }
 .review-box { -fx-background-color: -at-surface-raised; -fx-padding: 6; -fx-border-color: -at-border; }

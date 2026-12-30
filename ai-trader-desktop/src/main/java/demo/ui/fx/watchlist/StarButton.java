@@ -18,6 +18,8 @@ import java.util.function.Supplier;
 public final class StarButton extends IconButton implements AutoCloseable {
     /** On all lists that count, and on some of them. */
     public static final String FULL = "watchlist-on", PARTLY = "watchlist-partly";
+    /** A little larger than the other pictures: a star looks smaller than it is, and its hatching has to be seen. */
+    static final double PICTURE = 15;
 
     private final Stars stars;
     private final Supplier<InstrumentTransfer> value;
@@ -26,6 +28,7 @@ public final class StarButton extends IconButton implements AutoCloseable {
     /** @param value the security, asked for whenever the star is drawn or clicked; null for none */
     public StarButton(DesktopContext context, FxWorkspace workspace, Supplier<InstrumentTransfer> value) {
         super(Icons.STAR, "Zur Watchlist hinzufügen");
+        setGraphic(Icons.of(Icons.STAR, PICTURE));
         this.value = value;
         stars = Stars.of(context);
         getStyleClass().add("watchlist-star");

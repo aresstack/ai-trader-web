@@ -13,6 +13,7 @@ import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
+import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Node;
 import javafx.scene.control.CheckBox;
@@ -21,6 +22,7 @@ import javafx.scene.control.CustomMenuItem;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.layout.StackPane;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -107,6 +109,13 @@ public final class Stars {
         ContextMenu menu = new ContextMenu(ticks.items().toArray(MenuItem[]::new));
         menu.getStyleClass().add(STYLE);
         menu.setOnShown(event -> ticks.follow());
+        // The keys begin at the first list, not at the first entry that is no tick.
+        menu.focusedProperty().addListener((observable, before, focused) -> {
+            if (focused) Platform.runLater(() -> {
+                Node first = menu.getItems().getFirst().getStyleableNode();
+                if (first != null) first.requestFocus();
+            });
+        });
         menu.setOnHidden(event -> ticks.rest());
         menu.show(star, Side.BOTTOM, 0, 2);
     }
@@ -161,18 +170,24 @@ public final class Stars {
         private MenuItem tick(Watchlist list, boolean on, boolean standard) {
             CheckBox box = new CheckBox(list.name());
             box.setMnemonicParsing(false);
-            box.setFocusTraversable(false);
-            box.setMaxWidth(Double.MAX_VALUE);
             box.setSelected(on);
             if (standard) {
                 box.setGraphic(standardStar());
                 box.setAccessibleText(list.name() + ", Standardliste");
             }
-            box.setOnAction(event -> put(workspace, list.id(), value, box.isSelected(), this::look));
             boxes.put(list.id(), box);
-            CustomMenuItem item = new CustomMenuItem(box, false);
-            // A click beside the words and the Enter key mean the tick as well.
-            item.setOnAction(event -> box.fire());
+            // The box only shows. A click anywhere on the entry and the Enter key reach the entry, which ticks; a box that ticked
+            // by itself would tell its entry as well, and the two would never come to an end.
+            box.setMouseTransparent(true);
+            box.setFocusTraversable(false);
+            StackPane line = new StackPane(box);
+            line.setAlignment(Pos.CENTER_LEFT);
+            CustomMenuItem item = new CustomMenuItem(line, false);
+            item.setText(list.name());
+            item.setOnAction(event -> {
+                box.setSelected(!box.isSelected());
+                put(workspace, list.id(), value, box.isSelected(), this::look);
+            });
             return item;
         }
 

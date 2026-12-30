@@ -11,6 +11,7 @@ import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.search.FxSearchBar;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.CompactComboBox;
+import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.ToggleIconButton;
 import demo.ui.fx.watchlist.StarButton;
 import demo.ui.fx.workspace.DesktopContext;
@@ -281,8 +282,8 @@ public final class InstrumentSearchView extends BorderPane implements AutoClosea
 
     private void configureResults() {
         results.setFixedCellSize(25);
-        results.getColumns().add(actionColumn("📈", "Chart öffnen", actions.openChart()));
-        results.getColumns().add(actionColumn("📋", "Order vorbereiten", actions.openOrder()));
+        results.getColumns().add(actionColumn(Icons.CANDLES, "Chart öffnen", actions.openChart()));
+        results.getColumns().add(actionColumn(Icons.TICKET, "Order vorbereiten", actions.openOrder()));
         TableColumn<Instrument, String> symbol = textColumn("Symbol", Instrument::symbol, 80);
         TableColumn<Instrument, String> name = textColumn("Name", overview::commonName, 240);
         name.setMinWidth(110);
@@ -322,7 +323,7 @@ public final class InstrumentSearchView extends BorderPane implements AutoClosea
         column.setCellFactory(ignored -> new TableCell<>() {
             private final StarButton star = new StarButton(context, workspace, () -> getItem() == null ? null : InstrumentTransfer.of(getItem()));
             {
-                star.getStyleClass().add("row-star");
+                star.getStyleClass().add("row-button");
             }
             @Override protected void updateItem(Instrument item, boolean empty) {
                 super.updateItem(item, empty);
@@ -375,19 +376,14 @@ public final class InstrumentSearchView extends BorderPane implements AutoClosea
                                                             Consumer<Instrument> action) {
         TableColumn<Instrument, Instrument> column = pictureColumn();
         column.setCellFactory(ignored -> new TableCell<>() {
-            private final Label label = new Label(icon);
+            private final IconButton button = new IconButton(icon, tooltip);
             {
-                label.getStyleClass().add("table-action");
-                label.setStyle("-fx-cursor: hand; -fx-font-size: 13;");
-                label.setTooltip(new Tooltip(tooltip));
-                label.setOnMouseClicked(event -> {
-                    if (event.getButton() == MouseButton.PRIMARY) run(action, getItem());
-                    event.consume();
-                });
+                button.getStyleClass().add("row-button");
+                button.setOnAction(event -> run(action, getItem()));
             }
             @Override protected void updateItem(Instrument item, boolean empty) {
                 super.updateItem(item, empty);
-                setGraphic(empty || item == null ? null : label);
+                setGraphic(empty || item == null ? null : button);
             }
         });
         return column;

@@ -17,10 +17,9 @@ import javafx.scene.layout.Region;
  */
 final class RowStar extends Region {
     static final double SIZE = 18;
-    private static final double ICON = 13;
     private static final PseudoClass FULL = PseudoClass.getPseudoClass("on"), PARTLY = PseudoClass.getPseudoClass("partly");
 
-    private final Node icon = Icons.of(Icons.STAR, ICON);
+    private final Node icon = Icons.of(Icons.STAR, StarButton.PICTURE);
     private final Tooltip tip = new Tooltip();
     private final ChangeListener<WatchRow.Star> changed = (observable, before, star) -> say(star);
     private WatchRow row;

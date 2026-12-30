@@ -229,7 +229,8 @@ Projektion. Kein Command löst Netzwerkkommunikation auf dem FX-Thread aus.
 | `ShowExplorer` / `ShowAssistant` | `visible` | |
 | `SwitchWorkspace` | `workspaceId` | lädt gespeicherte Anordnung |
 | `SaveWorkspace` | `workspaceId`, `name` | |
-| `AddToWatchlist` / `RemoveFromWatchlist` | `watchlistId`, `listingId` | nutzt bestehende `WatchlistStore` |
+| `AddToWatchlist` / `RemoveFromWatchlist` | `watchlistId`, `listingId`, beim Hinzufügen auch `place` | nutzt bestehende `WatchlistStore`; ohne `watchlistId` gilt die Liste, von der die Sterne sprechen |
+| `MoveWatchlistEntries` | `fromId`, `toId`, `listingIds`, `place` | verschiebt Werte in eine andere Liste oder an eine andere Stelle derselben; rückgängig mit `Strg+Z` |
 | `PrepareOrder` | `group`, `side`, `type`, `quantity`, `limit`, `stop`, `validUntil` | füllt das Orderticket **unverbindlich**; keine Übermittlung |
 | `OpenNewsArticle` | `articleId` | zeigt Artikel im News-Panel |
 | `Connect` / `Disconnect` | – | Brokersitzung; `Connect` erfordert weiterhin photoTAN durch den Nutzer |
