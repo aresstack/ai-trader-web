@@ -29,6 +29,7 @@ import javafx.scene.control.ToggleButton;
 import javafx.scene.control.TreeTableView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
+import javafx.stage.Screen;
 import javafx.stage.Window;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -37,7 +38,9 @@ import org.junit.jupiter.api.io.TempDir;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import static demo.ui.fx.DemoDesk.await;
@@ -56,6 +59,8 @@ class WatchNotesTest {
     private DemoDesk desk;
     private WatchStage watch;
     private List<WatchlistEntry> values;
+    /** What each cost when somebody first asked: prices go on. */
+    private final Map<Integer, BigDecimal> prices = new HashMap<>();
 
     @Test void whatTheUserWantsToRememberStandsInTheRow() throws Exception {
         try (DemoDesk opened = DemoDesk.open(home)) {
@@ -90,7 +95,7 @@ class WatchNotesTest {
         watch.press(KeyCode.F2);
         opened("note-text");
         assertEquals("", field("note-text").getText());
-        Bounds row = onFx(() -> watch.row(name(0)).localToScreen(watch.row(name(0)).getLayoutBounds())), slip = onFx(() -> slip().localToScreen(slip().getLayoutBounds()));
+        Bounds row = onFx(() -> place(watch.row(name(0)))), slip = onFx(() -> place(slip()));
         assertEquals(row.getMaxY() + 2, slip.getMinY(), 1.5, "right below the row");
         assertTrue(slip.getMinX() >= row.getMinX() && slip.getMaxX() <= row.getMaxX(), slip + " within " + row);
 
@@ -239,7 +244,7 @@ class WatchNotesTest {
                 && note.getText().equals("Erst nach den Zahlen")));
         watch.click(onFx(() -> watch.row(name(plain)).lookup(".watch-note")));
         opened("note-text");
-        assertTrue(onFx(() -> slip().localToScreen(0, 0).getY() >= watch.row(name(plain)).localToScreen(0, watch.row(name(plain)).getHeight()).getY()));
+        assertTrue(onFx(() -> place(slip()).getMinY() >= place(watch.row(name(plain))).getMaxY()), "below the row");
         watch.press(KeyCode.ESCAPE);
         gone();
 
@@ -254,6 +259,18 @@ class WatchNotesTest {
         });
         opened("note-text");
         assertEquals("Erst nach den Zahlen", field("note-text").getText());
+        watch.press(KeyCode.ESCAPE);
+        gone();
+
+        // At the lower edge of the screen there is no room below.
+        onFx(() -> {
+            watch.stage().setY(watch.stage().getY() + Screen.getPrimary().getVisualBounds().getMaxY() - place(watch.row(name(plain))).getMaxY() - 40);
+            return null;
+        });
+        watch.press(KeyCode.F2);
+        opened("note-text");
+        assertTrue(onFx(() -> place(slip()).getMaxY() <= place(watch.row(name(plain))).getMinY()), "above the row");
+        assertTrue(onFx(() -> place(slip()).getMinY() >= 0 && place(slip()).getMinY() > place(watch.row(name(plain))).getMinY() - 320), "and close to it");
         watch.press(KeyCode.ESCAPE);
         gone();
     }
@@ -281,9 +298,6 @@ class WatchNotesTest {
         return last(value).multiply(new BigDecimal("0.9")).setScale(2, RoundingMode.HALF_UP);
     }
 
-    private final java.util.Map<Integer, BigDecimal> prices = new java.util.HashMap<>();
-
-    /** As it was when somebody first asked. */
     private BigDecimal last(int value) throws Exception {
         if (!prices.containsKey(value)) prices.put(value, onFx(() -> ((WatchRow) watch.row(name(value)).getItem()).value().last().orElseThrow()));
         return prices.get(value);
@@ -305,6 +319,10 @@ class WatchNotesTest {
 
     private WishBell bell(int value) {
         return (WishBell) watch.cell(name(value), QuoteColumn.WISH).lookup(".wish-bell");
+    }
+
+    private static Bounds place(Node node) {
+        return node.localToScreen(node.getLayoutBounds());
     }
 
     private static Node slip() {
