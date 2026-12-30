@@ -8,6 +8,7 @@
 .lab .lab-problem { -fx-text-fill: -at-warn; }
 .lab .lab-table { -fx-border-color: -at-border; -fx-border-width: 1; }
 .lab .lab-table .table-cell.lab-index { -fx-font-weight: bold; }
+.lab .lab-table:whole .scroll-bar:vertical { -fx-pref-width: 0; }
 .lab .lab-running { -fx-alignment: center-right; }
 .lab .lab-code { -fx-font-size: 12.5px; -fx-background-insets: 0; -fx-background-radius: 0; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
 .lab .lab-code .content { -fx-background-color: -at-field; -fx-background-radius: 0; -fx-padding: 8 12; }

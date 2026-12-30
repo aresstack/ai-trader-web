@@ -15,6 +15,7 @@ import linecache
 import math
 import numbers
 import random
+import re
 import sys
 import time
 import traceback
@@ -34,6 +35,8 @@ MOST_CELL = 400
 MOST_PICTURES = 12
 MOST_PARTS = 60
 MOST_PLACES = 6
+MONTHS = {"Mar": "Mär", "May": "Mai", "Oct": "Okt", "Dec": "Dez", "January": "Januar", "February": "Februar",
+          "March": "März", "June": "Juni", "July": "Juli", "October": "Oktober", "December": "Dezember"}
 
 # The page the running script writes on.
 _page = None
@@ -254,6 +257,15 @@ def _german_numbers():
     locale._override_localeconv = {"decimal_point": ",", "thousands_sep": ".", "grouping": [3, 3, 0]}
 
 
+def _german_months(axis):
+    """Dates have no such place, so an axis of dates gets the German months when it writes its labels."""
+    for formatter in (axis.get_major_formatter(), axis.get_minor_formatter()):
+        if "Date" in type(formatter).__name__:
+            write = formatter.format_ticks
+            formatter.format_ticks = lambda values, write=write: [
+                re.sub(r"[A-Z][a-z]{2,}", lambda word: MONTHS.get(word[0], word[0]), text) for text in write(values)]
+
+
 def _show_open(*_, **__):
     """plt.show(): every open chart goes onto the page and is closed."""
     if "matplotlib.pyplot" not in sys.modules:
@@ -303,6 +315,7 @@ def _quiet(axes):
     if axes.get_xlabel() in ("time", "day", "period"):
         # Named by pandas after the index of the program's tables; dates speak for themselves.
         axes.set_xlabel("")
+    _german_months(axes.xaxis)
     if axes.name != "rectilinear":
         return
     from matplotlib.collections import QuadMesh

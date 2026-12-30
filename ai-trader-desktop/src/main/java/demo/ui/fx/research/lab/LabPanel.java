@@ -145,8 +145,18 @@ public final class LabPanel implements WorkspacePanel {
 
         delete.setOnAction(event -> delete());
         seconds.setCycleCount(Animation.INDEFINITE);
-        calculations.listen(listener);
-        reload();
+        page.setVisible(false);
+        empty.setVisible(false);
+        enable();
+        // The first look at the kept results reads them from the disk, with all their charts.
+        Thread.ofVirtual().name("lab-results").start(() -> {
+            calculations.list();
+            Platform.runLater(() -> {
+                if (closed) return;
+                calculations.listen(listener);
+                reload();
+            });
+        });
     }
 
     private static String name(Calculation calculation) {

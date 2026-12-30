@@ -3,8 +3,12 @@ package demo.ui.fx.research.lab;
 import com.aresstack.aitrader.application.python.PythonReport;
 import com.aresstack.aitrader.application.python.PythonReport.Column;
 import com.aresstack.aitrader.application.python.PythonReport.Kind;
+import demo.ui.fx.theme.ThemeManager;
 import javafx.application.Platform;
+import javafx.geometry.Orientation;
+import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.control.ScrollBar;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.layout.VBox;
@@ -82,6 +86,18 @@ class LabTableTest {
         });
     }
 
+    @Test void aNarrowWindowNeedsOneBarNotTwo() throws Exception {
+        onFx(() -> {
+            LabTable table = shown(new PythonReport.Table("", List.of(new Column("Name", Kind.TEXT, 0), new Column("Schwankung % im Jahr", Kind.NUMBER, 2),
+                    new Column("größter Rückgang %", Kind.NUMBER, 2)), List.of(Arrays.asList("Regel", 1.5, 2.5), Arrays.asList("Einfach halten", 1.5, 2.5)), 1, 0, 0), 260);
+            for (Node bar : table.lookupAll(".scroll-bar")) {
+                boolean sideways = ((ScrollBar) bar).getOrientation() == Orientation.HORIZONTAL;
+                assertEquals(sideways, bar.isVisible() && bar.getLayoutBounds().getWidth() > 0, (sideways ? "sideways " : "down ") + bar.getLayoutBounds());
+            }
+            return null;
+        });
+    }
+
     private static LabTable table() {
         return shown(new PythonReport.Table("Werte", List.of(new Column("Wert", Kind.TEXT, 0), new Column("Umsatz", Kind.NUMBER, 2),
                 new Column("Stück", Kind.NUMBER, 0), new Column("gestiegen", Kind.FLAG, 0), new Column("Tag", Kind.TIME, 0)),
@@ -92,7 +108,10 @@ class LabTableTest {
     private static LabTable shown(PythonReport.Table table, double width) {
         LabTable view = new LabTable(table);
         Stage stage = new Stage();
-        stage.setScene(new Scene(new VBox(view), width, 300));
+        VBox root = new VBox(view);
+        root.getStyleClass().add("lab");
+        stage.setScene(new Scene(root, width, 300));
+        ThemeManager.get().style(stage.getScene());
         stage.show();
         view.getScene().getRoot().applyCss();
         view.getScene().getRoot().layout();

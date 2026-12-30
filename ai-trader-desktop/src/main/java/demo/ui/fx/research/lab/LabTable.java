@@ -6,7 +6,8 @@ import demo.ui.fx.ui.TableColumns;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
-import javafx.geometry.Insets;
+import javafx.css.PseudoClass;
+import javafx.geometry.Orientation;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.TableCell;
@@ -30,16 +31,19 @@ import java.util.Locale;
 final class LabTable extends TableView<List<Object>> {
     /** More rows than these are scrolled within the table. */
     static final int ROWS = 14;
-    private static final double ROW = 24, HEAD = 25, SCROLL_BAR = 14;
+    private static final double ROW = 24, HEAD = 25, SCROLL_BAR = 9;
     private static final double CELL_PADDING = 14, TITLE_PADDING = 26, NARROWEST = 44, TEXT = 300;
     private static final Font CELL_FONT = Font.font("Segoe UI", 12), NAME_FONT = Font.font("Segoe UI", FontWeight.BOLD, 12);
     private static final Font TITLE_FONT = Font.font("Segoe UI", FontWeight.BOLD, 11);
     private static final Comparator<Object> ORDER = order();
+    /** All rows are in sight. JavaFX shows the bar at the side then as well, once there is one at the bottom; the style takes it away. */
+    private static final PseudoClass WHOLE = PseudoClass.getPseudoClass("whole");
 
     private final PythonReport.Table table;
     private final List<Boolean> grouped = new ArrayList<>();
     /** What each column needs, and what it gets when the window is too narrow for that. */
     private final double[] natural, least;
+    private double most = 2, needed = 2;
     private boolean alone;
 
     LabTable(PythonReport.Table table) {
@@ -57,17 +61,24 @@ final class LabTable extends TableView<List<Object>> {
             least[at] = number ? natural[at] : Math.min(natural[at], TEXT);
             getColumns().add(column(at, column, number));
         }
+        for (int at = 0; at < natural.length; at++) {
+            most += natural[at];
+            needed += least[at];
+        }
+        setMinWidth(0);
+        setPrefWidth(most + bar());
+        setMaxWidth(most + bar());
         setItems(FXCollections.observableArrayList(table.rows()));
         setContextMenu(menu());
         widthProperty().addListener((property, before, width) -> share(width.doubleValue()));
+        heightProperty().addListener((property, before, height) -> whole());
         share(0);
     }
 
     /** The only thing on the page: it may use the window's whole height. */
     void alone() {
         alone = true;
-        setMaxHeight(height(table.rows().size()));
-        share(getWidth());
+        requestLayout();
     }
 
     /** The table with tabs between the columns, as a spreadsheet takes it from the clipboard. */
@@ -150,21 +161,37 @@ final class LabTable extends TableView<List<Object>> {
 
     /** Long texts give way first; what is left of the window's width goes back to them. */
     private void share(double width) {
-        double most = 2, needed = 2;
-        for (int at = 0; at < natural.length; at++) {
-            most += natural[at];
-            needed += least[at];
-        }
-        int rows = table.rows().size();
-        double bar = rows > ROWS && !alone ? SCROLL_BAR : 0;
-        double part = most > needed ? Math.max(0, Math.min(1, (width - bar - needed) / (most - needed))) : 0;
+        double part = most > needed ? Math.max(0, Math.min(1, (width - bar() - needed) / (most - needed))) : 0;
         for (int at = 0; at < natural.length; at++) getColumns().get(at).setPrefWidth(Math.floor(least[at] + (natural[at] - least[at]) * part));
-        setMaxWidth(most + bar);
-        setPrefWidth(most + bar);
-        setMinWidth(0);
-        double height = height(alone ? rows : Math.min(rows, ROWS)) + (width > 0 && width < needed + bar ? SCROLL_BAR : 0);
-        setPrefHeight(height);
-        setMinHeight(alone ? Math.min(height, height(5)) : height);
+        whole();
+    }
+
+    private void whole() {
+        pseudoClassStateChanged(WHOLE, (alone || table.rows().size() <= ROWS) && getHeight() >= computePrefHeight(getWidth()) - 0.5);
+    }
+
+    private double bar() {
+        return table.rows().size() > ROWS ? SCROLL_BAR : 0;
+    }
+
+    // As high as its rows, and the bar at the bottom where the width asks for one.
+
+    @Override public Orientation getContentBias() {
+        return Orientation.HORIZONTAL;
+    }
+
+    @Override protected double computePrefHeight(double width) {
+        int rows = table.rows().size();
+        return height(alone ? rows : Math.min(rows, ROWS)) + (width >= 0 && width < needed + bar() ? SCROLL_BAR : 0);
+    }
+
+    @Override protected double computeMaxHeight(double width) {
+        return computePrefHeight(width);
+    }
+
+    @Override protected double computeMinHeight(double width) {
+        double whole = computePrefHeight(width);
+        return alone ? Math.min(whole, height(5)) : whole;
     }
 
     private static double height(int rows) {

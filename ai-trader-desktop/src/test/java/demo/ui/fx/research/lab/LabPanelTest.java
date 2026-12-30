@@ -72,6 +72,7 @@ class LabPanelTest {
             stage.show();
             return null;
         });
+        await("the kept results are read", () -> empty() != null);
     }
 
     @AfterEach void close() throws Exception {
@@ -224,6 +225,7 @@ class LabPanelTest {
             stage.getScene().setRoot(new BorderPane(panel.node()));
             return null;
         });
+        await("the window", () -> empty() != null);
         assertEquals("Dafür fehlt der Browser Edge.", empty());
         assertNull(button("Berater fragen"), "an advisor could not calculate either");
     }

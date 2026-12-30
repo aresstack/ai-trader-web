@@ -72,6 +72,26 @@ class BrowserPythonRoomTest {
         assertEquals(0xff252930, image.getRGB(2, 2), "drawn on the program's own surface");
     }
 
+    @Test void namesTheMonthsInGerman() {
+        PythonReport report = run(room, """
+                import matplotlib.pyplot as plt
+                from matplotlib.dates import DateFormatter
+                course = pd.Series(range(700), index=pd.date_range("2025-01-01", periods=700))
+                of_pandas = course.plot(title="May")
+                own = plt.figure().gca()
+                own.plot(course.index, course)
+                own.xaxis.set_major_formatter(DateFormatter("%d. %B"))
+                plt.show()
+                for axes in (of_pandas, own):
+                    print(" ".join(label.get_text() for label in axes.get_xticklabels(which="both")))
+                """);
+        assertEquals(PythonReport.End.OK, report.end(), report.error());
+        String labels = text(report);
+        assertTrue(labels.contains("Okt") && labels.contains("Jan\n2025") && labels.contains("01. Oktober"), labels);
+        assertFalse(labels.contains("Oct") || labels.contains("May") || labels.contains("January"), labels);
+        assertEquals("May", TestRoom.picture(report).title(), "only the dates, not what the script wrote");
+    }
+
     @Test void knowsTheLibrariesOfADataScientist() {
         PythonReport report = run(room, """
                 import scipy.stats, statsmodels.api as sm
