@@ -1,715 +1,716 @@
-# Sector and industry of every share in the markets the application offers (S&P 500, S&P 100, Nasdaq 100, Dow Jones, DAX, MDAX,
-# SDAX, TecDAX, EURO STOXX 50; members as of 2026-12). The application's own classification by what a company mainly does,
-# not that of an index provider. Read by StockSectors.
-# ISIN <tab> ticker symbol in the US, empty for other shares <tab> sector <tab> industry <tab> name, for readers of this file only
-IE00B4BNMY34	ACN	Technologie	Cloud und IT-Dienste	Accenture
-US00971T1016	AKAM	Technologie	Cloud und IT-Dienste	Akamai Technologies
-US12514G1085	CDW	Technologie	Cloud und IT-Dienste	CDW Corp.
-US21873S1087	CRWV	Technologie	Cloud und IT-Dienste	COREWEAVE INC. A DL-,0001
-US1924461023	CTSH	Technologie	Cloud und IT-Dienste	Cognizant Technology Sol..
-US3802371076	GDDY	Technologie	Cloud und IT-Dienste	GoDaddy
-US4592001014	IBM	Technologie	Cloud und IT-Dienste	IBM
-US3666511072	IT	Technologie	Cloud und IT-Dienste	Gartner
-NL0009805522	NBIS	Technologie	Cloud und IT-Dienste	Nebius Group A
-US92343E1029	VRSN	Technologie	Cloud und IT-Dienste	Verisign
-DE0005158703		Technologie	Cloud und IT-Dienste	Bechtle
-DE0005419105		Technologie	Cloud und IT-Dienste	Cancom
-DE0005800601		Technologie	Cloud und IT-Dienste	GFT Technologies
-DE000A3E00M1		Technologie	Cloud und IT-Dienste	IONOS Group
-AT0000A0E9W5		Technologie	Cloud und IT-Dienste	Kontron
-US0378331005	AAPL	Technologie	Computer und Speicher	Apple
-US24703L2025	DELL	Technologie	Computer und Speicher	Dell Technologies C
-US42824C1099	HPE	Technologie	Computer und Speicher	Hewlett Packard Enterprise
-US40434L1052	HPQ	Technologie	Computer und Speicher	HP Inc.
-US64110D1046	NTAP	Technologie	Computer und Speicher	NetApp
-US74624M1027	P	Technologie	Computer und Speicher	Everpure A
-US86800U3023	SMCI	Technologie	Computer und Speicher	Super Micro Computer
-US80004C2008	SNDK	Technologie	Computer und Speicher	SANDISK CORP. DL -,01
-IE00BKVD2N49	STX	Technologie	Computer und Speicher	Seagate Technology Hldgs.
-US9581021055	WDC	Technologie	Computer und Speicher	Western Digital
-US0320951017	APH	Technologie	Elektronik und Messtechnik	Amphenol 'A'
-SG9999000020	FLEX	Technologie	Elektronik und Messtechnik	Flex
-US2193501051	GLW	Technologie	Elektronik und Messtechnik	Corning
-US4663131039	JBL	Technologie	Elektronik und Messtechnik	Jabil
-US49338L1035	KEYS	Technologie	Elektronik und Messtechnik	Keysight Technologies
-US8793601050	TDY	Technologie	Elektronik und Messtechnik	Teledyne Technologies
-IE000IVNQZ81	TEL	Technologie	Elektronik und Messtechnik	TE Connectivity
-US8962391004	TRMB	Technologie	Elektronik und Messtechnik	Trimble
-US9892071054	ZBRA	Technologie	Elektronik und Messtechnik	Zebra Technologies Co.
-DE0005102008		Technologie	Elektronik und Messtechnik	Basler
-DE0005759807		Technologie	Elektronik und Messtechnik	INIT innovation in traffic
-DE000A2NB601		Technologie	Elektronik und Messtechnik	Jenoptik
-DE0006450000		Technologie	Elektronik und Messtechnik	LPKF Laser & Electronics
-BG1100003166		Technologie	Elektronik und Messtechnik	Shelly Group
-US0326541051	ADI	Technologie	Halbleiter	Analog Devices
-US04626A1034	ALAB	Technologie	Halbleiter	Astera Labs
-US0079031078	AMD	Technologie	Halbleiter	Advanced Micro Devices
-US0420682058	ARM	Technologie	Halbleiter	Arm Holdings ADR
-US11135F1012	AVGO	Technologie	Halbleiter	Broadcom
-US4581401001	INTC	Technologie	Halbleiter	Intel
-US5950171042	MCHP	Technologie	Halbleiter	Microchip Technology
-US6098391054	MPWR	Technologie	Halbleiter	Monolithic Power Systems
-US5738741041	MRVL	Technologie	Halbleiter	Marvell Technology
-US5951121038	MU	Technologie	Halbleiter	Micron Technology
-US67066G1040	NVDA	Technologie	Halbleiter	NVIDIA
-NL0009538784	NXPI	Technologie	Halbleiter	NXP Semiconductors NV
-US6821891057	ON	Technologie	Halbleiter	ON Semiconductor
-US74743L1008	Q	Technologie	Halbleiter	QNITY ELECTRONICS O.N.
-US7475251036	QCOM	Technologie	Halbleiter	Qualcomm
-US83088M1027	SWKS	Technologie	Halbleiter	Skyworks Solutions
-US8825081040	TXN	Technologie	Halbleiter	Texas Instruments
-DE0005677108		Technologie	Halbleiter	Elmos Semiconductor
-DE0006231004		Technologie	Halbleiter	Infineon Technologies
-DE000WAF3001		Technologie	Halbleiter	Siltronic
-US0382221051	AMAT	Technologie	Halbleiter-Ausrüster	Applied Materials
-USN070592100	ASML	Technologie	Halbleiter-Ausrüster	ASML ADR
-US4824801009	KLAC	Technologie	Halbleiter-Ausrüster	KLA Corp.
-US5128073062	LRCX	Technologie	Halbleiter-Ausrüster	Lam Research
-US8807701029	TER	Technologie	Halbleiter-Ausrüster	Teradyne
-DE000A0WMPJ6		Technologie	Halbleiter-Ausrüster	AIXTRON
-NL0010273215		Technologie	Halbleiter-Ausrüster	ASML Holding
-DE0007461006		Technologie	Halbleiter-Ausrüster	PVA TePla
-DE000A1K0235		Technologie	Halbleiter-Ausrüster	SUSS MicroTec
-US0404132054	ANET	Technologie	Netzwerk- und Funktechnik	Arista Networks
-US1717793095	CIEN	Technologie	Netzwerk- und Funktechnik	Ciena Co.
-US19247G1076	COHR	Technologie	Netzwerk- und Funktechnik	Coherent
-US17275R1023	CSCO	Technologie	Netzwerk- und Funktechnik	Cisco Systems
-US3156161024	FFIV	Technologie	Netzwerk- und Funktechnik	F5 Inc.
-US55024U1097	LITE	Technologie	Netzwerk- und Funktechnik	Lumentum Holdings
-US6200763075	MSI	Technologie	Netzwerk- und Funktechnik	Motorola Solutions
-DE0005103006		Technologie	Netzwerk- und Funktechnik	Adtran Networks
-FI0009000681		Technologie	Netzwerk- und Funktechnik	NOKIA
-US00724F1012	ADBE	Technologie	Software	Adobe
-US0527691069	ADSK	Technologie	Software	Autodesk
-US03831W1080	APP	Technologie	Software	AppLovin A
-US1273871087	CDNS	Technologie	Software	Cadence Design Systems
-US79466L3024	CRM	Technologie	Software	Salesforce
-US22788C1053	CRWD	Technologie	Software	CrowdStrike Holdings A
-US23804L1035	DDOG	Technologie	Software	Datadog A
-US3032501047	FICO	Technologie	Software	Fair Isaac
-US34959E1091	FTNT	Technologie	Software	Fortinet
-US6687711084	GEN	Technologie	Software	Gen Digital
-US4612021034	INTU	Technologie	Software	Intuit
-US5949181045	MSFT	Technologie	Software	Microsoft
-US81762P1021	NOW	Technologie	Software	ServiceNow
-US6792951054	OKTA	Technologie	Software	OKTA INC. CL.A O.N.
-US68389X1054	ORCL	Technologie	Software	Oracle
-US6974351057	PANW	Technologie	Software	Palo Alto Networks
-US69608A1088	PLTR	Technologie	Software	Palantir Technologies
-US69370C1009	PTC	Technologie	Software	PTC Inc.
-US7766961061	ROP	Technologie	Software	Roper Technologies
-CA82509L1076	SHOP	Technologie	Software	Shopify A
-US8716071076	SNPS	Technologie	Software	Synopsys
-US90138F1021	TWLO	Technologie	Software	TWILIO INC.
-US9022521051	TYL	Technologie	Software	Tyler Technologies
-US9224751084	VEEV	Technologie	Software	Veeva System
-US98138H1014	WDAY	Technologie	Software	Workday
-DE0005104400		Technologie	Software	ATOSS Software
-DE0006452907		Technologie	Software	Nemetschek
-DE0007164600		Technologie	Software	SAP SE
-DE000A2YN900		Technologie	Software	TeamViewer
-DE0007276503		Technologie	Software	secunet Sec. Networks
-US02079K1079	GOOG	Kommunikation	Internet und soziale Medien	Alphabet C
-US02079K3059	GOOGL	Kommunikation	Internet und soziale Medien	Alphabet A
-US30303M1027	META	Kommunikation	Internet und soziale Medien	Meta Platforms A
-US75734B1008	RDDT	Kommunikation	Internet und soziale Medien	REDDIT INC. CL.A
-NL0013654783		Kommunikation	Internet und soziale Medien	Prosus
-DE000A12DM80		Kommunikation	Internet und soziale Medien	Scout24 SE
-US20030N1019	CMCSA	Kommunikation	Medien und Unterhaltung	Comcast A
-US2546871060	DIS	Kommunikation	Medien und Unterhaltung	Walt Disney Company (The)
-US35137L2043	FOX	Kommunikation	Medien und Unterhaltung	Fox Corp. B
-US35137L1052	FOXA	Kommunikation	Medien und Unterhaltung	Fox Corp. A
-US5380341090	LYV	Kommunikation	Medien und Unterhaltung	Live Nation Entertainment
-US64110L1061	NFLX	Kommunikation	Medien und Unterhaltung	Netflix
-US65249B2088	NWS	Kommunikation	Medien und Unterhaltung	News B
-US65249B1098	NWSA	Kommunikation	Medien und Unterhaltung	News Corp 'A'
-US6819191064	OMC	Kommunikation	Medien und Unterhaltung	Omnicom Group
-US69932A2042	PSKY	Kommunikation	Medien und Unterhaltung	Skydance B
-US87256C1018	TKO	Kommunikation	Medien und Unterhaltung	TKO Group Holdings A
-US8740541094	TTWO	Kommunikation	Medien und Unterhaltung	Take-Two Interactive Sof..
-DE0005470306		Kommunikation	Medien und Unterhaltung	CTS Eventim & Co.
-LU0061462528		Kommunikation	Medien und Unterhaltung	RTL Group
-DE000SPG1003		Kommunikation	Medien und Unterhaltung	Springer Nature
-DE0007493991		Kommunikation	Medien und Unterhaltung	Stroeer SE & Co
-US16119P1084	CHTR	Kommunikation	Telekommunikation	Charter Communications
-US2787681061	ECHO	Kommunikation	Telekommunikation	EchoStar 'A'
-US00206R1023	T	Kommunikation	Telekommunikation	AT&T Inc.
-US8725901040	TMUS	Kommunikation	Telekommunikation	T-Mobile US
-US92343V1044	VZ	Kommunikation	Telekommunikation	Verizon Communications
-DE0005545503		Kommunikation	Telekommunikation	1&1 AG
-DE0005557508		Kommunikation	Telekommunikation	Deutsche Telekom
-DE0005089031		Kommunikation	Telekommunikation	United Internet
-DE000A0Z2ZZ5		Kommunikation	Telekommunikation	freenet
-US0533321024	AZO	Zyklischer Konsum	Autohandel und Autoteile	Autozone
-US1468691027	CVNA	Zyklischer Konsum	Autohandel und Autoteile	Carvana A
-US3724601055	GPC	Zyklischer Konsum	Autohandel und Autoteile	Genuine Parts
-US67103H1077	ORLY	Zyklischer Konsum	Autohandel und Autoteile	O'Reilly Auto
-DE000A2LQ884		Zyklischer Konsum	Autohandel und Autoteile	AUTO1 GROUP SE INH O.N.
-US3453708600	F	Zyklischer Konsum	Autos	Ford Motor
-US37045V1008	GM	Zyklischer Konsum	Autos	General Motors
-US88160R1014	TSLA	Zyklischer Konsum	Autos	Tesla
-DE0005190003		Zyklischer Konsum	Autos	Bayerische Motoren Werke AG
-DE000PAG9113		Zyklischer Konsum	Autos	DR.ING.H.C.F.PORSCHE VZO
-NL0011585146		Zyklischer Konsum	Autos	Ferrari N.V.
-DE0007100000		Zyklischer Konsum	Autos	Mercedes-Benz Group AG
-DE000PAH0038		Zyklischer Konsum	Autos	Porsche Automobil
-DE0007664039		Zyklischer Konsum	Autos	Volkswagen AG (Vorzugsaktie)
-JE00BTDN8H13	APTV	Zyklischer Konsum	Autozulieferer	Aptiv
-DE000AUM0V10		Zyklischer Konsum	Autozulieferer	AUMOVIO SE NA O.N.
-DE0005439004		Zyklischer Konsum	Autozulieferer	Continental AG
-DE000A13SX22		Zyklischer Konsum	Autozulieferer	HELLA GmbH & Co KgaA
-DE000A1H8BV3		Zyklischer Konsum	Autozulieferer	NORMA Group
-DE000SHA0100		Zyklischer Konsum	Autozulieferer	Schaeffler
-DE000STAB1L8		Zyklischer Konsum	Autozulieferer	Stabilus
-US0865161014	BBY	Zyklischer Konsum	Einzelhandel	Best Buy
-US4370761029	HD	Zyklischer Konsum	Einzelhandel	Home Depot
-US5486611073	LOW	Zyklischer Konsum	Einzelhandel	Lowes Companies
-US7782961038	ROST	Zyklischer Konsum	Einzelhandel	Ross Stores
-US8725401090	TJX	Zyklischer Konsum	Einzelhandel	TJX COMPANIES
-US8923561067	TSCO	Zyklischer Konsum	Einzelhandel	Tractor Supply
-US90384S3031	ULTA	Zyklischer Konsum	Einzelhandel	Ulta Beauty
-US9699041011	WSM	Zyklischer Konsum	Einzelhandel	Williams-Sonoma
-DE000BEAU1Y4		Zyklischer Konsum	Einzelhandel	Douglas
-DE0005772206		Zyklischer Konsum	Einzelhandel	Fielmann
-DE0006083405		Zyklischer Konsum	Einzelhandel	Hornbach Holding AG & Co.
-ES0148396007		Zyklischer Konsum	Einzelhandel	Inditex Ind De Desno
-CH0114405324	GRMN	Zyklischer Konsum	Freizeit und Haushalt	Garmin
-US4180561072	HAS	Zyklischer Konsum	Freizeit und Haushalt	HASBRO
-KYG8068L1086	SN	Zyklischer Konsum	Freizeit und Haushalt	SHARKNINJA INC.
-DE0005403901		Zyklischer Konsum	Freizeit und Haushalt	CEWE Stiftung & Co.
-DE000A40ESU3		Zyklischer Konsum	Freizeit und Haushalt	Einhell Germany Vz
-LU2333563281		Zyklischer Konsum	Freizeit und Haushalt	Tonies
-US23331A1097	DHI	Zyklischer Konsum	Hausbau	D.R. Horton
-US5260571048	LEN	Zyklischer Konsum	Hausbau	Lennar A
-US62944T1051	NVR	Zyklischer Konsum	Hausbau	NVR
-US7458671010	PHM	Zyklischer Konsum	Hausbau	Pulte Group
-US2435371073	DECK	Zyklischer Konsum	Kleidung und Luxus	Deckers Outdoor Co.
-US5500211090	LULU	Zyklischer Konsum	Kleidung und Luxus	Lululemon Athletica
-US6541061031	NKE	Zyklischer Konsum	Kleidung und Luxus	NIKE B
-US7512121010	RL	Zyklischer Konsum	Kleidung und Luxus	Ralph Lauren 'A'
-US8760301072	TPR	Zyklischer Konsum	Kleidung und Luxus	Tapestry
-FR0000052292		Zyklischer Konsum	Kleidung und Luxus	HERMES INTL
-DE000A1PHFF7		Zyklischer Konsum	Kleidung und Luxus	Hugo Boss
-FR0000121014		Zyklischer Konsum	Kleidung und Luxus	LVMH Moët Henn. L. Vuitton
-DE0006969603		Zyklischer Konsum	Kleidung und Luxus	PUMA
-DE000A1EWWW0		Zyklischer Konsum	Kleidung und Luxus	adidas AG
-US0231351067	AMZN	Zyklischer Konsum	Online-Handel und Lieferdienste	Amazon.com
-US25809K1051	DASH	Zyklischer Konsum	Online-Handel und Lieferdienste	DoorDash A
-US2786421030	EBAY	Zyklischer Konsum	Online-Handel und Lieferdienste	eBay
-US58733R1023	MELI	Zyklischer Konsum	Online-Handel und Lieferdienste	MercadoLibre
-US7223041028	PDD	Zyklischer Konsum	Online-Handel und Lieferdienste	PINDUODUO INC. SP.ADR/4
-DE000A2E4K43		Zyklischer Konsum	Online-Handel und Lieferdienste	Delivery Hero
-DE000A161408		Zyklischer Konsum	Online-Handel und Lieferdienste	Hellofresh
-DE000ZAL1111		Zyklischer Konsum	Online-Handel und Lieferdienste	Zalando SE
-US0090661010	ABNB	Zyklischer Konsum	Reisen und Hotels	Airbnb A
-US09857L1089	BKNG	Zyklischer Konsum	Reisen und Hotels	Booking Holdings
-BMG2004J1036	CCL	Zyklischer Konsum	Reisen und Hotels	Carnival Corp.
-US30212P3038	EXPE	Zyklischer Konsum	Reisen und Hotels	Expedia Group
-US43300A2033	HLT	Zyklischer Konsum	Reisen und Hotels	Hilton Worldwide
-US5178341070	LVS	Zyklischer Konsum	Reisen und Hotels	Las Vegas Sands Co.
-US5719032022	MAR	Zyklischer Konsum	Reisen und Hotels	Marriott International A
-US5529531015	MGM	Zyklischer Konsum	Reisen und Hotels	MGM Resorts International
-BMG667211046	NCLH	Zyklischer Konsum	Reisen und Hotels	Norwegian Cruise Line
-LR0008862868	RCL	Zyklischer Konsum	Reisen und Hotels	Royal Caribbean Group
-US9831341071	WYNN	Zyklischer Konsum	Reisen und Hotels	Wynn Resorts
-DE0007231326		Zyklischer Konsum	Reisen und Hotels	Sixt SE
-DE000TUAG505		Zyklischer Konsum	Reisen und Hotels	TUI AG
-US1696561059	CMG	Zyklischer Konsum	Restaurants	Chipotle Mexican Grill
-US25754A2015	DPZ	Zyklischer Konsum	Restaurants	Domino's Pizza
-US2371941053	DRI	Zyklischer Konsum	Restaurants	Darden Restaurants
-US5801351017	MCD	Zyklischer Konsum	Restaurants	McDonalds
-US8552441094	SBUX	Zyklischer Konsum	Restaurants	Starbucks
-US9884981013	YUM	Zyklischer Konsum	Restaurants	Yum! Brands
-US1156372096	BF-B	Basiskonsum	Getränke	Brown-Forman Corp 'B'
-GB00BDCPN049	CCEP	Basiskonsum	Getränke	Coca-Cola European Partn..
-US49271V1008	KDP	Basiskonsum	Getränke	Keurig Dr Pepper
-US1912161007	KO	Basiskonsum	Getränke	Coca-Cola
-US61174X1090	MNST	Basiskonsum	Getränke	Monster Beverage
-US7134481081	PEP	Basiskonsum	Getränke	PepsiCo
-US21036P1084	STZ	Basiskonsum	Getränke	Constellation Brands
-BE0974293251		Basiskonsum	Getränke	Anheuser-Busch InBev
-US1713401024	CHD	Basiskonsum	Haushalt und Körperpflege	Church & Dwight
-US1941621039	CL	Basiskonsum	Haushalt und Körperpflege	Colgate-Palmolive
-US1890541097	CLX	Basiskonsum	Haushalt und Körperpflege	Clorox
-US5184391044	EL	Basiskonsum	Haushalt und Körperpflege	Estee Lauder 'A'
-US4943681035	KMB	Basiskonsum	Haushalt und Körperpflege	Kimberly-Clark
-US7427181091	PG	Basiskonsum	Haushalt und Körperpflege	Procter & Gamble
-DE0005200000		Basiskonsum	Haushalt und Körperpflege	Beiersdorf AG
-DE0006048432		Basiskonsum	Haushalt und Körperpflege	Henkel AG & Co. KGaA (Vorzugsaktie)
-FR0000120321		Basiskonsum	Haushalt und Körperpflege	L'Oreal
-US0394831020	ADM	Basiskonsum	Lebensmittel	Archer Daniels Mid
-CH1300646267	BG	Basiskonsum	Lebensmittel	Bunge Global
-US3703341046	GIS	Basiskonsum	Lebensmittel	General Mills
-US4404521001	HRL	Basiskonsum	Lebensmittel	Hormel Foods
-US4278661081	HSY	Basiskonsum	Lebensmittel	Hershey
-US5007541064	KHC	Basiskonsum	Lebensmittel	Kraft Heinz
-US6092071058	MDLZ	Basiskonsum	Lebensmittel	Mondelez International
-US5797802064	MKC	Basiskonsum	Lebensmittel	McCormick & Co
-US8326964058	SJM	Basiskonsum	Lebensmittel	J.M. Smucker
-US9024941034	TSN	Basiskonsum	Lebensmittel	Tyson Foods 'A'
-FR0000120644		Basiskonsum	Lebensmittel	Danone
-DE0007297004		Basiskonsum	Lebensmittel	Suedzucker
-US1475281036	CASY	Basiskonsum	Supermärkte und Großhandel	Caseys General Stores
-US22160K1051	COST	Basiskonsum	Supermärkte und Großhandel	Costco Wholesale
-US2566771059	DG	Basiskonsum	Supermärkte und Großhandel	Dollar General
-US2567461080	DLTR	Basiskonsum	Supermärkte und Großhandel	Dollar Tree
-US5010441013	KR	Basiskonsum	Supermärkte und Großhandel	Kroger
-US8718291078	SYY	Basiskonsum	Supermärkte und Großhandel	Sysco
-US87612E1064	TGT	Basiskonsum	Supermärkte und Großhandel	TARGET CORP
-US9311421039	WMT	Basiskonsum	Supermärkte und Großhandel	Walmart
-NL0011794037		Basiskonsum	Supermärkte und Großhandel	Ahold Delhaize
-US02209S1033	MO	Basiskonsum	Tabak	Altria Group
-US7181721090	PM	Basiskonsum	Tabak	Philip Morris
-US02043Q1076	ALNY	Gesundheit	Biotechnologie	Alnylam Pharmaceuticals ..
-US0311621009	AMGN	Gesundheit	Biotechnologie	Amgen
-US09062X1037	BIIB	Gesundheit	Biotechnologie	Biogen Idec
-US3755581036	GILD	Gesundheit	Biotechnologie	Gilead Sciences
-US45337C1027	INCY	Gesundheit	Biotechnologie	Incyte Co.
-US60770K1079	MRNA	Gesundheit	Biotechnologie	Moderna
-US75886F1075	REGN	Gesundheit	Biotechnologie	Regeneron Pharmaceuticals
-US92532F1003	VRTX	Gesundheit	Biotechnologie	Vertex Pharmaceuticals
-DE0005664809		Gesundheit	Biotechnologie	Evotec
-NL0010832176		Gesundheit	Biotechnologie	argenx SE
-US23918K1088	DVA	Gesundheit	Kliniken	DaVita
-US40412C1018	HCA	Gesundheit	Kliniken	HCA Healthcare
-US9139031002	UHS	Gesundheit	Kliniken	Universal Health Service..
-DE000FRE5EN2		Gesundheit	Kliniken	Fresenius
-DE0005785802		Gesundheit	Kliniken	Fresenius Medical Care AG
-US1255231003	CI	Gesundheit	Krankenversicherer	The Cigna Group
-US15135B1017	CNC	Gesundheit	Krankenversicherer	Centene
-US0367521038	ELV	Gesundheit	Krankenversicherer	Elevance Health
-US4448591028	HUM	Gesundheit	Krankenversicherer	Humana
-US91324P1021	UNH	Gesundheit	Krankenversicherer	UnitedHealth Group
-US00846U1016	A	Gesundheit	Labor und Diagnostik	Agilent Technologies
-US1598641074	CRL	Gesundheit	Labor und Diagnostik	Charles River Labs Intl
-US74834L1008	DGX	Gesundheit	Labor und Diagnostik	Quest Diagnostics
-US2358511028	DHR	Gesundheit	Labor und Diagnostik	Danaher
-US45168D1046	IDXX	Gesundheit	Labor und Diagnostik	IDEXX Laboratories
-US4523271090	ILMN	Gesundheit	Labor und Diagnostik	Illumina
-US46266C1053	IQV	Gesundheit	Labor und Diagnostik	Iqvia Holdings
-US5049221055	LH	Gesundheit	Labor und Diagnostik	Labcorp Holdings
-US5926881054	MTD	Gesundheit	Labor und Diagnostik	Mettler-Toledo Intl
-US7140461093	RVTY	Gesundheit	Labor und Diagnostik	Revvity
-US8835561023	TMO	Gesundheit	Labor und Diagnostik	Thermo Fisher Scientific
-US9418481035	WAT	Gesundheit	Labor und Diagnostik	Waters
-NL0015002SN0		Gesundheit	Labor und Diagnostik	QIAGEN
-DE0007165631		Gesundheit	Labor und Diagnostik	Sartorius Vz
-US0028241000	ABT	Gesundheit	Medizintechnik	Abbott Laboratories
-US0162551016	ALGN	Gesundheit	Medizintechnik	Align Technology
-US0718131099	BAX	Gesundheit	Medizintechnik	Baxter International
-US0758871091	BDX	Gesundheit	Medizintechnik	Becton Dickinson and Co.
-US1011371077	BSX	Gesundheit	Medizintechnik	Boston Scientific
-US2166485019	COO	Gesundheit	Medizintechnik	Cooper Companies
-US2521311074	DXCM	Gesundheit	Medizintechnik	DexCom
-US28176E1082	EW	Gesundheit	Medizintechnik	Edwards Lifesciences
-US36266G1076	GEHC	Gesundheit	Medizintechnik	GE HealthCare Technologies
-US46120E6023	ISRG	Gesundheit	Medizintechnik	Intuitive Surgical
-IE00BTN1Y115	MDT	Gesundheit	Medizintechnik	Medtronic
-US45784P1012	PODD	Gesundheit	Medizintechnik	Insulet Corp.
-US7611521078	RMD	Gesundheit	Medizintechnik	ResMed
-US83444M1018	SOLV	Gesundheit	Medizintechnik	SOLVENTUM CORP. DL-,01
-IE00BFY8C754	STE	Gesundheit	Medizintechnik	Steris
-US8636671013	SYK	Gesundheit	Medizintechnik	Stryker Corp.
-US9553061055	WST	Gesundheit	Medizintechnik	West Pharmaceutic.Services
-US98956P1021	ZBH	Gesundheit	Medizintechnik	Zimmer Biomet
-DE0005313704		Gesundheit	Medizintechnik	Carl Zeiss Meditec
-DE0005550636		Gesundheit	Medizintechnik	Drägerwerk & Co. Vz
-DE0005659700		Gesundheit	Medizintechnik	Eckert & Ziegler
-FR0000121667		Gesundheit	Medizintechnik	EssilorLuxottica
-DE000BCK2223		Gesundheit	Medizintechnik	Ottobock SE & Co
-DE000A3ENQ51		Gesundheit	Medizintechnik	SCHOTT Pharma AG & Co.
-DE000SHL1006		Gesundheit	Medizintechnik	Siemens Healthineers
-US00287Y1091	ABBV	Gesundheit	Pharma	AbbVie
-US1101221083	BMY	Gesundheit	Pharma	Bristol-Myers Squibb
-US4781601046	JNJ	Gesundheit	Pharma	Johnson & Johnson
-US5324571083	LLY	Gesundheit	Pharma	Eli Lilly & Co
-US58933Y1055	MRK	Gesundheit	Pharma	Merck & Co.
-US7170811035	PFE	Gesundheit	Pharma	Pfizer Inc
-US92556V1061	VTRS	Gesundheit	Pharma	Viatris
-US98978V1035	ZTS	Gesundheit	Pharma	Zoetis
-DE000BAY0017		Gesundheit	Pharma	Bayer AG
-DE000A2GS5D8		Gesundheit	Pharma	Dermapharm Holding
-DE0006599905		Gesundheit	Pharma	Merck KGaA
-FR0000120578		Gesundheit	Pharma	Sanofi
-US14149Y1082	CAH	Gesundheit	Pharmahandel und Apotheken	Cardinal Health
-US03073E1055	COR	Gesundheit	Pharmahandel und Apotheken	Cencora
-US1266501006	CVS	Gesundheit	Pharmahandel und Apotheken	CVS Health
-US8064071025	HSIC	Gesundheit	Pharmahandel und Apotheken	Henry Schein
-US58155Q1031	MCK	Gesundheit	Pharmahandel und Apotheken	McKesson
-DE000A1MMCC8		Gesundheit	Pharmahandel und Apotheken	Medios
-NL0012044747		Gesundheit	Pharmahandel und Apotheken	Redcare Pharmacy
-US0605051046	BAC	Finanzen	Banken	Bank of America
-US1729674242	C	Finanzen	Banken	Citigroup
-US1746101054	CFG	Finanzen	Banken	Citizens Financial
-US3167731005	FITB	Finanzen	Banken	Fifth Third Bancorp
-US4461501045	HBAN	Finanzen	Banken	Huntington Bancshares
-US46625H1005	JPM	Finanzen	Banken	JPMorgan Chase
-US4932671088	KEY	Finanzen	Banken	Keycorp
-US55261F1049	MTB	Finanzen	Banken	M and T Bank
-US6934751057	PNC	Finanzen	Banken	PNC Financial Services
-US7591EP1005	RF	Finanzen	Banken	Regions Financial
-US77311W1018	RKT	Finanzen	Banken	ROCKET COMP. CL.A -,00001
-US89832Q1094	TFC	Finanzen	Banken	Truist Financial
-US9029733048	USB	Finanzen	Banken	U.S. Bancorp
-US9497461015	WFC	Finanzen	Banken	Wells Fargo
-ES0113211835		Finanzen	Banken	BBVA
-FR0000131104		Finanzen	Banken	BNP Paribas
-ES0113900J37		Finanzen	Banken	Banco Santander
-DE000CBK1001		Finanzen	Banken	Commerzbank AG
-DE0005140008		Finanzen	Banken	Deutsche Bank AG
-DE0008019001		Finanzen	Banken	Deutsche Pfandbriefbank
-DE000A161N30		Finanzen	Banken	GRENKE
-DE0005493365		Finanzen	Banken	Hypoport
-NL0011821202		Finanzen	Banken	ING Groep
-IT0000072618		Finanzen	Banken	Intesa Sanpaolo
-FI4000297767		Finanzen	Banken	Nordea Bank
-DE0006223407		Finanzen	Banken	ProCredit Holding
-IT0005239360		Finanzen	Banken	UNICREDIT
-US12503M1080	CBOE	Finanzen	Börsen und Finanzdaten	Cboe Global Markets
-US12572Q1058	CME	Finanzen	Börsen und Finanzdaten	CME Group
-US3030751057	FDS	Finanzen	Börsen und Finanzdaten	FactSet Research Systems
-US45866F1049	ICE	Finanzen	Börsen und Finanzdaten	Intercontinental Exchange
-US6153691059	MCO	Finanzen	Börsen und Finanzdaten	Moodys
-US55354G1004	MSCI	Finanzen	Börsen und Finanzdaten	MSCI
-US6311031081	NDAQ	Finanzen	Börsen und Finanzdaten	NASDAQ
-US78409V1044	SPGI	Finanzen	Börsen und Finanzdaten	S&P Global
-DE0005810055		Finanzen	Börsen und Finanzdaten	Deutsche Börse AG
-US38141G1040	GS	Finanzen	Investmentbanken und Broker	Goldman Sachs Group
-US7707001027	HOOD	Finanzen	Investmentbanken und Broker	Robinhood Markets A
-US45841N1072	IBKR	Finanzen	Investmentbanken und Broker	Interactive Brokers Grou..
-US6174464486	MS	Finanzen	Investmentbanken und Broker	Morgan Stanley
-US7547301090	RJF	Finanzen	Investmentbanken und Broker	Raymond James Financial
-US8085131055	SCHW	Finanzen	Investmentbanken und Broker	Charles Schwab
-DE000FTG1111		Finanzen	Investmentbanken und Broker	flatexDEGIRO
-US19260Q1076	COIN	Finanzen	Krypto	Coinbase Global A
-US5949724083	MSTR	Finanzen	Krypto	Strategy A
-US03076C1062	AMP	Finanzen	Vermögensverwalter	Ameriprise Financial
-US03769M1062	APO	Finanzen	Vermögensverwalter	Apollo Global Management
-US03990B1017	ARES	Finanzen	Vermögensverwalter	Ares Management Corp. 'A'
-US3546131018	BEN	Finanzen	Vermögensverwalter	Franklin Templeton
-US09290D1019	BLK	Finanzen	Vermögensverwalter	Blackrock
-US0640581007	BNY	Finanzen	Vermögensverwalter	Bank of New York Mellon
-US09260D1072	BX	Finanzen	Vermögensverwalter	Blackstone
-BMG491BT1088	IVZ	Finanzen	Vermögensverwalter	Invesco
-US48251W1045	KKR	Finanzen	Vermögensverwalter	KKR & Co.
-US6658591044	NTRS	Finanzen	Vermögensverwalter	Northern Trust
-US8574771031	STT	Finanzen	Vermögensverwalter	State Street
-US74144T1088	TROW	Finanzen	Vermögensverwalter	T. Rowe Price Group
-DE000DWS1007		Finanzen	Vermögensverwalter	DWS Group
-DE000A1TNUT7		Finanzen	Vermögensverwalter	Deutsche Beteiligung
-DE0006569908		Finanzen	Vermögensverwalter	MLP SE
-BMG0450A1053	ACGL	Finanzen	Versicherer	Arch Capital Group
-US0010551028	AFL	Finanzen	Versicherer	AFLAC
-US0268747849	AIG	Finanzen	Versicherer	American International G..
-US04621X1081	AIZ	Finanzen	Versicherer	Assurant
-US0200021014	ALL	Finanzen	Versicherer	Allstate Corp
-US0846707026	BRK-B	Finanzen	Versicherer	Berkshire Hathaway 'B'
-CH0044328745	CB	Finanzen	Versicherer	Chubb
-US1720621010	CINF	Finanzen	Versicherer	Cincinnati Financial
-BMG3223R1088	EG	Finanzen	Versicherer	Everest Group
-US29530P1021	ERIE	Finanzen	Versicherer	ERIE INDEMNITY CO. A O.N.
-US37959E1029	GL	Finanzen	Versicherer	Globe Life
-US4165151048	HIG	Finanzen	Versicherer	Hartford Insurance
-US5404241086	L	Finanzen	Versicherer	Loews
-US59156R1086	MET	Finanzen	Versicherer	MetLife
-US74251V1026	PFG	Finanzen	Versicherer	Principal Financial Group
-US7433151039	PGR	Finanzen	Versicherer	Progressive
-US7443201022	PRU	Finanzen	Versicherer	Prudential Financial
-US89417E1091	TRV	Finanzen	Versicherer	Travelers Companies
-US0844231029	WRB	Finanzen	Versicherer	W.R. Berkley
-FR0000120628		Finanzen	Versicherer	AXA S.A.
-DE0008404005		Finanzen	Versicherer	Allianz SE
-DE0008402215		Finanzen	Versicherer	Hannover Rück SE
-DE0008430026		Finanzen	Versicherer	Münchener Rückversicherungs-Gesellschaft AG
-DE000TLX1005		Finanzen	Versicherer	Talanx
-US3635761097	AJG	Finanzen	Versicherungsmakler	Arthur J Gallagher & Co.
-IE00BLP1HW54	AON	Finanzen	Versicherungsmakler	Aon PLC A
-US1152361010	BRO	Finanzen	Versicherungsmakler	Brown & Brown
-US5717481023	MRSH	Finanzen	Versicherungsmakler	Marsh
-IE00BDB6Q211	WTW	Finanzen	Versicherungsmakler	Willis Towers Watson
-US0258161092	AXP	Finanzen	Zahlungsdienste und Karten	American Express
-US14040H1059	COF	Finanzen	Zahlungsdienste und Karten	Capital One
-US2199481068	CPAY	Finanzen	Zahlungsdienste und Karten	Corpay
-US31620M1062	FIS	Finanzen	Zahlungsdienste und Karten	Fidelity National Inform..
-US3377381088	FISV	Finanzen	Zahlungsdienste und Karten	Fiserv
-US37940X1028	GPN	Finanzen	Zahlungsdienste und Karten	Global Payments
-US4262811015	JKHY	Finanzen	Zahlungsdienste und Karten	Jack Henry & Associates
-US57636Q1040	MA	Finanzen	Zahlungsdienste und Karten	MasterCard A
-US70450Y1038	PYPL	Finanzen	Zahlungsdienste und Karten	PayPal Holdings
-US87165B1035	SYF	Finanzen	Zahlungsdienste und Karten	SYNCHRONY FIN
-US92826C8394	V	Finanzen	Zahlungsdienste und Karten	Visa
-US8522341036	XYZ	Finanzen	Zahlungsdienste und Karten	BLOCK INC. A
-NL0012969182		Finanzen	Zahlungsdienste und Karten	Adyen
-US7607591002	RSG	Industrie	Abfall und Umwelt	Republic Services
-US92338C1036	VLTO	Industrie	Abfall und Umwelt	Veralto
-US94106L1098	WM	Industrie	Abfall und Umwelt	Waste Management
-LU1704650164		Industrie	Abfall und Umwelt	Befesa
-IE00BFRT3W74	ALLE	Industrie	Bau und Gebäudetechnik	Allegion
-US8318652091	AOS	Industrie	Bau und Gebäudetechnik	Smith Co., A. O.
-US14448C1045	CARR	Industrie	Bau und Gebäudetechnik	Carrier Global
-US29084Q1004	EME	Industrie	Bau und Gebäudetechnik	EMCOR Group
-NL0015001FS8	FER	Industrie	Bau und Gebäudetechnik	Ferrovial
-US1999081045	FIX	Industrie	Bau und Gebäudetechnik	Comfort Systems USA
-US46982L1089	J	Industrie	Bau und Gebäudetechnik	Jacobs Solutions
-IE00BY7QL619	JCI	Industrie	Bau und Gebäudetechnik	Johnson Controls Interna..
-US5261071071	LII	Industrie	Bau und Gebäudetechnik	Lennox International
-US5745991068	MAS	Industrie	Bau und Gebäudetechnik	Masco
-US74762E1029	PWR	Industrie	Bau und Gebäudetechnik	Quanta Services
-IE00BK9ZQ967	TT	Industrie	Bau und Gebäudetechnik	Trane Technologies
-DE0005909006		Industrie	Bau und Gebäudetechnik	Bilfinger SE
-FR0000125007		Industrie	Bau und Gebäudetechnik	Compagnie de Saint-Gobain
-DE000A255F11		Industrie	Bau und Gebäudetechnik	FR.VORWERK GRP SE INH ON
-DE0006070006		Industrie	Bau und Gebäudetechnik	HOCHTIEF AG
-DE0007274136		Industrie	Bau und Gebäudetechnik	STO SE & Co. Vz
-FR0000125486		Industrie	Bau und Gebäudetechnik	Vinci
-US1491231015	CAT	Industrie	Baumaschinen und Nutzfahrzeuge	Caterpillar
-US2310211063	CMI	Industrie	Baumaschinen und Nutzfahrzeuge	Cummins
-US6937181088	PCAR	Industrie	Baumaschinen und Nutzfahrzeuge	Paccar
-DE000DTR0CK8		Industrie	Baumaschinen und Nutzfahrzeuge	Daimler Truck Holding AG
-DE000JST4000		Industrie	Baumaschinen und Nutzfahrzeuge	JOST Werke
-DE000KBX1006		Industrie	Baumaschinen und Nutzfahrzeuge	Knorr-Bremse
-DE000SAFH001		Industrie	Baumaschinen und Nutzfahrzeuge	SAF-HOLLAND
-DE000TRAT0N7		Industrie	Baumaschinen und Nutzfahrzeuge	Traton
-US0530151036	ADP	Industrie	Dienste für Unternehmen	Automatic Data Process
-US11133T1034	BR	Industrie	Dienste für Unternehmen	Broadridge Financial Sol..
-US2172041061	CPRT	Industrie	Dienste für Unternehmen	Copart
-US1729081059	CTAS	Industrie	Dienste für Unternehmen	Cintas
-US2944291051	EFX	Industrie	Dienste für Unternehmen	Equifax
-US7043261079	PAYX	Industrie	Dienste für Unternehmen	Paychex
-US7757111049	ROL	Industrie	Dienste für Unternehmen	Rollins
-CA8849038812	TRI	Industrie	Dienste für Unternehmen	Thomson Reuters
-US92345Y1064	VRSK	Industrie	Dienste für Unternehmen	Verisk Analytics
-US0311001004	AME	Industrie	Elektrotechnik	AMETEK
-US0937121079	BE	Industrie	Elektrotechnik	Bloom Energy A
-US2910111044	EMR	Industrie	Elektrotechnik	Emerson Electric
-IE00B8KQN827	ETN	Industrie	Elektrotechnik	Eaton Corp.
-US36828A1016	GEV	Industrie	Elektrotechnik	GE Vernova
-US3687361044	GNRC	Industrie	Elektrotechnik	Generac Holdings
-US4435106079	HUBB	Industrie	Elektrotechnik	HUBBELL INC. DL-,01
-US92537N1081	VRT	Industrie	Elektrotechnik	Vertiv Holdings A
-AT100ASTA001		Industrie	Elektrotechnik	ASTA ENERGY SOLUTIONS AG
-DE0007568578		Industrie	Elektrotechnik	SFC Energy
-FR0000121972		Industrie	Elektrotechnik	Schneider Electric
-DE0007236101		Industrie	Elektrotechnik	Siemens AG
-DE000ENER6Y0		Industrie	Elektrotechnik	Siemens Energy AG
-US2473617023	DAL	Industrie	Fluggesellschaften und Flughäfen	Delta Air Lines
-US8447411088	LUV	Industrie	Fluggesellschaften und Flughäfen	Southwest Airlines
-US9100471096	UAL	Industrie	Fluggesellschaften und Flughäfen	United Airlines Holdings
-DE0008232125		Industrie	Fluggesellschaften und Flughäfen	Deutsche Lufthansa
-DE0005773303		Industrie	Fluggesellschaften und Flughäfen	Fraport
-US3119001044	FAST	Industrie	Großhandel und Vermietung	Fastenal
-US31488V1070	FERG	Industrie	Großhandel und Vermietung	Ferguson Enterprises
-US3848021040	GWW	Industrie	Großhandel und Vermietung	W.W. Grainger
-US9113631090	URI	Industrie	Großhandel und Vermietung	United Rentals
-US05464C1018	AXON	Industrie	Luft- und Raumfahrt, Rüstung	Axon Enterprise
-US0970231058	BA	Industrie	Luft- und Raumfahrt, Rüstung	Boeing Co.
-US3695501086	GD	Industrie	Luft- und Raumfahrt, Rüstung	General Dynamics
-US3696043013	GE	Industrie	Luft- und Raumfahrt, Rüstung	GE Aerospace
-US4464131063	HII	Industrie	Luft- und Raumfahrt, Rüstung	Huntington Ingalls Indus..
-US43849R1059	HONA	Industrie	Luft- und Raumfahrt, Rüstung	Honeywell Aerospace
-US4432011082	HWM	Industrie	Luft- und Raumfahrt, Rüstung	Howmet Aerospace
-US5253271028	LDOS	Industrie	Luft- und Raumfahrt, Rüstung	Leidos
-US5024311095	LHX	Industrie	Luft- und Raumfahrt, Rüstung	L3Harris Technologies
-US5398301094	LMT	Industrie	Luft- und Raumfahrt, Rüstung	Lockheed Martin
-US6668071029	NOC	Industrie	Luft- und Raumfahrt, Rüstung	Northrop Grumman
-US7731211089	RKLB	Industrie	Luft- und Raumfahrt, Rüstung	Rocket Lab USA
-US75513E1010	RTX	Industrie	Luft- und Raumfahrt, Rüstung	RTX
-US84615Q1031	SPCX	Industrie	Luft- und Raumfahrt, Rüstung	Space Exploration Techno..
-US8936411003	TDG	Industrie	Luft- und Raumfahrt, Rüstung	TransDigm Group
-US8832031012	TXT	Industrie	Luft- und Raumfahrt, Rüstung	Textron
-NL0000235190		Industrie	Luft- und Raumfahrt, Rüstung	Airbus SE
-DE000HAG0005		Industrie	Luft- und Raumfahrt, Rüstung	HENSOLDT AG INH O.N.
-DE000A0D9PT0		Industrie	Luft- und Raumfahrt, Rüstung	MTU Aero Engines AG
-DE0005936124		Industrie	Luft- und Raumfahrt, Rüstung	OHB
-DE000RENK730		Industrie	Luft- und Raumfahrt, Rüstung	RENK GROUP AG INH O.N.
-DE0007030009		Industrie	Luft- und Raumfahrt, Rüstung	Rheinmetall AG
-FR0000073272		Industrie	Luft- und Raumfahrt, Rüstung	Safran
-DE000TKMS001		Industrie	Luft- und Raumfahrt, Rüstung	TKMS AG & Co
-DE000VNC0014		Industrie	Luft- und Raumfahrt, Rüstung	VINCORION SE INH O.N.
-US2441991054	DE	Industrie	Maschinenbau	Deere & Co
-US2600031080	DOV	Industrie	Maschinenbau	Dover
-US34959J1088	FTV	Industrie	Maschinenbau	FORTIVE CORP. DL-,01
-US45167R1041	IEX	Industrie	Maschinenbau	IDEX
-US45687V1061	IR	Industrie	Maschinenbau	Ingersoll Rand
-US4523081093	ITW	Industrie	Maschinenbau	Illinois Tool Works
-US6556631025	NDSN	Industrie	Maschinenbau	Nordson Co.
-US68902V1070	OTIS	Industrie	Maschinenbau	Otis Worldwide
-US7010941042	PH	Industrie	Maschinenbau	Parker-Hannifin
-IE00BLS09M33	PNR	Industrie	Maschinenbau	Pentair
-US7739031091	ROK	Industrie	Maschinenbau	Rockwell Automation
-US8330341012	SNA	Industrie	Maschinenbau	Snap-on
-US8545021011	SWK	Industrie	Maschinenbau	Stanley Black & Decker
-US9297401088	WAB	Industrie	Maschinenbau	Westinghouse Air Brake T..
-US98419M1009	XYL	Industrie	Maschinenbau	XYLEM
-DE0006305006		Industrie	Maschinenbau	Deutz
-DE0005565204		Industrie	Maschinenbau	Dürr
-DE0006602006		Industrie	Maschinenbau	GEA Group AG
-DE0007314007		Industrie	Maschinenbau	Heidelberger Druck
-DE0006219934		Industrie	Maschinenbau	Jungheinrich Vz
-DE000KGX8881		Industrie	Maschinenbau	KION GROUP
-DE0006292030		Industrie	Maschinenbau	KSB Vz
-DE0006335003		Industrie	Maschinenbau	Krones
-DE0007010803		Industrie	Maschinenbau	Rational
-DE0007667107		Industrie	Maschinenbau	Vossloh
-DE000WACK012		Industrie	Maschinenbau	Wacker Neuson
-US4385162056	HON	Industrie	Mischkonzerne	HONEYWELL INTL NEW O.N.
-US88579Y1010	MMM	Industrie	Mischkonzerne	3M CO
-DE0006200108		Industrie	Mischkonzerne	INDUS Holding
-DE000A0ETBQ4		Industrie	Mischkonzerne	MBB SE
-DE000A2NB650		Industrie	Mischkonzerne	Mutares SE & Co.
-US12541W2098	CHRW	Industrie	Transport und Logistik	C.H. Robinson Worldwide
-US1264081035	CSX	Industrie	Transport und Logistik	CSX
-US3021301094	EXPD	Industrie	Transport und Logistik	Expeditors Intl of Wash.
-US31428X1063	FDX	Industrie	Transport und Logistik	Fedex Corp
-US3143521058	FDXF	Industrie	Transport und Logistik	FEDEX FGHT HLDG CO. O.N.
-US4456581077	JBHT	Industrie	Transport und Logistik	Hunt (J.B.) Transport Svcs
-US6558441084	NSC	Industrie	Transport und Logistik	Norfolk Southern
-US6795801009	ODFL	Industrie	Transport und Logistik	Old Dominion Freight Line
-US90353T1007	UBER	Industrie	Transport und Logistik	Uber Technologies
-US9078181081	UNP	Industrie	Transport und Logistik	Union Pacific
-US9113121068	UPS	Industrie	Transport und Logistik	United Parcel Service 'B'
-DE0005552004		Industrie	Transport und Logistik	DHL Group
-US3364331070	FSLR	Energie	Erneuerbare Energien	First Solar
-DE0005313506		Energie	Erneuerbare Energien	Energiekontor
-DE000A0D6554		Energie	Erneuerbare Energien	Nordex
-DE000A0JBPG2		Energie	Erneuerbare Energien	PNE AG
-DE000A0DJ6J9		Energie	Erneuerbare Energien	SMA Solar Technology
-DE000A0JL9W6		Energie	Erneuerbare Energien	VERBIO Vereinigte Bioene..
-US49456B1017	KMI	Energie	Raffinerien und Pipelines	Kinder Morgan
-US56585A1025	MPC	Energie	Raffinerien und Pipelines	Marathon Petroleum
-US30609A1097	OKE	Energie	Raffinerien und Pipelines	ONEOK
-US7185461040	PSX	Energie	Raffinerien und Pipelines	Phillips 66
-US87612G1013	TRGP	Energie	Raffinerien und Pipelines	Targa Resources Co.
-US91913Y1001	VLO	Energie	Raffinerien und Pipelines	Valero Energy
-US9694571004	WMB	Energie	Raffinerien und Pipelines	Williams Cos.
-US03743Q1085	APA	Energie	Öl- und Gasförderung	APA Corp.
-US20825C1045	COP	Energie	Öl- und Gasförderung	ConocoPhillips
-US25179M1036	DVN	Energie	Öl- und Gasförderung	Devon Energy
-US26875P1012	EOG	Energie	Öl- und Gasförderung	EOG Resources
-US26884L1098	EQT	Energie	Öl- und Gasförderung	EQT Corp
-US1651677353	EXE	Energie	Öl- und Gasförderung	Expand Energy
-US25278X1090	FANG	Energie	Öl- und Gasförderung	Diamondback Energy
-US6745991058	OXY	Energie	Öl- und Gasförderung	Occidental Petroleum
-US88262P1021	TPL	Energie	Öl- und Gasförderung	Texas Pacific Land
-US1667641005	CVX	Energie	Öl- und Gaskonzerne	Chevron Corp
-US30233Q1085	XOM	Energie	Öl- und Gaskonzerne	ExxonMobil Holdings
-IT0003132476		Energie	Öl- und Gaskonzerne	ENI
-FR0000120271		Energie	Öl- und Gaskonzerne	TotalEnergies
-US05722G1004	BKR	Energie	Ölfelddienste	Baker Hughes 'A'
-US4062161017	HAL	Energie	Ölfelddienste	Halliburton
-AN8068571086	SLB	Energie	Ölfelddienste	SLB
-IE0001827041	CRH	Grundstoffe	Baustoffe	CRH PLC
-US5732841060	MLM	Grundstoffe	Baustoffe	Martin Marietta Materials
-US9291601097	VMC	Grundstoffe	Baustoffe	Vulcan Materials
-DE0006047004		Grundstoffe	Baustoffe	Heidelberg Materials AG
-US0126531013	ALB	Grundstoffe	Chemie	Albemarle Co.
-US0091581068	APD	Grundstoffe	Chemie	Air Products & Chem
-US26614N2018	DD	Grundstoffe	Chemie	DuPont de Nemours
-US2605571031	DOW	Grundstoffe	Chemie	Dow Inc.
-US2788651006	ECL	Grundstoffe	Chemie	Ecolab
-US4595061015	IFF	Grundstoffe	Chemie	International Flavors & ..
-IE000S9YS762	LIN	Grundstoffe	Chemie	Linde
-NL0009434992	LYB	Grundstoffe	Chemie	Lyondellbasell Ind 'A'
-US6935061076	PPG	Grundstoffe	Chemie	PPG Industries
-US8243481061	SHW	Grundstoffe	Chemie	Sherwin-Williams
-FR0000120073		Grundstoffe	Chemie	Air Liquide
-DE000A41YHG1		Grundstoffe	Chemie	Alzchem Group
-DE000BASF111		Grundstoffe	Chemie	BASF SE
-DE000A1DAHH0		Grundstoffe	Chemie	Brenntag SE
-DE000EVNK013		Grundstoffe	Chemie	Evonik Industries
-DE000A3E5D64		Grundstoffe	Chemie	Fuchs Vz.
-DE0005470405		Grundstoffe	Chemie	Lanxess
-DE0007235301		Grundstoffe	Chemie	SGL Carbon
-DE000SYM9999		Grundstoffe	Chemie	Symrise AG
-DE000WCH8881		Grundstoffe	Chemie	Wacker Chemie
-US1252691001	CF	Grundstoffe	Dünger und Saatgut	CF Industries
-US61945C1036	MOS	Grundstoffe	Dünger und Saatgut	Mosaic
-US92892R1086	VYLR	Grundstoffe	Dünger und Saatgut	VYLOR INC. O.N.
-DE000KSAG888		Grundstoffe	Dünger und Saatgut	K+S AG
-DE0007074007		Grundstoffe	Dünger und Saatgut	KWS SAAT SE & Co.
-US6516391066	NEM	Grundstoffe	Gold	Newmont
-US35671D8570	FCX	Grundstoffe	Stahl und Metalle	Freeport-McMoran
-US6703461052	NUE	Grundstoffe	Stahl und Metalle	Nucor
-US8581191009	STLD	Grundstoffe	Stahl und Metalle	Steel Dynamics
-DE0006766504		Grundstoffe	Stahl und Metalle	Aurubis
-DE0006202005		Grundstoffe	Stahl und Metalle	Salzgitter
-DE0007500001		Grundstoffe	Stahl und Metalle	thyssenkrupp AG
-JE00BV7DQ550	AMCR	Grundstoffe	Verpackungen und Papier	Amcor
-US0536111091	AVY	Grundstoffe	Verpackungen und Papier	Avery Dennison
-US0584981064	BALL	Grundstoffe	Verpackungen und Papier	Ball Corp
-US4601461035	IP	Grundstoffe	Verpackungen und Papier	International Paper
-US6951561090	PKG	Grundstoffe	Verpackungen und Papier	Packaging Corp of America
-IE00028FXN24	SW	Grundstoffe	Verpackungen und Papier	Smurfit WestRock
-US0495601058	ATO	Versorger	Gas und Wasser	Atmos Energy
-US0304201033	AWK	Versorger	Gas und Wasser	American Water Works
-US0236081024	AEE	Versorger	Strom	Ameren Corp
-US0255371017	AEP	Versorger	Strom	American Electric Power
-US21037T1097	CEG	Versorger	Strom	Constellation Energy
-US1258961002	CMS	Versorger	Strom	CMS Energy
-US15189T1079	CNP	Versorger	Strom	CenterPoint Energy
-US25746U1097	D	Versorger	Strom	Dominion Energy
-US2333311072	DTE	Versorger	Strom	DTE Energy
-US26441C2044	DUK	Versorger	Strom	Duke Energy
-US2091151041	ED	Versorger	Strom	Consolidated Edison
-US2810201077	EIX	Versorger	Strom	Edison International
-US30040W1080	ES	Versorger	Strom	Eversource Energy
-US29364G1031	ETR	Versorger	Strom	Entergy
-US30034W1062	EVRG	Versorger	Strom	Evergy
-US30161N1019	EXC	Versorger	Strom	Exelon
-US3379321074	FE	Versorger	Strom	Firstenergy
-US0188021085	LNT	Versorger	Strom	Alliant Energy Co.
-US65339F1012	NEE	Versorger	Strom	Nextera Energy
-US65473P1057	NI	Versorger	Strom	NISOURCE
-US6293775085	NRG	Versorger	Strom	NRG Energy
-US69331C1080	PCG	Versorger	Strom	PG & E
-US7445731067	PEG	Versorger	Strom	Public Service Ent
-US7234841010	PNW	Versorger	Strom	Pinnacle West Capital
-US69351T1060	PPL	Versorger	Strom	PPL Corp
-US8425871071	SO	Versorger	Strom	Southern
-US8168511090	SRE	Versorger	Strom	Sempra Energy
-US92840M1027	VST	Versorger	Strom	VISTRA CORP. DL-,01
-US92939U1060	WEC	Versorger	Strom	WEC Energy
-US98389B1008	XEL	Versorger	Strom	Xcel Energy
-DE000ENAG999		Versorger	Strom	E.ON SE
-IT0003128367		Versorger	Strom	ENEL
-FR0010208488		Versorger	Strom	Engie S.A.
-ES0144580Y14		Versorger	Strom	IBERDROLA
-DE0007037129		Versorger	Strom	RWE AG
-US0152711091	ARE	Immobilien	Büros und Labore	Alexandria Real Est. Equ.
-US1011211018	BXP	Immobilien	Büros und Labore	BXP
-LU1673108939		Immobilien	Büros und Labore	Aroundtown
-US3137451015	FRT	Immobilien	Einkaufszentren und Läden	Federal Realty Investmen..
-US49446R1095	KIM	Immobilien	Einkaufszentren und Läden	Kimco Realty
-US7561091049	O	Immobilien	Einkaufszentren und Läden	Realty Income
-US7588491032	REG	Immobilien	Einkaufszentren und Läden	Regency Centers
-US8288061091	SPG	Immobilien	Einkaufszentren und Läden	Simon Property Group
-DE0007480204		Immobilien	Einkaufszentren und Läden	Deutsche EuroShop
-DE000A3H2333		Immobilien	Einkaufszentren und Läden	Hamborner REIT
-US44107P1049	HST	Immobilien	Hotels, Kasinos und Wälder	Host Hotels & Resorts
-US9256521090	VICI	Immobilien	Hotels, Kasinos und Wälder	VICI Properties
-US9621661043	WY	Immobilien	Hotels, Kasinos und Wälder	Weyerhaeuser
-US42250P1030	DOC	Immobilien	Kliniken und Pflegeheime	Healthpeak Properties
-US92276F1003	VTR	Immobilien	Kliniken und Pflegeheime	Ventas
-US95040Q1040	WELL	Immobilien	Kliniken und Pflegeheime	Welltower
-US30225T1025	EXR	Immobilien	Lager und Logistik	Extra Space Storage
-US74340W1036	PLD	Immobilien	Lager und Logistik	Prologis
-US74460D1090	PSA	Immobilien	Lager und Logistik	Public Storage
-US12504L1098	CBRE	Immobilien	Makler und Dienste	CBRE Group 'A'
-US22160N1090	CSGP	Immobilien	Makler und Dienste	CoStar Group
-DE000PAT1AG3		Immobilien	Makler und Dienste	Patrizia
-US03027X1000	AMT	Immobilien	Rechenzentren und Funkmasten	American Tower
-US22822V1017	CCI	Immobilien	Rechenzentren und Funkmasten	Crown Castle
-US2538681030	DLR	Immobilien	Rechenzentren und Funkmasten	Digital Realty Trust
-US29444U7000	EQIX	Immobilien	Rechenzentren und Funkmasten	Equinix
-US46284V1017	IRM	Immobilien	Rechenzentren und Funkmasten	Iron Mountain
-US78410G1040	SBAC	Immobilien	Rechenzentren und Funkmasten	SBA Communications
-US1331311027	CPT	Immobilien	Wohnungen	Camden Property Trust
-US2971781057	ESS	Immobilien	Wohnungen	Essex Property Trust
-US46187W1071	INVH	Immobilien	Wohnungen	INVITATION HOMES DL -,01
-US59522J1034	MAA	Immobilien	Wohnungen	Mid-America Apartment Co..
-US9026531049	UDR	Immobilien	Wohnungen	UDR
-US29476L1070	VMRK	Immobilien	Wohnungen	Vivmark Residential
-LU0775917882		Immobilien	Wohnungen	Grand City Properties
-DE000LEG1110		Immobilien	Wohnungen	LEG Immobilien
-DE0008303504		Immobilien	Wohnungen	TAG Immobilien
-DE000A1ML7J1		Immobilien	Wohnungen	Vonovia SE
+# The sector of every share in the markets the application offers (S&P 500, S&P 100, Nasdaq 100, Dow Jones, DAX, MDAX, SDAX,
+# TecDAX, EURO STOXX 50; members as of 2026-12). The application's own classification by what a company mainly does, not that
+# of an index provider. The industry within the sector comes from the company directory (application/briefing/companies.tsv).
+# ISIN <tab> ticker symbol in the US, empty for other shares <tab> sector <tab> name, for readers of this file only
+# [<tab> industry, only where the company directory does not know the company]
+IE00B4BNMY34	ACN	Technologie	Accenture
+US00724F1012	ADBE	Technologie	Adobe
+DE0005103006		Technologie	Adtran Networks
+US0079031078	AMD	Technologie	Advanced Micro Devices
+DE000A0WMPJ6		Technologie	AIXTRON
+US00971T1016	AKAM	Technologie	Akamai Technologies
+US0320951017	APH	Technologie	Amphenol 'A'
+US0326541051	ADI	Technologie	Analog Devices
+US0378331005	AAPL	Technologie	Apple
+US0382221051	AMAT	Technologie	Applied Materials
+US03831W1080	APP	Technologie	AppLovin A
+US0404132054	ANET	Technologie	Arista Networks
+US0420682058	ARM	Technologie	Arm Holdings ADR
+USN070592100	ASML	Technologie	ASML ADR
+NL0010273215		Technologie	ASML Holding
+US04626A1034	ALAB	Technologie	Astera Labs
+DE0005104400		Technologie	ATOSS Software
+US0527691069	ADSK	Technologie	Autodesk
+DE0005102008		Technologie	Basler
+DE0005158703		Technologie	Bechtle
+US11135F1012	AVGO	Technologie	Broadcom
+US1273871087	CDNS	Technologie	Cadence Design Systems
+DE0005419105		Technologie	Cancom
+US12514G1085	CDW	Technologie	CDW Corp.
+US1717793095	CIEN	Technologie	Ciena Co.
+US17275R1023	CSCO	Technologie	Cisco Systems
+US1924461023	CTSH	Technologie	Cognizant Technology Sol..
+US19247G1076	COHR	Technologie	Coherent
+US21873S1087	CRWV	Technologie	COREWEAVE INC. A DL-,0001
+US2193501051	GLW	Technologie	Corning
+US22788C1053	CRWD	Technologie	CrowdStrike Holdings A
+US23804L1035	DDOG	Technologie	Datadog A
+US24703L2025	DELL	Technologie	Dell Technologies C
+DE0005677108		Technologie	Elmos Semiconductor
+US74624M1027	P	Technologie	Everpure A
+US3156161024	FFIV	Technologie	F5 Inc.
+US3032501047	FICO	Technologie	Fair Isaac
+SG9999000020	FLEX	Technologie	Flex
+US34959E1091	FTNT	Technologie	Fortinet
+US3666511072	IT	Technologie	Gartner
+US6687711084	GEN	Technologie	Gen Digital
+DE0005800601		Technologie	GFT Technologies
+US3802371076	GDDY	Technologie	GoDaddy
+US42824C1099	HPE	Technologie	Hewlett Packard Enterprise
+US40434L1052	HPQ	Technologie	HP Inc.
+US4592001014	IBM	Technologie	IBM
+DE0006231004		Technologie	Infineon Technologies
+DE0005759807		Technologie	INIT innovation in traffic
+US4581401001	INTC	Technologie	Intel
+US4612021034	INTU	Technologie	Intuit
+DE000A3E00M1		Technologie	IONOS Group
+US4663131039	JBL	Technologie	Jabil
+DE000A2NB601		Technologie	Jenoptik
+US49338L1035	KEYS	Technologie	Keysight Technologies
+US4824801009	KLAC	Technologie	KLA Corp.
+AT0000A0E9W5		Technologie	Kontron
+US5128073062	LRCX	Technologie	Lam Research
+DE0006450000		Technologie	LPKF Laser & Electronics
+US55024U1097	LITE	Technologie	Lumentum Holdings
+US5738741041	MRVL	Technologie	Marvell Technology
+US5950171042	MCHP	Technologie	Microchip Technology
+US5951121038	MU	Technologie	Micron Technology
+US5949181045	MSFT	Technologie	Microsoft
+US6098391054	MPWR	Technologie	Monolithic Power Systems
+US6200763075	MSI	Technologie	Motorola Solutions
+NL0009805522	NBIS	Technologie	Nebius Group A
+DE0006452907		Technologie	Nemetschek
+US64110D1046	NTAP	Technologie	NetApp
+FI0009000681		Technologie	NOKIA
+US67066G1040	NVDA	Technologie	NVIDIA
+NL0009538784	NXPI	Technologie	NXP Semiconductors NV
+US6792951054	OKTA	Technologie	OKTA INC. CL.A O.N.
+US6821891057	ON	Technologie	ON Semiconductor
+US68389X1054	ORCL	Technologie	Oracle
+US69608A1088	PLTR	Technologie	Palantir Technologies
+US6974351057	PANW	Technologie	Palo Alto Networks
+US69370C1009	PTC	Technologie	PTC Inc.
+DE0007461006		Technologie	PVA TePla
+US74743L1008	Q	Technologie	QNITY ELECTRONICS O.N.
+US7475251036	QCOM	Technologie	Qualcomm
+US7766961061	ROP	Technologie	Roper Technologies
+US79466L3024	CRM	Technologie	Salesforce
+US80004C2008	SNDK	Technologie	SANDISK CORP. DL -,01
+DE0007164600		Technologie	SAP SE
+IE00BKVD2N49	STX	Technologie	Seagate Technology Hldgs.
+DE0007276503		Technologie	secunet Sec. Networks
+US81762P1021	NOW	Technologie	ServiceNow
+BG1100003166		Technologie	Shelly Group
+CA82509L1076	SHOP	Technologie	Shopify A
+DE000WAF3001		Technologie	Siltronic
+US83088M1027	SWKS	Technologie	Skyworks Solutions
+US86800U3023	SMCI	Technologie	Super Micro Computer
+DE000A1K0235		Technologie	SUSS MicroTec
+US8716071076	SNPS	Technologie	Synopsys
+IE000IVNQZ81	TEL	Technologie	TE Connectivity
+DE000A2YN900		Technologie	TeamViewer
+US8793601050	TDY	Technologie	Teledyne Technologies
+US8807701029	TER	Technologie	Teradyne
+US8825081040	TXN	Technologie	Texas Instruments
+US8962391004	TRMB	Technologie	Trimble
+US90138F1021	TWLO	Technologie	TWILIO INC.
+US9022521051	TYL	Technologie	Tyler Technologies
+US9224751084	VEEV	Technologie	Veeva System
+US92343E1029	VRSN	Technologie	Verisign
+US9581021055	WDC	Technologie	Western Digital
+US98138H1014	WDAY	Technologie	Workday
+US9892071054	ZBRA	Technologie	Zebra Technologies Co.
+DE0005545503		Kommunikation	1&1 AG
+US02079K3059	GOOGL	Kommunikation	Alphabet A
+US02079K1079	GOOG	Kommunikation	Alphabet C
+US00206R1023	T	Kommunikation	AT&T Inc.
+US16119P1084	CHTR	Kommunikation	Charter Communications
+US20030N1019	CMCSA	Kommunikation	Comcast A
+DE0005470306		Kommunikation	CTS Eventim & Co.
+DE0005557508		Kommunikation	Deutsche Telekom
+US2787681061	ECHO	Kommunikation	EchoStar 'A'
+US35137L1052	FOXA	Kommunikation	Fox Corp. A
+US35137L2043	FOX	Kommunikation	Fox Corp. B
+DE000A0Z2ZZ5		Kommunikation	freenet
+US5380341090	LYV	Kommunikation	Live Nation Entertainment
+US30303M1027	META	Kommunikation	Meta Platforms A
+US64110L1061	NFLX	Kommunikation	Netflix
+US65249B2088	NWS	Kommunikation	News B
+US65249B1098	NWSA	Kommunikation	News Corp 'A'
+US6819191064	OMC	Kommunikation	Omnicom Group
+NL0013654783		Kommunikation	Prosus
+US75734B1008	RDDT	Kommunikation	REDDIT INC. CL.A
+LU0061462528		Kommunikation	RTL Group
+DE000A12DM80		Kommunikation	Scout24 SE
+US69932A2042	PSKY	Kommunikation	Skydance B
+DE000SPG1003		Kommunikation	Springer Nature
+DE0007493991		Kommunikation	Stroeer SE & Co
+US8725901040	TMUS	Kommunikation	T-Mobile US
+US8740541094	TTWO	Kommunikation	Take-Two Interactive Sof..
+US87256C1018	TKO	Kommunikation	TKO Group Holdings A
+DE0005089031		Kommunikation	United Internet
+US92343V1044	VZ	Kommunikation	Verizon Communications
+US2546871060	DIS	Kommunikation	Walt Disney Company (The)
+DE000A1EWWW0		Zyklischer Konsum	adidas AG
+US0090661010	ABNB	Zyklischer Konsum	Airbnb A
+US0231351067	AMZN	Zyklischer Konsum	Amazon.com
+JE00BTDN8H13	APTV	Zyklischer Konsum	Aptiv
+DE000AUM0V10		Zyklischer Konsum	AUMOVIO SE NA O.N.
+DE000A2LQ884		Zyklischer Konsum	AUTO1 GROUP SE INH O.N.
+US0533321024	AZO	Zyklischer Konsum	Autozone
+DE0005190003		Zyklischer Konsum	Bayerische Motoren Werke AG
+US0865161014	BBY	Zyklischer Konsum	Best Buy
+US09857L1089	BKNG	Zyklischer Konsum	Booking Holdings
+BMG2004J1036	CCL	Zyklischer Konsum	Carnival Corp.
+US1468691027	CVNA	Zyklischer Konsum	Carvana A
+DE0005403901		Zyklischer Konsum	CEWE Stiftung & Co.
+US1696561059	CMG	Zyklischer Konsum	Chipotle Mexican Grill
+DE0005439004		Zyklischer Konsum	Continental AG
+US23331A1097	DHI	Zyklischer Konsum	D.R. Horton
+US2371941053	DRI	Zyklischer Konsum	Darden Restaurants
+US2435371073	DECK	Zyklischer Konsum	Deckers Outdoor Co.
+DE000A2E4K43		Zyklischer Konsum	Delivery Hero
+US25754A2015	DPZ	Zyklischer Konsum	Domino's Pizza
+US25809K1051	DASH	Zyklischer Konsum	DoorDash A
+DE000BEAU1Y4		Zyklischer Konsum	Douglas
+DE000PAG9113		Zyklischer Konsum	DR.ING.H.C.F.PORSCHE VZO
+US2786421030	EBAY	Zyklischer Konsum	eBay
+DE000A40ESU3		Zyklischer Konsum	Einhell Germany Vz
+US30212P3038	EXPE	Zyklischer Konsum	Expedia Group
+NL0011585146		Zyklischer Konsum	Ferrari N.V.
+DE0005772206		Zyklischer Konsum	Fielmann
+US3453708600	F	Zyklischer Konsum	Ford Motor
+CH0114405324	GRMN	Zyklischer Konsum	Garmin
+US37045V1008	GM	Zyklischer Konsum	General Motors
+US3724601055	GPC	Zyklischer Konsum	Genuine Parts
+US4180561072	HAS	Zyklischer Konsum	HASBRO
+DE000A13SX22		Zyklischer Konsum	HELLA GmbH & Co KgaA
+DE000A161408		Zyklischer Konsum	Hellofresh
+FR0000052292		Zyklischer Konsum	HERMES INTL
+US43300A2033	HLT	Zyklischer Konsum	Hilton Worldwide
+US4370761029	HD	Zyklischer Konsum	Home Depot
+DE0006083405		Zyklischer Konsum	Hornbach Holding AG & Co.
+DE000A1PHFF7		Zyklischer Konsum	Hugo Boss
+ES0148396007		Zyklischer Konsum	Inditex Ind De Desno
+US5178341070	LVS	Zyklischer Konsum	Las Vegas Sands Co.
+US5260571048	LEN	Zyklischer Konsum	Lennar A
+US5486611073	LOW	Zyklischer Konsum	Lowes Companies
+US5500211090	LULU	Zyklischer Konsum	Lululemon Athletica
+FR0000121014		Zyklischer Konsum	LVMH Moët Henn. L. Vuitton
+US5719032022	MAR	Zyklischer Konsum	Marriott International A
+US5801351017	MCD	Zyklischer Konsum	McDonalds
+US58733R1023	MELI	Zyklischer Konsum	MercadoLibre
+DE0007100000		Zyklischer Konsum	Mercedes-Benz Group AG
+US5529531015	MGM	Zyklischer Konsum	MGM Resorts International
+US6541061031	NKE	Zyklischer Konsum	NIKE B
+DE000A1H8BV3		Zyklischer Konsum	NORMA Group
+BMG667211046	NCLH	Zyklischer Konsum	Norwegian Cruise Line
+US62944T1051	NVR	Zyklischer Konsum	NVR
+US67103H1077	ORLY	Zyklischer Konsum	O'Reilly Auto
+US7223041028	PDD	Zyklischer Konsum	PINDUODUO INC. SP.ADR/4
+DE000PAH0038		Zyklischer Konsum	Porsche Automobil
+US7458671010	PHM	Zyklischer Konsum	Pulte Group
+DE0006969603		Zyklischer Konsum	PUMA
+US7512121010	RL	Zyklischer Konsum	Ralph Lauren 'A'
+US7782961038	ROST	Zyklischer Konsum	Ross Stores
+LR0008862868	RCL	Zyklischer Konsum	Royal Caribbean Group
+DE000SHA0100		Zyklischer Konsum	Schaeffler
+KYG8068L1086	SN	Zyklischer Konsum	SHARKNINJA INC.
+DE0007231326		Zyklischer Konsum	Sixt SE
+DE000STAB1L8		Zyklischer Konsum	Stabilus
+US8552441094	SBUX	Zyklischer Konsum	Starbucks
+US8760301072	TPR	Zyklischer Konsum	Tapestry
+US88160R1014	TSLA	Zyklischer Konsum	Tesla
+US8725401090	TJX	Zyklischer Konsum	TJX COMPANIES
+LU2333563281		Zyklischer Konsum	Tonies
+US8923561067	TSCO	Zyklischer Konsum	Tractor Supply
+DE000TUAG505		Zyklischer Konsum	TUI AG
+US90384S3031	ULTA	Zyklischer Konsum	Ulta Beauty
+DE0007664039		Zyklischer Konsum	Volkswagen AG (Vorzugsaktie)
+US9699041011	WSM	Zyklischer Konsum	Williams-Sonoma
+US9831341071	WYNN	Zyklischer Konsum	Wynn Resorts
+US9884981013	YUM	Zyklischer Konsum	Yum! Brands
+DE000ZAL1111		Zyklischer Konsum	Zalando SE
+NL0011794037		Basiskonsum	Ahold Delhaize
+US02209S1033	MO	Basiskonsum	Altria Group
+BE0974293251		Basiskonsum	Anheuser-Busch InBev
+US0394831020	ADM	Basiskonsum	Archer Daniels Mid
+DE0005200000		Basiskonsum	Beiersdorf AG
+US1156372096	BF-B	Basiskonsum	Brown-Forman Corp 'B'
+CH1300646267	BG	Basiskonsum	Bunge Global
+US1475281036	CASY	Basiskonsum	Caseys General Stores
+US1713401024	CHD	Basiskonsum	Church & Dwight
+US1890541097	CLX	Basiskonsum	Clorox
+US1912161007	KO	Basiskonsum	Coca-Cola
+GB00BDCPN049	CCEP	Basiskonsum	Coca-Cola European Partn..
+US1941621039	CL	Basiskonsum	Colgate-Palmolive
+US21036P1084	STZ	Basiskonsum	Constellation Brands
+US22160K1051	COST	Basiskonsum	Costco Wholesale
+FR0000120644		Basiskonsum	Danone
+US2566771059	DG	Basiskonsum	Dollar General
+US2567461080	DLTR	Basiskonsum	Dollar Tree
+US5184391044	EL	Basiskonsum	Estee Lauder 'A'
+US3703341046	GIS	Basiskonsum	General Mills
+DE0006048432		Basiskonsum	Henkel AG & Co. KGaA (Vorzugsaktie)
+US4278661081	HSY	Basiskonsum	Hershey
+US4404521001	HRL	Basiskonsum	Hormel Foods
+US8326964058	SJM	Basiskonsum	J.M. Smucker
+US49271V1008	KDP	Basiskonsum	Keurig Dr Pepper
+US4943681035	KMB	Basiskonsum	Kimberly-Clark
+US5007541064	KHC	Basiskonsum	Kraft Heinz
+US5010441013	KR	Basiskonsum	Kroger
+DE0007074007		Basiskonsum	KWS SAAT SE & Co.
+FR0000120321		Basiskonsum	L'Oreal
+US5797802064	MKC	Basiskonsum	McCormick & Co
+US6092071058	MDLZ	Basiskonsum	Mondelez International
+US61174X1090	MNST	Basiskonsum	Monster Beverage
+US7134481081	PEP	Basiskonsum	PepsiCo
+US7181721090	PM	Basiskonsum	Philip Morris
+US7427181091	PG	Basiskonsum	Procter & Gamble
+DE0007297004		Basiskonsum	Suedzucker
+US8718291078	SYY	Basiskonsum	Sysco
+US87612E1064	TGT	Basiskonsum	TARGET CORP
+US9024941034	TSN	Basiskonsum	Tyson Foods 'A'
+US9311421039	WMT	Basiskonsum	Walmart
+US0028241000	ABT	Gesundheit	Abbott Laboratories
+US00287Y1091	ABBV	Gesundheit	AbbVie
+US00846U1016	A	Gesundheit	Agilent Technologies
+US0162551016	ALGN	Gesundheit	Align Technology
+US02043Q1076	ALNY	Gesundheit	Alnylam Pharmaceuticals ..
+US0311621009	AMGN	Gesundheit	Amgen
+NL0010832176		Gesundheit	argenx SE
+US0718131099	BAX	Gesundheit	Baxter International
+DE000BAY0017		Gesundheit	Bayer AG
+US0758871091	BDX	Gesundheit	Becton Dickinson and Co.
+US09062X1037	BIIB	Gesundheit	Biogen Idec
+US1011371077	BSX	Gesundheit	Boston Scientific
+US1101221083	BMY	Gesundheit	Bristol-Myers Squibb
+US14149Y1082	CAH	Gesundheit	Cardinal Health
+DE0005313704		Gesundheit	Carl Zeiss Meditec
+US03073E1055	COR	Gesundheit	Cencora
+US15135B1017	CNC	Gesundheit	Centene
+US1598641074	CRL	Gesundheit	Charles River Labs Intl
+US2166485019	COO	Gesundheit	Cooper Companies
+US1266501006	CVS	Gesundheit	CVS Health
+US2358511028	DHR	Gesundheit	Danaher
+US23918K1088	DVA	Gesundheit	DaVita
+DE000A2GS5D8		Gesundheit	Dermapharm Holding
+US2521311074	DXCM	Gesundheit	DexCom
+DE0005550636		Gesundheit	Drägerwerk & Co. Vz
+DE0005659700		Gesundheit	Eckert & Ziegler
+US28176E1082	EW	Gesundheit	Edwards Lifesciences
+US0367521038	ELV	Gesundheit	Elevance Health
+US5324571083	LLY	Gesundheit	Eli Lilly & Co
+FR0000121667		Gesundheit	EssilorLuxottica
+DE0005664809		Gesundheit	Evotec
+DE000FRE5EN2		Gesundheit	Fresenius
+DE0005785802		Gesundheit	Fresenius Medical Care AG
+US36266G1076	GEHC	Gesundheit	GE HealthCare Technologies
+US3755581036	GILD	Gesundheit	Gilead Sciences
+US40412C1018	HCA	Gesundheit	HCA Healthcare
+US8064071025	HSIC	Gesundheit	Henry Schein
+US4448591028	HUM	Gesundheit	Humana
+US45168D1046	IDXX	Gesundheit	IDEXX Laboratories
+US4523271090	ILMN	Gesundheit	Illumina
+US45337C1027	INCY	Gesundheit	Incyte Co.
+US45784P1012	PODD	Gesundheit	Insulet Corp.
+US46120E6023	ISRG	Gesundheit	Intuitive Surgical
+US46266C1053	IQV	Gesundheit	Iqvia Holdings
+US4781601046	JNJ	Gesundheit	Johnson & Johnson
+US5049221055	LH	Gesundheit	Labcorp Holdings
+US58155Q1031	MCK	Gesundheit	McKesson
+DE000A1MMCC8		Gesundheit	Medios
+IE00BTN1Y115	MDT	Gesundheit	Medtronic
+US58933Y1055	MRK	Gesundheit	Merck & Co.
+DE0006599905		Gesundheit	Merck KGaA
+US5926881054	MTD	Gesundheit	Mettler-Toledo Intl
+US60770K1079	MRNA	Gesundheit	Moderna
+DE000BCK2223		Gesundheit	Ottobock SE & Co
+US7170811035	PFE	Gesundheit	Pfizer Inc
+NL0015002SN0		Gesundheit	QIAGEN
+US74834L1008	DGX	Gesundheit	Quest Diagnostics
+NL0012044747		Gesundheit	Redcare Pharmacy
+US75886F1075	REGN	Gesundheit	Regeneron Pharmaceuticals
+US7611521078	RMD	Gesundheit	ResMed
+US7140461093	RVTY	Gesundheit	Revvity
+FR0000120578		Gesundheit	Sanofi
+DE0007165631		Gesundheit	Sartorius Vz
+DE000A3ENQ51		Gesundheit	SCHOTT Pharma AG & Co.
+DE000SHL1006		Gesundheit	Siemens Healthineers
+US83444M1018	SOLV	Gesundheit	SOLVENTUM CORP. DL-,01
+IE00BFY8C754	STE	Gesundheit	Steris
+US8636671013	SYK	Gesundheit	Stryker Corp.
+US1255231003	CI	Gesundheit	The Cigna Group
+US8835561023	TMO	Gesundheit	Thermo Fisher Scientific
+US91324P1021	UNH	Gesundheit	UnitedHealth Group
+US9139031002	UHS	Gesundheit	Universal Health Service..
+US92532F1003	VRTX	Gesundheit	Vertex Pharmaceuticals
+US92556V1061	VTRS	Gesundheit	Viatris
+US9418481035	WAT	Gesundheit	Waters
+US9553061055	WST	Gesundheit	West Pharmaceutic.Services
+US98956P1021	ZBH	Gesundheit	Zimmer Biomet
+US98978V1035	ZTS	Gesundheit	Zoetis
+NL0012969182		Finanzen	Adyen
+US0010551028	AFL	Finanzen	AFLAC
+DE0008404005		Finanzen	Allianz SE
+US0200021014	ALL	Finanzen	Allstate Corp
+US0258161092	AXP	Finanzen	American Express
+US0268747849	AIG	Finanzen	American International G..
+US03076C1062	AMP	Finanzen	Ameriprise Financial
+IE00BLP1HW54	AON	Finanzen	Aon PLC A
+US03769M1062	APO	Finanzen	Apollo Global Management
+BMG0450A1053	ACGL	Finanzen	Arch Capital Group
+US03990B1017	ARES	Finanzen	Ares Management Corp. 'A'
+US3635761097	AJG	Finanzen	Arthur J Gallagher & Co.
+US04621X1081	AIZ	Finanzen	Assurant
+FR0000120628		Finanzen	AXA S.A.
+ES0113900J37		Finanzen	Banco Santander
+US0605051046	BAC	Finanzen	Bank of America
+US0640581007	BNY	Finanzen	Bank of New York Mellon
+ES0113211835		Finanzen	BBVA
+US0846707026	BRK-B	Finanzen	Berkshire Hathaway 'B'
+US09290D1019	BLK	Finanzen	Blackrock
+US09260D1072	BX	Finanzen	Blackstone
+US8522341036	XYZ	Finanzen	BLOCK INC. A
+FR0000131104		Finanzen	BNP Paribas
+US1152361010	BRO	Finanzen	Brown & Brown
+US14040H1059	COF	Finanzen	Capital One
+US12503M1080	CBOE	Finanzen	Cboe Global Markets
+US8085131055	SCHW	Finanzen	Charles Schwab
+CH0044328745	CB	Finanzen	Chubb
+US1720621010	CINF	Finanzen	Cincinnati Financial
+US1729674242	C	Finanzen	Citigroup
+US1746101054	CFG	Finanzen	Citizens Financial
+US12572Q1058	CME	Finanzen	CME Group
+US19260Q1076	COIN	Finanzen	Coinbase Global A
+DE000CBK1001		Finanzen	Commerzbank AG
+US2199481068	CPAY	Finanzen	Corpay
+DE0005140008		Finanzen	Deutsche Bank AG
+DE000A1TNUT7		Finanzen	Deutsche Beteiligung
+DE0005810055		Finanzen	Deutsche Börse AG
+DE0008019001		Finanzen	Deutsche Pfandbriefbank
+DE000DWS1007		Finanzen	DWS Group
+US29530P1021	ERIE	Finanzen	ERIE INDEMNITY CO. A O.N.
+BMG3223R1088	EG	Finanzen	Everest Group
+US3030751057	FDS	Finanzen	FactSet Research Systems
+US31620M1062	FIS	Finanzen	Fidelity National Inform..
+US3167731005	FITB	Finanzen	Fifth Third Bancorp
+US3377381088	FISV	Finanzen	Fiserv
+DE000FTG1111		Finanzen	flatexDEGIRO
+US3546131018	BEN	Finanzen	Franklin Templeton
+US37940X1028	GPN	Finanzen	Global Payments
+US37959E1029	GL	Finanzen	Globe Life
+US38141G1040	GS	Finanzen	Goldman Sachs Group
+DE000A161N30		Finanzen	GRENKE
+DE0008402215		Finanzen	Hannover Rück SE
+US4165151048	HIG	Finanzen	Hartford Insurance
+US4461501045	HBAN	Finanzen	Huntington Bancshares
+DE0005493365		Finanzen	Hypoport
+NL0011821202		Finanzen	ING Groep
+US45841N1072	IBKR	Finanzen	Interactive Brokers Grou..
+US45866F1049	ICE	Finanzen	Intercontinental Exchange
+IT0000072618		Finanzen	Intesa Sanpaolo
+BMG491BT1088	IVZ	Finanzen	Invesco
+US4262811015	JKHY	Finanzen	Jack Henry & Associates
+US46625H1005	JPM	Finanzen	JPMorgan Chase
+US4932671088	KEY	Finanzen	Keycorp
+US48251W1045	KKR	Finanzen	KKR & Co.
+US5404241086	L	Finanzen	Loews
+US55261F1049	MTB	Finanzen	M and T Bank
+US5717481023	MRSH	Finanzen	Marsh
+US57636Q1040	MA	Finanzen	MasterCard A
+US59156R1086	MET	Finanzen	MetLife
+DE0006569908		Finanzen	MLP SE
+US6153691059	MCO	Finanzen	Moodys
+US6174464486	MS	Finanzen	Morgan Stanley
+US55354G1004	MSCI	Finanzen	MSCI
+DE0008430026		Finanzen	Münchener Rückversicherungs-Gesellschaft AG
+US6311031081	NDAQ	Finanzen	NASDAQ
+FI4000297767		Finanzen	Nordea Bank
+US6658591044	NTRS	Finanzen	Northern Trust
+US70450Y1038	PYPL	Finanzen	PayPal Holdings
+US6934751057	PNC	Finanzen	PNC Financial Services
+US74251V1026	PFG	Finanzen	Principal Financial Group
+DE0006223407		Finanzen	ProCredit Holding
+US7433151039	PGR	Finanzen	Progressive
+US7443201022	PRU	Finanzen	Prudential Financial
+US7547301090	RJF	Finanzen	Raymond James Financial
+US7591EP1005	RF	Finanzen	Regions Financial
+US7707001027	HOOD	Finanzen	Robinhood Markets A
+US77311W1018	RKT	Finanzen	ROCKET COMP. CL.A -,00001
+US78409V1044	SPGI	Finanzen	S&P Global
+US8574771031	STT	Finanzen	State Street
+US5949724083	MSTR	Finanzen	Strategy A
+US87165B1035	SYF	Finanzen	SYNCHRONY FIN
+US74144T1088	TROW	Finanzen	T. Rowe Price Group
+DE000TLX1005		Finanzen	Talanx
+US89417E1091	TRV	Finanzen	Travelers Companies
+US89832Q1094	TFC	Finanzen	Truist Financial
+US9029733048	USB	Finanzen	U.S. Bancorp
+IT0005239360		Finanzen	UNICREDIT
+US92826C8394	V	Finanzen	Visa
+US0844231029	WRB	Finanzen	W.R. Berkley
+US9497461015	WFC	Finanzen	Wells Fargo
+IE00BDB6Q211	WTW	Finanzen	Willis Towers Watson
+US88579Y1010	MMM	Industrie	3M CO
+NL0000235190		Industrie	Airbus SE
+IE00BFRT3W74	ALLE	Industrie	Allegion
+US0311001004	AME	Industrie	AMETEK
+AT100ASTA001		Industrie	ASTA ENERGY SOLUTIONS AG
+US0530151036	ADP	Industrie	Automatic Data Process
+US05464C1018	AXON	Industrie	Axon Enterprise
+LU1704650164		Industrie	Befesa
+DE0005909006		Industrie	Bilfinger SE
+US0937121079	BE	Industrie	Bloom Energy A
+US0970231058	BA	Industrie	Boeing Co.
+US11133T1034	BR	Industrie	Broadridge Financial Sol..
+US12541W2098	CHRW	Industrie	C.H. Robinson Worldwide
+US14448C1045	CARR	Industrie	Carrier Global
+US1491231015	CAT	Industrie	Caterpillar
+US1729081059	CTAS	Industrie	Cintas
+US1999081045	FIX	Industrie	Comfort Systems USA
+FR0000125007		Industrie	Compagnie de Saint-Gobain
+US2172041061	CPRT	Industrie	Copart
+US1264081035	CSX	Industrie	CSX
+US2310211063	CMI	Industrie	Cummins
+DE000DTR0CK8		Industrie	Daimler Truck Holding AG
+US2441991054	DE	Industrie	Deere & Co
+US2473617023	DAL	Industrie	Delta Air Lines
+DE0008232125		Industrie	Deutsche Lufthansa
+DE0006305006		Industrie	Deutz
+DE0005552004		Industrie	DHL Group
+US2600031080	DOV	Industrie	Dover
+DE0005565204		Industrie	Dürr
+IE00B8KQN827	ETN	Industrie	Eaton Corp.
+US29084Q1004	EME	Industrie	EMCOR Group
+US2910111044	EMR	Industrie	Emerson Electric
+US2944291051	EFX	Industrie	Equifax
+US3021301094	EXPD	Industrie	Expeditors Intl of Wash.
+US3119001044	FAST	Industrie	Fastenal
+US31428X1063	FDX	Industrie	Fedex Corp
+US3143521058	FDXF	Industrie	FEDEX FGHT HLDG CO. O.N.
+US31488V1070	FERG	Industrie	Ferguson Enterprises
+NL0015001FS8	FER	Industrie	Ferrovial
+US34959J1088	FTV	Industrie	FORTIVE CORP. DL-,01
+DE000A255F11		Industrie	FR.VORWERK GRP SE INH ON
+DE0005773303		Industrie	Fraport
+US3696043013	GE	Industrie	GE Aerospace
+US36828A1016	GEV	Industrie	GE Vernova
+DE0006602006		Industrie	GEA Group AG
+US3687361044	GNRC	Industrie	Generac Holdings
+US3695501086	GD	Industrie	General Dynamics
+DE0007314007		Industrie	Heidelberger Druck
+DE000HAG0005		Industrie	HENSOLDT AG INH O.N.
+DE0006070006		Industrie	HOCHTIEF AG
+US43849R1059	HONA	Industrie	Honeywell Aerospace
+US4385162056	HON	Industrie	HONEYWELL INTL NEW O.N.
+US4432011082	HWM	Industrie	Howmet Aerospace
+US4435106079	HUBB	Industrie	HUBBELL INC. DL-,01
+US4456581077	JBHT	Industrie	Hunt (J.B.) Transport Svcs
+US4464131063	HII	Industrie	Huntington Ingalls Indus..
+US45167R1041	IEX	Industrie	IDEX
+US4523081093	ITW	Industrie	Illinois Tool Works
+DE0006200108		Industrie	INDUS Holding
+US45687V1061	IR	Industrie	Ingersoll Rand
+US46982L1089	J	Industrie	Jacobs Solutions
+IE00BY7QL619	JCI	Industrie	Johnson Controls Interna..
+DE000JST4000		Industrie	JOST Werke
+DE0006219934		Industrie	Jungheinrich Vz
+DE000KGX8881		Industrie	KION GROUP
+DE000KBX1006		Industrie	Knorr-Bremse
+DE0006335003		Industrie	Krones
+DE0006292030		Industrie	KSB Vz
+US5024311095	LHX	Industrie	L3Harris Technologies
+US5253271028	LDOS	Industrie	Leidos
+US5261071071	LII	Industrie	Lennox International
+US5398301094	LMT	Industrie	Lockheed Martin
+US5745991068	MAS	Industrie	Masco
+DE000A0ETBQ4		Industrie	MBB SE
+DE000A0D9PT0		Industrie	MTU Aero Engines AG
+DE000A2NB650		Industrie	Mutares SE & Co.
+US6556631025	NDSN	Industrie	Nordson Co.
+US6558441084	NSC	Industrie	Norfolk Southern
+US6668071029	NOC	Industrie	Northrop Grumman
+DE0005936124		Industrie	OHB
+US6795801009	ODFL	Industrie	Old Dominion Freight Line
+US68902V1070	OTIS	Industrie	Otis Worldwide
+US6937181088	PCAR	Industrie	Paccar
+US7010941042	PH	Industrie	Parker-Hannifin
+US7043261079	PAYX	Industrie	Paychex
+IE00BLS09M33	PNR	Industrie	Pentair
+US74762E1029	PWR	Industrie	Quanta Services
+DE0007010803		Industrie	Rational
+DE000RENK730		Industrie	RENK GROUP AG INH O.N.
+US7607591002	RSG	Industrie	Republic Services
+DE0007030009		Industrie	Rheinmetall AG
+US7731211089	RKLB	Industrie	Rocket Lab USA
+US7739031091	ROK	Industrie	Rockwell Automation
+US7757111049	ROL	Industrie	Rollins
+US75513E1010	RTX	Industrie	RTX
+DE000SAFH001		Industrie	SAF-HOLLAND
+FR0000073272		Industrie	Safran
+FR0000121972		Industrie	Schneider Electric
+DE0007568578		Industrie	SFC Energy
+DE0007236101		Industrie	Siemens AG
+DE000ENER6Y0		Industrie	Siemens Energy AG
+US8318652091	AOS	Industrie	Smith Co., A. O.
+US8330341012	SNA	Industrie	Snap-on
+US8447411088	LUV	Industrie	Southwest Airlines
+US84615Q1031	SPCX	Industrie	Space Exploration Techno..
+US8545021011	SWK	Industrie	Stanley Black & Decker
+DE0007274136		Industrie	STO SE & Co. Vz
+US8832031012	TXT	Industrie	Textron
+CA8849038812	TRI	Industrie	Thomson Reuters
+DE000TKMS001		Industrie	TKMS AG & Co
+IE00BK9ZQ967	TT	Industrie	Trane Technologies
+US8936411003	TDG	Industrie	TransDigm Group
+DE000TRAT0N7		Industrie	Traton
+US90353T1007	UBER	Industrie	Uber Technologies
+US9078181081	UNP	Industrie	Union Pacific
+US9100471096	UAL	Industrie	United Airlines Holdings
+US9113121068	UPS	Industrie	United Parcel Service 'B'
+US9113631090	URI	Industrie	United Rentals
+US92338C1036	VLTO	Industrie	Veralto
+US92345Y1064	VRSK	Industrie	Verisk Analytics
+US92537N1081	VRT	Industrie	Vertiv Holdings A
+FR0000125486		Industrie	Vinci
+DE000VNC0014		Industrie	VINCORION SE INH O.N.
+DE0007667107		Industrie	Vossloh
+US3848021040	GWW	Industrie	W.W. Grainger
+DE000WACK012		Industrie	Wacker Neuson
+US94106L1098	WM	Industrie	Waste Management
+US9297401088	WAB	Industrie	Westinghouse Air Brake T..
+US98419M1009	XYL	Industrie	XYLEM
+US03743Q1085	APA	Energie	APA Corp.
+US05722G1004	BKR	Energie	Baker Hughes 'A'
+US1667641005	CVX	Energie	Chevron Corp
+US20825C1045	COP	Energie	ConocoPhillips
+US25179M1036	DVN	Energie	Devon Energy
+US25278X1090	FANG	Energie	Diamondback Energy
+DE0005313506		Energie	Energiekontor
+IT0003132476		Energie	ENI
+US26875P1012	EOG	Energie	EOG Resources
+US26884L1098	EQT	Energie	EQT Corp
+US1651677353	EXE	Energie	Expand Energy
+US30233Q1085	XOM	Energie	ExxonMobil Holdings
+US3364331070	FSLR	Energie	First Solar
+US4062161017	HAL	Energie	Halliburton
+US49456B1017	KMI	Energie	Kinder Morgan
+US56585A1025	MPC	Energie	Marathon Petroleum
+DE000A0D6554		Energie	Nordex
+US6745991058	OXY	Energie	Occidental Petroleum
+US30609A1097	OKE	Energie	ONEOK
+US7185461040	PSX	Energie	Phillips 66
+DE000A0JBPG2		Energie	PNE AG
+AN8068571086	SLB	Energie	SLB
+DE000A0DJ6J9		Energie	SMA Solar Technology
+US87612G1013	TRGP	Energie	Targa Resources Co.
+US88262P1021	TPL	Energie	Texas Pacific Land
+FR0000120271		Energie	TotalEnergies
+US91913Y1001	VLO	Energie	Valero Energy
+DE000A0JL9W6		Energie	VERBIO Vereinigte Bioene..
+US9694571004	WMB	Energie	Williams Cos.
+FR0000120073		Grundstoffe	Air Liquide
+US0091581068	APD	Grundstoffe	Air Products & Chem
+US0126531013	ALB	Grundstoffe	Albemarle Co.
+DE000A41YHG1		Grundstoffe	Alzchem Group
+JE00BV7DQ550	AMCR	Grundstoffe	Amcor
+DE0006766504		Grundstoffe	Aurubis
+US0536111091	AVY	Grundstoffe	Avery Dennison
+US0584981064	BALL	Grundstoffe	Ball Corp
+DE000BASF111		Grundstoffe	BASF SE
+DE000A1DAHH0		Grundstoffe	Brenntag SE
+US1252691001	CF	Grundstoffe	CF Industries
+IE0001827041	CRH	Grundstoffe	CRH PLC
+US2605571031	DOW	Grundstoffe	Dow Inc.
+US26614N2018	DD	Grundstoffe	DuPont de Nemours
+US2788651006	ECL	Grundstoffe	Ecolab
+DE000EVNK013		Grundstoffe	Evonik Industries
+US35671D8570	FCX	Grundstoffe	Freeport-McMoran
+DE000A3E5D64		Grundstoffe	Fuchs Vz.
+DE0006047004		Grundstoffe	Heidelberg Materials AG
+US4595061015	IFF	Grundstoffe	International Flavors & ..
+US4601461035	IP	Grundstoffe	International Paper
+DE000KSAG888		Grundstoffe	K+S AG
+DE0005470405		Grundstoffe	Lanxess
+IE000S9YS762	LIN	Grundstoffe	Linde
+NL0009434992	LYB	Grundstoffe	Lyondellbasell Ind 'A'
+US5732841060	MLM	Grundstoffe	Martin Marietta Materials
+US61945C1036	MOS	Grundstoffe	Mosaic
+US6516391066	NEM	Grundstoffe	Newmont
+US6703461052	NUE	Grundstoffe	Nucor
+US6951561090	PKG	Grundstoffe	Packaging Corp of America
+US6935061076	PPG	Grundstoffe	PPG Industries
+DE0006202005		Grundstoffe	Salzgitter
+DE0007235301		Grundstoffe	SGL Carbon
+US8243481061	SHW	Grundstoffe	Sherwin-Williams
+IE00028FXN24	SW	Grundstoffe	Smurfit WestRock
+US8581191009	STLD	Grundstoffe	Steel Dynamics
+DE000SYM9999		Grundstoffe	Symrise AG
+DE0007500001		Grundstoffe	thyssenkrupp AG
+US9291601097	VMC	Grundstoffe	Vulcan Materials
+US92892R1086	VYLR	Grundstoffe	VYLOR INC. O.N.	Chemie
+DE000WCH8881		Grundstoffe	Wacker Chemie
+US0188021085	LNT	Versorger	Alliant Energy Co.
+US0236081024	AEE	Versorger	Ameren Corp
+US0255371017	AEP	Versorger	American Electric Power
+US0304201033	AWK	Versorger	American Water Works
+US0495601058	ATO	Versorger	Atmos Energy
+US15189T1079	CNP	Versorger	CenterPoint Energy
+US1258961002	CMS	Versorger	CMS Energy
+US2091151041	ED	Versorger	Consolidated Edison
+US21037T1097	CEG	Versorger	Constellation Energy
+US25746U1097	D	Versorger	Dominion Energy
+US2333311072	DTE	Versorger	DTE Energy
+US26441C2044	DUK	Versorger	Duke Energy
+DE000ENAG999		Versorger	E.ON SE
+US2810201077	EIX	Versorger	Edison International
+IT0003128367		Versorger	ENEL
+FR0010208488		Versorger	Engie S.A.
+US29364G1031	ETR	Versorger	Entergy
+US30034W1062	EVRG	Versorger	Evergy
+US30040W1080	ES	Versorger	Eversource Energy
+US30161N1019	EXC	Versorger	Exelon
+US3379321074	FE	Versorger	Firstenergy
+ES0144580Y14		Versorger	IBERDROLA
+US65339F1012	NEE	Versorger	Nextera Energy
+US65473P1057	NI	Versorger	NISOURCE
+US6293775085	NRG	Versorger	NRG Energy
+US69331C1080	PCG	Versorger	PG & E
+US7234841010	PNW	Versorger	Pinnacle West Capital
+US69351T1060	PPL	Versorger	PPL Corp
+US7445731067	PEG	Versorger	Public Service Ent
+DE0007037129		Versorger	RWE AG
+US8168511090	SRE	Versorger	Sempra Energy
+US8425871071	SO	Versorger	Southern
+US92840M1027	VST	Versorger	VISTRA CORP. DL-,01
+US92939U1060	WEC	Versorger	WEC Energy
+US98389B1008	XEL	Versorger	Xcel Energy
+US0152711091	ARE	Immobilien	Alexandria Real Est. Equ.
+US03027X1000	AMT	Immobilien	American Tower
+LU1673108939		Immobilien	Aroundtown
+US1011211018	BXP	Immobilien	BXP
+US1331311027	CPT	Immobilien	Camden Property Trust
+US12504L1098	CBRE	Immobilien	CBRE Group 'A'
+US22160N1090	CSGP	Immobilien	CoStar Group
+US22822V1017	CCI	Immobilien	Crown Castle
+DE0007480204		Immobilien	Deutsche EuroShop
+US2538681030	DLR	Immobilien	Digital Realty Trust
+US29444U7000	EQIX	Immobilien	Equinix
+US2971781057	ESS	Immobilien	Essex Property Trust
+US30225T1025	EXR	Immobilien	Extra Space Storage
+US3137451015	FRT	Immobilien	Federal Realty Investmen..
+LU0775917882		Immobilien	Grand City Properties
+DE000A3H2333		Immobilien	Hamborner REIT
+US42250P1030	DOC	Immobilien	Healthpeak Properties
+US44107P1049	HST	Immobilien	Host Hotels & Resorts
+US46187W1071	INVH	Immobilien	INVITATION HOMES DL -,01
+US46284V1017	IRM	Immobilien	Iron Mountain
+US49446R1095	KIM	Immobilien	Kimco Realty
+DE000LEG1110		Immobilien	LEG Immobilien
+US59522J1034	MAA	Immobilien	Mid-America Apartment Co..
+DE000PAT1AG3		Immobilien	Patrizia
+US74340W1036	PLD	Immobilien	Prologis
+US74460D1090	PSA	Immobilien	Public Storage
+US7561091049	O	Immobilien	Realty Income
+US7588491032	REG	Immobilien	Regency Centers
+US78410G1040	SBAC	Immobilien	SBA Communications
+US8288061091	SPG	Immobilien	Simon Property Group
+DE0008303504		Immobilien	TAG Immobilien
+US9026531049	UDR	Immobilien	UDR
+US92276F1003	VTR	Immobilien	Ventas
+US9256521090	VICI	Immobilien	VICI Properties
+US29476L1070	VMRK	Immobilien	Vivmark Residential
+DE000A1ML7J1		Immobilien	Vonovia SE
+US95040Q1040	WELL	Immobilien	Welltower
+US9621661043	WY	Immobilien	Weyerhaeuser

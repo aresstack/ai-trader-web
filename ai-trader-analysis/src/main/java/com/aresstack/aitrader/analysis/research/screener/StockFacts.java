@@ -46,6 +46,8 @@ public final class StockFacts {
     /** Below this number of trading days nobody can speak of a year's high or low. */
     private static final int YEAR_MINIMUM = 200;
     private static final int VOLUME_MINIMUM = 40;
+    /** Two years are enough for the longest average with a year of it to look back on. */
+    private static final int KEPT = 2 * YEAR + QUARTER;
     private static final PatternRegistry PATTERNS = PatternRegistry.standard();
 
     private final String isin;
@@ -54,6 +56,8 @@ public final class StockFacts {
     private final Classified classified;
     private final StockFigures figures;
     private final IndicatorEngine engine;
+    /** The part of a usual day's volume that is traded by now; 1 when the newest day is over. */
+    private final double dayShare;
     private final LocalDate[] days;
     private final double[] open;
     private final double[] high;
@@ -63,22 +67,25 @@ public final class StockFacts {
     private final Map<IndicatorSpec, List<IndicatorLine>> indicators = new ConcurrentHashMap<>();
     private volatile List<PatternMatch> patterns;
 
+    public StockFacts(String isin, String name, DailySeries series, Classified classified, StockFigures figures) {
+        this(isin, name, series, classified, figures, 1);
+    }
+
     /**
      * @param series     the share's daily bars; only the newest are kept
      * @param classified its sector, null when nobody knows
      * @param figures    its company's figures, null when nobody knows
+     * @param dayShare   the part of a usual day's volume that is traded when the newest bar was read ({@link VolumeCurve});
+     *                   1 when that day is over, NaN when it is too early to say
      */
-    public StockFacts(String isin, String name, DailySeries series, Classified classified, StockFigures figures) {
-        this(isin, name, series, classified, figures, new Ta4jIndicatorEngine());
-    }
-
-    StockFacts(String isin, String name, DailySeries series, Classified classified, StockFigures figures, IndicatorEngine engine) {
+    public StockFacts(String isin, String name, DailySeries series, Classified classified, StockFigures figures, double dayShare) {
+        this.engine = new Ta4jIndicatorEngine();
+        this.dayShare = dayShare;
         this.isin = isin;
         this.name = name == null || name.isBlank() ? series.name() : name;
         this.classified = classified;
         this.figures = figures;
-        this.engine = engine;
-        List<DailyBar> bars = series.bars();
+        List<DailyBar> bars = series.recent(KEPT);
         int count = bars.size();
         days = new LocalDate[count];
         open = new double[count];
@@ -112,6 +119,7 @@ public final class StockFacts {
         this.classified = classified;
         this.figures = figures;
         this.engine = same.engine;
+        this.dayShare = same.dayShare;
         this.days = same.days;
         this.open = same.open;
         this.high = same.high;
@@ -239,7 +247,7 @@ public final class StockFacts {
             case FALLING_DAYS -> run(back, -1);
             case RISING_DAYS -> run(back, 1);
             case DAY_RANGE -> indicator(IndicatorSpec.of(IndicatorType.ATR).with("period", 14), "", back) / close(back) * 100;
-            case VOLUME_RATIO -> volume(back) / averageVolume(back);
+            case VOLUME_RATIO -> volume(back) / averageVolume(back) / (back == 0 ? dayShare : 1);
             case TURNOVER -> turnover(back);
             case VOLUME -> volume(back);
             case MARKET_CAP -> figures == null ? Double.NaN : figures.marketCap(close(back)) / 1e9;
@@ -304,7 +312,9 @@ public final class StockFacts {
     private double turnover(int back) {
         double sum = 0;
         int count = 0;
-        for (int i = back; i < back + MONTH; i++) {
+        // An unfinished day would only pull the average down.
+        int from = back == 0 && dayShare != 1 ? 1 : back;
+        for (int i = from; i < from + MONTH; i++) {
             double one = volume(i) * close(i);
             if (Double.isNaN(one)) continue;
             sum += one;

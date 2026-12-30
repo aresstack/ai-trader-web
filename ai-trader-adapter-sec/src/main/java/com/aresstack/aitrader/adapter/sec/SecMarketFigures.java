@@ -19,11 +19,13 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
 
@@ -42,8 +44,12 @@ public final class SecMarketFigures implements StockFiguresPort {
     private static final String RESOURCE = "us-figures.tsv";
 
     private static final List<String> NET_INCOME = List.of("NetIncomeLoss", "NetIncomeLossAvailableToCommonStockholdersBasic", "ProfitLoss");
-    private static final List<String> REVENUE = List.of("RevenuesNetOfInterestExpense", "Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax",
-            "RegulatedAndUnregulatedOperatingRevenue", "RevenueFromContractWithCustomerIncludingAssessedTax");
+    /** What a bank calls its revenue; the ordinary concept would count the interest it passes on. */
+    private static final String BANK_REVENUE = "RevenuesNetOfInterestExpense";
+    /** A company uses one of these for the whole and may use another for a part of it. */
+    private static final List<String> TOTAL_REVENUE = List.of("Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "RegulatedAndUnregulatedOperatingRevenue");
+    /** With the taxes on tobacco or fuel, so only where a company states nothing else. */
+    private static final String TAXED_REVENUE = "RevenueFromContractWithCustomerIncludingAssessedTax";
     private static final List<String> DIVIDEND = List.of("CommonStockDividendsPerShareDeclared", "CommonStockDividendsPerShareCashPaid");
     private static final List<String> DIVIDENDS_PAID = List.of("PaymentsOfDividendsCommonStock", "PaymentsOfDividends", "PaymentsOfOrdinaryDividends");
     private static final String AVERAGE_SHARES = "WeightedAverageNumberOfDilutedSharesOutstanding";
@@ -103,7 +109,9 @@ public final class SecMarketFigures implements StockFiguresPort {
         spans.addAll(years);
         List<String> days = quarters(today, 5).stream().map(quarter -> quarter + "I").toList();
         for (String concept : NET_INCOME) read("us-gaap", concept, "USD", spans, companies);
-        for (String concept : REVENUE) read("us-gaap", concept, "USD", spans, companies);
+        read("us-gaap", BANK_REVENUE, "USD", spans, companies);
+        for (String concept : TOTAL_REVENUE) read("us-gaap", concept, "USD", spans, companies);
+        read("us-gaap", TAXED_REVENUE, "USD", spans, companies);
         for (String concept : DIVIDEND) read("us-gaap", concept, "USD-per-shares", spans, companies);
         for (String concept : DIVIDENDS_PAID) read("us-gaap", concept, "USD", years, companies);
         read("us-gaap", AVERAGE_SHARES, "shares", spans, companies);
@@ -213,7 +221,9 @@ public final class SecMarketFigures implements StockFiguresPort {
 
         Optional<StockFigures> figures(String isin, double parts) {
             Year income = newest(NET_INCOME);
-            Year revenue = newest(REVENUE);
+            Year revenue = revenue();
+            // Less revenue than profit: only a part of the revenue was reported under these names.
+            if (revenue != null && income != null && revenue.value() < income.value()) revenue = null;
             Count shares = shares();
             Count equity = count(EQUITY);
             if (income == null && revenue == null && shares == null) return Optional.empty();
@@ -242,7 +252,24 @@ public final class SecMarketFigures implements StockFiguresPort {
             return newest(NET_INCOME) != null ? 0 : Double.NaN;
         }
 
+        private Year revenue() {
+            List<Year> stated = new ArrayList<>();
+            stated.add(newest(List.of(BANK_REVENUE)));
+            stated.add(TOTAL_REVENUE.stream().map(concept -> newest(List.of(concept))).filter(Objects::nonNull)
+                    .max(Comparator.comparing(Year::end).thenComparingDouble(Year::value)).orElse(null));
+            stated.add(newest(List.of(TAXED_REVENUE)));
+            stated.removeIf(Objects::isNull);
+            LocalDate newest = stated.stream().map(Year::end).max(Comparator.naturalOrder()).orElse(null);
+            return stated.stream().filter(year -> !year.end().isBefore(newest.minusDays(20))).findFirst().orElse(null);
+        }
+
         private Count shares() {
+            Count count = countedShares();
+            // A few companies state millions and call them shares; none in these markets has only some hundreds.
+            return count == null || count.value() >= 100_000 ? count : new Count(count.value() * 1e6, count.day());
+        }
+
+        private Count countedShares() {
             Count average = averageShares();
             for (String concept : SHARES) {
                 Count count = count(List.of(concept));
@@ -256,7 +283,7 @@ public final class SecMarketFigures implements StockFiguresPort {
         }
 
         private Count averageShares() {
-            return spans.getOrDefault(AVERAGE_SHARES, Map.of()).entrySet().stream().max(Map.Entry.comparingByKey(java.util.Comparator.comparing(Span::end)))
+            return spans.getOrDefault(AVERAGE_SHARES, Map.of()).entrySet().stream().max(Map.Entry.comparingByKey(Comparator.comparing(Span::end)))
                     .map(entry -> new Count(entry.getValue(), entry.getKey().end())).orElse(null);
         }
 

@@ -1,9 +1,11 @@
 package com.aresstack.aitrader.analysis.research.screener;
 
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * A number every share has or could have: from its daily bars, from the company's reports, from the comparison with its
@@ -27,7 +29,7 @@ public enum Measure {
     RISING_DAYS(Group.PRICE, Unit.DAYS, "Gewinntage in Folge", "So viele Handelstage hintereinander schloss die Aktie höher."),
     DAY_RANGE(Group.PRICE, Unit.PERCENT, "Übliche Tagesspanne", "Wie weit der Kurs an einem gewöhnlichen Tag läuft (ATR der letzten 14 Tage in Prozent des Kurses)."),
 
-    VOLUME_RATIO(Group.VOLUME, Unit.TIMES, "Umsatz gegenüber üblich", "Gehandelte Stücke des Tages durch den Durchschnitt der drei Monate davor; 2,5 heißt: zweieinhalbmal so viel."),
+    VOLUME_RATIO(Group.VOLUME, Unit.TIMES, "Umsatz gegenüber üblich", "Gehandelte Stücke des Tages durch den Durchschnitt der drei Monate davor; 2,5 heißt: zweieinhalbmal so viel. Während des Handels auf den ganzen Tag hochgerechnet."),
     TURNOVER(Group.VOLUME, Unit.MILLIONS, "Handelsumsatz je Tag", "Durchschnitt der letzten 21 Handelstage in Millionen, in der Währung der Heimatbörse."),
     VOLUME(Group.VOLUME, Unit.COUNT, "Gehandelte Stücke am Tag", "An der Heimatbörse."),
 
@@ -81,6 +83,9 @@ public enum Measure {
         BILLIONS
     }
 
+    private static final Set<Measure> SIGNED = EnumSet.of(CHANGE, CHANGE_WEEK, CHANGE_MONTH, CHANGE_QUARTER, CHANGE_YEAR, GAP,
+            FROM_HIGH, FROM_YEAR_HIGH, FROM_YEAR_LOW, REVENUE_GROWTH, PROFIT_GROWTH);
+
     private final Group group;
     private final Unit unit;
     private final String label;
@@ -113,6 +118,11 @@ public enum Measure {
     /** What the number says, in one or two sentences. */
     public String help() {
         return help;
+    }
+
+    /** Whether the number says "more or less than before" and is therefore always read with its sign. */
+    public boolean signed() {
+        return unit == Unit.POINTS || SIGNED.contains(this);
     }
 
     public static Optional<Measure> of(String id) {
