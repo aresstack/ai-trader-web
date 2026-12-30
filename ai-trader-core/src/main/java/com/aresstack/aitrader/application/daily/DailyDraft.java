@@ -85,7 +85,8 @@ public record DailyDraft(DailyKind kind, List<DailyFact> facts, List<DailyPart> 
             for (PartDraft.Line line : draft.lines()) {
                 // A line of several sentences keeps its evidence sentence by sentence.
                 List<String> behind = line.facts().stream().map(ids::get).toList();
-                List<DailySentence> cut = ReportSentences.of(line.text()).stream().map(sentence -> new DailySentence(sentence, evidence(sentence, line.facts(), ids, behind))).toList();
+                List<DailySentence> cut = ReportSentences.of(line.text()).stream()
+                        .map(sentence -> new DailySentence(DailyText.tied(sentence), evidence(sentence, line.facts(), ids, behind))).toList();
                 sentences.addAll(cut);
                 if (line.must()) musts.add(new Must(draft.section(), cut, ids.get(line.own())));
             }

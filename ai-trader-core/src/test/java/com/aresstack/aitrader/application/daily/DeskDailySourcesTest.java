@@ -156,7 +156,9 @@ class DeskDailySourcesTest {
         String advice = "Die Handelsideen raten, auszusteigen: In den 45 Tagen, die bleiben, müsste die Aktie noch 9,8 % steigen, üblich sind in dieser Zeit etwa 6,1 %.";
         DailyInputs.Value advised = new DailyInputs.Value(call.key(), call.name(), call.isin(), call.symbol(), call.country(), true, call.price(), call.currency(), call.session(), false, false,
                 call.percent(), call.week(), null, null, List.of(), call.product(), call.underlying(), advice, call.source(), call.at());
-        String mine = DailyText.plain(DailyFixtures.draft(DailyFixtures.with(DailyFixtures.morning(), List.of(advised))).part(DailySection.MINE).text());
+        String written = DailyFixtures.draft(DailyFixtures.with(DailyFixtures.morning(), List.of(advised))).part(DailySection.MINE).text();
+        assertTrue(written.contains("6,1\u00A0%."), "no line ends between a number and its unit, whoever wrote the sentence");
+        String mine = DailyText.plain(written);
         assertTrue(mine.contains("Jeder Tag ohne Bewegung kostet etwa 2,2 % vom Wert. " + advice), mine);
         assertFalse(mine.contains("damit du im Plus bist"), mine);
     }
