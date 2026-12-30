@@ -6,3 +6,8 @@
 .dialog-pane .restore-keys { -fx-padding: 0 0 0 24; }
 .dialog-pane .restore-message { -fx-padding: 8 0 0 0; -fx-border-color: -at-border transparent transparent transparent; -fx-border-width: 1 0 0 0; }
 .dialog-pane .restore-problem { -fx-text-fill: -at-down; }
+
+/* One sentence above a window that lacks an access, with the click that helps (AccessHint). */
+.access-hint { -fx-spacing: 6; -fx-padding: 5 8 5 8; }
+.access-hint .label { -fx-text-fill: -at-text-muted; }
+.access-hint .hyperlink { -fx-padding: 0; -fx-border-width: 0; -fx-text-fill: -at-accent; }

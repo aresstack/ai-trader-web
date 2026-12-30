@@ -116,6 +116,12 @@ final class AccessRow extends VBox {
         return name.getText();
     }
 
+    /** Whoever is led here wants to enter what is missing. */
+    @Override public void requestFocus() {
+        if (field != null && setUp.isVisible()) field.requestFocus();
+        else act.requestFocus();
+    }
+
     void close() {
         watched.forEach(Subscription::close);
     }
@@ -166,7 +172,7 @@ final class AccessRow extends VBox {
         // While it is asked, everything below stays as it is.
         if (kind == Kind.CHECKING) return;
         boolean open = field == null ? kind == Kind.MISSING && !offer.pages().isEmpty()
-                : kind == Kind.MISSING || kind == Kind.REFUSED || replacing || !refusal.get().isEmpty();
+                : kind == Kind.MISSING && access.step().isEmpty() || kind == Kind.REFUSED || replacing || !refusal.get().isEmpty();
         if (open && !setUp.isVisible()) setUp.getChildren().setAll(ways(offer.pages()));
         setUp.setVisible(open);
         problem.setText(!refusal.get().isEmpty() ? refusal.get() : trouble(kind) && (kind != Kind.CLOSED || field == null) ? now.reason() : "");

@@ -1,10 +1,9 @@
 package com.aresstack.aitrader.analysis.evaluation;
 
 import com.aresstack.aitrader.application.currency.CurrencyRates;
-import com.aresstack.aitrader.domain.currency.CurrencyEffect;
+import com.aresstack.aitrader.application.currency.CurrencySplit;
 import com.aresstack.aitrader.domain.currency.CurrencyUnit;
 import com.aresstack.aitrader.domain.currency.ExchangeRate;
-import com.aresstack.aitrader.domain.trading.FifoLots;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.history.VirtualFill;
 
@@ -143,42 +142,21 @@ final class Books {
      */
     Optional<Split> split(List<VirtualFill> entries, List<VirtualFill> exits) {
         if (foreign.isEmpty()) return Optional.empty();
-        List<Deal> bought = entries.stream().filter(TradeDraft::filled).map(fill -> new Deal(day(fill.time()), fill.quantity(), stake(List.of(fill)))).toList();
-        List<Deal> sold = exits.stream().filter(TradeDraft::filled).map(fill -> new Deal(day(fill.time()), fill.quantity(), null)).toList();
+        List<CurrencySplit.Purchase> bought = entries.stream().filter(TradeDraft::filled)
+                .map(fill -> new CurrencySplit.Purchase(day(fill.time()), fill.quantity(), stake(List.of(fill)))).toList();
+        List<CurrencySplit.Sale> sold = exits.stream().filter(TradeDraft::filled).map(fill -> new CurrencySplit.Sale(day(fill.time()), fill.quantity())).toList();
         return net(entries, exits).flatMap(result -> split(rates, foreign, account, result, bought, sold));
     }
 
     /**
-     * A purchase or a sale as the question about the exchange rate sees it.
-     *
-     * @param cost what a purchase cost in the currency of the account, fees included; {@code null} for a sale
-     */
-    record Deal(LocalDate day, BigDecimal quantity, BigDecimal cost) {
-    }
-
-    /**
-     * Splits a result: every sold piece from the rate of its purchase day to the rate of its sale day, the oldest
-     * pieces first. The rest of the result is what the price did.
+     * Splits a result: what the exchange rate did to the sold pieces, in cents, and the rest that the price did.
      *
      * @return empty when a rate is missing or more was sold than bought
      */
-    static Optional<Split> split(CurrencyRates rates, String foreign, String account, BigDecimal result, List<Deal> bought, List<Deal> sold) {
-        FifoLots lots = new FifoLots();
-        for (int i = 0; i < bought.size(); i++) lots.buy(String.valueOf(i), null, bought.get(i).quantity(), bought.get(i).cost());
-        BigDecimal exchange = BigDecimal.ZERO;
-        for (Deal sale : sold) {
-            if (sale.quantity().compareTo(lots.openQuantity()) > 0) return Optional.empty();
-            for (FifoLots.Match match : lots.sell("", sale.quantity()).matches()) {
-                Money cost = new Money(match.cost(), account);
-                LocalDate from = bought.get(Integer.parseInt(match.lotReference())).day();
-                Optional<CurrencyEffect> effect = rates.rateOn(foreign, account, from).flatMap(then -> rates.rateOn(foreign, account, sale.day())
-                        .flatMap(now -> CurrencyEffect.of(cost, cost, then, now)));
-                if (effect.isEmpty()) return Optional.empty();
-                exchange = exchange.add(effect.get().exchange().amount());
-            }
-        }
-        exchange = cents(exchange);
-        return Optional.of(new Split(result.subtract(exchange), exchange));
+    static Optional<Split> split(CurrencyRates rates, String foreign, String account, BigDecimal result,
+                                 List<CurrencySplit.Purchase> bought, List<CurrencySplit.Sale> sold) {
+        return new CurrencySplit(rates, account).sold(foreign, bought, sold).map(Books::cents)
+                .map(exchange -> new Split(result.subtract(exchange), exchange));
     }
 
     private static BigDecimal cents(BigDecimal amount) {

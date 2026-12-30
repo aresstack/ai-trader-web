@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.python;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
+import com.aresstack.aitrader.application.tools.ToolTopic;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -32,6 +33,13 @@ public final class PythonTools {
 
     /** @param show brings the laboratory's window on screen; called before a script starts */
     public static void register(DeskToolbox toolbox, Calculations calculations, Runnable show) {
+        toolbox.topic(ToolTopic.of("python", "calculate with Python on prices, company figures, news and measured signals; results and "
+                        + "charts appear in the window Forschungslabor",
+                "Was sich ausrechnen lässt, schätzt du nicht: python_run rechnet in Python auf den Kursen, Geschäftszahlen, "
+                        + "Nachrichten und gemessenen Signalen des Programms (lies vorher einmal python_help), und der Nutzer sieht "
+                        + "das Ergebnis im Fenster Forschungslabor.",
+                "python", "rechne", "berechn", "ausrechn", "rechnung", "auswert", "korrel", "statistik", "regression", "simul", "backtest",
+                "monte carlo", "skript", "forschungslabor", "durchschnittlich", "wahrscheinlich"));
         toolbox.register(new DeskTool("python_run",
                         "Calculate with Python on the program's own data, as a data scientist does in a notebook: pandas, numpy, scipy, "
                                 + "statsmodels, scikit-learn and matplotlib are there, and the module desk hands you prices, company figures, "

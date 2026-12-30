@@ -1,6 +1,6 @@
 # Werkzeuge des Arbeitsplatzes und MCP-Server
 
-Stand: 2026-12-24.
+Stand: 2026-12-30.
 
 ## Zweck
 
@@ -14,6 +14,8 @@ außen (über MCP) benutzen dieselben Werkzeuge; was nicht als Werkzeug angemeld
 | Teil | Ort | Aufgabe |
 |---|---|---|
 | `DeskTool`, `DeskToolResult`, `DeskToolbox` | `ai-trader-core`, `application.tools` | Beschreibung und Verzeichnis der Werkzeuge; kennt weder JavaFX noch MCP |
+| `ToolTopic`, `ToolOffer` | ebenda | Worum es bei einer Gruppe von Werkzeugen geht, und welche ein Modell gerade hat |
+| `AdvisorTools` | `ai-trader-core`, `application.advisors` | Wählt für jede Antwort die passenden Themen |
 | `McpDeskServer` | `ai-trader-adapter-mcp` | Bietet die Werkzeuge als MCP-Server an (Solon AI MCP 3.10.1, Streamable HTTP) |
 | `DeskTools` | `ai-trader-desktop`, `demo.ui.fx.assistant` | Die Werkzeuge der Oberfläche |
 | `DeskServer` | ebenda | Startet den Server bei einem normalen Programmstart |
@@ -34,6 +36,49 @@ Ein Parameter ist Text, Zahl, ja/nein oder eine Liste gleich gebauter Einträge 
 von `view_steps`. `ToolSchema.of(tool)` macht daraus das JSON-Schema für beide Wege, für die Modelle im Programm und für den
 MCP-Server; eine Liste kommt beim Werkzeug als `List<Map<String, Object>>` an. Manche Modelle schreiben sie als JSON-Text,
 ein Werkzeug mit Liste nimmt deshalb beides.
+
+Ein Aufruf geht immer über `DeskTool.call`. Fehlt genau eine nötige Angabe und kam genau eine unbekannte, ist diese gemeint
+(`window` statt `panel`). Fehlt sonst etwas, sagt der Fehler, was das Werkzeug nimmt; eine überzählige Angabe steht als Hinweis
+unter dem Ergebnis.
+
+## Themen: nicht alle Werkzeuge auf einmal
+
+Die Beschreibungen aller Werkzeuge gehen bei jedem Schritt einer Antwort an das Modell. Bei über 80 Werkzeugen sind das 59.000
+Zeichen: Das kostet Zeit und Geld, und kleine Modelle greifen dann öfter daneben. Ein Berater hat deshalb immer nur die
+Werkzeuge, um die es gerade geht, zusammen etwa 20.000 bis 28.000 Zeichen.
+
+Das erste Wort eines Namens ist sein Thema: `chart_draw` gehört zu `chart`. Für jede Antwort wählt `AdvisorTools`:
+
+1. Themen, von denen der Auftrag des Beraters (`AdvisorBrief`) ein Werkzeug nennt, etwa `view_…`, `market_quote`, `data_…`.
+2. Das eigene Fach: Politik `world`, Handel `plan`, Forschung `python` und `evidence`.
+3. Was das Gespräch zuletzt benutzt hat (zwei Themen).
+4. Worauf die Worte des Nutzers deuten (drei Themen). Bei einem kurzen „Ja, mach das“ zählt der Schluss der letzten Antwort.
+
+Jedes andere Thema öffnet das Modell selbst mit `tools_open(topics)`; dessen Beschreibung nennt alle mit einem Satz. Die
+Antwort bringt die Anleitung mit, die Werkzeuge stehen ab dem nächsten Schritt in der Liste (`ToolOffer`). Ruft ein Modell ein
+Werkzeug, dessen Thema noch zu ist, läuft es trotzdem. Wer ein Fenster öffnet oder liest, das so heißt wie ein Thema (Chart,
+Weltkugel, Whiteboard), bekommt dessen Werkzeuge dazu.
+
+Ein Assistent von außen (MCP) sieht weiterhin alle Werkzeuge auf einmal.
+
+### Ein neues Werkzeug
+
+Neben der Anmeldung steht, worum es geht:
+
+```java
+toolbox.topic(ToolTopic.of("alarm",
+        "price alarms: which are set, set a new one",              // danach wählt das Modell das Thema, englisch, ein Satz
+        "Mit alarm_set legst du … an; sag dem Nutzer, wann …",      // Anleitung an den Berater, deutsch; leer, wenn die Werkzeuge genügen
+        "alarm", "sag mir bescheid", "benachrichtig", "wenn der kurs")); // Worte des Nutzers, die es öffnen
+toolbox.register(new DeskTool("alarm_list", …));
+```
+
+- Sätze zu einem Werkzeug gehören in die Anleitung des Themas, nicht in `AdvisorBrief`. Was dort steht, bekommt jeder Berater
+  bei jeder Antwort, und jedes Werkzeug, das der Auftrag nennt, ist immer offen.
+- Zwei Features können dasselbe Thema beschreiben, das zweite ergänzt das erste.
+- Ohne Beschreibung funktioniert es auch: Das Modell sieht dann den ersten Satz des ersten Werkzeugs, und nur das Wort des
+  Themas selbst öffnet es.
+- Ein Wort bis drei Buchstaben muss allein stehen (`rsi`), ein längeres zählt auch im Inneren (`muster` in Umkehrmuster).
 
 ## Server
 

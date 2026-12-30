@@ -7,6 +7,8 @@ import demo.ui.fx.InstrumentText;
 import demo.ui.fx.SelectionDefaults;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.dnd.InstrumentTransfer;
+import demo.ui.fx.setup.access.AccessHint;
+import demo.ui.fx.setup.access.BrokerAccess;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
@@ -20,6 +22,7 @@ import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Popup;
 import javafx.util.Duration;
@@ -73,7 +76,10 @@ public final class InstrumentFinder {
     private final HitTabs tabs = new HitTabs(this::openTab);
     private final ListView<Instrument> hits = new ListView<>();
     private final Label status = new Label();
-    private final VBox content = new VBox(tabs, hits, status);
+    /** Signed out there is nothing to find; the login is one click away, and the search goes on once it is done. */
+    private final AccessHint signedOut = AccessHint.of(BrokerAccess.ID, "Gesucht wird bei comdirect.");
+    private final StackPane login = new StackPane(signedOut);
+    private final VBox content = new VBox(tabs, hits, status, login);
     private final Popup popup = new Popup();
     private Runnable cancelled = () -> { };
     /** The text the listed hits were found for, and the one being searched for; null when there is none. */
@@ -217,7 +223,9 @@ public final class InstrumentFinder {
     private void failed(RuntimeException failure) {
         forget();
         list(null, List.of());
-        say(InstrumentText.failure(failure), "");
+        boolean lacking = signedOut.isVisible();
+        say(lacking ? "" : InstrumentText.failure(failure), "");
+        login.setVisible(lacking);
         show();
     }
 
@@ -245,6 +253,7 @@ public final class InstrumentFinder {
 
     /** The line below the hits, there only when it has something to say. */
     private void say(String text, String explanation) {
+        login.setVisible(false);
         status.setText(text);
         status.setTooltip(explanation.isEmpty() ? null : new Tooltip(explanation));
         status.setVisible(!text.isEmpty());
@@ -268,6 +277,11 @@ public final class InstrumentFinder {
         // A hit can also be dragged into a particular window.
         InstrumentDrag.source(hits, () -> Optional.ofNullable(hits.getSelectionModel().getSelectedItem()).map(InstrumentTransfer::of));
         status.getStyleClass().add("caption");
+        login.managedProperty().bind(login.visibleProperty());
+        login.setVisible(false);
+        signedOut.then(() -> {
+            if (login.isVisible()) search(text(), null);
+        });
         content.getStyleClass().add("search-popup");
         popup.getContent().add(content);
         popup.setAutoHide(true);
