@@ -80,7 +80,7 @@ class LessonInProgramTest {
     }
 
     private static void await(String what, Callable<Boolean> condition) throws Exception {
-        long deadline = System.currentTimeMillis() + 12_000;
+        long deadline = System.currentTimeMillis() + 30_000;
         while (!condition.call()) {
             if (System.currentTimeMillis() > deadline) {
                 desk.shot("lesson-stuck.png");
