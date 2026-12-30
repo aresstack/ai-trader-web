@@ -88,7 +88,7 @@ class PatternRenderTest {
             chart.setCandles(candles);
             chart.setPatterns(matches);
             PatternMatch head = matches.stream().filter(match -> match.kind() == PatternKind.HEAD_AND_SHOULDERS).findFirst().orElseThrow();
-            assertTrue(chart.patternsAt(head.points().get(2).index()).stream().anyMatch(line -> line.matches("Kopf-Schulter · bestätigt · \\d+ % Übereinstimmung")),
+            assertTrue(chart.patternsAt(head.points().get(2).index()).stream().anyMatch(line -> line.matches("Kopf-Schulter · bestätigt · \\d+% Übereinstimmung")),
                     chart.patternsAt(head.points().get(2).index()).toString());
             PatternMatch mark = matches.stream().filter(match -> match.kind().category() == PatternCategory.CANDLE).findFirst().orElseThrow();
             assertTrue(chart.patternsAt(mark.endIndex()).contains(mark.kind().label()));
