@@ -46,7 +46,12 @@ public final class StockChart extends VBox implements AutoCloseable {
             return label;
         }
 
-        static Range of(String name) {
+        /** How many trading days. */
+        public int days() {
+            return days;
+        }
+
+        public static Range of(String name) {
             for (Range range : values()) if (range.name().equals(name)) return range;
             return HALF;
         }

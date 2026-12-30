@@ -1,6 +1,8 @@
 package com.aresstack.aitrader.application.product;
 
 import com.aresstack.aitrader.application.chart.TradeActivity;
+import com.aresstack.aitrader.application.finder.FittingProduct;
+import com.aresstack.aitrader.application.finder.FittingProducts;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.trading.data.TradingData;
 import com.aresstack.aitrader.application.trading.derivative.DerivativeAnalysis;
@@ -12,9 +14,11 @@ import com.aresstack.aitrader.domain.AccountPosition;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
+import com.aresstack.aitrader.domain.finder.ProductFamily;
 import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.trading.DataQuality;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
+import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.Sourced;
 import com.aresstack.aitrader.domain.trading.TradingMode;
 import com.aresstack.aitrader.domain.trading.data.AccountState;
@@ -22,6 +26,7 @@ import com.aresstack.aitrader.domain.trading.data.QuoteSnapshot;
 import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.derivative.MarketInputs;
+import com.aresstack.aitrader.domain.trading.derivative.ProductAnswer;
 import com.aresstack.aitrader.domain.trading.derivative.ProductCurve;
 import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 
@@ -126,6 +131,22 @@ final class ProductWorld {
                 return Math.max(0, underlying / 100 - share * day);
             }
         };
+    }
+
+    /** What a search found: offered for two cents more than it brings, while the share stands at 100. */
+    FittingProduct found(DerivativeTerms terms, String ask, ProductAnswer.Fit fit) {
+        curves.put(terms.product().wkn(), straight(terms));
+        BigDecimal price = new BigDecimal(ask);
+        ProductAnswer.Outcome none = new ProductAnswer.Outcome(new BigDecimal("100"), price, Money.eur("0"), BigDecimal.ZERO, false);
+        return new FittingProduct(ProductFamily.of(terms.type()).orElseThrow(), new ProductAnswer(terms, price.subtract(new BigDecimal("0.02")), price, BigDecimal.TEN,
+                Money.eur("20"), none, none, none, none, Optional.empty(), Optional.empty(), Money.eur("0"), Optional.empty(), Money.eur("0.20"), Optional.empty(), Money.eur("20"),
+                BigDecimal.TEN, Optional.empty(), Optional.empty(), false, Optional.empty(), fit, 1, List.of()), List.of(), "");
+    }
+
+    /** What a search answers with these products. */
+    static FittingProducts.Result result(FittingProducts.Request request, FittingProducts.State state, String message, FittingProduct... products) {
+        MarketInputs inputs = new MarketInputs(Sourced.of(new BigDecimal("100"), NOW, "Test", DataQuality.LIVE), null, null, null, NOW);
+        return new FittingProducts.Result(request, state, null, Map.of(request.families().getFirst(), List.of(products)), null, List.of(), inputs, "USD", 1, 1, message, NOW);
     }
 
     AccountState state() {
