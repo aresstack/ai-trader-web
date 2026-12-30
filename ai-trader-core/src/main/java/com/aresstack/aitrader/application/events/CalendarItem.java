@@ -89,7 +89,9 @@ public record CalendarItem(String id, Group group, GermanMoment moment, String t
     public String key() {
         EventSubject subject = entry().subject();
         LocalDate first = entry().firstKnown().dated() ? entry().firstKnown().date() : day();
-        String who = subject.company() || subject.named() ? subject.display() : country + "-" + (topic == null ? title : topic.id());
+        // Two decisions of one government may fall on the same day, two releases of one figure do not.
+        boolean byTitle = topic == null || group == Group.POLITICS;
+        String who = subject.company() || subject.named() ? subject.display() : country + "-" + (byTitle ? title : topic.id());
         return (group.name() + "-" + who + "-" + first).toLowerCase(Locale.ROOT).replaceAll("[^\\p{Alnum}-]+", "-");
     }
 

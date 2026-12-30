@@ -19,10 +19,10 @@ import java.util.Optional;
  * @param largest      the pieces of the largest trade
  * @param since        from when on trades were asked for
  * @param incomplete   provider entries without a usable time or price
- * @param limitReached the provider returned as many entries as requested, older trades are missing
+ * @param cutOff       older trades of the chosen time are missing, because the provider sends only so many at once
  */
 public record TimeAndSalesView(Listing listing, List<Row> rows, BigDecimal volume, Optional<BigDecimal> vwap, Optional<BigDecimal> usual,
-                               Optional<BigDecimal> largeFrom, BigDecimal largest, Instant since, int incomplete, boolean limitReached, Instant receivedAt) {
+                               Optional<BigDecimal> largeFrom, BigDecimal largest, Instant since, int incomplete, boolean cutOff, Instant receivedAt) {
     /** Below this amount, in whatever currency, nobody would call a trade large. */
     private static final BigDecimal WORTH = BigDecimal.valueOf(1000);
 

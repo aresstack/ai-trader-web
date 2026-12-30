@@ -56,6 +56,14 @@ Veröffentlichung gemacht haben. Die Texte stehen in `EconomicTopics` (`economic
 Originaltitel und bekommt keine erfundene Erklärung. Auf der Kachel steht nur ein Wert der Zeile, um die es geht: Beim
 Außenhandel sprechen die Ausfuhren allein nicht für den Saldo.
 
+### Politik und Notenbanken
+
+Zinsentscheide, Wahlen, Gipfel und Fristen kommen aus dem Politik-Kalender, einer gepflegten Liste mit Quellen
+([Weltlage](../architecture/weltlage.md#politik-kalender-2026-12-30)). Unter „Worum es geht“ steht zu jedem Termin, was
+geschieht und warum es für Kurse zählt; die Quelle ist ein Link auf die Seite, auf der der Tag steht. Nennt eine andere Quelle
+zum selben Zinsentscheid die erwartete Zahl, ist es ein Eintrag mit beidem. „Der Tag steht noch nicht endgültig fest“ heißt
+es, solange er nur erwartet wird.
+
 ### Einzelheiten der übrigen Firmentermine
 
 Was der Tag für einen Aktionär bedeutet: bis wann man für die Dividende kaufen muss, ab wann die Aktie nach einer deutschen
@@ -125,7 +133,8 @@ DatesAhead ahead = views.get().ahead(workspace);
 ahead.show(instrument);              // übliche Haltedauer; show(instrument, ausstieg) mit eigenem Ende; show(null) leert sie
 ahead.close();                       // mit dem Fenster
 
-// Der Sprung in den Kalender, auf genau diesen Termin.
+// Der Sprung in den Kalender, auf genau diesen Termin. Es nimmt ihn der Kalender, der auf dem Bildschirm steht oder als
+// Nächster dorthin kommt, nie einer in einer anderen Perspektive.
 views.get().open(workspace, upcomingEvent);
 views.get().open(workspace, schluessel);     // CalendarItem.key(), auch der Teil hinter „event:“ eines Alarms
 

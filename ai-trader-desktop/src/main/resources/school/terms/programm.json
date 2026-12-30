@@ -3,7 +3,7 @@
     "term": "Watchlist",
     "also": ["Beobachtungsliste", "Merkliste", "Watchlists"],
     "short": "Deine Liste mit Wertpapieren, die du im Auge behalten willst. Die Kurse darin laufen von allein weiter.",
-    "example": "Fünf US-Aktien, die gerade gefallen sind: Mit einem Klick springt der Chart von einer zur nächsten.",
+    "example": "Fünf US-Aktien, die gerade gefallen sind: Mit einem Doppelklick springt der Chart von einer zur nächsten.",
     "watch": "Zehn Werte, die du kennst, sind mehr wert als hundert, die du nie anschaust.",
     "show": {"window": "watchlist", "target": "Watchlist"},
     "related": ["Kursalarm", "Verknüpfung", "Smarte Liste"],
@@ -241,7 +241,7 @@
   {
     "term": "ETF-Screener",
     "also": ["ETF-Suche"],
-    "short": "Vergleicht ETFs auf denselben Index nach Kosten, Größe und Spanne.",
+    "short": "Zeigt die wichtigsten ETFs nach Regionen und Branchen und stellt mehrere nebeneinander, mit Kosten, Größe und Verlauf.",
     "example": "Zwei ETFs auf denselben Index mit 0,07 und 0,20 % Kosten: Bei 10.000 € sind das 13 € Unterschied im Jahr.",
     "watch": "Die laufenden Kosten sind nicht alles. Bei kurzer Haltedauer zählt die Spanne mehr.",
     "show": {"window": "etf_screener", "target": "ETF-Screener"},

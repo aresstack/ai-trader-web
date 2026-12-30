@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 
@@ -101,6 +102,28 @@ class StoryPageTest {
         assertEquals(List.of("Direkt zu Mustermotoren", "Erwähnt Mustermotoren", "Außerdem wichtig"), captions(page));
         assertEquals(List.of("round-up"), ids(page.sections().get(1)), "left out is nothing");
         assertEquals(3, page.found().size());
+    }
+
+    @Test void aSearchShowsEveryHitTheOnesInTheWindowsOwnNewsFirst() {
+        StoryFilter hits = StoryFilter.of(Scope.THIS).withText("meldung");
+        StoryPage page = StoryPage.of(stories, hits, SHARE, look(), NewsInGerman.none(), NOW, BERLIN);
+        assertEquals(List.of("Direkt zu Mustermotoren", "Weitere Treffer"), captions(page));
+        assertEquals(List.of("fresh-own", "seen-own"), ids(page.sections().get(0)));
+        assertEquals(List.of("fresh-small", "fresh-big", "seen-big"), ids(page.sections().get(1)), "the newest first, also the unimportant");
+        assertEquals(5, page.found().size(), "all of it was asked for");
+
+        StoryPage important = StoryPage.of(stories, hits.with(Scope.IMPORTANT), SHARE, look(), NewsInGerman.none(), NOW, BERLIN);
+        assertEquals(List.of("Wichtige Treffer", "Weitere Treffer"), captions(important));
+        for (StoryPage.Section section : important.sections()) {
+            List<Instant> times = section.stories().stream().map(NewsStory::time).toList();
+            assertEquals(times.stream().sorted(Comparator.reverseOrder()).toList(), times, "whoever looks for something goes by the date");
+        }
+        StoryPage all = StoryPage.of(stories, hits.with(Scope.ALL), SHARE, look(), NewsInGerman.none(), NOW, BERLIN);
+        assertEquals(List.of(""), captions(all), "nothing is outside of everything, and a caption for every day would be one for every hit");
+        assertFalse(all.sections().getFirst().dated(), "so the row tells the day");
+        assertEquals(List.of("Treffer in allen Nachrichten"),
+                captions(StoryPage.of(stories, hits.withText("seen-big"), SHARE, look(), NewsInGerman.none(), NOW, BERLIN)));
+        assertTrue(StoryPage.of(stories, hits.withText("anderswo"), SHARE, look(), NewsInGerman.none(), NOW, BERLIN).empty(), "what else matters is no answer to a search");
     }
 
     @Test void everythingGoesByDay() {

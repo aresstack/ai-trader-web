@@ -62,6 +62,7 @@ public final class EtfNames {
     private static final Pattern SHORT_CLASS = Pattern.compile("(DL|EO|LS|SF|YN)([AD])");
     private static final Pattern NUMBERED_CLASS = Pattern.compile("\\d{1,2}([CD])");
     /** Where the index name ends inside a fund name. */
+    private static final Pattern EXCHANGE_TRADED = Pattern.compile("(?i)\\b(ETF|UCITS|ETC)\\b");
     private static final Pattern DESIGNATION = Pattern.compile("(?i)(\\bUCITS\\b|\\bU\\.?C?\\.?\\s?ETF\\b|\\bETF\\b|\\bETN\\b|\\bETC\\b|\\bIndex Fund\\b|\\bFund\\b|\\(| - |,)");
     private static final Pattern LEVERAGED = Pattern.compile("(?i)(\\bleveraged?\\b|\\bgehebelt\\b|(?<![\\w.])[+]?[2-9]x\\b|\\bx[2-9]\\b|\\bultra\\b|\\bdaily \\(?[2-9]x\\)?|\\blevdax\\b)");
     private static final Pattern INVERSE = Pattern.compile("(?i)(\\binverse\\b|\\binvers\\b|\\bshort\\b|\\bbear\\b|-[1-9]x\\b)");
@@ -232,9 +233,8 @@ public final class EtfNames {
         return "";
     }
 
-    /** Whether a name designates an exchange-traded fund at all. */
+    /** Whether a name designates an exchange-traded fund, or an ETC, its counterpart for gold and other commodities. */
     public static boolean looksLikeEtf(String name) {
-        if (name == null) return false;
-        return Pattern.compile("(?i)(\\bETF\\b|\\bUCITS\\b)").matcher(name).find();
+        return name != null && EXCHANGE_TRADED.matcher(name).find();
     }
 }

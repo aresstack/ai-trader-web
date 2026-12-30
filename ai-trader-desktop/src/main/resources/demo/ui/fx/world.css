@@ -156,6 +156,12 @@
 .case-title { -fx-text-fill: -at-text; -fx-font-size: 12px; -fx-font-weight: bold; }
 .case-line { -fx-text-fill: -at-text-muted; -fx-font-size: 11px; }
 .case-line.fresh { -fx-text-fill: -at-warn; }
+/* What an event is heading for next; without a known day there is nothing to open. */
+.hyperlink.case-next {
+    -fx-text-fill: -at-accent; -fx-font-size: 11px; -fx-padding: 1 0 0 0; -fx-border-width: 0; -fx-underline: false; -fx-graphic-text-gap: 5;
+}
+.hyperlink.case-next:hover { -fx-underline: true; }
+.hyperlink.case-next.bare, .hyperlink.case-next.bare:hover { -fx-text-fill: -at-text-muted; -fx-underline: false; -fx-cursor: default; }
 .case-chip {
     -fx-text-fill: -at-text; -fx-font-size: 10.5px; -fx-padding: 0 6 0 6;
     -fx-background-color: -at-accent-soft; -fx-background-radius: 7;

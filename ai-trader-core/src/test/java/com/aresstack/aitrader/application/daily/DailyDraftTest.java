@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -50,6 +51,8 @@ class DailyDraftTest {
                 "Auf den DAX: Die Vorgaben aus New York und Asien sind schwach, ein Tag im Minus liegt nahe.");
         assertEquals(List.of(WatchPoint.Kind.MARKET_DOWN, WatchPoint.Kind.RESULTS, WatchPoint.Kind.RELEASE, WatchPoint.Kind.RECOVERS),
                 morning.points().stream().map(WatchPoint::kind).toList());
+        // The opening in Frankfurt, results after the close in New York at an unknown minute, the documented time, the end of the day.
+        assertEquals(Arrays.asList(LocalTime.of(9, 0), null, LocalTime.of(14, 30), LocalTime.of(22, 0)), morning.points().stream().map(WatchPoint::until).toList());
     }
 
     @Test
@@ -160,7 +163,9 @@ class DailyDraftTest {
         DailyDraft waiting = DailyFixtures.draft(DailyFixtures.withMarkets(noon, markets));
         assertTrue(DailyFixtures.text(waiting).startsWith("Marktlage\nVor der Eröffnung liegt der S&P 500 0,4 % im Plus und der Nasdaq 100 0,6 %. Der DAX liegt"), DailyFixtures.text(waiting));
         says(DailyFixtures.text(waiting), "Auf den S&P 500: Die Vorgaben vor der Eröffnung sind freundlich, ein Tag im Plus liegt nahe.");
-        assertEquals(WatchPoint.Kind.MARKET_UP, waiting.points().stream().filter(point -> point.key().equals("US")).findFirst().orElseThrow().kind());
+        WatchPoint america = waiting.points().stream().filter(point -> point.key().equals("US")).findFirst().orElseThrow();
+        assertEquals(WatchPoint.Kind.MARKET_UP, america.kind());
+        assertEquals(LocalTime.of(15, 30), america.until());
 
         DailyInputs early = DailyFixtures.morning();
         markets = new ArrayList<>(early.markets());

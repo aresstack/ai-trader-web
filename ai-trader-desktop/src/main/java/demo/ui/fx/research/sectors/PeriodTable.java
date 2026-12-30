@@ -2,6 +2,7 @@ package demo.ui.fx.research.sectors;
 
 import com.aresstack.aitrader.analysis.research.sectors.Period;
 import com.aresstack.aitrader.analysis.research.sectors.SectorTree;
+import demo.ui.fx.research.screener.Change;
 import javafx.geometry.HPos;
 import javafx.geometry.VPos;
 import javafx.scene.control.Label;
@@ -56,8 +57,8 @@ final class PeriodTable extends Pane {
             name.setTooltip(new Tooltip(row.name()));
             Map<Period, Label> values = new EnumMap<>(Period.class);
             for (Period period : Period.values()) {
-                Label value = new Label(Texts.percent(row.change(period), 1));
-                Texts.colour(value, row.change(period));
+                Label value = new Label(Change.percent(row.change(period), 1));
+                Change.colour(value, row.change(period), 2);
                 values.put(period, value);
             }
             next.add(new Line(name, values));

@@ -16,6 +16,7 @@ import com.aresstack.aitrader.application.news.story.HeadlineReader;
 import com.aresstack.aitrader.application.news.story.NewsArchive;
 import com.aresstack.aitrader.application.news.story.NewsDesk;
 import com.aresstack.aitrader.application.news.story.NewsLook;
+import com.aresstack.aitrader.application.news.story.NewsReport;
 import com.aresstack.aitrader.application.news.story.StoryWeight.Stake;
 import com.aresstack.aitrader.application.port.BrokerSessionPort;
 import com.aresstack.aitrader.application.subscriptions.NewsSubscription;
@@ -56,6 +57,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -90,6 +92,8 @@ final class NewsBench implements AutoCloseable {
     final Map<String, List<String>> feeds = new ConcurrentHashMap<>();
     /** What a security costs at a moment, by its ISIN or id; it trades at Tradegate from half past seven until ten in the evening. */
     final Map<String, Function<Instant, Double>> prices = new ConcurrentHashMap<>();
+    /** What was put away on the days before the desk begins, by day. */
+    private final Map<LocalDate, List<NewsReport>> stored = new ConcurrentHashMap<>();
     volatile String brokerFailure = "", outsideFailure = "", feedFailure = "";
     /** How far the clock of the subscriptions is ahead, since nothing is read twice within a minute. */
     volatile Duration later = Duration.ZERO;
@@ -160,7 +164,7 @@ final class NewsBench implements AutoCloseable {
         Industries industries = Industries.bundled();
         Companies companies = new Companies(List.of(new String[] {MOTOREN, "Mustermotoren AG", "autos", "DE", "DE", "1", "Mustermotoren"},
                 new String[] {PHARMA, "Sample Pharma Inc.", "pharma", "US", "US", "1", "Sample Pharma"}), industries);
-        desk = new NewsDesk(() -> feed, () -> combined, new HeadlineReader(WorldTopics.bundled(), HeadlinePlaces.bundled(), companies), id -> id, NewsArchive.none(),
+        desk = new NewsDesk(() -> feed, () -> combined, new HeadlineReader(WorldTopics.bundled(), HeadlinePlaces.bundled(), companies), id -> id, new Stored(),
                 new NewsLook(NewsLook.Store.inMemory(new NewsLook.State(null, last, java.util.Set.of()))), () -> Map.of(MOTOREN, Stake.HELD), NewsInGerman::none,
                 Clock.fixed(now, BERLIN), BERLIN).with(site).with(orders);
         connection = onFx(() -> new ConnectionController(new BrokerSessionPort() {
@@ -181,6 +185,19 @@ final class NewsBench implements AutoCloseable {
         services.provide(FollowActions.class, following);
         context = new DesktopContext(new MarketOverview(query -> List.of(), i -> List.of(), null, null, List::of), feed, new ReadNewsArticle(id -> "Text zu " + id + ".\n\n" + "Ein erfundener Absatz. ".repeat(400)),
                 null, null, connection, ListingPreference.first(), worker, null, null, null, null, null, null, null, null, null, null, services);
+    }
+
+    /** Shows what the test put away and takes nothing up, so a test sees only the older news it asked for. */
+    private final class Stored implements NewsArchive {
+        @Override public List<NewsReport> read(LocalDate day) {
+            return List.copyOf(stored.getOrDefault(day, List.of()));
+        }
+
+        @Override public void add(LocalDate day, Collection<NewsReport> reports) {
+        }
+
+        @Override public void forgetBefore(LocalDate day) {
+        }
     }
 
     /** Two invented search services, of which only the first asks a single country, and one feed worth proposing. */
@@ -233,6 +250,13 @@ final class NewsBench implements AutoCloseable {
 
     void headline(String id, String title, Duration ago, String... tags) {
         broker.add(new NewsHeadline(id, now.minus(ago), title, "Agentur", List.of(tags), List.of()));
+    }
+
+    /** A headline no source delivers any more, but the program kept it. */
+    void kept(String id, String title, Duration ago, String... tags) {
+        Instant at = now.minus(ago);
+        stored.computeIfAbsent(at.atZone(BERLIN).toLocalDate(), day -> new CopyOnWriteArrayList<>())
+                .add(NewsReport.of(new NewsHeadline(id, at, title, "Agentur", List.of(tags), List.of()), at));
     }
 
     void outside(String title, String publisher, Duration ago) {

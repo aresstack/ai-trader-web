@@ -15,6 +15,7 @@ import com.aresstack.aitrader.domain.insight.Hypothesis;
 import com.aresstack.aitrader.domain.insight.Threshold;
 import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
+import demo.ui.fx.ui.MenuTips;
 import demo.ui.fx.workspace.DesktopContext;
 import javafx.application.Platform;
 import javafx.scene.Node;
@@ -91,12 +92,16 @@ class HypothesesAreaTest {
         /** Nobody gets a price before it is open. */
         private volatile CountDownLatch gate = new CountDownLatch(0);
 
-        @Override public Optional<Prices> prices(Hypothesis.Security security, int sessions) {
+        private static void pass(CountDownLatch gate) {
             try {
                 assertTrue(gate.await(30, TimeUnit.SECONDS));
             } catch (InterruptedException ended) {
                 throw new IllegalStateException(ended);
             }
+        }
+
+        @Override public Optional<Prices> prices(Hypothesis.Security security, int sessions) {
+            pass(gate);
             List<Bar> bars = new ArrayList<>();
             double close = 80;
             for (int index = 0; index < 260; index++) {
@@ -124,13 +129,19 @@ class HypothesesAreaTest {
 
     private static final class Model implements InsightModel {
         private volatile String obstacle = "", trouble = "";
-        private volatile int asked;
+        private volatile int asked, priced;
+        /** Nobody gets to know the price before it is open. */
+        private volatile CountDownLatch gate = new CountDownLatch(0);
+        private volatile boolean priceless;
 
         @Override public boolean available() {
             return true;
         }
 
         @Override public Price price(String brief, String material) {
+            Data.pass(gate);
+            priced++;
+            if (priceless) throw new IllegalStateException("Die Preisliste ist nicht zu lesen.");
             return new Price("höchstens 2 US-Cent", obstacle);
         }
 
@@ -237,17 +248,54 @@ class HypothesesAreaTest {
         assertTrue(onFx(() -> texts("hypothesis-assessment")).contains("Der Kurs fällt seit Oktober"), "the one there was stays");
 
         model.obstacle = "Die Berater haben kein Guthaben.";
-        assertTrue(entry("hypothesis-renew", "Mit Einschätzung der Berater").isDisable(), "what cannot be done is greyed out");
+        MenuItem broke = entry("hypothesis-renew", "Mit Einschätzung der Berater");
+        assertTrue(broke.isDisable(), "what cannot be done is greyed out");
+        assertEquals("Die Berater haben kein Guthaben.", MenuTips.of(broke));
+    }
+
+    @Test void whatCostsSomethingCanBeChosenOnlyWhileItsPriceStandsThere() throws Exception {
+        Hypothesis first = insights.save(tariffs(List.of())), second = insights.save(new Hypothesis("", 0, "Künstliche Intelligenz hilft Softwarehäusern", "", Hypothesis.Direction.RISING,
+                List.of(), List.of(), List.of(), "", List.of(), Hypothesis.State.OPEN, Hypothesis.Origin.MANUAL, NOW));
+        await("both", () -> onFx(() -> node("hypothesis-list", ListView.class).getItems().size() == 2));
+        choose(first);
+        await("the page", () -> onFx(() -> texts("hypothesis-courses").contains("wie erwartet")));
+        MenuButton menu = onFx(() -> node("hypothesis-renew", MenuButton.class));
+        MenuItem ask = onFx(() -> menu.getItems().getLast());
+        assertTrue(onFx(ask::isDisable), "nobody has looked up its price yet");
+        assertFalse(onFx(() -> menu.getItems().getFirst().isDisable()), "what costs nothing waits for nothing");
+
+        worker = task -> Thread.ofVirtual().start(task);
+        model.gate = new CountDownLatch(1);
+        unfold(menu);
+        assertEquals("Mit Einschätzung der Berater, Preis wird ermittelt …", onFx(ask::getText));
+        assertTrue(onFx(ask::isDisable), "a click now would be paid for at an unknown price");
+        model.gate.countDown();
+        await("the price", () -> onFx(() -> ask.getText().equals("Mit Einschätzung der Berater, höchstens 2 US-Cent") && !ask.isDisable()));
+
+        // Asked for one hypothesis and answered when another one is on the page: that is not its price.
+        model.gate = new CountDownLatch(1);
+        int before = model.priced;
+        unfold(menu);
+        choose(second);
+        assertTrue(onFx(ask::isDisable), "the price of another one is none");
+        model.gate.countDown();
+        await("the late answer", () -> model.priced > before);
+        onFx(() -> null);
+        assertEquals("Mit Einschätzung der Berater", onFx(ask::getText));
+        assertTrue(onFx(ask::isDisable));
+
+        model.priceless = true;
+        unfold(menu);
+        await("that nobody knows", () -> onFx(() -> ask.getText().equals("Mit Einschätzung der Berater") && MenuTips.of(ask).startsWith("Was das kostet, lässt sich gerade nicht feststellen.")));
+        assertTrue(onFx(ask::isDisable));
+        assertEquals(0, model.asked);
     }
 
     @Test void theUserSaysWhatBecameOfItAndTheWindowRemembersWhatWasRead() throws Exception {
         Hypothesis first = insights.save(tariffs(List.of())), second = insights.save(new Hypothesis("", 0, "Künstliche Intelligenz hilft Softwarehäusern", "", Hypothesis.Direction.RISING,
                 List.of(), List.of(), List.of(), "", List.of(), Hypothesis.State.OPEN, Hypothesis.Origin.MANUAL, NOW));
         await("both", () -> onFx(() -> node("hypothesis-list", ListView.class).getItems().size() == 2));
-        onFx(() -> {
-            area.choose(second.id());
-            return null;
-        });
+        choose(second);
         assertEquals(second.title(), onFx(() -> node("hypothesis-title", Label.class).getText()));
         assertTrue(onFx(() -> texts("hypothesis-courses")).contains("Es ist noch kein Wertpapier dabei"));
         assertTrue(onFx(() -> texts("hypothesis-refuted")).contains("noch nicht festgelegt"));
@@ -322,6 +370,21 @@ class HypothesesAreaTest {
             return null;
         });
         return item;
+    }
+
+    private static void unfold(MenuButton menu) throws Exception {
+        onFx(() -> {
+            menu.show();
+            menu.hide();
+            return null;
+        });
+    }
+
+    private void choose(Hypothesis hypothesis) throws Exception {
+        onFx(() -> {
+            area.choose(hypothesis.id());
+            return null;
+        });
     }
 
     private void choose(String menu, String begins) throws Exception {

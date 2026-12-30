@@ -2,9 +2,12 @@ package demo.ui.fx.world;
 
 import com.aresstack.aitrader.adapter.demo.app.DemoCompanies;
 import com.aresstack.aitrader.adapter.demo.app.DemoWorld;
+import com.aresstack.aitrader.adapter.demo.app.DemoWorldDates;
 import com.aresstack.aitrader.adapter.demo.app.DemoWorldMarkets;
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.events.EventCalendar;
+import com.aresstack.aitrader.application.events.EventQuery;
+import com.aresstack.aitrader.application.events.GermanMoment;
 import com.aresstack.aitrader.application.impact.CaseMoves;
 import com.aresstack.aitrader.application.impact.Companies;
 import com.aresstack.aitrader.application.impact.Company;
@@ -24,11 +27,14 @@ import com.aresstack.aitrader.application.research.sectors.StockSectors;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.world.CaseArchive;
+import com.aresstack.aitrader.application.world.CaseDates;
 import com.aresstack.aitrader.application.world.HeadlinePlaces;
 import com.aresstack.aitrader.application.world.LeadIndexes;
 import com.aresstack.aitrader.application.world.MarketCentres;
 import com.aresstack.aitrader.application.world.WorldCases;
 import com.aresstack.aitrader.application.world.WorldCountries;
+import com.aresstack.aitrader.application.world.WorldDates;
+import com.aresstack.aitrader.application.world.WorldEvents;
 import com.aresstack.aitrader.application.world.WorldMarketSource;
 import com.aresstack.aitrader.application.world.WorldSituation;
 import com.aresstack.aitrader.application.world.WorldTools;
@@ -45,6 +51,7 @@ import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
@@ -54,6 +61,9 @@ import java.util.Optional;
  * and the tools that tell the advisors the same. Other features take {@link WorldImpact} from the research services.
  */
 public final class WorldFeature {
+    /** Like the calendar's own upkeep; whoever pages further makes it read on. */
+    private static final int DATES_AHEAD = 35;
+
     private WorldFeature() {
     }
 
@@ -75,7 +85,8 @@ public final class WorldFeature {
 
         // The invented headlines move along with the date, so the demo has nothing to keep.
         CaseArchive archive = demo ? CaseArchive.none() : new CaseFile(setup.folder("world").resolve("events.json"));
-        WorldCases cases = new WorldCases(situation, places, countries, WorldTopics.bundled(), archive);
+        WorldTopics topics = WorldTopics.bundled();
+        WorldCases cases = new WorldCases(situation, places, countries, topics, archive);
         Industries industries = Industries.bundled();
         Companies companies = demo ? new Companies(DemoWorld.companies(industries), industries) : Companies.bundled(industries);
         ImpactChain chain = new ImpactChain(ImpactRules.bundled(), companies, countries,
@@ -84,7 +95,10 @@ public final class WorldFeature {
         OwnShares own = OwnShares.of(context, companies);
         services.provide(OwnShares.class, own);
         OwnPrices prices = new OwnPrices(() -> services.find(DailyHistory.class), moves::changed);
-        WorldImpact impact = new WorldImpact(cases, chain, moves, own::list, words -> lookup(context, own, words), prices::read, clock, zone);
+        WorldDates politics = demo ? DemoWorldDates.source(clock) : WorldDates.bundled(clock);
+        services.find(EventCalendar.class).ifPresent(calendar -> context.worker().execute(() -> enter(calendar, politics)));
+        CaseDates dates = new CaseDates(politics, () -> services.find(EventCalendar.class), topics, places, clock);
+        WorldImpact impact = new WorldImpact(cases, chain, moves, own::list, words -> lookup(context, own, words), prices::read, dates, clock, zone);
         services.provide(WorldImpact.class, impact);
         services.find(HistoryKeeper.class).ifPresent(keeper -> keeper.listen(new HistoryKeeper.Listener() {
             @Override public void updated(HistoryKeeper.Update update) {
@@ -103,10 +117,17 @@ public final class WorldFeature {
                 context.worker());
         services.provide(WorldDesk.class, desk);
 
-        WorldTools.register(setup.tools(), situation, countries, MarketCentres.major(), zone);
+        WorldTools.register(setup.tools(), situation, countries, MarketCentres.major(), politics, places, zone);
         ImpactTools.register(setup.tools(), impact);
         IndustryTools.register(setup.tools(), book, countries);
         GlobeTools.register(setup.tools(), desk);
+    }
+
+    /** Elections, summits, deadlines and rate decisions stand in the calendar like every other date, also when it has been read before. */
+    private static void enter(EventCalendar calendar, WorldDates politics) {
+        calendar.addSource(politics);
+        LocalDate today = LocalDate.now(calendar.clock().withZone(GermanMoment.ZONE));
+        calendar.refresh(EventQuery.between(today, today.plusDays(DATES_AHEAD)).ofKinds(WorldEvents.KINDS), politics.name()::equals);
     }
 
     /** The window; a program without the research features has no events to show. */

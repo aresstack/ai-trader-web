@@ -1,5 +1,5 @@
 # Wie oft hätte sich so ein Schein gelohnt?
-# Für Optionsscheine, Knock-outs und Zertifikate: Der Basiswert bewegt sich von jetzt an wie in jedem gleich langen Zeitraum der letzten zehn Jahre. Gekauft wird zum Briefkurs, verkauft zum Geldkurs, ohne Gebühren.
+# Für Optionsscheine, Knock-outs und Zertifikate: Der Basiswert bewegt sich von jetzt an wie in jedem gleich langen Zeitraum der letzten zehn Jahre. Gekauft wird zum Briefkurs, verkauft zum Geldkurs, und die Gebühren gehen davon ab.
 wert = "WKN"
 
 FRISTEN = {7: "nach einer Woche", 14: "nach zwei Wochen", 30: "nach einem Monat", 91: "nach drei Monaten", 182: "nach sechs Monaten", 365: "nach einem Jahr"}
@@ -10,6 +10,9 @@ if art == "Express-Zertifikat":
 steigt, faktor, barriere = t.attrs["rises"], t.attrs["factor"], t.attrs["barrier"] if t.attrs["watched"] else None
 endet = "Turbo" in art
 kauf, waehrung = t.attrs["ask"] or t.attrs["bid"], t.attrs["price_currency"] or "Punkte"
+# Gebühren als Teil des Einsatzes; ohne Einsatz sind sie nicht bekannt.
+einsatz = t.attrs["stake"]
+kaufen, verkaufen, aktienorder = (t.attrs[was] / einsatz if einsatz else 0 for was in ("fee_buy", "fee_sell", "fee_share"))
 danach = desk.product(wert, days=list(FRISTEN), touched=True) if barriere else None
 
 p = desk.prices(t.attrs["underlying"], days=3650)
@@ -34,6 +37,11 @@ def verlauf(frist, ohne_trend=False):
     return n, k, jetzt * k[n:] / k[:-n], jetzt * weg.to_numpy()[n:] / k[:-n]
 
 
+def netto(erloes, kaufen, verkaufen):
+    """Gewinn oder Verlust in Prozent, wenn der Verkauf vor Gebühren dieses Vielfache des Einsatzes bringt."""
+    return (np.maximum(erloes - verkaufen, 0) / (1 + kaufen) - 1) * 100
+
+
 def ergebnisse(frist, ohne_trend=False):
     """Gewinn oder Verlust in Prozent für jeden dieser Zeiträume, und ob der Kurs vorher die Barriere berührt hätte."""
     n, k, ziel, weitester = verlauf(frist, ohne_trend)
@@ -45,7 +53,17 @@ def ergebnisse(frist, ohne_trend=False):
     if barriere:
         beruehrt = weitester <= barriere if steigt else weitester >= barriere
         dann = np.where(beruehrt, np.interp(ziel, danach.index, danach[frist]), dann)
-    return (dann / kauf - 1) * 100, beruehrt
+    # Am letzten Tag zahlt die Bank aus, das kostet nichts.
+    return netto(dann / kauf, kaufen, 0 if frist == letzter else verkaufen), beruehrt
+
+
+def schwelle(noetig):
+    """Der Kurs, ab dem die Auszahlung am letzten Tag so viel bringt; None, wenn das jeder Kurs tut oder keiner."""
+    kurse, bringt = t.index.to_numpy(), t[letzter].to_numpy()
+    if not steigt:
+        kurse, bringt = kurse[::-1], bringt[::-1]
+    i = (bringt > noetig).argmax()
+    return np.interp(noetig, bringt[i - 1:i + 1], kurse[i - 1:i + 1]) if i else None
 
 
 def hundert(faelle):
@@ -67,11 +85,13 @@ print(f"In {gelohnt:.0f} von 100 früheren Zeiträumen hätte sich {dieser} {sch
       + (f"in {verloren:.0f} von 100 ein {'Knock-out' if endet else 'Totalverlust'}.\n" if verloren >= 0.5
          else f"in jedem zehnten schlechter als {np.quantile(ergebnis, 0.1):+.0f} %.\n"))
 
-grenze = t.attrs["break_even"]
-if grenze and frist == letzter:
+grenze = schwelle(kauf * (1 + kaufen)) if frist == letzter else None
+if grenze:
     noch = (grenze > jetzt) == steigt
     print(f"Dafür {'muss' if noch else 'darf'} {aktie} bis dahin {'mindestens' if noch else 'höchstens'} um {abs(grenze / jetzt - 1) * 100:.1f} % "
           f"{'steigen' if grenze > jetzt else 'fallen'}, auf {grenze:,.2f} {waehrung}.\n")
+elif frist == letzter and t[letzter].max() <= kauf * (1 + kaufen):
+    print("Selbst im besten Fall zahlt die Bank am letzten Tag weniger aus, als der Kauf mit Gebühr kostet.\n")
 if endet:
     print(f"Der Knock-out kommt, sobald {aktie} {barriere:,.2f} {waehrung} berührt, das sind {abs(barriere / jetzt - 1) * 100:.1f} % {'weniger' if steigt else 'mehr'} als jetzt.\n")
 elif barriere:
@@ -84,10 +104,18 @@ if abs(ohne - gelohnt) >= 3:
     print(f"{aktie} ist in dieser Zeit im Schnitt um {abs(im_jahr):.0f} % im Jahr {'gestiegen' if im_jahr > 0 else 'gefallen'}. "
           f"Ohne diesen Trend wären es {ohne:.0f} statt {gelohnt:.0f} von 100 gewesen.\n")
 if steigt:
-    selbst = (verlauf(frist)[2] / jetzt - 1) * 100
+    selbst = netto(verlauf(frist)[2] / jetzt, aktienorder, aktienorder)
     print(f"Mit {aktie} selbst hätte es sich in {hundert(selbst > 0):.0f} von 100 gelohnt, im Schnitt wäre es {betrag(selbst.mean())} gewesen.\n")
+if not einsatz:
+    gebuehren = "Gebühren sind nicht abgezogen."
+elif not kaufen and not verkaufen:
+    gebuehren = f"Gebühren fallen bei {einsatz:.0f} € Einsatz nicht an."
+else:
+    je_order = " und ".join(f"{t.attrs[was]:.2f} € für den {order}" for was, order in (("fee_buy", "Kauf"), ("fee_sell", "Verkauf")) if t.attrs[was])
+    gebuehren = (f"Gebühren sind abgezogen, bei {einsatz:.0f} € Einsatz {'angenommene ' if t.attrs['fees_assumed'] else ''}{je_order}"
+                 + (", die Auszahlung am letzten Tag ist frei." if letzter and verkaufen else "."))
 print(f"Gerechnet ist mit {len(ergebnis)} Zeiträumen aus {jahre:.0f} Jahren. Sie überschneiden sich, ganz verschieden sind nur {dauer // frist}. "
-      f"Gebühren sind nicht abgezogen, und was ein Verkauf vor dem letzten Tag bringt, ist geschätzt."
+      f"Was ein Verkauf{' vor dem letzten Tag' if letzter else ''} bringt, ist geschätzt.\n\n{gebuehren}"
       + (" Der Wechselkurs bleibt, wie er ist." if waehrung not in ("Punkte", t.attrs["currency"]) else ""))
 
 unten, oben = max(-100, ergebnis.min()), max(5, np.quantile(ergebnis, 0.98))

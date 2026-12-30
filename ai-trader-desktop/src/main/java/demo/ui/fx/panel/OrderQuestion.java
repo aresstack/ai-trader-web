@@ -2,6 +2,7 @@ package demo.ui.fx.panel;
 
 import com.aresstack.aitrader.application.exchanges.OrderAmount;
 import com.aresstack.aitrader.application.exchanges.QuoteChoices;
+import com.aresstack.aitrader.application.exchanges.UsualOrder;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.domain.AccountPortfolio;
@@ -97,9 +98,8 @@ final class OrderQuestion implements AutoCloseable {
     OrderAmount amount() {
         if (own != null) return own;
         QuoteChoices.Values values = choices.current();
-        Optional<OrderAmount> held = values.side() == Side.SELL ? held().map(OrderAmount::pieces) : Optional.empty();
-        return held.or(values::amount).orElseGet(() -> OrderAmount.money(context.research().find(TraderProfiles.class)
-                .map(profiles -> profiles.current().stakePerTrade()).orElse(TraderProfile.standard().stakePerTrade()).amount()));
+        return UsualOrder.of(values.side(), held(), values.amount(), context.research().find(TraderProfiles.class)
+                .map(profiles -> profiles.current().stakePerTrade()).orElse(TraderProfile.standard().stakePerTrade())).amount();
     }
 
     private Optional<BigDecimal> held() {
