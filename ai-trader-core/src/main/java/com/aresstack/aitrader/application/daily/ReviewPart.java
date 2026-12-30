@@ -35,7 +35,7 @@ final class ReviewPart {
      */
     static Review of(DailyInputs in, List<WatchPoint> points, List<WatchOutcome> settled) {
         PartDraft draft = new PartDraft(DailySection.REVIEW);
-        List<WatchOutcome> outcomes = points.stream().map(point -> outcome(in, point)).toList();
+        List<WatchOutcome> outcomes = points.stream().filter(point -> known(in, point)).map(point -> outcome(in, point)).toList();
         int weight = 100;
         List<WatchOutcome> all = new ArrayList<>(settled);
         all.addAll(outcomes);
@@ -115,6 +115,14 @@ final class ReviewPart {
 
     private static Optional<CalendarItem> date(DailyInputs in, WatchPoint point) {
         return in.dates().stream().map(DailyInputs.Appointment::item).filter(item -> item.key().equals(point.key())).findFirst();
+    }
+
+    /**
+     * Whether the calendar can say at all what came of it. Nobody publishes a figure for a summit or an election, and some
+     * sources name the day of a release and nothing more: where the news about those point is told with the world's affairs.
+     */
+    private static boolean known(DailyInputs in, WatchPoint point) {
+        return point.kind() != WatchPoint.Kind.RELEASE || point.mark() != null || date(in, point).map(CalendarText::keyFigure).isPresent();
     }
 
     private static WatchOutcome release(DailyInputs in, WatchPoint point) {

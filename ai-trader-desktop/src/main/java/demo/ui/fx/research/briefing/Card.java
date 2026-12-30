@@ -157,6 +157,11 @@ abstract class Card extends VBox {
         return 0;
     }
 
+    /** Whether the card waits for something the page does not read for it. */
+    boolean waiting() {
+        return false;
+    }
+
     /** Entries of the card's menu besides moving and hiding. */
     List<MenuItem> ownMenu() {
         return List.of();
@@ -208,7 +213,6 @@ abstract class Card extends VBox {
         // Until the underlying is known, nothing about it is being asked yet.
         boolean unknown = briefing.subject().form() == SecurityForm.DERIVATIVE && briefing.subject().company() == null
                 && facts.fact(BriefingFacts.PRODUCT).loading();
-        busy(facts.loadingAny(parts()) || unknown);
         Answer said;
         try {
             said = fill(briefing);
@@ -216,6 +220,7 @@ abstract class Card extends VBox {
             LOG.log(Level.WARNING, "Karte " + kind + " konnte nicht gefüllt werden.", failure);
             said = Answer.none("Das ließ sich gerade nicht berechnen", "");
         }
+        busy(facts.loadingAny(parts()) || unknown || waiting());
         boolean wait = !said.known() && loading;
         show(waiting, wait);
         show(body, said.known());
