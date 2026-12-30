@@ -19,8 +19,8 @@ public record PanelAbout(String sentence, List<String> words) {
         return switch (kind) {
             case CHART -> about("Zeigt den Verlauf eines Kurses, mit Linien, Mustern und eigenen Zeichnungen.",
                     "Kursverlauf", "Kerzen", "Diagramm", "Technische Analyse");
-            case QUOTE -> about("Der Kurs eines Werts von jetzt: Geld, Brief, Veränderung, Hoch und Tief.",
-                    "Kurs", "Preis", "Geld", "Brief", "Realtime");
+            case QUOTE -> about("Was ein Wert gerade kostet: Geld, Brief und Spanne, wo der Kurs im Tag und im Jahr steht und ob viel gehandelt wird.",
+                    "Kurs", "Preis", "Geld", "Brief", "Realtime", "Spanne", "52 Wochen", "Volumen", "Tageshoch", "Tagestief");
             case NEWS -> about("Nachrichten zum gewählten Wert oder zum ganzen Markt.", "News", "Meldungen", "Schlagzeilen");
             case PORTFOLIO -> about("Dein Depot: was du hältst, was es wert ist und was es gebracht hat, dazu deine Orders.",
                     "Bestand", "Wertpapiere", "Konto", "Gewinn", "Verlust", "Portfolio");

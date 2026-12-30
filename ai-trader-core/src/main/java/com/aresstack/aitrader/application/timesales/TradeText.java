@@ -19,7 +19,6 @@ public final class TradeText {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss"), DAY_TIME = DateTimeFormatter.ofPattern("dd.MM. HH:mm:ss"),
             DAY = DateTimeFormatter.ofPattern("EEEE, dd.MM.", Locale.GERMANY), WEEKDAY = DateTimeFormatter.ofPattern("EEEE", Locale.GERMANY),
             DATE = DateTimeFormatter.ofPattern("dd.MM.");
-    private static final String[] TIMES = {"", "", "doppelt", "dreimal", "viermal", "fünfmal", "sechsmal", "siebenmal", "achtmal", "neunmal"};
     /** From here on it is worth a word. */
     private static final double REMARKABLE = 1.8;
 
@@ -66,8 +65,7 @@ public final class TradeText {
     /** That much more is traded than before on this day, e.g. "doppelt so viel wie sonst heute"; empty when it is nothing special. */
     public static Optional<String> pace(TradeFlow flow) {
         if (flow.pace() < REMARKABLE) return Optional.empty();
-        long times = Math.round(flow.pace());
-        return Optional.of((times < TIMES.length ? TIMES[(int) times] : "zehnmal") + " so viel wie sonst heute");
+        return Optional.of(QuoteText.times(Math.min(10, flow.pace())) + " so viel wie sonst heute");
     }
 
     /** Who was in a hurry, as one word for a list. */

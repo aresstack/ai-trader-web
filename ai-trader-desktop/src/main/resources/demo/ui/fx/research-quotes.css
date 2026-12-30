@@ -71,3 +71,27 @@
 }
 .trade-table .table-cell.trade-size { -fx-background-insets: 2 0 2 0; -fx-background-radius: 2; }
 .trade-table .trade-large .table-cell { -fx-font-weight: bold; }
+
+/* Kurse: one security on one card. */
+.quote-card .quote-head { -fx-padding: 6 10 0 10; }
+.quote-card .quote-price { -fx-font-size: 24px; -fx-font-weight: bold; }
+.quote-card .change-box .label { -fx-font-size: 14px; -fx-font-weight: bold; }
+.quote-card:narrow .quote-price { -fx-font-size: 20px; }
+.quote-card .venue-words { -fx-padding: 0 10 4 10; -fx-spacing: 3; -fx-border-width: 0; }
+.quote-card .venue-words-hint { -fx-padding: 0 10 5 10; }
+.quote-card .venue-words .venue-words-first { -fx-font-size: 12px; -fx-font-weight: normal; }
+.quote-card .quote-row { -fx-padding: 2 10 2 10; }
+.quote-card .quote-row .label { -fx-font-size: 12px; }
+.quote-card .quote-row .caption { -fx-font-size: 11px; }
+.quote-card .quote-row .quote-name { -fx-min-width: 62; }
+.quote-card:narrow .quote-row { -fx-spacing: 6; -fx-padding: 2 8 2 8; }
+.quote-card .quote-underlying { -fx-padding: 3 10 3 10; -fx-background-color: -at-hover; }
+.quote-card .quote-underlying .hyperlink { -fx-font-size: 12px; -fx-padding: 0; -fx-border-width: 0; }
+.quote-card .quote-underlying .label { -fx-font-size: 12px; -fx-font-weight: bold; }
+.hyperlink.quote-origin { -fx-border-width: 0; -fx-underline: false; }
+.hyperlink.quote-origin:hover { -fx-text-fill: -at-accent; -fx-underline: true; }
+
+/* The light behind a price that has just come; its brightness is the matter of PriceGlow. */
+.price-light { -fx-background-color: -at-text-faint; -fx-background-radius: 3; -fx-background-insets: 0 -3 0 -3; }
+.price-light.up { -fx-background-color: -at-up; }
+.price-light.down { -fx-background-color: -at-down; }

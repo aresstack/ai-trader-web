@@ -20,9 +20,12 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static com.aresstack.aitrader.application.ideas.IdeaFixtures.EVENING;
 import static com.aresstack.aitrader.application.ideas.IdeaFixtures.TODAY;
@@ -248,6 +251,52 @@ class TradeIdeasTest {
         depot.clear();
         ideas.refreshPositions();
         assertEquals(id, ideas.refresh().buy().get(0).idea().id(), "sold again, and the idea still stands");
+    }
+
+    @Test void whatTheUserDecidesInTheMiddleOfItCounts() {
+        Runnable nothing = () -> { };
+        AtomicReference<Runnable> whileLookingAtPositions = new AtomicReference<>(nothing), whileChoosing = new AtomicReference<>(nothing);
+        IdeaFacts facts = new IdeaFacts() {
+            /** Asked about the other share, when it is settled already which ideas of the book stay. */
+            @Override public Dates dates(IdeaSecurity security, LocalDate from, LocalDate to) {
+                whileChoosing.get().run();
+                return Dates.none();
+            }
+        };
+        TradeIdeas ideas = new TradeIdeas(new TradeIdeas.Parts(at(EVENING), store, markets, facts, IdeaPlanner.none(), IdeaFixtures.PATIENT, sources(),
+                IdeaProducts.none(), () -> IdeaPreferences.of(List.of("demo")), () -> {
+            whileLookingAtPositions.get().run();
+            return List.of();
+        }, id -> id));
+        String id = ideas.refresh().buy().get(0).idea().id();
+
+        whileLookingAtPositions.set(() -> ideas.putAside(id, Dislike.NOT_NOW));
+        assertTrue(ideas.refreshPositions().buy().isEmpty(), "put aside while the positions were looked at");
+        whileLookingAtPositions.set(nothing);
+        ideas.showAgain(id);
+
+        whileChoosing.set(() -> ideas.putAside(id, Dislike.NOT_NOW));
+        assertTrue(ideas.refresh().buy().isEmpty(), "put aside while the ideas were worked out");
+        whileChoosing.set(() -> ideas.showAgain(id));
+        assertEquals(List.of(id), ideas.refresh().buy().stream().map(entry -> entry.idea().id()).toList(), "brought back while the ideas were worked out");
+    }
+
+    @Test void theBookKeepsTheUsersWordWhileItFollowsThePrices() {
+        String id = ideas(at(EVENING), store, markets, IdeaFacts.none(), sources()).refresh().buy().get(0).idea().id();
+        List<DailyBar> later = new ArrayList<>(flat(TODAY, 80, 100));
+        later.add(bar(MarketDays.plus("de", TODAY, 1), 101, 104, 100, 103));
+        IdeaBook book = new IdeaBook(store, at(EVENING.plus(Duration.ofDays(1))));
+
+        book.follow(new IdeaFixtures.Markets() {
+            @Override public Optional<Bars> bars(IdeaSecurity security) {
+                book.putAside(id, Dislike.NOT_NOW);
+                return super.bars(security);
+            }
+        }.with(A, later), IdeaFacts.none());
+
+        IdeaEntry entry = book.entry(id).orElseThrow();
+        assertTrue(entry.hidden());
+        assertEquals(1, entry.outcome().sessions());
     }
 
     @Test void progressAndResultReachTheListeners() {

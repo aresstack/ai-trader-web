@@ -18,6 +18,10 @@
     -at-down: #c62828;
     -at-tick-up: rgba(30, 142, 62, 0.16);
     -at-tick-down: rgba(198, 40, 40, 0.14);
+    /* Rising prices for whoever has chosen red and blue (price-blue.css), and the green of what is fine. */
+    -at-up-blue: #1259b5;
+    -at-tick-up-blue: rgba(18, 89, 181, 0.16);
+    -at-good: #1e8e3e;
     -at-warn: #e58a00;
     -at-favourite: #e3a700;
     /* Further lines of a chart beside the first one, which has the accent: told apart by everybody, never a rise or a fall */
@@ -37,7 +41,10 @@
     -at-rail: linear-gradient(to right, #e4e4e4, #d6d6d6);
     -at-rail-border: #b8b8b8;
     -at-panel-border: #999999;
-    -at-panel-shadow: dropshadow(gaussian, rgba(0, 0, 0, 0.22), 6, 0, 1, 1);
+    -at-shadow-edge: rgba(0, 0, 0, 0.04);
+    -at-shadow-near: rgba(0, 0, 0, 0.034);
+    -at-shadow-wide: rgba(0, 0, 0, 0.016);
+    -at-shadow-far: transparent;
     -at-button: linear-gradient(to bottom, #fdfdfd, #e2e2e2);
     -at-button-hover: linear-gradient(to bottom, #ffffff, #ececec);
     -at-button-pressed: linear-gradient(to bottom, #d8d8d8, #e8e8e8);
