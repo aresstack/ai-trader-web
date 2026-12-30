@@ -42,6 +42,15 @@ Suche, Drop-Ziel und das Merken über Neustarts erbt es dann vom gemeinsamen Rah
 `selectionChanged(…)`. Kein Fenster baut dafür eine eigene Auswahl ein. Die Kette ist als Symbol für diese
 [Verknüpfung](workspace-and-commands.md#verknüpfung-der-fenster) reserviert; ein Link auf eine Webseite bekommt ein anderes.
 
+Hat das Fenster eine Liste, aus der ein Wertpapier in andere Fenster geht, steht seine Art in `PanelKind.lists()`, und die Liste
+bekommt [`ListPick`](../oberflaeche/bausteine.md#listen-die-andere-fenster-steuern-listpick): Ein Klick markiert nur, ein Doppelklick oder
+Enter gibt den Wert weiter, ein gepunkteter Rahmen zeigt ihn. Die Kette im Titel erbt es ebenfalls.
+
+Lässt sich diese Liste nach Land, Region, Index oder Branche eingrenzen, steht in `PanelKind.narrowedBy()`, wonach. Es meldet jede Wahl
+des Nutzers mit `workspace.showPlace(…)` und `workspace.showBranch(…)` und übernimmt in `scopeChanged(scope)`, was in den verknüpften
+Fenstern gewählt wurde. Das Kästchen „Japan ×“ in der Titelleiste macht der gemeinsame Rahmen. Fehlen für die Wahl gerade die Daten,
+nennt `outOfScope()` den Grund, und das Kästchen wird grau.
+
 Erzählt das Fenster über das Unternehmen und nicht über den Kurs, steht seine Art auch in `PanelKind.aboutUnderlying()`. Bei einem
 Optionsschein bekommt es dann in `selectionChanged(…)` gleich die Aktie dahinter, siehe
 [Schein und Basiswert](schein-und-basiswert.md#welche-fenster-die-aktie-hinter-dem-schein-zeigen).

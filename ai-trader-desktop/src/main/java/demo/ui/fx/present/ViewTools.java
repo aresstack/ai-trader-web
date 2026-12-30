@@ -138,7 +138,9 @@ public final class ViewTools {
                 text.append("  ").append(panel.panelId()).append(" · ").append(panel.kind().id()).append(" · ").append(panel.kind().label());
                 if (panel.settings() instanceof PanelSettings.CompanySettings company) text.append(", Reiter ").append(company.tab().label());
                 hands.security(state, panel).ifPresent(name -> text.append(" · ").append(name));
-                if (panel.kind().instrumentBound()) text.append(" · ").append(link(panel));
+                if (panel.kind().linkable()) text.append(" · ").append(link(panel));
+                String narrowed = state.scopeOf(panel).name();
+                if (!narrowed.isEmpty()) text.append(" · zeigt nur ").append(narrowed);
                 text.append(Stagehand.onScreen(state, panel) ? " · zu sehen" : " · nicht zu sehen");
                 if (!Stagehand.operable(panel.kind())) text.append(" · nur zeigen");
                 text.append('\n');
@@ -155,6 +157,9 @@ public final class ViewTools {
             text.append("Im Titel jedes Fensters, das ein Wertpapier zeigt, stehen Verknüpfung (die Kette) und Wertpapier, beide auch für view_set. "
                     + "Verknüpft mit dem aktiven Fenster zeigt es das Wertpapier, mit dem der Nutzer gerade arbeitet, in einer Farbe dasselbe wie "
                     + "alle Fenster dieser Farbe, unverknüpft sein eigenes. Wer das Wertpapier eines verknüpften Fensters setzt, löst die Verknüpfung.\n");
+            text.append("Fenster mit einer Liste haben dieselbe Kette. Was dort gewählt wird, und worauf die Liste eingegrenzt wird, z. B. auf ein Land "
+                    + "oder eine Branche, gilt verknüpft für alle verknüpften Fenster, in einer Farbe für diese Farbe, unverknüpft nur dort. "
+                    + "Die Eingrenzung steht als Schildchen im Titel; ein Klick darauf hebt sie auf.\n");
             text.append("Am Rahmen jedes Fensters stehen Optionen (ein Menü), Aktualisieren, Abdocken, Maximieren, "
                     + "Minimieren und Schließen, bei Seitenfenstern Optionen, Als Fenster in die Mitte und Ausblenden; view_point zeigt auch darauf.\n");
             text.append("Das Hauptfenster selbst (Menü, Suche, Perspektiven, Seitenleisten, Statusleiste) heißt für view_read und view_point ")
@@ -167,9 +172,9 @@ public final class ViewTools {
         });
     }
 
-    /** How a window with an instrument comes by it, in the words of its chain. */
+    /** How a window is linked, in the words of its chain. */
     public static String link(PanelState panel) {
-        return panel.followsFocus() ? "verknüpft mit dem aktiven Fenster"
+        return panel.followsFocus() ? panel.kind().instrumentBound() ? "verknüpft mit dem aktiven Fenster" : "verknüpft"
                 : panel.colour().map(colour -> "Gruppe " + colour.label()).orElse("unverknüpft");
     }
 

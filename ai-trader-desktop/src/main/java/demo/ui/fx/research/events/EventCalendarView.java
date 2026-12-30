@@ -13,6 +13,7 @@ import com.aresstack.aitrader.application.events.SourceState;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.events.EventSubject;
+import demo.ui.fx.panel.ListPick;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.present.Presentable;
 import demo.ui.fx.toolwindow.Icons;
@@ -105,9 +106,9 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
     private LocalDate today;
     private EventPage page;
     private CalendarItem chosen;
-    /** The security shown elsewhere in the workspace; its next date is marked while nothing was chosen here. */
-    private Instrument followed;
-    private String marked = "";
+    /** What the security shown in the linked windows and the companies it belongs to are called in the dates. */
+    private Set<String> followed = Set.of();
+    private final ListPick<CalendarItem> picks;
     /** Where the dates are scrolled to once they are there; null for nowhere in particular. */
     private Runnable reveal;
     /** The date another window asked for, until its days are there; null for none. */
@@ -122,10 +123,6 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
     private final EventTile.Clicks clicks = new EventTile.Clicks() {
         @Override public void choose(CalendarItem item) {
             EventCalendarView.this.choose(item);
-        }
-
-        @Override public void open(CalendarItem item) {
-            actions.openChart(item);
         }
 
         @Override public void menu(CalendarItem item, Node owner, double screenX, double screenY) {
@@ -144,6 +141,8 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
         week = new WeekBoard(item -> tile(item, item.size() == CalendarItem.Size.SMALL && !CalendarSelection.COMPANY.shows(item)), this::openInList, this::scrollToToday);
         month = new MonthBoard(item -> tile(item, true), this::openWeek);
         list = new EventList(subject -> desk.history().known(subject).orElse(null), clicks);
+        rule(ListPick.in(list, workspace, actions::transfer));
+        picks = rule(ListPick.tiles(this, workspace, () -> page == null ? List.of() : page.chosen(), actions::transfer));
         detail = new EventDetail(desk, actions, clicks, this::closeDetail);
         digest = new EventDigest(this::brief, clicks);
 
@@ -399,7 +398,6 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
             if (renewed != null) chosen = renewed;
             if (renewed != null || led) detail.show(chosen);
         }
-        follow();
         mark();
         arrange();
         if (atToday) {
@@ -427,7 +425,7 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
                 yield monthScroll;
             }
             case LIST -> {
-                list.show(fresh, chosen == null ? marked : chosen.id());
+                list.show(fresh, chosen == null ? "" : chosen.id());
                 yield list;
             }
         };
@@ -469,7 +467,18 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
     }
 
     private EventTile tile(CalendarItem item, boolean oneLine) {
-        return new EventTile(item, brief(item), oneLine, actions.reminded(item), today, clicks);
+        EventTile tile = new EventTile(item, brief(item), oneLine, actions.reminded(item), today, clicks);
+        picks.tile(tile, item);
+        return tile;
+    }
+
+    /** A date passes its security on in the list as in the week and the month. Of several dates of a company the next one is framed. */
+    private ListPick<CalendarItem> rule(ListPick<CalendarItem> dates) {
+        return dates.by(CalendarItem::id).everyRow().does(actions::pick).also(this::follows).prefer(item -> !item.day().isBefore(today));
+    }
+
+    private boolean follows(CalendarItem item) {
+        return item.group().security() && item.entries().stream().anyMatch(entry -> followed.contains(entry.subject().isin()) || followed.contains(entry.subject().symbol()));
     }
 
     private ItemBrief brief(CalendarItem item) {
@@ -537,27 +546,15 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
     }
 
     private void mark() {
-        String id = chosen == null ? marked : chosen.id();
+        String id = chosen == null ? "" : chosen.id();
         week.choose(id);
         month.choose(id);
         list.choose(id);
     }
 
-    /** Marks the next date of the security shown elsewhere, if it is among the shown days. */
+    /** The linked windows show this security now; the frame goes to its next date, if that is among the shown days. */
     public void show(Instrument selected) {
-        followed = selected;
-        if (page == null) return;
-        follow();
-        mark();
-    }
-
-    private void follow() {
-        marked = "";
-        if (followed == null) return;
-        Set<String> keys = desk.links().of(followed).keys();
-        page.chosen().stream().filter(item -> item.group().security() && !item.day().isBefore(today))
-                .filter(item -> item.entries().stream().anyMatch(entry -> keys.contains(entry.subject().isin()) || keys.contains(entry.subject().symbol())))
-                .findFirst().ifPresent(item -> marked = item.id());
+        followed = selected == null ? Set.of() : Set.copyOf(desk.links().of(selected).keys());
     }
 
     // --- Where the details stand ---------------------------------------------------------------

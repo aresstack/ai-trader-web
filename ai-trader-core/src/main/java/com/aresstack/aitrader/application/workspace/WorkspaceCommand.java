@@ -6,6 +6,7 @@ import com.aresstack.aitrader.domain.ChartRange;
 import com.aresstack.aitrader.domain.ChartStyle;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.MarketScope;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.TimeAndSalesWindow;
 import com.aresstack.aitrader.domain.WatchlistPlace;
@@ -24,7 +25,11 @@ import java.util.Set;
  */
 public sealed interface WorkspaceCommand {
 
-    /** Select an instrument for a group; either a resolved instrument or a provider id. */
+    /**
+     * Select an instrument for a group; either a resolved instrument or a provider id. A pick in a window with a
+     * list names the main group and the window ({@link #from}): it goes where the window's link leads, to everybody,
+     * to its colour or, from an unlinked one, nowhere else.
+     */
     record SelectInstrument(String group, Instrument instrument, Listing listing, String instrumentId,
                             String sourcePanelId) implements WorkspaceCommand {
         public SelectInstrument {
@@ -50,6 +55,61 @@ public sealed interface WorkspaceCommand {
             return new SelectInstrument(group, instrument, listing, instrumentId, panelId);
         }
     }
+
+    /**
+     * The user passes a row of a list on, with a double click or Enter: every window that goes by the list shows it. A
+     * list with a plain chain speaks to everybody, the order ticket included, one with a colour to the windows of that
+     * colour, and an unlinked one to none; its pick opens in a chart of its own. The answer refers to the chart that
+     * shows the pick. Marking a row, with one click or the arrow keys, is no command.
+     *
+     * @param panelId the window with the list; null for a pick made outside of any
+     */
+    record PickInstrument(String panelId, Instrument instrument, Listing listing, String instrumentId, Chart chart) implements WorkspaceCommand {
+        /** What a pick does about the chart that goes by the list. */
+        public enum Chart {
+            /** Nothing: whoever picks opens another window for it. */
+            NONE,
+            /** The pick is there to be seen: a chart opens where none goes by the list, and it comes forward where all windows that do are hidden. */
+            THERE,
+            /** The user asked for the chart, so it comes to the front. */
+            IN_FRONT
+        }
+
+        public PickInstrument {
+            chart = chart == null ? Chart.THERE : chart;
+            if (instrument == null && (instrumentId == null || instrumentId.isBlank())) {
+                throw new IllegalArgumentException("Instrument or instrument id is required.");
+            }
+        }
+
+        public static PickInstrument of(String panelId, Instrument instrument, Listing listing) {
+            return new PickInstrument(panelId, instrument, listing, null, Chart.THERE);
+        }
+
+        public static PickInstrument byId(String panelId, String instrumentId) {
+            return new PickInstrument(panelId, null, null, instrumentId, Chart.THERE);
+        }
+
+        public PickInstrument with(Chart value) {
+            return new PickInstrument(panelId, instrument, listing, instrumentId, value);
+        }
+    }
+
+    /**
+     * Narrow lists to a place: in the window the user chose it in and in all windows linked with it, as far as they
+     * can be narrowed so ({@link PanelKind#narrowedBy()}). No window changes its instrument.
+     *
+     * @param panelId the window; null for a choice made outside of any window, which holds for the plainly linked ones
+     * @param place   null for the whole world
+     */
+    record ShowPlace(String panelId, MarketScope.Place place) implements WorkspaceCommand { }
+
+    /**
+     * The same for a line of business.
+     *
+     * @param branch null for all of them
+     */
+    record ShowBranch(String panelId, MarketScope.Branch branch) implements WorkspaceCommand { }
 
     /** Change the listing of the group's current instrument. */
     record SelectListing(String group, Listing listing, String listingId, String sourcePanelId)
@@ -218,6 +278,8 @@ public sealed interface WorkspaceCommand {
      * so do they, until the user turns to another window or picks an instrument. Without a link
      * ({@code group == null}) the window goes back to the last instrument of its own; one that never had any keeps
      * what it shows. The window stays where it is.
+     * The place and the line of business a list is narrowed to go the same way, but an unlinked list always
+     * keeps the ones it shows.
      *
      * @param keepShown unlinking keeps the instrument shown now, also when the window remembers one of its own
      */

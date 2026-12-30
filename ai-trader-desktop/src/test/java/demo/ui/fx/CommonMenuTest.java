@@ -36,7 +36,7 @@ class CommonMenuTest {
                 return null;
             });
             desk.run(new WorkspaceCommand.ActivatePerspective("portfolio"));
-            check("portfolio-positions", List.of("Chart öffnen", "Nachrichten anzeigen", "—", "Order vorbereiten", "Verkauf vorbereiten (Positionsmenge)"),
+            check("portfolio-positions", List.of("Im neuen Chart zeigen", "Nachrichten anzeigen", "—", "Order vorbereiten", "Verkauf vorbereiten (Positionsmenge)"),
                     List.of("Kennung kopieren"));
 
             desk.run(new WorkspaceCommand.ShowTool(PanelKind.ORDERS.id(), true));

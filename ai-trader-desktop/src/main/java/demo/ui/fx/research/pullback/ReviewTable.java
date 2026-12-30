@@ -11,7 +11,6 @@ import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
-import javafx.scene.input.MouseButton;
 
 import java.text.Collator;
 import java.time.LocalDate;
@@ -26,8 +25,6 @@ import java.util.function.Function;
 final class ReviewTable {
     /** What one can do with a row. */
     interface Acts {
-        void open(PullbackMark mark);
-
         ContextMenu menu(PullbackMark mark);
     }
 
@@ -67,9 +64,6 @@ final class ReviewTable {
 
     private TableRow<PullbackReview> row() {
         TableRow<PullbackReview> row = new TableRow<>();
-        row.setOnMouseClicked(event -> {
-            if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2 && row.getItem() != null) acts.open(row.getItem().mark());
-        });
         row.setOnContextMenuRequested(event -> {
             if (row.getItem() == null) return;
             acts.menu(row.getItem().mark()).show(row, event.getScreenX(), event.getScreenY());

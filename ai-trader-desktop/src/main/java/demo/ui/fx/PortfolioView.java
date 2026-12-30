@@ -43,6 +43,7 @@ import demo.ui.fx.account.PositionValuationModel;
 import demo.ui.fx.account.RiskLines;
 import demo.ui.fx.account.SplitTable;
 import demo.ui.fx.panel.InstrumentActions;
+import demo.ui.fx.panel.ListPick;
 import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.practice.PracticeDialogs;
 import demo.ui.fx.practice.PracticeStrip;
@@ -54,6 +55,7 @@ import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.InstrumentColumns;
 import demo.ui.fx.ui.StyleSwitch;
 import demo.ui.fx.ui.TableColumns;
+import demo.ui.fx.workspace.FxWorkspace;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.ListChangeListener;
@@ -69,7 +71,6 @@ import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.ClipboardContent;
-import javafx.scene.input.MouseButton;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
 
@@ -154,12 +155,11 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
     private boolean foreign;
     private String currencySum = "";
     private final ListChangeListener<PositionValuation> currencyListener = change -> updateCurrency();
-    /** The instrument of the position the user has picked; it stays picked while the prices run. */
-    private String picked;
+    /** The instrument of the position the user has marked; it stays marked while the prices run. */
+    private String marked;
     private boolean exchanging;
-    private Consumer<PositionValuation> onPosition = position -> { };
     private final ListChangeListener<PositionValuation> exchangeBegins = change -> exchanging = true;
-    private final ListChangeListener<PositionValuation> exchangeEnds = change -> keepPicked();
+    private final ListChangeListener<PositionValuation> exchangeEnds = change -> keepMarked();
     private final ListChangeListener<AccountCash> cashListener = change -> updateCash();
     private final javafx.beans.value.ChangeListener<AccountId> selectedListener =
             (observable, oldValue, value) -> accountChanged();
@@ -232,7 +232,7 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         sorted.comparatorProperty().bind(positions.comparatorProperty());
         positions.setItems(sorted);
         valuation.rows().addListener(exchangeEnds);
-        positions.getSelectionModel().selectedItemProperty().addListener((observable, before, position) -> pick(position, false));
+        positions.getSelectionModel().selectedItemProperty().addListener((observable, before, position) -> mark(position));
         positions.setRowFactory(table -> row());
         // A position goes into any instrument-bound window by drag-and-drop.
         demo.ui.fx.dnd.InstrumentDrag.source(positions, () -> java.util.Optional.ofNullable(
@@ -271,7 +271,7 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         accountChanged();
     }
 
-    /** Say below the positions how the picked warrant, knock-out or certificate stands; this view closes it. */
+    /** Say below the positions how the marked warrant, knock-out or certificate stands; this view closes it. */
     public void attachProduct(ProductView view) {
         product = view;
         view.setPadding(new Insets(8, 6, 4, 6));
@@ -279,29 +279,28 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         fit();
     }
 
-    /** Told whenever the user picks a position, e.g. to show it in the chart beside the depot. */
-    public void setOnPosition(Consumer<PositionValuation> handler) {
-        onPosition = handler == null ? position -> { } : handler;
+    /** Let a double click or Enter on a position show it in the windows that go by the depot, e.g. the chart beside it. */
+    public void attachPicks(FxWorkspace workspace) {
+        ListPick.in(positions, workspace, PortfolioView::transfer);
     }
 
-    /** @param again whether the same position counts once more, e.g. because the user clicked on it again */
-    private void pick(PositionValuation position, boolean again) {
+    /** What the window says about a position goes by the marked one. */
+    private void mark(PositionValuation position) {
         if (exchanging || position == null || position.position().instrumentId() == null) return;
         String instrument = position.position().instrumentId();
-        if (instrument.equals(picked) && !again) return;
-        picked = instrument;
+        if (instrument.equals(marked)) return;
+        marked = instrument;
         showProduct(position);
-        onPosition.accept(position);
     }
 
-    private void keepPicked() {
+    private void keepMarked() {
         try {
-            if (picked == null) return;
+            if (marked == null) return;
             PositionValuation now = null;
             for (PositionValuation row : positions.getItems()) {
-                if (picked.equals(row.position().instrumentId())) now = row;
+                if (marked.equals(row.position().instrumentId())) now = row;
             }
-            if (now == null) picked = null;
+            if (now == null) marked = null;
             if (now == null) positions.getSelectionModel().clearSelection();
             else if (positions.getSelectionModel().getSelectedItem() != now) positions.getSelectionModel().clearAndSelect(positions.getItems().indexOf(now));
             showProduct(now);
@@ -379,7 +378,7 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
     }
 
     private void accountChanged() {
-        picked = null;
+        marked = null;
         positions.getSelectionModel().clearSelection();
         showProduct(null);
         boolean practising = practising();
@@ -529,7 +528,7 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         TableRow<PositionValuation> row = new TableRow<PositionValuation>();
         MenuItem sale = menuItem("Verkauf vorbereiten (Positionsmenge)", () -> run(actions.prepareSale(), row.getItem()));
         ContextMenu menu = new ContextMenu(
-                menuItem("Chart öffnen", () -> run(actions.openChart(), row.getItem())),
+                menuItem("Im neuen Chart zeigen", () -> run(actions.openChart(), row.getItem())),
                 menuItem("Nachrichten anzeigen", () -> run(actions.openNews(), row.getItem())),
                 new SeparatorMenuItem(),
                 menuItem("Order vorbereiten", () -> run(actions.prepareOrder(), row.getItem())),
@@ -554,11 +553,6 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
             Tooltip tip = new Tooltip(details(item));
             tip.setOnShowing(event -> tip.setText(details(item)));
             row.setTooltip(tip);
-        });
-        row.setOnMouseClicked(event -> {
-            if (event.getButton() != MouseButton.PRIMARY || row.isEmpty()) return;
-            if (event.getClickCount() == 1) pick(row.getItem(), true);
-            if (event.getClickCount() == 2) run(actions.openChart(), row.getItem());
         });
         return row;
     }
@@ -1004,6 +998,7 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         if (ownsValuation) valuation.close();
     }
 
+    /** A position as an instrument at its venue: for a drag or the windows that go by the depot. */
     static demo.ui.fx.dnd.InstrumentTransfer transfer(PositionValuation position) {
         if (position.instrument() != null) {
             com.aresstack.aitrader.domain.Listing listing = position.listing() != null && position.listing().instrumentId().equals(position.instrument().id())

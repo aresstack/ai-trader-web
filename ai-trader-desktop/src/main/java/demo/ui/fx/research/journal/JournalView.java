@@ -7,13 +7,16 @@ import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.trading.history.TradeHistory;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.journal.JournalFigures;
 import com.aresstack.aitrader.domain.journal.JournalHabit;
 import com.aresstack.aitrader.domain.journal.JournalHabits;
 import com.aresstack.aitrader.domain.journal.JournalReview;
 import com.aresstack.aitrader.domain.journal.JournalTrade;
 import com.aresstack.aitrader.domain.trading.history.ImportPreview;
+import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.export.ExportActions;
+import demo.ui.fx.panel.ListPick;
 import demo.ui.fx.research.school.SchoolDesk;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.ChoiceMenu;
@@ -30,7 +33,6 @@ import javafx.geometry.Pos;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SplitPane;
-import javafx.scene.input.KeyCode;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -47,6 +49,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -138,12 +141,8 @@ final class JournalView extends BorderPane implements AutoCloseable {
         table.getSelectionModel().selectedItemProperty().addListener((observable, before, trade) -> {
             if (!arranging && trade != null) look(trade);
         });
-        table.setOnMouseClicked(event -> {
-            if (event.getClickCount() == 2) current().ifPresent(trade -> open(PanelKind.CHART, trade));
-        });
-        table.setOnKeyPressed(event -> {
-            if (event.getCode() == KeyCode.ENTER) current().ifPresent(trade -> open(PanelKind.CHART, trade));
-        });
+        ListPick.in(table, workspace, trade -> InstrumentTransfer.byId(trade.instrument().key(), trade.instrument().label()))
+                .by(JournalTrade::id).does((trade, chart) -> with(trade, found -> workspace.pick(found, null, chart)));
         groups.setOnMouseClicked(event -> {
             JournalReview.Group group = groups.getSelectionModel().getSelectedItem();
             if (event.getClickCount() == 2 && group != null) group(group);
@@ -240,10 +239,6 @@ final class JournalView extends BorderPane implements AutoCloseable {
         detail.show(trade);
     }
 
-    private Optional<JournalTrade> current() {
-        return Optional.ofNullable(table.getSelectionModel().getSelectedItem());
-    }
-
     private void empty() {
         JournalUi.show(top.getChildren().getLast(), false);
         JournalUi.show(aspect, false);
@@ -318,11 +313,16 @@ final class JournalView extends BorderPane implements AutoCloseable {
     // ── Ways to other windows ───────────────────────────────────
 
     private void open(PanelKind kind, JournalTrade trade) {
+        with(trade, found -> workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(kind, found, null)));
+    }
+
+    /** Finds the security of a trade in the background and goes on with it on the JavaFX thread. */
+    private void with(JournalTrade trade, Consumer<Instrument> then) {
         if (workspace == null) return;
         context.worker().execute(() -> {
             try {
                 context.overview().instrument(trade.instrument().instrumentId()).or(() -> context.trading().data().instrument(trade.instrument())).ifPresentOrElse(
-                        found -> Platform.runLater(() -> workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(kind, found, null))),
+                        found -> Platform.runLater(() -> then.accept(found)),
                         () -> Platform.runLater(() -> tell(trade.instrument().label() + " finde ich gerade nicht. Abgelaufene Scheine gibt es bei der Bank nicht mehr.")));
             } catch (RuntimeException unreachable) {
                 Platform.runLater(() -> tell("Das geht erst nach der Anmeldung."));
