@@ -1,0 +1,32 @@
+{
+  "id": "derivate/optionsschein-auswaehlen",
+  "title": "Den richtigen Optionsschein finden",
+  "minutes": 5,
+  "advisor": "handel",
+  "opening": "Fünf Fragen entscheiden, ob ein Optionsschein zu deiner Idee passt.",
+  "steps": [
+    { "say": "Ich öffne die Suche für Optionsscheine. Tausende stehen zur Wahl, und die meisten davon passen nicht zu dir.",
+      "do": [ { "open": { "window": "warrants" } } ] },
+    { "say": "Die erste Frage lautet: Wohin soll die Aktie steigen, und bis wann? Ohne eine Antwort darauf ist jeder Schein der falsche." },
+    { "say": "Die zweite Frage ist die Restlaufzeit. Sie soll mindestens dreimal so lang sein, wie du den Schein halten willst.",
+      "picture": "zeitwert.svg" },
+    { "say": "Denn in den letzten Wochen verliert ein Schein am schnellsten an Wert, auch wenn sich die Aktie gar nicht bewegt.",
+      "picture": "zeitwert.svg" },
+    { "ask": "Du willst einen Schein etwa einen Monat halten. Welche Restlaufzeit passt?",
+      "choices": [ "Drei Monate oder mehr", "Genau ein Monat", "Zwei Wochen" ],
+      "right": 0,
+      "because": [ "Genau. Mit dreimal so viel Zeit bist du wieder draußen, bevor der Wert schnell schmilzt.",
+                   "Dann hältst du ihn genau in den Wochen, in denen er am schnellsten an Wert verliert.",
+                   "Der Schein verfällt, bevor deine Idee aufgehen kann." ] },
+    { "say": "Die dritte Frage ist der Basispreis. Nah am heutigen Kurs reagiert der Schein ordentlich auf die Aktie, ohne ein Lotterielos zu sein." },
+    { "say": "Die vierte Frage ist die erwartete Schwankung. Ist sie viel höher als bei anderen Emittenten, bezahlst du sie mit." },
+    { "say": "Und die fünfte Frage ist die Spanne zwischen Kauf und Verkauf. Die verlierst du sofort, also lieber ein Prozent als fünf." },
+    { "ask": "Die Aktie steigt um ein Prozent, der Schein fällt trotzdem. Was ist am wahrscheinlichsten?",
+      "choices": [ "Die erwartete Schwankung ist gesunken", "Der Emittent hat sich verrechnet", "Die Börse hat geschlossen" ],
+      "right": 0,
+      "because": "Nach Quartalszahlen zum Beispiel sinkt die erwartete Schwankung schlagartig, und mit ihr der Wert des Scheins." }
+  ],
+  "remember": "Laufzeit lang genug, nah am Geld, enge Spanne, erwartete Schwankung prüfen, Emittenten vergleichen.",
+  "terms": [ "Basispreis", "Restlaufzeit", "Omega", "Spread" ],
+  "asOf": "2026-12-30"
+}
