@@ -5,6 +5,9 @@ import com.aresstack.aitrader.application.trading.cost.CostPlanning;
 import com.aresstack.aitrader.domain.research.etf.EtfScreening;
 import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
+import demo.ui.fx.setup.access.AccessState;
+import demo.ui.fx.setup.access.Accesses;
+import demo.ui.fx.setup.access.FakeAccess;
 import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
@@ -109,6 +112,9 @@ class EtfScreenerViewTest {
         }
         ExecutorService worker = Executors.newCachedThreadPool();
         AtomicBoolean connected = new AtomicBoolean(false);
+        FakeAccess login = new FakeAccess("comdirect", AccessState.Kind.SIGNED_OUT);
+        login.check();
+        Accesses.use(login.alone());
         try {
             EtfWorkbench bench = bench(home, CostPlanning.unavailable("Tarif nicht bestätigt."));
             EtfScreenerView view = onFx(() -> {
@@ -120,7 +126,7 @@ class EtfScreenerViewTest {
             TableView<EtfVariants.Variant> variants = table(view, "#etf-variants");
             onFx(() -> {
                 assertTrue(results.getItems().isEmpty(), "nothing is asked before the login");
-                assertTrue(((Label) view.lookup("#etf-sources")).getText().contains("Nach der Anmeldung"));
+                assertTrue(view.lookup("#access-hint-comdirect").isVisible(), "the way to the login stands in the window");
                 connected.set(true);
                 view.connectionChanged();
                 return null;
@@ -140,6 +146,7 @@ class EtfScreenerViewTest {
                 return null;
             });
         } finally {
+            Accesses.use(null);
             worker.shutdownNow();
         }
     }

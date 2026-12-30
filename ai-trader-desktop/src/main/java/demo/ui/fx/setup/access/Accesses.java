@@ -9,12 +9,14 @@ import demo.ui.fx.research.news.MarketIntel;
 import demo.ui.fx.research.screener.FinvizAccessSettings;
 import demo.ui.fx.setup.access.AccessState.Kind;
 import demo.ui.fx.setup.access.KeePassAccess.Coupling;
+import javafx.stage.Window;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BiConsumer;
 import java.util.stream.Stream;
 
 /**
@@ -34,11 +36,14 @@ public final class Accesses {
     public static final String DATA = "data";
     public static final String ADVISORS = "advisors";
 
+    private static volatile Accesses running;
+
     private final KeePassAccess keePass;
     private final List<Group> groups;
     private final Executor worker;
     private final AtomicBoolean open = new AtomicBoolean();
     private final List<Runnable> opened = new CopyOnWriteArrayList<>();
+    private volatile BiConsumer<Window, String> page = (owner, id) -> { };
 
     /** @param worker where everything runs that asks a provider or KeePass */
     public Accesses(KeePassAccess keePass, List<Group> groups, Executor worker) {
@@ -77,9 +82,30 @@ public final class Accesses {
                 new Group(LOGIN, "Anmeldung", List.of(keePass, new BrokerAccess(broker, sources))),
                 new Group(DATA, "Nachrichten und Daten", DataAccesses.demo(sources, keePass)),
                 new Group(ADVISORS, "Berater", List.of(
-                        new DemoAccess(ModelAccess.offer(ModelSettings.DEFAULT_ADDRESS), AccessState.of(Kind.WORKS)),
-                        new DemoAccess(CreditAccess.offer(CreditAccess.ID), AccessState.of(Kind.WORKS).saying("noch 12,40 $"))))),
+                        // The advisors say themselves that nobody answers in the demo.
+                        new DemoAccess(ModelAccess.offer(ModelSettings.DEFAULT_ADDRESS), AccessState.of(Kind.WORKS), AccessState.of(Kind.WORKS)),
+                        new DemoAccess(CreditAccess.offer(CreditAccess.ID), AccessState.of(Kind.MISSING), AccessState.of(Kind.WORKS).saying("noch 12,40 $"))))),
                 worker);
+    }
+
+    /** The accesses of the running program, for a window that is built without the program's services. */
+    public static Optional<Accesses> running() {
+        return Optional.ofNullable(running);
+    }
+
+    /** @param accesses those of the program that starts now; null once it ends */
+    public static void use(Accesses accesses) {
+        running = accesses;
+    }
+
+    /** @param page shows the user the access with the given id where it is set up */
+    public void openWith(BiConsumer<Window, String> page) {
+        this.page = page;
+    }
+
+    /** Leads to where the access is set up, and comes back when the user is done there. */
+    public void open(Window owner, String id) {
+        page.accept(owner, id);
     }
 
     /** The safe that keeps the keys of all others. */

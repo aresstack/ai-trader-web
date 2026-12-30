@@ -43,7 +43,7 @@ class BackgroundFeatureTest {
             BackgroundModel background = services.find(BackgroundModel.class).orElseThrow();
             BackgroundRefusal refusal = assertThrows(BackgroundRefusal.class, () -> background.ask(BackgroundTask.of("Tagesbericht", "Fasse zusammen.", "Kurse")));
             assertEquals(BackgroundRefusal.Reason.NO_MODEL, refusal.reason());
-            assertEquals("Es ist noch kein Sprachmodell eingerichtet. Über das Zahnrad oben im Assistenten wählst du Adresse und Modell.", refusal.getMessage());
+            assertEquals("Es ist noch kein Sprachmodell eingerichtet. Das geht in den Einstellungen unter „Zugänge“.", refusal.getMessage());
             assertTrue(services.find(com.aresstack.aitrader.application.tools.DeskToolbox.class).orElseThrow().find("ai_costs").isPresent());
         }
     }
