@@ -183,7 +183,7 @@ final class EventDesk implements CalendarReader {
         return () -> connectionListeners.remove(listener);
     }
 
-    /** Asks the calendar window for a date: the one that is open, else the next that opens. FX thread. */
+    /** Asks the calendar window for a date: the one on the screen, else the next that comes there. FX thread. */
     void want(Wanted date) {
         wanted = date;
         wantedListeners.forEach(Runnable::run);

@@ -3,9 +3,7 @@ package demo.ui.fx.research.news;
 import com.aresstack.aitrader.adapter.demo.app.DemoCompanies;
 import com.aresstack.aitrader.adapter.demo.app.DemoIndexes;
 import com.aresstack.aitrader.application.MarketOverview;
-import com.aresstack.aitrader.application.events.CompanyNames;
 import com.aresstack.aitrader.application.impact.Companies;
-import com.aresstack.aitrader.application.impact.Company;
 import com.aresstack.aitrader.application.news.reaction.StoryMarkets;
 import com.aresstack.aitrader.application.news.story.NewsStory;
 import com.aresstack.aitrader.application.research.ResearchServices;
@@ -35,7 +33,7 @@ final class StoryValues {
 
     private final StoryMarkets markets = new StoryMarkets(DemoMode.active() ? List.of(lead("US", DemoIndexes.US_INSTRUMENT), lead("DE", DemoIndexes.INSTRUMENT))
             : LeadIndexes.bundled());
-    private final Companies companies;
+    private final ValueNames names;
     private final InstrumentDirectory directory;
     private final MarketOverview overview;
     private final ResearchServices services;
@@ -44,7 +42,7 @@ final class StoryValues {
 
     /** @param worker where a security is looked up at the broker; never the interface thread */
     StoryValues(Companies companies, InstrumentDirectory directory, MarketOverview overview, ResearchServices services, Executor worker) {
-        this.companies = companies;
+        this.names = new ValueNames(companies, () -> directory);
         this.directory = directory;
         this.overview = overview;
         this.services = services;
@@ -82,9 +80,7 @@ final class StoryValues {
     }
 
     Optional<String> name(String isin) {
-        return companies.find(isin).map(Company::name).or(() -> directory.byIsin(isin).map(KnownInstrument::name))
-                .or(() -> invented(isin).map(Instrument::name))
-                .map(CompanyNames::shortName).filter(name -> !name.isBlank());
+        return names.apply(isin);
     }
 
     void open(Value value) {

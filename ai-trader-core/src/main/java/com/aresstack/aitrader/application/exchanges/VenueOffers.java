@@ -11,6 +11,7 @@ import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.MarketDataSnapshot.Quote;
 import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.currency.ExchangeRate;
 import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.cost.OrderValue;
@@ -95,6 +96,13 @@ public final class VenueOffers {
             return rows.stream().filter(row -> row.behind().isPresent()).reduce((first, second) -> second);
         }
 
+        /** The exchange rates behind the amounts, and those nobody has, in words, each once. */
+        public List<String> rates(CurrencyRates rates) {
+            return rows.stream().flatMap(row -> row.value().stream())
+                    .map(value -> value.rate().map(ExchangeRate::describe).orElseGet(() -> rates.missing(value.volume().currency(), currency)))
+                    .filter(words -> !words.isEmpty()).distinct().toList();
+        }
+
         /** Whether at least one venue has a price and none of them a known fee, e.g. before the tariff is confirmed. */
         public boolean feesMissing() {
             List<VenueOffer> priced = rows.stream().filter(row -> row.value().isPresent()).toList();
@@ -111,7 +119,7 @@ public final class VenueOffers {
     }
 
     /** Who has issued a product, from its terms where the broker does not say; empty when nobody does. */
-    static String issuer(ProductLink link) {
+    public static String issuer(ProductLink link) {
         String issuer = link.instrument().issuer();
         return issuer.isBlank() ? link.terms().map(DerivativeTerms::issuer).orElse("") : issuer;
     }
@@ -131,6 +139,15 @@ public final class VenueOffers {
      */
     public static boolean direct(Listing listing, String issuer) {
         return DirectTrading.at(listing, issuer);
+    }
+
+    /**
+     * The same for a sum of money or a number of pieces.
+     *
+     * @param before the number of pieces found last, or null; see {@link OrderAmount#at}
+     */
+    public Answer compare(ExchangeBoard board, ProductLink link, OrderDraft.Side side, OrderAmount amount, BigDecimal before) {
+        return compare(board, Order.of(link, side, amount.at(piece(board, side).map(Money::amount).orElse(null), before)));
     }
 
     public Answer compare(ExchangeBoard board, Order order) {

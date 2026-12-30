@@ -213,13 +213,15 @@ class PicturesOfEveryWindowTest {
         return false;
     }
 
-    /** Whether nothing cuts this point off: a table shows no more than its own area. */
+    /** Whether nothing cuts this point off or lies on it: a table shows no more than its own area. */
     private static boolean seen(Node node, double x, double y) {
         if (x < 0 || y < 0 || x > node.getScene().getWidth() || y > node.getScene().getHeight()) return false;
         for (Node step = node; step != null; step = step.getParent()) {
             if (step.getClip() != null && !step.localToScene(step.getClip().getBoundsInParent()).contains(x, y)) return false;
+            if (step.getStyleClass().contains("notice-card")) return true;
         }
-        return true;
+        // A notice lies on everything else.
+        return node.getScene().getRoot().lookupAll(".notice-card").stream().noneMatch(card -> card.localToScene(card.getLayoutBounds()).contains(x, y));
     }
 
     private static String way(Node node) {

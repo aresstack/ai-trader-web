@@ -79,6 +79,8 @@ class PullbackTypesTest {
         assertFalse(PullbackSpan.MONTH.notable(4));
         assertTrue(PullbackSpan.TODAY.slight(-0.9), "between slight and notable a fall is shown, but nobody is led to it");
         assertFalse(PullbackSpan.TODAY.slight(-2));
+        assertTrue(PullbackSpan.TODAY.clear(-2) && !PullbackSpan.TODAY.clear(-1.9), "smaller ones come behind it");
+        assertTrue(PullbackSpan.WEEK.clear(-4) && !PullbackSpan.WEEK.clear(-3.9));
     }
 
     @Test

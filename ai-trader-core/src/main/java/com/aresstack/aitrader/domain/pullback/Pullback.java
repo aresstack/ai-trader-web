@@ -40,6 +40,11 @@ public record Pullback(PullbackStock stock, PullbackSpan span, PullbackDrop drop
         return span.slight(drop.percent());
     }
 
+    /** True when the fall is large enough to be looked at before smaller ones. */
+    public boolean clear() {
+        return span.clear(drop.percent());
+    }
+
     public boolean dismissed() {
         return mark != null && mark.kind() == PullbackMark.Kind.DISMISSED;
     }

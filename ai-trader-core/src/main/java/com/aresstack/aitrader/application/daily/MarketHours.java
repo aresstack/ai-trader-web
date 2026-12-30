@@ -42,8 +42,19 @@ final class MarketHours {
         return next;
     }
 
+    /** When the exchange of a country opens: New York for "US", Frankfurt for any other. */
+    static LocalTime opening(String country, LocalDate day, ZoneId zone) {
+        TradingCalendar exchange = country.equals("US") ? NEW_YORK : FRANKFURT;
+        return day.atTime(exchange.sessionOpen(day)).atZone(exchange.zone()).withZoneSameInstant(zone).toLocalTime();
+    }
+
     static LocalTime opening(LocalDate day, ZoneId zone) {
-        return day.atTime(NEW_YORK.sessionOpen(day)).atZone(NEW_YORK.zone()).withZoneSameInstant(zone).toLocalTime();
+        return opening("US", day, zone);
+    }
+
+    /** When New York closes, and with it the day of every security: German shares are traded up to then, too. */
+    static LocalTime closing(LocalDate day, ZoneId zone) {
+        return day.atTime(NEW_YORK.sessionClose(day)).atZone(NEW_YORK.zone()).withZoneSameInstant(zone).toLocalTime();
     }
 
     /** What is unusual between the two days, both included, the earliest first. */
@@ -77,8 +88,7 @@ final class MarketHours {
                         + DailyText.time(opening) + "."));
             }
             if (NEW_YORK.shortDay(day)) {
-                LocalTime close = day.atTime(NEW_YORK.sessionClose(day)).atZone(NEW_YORK.zone()).withZoneSameInstant(zone).toLocalTime();
-                notes.add(new Note(day, "Wall Street", List.of("New York"), DailyText.upper(when) + " schließt die Wall Street schon um " + DailyText.time(close) + "."));
+                notes.add(new Note(day, "Wall Street", List.of("New York"), DailyText.upper(when) + " schließt die Wall Street schon um " + DailyText.time(closing(day, zone)) + "."));
             }
         }
         return notes;

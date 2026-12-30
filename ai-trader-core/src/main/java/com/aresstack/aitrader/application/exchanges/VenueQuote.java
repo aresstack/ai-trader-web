@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.exchanges;
 
+import com.aresstack.aitrader.application.trading.data.QuoteReading;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.MarketDataSnapshot.Quote;
@@ -117,12 +118,14 @@ public record VenueQuote(Listing listing, Optional<MarketDataSnapshot> snapshot,
         Instant reference = Stream.of(value.last(), value.bid(), value.ask()).flatMap(Optional::stream)
                 .map(Quote::time).filter(Objects::nonNull).max(Instant::compareTo)
                 .orElse(value.receivedAt());
-        if (Duration.between(reference, now).compareTo(staleAfter) > 0) return Freshness.STALE;
-        return delayed(value.quality()) ? Freshness.DELAYED : Freshness.CURRENT;
+        boolean delayed = delayed(value.quality());
+        // A venue that hands out its prices late has none that is younger.
+        if (Duration.between(reference, now).compareTo(delayed ? staleAfter.plus(QuoteReading.USUAL_DELAY) : staleAfter) > 0) return Freshness.STALE;
+        return delayed ? Freshness.DELAYED : Freshness.CURRENT;
     }
 
     /** Provider qualities such as "delayed", "DLY" or "verzögert". */
-    static boolean delayed(String quality) {
+    public static boolean delayed(String quality) {
         String text = quality == null ? "" : quality.toLowerCase(Locale.ROOT);
         return text.contains("delay") || text.equals("dly") || text.contains("verz");
     }

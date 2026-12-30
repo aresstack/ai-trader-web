@@ -11,6 +11,7 @@ import com.aresstack.aitrader.application.world.HeadlinePlaces;
 import com.aresstack.aitrader.application.world.LeadIndexes;
 import com.aresstack.aitrader.application.world.WorldCases;
 import com.aresstack.aitrader.application.world.WorldCountries;
+import com.aresstack.aitrader.application.world.WorldDates;
 import com.aresstack.aitrader.application.world.WorldSituation;
 import com.aresstack.aitrader.application.world.WorldTopics;
 import com.aresstack.aitrader.domain.NewsHeadline;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
@@ -86,6 +88,24 @@ class DemoWorldTest {
         Company trailhaven = companies.search("Trailhaven").get(0);
         assertTrue(chain.exposures(trailhaven.isin()).get(0).supply(), "most of its goods come from Vietnam");
         assertTrue(chain.describe(chain.exposures(trailhaven.isin()).get(0)).contains("41 % des Einkaufs"), chain.describe(chain.exposures(trailhaven.isin()).get(0)));
+    }
+
+    @Test void theEventsAreHeadingForInventedDatesOfTheComingWeeks() {
+        WorldCases.Board board = board(NOW);
+        LocalDate today = LocalDate.of(2026, 12, 30);
+        List<WorldDates.Entry> dates = DemoWorldDates.between(today);
+
+        for (WorldDates.Entry date : dates) {
+            assertTrue(date.first().isAfter(today) && date.last().isBefore(today.plusDays(100)), date.toString());
+            assertTrue(board.cases().stream().anyMatch(date::belongsTo), "belongs to an event: " + date.title());
+            assertFalse(places.countries(date.country()).isEmpty(), "stands on the globe: " + date.country());
+            assertTrue(date.publisher().contains("erfunden") && date.url().isEmpty(), "no page says so");
+        }
+        WorldDates source = DemoWorldDates.source(Clock.fixed(NOW, ZoneOffset.UTC));
+        assertEquals(List.of("Anhörung zu den US-Zöllen auf Halbleiter", "Erste Stufe der US-Zölle auf Chips gilt", "Zweite Stufe der US-Zölle auf Chips gilt"),
+                source.ahead(board.find("zoelle-halbleiter").orElseThrow(), today).stream().map(WorldDates.Entry::title).toList());
+        assertEquals(java.time.DayOfWeek.SUNDAY, source.ahead(board.find("wahl@FR").orElseThrow(), today).get(0).first().getDayOfWeek());
+        assertEquals(1, source.withoutDay(today, today.plusDays(100)).size(), "one is still without a day");
     }
 
     @Test void headlinesOfLaterTodayAreNotOutYet() {
