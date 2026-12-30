@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalDouble;
 
 /**
  * The honest balance: every idea is written down when it comes up and followed to its target, its stop or its
@@ -63,8 +64,9 @@ public final class IdeaBook {
      *
      * @return the ideas that ended by it
      */
-    public List<IdeaEntry> follow(IdeaMarkets markets) {
+    public List<IdeaEntry> follow(IdeaMarkets markets, IdeaFacts facts) {
         Map<String, List<DailyBar>> indexes = new HashMap<>();
+        Map<String, Optional<Double>> euros = new HashMap<>();
         List<IdeaEntry> ended = new java.util.ArrayList<>();
         for (IdeaEntry entry : entries()) {
             if (!entry.open()) continue;
@@ -74,13 +76,18 @@ public final class IdeaBook {
             if (bars.isEmpty() || bars.get().days().isEmpty()) continue;
             IdeaStock stock = IdeaStock.of(security, bars.get().days(), bars.get().homeVolume(), clock.instant());
             IdeaOutcome next = IdeaFollower.follow(entry.idea(), stock, indexes.computeIfAbsent(security.market(), markets::index),
-                    IdeaFollower.COSTS_PERCENT);
+                    IdeaFollower.COSTS_PERCENT, euros.computeIfAbsent(security.currency(), currency -> Optional.ofNullable(euros(facts, currency))).orElse(null));
             if (next.equals(entry.outcome())) continue;
             IdeaEntry updated = entry.with(next);
             store.update(updated);
             if (next.closed()) ended.add(updated);
         }
         return ended;
+    }
+
+    private static Double euros(IdeaFacts facts, String currency) {
+        OptionalDouble known = facts.euros(currency);
+        return known.isPresent() ? known.getAsDouble() : null;
     }
 
     public Optional<IdeaEntry> putAside(String id, Dislike reason) {

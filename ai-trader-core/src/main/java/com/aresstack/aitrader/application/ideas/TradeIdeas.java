@@ -49,12 +49,13 @@ public final class TradeIdeas {
      * Everything the ideas are made from.
      *
      * @param sources     where candidates come from, in the order they are listed to the user
+     * @param products    finds the product that is really traded beside the calculated one
      * @param preferences what the user wants proposals for, asked anew for every run
      * @param positions   what the user holds, real and practice; may take a moment
      * @param authorName  what the user calls an author, e.g. "Handelsberater"
      */
     public record Parts(Clock clock, IdeaStore store, IdeaMarkets markets, IdeaFacts facts, IdeaPlanner planner, PositionAdvisor advisor,
-                        List<IdeaSource> sources, Supplier<IdeaPreferences> preferences, Supplier<List<HeldPosition>> positions,
+                        List<IdeaSource> sources, IdeaProducts products, Supplier<IdeaPreferences> preferences, Supplier<List<HeldPosition>> positions,
                         Function<String, String> authorName) {
         public Parts {
             Objects.requireNonNull(clock, "clock");
@@ -64,15 +65,21 @@ public final class TradeIdeas {
             planner = planner == null ? IdeaPlanner.none() : planner;
             Objects.requireNonNull(advisor, "advisor");
             sources = List.copyOf(sources);
+            products = products == null ? IdeaProducts.none() : products;
             Objects.requireNonNull(preferences, "preferences");
             positions = positions == null ? List::of : positions;
             authorName = authorName == null ? id -> id : authorName;
         }
     }
 
-    /** How far a run is; {@code total} is zero while nothing is counted yet. */
-    public record Progress(boolean running, int done, int total) {
-        static final Progress IDLE = new Progress(false, 0, 0);
+    /**
+     * How far a run is.
+     *
+     * @param step  what it is doing, in words the user reads: "Kurse von 500 Werten durchsehen"
+     * @param total zero while nothing is counted yet
+     */
+    public record Progress(boolean running, String step, int done, int total) {
+        static final Progress IDLE = new Progress(false, "", 0, 0);
     }
 
     /** One idea source as the user sees it: what it is, what it achieved and how much it counts. */
@@ -184,7 +191,7 @@ public final class TradeIdeas {
         Map<String, SourceChoice> changed = new TreeMap<>(choices());
         if (choice == null || choice == SourceChoice.AUTOMATIC) changed.remove(sourceId);
         else changed.put(sourceId, choice);
-        parts.store().value(CHOICES, new Choices(changed));
+        parts.store().keep(CHOICES, new Choices(changed));
         tell();
     }
 
@@ -209,8 +216,7 @@ public final class TradeIdeas {
     public IdeaBoard refresh() {
         if (!run.tryLock()) return board;
         try {
-            progress = new Progress(true, 0, 0);
-            tell();
+            step("Depot ansehen", 0, 0);
             show(compute());
         } finally {
             progress = Progress.IDLE;
@@ -239,7 +245,8 @@ public final class TradeIdeas {
         List<PositionAdvice> positions = advise(held);
         show(withPositions(board, positions));
 
-        book.follow(parts.markets());
+        step("Frühere Ideen verfolgen", 0, 0);
+        book.follow(parts.markets(), parts.facts());
         IdeaRun wide = new IdeaRun(now, preferences, note -> {
             if (!notes.contains(note)) notes.add(note);
         });
@@ -281,8 +288,14 @@ public final class TradeIdeas {
         }
         List<IdeaEntry> buy = new ArrayList<>();
         for (IdeaSelection.Contender chosen : IdeaSelection.choose(contenders)) {
-            if (chosen.fresh() && !book.write(chosen.entry().idea())) continue;
-            buy.add(chosen.entry());
+            if (!chosen.fresh()) {
+                buy.add(chosen.entry());
+                continue;
+            }
+            IdeaStock stock = stocks.get(chosen.entry().idea().security().key());
+            step("Passende Produkte suchen", buy.size(), IdeaSelection.MOST);
+            IdeaEntry entry = IdeaEntry.open(withProduct(chosen.entry().idea(), stock, preferences));
+            if (book.write(entry.idea())) buy.add(entry);
         }
         Set<String> shown = new HashSet<>(buy.stream().map(entry -> entry.idea().security().key()).toList());
         watch.removeIf(one -> shown.contains(one.security().key()));
@@ -296,6 +309,24 @@ public final class TradeIdeas {
         return new IdeaBoard(now, pass.session(), buy, positions, watch, refused, pass.withPrices(),
                 (int) candidates.stream().filter(candidate -> candidate.role() != Candidate.Role.SUPPORT).map(candidate -> candidate.security().key())
                         .distinct().count(), notes);
+    }
+
+    private void step(String what, int done, int total) {
+        progress = new Progress(true, what, done, total);
+        tell();
+    }
+
+    /** With the product the user would really buy, when one is found; the calculated ones are there in any case. */
+    private TradeIdea withProduct(TradeIdea idea, IdeaStock stock, IdeaPreferences preferences) {
+        if (!preferences.product().derivative()) return idea;
+        LocalDate today = MarketDays.today(idea.security().market(), parts.clock().instant());
+        try {
+            return TypicalProducts.Need.of(stock, idea.levels(), idea.horizon(), today, parts.facts())
+                    .flatMap(need -> parts.products().find(preferences.product(), idea.security(), need)).map(idea::with).orElse(idea);
+        } catch (RuntimeException failure) {
+            System.getLogger(TradeIdeas.class.getName()).log(System.Logger.Level.WARNING, "Zu einer Idee wurde kein Produkt gesucht.", failure);
+            return idea;
+        }
     }
 
     private record Pass(List<Candidate> candidates, int withPrices, LocalDate session) {
@@ -316,10 +347,8 @@ public final class TradeIdeas {
         LocalDate newest = null;
         for (IdeaSecurity security : securities) {
             if (Thread.currentThread().isInterrupted()) break;
-            if (stage == IdeaSource.Stage.WIDE && ++done % 10 == 0) {
-                progress = new Progress(true, done, securities.size());
-                tell();
-            }
+            boolean wide = stage == IdeaSource.Stage.WIDE;
+            if (done++ % (wide ? 10 : 1) == 0) step(wide ? "Kurse durchsehen" : "Auffällige Werte genauer ansehen", done - 1, securities.size());
             Optional<IdeaStock> stock = load.apply(security).filter(known -> known.size() > 0);
             if (stock.isEmpty()) continue;
             withPrices++;
@@ -416,7 +445,7 @@ public final class TradeIdeas {
         if (stock.isEmpty()) return new Verdict(null, "Zu " + security.name() + " sind keine Tageskurse bekannt.");
         IdeaPreferences preferences = parts.preferences().get();
         IdeaSelection.Context context = context(parts.clock().instant(), new IdeaPreferences(preferences.markets(), preferences.ownLists(),
-                Set.of(proposal.horizon()), preferences.derivatives(), preferences.falling()), List.of());
+                Set.of(proposal.horizon()), preferences.product(), preferences.falling()), List.of());
         Candidate.Builder lead = Candidate.lead(IdeaProposal.SOURCE, security, proposal.direction(), proposal.horizon()).lapses(proposal.lapses());
         proposal.reasons().forEach(lead::because);
         proposal.objections().forEach(lead::but);
@@ -442,7 +471,7 @@ public final class TradeIdeas {
         }
         IdeaSelection.Decision decision = IdeaSelection.decide(IdeaSelection.drafts(all).get(0), stock.get(), context);
         if (decision.idea() == null) return new Verdict(null, decision.refused().rule() + ": " + decision.refused().reason() + ".");
-        TradeIdea idea = decision.idea().by(proposal.author());
+        TradeIdea idea = withProduct(decision.idea().by(proposal.author()), stock.get(), preferences);
         if (!book.write(idea)) return new Verdict(null, "Zu " + security.name() + " läuft schon eine Idee.");
         IdeaEntry entry = book.entry(idea.id()).orElseThrow();
         List<IdeaSelection.Contender> contenders = new ArrayList<>(board.buy().stream().map(IdeaSelection.Contender::standing).toList());
@@ -455,7 +484,7 @@ public final class TradeIdeas {
 
     private void show(IdeaBoard next) {
         board = next;
-        if (next.computed()) parts.store().value(BOARD, next);
+        if (next.computed()) parts.store().keep(BOARD, next);
         tell();
     }
 

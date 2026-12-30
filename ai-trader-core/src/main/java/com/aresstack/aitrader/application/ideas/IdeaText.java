@@ -1,10 +1,12 @@
 package com.aresstack.aitrader.application.ideas;
 
 import com.aresstack.aitrader.domain.ideas.IdeaOutcome;
+import com.aresstack.aitrader.domain.ideas.IdeaProduct;
 import com.aresstack.aitrader.domain.ideas.PriceLevels;
 import com.aresstack.aitrader.domain.ideas.TrackRecord;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
 import com.aresstack.aitrader.domain.ideas.WatchIdea;
+import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
@@ -12,7 +14,9 @@ import java.text.DecimalFormatSymbols;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Currency;
+import java.util.List;
 import java.util.Locale;
 
 /** Puts ideas into the words and figures the window, the start page and the advisors all use. */
@@ -106,6 +110,56 @@ public final class IdeaText {
     /** "2,3-mal das Risiko". */
     public static String ratio(PriceLevels levels) {
         return number(levels.ratio(), 1) + "-mal das Risiko";
+    }
+
+    /** "50 $", "52,50 $": a price somebody chose, without needless zeros. */
+    public static String level(BigDecimal value, String currency) {
+        if (value == null) return "–";
+        int decimals = Math.max(0, value.stripTrailingZeros().scale());
+        return number(value.doubleValue(), decimals == 1 ? 2 : Math.min(4, decimals)) + sign(currency);
+    }
+
+    /** "Call 50 $ bis 18. Juni 2027", "Turbo Long, Knock-out bei 44 $", "Discount-Zertifikat, Cap 58 $, bis 19. März 2027". */
+    public static String product(IdeaProduct product) {
+        DerivativeTerms terms = product.terms();
+        String currency = terms.underlyingCurrency();
+        StringBuilder text = new StringBuilder(product.type().label());
+        if (product.type().hasBarrier()) {
+            text.append(", Knock-out bei ").append(level(terms.barrier() == null ? terms.strike() : terms.barrier(), currency));
+        } else {
+            if (terms.strike() != null) text.append(' ').append(level(terms.strike(), currency));
+            if (terms.cap() != null) text.append(", Cap ").append(level(terms.cap(), currency));
+            if (terms.barrier() != null) text.append(", Barriere ").append(level(terms.barrier(), currency));
+        }
+        if (terms.maturity() != null) text.append(terms.cap() != null || terms.barrier() != null ? ", bis " : " bis ").append(DAY_YEAR.format(terms.maturity()));
+        return text.toString();
+    }
+
+    /** "am Ziel +69 %, am Stopp −43 %": what the product makes of the two marks of the share. */
+    public static String odds(IdeaProduct product) {
+        return "am Ziel " + whole(product.chancePercent()) + ", am Stopp " + whole(-product.riskPercent());
+    }
+
+    /** "+69 %": for figures that are too rough for a decimal. */
+    public static String whole(double percent) {
+        long rounded = Math.round(percent);
+        return rounded == 0 ? "0 %" : (rounded > 0 ? "+" : "−") + number(Math.abs(rounded), 0) + " %";
+    }
+
+    /** What the figures of a product rest on, for whoever wants to check them. */
+    public static String basis(IdeaProduct product) {
+        List<String> parts = new ArrayList<>();
+        if (product.volatility() > 0) {
+            parts.add(number(product.volatility() * 100, 0) + " % Schwankung im Jahr" + (product.typical() ? " (die der letzten Monate und ein Aufschlag)" : ""));
+            parts.add(product.rate() == 0 ? "ohne Zinsen" : number(product.rate() * 100, 1) + " % Zinsen");
+        }
+        if (product.euros() != null && !"EUR".equals(product.terms().underlyingCurrency())) {
+            parts.add("einem Euro zu " + number(1 / product.euros(), 2) + sign(product.terms().underlyingCurrency()));
+        }
+        parts.add(price(product.spread(), product.currency()) + " Abstand zwischen An- und Verkauf");
+        return "Gerechnet mit " + String.join(", ", parts) + ", für den " + DAY.format(product.until()) + ", den letzten Tag der Idee."
+                + (product.volatility() > 0 ? " Stehen Ziel oder Stopp früher da, ist der Schein etwas mehr wert." : "")
+                + (product.typical() ? " Genau diesen Schein gibt niemand aus, er zeigt, worauf es beim Suchen ankommt." : "");
     }
 
     /** "41 % von 214 Fällen mit Gewinn, im Mittel +1,1 %"; says so when there are too few. */

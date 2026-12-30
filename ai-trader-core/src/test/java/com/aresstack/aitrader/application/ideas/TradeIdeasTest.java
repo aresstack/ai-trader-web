@@ -8,11 +8,14 @@ import com.aresstack.aitrader.domain.ideas.IdeaBoard;
 import com.aresstack.aitrader.domain.ideas.IdeaDirection;
 import com.aresstack.aitrader.domain.ideas.IdeaEntry;
 import com.aresstack.aitrader.domain.ideas.IdeaOutcome;
+import com.aresstack.aitrader.domain.ideas.IdeaProduct;
 import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice;
 import com.aresstack.aitrader.domain.ideas.PriceLevels;
 import com.aresstack.aitrader.domain.ideas.ReasonOrigin;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
+import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -66,6 +69,30 @@ class TradeIdeasTest {
 
         assertEquals(1, ideas.book().entries().size(), "the same idea stays one idea");
         assertEquals(1, ideas.board().buy().size());
+    }
+
+    @Test void everyNewIdeaCarriesTheProductsItCanBeFollowedWith() {
+        List<String> asked = new ArrayList<>();
+        IdeaProducts search = (kind, security, need) -> {
+            asked.add(kind + " " + security.name());
+            var typical = TypicalProducts.of(kind, need).orElseThrow();
+            var ref = new com.aresstack.aitrader.domain.trading.InstrumentRef("", "DEMO01", "XX00000DEMO1", "Demo-Call");
+            var terms = typical.terms();
+            return java.util.Optional.of(new IdeaProduct(kind, new DerivativeTerms(ref, terms.type(), terms.underlying(), terms.underlyingCurrency(),
+                    terms.settlementCurrency(), terms.strike(), terms.cap(), terms.barrier(), terms.ratio(), terms.valuationDate(), terms.maturity(), null,
+                    false, false, "Demobank", java.util.Set.of(), "", null), typical.euros(), typical.volatility(), typical.rate(), typical.day(),
+                    typical.share(), typical.price(), typical.spread(), typical.until(), typical.atTarget(), typical.atStop()));
+        };
+        TradeIdeas ideas = new TradeIdeas(new TradeIdeas.Parts(at(EVENING), store, markets, IdeaFacts.none(), IdeaPlanner.none(), IdeaFixtures.PATIENT,
+                sources(), search, () -> IdeaPreferences.of(List.of("demo")), List::of, id -> id));
+
+        TradeIdea idea = ideas.refresh().buy().get(0).idea();
+
+        assertEquals(List.of("WARRANT Demo A AG"), asked, "only for the product the user buys, and only for what is shown");
+        assertEquals("Demobank", idea.product(TraderProfile.Product.WARRANT).orElseThrow().terms().issuer());
+        assertTrue(idea.product(TraderProfile.Product.KNOCK_OUT).orElseThrow().typical(), "the other kinds are calculated");
+        assertEquals(idea, ideas.book().entries().get(0).idea(), "written down with its products");
+        assertEquals(4, idea.products().size());
     }
 
     @Test void nothingSuggestsItselfIsAFullAnswer() {
@@ -195,7 +222,7 @@ class TradeIdeasTest {
     @Test void positionsGetTheirAdviceAndTheHeldShareIsNoIdea() {
         HeldPosition mine = new HeldPosition(A, "", d(10), 3.0, null, null, TODAY, true, "Übungskonto");
         TradeIdeas ideas = new TradeIdeas(new TradeIdeas.Parts(at(EVENING), store, markets, IdeaFacts.none(), IdeaPlanner.none(), IdeaFixtures.PATIENT,
-                sources(), () -> IdeaPreferences.of(List.of("demo")), () -> List.of(mine), id -> id));
+                sources(), IdeaProducts.none(), () -> IdeaPreferences.of(List.of("demo")), () -> List.of(mine), id -> id));
 
         IdeaBoard board = ideas.refresh();
 
