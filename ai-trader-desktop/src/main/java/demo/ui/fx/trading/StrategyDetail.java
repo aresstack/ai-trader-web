@@ -207,7 +207,7 @@ final class StrategyDetail extends VBox implements AutoCloseable {
             if (!picking && !selling) chart.pick(after == null || after.trade() == null ? -1 : index(after));
         });
         entries.setPlaceholder(new Label("Kein Kauf in dieser Zeit."));
-        return TableColumns.of(entries, "strategy-purchases").always(bought, sold, gain).fills(whyBought, REASON).fills(why, REASON).optional(whyBought, sellPrice, buyPrice)
+        return TableColumns.of(entries, "strategy-purchases").scrolls().always(bought, sold, gain).fills(whyBought, REASON).fills(why, REASON).optional(whyBought, sellPrice, buyPrice)
                 .numbers(buyPrice, sellPrice, gain).install();
     }
 

@@ -349,7 +349,8 @@ class NewsDeskTest {
         await(() -> order.size() == 4);
         assertEquals(List.of("Fonds", "security", "Politik", "Rohstoffe"), order);
 
-        // From then on two at a time.
+        // From then on two at a time. The round before has to be over, or it would take the new ones along.
+        settle(desk);
         names.forEach(this::list);
         order.clear();
         desk.readSite();

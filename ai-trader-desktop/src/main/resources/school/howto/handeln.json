@@ -28,7 +28,7 @@
     "window": "portfolio",
     "answer": "Klick die Position im Depot mit rechts an und wähl den Verkauf. Die Ordermaske ist dann schon ausgefüllt.\nDu bekommst den Geldkurs. Mit einem Limit legst du fest, was du mindestens haben willst.",
     "steps": [
-      {"say": "Ein Rechtsklick auf die Zeile bringt dich zum Verkauf.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Instrument"}}]}
+      {"say": "Ein Rechtsklick auf die Zeile bringt dich zum Verkauf.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Zeile 1 > Rechtsklick > Verkauf vorbereiten"}}]}
     ],
     "lesson": "ruecksetzer/plan-vor-dem-kauf"
   },
