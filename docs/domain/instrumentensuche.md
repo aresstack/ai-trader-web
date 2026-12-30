@@ -40,8 +40,13 @@ Im Demo-Modus ist das Verzeichnis leer: Dort sind alle Werte erfunden.
 Fenstern. Beide verhalten sich gleich und unterscheiden sich nur darin, was mit dem gewählten Treffer geschieht.
 
 - Gesucht wird nach einer kurzen Pause beim Tippen, ab zwei Zeichen. Enter sucht sofort.
-- Oben steht der Name, unter dem man den Wert kennt (`MarketOverview.commonName`), darunter Art, WKN und der Name beim
-  Broker, falls er anders lautet.
+- Über den Treffern stehen die Arten mit ihrer Anzahl (`HitTabs`, `HitKind`): Alle, Aktien, Indizes, Scheine, Fonds,
+  Anleihen, Weitere, wie beim neuen ProTrader im Web. „Scheine“ sind Optionsscheine, Knock-outs und Zertifikate; beim
+  ProTrader stecken sie unter „Weitere“. Eine Art ohne Treffer bleibt an ihrem Platz, ist aber grau. Die gewählte Art
+  bleibt, während man weitertippt, und gilt bis zum Ende der Suche; gibt es gerade nichts davon, stehen alle da.
+  ETFs stehen bei den Fonds; die App unterscheidet beide noch nicht.
+- Bei jedem Treffer steht oben der Name, unter dem man den Wert kennt (`MarketOverview.commonName`), darunter Art, WKN und
+  der Name beim Broker, falls er anders lautet.
 - Pfeiltasten wählen, Enter nimmt den markierten Treffer. Einen Treffer zu einem anderen Text als dem im Feld nimmt Enter
   nie.
 - Enter vor den ersten Treffern sucht sofort und öffnet den Treffer von selbst, wenn kein Zweifel besteht
@@ -49,7 +54,8 @@ Fenstern. Beide verhalten sich gleich und unterscheiden sich nur darin, was mit 
   „Allianz“). „Porsche“ zeigt die Liste, weil zwei Aktien so heißen. Fehlt der DAX, wird seine gleichnamige Indikation
   (DE000GVEDAX4) nicht an seiner Stelle geöffnet.
 - Escape beendet die Suche.
-- Unter der Liste steht die Zahl der Treffer. Zu wie vielen der Broker keine Angaben liefert, sagt der Tooltip dort.
+- Unter der Liste steht nur etwas, wenn etwas fehlt: zu wie vielen Treffern der Broker keine Angaben liefert (welche,
+  sagt der Tooltip) oder dass er mehr gefunden hat, als geladen wurden.
 
 ## Handelsplatz eines Treffers
 
@@ -90,7 +96,8 @@ Suchfenster bei comdirect leer, und der ETF-Screener erkannte handelbare Fonds n
 
 ## Tests
 
-Core: `RankedInstrumentSearchTest`, `InstrumentDirectoryTest`, `SearchTextTest`, `SelectionPolicyTest`, `TradingVenueTest`.
+Core: `RankedInstrumentSearchTest`, `InstrumentDirectoryTest`, `SearchTextTest`, `HitKindTest`, `SelectionPolicyTest`,
+`TradingVenueTest`.
 Adapter: `TbmxInstrumentSearchPortTest`.
 Desktop: `InstrumentFinderTest` (mit `AITRADER_FX_TEST=1`, echte Tastendrücke), `InstrumentTextTest`,
 `JsonSelectionPolicyStoreTest`, `SettingsWindowTest`.
