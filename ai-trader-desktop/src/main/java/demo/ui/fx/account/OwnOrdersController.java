@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.port.TradeActivityPort;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.BrokerOrder;
+import com.aresstack.aitrader.domain.practice.PracticeAccounts;
 import demo.ui.fx.connection.ConnectionController;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectProperty;
@@ -24,7 +25,8 @@ import java.util.Objects;
  * Read-only own orders of the account chosen in the depot overview, for the orders panel. The
  * data comes from a UI-independent {@link OwnOrderFeed}; this controller only tells it which
  * account to follow (depot selection, connection state) and mirrors its states onto the FX
- * thread. Nothing in here can create, change or cancel an order. Used on the FX thread.
+ * thread. The orders of a practice account need no connection. Nothing in here can create, change
+ * or cancel an order. Used on the FX thread.
  */
 public final class OwnOrdersController implements AutoCloseable {
     private final AccountOverviewController accounts;
@@ -43,7 +45,8 @@ public final class OwnOrdersController implements AutoCloseable {
     private final Subscription feedSubscription;
     /** The account whose states are shown; {@code null} while disconnected or without account. */
     private AccountId expected;
-    private boolean connected;
+    /** Whether the orders can be read now: with a connection, or because they are kept by the program itself. */
+    private boolean readable;
     private boolean closed;
 
     public OwnOrdersController(AccountDataPort provider, AccountOverviewController accounts,
@@ -86,6 +89,8 @@ public final class OwnOrdersController implements AutoCloseable {
     }
 
     private void connectionChanged(ConnectionController.State state) {
+        // A practice account does not care about the connection.
+        if (PracticeAccounts.isPractice(expected)) return;
         // The depot overview keeps the same account selected after a reconnect; reload anyway.
         if (state == ConnectionController.State.CONNECTED) refresh();
         else if (state == ConnectionController.State.DISCONNECTED) load(null);
@@ -96,9 +101,9 @@ public final class OwnOrdersController implements AutoCloseable {
         // Clear at once, so no order of the previous account or connection stays visible.
         orders.clear();
         changes.set(List.of());
-        connected = connection.state() == ConnectionController.State.CONNECTED;
-        expected = connected ? account : null;
-        if (!connected) {
+        readable = PracticeAccounts.isPractice(account) || connection.state() == ConnectionController.State.CONNECTED;
+        expected = readable ? account : null;
+        if (!readable) {
             feedStatus.set(OwnOrderFeed.Status.DISCONNECTED);
             status.set(text(OwnOrderFeed.Status.DISCONNECTED, 0, null));
             feed.disconnect();
@@ -109,7 +114,7 @@ public final class OwnOrdersController implements AutoCloseable {
 
     private void apply(OwnOrderFeed.State state) {
         if (closed || !Objects.equals(state.account(), expected)) return;
-        if (connected == (state.status() == OwnOrderFeed.Status.DISCONNECTED)) return;
+        if (readable == (state.status() == OwnOrderFeed.Status.DISCONNECTED)) return;
         orders.setAll(state.orders());
         changes.set(state.changes());
         feedStatus.set(state.status());
@@ -131,8 +136,7 @@ public final class OwnOrdersController implements AutoCloseable {
     }
 
     private static String loadedText(int count) {
-        if (count == 0) return "Der Broker meldet keine Orders.";
-        return count + (count == 1 ? " Order" : " Orders") + "; Darstellung noch nicht mit echten Orders verifiziert.";
+        return count == 0 ? "Keine Orders." : count + (count == 1 ? " Order." : " Orders.");
     }
 
     @Override public void close() {

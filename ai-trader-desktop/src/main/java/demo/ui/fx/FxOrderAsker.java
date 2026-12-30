@@ -5,12 +5,15 @@ import com.aresstack.aitrader.domain.OrderChange;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.VBox;
 import javafx.stage.Window;
 
 import java.math.BigDecimal;
@@ -26,24 +29,46 @@ final class FxOrderAsker implements OrderFlow.Asker {
     }
 
     @Override public boolean confirm(String title, String text) {
+        return ask(title, text, false);
+    }
+
+    @Override public boolean confirmTwice(String title, String text) {
+        return ask(title, text, true);
+    }
+
+    private boolean ask(String title, String text, boolean tickFirst) {
         ButtonType yes = new ButtonType("Senden", ButtonBar.ButtonData.YES);
         ButtonType no = new ButtonType("Abbrechen", ButtonBar.ButtonData.CANCEL_CLOSE);
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION, text, no, yes);
         alert.setTitle(title);
         alert.setHeaderText(title);
         alert.initOwner(owner.get());
-        ((javafx.scene.control.Button) alert.getDialogPane().lookupButton(no)).setDefaultButton(true);
-        ((javafx.scene.control.Button) alert.getDialogPane().lookupButton(yes)).setDefaultButton(false);
+        Button sending = (Button) alert.getDialogPane().lookupButton(yes);
+        sending.setId("order-confirm-send");
+        ((Button) alert.getDialogPane().lookupButton(no)).setDefaultButton(true);
+        sending.setDefaultButton(false);
+        if (tickFirst) {
+            CheckBox read = new CheckBox("Angaben geprüft");
+            read.setId("order-confirm-read");
+            Label overview = new Label(text);
+            overview.setWrapText(true);
+            alert.getDialogPane().setContent(new VBox(12, overview, read));
+            sending.disableProperty().bind(read.selectedProperty().not());
+        }
         return alert.showAndWait().filter(yes::equals).isPresent();
     }
 
     @Override public Optional<OrderChange> change(BrokerOrder order) {
+        return change(order, "Order " + order.id() + " ändern");
+    }
+
+    @Override public Optional<OrderChange> change(BrokerOrder order, String title) {
         TextField quantity = field(order.quantity());
         TextField limit = field(order.limit());
         TextField stop = field(order.stop());
-        // A price the order does not have cannot be added by a change.
+        // A price the order does not have cannot be added by a change, and a trailing stop moves by itself.
         limit.setDisable(order.limit() == null);
-        stop.setDisable(order.stop() == null);
+        stop.setDisable(order.stop() == null || order.type() != null && order.type().startsWith("Trailing"));
         GridPane grid = new GridPane();
         grid.setHgap(8);
         grid.setVgap(6);
@@ -52,7 +77,7 @@ final class FxOrderAsker implements OrderFlow.Asker {
         grid.addRow(1, new Label("Limit"), limit);
         grid.addRow(2, new Label("Stop"), stop);
         Dialog<ButtonType> dialog = new Dialog<>();
-        dialog.setTitle("Order " + order.id() + " ändern");
+        dialog.setTitle(title);
         dialog.initOwner(owner.get());
         dialog.getDialogPane().setContent(grid);
         dialog.getDialogPane().getButtonTypes().setAll(ButtonType.CANCEL, ButtonType.OK);
