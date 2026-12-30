@@ -12,6 +12,7 @@ import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.present.AdvisorMay;
+import demo.ui.fx.theme.ThemeManager;
 import demo.ui.fx.ui.ChoiceMenu;
 import demo.ui.fx.ui.TableColumns;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -46,7 +47,7 @@ import java.util.function.Function;
  * and lose at the same risk, and the share itself below them to compare. A click takes one into the plan.
  */
 final class PlanProductsPane extends VBox {
-    private static final double LINE = 24, HEADER = 26;
+    private static final double HEADER = 26;
     private static final int LEAST_LINES = 3, MOST_LINES = 6;
     /** So many products are enough to decide; the others are a click away. */
     private static final int BEST = 5;
@@ -100,7 +101,8 @@ final class PlanProductsPane extends VBox {
 
         table.setId("plan-products");
         table.getStyleClass().add("plan-products");
-        table.setFixedCellSize(LINE);
+        table.fixedCellSizeProperty().bind(ThemeManager.get().row(24));
+        table.fixedCellSizeProperty().addListener((observable, before, height) -> lines(table.getItems().size()));
         table.setPlaceholder(new Label(""));
         TableColumn<Line, Line> name = new TableColumn<>("Produkt");
         name.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(cell.getValue()));
@@ -258,9 +260,10 @@ final class PlanProductsPane extends VBox {
     }
 
     private void lines(int count) {
-        double height = HEADER + LINE * Math.max(LEAST_LINES, Math.min(MOST_LINES, count)) + 2;
+        double line = table.getFixedCellSize();
+        double height = HEADER + line * Math.max(LEAST_LINES, Math.min(MOST_LINES, count)) + 2;
         table.setPrefHeight(height);
-        table.setMinHeight(HEADER + LINE * LEAST_LINES + 2);
+        table.setMinHeight(HEADER + line * LEAST_LINES + 2);
         table.setMaxHeight(height);
     }
 
