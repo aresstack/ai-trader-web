@@ -46,6 +46,39 @@ public interface DrawingTool {
         return drawing.withAnchor(anchor, projection.point(x, y));
     }
 
+    /** Move the whole drawing by a pixel delta; every anchor keeps its position relative to the others. */
+    default Drawing move(Drawing drawing, double dx, double dy, ChartProjection projection) {
+        return drawing.withAnchors(drawing.anchors().stream()
+                .map(anchor -> projection.point(projection.x(anchor) + dx, projection.y(anchor) + dy)).toList());
+    }
+
+    /**
+     * An edge of a drawing that moves on its own.
+     *
+     * @param anchor   the anchor that goes with it
+     * @param sideways whether it moves in time only, otherwise in price only
+     */
+    record Edge(int anchor, boolean sideways) {
+    }
+
+    /** The edge under a pixel; null where there is none. It can be taken without selecting the drawing first. */
+    default Edge edge(Drawing drawing, double x, double y, ChartProjection projection) {
+        return null;
+    }
+
+    /**
+     * Whether one press makes the whole drawing, dragged on or not: up to two anchors come from the mouse, what is
+     * missing the tool adds in {@link #finish}. Afterwards the mouse is free again.
+     */
+    default boolean oneGesture() {
+        return false;
+    }
+
+    /** Whether colour, width and dash are up to the user; not for a drawing whose colours have a meaning. */
+    default boolean styled() {
+        return true;
+    }
+
     /** Value asked from the user when the drawing is created, e.g. an annotation text. */
     default Optional<AttributePrompt> prompt() {
         return Optional.empty();
@@ -62,6 +95,11 @@ public interface DrawingTool {
     /** Further on/off variants offered in the drawing's menu, e.g. Fibonacci extensions. */
     default List<AttributeOption> options() {
         return List.of();
+    }
+
+    /** What its points mean, for whoever names them instead of drawing; empty when that needs no word. */
+    default String points() {
+        return "";
     }
 
     /** Whether the drawing can be extended to the right edge (attribute {@code extend}). */
