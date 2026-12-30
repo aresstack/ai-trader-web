@@ -96,25 +96,16 @@ class ProductChartTest {
         try {
             Instrument share = desk.instrument("DEMO-A");
             Instrument held = desk.context().trading().data().instrument(new InstrumentRef("DEMO-DC1", "", "", "")).orElseThrow();
-            Instrument turbo = desk.context().trading().data().instrument(new InstrumentRef("DEMO-TL1", "", "", "")).orElseThrow();
             window = workspace().execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, held, null)).get(20, TimeUnit.SECONDS).reference();
             await("the chart window", () -> onFx(() -> panel() != null && chart(panel()) != null));
             await("the underlying", () -> onFx(() -> menu(held).getFirst().getText().startsWith("Zur Aktie")));
             assertEquals("Zur Aktie Demo Industrie AG", onFx(() -> menu(held).getFirst().getText()));
 
-            // Everything the depot holds is drawn without a word from the user.
+            // Everything the depot holds is drawn without a word from the user, told apart by its number.
             click(held, "Zur Aktie");
             await("the share", () -> shown().equals("DEMO-A"));
-            await("the marks", () -> lines().stream().anyMatch(line -> line.startsWith("Gewinnschwelle am 19.06.")));
-            assertTrue(lines().containsAll(List.of("Basispreis", "Höchstbetrag")), lines().toString());
-
-            // A second product is told apart by its number.
-            workspace().execute(WorkspaceCommand.AssignInstrument.of(window, turbo, null)).get(20, TimeUnit.SECONDS);
-            await("the turbo", () -> shown().equals("DEMO-TL1"));
-            await("its underlying", () -> onFx(() -> menu(turbo).getFirst().getText().startsWith("Zur Aktie")));
-            click(turbo, "Zur Aktie");
-            await("both products", () -> lines().contains("DEMO04: Knock-out") && lines().contains("DEMO01: Basispreis"));
-            await("its price", () -> lines().stream().anyMatch(line -> line.startsWith("DEMO04: Gewinnschwelle")));
+            await("the marks", () -> lines().contains("DEMO01: Gewinnschwelle am 19.06.") && lines().contains("DEMO04: Gewinnschwelle"));
+            assertTrue(lines().containsAll(List.of("DEMO01: Basispreis", "DEMO01: Höchstbetrag", "DEMO04: Knock-out")), lines().toString());
             for (Theme theme : List.of(Theme.METAL, Theme.DARK)) onFx(() -> {
                 ThemeManager.get().preview(theme);
                 desk.stage().getScene().getRoot().applyCss();
@@ -124,7 +115,7 @@ class ProductChartTest {
             });
 
             click(share, "Marken im Chart", "Turbo Long");
-            await("only one is left", () -> lines().contains("Basispreis") && lines().stream().noneMatch(line -> line.contains("Knock-out")));
+            await("the only one needs no number", () -> lines().contains("Basispreis") && lines().stream().noneMatch(line -> line.contains("Knock-out")));
             assertTrue(onFx(() -> !((CheckMenuItem) entry(((Menu) entry(menu(share), "Marken im Chart")).getItems(), "Turbo Long")).isSelected()));
 
             // And back.
