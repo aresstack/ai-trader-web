@@ -28,6 +28,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -147,8 +148,11 @@ class DailyAreaTest {
         assertTrue(onFx(ask::isDisable));
     }
 
+    /** Looks up what the window has asked for so far. What it asks for because of the answers is left for the next time. */
     private void look() {
-        for (Runnable next = lookups.pollFirst(); next != null; next = lookups.pollFirst()) next.run();
+        List<Runnable> waiting = new ArrayList<>();
+        lookups.drainTo(waiting);
+        waiting.forEach(Runnable::run);
     }
 
     private static void unfold(MenuButton menu) throws Exception {
@@ -171,9 +175,10 @@ class DailyAreaTest {
         });
         // Yesterday's report is found and would be shown until the one of now is written, but its archive takes its time.
         look();
-        await("yesterday's report on its way", () -> lookups.size() >= 2);
-        List<Runnable> slow = List.copyOf(lookups);
-        lookups.clear();
+        onFx(() -> null);
+        List<Runnable> slow = new ArrayList<>();
+        lookups.drainTo(slow);
+        assertTrue(slow.size() >= 2, "the list and yesterday's report are on their way");
 
         data.countDown();
         await("the report of now", () -> {
