@@ -20,7 +20,7 @@
   ],
   "remember": "Die Spanne zahlst du sicher, die Pleite hoffentlich nie. Achte bei kurzen Geschäften auf das eine und bei langen auf das andere.",
   "next": ["order/handelsplatz", "order/gebuehren-und-gewinnschwelle"],
-  "terms": ["Spread", "Geldkurs", "Briefkurs", "Emittentenrisiko", "Emittent", "Einlagensicherung"],
+  "terms": ["Spanne", "Geldkurs", "Briefkurs", "Emittentenrisiko", "Emittent", "Einlagensicherung"],
   "sources": [
     {"title": "ING: Was bedeutet Emittentenrisiko?", "url": "https://www.ing.de/wissen/emittentenrisiko/"},
     {"title": "Finanztip: Zertifikate", "url": "https://www.finanztip.de/derivate/zertifikate/"}

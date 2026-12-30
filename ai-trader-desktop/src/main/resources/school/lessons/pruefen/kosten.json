@@ -19,7 +19,7 @@
   ],
   "remember": "Kosten fallen sicher an, Gewinne nicht. Rechne jede Idee erst nach Kosten, und handle nur, wenn dann noch etwas übrig bleibt.",
   "next": ["order/gebuehren-und-gewinnschwelle", "pruefen/handelsideen"],
-  "terms": ["Gebühren", "Spread", "Slippage", "Gewinnschwelle", "Finanzierungskosten"],
+  "terms": ["Gebühren", "Spanne", "Slippage", "Gewinnschwelle", "Finanzierungskosten"],
   "sources": [
     {"title": "Barber und Odean: Vielhandeln und Rendite von 66.465 Haushalten", "url": "https://ideas.repec.org/a/bla/jfinan/v55y2000i2p773-806.html"}
   ],

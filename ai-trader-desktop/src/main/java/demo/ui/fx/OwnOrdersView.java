@@ -194,7 +194,7 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         TableColumn<BrokerOrder, String> side = column("Seite", order -> OrderText.side(order.side()), 72);
         TableColumn<BrokerOrder, String> type = column("Typ", order -> OrderText.text(order.type()), 60);
         TableColumn<BrokerOrder, java.math.BigDecimal> limit = typed("Limit", BrokerOrder::limit, OrderText::price, 64);
-        TableColumn<BrokerOrder, java.math.BigDecimal> stop = typed("Stop", BrokerOrder::stop, OrderText::price, 64);
+        TableColumn<BrokerOrder, java.math.BigDecimal> stop = typed("Stopp", BrokerOrder::stop, OrderText::price, 64);
         TableColumn<BrokerOrder, String> state = column("Zustand", OrderText::state, 120);
         // Without the column of the state, the price says that an order is over; otherwise it would look like a waiting one.
         TableColumn<BrokerOrder, String> price = column("Preis",

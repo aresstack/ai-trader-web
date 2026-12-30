@@ -39,7 +39,7 @@ Brokerverbindung nötig, die Erhebung selbst nicht.
 
 Das Panel folgt der Auswahl. Beim Wechsel des Instruments zeigt es sofort den gespeicherten
 Schnappschuss und liest im Hintergrund neu, wenn dieser älter ist als in den Einstellungen
-festgelegt (Einstellungen → Informer und Finder, Standard 7 Tage, 0 = nur manuell). Das
+festgelegt (Einstellungen → Firmendaten und Derivate, Standard 7 Tage, 0 = nur manuell). Das
 Aktualisieren-Symbol liest immer neu; das Link-Symbol öffnet die Quelle im Browser.
 
 Die Pillen oben schalten die Abschnitte um:
@@ -150,9 +150,9 @@ Arbeitsablauf:
    Angabe von comdirect nach der Suche). Das Kerzensymbol daneben übernimmt den Basiswert in
    den Chart oder in die Watchlist.
 9. Standardkriterien: ⋯ → „Aktuelle Kriterien als Standard speichern“ merkt sich zum Beispiel
-   Emittent und Restlaufzeit für diesen Finder und Zertifikatetyp; jede neue Suche startet
+   Emittent und Restlaufzeit für diese Suche und diesen Zertifikatetyp; jede neue Suche startet
    damit. „Standard entfernen“ und „Kriterien zurücksetzen“ stehen daneben; Einstellungen →
-   Informer und Finder listet alle gespeicherten Standards.
+   Firmendaten und Derivate listet alle gespeicherten Standards.
 10. Suchmaske einklappen: Sobald eine Suche Treffer liefert, klappt die Suchmaske auf eine
    Zeile zusammen, z. B. „Optionsscheine · DAX · Basispreis 25000–26000 · Morgan Stanley ·
    607 Treffer“; die Tabelle bekommt den frei gewordenen Platz. Klick auf die Zeile oder den

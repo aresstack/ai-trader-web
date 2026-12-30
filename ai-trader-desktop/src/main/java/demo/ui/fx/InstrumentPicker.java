@@ -328,7 +328,7 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
     }
 
     private void configureInstruments() {
-        instruments.setPromptText("Instrument");
+        instruments.setPromptText("Wertpapier");
         instruments.setPrefWidth(240);
         instruments.setConverter(new StringConverter<>() {
             @Override public String toString(Instrument value) {
@@ -362,7 +362,7 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
     private void showInstruments(String text, InstrumentSearchResult result) {
         List<Instrument> found = result.instruments();
         if (found.isEmpty()) {
-            onStatus.accept("Keine Instrumente gefunden.");
+            onStatus.accept("Keine Wertpapiere gefunden.");
             return;
         }
         Instrument best = SelectionDefaults.instrument(found, text).orElse(found.get(0));

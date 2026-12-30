@@ -106,7 +106,7 @@ public final class FundamentalChartView extends BorderPane implements AutoClosea
         figures.setFocusTraversable(false);
         figures.setTooltip(new Tooltip("Kennzahlen für den Verlauf wählen.\nJeder Balken ist ein Geschäftsjahr, gezeichnet über das Kalenderjahr.\n"
                 + "Blass und gestrichelt: Schätzung des Anbieters. Grau im Menü: nur ein einzelnes Jahr vorhanden."));
-        IconButton refresh = new IconButton(Icons.REFRESH, "Vom Comdirect Informer neu lesen");
+        IconButton refresh = new IconButton(Icons.REFRESH, "Bei comdirect neu laden");
         AdvisorMay.press(refresh).setOnAction(event -> refresh());
         Region grow = new Region();
         javafx.scene.layout.HBox.setHgrow(grow, Priority.ALWAYS);
@@ -392,8 +392,8 @@ public final class FundamentalChartView extends BorderPane implements AutoClosea
 
     /** Why nothing is drawn; null when there is a series to draw. */
     private String emptyText() {
-        if (information == null) return "Informer-Datenerhebung nicht verfügbar.";
-        if (instrument == null) return "Kein Instrument ausgewählt";
+        if (information == null) return "Die Firmendaten von comdirect sind gerade nicht erreichbar.";
+        if (instrument == null) return "Kein Wertpapier ausgewählt";
         if (isin.isEmpty()) return "Keine ISIN bekannt";
         if (!selected().isEmpty()) return null;
         if (loading) return "Kennzahlen werden gelesen …";
@@ -403,7 +403,7 @@ public final class FundamentalChartView extends BorderPane implements AutoClosea
 
     private void updateStatus() {
         String text;
-        if (loading) text = "Wird vom Comdirect Informer gelesen …";
+        if (loading) text = "Wird bei comdirect geladen …";
         else if (lastFailure != null) text = lastFailure;
         else if (history.isEmpty() || history.collectedAt() == null) text = "";
         else {

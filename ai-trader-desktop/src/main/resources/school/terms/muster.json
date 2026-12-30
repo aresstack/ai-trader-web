@@ -239,7 +239,7 @@
     "example": "Eröffnung 60,00, Hoch 63,00, Schluss 59,40 €, Tief 59,20 €.",
     "watch": "Ein guter Anlass, den Stopp nachzuziehen. Für einen Verkauf allein reicht er nicht.",
     "show": {"window": "chart", "target": "Muster"},
-    "related": ["Inverted Hammer", "Gravestone Doji", "Trailing Stop"]
+    "related": ["Inverted Hammer", "Gravestone Doji", "Trailing-Stop"]
   },
   {
     "term": "Langer unterer Schatten",
@@ -329,7 +329,7 @@
     "example": "Vortag von 50 auf 54 €, die Mitte ist 52 €. Heute Eröffnung 54,50 und Schluss 51,40 €.",
     "watch": "Nach einem langen Anstieg ist es ein Grund, den Stopp nachzuziehen.",
     "show": {"window": "chart", "target": "Muster"},
-    "related": ["Piercing", "Engulfing", "Trailing Stop"]
+    "related": ["Piercing", "Engulfing", "Trailing-Stop"]
   },
   {
     "term": "On-Neck",

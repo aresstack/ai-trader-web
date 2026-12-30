@@ -13,7 +13,7 @@ import javafx.scene.control.Spinner;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/** "Informer und Finder": how fresh company data is kept, and the criteria new finder searches start with. */
+/** "Firmendaten und Derivate": how fresh company data is kept, and the criteria new finder searches start with. */
 final class ResearchPage extends SettingsPage {
     private final BrokerLoginSettings settings;
     private final FinderDefaults finders;
@@ -22,7 +22,7 @@ final class ResearchPage extends SettingsPage {
     private final Subscription changes;
 
     ResearchPage(BrokerLoginSettings settings, FinderDefaults finders) {
-        super("research", "Informer und Finder", Icons.BUILDING);
+        super("research", "Firmendaten und Derivate", Icons.BUILDING);
         this.settings = settings;
         this.finders = finders;
         days = Controls.number(0, 365, settings.informerRefreshDays(), 1);
@@ -31,8 +31,8 @@ final class ResearchPage extends SettingsPage {
                 + "Aktualisieren-Symbol im Fenster. Jede Erhebung wird als eigener Schnappschuss abgelegt, ältere bleiben vergleichbar.",
                 days, new Label("Tage"));
 
-        criteria = section("Standardkriterien der Derivate-Finder").help("Standardkriterien je Finder und Zertifikatetyp, z. B. "
-                + "Emittent oder Restlaufzeit; jede neue Suche startet damit. Gespeichert werden sie im Finder: "
+        criteria = section("So beginnt eine Suche nach Derivaten").help("Für Optionsscheine und jede Art von Zertifikaten, z. B. mit "
+                + "Emittent oder Restlaufzeit. Speichern kannst du das im Fenster der Suche: "
                 + "⋯ → „Aktuelle Kriterien als Standard speichern“.");
         list();
         changes = finders.onChange(ignored -> Platform.runLater(this::list));

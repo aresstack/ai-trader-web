@@ -37,7 +37,7 @@ public record PanelAbout(String sentence, List<String> words) {
                     "Startseite", "Übersicht", "Tagesüberblick");
             case INDICES -> about("Indizes wie DAX und Nasdaq mit ihren Mitgliedern, Gewinnern und Verlierern.",
                     "Indizes", "DAX", "Nasdaq", "Gewinner", "Verlierer", "Börse");
-            case EXCHANGES -> about("Vergleicht die Kurse eines Werts an allen Börsen.", "Handelsplätze", "Xetra", "Tradegate", "Spread");
+            case EXCHANGES -> about("Vergleicht die Kurse eines Werts an allen Börsen.", "Handelsplätze", "Xetra", "Tradegate", "Spanne", "Spread");
             case TIME_AND_SALES -> about("Wer gerade kauft und verkauft: jeder einzelne Handel, große hervorgehoben.", "Umsätze", "Ticks", "Trades", "Abschlüsse");
             case DEPTH -> about("Das Orderbuch: wie viele Stück zu welchem Kurs gesucht und angeboten werden.", "Orderbuch", "Level 2", "Geld und Brief");
             case VOLATILITY -> about("Wie stark der Kurs schwankt, womit der Markt rechnet und ob Optionsscheine gerade teuer sind.",
@@ -49,7 +49,7 @@ public record PanelAbout(String sentence, List<String> words) {
                     "Umsatz", "Gewinn", "KGV", "Geschäftszahlen");
             case WARRANTS -> about("Findet Optionsscheine zu einer Aktie oder einem Index.", "Call", "Put", "Hebel", "Derivate", "Scheine");
             case CERTIFICATES -> about("Findet Zertifikate zu einer Aktie oder einem Index.", "Knock-out", "Turbo", "Discount", "Bonus", "Derivate");
-            case TRADE_PLAN -> about("Hält fest, warum du einen Handel eingehst und wann du wieder aussteigst.", "Plan", "Stop", "Ziel", "Risiko");
+            case TRADE_PLAN -> about("Hält fest, warum du einen Handel eingehst und wann du wieder aussteigst.", "Plan", "Stopp", "Ziel", "Risiko");
             case PRODUCT_COMPARISON -> about("Stellt mehrere Produkte nebeneinander: Laufzeit, Kosten und was sie in jedem Fall bringen.",
                     "Vergleich", "Szenario", "Optionsscheine vergleichen");
             case POSITIONS -> about("Behält im Auge, was du hältst: Plan, Grenzen und Zeichen zum Ausstieg.", "Überwachung", "Ausstieg", "Limits");

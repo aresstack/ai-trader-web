@@ -77,7 +77,7 @@ public final class CompanyView extends BorderPane implements AutoCloseable {
             if (toggle == null) oldValue.setSelected(true);
             else render();
         });
-        IconButton refresh = new IconButton(Icons.REFRESH, "Vom Comdirect Informer neu lesen");
+        IconButton refresh = new IconButton(Icons.REFRESH, "Bei comdirect neu laden");
         AdvisorMay.press(refresh).setOnAction(event -> refresh());
         source.setOnAction(event -> {
             if (snapshot != null) InformerUi.browse(snapshot.sourceUrl());
@@ -118,11 +118,11 @@ public final class CompanyView extends BorderPane implements AutoCloseable {
         lastFailure = null;
         loading = false;
         if (information == null) {
-            placeholder("Informer-Datenerhebung nicht verfügbar.");
+            placeholder("Die Firmendaten von comdirect sind gerade nicht erreichbar.");
             return;
         }
         if (instrument == null) {
-            placeholder("Kein Instrument ausgewählt");
+            placeholder("Kein Wertpapier ausgewählt");
             return;
         }
         if (isin.isEmpty() && instrument.isIndex()) {
@@ -131,8 +131,8 @@ public final class CompanyView extends BorderPane implements AutoCloseable {
             return;
         }
         if (isin.isEmpty()) {
-            placeholder("Für " + instrument.name() + " ist keine ISIN bekannt, und die Instrumentdetails des Brokers lieferten keine."
-                    + " Der Informer braucht eine ISIN; bitte Verbindung prüfen und neu auswählen.");
+            placeholder("Für " + instrument.name() + " ist keine ISIN bekannt, auch comdirect nennt keine."
+                    + " Dafür fehlt die ISIN. Sobald comdirect verbunden ist, wähl das Wertpapier noch einmal.");
             return;
         }
         snapshot = information.fundamentals(isin).orElse(null);
@@ -162,7 +162,7 @@ public final class CompanyView extends BorderPane implements AutoCloseable {
         String target = isin;
         loading = true;
         lastFailure = null;
-        InformerUi.status(status, "Wird vom Comdirect Informer gelesen …");
+        InformerUi.status(status, "Wird bei comdirect geladen …");
         context.worker().execute(() -> {
             try {
                 if (forced) information.refreshFundamentals(target);
@@ -200,7 +200,7 @@ public final class CompanyView extends BorderPane implements AutoCloseable {
                 }
             }
             case SecurityInformation.Event.Started started -> {
-                if (started.isin().equalsIgnoreCase(isin) && started.what().startsWith("Fundamental")) InformerUi.status(status, "Wird vom Comdirect Informer gelesen …");
+                if (started.isin().equalsIgnoreCase(isin) && started.what().startsWith("Fundamental")) InformerUi.status(status, "Wird bei comdirect geladen …");
             }
             case SecurityInformation.Event.AnalystsUpdated ignored -> { }
         }
@@ -214,7 +214,7 @@ public final class CompanyView extends BorderPane implements AutoCloseable {
 
     private void render() {
         if (snapshot == null) {
-            if (!isin.isEmpty()) placeholder("Noch keine Daten für " + name + ". Über Aktualisieren vom Comdirect Informer lesen.");
+            if (!isin.isEmpty()) placeholder("Noch keine Daten für " + name + ". Der Knopf „Bei comdirect neu laden“ holt sie.");
             return;
         }
         source.setDisable(snapshot.sourceUrl().isEmpty());
@@ -269,7 +269,7 @@ public final class CompanyView extends BorderPane implements AutoCloseable {
             box.getChildren().add(description);
         }
         if (rows.isEmpty() && snapshot.profile().description().isEmpty()) {
-            box.getChildren().add(InformerUi.placeholder("Der Informer zeigt für dieses Wertpapier kein Portrait."));
+            box.getChildren().add(InformerUi.placeholder("comdirect hat für dieses Wertpapier kein Porträt."));
         }
         ScrollPane scroll = new ScrollPane(box);
         scroll.setFitToWidth(true);
@@ -286,7 +286,7 @@ public final class CompanyView extends BorderPane implements AutoCloseable {
         for (FundamentalFigure figure : snapshot.figures()) {
             if (periods.contains(figure.period()) && !labels.contains(figure.label())) labels.add(figure.label());
         }
-        if (periods.isEmpty() || labels.isEmpty()) return InformerUi.placeholder("Der Informer zeigt für dieses Wertpapier keine Jahresbilanz.");
+        if (periods.isEmpty() || labels.isEmpty()) return InformerUi.placeholder("comdirect hat für dieses Wertpapier keine Jahresbilanz.");
         return figureTable(labels, periods, "company-balance-table");
     }
 
@@ -329,7 +329,7 @@ public final class CompanyView extends BorderPane implements AutoCloseable {
     // ── Dividende ─────────────────────────────────────────────
 
     private Node dividendPane() {
-        if (snapshot.dividends().isEmpty()) return InformerUi.placeholder("Der Informer zeigt für dieses Wertpapier keine Dividendenhistorie.");
+        if (snapshot.dividends().isEmpty()) return InformerUi.placeholder("comdirect kennt für dieses Wertpapier keine früheren Dividenden.");
         TableView<DividendRecord> table = new TableView<>();
         table.setId("company-dividends-table");
         TableColumn<DividendRecord, String> period = new TableColumn<>("Jahr");
@@ -373,7 +373,7 @@ public final class CompanyView extends BorderPane implements AutoCloseable {
             return box;
         }
         if (snapshot.forecast() == DataAvailability.UNAVAILABLE) {
-            return InformerUi.placeholder("Der Informer zeigt für dieses Wertpapier keine Bilanzprognose.");
+            return InformerUi.placeholder("comdirect hat für dieses Wertpapier keine Prognose.");
         }
         List<String> periods = snapshot.periods().stream().filter(period -> period.endsWith("e")).toList();
         List<String> labels = new ArrayList<>();

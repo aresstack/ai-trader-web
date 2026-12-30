@@ -249,7 +249,7 @@
     "example": "Basispreis 100 €, zehn Scheine zu 0,89 €: 108,90 €.",
     "watch": "Verkaufst du vor dem Ende, liegt sie näher, weil du noch Zeitwert bekommst. Spanne und Gebühren gehören dazu.",
     "show": {"window": "warrants", "target": "Im Plus ab"},
-    "related": ["Gebühren", "Spread", "Zeitwert", "Rest-Break-even"],
+    "related": ["Gebühren", "Spanne", "Zeitwert", "Rest-Gewinnschwelle"],
     "lesson": "derivate/durchrechnen"
   },
   {
@@ -709,7 +709,7 @@
     "example": "Zwei Emittenten, gleicher Basispreis, gleiche Laufzeit: Der eine verlangt 0,89 €, der andere 0,95 €. Am Ende zahlen beide dasselbe.",
     "watch": "Vergleich Preis, Spanne und erwartete Schwankung. Bei langer Haltedauer zählt auch, wie solide die Bank ist.",
     "show": {"window": "warrants", "target": "Emittent"},
-    "related": ["Emittentenrisiko", "Spread", "Market Maker"],
+    "related": ["Emittentenrisiko", "Spanne", "Market Maker"],
     "lesson": "derivate/spanne-und-emittent"
   },
   {
@@ -785,7 +785,7 @@
     "example": "10 € Gebühr gespart auf 500 € Einsatz sind 2 %. Kostet das Papier dafür 3 % mehr Spanne, war es kein gutes Geschäft.",
     "watch": "Oft gilt sie nur für bestimmte Emittenten, ab einem Mindestbetrag und nicht für den Verkauf. Lies die Bedingungen.",
     "show": {"window": "etf_screener", "target": "Aktion"},
-    "related": ["Gebühren", "Spread", "Emittent"],
+    "related": ["Gebühren", "Spanne", "Emittent"],
     "lesson": "order/gebuehren-und-gewinnschwelle"
   },
   {

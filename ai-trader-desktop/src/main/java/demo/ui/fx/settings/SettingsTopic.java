@@ -31,7 +31,7 @@ record SettingsTopic(String page, String title, String details, List<String> wor
                     "Bevorzugter Handelsplatz", "Börsenplatz", "Xetra", "Tradegate", "Frankfurt"),
             topic("trader", "Mein Handel", "Was du handelst und was ein Geschäft höchstens kosten darf.",
                     "Profil", "Handelsprofil", "Risiko", "Verlustgrenze", "Erfahrung"),
-            topic("research", "Informer und Finder", "Wie oft Firmendaten erneuert werden, und womit die Finder beginnen.",
+            topic("research", "Firmendaten und Derivate", "Wie oft Firmendaten erneuert werden, und womit eine Suche nach Optionsscheinen oder Zertifikaten beginnt.",
                     "Fundamentaldaten", "Analysten", "Standardkriterien", "Finder", "Aktualisieren"),
             topic("sound", "Ton", "Das Gerät, auf dem Glocke, Börsenmusik und Stimmen spielen.",
                     "Lautsprecher", "Ausgabegerät", "Audio", "Sound", "Kopfhörer"),

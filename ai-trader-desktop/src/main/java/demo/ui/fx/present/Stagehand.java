@@ -348,7 +348,7 @@ public final class Stagehand {
     public String set(String window, String setting, String value) {
         if (program(window)) return onFx(() -> lookAtProgram().set(setting, value));
         String id = panelId(window);
-        if (setting.strip().equalsIgnoreCase(Setting.INSTRUMENT) && instrumentBound(id)) return showIn(id, value.strip());
+        if (Setting.instrument(setting) && instrumentBound(id)) return showIn(id, value.strip());
         return onFx(() -> {
             requireOperable(id);
             return look(id).set(setting, value);

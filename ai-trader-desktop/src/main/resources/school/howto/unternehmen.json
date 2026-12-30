@@ -206,9 +206,9 @@
     "question": "Warum fehlen Kennzahlen oder sind sie alt?",
     "also": ["Kennzahlen aktualisieren", "keine Daten", "alte Zahlen", "neu lesen"],
     "window": "fundamental_chart",
-    "answer": "Klick auf „Vom Comdirect Informer neu lesen“. Manche Zahlen gibt es nur mit Anmeldung, und bei Fonds oder Optionsscheinen gibt es keine.\nIn der Fußzeile steht, von wann die Angaben sind.",
+    "answer": "Klick auf „Bei comdirect neu laden“. Manche Zahlen gibt es nur mit Anmeldung, und bei Fonds oder Optionsscheinen gibt es keine.\nIn der Fußzeile steht, von wann die Angaben sind.",
     "steps": [
-      {"say": "Dieser Knopf holt die Zahlen neu.", "do": [{"open": {"window": "fundamental_chart"}}, {"point": {"window": "fundamental_chart", "target": "Vom Comdirect Informer neu lesen"}}]}
+      {"say": "Dieser Knopf holt die Zahlen neu.", "do": [{"open": {"window": "fundamental_chart"}}, {"point": {"window": "fundamental_chart", "target": "Bei comdirect neu laden"}}]}
     ],
     "lesson": "unternehmen/quartalsbericht"
   },
@@ -276,7 +276,7 @@
     "question": "Wie vergleiche ich zwei Firmen?",
     "also": ["Konkurrenten vergleichen", "welche Aktie ist besser", "zwei Aktien nebeneinander"],
     "window": "company",
-    "answer": "Vergleich nur Firmen, die dasselbe tun. Nimm vier Zahlen: Umsatzwachstum, Marge, Schulden und KGV.\nZwei Fenster „Unternehmen“ nebeneinander gehen auch: Gib dem zweiten über die drei Punkte ein eigenes Instrument.",
+    "answer": "Vergleich nur Firmen, die dasselbe tun. Nimm vier Zahlen: Umsatzwachstum, Marge, Schulden und KGV.\nZwei Fenster „Unternehmen“ nebeneinander gehen auch: Gib dem zweiten über die drei Punkte ein eigenes Wertpapier.",
     "steps": [
       {"say": "Such dir vier Zahlen aus und schreib sie für beide Firmen nebeneinander.", "do": [{"open": {"window": "company", "instrument": "aktie"}}]}
     ],

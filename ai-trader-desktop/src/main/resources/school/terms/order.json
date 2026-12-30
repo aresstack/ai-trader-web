@@ -14,9 +14,9 @@
     "also": ["Orderart"],
     "short": "Legt fest, unter welcher Bedingung und zu welchem Preis deine Order ausgeführt wird.",
     "example": "Bei einem Kurs von 40 €: Limit 39 € wartet auf einen günstigeren Preis, Market kauft sofort zum nächsten Kurs.",
-    "watch": "Zum Kaufen reicht meistens ein Limit. Zum Absichern brauchst du einen Stop.",
+    "watch": "Zum Kaufen reicht meistens ein Limit. Zum Absichern brauchst du einen Stopp.",
     "show": {"window": "order", "target": "Ordertyp"},
-    "related": ["Market-Order", "Limit-Order", "Stop-Order", "Trailing Stop", "OCO-Order"],
+    "related": ["Market-Order", "Limit-Order", "Stop-Order", "Trailing-Stop", "OCO-Order"],
     "lesson": "order/market-oder-limit"
   },
   {
@@ -43,7 +43,7 @@
     "term": "Stop-Order",
     "also": ["Stop", "Stop-Market", "Stop-Loss-Order", "Stop-Buy", "Stop-Buy-Order"],
     "short": "Schläft, bis ein bestimmter Kurs erreicht ist, und wird dann zur Market-Order. Meistens begrenzt sie einen Verlust.",
-    "example": "Gekauft bei 50 €, Stop bei 45 €. Öffnet die Aktie nach schlechten Nachrichten bei 40 €, wird zu ungefähr 40 € verkauft.",
+    "example": "Gekauft bei 50 €, Stopp bei 45 €. Öffnet die Aktie nach schlechten Nachrichten bei 40 €, wird zu ungefähr 40 € verkauft.",
     "watch": "Sie sagt, wann verkauft wird, und nicht zu welchem Preis. Leg sie etwas unter eine Unterstützung und nicht genau darauf.",
     "show": {"window": "order", "target": "Ordertyp"},
     "related": ["Stopp", "Stop-Limit-Order", "Kurslücke", "Slippage"],
@@ -52,16 +52,16 @@
   {
     "term": "Stop-Limit-Order",
     "also": ["Stop-Limit"],
-    "short": "Wacht beim Stop auf und verkauft dann nur, wenn mindestens das Limit herauskommt.",
-    "example": "Stop 45 €, Limit 44 €, die Aktie öffnet bei 40 €: Es wird nicht verkauft, du bleibst drin.",
+    "short": "Wacht beim Stopp auf und verkauft dann nur, wenn mindestens das Limit herauskommt.",
+    "example": "Stopp 45 €, Limit 44 €, die Aktie öffnet bei 40 €: Es wird nicht verkauft, du bleibst drin.",
     "watch": "Sie schützt vor einem schlechten Kurs, aber nicht vor dem Verlust. Bei einem Absturz sitzt du weiter in der Aktie.",
     "show": {"window": "order", "target": "Ordertyp"},
     "related": ["Stop-Order", "Limit-Order", "Kurslücke"],
     "lesson": "order/stop-und-stop-limit"
   },
   {
-    "term": "Trailing Stop",
-    "also": ["Trailing-Stop", "Trailing", "Nachziehender Stopp", "Trailing-Stop-Order"],
+    "term": "Trailing-Stop",
+    "also": ["Trailing Stop", "Trailing", "Nachziehender Stopp", "Trailing-Stop-Order"],
     "short": "Ein Stopp, der dem Kurs nach oben folgt und stehen bleibt, wenn der Kurs fällt.",
     "example": "Abstand 5 €: Bei 50 € liegt er bei 45 €, steigt die Aktie auf 60 €, liegt er bei 55 €.",
     "watch": "Der Abstand sollte mindestens zwei normale Tagesspannen groß sein, sonst wirft er dich zu früh hinaus.",
@@ -71,10 +71,10 @@
   },
   {
     "term": "OCO-Order",
-    "also": ["OCO", "OCO (Limit oder Stop)", "One Cancels Other"],
+    "also": ["OCO", "OCO (Limit oder Stopp)", "One Cancels Other"],
     "short": "Zwei verbundene Orders: Wird die eine ausgeführt, verschwindet die andere. So liegen Ziel und Stopp gleichzeitig am Markt.",
-    "example": "Gekauft bei 50 €, Ziel 58 €, Stop 46 €. Erreicht die Aktie 58 €, wird verkauft, und der Stop ist weg.",
-    "watch": "Einzeln aufgegeben bleibt der Stop nach dem Gewinn liegen und verkauft womöglich etwas, das du nicht mehr hast.",
+    "example": "Gekauft bei 50 €, Ziel 58 €, Stopp 46 €. Erreicht die Aktie 58 €, wird verkauft, und der Stopp ist weg.",
+    "watch": "Einzeln aufgegeben bleibt der Stopp nach dem Gewinn liegen und verkauft womöglich etwas, das du nicht mehr hast.",
     "show": {"window": "order", "target": "Ordertyp"},
     "related": ["Folgeorder", "Limit-Order", "Stop-Order"],
     "lesson": "order/ziel-und-stopp-zusammen"
@@ -83,7 +83,7 @@
     "term": "Folgeorder",
     "also": ["Folgeorder nach Ausführung", "If-Done-Order", "Next Order"],
     "short": "Wird erst scharf, wenn eine andere Order ausgeführt ist. So liegt der Stopp gleich nach dem Kauf bereit.",
-    "example": "Kauf bei 40 €, danach automatisch ein Stop bei 38 €. Kommt der Kauf nicht zustande, passiert auch sonst nichts.",
+    "example": "Kauf bei 40 €, danach automatisch ein Stopp bei 38 €. Kommt der Kauf nicht zustande, passiert auch sonst nichts.",
     "watch": "Achte auf die Gültigkeit der zweiten Order. Gilt sie nur heute, bist du morgen ohne Schutz.",
     "show": {"window": "order", "target": "Folgeorder nach Ausführung"},
     "related": ["OCO-Order", "Stop-Order", "Ordergültigkeit"],
@@ -157,7 +157,7 @@
     "term": "Slippage",
     "also": ["Ausführungsabweichung"],
     "short": "Der Unterschied zwischen dem Kurs, den du erwartet hast, und dem, den du bekommen hast.",
-    "example": "Stop bei 45,00 €, verkauft wurden 200 Stück zu 44,80 €: Das hat dich 40 € gekostet.",
+    "example": "Stopp bei 45,00 €, verkauft wurden 200 Stück zu 44,80 €: Das hat dich 40 € gekostet.",
     "watch": "Bei schnellen Märkten, kleinen Werten und Market-Orders ist sie am größten. In jedem Rücktest wird sie gern vergessen.",
     "related": ["Market-Order", "Stop-Order", "Rücktest"],
     "lesson": "pruefen/ruecktest"
@@ -169,7 +169,7 @@
     "example": "500 € Einsatz und zweimal 10 €: 4 %, bevor irgendetwas passiert ist. Bei 5.000 € sind es nur 0,4 %.",
     "watch": "Viele kleine Käufe sind teuer. Rechne vor dem Kauf aus, ab wann du überhaupt im Plus bist.",
     "show": {"window": "order", "target": "Kosten"},
-    "related": ["Gewinnschwelle", "Spread", "Kostendeckung"],
+    "related": ["Gewinnschwelle", "Spanne", "Kostendeckung"],
     "lesson": "order/gebuehren-und-gewinnschwelle"
   },
   {
@@ -179,16 +179,16 @@
     "example": "100 Stück zu 2,00 €, je 5 € für Kauf und Verkauf: 2,10 €. Der Kurs muss also erst einmal 5 % steigen.",
     "watch": "Gemeint ist der Geldkurs, denn zu dem verkaufst du. In der Trading-Schule gibt es dafür einen Rechner.",
     "show": {"window": "etf_screener", "target": "Kostendeckung bei"},
-    "related": ["Gebühren", "Gewinnschwelle", "Spread"],
+    "related": ["Gebühren", "Gewinnschwelle", "Spanne"],
     "lesson": "order/gebuehren-und-gewinnschwelle"
   },
   {
-    "term": "Rest-Break-even",
-    "also": ["Restgewinnschwelle"],
+    "term": "Rest-Gewinnschwelle",
+    "also": ["Rest-Break-even", "Restgewinnschwelle"],
     "short": "Der Kurs, den der Rest deiner Position noch braucht, damit der ganze Handel ohne Verlust endet.",
     "example": "100 Stück zu 10 € gekauft, 50 davon zu 12 € verkauft: Der Rest muss nur noch 8 € je Stück bringen.",
     "watch": "Ein Teilverkauf mit Gewinn macht den Rest ruhiger. Verschenken solltest du ihn trotzdem nicht.",
-    "show": {"window": "positions", "target": "Rest-Break-even"},
+    "show": {"window": "positions", "target": "Rest-Gewinnschwelle"},
     "related": ["Gewinnschwelle", "Teilverkauf", "Realisierter Gewinn"],
     "lesson": "order/gebuehren-und-gewinnschwelle"
   },
@@ -258,7 +258,7 @@
     "example": "100 Stück, die Hälfte beim ersten Ziel verkauft, für die andere Hälfte rückt der Stopp auf den Kaufkurs.",
     "watch": "Beruhigt die Nerven, kostet aber zweimal Gebühr. Bei kleinen Positionen lohnt es sich nicht.",
     "show": {"window": "trade_plan", "target": "Verkauf in Teilen"},
-    "related": ["Kursziel", "Rest-Break-even", "Gebühren"],
+    "related": ["Kursziel", "Rest-Gewinnschwelle", "Gebühren"],
     "lesson": "order/gebuehren-und-gewinnschwelle"
   },
   {
@@ -267,7 +267,7 @@
     "short": "Der Ort, an dem deine Wertpapiere verwahrt werden. Das Geld liegt daneben auf einem Verrechnungskonto.",
     "example": "Depotwert 8.000 €, Guthaben 2.000 €: Du hast 10.000 € Kapital, davon sind 80 % angelegt.",
     "watch": "Aktien und Fonds darin gehören dir, auch wenn die Bank pleitegeht. Zertifikate hängen zusätzlich am Emittenten.",
-    "show": {"window": "portfolio", "target": "Instrument"},
+    "show": {"window": "portfolio", "target": "Wertpapier"},
     "related": ["Positionswert", "Verfügbares Guthaben", "Sondervermögen"],
     "lesson": "programm/fenster-anordnen"
   },

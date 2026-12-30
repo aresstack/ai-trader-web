@@ -170,7 +170,7 @@ class FundamentalChartViewTest {
                     view.show(share, null);
                     assertEquals(List.of("Umsatz", "Jahresüberschuss", "Eigenkapitalquote", "KGV"), view.shownFigures());
                     view.show(null, null);
-                    assertEquals("Kein Instrument ausgewählt", placeholder(view));
+                    assertEquals("Kein Wertpapier ausgewählt", placeholder(view));
                     stage[0].close();
                     view.close();
                     FundamentalChartView.resetPreferences();

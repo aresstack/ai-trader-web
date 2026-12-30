@@ -76,7 +76,7 @@ class SettingsWindowTest extends PagesOnScreen {
     @Test void everySettingHasItsPlace() throws Exception {
         onFx(() -> stores.profiles.create("Trend", List.of()));
         open(null, LARGE);
-        assertEquals(List.of("Allgemein", "Darstellung", "Chart", "Muster", "Handelsplatz", "Mein Handel", "Informer und Finder", "Ton",
+        assertEquals(List.of("Allgemein", "Darstellung", "Chart", "Muster", "Handelsplatz", "Mein Handel", "Firmendaten und Derivate", "Ton",
                 "Meldungen", "Berater", "Tagesberichte", "Tastenkombinationen", "Zugänge", "Anmeldung", "Sicherung"), pages().stream().map(SettingsPage::title).toList());
         Map<String, List<String>> expected = new LinkedHashMap<>();
         expected.put("general", List.of("search-field-grows", "tooltip-delay", "setup-again"));

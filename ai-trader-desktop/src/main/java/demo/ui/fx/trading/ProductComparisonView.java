@@ -181,7 +181,7 @@ public final class ProductComparisonView extends BorderPane implements AutoClose
         TradingUi.number(table, "Cap", 80, row -> TradingText.price(row.candidate().terms().cap()));
         TradingUi.number(table, "Abstand", 70, row -> row.strikeDistancePercent().map(TradingText::percent).orElse(TradingText.MISSING));
         TradingUi.number(table, "Omega", 60, row -> row.valuation().omega().map(value -> TradingText.number(value, 1)).orElse(TradingText.MISSING));
-        TradingUi.number(table, "Spread", 70, row -> row.spread().map(value -> TradingText.price(value) + " €").orElse(TradingText.MISSING));
+        TradingUi.number(table, "Spanne", 70, row -> row.spread().map(value -> TradingText.price(value) + " €").orElse(TradingText.MISSING));
         TradingUi.number(table, "Stück", 70, row -> row.chosenQuantity().map(TradingText::quantity).orElse(TradingText.MISSING));
         TradingUi.number(table, "Einsatz", 90, row -> row.stake().map(TradingText::money).orElse(TradingText.MISSING));
         TradingUi.number(table, "Zielergebnis", 100, row -> row.targetResult().map(TradingText::signed).orElse(TradingText.UNKNOWN));
@@ -193,7 +193,7 @@ public final class ProductComparisonView extends BorderPane implements AutoClose
         TradingUi.column(table, "Datenstand", 170, row -> TradingText.provenance(row.candidate().quote().bid()));
         TradingUi.column(table, "Nur Laufzeit verschieden", 130, row -> row.comparable() ? "ja" : "nein, kein reiner Laufzeiteffekt");
         TradingUi.column(table, "Urteil", 320, row -> row.qualifies() ? "kommt in Frage" : "abgelehnt: " + TradingText.findings(row.rejections()).replace('\n', ' '));
-        table.setPlaceholder(TradingUi.placeholder("Noch keine Produkte zum Vergleichen. In einem Finder (Optionsscheine oder Zertifikate)"
+        table.setPlaceholder(TradingUi.placeholder("Noch keine Produkte zum Vergleichen. In der Suche nach Optionsscheinen oder Zertifikaten"
                 + " suchen und dort mit der rechten Maustaste „Mit Handelsplan vergleichen“ wählen."));
         table.getSelectionModel().selectedItemProperty().addListener((observable, before, after) -> showDetail(after));
         table.setContextMenu(new ContextMenu(ExportActions.table(table, () -> "Produktvergleich").toArray(new javafx.scene.control.MenuItem[0])));
@@ -263,7 +263,7 @@ public final class ProductComparisonView extends BorderPane implements AutoClose
             sourceLine.setText("Noch keine Produkte übergeben");
             return;
         }
-        sourceLine.setText(shown.hits().size() + " Produkte aus dem Finder, eingefroren am " + TradingText.stamp(shown.frozenAt())
+        sourceLine.setText(shown.hits().size() + " Produkte aus der Suche, eingefroren am " + TradingText.stamp(shown.frozenAt())
                 + (shown.underlying() == null ? "" : " · Basiswert " + shown.underlying().name()));
         status.setText("Kurse und Stammdaten der Produkte werden gelesen …");
         Instant now = desk.environment().clock().instant();
@@ -413,7 +413,7 @@ public final class ProductComparisonView extends BorderPane implements AutoClose
                 .append("): Modellwert ").append(valuation.modelValue().map(TradingText::price).orElse(TradingText.UNKNOWN))
                 .append(", innerer Wert ").append(valuation.intrinsic().map(TradingText::price).orElse(TradingText.UNKNOWN))
                 .append(", höchste Auszahlung ").append(valuation.maxPayout().map(TradingText::price).orElse(TradingText.UNKNOWN))
-                .append(", Break-even des Basiswerts ").append(valuation.breakEvenUnderlying().map(TradingText::price).orElse(TradingText.UNKNOWN))
+                .append(", Gewinnschwelle des Basiswerts ").append(valuation.breakEvenUnderlying().map(TradingText::price).orElse(TradingText.UNKNOWN))
                 .append(", Abweichung zur Kursmitte ").append(valuation.deviationFromMid().map(TradingText::price).orElse(TradingText.UNKNOWN))
                 .append(". Der Modellwert ist kein Brokerkurs.\n");
         text.append("Menge: kleinste Zielmenge ").append(row.minTargetQuantity().map(TradingText::quantity).orElse(TradingText.UNKNOWN))

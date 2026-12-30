@@ -64,8 +64,8 @@ public final class DeskShortcuts {
     /** @param offered whether the program has a window of this kind to open */
     public static List<ShortcutAction> catalog(java.util.function.Predicate<PanelKind> offered) {
         List<ShortcutAction> actions = new ArrayList<>();
-        actions.add(new ShortcutAction(SEARCH, "Instrument suchen", "Suche", KeyChord.ctrl("K")));
-        actions.add(new ShortcutAction(SEARCH_ALTERNATIVE, "Instrument suchen (zweite Belegung)", "Suche", KeyChord.ctrl("F")));
+        actions.add(new ShortcutAction(SEARCH, "Wertpapier suchen", "Suche", KeyChord.ctrl("K")));
+        actions.add(new ShortcutAction(SEARCH_ALTERNATIVE, "Wertpapier suchen (zweite Belegung)", "Suche", KeyChord.ctrl("F")));
         for (PanelKind kind : PanelKind.values()) {
             if (kind == PanelKind.ORDERS || !offered.test(kind)) continue;
             String key = VIEW_KEYS.get(kind);

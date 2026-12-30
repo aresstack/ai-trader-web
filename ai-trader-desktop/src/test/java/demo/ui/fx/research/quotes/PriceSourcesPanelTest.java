@@ -53,7 +53,7 @@ class PriceSourcesPanelTest {
                 stage[0].show();
                 return null;
             });
-            assertTrue(text(panel[0], "#price-sources-selection").startsWith("Instrument wählen"));
+            assertTrue(text(panel[0], "#price-sources-selection").startsWith("Wertpapier wählen"));
 
             onFx(() -> {
                 panel[0].selectionChanged(new Selection(new Instrument("DEMO-A", "Demo Industrie AG", "", "EUR"), null));

@@ -80,7 +80,7 @@ final class HypothesisDialog {
         });
         boolean usable = instrument != null && !instrument.isin().isBlank();
         IconButton take = new IconButton(Icons.PLUS, usable ? instrument.name() + " aufnehmen"
-                : "Das auf dem Arbeitsplatz gewählte Instrument aufnehmen (keines mit ISIN gewählt)");
+                : "Das gerade gewählte Wertpapier aufnehmen (keines mit ISIN gewählt)");
         take.setId("hypothesis-take");
         take.setDisable(!usable);
         take.setOnAction(event -> {

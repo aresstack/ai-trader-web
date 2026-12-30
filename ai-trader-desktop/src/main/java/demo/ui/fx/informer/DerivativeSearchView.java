@@ -140,8 +140,8 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
         setBottom(footer());
         configureTable();
         if (finder == null) {
-            status.setText("Informer-Datenerhebung nicht verfügbar.");
-            filters.getChildren().setAll(InformerUi.placeholder("Der Finder braucht die Informer-Anbindung."));
+            status.setText("Die Suche bei comdirect ist gerade nicht erreichbar.");
+            filters.getChildren().setAll(InformerUi.placeholder("Gesucht wird bei comdirect, und das ist gerade nicht erreichbar."));
         } else {
             Optional<FinderResultPage> last = restoreLast ? finder.lastResult(kind) : Optional.empty();
             last.ifPresent(result -> {
@@ -348,7 +348,7 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
     private Node filterRow() {
         filters.setPadding(new Insets(4, 8, 6, 8));
         filters.setAlignment(Pos.CENTER_LEFT);
-        filters.getChildren().add(InformerUi.placeholder("Formular wird vom Comdirect Informer gelesen …"));
+        filters.getChildren().add(InformerUi.placeholder("Die Suchfelder werden bei comdirect geladen …"));
         return filters;
     }
 
@@ -441,7 +441,7 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
     // ── Form ───────────────────────────────────────────────────
 
     private void loadForm(String productType) {
-        status.setText("Formular wird vom Comdirect Informer gelesen …");
+        status.setText("Die Suchfelder werden bei comdirect geladen …");
         context.worker().execute(() -> {
             try {
                 FinderForm loaded = finder.form(kind, productType);
@@ -463,7 +463,7 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
                 Platform.runLater(() -> {
                     if (closed) return;
                     status.setText(failure.getMessage() == null ? "Formular konnte nicht gelesen werden." : failure.getMessage());
-                    filters.getChildren().setAll(InformerUi.placeholder("Das Finder-Formular konnte nicht gelesen werden."));
+                    filters.getChildren().setAll(InformerUi.placeholder("Die Suchfelder von comdirect konnten nicht gelesen werden."));
                 });
             }
         });
@@ -626,7 +626,7 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
             Platform.runLater(() -> {
                 if (closed || !isin.equalsIgnoreCase(followedIsin)) return;
                 if (found.isEmpty()) {
-                    status.setText(instrument.name() + ": beim Informer kein Basiswert gefunden.");
+                    status.setText(instrument.name() + ": comdirect kennt dazu keinen Basiswert.");
                     return;
                 }
                 setUnderlying(found.get(0));
@@ -642,7 +642,7 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
     private void lookupUnderlying(String text, boolean showChoices) {
         if (finder == null || text == null || text.strip().length() < 3) return;
         String needle = text.strip();
-        status.setText("Basiswert wird beim Informer gesucht …");
+        status.setText("Der Basiswert wird bei comdirect gesucht …");
         context.worker().execute(() -> {
             List<FinderOption> options = finder.underlyings(kind, needle);
             Platform.runLater(() -> {

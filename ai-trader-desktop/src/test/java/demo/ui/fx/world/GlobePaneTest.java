@@ -417,7 +417,7 @@ class GlobePaneTest {
     /** A mode that cannot be chosen says why, and which index has no price is told for the very country. */
     @Test void aGreyModeSaysWhyAndEachCountryItsOwnReason() throws Exception {
         open((index, sessions) -> {
-            throw new IllegalStateException(index.countryCode().equals("CN") ? "Suchtreffer vorhanden, aber keine Instrumentdetails verfügbar."
+            throw new IllegalStateException(index.countryCode().equals("CN") ? "Näheres zu diesem Wertpapier ist gerade nicht zu bekommen."
                     : "Die gespeicherten Kurse stehen noch nicht bereit.");
         }, Mode.MARKETS, 900, 600);
         settle();

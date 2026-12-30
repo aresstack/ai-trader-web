@@ -51,7 +51,7 @@ final class WorldText {
 
     /** Why a country's index has no price, in words that need no knowledge of how prices are read. */
     static String noPrice(String reason) {
-        return reason.isEmpty() || reason.contains("Treffer") || reason.contains("Instrument") ? "comdirect liefert dazu keinen Kurs" : sentence(reason);
+        return reason.isEmpty() || reason.contains("Treffer") || reason.contains("Wertpapier") ? "comdirect liefert dazu keinen Kurs" : sentence(reason);
     }
 
     /** A reason in the middle of a sentence: without its full stop. */

@@ -66,7 +66,7 @@ public final class AnalystView extends BorderPane implements AutoCloseable {
     public AnalystView(DesktopContext context) {
         this.context = context;
         this.information = context.securityInfo();
-        IconButton refresh = new IconButton(Icons.REFRESH, "Vom Comdirect Informer neu lesen (Kundensitzung nötig)");
+        IconButton refresh = new IconButton(Icons.REFRESH, "Bei comdirect neu laden (nur mit Anmeldung)");
         AdvisorMay.press(refresh).setOnAction(event -> refresh());
         source.setOnAction(event -> {
             if (snapshot != null) InformerUi.browse(snapshot.sourceUrl());
@@ -101,11 +101,11 @@ public final class AnalystView extends BorderPane implements AutoCloseable {
         lastFailure = null;
         loading = false;
         if (information == null) {
-            placeholder("Informer-Datenerhebung nicht verfügbar.");
+            placeholder("Die Firmendaten von comdirect sind gerade nicht erreichbar.");
             return;
         }
         if (instrument == null) {
-            placeholder("Kein Instrument ausgewählt");
+            placeholder("Kein Wertpapier ausgewählt");
             return;
         }
         if (isin.isEmpty() && instrument.isIndex()) {
@@ -114,8 +114,8 @@ public final class AnalystView extends BorderPane implements AutoCloseable {
             return;
         }
         if (isin.isEmpty()) {
-            placeholder("Für " + instrument.name() + " ist keine ISIN bekannt, und die Instrumentdetails des Brokers lieferten keine."
-                    + " Der Informer braucht eine ISIN; bitte Verbindung prüfen und neu auswählen.");
+            placeholder("Für " + instrument.name() + " ist keine ISIN bekannt, auch comdirect nennt keine."
+                    + " Dafür fehlt die ISIN. Sobald comdirect verbunden ist, wähl das Wertpapier noch einmal.");
             return;
         }
         snapshot = information.analysts(isin).orElse(null);
@@ -153,7 +153,7 @@ public final class AnalystView extends BorderPane implements AutoCloseable {
         String target = isin;
         loading = true;
         lastFailure = null;
-        InformerUi.status(status, "Wird vom Comdirect Informer gelesen …");
+        InformerUi.status(status, "Wird bei comdirect geladen …");
         context.worker().execute(() -> {
             try {
                 if (forced) information.refreshAnalysts(target);
@@ -182,7 +182,7 @@ public final class AnalystView extends BorderPane implements AutoCloseable {
                 }
             }
             case SecurityInformation.Event.Started started -> {
-                if (started.isin().equalsIgnoreCase(isin) && started.what().startsWith("Analyst")) InformerUi.status(status, "Wird vom Comdirect Informer gelesen …");
+                if (started.isin().equalsIgnoreCase(isin) && started.what().startsWith("Analyst")) InformerUi.status(status, "Wird bei comdirect geladen …");
             }
             case SecurityInformation.Event.FundamentalsUpdated ignored -> { }
         }
@@ -225,7 +225,7 @@ public final class AnalystView extends BorderPane implements AutoCloseable {
         }
         if (box.getChildren().isEmpty()) box.getChildren().add(InformerUi.placeholder(index
                 ? name + " ist ein Index; für Indizes gibt es keine Analystenbewertungen."
-                : "Der Informer zeigt für dieses Wertpapier keine Analystenbewertungen."));
+                : "comdirect hat für dieses Wertpapier keine Bewertungen von Analysten."));
         ScrollPane scroll = new ScrollPane(box);
         scroll.setFitToWidth(true);
         content.getChildren().setAll(scroll);

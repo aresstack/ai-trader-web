@@ -169,7 +169,7 @@ public final class PriceSourcesPanel implements WorkspacePanel {
     }
 
     private void showIdle() {
-        selection.setText("Instrument wählen: gezeigt werden alle Kursquellen seines Basiswerts.");
+        selection.setText("Wertpapier wählen: gezeigt werden alle Kursquellen seines Basiswerts.");
         status.setText("");
     }
 
@@ -192,7 +192,7 @@ public final class PriceSourcesPanel implements WorkspacePanel {
 
     private void configureTable() {
         table.setId("price-sources-table");
-        table.setPlaceholder(new Label("Keine Kursquelle für dieses Instrument."));
+        table.setPlaceholder(new Label("Keine Kursquelle für dieses Wertpapier."));
         table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
         TableColumn<Row, String> grade = column("Note", Row::grade, 54, false);
         grade.setCellFactory(ignored -> new TableCell<>() {

@@ -52,8 +52,8 @@ import java.util.List;
  * {@link ShownInstrument}; the title names both.
  */
 final class InstrumentPanelFrame implements WorkspacePanel {
-    static final String SEARCH_HINT = "Instrument für dieses Fenster suchen, Enter nimmt den besten Treffer. "
-            + "Es lässt sich auch aus Watchlist, Suche, Index, Depot oder Finder hierher ziehen.";
+    static final String SEARCH_HINT = "Wertpapier für dieses Fenster suchen, Enter nimmt den besten Treffer. "
+            + "Es lässt sich auch aus Watchlist, Suche, Index oder Depot hierher ziehen.";
     static final String WAITING_HINT = "Wird geladen, sobald die Verbindung steht.";
     static final String LOOKING_UP = "Der Basiswert wird nachgeschlagen.";
     private static final double QUESTION_WIDTH = 320;

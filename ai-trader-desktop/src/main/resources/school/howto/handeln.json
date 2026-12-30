@@ -28,7 +28,7 @@
     "window": "portfolio",
     "answer": "Klick die Position im Depot mit rechts an und wähl den Verkauf. Die Ordermaske ist dann schon ausgefüllt.\nDu bekommst den Geldkurs. Mit einem Limit legst du fest, was du mindestens haben willst.",
     "steps": [
-      {"say": "Ein Rechtsklick auf die Zeile bringt dich zum Verkauf.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Instrument"}}]}
+      {"say": "Ein Rechtsklick auf die Zeile bringt dich zum Verkauf.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Wertpapier"}}]}
     ],
     "lesson": "ruecksetzer/plan-vor-dem-kauf"
   },
@@ -259,7 +259,7 @@
     "window": "positions",
     "answer": "Zähl zum Kaufkurs beide Gebühren dazu, geteilt durch die Stückzahl. Bei fünfzig Stück und zusammen fünfundzwanzig Euro Gebühr sind das fünfzig Cent mehr.\nDie „Positionsüberwachung“ zeigt die Schwelle für den Rest, den du noch hast.",
     "steps": [
-      {"say": "Hier steht die Schwelle für jede Position.", "do": [{"open": {"window": "positions"}}, {"point": {"window": "positions", "target": "Rest-Break-even"}}]}
+      {"say": "Hier steht die Schwelle für jede Position.", "do": [{"open": {"window": "positions"}}, {"point": {"window": "positions", "target": "Rest-Gewinnschwelle"}}]}
     ],
     "lesson": "order/gebuehren-und-gewinnschwelle"
   },

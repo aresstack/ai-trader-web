@@ -890,9 +890,9 @@ erreicht den aktiven Reiter. Neben dem Basiswertfeld stehen der aktuelle Kurs de
 ein Übernehmen-Knopf (Basiswert im Chart anzeigen oder zur Watchlist). Standardkriterien je
 Finder und Zertifikatetyp (`FinderDefaults`, `finder-defaults.json`) werden im Reiter über ⋯
 gespeichert („Aktuelle Kriterien als Standard speichern“, „Standard entfernen“, „Kriterien
-zurücksetzen“), jede neue Suche startet damit; Einstellungen → Informer und Finder listet sie
+zurücksetzen“), jede neue Suche startet damit; Einstellungen → Firmendaten und Derivate listet sie
 und entfernt sie. Vorlage „Derivate“ (Chart, beide Finder, Unternehmen offen). Einstellungen
-→ Informer und Finder: automatische Aktualisierung ab n Tagen (0 = manuell).
+→ Firmendaten und Derivate: automatische Aktualisierung ab n Tagen (0 = manuell).
 
 **Nachweise.** `InformerSecurityInfoTest`/`InformerDerivativeFinderTest` gegen HTML-Fixtures
 im Aufbau der Anbieterseiten (`FixtureBrowser`), `SecurityInformationTest`,

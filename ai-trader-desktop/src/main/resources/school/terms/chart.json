@@ -366,7 +366,7 @@
     "example": "Übliche Tagesschwankung 2 €, Faktor 3: Die Linie hält rund 6 € Abstand zum Kurs.",
     "watch": "In ruhigen Seitwärtsphasen wechselt sie ständig die Seite, und jeder Wechsel kostet.",
     "show": {"window": "chart", "target": "Indikatoren"},
-    "related": ["ATR", "Parabolic SAR", "Trailing Stop"]
+    "related": ["ATR", "Parabolic SAR", "Trailing-Stop"]
   },
   {
     "term": "Parabolic SAR",
@@ -375,7 +375,7 @@
     "example": "Der Kurs steigt von 50 auf 58 €, die Punkte ziehen von 47 auf 55 € nach. Fällt der Kurs auf 55, ist nach dieser Regel Schluss.",
     "watch": "Ohne klaren Trend erzeugt er ein falsches Signal nach dem anderen. Als Idee für einen mitlaufenden Stopp ist er brauchbar.",
     "show": {"window": "chart", "target": "Indikatoren"},
-    "related": ["Supertrend", "Trailing Stop", "Trend"]
+    "related": ["Supertrend", "Trailing-Stop", "Trend"]
   },
   {
     "term": "Höchstkurs der Periode",
@@ -393,7 +393,7 @@
     "example": "Tiefster Kurs der letzten 10 Tage 46 €. Ein Stopp bei 45,80 € liegt knapp darunter.",
     "watch": "Sie eignet sich gut, um einen Stopp nachzuziehen. Knapp darunter liegen allerdings auch viele andere.",
     "show": {"window": "chart", "target": "Indikatoren"},
-    "related": ["Höchstkurs der Periode", "Stopp", "Trailing Stop"]
+    "related": ["Höchstkurs der Periode", "Stopp", "Trailing-Stop"]
   },
   {
     "term": "Gewichteter Schlusskurs",

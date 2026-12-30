@@ -20,6 +20,6 @@
   ],
   "remember": "Erwartung, Frist, Abstand, Rendite im Jahr, dann Emittent und Spanne. Und immer mit der Aktie selbst vergleichen.",
   "next": ["derivate/spanne-und-emittent"],
-  "terms": ["Bewertungstag", "Barriere", "Cap", "Rendite pro Jahr", "Spread", "Emittent", "Zertifikat"],
+  "terms": ["Bewertungstag", "Barriere", "Cap", "Rendite pro Jahr", "Spanne", "Emittent", "Zertifikat"],
   "asOf": "2026-12-30"
 }
