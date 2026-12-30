@@ -73,7 +73,7 @@ final class OfferRemarks {
                     + number(seen(fitting).fluctuation()) + " %: Für dasselbe Recht hast du viel mehr bezahlt.";
             case SPREAD -> "Zwischen Kauf- und Verkaufskurs lagen bei " + name + " " + percent(warrant.spread())
                     + ", die waren in dem Moment weg, in dem du gekauft hast.";
-            case PRICE, BARRIER -> name + " kostete nur " + ReplayWords.piece(warrant.ask()) + ": Da ist schon ein Cent Spanne viel Geld.";
+            default -> name + " kostete nur " + ReplayWords.piece(warrant.ask()) + ": Da ist schon ein Cent Spanne viel Geld.";
         };
     }
 

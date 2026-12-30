@@ -83,7 +83,7 @@ final class ReplayDots extends HBox {
             case DELTA -> "zu weit weg";
             case SPREAD -> "Spanne zu groß";
             case VOLATILITY -> "zu teuer";
-            case PRICE, BARRIER -> "zu billig";
+            default -> "zu billig";
         };
     }
 }

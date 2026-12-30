@@ -21,6 +21,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -92,6 +93,18 @@ class ReplayDeskTest {
         assertFalse(desk.interrupted(ReplayExercise.BREAKOUT));
         desk.open(ReplayExercise.FALLING_KNIFE);
         assertEquals(left.bars(), desk.table().snapshot().bars());
+    }
+
+    @Test void whoComesBackAfterAResultGetsTheNextCase() {
+        ReplayDesk desk = desk();
+        desk.open(ReplayExercise.FALLING_KNIFE);
+        desk.skip();
+        ReplaySnapshot through = desk.table().snapshot();
+        desk.open(null);
+        desk.open(ReplayExercise.FALLING_KNIFE);
+        assertFalse(desk.table().snapshot().over());
+        assertNotEquals(through.bars(), desk.table().snapshot().bars());
+        assertEquals(2, desk.table().number());
     }
 
     @Test void theResultsSurviveARestartAndTheRoundGoesOn() {

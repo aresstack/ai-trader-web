@@ -192,7 +192,7 @@ public record ReplayBalance(int cases, double right, double chanceRight, int tra
                 case SPREAD -> "Du übersiehst die Spanne: " + share + " Scheinen kosteten schon beim Kauf mehr als "
                         + percent(ProductRules.WIDEST_SPREAD * 100) + ".";
                 case VOLATILITY -> "Du bezahlst zu viel Schwankung: " + share + " Scheinen waren teurer als dasselbe Recht nebenan.";
-                case PRICE, BARRIER -> "Du nimmst sehr billige Scheine: " + share + " kosteten unter " + ReplayWords.piece(ProductRules.LOWEST_PRICE.doubleValue()) + ".";
+                default -> "Du nimmst sehr billige Scheine: " + share + " kosteten unter " + ReplayWords.piece(ProductRules.LOWEST_PRICE.doubleValue()) + ".";
             });
         });
     }
