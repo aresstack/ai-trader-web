@@ -3,11 +3,13 @@ package com.aresstack.aitrader.domain.alerts;
 import com.aresstack.aitrader.domain.Instrument;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -17,8 +19,8 @@ import java.util.TreeSet;
  *
  * @param source  who reports it: one of the names below, or a feature's own
  * @param id      the same thing keeps its id however often it is reported
- * @param time    when it happened; null when the source names only a day or nothing, then what is there at the
- *                first look counts as old
+ * @param time    when it happened; null when the source names only a day (see {@link #DAY}) or nothing, then what is
+ *                there at the first look counts as old
  * @param title   in the user's words, e.g. the headline
  * @param text    what else there is to say, may be empty
  * @param about   everything the security is known by: instrument ids, ISIN, WKN, symbols; empty for general news
@@ -27,6 +29,8 @@ import java.util.TreeSet;
 public record Happening(String source, String id, Instant time, String title, String text, Set<String> about,
                         Map<String, String> details) {
     public static final String NEWS = "news", INSIDER = "insider", ANALYSTS = "analysts", ORDERS = "orders", SCREENER = "screener";
+    /** Name of the detail that holds the day, as 2026-12-30, where no time is known. */
+    public static final String DAY = "day";
 
     public Happening {
         Objects.requireNonNull(source, "source");
@@ -50,6 +54,11 @@ public record Happening(String source, String id, Instant time, String title, St
 
     public String detail(String name) {
         return details.getOrDefault(name, "");
+    }
+
+    /** The day it is dated by; empty when the source names none or knows the very time. */
+    public Optional<LocalDate> day() {
+        return Optional.ofNullable(details.get(DAY)).map(LocalDate::parse);
     }
 
     /** What a security can be recognised by. A symbol alone is left out: the same letters mean other companies elsewhere. */

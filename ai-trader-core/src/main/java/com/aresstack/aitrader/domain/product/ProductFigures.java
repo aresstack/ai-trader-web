@@ -10,7 +10,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
-import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -38,6 +37,7 @@ public final class ProductFigures {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMANY);
     private static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
     private static final DecimalFormatSymbols GERMAN = DecimalFormatSymbols.getInstance(Locale.GERMANY);
+    private static final String NO_BUYER = "Gerade gibt es keinen Geldkurs, also keinen Käufer.";
 
     private ProductFigures() {
     }
@@ -55,7 +55,7 @@ public final class ProductFigures {
             figures.add(ask == null ? missing("Preis", situation) : Figure.of("Preis", quoted(ask, situation),
                     "So viel kostet ein Stück jetzt." + (situation.prices().bid() == null ? "" : " Ein Verkauf bringt " + quoted(situation.prices().bid(), situation) + ".")));
         }
-        figures.add(situation.underlying().map(price -> Figure.of(noun(share), AlertText.price(cents(price), situation.underlyingCurrency()),
+        figures.add(situation.underlying().map(price -> Figure.of(noun(share), underlying(price, situation),
                 link.subject().name() + age(situation).map(age -> ", " + age).orElse(""))).orElseGet(() -> missing(noun(share), situation)));
         if (!situation.knockedOut()) perDay(situation, share, product).ifPresent(figures::add);
         link.lastDay().ifPresent(day -> figures.add(Figure.of("Läuft bis", DAY.format(day), left(situation))));
@@ -100,11 +100,11 @@ public final class ProductFigures {
     private static void held(ProductSituation situation, Holding holding, List<Figure> figures) {
         String pieces = AlertText.number(holding.quantity()) + " Stück";
         figures.add(situation.value().map(value -> Figure.of("Wert", money(value), "So viel bringt ein Verkauf jetzt: " + pieces + " zu "
-                + quoted(situation.price().orElseThrow(), situation) + ".")).orElseGet(() -> missing("Wert", situation)));
+                + quoted(situation.price().orElseThrow(), situation) + ".")).orElseGet(() -> missing("Wert", situation, NO_BUYER)));
         Optional<Figure> profit = situation.profit().map(gain -> new Figure(gain.signum() < 0 ? "Verlust" : "Gewinn",
                 signed(gain) + situation.profitShare().map(share -> " (" + AlertText.signedPercent(share.doubleValue() * 100) + ")").orElse(""),
                 "Gegenüber deinem Einstand von " + quoted(holding.cost().orElseThrow(), situation) + " je Stück, vor der Gebühr für den Verkauf.", gain.signum(), false));
-        figures.add(profit.orElseGet(() -> missing("Gewinn", situation, "Dein Kaufkurs ist nicht bekannt.")));
+        figures.add(profit.orElseGet(() -> missing("Gewinn", situation, situation.price().isEmpty() ? NO_BUYER : "Dein Kaufkurs ist nicht bekannt.")));
     }
 
     private static Optional<Figure> perDay(ProductSituation situation, String share, String product) {
@@ -161,7 +161,21 @@ public final class ProductFigures {
 
     /** A product that costs less than a euro is quoted in tenths of a cent. */
     public static int digits(ProductSituation situation) {
-        return situation.price().filter(now -> now.compareTo(BigDecimal.ONE) < 0).isPresent() ? 3 : 2;
+        return situation.price().or(() -> Optional.ofNullable(situation.prices().ask())).filter(now -> now.compareTo(BigDecimal.ONE) < 0).isPresent() ? 3 : 2;
+    }
+
+    /** A price of what is behind the product, in cents; that of a currency or a penny share with up to four digits. */
+    public static String underlying(BigDecimal price, ProductSituation situation) {
+        return AlertText.price(told(price), situation.underlyingCurrency());
+    }
+
+    /** The same without its currency, for a field somebody types in. */
+    public static String underlying(BigDecimal price) {
+        return AlertText.price(told(price));
+    }
+
+    private static BigDecimal told(BigDecimal price) {
+        return price.compareTo(BigDecimal.TWO) < 0 ? price : cents(price);
     }
 
     public static String number(BigDecimal value, int digits) {

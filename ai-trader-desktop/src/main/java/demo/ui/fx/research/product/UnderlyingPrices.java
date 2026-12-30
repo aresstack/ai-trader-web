@@ -214,7 +214,7 @@ public final class UnderlyingPrices implements AutoCloseable {
         /** Fills in the price the user has not named. */
         void follow() {
             if (named) write(price, Numbers.positive(level.getText()).flatMap(this::priceAt).map(Numbers::price).orElse(""));
-            else write(level, Numbers.positive(price.getText()).flatMap(this::levelAt).map(value -> ProductFigures.number(value, 2)).orElse(""));
+            else write(level, Numbers.positive(price.getText()).flatMap(this::levelAt).map(ProductFigures::underlying).orElse(""));
             explain();
         }
 
@@ -237,12 +237,12 @@ public final class UnderlyingPrices implements AutoCloseable {
                 tip.setText(gap);
                 return;
             }
-            String now = situation.underlying().map(value -> ProductFigures.number(value, 2)).orElse("");
+            String now = situation.underlying().map(ProductFigures::underlying).orElse("");
             level.setPromptText(now);
             String share = ProductText.underlying(situation.link().subject());
             String follows = "Tippst du hier einen Kurs ein, folgt der Preis " + ProductText.possessive(ProductText.product(situation.link())) + ".";
             tip.setText(Numbers.positive(price.getText()).map(value -> ProductText.order(situation, purchase.getAsBoolean(), value, last()))
-                    .orElse("Kurs " + ProductText.possessive(share) + ", jetzt " + situation.underlying().map(value -> AlertText.price(value, situation.underlyingCurrency())).orElse("unbekannt") + ".")
+                    .orElse("Kurs " + ProductText.possessive(share) + ", jetzt " + situation.underlying().map(value -> ProductFigures.underlying(value, situation)).orElse("unbekannt") + ".")
                     + "\n" + follows);
         }
 

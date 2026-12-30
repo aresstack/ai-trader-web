@@ -228,14 +228,13 @@ public final class TicketPractice implements AutoCloseable {
         problem.set(against);
     }
 
-    /** Why the order would be refused; said while the user can still change it. */
+    /** Why the order would be refused, said while the user can still change it. What is missing stands right below, so few words do. */
     private static String problem(OrderDraft draft, PracticeCheck check) {
-        if (draft.side() == OrderDraft.Side.SELL) {
-            return draft.quantity().compareTo(check.held()) <= 0 ? "" : check.held().signum() == 0 ? NOT_HELD
-                    : "Im Übungskonto liegen nur " + PracticeWords.pieces(check.held()) + ".";
+        if (draft.side() == OrderDraft.Side.SELL && draft.quantity().compareTo(check.held()) > 0) {
+            return check.held().signum() == 0 ? NOT_HELD : "Im Übungskonto liegen nur " + PracticeWords.pieces(check.held()) + ".";
         }
-        return check.costs().filter(needed -> needed.total().compareTo(check.available()) > 0).map(needed -> "Dafür reicht das Guthaben nicht.")
-                .orElse(check.refusal());
+        boolean tooMuch = draft.side() == OrderDraft.Side.BUY && check.costs().filter(needed -> needed.total().compareTo(check.available()) > 0).isPresent();
+        return tooMuch ? "Dafür reicht das Guthaben nicht." : check.refusal();
     }
 
     // ── Pieces by share or amount ───────────────────────────────

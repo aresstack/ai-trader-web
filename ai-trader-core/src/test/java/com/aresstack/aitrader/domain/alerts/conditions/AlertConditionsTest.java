@@ -31,6 +31,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -62,6 +63,17 @@ class AlertConditionsTest {
 
         Watched(AlertCondition condition, Instrument instrument, Listing listing, double set) {
             alert = new Alert("a", instrument, listing, condition, "", "", "", true, null, true, false, now, of(set), AlertMemory.EMPTY, now, null);
+        }
+
+        /** An alarm that goes off a single time. */
+        Watched once() {
+            alert = new Alert(alert.id(), alert.instrument(), alert.listing(), alert.condition(), "", "", "", false, null, true, false, alert.created(),
+                    alert.createdPrice(), alert.memory(), alert.watchedUntil(), null);
+            return this;
+        }
+
+        String missing() {
+            return alert.condition().missing(situation(List.of()));
         }
 
         boolean look(List<Happening> happened) {
@@ -142,6 +154,31 @@ class AlertConditionsTest {
         late.days = days;
         assertFalse(volume(late, "2027-03-10T16:00", 2500));
         assertFalse(volume(late, "2027-03-10T17:00", 3500));
+    }
+
+    @Test
+    void aVenueThatNamesNoVolumeSaysSoInsteadOfWaitingForEver() {
+        Watched watched = new Watched(new VolumeCondition(of(2)), DEMO, 100);
+        assertEquals("", watched.missing(), "the candles are still on their way");
+        List<Candle> days = new ArrayList<>();
+        for (int i = 1; i <= 9; i++) days.add(day("2027-03-0" + i, 100, 0));
+        watched.days = days;
+        assertEquals("kein Volumen von diesem Handelsplatz", watched.missing());
+        watched.days = List.of(day("2027-03-08", 100, 1000), day("2027-03-09", 100, 1000));
+        assertEquals("Kursverlauf zu kurz", watched.missing(), "a share that has just come to the market");
+    }
+
+    @Test
+    void theHighAPriceFellFromStaysNamedOnceTheAlarmIsDone() {
+        Watched once = new Watched(new TrailingCondition(of(3)), DEMO, 100).once();
+        assertFalse(once.price("2027-03-10T10:01", 110, null));
+        assertTrue(once.price("2027-03-10T10:02", 106, null));
+        assertEquals("3 % unter dem Hoch (110,00 €)", once.alert.text());
+
+        Watched always = new Watched(new TrailingCondition(of(3)), DEMO, 100);
+        assertFalse(always.price("2027-03-10T10:01", 110, null));
+        assertTrue(always.price("2027-03-10T10:02", 106, null));
+        assertEquals("3 % unter dem Hoch (106,00 €)", always.alert.text(), "one for every time begins anew");
     }
 
     private static boolean volume(Watched watched, String berlin, double volume) {
@@ -255,6 +292,48 @@ class AlertConditionsTest {
     }
 
     @Test
+    void theDayOfARatingTellsWhetherItIsNews() {
+        // Set on the 10th, then the program was off; so this is the first look.
+        Watched watched = new Watched(new AnalystCondition(), DEMO, 100);
+        watched.now = at("2027-03-15T09:00");
+        assertTrue(watched.look(List.of(rating("Halten", "2027-03-10"), rating("Kaufen", "2027-03-12"))));
+        assertEquals("Demo Bank: Kaufen", watched.last.detail(), "the one of the day it was set was there before, as far as anybody can tell");
+        assertEquals(at("2027-03-12T00:00"), watched.last.time(), "of three days ago, not of now");
+        assertFalse(watched.look(List.of(rating("Halten", "2027-03-10"), rating("Kaufen", "2027-03-12"))));
+        assertFalse(watched.look(List.of(rating("Halten", "2027-03-01"))), "a login has made the list longer, that is no news");
+        assertTrue(watched.look(List.of(rating("Verkaufen", "2027-03-09"))), "what comes in a day late is");
+        assertTrue(watched.look(List.of(rating("Aufstocken", "2027-03-15"))));
+        assertNull(watched.last.time(), "of today: that is now");
+        watched.now = at("2027-05-10T09:00");
+        assertFalse(watched.look(List.of(rating("Halten", "2027-04-01"))), "nobody calls it news after a month");
+    }
+
+    private static Happening rating(String call, String day) {
+        return new Happening(Happening.ANALYSTS, day + call, null, "Demo Bank: " + call, "", Set.of("DEMO00000001"), Map.of(Happening.DAY, day));
+    }
+
+    @Test
+    void severalOrdersAreToldTogether() {
+        Watched watched = new Watched(new OrderCondition(), null, 0);
+        List<Happening> orders = new ArrayList<>();
+        for (int i = 1; i <= 5; i++) orders.add(new Happening(Happening.ORDERS, "o" + i, at("2027-03-10T10:0" + i), "Kauf " + i + " Stück Demo Industrie AG", "", Set.of()));
+        assertTrue(watched.look(orders.subList(0, 1)));
+        assertEquals("Order ausgeführt", watched.last.headline());
+        assertEquals("Kauf 1 Stück Demo Industrie AG", watched.last.detail());
+        assertEquals("Deine Order ist ausgeführt: Kauf 1 Stück Demo Industrie AG", watched.last.sentence());
+        assertTrue(watched.look(orders.subList(0, 3)));
+        assertEquals("2 Orders ausgeführt", watched.last.headline());
+        assertEquals("Kauf 3 Stück Demo Industrie AG\nKauf 2 Stück Demo Industrie AG", watched.last.detail());
+        assertEquals("2 deiner Orders sind ausgeführt, zuletzt Kauf 3 Stück Demo Industrie AG", watched.last.sentence());
+        assertEquals(at("2027-03-10T10:03"), watched.last.time());
+        assertFalse(watched.look(orders.subList(0, 3)));
+
+        Watched fresh = new Watched(new OrderCondition(), null, 0);
+        assertTrue(fresh.look(orders));
+        assertTrue(fresh.last.detail().endsWith("Kauf 2 Stück Demo Industrie AG\nund 1 weitere"), fresh.last.detail());
+    }
+
+    @Test
     void aDateIsAnnouncedOnceBeforehand() {
         List<DateCondition.Due> dates = List.of(new DateCondition.Due(DateCondition.EARNINGS, LocalDate.parse("2027-03-12"), "Quartalszahlen", "vor Börsenbeginn"),
                 new DateCondition.Due(DateCondition.DIVIDEND, LocalDate.parse("2027-03-10"), "Dividendentermin", ""));
@@ -265,6 +344,40 @@ class AlertConditionsTest {
         assertTrue(watched.look(List.of()));
         assertEquals(": morgen Quartalszahlen, vor Börsenbeginn", watched.last.sentence());
         assertFalse(watched.look(List.of()));
+    }
+
+    @Test
+    void aDateThatPassedUnnoticedIsToldLate() {
+        List<DateCondition.Due> dates = new ArrayList<>(List.of(due(DateCondition.EARNINGS, "2027-03-09", "Quartalszahlen"),
+                due(DateCondition.MEETING, "2027-03-12", "Hauptversammlung"), due(DateCondition.DIVIDEND, "2027-03-15", "ohne Dividende")));
+        Watched watched = new Watched(new DateCondition("any", 0, instrument -> dates), DEMO, 100);
+        assertFalse(watched.look(List.of()), "the figures came before the alarm");
+        watched.now = at("2027-03-16T09:00");
+        assertTrue(watched.look(List.of()));
+        assertEquals("ohne Dividende, Hauptversammlung", watched.last.headline());
+        assertEquals(": gestern ohne Dividende", watched.last.sentence());
+        assertEquals("ohne Dividende: Montag, 15. März\nHauptversammlung: Freitag, 12. März", watched.last.detail());
+        assertEquals(at("2027-03-15T00:00"), watched.last.time());
+        assertFalse(watched.look(List.of()));
+        assertEquals("noch kein Termin bekannt", watched.missing(), "there is nothing left to wait for");
+
+        dates.add(due(DateCondition.MEETING, "2027-03-20", "Hauptversammlung"));
+        assertEquals("", watched.missing());
+        watched.now = at("2027-03-24T09:00");
+        assertTrue(watched.look(List.of()));
+        assertEquals(": am Samstag Hauptversammlung", watched.last.sentence());
+        assertEquals("Samstag, 20. März", watched.last.detail());
+        dates.add(due(DateCondition.MEETING, "2027-04-02", "Hauptversammlung"));
+        watched.now = at("2027-04-12T09:00");
+        assertTrue(watched.look(List.of()));
+        assertEquals(": am 2. April Hauptversammlung", watched.last.sentence());
+        dates.add(due(DateCondition.MEETING, "2027-04-20", "Hauptversammlung"));
+        watched.now = at("2027-06-12T09:00");
+        assertFalse(watched.look(List.of()), "too long ago to be worth a word");
+    }
+
+    private static DateCondition.Due due(String what, String day, String label) {
+        return new DateCondition.Due(what, LocalDate.parse(day), label, "");
     }
 
     @Test
@@ -296,7 +409,7 @@ class AlertConditionsTest {
                 new InsiderCondition(InsiderCondition.Trade.ANY), new AnalystCondition(), new OrderCondition(),
                 new TimeCondition(at("2027-03-12T10:00"), "Demo"), new ScreenerCondition("p1", "Rücksetzer"));
         List<AlertKind> kinds = List.of(new PriceCondition.Kind(), new ChangeCondition.Kind(), new TrailingCondition.Kind(), new ExtremeCondition.Kind(),
-                new VolumeCondition.Kind(), new NewsCondition.Kind(), new InsiderCondition.Kind(), new AnalystCondition.Kind(), new OrderCondition.Kind(),
+                new VolumeCondition.Kind(), new NewsCondition.Kind(), new InsiderCondition.Kind(share -> true), new AnalystCondition.Kind(), new OrderCondition.Kind(),
                 new TimeCondition.Kind(Clock.systemUTC()), new ScreenerCondition.Kind(List::of));
         for (AlertCondition condition : conditions) {
             AlertKind kind = kinds.stream().filter(one -> one.id().equals(condition.kind())).findFirst().orElseThrow();
