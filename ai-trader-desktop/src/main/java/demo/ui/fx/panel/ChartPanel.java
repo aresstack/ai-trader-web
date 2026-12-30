@@ -51,9 +51,7 @@ final class ChartPanel implements WorkspacePanel {
         view.setLinked(true);
         if (context.trades() != null) view.setTradeActivity(context.trades().activityProperty());
         view.setIndicatorProfiles(context.indicatorProfiles());
-        view.setOnSettingsChanged(settings -> workspace.execute(new WorkspaceCommand.ConfigureChart(
-                state.panelId(), null, settings.range(), settings.period(), settings.style(), settings.showVolume(),
-                settings.overlays())));
+        view.setOnSettingsChanged(settings -> workspace.execute(new WorkspaceCommand.KeepChart(this.state.panelId(), settings)));
         // A venue picked in the chart belongs to the window's instrument: its own, or its linked group's.
         // The workspace does not echo the change back to this panel, so the cached selection follows here,
         // e.g. for the analysis mode switched on afterwards.
@@ -76,7 +74,12 @@ final class ChartPanel implements WorkspacePanel {
                     this.state.panelId(), null, null, null, null, null, null, null, on)));
         }
         if (context.securityInfo() != null) view.setFundamentals(context.securityInfo());
+        view.setComparisons(demo.ui.fx.chart.DesktopComparisons.of(context));
         view.setOnAskAdvisor(this::askAdvisor);
+        view.setPatternRecords(new demo.ui.fx.research.evidence.PatternRecords(context.research(), view,
+                () -> selection == null ? null : selection.instrument()));
+        view.setOnPatternSettings(() -> context.research().find(demo.ui.fx.settings.SettingsWindow.class)
+                .ifPresent(settings -> settings.show(view.getScene().getWindow(), "patterns")));
         view.setSpotActions(price -> selection == null ? List.of() : context.research().find(InstrumentActions.class)
                 .map(actions -> actions.items(new InstrumentActions.Target(selection.instrument(), selection.listing(), price,
                         com.aresstack.aitrader.application.workspace.PanelKind.CHART, view))).orElse(List.of()));

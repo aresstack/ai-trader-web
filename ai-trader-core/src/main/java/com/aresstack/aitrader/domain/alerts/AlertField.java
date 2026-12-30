@@ -15,7 +15,11 @@ import java.util.Objects;
  * @param unit    behind the field: "%", "€" follows from the security and is left empty
  */
 public record AlertField(String name, String label, Type type, List<Choice> choices, String preset, String unit) {
-    public enum Type { PRICE, NUMBER, TEXT, CHOICE }
+    public enum Type {
+        PRICE, NUMBER, TEXT, CHOICE,
+        /** A moment: "14:30", "morgen 9:00", "in 20 Minuten", or as ISO 8601. */
+        TIME
+    }
 
     /** One entry of a drop-down. */
     public record Choice(String value, String label) {
@@ -43,6 +47,10 @@ public record AlertField(String name, String label, Type type, List<Choice> choi
 
     public static AlertField text(String name, String label, String preset) {
         return new AlertField(name, label, Type.TEXT, List.of(), preset, "");
+    }
+
+    public static AlertField time(String name, String label) {
+        return new AlertField(name, label, Type.TIME, List.of(), "", "");
     }
 
     public static AlertField choice(String name, String label, String preset, Choice... choices) {

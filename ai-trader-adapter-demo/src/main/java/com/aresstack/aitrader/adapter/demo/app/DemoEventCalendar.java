@@ -90,8 +90,7 @@ public final class DemoEventCalendar implements EventCalendarSource {
         for (DemoUsCompanies.Share share : DemoUsCompanies.shares()) {
             int place = index++;
             if (share.yield() <= 0) continue;
-            for (LocalDate monday = week(place * 5 + 3, DemoReports.WEEKS, from.minusDays(30)); !monday.isAfter(to); monday = monday.plusWeeks(DemoReports.WEEKS)) {
-                LocalDate day = open(monday.plusDays(place % 5), VenueCalendars.newYork());
+            for (LocalDate day : exDays(place, from.minusDays(30), to)) {
                 EventDetails.Dividend amount = new EventDetails.Dividend(share.dividend(day.getYear()).divide(BigDecimal.valueOf(4), 2, RoundingMode.HALF_EVEN), "USD");
                 EventSubject company = subject(share.company());
                 add(events, kinds, EventKind.EX_DIVIDEND, company, EventTiming.us(day, MarketPhase.UNKNOWN), amount, from, to, source);
@@ -113,6 +112,20 @@ public final class DemoEventCalendar implements EventCalendarSource {
                 add(events, kinds, EventKind.DIVIDEND_PAYMENT, subject, EventTiming.on(open(day.plusDays(2), xetra), MarketPhase.UNKNOWN, MarketSession.BERLIN), amount, from, to, source);
             }
         }
+    }
+
+    /**
+     * The trading days on which an American share trades without the dividend of its quarter.
+     *
+     * @param place position of the share among {@link DemoUsCompanies#shares()}
+     */
+    static List<LocalDate> exDays(int place, LocalDate from, LocalDate to) {
+        List<LocalDate> days = new ArrayList<>();
+        for (LocalDate monday = week(place * 5 + 3, DemoReports.WEEKS, from.minusDays(7)); !monday.isAfter(to); monday = monday.plusWeeks(DemoReports.WEEKS)) {
+            LocalDate day = open(monday.plusDays(place % 5), VenueCalendars.newYork());
+            if (!day.isBefore(from) && !day.isAfter(to)) days.add(day);
+        }
+        return days;
     }
 
     /** The first Monday on or after a day whose week has that place in a cycle of weeks. */

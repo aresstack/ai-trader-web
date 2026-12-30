@@ -9,6 +9,7 @@ import com.aresstack.aitrader.domain.AccountCash;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
+import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.WatchlistEntry;
 import demo.ui.fx.connection.ConnectionController;
 import javafx.application.Platform;
@@ -134,6 +135,19 @@ class OrderTicketCapabilitiesTest {
             });
             awaitTrue(() -> label(view[0]).startsWith("Ordermöglichkeiten unbekannt")
                     && ((ComboBox<?>) view[0].lookup("#order-type")).getItems().size() == 4);
+            // An order prepared elsewhere arrives while the forms of its venue are still loading: it stays as prepared.
+            onFx(() -> {
+                select((ComboBox<?>) view[0].lookup("#order-type"), "MARKET");
+                view[0].openEntry(new WatchlistEntry("Synthetic AG", xetra));
+                view[0].applyDraft(OrderDraft.Side.BUY, OrderDraft.Type.LIMIT, new BigDecimal("5"), new BigDecimal("10.2"), null, null);
+                return null;
+            });
+            awaitTrue(() -> label(view[0]).startsWith("Demo-Ordermöglichkeiten"));
+            onFx(() -> {
+                assertEquals("LIMIT", ((ComboBox<?>) view[0].lookup("#order-type")).getValue().toString());
+                assertEquals("10,2", ((TextField) view[0].lookup("#order-limit")).getText());
+                return null;
+            });
         } finally {
             onFx(() -> {
                 if (view[0] != null) view[0].close();

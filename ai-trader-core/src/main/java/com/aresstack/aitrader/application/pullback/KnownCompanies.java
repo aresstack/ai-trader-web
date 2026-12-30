@@ -15,6 +15,7 @@ import com.aresstack.aitrader.domain.insider.InsiderTransaction;
 import com.aresstack.aitrader.domain.insider.InsiderTransactionType;
 import com.aresstack.aitrader.domain.pullback.PullbackFacts;
 import com.aresstack.aitrader.domain.pullback.PullbackStock;
+import com.aresstack.aitrader.domain.research.screener.StockFigures;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -24,6 +25,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -40,13 +42,20 @@ public final class KnownCompanies implements PullbackCompanies {
     private final Supplier<EventCalendar> calendar;
     private final Supplier<SecurityInformation> information;
     private final Supplier<InsiderTrades> insiders;
+    private final Function<String, Optional<StockFigures>> figures;
     private final Clock clock;
 
-    /** Each supplier may give null while its part of the application is not there. */
-    public KnownCompanies(Supplier<EventCalendar> calendar, Supplier<SecurityInformation> information, Supplier<InsiderTrades> insiders, Clock clock) {
+    /**
+     * Each supplier may give null while its part of the application is not there.
+     *
+     * @param figures profit and revenue by ISIN, from memory
+     */
+    public KnownCompanies(Supplier<EventCalendar> calendar, Supplier<SecurityInformation> information, Supplier<InsiderTrades> insiders,
+                          Function<String, Optional<StockFigures>> figures, Clock clock) {
         this.calendar = calendar;
         this.information = information;
         this.insiders = insiders;
+        this.figures = figures;
         this.clock = clock;
     }
 
@@ -74,7 +83,12 @@ public final class KnownCompanies implements PullbackCompanies {
         Optional<SecurityFundamentals> fundamentals = fundamentals(stock.isin(), thorough);
         Optional<FundamentalFigure> equity = fundamentals.filter(known -> !financial(known, stock.sector())).flatMap(KnownCompanies::equityRatio);
         return new PullbackFacts(next, confirmed, equity.map(figure -> figure.value().doubleValue()).orElse(null),
-                equity.map(FundamentalFigure::period).orElse(""), insiders(stock, thorough));
+                equity.map(FundamentalFigure::period).orElse(""), insiders(stock, thorough), business(stock.isin()));
+    }
+
+    private PullbackFacts.Business business(String isin) {
+        return figures.apply(isin).filter(known -> !Double.isNaN(known.netIncome())).map(known -> new PullbackFacts.Business(known.netIncome(), known.currency(),
+                Double.isNaN(known.netIncomeGrowth()) ? null : known.netIncomeGrowth(), known.asOf(), known.source())).orElse(null);
     }
 
     private Optional<SecurityFundamentals> fundamentals(String isin, boolean thorough) {

@@ -82,12 +82,17 @@ class WindowPlacesTest {
     }
 
     @Test
-    void aSmallWindowKeepsItsSizeAndLeavesTheRestFree() {
+    void theDeskIsAlwaysFullAndTheNextWindowTakesWhatASmallOneCannotUse() {
         WindowPlaces places = new WindowPlaces(W, H, 0);
-        List<Window> open = open(places, PanelKind.QUOTE, PanelKind.CHART);
+        List<Window> open = open(places, PanelKind.QUOTE);
+        assertEquals(new PanelBounds(0, 0, W, H, W, H), open.get(0).place().in(W, H), "a single window leaves no hole beside it");
+        open = open(places, PanelKind.QUOTE, PanelKind.CHART);
         PanelBounds quote = open.get(0).place().in(W, H), chart = open.get(1).place().in(W, H);
-        assertTrue(quote.width() <= 480 && quote.height() <= 340, "prices need no whole screen: " + quote);
-        assertTrue(chart.width() > 700 && chart.height() == H, "the chart takes the largest free area: " + chart);
+        assertTrue(quote.width() <= 480 || quote.height() <= 340, "prices keep no more than they can show: " + quote);
+        assertEquals(W * H, quote.width() * quote.height() + chart.width() * chart.height(), 1, "and the chart has all the rest");
+        open = open(places, PanelKind.QUOTE, PanelKind.CHART, PanelKind.TIME_AND_SALES);
+        assertEquals(chart, open.get(1).place().in(W, H), "the third one goes beside the prices, the chart stays as large as it is");
+        assertTrue(open.get(0).place().in(W, H).width() <= 480 + 1, "" + open.get(0).place());
     }
 
     @Test
@@ -109,6 +114,19 @@ class WindowPlacesTest {
         Map<String, PanelBounds> grown = places.closed(open, PanelBounds.share(0.5, 0, 0.5, 1));
         assertEquals(PanelBounds.share(0, 0, 1, 0.5), grown.get("a"));
         assertEquals(PanelBounds.share(0, 0.5, 1, 0.5), grown.get("b"));
+    }
+
+    @Test
+    void aSmallWindowFillsTheGapWhenNobodyElseCan() {
+        // As in the market overview: the chart above both, prices and the calendar side by side below it.
+        WindowPlaces places = new WindowPlaces(1100, 1000, 0);
+        List<Window> open = List.of(new Window("chart", PanelKind.CHART, PanelBounds.share(0, 0, 1, 0.6)),
+                new Window("quote", PanelKind.QUOTE, PanelBounds.share(0, 0.6, 0.4, 0.4)));
+        assertEquals(Map.of("quote", PanelBounds.share(0, 0.6, 1, 0.4)), places.closed(open, PanelBounds.share(0.4, 0.6, 0.6, 0.4)),
+                "wider than prices need, but no hole in the desk");
+        List<Window> beside = List.of(new Window("chart", PanelKind.CHART, PanelBounds.share(0, 0, 0.5, 1)),
+                new Window("quote", PanelKind.QUOTE, PanelBounds.share(0.5, 0, 0.5, 0.3)));
+        assertEquals(Map.of("quote", PanelBounds.share(0.5, 0, 0.5, 1)), places.closed(beside, PanelBounds.share(0.5, 0.3, 0.5, 0.7)));
     }
 
     @Test

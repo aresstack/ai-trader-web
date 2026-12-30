@@ -625,7 +625,10 @@ public final class PatternLayer {
     public List<String> describeMarker(double x, double y) {
         List<String> lines = new ArrayList<>();
         Round round = roundAt(x, y);
-        if (round != null) round.group().forEach(match -> lines.add(line(match)));
+        if (round != null) {
+            round.group().forEach(match -> lines.add(line(match)));
+            if (round.group().size() == 1) lines.addAll(below(round.group().get(0), marks.length - 1));
+        }
         return lines;
     }
 
@@ -753,7 +756,7 @@ public final class PatternLayer {
         if (match.kind().category() == PatternCategory.CANDLE) return match.kind().label();
         String line = match.kind().label() + " · " + match.status().label();
         OptionalInt quality = PatternQuality.score(match);
-        return quality.isPresent() ? line + " · " + quality.getAsInt() + "% Übereinstimmung" : line;
+        return quality.isPresent() ? line + " · " + quality.getAsInt() + " % Übereinstimmung" : line;
     }
 
     /**
@@ -785,14 +788,30 @@ public final class PatternLayer {
         return String.format(java.util.Locale.GERMANY, "%,.2f", value);
     }
 
-    /** What the symbol under the mouse stands for: its line as in the box by time, and what would confirm it. For tests too. */
+    /** One short line with what else is known about a pattern, for the box at its symbol; empty for nothing. */
+    private java.util.function.Function<PatternMatch, String> remark = match -> "";
+
+    public void setRemark(java.util.function.Function<PatternMatch, String> line) {
+        remark = line == null ? match -> "" : line;
+    }
+
+    /** What stands below the name in the box at the symbol of a single pattern: what would confirm it, and the remark. */
+    private List<String> below(PatternMatch match, int newest) {
+        List<String> lines = new ArrayList<>();
+        String trigger = trigger(match, newest);
+        if (!trigger.isEmpty()) lines.add(trigger);
+        String more = remark.apply(match);
+        if (more != null && !more.isEmpty()) lines.add(more);
+        return lines;
+    }
+
+    /** What the symbol under the mouse stands for: its line as in the box by time, and what stands below it. For tests too. */
     public List<String> describeSymbol(int newest) {
         List<String> lines = new ArrayList<>();
         for (Hit hit : hits) {
             if (!key(hit.match()).equals(hovered)) continue;
             lines.add(line(hit.match()));
-            String trigger = trigger(hit.match(), newest);
-            if (!trigger.isEmpty()) lines.add(trigger);
+            lines.addAll(below(hit.match(), newest));
             break;
         }
         return lines;
@@ -802,8 +821,10 @@ public final class PatternLayer {
      * A small box next to the mouse. On a formation's symbol it names that formation and what would
      * confirm it; anywhere else it names what {@link #describe} finds at the candle, each with its
      * symbol. It draws no lines: those belong to the picture and come with the symbol.
+     *
+     * @param legend height of the legend at the top, which the box leaves free
      */
-    public void drawHover(GraphicsContext graphics, View view, int index, int newest, double mouseX, double mouseY) {
+    public void drawHover(GraphicsContext graphics, View view, int index, int newest, double mouseX, double mouseY, double legend) {
         if (matches.isEmpty()) return;
         List<PatternMatch> here;
         List<String> extra = List.of();
@@ -815,8 +836,6 @@ public final class PatternLayer {
                 if (key(hit.match()).equals(hovered)) {
                     here.add(hit.match());
                     anchor = new double[] {hit.x() - 3, hit.y() - 7, hit.x() + hit.width() + 3, hit.y() + hit.height() + 3};
-                    String trigger = trigger(hit.match(), newest);
-                    if (!trigger.isEmpty()) extra = List.of(trigger);
                     break;
                 }
             }
@@ -831,6 +850,8 @@ public final class PatternLayer {
         }
         tipBox = null;
         if (here.isEmpty()) return;
+        // Only a symbol of its own has room for more; the list by time stays a list of names.
+        if (anchor != null && here.size() == 1) extra = below(here.get(0), newest);
         int shown = here.size() > 6 ? 5 : here.size();
         List<String> lines = new ArrayList<>();
         for (int k = 0; k < shown; k++) lines.add(line(here.get(k)));
@@ -860,7 +881,7 @@ public final class PatternLayer {
         } else {
             // The list that is there almost all the time stands in the top corner away from the mouse.
             x = mouseX > (view.left() + view.right()) / 2 ? view.left() + 8 : view.right() - width - 8;
-            y = view.top() + 8;
+            y = view.top() + 8 + legend;
         }
         tipBox = new double[] {x, y, width, height};
         graphics.setLineDashes((double[]) null);

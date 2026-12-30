@@ -172,6 +172,8 @@ final class PriceLineLayer {
         graphics.setLineWidth(width);
         graphics.setLineDashes(switch (line.kind()) {
             case ENTRY, KNOCK_OUT -> null;
+            case STRIKE -> new double[] {10, 4};
+            case BREAK_EVEN -> new double[] {10, 3, 2, 3};
             case ALARM -> new double[] {2, 4};
             case STOP -> new double[] {3, 3};
             case ORDER, TARGET -> new double[] {7, 4};
@@ -233,6 +235,8 @@ final class PriceLineLayer {
             case STOP -> dark ? "#d98a5b" : "#b3591f";
             case TARGET -> dark ? "#5fb3c9" : "#1f7f99";
             case KNOCK_OUT -> dark ? "#b48ae0" : "#7d4bb5";
+            case STRIKE -> dark ? "#9d93c4" : "#675c94";
+            case BREAK_EVEN -> dark ? "#c79bc4" : "#8b5488";
             case IDEA -> dark ? "#9aa3ae" : "#7b8591";
         });
     }
@@ -245,6 +249,8 @@ final class PriceLineLayer {
             case STOP -> "Stopp";
             case TARGET -> "Ziel";
             case KNOCK_OUT -> "Knock-out";
+            case STRIKE -> "Basispreis";
+            case BREAK_EVEN -> "Gewinnschwelle";
             case IDEA -> "Idee";
         };
     }

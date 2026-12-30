@@ -3,11 +3,13 @@ package com.aresstack.aitrader.domain.finder;
 import com.aresstack.aitrader.domain.finder.ProductRules.Check;
 import com.aresstack.aitrader.domain.finder.ProductRules.Rule;
 import com.aresstack.aitrader.domain.finder.ProductRules.Setting;
+import com.aresstack.aitrader.domain.trading.derivative.CertificateTerms;
 import com.aresstack.aitrader.domain.trading.derivative.ProductAnswer;
 import com.aresstack.aitrader.domain.trading.derivative.ProductAnswer.Fit;
 import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.OptionalDouble;
 
@@ -61,6 +63,25 @@ class ProductRulesTest {
         assertEquals(List.of(), broken(ProductRules.check(cheap, FOUR_WEEKS)));
         assertEquals(List.of(Rule.SPREAD), broken(ProductRules.check(dear, FOUR_WEEKS)));
         assertTrue(ProductRules.check(answer(ProductType.UNDERLYING, "DEMO07", null, "90", "92", 1.0, null, null, Fit.SUITABLE, 1), FOUR_WEEKS).isEmpty());
+    }
+
+    @Test
+    void aFactorCertificateMustNotLoseTooMuchByTheUpsAndDowns() {
+        // Ten times 30 % squared over four weeks costs 6.7 %, three times only 2.0 %.
+        List<Check> high = ProductRules.check(factor("5"), FOUR_WEEKS);
+        assertEquals(List.of(Rule.SWINGS), broken(high));
+        assertEquals("kostet in 4 Wochen etwa 6,7 %", high.getFirst().text());
+        assertEquals(List.of(), broken(ProductRules.check(factor("3"), FOUR_WEEKS)));
+        assertEquals("kostet in 10 Tagen etwa 0,7 %", ProductRules.check(factor("3"), new Setting(TODAY, 10, OptionalDouble.of(0.30), OptionalDouble.empty())).getFirst().text());
+        // Against the price the same factor costs more.
+        assertTrue(ProductRules.swingCost(3, false, 0.3, 28) > ProductRules.swingCost(3, true, 0.3, 28));
+    }
+
+    private static ProductAnswer factor(String factor) {
+        ProductAnswer plain = answer(ProductType.FACTOR_LONG, "DEMO08", null, "9.90", "10.00", null, null, null, Fit.SUITABLE, 1);
+        return new ProductAnswer(plain.terms().withCertificate(CertificateTerms.NONE.withFactor(new BigDecimal(factor))), plain.bid(), plain.ask(), plain.quantity(), plain.invested(), plain.atTarget(), plain.unchanged(), plain.against5(),
+                plain.against10(), plain.atStop(), plain.breakEven(), plain.lossPerDay(), plain.barrierDistance(), plain.spreadCost(), plain.fees(), plain.largestLoss(), plain.leverage(),
+                plain.delta(), plain.impliedVolatility(), false, plain.greeks(), plain.fit(), plain.score(), plain.findings());
     }
 
     @Test

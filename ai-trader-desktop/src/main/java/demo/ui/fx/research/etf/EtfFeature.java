@@ -5,6 +5,7 @@ import com.aresstack.aitrader.analysis.research.etf.EtfScreener;
 import com.aresstack.aitrader.analysis.research.etf.EtfVariants;
 import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.port.InstrumentSearchPort;
+import com.aresstack.aitrader.application.research.etf.EtfMasterDataPort;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
@@ -41,13 +42,15 @@ public final class EtfFeature {
             @Override public InstrumentSearchResult find(String query) { return context.overview().findInstruments(query); }
             @Override public Optional<Instrument> resolve(String instrumentId) { return context.overview().instrument(instrumentId); }
         };
+        EtfWebSources web = web(setup);
         EtfWorkbench bench = new EtfWorkbench(new EtfFiles(setup.folder("etf")), search, context.overview()::listings,
                 context.overview()::marketData, context.orderCapabilities(), context.trading().costs(), new FinvizEtfTable(),
-                setup.environment().clock(), () -> context.trading().data().brokerCosts(), web(setup),
+                setup.environment().clock(), () -> context.trading().data().brokerCosts(), web,
                 setup.services().findOr(CurrencyRates.class, CurrencyRates.none()));
         // Other features and a later assistant reach the screener and the cost comparison by their class.
         setup.services().provide(EtfScreener.class, bench.screener());
         setup.services().provide(EtfVariants.class, bench.variants());
+        setup.services().provide(EtfMasterDataPort.class, web.masterData());
         setup.views().panel(PanelKind.ETF_SCREENER, (state, panelContext, workspace) -> new Panel(bench, panelContext, workspace));
     }
 

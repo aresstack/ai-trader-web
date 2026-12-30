@@ -226,6 +226,17 @@ public sealed interface WorkspaceCommand {
         }
     }
 
+    /**
+     * Keep the settings a chart window has now, all of them at once: candles, indicators, comparisons and
+     * patterns. What the window around it decides stays: the multi-timeframe analysis and the index contributions.
+     */
+    record KeepChart(String panelId, PanelSettings.ChartSettings settings) implements WorkspaceCommand {
+        public KeepChart {
+            Objects.requireNonNull(panelId, "panelId");
+            Objects.requireNonNull(settings, "settings");
+        }
+    }
+
     /** Change filters of one news panel; null values keep the current setting. */
     record ConfigureNews(String panelId, Boolean onlySelectedInstrument, NewsPeriod period, Set<String> sources,
                          Set<String> countries) implements WorkspaceCommand {
@@ -305,6 +316,12 @@ public sealed interface WorkspaceCommand {
 
     record ActivatePerspective(String perspectiveId) implements WorkspaceCommand { }
 
+    /**
+     * Give a built-in perspective the arrangement it came with. Its instrument and the settings of its
+     * windows stay; windows that do not belong to it are closed.
+     */
+    record ResetPerspective(String perspectiveId) implements WorkspaceCommand { }
+
     record ReorderPerspectives(List<String> perspectiveIds) implements WorkspaceCommand {
         public ReorderPerspectives {
             perspectiveIds = List.copyOf(perspectiveIds);
@@ -326,6 +343,16 @@ public sealed interface WorkspaceCommand {
     }
 
     record RemoveFromWatchlist(String watchlistId, String listingId) implements WorkspaceCommand { }
+
+    /** Delete a whole list; like every closing and removing it can be taken back with {@link Undo}. */
+    record DeleteWatchlist(String watchlistId) implements WorkspaceCommand {
+        public DeleteWatchlist {
+            Objects.requireNonNull(watchlistId, "watchlistId");
+        }
+    }
+
+    /** Take back the newest closing, removing or arranging, see {@link UndoHistory}. */
+    record Undo() implements WorkspaceCommand { }
 
     /** Push fields into the order tool without transmitting anything; opens the tool. */
     record PrepareOrder(String group, OrderDraft.Side side, OrderDraft.Type type, BigDecimal quantity,

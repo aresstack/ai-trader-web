@@ -15,6 +15,7 @@ import javafx.scene.Scene;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCombination;
+import javafx.scene.input.KeyEvent;
 
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -77,6 +78,17 @@ public final class FxShortcuts implements AutoCloseable {
         refresh();
     }
 
+    /** Whether a command stands behind an action in this window. */
+    public boolean handles(String actionId) {
+        return handlers.containsKey(actionId);
+    }
+
+    /** Whether this is the key of an action. */
+    public boolean matches(String actionId, KeyEvent event) {
+        KeyCombination combination = combination(actionId);
+        return combination != null && combination.match(event);
+    }
+
     /** Runs the command of an action as the key would. */
     public boolean run(String actionId) {
         Runnable handler = handlers.get(actionId);
@@ -104,14 +116,13 @@ public final class FxShortcuts implements AutoCloseable {
      * a button, which does not register item accelerators in the scene, so this is display only.
      */
     public MenuItem decorate(MenuItem item, String actionId) {
-        item.acceleratorProperty().bind(accelerators.computeIfAbsent(actionId,
-                id -> new SimpleObjectProperty<>(combination(id))));
+        item.acceleratorProperty().bind(accelerators.computeIfAbsent(actionId, id -> new SimpleObjectProperty<>(shown(id))));
         return item;
     }
 
     private void refresh() {
         displays.forEach((id, property) -> property.set(text(id)));
-        accelerators.forEach((id, property) -> property.set(combination(id)));
+        accelerators.forEach((id, property) -> property.set(shown(id)));
         if (scene == null) return;
         installed.forEach((combination, handler) -> scene.getAccelerators().remove(combination, handler));
         installed.clear();
@@ -123,6 +134,10 @@ public final class FxShortcuts implements AutoCloseable {
 
     private String text(String actionId) {
         return shortcuts.binding(actionId).map(KeyChord::display).orElse("");
+    }
+
+    private KeyCombination shown(String actionId) {
+        return shortcuts.binding(actionId).flatMap(FxKeys::shown).orElse(null);
     }
 
     private KeyCombination combination(String actionId) {

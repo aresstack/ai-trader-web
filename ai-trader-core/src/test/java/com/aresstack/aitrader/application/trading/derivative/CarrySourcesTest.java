@@ -1,5 +1,9 @@
 package com.aresstack.aitrader.application.trading.derivative;
 
+import com.aresstack.aitrader.application.currency.CurrencyRates;
+import com.aresstack.aitrader.application.currency.ReferenceRateSource;
+import com.aresstack.aitrader.application.currency.ReferenceRateTable;
+import com.aresstack.aitrader.application.currency.SharedCurrencyRates;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.domain.DataAvailability;
 import com.aresstack.aitrader.domain.DividendRecord;
@@ -134,6 +138,42 @@ class CarrySourcesTest {
         assertFalse(dollars.outlook(UNDERLYING, "EUR", TODAY, until, NOW).known());
         KnownDividends hindsight = new KnownDividends(null, () -> calendarWith(LocalDate.of(2026, 5, 12), "2.50", "EUR", NOW.plusSeconds(86_400)));
         assertFalse(hindsight.outlook(UNDERLYING, "EUR", TODAY, until, NOW).known(), "the replay moment lies before the calendar learned the day");
+    }
+
+    /** On the valuation day one euro is 1.25 dollars or 0.80 pounds. */
+    private static CurrencyRates rates() {
+        return new SharedCurrencyRates(ReferenceRateSource.fixed(ReferenceRateTable.of("Referenzkurs der EZB", List.of(TODAY),
+                Map.of("USD", new double[]{1.25}, "GBP", new double[]{0.8}))), Clock.fixed(NOW, ZoneOffset.UTC), Runnable::run);
+    }
+
+    @Test void aDividendInAnotherCurrencyIsConvertedIntoTheOneOfThePrice() {
+        LocalDate until = LocalDate.of(2026, 6, 19), exDay = LocalDate.of(2026, 5, 12);
+        KnownDividends dollars = new KnownDividends(null, () -> calendarWith(exDay, "2.50", "USD", NOW.minusSeconds(3600)), null, rates());
+        DividendOutlook outlook = dollars.outlook(UNDERLYING, "EUR", TODAY, until, NOW);
+        assertEquals(List.of(new DividendOutlook.Payment(exDay, new BigDecimal("2"), false)), outlook.payments());
+        assertTrue(outlook.note().endsWith("Umgerechnet mit 1 EUR = 1,2500 USD (Referenzkurs der EZB vom "
+                + java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy").format(TODAY) + ")."), outlook.note());
+
+        // London quotes in pence what the company pays in pounds; that needs no rate.
+        KnownDividends pounds = new KnownDividends(null, () -> calendarWith(exDay, "0.30", "GBP", NOW.minusSeconds(3600)));
+        assertEquals(List.of(new DividendOutlook.Payment(exDay, new BigDecimal("30"), false)), pounds.outlook(UNDERLYING, "GBX", TODAY, until, NOW).payments());
+
+        KnownDividends company = new KnownDividends(isin -> List.of(snapshot(NOW.minusSeconds(60),
+                new DividendRecord("2025", LocalDate.of(2025, 5, 14), new BigDecimal("1.00"), "USD", null, ""))), null, null, rates());
+        assertEquals(List.of(new DividendOutlook.Payment(LocalDate.of(2026, 5, 14), new BigDecimal("0.8"), true)),
+                company.outlook(UNDERLYING, "EUR", TODAY, until, NOW).payments());
+    }
+
+    @Test void withoutARateTheYieldStillCountsAndNothingIsGuessed() {
+        LocalDate until = LocalDate.of(2026, 6, 19);
+        KnownDividends yielding = new KnownDividends(isin -> List.of(snapshot(NOW.minusSeconds(60),
+                new DividendRecord("2025", LocalDate.of(2025, 5, 14), new BigDecimal("1.00"), "CHF", new BigDecimal("3.1"), ""))), null, null, rates());
+        assertEquals(0, new BigDecimal("0.031").compareTo(yielding.outlook(UNDERLYING, "EUR", TODAY, until, NOW).yield()));
+        KnownDividends amountOnly = new KnownDividends(isin -> List.of(snapshot(NOW.minusSeconds(60),
+                new DividendRecord("2025", LocalDate.of(2025, 5, 14), new BigDecimal("1.00"), "CHF", null, ""))), null, null, rates());
+        DividendOutlook unknown = amountOnly.outlook(UNDERLYING, "EUR", TODAY, until, NOW);
+        assertFalse(unknown.known());
+        assertTrue(unknown.note().startsWith("Dividenden nur in anderer Währung als der Basiswertkurs. "), unknown.note());
     }
 
     @Test void withoutCalendarTheLatestDatedDividendIsMovedForwardByWholeYearsAndMarkedAsEstimate() {
