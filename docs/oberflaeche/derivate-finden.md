@@ -119,7 +119,7 @@ siehe [P3 Derivate](../trading-system/packages/p3-derivate.md).
 | --- | --- |
 | `FinderDesk` | was zu welcher Aktie gesagt, gefunden und festgehalten wurde, für alle drei Fenster gemeinsam; öffnet das Fenster von außen |
 | `ProductFinderView` | das Fenster: folgt der Aktie, fragt die Suche, legt Liste, Chart und Text an ihren Platz |
-| `ExpectationBar`, `SayField`, `KindBox` | die Leiste; ein Feld versteht „212“, „+10 %“, „3 Monate“, „30.3.“ (`application.finder.OpinionText`) |
+| `ExpectationBar`, `SayField`, `KindBox` | die Leiste; ein Feld versteht „212“, „+10 %“, „3 Monate“, „Ende Juni“, „30.3.“ (`application.finder.OpinionText`) |
 | `ProductTable`, `ProductRow` | die Liste |
 | `TargetChart` | der Chart mit Ziel und Stopp |
 | `ProductPane`, `HandOver` | das gewählte Papier in Worten und die Wege zu Order, Übungskonto, Alarm, Watchlist, Chart |

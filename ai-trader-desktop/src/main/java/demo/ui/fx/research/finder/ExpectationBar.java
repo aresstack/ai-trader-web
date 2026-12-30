@@ -101,7 +101,7 @@ final class ExpectationBar extends HBox {
             if (!filling && chosen != null) wishes.expect(opinion.withView(chosen));
         });
         target = new SayField("finder-target", "Kursziel", "Wohin der Kurs geht: „212“ oder „+10 %“. Leer: so weit, wie er in dieser Zeit oft kommt.", LEVEL_WIDTH, this::takeTarget);
-        term = new SayField("finder-term", "Bis wann", "Bis wann: „3 Monate“, „6 Wochen“ oder „30.3.“. Leer: so lange, wie du in „Mein Handel“ meist hältst.", TERM_WIDTH, this::takeTerm);
+        term = new SayField("finder-term", "Bis wann", "Bis wann: „3 Monate“, „Ende Juni“ oder „30.3.“. Leer: so lange, wie du in „Mein Handel“ meist hältst.", TERM_WIDTH, this::takeTerm);
         stop = new SayField("finder-stop", "Stopp", "Bei diesem Kurs der Aktie verkaufst du, wenn es anders kommt. Danach richtet sich die Stückzahl. „ohne“ für keinen Stopp, leer: der übliche.", LEVEL_WIDTH, this::takeStop);
         chart.setId("finder-chart");
         chart.setOnAction(event -> wishes.chart(chart));
