@@ -2,6 +2,7 @@ package demo.ui.fx.trading;
 
 import com.aresstack.aitrader.application.trading.desk.PastOfSecurity;
 import com.aresstack.aitrader.domain.Candle;
+import com.aresstack.aitrader.domain.trading.strategy.CatalogStrategyIds;
 import com.aresstack.aitrader.domain.trading.strategy.ReviewTrade;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyDefinition;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyReview;
@@ -9,11 +10,14 @@ import com.aresstack.aitrader.domain.trading.strategy.StrategySignal;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyTrial;
 import demo.ui.fx.chart.CandleChart;
+import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.ui.TableColumns;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
@@ -32,6 +36,8 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * One strategy at the security in focus: what it did there in the past years against simply
@@ -42,6 +48,8 @@ final class StrategyDetail extends VBox implements AutoCloseable {
     /** What stands for buying on the first day and keeping it. */
     static final String HOLD_NAME = "Einfach halten";
     static final String HOLD_SUMMARY = "Am ersten Tag kaufen und nichts mehr tun.";
+    /** Candles of the picture of a selling strategy, about a year. */
+    private static final int SELLS_SHOWN = 260;
 
     /** One line of the table below the chart: a purchase of a buying strategy, or a moment a selling one said to sell. */
     private record Entry(ReviewTrade trade, StrategySignal sell) {
@@ -56,7 +64,8 @@ final class StrategyDetail extends VBox implements AutoCloseable {
     private final BigFigure won = new BigFigure("strategy-won", "Käufe mit Gewinn");
     private final HBox figures = new HBox(28, result, hold, won);
     private final Label summary = new Label();
-    private final Label measured = TradingUi.muted("");
+    private final Hyperlink measured = new Hyperlink();
+    private final Tooltip measuredTip = new Tooltip();
     private final SignalChart chart = new SignalChart("strategy-chart");
     private final TabPane tabs = new TabPane();
     private final Tab entriesTab = new Tab("Käufe");
@@ -131,12 +140,18 @@ final class StrategyDetail extends VBox implements AutoCloseable {
         tabs.setPrefHeight(190);
         tabs.setMinHeight(150);
         measured.setId("strategy-evidence");
+        measured.getStyleClass().add("quiet-link");
+        measured.setWrapText(true);
         measured.setMinHeight(Region.USE_PREF_SIZE);
-        evidence("");
+        measuredTip.setWrapText(true);
+        measuredTip.setMaxWidth(420);
+        measured.setTooltip(measuredTip);
+        AdvisorMay.press(measured);
+        evidence("", "", null);
         getChildren().addAll(head, sentence, figures, summary, measured, chart, tabs);
     }
 
-    private static TableColumn<Entry, String> text(TableColumn<Entry, String> column, double width, java.util.function.Function<Entry, String> text) {
+    private static TableColumn<Entry, String> text(TableColumn<Entry, String> column, double width, Function<Entry, String> text) {
         column.setCellValueFactory(cell -> new SimpleStringProperty(text.apply(cell.getValue())));
         column.setPrefWidth(width);
         column.setSortable(false);
@@ -216,7 +231,9 @@ final class StrategyDetail extends VBox implements AutoCloseable {
         sellPrice.setText(selling ? "Kurs" : "Verkaufskurs");
         List<Candle> candles = past == null ? List.of() : past.daily().candles();
         chart.placeholder(past == null ? "Kurse werden geladen …" : candles.isEmpty() ? "Keine Tageskurse vorhanden." : "");
-        chart.show(candles, checked ? firstShown(candles, review.from().atStartOfDay(zone).toInstant()) : 0);
+        int first = checked ? firstShown(candles, review.from().atStartOfDay(zone).toInstant()) : 0;
+        // Selling rules speak often: in the picture of a year their marks can still be told apart.
+        chart.show(candles, selling ? Math.max(first, candles.size() - SELLS_SHOWN) : first);
         List<ReviewTrade> trades = !checked ? List.of() : hold ? List.of(holding(review, candles)) : trial.map(StrategyTrial::trades).orElse(List.of());
         List<StrategySignal> sells = checked && selling ? review.sells().getOrDefault(strategy.id(), List.of()) : List.of();
         picking = true;
@@ -235,16 +252,21 @@ final class StrategyDetail extends VBox implements AutoCloseable {
         summary.setText(summary(strategy, hold, trial.orElse(null), checked ? review : null));
         summary.setVisible(!summary.getText().isBlank());
         summary.setManaged(summary.isVisible());
-        ruleTab.setDisable(hold);
-        exactTab.setDisable(hold || spec == null);
         if (strategy != null) rule.show(strategy, spec, defaults, trial.map(StrategyTrial::sellRule).orElse(""));
-        if (tabs.getSelectionModel().getSelectedItem().isDisable()) tabs.getSelectionModel().select(entriesTab);
+        // Holding has no rule, and a selling rule can only be asked step by step with a position.
+        List<Tab> offered = hold || strategy == null ? List.of(entriesTab) : selling || spec == null ? List.of(entriesTab, ruleTab)
+                : List.of(entriesTab, ruleTab, exactTab);
+        if (!tabs.getTabs().equals(offered)) {
+            Tab open = tabs.getSelectionModel().getSelectedItem();
+            tabs.getTabs().setAll(offered);
+            tabs.getSelectionModel().select(offered.contains(open) ? open : entriesTab);
+        }
         if (tabs.getSelectionModel().getSelectedItem() == exactTab) exact.check();
     }
 
     /** Selling rules that only work on a position have no past of their own. */
     private static String sellerNote(StrategyDefinition strategy) {
-        return com.aresstack.aitrader.domain.trading.strategy.CatalogStrategyIds.entryOf(strategy.id()).isPresent()
+        return CatalogStrategyIds.entryOf(strategy.id()).isPresent()
                 ? "Kein Verkaufssignal in dieser Zeit." : "Rechnet mit Ihrem eigenen Kaufkurs und meldet sich, sobald sie im Handelsplan steht.";
     }
 
@@ -293,9 +315,19 @@ final class StrategyDetail extends VBox implements AutoCloseable {
         return review == null ? trial.note() : StrategyWords.summary(trial, review);
     }
 
-    /** What came of the signal at all measured shares; empty when nothing is measured. */
-    void evidence(String text) {
+    /**
+     * What came of the signal at all measured shares; empty when nothing is measured.
+     *
+     * @param more the whole statement for the tooltip
+     * @param open shows the figures behind the sentence, at the place of the sentence
+     */
+    void evidence(String text, String more, Consumer<Node> open) {
         measured.setText(text);
+        measuredTip.setText(more);
+        measured.setOnAction(action -> {
+            measured.setVisited(false);
+            if (open != null) open.accept(measured);
+        });
         measured.setVisible(!text.isEmpty());
         measured.setManaged(!text.isEmpty());
     }

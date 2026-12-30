@@ -19,6 +19,7 @@ import com.aresstack.aitrader.domain.trading.PlanId;
 import com.aresstack.aitrader.domain.trading.plan.PlanChange;
 import com.aresstack.aitrader.domain.trading.plan.ThesisState;
 import com.aresstack.aitrader.domain.trading.plan.TradePlan;
+import com.aresstack.aitrader.domain.trading.strategy.CatalogStrategyIds;
 import com.aresstack.aitrader.domain.trading.strategy.CoverageRow;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyDefinition;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyReview;
@@ -26,6 +27,7 @@ import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyTrial;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.present.AdvisorMay;
+import demo.ui.fx.research.evidence.EvidenceCard;
 import demo.ui.fx.research.trader.TraderProfilePane;
 import demo.ui.fx.ui.ChoiceMenu;
 import demo.ui.fx.ui.Dialogs;
@@ -394,7 +396,11 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
         StrategySpec spec = strategy == null ? null : edited.getOrDefault(strategy.id(), standard);
         exact.about(spec, instrument, listing);
         detail.show(strategy, row.holding(), row.trial(), spec, standard, instrument == null ? null : past, review);
-        detail.evidence(strategy == null ? "" : evidence(row).map(report -> EvidenceText.sentence(report) + " (" + EvidenceText.basis(report) + ")").orElse(""));
+        String isin = instrument == null ? "" : instrument.isin();
+        Optional<EvidenceReport> known = evidence(row);
+        detail.evidence(known.map(StrategyWords::everywhere).orElse(""),
+                known.map(report -> EvidenceText.sentence(report) + "\n" + EvidenceText.basis(report)).orElse(""),
+                anchor -> EvidenceCard.open(context.research(), anchor, subject(row), isin));
         if (row.holding() || strategy == null || strategy.kind() == StrategyDefinition.Kind.COMPARISON) {
             detail.planAction("", "Daraus entsteht kein Handelsplan.");
         } else if (instrument == null) {
@@ -408,10 +414,15 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
 
     private Optional<EvidenceReport> evidence(StrategyRow row) {
         if (row.strategy() == null || instrument == null || instrument.isin().isBlank()) return Optional.empty();
-        String id = row.strategy().kind() == StrategyDefinition.Kind.EXIT
-                ? com.aresstack.aitrader.domain.trading.strategy.CatalogStrategyIds.entryOf(row.strategy().id()).map(EvidenceIds::strategySell).orElse("")
-                : EvidenceIds.strategyBuy(row.strategy().id());
+        String id = subject(row);
         return id.isEmpty() ? Optional.empty() : evidence.closest(id, evidence.situation(instrument.isin()));
+    }
+
+    /** What the track record is kept under; empty for a rule that needs a position. */
+    private static String subject(StrategyRow row) {
+        return row.strategy().kind() == StrategyDefinition.Kind.EXIT
+                ? CatalogStrategyIds.entryOf(row.strategy().id()).map(EvidenceIds::strategySell).orElse("")
+                : EvidenceIds.strategyBuy(row.strategy().id());
     }
 
     // ---- settings ----

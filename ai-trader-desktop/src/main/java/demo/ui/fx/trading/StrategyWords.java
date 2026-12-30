@@ -1,5 +1,8 @@
 package demo.ui.fx.trading;
 
+import com.aresstack.aitrader.application.evidence.EvidenceText;
+import com.aresstack.aitrader.domain.evidence.EvidenceReport;
+import com.aresstack.aitrader.domain.evidence.Outcome;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyReview;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySignal;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyTrial;
@@ -96,6 +99,12 @@ final class StrategyWords {
                 .append(TradingText.wholePercent(trial.setback())).append(", beim Halten ").append(TradingText.wholePercent(review.holdSetback())).append('.');
         if (trial.closed() < FEW) text.append(" Das sind zu wenige Käufe für ein sicheres Urteil.");
         return text.toString();
+    }
+
+    /** How the signal did at all measured shares, not only at this one: "Bei allen Aktien: Nach 10 Tagen in 54 % höher …". */
+    static String everywhere(EvidenceReport report) {
+        Outcome outcome = report.headline();
+        return "Bei allen Aktien: " + EvidenceText.brief(report, outcome) + "." + (outcome.enough() ? " " + EvidenceText.verdict(report, outcome) : "");
     }
 
     /** "5 Jahren", or since when there are prices if that is shorter. */

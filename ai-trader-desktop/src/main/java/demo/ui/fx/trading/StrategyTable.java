@@ -73,11 +73,11 @@ final class StrategyTable {
         } else {
             table.getColumns().add(result);
             table.getColumns().add(won);
-            table.getColumns().add(ahead);
             table.getColumns().add(hits);
+            table.getColumns().add(ahead);
             table.getColumns().add(setback);
             table.getColumns().add(invested);
-            columns = TableColumns.of(table, id).always(now, result).fills(name, SENTENCE).optional(won, ahead, hits, setback, invested)
+            columns = TableColumns.of(table, id).always(now, result).fills(name, SENTENCE).optional(hits, won, ahead, setback, invested)
                     .numbers(result, won, ahead, setback, invested).offAtFirst(setback, invested)
                     .explain(result, "Was aus dem Einsatz geworden wäre, nach Kosten")
                     .explain(won, "Beendete Käufe, die nach Kosten im Plus lagen")
@@ -205,13 +205,10 @@ final class StrategyTable {
             super.updateItem(row, empty);
             if (empty || row == null) {
                 setGraphic(null);
-                setText(null);
                 return;
             }
             name.setText(row.name());
             sentence.setText(row.summary());
-            // Kept as the cell's text as well, for a reader of the table that asks for words.
-            setText(row.name() + ": " + row.summary());
             setGraphic(both);
         }
 

@@ -45,6 +45,8 @@
 .strategies-verdict { -fx-font-weight: bold; -fx-text-fill: -at-accent; -fx-border-color: transparent; -fx-padding: 0; -fx-underline: false; }
 .strategies-verdict:hover { -fx-underline: true; }
 .strategies-verdict:disabled { -fx-text-fill: -at-text; -fx-opacity: 1; }
+.quiet-link { -fx-text-fill: -at-text-muted; -fx-border-color: transparent; -fx-padding: 0; -fx-underline: false; }
+.quiet-link:hover { -fx-text-fill: -at-accent; -fx-underline: true; }
 .strategy-table { -fx-fixed-cell-size: 38; }
 .strategy-row-name { -fx-font-weight: bold; -fx-text-fill: -at-text; }
 .strategy-row-sentence { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
