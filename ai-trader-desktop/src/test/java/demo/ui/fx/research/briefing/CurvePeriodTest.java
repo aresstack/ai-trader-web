@@ -53,7 +53,8 @@ class CurvePeriodTest {
 
     /** On a Sunday: from Friday back to Monday, not two days of the weekend and three others. */
     @Test void aWeekIsFiveTradingDays() {
-        assertEquals(List.of("2026-03-02T09:00:00Z", "2026-03-06T15:00:00Z"), shown(CurvePeriod.WEEK, XETRA, "2026-03-08T11:00:00Z",
-                "2026-02-27T09:00:00Z", "2026-03-02T09:00:00Z", "2026-03-06T15:00:00Z"));
+        String[] prices = {"2026-02-26T09:00:00Z", "2026-02-27T09:00:00Z", "2026-03-02T09:00:00Z", "2026-03-03T09:00:00Z", "2026-03-04T09:00:00Z",
+                "2026-03-05T09:00:00Z", "2026-03-06T15:00:00Z"};
+        assertEquals(List.of(prices).subList(2, 7), shown(CurvePeriod.WEEK, XETRA, "2026-03-08T11:00:00Z", prices));
     }
 }
