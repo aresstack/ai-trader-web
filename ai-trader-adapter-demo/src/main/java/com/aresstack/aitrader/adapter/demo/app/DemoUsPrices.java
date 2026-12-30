@@ -1,16 +1,14 @@
 package com.aresstack.aitrader.adapter.demo.app;
 
 import com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket;
-import com.aresstack.aitrader.application.world.MarketCentres;
+import com.aresstack.aitrader.application.trading.data.VenueCalendars;
 
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Set;
 
 /**
  * The daily prices of the invented American market since 2015. The price of a day depends on the share and the date
@@ -76,13 +74,7 @@ final class DemoUsPrices {
     }
 
     static boolean tradingDay(LocalDate day) {
-        return day.getDayOfWeek() != DayOfWeek.SATURDAY && day.getDayOfWeek() != DayOfWeek.SUNDAY && !holidays(day.getYear()).contains(day);
-    }
-
-    private static final java.util.Map<Integer, Set<LocalDate>> HOLIDAYS = new java.util.concurrent.ConcurrentHashMap<>();
-
-    private static Set<LocalDate> holidays(int year) {
-        return HOLIDAYS.computeIfAbsent(year, MarketCentres::newYork);
+        return VenueCalendars.newYork().tradingDay(day);
     }
 
     private static LocalDate[] tradingDays(LocalDate from, LocalDate until) {

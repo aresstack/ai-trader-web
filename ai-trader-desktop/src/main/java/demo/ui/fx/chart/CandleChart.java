@@ -183,6 +183,20 @@ public final class CandleChart extends Region {
     }
 
     private java.util.function.Consumer<TimeView> onTimeView = view -> { };
+
+    /** Names for the candles of a series whose dates are not to be seen, e.g. "−20" and "+5" around the day an exercise asks about. */
+    public interface TimeNames {
+        /** What the axis, the crosshair and the read-out call this candle; also asked for the empty slots beside the series. */
+        String name(int index);
+
+        /** The candle the axis counts its even steps from, so it carries a label itself. */
+        default int origin() {
+            return 0;
+        }
+    }
+
+    private TimeNames timeNames;
+    private double[] includedPrices = {};
     private java.util.function.BiConsumer<Integer, Integer> onRangeSelected = (from, to) -> { };
     private boolean rangeSelection;
     private int selectionFrom = -1;
@@ -627,6 +641,31 @@ public final class CandleChart extends Region {
         draw();
     }
 
+    /** Write these names wherever the chart shows a candle's date; {@code null} brings the dates back. */
+    public void setTimeNames(TimeNames names) {
+        timeNames = names;
+        draw();
+    }
+
+    /**
+     * Prices the automatic price axis makes room for besides the visible candles, e.g. a stop below
+     * the last price. Another call replaces them; a range the user chose stays as it is.
+     */
+    public void includePrices(double... prices) {
+        includedPrices = prices == null ? new double[0] : prices.clone();
+        draw();
+    }
+
+    /**
+     * Show {@code slots} places beginning at the candle {@code first}. The window may reach beyond
+     * either end of the series, e.g. to leave room for candles still to come; new ones fill that room
+     * before the window moves. The price axis follows the visible candles again.
+     */
+    public void showWindow(int first, int slots) {
+        viewport.show(first, slots);
+        draw();
+    }
+
     public void setOnTimeView(java.util.function.Consumer<TimeView> listener) {
         onTimeView = listener == null ? view -> { } : listener;
         reported = null;
@@ -755,6 +794,8 @@ public final class CandleChart extends Region {
         copy.setCaption(caption);
         copy.placeholder = placeholder;
         copy.viewport.copyFrom(viewport);
+        copy.timeNames = timeNames;
+        copy.includedPrices = includedPrices;
         copy.printing = true;
         // The printout shows what the screen shows: own trades and the user's drawings included.
         copy.tradeMarkers = tradeMarkers;
@@ -1133,7 +1174,7 @@ public final class CandleChart extends Region {
             return;
         }
         boolean volumeArea = showVolume && hasVolume && !lowerCollapsed;
-        frame = Frame.of(candles, viewport, width, height, volumeArea, TOP, lowerCollapsed ? overlaysOnly() : indicators, LEFT);
+        frame = Frame.of(candles, viewport, width, height, volumeArea, TOP, lowerCollapsed ? overlaysOnly() : indicators, LEFT, includedPrices);
         drawSelection(graphics);
         drawGrid(graphics);
         patternLayer.drawBehind(graphics, patternView(), candles);
@@ -1374,6 +1415,10 @@ public final class CandleChart extends Region {
     }
 
     private void drawTimeAxis(GraphicsContext graphics, double height) {
+        if (timeNames != null) {
+            drawNamedAxis(graphics);
+            return;
+        }
         boolean daily = period == AggregationPeriod.ONE_DAY;
         List<TimeTicks.Tick> ticks = TimeTicks.select(candles, frame.first, frame.count, frame.step, period == AggregationPeriod.ONE_SECOND ? 125 : 90, daily, zone, period == AggregationPeriod.ONE_SECOND);
         graphics.setStroke(AXIS);
@@ -1402,6 +1447,39 @@ public final class CandleChart extends Region {
         graphics.setTextBaseline(VPos.BASELINE);
     }
 
+    /** Even steps from the origin of the names, also over the empty slots beside the series. */
+    private void drawNamedAxis(GraphicsContext graphics) {
+        int every = 1;
+        for (int step : new int[] {5, 10, 20, 50, 100, 250, 500}) {
+            if (every * frame.step >= 56) break;
+            every = step;
+        }
+        graphics.setStroke(AXIS);
+        graphics.strokeLine(LEFT, snap(frame.volumeBottom), frame.plotRight, snap(frame.volumeBottom));
+        graphics.setTextAlign(TextAlignment.CENTER);
+        graphics.setTextBaseline(VPos.TOP);
+        int from = frame.first - frame.lead;
+        int to = from + (int) Math.floor(frame.plotWidth() / frame.step);
+        for (int index = from + Math.floorMod(timeNames.origin() - from, every); index < to; index += every) {
+            String name = timeNames.name(index);
+            if (name == null || name.isEmpty()) continue;
+            double x = snap(frame.x(index - frame.first));
+            graphics.setStroke(GRID);
+            graphics.strokeLine(x, TOP, x, frame.priceBottom);
+            double half = textWidth(name) / 2;
+            graphics.setFill(TEXT);
+            graphics.fillText(name, Math.max(LEFT + half, Math.min(frame.plotRight - half, x)), frame.volumeBottom + 5);
+        }
+        graphics.setTextAlign(TextAlignment.LEFT);
+        graphics.setTextBaseline(VPos.BASELINE);
+    }
+
+    /** The date of a candle, or the name it goes by instead. */
+    private String timeText(int index) {
+        if (timeNames != null) return String.valueOf(timeNames.name(index));
+        return TimeTicks.crosshairLabel(candles.get(index), period == AggregationPeriod.ONE_DAY, zone, period == AggregationPeriod.ONE_SECOND);
+    }
+
     private void drawLastPrice(GraphicsContext graphics) {
         Candle last = candles.get(candles.size() - 1);
         double value = last.close().doubleValue();
@@ -1427,7 +1505,7 @@ public final class CandleChart extends Region {
         graphics.setLineDashes((double[]) null);
         if (mouseY <= frame.priceBottom) axisLabel(graphics, frame.priceFormat.format(frame.price(mouseY)), mouseY, CROSSHAIR);
         else if (hoveredPane != null) axisLabel(graphics, hoveredPane.format(hoveredPane.value(mouseY)), mouseY, CROSSHAIR);
-        String time = TimeTicks.crosshairLabel(candles.get(frame.first + index), period == AggregationPeriod.ONE_DAY, zone, period == AggregationPeriod.ONE_SECOND);
+        String time = timeText(frame.first + index);
         double labelWidth = textWidth(time) + 10;
         double left = Math.max(LEFT, Math.min(frame.plotRight - labelWidth, x - labelWidth / 2));
         graphics.setFill(CROSSHAIR);
@@ -1466,7 +1544,7 @@ public final class CandleChart extends Region {
         int decimals = Math.max(frame.priceFormat.getMaximumFractionDigits(), Math.max(2,
                 Math.max(Math.max(priceScale(candle.open()), priceScale(candle.high())), Math.max(priceScale(candle.low()), priceScale(candle.close())))));
         DecimalFormat format = AxisTicks.priceFormat(decimals);
-        String text = TimeTicks.crosshairLabel(candle, period == AggregationPeriod.ONE_DAY, zone, period == AggregationPeriod.ONE_SECOND)
+        String text = timeText(index)
                 + "   O " + format.format(candle.open()) + "   H " + format.format(candle.high())
                 + "   L " + format.format(candle.low()) + "   C " + format.format(candle.close());
         String extra = "   V " + AxisTicks.compactVolume(candle.volume().doubleValue());
@@ -2015,7 +2093,7 @@ public final class CandleChart extends Region {
         }
 
         static Frame of(List<Candle> candles, ChartViewport viewport, double width, double height,
-                        boolean showVolume, double top, List<IndicatorResult> indicators, double left) {
+                        boolean showVolume, double top, List<IndicatorResult> indicators, double left, double[] included) {
             Frame frame = new Frame();
             frame.top = top;
             frame.left = left;
@@ -2045,7 +2123,7 @@ public final class CandleChart extends Region {
                 }
             }
             frame.priceBottom = cursor - (cursor < frame.volumeBottom ? 6 : 0);
-            frame.scale(candles, viewport);
+            frame.scale(candles, viewport, included);
             for (Pane pane : frame.panes) frame.scalePane(pane);
             return frame;
         }
@@ -2085,7 +2163,7 @@ public final class CandleChart extends Region {
             pane.format = AxisTicks.priceFormat(span < 5 ? 2 : span < 100 ? 1 : 0);
         }
 
-        private void scale(List<Candle> candles, ChartViewport viewport) {
+        private void scale(List<Candle> candles, ChartViewport viewport, double[] included) {
             double low = Double.POSITIVE_INFINITY;
             double high = Double.NEGATIVE_INFINITY;
             double[] volumes = new double[count];
@@ -2100,6 +2178,11 @@ public final class CandleChart extends Region {
                 low = viewport.priceMinimum();
                 high = viewport.priceMaximum();
             } else {
+                for (double price : included) {
+                    if (!(price > 0) || Double.isInfinite(price)) continue;
+                    low = Math.min(low, price);
+                    high = Math.max(high, price);
+                }
                 double padding = (high - low) * 0.06;
                 if (padding == 0) padding = Math.max(Math.abs(high) * 0.005, 0.01);
                 low -= padding;

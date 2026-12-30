@@ -13,7 +13,11 @@ public enum EventKind {
     /** General meeting of the shareholders, ordinary or extraordinary. */
     GENERAL_MEETING("Hauptversammlung"),
     /** Publication of an economic figure of a country or region. */
-    ECONOMIC_RELEASE("Wirtschaftsdaten");
+    ECONOMIC_RELEASE("Wirtschaftsdaten"),
+    /** A central bank decides on its interest rates; the subject is its country or the euro area. */
+    CENTRAL_BANK("Notenbanksitzung"),
+    /** Elections, summits, deadlines for tariffs and laws. */
+    POLITICS("Politik");
 
     private final String label;
 
