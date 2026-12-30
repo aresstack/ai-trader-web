@@ -375,6 +375,18 @@ eng, stehen hinten zuerst die Kurznamen, vorn zuletzt; was dann noch keinen Plat
 vordere Reiter bleibt immer zu sehen. `lead` ist das, was vor dem Namen steht, etwa die Kette. `setMore` ergänzt das
 Rechtsklickmenü. Ist nur ein Reiter offen, hat er kein Kreuz.
 
+- **Reiter mit je einem Wertpapier und einer Kette** (Fenster mit `PanelKind.tabbed()`): `WindowTabs` füllt die Zeile fertig aus.
+
+```java
+WindowTabs tabs = new WindowTabs(state.panelId(), workspace, context);
+layout.setTop(tabs.row());      // beim Schließen des Fensters: tabs.close()
+```
+
+Namen, Ketten, Plus, Kreuz, Rechtsklickmenü mit den Farben und der Neustart kommen damit von selbst. Ein Klick auf die Kette löst den Reiter,
+der nächste verknüpft ihn wieder. Was der vordere Reiter zeigt, hört das Fenster wie immer über `selectionChanged`; welcher es ist, sagt
+`PanelState.tab()` in `apply`. Ein Reiter über einen Schein heißt wie die Aktie dahinter. Die Regeln stehen unter
+[Verknüpfung der Fenster](../architecture/workspace-and-commands.md#verknüpfung-der-fenster).
+
 ## Formular in Spalten: `FieldGrid`
 
 Viele Felder untereinander und nebeneinander, ohne dass etwas schief steht: die Namen in einer Spalte, daneben die Felder,
