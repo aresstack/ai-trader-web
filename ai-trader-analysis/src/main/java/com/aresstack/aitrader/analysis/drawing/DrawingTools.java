@@ -13,9 +13,10 @@ import java.util.Optional;
 public final class DrawingTools {
     private final Map<String, DrawingTool> tools = new LinkedHashMap<>();
 
-    /** The basic tools: trend line, trend channel, horizontal and vertical line, rectangle. */
+    /** The basic tools: chance and risk of a trade, trend line, trend channel, horizontal and vertical line, rectangle. */
     public static DrawingTools standard() {
         return new DrawingTools()
+                .register(new ChanceRiskTool())
                 .register(new TrendLineTool())
                 .register(new TrendChannelTool())
                 .register(new HorizontalLineTool())

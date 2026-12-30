@@ -213,7 +213,7 @@ final class LessonRun implements Runnable {
         int from = 1;
         while (true) {
             WalkthroughPlayer now = new WalkthroughPlayer(tour, voice).onChange(this::changed);
-            StepCard.showBeside(now, card::show);
+            StepCard.showBeside(now, card::show, card::speaker);
             synchronized (lock) {
                 if (ended) return;
                 player = now;
@@ -290,6 +290,8 @@ final class LessonRun implements Runnable {
         turn = new Turn(part);
         Turn begun = turn;
         if (part.watch() != null) part.watch().begin();
+        // The frame belongs to the step that set it; a step that shows something else replaces it itself.
+        if (part.step().moves().stream().allMatch(move -> move instanceof Move.Open || move instanceof Move.Close || move instanceof Move.Run)) hands.unpoint();
         stage.look();
         if (part.last() && script.lesson() != null && !finished) {
             finished = true;

@@ -130,7 +130,8 @@ player.start();                                                                 
   ohne etwas zu sagen oder zu rahmen, etwa in einem Test.
 - **Die Karte** (`StepCard`) steht neben dem Rahmen, nie auf ihm, und meidet offene Menüs und das Beraterfenster. Der Nutzer
   kann sie wegschieben, Esc beendet. Wer den Ablauf spielt, kann je Schritt etwas Eigenes daraufstellen, etwa ein Bild oder
-  eine Frage: `StepCard.show(player, now -> knoten)`.
+  eine Frage: `StepCard.show(player, now -> knoten)`. Geht der Rahmen, bleibt sie, wo sie steht. Ist gar kein Fenster offen, kann
+  sie mit dem Bild dessen, der spricht, zur Tafel in der Mitte werden: `StepCard.showBeside(player, knoten, now -> sprecher)`.
 
 ### `view_steps`: ein Berater zeigt etwas in Schritten
 
@@ -247,6 +248,7 @@ Antwort binnen 90 Sekunden bleibt alles stehen. Das Werkzeug sagt dem Berater, w
 `Spotlight` zeichnet überall denselben bernsteinfarbenen Rahmen, immer nur einen. Er folgt seinem Ziel nach
 jedem Layout, endet an der Kante des Fensters, und er verschwindet, wenn der Berater auf etwas anderes zeigt
 oder der Nutzer in dem Fenster eine Maustaste drückt. Während eines Ablaufs in Schritten bleibt er dabei stehen.
+Das Fenster bleibt dabei an seinem Platz; nur eines, das über den Rand des Schreibtischs hinausragt, rückt so weit herein.
 Liegt ein anderes Fenster über dem Ziel, ist der Rahmen nicht zu sehen, bis das Ziel wieder vorn liegt.
 
 ## Grenzen, mit Absicht

@@ -1,5 +1,6 @@
 package demo.ui.fx.world;
 
+import com.aresstack.aitrader.application.world.HeadlinePlaces;
 import com.aresstack.aitrader.application.world.WorldEvents;
 import com.aresstack.aitrader.application.world.WorldMarkets;
 
@@ -10,6 +11,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Predicate;
 
 /**
  * What a map mode shows of the world: the colour of the countries, what stands on them, what the pointer says about one,
@@ -51,8 +53,21 @@ interface MapLayer {
     int MOST_COUNTS = 14;
 
     private static List<GlobeSigns.Sign> counts(Map<String, Integer> counts) {
-        return counts.entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
+        Predicate<String> along = only(counts);
+        return counts.entrySet().stream().sorted(Comparator.comparing((Map.Entry<String, Integer> entry) -> along.test(entry.getKey()))
+                        .thenComparing(Map.Entry.<String, Integer>comparingByValue().reversed()).thenComparing(Map.Entry.comparingByKey()))
                 .limit(MOST_COUNTS).map(entry -> GlobeSigns.Sign.count(entry.getKey(), entry.getValue())).toList();
+    }
+
+    /**
+     * The members of the euro area that have nothing beyond what all of them share, e.g. a decision of the central bank. Named
+     * one by one they would push aside the countries that have something of their own.
+     *
+     * @param counts how much there is per country, by ISO code
+     */
+    static Predicate<String> only(Map<String, Integer> counts) {
+        int shared = HeadlinePlaces.euroMembers().stream().mapToInt(code -> counts.getOrDefault(code, 0)).min().orElse(0);
+        return code -> shared > 0 && counts.getOrDefault(code, 0) <= shared && HeadlinePlaces.euroMembers().contains(code);
     }
 
     /** Where something is going on, and which countries the chosen event is about. */

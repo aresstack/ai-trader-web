@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.impact.WorldImpact;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.world.WorldMarketSource;
 import com.aresstack.aitrader.domain.Instrument;
+import demo.ui.fx.ui.OnScreen;
 import javafx.application.Platform;
 
 import java.math.BigDecimal;
@@ -40,6 +41,7 @@ final class WorldDesk {
     private final Map<String, Instrument> instruments = new ConcurrentHashMap<>();
     private final Map<String, Long> looked = new ConcurrentHashMap<>();
     private final List<Consumer<Company>> listeners = new CopyOnWriteArrayList<>();
+    private final List<WorldPanel> windows = new CopyOnWriteArrayList<>();
     private Company asked;
     private long askedAt;
 
@@ -130,6 +132,19 @@ final class WorldDesk {
             Optional<Instrument> answer = share;
             Platform.runLater(() -> found.accept(answer));
         });
+    }
+
+    // ── The windows ─────────────────────────────────────────────
+
+    /** A world window is there, until the subscription is closed. */
+    Subscription opened(WorldPanel window) {
+        windows.add(window);
+        return () -> windows.remove(window);
+    }
+
+    /** The world window the user sees, for whoever wants to show something in it; call on the interface thread. */
+    Optional<WorldPanel> window() {
+        return windows.stream().filter(window -> OnScreen.seen(window.node())).findFirst();
     }
 
     // ── "Weltlage zur Aktie" ────────────────────────────────────
