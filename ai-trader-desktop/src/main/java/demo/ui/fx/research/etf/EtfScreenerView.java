@@ -16,6 +16,8 @@ import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.cost.FeeSchedule;
 import com.aresstack.aitrader.domain.trading.cost.VolumeOperator;
 import demo.ui.fx.present.AdvisorMay;
+import demo.ui.fx.setup.access.AccessHint;
+import demo.ui.fx.setup.access.BrokerAccess;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.Dialogs;
@@ -149,7 +151,7 @@ final class EtfScreenerView extends BorderPane {
         Toolbar first = new Toolbar(profiles, search, ucits, distribution, hedging, replication, maxCosts, minVolume, minTurnover, reload).grow(search);
         Toolbar second = new Toolbar(caption("Budget"), budget, caption("Gewinnziele"), targets, caption("Depotmodell"), depotModel,
                 caption("Kaufkosten"), manualPurchase, caption("Verkaufskosten"), manualSale);
-        setTop(new VBox(first, second));
+        setTop(new VBox(first, second, AccessHint.of(BrokerAccess.ID, "Der Screener sucht bei comdirect. Nach der Anmeldung beginnt er von selbst.")));
 
         configureResults();
         configureVariants();
@@ -173,7 +175,6 @@ final class EtfScreenerView extends BorderPane {
         loadSettings();
         wire();
         if (connected.getAsBoolean()) run();
-        else status("Nach der Anmeldung bei comdirect sucht der Screener von selbst.");
     }
 
     SimpleStringProperty titleProperty() {
@@ -393,6 +394,7 @@ final class EtfScreenerView extends BorderPane {
      */
     private void show(EtfScreening result, boolean keepQuotes) {
         screening = result;
+        results.setPlaceholder(new Label("Keine ETFs gefunden."));
         String keep = selected == null ? null : selected.key();
         List<EtfScreening.Row> ordered = new ArrayList<>(result.rows());
         // Direct hits first, deviating alternatives last; within a group the sources' order stays.
@@ -580,7 +582,8 @@ final class EtfScreenerView extends BorderPane {
     // ── Tables ─────────────────────────────────────────────────
 
     private void configureResults() {
-        results.setPlaceholder(new Label("Keine ETFs gefunden."));
+        // Before the first answer there is nothing to say about hits.
+        results.setPlaceholder(new Label());
         results.getColumns().add(column("Treffer", 120, (EtfScreening.Row row) -> row.match().grade().label()));
         results.getColumns().add(column("Name", 280, row -> row.product().name()));
         results.getColumns().add(column("ISIN", 110, row -> row.product().isin().isEmpty() ? row.product().ticker() : row.product().isin()));

@@ -1,8 +1,10 @@
 package demo.ui.fx.research.school.replay;
 
 import com.aresstack.aitrader.application.replay.ReplayDesk;
+import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.domain.replay.ReplayExercise;
 import com.aresstack.aitrader.domain.replay.ReplayReveal;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
 import demo.ui.fx.DemoDesk;
 import demo.ui.fx.Theme;
 import demo.ui.fx.present.Stagehand;
@@ -10,6 +12,7 @@ import demo.ui.fx.research.school.SchoolDesk;
 import demo.ui.fx.theme.ThemeManager;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.Label;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -18,6 +21,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.Set;
 
 import static demo.ui.fx.DemoDesk.await;
 import static demo.ui.fx.DemoDesk.onFx;
@@ -57,6 +61,13 @@ class ReplayInProgramTest {
         assertTrue(told.contains("Ausbruch echt oder falsch?"), told);
         await("the case is in the picture", () -> onFx(() -> lookup(".replay-main") instanceof Button main && main.isVisible() && main.getText().equals("Kaufen")));
         desk.shot("replay-program-2-case.png");
+        // "Mein Handel" says whether warrants are any of the user's business.
+        TraderProfiles trader = desk.services().find(TraderProfiles.class).orElseThrow();
+        await("what a warrant would do stands beside the share", () -> onFx(this::besideTheShare));
+        trader.change(profile -> profile.withProducts(Set.of(TraderProfile.Product.SHARE)));
+        await("only the share is left", () -> !onFx(this::besideTheShare));
+        trader.change(profile -> profile.withPreferred(TraderProfile.Product.WARRANT));
+        await("and back again", () -> onFx(this::besideTheShare));
         onFx(() -> {
             ((Button) lookup(".replay-main")).fire();
             return null;
@@ -87,6 +98,23 @@ class ReplayInProgramTest {
         await("a case", () -> onFx(() -> table().table().snapshot() != null));
         Thread.sleep(500);
         desk.shot("replay-program-5-small-pattern.png");
+
+        String asked = desk.call("replay_start", Map.of("exercise", "schein-waehlen"));
+        assertTrue(asked.contains("A: Basispreis"), asked);
+        await("three warrants to choose from", () -> onFx(() -> lookup(".replay-offer") != null));
+        desk.shot("replay-program-6-small-warrants.png");
+        assertTrue(desk.call("view_read", Map.of("panel", "school")).contains("Restlaufzeit"), "an advisor reads the table the user looks at");
+        onFx(() -> {
+            ((Button) lookup(".replay-offer")).fire();
+            return null;
+        });
+        await("the race is over", () -> onFx(() -> lookup(".replay-verdict") != null));
+        desk.shot("replay-program-7-small-raced.png");
+    }
+
+    private boolean besideTheShare() {
+        return desk.stage().getScene().getRoot().lookupAll(".replay-figures .caption").stream()
+                .anyMatch(node -> node.isVisible() && node instanceof Label label && label.getText().equals("Schein"));
     }
 
     private static Node lookup(String style) {

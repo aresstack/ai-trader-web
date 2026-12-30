@@ -759,12 +759,11 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
             }
         });
         MenuItem contact = new MenuItem("SEC-Kontaktangabe …");
-        contact.setOnAction(event -> {
-            if (demo.ui.fx.research.news.MarketIntelUi.askSecContact(demo.ui.fx.export.ExportActions.window(this))) {
-                combined.readAgain();
-                refresh();
-            }
-        });
+        contact.setOnAction(event -> demo.ui.fx.setup.access.Accesses.running().ifPresent(accesses -> {
+            accesses.open(demo.ui.fx.export.ExportActions.window(this), demo.ui.fx.research.sources.SourceCatalog.SEC.id());
+            combined.readAgain();
+            refresh();
+        }));
         MenuItem comparison = new MenuItem("Abgleich der Quellen anzeigen …");
         comparison.setDisable(combinedResult == null);
         comparison.setOnAction(event -> {
