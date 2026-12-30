@@ -5,7 +5,7 @@
   "advisor": "handel",
   "opening": "Drei Fragen führen dich zum passenden Papier: Was erwarte ich, bis wann, und was darf es mich kosten?",
   "steps": [
-    {"say": "Hier suchst du Optionsscheine und hier Zertifikate. Bevor wir dort etwas eintippen, klären wir, was du überhaupt brauchst.", "do": [{"open": {"window": "warrants"}}, {"open": {"window": "certificates"}}]},
+    {"say": "Genau so fragt auch die Suche im Programm. Ganz vorn sagst du, was die Aktie deiner Meinung nach macht, und daneben, wohin und bis wann.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Ich erwarte"}}]},
     {"say": "Fangen wir mit der Aktie selbst an. Sie hat kein Ablaufdatum, und wenn deine Idee länger braucht, wartet sie einfach mit dir."},
     {"say": "Ein Optionsschein bringt mehr Bewegung für weniger Geld. Dafür läuft eine Uhr mit, und am Ende kann er wertlos sein.", "picture": "auszahlung-call.svg"},
     {"say": "Ein Knock-out hat auch einen Hebel, aber statt der Uhr eine Schwelle. Berührt die Aktie sie ein einziges Mal, ist das Papier am Ende.", "picture": "knock-out.svg"},
@@ -16,7 +16,8 @@
     {"say": "Index- und Basketzertifikate bilden einfach etwas nach, ganz ohne Hebel. Und beim Kapitalschutz bekommst du am Ende mindestens einen festen Betrag zurück."},
     {"ask": "Du erwartest, dass eine Aktie ein Jahr lang ungefähr da bleibt, wo sie ist. Was passt?", "choices": ["Ein Discount-Zertifikat", "Ein Call nah am Geld", "Ein Faktorzertifikat mit Faktor fünf"], "right": 0, "because": ["Ja. Du kaufst mit Rabatt und verdienst genau dann, wenn wenig passiert.", "Der verliert jeden Tag Zeitwert, und ohne Bewegung bekommst du dafür nichts.", "Seitwärts heißt meistens Hin und Her, und genau dabei schrumpft es."]},
     {"say": "Eines gilt für alle außer der Aktie: Dahinter steht das Versprechen einer Bank. Geht sie pleite, ist auch das beste Papier wenig wert."},
-    {"task": "Jetzt du: Nimm eine Aktie, die du kennst, und sag es laut. Was erwartest du, bis wann, und was darf dich der Irrtum kosten?"}
+    {"task": "Jetzt du: Lass alle Arten gegeneinander antreten. Die Auswahl dafür heißt Produktart.", "until": {"setting": {"window": "warrants", "setting": "Produktart", "value": "Alle Arten im Vergleich"}}, "hint": "Oben im Fenster steht Alle Optionsscheine. Klick darauf und nimm ganz unten Alle Arten im Vergleich."},
+    {"say": "Jetzt steht von jeder Art die beste da, und ganz unten die Aktie selbst. Vergleich immer beides: was du gewinnst, wenn du recht hast, und was dich der schlechte Fall kostet.", "do": [{"set": {"window": "warrants", "setting": "Produktart", "value": "Alle Arten im Vergleich"}}, {"point": {"window": "warrants", "target": "Schlechter Fall"}}]}
   ],
   "remember": "Erst die Erwartung, dann die Frist, dann der Preis des Irrtums. Das Produkt kommt zuletzt.",
   "next": ["derivate/optionsschein-verstehen", "derivate/zertifikate-ueberblick"],

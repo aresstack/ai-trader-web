@@ -78,7 +78,7 @@ public final class Backups {
                 // Often the very reason for choosing another folder.
                 kept = List.of();
             }
-            for (BackupState state : kept) store.copy(state, folder.resolve(state.file().getFileName().toString()));
+            for (BackupState state : kept) store.copyInto(state, folder);
             store.save(before.withFolder(folder));
         }
         tell();

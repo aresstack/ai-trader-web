@@ -23,10 +23,18 @@ public final class LinearChartProjection implements ChartProjection {
     private final double minimum;
     private final double maximum;
     private final DoubleFunction<String> format;
+    private final int decimals;
 
     public LinearChartProjection(TradingTimeAxis axis, List<Candle> candles, double left, double right, double top,
                                  double bottom, int first, double step, double minimum, double maximum,
                                  DoubleFunction<String> format) {
+        this(axis, candles, left, right, top, bottom, first, step, minimum, maximum, format, 2);
+    }
+
+    /** @param decimals decimals the prices of the axis are written with */
+    public LinearChartProjection(TradingTimeAxis axis, List<Candle> candles, double left, double right, double top,
+                                 double bottom, int first, double step, double minimum, double maximum,
+                                 DoubleFunction<String> format, int decimals) {
         this.axis = Objects.requireNonNull(axis, "axis");
         this.candles = List.copyOf(candles);
         if (!(right > left) || !(bottom > top) || !(step > 0) || !(maximum > minimum)) {
@@ -41,6 +49,7 @@ public final class LinearChartProjection implements ChartProjection {
         this.minimum = minimum;
         this.maximum = maximum;
         this.format = format;
+        this.decimals = decimals;
     }
 
     @Override public double index(Instant time) { return axis.index(time); }
@@ -66,6 +75,8 @@ public final class LinearChartProjection implements ChartProjection {
     @Override public int candleCount() { return candles.size(); }
 
     @Override public Candle candle(int index) { return candles.get(index); }
+
+    @Override public int decimals() { return decimals; }
 
     @Override public String formatPrice(double price) {
         return format == null ? ChartProjection.super.formatPrice(price) : format.apply(price);

@@ -71,7 +71,7 @@ public final class PullbackFeature {
         services.provide(PullbackDesk.class, desk);
         setup.views().panel(PanelKind.PULLBACKS, (state, shared, workspace) -> new PullbackPanel(desk, state, shared, workspace));
         PullbackActions.register(desk, services);
-        PullbackTools.register(setup.tools(), radar, new ShareFinder(context.overview(), services, desk::viewed), desk::open, desk::product);
+        PullbackTools.register(setup.tools(), radar, new ShareFinder(context.overview(), services, desk::viewed, online), desk::open, desk::product);
         setup.environment().worker().execute(() -> files.forgetOld(clock.instant()));
     }
 

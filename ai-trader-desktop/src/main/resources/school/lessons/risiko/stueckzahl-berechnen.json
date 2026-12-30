@@ -15,7 +15,9 @@
     {"say": "Bei Optionsscheinen rechnest du mit dem Preis des Scheins. Kann er wertlos verfallen, ist im schlimmsten Fall der ganze Einsatz dein Risiko."},
     {"say": "Bei einem Knock-out liegt der natürliche Stopp an der Schwelle. Und wegen der Kurslücken hältst du trotzdem etwas Reserve."},
     {"say": "Runde immer ab, nie auf. Und zieh die Gebühren vom Risiko ab, sonst zahlst du sie oben drauf."},
-    {"task": "Jetzt du: Rechne für deinen nächsten Kauf die Stückzahl aus. Höchstverlust geteilt durch den Abstand zum Stopp, und schau erst danach auf den Einsatz."}
+    {"say": "Im Handelsplan macht das Programm die Division für dich. Du trägst ein, was du höchstens verlieren willst, und hier steht die Stückzahl.", "do": [{"open": {"window": "trade_plan"}}, {"point": {"window": "trade_plan", "target": "Stückzahl"}}]},
+    {"task": "Jetzt du: Trag im Handelsplan einen Stopp ein, der weiter weg liegt, zum Beispiel minus fünf Prozent. Achte darauf, was mit der Stückzahl passiert.", "until": {"setting": {"window": "trade_plan", "setting": "Stopp"}}, "hint": "Klick im Handelsplan in das Feld Stopp, tipp minus fünf Prozent ein und drück die Eingabetaste.", "show": [{"set": {"window": "trade_plan", "setting": "Stopp", "value": "−5 %"}}, {"point": {"window": "trade_plan", "target": "Stopp"}}]},
+    {"say": "Je weiter der Stopp weg ist, desto weniger Stück werden es. Der Verlust bleibt derselbe, und genau so soll es sein.", "do": [{"point": {"window": "trade_plan", "target": "Stückzahl"}}]}
   ],
   "remember": "Stückzahl gleich Höchstverlust geteilt durch Abstand zum Stopp. Erst das Risiko, dann der Einsatz.",
   "next": ["risiko/chance-zu-risiko"],

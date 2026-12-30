@@ -24,11 +24,15 @@ import java.util.Optional;
  * <li>Quality: the provider's "realtime" is {@link DataQuality#LIVE}, "delayed" is
  * {@link DataQuality#DELAYED}; any other marker is treated as delayed and named in the note.</li>
  * <li>{@link DataQuality#STALE}: the stream is interrupted, or bid/ask are older than the
- * freshness window. The last trade does not age by itself; its age is in {@code asOf}.</li>
+ * freshness window. What a delayed venue sends is late by its very nature, so there the window
+ * begins only after the usual delay. The last trade does not age by itself; its age is in
+ * {@code asOf}.</li>
  * </ul>
  */
 public final class QuoteReading {
     public static final Duration DEFAULT_FRESHNESS = Duration.ofMinutes(5);
+    /** How long exchanges hold back the prices they do not hand out in real time. */
+    static final Duration USUAL_DELAY = Duration.ofMinutes(15);
     static final String INTERRUPTED = "Kursstrom unterbrochen; letzter bekannter Wert.";
 
     private final String source;
@@ -37,7 +41,7 @@ public final class QuoteReading {
     private final DataQuality fixed;
 
     /**
-     * @param freshness how old bid and ask may be before they stop counting as fresh
+     * @param freshness how old bid and ask may be before they stop counting as fresh; at a delayed venue on top of the usual delay
      * @param fixed     quality for every delivered value that the provider does not mark as
      *                  delayed, e.g. {@link DataQuality#FIXTURE} for demo data; {@code null} reads
      *                  the marker
@@ -99,9 +103,10 @@ public final class QuoteReading {
 
     private Sourced<BigDecimal> sourced(BigDecimal value, Instant time, Base base, boolean streamCurrent, Instant now, boolean ages) {
         if (!streamCurrent) return new Sourced<>(value, time, source, DataQuality.STALE, base.delay, INTERRUPTED);
-        if (ages && time != null && Duration.between(time, now).compareTo(freshness) > 0) {
+        Duration allowed = base.quality == DataQuality.DELAYED ? freshness.plus(USUAL_DELAY) : freshness;
+        if (ages && time != null && Duration.between(time, now).compareTo(allowed) > 0) {
             return new Sourced<>(value, time, source, DataQuality.STALE, base.delay,
-                    "Kurszeit älter als " + freshness.toMinutes() + " Minuten.");
+                    "Kurszeit älter als " + allowed.toMinutes() + " Minuten.");
         }
         String note = time == null && base.note.isEmpty() ? "Quelle nennt keine Kurszeit." : base.note;
         return new Sourced<>(value, time, source, base.quality, base.delay, note);

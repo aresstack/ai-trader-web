@@ -1,8 +1,13 @@
 package demo.ui.fx.research.news;
 
 import com.aresstack.aitrader.application.news.story.StoryFilter.Scope;
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.workspace.PanelSettings.NewsSettings;
+import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.NewsPeriod;
+import com.aresstack.aitrader.domain.product.ProductLink;
+import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import demo.ui.fx.present.Grid;
 import demo.ui.fx.present.PanelReader;
 import demo.ui.fx.present.Setting;
@@ -21,10 +26,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
+import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import static demo.ui.fx.research.news.NewsBench.assertContains;
 import static demo.ui.fx.research.news.NewsBench.await;
@@ -50,7 +59,7 @@ class StoriesViewTest {
 
     @BeforeEach void news() throws Exception {
         // The user looked last yesterday evening.
-        bench = new NewsBench(java.time.Instant.parse("2026-12-29T21:00:00Z"));
+        bench = new NewsBench(Instant.parse("2026-12-29T21:00:00Z"));
         bench.headline("n1", OUTLOOK, Duration.ofMinutes(30), NewsBench.MOTOREN);
         bench.outside("Mustermotoren hebt die Prognose an", "Beispielblatt", Duration.ofMinutes(25));
         bench.headline("n2", STUDY, Duration.ofHours(20), NewsBench.PHARMA);
@@ -157,6 +166,121 @@ class StoriesViewTest {
             return null;
         });
         await("the important news", () -> onFx(() -> ((MenuButton) view.lookup("#news-scope")).getText()).equals("Wichtiges"));
+    }
+
+    /** The share fell after the outlook this morning; the other one rose for a day after the study and lost a part of it again. */
+    private void trade() {
+        Instant outlook = bench.now.minus(Duration.ofMinutes(30)), study = bench.now.minus(Duration.ofHours(20));
+        bench.prices.put(NewsBench.MOTOREN, at -> at.isAfter(outlook) ? 97.0 : 100.0);
+        bench.prices.put(NewsBench.PHARMA, at -> !at.isAfter(study) ? 50.0 : at.isBefore(study.plus(Duration.ofMinutes(90))) ? 52.0
+                : at.isBefore(study.plus(Duration.ofHours(10))) ? 55.0 : 54.0);
+        bench.trade();
+    }
+
+    @Test void aRowTellsWhatThePriceMadeOfAReportAndTheArticleTellsMore() throws Exception {
+        trade();
+        StoriesView view = bench.open(1300, 700);
+        onFx(() -> {
+            view.set(new NewsSettings(Scope.ALL));
+            return null;
+        });
+        await("the price of the first report", () -> text(list(view)).contains("Mustermotoren\n−3 %"));
+        await("the price of the second one", () -> text(list(view)).contains("Sample Pharma\n+10 %"));
+        await("a price that did not move", () -> text(list(view)).contains("Mustermotoren\n0 %"));
+        assertEquals(List.of("price-down"), colour(view, "−3 %"));
+        assertEquals(List.of("price-up"), colour(view, "+10 %"));
+        assertEquals(List.of(), colour(view, "0 %"));
+
+        // Half an hour after the outlook there is neither a first hour nor a first day yet.
+        String article = text(seen(view, "#news-reader"));
+        assertContains(article, OUTLOOK);
+        assertContains(article, "Seitdem");
+        assertFalse(article.contains("1. Stunde"), article);
+        bench.click(view, STUDY);
+        article = text(seen(view, "#news-reader"));
+        for (String part : List.of("1. Stunde\n", "1. Tag\n", "Seitdem\n", "+4 %\n", "+10 %\n", "+8 %\n")) assertContains(article, part);
+        String all = onFx(() -> view.lookup("#news-reader").lookupAll(".reaction-move").stream().map(node -> ((Label) node).getTooltip().getText()).findFirst().orElseThrow());
+        assertEquals("Sample Pharma nach der Meldung\n1. Stunde: +4 %\n1. Tag: +10 %\nSeitdem: +8 %\nTradegate, 09:00", all);
+    }
+
+    private static List<String> colour(StoriesView view, String move) throws Exception {
+        return onFx(() -> list(view).lookupAll(".story-move").stream().filter(node -> ((Label) node).getText().equals(move)).findFirst().orElseThrow()
+                .getStyleClass().stream().filter(style -> style.startsWith("price-")).toList());
+    }
+
+    @Test void aWarrantIsMeasuredBesideItsShare() throws Exception {
+        trade();
+        Instant outlook = bench.now.minus(Duration.ofMinutes(30));
+        Instrument warrant = new Instrument("DEMO-W1", "Muster Call 110 Juni 2027", "", "EUR", "", "DEMO0W", BigDecimal.ONE, List.of(), "", "Optionsschein");
+        bench.prices.put(warrant.id(), at -> at.isAfter(outlook) ? 1.7 : 2.0);
+        bench.services.provide(ProductLinks.class, linking(warrant, NewsBench.MOTOREN_SHARE));
+        StoriesView view = bench.open(1300, 700);
+        onFx(() -> {
+            // The window around it hands over the share and tells the warrant beside it.
+            view.setChosen(() -> Optional.of(warrant));
+            view.show(NewsBench.MOTOREN_SHARE);
+            return null;
+        });
+        await("the news of the share", () -> rows(view).getFirst().equals("[Direkt zu Mustermotoren]"));
+        bench.click(view, OUTLOOK);
+        await("both prices", () -> text(seen(view, "#news-reader")).contains("−15 %") && text(seen(view, "#news-reader")).contains("−3 %"));
+        assertContains(text(seen(view, "#news-reader")), "Dieser Schein\n");
+        // In the list it is about the share alone, so the percentage needs no name.
+        await("the price in the list", () -> text(list(view)).contains("−3 %"));
+        assertFalse(text(list(view)).contains("\nMustermotoren\n"), text(list(view)));
+        assertFalse(text(list(view)).contains("−15 %"));
+
+        // A share the warrant has nothing to do with is told alone.
+        onFx(() -> {
+            view.show(NewsBench.PHARMA_SHARE);
+            return null;
+        });
+        await("the news of the other share", () -> rows(view).getFirst().equals("[Direkt zu Sample Pharma]"));
+        bench.click(view, STUDY);
+        await("its price", () -> text(seen(view, "#news-reader")).contains("+10 %"));
+        assertFalse(text(seen(view, "#news-reader")).contains("Dieser Schein"));
+    }
+
+    private static ProductLinks linking(Instrument product, Instrument underlying) {
+        ProductLinks none = ProductLinks.none();
+        return new ProductLinks() {
+            @Override public ProductLink find(Instrument instrument) {
+                return instrument.id().equals(product.id()) ? ProductLink.searching(product).to(underlying, Optional.empty()) : none.find(instrument);
+            }
+
+            @Override public List<ProductLink> on(Instrument share) {
+                return List.of();
+            }
+
+            @Override public Subscription onChange(Consumer<ProductLink> listener) {
+                return none.onChange(listener);
+            }
+
+            @Override public void learn(Instrument one, Instrument other, DerivativeTerms terms) {
+            }
+
+            @Override public void choose(Instrument one, Instrument other) {
+            }
+        };
+    }
+
+    @Test void theMarketAnswersWhatConcernsNoCompany() throws Exception {
+        String rates = "Fed senkt die Zinsen überraschend";
+        bench.headline("n5", rates, Duration.ofHours(17));
+        bench.outside(rates, "Beispielblatt", Duration.ofHours(17));
+        Instant told = bench.now.minus(Duration.ofHours(17));
+        bench.prices.put("US6488151084", at -> at.isAfter(told) ? 6060.0 : 6000.0);
+        bench.trade();
+        StoriesView view = bench.open(1300, 700);
+        onFx(() -> {
+            view.set(new NewsSettings(Scope.IMPORTANT));
+            return null;
+        });
+        await("the move of the market", () -> text(list(view)).contains("S&P 500\n+1 %"));
+        bench.click(view, rates);
+        String article = text(seen(view, "#news-reader"));
+        assertContains(article, "S&P 500\n");
+        assertContains(article, "1. Stunde\n");
     }
 
     @Test void twoWindowsKeepTheirOwnFilters() throws Exception {
