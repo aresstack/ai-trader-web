@@ -32,19 +32,16 @@ final class ReplayRound extends ScrollPane {
     private final Predicate<ReplayRecord> choosable;
     private final Consumer<ReplayRecord> look;
     private final Runnable another;
-    private final Runnable others;
     private final ReplayFigures.Remedies remedies;
 
     /**
      * @param look    shows a case of the round again
      * @param another begins the next round of the same exercise
-     * @param others  back to all exercises
      */
-    ReplayRound(Predicate<ReplayRecord> choosable, Consumer<ReplayRecord> look, Runnable another, Runnable others, ReplayFigures.Remedies remedies) {
+    ReplayRound(Predicate<ReplayRecord> choosable, Consumer<ReplayRecord> look, Runnable another, ReplayFigures.Remedies remedies) {
         this.choosable = choosable;
         this.look = look;
         this.another = another;
-        this.others = others;
         this.remedies = remedies;
         getStyleClass().add("replay-scroll");
         setFitToWidth(true);
@@ -60,11 +57,19 @@ final class ReplayRound extends ScrollPane {
         long right = played.stream().filter(record -> record.result().right()).count();
         Label score = new Label(right + " von " + played.size() + " richtig");
         score.getStyleClass().add("replay-score");
+        score.setMinWidth(USE_PREF_SIZE);
         Label chance = new Label("Mit Raten wären es etwa " + Math.round(figures.chanceRight() * played.size()) + " gewesen"
                 + (table.before().size() < played.size() ? "." : ", in der Runde davor waren es "
                 + table.before().stream().filter(record -> record.result().right()).count() + "."));
         chance.getStyleClass().add("muted");
-        VBox top = new VBox(2, score, chance);
+        chance.setWrapText(true);
+        // The way on stands where it is seen in a low window, too.
+        Region between = new Region();
+        between.setMinWidth(12);
+        HBox.setHgrow(between, Priority.ALWAYS);
+        HBox head = new HBox(score, between, next());
+        head.setAlignment(Pos.CENTER_LEFT);
+        VBox top = new VBox(2, head, chance);
 
         page.getChildren().setAll(top, new ReplayFigures(figures));
         page.getChildren().addAll(ReplayFigures.habits(figures, table.exercise(), remedies));
@@ -74,7 +79,7 @@ final class ReplayRound extends ScrollPane {
             usual.setWrapText(true);
             page.getChildren().add(usual);
         }
-        page.getChildren().addAll(cases(played), buttons());
+        page.getChildren().add(cases(played));
         setVvalue(0);
     }
 
@@ -114,18 +119,12 @@ final class ReplayRound extends ScrollPane {
         return grid;
     }
 
-    private Node buttons() {
-        Button next = new Button("Weiter"), all = new Button("Übungen");
+    private Node next() {
+        Button next = new Button("Weiter");
         next.getStyleClass().addAll("primary", "replay-button", "replay-main");
-        all.getStyleClass().add("replay-button");
         next.setTooltip(new Tooltip("Zehn neue Fälle  (Eingabetaste)"));
         next.setOnAction(event -> another.run());
-        AdvisorMay.press(next);
-        AdvisorMay.press(all).setOnAction(event -> others.run());
-        for (Button button : List.of(next, all)) button.setPrefWidth(150);
-        HBox line = new HBox(8, next, all);
-        line.setAlignment(Pos.CENTER_LEFT);
-        line.setMinHeight(Region.USE_PREF_SIZE);
-        return line;
+        next.setMinWidth(96);
+        return AdvisorMay.press(next);
     }
 }
