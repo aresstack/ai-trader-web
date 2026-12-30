@@ -132,14 +132,11 @@ public record Assessment(List<Point> strengths, List<Point> weaknesses, String a
             if (usual >= 8) bad.add(new Weighed(3, new Point("Springt stark nach Quartalszahlen", "Üblich sind ±" + BriefingText.percent(usual) + " am Tag danach")));
         });
         OpinionSummary opinions = briefing.opinions();
-        if (opinions.targets() != null) {
-            OptionalDouble distance = opinions.targets().distance(briefing.price(), briefing.currency());
-            distance.ifPresent(value -> {
-                String evidence = "Das Kursziel liegt im Schnitt " + BriefingText.percent(Math.abs(value)) + (value > 0 ? " über" : " unter") + " dem Kurs";
-                if (value >= 15) good.add(new Weighed(5, new Point("Analysten sehen Luft nach oben", evidence)));
-                else if (value <= -5) bad.add(new Weighed(6, new Point("Analysten sehen den Kurs zu hoch", evidence)));
-            });
-        }
+        briefing.toTarget(briefing.price(), briefing.currency()).ifPresent(value -> {
+            String evidence = "Das Kursziel liegt im Schnitt " + BriefingText.percent(Math.abs(value)) + (value > 0 ? " über" : " unter") + " dem Kurs";
+            if (value >= 15) good.add(new Weighed(5, new Point("Analysten sehen Luft nach oben", evidence)));
+            else if (value <= -5) bad.add(new Weighed(6, new Point("Analysten sehen den Kurs zu hoch", evidence)));
+        });
         OpinionSummary.Insiders insiders = opinions.insiders();
         if (insiders != null && insiders.buyers() >= 2 && insiders.sellers() == 0) good.add(new Weighed(5, new Point("Führungskräfte kaufen selbst", insiders.text())));
     }
