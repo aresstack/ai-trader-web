@@ -11,6 +11,7 @@ import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.MarketDataSnapshot.Quote;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.cost.OrderValue;
+import demo.ui.fx.ui.StyleSwitch;
 import demo.ui.fx.ui.TableColumns;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.geometry.Pos;
@@ -322,7 +323,6 @@ final class VenueTable {
     }
 
     private static void marked(Node node, String style, boolean marked) {
-        node.getStyleClass().remove(style);
-        if (marked) node.getStyleClass().add(style);
+        StyleSwitch.set(node, style, marked);
     }
 }

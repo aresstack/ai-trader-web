@@ -78,9 +78,9 @@ class MultiTimeframeChartRenderTest {
                         canvas.fireEvent(new javafx.scene.input.MouseEvent(javafx.scene.input.MouseEvent.MOUSE_MOVED,
                                 onLong.getX(), onLong.getY(), onLongScreen.getX(), onLongScreen.getY(), javafx.scene.input.MouseButton.NONE, 0,
                                 false, false, false, false, false, false, false, false, false, false, null));
+                        chart.layout();
                     }
                     assertEquals(Timeframe.EIGHT_YEARS, hovered[0], "the eight year line is reachable by the pointer");
-                    chart.layout();
                     UiPreview.write(chart, "timeframes-hover-long-dark.png");
                     // Hovering a tag at the left edge highlights its line like hovering the line itself.
                     hovered[0] = null;
@@ -90,9 +90,9 @@ class MultiTimeframeChartRenderTest {
                         canvas.fireEvent(new javafx.scene.input.MouseEvent(javafx.scene.input.MouseEvent.MOUSE_MOVED,
                                 onTag.getX(), onTag.getY(), onTagScreen.getX(), onTagScreen.getY(), javafx.scene.input.MouseButton.NONE, 0,
                                 false, false, false, false, false, false, false, false, false, false, null));
+                        chart.layout();
                     }
                     assertEquals(Timeframe.THREE_WEEKS, hovered[0], "the 3W tag highlights the 3W line");
-                    chart.layout();
                     UiPreview.write(chart, "timeframes-hover-tag-dark.png");
                 }
                 stage.close();

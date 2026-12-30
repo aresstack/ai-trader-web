@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.timesales.TimeAndSalesView.Direction;
 import com.aresstack.aitrader.application.timesales.TimeAndSalesView.Row;
 import com.aresstack.aitrader.application.timesales.TradeSide;
 import com.aresstack.aitrader.application.timesales.TradeText;
+import demo.ui.fx.ui.StyleSwitch;
 import demo.ui.fx.ui.TableColumns;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.ObservableList;
@@ -100,8 +101,7 @@ final class TradeTable {
 
         @Override protected void updateItem(Row row, boolean empty) {
             super.updateItem(row, empty);
-            getStyleClass().remove("trade-large");
-            if (!empty && row != null && view != null && view.large(row)) getStyleClass().add("trade-large");
+            StyleSwitch.set(this, "trade-large", !empty && row != null && view != null && view.large(row));
             setTooltip(empty || row == null ? null : more);
         }
     }
@@ -206,9 +206,8 @@ final class TradeTable {
     }
 
     private static void moved(TableCell<Row, String> cell, Row row) {
-        cell.getStyleClass().removeAll("price-up", "price-down");
-        if (row != null && row.direction() == Direction.UP) cell.getStyleClass().add("price-up");
-        if (row != null && row.direction() == Direction.DOWN) cell.getStyleClass().add("price-down");
+        Direction direction = row == null ? Direction.FIRST : row.direction();
+        StyleSwitch.move(cell, direction == Direction.UP ? 1 : direction == Direction.DOWN ? -1 : 0);
     }
 
     /** The pieces as a bar behind their number, from the right like the number itself. */

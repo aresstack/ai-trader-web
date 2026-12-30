@@ -160,6 +160,65 @@ class NewsSubscriptionsTest {
     }
 
     @Test
+    void everyHeadlineNamesTheOrderThatBroughtIt() {
+        pages.put("https://world.example.test/rss", List.of("one", "two"));
+        pages.put("https://search.example.test/rss?q=tariffs&l=en&c=US", List.of("two", "three"));
+        NewsSubscriptions subscriptions = subscriptions();
+        NewsSubscription world = subscriptions.subscribeFeed("https://world.example.test/rss", "Welt", "", NewsSubscription.USER);
+        now = now.plus(Duration.ofMinutes(1));
+        NewsSubscription search = subscriptions.subscribeSearch("", "tariffs", "en", "US", "", "", NewsSubscription.USER);
+        List<ExternalNewsItem> all = subscriptions.asSource().marketNews(now);
+        assertEquals(List.of("one", "two"), titles(all, world), "an article two orders brought stands there for both");
+        assertEquals(List.of("two", "three"), titles(all, search));
+        assertEquals(java.util.Set.of(world.origin(), search.origin()), subscriptions.origins());
+        assertEquals(search, subscriptions.byOrigin(search.origin()).orElseThrow());
+        assertTrue(NewsSubscription.isOrigin(world.origin()));
+        assertFalse(NewsSubscription.isOrigin(NewsSubscriptions.PROVIDER), "what an older version kept names no order");
+
+        // The number of the last one is given again; what the cancelled one brought does not become that of the new one.
+        subscriptions.unsubscribe(search.id(), NewsSubscription.USER);
+        now = now.plus(Duration.ofMinutes(1));
+        pages.put("https://search.example.test/rss?q=chips&l=en&c=US", List.of("four"));
+        NewsSubscription next = subscriptions.subscribeSearch("", "chips", "en", "US", "", "", NewsSubscription.USER);
+        assertEquals(search.id(), next.id());
+        assertNotEquals(search.origin(), next.origin());
+        assertTrue(subscriptions.byOrigin(search.origin()).isEmpty());
+    }
+
+    private static List<String> titles(List<ExternalNewsItem> items, NewsSubscription subscription) {
+        return items.stream().filter(item -> item.provider().equals(subscription.origin())).map(ExternalNewsItem::title).toList();
+    }
+
+    @Test
+    void whoOrdersTheSameAgainIsLedToWhatRuns() {
+        pages.put("https://world.example.test/rss", List.of("one"));
+        NewsSubscriptions subscriptions = subscriptions();
+        NewsSubscription world = subscriptions.subscribeFeed("https://world.example.test/rss", "Welt", "", NewsSubscription.USER);
+        var again = assertThrows(NewsSubscriptions.AlreadyOrdered.class, () -> subscriptions.subscribeFeed("https://WORLD.example.test/rss", "", "", NewsSubscription.USER));
+        assertEquals(world, again.subscription());
+        assertEquals("Das ist schon abonniert: „Welt“ [abo-1].", again.getMessage());
+    }
+
+    @Test
+    void impatientClicksDoNotAskThePublisherEachTime() {
+        pages.put("https://world.example.test/rss", List.of("one"));
+        NewsSubscriptions subscriptions = subscriptions();
+        subscriptions.subscribeFeed("https://world.example.test/rss", "Welt", "", NewsSubscription.USER);
+        assertEquals(0, subscriptions.readNow("abo-1"));
+        assertEquals(1, requested.size(), "read a moment ago");
+        now = now.plus(Duration.ofMinutes(2));
+        pages.put("https://world.example.test/rss", List.of("two", "one"));
+        assertEquals(1, subscriptions.readNow("abo-1"));
+        assertEquals(2, requested.size());
+
+        pages.remove("https://world.example.test/rss");
+        now = now.plus(Duration.ofMinutes(2));
+        assertThrows(IllegalStateException.class, () -> subscriptions.readNow("abo-1"));
+        pages.put("https://world.example.test/rss", List.of("three"));
+        assertEquals(1, subscriptions.readNow("abo-1"), "after a failure the next attempt is not held back");
+    }
+
+    @Test
     void anAdvisorOrdersReadsAndCancelsThroughTheTools() throws Exception {
         pages.put("https://world.example.test/rss", List.of("one", "two"));
         NewsSubscriptions subscriptions = subscriptions();

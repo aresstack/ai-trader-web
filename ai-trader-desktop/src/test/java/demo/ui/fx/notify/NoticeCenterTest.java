@@ -155,6 +155,32 @@ class NoticeCenterTest {
         assertEquals(List.of(), heard, "it was seen, so it is silent");
     }
 
+    @Test void whatIsFoundOutMeanwhileJoinsTheCardWithoutASound() throws Exception {
+        List<String> opened = new CopyOnWriteArrayList<>();
+        Notice alarm = alarm("a", opened).offering(Notice.Action.of("Verkaufen", () -> opened.add("sell")));
+        notifications.tell(alarm);
+        await("the card is up", () -> onFx(() -> center.shown().size() == 1));
+        Node card = onFx(() -> card("a")), sell = onFx(() -> card("a").lookup(".notice-action"));
+        double before = onFx(() -> { stage.getScene().getRoot().layout(); return card.getLayoutBounds().getHeight(); });
+        heard.clear();
+        notifications.amend(alarm.reading("98,42 €, −1,8 % heute\nDein Call 100,00 €: 1,20 €, −22 % seit dem Kauf\n06:35 gemeldet: Demo Industrie senkt die Prognose"));
+        await("the card says more", () -> onFx(() -> card("a").lookupAll(".label").stream().anyMatch(label -> ((Label) label).getText().contains("06:35 gemeldet"))));
+        shot("notice-amended-metal.png");
+        assertEquals(card, onFx(() -> card("a")), "it is still the same card");
+        assertEquals(sell, onFx(() -> card("a").lookup(".notice-action")), "whoever was about to press the button still does");
+        assertTrue(onFx(() -> card.getLayoutBounds().getHeight()) > before + 20, "it has grown with what it says");
+        assertEquals(List.of(), heard);
+        assertTrue(history.entries().getFirst().notice().text().contains("06:35 gemeldet"));
+        assertEquals(1, history.unread());
+
+        // The card is gone; the history still learns about it, and what was read stays read.
+        onFx(() -> { click(card); return null; });
+        notifications.amend(alarm.reading("Mehr dazu"));
+        await("the history knows", () -> history.entries().getFirst().notice().text().equals("Mehr dazu"));
+        assertEquals(List.of(), onFx(center::shown));
+        assertEquals(0, history.unread());
+    }
+
     @Test void aPassingNoticeLeavesByItselfAndWaitsInTheHistory() throws Exception {
         notifications.tell(new Notice("order", Notice.Kind.ORDER, "Kauf ausgeführt", "10 Demo Industrie AG zu 98,42 €", NOW));
         await("the card is up", () -> onFx(() -> center.shown().size() == 1));

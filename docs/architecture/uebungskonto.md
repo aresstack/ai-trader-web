@@ -15,6 +15,8 @@ Depotauswahl wie die Depots der Bank und benutzt dieselben Fenster. Alles bleibt
   sonst eine übliche Bewegung.
 - **Ein anderes Wertpapier ansehen:** Die Ordermaske zeigt immer das Wertpapier, das auch Chart und Kurse zeigen. Was für ein
   anderes schon eingetragen war, geht nicht verloren: „Angefangene Order: …“ führt dorthin zurück.
+- **Schein in Kursen der Aktie:** Neben Limit und Stop, unter Ziel und Stopp steht der passende Kurs der Aktie. Beides lässt sich
+  eintippen, siehe [In Kursen der Aktie denken](schein-und-basiswert.md#in-kursen-der-aktie-denken).
 - **Index in der Ordermaske:** Einen Index kann man nicht kaufen. Statt des Formulars stehen dort die Vorschläge aus dem
   Menü und die Suche nach Optionsscheinen und Zertifikaten.
 - **Kleines Fenster:** Passt die Ordermaske nicht ganz hinein, bleibt „Übungsorder senden“ mit der Summe am unteren Rand.

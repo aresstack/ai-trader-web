@@ -4,15 +4,15 @@ import com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket;
 import com.aresstack.aitrader.adapter.local.alerts.JsonAlertStore;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.alerts.AlertMarket;
-import com.aresstack.aitrader.application.alerts.AlertReason;
 import com.aresstack.aitrader.application.alerts.AlertRequest;
 import com.aresstack.aitrader.application.alerts.sources.PositionAlarms;
 import com.aresstack.aitrader.application.chart.PriceLines;
 import com.aresstack.aitrader.application.company.SecurityLookup;
-import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.notify.Notice;
 import com.aresstack.aitrader.application.notify.Notifications;
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.product.Holdings;
+import com.aresstack.aitrader.application.product.ProductSituations;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.timesales.TimeAndSales;
 import com.aresstack.aitrader.application.tools.data.NamedSecurities;
@@ -96,8 +96,8 @@ public final class AlertsFeature {
         if (first && demo != null) demo.fill(context.connection());
         setup.services().provide(AlertDesk.class, desk);
         center.history().openWith(notice -> place(notice, desk, places));
-        AlertNotices notices = new AlertNotices(desk, notifications, center::mention, places,
-                instrument -> AlertReason.of(setup.services().find(EventCalendar.class).orElse(null), supplies.subject(instrument), clock.instant()), clock);
+        AlertNotices notices = new AlertNotices(desk, notifications, center::mention, places, background(context, setup.services(), supplies, market, clock),
+                setup.environment().worker(), clock);
         AlertLines lines = new AlertLines(desk, setup.services().findOr(PriceLines.class, new PriceLines()), clock);
         AlertActions actions = new AlertActions(desk, supplies, context, lines, clock);
         setup.services().provide(AlertActions.class, actions);
@@ -115,10 +115,21 @@ public final class AlertsFeature {
         setup.services().provide(AlertWatch.class, watch);
         new AlertTools(desk, new AlertUndo(desk, center::mention, clock), world(context, setup.services(), supplies), context.overview(),
                 context.listingPreference(), setup.environment().worker(), clock).register(setup.tools());
-        PositionAlarms positions = new PositionAlarms(desk, market, supplies::links, listing -> Spot.of(context.overview().marketData(listing)).map(Spot::price),
+        PositionAlarms positions = new PositionAlarms(desk, market, supplies::links, listing -> spot(context, listing).map(Spot::price),
                 () -> setup.services().find(TraderProfiles.class).map(TraderProfiles::current).orElseGet(TraderProfile::standard).horizon().tradingDays(), clock);
         setup.services().provide(PositionOffers.class, offers(context, new PositionOffers(positions, desk, center::mention, places::chart, setup.environment().worker(), clock)));
         watch.start();
+    }
+
+    /** What stands behind an alarm that has gone off, asked from the features of the program that know. */
+    private static AlertBackground background(DesktopContext context, ResearchServices services, AlertSupplies supplies, AlertMarket market, Clock clock) {
+        OwnPositions positions = new OwnPositions(Holdings.of(context.trading().data()), supplies::practice, supplies::links,
+                (product, holding) -> services.find(ProductSituations.class).map(situations -> situations.now(product, holding)), clock);
+        return new AlertBackground(services, supplies, market, listing -> spot(context, listing), positions, clock);
+    }
+
+    private static Optional<Spot> spot(DesktopContext context, Listing listing) {
+        return Spot.of(context.overview().marketData(listing));
     }
 
     private static PositionOffers offers(DesktopContext context, PositionOffers offers) {

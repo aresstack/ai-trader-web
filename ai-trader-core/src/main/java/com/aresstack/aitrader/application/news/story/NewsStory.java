@@ -103,6 +103,13 @@ public record NewsStory(String id, List<NewsReport> reports, NewsReport lead, In
         return id.equals(reportId) || reports.stream().anyMatch(report -> report.id().equals(reportId));
     }
 
+    /** The subscriptions that brought one of its reports, see {@link NewsReport#orders}. */
+    public Set<String> orders() {
+        Set<String> orders = new LinkedHashSet<>();
+        for (NewsReport report : reports) orders.addAll(report.orders());
+        return orders;
+    }
+
     /** Whether it concerns the security with this id or ISIN. */
     public boolean concerns(String instrumentId, String isin) {
         return in(companies, instrumentId, isin) || in(instruments, instrumentId, isin);
