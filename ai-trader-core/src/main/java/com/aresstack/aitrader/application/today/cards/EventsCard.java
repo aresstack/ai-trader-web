@@ -156,8 +156,12 @@ public final class EventsCard implements TodayCard {
     /** True while the calendar may still be reading what it says about the first day on the card. */
     private synchronized boolean reading(LocalDate day) {
         if (known.test(day)) return false;
-        if (!asked) firstAsked = nanos.getAsLong();
-        asked = true;
+        if (!asked) {
+            asked = true;
+            firstAsked = nanos.getAsLong();
+            // At the very first start the calendar has weeks to read; what this page is about does not wait for them.
+            calendar.readFirst(day, TodayMoment.nextTradingDay(day));
+        }
         return nanos.getAsLong() - firstAsked < PATIENCE.toNanos();
     }
 

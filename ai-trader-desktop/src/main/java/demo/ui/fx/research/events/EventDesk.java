@@ -23,6 +23,7 @@ import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.research.history.DailySeries;
 import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.events.EventKind;
 import com.aresstack.aitrader.domain.events.EventSubject;
 import com.aresstack.aitrader.domain.events.MarketSession;
 import demo.ui.fx.connection.ConnectionController;
@@ -287,6 +288,11 @@ final class EventDesk implements CalendarReader {
         List<CalendarItem> dates = items(calendar.entries(EventQuery.between(from.minusDays(1), to.plusDays(1))));
         return Stream.concat(dates.stream(), own.ends().stream()).filter(item -> !item.day().isBefore(from) && !item.day().isAfter(to))
                 .sorted(CalendarItems.BY_TIME).toList();
+    }
+
+    @Override public void readFirst(LocalDate from, LocalDate to) {
+        // Dividends fill many pages a day, and nobody plans the day by them.
+        upkeep.read(EventQuery.between(from, to).ofKinds(Set.of(EventKind.ECONOMIC_RELEASE, EventKind.EARNINGS_RELEASE)));
     }
 
     LocalDate today() {

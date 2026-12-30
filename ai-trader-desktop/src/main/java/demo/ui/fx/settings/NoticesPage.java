@@ -98,6 +98,10 @@ final class NoticesPage extends SettingsPage {
         return IndicatorSound.parse(sound).map(IndicatorSound::label).orElse(sound);
     }
 
+    @Override protected boolean told() {
+        return true;
+    }
+
     @Override protected void save() {
         settings.change(choice -> {
             NoticeSettings.Choice next = choice.withSound(sound.getValue()).withRepeat(repeat.isSelected()).withSpeak(speak.isSelected())

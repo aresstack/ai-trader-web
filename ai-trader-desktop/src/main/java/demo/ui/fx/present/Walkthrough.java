@@ -38,7 +38,9 @@ public record Walkthrough(String title, List<Step> steps) {
             });
             Move done = switch (step.until()) {
                 case Until.Opened opened -> Move.open(opened.window());
-                case Until.Stands stands when stands.value() != null -> Move.set(stands.window(), stands.setting(), stands.value());
+                // Where only the user enters something, it just has to be there.
+                case Until.Stands stands when stands.value() != null && Stagehand.get().guided(stands.window()).isEmpty() ->
+                        Move.set(stands.window(), stands.setting(), stands.value());
                 case Until.Selected selected when !selected.words().isEmpty() -> Move.select(selected.window(), selected.words());
                 // Pressing may be the user's alone, so the button only has to be there.
                 case Until.Pressed pressed -> Move.point(pressed.window(), pressed.button());
@@ -48,7 +50,7 @@ public record Walkthrough(String title, List<Step> steps) {
                 if (!(done instanceof Move.Point)) windows.make(done, false);
             });
             else if (step.until() instanceof Until.Stands stands) {
-                add(problems, i, step, windows.missingSetting(stands.window(), stands.setting()), () -> { });
+                add(problems, i, step, windows.unreachable(stands), () -> { });
             }
         }
         return problems;

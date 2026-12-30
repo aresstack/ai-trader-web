@@ -52,6 +52,8 @@ class EventsCardTest {
     private final List<OwnValue> mine = new ArrayList<>();
     private EventsCard.Reports reports = EventsCard.Reports.none();
     private boolean read = true;
+    /** Days the calendar was asked to read before everything else. */
+    private final List<String> wanted = new ArrayList<>();
     private DepotSource depot = DepotSource.none(), practice = DepotSource.none();
 
     EventsCardTest() {
@@ -73,6 +75,10 @@ class EventsCardTest {
 
             @Override public List<OwnValue> own() {
                 return mine;
+            }
+
+            @Override public void readFirst(LocalDate from, LocalDate to) {
+                wanted.add(from + " " + to);
             }
         };
         OwnValues values = new OwnValues(() -> List.of(market.watchlist("Meine", ALPHA, CALL)), depot, practice, market.instruments(),
@@ -285,5 +291,20 @@ class EventsCardTest {
         // Without a connection the calendar is never read; the page does not wait for it forever.
         market.nanos.addAndGet(Duration.ofMinutes(2).toNanos());
         assertFalse(card.load(market.moment()).pending());
+    }
+
+    @Test
+    void daysTheCalendarDoesNotKnowAreReadBeforeEverythingElse() {
+        load();
+        assertEquals(List.of(), wanted, "what is known needs no hurry");
+        read = false;
+        EventsCard card = card();
+        card.load(market.moment());
+        card.load(market.moment());
+        assertEquals(List.of("2026-03-04 2026-03-05"), wanted, "today and the next trading day, asked for once");
+        wanted.clear();
+        market.now = TodayMarket.berlin("2026-03-07T11:00:00");
+        load();
+        assertEquals(List.of("2026-03-09 2026-03-10"), wanted, "on a Saturday the week that comes");
     }
 }
