@@ -35,6 +35,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
@@ -313,7 +314,8 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
         List<MenuItem> items = new ArrayList<>();
         if (spec == null) return items;
         for (AggregationPeriod period : INTERVALS) {
-            MenuItem item = new MenuItem(intervalLabel(period));
+            RadioMenuItem item = new RadioMenuItem(intervalLabel(period));
+            item.setSelected(period == spec.signalInterval());
             item.setOnAction(action -> {
                 spec = new StrategySpec(spec.strategyId(), spec.ruleVersion(), spec.parameters(), period, spec.priceKind());
                 edited.put(spec.strategyId(), spec);

@@ -17,9 +17,14 @@ import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.Watchlist;
 import com.aresstack.aitrader.domain.WatchlistEntry;
+import demo.ui.fx.InstrumentText;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.export.ExportActions;
 import demo.ui.fx.informer.IndexWatchlistSupport;
+import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.ui.ColumnMemory;
+import demo.ui.fx.ui.EmptyState;
+import demo.ui.fx.ui.TableColumns;
 import demo.ui.fx.watchlist.QuoteFormat;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
@@ -31,7 +36,6 @@ import javafx.collections.ListChangeListener;
 import javafx.geometry.Side;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
-import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
@@ -59,6 +63,7 @@ import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -82,8 +87,7 @@ public final class WatchlistExplorer implements ExplorerView {
     static final String UNGROUPED_LABEL = "Ohne Gruppe";
     private static final Duration TICK = Duration.millis(700);
     private static final Duration RESORT_DELAY = Duration.millis(400);
-    private static final double NAME_MIN_WIDTH = 72;
-    private static final double SCROLLBAR_ALLOWANCE = 16;
+    private static final String COLUMN_ID = "quote-column-";
     private static final Subscription PENDING = () -> { };
     private static final Set<QuoteColumn> TICKING = Set.of(QuoteColumn.LAST, QuoteColumn.BID, QuoteColumn.ASK);
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm").withZone(ZoneId.systemDefault());
@@ -95,18 +99,24 @@ public final class WatchlistExplorer implements ExplorerView {
     private final ComboBox<Watchlist> lists = new demo.ui.fx.ui.CompactComboBox<>();
     private final TreeTableView<Row> table = new TreeTableView<>();
     private final Map<QuoteColumn, TreeTableColumn<Row, Cell>> columns = new EnumMap<>(QuoteColumn.class);
+    private final Map<QuoteColumn, SuppliedColumn> supplied = new EnumMap<>(QuoteColumn.class);
+    private final List<Subscription> supplies = new ArrayList<>();
+    private final TableColumns fit;
+    private final EmptyState empty = new EmptyState(Icons.STAR, "").loading("Watchlist wird geladen …");
     private final Label status = new Label();
     private final Map<ListingId, Row> rows = new LinkedHashMap<>();
     private final Map<ListingId, Subscription> subscriptions = new HashMap<>();
     private final List<WatchlistSettings> pendingSettings = new ArrayList<>();
     private final PauseTransition resort = new PauseTransition(RESORT_DELAY);
-    private final PauseTransition widthSave = new PauseTransition(Duration.millis(500));
+    private final PauseTransition layoutSave = new PauseTransition(Duration.millis(500));
     private final Subscription watchlistChanges;
     private final Subscription events;
     private final ChangeListener<ConnectionController.State> connectionListener =
             (observable, oldValue, value) -> connectionChanged(value);
     private final ZoneId zone = ZoneId.systemDefault();
     private WatchlistSettings settings;
+    /** What the workspace knows of this view: the last settings sent to it or received from it. */
+    private WatchlistSettings known;
     private Watchlist shown;
     private long generation;
     private boolean closed;
@@ -123,6 +133,7 @@ public final class WatchlistExplorer implements ExplorerView {
         this.context = context;
         this.workspace = workspace;
         this.settings = Objects.requireNonNull(initial, "initial");
+        this.known = initial;
         this.onSettingsChanged = Objects.requireNonNull(onSettingsChanged, "onSettingsChanged");
         lists.setMaxWidth(Double.MAX_VALUE);
         lists.setMinWidth(0);
@@ -131,25 +142,27 @@ public final class WatchlistExplorer implements ExplorerView {
             if (value != null && !applying) change(current -> current.withWatchlist(value.id()));
             showList(value);
         });
-        Button columnsButton = new demo.ui.fx.ui.IconButton(demo.ui.fx.toolwindow.Icons.LIST, "Spalten ein- und ausblenden");
-        columnsButton.setOnAction(event -> new ContextMenu(columnItems().toArray(MenuItem[]::new))
+        for (SuppliedColumn column : SuppliedColumn.all(context)) supplied.put(column.column(), column);
+        applying = true;
+        try {
+            fit = configureTable();
+        } finally {
+            applying = false;
+        }
+        Button columnsButton = new demo.ui.fx.ui.IconButton(Icons.LIST, "Spalten ein- und ausblenden");
+        columnsButton.setOnAction(event -> new ContextMenu(fit.items().toArray(MenuItem[]::new))
                 .show(columnsButton, Side.BOTTOM, 0, 0));
-        Button manage = new demo.ui.fx.ui.IconButton(demo.ui.fx.toolwindow.Icons.MORE, "Watchlist anlegen, umbenennen, löschen");
+        Button manage = new demo.ui.fx.ui.IconButton(Icons.MORE, "Watchlist anlegen, umbenennen, löschen");
         manage.setOnAction(event -> showManageMenu(manage));
         demo.ui.fx.ui.Toolbar top = new demo.ui.fx.ui.Toolbar(lists, columnsButton, manage).grow(lists);
-        configureTable();
         status.getStyleClass().add("panel-status");
+        status.setMaxWidth(Double.MAX_VALUE);
         root.setTop(top);
         root.setCenter(table);
         root.setBottom(status);
         resort.setOnFinished(event -> table.sort());
-        widthSave.setOnFinished(event -> captureColumns());
-        applying = true;
-        try {
-            applyLayout();
-        } finally {
-            applying = false;
-        }
+        layoutSave.setOnFinished(event -> report());
+        supplied.values().forEach(column -> supplies.add(column.onChange(() -> Platform.runLater(this::supplyAnew))));
         context.connection().stateProperty().addListener(connectionListener);
         watchlistChanges = context.watchlists().observe(updated -> Platform.runLater(() -> replaceLists(updated)));
         events = workspace.onEvent(this::onEvent);
@@ -176,11 +189,15 @@ public final class WatchlistExplorer implements ExplorerView {
             pendingSettings.subList(0, echo + 1).clear();
             return;
         }
-        if (updated.equals(settings)) return;
+        // Nothing new for the workspace: this view may be ahead of it by a choice not yet reported.
+        if (updated.equals(settings) || updated.equals(known)) return;
         settings = updated;
+        known = updated;
+        layoutSave.stop();
         applying = true;
         try {
-            applyLayout();
+            fit.reload();
+            applySort();
             if (updated.watchlistId() != null && (shown == null || !shown.id().equals(updated.watchlistId()))) {
                 lists.getItems().stream().filter(list -> list.id().equals(updated.watchlistId())).findFirst()
                         .ifPresent(lists::setValue);
@@ -193,9 +210,7 @@ public final class WatchlistExplorer implements ExplorerView {
 
     /** Menu entries for the panel frame: column choice and reset. */
     public List<MenuItem> options() {
-        Menu columnMenu = new Menu("Spalten");
-        columnMenu.getItems().setAll(columnItems());
-        List<MenuItem> items = new ArrayList<>(List.of(columnMenu, new SeparatorMenuItem()));
+        List<MenuItem> items = new ArrayList<>(List.of(fit.menu(), new SeparatorMenuItem()));
         items.addAll(exportOptions());
         return items;
     }
@@ -214,12 +229,10 @@ public final class WatchlistExplorer implements ExplorerView {
                 }));
     }
 
-    /** Visible columns in their order and entries in display order; raw values, not German display text. */
+    /** The chosen columns in their order, those without room included, and entries in display order; raw values, not German display text. */
     CsvTable exportTable(boolean selectionOnly) {
         List<QuoteColumn> visible = new ArrayList<>();
-        for (TreeTableColumn<Row, ?> column : table.getVisibleLeafColumns()) {
-            if (column.getUserData() instanceof QuoteColumn quote) visible.add(quote);
-        }
+        fit.wanted().forEach(column -> visible.add((QuoteColumn) column.getUserData()));
         boolean grouped = shown != null && !shown.groups().isEmpty();
         List<String> headers = new ArrayList<>();
         if (grouped) headers.add("Gruppe");
@@ -249,56 +262,64 @@ public final class WatchlistExplorer implements ExplorerView {
         return new CsvTable(headers, data);
     }
 
-    private List<MenuItem> columnItems() {
-        List<MenuItem> items = new ArrayList<>();
-        for (ColumnLayout layout : settings.columns()) {
-            QuoteColumn column = QuoteColumn.parse(layout.id()).orElseThrow();
-            CheckMenuItem item = new CheckMenuItem(column.label() + (column.label().equals(column.description()) ? ""
-                    : "  ·  " + column.description()));
-            item.setSelected(layout.visible());
-            item.setDisable(!column.hideable());
-            item.setOnAction(event -> change(current -> current.withColumnVisible(column, item.isSelected())));
-            items.add(item);
-        }
-        items.add(new SeparatorMenuItem());
-        items.add(item("Standardlayout", () -> change(current -> new WatchlistSettings(current.watchlistId(),
-                List.of(), null, true, current.collapsedGroups()))));
-        return items;
-    }
-
     // ── Settings ───────────────────────────────────────────────
 
-    /** Change the layout locally, show it and report it to the workspace. */
+    /** Change this view's settings and report them to the workspace. */
     private void change(UnaryOperator<WatchlistSettings> update) {
         if (applying) return;
         WatchlistSettings next = update.apply(settings);
         if (next.equals(settings)) return;
         settings = next;
-        pendingSettings.add(next);
-        if (pendingSettings.size() > 32) pendingSettings.remove(0);
-        applying = true;
-        try {
-            applyLayout();
-        } finally {
-            applying = false;
-        }
-        onSettingsChanged.accept(next);
+        report();
     }
 
-    /** Bring columns, widths and sorting in line with the settings. */
-    private void applyLayout() {
-        List<TreeTableColumn<Row, Cell>> ordered = new ArrayList<>();
-        for (ColumnLayout layout : settings.columns()) {
-            TreeTableColumn<Row, Cell> column = columns.get(QuoteColumn.parse(layout.id()).orElseThrow());
-            column.setVisible(layout.visible());
-            boolean fills = column.getUserData() == QuoteColumn.NAME;
-            if (!fills && Math.abs(column.getPrefWidth() - layout.width()) > 0.5) column.setPrefWidth(layout.width());
-            ordered.add(column);
+    private void report() {
+        layoutSave.stop();
+        if (settings.equals(known)) return;
+        known = settings;
+        pendingSettings.add(settings);
+        if (pendingSettings.size() > 32) pendingSettings.remove(0);
+        onSettingsChanged.accept(settings);
+    }
+
+    /** The table's part of the settings; a width is only kept when the user has set it himself. */
+    private final class Layout implements ColumnMemory.Store {
+        @Override public ColumnMemory.Layout load() {
+            List<String> order = new ArrayList<>();
+            Map<String, Double> widths = new HashMap<>();
+            Set<String> hidden = new LinkedHashSet<>(), asked = new LinkedHashSet<>();
+            for (ColumnLayout layout : settings.columns()) {
+                QuoteColumn quote = QuoteColumn.parse(layout.id()).orElseThrow();
+                String name = COLUMN_ID + quote.id();
+                order.add(name);
+                if (quote != QuoteColumn.NAME && Math.abs(layout.width() - quote.defaultWidth()) > 0.5) widths.put(name, layout.width());
+                if (layout.visible() && !quote.defaultVisible()) asked.add(name);
+                if (!layout.visible() && quote.defaultVisible()) hidden.add(name);
+            }
+            List<ColumnMemory.Sort> sort = QuoteColumn.parse(settings.sortColumn())
+                    .map(quote -> List.of(new ColumnMemory.Sort(COLUMN_ID + quote.id(), !settings.sortAscending()))).orElse(List.of());
+            return new ColumnMemory.Layout(order, widths, hidden, asked, sort);
         }
-        if (!table.getColumns().equals(ordered)) table.getColumns().setAll(ordered);
-        fitNameColumn();
-        Optional<TreeTableColumn<Row, Cell>> sorted = QuoteColumn.parse(settings.sortColumn()).map(columns::get)
-                .filter(TreeTableColumn::isVisible);
+
+        @Override public void save(ColumnMemory.Layout layout) {
+            Set<QuoteColumn> order = new LinkedHashSet<>();
+            for (String name : layout.order()) QuoteColumn.parse(name.substring(COLUMN_ID.length())).ifPresent(order::add);
+            order.addAll(List.of(QuoteColumn.values()));
+            List<ColumnLayout> next = new ArrayList<>();
+            for (QuoteColumn quote : order) {
+                String name = COLUMN_ID + quote.id();
+                boolean visible = layout.shown().contains(name) || quote.defaultVisible() && !layout.hidden().contains(name);
+                next.add(new ColumnLayout(quote.id(), visible || !quote.hideable(), layout.widths().getOrDefault(name, quote.defaultWidth())));
+            }
+            settings = settings.withColumns(next);
+            // A dragged divider says something new with every move of the mouse.
+            layoutSave.playFromStart();
+        }
+    }
+
+    /** Bring the sorting in line with the settings. */
+    private void applySort() {
+        Optional<TreeTableColumn<Row, Cell>> sorted = QuoteColumn.parse(settings.sortColumn()).map(columns::get).filter(fit::isWanted);
         // Sort only when the order really changed: a re-sort while a group folds around a selected
         // entry makes JavaFX fail the selection update, and the folded group would not be stored.
         boolean resort = false;
@@ -321,19 +342,6 @@ public final class WatchlistExplorer implements ExplorerView {
         if (resort) table.sort();
     }
 
-    /** Read order and widths back from the table after the user dragged or resized a header. */
-    private void captureColumns() {
-        if (applying) return;
-        List<ColumnLayout> layouts = new ArrayList<>();
-        for (TreeTableColumn<Row, ?> column : table.getColumns()) {
-            QuoteColumn quote = (QuoteColumn) column.getUserData();
-            double width = quote == QuoteColumn.NAME ? quote.defaultWidth()
-                    : column.isVisible() && column.getWidth() > 0 ? column.getWidth() : column.getPrefWidth();
-            layouts.add(new ColumnLayout(quote.id(), column.isVisible(), Math.round(width)));
-        }
-        change(current -> current.withColumns(layouts));
-    }
-
     private void captureSort() {
         if (applying) return;
         if (table.getSortOrder().isEmpty()) {
@@ -348,28 +356,25 @@ public final class WatchlistExplorer implements ExplorerView {
 
     // ── Table ──────────────────────────────────────────────────
 
-    private void configureTable() {
+    private TableColumns configureTable() {
         table.setId("watchlist-entries");
         table.setShowRoot(false);
         table.setRoot(new TreeItem<>());
         table.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
-        table.setColumnResizePolicy(TreeTableView.UNCONSTRAINED_RESIZE_POLICY);
         table.setSortMode(TreeSortMode.ALL_DESCENDANTS);
-        table.setPlaceholder(new Label("Keine Einträge. Über die Suche (☆) hinzufügen."));
+        table.setPlaceholder(empty);
         table.setTableMenuButtonVisible(false);
-        for (QuoteColumn quote : QuoteColumn.values()) columns.put(quote, column(quote));
+        for (QuoteColumn quote : QuoteColumn.values()) {
+            if (!quote.supplied() || supplied.containsKey(quote)) columns.put(quote, column(quote));
+        }
         table.setTreeColumn(columns.get(QuoteColumn.NAME));
-        columns.get(QuoteColumn.NAME).setResizable(false);
-        table.widthProperty().addListener((observable, oldValue, value) -> fitNameColumn());
         table.setRowFactory(ignored -> row());
         // Entries go into any instrument-bound window by drag-and-drop; group rows do not drag.
         demo.ui.fx.dnd.InstrumentDrag.source(table, () -> singleSelected().map(WatchlistExplorer::transfer));
+        demo.ui.fx.dnd.InstrumentDrag.target(table, this::add);
         table.setSortPolicy(ignored -> {
             sortTree();
             return true;
-        });
-        table.getColumns().addListener((ListChangeListener<TreeTableColumn<Row, ?>>) change -> {
-            if (!applying) Platform.runLater(this::captureColumns);
         });
         table.getSortOrder().addListener((ListChangeListener<TreeTableColumn<Row, ?>>) change -> captureSort());
         table.getSelectionModel().selectedItemProperty().addListener((observable, oldValue, item) -> {
@@ -381,51 +386,38 @@ public final class WatchlistExplorer implements ExplorerView {
             if (event.getCode() == KeyCode.DELETE) removeSelected();
             if (event.getCode() == KeyCode.ENTER) singleSelected().ifPresent(this::select);
         });
+        table.getColumns().setAll(columns.values());
+        TableColumns fitted = TableColumns.of(table, new Layout()).fills(columns.get(QuoteColumn.NAME))
+                .always(of(QuoteColumn.LAST, QuoteColumn.CHANGE_PERCENT))
+                .optional(of(QuoteColumn.CHANGE, QuoteColumn.ALERT, QuoteColumn.TIME, QuoteColumn.BID, QuoteColumn.ASK, QuoteColumn.SPREAD,
+                        QuoteColumn.HIGH, QuoteColumn.LOW, QuoteColumn.PREVIOUS_CLOSE, QuoteColumn.OPEN, QuoteColumn.VOLUME,
+                        QuoteColumn.BID_SIZE, QuoteColumn.ASK_SIZE, QuoteColumn.EXCHANGE, QuoteColumn.VENUE, QuoteColumn.WKN,
+                        QuoteColumn.ISIN, QuoteColumn.CURRENCY));
+        columns.forEach((quote, column) -> {
+            fitted.explain(column, quote.description());
+            if (quote.kind() != QuoteColumn.Kind.TEXT) fitted.numbers(column);
+            if (!quote.defaultVisible()) fitted.offAtFirst(column);
+        });
+        return fitted.install();
+    }
+
+    /** The columns of these values, as far as there are any. */
+    private TreeTableColumn<?, ?>[] of(QuoteColumn... quotes) {
+        return java.util.Arrays.stream(quotes).map(columns::get).filter(Objects::nonNull).toArray(TreeTableColumn[]::new);
     }
 
     private TreeTableColumn<Row, Cell> column(QuoteColumn quote) {
-        TreeTableColumn<Row, Cell> column = new TreeTableColumn<>();
+        TreeTableColumn<Row, Cell> column = new TreeTableColumn<>(quote.label());
         column.setUserData(quote);
-        Label header = new Label(quote.label());
-        header.getStyleClass().add("quote-header");
-        header.setTooltip(new Tooltip(quote.description()));
-        column.setGraphic(header);
-        column.setId("quote-column-" + quote.id());
-        column.setPrefWidth(quote.defaultWidth());
-        column.setMinWidth(WatchlistSettings.MIN_WIDTH);
+        column.setId(COLUMN_ID + quote.id());
         column.setCellValueFactory(cell -> cell.getValue().getValue() == null ? new ReadOnlyObjectWrapper<>()
                 : cell.getValue().getValue().cell(quote));
         column.setComparator(Comparator.comparing(cell -> cell == null ? null : cell.raw(), QuoteColumn::compare));
         column.setCellFactory(ignored -> new QuoteCell(quote));
-        if (quote.kind() != QuoteColumn.Kind.TEXT) column.setStyle("-fx-alignment: CENTER_RIGHT;");
         column.sortTypeProperty().addListener((observable, oldValue, value) -> {
             if (table.getSortOrder().contains(column)) captureSort();
         });
-        column.widthProperty().addListener((observable, oldValue, value) -> {
-            if (quote == QuoteColumn.NAME) return;
-            fitNameColumn();
-            if (!applying) widthSave.playFromStart();
-        });
-        column.visibleProperty().addListener((observable, oldValue, value) -> {
-            fitNameColumn();
-            if (!applying && value != null) change(current -> current.withColumnVisible(quote, value));
-        });
         return column;
-    }
-
-    /**
-     * Let the name column take the width the other columns leave, so a narrow sidebar shows the
-     * numbers in full and a wide window does not leave a blank strip.
-     */
-    private void fitNameColumn() {
-        TreeTableColumn<Row, Cell> name = columns.get(QuoteColumn.NAME);
-        if (name == null || table.getWidth() <= 0) return;
-        double others = 0;
-        for (TreeTableColumn<Row, ?> column : table.getColumns()) {
-            if (column != name && column.isVisible()) others += column.getWidth();
-        }
-        double available = table.getWidth() - others - SCROLLBAR_ALLOWANCE;
-        name.setPrefWidth(Math.max(NAME_MIN_WIDTH, Math.floor(available)));
     }
 
     /** Keep groups in list order and sort only their members; without a sort keep the list order. */
@@ -476,7 +468,6 @@ public final class WatchlistExplorer implements ExplorerView {
             }
         };
         Tooltip tooltip = new Tooltip();
-        tooltip.setShowDelay(Duration.millis(600));
         tooltip.setOnShowing(event -> tooltip.setText(row.getItem() == null ? "" : row.getItem().tooltip(zone)));
         row.setTooltip(tooltip);
         row.setOnContextMenuRequested(event -> {
@@ -613,6 +604,29 @@ public final class WatchlistExplorer implements ExplorerView {
         }
     }
 
+    /** Something dropped on the list joins it, on the exchange it came with or else on the preferred one. */
+    private void add(demo.ui.fx.dnd.InstrumentTransfer dropped) {
+        Watchlist list = shown;
+        if (list == null) return;
+        context.worker().execute(() -> {
+            try {
+                Optional<Instrument> instrument = dropped.resolved() ? Optional.of(dropped.instrument())
+                        : context.overview().search(dropped.instrumentId()).stream().findFirst();
+                Optional<Listing> listing = dropped.listing() != null ? Optional.of(dropped.listing()) : instrument
+                        .flatMap(value -> context.listingPreference().choose(value, context.overview().listings(value)));
+                if (listing.isEmpty()) {
+                    workspace.reportFailure("Für „" + dropped.label() + "“ gibt es beim Broker keinen Handelsplatz.");
+                    return;
+                }
+                Instrument value = instrument.orElseThrow();
+                Platform.runLater(() -> workspace.execute(new WorkspaceCommand.AddToWatchlist(list.id(), value.name(), listing.get(),
+                        value.isin(), value.wkn())));
+            } catch (RuntimeException failure) {
+                workspace.reportFailure("„" + dropped.label() + "“ konnte nicht hinzugefügt werden: " + InstrumentText.failure(failure));
+            }
+        });
+    }
+
     private void move(int offset) {
         singleSelected().ifPresent(row -> updateList(list -> list.moveWithinGroup(row.listingId(), offset)));
     }
@@ -636,10 +650,16 @@ public final class WatchlistExplorer implements ExplorerView {
         });
     }
 
+    private void createList() {
+        ask("Neue Watchlist", "Name der Watchlist", "").ifPresent(name -> context.worker().execute(() -> {
+            String id = context.watchlists().create(name).id();
+            Platform.runLater(() -> lists.getItems().stream().filter(list -> list.id().equals(id)).findFirst().ifPresent(lists::setValue));
+        }));
+    }
+
     private ContextMenu manageMenu() {
         return new ContextMenu(
-                item("Neue Watchlist …", () -> ask("Neue Watchlist", "Name der Watchlist", "").ifPresent(name ->
-                        context.worker().execute(() -> context.watchlists().create(name)))),
+                item("Neue Watchlist …", this::createList),
                 item("Umbenennen …", () -> {
                     Watchlist list = lists.getValue();
                     if (list != null) ask("Watchlist umbenennen", "Name der Watchlist", list.name()).ifPresent(name ->
@@ -821,6 +841,8 @@ public final class WatchlistExplorer implements ExplorerView {
                 for (String group : sections) rootItem.getChildren().add(section(group, members.get(group)));
             }
         }
+        if (list == null) empty.show(Icons.STAR, "Du hast noch keine Watchlist.").action("Anlegen", this::createList);
+        else empty.show(Icons.STAR, "Diese Watchlist ist noch leer. Zieh einen Wert hierher oder such ihn oben.").action(null, null);
         table.getSelectionModel().clearSelection();
         table.getRoot().getChildren().setAll(rootItem.getChildren());
         table.sort();
@@ -836,7 +858,7 @@ public final class WatchlistExplorer implements ExplorerView {
     }
 
     private TreeItem<Row> section(String group, List<WatchlistEntry> members) {
-        TreeItem<Row> item = new TreeItem<>(Row.group(group, members.size()));
+        TreeItem<Row> item = new TreeItem<>(new Row(null, group, members.size()));
         for (WatchlistEntry entry : members) item.getChildren().add(leaf(entry));
         item.setExpanded(!settings.collapsedGroups().contains(group));
         item.expandedProperty().addListener((observable, oldValue, expanded) ->
@@ -869,20 +891,19 @@ public final class WatchlistExplorer implements ExplorerView {
         Watchlist list = shown;
         if (list == null) {
             status.setText("");
+            status.setTooltip(null);
             return;
         }
-        StringBuilder text = new StringBuilder(list.entries().size() + " Einträge");
-        list.index().ifPresent(link -> text.append(" · ").append(link.indexName())
-                .append(", Mitglieder vom ").append(STAMP.format(link.compositionAt())));
-        int groups = list.groups().size();
-        if (groups > 0) text.append(" · ").append(groups).append(groups == 1 ? " Gruppe" : " Gruppen");
+        int entries = list.entries().size();
+        StringBuilder text = new StringBuilder(entries == 1 ? "1 Wert" : entries + " Werte");
         int marked = selectedEntries().size();
         if (marked > 1) text.append(" · ").append(marked).append(" markiert");
-        if (context.connection().state() != ConnectionController.State.CONNECTED) text.append(" · für Kurse verbinden");
+        if (context.connection().state() == ConnectionController.State.DISCONNECTED) text.append(" · Kurse nach dem Verbinden");
         status.setText(text.toString());
+        status.setTooltip(list.index().map(link -> new Tooltip("Mitglieder des " + link.indexName() + ", Stand "
+                + STAMP.format(link.compositionAt()))).orElse(null));
     }
 
-    /** While resuming, keep the last prices dimmed; any other change rebuilds the subscriptions once. */
     /** Index memberships of the shown entries for the row tooltips; read from the store on the worker. */
     private void loadMemberships(long version) {
         Optional<IndexWatchlists> service = IndexWatchlistSupport.service(context);
@@ -903,6 +924,7 @@ public final class WatchlistExplorer implements ExplorerView {
         });
     }
 
+    /** While resuming, keep the last prices dimmed; any other change rebuilds the subscriptions once. */
     private void connectionChanged(ConnectionController.State state) {
         boolean recovering = state == ConnectionController.State.RECONNECTING;
         demo.ui.fx.connection.StaleData.mark(table, recovering);
@@ -951,6 +973,12 @@ public final class WatchlistExplorer implements ExplorerView {
         });
     }
 
+    private void supplyAnew() {
+        if (closed) return;
+        rows.values().forEach(Row::supplyAnew);
+        if (QuoteColumn.parse(settings.sortColumn()).filter(QuoteColumn::supplied).isPresent()) table.sort();
+    }
+
     private void retire(ListingId id) {
         Subscription previous = subscriptions.remove(id);
         Row row = rows.get(id);
@@ -968,9 +996,10 @@ public final class WatchlistExplorer implements ExplorerView {
     }
 
     @Override public void close() {
+        report();
         closed = true;
         resort.stop();
-        widthSave.stop();
+        supplies.forEach(Subscription::close);
         events.close();
         watchlistChanges.close();
         context.connection().stateProperty().removeListener(connectionListener);
@@ -993,6 +1022,7 @@ public final class WatchlistExplorer implements ExplorerView {
         @Override protected void updateItem(Cell item, boolean empty) {
             super.updateItem(item, empty);
             getStyleClass().removeAll("quote-missing", "price-up", "price-down", "tick-up", "tick-down");
+            setGraphic(null);
             Row row = getTableRow() == null ? null : getTableRow().getItem();
             if (empty || row == null) {
                 setText(null);
@@ -1003,6 +1033,11 @@ public final class WatchlistExplorer implements ExplorerView {
                 return;
             }
             Object raw = item == null ? null : item.raw();
+            SuppliedColumn supplier = supplied.get(quote);
+            if (supplier != null) {
+                supplier.show(this, row.entry(), raw);
+                return;
+            }
             setText(QuoteFormat.format(quote, raw, zone));
             if (raw == null) getStyleClass().add("quote-missing");
             if (quote.kind() == QuoteColumn.Kind.CHANGE) {
@@ -1016,7 +1051,7 @@ public final class WatchlistExplorer implements ExplorerView {
     }
 
     /** One watchlist entry with its latest quote, or a group header. */
-    private static final class Row {
+    private final class Row {
         private WatchlistEntry entry;
         private final String group;
         private final int count;
@@ -1035,10 +1070,6 @@ public final class WatchlistExplorer implements ExplorerView {
             this.entry = entry;
             this.group = group;
             this.count = count;
-        }
-
-        static Row group(String name, int count) {
-            return new Row(null, name, count);
         }
 
         boolean isGroup() {
@@ -1062,8 +1093,20 @@ public final class WatchlistExplorer implements ExplorerView {
         }
 
         ReadOnlyObjectWrapper<Cell> cell(QuoteColumn column) {
-            return cells.computeIfAbsent(column, key -> new ReadOnlyObjectWrapper<>(
-                    isGroup() ? null : new Cell(key.value(entry, snapshot), 0)));
+            return cells.computeIfAbsent(column, key -> new ReadOnlyObjectWrapper<>(isGroup() ? null : new Cell(raw(key), 0)));
+        }
+
+        private Object raw(QuoteColumn column) {
+            SuppliedColumn supplier = supplied.get(column);
+            return supplier == null ? column.value(entry, snapshot) : supplier.value(entry);
+        }
+
+        /** Something that does not come with the price has changed. */
+        void supplyAnew() {
+            for (QuoteColumn column : supplied.keySet()) {
+                Cell cell = new Cell(raw(column), 0);
+                if (!cell.equals(cell(column).get())) cell(column).set(cell);
+            }
         }
 
         void update(MarketDataSnapshot value) {
@@ -1072,7 +1115,7 @@ public final class WatchlistExplorer implements ExplorerView {
             for (QuoteColumn column : QuoteColumn.values()) {
                 ReadOnlyObjectWrapper<Cell> property = cell(column);
                 Object previous = property.get() == null ? null : property.get().raw();
-                Object next = column.value(entry, value);
+                Object next = raw(column);
                 int tick = 0;
                 if (TICKING.contains(column) && previous != null && next != null) tick = Integer.signum(QuoteColumn.compare(next, previous));
                 ticked |= tick != 0;
@@ -1111,8 +1154,8 @@ public final class WatchlistExplorer implements ExplorerView {
                         + " · Spread " + format(QuoteColumn.SPREAD, zone) + " %");
                 lines.add("Hoch " + format(QuoteColumn.HIGH, zone) + " · Tief " + format(QuoteColumn.LOW, zone)
                         + " · Vortag " + format(QuoteColumn.PREVIOUS_CLOSE, zone));
-                lines.add("Stand " + format(QuoteColumn.TIME, zone) + (snapshot.quality().equals("unknown") ? ""
-                        : " · " + snapshot.quality()));
+                String age = InstrumentText.priceAge(snapshot.quality());
+                lines.add("Stand " + format(QuoteColumn.TIME, zone) + (age.isEmpty() ? "" : " · " + age));
             }
             return String.join("\n", lines);
         }

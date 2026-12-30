@@ -172,11 +172,16 @@ public final class AiTraderApplication extends Application {
         var derivatives = new com.aresstack.aitrader.application.DerivativeFinder(derivativePort);
         // The trading system: plans, costs, derivatives, strategies, history. Drafts and simulations only.
         // In the demo the desk reads the same market and depot as chart, watchlist and depot window.
+        // Exchange rates for every window and calculation: the pairs of the connection, else the reference rates of the ECB.
+        var tradingHome = home.resolve("trading");
+        var tradingEnvironment = demoMode ? sources.demo().environment() : TradingDeskAssembly.environment(worker);
+        var rates = com.aresstack.aitrader.adapter.local.currency.CurrencyStorage.rates(tradingHome, tradingEnvironment);
         if (demoMode) {
-            trading = TradingDeskAssembly.create(sources.demo().environment(), home.resolve("trading"), sources.demo().tradingData());
+            trading = TradingDeskAssembly.create(tradingEnvironment, tradingHome,
+                    TradingDeskAssembly.quoting(rates, sources.demo().tradingData()), rates);
             accountOverview.selectedProperty().addListener((observable, before, account) -> sources.demo().selectAccount(account));
         } else {
-            trading = TradingDeskAssembly.create(home.resolve("trading"), worker, sources.comdirect(),
+            trading = TradingDeskAssembly.create(tradingEnvironment, tradingHome, rates, sources.comdirect(),
                     () -> accountOverview.selectedProperty().get(), ownOrders.feed(), securityReader, derivativePort, securityInfo);
         }
         context = new DesktopContext(overview, new LiveNews(sources.news()),
@@ -189,6 +194,7 @@ public final class AiTraderApplication extends Application {
                 securityInfo, derivatives, trading, ResearchAssembly.services());
         // Research features: screener, sectors, map, calendar, news, ETF screener, quote sources.
         research = context.research();
+        research.provide(com.aresstack.aitrader.application.currency.CurrencyRates.class, rates);
         // Orders: the demo sends to its simulated order book; a real connection reads costs and stays locked.
         java.util.function.Supplier<com.aresstack.aitrader.domain.AccountId> depot = () -> accountOverview.selectedProperty().get();
         research.provide(OrderDesk.class, demoMode
@@ -196,6 +202,9 @@ public final class AiTraderApplication extends Application {
                 : OrderDesk.locked(sources.orderCosts(), sources.orderTrading(), depot, java.time.Clock.systemDefaultZone(),
                         "Orderaufgabe gesperrt"));
         if (demoMode) research.provide(com.aresstack.aitrader.analysis.contribution.IndexWeightPort.class, DemoMode.indexWeights());
+        // The tools of the advisors, before the features: each one registers its own (ResearchSetup.tools).
+        var toolbox = demo.ui.fx.assistant.DeskTools.create(stage, fxPerspectives);
+        research.provide(com.aresstack.aitrader.application.tools.DeskToolbox.class, toolbox);
         ResearchAssembly.install(context, home.resolve("research"), sources.comdirect());
         // Index watchlists follow newly collected members; a fresh installation gets the presets.
         indexWatchlists = demo.ui.fx.informer.IndexWatchlistSupport.follow(context);
@@ -210,7 +219,6 @@ public final class AiTraderApplication extends Application {
         var settingsWindow = new demo.ui.fx.settings.SettingsWindow(settingsPages.shortcuts(shortcuts)::create);
         new MainWindow(context, fxPerspectives, host, () -> settingsWindow.show(stage), shortcuts)
                 .rememberPlacement(home.resolve("window.json")).show(stage);
-        var toolbox = demo.ui.fx.assistant.DeskTools.create(stage, fxPerspectives);
         // Hypotheses, analysis methods and stored reports for assistants, the same the analysis window shows.
         research.find(com.aresstack.aitrader.application.insight.Insights.class).ifPresent(insights ->
                 com.aresstack.aitrader.application.insight.InsightTools.register(toolbox, insights));

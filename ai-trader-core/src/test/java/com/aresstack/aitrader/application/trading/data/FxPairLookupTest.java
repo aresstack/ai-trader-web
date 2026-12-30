@@ -40,6 +40,16 @@ class FxPairLookupTest {
         assertEquals("I3.FX", result.first().orElseThrow().id().value());
     }
 
+    /** So the access calls the spot price of a pair; the certificates on it carry more words. */
+    @Test void aCrossRateIsThePairItself() {
+        Instrument cross = instrument("I4", "FX Cross Rate EUR/CHF", "", "", "");
+        Instrument other = instrument("I5", "Faktor-Zertifikat auf FX Cross Rate EUR/CHF", "DEMO02", "", "");
+        FxPairLookup.Result result = FxPairLookup.look(query -> query.equals("EUR/CHF") ? List.of(other, cross) : List.of(),
+                FxPairLookupTest::listings, "EUR", "CHF");
+
+        assertEquals("I4.FX", result.first().orElseThrow().id().value());
+    }
+
     @Test void nothingFoundIsNoListingAndAReportOfWhatCameBack() {
         FxPairLookup.Result result = FxPairLookup.look(query -> {
             if (query.equals("EURUSD")) throw new IllegalStateException("Suche nicht möglich");

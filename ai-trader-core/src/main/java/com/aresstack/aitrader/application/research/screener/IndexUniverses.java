@@ -40,8 +40,8 @@ public final class IndexUniverses {
         }
     }
 
-    /** Code of the demo mode's index. */
-    public static final String DEMO = "demo";
+    /** Codes of the demo mode's two indexes: twelve invented shares at Demo Xetra, sixty at a demo New York. */
+    public static final String DEMO = "demo", DEMO_US = "demo-us";
 
     private static final HomeMarket EURO = new HomeMarket("eur", "Euro-Handelsplätze", "EUR", HomeMarket.GERMANY.exchangeIds(),
             HomeMarket.GERMANY.venueWords(), HomeMarket.GERMANY.zone());
@@ -58,7 +58,8 @@ public final class IndexUniverses {
                 new Definition("sdax", "SDAX", "SDAX Performance-Index", HomeMarket.GERMANY),
                 new Definition("tecdax", "TecDAX", "TecDAX", HomeMarket.GERMANY),
                 new Definition("estoxx50", "EURO STOXX 50", "EURO STOXX 50 Index (Kurs) (EUR)", EURO),
-                // The invented index of the application's demo mode; it is only ever collected there.
+                // The invented indexes of the application's demo mode; they are only ever collected there.
+                new Definition(DEMO_US, "Demo-US-Index", "Demo-US-Index", HomeMarket.US),
                 new Definition(DEMO, "Demo-Index 12", "Demo-Index 12", HomeMarket.GERMANY));
     }
 

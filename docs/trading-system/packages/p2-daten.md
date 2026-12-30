@@ -110,7 +110,8 @@ frische Werte. `onError` meldet nur, dass ein Abo gar nicht geöffnet werden kon
   Treffer mit genau diesem Namen ist eindeutig, mehrere Treffer bleiben `AMBIGUOUS` mit Kandidaten,
   keiner ist `UNKNOWN`. Kennung: `ISIN:…`, sonst `WKN:…`, sonst `ID:…`.
 - `fxRate(basis, quote)`: Mitte aus Geld und Brief des Währungspaars aus der Brokersuche, sonst
-  dessen letzter Kurs; nur das Gegenpaar vorhanden: Kehrwert. Ohne Treffer kein Kurs, nie 1.
+  dessen letzter Kurs; nur das Gegenpaar vorhanden: Kehrwert. Ohne Treffer der Referenzkurs der EZB
+  mit seinem Tag, sonst kein Kurs, nie 1 (`docs/domain/waehrungen.md`).
 - `priceGrid(listing)`: aus den Ordermöglichkeiten des Handelsplatzes; live unbekannt.
 - `calendar(exchangeId)`: Montag bis Freitag, Zone Europe/Berlin. Handelszeiten und Feiertage als
   feste Regel für Xetra (`ETR`) und Frankfurt (`FRA`), sonst `holidaysKnown() == false`.
@@ -128,7 +129,7 @@ Stand je Pfad wie in `TradingData.paths()` ausgegeben (`ComdirectDataPaths`).
 | Kostenauskunft (TBMX `costs`) | fehlt | Vertrag unbestätigt, es wird nichts gesendet. Ersatz: Tarifregeln, Demo-Testadapter. |
 | Produktstammdaten (Informer-Detailseite) | unverifiziert | Adresse nach dem Muster der Finder-Trefferlinks; Seitenaufbau und Labels nur mit synthetischer Seite getestet. |
 | Basiswert-Zuordnung | unverifiziert | Hängt am Produktblatt und an der Brokersuche; live nicht geprüft. |
-| Wechselkurse | unverifiziert | Ob der Zugang Devisenpaare führt und wie sie heißen, ist nicht belegt. |
+| Wechselkurse | Live belegt (EUR/USD) | In angemeldeter Sitzung am 29.12.2026 gelesen, gefunden über die WKN 965275. Andere Paare sind unbelegt; dort gilt der Referenzkurs der EZB. |
 | Preisraster | fehlt | Ordermöglichkeiten (`createCaps`/`tradeExchanges`) unbestätigt. |
 | Fundamentaldaten (Informer) | Live belegt | Öffentliche Seiten live gelesen; Prognose und Analysten nur mit Websitzung der Anmeldung. |
 | Handelskalender | unverifiziert | Feste Regel, keine Quelle im Brokerzugang. |
@@ -188,9 +189,8 @@ und Kerzen von `DEMO-A` und den Demo-Produkten.
 ## Einschränkungen und offene Punkte
 
 1. **Live nichts neu belegt.** Aus der Entwicklungsumgebung ist comdirect nicht erreichbar, und
-   automatisierte Anmeldungen sind ausgeschlossen. Alle neuen Live-Pfade (Produktblatt, Basiswert,
-   Wechselkurs) sind deshalb „unverifiziert“ und brauchen einen Lesetest in einer angemeldeten
-   Sitzung.
+   automatisierte Anmeldungen sind ausgeschlossen. Die neuen Live-Pfade Produktblatt und Basiswert
+   sind deshalb „unverifiziert“ und brauchen einen Lesetest in einer angemeldeten Sitzung.
 2. **Kostenauskunft live fehlt** bis zu einem dokumentierten `costs`-Vertrag.
 3. **Preisraster live fehlt**; Limits bleiben ungeprüft, bis die Ordermöglichkeiten bestätigt sind.
 4. **Ausführungen ohne Kennung.** Die Regeln oben sind eine Festlegung. Zwei echte gleiche

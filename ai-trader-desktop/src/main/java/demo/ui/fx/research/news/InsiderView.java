@@ -7,6 +7,7 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.insider.InsiderRecord;
 import com.aresstack.aitrader.domain.insider.InsiderSummary;
 import com.aresstack.aitrader.domain.insider.InsiderTransaction;
+import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.IconButton;
@@ -94,7 +95,7 @@ public final class InsiderView extends BorderPane implements AutoCloseable {
         symbolButton.setTooltip(new Tooltip("US-Tickersymbol des Instruments zuordnen oder ändern"));
         symbolButton.setOnAction(event -> assignSymbol());
         IconButton refresh = new IconButton(Icons.REFRESH, "Meldungen neu laden");
-        refresh.setOnAction(event -> refresh());
+        AdvisorMay.press(refresh).setOnAction(event -> refresh());
         setTop(new Toolbar(period, symbolButton).spacer());
         ((Toolbar) getTop()).getChildren().add(refresh);
         summary.setId("insider-summary");

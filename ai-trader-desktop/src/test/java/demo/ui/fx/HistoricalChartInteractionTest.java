@@ -21,7 +21,6 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -79,12 +78,15 @@ class HistoricalChartInteractionTest {
             assertTrue(subscribed.await(5, TimeUnit.SECONDS));
             Candle candle = new Candle(Instant.ofEpochMilli(1000), BigDecimal.ONE, BigDecimal.TEN,
                     BigDecimal.ONE, BigDecimal.TEN, BigDecimal.ONE);
-            callbacks.get(1).accept(new HistoricalDataSnapshot(second, AggregationPeriod.FIVE_MINUTES,
-                    Arrays.asList(candle, candle), null, null));
+            // Enough candles to be read; fewer would make the chart ask for the day before as well.
+            java.util.List<Candle> day = new java.util.ArrayList<>();
+            for (int i = 0; i < 20; i++) day.add(new Candle(Instant.ofEpochSecond(300L * i), BigDecimal.ONE, BigDecimal.TEN,
+                    BigDecimal.ONE, BigDecimal.TEN, BigDecimal.ONE));
+            callbacks.get(1).accept(new HistoricalDataSnapshot(second, AggregationPeriod.FIVE_MINUTES, day, null, null));
             callbacks.get(0).accept(new HistoricalDataSnapshot(first, AggregationPeriod.FIVE_MINUTES,
                     Collections.singletonList(candle), null, null));
             String status = onFx(() -> ((Label) view[0].lookup("#chart-status")).getText());
-            assertTrue(status.contains("2 Kerzen"), status);
+            assertTrue(status.startsWith("20 Kerzen"), status);
             onFx(() -> { view[0].close(); stage[0].close(); connection[0].close(); return null; });
             assertTrue(released.await(5, TimeUnit.SECONDS));
         } finally {

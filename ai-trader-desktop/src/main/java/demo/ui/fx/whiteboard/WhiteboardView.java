@@ -112,7 +112,8 @@ public final class WhiteboardView extends BorderPane implements Presentable {
             else choose((Tool) now.getUserData());
         });
         colourButton.setId("whiteboard-colour");
-        colourButton.setOnAction(event -> colours().show(colourButton, javafx.geometry.Side.BOTTOM, 0, 2));
+        demo.ui.fx.present.AdvisorMay.open(colourButton, () -> colours().getItems())
+                .setOnAction(event -> colours().show(colourButton, javafx.geometry.Side.BOTTOM, 0, 2));
         swatch();
         bar.separator();
         bar.getChildren().add(colourButton);

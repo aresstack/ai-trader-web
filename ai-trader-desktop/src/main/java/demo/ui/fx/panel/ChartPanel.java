@@ -76,6 +76,10 @@ final class ChartPanel implements WorkspacePanel {
         }
         if (context.securityInfo() != null) view.setFundamentals(context.securityInfo());
         view.setOnAskAdvisor(this::askAdvisor);
+        view.setSpotActions(price -> selection == null ? List.of() : context.research().find(InstrumentActions.class)
+                .map(actions -> actions.items(new InstrumentActions.Target(selection.instrument(), selection.listing(), price,
+                        com.aresstack.aitrader.application.workspace.PanelKind.CHART, view))).orElse(List.of()));
+        context.research().find(com.aresstack.aitrader.application.chart.PriceLines.class).ifPresent(view::setPriceLines);
         root.getChildren().add(view);
         analysis.setId("chart-analysis-switch");
         analysis.selectedProperty().addListener((observable, oldValue, on) -> {
@@ -139,15 +143,18 @@ final class ChartPanel implements WorkspacePanel {
         choices.add(new demo.ui.fx.present.Presentable.Choice("Zeitraum", now.range().toString(),
                 java.util.Arrays.stream(com.aresstack.aitrader.domain.ChartRange.values()).map(com.aresstack.aitrader.domain.ChartRange::toString).toList(),
                 label -> java.util.Arrays.stream(com.aresstack.aitrader.domain.ChartRange.values()).filter(range -> range.toString().equals(label))
-                        .findFirst().ifPresent(range -> workspace.execute(new WorkspaceCommand.ConfigureChart(id, null, range, null, null, null)))));
+                        .findFirst().ifPresent(range -> workspace.execute(new WorkspaceCommand.ConfigureChart(id, null, range, null, null, null))),
+                "Chart-Einstellungen > Zeitraum: " + now.range()));
         choices.add(new demo.ui.fx.present.Presentable.Choice("Intervall", com.aresstack.aitrader.domain.ChartRange.periodLabel(now.period()),
                 now.range().periods().stream().map(com.aresstack.aitrader.domain.ChartRange::periodLabel).toList(),
                 label -> now.range().periods().stream().filter(period -> com.aresstack.aitrader.domain.ChartRange.periodLabel(period).equals(label))
-                        .findFirst().ifPresent(period -> workspace.execute(new WorkspaceCommand.ConfigureChart(id, null, null, period, null, null)))));
+                        .findFirst().ifPresent(period -> workspace.execute(new WorkspaceCommand.ConfigureChart(id, null, null, period, null, null))),
+                "Chart-Einstellungen > Intervall"));
         choices.add(new demo.ui.fx.present.Presentable.Choice("Darstellung", now.style().toString(),
                 java.util.Arrays.stream(com.aresstack.aitrader.domain.ChartStyle.values()).map(com.aresstack.aitrader.domain.ChartStyle::toString).toList(),
                 label -> java.util.Arrays.stream(com.aresstack.aitrader.domain.ChartStyle.values()).filter(style -> style.toString().equals(label))
-                        .findFirst().ifPresent(style -> workspace.execute(new WorkspaceCommand.ConfigureChart(id, null, null, null, style, null)))));
+                        .findFirst().ifPresent(style -> workspace.execute(new WorkspaceCommand.ConfigureChart(id, null, null, null, style, null))),
+                "Chartstil > " + now.style()));
         return choices;
     }
 
