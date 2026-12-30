@@ -5,6 +5,9 @@ import com.aresstack.aitrader.analysis.pattern.PatternMatch;
 import com.aresstack.aitrader.analysis.pattern.PatternQuality;
 import com.aresstack.aitrader.analysis.pattern.PatternRegistry;
 import com.aresstack.aitrader.analysis.pattern.PatternSeries;
+import com.aresstack.aitrader.application.chart.ChartSpan;
+import com.aresstack.aitrader.application.chart.HistoryReach;
+import com.aresstack.aitrader.application.chart.VenueHours;
 import com.aresstack.aitrader.application.python.PythonData;
 import com.aresstack.aitrader.application.python.PythonFrame;
 import com.aresstack.aitrader.application.research.ResearchServices;
@@ -224,9 +227,13 @@ final class LabPrices {
                     .orElseThrow(() -> new PythonData.Missing("Zu " + found.described() + " nennt der Broker keinen Handelsplatz."));
             // Sources may begin earlier than asked; "the last three days" of a script must be three days.
             Instant from = first.atStartOfDay(daily ? BROKER_ZONE : ZoneId.systemDefault()).toInstant();
-            candles = context.overview().history(listing, new HistoryRequest(first, length)).candles().stream()
-                    .filter(candle -> candle.time() != null && candle.close() != null && !candle.time().isBefore(from))
-                    .sorted(Comparator.comparing(Candle::time)).toList();
+            candles = sound(context.overview().history(listing, new HistoryRequest(first, length)).candles()).stream()
+                    .filter(candle -> !candle.time().isBefore(from)).toList();
+            // Nobody has traded since then, e.g. at night or on a Sunday: the last trading day, as in a chart of one day.
+            if (candles.isEmpty() && !daily) {
+                candles = sound(ChartSpan.load(ChartRange.TODAY, length, VenueHours.of(instrument, listing), clock.instant(),
+                        request -> context.overview().history(listing, request)).candles());
+            }
         } catch (PythonData.Missing missing) {
             throw missing;
         } catch (RuntimeException unreachable) {
@@ -244,11 +251,14 @@ final class LabPrices {
         return new Series(listing.venue(), listing.currency(), candles, times, finished);
     }
 
+    private static List<Candle> sound(List<Candle> candles) {
+        return candles.stream().filter(candle -> candle.time() != null && candle.close() != null).sorted(Comparator.comparing(Candle::time)).toList();
+    }
+
     /** The first day wanted, never earlier than the source has candles of this length. */
     private LocalDate first(AggregationPeriod length, int days, LocalDate start) {
         LocalDate today = LocalDate.now(clock.withZone(ZoneId.systemDefault()));
-        LocalDate earliest = Arrays.stream(ChartRange.values()).filter(range -> range.periods().contains(length))
-                .map(range -> range.request(today, length).startDate()).min(Comparator.naturalOrder()).orElse(today);
+        LocalDate earliest = today.minusDays(HistoryReach.days(length));
         LocalDate wanted = start != null ? start : today.minusDays(Math.max(1, days));
         return wanted.isBefore(earliest) ? earliest : wanted.isAfter(today) ? today : wanted;
     }

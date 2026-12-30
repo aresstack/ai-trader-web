@@ -119,6 +119,8 @@ tasks.register('designPreview', JavaExec) {
 tasks.withType(Test).configureEach {
     // Same flags as the launcher sets, so the native window integration is exercised on Windows.
     jvmArgs previewFlags
+    // The test of the whole application opens every window at once; Gradle's 512 MB no longer hold them.
+    maxHeapSize = '1536m'
     // No test speaks through the loudspeakers, opens the microphone or fetches a voice.
     systemProperty 'aitrader.speech', 'off'
     // A machine without Edge and Chrome can name another Chromium for the tests that calculate in Python.

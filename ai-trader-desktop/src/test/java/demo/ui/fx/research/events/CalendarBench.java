@@ -5,10 +5,13 @@ import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.ReadNewsArticle;
 import com.aresstack.aitrader.application.Watchlists;
 import com.aresstack.aitrader.application.briefing.ReportDays;
+import com.aresstack.aitrader.application.events.CalendarItem;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.events.PastFigures;
 import com.aresstack.aitrader.application.port.AccountDataPort;
 import com.aresstack.aitrader.application.port.BrokerSessionPort;
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.research.history.DailySeries;
@@ -16,6 +19,7 @@ import com.aresstack.aitrader.application.workspace.ListingPreference;
 import com.aresstack.aitrader.domain.AccountCash;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.AccountPortfolio;
+import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.WatchlistEntry;
@@ -28,6 +32,10 @@ import com.aresstack.aitrader.domain.events.EventTiming;
 import com.aresstack.aitrader.domain.events.MarketEvent;
 import com.aresstack.aitrader.domain.events.MarketPhase;
 import com.aresstack.aitrader.domain.events.MarketSession;
+import com.aresstack.aitrader.domain.product.ProductLink;
+import com.aresstack.aitrader.domain.trading.InstrumentRef;
+import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
+import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import demo.ui.fx.Theme;
 import demo.ui.fx.account.AccountOverviewController;
 import demo.ui.fx.connection.ConnectionController;
@@ -61,10 +69,12 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 /**
  * The calendar window with invented companies, a watchlist and a clock that stands still. Nobody outside is asked:
@@ -96,6 +106,8 @@ final class CalendarBench implements AutoCloseable {
     final ExecutorService worker = Executors.newCachedThreadPool();
     final EventCalendar calendar;
     final Watchlists watchlists;
+    /** What is known about products, by their identifier. */
+    private final Map<String, ProductLink> products = new ConcurrentHashMap<>();
     /** Whether daily prices can be had; they cannot before the login. */
     volatile boolean prices = true;
     volatile boolean connected;
@@ -148,6 +160,7 @@ final class CalendarBench implements AutoCloseable {
                     new ReadNewsArticle(id -> ""), watchlists, new AccountOverviewController(accounts, connection), connection, ListingPreference.first(), worker);
             return null;
         });
+        context.research().provide(ProductLinks.class, links());
         EventDesk.Sources sources = new EventDesk.Sources(instrument -> instrument.isin().equals(OWN_ISIN) ? Set.of("NORD") : Set.of(),
                 ticker -> ticker.equals("NORD") ? OWN_ISIN : "", () -> documents(), PastFigures::none, () -> history(), (isin, name, sessions) -> index());
         desk = onFx(() -> new EventDesk(context, calendar, worker, sources));
@@ -165,6 +178,31 @@ final class CalendarBench implements AutoCloseable {
         onFx(() -> watchlists.add(watchlists.create("Beobachtet").id(),
                 new WatchlistEntry("Nordlicht Energy", listing(), "", OWN_ISIN, "")));
         await("the own company", () -> !desk.own().isEmpty());
+    }
+
+    /** Puts a warrant on the own company on a watchlist, which ends on the given day. */
+    void watchWarrant(String name, LocalDate end) throws Exception {
+        String isin = "DE000DEMO017";
+        Instrument share = new Instrument("NORD.NYS", "Nordlicht Energy", "NYS", "USD", OWN_ISIN, "", null, List.of(), "NORD", "Aktie");
+        products.put(isin, ProductLink.searching(new Instrument(isin, name, "STU", "EUR", isin, "", null, List.of(), "", "Optionsschein"))
+                .withTerms(new DerivativeTerms(InstrumentRef.ofWkn("DEMO01", name), ProductType.CLASSIC_CALL, Optional.empty(), "USD", "EUR", new BigDecimal("100"), null, null,
+                        new BigDecimal("0.1"), end, end, null, false, false, "Testemittent", Set.of(), "Testquelle", now), Optional.empty(), now)
+                .to(share, Optional.empty()));
+        onFx(() -> watchlists.add(watchlists.create("Scheine").id(),
+                new WatchlistEntry(name, new Listing(new ListingId(isin + ".STU"), isin, "STU", "Stuttgart", "EUR", BigDecimal.ONE), "", isin, "")));
+        await("the end of the warrant", () -> desk.between(end, end).stream().anyMatch(CalendarItem::mine));
+    }
+
+    private ProductLinks links() {
+        return new ProductLinks() {
+            @Override public ProductLink find(Instrument instrument) {
+                return products.getOrDefault(instrument.isin(), ProductLink.itself(instrument));
+            }
+            @Override public List<ProductLink> on(Instrument underlying) { return List.of(); }
+            @Override public Subscription onChange(Consumer<ProductLink> listener) { return () -> { }; }
+            @Override public void learn(Instrument product, Instrument underlying, DerivativeTerms terms) { }
+            @Override public void choose(Instrument product, Instrument underlying) { }
+        };
     }
 
     private static Listing listing() {

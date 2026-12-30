@@ -1,7 +1,6 @@
 package com.aresstack.aitrader.analysis.timeframe;
 
 import com.aresstack.aitrader.domain.AggregationPeriod;
-import com.aresstack.aitrader.domain.Candle;
 import com.aresstack.aitrader.domain.HistoryRequest;
 
 import java.time.Instant;
@@ -27,11 +26,8 @@ public enum Timeframe {
     SIX_WEEKS("6W", "6 Wochen", Period.ofWeeks(6), AggregationPeriod.ONE_DAY, "#A3D63A"),
     THREE_WEEKS("3W", "3 Wochen", Period.ofWeeks(3), AggregationPeriod.ONE_HOUR, "#F5B700"),
     ONE_AND_HALF_WEEKS("1½W", "1½ Wochen", Period.ofDays(10), AggregationPeriod.FIFTEEN_MINUTES, "#FF8C42"),
-    /** The last trading day: a few days are requested and trimmed to the latest session present. */
+    /** The last trading day until the new one has prices; {@code ChartSpan} asks for it, as for a chart of one day. */
     ONE_DAY("1T", "Letzter Handelstag", null, AggregationPeriod.ONE_MINUTE, "#FF4A3D");
-
-    /** Days requested for the last trading day so a weekend still yields a session; more come back in quarter hours. */
-    private static final Period LAST_SESSION_LOOKBACK = Period.ofDays(4);
 
     private final String abbreviation;
     private final String label;
@@ -83,21 +79,9 @@ public enum Timeframe {
         return span().map(length -> end.atZone(zone).minus(length).toInstant());
     }
 
-    /** History request that yields this timeframe's candles up to today. */
-    public HistoryRequest request(LocalDate today) {
-        return new HistoryRequest(today.minus(span == null ? LAST_SESSION_LOOKBACK : span), period);
-    }
-
-    /**
-     * Reduce delivered candles to what the timeframe means. The last trading day keeps only the
-     * candles of the latest session in the data, so a weekend still shows Friday instead of nothing.
-     */
-    public List<Candle> select(List<Candle> candles, ZoneId zone) {
-        if (this != ONE_DAY || candles == null || candles.size() < 2) return candles == null ? List.of() : candles;
-        LocalDate last = candles.get(candles.size() - 1).time().atZone(zone).toLocalDate();
-        int first = candles.size() - 1;
-        while (first > 0 && candles.get(first - 1).time().atZone(zone).toLocalDate().equals(last)) first--;
-        return candles.subList(first, candles.size());
+    /** History request that yields this timeframe's candles, counted from the last trading day back: no timeframe goes by the clock. */
+    public HistoryRequest request(LocalDate lastTradingDay) {
+        return new HistoryRequest(span == null ? lastTradingDay : lastTradingDay.minus(span), period);
     }
 
     /** Longest first, i.e. the legend order. */
