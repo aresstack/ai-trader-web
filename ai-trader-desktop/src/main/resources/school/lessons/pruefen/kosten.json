@@ -1,0 +1,27 @@
+{
+  "id": "pruefen/kosten",
+  "title": "Kleine Kosten, große Wirkung",
+  "minutes": 4,
+  "advisor": "forschung",
+  "opening": "Ein halbes Prozent je Handel klingt nach nichts. Über ein Jahr kann es deine ganze Arbeit auffressen.",
+  "steps": [
+    {"say": "Nehmen wir an, Kaufen und Verkaufen kosten dich zusammen ein halbes Prozent. Bei einem Geschäft im Monat sind das sechs Prozent im Jahr, bei zwei in der Woche mehr als fünfzig."},
+    {"say": "So viel musst du erst einmal verdienen, bevor für dich etwas übrig bleibt. Kaum eine Regel schafft das."},
+    {"ask": "Regel eins gewinnt im Schnitt ein Prozent je Geschäft, Regel zwei gewinnt zwei Zehntel und handelt zehnmal so oft. Beide kosten ein halbes Prozent, welche nimmst du?", "choices": ["Regel eins", "Regel zwei, sie gewinnt öfter", "Beide sind gleich gut"], "right": 0, "because": ["Genau. Dort bleibt jedes Mal ein halbes Prozent übrig, bei Regel zwei zahlst du jedes Mal drauf.", "Vor Kosten ja. Danach verliert sie bei jedem Geschäft, und das zehnmal so oft.", "Zieh die Kosten ab. Dann ist die eine im Plus und die andere im Minus."]},
+    {"say": "Drei Kosten hat jedes Geschäft: die Gebühr, die Spanne und den kleinen Rutsch. Der Rutsch ist der Unterschied zwischen dem Kurs, den du gesehen hast, und dem, den du bekommst."},
+    {"say": "Bei Derivaten kommen stille Kosten dazu. Ein Optionsschein verliert Zeitwert, und beim Knock-out laufen jeden Tag Zinsen auf."},
+    {"say": "Forscher haben über sechzigtausend Haushalte in den USA sechs Jahre lang beobachtet. Die eifrigsten Händler kamen auf gut elf Prozent im Jahr, der Markt auf fast achtzehn."},
+    {"ask": "Was nimmst du daraus mit?", "choices": ["Jedes Geschäft braucht einen guten Grund", "Man darf nur einmal im Jahr handeln", "Die Leute hatten einfach Pech"], "right": 0, "because": ["Richtig. Langeweile ist keiner, auch wenn sie sich an ruhigen Abenden so anfühlt.", "So streng muss es nicht sein. Es muss sich nur nach Kosten lohnen.", "Bei so vielen Haushalten gleicht sich Pech aus."]},
+    {"say": "Prüf deshalb jede Regel nach Kosten und nie davor. Was vorher knapp im Plus lag, liegt danach oft im Minus."},
+    {"say": "Sparen kannst du auf drei Arten. Handle seltener, handle nicht zu kleine Beträge, und setz immer ein Limit."},
+    {"say": "Vor einer Order zeigt dir das Programm, was sie kostet. Schau dort hin, solange du noch nicht auf Senden gedrückt hast.", "do": [{"open": {"window": "order"}}, {"point": {"window": "order", "target": "Kosten"}}]},
+    {"task": "Jetzt du: Rechne zusammen, was dich deine letzten fünf Geschäfte an Gebühren und Spanne gekostet haben. Wie viel Prozent vom Einsatz waren das?"}
+  ],
+  "remember": "Kosten fallen sicher an, Gewinne nicht. Rechne jede Idee erst nach Kosten, und handle nur, wenn dann noch etwas übrig bleibt.",
+  "next": ["order/gebuehren-und-gewinnschwelle", "pruefen/handelsideen"],
+  "terms": ["Gebühren", "Spread", "Slippage", "Gewinnschwelle", "Finanzierungskosten"],
+  "sources": [
+    {"title": "Barber und Odean: Vielhandeln und Rendite von 66.465 Haushalten", "url": "https://ideas.repec.org/a/bla/jfinan/v55y2000i2p773-806.html"}
+  ],
+  "asOf": "2026-12-30"
+}

@@ -1,0 +1,25 @@
+{
+  "id": "derivate/express-zertifikat",
+  "title": "Express: früher Schluss, mit Zinsen",
+  "minutes": 5,
+  "advisor": "handel",
+  "needs": ["derivate/zertifikate-ueberblick"],
+  "opening": "Ein Expresszertifikat prüft einmal im Jahr, ob es schon fertig ist. Das klingt bequem, und manchmal ist es das auch.",
+  "steps": [
+    {"say": "Unser Beispiel: Du gibst hundert Euro, und einmal im Jahr schaut der Emittent auf die Aktie. Steht sie mindestens so hoch wie am Anfang, bekommst du dein Geld zurück und sechs Euro für jedes Jahr."},
+    {"say": "Steht sie tiefer, geht es ein Jahr weiter. Beim nächsten Termin sind es dann zwölf Euro, danach achtzehn."},
+    {"ask": "Nach einem Jahr liegt die Aktie leicht unter dem Startkurs, nach zwei Jahren leicht darüber. Was bekommst du für deine hundert Euro?", "choices": ["112 Euro nach zwei Jahren", "106 Euro nach einem Jahr", "Nichts, ein Termin war verpasst"], "right": 0, "because": ["Genau, zwei Jahre mal sechs Euro. Die verpassten Zinsen werden hier nachgeholt.", "Nach dem ersten Jahr stand sie zu tief, da ging es weiter.", "So streng ist es nicht. Jeder Termin ist eine neue Chance."]},
+    {"say": "Am letzten Termin zählt die Schwelle, in unserem Beispiel sechzig Prozent vom Startkurs. Steht die Aktie darüber, bekommst du mindestens dein Geld zurück."},
+    {"say": "Steht sie darunter, trägst du den ganzen Verlust der Aktie. Ist sie auf die Hälfte gefallen, ist auch dein halbes Geld weg."},
+    {"say": "Und jetzt kommt das Tückische. Läuft es gut, ist nach einem Jahr Schluss, läuft es schlecht, sitzt du bis zum letzten Termin auf dem Risiko."},
+    {"ask": "Die Aktie steigt im ersten Jahr um vierzig Prozent. Was hast du verdient?", "choices": ["6 Euro auf 100", "40 Euro auf 100", "24 Euro auf 100"], "right": 0, "because": ["Ja, mehr gibt es nicht. Der Rest gehört denen, die die Aktie hatten.", "So viel bringt nur die Aktie selbst.", "Vorzeitig Schluss heißt auch: keine weiteren Jahre, für die es Zinsen gibt."]},
+    {"say": "Vergleich den Zins mit dem, was eine sichere Anlage bringt. Der Unterschied ist dein Lohn dafür, dass du den Absturz der Aktie mitträgst."},
+    {"say": "Oft hängt so ein Papier an mehreren Aktien, und es zählt die schlechteste. Das klingt harmlos, macht es aber deutlich riskanter."},
+    {"say": "Kaufst du später ein, zählt der Startkurs von damals. Schau also nach dem nächsten Termin und nach dem Kurs, der dann nötig ist."},
+    {"task": "Jetzt du: Such ein Expresszertifikat und finde drei Angaben. Den nächsten Termin, den nötigen Kurs und die Schwelle am Ende."}
+  ],
+  "remember": "Express zahlt Zinsen, wenn es gut läuft, und lässt dich mit der Aktie allein, wenn es schlecht läuft.",
+  "next": ["derivate/aktienanleihe", "derivate/zertifikat-finden"],
+  "terms": ["Express-Zertifikat", "Beobachtungstag", "Auszahlungslevel", "Barriere", "Worst-of", "Vorzeitige Rückzahlung"],
+  "asOf": "2026-12-30"
+}

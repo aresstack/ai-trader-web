@@ -1,6 +1,9 @@
 package com.aresstack.aitrader.analysis.evidence;
 
 import com.aresstack.aitrader.analysis.indicator.Ta4jIndicatorEngine;
+import com.aresstack.aitrader.analysis.pattern.PatternKind;
+import com.aresstack.aitrader.analysis.pattern.PatternSettings;
+import com.aresstack.aitrader.analysis.pattern.PatternStrictness;
 import com.aresstack.aitrader.application.evidence.EvidenceIds;
 import com.aresstack.aitrader.application.evidence.EvidenceStatus;
 import com.aresstack.aitrader.application.evidence.InMemoryEvidenceStore;
@@ -117,7 +120,14 @@ class EvidenceLabTest {
     private final List<EvidenceLab> open = new ArrayList<>();
 
     private EvidenceLab lab(PriceArchive archive) {
-        SignalCatalog catalog = new SignalCatalog(List.of(new PriceSubjects(new Ta4jIndicatorEngine())));
+        return lab(archive, new SignalCatalog(List.of(new PriceSubjects(new Ta4jIndicatorEngine()))));
+    }
+
+    private static SignalCatalog patterns(PatternStrictness strictness) {
+        return new SignalCatalog(List.of(new PatternSubjects(PatternSettings.of(strictness))));
+    }
+
+    private EvidenceLab lab(PriceArchive archive, SignalCatalog catalog) {
         EvidenceLab lab = new EvidenceLab(catalog, archive, store, CLOCK, EvidenceLab.COSTS, EvidenceLab.Pace.immediate());
         open.add(lab);
         lab.start();
@@ -256,6 +266,75 @@ class EvidenceLabTest {
         assertTrue(lab.settled(LONG));
         assertEquals(7, lab.status().securities());
         assertEquals(EvidenceStatus.State.READY, lab.status().state());
+    }
+
+    private static int dojis(EvidenceLab lab) {
+        return lab.report(EvidenceIds.pattern(PatternKind.DOJI.id()), Situation.ANY).orElseThrow().after(1).orElseThrow().cases();
+    }
+
+    @Test void otherTolerancesAreMeasuredAnewAndTheAnswersStayUntilThen() throws InterruptedException {
+        Archive archive = new Archive(8, DAYS);
+        EvidenceLab lab = lab(archive, patterns(PatternStrictness.LOOSE));
+        assertTrue(lab.settled(LONG));
+        assertEquals("", lab.status().message());
+        int loose = dojis(lab);
+        assertTrue(loose > 200, "dojis: " + loose);
+
+        archive.gate = new CountDownLatch(1);
+        lab.use(patterns(PatternStrictness.STRICT));
+        assertEquals(loose, dojis(lab));
+        assertTrue(lab.status().message().contains("neu gemessen"), lab.status().message());
+        archive.gate.countDown();
+        assertTrue(lab.settled(LONG));
+        assertTrue(dojis(lab) < loose / 5, "dojis: " + dojis(lab) + " after " + loose);
+        assertEquals(EvidenceStatus.State.READY, lab.status().state());
+        assertEquals("", lab.status().message());
+        assertEquals(8, lab.status().securities());
+    }
+
+    @Test void whoTriesTolerancesAndReturnsCausesNoWork() throws InterruptedException {
+        EvidenceLab lab = lab(new Archive(8, DAYS), patterns(PatternStrictness.NORMAL));
+        assertTrue(lab.settled(LONG));
+        int normal = dojis(lab);
+        store.saved.clear();
+        lab.use(patterns(PatternStrictness.STRICT));
+        lab.use(patterns(PatternStrictness.LOOSE));
+        lab.use(patterns(PatternStrictness.NORMAL));
+        assertTrue(lab.settled(LONG));
+        assertEquals(List.of(), store.saved);
+        assertEquals(normal, dojis(lab));
+        assertEquals("", lab.status().message());
+    }
+
+    @Test void newRulesInTheMiddleOfTheWorkLeaveNoMixture() throws InterruptedException {
+        Archive archive = new Archive(8, DAYS);
+        EvidenceLab lab = lab(archive, patterns(PatternStrictness.LOOSE));
+        while (store.saved.size() < 3) Thread.sleep(5);
+        lab.use(patterns(PatternStrictness.STRICT));
+        assertTrue(lab.settled(LONG));
+        int mixed = dojis(lab);
+
+        EvidenceLab strict = lab(archive, patterns(PatternStrictness.STRICT));
+        assertTrue(strict.settled(LONG));
+        assertEquals(dojis(strict), mixed);
+        assertEquals(8, lab.status().securities());
+    }
+
+    @Test void afterARestartWithOtherRulesTheOldAnswersAreShownAsSuch() throws InterruptedException {
+        Archive archive = new Archive(8, DAYS);
+        EvidenceLab first = lab(archive, patterns(PatternStrictness.LOOSE));
+        assertTrue(first.settled(LONG));
+        int loose = dojis(first);
+        first.close();
+        archive.gate = new CountDownLatch(1);
+        EvidenceLab second = lab(archive, patterns(PatternStrictness.STRICT));
+        for (int i = 0; i < 500 && !second.status().hasResults(); i++) Thread.sleep(10);
+        assertEquals(loose, dojis(second));
+        assertTrue(second.status().message().contains("neu gemessen"), second.status().message());
+        archive.gate.countDown();
+        assertTrue(second.settled(LONG));
+        assertTrue(dojis(second) < loose / 5);
+        assertEquals("", second.status().message());
     }
 
     @Test void withoutPricesItWaits() throws InterruptedException {

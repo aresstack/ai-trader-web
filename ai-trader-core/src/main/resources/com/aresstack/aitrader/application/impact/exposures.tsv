@@ -1,0 +1,29 @@
+# Wie viel eine Firma in einem Land verkauft, soweit eine nachgelesene Quelle es sagt. Einträge aus den eigenen
+# Länderverbindungen (Investmentanalyse) kommen zur Laufzeit dazu.
+# ISIN <tab> land <tab> Anteil in Prozent <tab> wovon <tab> Zeitraum <tab> quelle (sources.tsv)
+US0382221051	CN	25	Umsatz	Quartal bis Oktober 2026	chinachips
+US4824801009	CN	34.5	Umsatz	Quartal bis September 2026	chinachips
+US5128073062	CN	35	Umsatz	Quartal bis September 2026	chinachips
+US5738741041	CN	43	Umsatz	Quartal bis Oktober 2026	chinachips
+US67066G1040	CN	9.5	Umsatz	Quartal bis Oktober 2026	chinachips
+US8807701029	CN	21	Umsatz	Quartal bis September 2026	chinachips
+US8825081040	CN	23	Umsatz	Quartal bis September 2026	chinachips
+US0079031078	CN	22.4	Umsatz	Geschäftsjahr 2025	chinachips
+US0326541051	CN	26.5	Umsatz	Geschäftsjahr bis Oktober 2026	chinachips
+US11135F1012	CN	14	Umsatz	Geschäftsjahr bis November 2026	chinachips
+US4581401001	CN	24	Umsatz	Geschäftsjahr 2025	chinachips
+US5951121038	CN	11	Umsatz	Geschäftsjahr bis September 2026, mit Hongkong	chinachips
+US7475251036	CN	42	Umsatz	Geschäftsjahr bis September 2026	chinachips
+US0378331005	CN	17.2	Umsatz	Geschäftsjahr 2026, mit Hongkong und Taiwan	apple
+DE0007664039	CN	30	Autos	2025	vw
+DE0007664039	US	10.5	Autos	2025, mit Kanada	vw
+DE0005190003	CN	25.4	Autos	2025	autobauer
+DE0005190003	US	17	Autos	2025	autobauer
+DE0007100000	CN	25.6	Autos	2025	autobauer
+DE0007100000	US	13.2	Autos	2025	autobauer
+DE000A1EWWW0	CN	14.7	Umsatz	2025, mit Hongkong und Taiwan	adidas
+DE000A1EWWW0	US	20.5	Umsatz	2025, ganz Nordamerika	adidas
+US5184391044	CN	20.3	Umsatz	Geschäftsjahr bis Juni 2026	lauder
+USN070592100	CN	33	Umsatz	2025	asml
+NL0010273215	CN	33	Umsatz	2025	asml
+US9831341071	CN	52.1	Umsatz	2025, Macau	wynn

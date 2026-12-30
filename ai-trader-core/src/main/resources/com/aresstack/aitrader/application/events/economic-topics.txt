@@ -1,0 +1,771 @@
+# What the dates of the economic calendar mean, in plain German.
+#
+# Sources list one release as many rows ("Inflation Rate YoY", "Core Inflation Rate MoM", "CPI" ...). A topic gathers
+# them: the calendar shows one entry with its key figure and explains it. Read by EconomicTopics.
+#
+#   [id]      starts a topic; the first topic whose pattern fits a title is taken
+#   only      the country the topic is meant for; left out it is meant for all
+#   name      name of the entry. Behind it the country is written, unless the topic is meant for one country only
+#   name in X name of the entry in country X, taken as it is; the United States get "US-" + name when left out
+#   own       yes: the entry is called like its row, because the topic alone says too little
+#   match     titles as the sources write them, in any case; * stands for any text; several per line, separated by ";"
+#   not       titles that belong elsewhere although a pattern fits
+#   main      the row that carries the key figure, best first
+#   weight    high, medium or low: how much the date moves share prices in general
+#   weight in X  the same for one country; countries without own weight outside the United States, Germany and the
+#             euro area count one step less
+#   high, low titles that weigh more or less than the rest of the topic
+#   kind      central-bank, prices, jobs, growth, mood, spending, industry, housing, energy, bonds, trade, politics,
+#             holiday, other
+#   what      what is measured; why: why it matters
+#   higher    what a figure above the expectation means; lower: what one below it means
+#   row       title > German name of the row; what * stands for on the left is put in place of * on the right
+
+[feiertag]
+name = Feiertag
+name in USA = US-Feiertag
+own = yes
+match = christmas*; new year*; good friday; easter*; memorial day; juneteenth*; independence day*; labor day; labour day; columbus day*; veterans day; thanksgiving*; martin luther king*; washington*; president*s day; boxing day; *feiertag*
+weight = low
+kind = holiday
+what = Ein gesetzlicher Feiertag.
+why = An den meisten Feiertagen bleibt die Börse des Landes geschlossen, an einigen handelt sie trotzdem.
+row = christmas* > Weihnachten
+row = new year*s day > Neujahr
+row = new year*s eve > Silvester
+row = good friday > Karfreitag
+row = easter monday > Ostermontag
+row = independence day* > Unabhängigkeitstag
+row = thanksgiving* > Erntedankfest
+row = labor day > Tag der Arbeit
+row = labour day > Tag der Arbeit
+row = memorial day > Gedenktag der Gefallenen
+row = juneteenth* > Tag der Befreiung
+row = martin luther king* > Martin-Luther-King-Tag
+row = washington* > Präsidententag
+row = president*s day > Präsidententag
+row = columbus day* > Kolumbustag
+row = veterans day > Tag der Veteranen
+row = boxing day > Zweiter Weihnachtstag
+
+[zinsentscheid]
+name = Zinsentscheid
+name in USA = Zinsentscheid der Fed
+name in Euroraum = Zinsentscheid der EZB
+name in Großbritannien = Zinsentscheid der Bank of England
+name in Japan = Zinsentscheid der Bank of Japan
+name in Schweiz = Zinsentscheid der Schweizerischen Nationalbank
+match = *interest rate decision*; *zinsentscheid*; *zinssatzentscheid*; *leitzins*; *ratssitzung*; interest rate projection*; fomc economic projections; fed press conference; ecb press conference; *deposit facility rate*; *marginal lending rate*; *loan prime rate*; *notenbanksitzung*
+main = *interest rate decision*; *zinsentscheid*; *zinssatzentscheid*; *leitzins*; *ratssitzung*
+weight = high
+low = interest rate projection*; *marginal lending rate*
+kind = central-bank
+what = Die Notenbank legt fest, zu welchem Zins sich Banken bei ihr Geld leihen. Kurz danach erklärt sie den Schritt vor der Presse.
+why = Der Leitzins bestimmt, was Kredite kosten und was sicheres Geld abwirft. Höhere Zinsen drücken oft auf Aktien, vor allem auf Technologiewerte, niedrigere helfen ihnen. Der Ausblick bewegt die Kurse häufig stärker als der Entscheid selbst.
+higher = Der Zins liegt höher als erwartet. Das belastet Aktien meist.
+lower = Der Zins liegt niedriger als erwartet. Das hilft Aktien meist.
+row = fed interest rate decision > Leitzins, obere Grenze
+row = fomc economic projections > Prognosen der Fed
+row = fed press conference > Pressekonferenz der Fed
+row = ecb press conference > Pressekonferenz der EZB
+row = deposit facility rate > Einlagenzins
+row = marginal lending rate > Spitzenrefinanzierungssatz
+row = interest rate projection - 1st yr > Zinsprognose für in einem Jahr
+row = interest rate projection - 2nd yr > Zinsprognose für in zwei Jahren
+row = interest rate projection - current > Zinsprognose für dieses Jahr
+row = interest rate projection - longer > Zinsprognose auf lange Sicht
+
+[notenbank-protokoll]
+name = Protokoll der Notenbank
+name in USA = Protokoll der Fed
+name in Euroraum = Protokoll der EZB
+match = fomc minutes; *meeting minutes; *sitzungsprotokoll*; *policy meeting accounts*; *protokoll*
+weight = medium
+kind = central-bank
+what = Das ausführliche Protokoll der letzten Zinssitzung.
+why = Es zeigt, wie einig sich die Notenbanker waren und was sie als Nächstes erwägen. Steht darin etwas Neues, bewegen sich die Kurse am selben Abend noch einmal.
+row = fomc minutes > Protokoll der letzten Sitzung
+
+[konjunkturbericht-fed]
+name = Konjunkturbericht der Notenbank
+name in USA = Konjunkturbericht der Fed
+match = fed beige book; fed monetary policy report; *wirtschaftsbericht*
+weight = medium
+kind = central-bank
+what = Die regionalen Notenbanken der USA beschreiben, wie Firmen in ihrer Gegend die Lage sehen, das sogenannte Beige Book.
+why = Der Bericht erscheint rund zwei Wochen vor dem Zinsentscheid und dient dort als Grundlage.
+row = fed beige book > Beige Book
+row = fed monetary policy report > Bericht der Fed an den Kongress
+
+[notenbank-rede]
+name = Rede aus der Notenbank
+name in USA = Rede aus der US-Notenbank
+name in Euroraum = Rede aus der EZB
+own = yes
+match = fed * speech; fed * testimony; ecb * speech; boe * speech; boj * speech; jackson hole*; *notenbankrede*
+weight = low
+high = jackson hole*
+kind = central-bank
+what = Ein Mitglied der Notenbank spricht öffentlich.
+why = Die Börse sucht darin nach Hinweisen, wohin die Zinsen gehen. Die meisten Reden bewegen wenig, die des Chefs manchmal viel.
+row = fed chair * speech > Rede der Fed-Spitze (*)
+row = fed chair * testimony > Fed-Spitze vor dem Kongress (*)
+row = fed * speech > Rede von * (Fed)
+row = fed * testimony > * (Fed) vor dem Kongress
+row = ecb president * speech > Rede der EZB-Spitze (*)
+row = ecb * speech > Rede von * (EZB)
+row = boe * speech > Rede von * (Bank of England)
+row = boj * speech > Rede von * (Bank of Japan)
+row = jackson hole* > Notenbanktreffen in Jackson Hole
+
+[pce]
+only = USA
+name = PCE-Inflation
+name in USA = US-Konsum und PCE-Inflation
+match = pce price index*; core pce price index*; personal income*; personal spending*; real personal spending*
+main = core pce price index yoy; core pce price index mom; pce price index yoy
+weight = high
+kind = prices
+what = Was US-Haushalte einnehmen und ausgeben und um wie viel ihre Einkäufe teurer geworden sind. Die Kernrate ohne Energie und Nahrung ist das Maß, nach dem sich die US-Notenbank richtet.
+why = Sie entscheidet mit, wann die Fed die Zinsen senkt. Große Überraschungen sind selten, weil viele Bausteine schon aus der Inflationszahl bekannt sind.
+higher = Die Preise steigen schneller als erwartet. Zinssenkungen werden unwahrscheinlicher, Aktien geben dann oft nach.
+lower = Die Preise steigen langsamer als erwartet. Das weckt Hoffnung auf niedrigere Zinsen, Aktien ziehen dann oft an.
+row = core pce price index yoy > Kernrate zum Vorjahr
+row = core pce price index mom > Kernrate zum Vormonat
+row = pce price index yoy > Preise zum Vorjahr
+row = pce price index mom > Preise zum Vormonat
+row = personal income mom > Einkommen zum Vormonat
+row = personal spending mom > Ausgaben zum Vormonat
+row = real personal spending mom > Ausgaben ohne Preisanstieg
+
+[fruehschaetzung]
+name = Schnellschätzung der Konjunktur
+match = atlanta fed gdpnow; cleveland cpi*; *nowcast*; cb leading index*; *frühindikator*; *leading index*; *leading economic index*; chicago fed national activity index
+weight = low
+kind = growth
+what = Ein Modell rechnet aus den schon bekannten Zahlen hoch, wie die Wirtschaft gerade läuft.
+why = Ein grober Anhaltspunkt, der sich mit jeder neuen Zahl ändert. Für sich genommen bewegt er selten Kurse.
+row = atlanta fed gdpnow > Wachstum, laufende Schätzung
+row = cleveland cpi mom > Inflation zum Vormonat, geglättet
+row = cb leading index mom > Sammelindex zum Vormonat
+
+[inflation]
+name = Inflation
+match = inflation rate*; core inflation rate*; harmonised inflation*; cpi; cpi *; core cpi*; *verbraucherpreis*; inflationsrate*; inflation; hvpi*; vpi*; kerninflation*
+main = inflation rate yoy*; *verbraucherpreis*; inflationsrate*; cpi yoy*; inflation rate mom*; cpi
+weight = high
+kind = prices
+what = Um wie viel Prozent das Leben teurer geworden ist, gemessen an einem festen Warenkorb. Die Kernrate lässt Energie und Nahrungsmittel weg, weil deren Preise stark schwanken.
+why = Steigen die Preise schneller als erwartet, hält die Notenbank die Zinsen eher hoch. Deshalb bewegt diese Zahl Aktien, Anleihen und Währungen innerhalb von Sekunden.
+higher = Die Preise steigen schneller als erwartet. Zinssenkungen werden unwahrscheinlicher, Aktien geben dann oft nach.
+lower = Die Preise steigen langsamer als erwartet. Das weckt Hoffnung auf niedrigere Zinsen, Aktien ziehen dann oft an.
+row = inflation rate yoy > Inflation zum Vorjahr
+row = inflation rate mom > Inflation zum Vormonat
+row = core inflation rate yoy > Kernrate zum Vorjahr
+row = core inflation rate mom > Kernrate zum Vormonat
+row = cpi > Preisindex
+row = cpi s.a > Preisindex, saisonbereinigt
+row = core cpi s.a > Kernindex, saisonbereinigt
+row = harmonised inflation rate yoy > Inflation zum Vorjahr, europäisch gerechnet
+row = harmonised inflation rate mom > Inflation zum Vormonat, europäisch gerechnet
+
+[erzeugerpreise]
+name = Erzeugerpreise
+match = ppi*; core ppi*; producer price*; *erzeugerpreis*; import prices*; export prices*; *einfuhrpreis*; *importpreis*; *ausfuhrpreis*; *exportpreis*; *großhandelspreis*; *großhandelsverkaufspreis*
+main = ppi mom; core ppi mom; *erzeugerpreis*; import prices mom
+weight = medium
+weight in Deutschland = low
+low = import prices*; export prices*; *einfuhrpreis*; *importpreis*; *ausfuhrpreis*; *exportpreis*; *großhandelspreis*; *großhandelsverkaufspreis*
+kind = prices
+what = Zu welchen Preisen Hersteller ihre Waren verkaufen, bevor sie im Laden liegen.
+why = Steigende Herstellerpreise kommen oft einige Monate später bei den Verbrauchern an. Die Zahl ist deshalb ein Vorgeschmack auf die Inflation.
+higher = Hersteller verlangen mehr als erwartet. Das spricht eher für hohe Zinsen und belastet Aktien oft.
+lower = Hersteller verlangen weniger als erwartet. Das spricht eher für niedrigere Zinsen und hilft Aktien oft.
+row = ppi mom > Erzeugerpreise zum Vormonat
+row = ppi yoy > Erzeugerpreise zum Vorjahr
+row = core ppi mom > Kernrate zum Vormonat
+row = core ppi yoy > Kernrate zum Vorjahr
+row = ppi > Preisindex
+row = ppi ex food, energy and trade mom > Ohne Nahrung, Energie und Handel zum Vormonat
+row = ppi ex food, energy and trade yoy > Ohne Nahrung, Energie und Handel zum Vorjahr
+row = import prices mom > Einfuhrpreise zum Vormonat
+row = import prices yoy > Einfuhrpreise zum Vorjahr
+row = export prices mom > Ausfuhrpreise zum Vormonat
+row = export prices yoy > Ausfuhrpreise zum Vorjahr
+
+[arbeitsmarktbericht]
+only = USA
+name = Arbeitsmarktbericht
+match = non farm payrolls; nonfarm payrolls*; unemployment rate; average hourly earnings*; average weekly hours; government payrolls; manufacturing payrolls; participation rate; u-6 unemployment rate; arbeitsmarktbericht*; beschäftigte ex agrar*; arbeitslosenquote*
+main = non farm payrolls; nonfarm payrolls; unemployment rate
+weight = high
+kind = jobs
+what = Wie viele neue Stellen außerhalb der Landwirtschaft entstanden sind, wie hoch die Arbeitslosenquote ist und wie stark die Löhne steigen.
+why = Die wichtigste Konjunkturzahl des Monats, meist am ersten Freitag. Viele neue Stellen zeigen eine starke Wirtschaft, machen aber Zinssenkungen unwahrscheinlicher. Die Börse kann deshalb in beide Richtungen ausschlagen.
+higher = Es sind mehr Stellen entstanden als erwartet. Gut für die Wirtschaft, aber Zinssenkungen werden unwahrscheinlicher.
+lower = Es sind weniger Stellen entstanden als erwartet. Das weckt Hoffnung auf niedrigere Zinsen, eine sehr schwache Zahl macht dagegen Angst vor einem Abschwung.
+row = non farm payrolls > Neue Stellen
+row = nonfarm payrolls private > Neue Stellen bei Privatfirmen
+row = government payrolls > Neue Stellen beim Staat
+row = manufacturing payrolls > Neue Stellen in der Industrie
+row = unemployment rate > Arbeitslosenquote
+row = u-6 unemployment rate > Arbeitslosenquote samt unfreiwilliger Teilzeit
+row = average hourly earnings mom > Stundenlohn zum Vormonat
+row = average hourly earnings yoy > Stundenlohn zum Vorjahr
+row = average weekly hours > Wochenstunden
+row = participation rate > Anteil der Menschen mit oder auf Arbeitssuche
+
+[adp]
+only = USA
+name = ADP-Stellenbericht
+name in USA = ADP-Stellenbericht
+match = adp employment change
+weight = medium
+kind = jobs
+what = Wie viele Stellen private US-Firmen geschaffen haben, gezählt vom Lohnabrechner ADP.
+why = Er erscheint kurz vor dem amtlichen Arbeitsmarktbericht und gilt als Vorgeschmack darauf. Beide weichen aber oft voneinander ab.
+higher = Private Firmen haben mehr Stellen geschaffen als erwartet.
+lower = Private Firmen haben weniger Stellen geschaffen als erwartet.
+row = adp employment change > Neue Stellen bei Privatfirmen
+
+[adp-woche]
+only = USA
+name = ADP-Stellenzahl der Woche
+name in USA = ADP-Stellenzahl der Woche
+match = adp employment change weekly
+weight = low
+kind = jobs
+what = Wie viele Stellen private US-Firmen im Schnitt der letzten vier Wochen geschaffen haben.
+why = Eine schnelle, aber ungenaue Zahl zwischen zwei Monatsberichten.
+row = adp employment change weekly > Neue Stellen je Woche
+
+[arbeitslosenantraege]
+only = USA
+name = Anträge auf Arbeitslosenhilfe
+match = initial jobless claims; continuing jobless claims; jobless claims 4-week average; *erstanträge*
+main = initial jobless claims; *erstanträge*
+weight = medium
+kind = jobs
+what = Wie viele Menschen sich in der letzten Woche erstmals arbeitslos gemeldet haben. Die Zahl kommt meist donnerstags.
+why = Sie ist die schnellste Zahl vom Arbeitsmarkt. Steigt sie mehrere Wochen hintereinander, kühlt sich die Wirtschaft ab.
+higher = Es haben sich mehr Menschen arbeitslos gemeldet als erwartet.
+lower = Es haben sich weniger Menschen arbeitslos gemeldet als erwartet.
+row = initial jobless claims > Erstanträge
+row = continuing jobless claims > Laufende Anträge
+row = jobless claims 4-week average > Erstanträge im Schnitt von vier Wochen
+
+[offene-stellen]
+only = USA
+name = Offene Stellen
+name in USA = Offene Stellen in den USA
+match = jolts*; job openings*
+main = jolts job openings
+weight = medium
+kind = jobs
+what = Wie viele Stellen US-Firmen gerade besetzen wollen und wie viele Beschäftigte von sich aus gekündigt haben.
+why = Viele offene Stellen lassen die Löhne steigen, und das hält die Inflation hoch. Die US-Notenbank achtet auf diese Zahl.
+higher = Es sind mehr Stellen offen als erwartet. Das spricht für einen festen Arbeitsmarkt.
+lower = Es sind weniger Stellen offen als erwartet. Der Arbeitsmarkt kühlt sich ab.
+row = jolts job openings > Offene Stellen
+row = jolts job quits > Kündigungen durch Beschäftigte
+
+[entlassungen]
+only = USA
+name = Angekündigte Entlassungen
+name in USA = Angekündigte Entlassungen in den USA
+match = challenger job cuts*
+weight = low
+kind = jobs
+what = Wie viele Entlassungen US-Firmen im letzten Monat angekündigt haben.
+why = Ein früher Hinweis darauf, ob Firmen sparen. Für den Kurs selten wichtig.
+row = challenger job cuts > Angekündigte Entlassungen
+
+[loehne]
+name = Löhne und Arbeitskosten
+match = employment cost*; nonfarm productivity*; unit labour costs*; real earnings*; *tarifverdienst*; *reallohn*; *nominallohn*; *arbeitskosten*; *verdienst*; wage growth*
+main = employment cost index*; unit labour costs*; nonfarm productivity*
+weight = medium
+weight in Deutschland = low
+low = real earnings*; *tarifverdienst*; *nominallohn*; *arbeitskosten*; *verdienst*
+kind = jobs
+what = Wie stark Löhne und Lohnkosten steigen und wie viel in einer Arbeitsstunde geschafft wird.
+why = Steigen die Löhne schneller als die Leistung, erhöhen Firmen oft die Preise. Notenbanken sehen darin ein Zeichen für hartnäckige Inflation.
+higher = Die Arbeitskosten sind stärker gestiegen als erwartet. Das spricht eher für hohe Zinsen.
+lower = Die Arbeitskosten sind schwächer gestiegen als erwartet. Das spricht eher für niedrigere Zinsen.
+row = employment cost index qoq > Arbeitskosten zum Vorquartal
+row = employment cost - wages qoq > Löhne zum Vorquartal
+row = employment cost - benefits qoq > Lohnnebenkosten zum Vorquartal
+row = real earnings mom > Löhne ohne Preisanstieg zum Vormonat
+row = nonfarm productivity qoq > Leistung je Arbeitsstunde zum Vorquartal
+row = unit labour costs qoq > Lohnstückkosten zum Vorquartal
+
+[arbeitslosigkeit]
+name = Arbeitslosigkeit
+match = unemployment*; *arbeitslos*; *arbeitsmarkt*; *erwerbstätig*; *beschäftigung*; employment change*; claimant count*
+main = unemployment rate*; *arbeitslosenquote*; *arbeitslosenzahl*
+weight = medium
+low = *erwerbstätig*; *beschäftigung*
+kind = jobs
+what = Wie viele Menschen ohne Arbeit sind und wie sich die Zahl gegenüber dem Vormonat verändert hat.
+why = Wer Arbeit hat, gibt Geld aus. Steigt die Arbeitslosigkeit deutlich, trifft das Handel, Autobauer und Banken.
+higher = Die Arbeitslosigkeit ist höher als erwartet.
+lower = Die Arbeitslosigkeit ist niedriger als erwartet.
+row = unemployment rate > Arbeitslosenquote
+
+[wachstum]
+name = Wirtschaftswachstum
+match = gdp*; core pce prices qoq*; pce prices qoq*; corporate profits*; real consumer spending*; *bruttoinlandsprodukt*; bip*; *bruttonationaleinkommen*
+main = gdp growth rate qoq*; gdp growth rate yoy*; gdp growth rate*; *bruttoinlandsprodukt*; bip*
+weight = medium
+high = gdp growth rate* adv; gdp growth rate* flash; *bruttoinlandsprodukt*schnell*; bip*schnell*
+kind = growth
+what = Um wie viel die Wirtschaftsleistung eines Landes in einem Quartal gewachsen ist. In den USA kommen dazu drei Schätzungen, die erste bewegt am meisten.
+why = Wächst die Wirtschaft, verdienen die meisten Firmen mehr. Schrumpft sie zwei Quartale hintereinander, spricht man von einer Rezession.
+higher = Die Wirtschaft ist stärker gewachsen als erwartet.
+lower = Die Wirtschaft ist schwächer gewachsen als erwartet.
+row = gdp growth rate qoq > Wachstum zum Vorquartal, aufs Jahr gerechnet
+row = gdp growth rate yoy > Wachstum zum Vorjahr
+row = gdp price index qoq > Preisanstieg im Quartal
+row = gdp sales qoq > Verkäufe im Quartal
+row = core pce prices qoq > Kernrate der Preise im Quartal
+row = pce prices qoq > Preise im Quartal
+row = corporate profits qoq > Gewinne der Firmen im Quartal
+row = real consumer spending qoq > Ausgaben der Haushalte im Quartal
+
+[handelswoche]
+only = USA
+name = Handelsumsatz der Woche
+name in USA = US-Handelsumsatz der Woche
+match = redbook*; johnson redbook*
+weight = low
+kind = spending
+what = Eine wöchentliche Schätzung, wie viel große US-Handelsketten umgesetzt haben.
+why = Schnell, aber ungenau. Selten wichtig für Kurse.
+row = redbook yoy > Umsatz zum Vorjahr
+
+[einzelhandel]
+name = Einzelhandelsumsatz
+match = retail sales*; *einzelhandel*; *einzelhandelsumsatz*; *gastgewerbe*
+main = retail sales mom*; retail sales yoy*; *einzelhandel*
+weight = medium
+weight in USA = high
+weight in Deutschland = low
+low = *gastgewerbe*
+kind = spending
+what = Wie viel Geld die Menschen in Geschäften und im Onlinehandel ausgegeben haben.
+why = Der Konsum trägt den größten Teil der US-Wirtschaft. Die Zahl zeigt, ob die Leute noch kaufen, und bewegt vor allem Handelswerte.
+higher = Die Menschen haben mehr ausgegeben als erwartet.
+lower = Die Menschen haben weniger ausgegeben als erwartet.
+row = retail sales mom > Umsatz zum Vormonat
+row = retail sales yoy > Umsatz zum Vorjahr
+row = retail sales ex autos mom > Ohne Autos zum Vormonat
+row = retail sales ex gas/autos mom > Ohne Autos und Benzin zum Vormonat
+row = retail sales control group mom > Kerngruppe zum Vormonat
+
+[ism-industrie]
+only = USA
+name = ISM-Index der Industrie
+name in USA = ISM-Index der US-Industrie
+match = ism manufacturing*
+main = ism manufacturing pmi
+weight = high
+kind = mood
+what = Einkäufer von US-Industriefirmen geben an, ob Aufträge, Beschäftigung und Preise steigen oder fallen.
+why = Über 50 wächst die Industrie, unter 50 schrumpft sie. Die Zahl kommt gleich zu Beginn des Monats und zeigt die Richtung früh.
+higher = Die Stimmung in der Industrie ist besser als erwartet.
+lower = Die Stimmung in der Industrie ist schlechter als erwartet.
+row = ism manufacturing pmi > Gesamtindex
+row = ism manufacturing new orders > Neue Aufträge
+row = ism manufacturing employment > Beschäftigung
+row = ism manufacturing prices > Preise
+
+[ism-dienstleister]
+only = USA
+name = ISM-Index der Dienstleister
+name in USA = ISM-Index der US-Dienstleister
+match = ism services*; ism non-manufacturing*
+main = ism services pmi; ism non-manufacturing pmi
+weight = high
+kind = mood
+what = Einkäufer von US-Dienstleistern wie Handel, Banken und Gesundheitswesen geben an, ob ihre Geschäfte wachsen oder schrumpfen.
+why = Über 50 bedeutet Wachstum, unter 50 Rückgang. Dienstleister tragen den größten Teil der US-Wirtschaft, deshalb wiegt dieser Index schwerer als der für die Industrie.
+higher = Die Stimmung der Dienstleister ist besser als erwartet.
+lower = Die Stimmung der Dienstleister ist schlechter als erwartet.
+row = ism services pmi > Gesamtindex
+row = ism services business activity > Geschäftstätigkeit
+row = ism services new orders > Neue Aufträge
+row = ism services employment > Beschäftigung
+row = ism services prices > Preise
+
+[einkaufsmanager]
+name = Einkaufsmanagerindex
+match = *pmi*; *einkaufsmanager*
+main = *composite pmi*; *manufacturing pmi*; *services pmi*; chicago pmi; *einkaufsmanager*
+weight = medium
+low = *final; chicago pmi
+kind = mood
+what = Eine monatliche Umfrage unter Einkäufern von Firmen: Laufen die Geschäfte besser oder schlechter als im Vormonat?
+why = Über 50 bedeutet Wachstum, unter 50 Rückgang. Die erste Schätzung bewegt mehr als die endgültige.
+higher = Die Stimmung in den Firmen ist besser als erwartet.
+lower = Die Stimmung in den Firmen ist schlechter als erwartet.
+row = s&p global manufacturing pmi > Industrie
+row = s&p global services pmi > Dienstleister
+row = s&p global composite pmi > Alle Firmen
+row = chicago pmi > Raum Chicago
+
+[ifo]
+only = Deutschland
+name = ifo-Geschäftsklima
+match = *ifo*
+weight = medium
+kind = mood
+what = Tausende deutsche Firmen sagen, wie ihre Geschäfte laufen und was sie für die nächsten sechs Monate erwarten.
+why = Der wichtigste Stimmungswert für Deutschland. Er bewegt den DAX und manchmal den Euro.
+higher = Die deutschen Firmen sind zuversichtlicher als erwartet.
+lower = Die deutschen Firmen sind pessimistischer als erwartet.
+
+[zew]
+only = Deutschland
+name = ZEW-Konjunkturerwartungen
+match = *zew*
+weight = medium
+kind = mood
+what = Finanzfachleute sagen, ob sie für die nächsten sechs Monate mit einer besseren oder schlechteren Wirtschaft rechnen.
+why = Der Wert kommt meist vor dem ifo-Geschäftsklima und zeigt, wie Profis die Lage einschätzen.
+higher = Die Fachleute sind zuversichtlicher als erwartet.
+lower = Die Fachleute sind pessimistischer als erwartet.
+
+[verbraucherstimmung]
+name = Verbraucherstimmung
+match = cb consumer confidence*; michigan*; consumer confidence*; *konsumklima*; *verbrauchervertrauen*; *verbraucherstimmung*; rcm/tipp*; realclearmarkets/tipp*; ibd/tipp*; consumer inflation expectations; gfk*
+main = cb consumer confidence*; michigan consumer sentiment*; consumer confidence*; *konsumklima*; *verbrauchervertrauen*
+weight = medium
+low = rcm/tipp*; realclearmarkets/tipp*; ibd/tipp*; consumer inflation expectations; *final
+kind = mood
+what = Eine Umfrage unter Haushalten: Wie sehen sie ihre eigene Lage, was erwarten sie, und mit welcher Preissteigerung rechnen sie?
+why = Wer zuversichtlich ist, gibt mehr aus. Auf die erwartete Preissteigerung in dieser Umfrage achtet auch die Notenbank.
+higher = Die Haushalte sind zuversichtlicher als erwartet.
+lower = Die Haushalte sind pessimistischer als erwartet.
+row = cb consumer confidence > Verbrauchervertrauen
+row = michigan consumer sentiment > Stimmung der Verbraucher
+row = michigan consumer expectations > Erwartungen
+row = michigan current conditions > Aktuelle Lage
+row = michigan inflation expectations > Erwartete Preissteigerung in einem Jahr
+row = michigan 5 year inflation expectations > Erwartete Preissteigerung auf lange Sicht
+row = consumer inflation expectations > Erwartete Preissteigerung in einem Jahr
+row = rcm/tipp economic optimism index > Zuversicht der Verbraucher
+
+[regionale-industrie]
+only = USA
+name = Regionaler Konjunkturindex
+name in USA = Regionaler US-Konjunkturindex
+match = ny empire state*; philadelphia fed*; philly fed*; dallas fed*; richmond fed*; kansas fed*
+main = philadelphia fed manufacturing index; ny empire state manufacturing index; dallas fed manufacturing index; richmond fed manufacturing index; kansas fed*index
+weight = low
+kind = mood
+what = Eine regionale US-Notenbank fragt Firmen ihrer Gegend, wie die Geschäfte laufen.
+why = Ein früher Hinweis auf den landesweiten ISM-Index. Für sich genommen bewegt er selten Kurse.
+higher = Die Stimmung der Firmen dort ist besser als erwartet.
+lower = Die Stimmung der Firmen dort ist schlechter als erwartet.
+row = ny empire state manufacturing index > Industrie im Staat New York
+row = philadelphia fed manufacturing index > Industrie im Raum Philadelphia
+row = dallas fed manufacturing index > Industrie in Texas
+row = dallas fed services index > Dienstleister in Texas
+row = dallas fed services revenues index > Umsatz der Dienstleister in Texas
+row = richmond fed manufacturing index > Industrie im Raum Richmond
+row = richmond fed manufacturing shipments index > Lieferungen im Raum Richmond
+row = richmond fed services revenues index > Umsatz der Dienstleister im Raum Richmond
+row = kansas fed composite index > Industrie im Raum Kansas City
+row = kansas fed manufacturing index > Produktion im Raum Kansas City
+
+[kleinbetriebe]
+only = USA
+name = Stimmung kleiner Firmen
+name in USA = Stimmung kleiner US-Firmen
+match = nfib*
+weight = low
+kind = mood
+what = Eine Umfrage unter kleinen Unternehmen in den USA.
+why = Kleine Firmen beschäftigen rund die Hälfte aller Arbeitnehmer. Für einzelne Aktien selten wichtig.
+row = nfib business optimism index > Zuversicht kleiner Firmen
+
+[auftraege]
+name = Industrieaufträge
+match = durable goods orders*; factory orders*; non defense goods orders*; nondefense goods orders*; *auftragseing*; *auftragsbest*; *aufträge*; machinery orders*
+not = *bauhauptgewerbe*; *baugewerbe*
+main = durable goods orders mom*; factory orders mom; *auftragseing*
+weight = medium
+low = *final; factory orders*; *auftragsbest*
+kind = industry
+what = Wie viele neue Bestellungen die Industrie bekommen hat, zum Beispiel für Maschinen, Autos und Flugzeuge.
+why = Die Aufträge von heute sind die Produktion von morgen. Einzelne Großbestellungen verzerren die Zahl, deshalb gibt es sie auch ohne Transportmittel.
+higher = Die Industrie hat mehr Aufträge bekommen als erwartet.
+lower = Die Industrie hat weniger Aufträge bekommen als erwartet.
+row = durable goods orders mom > Langlebige Güter zum Vormonat
+row = durable goods orders ex transp mom > Ohne Transportmittel zum Vormonat
+row = durable goods orders ex defense mom > Ohne Rüstung zum Vormonat
+row = non defense goods orders ex air > Investitionsgüter ohne Rüstung und Flugzeuge
+row = factory orders mom > Alle Aufträge zum Vormonat
+row = factory orders ex transportation > Alle Aufträge ohne Transportmittel
+
+[produktion]
+name = Industrieproduktion
+match = industrial production*; manufacturing production*; capacity utilization*; *industrieproduktion*; *produktion im*; *produktionsindex*; *produktion*gewerbe*; *kapazitätsauslastung*; *umsatz im verarbeitenden*
+main = industrial production mom; *industrieproduktion*; *produktion*
+weight = medium
+kind = industry
+what = Wie viel Fabriken, Bergwerke und Versorger hergestellt haben.
+why = Zeigt, ob die Industrie ausgelastet ist. Für Deutschland mit seiner großen Industrie wichtiger als für die USA.
+higher = Die Industrie hat mehr hergestellt als erwartet.
+lower = Die Industrie hat weniger hergestellt als erwartet.
+row = industrial production mom > Produktion zum Vormonat
+row = industrial production yoy > Produktion zum Vorjahr
+row = manufacturing production mom > Nur Fabriken, zum Vormonat
+row = manufacturing production yoy > Nur Fabriken, zum Vorjahr
+row = capacity utilization > Auslastung der Fabriken
+
+[hypotheken]
+only = USA
+name = Hypothekenzinsen
+match = mba*; *mortgage rate*
+main = mba 30-year mortgage rate; 30-year mortgage rate
+weight = low
+kind = housing
+what = Was ein Immobilienkredit in den USA gerade kostet und wie viele Menschen einen beantragt haben.
+why = Hohe Hypothekenzinsen bremsen Hauskäufe und den Hausbau.
+row = mba 30-year mortgage rate > Zins für 30 Jahre
+row = 30-year mortgage rate > Zins für 30 Jahre
+row = 15-year mortgage rate > Zins für 15 Jahre
+row = mba mortgage applications > Kreditanträge zur Vorwoche
+row = mba mortgage market index > Alle Kreditanträge, Index
+row = mba mortgage refinance index > Umschuldungen, Index
+row = mba purchase index > Kredite für Hauskäufe, Index
+
+[immobilien]
+name = Immobilienmarkt
+match = new home sales*; existing home sales*; pending home sales*; building permits*; housing starts*; nahb*; house price index*; s&p/case-shiller*; construction spending*; *baugenehmigung*; *baugewerbe*; *bauhauptgewerbe*; *häuserpreis*; *wohnimmobilien*; *immobilienpreis*
+main = housing starts; new home sales; existing home sales; pending home sales mom; nahb*; building permits*; s&p/case-shiller home price yoy; house price index yoy; construction spending mom
+weight = medium
+weight in Deutschland = low
+low = house price*; s&p/case-shiller*; construction spending*; *final; nahb*; *baugenehmigung*; *baugewerbe*; *bauhauptgewerbe*; *häuserpreis*; *wohnimmobilien*; *immobilienpreis*
+kind = housing
+what = Wie viele Häuser verkauft, begonnen oder genehmigt wurden und wie sich ihre Preise entwickeln.
+why = Häuser werden auf Kredit gekauft. Der Markt reagiert deshalb früh auf Zinsen und zieht Bauwerte, Möbelhändler und Banken mit.
+higher = Der Immobilienmarkt läuft besser als erwartet.
+lower = Der Immobilienmarkt läuft schlechter als erwartet.
+row = new home sales > Verkaufte neue Häuser im Jahr
+row = new home sales mom > Neue Häuser zum Vormonat
+row = existing home sales > Verkaufte bestehende Häuser im Jahr
+row = existing home sales mom > Bestehende Häuser zum Vormonat
+row = pending home sales mom > Unterschriebene Kaufverträge zum Vormonat
+row = pending home sales yoy > Unterschriebene Kaufverträge zum Vorjahr
+row = housing starts > Begonnene Häuser im Jahr
+row = housing starts mom > Begonnene Häuser zum Vormonat
+row = building permits > Baugenehmigungen im Jahr
+row = building permits mom > Baugenehmigungen zum Vormonat
+row = nahb housing market index > Stimmung der Hausbauer
+row = house price index > Hauspreise, Index
+row = house price index mom > Hauspreise zum Vormonat
+row = house price index yoy > Hauspreise zum Vorjahr
+row = s&p/case-shiller home price mom > Hauspreise in 20 Städten zum Vormonat
+row = s&p/case-shiller home price yoy > Hauspreise in 20 Städten zum Vorjahr
+row = construction spending mom > Bauausgaben zum Vormonat
+
+[opec]
+name = OPEC
+name in USA = OPEC
+match = *opec*
+weight = medium
+kind = energy
+what = Die Öl fördernden Länder beraten, wie viel sie fördern, oder legen ihren Monatsbericht vor.
+why = Fördern sie weniger, steigt meist der Ölpreis, fördern sie mehr, fällt er.
+row = opec*meeting > Treffen der OPEC
+row = opec monthly report > Monatsbericht der OPEC
+
+[oelvorraete]
+name = Ölvorräte
+match = eia crude*; eia cushing*; eia gasoline*; eia distillate*; eia heating oil*; eia refinery*; api crude oil*; baker hughes*; eia short-term*; iea oil*
+main = eia crude oil stocks change; api crude oil stock change; baker hughes oil rig count
+weight = medium
+low = api crude oil*; baker hughes*; eia short-term*; iea oil*
+kind = energy
+what = Wie viel Rohöl und Benzin in den US-Lagern dazugekommen oder abgeflossen ist. Die amtliche Zahl kommt meist mittwochs.
+why = Schrumpfen die Vorräte stärker als erwartet, steigt oft der Ölpreis und mit ihm die Aktien der Förderer. Fluglinien leiden dann.
+higher = Die Lager sind voller als erwartet. Das drückt meist auf den Ölpreis.
+lower = Die Lager sind leerer als erwartet. Das stützt meist den Ölpreis.
+row = eia crude oil stocks change > Rohölvorräte, Veränderung
+row = api crude oil stock change > Rohölvorräte laut Verband, Veränderung
+row = eia gasoline stocks change > Benzinvorräte, Veränderung
+row = eia distillate stocks change > Diesel- und Heizölvorräte, Veränderung
+row = eia heating oil stocks change > Heizölvorräte, Veränderung
+row = eia cushing crude oil stocks change > Vorräte im Hauptlager Cushing, Veränderung
+row = eia crude oil imports change > Einfuhren, Veränderung
+row = eia gasoline production change > Benzinherstellung, Veränderung
+row = eia distillate fuel production change > Dieselherstellung, Veränderung
+row = eia refinery crude runs change > Verarbeitung in Raffinerien, Veränderung
+row = eia short-term energy outlook > Prognose der Energiebehörde
+row = baker hughes oil rig count > Aktive Ölbohrungen
+row = baker hughes total rigs count > Alle aktiven Bohrungen
+
+[gasvorraete]
+name = Erdgasvorräte
+match = eia natural gas*; *gasspeicher*
+weight = low
+kind = energy
+what = Wie viel Erdgas in den US-Speichern dazugekommen oder abgeflossen ist. Die Zahl kommt meist donnerstags.
+why = Sie bewegt den Erdgaspreis stark, Aktien nur bei Förderern und Versorgern.
+higher = Die Speicher sind voller als erwartet. Das drückt meist auf den Gaspreis.
+lower = Die Speicher sind leerer als erwartet. Das stützt meist den Gaspreis.
+row = eia natural gas stocks change > Erdgasvorräte, Veränderung
+
+[anleiheauktion]
+name = Anleiheauktion
+match = *bill auction*; *note auction*; *bond auction*; *tips auction*; *frn auction*; *auktion*; treasury refunding*; *bund auction*
+main = 10-year*; 30-year*; 2-year*; 5-year*; 7-year*; 3-year*; 20-year*
+weight = low
+kind = bonds
+what = Der Staat leiht sich Geld und versteigert dafür Anleihen.
+why = Finden sich nur zu höheren Zinsen Käufer, steigen die Zinsen am ganzen Markt, und das drückt auf Aktien. Meist verläuft die Auktion geräuschlos.
+row = *-year tips auction > Staatsanleihe über * Jahre mit Inflationsschutz
+row = *-year frn auction > Staatsanleihe über * Jahre mit veränderlichem Zins
+row = *-year note auction > Staatsanleihe über * Jahre
+row = *-year bond auction > Staatsanleihe über * Jahre
+row = *-month bill auction > Staatspapier über * Monate
+row = *-week bill auction > Staatspapier über * Wochen
+row = *-day bill auction > Staatspapier über * Tage
+row = treasury refunding* > Plan für neue Staatsanleihen
+
+[bilanz-fed]
+name = Bilanz der Notenbank
+name in USA = Bilanz der Fed
+match = fed balance sheet; reserve balances*; ny fed*purchases*
+main = fed balance sheet
+weight = low
+kind = bonds
+what = Wie viele Anleihen die US-Notenbank hält und wie viel Geld die Banken bei ihr liegen haben.
+why = Verkauft die Fed Anleihen, zieht sie Geld aus dem Markt. Von Woche zu Woche ändert sich wenig.
+row = fed balance sheet > Bilanzsumme
+row = reserve balances with fed banks > Guthaben der Banken bei der Fed
+row = ny fed bill purchases* > Ankäufe der Fed in New York
+
+[aussenhandel]
+name = Außenhandel
+match = balance of trade*; goods trade balance*; exports*; imports*; current account*; *handelsbilanz*; *außenhandel*; *leistungsbilanz*; *tic flows*; foreign bond investment; overall net capital flows; *ausfuhr*; *einfuhr*; exporte*; importe*
+main = balance of trade*; goods trade balance*; *handelsbilanz*; *außenhandel*; current account*
+weight = medium
+weight in Deutschland = low
+low = *tic flows*; foreign bond investment; overall net capital flows; current account*; *leistungsbilanz*; goods trade balance*
+kind = trade
+what = Wie viel ein Land ins Ausland verkauft und wie viel es dort einkauft.
+why = Zölle und Handelsstreit zeigen sich hier zuerst. Einzelne Aktien bewegt die Zahl selten direkt.
+row = balance of trade > Ausfuhren minus Einfuhren
+row = goods trade balance > Nur Waren
+row = exports > Ausfuhren
+row = imports > Einfuhren
+row = current account > Leistungsbilanz
+row = net long-term tic flows > Geldzufluss aus dem Ausland, langfristig
+row = overall net capital flows > Geldzufluss aus dem Ausland
+row = foreign bond investment > Anleihekäufe aus dem Ausland
+
+[lagerbestaende]
+name = Lagerbestände
+name in USA = US-Lagerbestände im Handel
+match = retail inventories*; wholesale inventories*; business inventories*; wholesale sales*
+main = wholesale inventories mom*; business inventories mom; retail inventories*
+weight = low
+kind = spending
+what = Wie viel Ware bei Groß- und Einzelhändlern liegt.
+why = Volle Lager heißen oft, dass weniger bestellt wird. Für den Tageskurs selten wichtig.
+row = wholesale inventories mom > Lager der Großhändler zum Vormonat
+row = wholesale sales mom > Umsatz der Großhändler zum Vormonat
+row = retail inventories ex autos mom > Lager der Einzelhändler ohne Autos zum Vormonat
+row = business inventories mom > Lager aller Händler und Hersteller zum Vormonat
+
+[grosshandel]
+name = Großhandelsumsatz
+match = *großhandelsumsatz*; *großhandel*
+weight = low
+kind = spending
+what = Wie viel der Großhandel umgesetzt hat.
+why = Ein früher Hinweis darauf, ob Händler und Firmen Ware nachbestellen. Für Kurse selten wichtig.
+
+[staatshaushalt]
+name = Staatshaushalt
+match = monthly budget statement*; *staatshaushalt*; *gesamthaushalt*; *öffentliche*schulden*; *schuldenstand*; *steuereinnahmen*; government budget*; *finanzierungssaldo*
+weight = low
+kind = other
+what = Was der Staat eingenommen und ausgegeben hat.
+why = Ein großes Defizit bedeutet mehr Schulden und auf lange Sicht höhere Zinsen. Am selben Tag bewegt die Zahl selten etwas.
+row = monthly budget statement > Überschuss oder Defizit
+
+[konsumentenkredite]
+name = Konsumentenkredite
+match = consumer credit*; *household debt*; *consumer loans*; loan officer survey*
+weight = low
+kind = spending
+what = Um wie viel die Schulden der Haushalte gestiegen sind, etwa über Kreditkarten und Autokredite.
+why = Zeigt, ob der Konsum auf Pump läuft. Für Kurse selten wichtig.
+row = consumer credit change > Neue Kredite
+
+[autos]
+name = Autoverkäufe
+match = total vehicle sales*; used car prices*; *neuzulassung*; new car registrations*; *pkw*
+main = total vehicle sales
+weight = low
+kind = spending
+what = Wie viele Autos verkauft wurden und wie sich die Preise für Gebrauchtwagen entwickeln.
+why = Wichtig für Autobauer und Händler, für den Gesamtmarkt nebensächlich.
+row = total vehicle sales > Verkaufte Autos im Jahr
+row = used car prices mom > Gebrauchtwagenpreise zum Vormonat
+row = used car prices yoy > Gebrauchtwagenpreise zum Vorjahr
+
+[logistik]
+name = Logistikindex
+match = lmi*; *lkw-maut*; *baltic dry*
+weight = low
+kind = industry
+what = Wie ausgelastet Lager und Transporte sind.
+why = Ein früher Hinweis darauf, ob Waren bewegt werden. Selten wichtig für Kurse.
+row = lmi logistics managers index > Auslastung von Lagern und Transport
+
+[agrar]
+name = Getreidebericht
+match = *grain stocks*; wasde*; *crop*; *ernte*; prospective plantings*; acreage*
+weight = low
+kind = other
+what = Das US-Landwirtschaftsministerium meldet Vorräte und Ernten von Mais, Weizen und Soja.
+why = Bewegt Getreidepreise und die Aktien von Saatgut- und Landmaschinenherstellern.
+row = quarterly grain stocks - corn > Maisvorräte
+row = quarterly grain stocks - soy > Sojavorräte
+row = quarterly grain stocks - wheat > Weizenvorräte
+row = wasde report > Bericht zu Angebot und Nachfrage
+
+[insolvenzen]
+name = Insolvenzen
+match = *insolvenz*; *bankruptc*
+weight = low
+kind = other
+what = Wie viele Firmen und Privatleute zahlungsunfähig wurden.
+why = Zeigt mit Verzögerung, wie es der Wirtschaft geht. Für Banken wichtiger als für den Tageskurs.
+
+[verfallstag]
+name = Verfallstag
+own = yes
+match = großer verfallstag; verfallstag
+weight = medium
+high = großer verfallstag
+kind = other
+what = An diesem Tag laufen an den Börsen Optionen aus, an jedem dritten Freitag im März, Juni, September und Dezember zusätzlich die Terminkontrakte auf Indizes. Dieser große Verfallstag heißt auch Hexensabbat.
+why = Große Händler lösen Positionen auf oder tauschen sie in spätere. Vor allem in der letzten Handelsstunde wird viel umgesetzt, und die Kurse springen manchmal ohne jede Nachricht. Wer an diesem Abend handelt, sollte Limits setzen.
+
+[politik]
+name = Politik
+name in USA = US-Politik
+own = yes
+match = president * speech; *trump*; *election*; state of the union*; *tariff*; *wahl*; *gipfel*; *zölle*; *summit*
+weight = medium
+kind = politics
+what = Ein politischer Termin, der die Börse bewegen kann.
+why = Zölle, Gesetze und Wahlen ändern, wie viel Firmen verdienen. Wie stark die Kurse reagieren, lässt sich vorher kaum sagen.
+row = president * speech > Rede von Präsident *
+row = state of the union* > Rede zur Lage der Nation
