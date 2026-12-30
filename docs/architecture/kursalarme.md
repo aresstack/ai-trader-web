@@ -67,6 +67,10 @@ im Fenster steht der Alarm dann auf „wartet“.
 Beim ersten Start gibt es genau einen Alarm: „eine Order wird ausgeführt“. Er steht in der Liste und lässt sich
 dort ausschalten wie jeder andere.
 
+Jeder Knock-out-Schein im Depot oder Übungskonto bekommt von selbst einen Alarm (`by` = „Depot“, Schlüssel
+`knockout:<Schein>`), so weit vor der Schwelle, wie es unter „Meldungen“ eingestellt ist. Wer ihn löscht, bekommt ihn nicht
+wieder ([mehr](schein-und-basiswert.md#hinweise-zu-eigenen-scheinen)).
+
 **Treffer einer gespeicherten Suche:** Wer Suchen ausführt, stellt `AlertSearches` bereit (Auswahl und Öffnen)
 und reicht neue Treffer mit `desk.happened(…)` herein, `source` = `Happening.SCREENER`, die Suche im Detail
 `profile`.

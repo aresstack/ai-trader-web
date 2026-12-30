@@ -28,6 +28,11 @@ public final class Ui {
         return shortcut == null || shortcut.isBlank() ? text : text + "  (" + shortcut + ")";
     }
 
+    /** The same text for a label that wraps: a number stays on one line with the unit behind it, e.g. "90,00 €" or "5 %". */
+    public static String unitsKept(String text) {
+        return text.replaceAll("(?<=\\d) (?=\\p{Sc}|%|Pkt|PKT)", "\u00a0");
+    }
+
     /**
      * Open a popup under its button, right edges aligned, so it drops down like a menu. Only where
      * the screen has no room below does it open above the button instead.

@@ -4,6 +4,7 @@ import com.aresstack.aitrader.adapter.comdirect.LoginLocatorSettings;
 import com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings;
 import com.aresstack.aitrader.application.background.BackgroundModel;
 import com.aresstack.aitrader.application.defaults.Defaults;
+import com.aresstack.aitrader.application.product.ProductMemory;
 import com.aresstack.aitrader.application.profiles.IndicatorProfiles;
 import com.aresstack.aitrader.application.shortcut.Shortcuts;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
@@ -37,6 +38,7 @@ public final class SettingsPages {
     private NoticeSettings notices;
     private String systemNotices = "";
     private BackgroundModel background;
+    private ProductMemory products;
 
     /** @param accesses every login and key the program can use */
     public SettingsPages(BrokerLoginSettings login, Accesses accesses, LoginLocatorSettings locators) {
@@ -86,6 +88,12 @@ public final class SettingsPages {
         return this;
     }
 
+    /** When the user hears of the products they hold; without it the page of the notices says nothing about them. */
+    public SettingsPages products(ProductMemory value) {
+        products = value;
+        return this;
+    }
+
     /** What the program asks a language model by itself; without it the advisors' page says nothing about costs. */
     public SettingsPages background(BackgroundModel value) {
         background = value;
@@ -104,7 +112,7 @@ public final class SettingsPages {
         pages.addAll(List.of(
                 new ResearchPage(login, FinderDefaults.get()),
                 new SoundPage(SoundDevice.get())));
-        if (notices != null) pages.add(new NoticesPage(notices, systemNotices));
+        if (notices != null) pages.add(new NoticesPage(notices, systemNotices, products));
         pages.add(new AdvisorsPage(background));
         if (shortcuts != null) pages.add(new ShortcutsPage(shortcuts));
         pages.add(new AccessPage(accesses));

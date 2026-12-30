@@ -8,6 +8,7 @@ import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
+import com.aresstack.aitrader.application.tools.ToolTopic;
 import com.aresstack.aitrader.application.tools.ToolArguments;
 import com.aresstack.aitrader.application.trader.PositionSize;
 import com.aresstack.aitrader.application.trading.desk.TradingDesk;
@@ -83,6 +84,13 @@ public final class PlanTools {
     }
 
     public void register(DeskToolbox toolbox) {
+        toolbox.topic(ToolTopic.of("plan", "the user's trade plans: write one down together, with entry, stop, target, warrant and the number of "
+                        + "pieces that follows from the user's risk",
+                "Will der Nutzer etwas kaufen, haltet die Idee zusammen in einem Handelsplan fest: Frag nach, was ihm wichtig ist, und "
+                        + "schreib mit plan_write Idee, Einstieg, Stopp, Ziel und Schein auf; die Stückzahl kommt aus seinem Risiko. "
+                        + "plan_list und plan_read lesen, was es schon gibt.",
+                "handelsplan", "plan", "pläne", "kaufen", "kauf", "einsteigen", "einstieg", "stopp", "stop", "kursziel", "stückzahl", "wie viele stück",
+                "positionsgröße", "gewinn mitnehmen", "verlust begrenzen", "absichern"));
         toolbox.register(DeskTool.of("plan_list",
                 "The user's trade plans, the one changed last first: security, idea, state, entry, stop, target, pieces, product, last day.",
                 arguments -> DeskToolResult.text(list())));

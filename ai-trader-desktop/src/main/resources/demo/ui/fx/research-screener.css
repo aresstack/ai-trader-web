@@ -1,1 +1,59 @@
 /* Styles of the research feature 'screener'. Loaded after aitrader.css and trading.css. */
+.search-view { -fx-background-color: -at-surface; }
+.search-view .search-bar { -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
+.search-view .search-bar .progress-bar > .track { -fx-background-color: -at-border; -fx-background-insets: 0; -fx-background-radius: 3; }
+.search-view .search-bar .progress-bar > .bar { -fx-background-color: -at-accent; -fx-background-insets: 0; -fx-background-radius: 3; -fx-padding: 3; }
+.search-view .search-split { -fx-background-color: -at-surface; -fx-padding: 0; -fx-background-insets: 0; }
+.search-view .search-split > .split-pane-divider { -fx-background-color: -at-border; -fx-padding: 0 0.5 0 0.5; }
+.search-view .search-split:vertical > .split-pane-divider { -fx-padding: 0.5 0 0.5 0; }
+
+/* The searches: name, new hits, all hits. */
+.search-list { -fx-padding: 4 0; }
+.search-list .search-cell { -fx-cell-size: 27; -fx-padding: 0 8 0 10; }
+.search-list .search-cell:empty { -fx-padding: 0; }
+.search-list .search-cell.first-own { -fx-border-color: -at-border transparent transparent transparent; -fx-border-width: 1 0 0 0; }
+.search-list .search-cell:filled:selected { -fx-background-color: -at-accent-soft; }
+.combo-box-popup .list-view .list-cell.search-cell { -fx-padding: 0 8; -fx-cell-size: 26; }
+.search-count { -fx-text-fill: -at-text-muted; -fx-font-size: 11px; -fx-min-width: 22; -fx-alignment: center-right; }
+.hit-new { -fx-background-color: -at-accent-soft; -fx-background-radius: 7; -fx-text-fill: -at-accent; -fx-font-size: 10px; -fx-padding: 0 5; }
+
+/* The hits: numbers in the upper line of a row, the reason below them right across. */
+.hit-table .table-cell { -fx-alignment: top-left; -fx-padding: 4 6 0 6; }
+.hit-table .table-cell.number { -fx-alignment: top-right; }
+.hit-table .table-cell.hit-name { -fx-padding: 0 6 0 8; }
+.hit-table .table-row-cell { -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 0.5 0; }
+.hit-table .table-row-cell:odd { -fx-background-color: -at-surface; }
+.hit-table .table-row-cell:filled:hover { -fx-background-color: -at-hover; }
+.hit-table .table-row-cell:filled:selected { -fx-background-color: -at-selection; }
+.hit-table .table-row-cell:empty { -fx-border-color: transparent; }
+.hit-table .hit-title { -fx-font-weight: bold; }
+.hit-table .table-row-cell:filled:selected .hit-reason { -fx-text-fill: -at-text-muted; }
+.hit-table .table-row-cell:filled:selected .hit-new { -fx-text-fill: -at-accent; }
+.hit-table .table-row-cell:filled:selected .table-cell.price-up { -fx-text-fill: -at-up; }
+.hit-table .table-row-cell:filled:selected .table-cell.price-down { -fx-text-fill: -at-down; }
+.hit-table .hit-price { -fx-font-size: 11px; }
+.search-strip { -fx-background-color: -at-surface-raised; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; -fx-min-height: 24; }
+.search-strip .hyperlink { -fx-padding: 0; -fx-border-color: transparent; -fx-font-size: 11px; -fx-text-fill: -at-accent; }
+
+/* The selected hit. */
+.hit-detail { -fx-background-color: -at-surface; }
+.hit-detail .hit-heading { -fx-font-size: 14px; -fx-font-weight: bold; }
+.hit-detail .hit-text, .hit-detail .hit-text > .viewport { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0; }
+.hit-detail .hit-met { -fx-text-fill: -at-accent; -fx-font-weight: bold; }
+.hit-detail .hit-missed { -fx-text-fill: -at-text-faint; }
+.hit-detail .hit-now { -fx-font-weight: bold; }
+.stock-chart-names { -fx-padding: 0 0 0 2; }
+
+/* An own search in the making: every condition a sentence whose words can be changed. */
+.search-editor { -fx-background-color: -at-surface-raised; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
+.search-editor .button.primary { -fx-font-size: 11px; -fx-padding: 0 10; -fx-min-height: 24; -fx-pref-height: 24; -fx-max-height: 24; }
+.search-editor .condition-row { -fx-background-color: -at-surface; -fx-background-radius: 4; -fx-border-color: -at-border; -fx-border-radius: 4; -fx-padding: 3 3 3 6; }
+.search-editor .condition-word { -fx-text-fill: -at-text-muted; -fx-font-size: 11px; }
+.search-editor .condition-count { -fx-text-fill: -at-text-muted; -fx-font-size: 11px; }
+.search-editor .button.condition-chip { -fx-text-fill: -at-text; -fx-border-color: -at-border; -fx-border-radius: 3; }
+.search-editor .choice-menu { -fx-background-color: transparent; -fx-border-color: -at-border; }
+.search-editor .choice-menu:hover { -fx-background-color: -at-hover; }
+.search-editor .text-field.condition-number { -fx-alignment: center-right; -fx-padding: 0 5; -fx-font-size: 11px; }
+.search-editor .text-field.condition-number.invalid { -fx-border-color: -at-warn; }
+.search-editor .button.condition-add { -fx-font-size: 11px; -fx-padding: 0 9 0 7; -fx-background-color: transparent; -fx-border-color: -at-border; }
+.search-editor .button.condition-add:hover { -fx-background-color: -at-hover; }
