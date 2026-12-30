@@ -55,6 +55,24 @@ class FundCourseTest {
         assertEquals(0, fund.deepestFall(Span.HALF_YEAR), 1e-9);
     }
 
+    @Test void aNewerReadingTakesThePlaceOfTheLastDays() {
+        FundCourse deep = course(LocalDate.of(2016, 1, 4), day -> 100);
+        LocalDate next = LAST.plusDays(1);
+        FundCourse newer = FundCourse.of(3, at -> next.minusDays(2 - at), at -> 110 + at);
+        FundCourse whole = deep.continued(newer);
+        assertEquals(deep.size() + 1, whole.size());
+        assertEquals(deep.first(), whole.first());
+        assertEquals(next, whole.last());
+        assertEquals(12, whole.change(Span.TEN_YEARS), 1e-9);
+        assertEquals(110, whole.close(whole.on(LAST.minusDays(1))), 1e-9, "the price of that day has been read again");
+        assertEquals(100, whole.close(whole.on(LAST.minusDays(4))), 1e-9);
+
+        FundCourse none = FundCourse.of(List.of());
+        assertSame(deep, deep.continued(none));
+        assertEquals(3, none.continued(newer).size());
+        assertEquals(3, newer.continued(newer).size());
+    }
+
     @Test void daysWithoutAPriceAreLeftOut() {
         FundCourse fund = FundCourse.of(3, at -> LAST.minusDays(2 - at), at -> at == 1 ? 0 : 10 + at);
         assertEquals(2, fund.size());

@@ -26,13 +26,13 @@ import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.present.Presentable;
 import demo.ui.fx.present.Stagehand;
+import demo.ui.fx.research.daily.PaidItem;
 import demo.ui.fx.research.finder.FinderDesk;
 import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.ChoiceMenu;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.IconButton;
-import demo.ui.fx.ui.MenuTips;
 import demo.ui.fx.ui.Sparkline;
 import demo.ui.fx.ui.Ui;
 import demo.ui.fx.workspace.DesktopContext;
@@ -121,7 +121,8 @@ final class HypothesisView extends BorderPane implements Presentable {
     private final IconButton edit = new IconButton(InsightIcons.PENCIL, "Hypothese ändern");
     private final MenuButton renew = new MenuButton();
     private final MenuItem fromData = new MenuItem("Aus Daten, kostenlos");
-    private final MenuItem byAdvisors = new MenuItem("Mit Einschätzung der Berater");
+    private final PaidItem byAdvisors = new PaidItem("hypothesis-renew-advisors", "Mit Einschätzung der Berater",
+            "Ein Sprachmodell wägt die Befunde ab. Es bekommt die Hypothese und was hier steht, aber nichts aus deinem Depot.");
     private final ProgressBar progress = new ProgressBar(ProgressIndicator.INDETERMINATE_PROGRESS);
     private final Label trouble = Statements.text("", "report-trouble");
     private final VBox top = new VBox();
@@ -202,7 +203,6 @@ final class HypothesisView extends BorderPane implements Presentable {
         renew.setTooltip(new Tooltip("Hypothese neu prüfen, mit den Daten von jetzt"));
         fromData.setId("hypothesis-renew-data");
         fromData.setOnAction(event -> host.refresh(page.hypothesis()));
-        byAdvisors.setId("hypothesis-renew-advisors");
         byAdvisors.setOnAction(event -> host.assess(page.hypothesis()));
         renew.getItems().addAll(fromData, byAdvisors);
         renew.setOnShowing(event -> price());
@@ -230,17 +230,13 @@ final class HypothesisView extends BorderPane implements Presentable {
         top.getChildren().add(line);
     }
 
-    /** What the advisors would cost is asked when somebody opens the menu; until the answer is here the last one stands. */
+    /** What the advisors would cost for this hypothesis. */
     private void price() {
         if (page == null) return;
         Hypothesis hypothesis = page.hypothesis();
-        context.worker().execute(() -> {
+        byAdvisors.price(context.worker(), () -> {
             InsightModel.Price price = insights.price(hypothesis);
-            Platform.runLater(() -> {
-                byAdvisors.setText("Mit Einschätzung der Berater" + (price.possible() && !price.words().isEmpty() ? ", " + price.words() : ""));
-                byAdvisors.setDisable(!price.possible());
-                MenuTips.tip(byAdvisors, price.possible() ? "Ein Sprachmodell wägt die Befunde ab. Es bekommt die Hypothese und was hier steht, aber nichts aus deinem Depot." : price.obstacle());
-            });
+            return new PaidItem.Price(price.words(), price.obstacle());
         });
     }
 
@@ -348,6 +344,7 @@ final class HypothesisView extends BorderPane implements Presentable {
     }
 
     private void begin() {
+        byAdvisors.forget();
         opened.clear();
         earlier = null;
         trouble("");
@@ -597,7 +594,7 @@ final class HypothesisView extends BorderPane implements Presentable {
             page = null;
             show(same);
         }));
-        if (shown.outdated()) card.getChildren().add(Statements.text("Seither gibt es neuere Daten.", "statement-source"));
+        if (!shown.outdated().isEmpty()) card.getChildren().add(Statements.text(shown.outdated(), "statement-source"));
         int at = 0;
         for (Assessment.Paragraph paragraph : shown.paragraphs()) {
             VBox said = new VBox(1);

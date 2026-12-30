@@ -82,6 +82,7 @@ class LabPanelTest {
     private final Calculations calculations = new Calculations(room, new Memory(), DemoLab.CLOCK, () -> PythonLook.DARK.withWidth(width.get()));
     private final Links links = new Links();
     private final Depot depot = new Depot();
+    private final AskLab menu = new AskLab();
     private DemoLab lab;
     private FxWorkspace workspace;
     private LabPanel panel;
@@ -110,7 +111,7 @@ class LabPanelTest {
     }
 
     private LabPanel panel() {
-        return new LabPanel(calculations, width::set, new LabMarkets(lab.services), lab.context, workspace);
+        return new LabPanel(calculations, width::set, new LabMarkets(lab.services), menu, lab.context, workspace);
     }
 
     @AfterEach void close() throws Exception {
@@ -318,6 +319,31 @@ class LabPanelTest {
         assertNull(onFx(() -> results().getValue()));
         assertEquals(DateTimeFormatter.ofPattern("dd.MM. HH:mm").format(DemoLab.CLOCK.instant().atZone(ZoneId.systemDefault())), answered("setbacks"));
         assertEquals("", answered("moves"));
+    }
+
+    /** "Im Forschungslabor fragen" in the menu of a security, whether the window is open or opens for it. */
+    @Test void whoeverComesWithASecurityFindsTheQuestionsAboutIt() throws Exception {
+        look(BANK);
+        calculate("Kurse von heute", "prices()", report(table("Heute")));
+        await("the result", () -> texts().contains("Heute"));
+        onFx(() -> {
+            menu.ask(workspace, INDUSTRY);
+            return null;
+        });
+        assertTrue(asks());
+        assertEquals("Demo Industrie AG", subject());
+        assertEquals(List.of(""), reasons("setbacks", "moves", "earnings", "market"));
+
+        onFx(() -> {
+            panel.close();
+            menu.ask(workspace, WARRANT);
+            panel = panel();
+            stage.getScene().setRoot(new BorderPane(panel.node()));
+            return null;
+        });
+        await("the kept results are read", () -> onFx(() -> results().getItems().size()) == 1);
+        assertTrue(asks(), "a result from before does not push them away");
+        assertEquals(WARRANT.name(), subject());
     }
 
     @Test void anAnswerFromBeforeIsThereAtOnceUntilTheNewOneComes() throws Exception {

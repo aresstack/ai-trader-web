@@ -110,6 +110,37 @@ class TradeFlowTest {
         assertTrue(flow(TimeAndSalesWindow.TODAY, true, null).isEmpty(), "prices without pieces have no sum");
     }
 
+    @Test void aListThatIsCutOffTellsOnlyWhatItHolds() {
+        // The list begins 200 seconds ago: what was traded in the last five minutes is not known.
+        trades(NOW, Duration.ofSeconds(2), 101, 50);
+        TradeFlow part = part(NOW.minusSeconds(240));
+        assertEquals(Span.DAY, part.span());
+        assertFalse(part.whole());
+        assertEquals("Seit 11:56: 101 Umsätze mit 5.050 Stück für 101.051 €, 50 % davon Käufe.", told(part));
+        // Twenty minutes hold them.
+        ticks.clear();
+        trades(NOW, Duration.ofSeconds(10), 121, 50);
+        TradeFlow enough = part(NOW.minusSeconds(1300));
+        assertEquals(Span.FIVE_MINUTES, enough.span());
+        assertTrue(enough.whole());
+        // Of the last day nothing is missing when the list reaches back to the one before.
+        trades(NOW.minus(Duration.ofDays(1)), Duration.ofMinutes(1), 30, 10);
+        assertTrue(TradeFlow.of(list(NOW.minus(Duration.ofDays(1)).minusSeconds(4000), TimeAndSalesWindow.SINCE_YESTERDAY), TimeAndSalesWindow.SINCE_YESTERDAY, NOW, false, BERLIN, null)
+                .orElseThrow().whole());
+    }
+
+    /** The trades of today, of which only those from a later time on were asked for. */
+    private TradeFlow part(Instant start) {
+        return TradeFlow.of(list(start, TimeAndSalesWindow.TODAY), TimeAndSalesWindow.TODAY, NOW, true, BERLIN, null).orElseThrow();
+    }
+
+    private TimeAndSalesView list(Instant start, TimeAndSalesWindow window) {
+        TimeAndSalesView view = TimeAndSalesProjection.project(new TickHistorySnapshot(LISTING, new TickHistoryRequest(start, 2000), ticks, 0, NOW), new QuoteTrail(), window,
+                start.minus(Duration.ofHours(3)));
+        assertTrue(view.cutOff());
+        return view;
+    }
+
     @Test void oneTradeInWords() {
         trades(NOW, Duration.ofSeconds(30), 40, 1200);
         TimeAndSalesView view = TimeAndSalesProjection.project(new TickHistorySnapshot(LISTING, new TickHistoryRequest(NOW, 2000), ticks, 0, NOW), new QuoteTrail());

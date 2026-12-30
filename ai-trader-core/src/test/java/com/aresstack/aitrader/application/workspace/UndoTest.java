@@ -388,6 +388,30 @@ class UndoTest {
         assertTrue(watchlists.find("tech").orElseThrow().groups().isEmpty());
     }
 
+    @Test void manyValuesAddedAtOnceLeaveTogether() {
+        run(new AddManyToWatchlist("tech", null, List.of(entry("X").withGroup("Chips"), entry("B"), entry("Y"), entry("Z").withGroup("Chips"))));
+        assertEquals("XZABCDEY", names("tech"), "each at the end of its group, and what is there already stays where it is");
+        assertEquals("3 Werte zu „Tech“ hinzugefügt", newest());
+        watchlists.add("tech", entry("V"));
+        run(new Undo());
+        assertEquals("ABCDEV", names("tech"));
+        run(new AddManyToWatchlist("tech", null, List.of(entry("A"), entry("B"))));
+        assertNull(newest(), "nothing has changed");
+    }
+
+    @Test void aListMadeForManyValuesGoesWithThem() {
+        run(new AddManyToWatchlist("chips", "Chips", List.of(entry("X"), entry("Y"))));
+        assertEquals("XY", names("chips"));
+        assertEquals("„Chips“ mit 2 Werten angelegt", newest());
+        run(new Undo());
+        assertTrue(watchlists.find("chips").isEmpty());
+        // Once the user has put something of his own on it the list stays.
+        run(new AddManyToWatchlist("chips", "Chips", List.of(entry("X"), entry("Y"))));
+        watchlists.add("chips", entry("Z"));
+        run(new Undo());
+        assertEquals("Z", names("chips"));
+    }
+
     @Test void whatIsPutWhereItStoodIsNoStep() {
         move("tech", "tech", new WatchlistPlace("", new ListingId("C.ETR")), "B");
         assertEquals("ABCDE", names("tech"));

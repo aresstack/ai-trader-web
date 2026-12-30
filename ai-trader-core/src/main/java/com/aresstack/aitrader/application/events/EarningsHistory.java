@@ -218,7 +218,8 @@ public final class EarningsHistory {
         return record;
     }
 
-    private static boolean result(EventDetails details) {
+    /** Whether the figures of a report are out. */
+    static boolean result(EventDetails details) {
         return details instanceof EventDetails.Earnings earnings && (earnings.epsActual() != null || earnings.revenueActual() != null);
     }
 

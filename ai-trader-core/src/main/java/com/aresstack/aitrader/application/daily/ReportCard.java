@@ -76,7 +76,7 @@ public final class ReportCard implements TodayCard {
         DailyReports reports = room.reports();
         DailyReport now = reports.current().orElse(null);
         if (now == null && !room.possible()) return TodayContent.NOTHING;
-        List<TodayLine> lines = now != null ? lines(now, moment.today()) : reports.newest().map(earlier -> points(earlier, moment.today())).orElse(List.of());
+        List<TodayLine> lines = now != null ? lines(now, moment) : reports.newest().map(earlier -> points(earlier, moment)).orElse(List.of());
         return TodayContent.of(lines.stream().limit(MOST).toList()).titled(reports.fitting().noun()).head(listen(now, moment)).pending(room.writing());
     }
 
@@ -88,8 +88,8 @@ public final class ReportCard implements TodayCard {
                 .detail(report.parts().stream().map(part -> part.section().title(report.kind())).collect(Collectors.joining("\n")));
     }
 
-    private static List<TodayLine> lines(DailyReport report, LocalDate today) {
-        List<TodayLine> ahead = points(report, today);
+    private static List<TodayLine> lines(DailyReport report, TodayMoment moment) {
+        List<TodayLine> ahead = points(report, moment);
         List<TodayLine> lines = new ArrayList<>(switch (report.kind()) {
             case MORNING, BEFORE_NEW_YORK -> List.of();
             // Both stand side by side: how it went, and what comes next.
@@ -102,10 +102,12 @@ public final class ReportCard implements TodayCard {
 
     // ── What to keep an eye on ──────────────────────────────────
 
-    /** The points of a report that are still to come. */
-    private static List<TodayLine> points(DailyReport report, LocalDate today) {
-        boolean later = report.watch().stream().anyMatch(point -> point.day().isAfter(today));
-        return report.watch().stream().filter(point -> !point.day().isBefore(today)).map(point -> {
+    /** The points of a report that are still to come: at night nobody wants to read what the morning expected of the day. */
+    private static List<TodayLine> points(DailyReport report, TodayMoment moment) {
+        LocalDate today = moment.today();
+        List<WatchPoint> ahead = report.watch().stream().filter(point -> point.ahead(moment.now().atZone(TodayMoment.ZONE).toLocalDateTime())).toList();
+        boolean later = ahead.stream().anyMatch(point -> point.day().isAfter(today));
+        return ahead.stream().map(point -> {
             DailyFact fact = report.facts(DailySection.WATCH).stream().filter(each -> each.statement().equals(point.text())).findFirst().orElse(null);
             String time = fact == null || fact.time() == null ? "" : DailyText.time(fact.time()) + " · ";
             return TodayLine.of("watch-" + point.kind() + "-" + point.key(), name(point)).lead(later ? day(point.day(), today) : "").note(time + reason(point))
@@ -115,7 +117,7 @@ public final class ReportCard implements TodayCard {
 
     /** What a report says that has no point to name: "Heute drängt sich nichts auf: kein großer Termin, …". */
     private static List<TodayLine> nothing(DailyReport report) {
-        return report.facts(DailySection.WATCH).stream().filter(fact -> fact.statement().contains(": ")).limit(1)
+        return report.facts(DailySection.WATCH).stream().filter(fact -> fact.subject().isEmpty() && fact.statement().contains(": ")).limit(1)
                 .map(fact -> TodayLine.of("nothing", "Nichts drängt sich auf").note(DailyText.upper(fact.statement().substring(fact.statement().indexOf(": ") + 2))).to(to(report, fact))).toList();
     }
 

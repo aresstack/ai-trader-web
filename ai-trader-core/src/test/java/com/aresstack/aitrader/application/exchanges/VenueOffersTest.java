@@ -13,6 +13,7 @@ import com.aresstack.aitrader.domain.MarketDataSnapshot.Quote;
 import com.aresstack.aitrader.domain.OrderDraft.Side;
 import com.aresstack.aitrader.domain.currency.ExchangeRate;
 import com.aresstack.aitrader.domain.depth.BookSide;
+import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.trading.DataQuality;
 import com.aresstack.aitrader.domain.trading.cost.FeeRule;
 import com.aresstack.aitrader.domain.trading.cost.FeeSchedule;
@@ -113,6 +114,18 @@ class VenueOffersTest {
         assertTrue(abroad.value().orElseThrow().converted());
         assertEquals("EUR", answer.currency());
         assertFalse(answer.feesMissing());
+        assertEquals(1, answer.rates(RATES).size(), "one rate for all venues in dollars, and none for euros");
+        assertTrue(answer.rates(RATES).getFirst().startsWith("1 EUR = 1,2500 USD"), answer.rates(RATES)::toString);
+    }
+
+    /** A sum of money becomes the pieces it pays for at the best price; a number once found stays while it still fits. */
+    @Test void aSumOfMoneyIsComparedByItsPieces() {
+        VenueOffers offers = new VenueOffers(tariff(rule("all", "", "4.90", null)), RATES);
+        ExchangeBoard board = new ExchangeBoard(SHARE, List.of(quote(TRADEGATE, "99.90", "100.30", "500", EVENING, EVENING), quote(STUTTGART, "99.90", "101.00", "500", EVENING, EVENING)), EVENING);
+        OrderAmount thousand = OrderAmount.money(new BigDecimal(1000));
+        same("9", offers.compare(board, ProductLink.itself(SHARE), Side.BUY, thousand, null).order().quantity());
+        same("10", offers.compare(board, ProductLink.itself(SHARE), Side.BUY, thousand, BigDecimal.TEN).order().quantity());
+        same("25", offers.compare(board, ProductLink.itself(SHARE), Side.SELL, OrderAmount.pieces(new BigDecimal(25)), null).order().quantity());
     }
 
     @Test void aFeeInDollarsIsMeantForOrdersInDollars() {
@@ -198,6 +211,7 @@ class VenueOffersTest {
                 quote(NEW_YORK, "80", "80.10", "500", EVENING, EVENING), quote(TRADEGATE, "100", "100.20", "500", EVENING, EVENING));
         assertEquals("Tradegate", mixed.best().orElseThrow().listing().venue());
         assertEquals(0, mixed.row(NEW_YORK.id()).orElseThrow().rank());
+        assertEquals(List.of("kein Kurs"), mixed.rates(RATES), "and it can be said why");
         // With dollars alone the dollars are compared.
         VenueOffers.Answer alone = buy(tariff(rule("all", "", "4.90", null)), CurrencyRates.none(), SHARE, "10", EVENING,
                 quote(NEW_YORK, "80", "80.10", "500", EVENING, EVENING), quote(venue("NAS", "Nasdaq", "USD"), "80", "80.05", "500", EVENING, EVENING));
@@ -274,7 +288,7 @@ class VenueOffersTest {
         for (String type : List.of("Aktie", "Optionsschein", "Fonds", "ETF", "Mini-Future", "Strukturiertes Produkt", "Anleihe")) {
             groups.add(VenueOffers.productGroup(new Instrument("i", "n", "", "EUR", "", "", BigDecimal.ONE, List.of(), "", type)));
         }
-        assertEquals(List.of("SHARE", "WARRANT", "ETF", "ETF", "CERTIFICATE", "CERTIFICATE", ""), groups);
+        assertEquals(List.of("SHARE", "WARRANT", "ETF", "ETF", "KNOCK_OUT", "CERTIFICATE", ""), groups);
     }
 
     @Test void theLastTradingDayOfTheYearEndsEarlyAtXetra() {

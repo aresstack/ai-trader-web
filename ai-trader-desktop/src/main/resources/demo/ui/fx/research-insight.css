@@ -38,6 +38,8 @@
 .hypotheses .sheet-name { -fx-font-size: 13px; }
 
 /* Stating one */
+/* Without it the hint in an empty field is darker than the field itself in the dark theme. */
+.hypothesis-dialog .text-area { -fx-prompt-text-fill: -at-text-faint; }
 .hypothesis-dialog .chosen-chips .chosen { -fx-background-color: -at-accent-soft; -fx-background-radius: 12; -fx-padding: 0 1 0 10; }
 .hypothesis-dialog .chosen-lines .chosen { -fx-background-color: -at-hover; -fx-background-radius: 4; -fx-padding: 0 1 0 8; }
 .insight-notice { -fx-text-fill: -at-warn; -fx-padding: 3 8 3 8; -fx-font-size: 11px; }

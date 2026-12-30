@@ -417,6 +417,11 @@ final class Look {
                 .map(grid -> new Stagehand.Selected(grid.selected() + 1, grid.row(grid.selected())));
     }
 
+    /** How often rows of a table were handed on with a double click; -1 where selecting one is all there is to do. */
+    int picks(String table) {
+        return grids(table).stream().mapToInt(Grid::picks).max().orElse(-1);
+    }
+
     void unselect(String table) {
         (table.isBlank() ? reader.grids() : reader.grid(table).stream().toList()).forEach(Grid::unselect);
     }

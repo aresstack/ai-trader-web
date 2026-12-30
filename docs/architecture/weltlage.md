@@ -114,8 +114,10 @@ Uhr der Bühne. Tag und Nacht, Handelsplätze, Kurse, Meldungen und Termine zeig
 - **Meldungen.** Schlagzeilen des Brokers und der Zusatzquellen aus den drei Tagen vor dem gezeigten
   Zeitpunkt, verortet über Namen im Titel, die Quelle und, wo der Broker ISO-Codes mitgibt, dessen
   Länderkennzeichen.
-- **Termine.** Wirtschaftsdaten aus dem Ereigniskalender für die sieben Tage ab dem gezeigten Tag.
-  Unternehmenstermine liegen nicht auf der Kugel, weil der Kalender Unternehmen ohne Land kennt.
+- **Termine.** Wirtschaftsdaten, Notenbanken und Politik aus dem Ereigniskalender für die sieben Tage ab dem gezeigten Tag,
+  so benannt und zusammengefasst wie dort (`WorldEvents`): ein Eintrag je Termin, auf Deutsch und in deutscher Zeit. Der
+  Länderkasten nennt die wichtigsten zuerst; ein Klick schlägt den Termin im Kalender auf. Ein Termin des Euroraums steht bei
+  jedem Mitglied. Unternehmenstermine liegen nicht auf der Kugel, weil der Kalender Unternehmen ohne Land kennt.
 - Was auf einem Land steht, gehört zum Kartenmodus: Zahl der Vorgänge, Bewegung des Leitindex, Zahl der Termine.
 - Ein Modus ohne Daten lässt sich nicht wählen. Was je Datenart vorliegt und von welchem Tag die Kurse sind,
   steht am Fensternamen; warum ein Modus blass ist, sagt der Tooltip seines Knopfes.
@@ -130,6 +132,24 @@ den Port `WorldMarketSource`, `WorldEvents` und `WorldNews` mit Zeitfenster. In 
 `research/history/index`), sodass die Kugel schon vor der Anmeldung den letzten Stand zeigt; im
 Demo-Modus liefert `DemoWorldMarkets` erfundene Verläufe. `WorldPanel` rechnet je Zeitpunkt und
 reicht der Kugel Farben und Karteninhalt (`showColours`, `showFacts`).
+
+## Politik-Kalender (2026-12-30)
+
+Zinsentscheide, Wahlen, Gipfel und Fristen für Zölle und Haushalte liefert kein Anbieter kostenlos. Sie stehen deshalb von Hand
+gepflegt in `application/world/politics-dates.tsv`, jede Zeile mit dem Satz, worum es geht, den Vorgängen, zu denen sie gehört,
+und der Seite, auf der der Tag steht (Stand 30.12.2026, 75 Zeilen für 2027). Der Kopf der Datei erklärt die Spalten.
+
+- **`WorldDates`** liest sie und ist eine Quelle des Ereigniskalenders. So erscheinen die Termine dort, auf der Kugel, im
+  Tagesbericht und bei den Beratern, ohne dass jemand davon wissen muss. Wird ein Tag in der Datei geändert, verschwindet der
+  alte von selbst.
+- **Ohne festen Tag** (`2027-02-01..2027-03-31`) steht etwas nicht im Kalender, denn dort hätte es einen erfundenen Tag. Es
+  steht am Vorgang („voraussichtlich im Februar oder März“) und in `world_events` unter „Noch ohne festen Tag“.
+- **`CaseDates`** sagt, worauf ein Vorgang zuläuft: aus der Datei, und aus dem Kalender die Zahlen, die `topics.txt` in der
+  Zeile `termine` nennt (zur Inflation der nächste Preisbericht). Es fragt keine Quelle und nimmt, was der Kalender schon weiß.
+- **Pflegen:** Die Liste reicht bis Dezember 2027 und muss für 2028 erneuert werden. `WorldDatesTest` prüft jede Zeile: lesbar,
+  mit Quelle, Vorgänge vorhanden, Land auffindbar.
+
+Im Demo-Modus erfindet `DemoWorldDates` Termine, die mit dem Tag mitwandern.
 
 ## Branchen auf der Kugel (2026-12-30)
 

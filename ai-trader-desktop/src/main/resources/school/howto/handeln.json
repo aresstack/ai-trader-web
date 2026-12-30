@@ -201,11 +201,22 @@
     "question": "Was kostet mich eine Order?",
     "also": ["Gebühren", "Orderprovision", "Kosten vorher sehen", "ab wann bin ich im Plus", "Gewinnschwelle"],
     "window": "order",
-    "answer": "Die Ordermaske zeigt Kurswert, Gebühr und Summe, bevor du etwas abschickst. Dazu kommt die Spanne zwischen Geld und Brief.\nBeides zahlst du zweimal, beim Kauf und beim Verkauf.",
+    "answer": "Die Ordermaske zeigt Kurswert, Gebühr und Summe, bevor du etwas abschickst. Dazu kommt die Spanne zwischen Geld und Brief. Beides zahlst du zweimal, beim Kauf und beim Verkauf.\nWas deine Bank für welchen Betrag nimmt, steht in den Einstellungen unter „Gebühren“. Dort trägst du auch einen Rabatt ein.",
     "steps": [
       {"say": "Sobald hier eine Menge steht, siehst du unter der Order Kurswert, Gebühr und Summe.", "do": [{"open": {"window": "order"}}, {"point": {"window": "order", "target": "Menge"}}]}
     ],
     "lesson": "order/gebuehren-und-gewinnschwelle"
+  },
+  {
+    "id": "schein-ohne-gebuehr",
+    "question": "Bei welchen Scheinen zahle ich keine Ordergebühr?",
+    "also": ["Optionsscheine ohne Gebühr", "gebührenfrei handeln", "kostenlos handeln", "Premium-Partner", "Aktion von comdirect", "0 Euro Ordergebühr"],
+    "window": "warrants",
+    "answer": "Bei comdirect sind Optionsscheine und Zertifikate von BNP Paribas, Morgan Stanley und Société Générale frei, sobald eine Order mindestens 1.000 € groß ist. Bringt der Verkauf weniger, kostet er wieder Gebühr.\nTurbos und Knock-outs gehören nicht dazu, denn dort darf seit Juni 2026 keine Bank mehr Gebühren nachlassen. Wähl trotzdem zuerst den passenden Schein, eine große Spanne kostet schnell mehr als die Gebühr.",
+    "steps": [
+      {"say": "Hier suchst du dir aus, von welcher Bank der Schein kommen soll.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Emittent"}}]}
+    ],
+    "lesson": "derivate/spanne-und-emittent"
   },
   {
     "id": "gueltigkeit-waehlen",
@@ -505,9 +516,9 @@
   {
     "id": "womit-verdiene-ich",
     "question": "Womit verdiene ich Geld, und womit verliere ich es?",
-    "also": ["welche Käufe lohnen sich", "Auswertung nach Grund", "beste Tageszeit", "Aktien oder Optionsscheine", "eigene Statistik"],
+    "also": ["welche Käufe lohnen sich", "Auswertung nach Grund", "beste Tageszeit", "Aktien oder Optionsscheine", "eigene Statistik", "welcher Handelsstil passt zu mir", "lohnt sich Daytrading bei mir", "wie lange soll ich halten"],
     "window": "journal",
-    "answer": "Das Tagebuch vergleicht deine Geschäfte nach Grund, Papierart, Wertpapier oder Tageszeit. Ganz oben steht, was am meisten gekostet hat.\nBlasse Zeilen haben weniger als fünf Geschäfte. Das kann reiner Zufall sein.",
+    "answer": "Das Tagebuch vergleicht deine Geschäfte nach Grund, Papierart, Haltedauer, Wertpapier oder Tageszeit. Ganz oben steht, was am meisten gekostet hat.\nBlasse Zeilen haben weniger als fünf Geschäfte. Das kann reiner Zufall sein.",
     "steps": [
       {"say": "Dieser Schalter vergleicht deine Geschäfte miteinander.", "do": [{"open": {"window": "journal"}}, {"set": {"window": "journal", "setting": "Auswertung", "value": "an"}}, {"point": {"window": "journal", "target": "Auswertung"}}]},
       {"say": "Und hier wählst du, wonach.", "do": [{"point": {"window": "journal", "target": "Wonach"}}]}

@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.alerts.sources;
 
 import com.aresstack.aitrader.application.alerts.AlertSource;
 import com.aresstack.aitrader.application.insider.InsiderTrades;
+import com.aresstack.aitrader.application.insider.InsiderWords;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.alerts.Alert;
 import com.aresstack.aitrader.domain.alerts.AlertText;
@@ -92,7 +93,7 @@ public final class InsiderReports implements AlertSource {
         List<Happening> reports = new ArrayList<>();
         byReport.forEach((id, own) -> {
             InsiderTransaction first = own.getFirst();
-            String who = first.person() + (first.role().isEmpty() ? "" : ", " + first.role());
+            String office = InsiderWords.function(first.role()), who = InsiderWords.person(first.person()) + (office.isEmpty() ? "" : ", " + office);
             reports.add(new Happening(Happening.INSIDER, id, first.publishedAt(), who + amount(own), "", about,
                     Map.of(InsiderCondition.SIDE, first.type() == com.aresstack.aitrader.domain.insider.InsiderTransactionType.PURCHASE
                             ? InsiderCondition.BUY : InsiderCondition.SELL)));

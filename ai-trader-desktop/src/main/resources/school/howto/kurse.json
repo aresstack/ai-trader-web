@@ -320,6 +320,17 @@
     "lesson": "programm/watchlist"
   },
   {
+    "id": "viele-werte-einfuegen",
+    "question": "Wie bringe ich eine ganze Liste von Aktien in die Watchlist?",
+    "also": ["viele Werte auf einmal", "Liste einfügen", "mehrere Aktien hinzufügen", "Werte einfügen", "CSV-Datei einlesen", "Liste aus Excel", "Watchlist importieren", "Strg+V"],
+    "window": "watchlist",
+    "answer": "Kopier die Liste, klick in die Watchlist und drück Strg+V. Es genügen Namen, WKN oder ISIN, auch aus einer Tabelle.\nEin Fenster zeigt dir, was gefunden wurde. Nimm den Haken weg, wo du etwas nicht willst, und klick auf „Hinzufügen“.\nEine CSV-Datei ziehst du einfach auf die Watchlist.",
+    "steps": [
+      {"say": "Im Menü mit den drei Punkten steht „Werte einfügen“. Schneller geht es mit Strg+V in der Liste.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Watchlist anlegen, umbenennen, löschen"}}]}
+    ],
+    "lesson": "programm/watchlist"
+  },
+  {
     "id": "standardliste",
     "question": "Wie lege ich fest, auf welche Watchlist der Stern geht?",
     "also": ["Standardliste", "Standard festlegen", "Standard aufheben", "Stern immer dieselbe Liste", "Stern schraffiert", "halber Stern"],

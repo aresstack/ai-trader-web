@@ -41,4 +41,15 @@ public record MarketEvent(EventKind kind, EventSubject subject, EventTiming timi
     public MarketEvent withSubject(EventSubject newSubject) {
         return new MarketEvent(kind, newSubject, timing, status, source, period, details);
     }
+
+    /**
+     * This statement together with what the same source said about the same day before. A table that names the day without
+     * saying how sure it is, like that of a screener, takes back neither that the day is guessed nor what is expected.
+     */
+    public MarketEvent completedBy(MarketEvent before) {
+        if (status != EventStatus.UNKNOWN || before.status == EventStatus.WITHDRAWN || !timing.dated() || !timing.date().equals(before.timing.date())) return this;
+        boolean nothingNew = before.status == EventStatus.ESTIMATED || !timing.phase().known() || timing.sameMoment(before.timing);
+        return new MarketEvent(kind, subject, nothingNew ? before.timing : timing, before.status, source, period.isEmpty() ? before.period : period,
+                details instanceof EventDetails.None ? before.details : details);
+    }
 }

@@ -3,8 +3,10 @@ package com.aresstack.aitrader.application.trading.plan;
 import com.aresstack.aitrader.application.events.EventAssessment;
 import com.aresstack.aitrader.application.events.EventNotice;
 import com.aresstack.aitrader.application.events.EventWatch;
+import com.aresstack.aitrader.application.events.ReportForecast;
 import com.aresstack.aitrader.domain.events.EventExposure;
 import com.aresstack.aitrader.domain.events.EventKind;
+import com.aresstack.aitrader.domain.events.EventStatus;
 import com.aresstack.aitrader.domain.events.EventSubject;
 import com.aresstack.aitrader.domain.events.HoldingPeriod;
 import com.aresstack.aitrader.domain.trading.Finding;
@@ -93,8 +95,14 @@ final class PlanEvents implements AutoCloseable {
     private static String reportDays(EventAssessment assessment, EventExposure exposure) {
         List<String> days = assessment.events().stream()
                 .filter(item -> item.kind() == EventKind.EARNINGS_RELEASE && item.exposure() == exposure && item.timing().dated())
-                .map(item -> DAY.format(item.timing().date()) + " laut " + item.source().name()).toList();
+                .map(PlanEvents::day).toList();
         return days.isEmpty() ? "" : " (" + String.join(", ", days) + ")";
+    }
+
+    private static String day(EventAssessment.Item item) {
+        String day = DAY.format(item.timing().date()), source = item.source().name();
+        if (item.status() != EventStatus.ESTIMATED) return day + " laut " + source;
+        return "voraussichtlich um den " + day + (source.equals(ReportForecast.SOURCE) ? ", nach den Berichten der letzten Jahre geschätzt" : ", geschätzt von " + source);
     }
 
     /** The plan's position is closed or the plan is gone: nothing left to hint at. */

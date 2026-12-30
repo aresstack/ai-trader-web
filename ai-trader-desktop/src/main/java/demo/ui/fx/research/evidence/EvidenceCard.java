@@ -1,7 +1,9 @@
 package demo.ui.fx.research.evidence;
 
+import com.aresstack.aitrader.analysis.evidence.SignalTerms;
 import com.aresstack.aitrader.application.advisors.AdvisorAttachment;
 import com.aresstack.aitrader.application.evidence.Evidence;
+import com.aresstack.aitrader.application.evidence.EvidenceRanking;
 import com.aresstack.aitrader.application.evidence.EvidenceStatus;
 import com.aresstack.aitrader.application.evidence.EvidenceText;
 import com.aresstack.aitrader.application.port.Subscription;
@@ -21,7 +23,9 @@ import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.ui.Terms;
 import demo.ui.fx.ui.Ui;
+import demo.ui.fx.workspace.ActiveDesk;
 import javafx.application.Platform;
 import javafx.css.PseudoClass;
 import javafx.geometry.Bounds;
@@ -54,6 +58,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.IntConsumer;
+import java.util.function.Supplier;
 
 /**
  * "Trefferquote": what came of one signal in the past, on a small card. One sentence, a pair of bars for every
@@ -74,10 +80,12 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
     private static final PseudoClass CHOSEN = PseudoClass.getPseudoClass("chosen");
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MM/yyyy");
-    /** A handful of shares with new prices is no progress worth counting; from here on it is. */
-    private static final int COUNTED = 20;
     /** Width of a column, wide enough for "schlechter", and of the two that name the rows. */
     private static final double COLUMN = 62, NAMES = 62, KINDS = 52;
+    /** Its width as part of a window, and when it stands for itself the least one. */
+    static final double WIDTH = NAMES + KINDS + 5 * COLUMN + 28;
+    /** Longer lines than this are hard to read. */
+    static final double LINE = 560;
 
     /** Between the card and the list it stands beside. */
     private static final double BESIDE = 6;
@@ -88,22 +96,25 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
     private final Evidence evidence;
     /** Whether the user trades warrants and wants to read about them. */
     private final boolean warrants;
+    /** Told when the user picks other days; the window around the card has that choice and the one of the situation. Null for a card that stands for itself. */
+    private final IntConsumer around;
     private final Subscription following;
     private final Label title = new Label();
     private final Label family = new Label();
     private final Label info = new Label();
     private final IconButton more = new IconButton(Icons.MORE, "Weitere Befehle");
     private final CompactComboBox<Situation> situations = new CompactComboBox<>(EvidenceCard::name);
+    private final Label place = new Label();
     private final Label sentence = new Label();
     private final Label warrant = new Label();
     private final Label verdict = new Label();
     private final GridPane table = new GridPane();
     private final OutcomeBars bars = new OutcomeBars(COLUMN, 96);
     private final Label basis = new Label();
-    private final Label progress = new Label();
-    private final IconButton hold = new IconButton(Icons.PAUSE, "");
+    private final MeasureState state;
     private final EmptyState nothing = new EmptyState(null, "");
-    private final VBox measured;
+    /** What was measured, in words and in figures. */
+    private final VBox measured, figures;
     private final List<Region> columns = new ArrayList<>();
 
     private String subjectId = "";
@@ -113,14 +124,26 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
     private int days = EvidenceReport.HEADLINE_DAYS;
     private EvidenceReport report;
     private boolean showing;
+    private Supplier<List<MenuItem>> further = List::of;
 
     /** @param warrants whether the user trades warrants, see {@link #warrants(ResearchServices)} */
     public EvidenceCard(Evidence evidence, boolean warrants) {
+        this(evidence, warrants, null);
+    }
+
+    /**
+     * As a part of a window that has the choice of situation and days itself: the card shows what it is given with
+     * {@link #show(EvidenceRanking.Row, Situation, int)}, and {@link #figures()} stand where the window puts them.
+     *
+     * @param around told when the user picks other days in the card
+     */
+    EvidenceCard(Evidence evidence, boolean warrants, IntConsumer around) {
         super(8);
         this.evidence = evidence;
         this.warrants = warrants;
+        this.around = around;
+        state = new MeasureState(evidence);
         getStyleClass().add("evidence-card");
-        getStylesheets().add(demo.ui.fx.Theme.class.getResource("research-evidence.css").toExternalForm());
         title.getStyleClass().add("heading");
         title.setId("evidence-title");
         title.setWrapText(true);
@@ -151,7 +174,7 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
         warrant.setId("evidence-warrant");
         warrant.setWrapText(true);
         warrant.setMinHeight(Region.USE_PREF_SIZE);
-        warrant.setTooltip(wide(EvidenceText.WARRANT));
+        warrant.setTooltip(MeasureState.tip(EvidenceText.WARRANT));
         verdict.setId("evidence-verdict");
         verdict.getStyleClass().add("evidence-verdict");
         verdict.setWrapText(true);
@@ -160,24 +183,25 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
         table.setVgap(2);
         basis.getStyleClass().add("muted");
         basis.setId("evidence-basis");
-        progress.getStyleClass().add("muted");
-        progress.setId("evidence-progress");
-        hold.setId("evidence-hold");
-        hold.setOnAction(event -> {
-            if (evidence.status().state() == EvidenceStatus.State.PAUSED) evidence.resume();
-            else evidence.pause();
-        });
+        place.setId("evidence-place");
+        place.getStyleClass().add("muted");
         Region between = new Region();
         HBox.setHgrow(between, Priority.ALWAYS);
-        HBox foot = new HBox(8, basis, between, progress, hold);
+        HBox foot = around == null ? new HBox(8, basis, between, state) : new HBox(basis);
         foot.setAlignment(Pos.CENTER_LEFT);
         // The card keeps its height when the button comes and goes.
-        foot.setMinHeight(Ui.CONTROL_HEIGHT);
-        measured = new VBox(8, situations, new VBox(2, verdict, sentence, warrant), table, foot);
+        if (around == null) foot.setMinHeight(Ui.CONTROL_HEIGHT);
+        figures = new VBox(8, table, foot);
+        VBox words = new VBox(2, verdict, sentence, warrant);
+        words.setMaxWidth(LINE);
+        measured = new VBox(8, around == null ? situations : place, words);
+        if (around == null) measured.getChildren().add(figures);
+        // The list the signal was picked from says what kind of signal it is.
+        show(family, around == null);
         nothing.setId("evidence-nothing");
         nothing.setPrefHeight(150);
         getChildren().addAll(head, measured, nothing);
-        setPrefWidth(NAMES + KINDS + 5 * COLUMN + 28);
+        setPrefWidth(WIDTH);
         setMaxWidth(Region.USE_PREF_SIZE);
         setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.LEFT) step(-1);
@@ -185,7 +209,7 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
             else return;
             event.consume();
         });
-        following = evidence.observe(() -> Platform.runLater(this::refresh));
+        following = around == null ? evidence.observe(() -> Platform.runLater(this::refresh)) : () -> { };
         refresh();
     }
 
@@ -249,6 +273,7 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
         Evidence evidence = services.find(Evidence.class).orElse(null);
         if (evidence == null) return Optional.empty();
         EvidenceCard card = new EvidenceCard(evidence, warrants(services));
+        card.offer(() -> card.compare(services));
         card.show(subjectId, isin == null || isin.isBlank() ? Situation.ANY : evidence.situation(isin));
         card.getStyleClass().add("search-popup");
         Popup popup = new Popup();
@@ -290,6 +315,40 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
         refresh();
     }
 
+    /** Shows exactly this record, in the window around the card. */
+    void show(EvidenceRanking.Row row, Situation situation, int days) {
+        subjectId = row.subject().id();
+        wanted = situation;
+        this.days = days;
+        report = row.report().orElse(null);
+        refresh();
+    }
+
+    /** The bars and the table under them, which a card in a window does not carry itself. */
+    Region figures() {
+        return figures;
+    }
+
+    /** What else can be done with the signal, for the card's menu; asked each time it opens. */
+    void offer(Supplier<List<MenuItem>> further) {
+        this.further = further;
+    }
+
+    /** The way from a single signal to all the others. */
+    private List<MenuItem> compare(ResearchServices services) {
+        HitRateDesk desk = services.find(HitRateDesk.class).orElse(null);
+        ActiveDesk front = services.find(ActiveDesk.class).orElse(null);
+        if (desk == null || front == null) return List.of();
+        MenuItem all = new MenuItem("Alle Signale im Vergleich");
+        all.setId("evidence-compare");
+        all.setOnAction(event -> {
+            HitRateDesk.Wish wish = new HitRateDesk.Wish(subjectId, report == null ? wanted : report.situation(), days);
+            if (getScene() != null && getScene().getWindow() instanceof Popup popup) popup.hide();
+            desk.show(front.get(), wish);
+        });
+        return List.of(all);
+    }
+
     /** What the card says at the moment, in one line. */
     String read() {
         return report == null ? title.getText() + ": " + nothing.text() : title.getText() + ", " + EvidenceText.basis(report) + ": "
@@ -320,15 +379,17 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
         showing = true;
         try {
             EvidenceSubject subject = evidence.subject(subjectId).orElse(null);
-            report = subject == null ? null : (chosen != null ? evidence.report(subjectId, chosen) : evidence.closest(subjectId, wanted)).orElse(null);
+            if (subject == null) report = null;
+            else if (around == null) report = (chosen != null ? evidence.report(subjectId, chosen) : evidence.closest(subjectId, wanted)).orElse(null);
             title.setText(subject == null ? "Trefferquote" : subject.label());
             family.setText(subject == null ? "" : subject.family().label());
-            info.setTooltip(subject == null ? null : wide(subject.rule() + "\nÜbliche Lesart: " + subject.expectation().label() + ".\n\n"
+            info.setTooltip(subject == null ? null : MeasureState.tip(subject.rule() + "\nÜbliche Lesart: " + subject.expectation().label() + ".\n\n"
                     + "Gekauft wird zum ersten Kurs am Tag danach. „ohne“ sind andere Aktien im selben Markt, in gleicher Trendlage und ähnlich "
                     + "unruhig, an denselben Tagen.\n\n" + EvidenceText.LIMITS));
             info.setVisible(subject != null);
             more.setVisible(subject != null);
             show(measured, report != null);
+            show(figures, report != null);
             show(nothing, report == null);
             if (report == null) nothing(subject);
             else fill(subject);
@@ -343,6 +404,10 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
             nothing.show(Icons.FLASK, "Zu diesem Signal gibt es keine Messung.");
             return;
         }
+        if (status.hasResults()) {
+            nothing.show(Icons.FLASK, around == null ? "Das Signal kam in den gemessenen Kursen nicht vor." : "In dieser Lage kam das Signal bisher nicht vor.").reason("").action(null, null);
+            return;
+        }
         switch (status.state()) {
             case MEASURING -> nothing.loading("Die Trefferquoten werden gemessen" + (status.total() > 0 ? ": " + status.done() + " von " + status.total() + " Aktien" : ""))
                     .action("Anhalten", evidence::pause);
@@ -352,21 +417,13 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
         }
     }
 
-    /** What the measurement is doing, with the button that stops it or lets it go on; nothing while it rests. */
-    private void progress(EvidenceStatus status) {
-        boolean stopped = status.state() == EvidenceStatus.State.PAUSED, measuring = status.state() == EvidenceStatus.State.MEASURING;
-        boolean renewed = measuring && !status.message().isEmpty();
-        progress.setText(stopped ? "angehalten" : !measuring ? "" : status.total() >= COUNTED
-                ? EvidenceText.number(status.done()) + " von " + EvidenceText.number(status.total()) + " durchsucht" : renewed ? "wird neu gemessen" : "wird ergänzt");
-        progress.setTooltip(status.message().isEmpty() ? null : wide(status.message()));
-        hold.setIcon(stopped ? Icons.PLAY : Icons.PAUSE);
-        hold.setTooltipText(stopped ? "Messung fortsetzen" : "Messung anhalten. Beim nächsten Start geht sie von selbst weiter.");
-        show(hold, stopped || measuring);
-    }
-
     private void fill(EvidenceSubject subject) {
-        situations.getItems().setAll(situations(report.situation()));
-        situations.setValue(report.situation());
+        if (around == null) {
+            situations.getItems().setAll(situations(report.situation()));
+            situations.setValue(report.situation());
+        } else {
+            place.setText(name(report.situation()));
+        }
         if (report.after(days).isEmpty()) days = report.headline().days();
         Outcome outcome = report.after(days).orElseThrow();
         Optional<WarrantOutcome> bought = warrant(outcome);
@@ -374,7 +431,7 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
                 ? ", für einen Optionsschein zu wenig" : ""));
         verdict.pseudoClassStateChanged(PseudoClass.getPseudoClass("measurable"), measurable(outcome));
         sentence.setText(Ui.unitsKept(EvidenceText.figures(report, outcome)));
-        sentence.setTooltip(outcome.enough() ? wide(EvidenceText.certainty(outcome) + " Im späteren Prüfzeitraum waren es "
+        sentence.setTooltip(outcome.enough() ? MeasureState.tip(EvidenceText.certainty(outcome) + " Im späteren Prüfzeitraum waren es "
                 + EvidenceText.percent(outcome.checkAdvantage()).replace(" %", "") + " Punkte in " + EvidenceText.number(outcome.checkCases()) + " Fällen.") : null);
         warrant.setText(bought.isPresent() ? Ui.unitsKept(EvidenceText.warrant(report, outcome)) : "");
         show(warrant, bought.isPresent());
@@ -385,7 +442,7 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
         EvidenceStatus status = evidence.status();
         basis.setTooltip(status.hasResults() ? new Tooltip("Gemessen am " + DAY.format(status.measuredAt().atZone(ZoneId.systemDefault()))
                 + ", Kurse bis " + DAY.format(status.newestDay())) : null);
-        progress(status);
+        state.show(status);
     }
 
     /** In a few words, for the days the user looks at. */
@@ -427,7 +484,7 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
         name("Messbar", 6, 2);
         name("Fälle", 7, 2);
         if (bought) {
-            name("Schein", 8, 1).setTooltip(wide("Was mit einem Optionsschein statt der Aktie im Mittel herausgekommen wäre.\n\n" + EvidenceText.WARRANT));
+            name("Schein", 8, 1).setTooltip(MeasureState.tip("Was mit einem Optionsschein statt der Aktie im Mittel herausgekommen wäre.\n\n" + EvidenceText.WARRANT));
             kind("mit", "signal", 8, "Nach dem Signal");
             kind("ohne", "usual", 9, "Scheine auf vergleichbare Aktien ohne das Signal, an denselben Tagen");
         }
@@ -469,7 +526,7 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
         column.pseudoClassStateChanged(CHOSEN, outcome.days() == days);
         column.setAccessibleRole(AccessibleRole.BUTTON);
         column.setAccessibleText(EvidenceText.row(report, outcome));
-        Tooltip.install(column, wide(EvidenceText.facts(report, outcome) + (outcome.enough() ? " " + EvidenceText.certainty(outcome) : "")
+        Tooltip.install(column, MeasureState.tip(EvidenceText.facts(report, outcome) + (outcome.enough() ? " " + EvidenceText.certainty(outcome) : "")
                 + (warrant(outcome).isPresent() ? "\n" + EvidenceText.warrant(report, outcome) : "")));
         column.setOnMouseClicked(event -> choose(outcome.days()));
         columns.add(column);
@@ -477,6 +534,10 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
     }
 
     private void choose(int days) {
+        if (around != null) {
+            around.accept(days);
+            return;
+        }
         this.days = days;
         refresh();
     }
@@ -530,10 +591,23 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
     private ContextMenu commands() {
         MenuItem ask = new MenuItem("Berater fragen");
         ask.setId("evidence-ask-advisor");
-        ask.setOnAction(event -> AdvisorComposer.get().attach(attachment()));
+        ask.setOnAction(event -> ask());
         ContextMenu menu = new ContextMenu(ask);
+        evidence.subject(subjectId).flatMap(EvidenceCard::question).ifPresent(menu.getItems()::add);
+        menu.getItems().addAll(further.get());
         menu.setId("evidence-commands");
         return menu;
+    }
+
+    /** "Was ist das?", which opens the glossary at the pattern, indicator or strategy behind a signal; empty where that has no entry. */
+    static Optional<MenuItem> question(EvidenceSubject signal) {
+        String term = SignalTerms.of(signal);
+        return Terms.of(term).map(known -> Terms.question(term));
+    }
+
+    /** Lays the shown record in front of the advisors, for a question about it. */
+    void ask() {
+        AdvisorComposer.get().attach(attachment());
     }
 
     AdvisorAttachment attachment() {
@@ -552,13 +626,6 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
 
     private static ColumnConstraints wide(double width) {
         return new ColumnConstraints(width, width, width);
-    }
-
-    private static Tooltip wide(String text) {
-        Tooltip tip = new Tooltip(Ui.unitsKept(text));
-        tip.setWrapText(true);
-        tip.setMaxWidth(380);
-        return tip;
     }
 
     private static void show(Node node, boolean visible) {

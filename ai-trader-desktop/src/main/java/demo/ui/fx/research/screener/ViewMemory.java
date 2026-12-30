@@ -8,9 +8,11 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.nio.file.Path;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
@@ -33,6 +35,8 @@ public final class ViewMemory {
     /** In the order in which they were chosen, the newest last. */
     private final Map<String, String> values = new LinkedHashMap<>();
     private final Map<String, Window> windows = new ConcurrentHashMap<>();
+    /** The windows that kept something in an earlier session, by the ids they had then, the one used last at the end. */
+    private final Set<String> earlier = new LinkedHashSet<>();
     private final AtomicBoolean waiting = new AtomicBoolean();
 
     /** @param path null keeps everything for this session only */
@@ -43,6 +47,32 @@ public final class ViewMemory {
         file.read().map(JsonNode::properties).ifPresent(all -> all.forEach(one -> {
             if (one.getValue().isTextual()) values.put(one.getKey(), one.getValue().asText());
         }));
+        for (String name : values.keySet()) {
+            int of = name.indexOf(OF);
+            if (of < 0) continue;
+            earlier.remove(name.substring(of + 1));
+            earlier.add(name.substring(of + 1));
+        }
+    }
+
+    /**
+     * The windows of the desk get new ids at every start, counted in the order in which they are loaded. A window therefore takes
+     * over what one of its kind kept in an earlier session: the one with the same id, which is right as long as none was opened or
+     * closed in between, else the one that was used last. Each is taken over once.
+     */
+    private synchronized void inherit(String id) {
+        if (id.isEmpty() || earlier.isEmpty()) return;
+        String kind = kind(id), before = earlier.remove(id) ? id : earlier.stream().filter(one -> kind(one).equals(kind)).reduce((one, later) -> later).orElse(null);
+        if (before == null || before.equals(id)) return;
+        earlier.remove(before);
+        for (String name : List.copyOf(values.keySet())) {
+            if (name.endsWith(OF + before)) values.put(name.substring(0, name.indexOf(OF) + 1) + id, values.remove(name));
+        }
+    }
+
+    private static String kind(String id) {
+        int number = id.lastIndexOf('-');
+        return number < 0 ? id : id.substring(0, number);
     }
 
     public synchronized Optional<String> get(String name) {
@@ -91,7 +121,10 @@ public final class ViewMemory {
      */
     public Window window(String panelId) {
         int tab = panelId == null ? -1 : panelId.indexOf(':');
-        return windows.computeIfAbsent(panelId == null ? "" : tab < 0 ? panelId : panelId.substring(0, tab), Window::new);
+        return windows.computeIfAbsent(panelId == null ? "" : tab < 0 ? panelId : panelId.substring(0, tab), id -> {
+            inherit(id);
+            return new Window(id);
+        });
     }
 
     /** The choices of one window. */

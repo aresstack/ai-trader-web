@@ -26,7 +26,8 @@ zugleich in Watchlist, Kursfenster oder Ordermaske offen ist, belegt nur einen S
   Listing-ID wird verworfen.
 - **Aktualität.** Maßgeblich ist die jüngste Börsenzeit aus Letzter/Geld/Brief, ohne Zeiten
   der Empfangszeitpunkt. Älter als 15 Minuten → „veraltet“; Qualität `delayed`/`DLY` →
-  „verzögert“; fehlgeschlagenes Abonnement → „nicht erreichbar“ (die übrigen Plätze laufen weiter, ein
+  „verzögert“, und dort „veraltet“ erst nach 30 Minuten, weil die Kurse von Haus aus eine Viertelstunde zu spät
+  kommen; fehlgeschlagenes Abonnement → „nicht erreichbar“ (die übrigen Plätze laufen weiter, ein
   neuer Snapshot hebt den Fehler auf). Ein 5-s-Takt bewertet die Aktualität neu, ohne Daten
   zu verändern.
 - **Rangliste.** Was die Order an jedem Platz insgesamt kostet oder bringt, mit Gebühr und umgerechnet, beschreibt

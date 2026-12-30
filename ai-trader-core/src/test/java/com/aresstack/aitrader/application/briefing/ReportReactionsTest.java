@@ -113,6 +113,19 @@ class ReportReactionsTest {
         assertTrue(UpcomingDates.of(List.of(), past.subList(0, 1), TODAY).isEmpty(), "one report is no rhythm");
     }
 
+    @Test void aReportThatIsDueIsNotPushedToTheNextQuarter() {
+        List<Release> past = java.util.stream.Stream.of("2026-10-29", "2026-07-30", "2026-04-30", "2026-01-29", "2025-10-30", "2025-07-31")
+                .map(LocalDate::parse).map(day -> release(day, MarketPhase.AFTER_CLOSE)).toList();
+        assertEquals(LocalDate.of(2027, 1, 28), next(past, LocalDate.of(2027, 1, 11)));
+        assertEquals(LocalDate.of(2027, 2, 1), next(past, LocalDate.of(2027, 2, 1)), "a year ago they had come by now, so they can come any day");
+        List<Release> gap = past.stream().filter(release -> release.date().getMonthValue() != 1).toList();
+        assertEquals(null, next(gap, LocalDate.of(2027, 1, 11)), "a missing January report must not make April look like the next one");
+    }
+
+    private static LocalDate next(List<Release> past, LocalDate today) {
+        return UpcomingDates.of(List.of(), past, today).of(EventKind.EARNINGS_RELEASE).map(UpcomingDates.Date::day).orElse(null);
+    }
+
     @Test void anAnnouncedDayBeatsTheEstimate() {
         var dates = UpcomingDates.of(List.of(
                 entry(EventKind.EARNINGS_RELEASE, LocalDate.of(2026, 5, 12), MarketPhase.AFTER_CLOSE, EventStatus.CONFIRMED, earnings("1.10", null)),
