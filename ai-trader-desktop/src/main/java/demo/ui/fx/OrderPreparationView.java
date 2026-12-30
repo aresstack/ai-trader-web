@@ -171,8 +171,8 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     private boolean gone;
     /** What the message says about the entries as they were; the next change of them makes it old. */
     private String remark = "";
-    /** A prefilled order the user has already said yes to; it goes as soon as its venue is known. */
-    private boolean sendWhenReady;
+    /** Whether an order is on its way, from the click to what became of it. */
+    private boolean sending;
     private Consumer<OrderSubmission> onSent = result -> { };
     private final Label tradingNote = new Label();
     private final HBox tradingMode = new HBox();
@@ -470,11 +470,8 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
             @Override public Instrument instrument() { return picker.instrument(); }
             @Override public Listing listing() { return picker.listing(); }
             @Override public OrderDraft.Side side() { return OrderPreparationView.this.side(); }
-            @Override public BigDecimal limit() {
-                OrderDraft.Type chosen = type.getValue();
-                return chosen != null && chosen.requiresLimit() ? Numbers.positive(limit.getText()).orElse(null) : null;
-            }
             @Override public Optional<OrderDraft> draft() { return OrderPreparationView.this.draft(false); }
+            @Override public OrderDraft piece() { return OrderPreparationView.this.piece(); }
             @Override public PracticeExit exit() { return OrderPreparationView.this.exit(); }
             @Override public void enterQuantity(BigDecimal pieces) { quantity.setText(plain(pieces)); }
             @Override public void report(String text) { remark(text); }
@@ -568,7 +565,6 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
 
     /** Another depot: other order forms, other costs, another desk. */
     private void accountChanged() {
-        sendWhenReady = false;
         review.setVisible(false);
         status.setText("");
         costs.draftChanged();
@@ -580,12 +576,8 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         updateEstimate();
     }
 
-    /**
-     * Fill the ticket with an order for the practice account. The instrument has been chosen before.
-     *
-     * @param send whether the user's click was already the order, so it goes without another one
-     */
-    public void prepare(PracticeTicket ticket, boolean send) {
+    /** Fill the ticket with an order for the practice account, for the user to look at and send. The instrument has been chosen before. */
+    public void prepare(PracticeTicket ticket) {
         if (!practising()) return;
         turnTo(ticket.instrument());
         if (shows(ticket.instrument()) && !shows(ticket.listing())) picker.showListingWithAlternatives(ticket.instrument(), ticket.listing());
@@ -610,16 +602,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
             followUpStop.setText(Numbers.price(ticket.stop()));
         }
         status.setText("");
-        sendWhenReady = send;
-        if (send) sendPrepared();
-        else quantity.requestFocus();
-    }
-
-    private void sendPrepared() {
-        if (!sendWhenReady || picker.listing() == null || picker.instrument() == null
-                || !picker.instrument().id().equals(enteredFor.id())) return;
-        sendWhenReady = false;
-        send();
+        quantity.requestFocus();
     }
 
     /** How the ticket asks before sending; tests answer without a dialog. */
@@ -628,12 +611,14 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     }
 
     private void send() {
-        if (orderDesk == null || !orderDesk.open()) return;
+        // The second click of a double click is not a second order.
+        if (sending || orderDesk == null || !orderDesk.open()) return;
         Optional<OrderDraft> draft = draft(true);
         if (draft.isEmpty()) return;
         String instrumentName = picker.instrument() == null ? draft.get().listing().instrumentId() : picker.instrument().name();
         if (practising()) {
             status.setText("");
+            sending = true;
             flow().practise(draft.get(), exit(), origin, instrumentName);
             return;
         }
@@ -647,6 +632,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
             return;
         }
         status.setText("");
+        sending = true;
         flow().place(draft.get(), lastQuote, List.copyOf(cash), description);
     }
 
@@ -677,8 +663,9 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         gone = true;
     }
 
-    /** What became of an order. An answer of the bank stays until the next step, whatever is entered meanwhile. */
+    /** What became of an order, also when it was given up. An answer of the bank stays until the next step, whatever is entered meanwhile. */
     private void answered(String text) {
+        sending = false;
         if (closed) return;
         if (practising()) remark(text);
         else status.setText(text);
@@ -1086,7 +1073,6 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         }
         if (listing == null) return;
         worker.submit(() -> subscribeQuote(version, listing));
-        sendPrepared();
     }
 
     private void comesFrom(String idea) {
@@ -1113,7 +1099,6 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
             begun.put(before.id(), new Begun(before, at, Instant.now(), origin, side(), form(),
                     numbers().stream().map(TextField::getText).toList(), validUntil.getValue()));
         }
-        sendWhenReady = false;
         comesFrom("");
         numbers().forEach(TextField::clear);
         followUp.setSelected(false);
@@ -1330,24 +1315,37 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
             if (selected == null) throw new IllegalArgumentException("Kein Ordertyp an diesem Handelsplatz verfügbar.");
             BigDecimal size = decimal(quantity, "Menge");
             if (size == null) throw new IllegalArgumentException("Menge angeben.");
-            OrderDraft.Builder builder = OrderDraft.builder(picker.listing(), side(), selected, size)
-                    .limit(selected.requiresLimit() ? decimal(limit, "Limit") : null)
-                    .stop(selected.requiresStop() ? decimal(stop, "Stopp") : null)
+            OrderDraft.Builder builder = priced(selected, size)
                     .validity(validity.getValue())
                     .validUntil(validity.getValue() == OrderDraft.Validity.GOOD_TILL_DATE ? validUntil.getValue() : null)
                     .restriction(restriction.isVisible() ? restriction.getValue() : OrderDraft.Restriction.NONE);
-            if (selected.requiresTrailingOffset()) {
-                BigDecimal distance = decimal(trailing, "Trailing-Abstand");
-                if (distance == null) throw new IllegalArgumentException("Trailing offset is required.");
-                if (trailingUnit.getValue() == null) throw new IllegalArgumentException("Trailing-Einheit wählen.");
-                builder.trailingOffset(new TrailingOffset(distance, trailingUnit.getValue()));
-            }
             if (followUp.isSelected() && !exits()) builder.followUp(followUpDraft(size));
             if (exits()) exit();
             return Optional.of(builder.build());
         } catch (IllegalArgumentException failure) {
             if (report) remark(OrderReviewText.inputError(failure));
             return Optional.empty();
+        }
+    }
+
+    /** An order with the prices its type asks for. */
+    private OrderDraft.Builder priced(OrderDraft.Type selected, BigDecimal size) {
+        OrderDraft.Builder builder = OrderDraft.builder(picker.listing(), side(), selected, size)
+                .limit(selected.requiresLimit() ? decimal(limit, "Limit") : null)
+                .stop(selected.requiresStop() ? decimal(stop, "Stopp") : null);
+        if (!selected.requiresTrailingOffset()) return builder;
+        BigDecimal distance = decimal(trailing, "Trailing-Abstand");
+        if (distance == null) throw new IllegalArgumentException("Trailing offset is required.");
+        if (trailingUnit.getValue() == null) throw new IllegalArgumentException("Trailing-Einheit wählen.");
+        return builder.trailingOffset(new TrailingOffset(distance, trailingUnit.getValue()));
+    }
+
+    /** What an amount of money is to buy: the order as entered, over one piece; at the present price while one of its own is missing. */
+    private OrderDraft piece() {
+        try {
+            return priced(type.getValue() == null ? OrderDraft.Type.MARKET : type.getValue(), BigDecimal.ONE).build();
+        } catch (IllegalArgumentException incomplete) {
+            return priced(OrderDraft.Type.MARKET, BigDecimal.ONE).build();
         }
     }
 
