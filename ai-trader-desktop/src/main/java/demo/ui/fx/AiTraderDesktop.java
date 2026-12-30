@@ -14,6 +14,13 @@ public final class AiTraderDesktop {
         if (exit >= 0) {
             System.exit(exit);
         }
+        // A run that follows another one, after "Neu starten", waits until that one has ended.
+        demo.ui.fx.setup.Restart.begin(args);
+        // A state put ready for bringing back takes its place now, before anything has read the data or the settings.
+        boolean demoMode = DemoMode.requested(java.util.List.of(args));
+        if (demoMode) DemoMode.activate();
+        DiagnosticLog.install(AiTraderApplication.dataDirectory());
+        demo.ui.fx.setup.BackupDesk.open(AiTraderApplication.dataDirectory(), demoMode);
         // Only a real start of the program offers the desk's tools over MCP; the smoke test must end by itself.
         if (!java.util.Arrays.asList(args).contains("--smoke-test")) {
             System.setProperty(demo.ui.fx.assistant.DeskServer.AUTOSTART, "true");

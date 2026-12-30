@@ -15,6 +15,7 @@ import com.aresstack.aitrader.application.shortcut.Shortcuts;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
 import demo.ui.fx.informer.FinderDefaults;
 import demo.ui.fx.notify.NoticeSettings;
+import demo.ui.fx.setup.BackupDesk;
 import demo.ui.fx.timeframe.TimeframeSettings;
 import demo.ui.fx.window.SnapSettings;
 import demo.ui.fx.workspace.JsonIndicatorProfileStore;
@@ -36,6 +37,7 @@ final class SettingsFixture {
     final Shortcuts shortcuts;
     final TraderProfiles trader;
     final BackgroundModel background;
+    final BackupDesk backups;
     private final KeePassLoginVault vault;
 
     SettingsFixture(Path directory) {
@@ -50,10 +52,11 @@ final class SettingsFixture {
         trader = new TraderProfiles(new JsonTraderProfileStore(directory.resolve("trader.json")), Runnable::run);
         background = new BackgroundModel(PlainModel.none(""), new JsonSpendingStore(directory.resolve("spending.json")), BackgroundModel.Shelf.none(),
                 BackgroundModel.Teller.silent(), Clock.systemDefaultZone());
+        backups = BackupDesk.open(directory, false);
     }
 
     SettingsPages pages() {
         return new SettingsPages(login, vault, locators).defaults(defaults).indicatorProfiles(profiles).shortcuts(shortcuts).trader(trader)
-                .notices(NoticeSettings.get(), "").background(background);
+                .notices(NoticeSettings.get(), "").background(background).backups(backups);
     }
 }

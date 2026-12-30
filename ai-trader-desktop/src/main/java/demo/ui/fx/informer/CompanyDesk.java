@@ -25,7 +25,9 @@ public final class CompanyDesk {
 
     /** @param outside false in the demo mode, where no company of the real world is looked up */
     public static void register(DeskToolbox toolbox, DesktopContext context, boolean outside) {
-        new CompanyTools(lookup(context, outside), context.securityInfo(),
+        SecurityLookup lookup = lookup(context, outside);
+        context.research().provide(SecurityLookup.class, lookup);
+        new CompanyTools(lookup, context.securityInfo(),
                 outside ? symbol -> MarketIntel.get().companyReports().bySymbol(symbol) : null,
                 () -> MarketIntel.get().context(), context.worker(), ZoneId.systemDefault()).register(toolbox);
     }
