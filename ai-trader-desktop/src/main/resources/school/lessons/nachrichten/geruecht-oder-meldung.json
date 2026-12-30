@@ -15,7 +15,7 @@
     {"ask": "Jemand schreibt dir ungefragt, eine kleine Aktie werde sich in vier Wochen verdoppeln. Was ist das?", "choices": ["Ein Betrugsversuch, den ich ignoriere", "Eine Chance, wenn ich schnell bin", "Vielleicht Werbung"], "right": 0, "because": ["Richtig. Wer das wirklich wüsste, würde schweigen und kaufen.", "Der Erste ist in dieser Geschichte immer der Absender.", "Nett gedacht, aber Werbung nennt ihren Absender."]},
     {"say": "Achte auch auf das Datum und auf nachgebaute Seiten. Bilder, Stimmen und ganze Meldungen lassen sich heute mit wenig Aufwand fälschen."},
     {"say": "Eine einfache Regel hilft: Nach einer Schlagzeile wird frühestens zehn Minuten später entschieden. In der Zeit schaust du nach der zweiten Quelle."},
-    {"task": "Jetzt du: Nimm eine Meldung von heute und finde die zweite Quelle dazu. Steht sie wirklich auch woanders?", "until": {"opened": {"window": "news"}}, "hint": "Das Nachrichtenfenster steht im Menü unter Panel öffnen in der Gruppe Analyse und Nachrichten."}
+    {"task": "Jetzt du: Nimm eine Meldung von heute und finde die zweite Quelle dazu. Steht sie wirklich auch woanders?", "until": {"opened": {"window": "news"}}, "hint": "Das Nachrichtenfenster steht im Menü unter Fenster öffnen in der Gruppe Analyse und Nachrichten."}
   ],
   "remember": "Wer meldet es, wann, und wer noch? Ungefragte Tipps sind immer für jemand anderen gut, nur nicht für dich.",
   "next": ["programm/alarm-setzen", "risiko/kopf-und-bauch"],
