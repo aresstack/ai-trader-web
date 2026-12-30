@@ -30,7 +30,10 @@ final class TourWindows {
         PanelKind kind = Stagehand.kind(wanted).orElse(null);
         if (kind == null) return hands.panelId(wanted);
         String known = opened.get(kind);
-        if (known != null && hands.isOpen(known)) return known;
+        if (known != null && hands.isOpen(known)) {
+            hands.turn(known, kind);
+            return known;
+        }
         String id = hands.window(wanted).orElseGet(() -> hands.open(wanted, ""));
         opened.put(kind, id);
         return id;
@@ -113,7 +116,7 @@ final class TourWindows {
             menu = Stagehand.menuOpen();
             Stagehand.pause(SEEN);
         }
-        hands.set(id, set.setting(), set.value());
+        hands.set(id, set.setting(), set.value(), seen);
         // An open menu would cover what has just changed.
         if (menu) hands.unpoint();
         if (!id.equals(Stagehand.PROGRAM)) hands.settle(id);

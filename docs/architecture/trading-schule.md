@@ -18,7 +18,9 @@ Anschlüsse für andere Teile des Programms, die ersten beiden als Dienst in `co
 - `SchoolReplay`: Übungen an alten Kursverläufen. Das Paket „Zeitreise“ setzt es um; ohne diesen Dienst fehlt der Eintrag
   unter den Kursen, und eine Lektion überspringt den Schritt.
 - `Terms.explain(feld, "Omega")`: das Feld erklärt den Begriff, sobald die Maus darauf ruht, und „Mehr“ öffnet den Eintrag.
-  Spaltentitel, die das Lexikon kennt, machen das von selbst.
+  Spaltentitel, die das Lexikon kennt, machen das von selbst. Im Chart erklären sich so die Muster und Indikatoren in ihren
+  Listen; an ihren Zeichen steht „Was ist das?“ im Rechtsklick-Menü. Jedes neue Muster und jeder neue Indikator braucht deshalb
+  einen Begriff mit seinem Namen, `SchoolFilesTest` achtet darauf.
 
 ## Das Fenster
 
@@ -54,6 +56,10 @@ holt sie nicht zurück.
 | `LessonCard`, `LessonBar` | die Karte neben dem gezeigten Ort und die Leiste am unteren Rand des Hauptfensters |
 
 - Gesprochen wird mit der Stimme des Beraters. Ohne Stimme steht der Text nur auf der Karte und wartet die Lesezeit ab.
+- Solange auf dem Schreibtisch der Lektion kein Fenster offen ist, steht der Berater groß in der Mitte, und was er sagt, daneben
+  in einer Sprechblase, samt Bild, Frage oder Aufgabe. Sobald ein Fenster aufgeht, ist die Karte wieder klein und steht daneben.
+- Der Rahmen gehört dem Schritt, der ihn setzt, und geht mit ihm. Ein Schritt ohne eigenen Handgriff zeigt also auf nichts; die
+  Karte bleibt dann stehen, wo sie stand. Soll ein Rahmen über zwei Schritte bleiben, braucht auch der zweite sein `point`.
 - Bei einer Aufgabe kommt nach 20 Sekunden der Hinweis, nach 40 der Rahmen um die Stelle; „Zeig es mir“ macht es
   vor. Wer früher Hilfe will, bekommt sie mit dem Knopf auf der Karte.
 - Ein Fenster oder eine Einstellung, die es nicht mehr gibt, wird übersprungen; der Satz wird trotzdem gesprochen.

@@ -50,6 +50,7 @@ final class WayBack {
     /** @return to be asked for the step once the command has succeeded; it gives null when nothing was taken away */
     Supplier<Step> before(WorkspaceCommand command) {
         return switch (command) {
+            case ClosePanel close when close.forgotten() -> () -> null;
             case ClosePanel close -> closing(perspectives.active(), close.panelId());
             case ArrangeWindows ignored -> rearranging(perspectives.active(), "Fenster neu angeordnet");
             case ResetPerspective reset -> perspectives.workspace(reset.perspectiveId())
@@ -263,12 +264,17 @@ final class WayBack {
                 });
             };
         }
-        // What had been on the other list before stays there.
-        Set<ListingId> there = new HashSet<>(to.entries().stream().map(entry -> entry.listing().id()).toList());
+        // What had been on the other list before stays there, and returns to where it stood.
+        List<Gone> there = gone.stream().flatMap(each -> to.entriesOf(each.entry().listing().instrumentId(), each.entry().isin()).stream()).distinct()
+                .map(entry -> new Gone(entry, to.entries())).toList();
         return () -> new Step(what + " nach „" + to.name() + "“ verschoben", () -> {
             if (watchlists.find(from.id()).isEmpty()) return false;
-            if (watchlists.find(to.id()).isPresent()) watchlists.update(to.id(), list -> list.withEntries(list.entries().stream()
-                    .filter(entry -> !ids.contains(entry.listing().id()) || there.contains(entry.listing().id())).toList()));
+            if (watchlists.find(to.id()).isPresent()) watchlists.update(to.id(), list -> {
+                Set<ListingId> leaving = new HashSet<>(ids);
+                there.forEach(each -> leaving.add(each.entry().listing().id()));
+                return withBack(list.withEntries(list.entries().stream().filter(entry -> !leaving.contains(entry.listing().id())).toList()),
+                        there.stream().filter(each -> position(list.entries(), each.entry().listing().id()) >= 0).toList());
+            });
             watchlists.update(from.id(), list -> withBack(list, gone));
             return true;
         });

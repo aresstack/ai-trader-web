@@ -3,16 +3,20 @@ package demo.ui.fx.setup;
 import com.aresstack.aitrader.adapter.local.backup.PreferencesCopy;
 import com.aresstack.aitrader.adapter.local.backup.ZipBackupStore;
 import com.aresstack.aitrader.adapter.warehouse.H2Warehouse;
+import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.backup.BackupPart;
 import com.aresstack.aitrader.application.backup.Backups;
 import com.aresstack.aitrader.application.backup.LiveFiles;
 import com.aresstack.aitrader.application.backup.RestoreResult;
 import com.aresstack.aitrader.application.insight.Insights;
+import com.aresstack.aitrader.application.journal.Journal;
 import com.aresstack.aitrader.application.notify.Notice;
 import com.aresstack.aitrader.application.notify.Notifications;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import demo.ui.fx.DemoMode;
+import demo.ui.fx.practice.PracticeDesk;
+import demo.ui.fx.research.journal.JournalDesk;
 import demo.ui.fx.workspace.DesktopContext;
 
 import java.io.IOException;
@@ -146,7 +150,8 @@ public final class BackupDesk implements AutoCloseable {
         String when = StateWords.when(result.state(), clock.instant(), zone);
         notices.tell(result.worked()
                 ? new Notice("backup-restored", Notice.Kind.INFO, "Stand zurückgeholt: " + when,
-                "Der Stand von vorher ist auch noch da.", null, clock.instant(), open)
+                "Der Stand von vorher ist auch noch da." + result.aside().map(folder ->
+                        " Alte Dateien, die sich nicht lesen ließen, liegen in " + folder + ".").orElse(""), null, clock.instant(), open)
                 : new Notice("backup-restored", Notice.Kind.PROBLEM, "Stand nicht zurückgeholt: " + when, result.problem(), null, clock.instant(), open));
     }
 
@@ -164,6 +169,17 @@ public final class BackupDesk implements AutoCloseable {
         backups.describe(BackupPart.IDEAS, () -> context.research().find(Insights.class).map(insights ->
                 StateWords.together(StateWords.amount(insights.hypotheses().size(), "These", "Thesen"),
                         StateWords.amount(insights.reports().size(), "Bericht", "Berichte"))).orElse(""));
+        backups.describe(BackupPart.ALERTS, () -> context.research().find(AlertDesk.class).map(alerts ->
+                StateWords.together(StateWords.amount(alerts.all().size(), "Alarm", "Alarme"))).orElse(""));
+        backups.describe(BackupPart.PRACTICE, () -> context.research().find(PracticeDesk.class).map(practice -> {
+            var accounts = practice.broker().ownAccounts();
+            return StateWords.together(StateWords.amount(accounts.size(), "Konto", "Konten"),
+                    StateWords.amount(accounts.stream().mapToInt(account -> practice.broker().bookings(account).size()).sum(), "Buchung", "Buchungen"));
+        }).orElse(""));
+        backups.describe(BackupPart.JOURNAL, () -> context.research().find(JournalDesk.class).map(JournalDesk::journal).filter(Journal::ready).map(journal ->
+                StateWords.together(StateWords.amount(journal.pages().stream().mapToInt(page -> page.trades().trades().size()).sum(),
+                        "Geschäft", "Geschäfte"))).orElse(""));
+        backups.describe(BackupPart.SCHOOL, () -> StateWords.together(StateWords.amount(lessons(), "Lektion", "Lektionen")));
         backups.describe(BackupPart.TRADING, () ->
                 StateWords.together(StateWords.amount(context.trading().plans().plans().size(), "Handelsplan", "Handelspläne")));
     }
@@ -178,6 +194,17 @@ public final class BackupDesk implements AutoCloseable {
             throw new java.io.UncheckedIOException(unreadable);
         }
         return number;
+    }
+
+    /** The lessons the user has finished. */
+    private long lessons() {
+        Path file = home.resolve("research/school/progress.json");
+        if (!Files.isRegularFile(file)) return 0;
+        try {
+            return new ObjectMapper().readTree(file.toFile()).path("data").path("done").size();
+        } catch (IOException unreadable) {
+            throw new java.io.UncheckedIOException(unreadable);
+        }
     }
 
     private long messages() {

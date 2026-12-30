@@ -20,9 +20,9 @@ public final class SimpleProducts {
     public static final LocalDate TODAY = LocalDate.of(2026, 3, 2);
     public static final Instrument PRODUCT = new Instrument("DEMO-W", "Demo W", "", "EUR", "", "", null, List.of(), "", "Optionsschein");
     public static final Instrument SHARE = new Instrument("DEMO-A", "Demo Industrie AG", "", "EUR", "", "", null, List.of(), "", "Aktie");
-    static final double START = 100;
+    public static final double START = 100;
     /** Time value of one piece, gone on the last day. */
-    static final double TIME = 0.5;
+    public static final double TIME = 0.5;
 
     public static DerivativeTerms terms(ProductType type, String strike, String cap, String barrier, Integer days) {
         LocalDate end = days == null ? null : TODAY.plusDays(days);
@@ -30,12 +30,12 @@ public final class SimpleProducts {
                 end, end, null, false, false, "", null, "Test", Instant.EPOCH);
     }
 
-    static BigDecimal number(String text) {
+    public static BigDecimal number(String text) {
         return text == null ? null : new BigDecimal(text);
     }
 
     /** The payout plus a time value that fades evenly. */
-    static ProductCurve curve(DerivativeTerms terms, Integer days) {
+    public static ProductCurve curve(DerivativeTerms terms, Integer days) {
         return new ProductCurve() {
             @Override public DerivativeTerms terms() { return terms; }
             @Override public double start() { return START; }

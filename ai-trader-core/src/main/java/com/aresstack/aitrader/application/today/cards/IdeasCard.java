@@ -19,6 +19,7 @@ import com.aresstack.aitrader.domain.ideas.TradeIdea;
 import com.aresstack.aitrader.domain.ideas.WatchIdea;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -66,6 +67,8 @@ public final class IdeasCard implements TodayCard {
     @Override public String title() { return "Ideen"; }
     @Override public String meaning() { return IdeaText.MEANING; }
     @Override public TodayTarget target() { return TodayTarget.window(PanelKind.IDEAS); }
+    /** Nothing has to be fetched for it, and what the user puts aside or buys in another window leaves the page soon. */
+    @Override public Duration every(DayPhase phase) { return Duration.ofSeconds(5); }
 
     @Override public int rank(DayPhase phase) {
         return switch (phase) {
@@ -91,7 +94,8 @@ public final class IdeasCard implements TodayCard {
             board.watch().stream().limit(WATCHED).map(this::line).forEach(lines::add);
         }
         held.ifPresent(lines::add);
-        if (lines.isEmpty()) return now.running() ? TodayContent.PENDING : TodayContent.NOTHING;
+        // The very first run comes by itself, soon after the start of the program.
+        if (lines.isEmpty()) return now.running() || !board.computed() ? TodayContent.PENDING : TodayContent.NOTHING;
         return TodayContent.of(lines);
     }
 

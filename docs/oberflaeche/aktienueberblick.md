@@ -49,7 +49,8 @@ sich?“, welche Branchen ihn ziehen.
    Liste ist der Platz, den ein neuer Nutzer sieht.
 2. Die Antwort in `StockBriefing` oder einer eigenen Klasse in `application.briefing` berechnen und testen.
 3. Eine Unterklasse von `Card` in `demo.ui.fx.research.briefing`: `parts()` nennt, worauf sie wartet, `fill()` gibt die
-   Antwort zurück, `usualHeight()` ihre übliche Höhe, nach der die Spalten verteilt werden.
+   Antwort zurück, `usualHeight()` ihre übliche Höhe, nach der die Spalten verteilt werden. Braucht eine Karte
+   eine bestimmte Breite, etwa für eine Tabelle, sagt sie das mit `leastWidth()`: Die Seite nimmt dann weniger Spalten.
 4. In `BriefingPanel.card()` eintragen.
 
 ## Was gespeichert wird

@@ -11,6 +11,7 @@ class BusinessTrendTest {
         BusinessTrend trend = BusinessTrend.of(figures(join(years("Umsatz", "Mrd. USD", 10, 12, 14, 17, 20),
                 years("Jahresüberschuss", "Mrd. USD", 1, 1.4, 2, 2.6, 4), years("Finanzschulden", "Mrd. USD", 6, 5, 5, 4, 3))));
         assertEquals("Ja, Umsatz und Gewinn wachsen", trend.answer());
+        assertEquals("Umsatz und Gewinn wachsen", trend.finding(), "where nobody asked");
         assertEquals(java.util.List.of(Kind.REVENUE, Kind.PROFIT, Kind.MARGIN, Kind.DEBT), trend.rows().stream().map(BusinessTrend.Row::kind).toList());
         BusinessTrend.Row revenue = trend.row(Kind.REVENUE).orElseThrow();
         assertEquals("wächst kräftig", revenue.word());
@@ -36,6 +37,7 @@ class BusinessTrendTest {
     @Test void lossesAreCounted() {
         BusinessTrend trend = BusinessTrend.of(figures(join(years("Umsatz", "Mio. USD", 100, 130, 170), years("Jahresüberschuss", "Mio. USD", 5, -10, -20))));
         assertEquals("Wächst, macht aber Verlust", trend.answer());
+        assertEquals(trend.answer(), trend.finding());
         assertEquals("seit 2 Jahren Verlust", trend.row(Kind.PROFIT).orElseThrow().word());
         assertEquals("nichts bleibt übrig", trend.row(Kind.MARGIN).orElseThrow().word());
         assertEquals("wieder im Plus", BusinessTrend.of(figures(years("Jahresüberschuss", "Mio. USD", -5, -10, 3))).row(Kind.PROFIT).orElseThrow().word());

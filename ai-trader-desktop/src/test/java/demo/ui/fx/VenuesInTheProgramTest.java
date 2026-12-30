@@ -44,7 +44,7 @@ class VenuesInTheProgramTest {
         try (DemoDesk desk = DemoDesk.open(home)) {
             PracticeDesk practice = desk.services().find(PracticeDesk.class).orElseThrow();
             Instrument warrant = desk.context().overview().search("Demo Discount-Call 1").getFirst();
-            desk.application().workspaces().execute(new WorkspaceCommand.ActivatePerspective("venues")).get(10, TimeUnit.SECONDS);
+            desk.application().workspaces().execute(new WorkspaceCommand.CreatePerspective("Einzelwert", PerspectiveTemplates.VENUES_ID)).get(10, TimeUnit.SECONDS);
             FxWorkspace workspace = onFx(() -> desk.application().workspaces().active());
             workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, warrant, null)).get(10, TimeUnit.SECONDS);
             await("the issuer is the cheapest", () -> onFx(() -> venue().equals("Demo Emittent") && amount().endsWith("€")));

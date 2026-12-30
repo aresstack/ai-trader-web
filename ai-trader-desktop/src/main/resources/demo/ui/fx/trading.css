@@ -134,6 +134,14 @@
 .plan-deed:advised { -fx-border-color: -at-accent; -fx-border-radius: 4; }
 .plan-deed:advised .icon { -fx-stroke: -at-accent; }
 
+/* A trade drawn in the chart: what it comes to, on a small card beside its box. */
+.trade-card { -fx-background-color: -at-border-strong, -at-surface-raised; -fx-background-insets: 0, 1; -fx-background-radius: 5, 4; -fx-padding: 7 9 8 9; -fx-spacing: 4;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.25), 8, 0, 0, 2); }
+.trade-card .choice-menu > .label { -fx-font-weight: bold; }
+.trade-card .value-large { -fx-font-size: 18px; }
+.trade-card .label { -fx-font-size: 12px; }
+.trade-card .caption { -fx-font-size: 11px; }
+
 /* The words of the second level: the open one is underlined, one without content is pale. */
 .plan-page {
     -fx-background-color: transparent;
@@ -176,3 +184,13 @@
 .position-detail { -fx-padding: 10 12 10 12; }
 .position-judged .section-title { -fx-padding: 4 0 0 0; }
 .positions-unknown { -fx-padding: 8 13 8 13; }
+
+/* Depot head: the course beside an index, and what can go wrong. */
+.course-line { -fx-stroke: -at-text-muted; -fx-stroke-width: 1.6; -fx-fill: null; }
+.up > * > .course-line { -fx-stroke: -at-up; }
+.down > * > .course-line { -fx-stroke: -at-down; }
+.course-index { -fx-stroke: -at-text-muted; -fx-stroke-width: 1; -fx-opacity: 0.7; -fx-fill: null; }
+.course-zero { -fx-stroke: -at-border; -fx-stroke-width: 1; -fx-stroke-dash-array: 2 3; }
+.depot-risk { -fx-padding: 2 10 4 10; }
+.risk-line { -fx-text-fill: -at-text; -fx-underline: false; -fx-padding: 1 0 1 0; -fx-border-width: 0; }
+.risk-line:hover { -fx-underline: true; }

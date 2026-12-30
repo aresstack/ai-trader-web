@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.exchanges.VenueNow;
 import com.aresstack.aitrader.application.exchanges.VenueText;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
+import demo.ui.fx.research.product.ProductView;
 import demo.ui.fx.ui.ChangeBadge;
 import demo.ui.fx.ui.FitColumn;
 import demo.ui.fx.ui.FitRow;
@@ -49,8 +50,11 @@ final class QuoteCard extends StackPane {
     private final HBox euroRow, openRow, opening = new HBox(8, plain("Eröffnung"), open);
     private final FitColumn column = new FitColumn(AIR);
 
-    /** @param underlying the line about the share behind a warrant */
-    QuoteCard(UnderlyingRow underlying) {
+    /**
+     * @param underlying the line about the share behind a warrant
+     * @param product    how much time and movement the warrant still needs
+     */
+    QuoteCard(UnderlyingRow underlying, ProductView product) {
         getStyleClass().add("quote-card");
         price.setId("quote-price");
         price.getStyleClass().add("quote-price");
@@ -72,7 +76,7 @@ final class QuoteCard extends StackPane {
         Tooltip.install(euroRow, new Tooltip("Der letzte Kurs, umgerechnet zum Wechselkurs von jetzt"));
         band.explain("Spanne: der Abstand zwischen Geld und Brief. So viel verlierst du je Stück, wenn du kaufst und sofort wieder verkaufst.");
         for (Node part : new Node[] {band, words}) part.managedProperty().bind(part.visibleProperty());
-        column.add(head).add(band).add(words, 1).add(words.hint(), 3).add(underlying, 2).add(day, 4).add(volume, 5).add(year, 6).add(euroRow, 7).add(openRow, 8);
+        column.add(head).add(band).add(words, 1).add(words.hint(), 3).add(underlying, 2).add(product, 6).add(day, 4).add(volume, 5).add(year, 7).add(euroRow, 8).add(openRow, 9);
         getChildren().add(column);
         widthProperty().addListener((observable, former, width) -> pseudoClassStateChanged(NARROW, width.doubleValue() < SLIM));
     }

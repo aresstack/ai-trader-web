@@ -1,12 +1,15 @@
 package com.aresstack.aitrader.application.workspace;
 
+import com.aresstack.aitrader.application.news.story.StoryFilter;
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.PanelConfiguration;
+import com.aresstack.aitrader.domain.ChartRange;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * Built-in perspective templates. They are starting points the user may change, duplicate or
@@ -25,7 +28,9 @@ public final class PerspectiveTemplates {
     public static final String ASSISTANT = PanelKind.ASSISTANT.id();
     /** Template id of the perspective the program starts with: the day on one page. */
     public static final String TODAY_ID = "today";
-    /** Template id of the perspective for one security, with all its venues; it was called venue comparison before. */
+    /** Template id of the perspective in which the next trade is planned. */
+    public static final String PLANNING_ID = "planning";
+    /** Template id of the perspective for one security with all its venues; not offered any more, see {@link #retired()}. */
     public static final String VENUES_ID = "venues";
     /** Template id of the perspective with the globe as its stage. */
     public static final String WORLD_ID = "world";
@@ -39,8 +44,8 @@ public final class PerspectiveTemplates {
             case WATCHLIST, SEARCH -> "LEFT_TOP";
             case PORTFOLIO, INDICES, POSITIONS -> "LEFT_BOTTOM";
             case ASSISTANT, ORDER -> "RIGHT_TOP";
-            case NEWS, ORDERS, COMPANY, ANALYSTS, INSIDER_TRADES, ALERTS, VOLATILITY -> "RIGHT_BOTTOM";
-            case CHART, FUNDAMENTAL_CHART, QUOTE, TIMEFRAMES, EXCHANGES, TIME_AND_SALES, DEPTH, WARRANTS, CERTIFICATES,
+            case NEWS, ORDERS, COMPANY, ANALYSTS, FUNDAMENTAL_CHART, INSIDER_TRADES, ALERTS, VOLATILITY -> "RIGHT_BOTTOM";
+            case CHART, QUOTE, TIMEFRAMES, EXCHANGES, TIME_AND_SALES, DEPTH, WARRANTS, CERTIFICATES,
                  PRODUCT_COMPARISON, STRATEGIES, EVALUATION, SCREENER, SECTORS, MARKET_MAP, EVENT_CALENDAR,
                  ETF_SCREENER, QUOTE_SOURCES, STOCK_BRIEFING, WORLD, INSIGHT, WHITEBOARD, DATA_SOURCES,
                  TODAY, PULLBACKS, IDEAS, JOURNAL, LAB, SCHOOL, TRADE_PLAN -> null;
@@ -56,65 +61,87 @@ public final class PerspectiveTemplates {
     }
 
     /**
-     * The six side panels in their default slots plus the given central panels.
+     * The side panels every perspective has in their default slots, plus the panels of its own.
      *
-     * @param open    kinds that start open in their slot
-     * @param central panels for the central area; a kind listed here is left out of the side
+     * @param open kinds that start open in their slot; an entry such as "Analysten" opens its window on that tab
+     * @param own  panels for the central area, or for a slot they are not at home in; a kind listed here is left out of the
+     *             usual ones
      */
-    public static List<PanelConfiguration> panels(Set<PanelKind> open, List<PanelConfiguration> central) {
+    public static List<PanelConfiguration> panels(Set<PanelKind> open, List<PanelConfiguration> own) {
         List<PanelConfiguration> result = new ArrayList<>();
-        Set<PanelKind> centralKinds = new java.util.HashSet<>();
-        for (PanelConfiguration panel : central) centralKinds.add(panel.kind());
+        Set<PanelKind> ownKinds = new java.util.HashSet<>();
+        for (PanelConfiguration panel : own) ownKinds.add(panel.kind());
         for (PanelKind kind : List.of(PanelKind.WATCHLIST, PanelKind.SEARCH, PanelKind.PORTFOLIO, PanelKind.INDICES,
-                PanelKind.ASSISTANT, PanelKind.ORDER, PanelKind.NEWS, PanelKind.COMPANY, PanelKind.ANALYSTS)) {
-            if (centralKinds.contains(kind)) continue;
-            // News, the order ticket and the security information follow group A like the chart; the others are independent.
-            String group = kind == PanelKind.NEWS || kind == PanelKind.ORDER || kind == PanelKind.COMPANY || kind == PanelKind.ANALYSTS
-                    ? WorkspaceState.DEFAULT_GROUP : null;
-            result.add(new PanelConfiguration(kind, group, null, 0, 0, null, false,
-                    defaultPlacement(kind).orElseThrow(), open.contains(kind)));
+                PanelKind.ASSISTANT, PanelKind.ORDER, PanelKind.NEWS, PanelKind.COMPANY)) {
+            if (ownKinds.contains(kind)) continue;
+            // News, the order ticket and the company follow group A like the chart; the others are independent.
+            String group = kind == PanelKind.NEWS || kind == PanelKind.ORDER || kind == PanelKind.COMPANY ? WorkspaceState.DEFAULT_GROUP : null;
+            Optional<PanelKind> entry = open.stream().filter(wanted -> wanted.window() == kind).findFirst();
+            result.add(new PanelConfiguration(kind, group, entry.map(PanelSettings::defaultsFor).orElse(null), 0, 0, null, false,
+                    defaultPlacement(kind).orElseThrow(), entry.isPresent()));
         }
-        result.addAll(central);
+        result.addAll(own);
         return result;
     }
 
     /**
-     * The built-in perspectives in tab order. The middle is divided in shares: a chart on top or at the
-     * side as the thing to look at, beside it what belongs to the same instrument. Where the windows of
-     * the middle need the width, a side column starts closed; its tools stay one click away in the rail.
+     * The built-in perspectives in tab order, which is the order of the work: see what is going on, understand one
+     * security, plan the next trade, find the product for it, trade, look after the depot. No two of them show nearly the
+     * same. The middle is divided in shares; where its windows need the width, a side column starts closed and its tools
+     * stay one click away in the rail.
      */
     public static List<WorkspaceConfiguration> all() {
         return List.of(
                 today(),
-                // The markets at the left, the chosen index or share in the middle with what is due today, the news at the right.
-                template("market", "Marktüberblick", Set.of(PanelKind.WATCHLIST, PanelKind.INDICES, PanelKind.NEWS),
-                        window(PanelKind.CHART, 0, 0, 1, 0.62),
-                        window(PanelKind.QUOTE, 0, 0.62, 0.4, 0.38), window(PanelKind.EVENT_CALENDAR, 0.4, 0.62, 0.6, 0.38)),
-                // One instrument in depth: the chart, its price over many spans, an advisor to ask and the analysts.
-                template("analysis", "Analyse", Set.of(PanelKind.WATCHLIST, PanelKind.ASSISTANT, PanelKind.ANALYSTS),
-                        window(PanelKind.CHART, 0, 0, 1, 0.62),
-                        // The same kind of chart in its analysis mode; it follows the one above.
-                        new PanelConfiguration(PanelKind.CHART, WorkspaceState.FOCUS_GROUP,
-                                PanelSettings.ChartSettings.defaults().withAnalysis(true), 1, 0, PanelBounds.share(0, 0.62, 1, 0.38), false)),
-                // Everything for one order in sight: chart, price, order book and the order ticket.
-                template("trading", "Trading", Set.of(PanelKind.WATCHLIST, PanelKind.PORTFOLIO, PanelKind.ORDER),
-                        window(PanelKind.CHART, 0, 0, 1, 0.6),
-                        window(PanelKind.QUOTE, 0, 0.6, 0.4, 0.4), window(PanelKind.DEPTH, 0.4, 0.6, 0.6, 0.4)),
-                // The depot large, beside it chart and news of the holding chosen in it.
-                template("portfolio", "Depot", Set.of(),
-                        window(PanelKind.PORTFOLIO, 0, 0, 0.58, 1),
-                        window(PanelKind.CHART, 0.58, 0, 0.42, 0.58), window(PanelKind.NEWS, 0.58, 0.58, 0.42, 0.42)),
-                // One security with all there is about its price: chart, every venue, the trades and its news.
-                template(VENUES_ID, "Einzelwert", Set.of(PanelKind.WATCHLIST, PanelKind.NEWS),
-                        window(PanelKind.CHART, 0, 0, 1, 0.54),
-                        window(PanelKind.EXCHANGES, 0, 0.54, 0.6, 0.46), window(PanelKind.TIME_AND_SALES, 0.6, 0.54, 0.4, 0.46)),
+                // The indices at the left, one market as a map with the chart of what was chosen and what is due below it, and
+                // at the right the news that matter to everyone, not those about one share.
+                template("market", "Marktüberblick", Set.of(PanelKind.INDICES),
+                        docked(PanelKind.NEWS, new PanelSettings.NewsSettings(StoryFilter.Scope.IMPORTANT), "RIGHT_BOTTOM"),
+                        window(PanelKind.MARKET_MAP, 0, 0, 1, 0.55),
+                        window(PanelKind.CHART, 0, 0.55, 0.45, 0.45), window(PanelKind.EVENT_CALENDAR, 0.45, 0.55, 0.55, 0.45)),
+                // The globe fills the middle; watchlist and news stay within reach at the sides.
+                template(WORLD_ID, "Weltlage", Set.of(PanelKind.WATCHLIST, PanelKind.NEWS),
+                        window(PanelKind.WORLD, 0, 0, 1, 1)),
+                // One security in depth: its course over a year, what is known about it on one page, its news and an advisor to ask.
+                template("analysis", "Analyse", Set.of(PanelKind.WATCHLIST, PanelKind.ASSISTANT, PanelKind.NEWS),
+                        chart(ChartRange.ONE_YEAR, 0, 0, 1, 0.39), window(PanelKind.STOCK_BRIEFING, 0, 0.39, 1, 0.61)),
+                planning(),
                 // The underlying on top, below it the two finders beside each other.
                 template("derivatives", "Derivate", Set.of(PanelKind.WATCHLIST),
                         window(PanelKind.CHART, 0, 0, 1, 0.45),
                         window(PanelKind.WARRANTS, 0, 0.45, 0.5, 0.55), window(PanelKind.CERTIFICATES, 0.5, 0.45, 0.5, 0.55)),
-                // The globe fills the middle; watchlist and news stay within reach at the sides.
-                template(WORLD_ID, "Weltlage", Set.of(PanelKind.WATCHLIST, PanelKind.NEWS),
-                        window(PanelKind.WORLD, 0, 0, 1, 1)));
+                // Everything for one order in sight: chart, where it costs least, the order book and the order ticket.
+                template("trading", "Trading", Set.of(PanelKind.WATCHLIST, PanelKind.PORTFOLIO, PanelKind.ORDER),
+                        window(PanelKind.CHART, 0, 0, 1, 0.6),
+                        window(PanelKind.EXCHANGES, 0, 0.6, 0.56, 0.4), window(PanelKind.DEPTH, 0.56, 0.6, 0.44, 0.4)),
+                // The depot large, beside it chart and news of the holding chosen in it.
+                template("portfolio", "Depot", Set.of(),
+                        window(PanelKind.PORTFOLIO, 0, 0, 0.58, 1),
+                        window(PanelKind.CHART, 0.58, 0, 0.42, 0.58), window(PanelKind.NEWS, 0.58, 0.58, 0.42, 0.42)));
+    }
+
+    /**
+     * Templates that are not offered any more. Who has one open keeps it and can put it back in its order. To offer one
+     * again it only has to move to {@link #all()}.
+     */
+    private static List<WorkspaceConfiguration> retired() {
+        return List.of(
+                // One security with its price in detail. "Analyse" has its page and its news now, "Trading" its venues.
+                template(VENUES_ID, "Einzelwert", Set.of(PanelKind.WATCHLIST, PanelKind.NEWS),
+                        window(PanelKind.CHART, 0, 0, 1, 0.54),
+                        window(PanelKind.EXCHANGES, 0, 0.54, 0.6, 0.46), window(PanelKind.TIME_AND_SALES, 0.6, 0.54, 0.4, 0.46)));
+    }
+
+    /**
+     * From left to right the way to the next trade: a share from the watchlist or the screener, which strategy has worked
+     * with it and what its chart says, and the plan for it. The shares of the middle are the least with which the
+     * strategies and the plan can be read on a small notebook.
+     */
+    private static WorkspaceConfiguration planning() {
+        return template(PLANNING_ID, "Handel planen", Set.of(PanelKind.WATCHLIST),
+                docked(PanelKind.SCREENER, null, "LEFT_BOTTOM"),
+                window(PanelKind.STRATEGIES, 0, 0, 0.54, 0.61), chart(ChartRange.SIX_MONTHS, 0, 0.61, 0.54, 0.39),
+                window(PanelKind.TRADE_PLAN, 0.54, 0, 0.46, 1));
     }
 
     /** The day on one page, the whole middle for it; every side window is one click away. */
@@ -122,8 +149,8 @@ public final class PerspectiveTemplates {
         return template(TODAY_ID, "Heute", Set.of(), window(PanelKind.TODAY, 0, 0, 1, 1));
     }
 
-    private static WorkspaceConfiguration template(String id, String name, Set<PanelKind> open, PanelConfiguration... central) {
-        return new WorkspaceConfiguration(id, name, defaultTools(), panels(open, List.of(central)), Map.of());
+    private static WorkspaceConfiguration template(String id, String name, Set<PanelKind> open, PanelConfiguration... own) {
+        return new WorkspaceConfiguration(id, name, defaultTools(), panels(open, List.of(own)), Map.of());
     }
 
     /**
@@ -131,13 +158,34 @@ public final class PerspectiveTemplates {
      * perspective, and a product finder looks for products on it.
      */
     private static PanelConfiguration window(PanelKind kind, double x, double y, double width, double height) {
-        boolean follows = kind.instrumentBound();
-        return new PanelConfiguration(kind, follows ? WorkspaceState.DEFAULT_GROUP : null, null, 0, 0,
-                PanelBounds.share(x, y, width, height), false);
+        return window(kind, null, x, y, width, height);
     }
 
+    private static PanelConfiguration window(PanelKind kind, PanelSettings settings, double x, double y, double width, double height) {
+        return new PanelConfiguration(kind, link(kind), settings, 0, 0, PanelBounds.share(x, y, width, height), false);
+    }
+
+    /** A side window that starts open in a slot it is not at home in, or with settings of its own. */
+    private static PanelConfiguration docked(PanelKind kind, PanelSettings settings, String slot) {
+        return new PanelConfiguration(kind, link(kind), settings, 0, 0, null, false, slot, true);
+    }
+
+    private static String link(PanelKind kind) {
+        return switch (kind) {
+            // Both begin with what the user looks at and go along with it, so a choice in a list reaches all of a perspective.
+            case STRATEGIES, TRADE_PLAN -> WorkspaceState.FOCUS_GROUP;
+            default -> kind.instrumentBound() ? WorkspaceState.DEFAULT_GROUP : null;
+        };
+    }
+
+    /** A chart that starts with more than the present day. */
+    private static PanelConfiguration chart(ChartRange range, double x, double y, double width, double height) {
+        return window(PanelKind.CHART, PanelSettings.ChartSettings.defaults().withRange(range), x, y, width, height);
+    }
+
+    /** A template of this version or one that is not offered any more. */
     public static Optional<WorkspaceConfiguration> byId(String id) {
-        return all().stream().filter(template -> template.id().equals(id)).findFirst();
+        return Stream.concat(all().stream(), retired().stream()).filter(template -> template.id().equals(id)).findFirst();
     }
 
     /** The template a perspective was opened from; none for one the user built or copied. */

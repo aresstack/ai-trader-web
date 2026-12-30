@@ -3,6 +3,7 @@ package demo.ui.fx.ui;
 import demo.ui.fx.toolwindow.Icons;
 import javafx.collections.ListChangeListener;
 import javafx.geometry.Pos;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.DialogPane;
@@ -10,9 +11,12 @@ import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.stage.Screen;
 import javafx.stage.StageStyle;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
+
+import java.util.List;
 
 /**
  * Give dialogs the application's own title bar instead of the operating system's. The native
@@ -54,6 +58,22 @@ public final class Dialogs {
         pane.getButtonTypes().addListener((ListChangeListener<ButtonType>) change -> wholeButtons(pane));
         wholeButtons(pane);
         return dialog;
+    }
+
+    /** The part of the screen that is free for windows, of the screen the owner stands on. */
+    public static Rectangle2D screen(Window owner) {
+        if (owner != null && owner.getWidth() > 0 && owner.getHeight() > 0) {
+            List<Screen> below = Screen.getScreensForRectangle(owner.getX() + owner.getWidth() / 2,
+                    owner.getY() + owner.getHeight() / 2, 1, 1);
+            if (!below.isEmpty()) return below.get(0).getVisualBounds();
+        }
+        return Screen.getPrimary().getVisualBounds();
+    }
+
+    /** Over an owner that lies partly outside, the dialog itself still stays on the screen. */
+    public static void keepOn(Rectangle2D screen, Window dialog) {
+        dialog.setX(Math.max(screen.getMinX(), Math.min(dialog.getX(), screen.getMaxX() - dialog.getWidth())));
+        dialog.setY(Math.max(screen.getMinY(), Math.min(dialog.getY(), screen.getMaxY() - dialog.getHeight())));
     }
 
     private static void wholeButtons(DialogPane pane) {

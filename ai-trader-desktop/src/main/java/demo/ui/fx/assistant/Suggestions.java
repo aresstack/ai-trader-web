@@ -15,7 +15,7 @@ public final class Suggestions {
     /** Kinds of attachment; a window that attaches something new names its kind here with its questions. */
     public static final String CHART_PATTERN = "Chartmuster", CANDLE_PATTERN = "Kerzenmuster", WINDOW = "Fenster",
             NEWS_ITEM = "Nachricht", INSTRUMENT = "Wertpapier", SIGNAL = "Signal", LESSON = "Lektion", CHART_EVENT = "Ereignis im Chart",
-            REPORT = "Bericht";
+            REPORT = "Bericht", DRAWN_TRADE = "Gezeichneter Kauf";
 
     /**
      * @param label    the tag: a few words, like a keyword
@@ -42,6 +42,10 @@ public final class Suggestions {
             CHART_EVENT, List.of(
                     new Suggestion("Hat es den Kurs bewegt?", "Hat dieses Ereignis den Kurs bewegt, und warum gerade so?"),
                     new Suggestion("Was bedeutet das?", "Was bedeutet dieses Ereignis für den Kurs und für mich?")),
+            DRAWN_TRADE, List.of(
+                    new Suggestion("Ist das ein guter Kauf?", "Ist dieser Kauf gut geplant? Prüf Einstieg, Stopp, Ziel und das Papier."),
+                    new Suggestion("Was spricht dagegen?", "Was spricht gegen diesen Kauf?"),
+                    new Suggestion("Stopp richtig?", "Liegt der Stopp dort, wo er hingehört, oder würdest du ihn anders setzen?")),
             LESSON, List.of(
                     new Suggestion("Einfacher erklären", "Erklär mir das bitte noch einmal einfacher."),
                     new Suggestion("Ein Beispiel", "Gib mir ein Beispiel mit Zahlen dazu."),
@@ -73,7 +77,8 @@ public final class Suggestions {
                     "Fallendes Messer?", "Ist die Aktie, die ich in diesem Fenster ansehe, ein fallendes Messer, oder hat sie schon gedreht?"),
             view(PanelKind.IDEAS, "Was heute kaufen?", "Was könnte ich heute kaufen?",
                     "Position halten?", "Soll ich meine Position halten?",
-                    "Was spricht dagegen?", "Was spricht gegen diese Idee?"),
+                    "Was spricht dagegen?", "Was spricht gegen diese Idee?",
+                    "Wer führt?", "Wer von euch dreien führt mit seinem Übungsdepot, und womit?"),
             view(PanelKind.STRATEGIES, "Signal erklären", "Welche Strategien schlagen in diesem Fenster gerade an, und wie gut waren sie hier bisher?"),
             view(PanelKind.TRADE_PLAN, "Plan mit mir ausfüllen", "Füll den Handelsplan in diesem Fenster gemeinsam mit mir aus.",
                     "Was spricht dagegen?", "Was spricht gegen diesen Handelsplan?"),
@@ -92,11 +97,13 @@ public final class Suggestions {
             view(PanelKind.EVENT_CALENDAR, "Was zählt?", "Welche Termine in diesem Kalender sind wichtig, und warum?",
                     "Wer berichtet morgen?", "Wer legt am nächsten Handelstag Quartalszahlen vor, und was davon betrifft mich?",
                     "Was ist nach Zahlen üblich?", "Was passiert bei den nächsten Quartalszahlen meiner Werte üblicherweise mit dem Kurs?"),
-            view(PanelKind.WORLD, "Weltlage erklären", "Erklär mir, was die Weltlage gerade zeigt."),
-            view(PanelKind.COMPANY, "Unternehmen vorstellen", "Stell mir das Unternehmen in diesem Fenster kurz vor."),
+            view(PanelKind.WORLD, "Weltlage erklären", "Erklär mir, was die Weltlage gerade zeigt.",
+                    "Auf der Kugel zeigen", "Zeig mir der Reihe nach auf der Weltkugel, wo auf der Welt gerade etwas Wichtiges passiert, und erklär mir, was es für die Börse heißt.",
+                    "Was trifft meine Werte?", "Welche laufenden Vorgänge der Weltlage treffen meine Werte, wie sicher ist das, und was steckt schon im Kurs?"),
+            view(PanelKind.COMPANY, "Unternehmen vorstellen", "Stell mir das Unternehmen in diesem Fenster kurz vor.",
+                    "Zahlen erklären", "Erklär mir die Zahlen in diesem Fenster und wie sie sich entwickelt haben.",
+                    "Analysten zusammenfassen", "Was sagen die Analysten zu diesem Unternehmen, zusammengefasst?"),
             view(PanelKind.STOCK_BRIEFING, "Überblick erklären", "Erklär mir den Aktienüberblick in diesem Fenster."),
-            view(PanelKind.ANALYSTS, "Analysten zusammenfassen", "Was sagen die Analysten in diesem Fenster zusammengefasst?"),
-            view(PanelKind.FUNDAMENTAL_CHART, "Kennzahlen erklären", "Erklär mir die Kennzahlen in diesem Fenster und wie sie sich entwickelt haben."),
             view(PanelKind.INSIDER_TRADES, "Insidergeschäfte einordnen", "Ordne mir die Insidergeschäfte in diesem Fenster ein."),
             view(PanelKind.DEPTH, "Markttiefe erklären", "Erklär mir, was die Markttiefe in diesem Fenster gerade zeigt."),
             view(PanelKind.TIME_AND_SALES, "Umsätze erklären", "Erklär mir, was die Umsätze in diesem Fenster gerade zeigen."),

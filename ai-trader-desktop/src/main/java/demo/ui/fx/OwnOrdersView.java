@@ -4,7 +4,10 @@ import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.application.OrderFilter;
+import com.aresstack.aitrader.application.OrderWaiting;
 import com.aresstack.aitrader.application.OwnOrderBook;
+import com.aresstack.aitrader.application.today.cards.TodayInstruments;
+import com.aresstack.aitrader.application.today.cards.TodayQuotes;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.BrokerOrder;
@@ -13,6 +16,7 @@ import com.aresstack.aitrader.domain.practice.PracticeOrder;
 import demo.ui.fx.account.AccountChooser;
 import demo.ui.fx.account.AccountOverviewController;
 import demo.ui.fx.account.InstrumentNames;
+import demo.ui.fx.account.OrderPrices;
 import demo.ui.fx.account.OrderText;
 import demo.ui.fx.account.OwnOrdersController;
 import demo.ui.fx.panel.InstrumentActions;
@@ -70,6 +74,7 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
     private final IconButton cancelButton = new IconButton(Icons.CLOSE, "Order streichen");
     /** Say why a button is greyed out; a disabled button itself shows no tooltip. */
     private final Tooltip locked = new Tooltip();
+    private final IconButton cancelAll = new IconButton(Icons.TRASH, "Alle offenen Orders streichen");
     private final HBox buttons = new HBox(2, changeButton, cancelButton);
     private final HBox about = new HBox(8, detail, buttons);
     private final VBox details = new VBox(2, about, executions);
@@ -95,6 +100,9 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
     private Subscription linkNews = () -> { };
     private TableColumns columns;
     private TableColumn<BrokerOrder, String> hint;
+    private OrderPrices prices;
+    /** While the list is being filled anew, the marks in between mean nothing. */
+    private boolean filling;
     private Consumer<String> onInstrument = id -> { };
     private String selectedInstrument;
     private final demo.ui.fx.ui.Toolbar top;
@@ -124,6 +132,10 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         IconButton refresh = demo.ui.fx.present.AdvisorMay.press(new IconButton(Icons.REFRESH, "Orders neu laden"));
         refresh.setOnAction(event -> controller.refresh());
         top = new demo.ui.fx.ui.Toolbar(filter, onlySelected).spacer();
+        cancelAll.setId("own-orders-cancel-all");
+        cancelAll.managedProperty().bind(cancelAll.visibleProperty());
+        cancelAll.setVisible(false);
+        cancelAll.setOnAction(event -> cancel(controller.orders().stream().filter(OrderFilter.OPEN::matches).toList()));
         top.getChildren().add(refresh);
         setTop(top);
         configureTable();
@@ -137,7 +149,7 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         changeButton.setId("own-orders-change");
         cancelButton.setId("own-orders-cancel");
         changeButton.setOnAction(event -> change(table.getSelectionModel().getSelectedItem()));
-        cancelButton.setOnAction(event -> cancel(table.getSelectionModel().getSelectedItem()));
+        cancelButton.setOnAction(event -> cancel(marked()));
         buttons.setMinWidth(Region.USE_PREF_SIZE);
         VBox.setVgrow(executions, Priority.ALWAYS);
         split.setOrientation(Orientation.VERTICAL);
@@ -151,7 +163,13 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         actionStatus.setWrapText(true);
         actionStatus.setVisible(false);
         actionStatus.managedProperty().bind(actionStatus.visibleProperty());
-        setBottom(new VBox(actionStatus, status));
+        // At the lower edge: the row above needs its room for whose orders these are.
+        HBox foot = new HBox(status, cancelAll);
+        foot.setAlignment(Pos.CENTER_LEFT);
+        status.setMaxWidth(Double.MAX_VALUE);
+        status.setMinWidth(0);
+        HBox.setHgrow(status, Priority.ALWAYS);
+        setBottom(new VBox(actionStatus, foot));
         linkNews = links().onChange(link -> javafx.application.Platform.runLater(this::namesArrived));
         controller.orders().addListener(orderListener);
         controller.changesProperty().addListener(changeListener);
@@ -195,7 +213,7 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         TableColumn<BrokerOrder, String> type = column("Typ", order -> OrderText.text(order.type()), 60);
         TableColumn<BrokerOrder, java.math.BigDecimal> limit = typed("Limit", BrokerOrder::limit, OrderText::price, 64);
         TableColumn<BrokerOrder, java.math.BigDecimal> stop = typed("Stop", BrokerOrder::stop, OrderText::price, 64);
-        TableColumn<BrokerOrder, String> state = column("Zustand", OrderText::state, 120);
+        TableColumn<BrokerOrder, String> state = column("Zustand", this::state, 200);
         // Without the column of the state, the price says that an order is over; otherwise it would look like a waiting one.
         TableColumn<BrokerOrder, String> price = column("Preis",
                 order -> state.isVisible() || !over(order) ? OrderText.condition(order) : OrderText.status(order.status()), 90);
@@ -209,9 +227,9 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         TableColumn<BrokerOrder, java.time.Instant> modified = typed("Geändert", BrokerOrder::modified, OrderText::time, 128);
         TableColumn<BrokerOrder, String> id = column("Order-Nr.", BrokerOrder::id, 80);
         table.getColumns().addAll(instruments.columns());
-        table.getColumns().addAll(List.of(side, quantity, price, state, hint, type, created, venue, validity, limit, stop, average, executed, modified, id));
+        table.getColumns().addAll(List.of(side, state, quantity, price, hint, type, created, venue, validity, limit, stop, average, executed, modified, id));
         // The same rules as in the depot: what is switched on can be reached, a narrow window is scrolled.
-        columns = instruments.install(TableColumns.of(table, "orders"))
+        columns = instruments.install(TableColumns.of(table, "orders")).fills(state, 260)
                 .numbers(quantity, price, limit, stop, average, executed).offAtFirst(limit, stop, average, executed, modified, id)
                 .explain(price, "Der Preis, zu dem die Order ausgeführt wurde, oder der, auf den sie wartet.")
                 .explain(stop, "Preis, ab dem die Order auslöst.")
@@ -220,6 +238,7 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
                 .explain(id, "Nummer der Order bei der Bank.");
         columns.show(hint, false);
         columns.install();
+        table.getSelectionModel().setSelectionMode(javafx.scene.control.SelectionMode.MULTIPLE);
         table.setRowFactory(ignored -> {
             TableRow<BrokerOrder> row = new TableRow<BrokerOrder>() {
                 @Override protected void updateItem(BrokerOrder item, boolean empty) {
@@ -240,12 +259,14 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
             MenuItem change = new MenuItem("Ändern…");
             change.setOnAction(event -> change(row.getItem()));
             MenuItem cancel = new MenuItem("Streichen…");
-            cancel.setOnAction(event -> cancel(row.getItem()));
+            cancel.setOnAction(event -> cancel(several(row.getItem()) ? marked() : List.of(row.getItem())));
             ContextMenu menu = new ContextMenu(select, change, cancel);
             // Greyed out where it cannot work: a depot that takes no orders, or an order that is no longer open.
             menu.setOnShowing(event -> {
-                change.setDisable(!modifiable(row.getItem()));
-                cancel.setDisable(!modifiable(row.getItem()));
+                boolean several = several(row.getItem());
+                change.setDisable(several || !modifiable(row.getItem()));
+                cancel.setDisable(several ? !practising() || marked().isEmpty() : !modifiable(row.getItem()));
+                cancel.setText(several ? marked().size() + " Orders streichen…" : "Streichen…");
             });
             InstrumentActions.attach(services, menu, () -> Optional.ofNullable(row.getItem()).filter(order -> names != null)
                     .flatMap(order -> names.instrument(order.instrumentId()))
@@ -258,6 +279,9 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
             if (event.getCode() == KeyCode.ENTER) pick(table.getSelectionModel().getSelectedItem());
         });
         table.getSelectionModel().selectedItemProperty().addListener((observable, oldValue, value) -> showDetail(value));
+        table.getSelectionModel().getSelectedItems().addListener((ListChangeListener<BrokerOrder>) change -> {
+            if (!filling) showDetail(table.getSelectionModel().getSelectedItem());
+        });
     }
 
     private void configureExecutions() {
@@ -357,6 +381,42 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         if (modifiable(order)) flow().cancel(order);
     }
 
+    /** Several at once with one question; in a practice account only. */
+    void cancel(List<BrokerOrder> orders) {
+        if (orders.size() == 1) cancel(orders.getFirst());
+        else if (practising()) flow().cancelAll(orders);
+    }
+
+    /** The marked orders that can still be cancelled. */
+    private List<BrokerOrder> marked() {
+        return table.getSelectionModel().getSelectedItems().stream().filter(this::modifiable).toList();
+    }
+
+    private boolean several(BrokerOrder order) {
+        return table.getSelectionModel().getSelectedItems().size() > 1 && table.getSelectionModel().getSelectedItems().contains(order);
+    }
+
+    private boolean practising() {
+        return desk.get() != null && desk.get().open() && desk.get().practising();
+    }
+
+    private String state(BrokerOrder order) {
+        PracticeOrder practice = practiceOrders.get(order.id());
+        if (practice != null && practice.state() == PracticeOrder.State.DORMANT) return "wartet auf den Kauf davor";
+        return OrderWaiting.sentence(order, prices == null ? null : prices.of(order.id()));
+    }
+
+    private void followPrices() {
+        if (services == null || prices != null) return;
+        TodayQuotes quotes = services.find(TodayQuotes.class).orElse(null);
+        TodayInstruments known = services.find(TodayInstruments.class).orElse(null);
+        if (quotes == null || known == null) return;
+        prices = new OrderPrices(quotes, known, () -> controller.orders().stream()
+                .filter(order -> OrderFilter.OPEN.matches(order) && (order.limit() != null || order.stop() != null))
+                .map(order -> new OrderPrices.Wanted(order.id(), order.instrumentId(), Optional.ofNullable(practiceOrders.get(order.id())).map(kept -> kept.terms().listing()).orElse(null))).toList(),
+                () -> getScene() != null && getScene().getWindow() != null && getScene().getWindow().isShowing(), table::refresh);
+    }
+
     private OrderFlow flow() {
         return new OrderFlow(desk.get(), asker, actions, javafx.application.Platform::runLater, text -> {
             actionStatus.setText(text);
@@ -369,8 +429,12 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
     }
 
     private void show() {
+        followPrices();
         readPracticeOrders();
-        BrokerOrder previous = table.getSelectionModel().getSelectedItem();
+        cancelAll.setVisible(practising() && controller.orders().stream().filter(OrderFilter.OPEN::matches).count() > 1);
+        Set<String> marked = new HashSet<>();
+        table.getSelectionModel().getSelectedItems().forEach(order -> marked.add(order.id()));
+        filling = true;
         String instrument = onlySelected.isSelected() ? selectedInstrument : null;
         if (onlySelected.isSelected() && instrument == null) {
             table.getItems().clear();
@@ -382,10 +446,9 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
             if (!table.getSortOrder().isEmpty()) table.sort();
         }
         table.setPlaceholder(placeholder());
-        if (previous != null) {
-            table.getItems().stream().filter(order -> order.id().equals(previous.id())).findFirst()
-                    .ifPresent(order -> table.getSelectionModel().select(order));
-        }
+        table.getSelectionModel().clearSelection();
+        for (int row = 0; row < table.getItems().size(); row++) if (marked.contains(table.getItems().get(row).id())) table.getSelectionModel().select(row);
+        filling = false;
         showDetail(table.getSelectionModel().getSelectedItem());
     }
 
@@ -409,8 +472,20 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         boolean open = OrderFilter.OPEN.matches(order);
         buttons.setVisible(open);
         buttons.setManaged(open);
-        changeButton.setDisable(!modifiable(order));
-        cancelButton.setDisable(!modifiable(order));
+        int several = table.getSelectionModel().getSelectedItems().size();
+        changeButton.setDisable(several > 1 || !modifiable(order));
+        cancelButton.setDisable(several > 1 ? !practising() || marked().isEmpty() : !modifiable(order));
+        if (several > 1) {
+            buttons.setVisible(true);
+            buttons.setManaged(true);
+            locked.setText(!modifiable(order) && !practising() && desk.get() != null ? desk.get().lockReason() : "Mehrere Orders auf einmal streichen geht nur im Übungskonto.");
+            if (practising()) Tooltip.uninstall(buttons, locked);
+            else Tooltip.install(buttons, locked);
+            detail.setText(several + " Orders markiert, davon " + table.getSelectionModel().getSelectedItems().stream().filter(OrderFilter.OPEN::matches).count() + " offen");
+            executions.getItems().clear();
+            executions.setVisible(false);
+            return;
+        }
         locked.setText(desk.get() == null ? "Orderaufgabe gesperrt" : desk.get().lockReason());
         if (open && changeButton.isDisabled()) Tooltip.install(buttons, locked);
         else Tooltip.uninstall(buttons, locked);
@@ -493,6 +568,7 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
 
     @Override public void close() {
         if (accounts != null) accounts.close();
+        if (prices != null) prices.close();
         status.textProperty().unbind();
         actions.shutdown();
         linkNews.close();

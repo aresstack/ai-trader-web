@@ -9,9 +9,10 @@
     {"say": "Aus einer Vermutung wird erst dann eine Frage, wenn man sie nachrechnen kann. Montags ist immer alles schlecht, das ist ein Gefühl und noch keine Frage."},
     {"say": "Eine gute Frage hat fünf Teile. Welche Aktien, welcher Zeitraum, wann wird gekauft, wann wird verkauft, und womit wird verglichen?"},
     {"ask": "Welche dieser Fragen lässt sich wirklich nachrechnen?", "choices": ["Wie liefen große US-Aktien zehn Tage nach einem Tagesverlust von fünf Prozent, verglichen mit anderen Tagen?", "Ist der Markt gerade gut?", "Welche Aktie verdoppelt sich bald?"], "right": 0, "because": ["Genau. Aktien, Kauf, Verkauf und Vergleich stehen drin, nur den Zeitraum musst du noch nennen.", "Gut für wen und gemessen woran? Darauf gibt es nur eine Meinung.", "Wenn ich das wüsste, säße ich nicht in deinem Programm."]},
+    {"say": "Ein paar solcher Fragen liegen im Forschungslabor schon fertig da. Zum Beispiel diese: Wie tief fällt der Kurs, bevor er dreht?", "do": [{"open": {"window": "lab"}}, {"point": {"window": "lab", "target": "Wie tief fällt"}}]},
     {"say": "Sag vorher, was du erwartest. Sonst findest du hinterher für jedes Ergebnis eine passende Erklärung."},
     {"say": "Und lass die Kosten gleich mitrechnen. Eine Regel, die nur ohne Gebühren funktioniert, funktioniert nicht."},
-    {"say": "Frag mich ruhig nach dem Rechenweg. Du darfst immer wissen, aus welchen Kursen eine Zahl stammt und wie viele Fälle dahinterstecken.", "do": [{"open": {"window": "assistant"}}]},
+    {"say": "Frag mich ruhig nach dem Rechenweg. Du darfst immer wissen, aus welchen Kursen eine Zahl stammt und wie viele Fälle dahinterstecken.", "do": [{"open": {"window": "assistant"}}, {"point": {"window": "assistant", "target": "Forschungsberater"}}]},
     {"ask": "Das Ergebnis: Früher brachte die Regel zwei Prozent, in den letzten drei Jahren gar nichts mehr. Was heißt das?", "choices": ["Der Vorteil ist wahrscheinlich verschwunden", "Er kommt bestimmt wieder", "Der Durchschnitt über alle Jahre ist trotzdem gut"], "right": 0, "because": ["Richtig. Das passiert oft, sobald genug Leute dieselbe Regel kennen.", "Vielleicht. Darauf wetten würde ich nicht.", "Du handelst aber morgen und nicht im Durchschnitt."]},
     {"say": "Auch ein Nein ist ein gutes Ergebnis. Es hat dich ein paar Minuten gekostet und kein Geld."},
     {"say": "Und wenn die Antwort überrascht, stell sie noch einmal anders. Hält sie nur bei einer einzigen Einstellung, war es vermutlich Zufall."},
@@ -19,6 +20,6 @@
   ],
   "remember": "Welche Aktien, welcher Zeitraum, wann rein, wann raus, verglichen womit. Sag vorher, was du erwartest, und freu dich auch über ein Nein.",
   "next": ["pruefen/ruecktest", "pruefen/handelsideen"],
-  "terms": ["Forschungsberater", "Rücktest", "Fallzahl", "Vergleichswert", "Überanpassung"],
+  "terms": ["Forschungsberater", "Forschungslabor", "Rücktest", "Fallzahl", "Vergleichswert"],
   "asOf": "2026-12-30"
 }

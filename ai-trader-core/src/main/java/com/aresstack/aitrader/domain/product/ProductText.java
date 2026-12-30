@@ -93,17 +93,22 @@ public final class ProductText {
 
     /** How much time and movement the product still needs, in one to three short sentences; empty when nothing is known. */
     public static String sentence(ProductSituation situation) {
+        return String.join(" ", sentences(situation));
+    }
+
+    /** The same one by one, the most important first, for a place that has no room for all of them. */
+    public static List<String> sentences(ProductSituation situation) {
         ProductLink link = situation.link();
         String share = underlying(link.subject());
         String product = product(link);
         LocalDate today = situation.today();
-        if (link.ended(today)) return capital(product) + " ist am " + day(link.lastDay().orElseThrow(), today) + " ausgelaufen.";
+        if (link.ended(today)) return List.of(capital(product) + " ist am " + day(link.lastDay().orElseThrow(), today) + " ausgelaufen.");
         if (situation.knockedOut()) {
-            return capital(share) + " hat die Barriere bei " + price(situation.barrier().orElseThrow(), situation) + " erreicht, " + product + " ist verfallen.";
+            return List.of(capital(share) + " hat die Barriere bei " + price(situation.barrier().orElseThrow(), situation) + " erreicht, " + product + " ist verfallen.");
         }
         List<String> sentences = new ArrayList<>();
         if (situation.gap().isEmpty()) {
-            if (link.type() == ProductType.FACTOR_LONG || link.type() == ProductType.FACTOR_SHORT) return factor(link, share, product);
+            if (link.type() == ProductType.FACTOR_LONG || link.type() == ProductType.FACTOR_SHORT) return factor(link, share, product).stream().toList();
             if (link.endless()) {
                 if (situation.holding().isPresent()) movement(situation, share, product).ifPresent(sentences::add);
                 else leverage(situation, share, product).ifPresent(sentences::add);
@@ -114,7 +119,7 @@ public final class ProductText {
                 barrier(situation, " vorher").ifPresent(sentences::add);
             }
         }
-        return sentences.isEmpty() ? remaining(situation, share, product) : String.join(" ", sentences);
+        return List.copyOf(sentences.isEmpty() ? remaining(situation, share, product) : sentences);
     }
 
     /** "Aktie bei 150,00 $ am 20. März: Der Schein ist dann etwa 1,85 € wert."; empty when it cannot be told. */
@@ -220,21 +225,19 @@ public final class ProductText {
                         + " auf " + price(level, situation) + ", " + end);
     }
 
-    private static String factor(ProductLink link, String share, String product) {
-        BigDecimal factor = link.terms().map(DerivativeTerms::certificate).map(terms -> terms.factor()).orElse(null);
-        if (factor == null) return "";
-        return "Bewegt sich " + share + " an einem Tag um 1 %, bewegt sich " + product + " um etwa " + percent(factor.doubleValue() / 100) + " in "
-                + (link.type() == ProductType.FACTOR_LONG ? "dieselbe" : "die andere") + " Richtung.";
+    private static Optional<String> factor(ProductLink link, String share, String product) {
+        return link.terms().map(DerivativeTerms::certificate).map(terms -> terms.factor()).map(factor -> "Bewegt sich " + share + " an einem Tag um 1 %, bewegt sich "
+                + product + " um etwa " + percent(factor.doubleValue() / 100) + " in " + (link.type() == ProductType.FACTOR_LONG ? "dieselbe" : "die andere") + " Richtung.");
     }
 
     /** Without a valuation: the days left and where the underlying stands. */
-    private static String remaining(ProductSituation situation, String share, String product) {
+    private static List<String> remaining(ProductSituation situation, String share, String product) {
         List<String> sentences = new ArrayList<>();
         situation.daysLeft().ifPresent(days -> sentences.add(capital(product)
                 + (days == 0 ? " läuft heute aus." : days == 1 ? " läuft noch einen Tag." : " läuft noch " + days + " Tage.")));
         situation.strike().map(Level::move).filter(move -> move != null && Math.abs(move.doubleValue()) >= NOTHING).ifPresent(move ->
                 sentences.add(capital(share) + " steht " + percent(1 / (1 + move.doubleValue()) - 1) + (move.signum() > 0 ? " unter" : " über") + " dem Basispreis."));
-        return String.join(" ", sentences);
+        return sentences;
     }
 
     // ── Words and numbers ───────────────────────────────────────

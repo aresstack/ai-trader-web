@@ -66,6 +66,11 @@ public sealed interface WorkspaceCommand {
             implements WorkspaceCommand {
         public OpenPanel {
             Objects.requireNonNull(kind, "kind");
+            // An entry such as "Analysten" opens the window it is a tab of.
+            if (kind != kind.window()) {
+                settings = settings == null ? PanelSettings.defaultsFor(kind) : settings;
+                kind = kind.window();
+            }
         }
 
         public static OpenPanel of(PanelKind kind) {
@@ -134,7 +139,12 @@ public sealed interface WorkspaceCommand {
         }
     }
 
-    record ClosePanel(String panelId) implements WorkspaceCommand { }
+    /** @param forgotten no step the user could take back, for a window that only stood there to show something, as in a lesson */
+    record ClosePanel(String panelId, boolean forgotten) implements WorkspaceCommand {
+        public ClosePanel(String panelId) {
+            this(panelId, false);
+        }
+    }
 
     record UndockPanel(String panelId, boolean undocked) implements WorkspaceCommand { }
 
@@ -291,6 +301,14 @@ public sealed interface WorkspaceCommand {
         public ConfigureWatchlist {
             Objects.requireNonNull(panelId, "panelId");
             Objects.requireNonNull(settings, "settings");
+        }
+    }
+
+    /** Turns a window "Unternehmen" to one of its tabs, where it stays. */
+    record ConfigureCompany(String panelId, CompanyTab tab) implements WorkspaceCommand {
+        public ConfigureCompany {
+            Objects.requireNonNull(panelId, "panelId");
+            Objects.requireNonNull(tab, "tab");
         }
     }
 

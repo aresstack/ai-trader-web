@@ -65,6 +65,8 @@ public final class ProductMemory {
 
     private final Store store;
     private final Executor writer;
+    /** One writes at a time. */
+    private final Object disk = new Object();
     private State current;
 
     public ProductMemory(Store store, Executor writer) {
@@ -85,19 +87,23 @@ public final class ProductMemory {
         return current;
     }
 
-    public synchronized void change(UnaryOperator<State> change) {
-        State next = change.apply(current);
-        if (next.equals(current)) return;
-        current = next;
+    public void change(UnaryOperator<State> change) {
+        synchronized (this) {
+            State next = change.apply(current);
+            if (next.equals(current)) return;
+            current = next;
+        }
         writer.execute(this::save);
     }
 
-    /** Always writes the latest state, so two quick changes cannot overtake each other. */
+    /** Takes the latest state only when it is its turn to write, so two quick changes cannot overtake each other. */
     private void save() {
-        try {
-            store.save(current());
-        } catch (RuntimeException failure) {
-            System.getLogger(ProductMemory.class.getName()).log(System.Logger.Level.WARNING, "Einstellungen zu Scheinen nicht gespeichert", failure);
+        synchronized (disk) {
+            try {
+                store.save(current());
+            } catch (RuntimeException failure) {
+                System.getLogger(ProductMemory.class.getName()).log(System.Logger.Level.WARNING, "Einstellungen zu Scheinen nicht gespeichert", failure);
+            }
         }
     }
 }

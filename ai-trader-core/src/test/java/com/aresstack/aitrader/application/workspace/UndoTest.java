@@ -130,13 +130,13 @@ class UndoTest {
     }
 
     @Test void whatWasMovedMeanwhileStaysAndTheWindowFindsAnotherPlace() {
-        String depth = id(PanelKind.DEPTH), quote = id(PanelKind.QUOTE);
+        String depth = id(PanelKind.DEPTH), venues = id(PanelKind.EXCHANGES);
         run(new ClosePanel(depth));
-        run(new MovePanel(quote, new PanelBounds(400, 480, 800, 320)));
-        List<Long> moved = places().get(quote);
+        run(new MovePanel(venues, new PanelBounds(400, 480, 800, 320)));
+        List<Long> moved = places().get(venues);
 
         run(new Undo());
-        assertEquals(moved, places().get(quote));
+        assertEquals(moved, places().get(venues));
         assertTrue(state().panel(depth).isPresent());
         assertNoOverlap();
     }
@@ -152,21 +152,21 @@ class UndoTest {
     }
 
     @Test void theWayBackLeadsToThePerspectiveItHappenedIn() {
-        run(new ClosePanel(id(PanelKind.QUOTE)));
+        run(new ClosePanel(id(PanelKind.EXCHANGES)));
         run(new ActivatePerspective("market"));
         run(new Undo());
         assertEquals("trading", perspectives.activeId());
-        assertTrue(state().panelOfKind(PanelKind.QUOTE).isPresent());
+        assertTrue(state().panelOfKind(PanelKind.EXCHANGES).isPresent());
     }
 
     @Test void severalStepsGoBackOneAfterTheOther() {
         Map<String, List<Long>> places = places();
-        String quote = id(PanelKind.QUOTE), depth = id(PanelKind.DEPTH);
-        run(new ClosePanel(quote));
+        String venues = id(PanelKind.EXCHANGES), depth = id(PanelKind.DEPTH);
+        run(new ClosePanel(venues));
         run(new ClosePanel(depth));
         run(new Undo());
         assertTrue(state().panel(depth).isPresent());
-        assertTrue(state().panel(quote).isEmpty());
+        assertTrue(state().panel(venues).isEmpty());
         run(new Undo());
         assertEquals(places, places());
         CommandResult nothing = run(new Undo());
@@ -190,17 +190,17 @@ class UndoTest {
     }
 
     @Test void windowsClosedAndOpenedSinceTheArrangementAreRespected() {
-        String quote = id(PanelKind.QUOTE), depth = id(PanelKind.DEPTH);
+        String venues = id(PanelKind.EXCHANGES), depth = id(PanelKind.DEPTH);
         Map<String, List<Long>> places = places();
         run(new ArrangeWindows(WindowPlaces.Arrangement.COLUMNS));
         UndoHistory.Step arrangement = perspectives.history().newest().orElseThrow();
-        String venues = run(new OpenPanel(PanelKind.EXCHANGES, null, null, false)).reference();
-        run(new ClosePanel(quote));
+        String quote = run(new OpenPanel(PanelKind.QUOTE, null, null, false)).reference();
+        run(new ClosePanel(venues));
         assertTrue(arrangement.back().getAsBoolean());
 
-        assertTrue(state().panel(quote).isEmpty(), "closed since then");
+        assertTrue(state().panel(venues).isEmpty(), "closed since then");
         assertEquals(places.get(depth), places().get(depth));
-        assertTrue(places().containsKey(venues), "opened since then");
+        assertTrue(places().containsKey(quote), "opened since then");
         assertNoOverlap();
     }
 
@@ -232,7 +232,7 @@ class UndoTest {
         assertEquals(ChartRange.ONE_YEAR, ((ChartSettings) state().panel(chart).orElseThrow().settings()).range());
         assertTrue(state().panelOfKind(PanelKind.WHITEBOARD).isEmpty());
         assertTrue(state().isToolOpen(PanelKind.ORDER));
-        for (PanelKind kind : List.of(PanelKind.CHART, PanelKind.QUOTE, PanelKind.DEPTH, PanelKind.ORDER, PanelKind.NEWS)) {
+        for (PanelKind kind : List.of(PanelKind.CHART, PanelKind.EXCHANGES, PanelKind.DEPTH, PanelKind.ORDER, PanelKind.NEWS)) {
             assertEquals("BETA", state().selectionOf(id(kind)).orElseThrow().instrument().id(), kind + " shows what was shown before");
         }
         assertEquals("Anordnung von „Trading“ zurückgesetzt", newest());
@@ -243,13 +243,13 @@ class UndoTest {
     }
 
     @Test void anUnlinkedWindowGetsItsOwnInstrumentBackWithTheOldArrangement() {
-        String quote = id(PanelKind.QUOTE);
-        run(new LinkPanel(quote, null));
-        run(new AssignInstrument(quote, beta, null, null));
+        String venues = id(PanelKind.EXCHANGES);
+        run(new LinkPanel(venues, null));
+        run(new AssignInstrument(venues, beta, null, null));
         run(new ResetPerspective("trading"));
         run(new Undo());
-        assertFalse(state().panel(quote).orElseThrow().linked());
-        assertEquals("BETA", state().selectionOf(quote).orElseThrow().instrument().id());
+        assertFalse(state().panel(venues).orElseThrow().linked());
+        assertEquals("BETA", state().selectionOf(venues).orElseThrow().instrument().id());
     }
 
     @Test void onlyPerspectivesFromATemplateHaveAnArrangementToGoBackTo() {
@@ -291,6 +291,14 @@ class UndoTest {
         run(new Undo());
         assertFalse(perspectives.ids().contains(lesson));
         assertTrue(state().panelOfKind(PanelKind.DEPTH).isPresent());
+    }
+
+    @Test void aWindowThatOnlyStoodThereToShowSomethingIsNoStep() {
+        String chart = run(OpenInstrumentPanel.of(PanelKind.CHART, beta, null)).reference();
+        String before = newest();
+        run(new ClosePanel(chart, true));
+        assertTrue(state().panel(chart).isEmpty());
+        assertEquals(before, newest());
     }
 
     @Test void aPerspectiveOpenedAnewMeanwhileStaysBesideTheOldOne() {
@@ -350,6 +358,17 @@ class UndoTest {
         run(new Undo());
         assertEquals("ABCDE", names("tech"));
         assertEquals("FD", names("banks"), "what had been there before stays");
+    }
+
+    @Test void aValueThatWasMovedToWhereItStoodAlreadyReturnsOnBothLists() {
+        watchlists.add("banks", entry("B"));
+        assertEquals("FB", names("banks"));
+        move("tech", "banks", new WatchlistPlace("", new ListingId("F.ETR")), "A", "B");
+        assertEquals("CDE", names("tech"));
+        assertEquals("ABF", names("banks"));
+        run(new Undo());
+        assertEquals("ABCDE", names("tech"));
+        assertEquals("FB", names("banks"));
     }
 
     @Test void aValueComesBackOutOfAGroup() {

@@ -120,7 +120,13 @@ public final class NoticeCenter implements AutoCloseable {
      */
     public void attach(Stage stage, Pane root, Region below) {
         this.stage = stage;
-        cards = new NoticeCards(below::getHeight, timing.shown(), this::openHistory);
+        // Other bars may join it there, e.g. that of a running lesson.
+        cards = new NoticeCards(() -> (below.getParent() instanceof Region bars && bars != root ? bars : below).getHeight(), timing.shown(), this::openHistory);
+        Runnable joined = () -> {
+            if (below.getParent() instanceof Region bars && bars != root) bars.heightProperty().addListener((observable, before, height) -> cards.requestLayout());
+        };
+        below.parentProperty().addListener((observable, before, parent) -> joined.run());
+        joined.run();
         root.getChildren().add(cards);
         root.layoutBoundsProperty().addListener((observable, before, bounds) -> cards.resize(bounds.getWidth(), bounds.getHeight()));
         cards.resize(root.getWidth(), root.getHeight());

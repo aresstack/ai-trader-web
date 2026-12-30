@@ -40,7 +40,6 @@ final class FinderRows {
     /** How long they are good enough while somebody drags a target. */
     static final Duration USABLE = Duration.ofMinutes(30);
     private static final int KEPT = 240;
-    private static final Pattern NUMBER = Pattern.compile("\\d[\\d.]*(?:,\\d+)?");
     /** What the provider says about the underlying of a search, e.g. "(Aktuell: 187.36 EUR | 18.12.26 21:49 | Xetra)". */
     private static final Pattern CURRENT_PRICE = Pattern.compile("Aktuell:\\s*(\\d[\\d.,]*)\\s*([A-Z]{3})?");
 
@@ -122,7 +121,7 @@ final class FinderRows {
         Optional<FinderForm> known = finder.knownForm(kind, type);
         FinderForm form = known.orElseGet(() -> ask(() -> finder.form(kind, type)));
         synchronized (issuers) {
-            issuers.putAll(new FormFiller(form).issuers());
+            issuers.putAll(FormIssuers.names(form));
         }
         return form;
     }
@@ -140,15 +139,11 @@ final class FinderRows {
         }
     }
 
-    /** What the provider calls the underlying, by ISIN, WKN and at last by name; found once, it is never asked for again. */
+    /** What the provider calls the underlying; found once, it is never asked for again. */
     Optional<FinderOption> underlying(Instrument instrument, FinderKind kind) {
         Optional<FinderOption> known = knownUnderlying(instrument, kind);
         if (known.isPresent()) return known;
-        Optional<FinderOption> found = Optional.empty();
-        for (String id : List.of(instrument.isin(), instrument.wkn())) {
-            if (found.isEmpty() && id.strip().length() >= 3) found = ask(() -> finder.underlyings(kind, id.strip())).stream().findFirst();
-        }
-        if (found.isEmpty()) found = byName(instrument.name(), kind);
+        Optional<FinderOption> found = ask(() -> finder.underlying(kind, instrument));
         found.ifPresent(option -> underlyings.put(key(instrument, kind), option));
         return found;
     }
@@ -160,14 +155,6 @@ final class FinderRows {
 
     private static String key(Instrument instrument, FinderKind kind) {
         return kind + "/" + (instrument.isin().isBlank() ? instrument.id() : instrument.isin());
-    }
-
-    /** The only underlying of that name, or the one that is called exactly like it; never just the first of several companies. */
-    private Optional<FinderOption> byName(String name, FinderKind kind) {
-        if (name.strip().length() < 3) return Optional.empty();
-        List<FinderOption> options = ask(() -> finder.underlyings(kind, name.strip()));
-        if (options.size() == 1) return Optional.of(options.getFirst());
-        return options.stream().filter(option -> option.label().equalsIgnoreCase(name.strip())).findFirst();
     }
 
     /** The provider's key for the difference between ask and bid, once a hit list has shown it; empty before. */
@@ -270,22 +257,11 @@ final class FinderRows {
 
     /** A product somebody can buy and sell now, with everything its row says; empty for any other. */
     private static Optional<Row> row(DerivativeHit hit, DerivativeTerms terms, Instrument underlying, Sourced<BigDecimal> price, String currency, Instant at) {
-        BigDecimal bid = amount(hit, "geld");
-        BigDecimal ask = amount(hit, "brief");
+        BigDecimal bid = hit.amount("Geld").orElse(null);
+        BigDecimal ask = hit.amount("Brief").orElse(null);
         if (bid == null || ask == null || ask.compareTo(bid) < 0) return Optional.empty();
         DerivativeTerms full = UnderlyingLink.attach(terms, underlying);
         if (full.underlyingCurrency().isBlank() && !currency.isBlank()) full = full.withConcludedCurrency(currency);
         return Optional.of(new Row(full, bid, ask, hit.url(), price, at));
-    }
-
-    private static BigDecimal amount(DerivativeHit hit, String label) {
-        for (Map.Entry<String, String> cell : hit.cells().entrySet()) {
-            if (!cell.getKey().strip().toLowerCase(Locale.ROOT).equals(label)) continue;
-            Matcher number = NUMBER.matcher(cell.getValue());
-            if (!number.find()) return null;
-            BigDecimal value = new BigDecimal(number.group().replace(".", "").replace(',', '.'));
-            return value.signum() > 0 ? value : null;
-        }
-        return null;
     }
 }

@@ -22,6 +22,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -35,12 +36,18 @@ public final class ProductLookup {
     private final TradingData data;
     private final DerivativeAnalysis derivatives;
     private final ListingPreference venues;
+    private final UnaryOperator<Instrument> master;
 
-    /** @param venues chooses between the venues of an underlying that trade in the currency of the strike */
-    public ProductLookup(TradingData data, DerivativeAnalysis derivatives, ListingPreference venues) {
+    /**
+     * @param venues chooses between the venues of an underlying that trade in the currency of the strike
+     * @param master fills in what is missing of an underlying, as for every security the user chooses, see
+     *               {@link InstrumentMasterData#complete}: ratings and company figures are found by its ISIN
+     */
+    public ProductLookup(TradingData data, DerivativeAnalysis derivatives, ListingPreference venues, UnaryOperator<Instrument> master) {
         this.data = Objects.requireNonNull(data, "data");
         this.derivatives = Objects.requireNonNull(derivatives, "derivatives");
         this.venues = Objects.requireNonNull(venues, "venues");
+        this.master = Objects.requireNonNull(master, "master");
     }
 
     /**
@@ -69,7 +76,7 @@ public final class ProductLookup {
     }
 
     private ProductLink linked(ProductLink link, Instrument subject) {
-        Instrument underlying = data.instrument(reference(subject)).map(found -> completed(found, subject)).orElse(subject);
+        Instrument underlying = master.apply(data.instrument(reference(subject)).map(found -> completed(found, subject)).orElse(subject));
         ProductLink linked = link.to(underlying, venue(underlying, link).or(link::listing));
         return linked.terms().map(terms -> linked.withTerms(terms.withUnderlying(SheetUnderlyings.idOf(reference(underlying))),
                 linked.lastTradingDay(), linked.asOf().orElse(null))).orElse(linked);
