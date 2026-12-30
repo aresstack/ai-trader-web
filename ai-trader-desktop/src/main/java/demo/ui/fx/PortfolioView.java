@@ -29,6 +29,7 @@ import demo.ui.fx.research.product.ProductView;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.ui.StyleSwitch;
 import demo.ui.fx.ui.TableColumns;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.SimpleStringProperty;
@@ -472,10 +473,9 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         return new TableCell<PositionValuation, String>() {
             @Override protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
-                getStyleClass().remove("muted");
                 PositionValuation row = empty ? null : getTableRow().getItem();
                 setText(empty ? null : item);
-                if (row != null && row.priceStatus() != PriceStatus.CURRENT) getStyleClass().add("muted");
+                StyleSwitch.set(this, "muted", row != null && row.priceStatus() != PriceStatus.CURRENT);
             }
         };
     }
@@ -484,10 +484,9 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         return new TableCell<PositionValuation, String>() {
             @Override protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
-                getStyleClass().remove("muted");
                 PositionValuation row = empty ? null : getTableRow().getItem();
                 setText(empty ? null : item);
-                if (row != null && row.valueSource() == ValueSource.CALCULATED) getStyleClass().add("muted");
+                StyleSwitch.set(this, "muted", row != null && row.valueSource() == ValueSource.CALCULATED);
             }
         };
     }
@@ -496,11 +495,11 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         return new TableCell<PositionValuation, String>() {
             @Override protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
-                getStyleClass().removeAll("price-up", "price-down");
                 PositionValuation row = empty ? null : getTableRow().getItem();
                 setText(empty ? null : item);
                 BigDecimal value = row == null ? null : sign.apply(row);
-                if (value != null && value.signum() != 0) getStyleClass().add(value.signum() > 0 ? "price-up" : "price-down");
+                int direction = value == null ? 0 : value.signum();
+                StyleSwitch.choose(this, direction == 0 ? null : direction > 0 ? "price-up" : "price-down", "price-up", "price-down");
             }
         };
     }

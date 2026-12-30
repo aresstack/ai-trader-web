@@ -2,6 +2,7 @@ package demo.ui.fx.research.briefing;
 
 import com.aresstack.aitrader.application.briefing.BriefingText;
 import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.ui.StyleSwitch;
 import javafx.geometry.Pos;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
@@ -48,8 +49,8 @@ final class Bits {
 
     static void move(Label label, Double percent) {
         label.setText(percent == null ? "–" : BriefingText.signed(percent));
-        label.getStyleClass().removeAll("price-up", "price-down");
-        if (percent != null && Math.abs(percent) >= 0.05) label.getStyleClass().add(percent > 0 ? "price-up" : "price-down");
+        boolean moved = percent != null && Math.abs(percent) >= 0.05;
+        StyleSwitch.choose(label, !moved ? null : percent > 0 ? "price-up" : "price-down", "price-up", "price-down");
     }
 
     static HBox line(double gap, Node... nodes) {
