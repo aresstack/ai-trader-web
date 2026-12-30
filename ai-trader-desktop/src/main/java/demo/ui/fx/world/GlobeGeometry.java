@@ -31,6 +31,21 @@ final class GlobeGeometry {
         return new double[] {latitude, longitude};
     }
 
+    /** The angle between two unit vectors in degrees: how far two places are apart on the globe. */
+    static double angle(double[] one, double[] other) {
+        double cosine = one[0] * other[0] + one[1] * other[1] + one[2] * other[2];
+        return Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, cosine))));
+    }
+
+    /**
+     * How far from the middle of the globe the camera has to stand so that everything within {@code angle} degrees of
+     * the place it looks at fills this part of the smaller side of the view.
+     */
+    static double distanceFor(double angle, double radius, double fieldOfView, double part) {
+        double seen = Math.toRadians(Math.min(80, angle));
+        return radius * (Math.cos(seen) + Math.sin(seen) / (part * Math.tan(Math.toRadians(fieldOfView) / 2)));
+    }
+
     /**
      * Pixels per unit at distance one for a camera whose field of view spans the smaller side of the view. The
      * globe is fitted to the smaller side, so a narrow or a flat window shows it whole instead of cutting it off.

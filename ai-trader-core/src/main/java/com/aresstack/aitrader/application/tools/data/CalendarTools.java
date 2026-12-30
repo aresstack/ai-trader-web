@@ -11,6 +11,7 @@ import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
 import com.aresstack.aitrader.application.tools.ToolArguments;
+import com.aresstack.aitrader.application.tools.ToolTopic;
 import com.aresstack.aitrader.domain.Instrument;
 
 import java.time.Clock;
@@ -54,6 +55,7 @@ public final class CalendarTools {
     }
 
     public void register(DeskToolbox toolbox) {
+        toolbox.topic(ToolTopic.of("calendar", "what is due: quarterly reports, central banks, economic data, dividends, last days of warrants", ""));
         toolbox.register(new DeskTool("calendar_events",
                 "Dates: quarterly reports, central banks, economic data with expectation and result, dividends, splits, expiry days, closed exchanges, and what concerns "
                         + "the user's own securities. German time. With a security: what lies ahead for it, for a warrant its last day and the "

@@ -18,6 +18,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +26,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -351,6 +354,40 @@ class HistoryKeeperTest {
 
         assertEquals(Set.of("US5"), told.stream().filter(update -> update.groupId().equals("big")).findFirst().orElseThrow().all());
         assertEquals(Set.of("DE1"), told.stream().filter(update -> update.groupId().equals("dax")).findFirst().orElseThrow().earlier());
+    }
+
+    @Test void anOldStateIsNeverToldAfterANewerOne() throws Exception {
+        CountDownLatch heldUp = new CountDownLatch(1), goOn = new CountDownLatch(1);
+        List<State> told = Collections.synchronizedList(new ArrayList<>());
+        keeper.listen(new HistoryKeeper.Listener() {
+            @Override public void progressed(Progress progress) {
+                if (progress.current() != 1) return;
+                heldUp.countDown();
+                try {
+                    goOn.await(20, TimeUnit.SECONDS);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        });
+        keeper.listen(new HistoryKeeper.Listener() {
+            @Override public void progressed(Progress progress) {
+                told.add(progress.state());
+            }
+        });
+
+        // One lane is held up while it says that one of two securities is there. Meanwhile the other lane finishes the market.
+        keeper.show("window", "small");
+        Thread slow = new Thread(() -> keeper.step(true));
+        slow.start();
+        assertTrue(heldUp.await(20, TimeUnit.SECONDS));
+        work();
+        goOn.countDown();
+        slow.join(20_000);
+
+        assertEquals(List.of("US2 year", "US4 year"), broker.take());
+        assertEquals(State.READY, told.getLast(), "told: " + told);
+        assertEquals(State.READY, progress("small").state());
     }
 
     @Test void itsOwnThreadsFillEverything() throws Exception {

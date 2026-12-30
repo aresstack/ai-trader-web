@@ -95,13 +95,6 @@
     "lesson": "programm/fenster-anordnen"
   },
   {
-    "term": "Kennzahlenzeile",
-    "short": "Die Zeile im Chart mit den wichtigsten Zahlen zum Wertpapier.",
-    "example": "Dort steht zum Beispiel: Kurs 41,20 €, heute minus 2,1 %, seit Jahresanfang plus 8 %.",
-    "watch": "Sie gilt für den Zeitraum, der gerade eingestellt ist. Stell ihn um, und einige Zahlen ändern sich.",
-    "related": ["Chart", "Zeitraum"]
-  },
-  {
     "term": "Demo-Daten",
     "also": ["Demo", "Demomodus", "Demo-Modus"],
     "short": "Erfundene Firmen und Kurse zum Ausprobieren, ganz ohne Bankkonto.",
@@ -285,10 +278,10 @@
   {
     "term": "Weltlage",
     "also": ["Weltkugel", "Globus"],
-    "short": "Eine Weltkugel mit Börsen, Meldungen und Terminen. Du siehst, wo gerade gehandelt wird und wo etwas passiert ist.",
+    "short": "Das Fenster mit den laufenden Vorgängen der Welt und einer Kugel dazu. Du siehst, was wo passiert und welche deiner Werte es trifft.",
     "example": "Zeit auf morgen gestellt: In Washington leuchtet die Notenbanksitzung auf.",
     "watch": "Eine Meldung am anderen Ende der Welt betrifft dich erst, wenn eine deiner Firmen dort etwas zu tun hat.",
-    "show": {"window": "world", "target": "Meldungen"},
+    "show": {"window": "world", "target": "Vorgänge"},
     "related": ["Politikberater", "Handelszeiten", "Ereigniskalender"],
     "lesson": "nachrichten/weltlage-kugel"
   },

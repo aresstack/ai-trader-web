@@ -33,7 +33,18 @@ class EconomicTopicsTest {
     @ParameterizedTest @CsvSource(delimiter = '|', textBlock = """
             Inflation Rate YoY             | USA         | inflation           | HIGH   | US-Inflation                       | Inflation zum Vorjahr
             CPI s.a                        | USA         | inflation           | HIGH   | US-Inflation                       | Preisindex, saisonbereinigt
-            Cleveland CPI MoM              | USA         | fruehschaetzung     | LOW    | US-Schnellschätzung der Konjunktur | Inflation zum Vormonat, geglättet
+            Cleveland CPI MoM              | USA         | inflation           | HIGH   | US-Inflation                       | Inflation zum Vormonat, ohne Ausreißer
+            Atlanta Fed GDPNow             | USA         | fruehindikator      | LOW    | US-Frühindikator                   | Wachstum im laufenden Quartal, geschätzt
+            FOMC Statement                 | USA         | zinsentscheid       | HIGH   | Zinsentscheid der Fed              | Erklärung der Fed zum Entscheid
+            FOMC Minutes                   | USA         | notenbank-protokoll | MEDIUM | Protokoll der Fed                  | Protokoll der letzten Sitzung
+            Import Prices MoM              | USA         | einfuhrpreise       | LOW    | US-Einfuhrpreise                   | Einfuhrpreise zum Vormonat
+            Index der Einfuhrpreise        | Deutschland | einfuhrpreise       | LOW    | Einfuhrpreise Deutschland          | Index der Einfuhrpreise
+            PPI MoM                        | USA         | erzeugerpreise      | MEDIUM | US-Erzeugerpreise                  | Erzeugerpreise zum Vormonat
+            Net Long-term TIC Flows        | USA         | kapitalzufluss      | LOW    | Geldzufluss in die USA             | Langfristige Anlagen
+            Balance of Trade               | USA         | aussenhandel        | MEDIUM | US-Außenhandel                     | Ausfuhren minus Einfuhren
+            Baker Hughes Oil Rig Count     | USA         | bohrungen           | LOW    | Ölbohrungen in den USA             | Bohranlagen für Öl
+            EIA Crude Oil Stocks Change    | USA         | oelvorraete         | MEDIUM | US-Ölvorräte                       | Rohölvorräte, Veränderung
+            Used Car Prices YoY            | USA         | gebrauchtwagen      | LOW    | US-Gebrauchtwagenpreise            | Preise zum Vorjahr
             Verbraucherpreisindex          | Deutschland | inflation           | HIGH   | Inflation Deutschland              | Verbraucherpreisindex
             Verbraucherpreisindex          | China       | inflation           | MEDIUM | Inflation China                    | Verbraucherpreisindex
             Core PCE Price Index YoY       | USA         | pce                 | HIGH   | US-Konsum und PCE-Inflation        | Kernrate zum Vorjahr
@@ -65,7 +76,7 @@ class EconomicTopicsTest {
         assertEquals(row, topic.rowName(title));
     }
 
-    /** Titles as they stood in the calendar of one real fortnight; every one has to be known. */
+    /** Titles as they stood in the calendar of ten real weeks; every one has to be known. */
     @Test void nothingFromARealCalendarStaysEnglishWithoutExplanation() {
         for (String title : List.of("10-Year Note Auction", "17-Week Bill Auction", "2-Year FRN Auction", "5-Year TIPS Auction", "30-Year Bond Auction",
                 "15-Year Mortgage Rate", "API Crude Oil Stock Change", "Atlanta Fed GDPNow", "Average Hourly Earnings MoM", "Baker Hughes Total Rigs Count",
@@ -77,7 +88,11 @@ class EconomicTopicsTest {
                 "Michigan 5 Year Inflation Expectations Prel", "Monthly Budget Statement", "NFIB Business Optimism Index", "NY Fed Bill Purchases 1 to 4 months",
                 "New Home Sales MoM", "Non Defense Goods Orders Ex Air", "Participation Rate", "Personal Income MoM", "Quarterly Grain Stocks - Corn",
                 "RCM/TIPP Economic Optimism Index", "Real Consumer Spending QoQ Final", "Real Earnings MoM", "Redbook YoY", "Reserve Balances with Fed Banks",
-                "Retail Inventories Ex Autos MoM Adv", "S&P/Case-Shiller Home Price MoM", "Total Vehicle Sales", "Used Car Prices YoY", "Wholesale Sales MoM")) {
+                "Retail Inventories Ex Autos MoM Adv", "S&P/Case-Shiller Home Price MoM", "Total Vehicle Sales", "Used Car Prices YoY", "Wholesale Sales MoM",
+                "CB Employment Trends Index", "CB Leading Index MoM", "Chicago Fed National Activity Index", "Cleveland CPI MoM", "FOMC Statement",
+                "Foreign Bond Investment", "G20 Summit", "Interest Rate Projection - 3rd Yr", "Money Supply", "NOPA Crush Report", "NY Fed Services Activity Index",
+                "Overall Net Capital Flows", "Philly Fed Business Conditions", "Philly Fed CAPEX Index", "Philly Fed Employment", "Philly Fed New Orders",
+                "Philly Fed Prices Paid", "Total Household Debt", "Treasury Refunding Announcement")) {
             EconomicTopics.Topic topic = topics.of(title, "USA").orElseThrow(() -> new AssertionError("no topic for " + title));
             assertFalse(topic.rowName(title).startsWith(title), title + " has no German name");
         }

@@ -47,8 +47,8 @@ gibt eine Bühne, die Welt, und alles andere zeigt etwas über das, was dort ger
 |---|---|---|
 | Mitte | Weltkugel: drehen, zoomen, auswählen | Schritt 1 |
 | Oben links: Lage | Zeit, die drei Sitzungen, Sprung dorthin | seit 2026-12-30 am Fensternamen, nicht mehr auf der Kugel |
-| Rechts: Fokus | Was zum Ausgewählten bekannt ist, vom Land bis zur Position | Land: Handelsplätze, Leitindex, Termine, Meldungen |
-| Unten links: Kartenmodus | Dieselbe Kugel nach anderen Daten eingefärbt | Schritt 2: Kurse, Meldungen, Termine |
+| Rechts: Fokus | Was zum Ausgewählten bekannt ist, vom Land bis zur Position | Land: Handelsplätze, Leitindex, Termine, Vorgänge, Branchen und Firmen |
+| Titelleiste: Kartenmodus | Dieselbe Kugel nach anderen Daten eingefärbt | Vorgänge, Kurse, Termine, Branchen |
 | Unten: Zeitleiste | Zeitpunkt wählen, Termine voraus | Schritt 2, ohne Abspielen |
 | Links: Stab | KI-Meldungen, verortet auf der Kugel | offen |
 
@@ -116,7 +116,7 @@ Uhr der Bühne. Tag und Nacht, Handelsplätze, Kurse, Meldungen und Termine zeig
   Länderkennzeichen.
 - **Termine.** Wirtschaftsdaten aus dem Ereigniskalender für die sieben Tage ab dem gezeigten Tag.
   Unternehmenstermine liegen nicht auf der Kugel, weil der Kalender Unternehmen ohne Land kennt.
-- Länder mit Meldungen tragen ihre Anzahl als kleine Zahl auf der Kugel, in jedem Kartenmodus.
+- Was auf einem Land steht, gehört zum Kartenmodus: Zahl der Vorgänge, Bewegung des Leitindex, Zahl der Termine.
 - Ein Modus ohne Daten lässt sich nicht wählen. Was je Datenart vorliegt und von welchem Tag die Kurse sind,
   steht am Fensternamen; warum ein Modus blass ist, sagt der Tooltip seines Knopfes.
 - Die Zeitleiste reicht 30 Tage zurück und 14 Tage voraus; „Jetzt" führt zur laufenden Uhr zurück.
@@ -130,6 +130,34 @@ den Port `WorldMarketSource`, `WorldEvents` und `WorldNews` mit Zeitfenster. In 
 `research/history/index`), sodass die Kugel schon vor der Anmeldung den letzten Stand zeigt; im
 Demo-Modus liefert `DemoWorldMarkets` erfundene Verläufe. `WorldPanel` rechnet je Zeitpunkt und
 reicht der Kugel Farben und Karteninhalt (`showColours`, `showFacts`).
+
+## Branchen auf der Kugel (2026-12-30)
+
+Der vierte Kartenmodus zeigt, wofür die Länder stehen. Ohne gewählte Branche trägt jedes Land bis zu drei
+Branchenzeichen; mit einer (Filter „Branche", oder ein Klick auf einen Balken im Länderkasten) sind die Länder umso
+heller, je mehr ihrer großen Firmen zu ihr gehören, und tragen die Bewegung dieser Aktien am letzten Handelstag, wo
+Kurse vorliegen. Der Länderkasten nennt die Branchen als Balken, die eigenen Werte und die größten Firmen; ein Klick
+auf eine Firma öffnet ihren Chart. Die Auswahl engt auch die Vorgänge ein: Übrig bleiben die, die eine Branche der
+Auswahl treffen oder eine Firma daraus nennen.
+
+- **Grundlage** (`application.impact.CountryIndustries`): je Land die Mitglieder seines Index, die die Anwendung ohnehin
+  kennt, sonst eine eigene Liste großer Firmen (`world-companies.tsv`, 55 Länder; `company-lists.tsv` sagt, welche).
+  Die Branche einer Aktie kommt aus `StockSectors`; `industry-groups.tsv` fasst sie zu 27 Gruppen mit einem Zeichen
+  zusammen (`IndustryIcons`). Börsenwerte liegen nicht vor: Eine Firma zählt nach ihrer groben Größe (8, 4, 2 oder 1),
+  und so steht es im Tooltip.
+- **Wofür ein Land bekannt ist:** Branchen mit deutlich mehr Gewicht als im Durchschnitt der Länder (1,3-fach) und
+  mindestens drei Firmen, zwei bei kurzen Listen, oder einer der größten Firmen der Welt.
+- **Nichts wird geschätzt:** Ein Land ohne Liste ist dunkelgrau und sagt es. Eine Bewegung steht nur da, wo Tageskurse
+  gespeichert sind; der Tag ist der neueste, den mindestens die Hälfte der Firmen mit Kurs hat (`IndustryDay`).
+- **Licht:** In diesem Modus gibt es keinen Tag und keine Nacht und keine Handelsplätze (`MapLayer.atlas`): Dieselbe
+  Farbe bedeutet überall dasselbe. Licht und Farben wechseln im selben Bild.
+- **Aufbau:** Was ein Modus zeigt, sagt eine `MapLayer`: Farbe, Zeichen, Hinweis unter der Maus, Bedeutung der Farben.
+  `GlobeSigns` setzt die Zeichen; welche Form Platz hat (alle Zeichen, nur das erste, keines), hängt nur am Zoom, damit
+  sich beim Drehen nichts umbaut. `CountryCard` ist der Länderkasten; eine Zeile, die bleibt, behält ihren Knoten.
+- **Firmen ohne ISIN** (viele außerhalb Europas und der USA) sucht erst der Klick beim Broker über den Namen.
+- **Berater** lesen dasselbe mit `world_industries`, auch ohne offenes Fenster.
+- **Demo-Modus:** Die echten Firmen stehen da, weil sie die Länder ausmachen, haben aber keine Kurse und keinen Chart;
+  die erfundenen stehen als kleinste daneben.
 
 ## Ruhe beim Bedienen
 
