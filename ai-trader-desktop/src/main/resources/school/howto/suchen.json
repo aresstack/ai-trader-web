@@ -444,6 +444,17 @@
     "lesson": "pruefen/fallzahl-und-zufall"
   },
   {
+    "id": "fruehere-faelle",
+    "question": "Wann kam ein Signal früher, und was wurde danach?",
+    "also": ["Beispiele für ein Muster", "frühere Fälle eines Signals", "wann hatte meine Aktie dieses Signal", "was passierte nach dem Muster"],
+    "window": "hit_rates",
+    "answer": "Klick im Fenster „Trefferquoten“ auf ein Signal und stell die Liste daneben auf „Frühere Fälle“. Jede Zeile zeigt, bei welcher Aktie es wann kam, wie der Kurs danach lief und was ein Kauf gebracht hätte.\nFür die Aktie, die du gerade ansiehst, gibt es dort einen eigenen Eintrag. Bei ihr sind es meist nur wenige Fälle. Das sind Beispiele und kein Beweis.",
+    "steps": [
+      {"say": "Hier stellst du die Liste um: gerade, früher, oder früher nur bei deiner Aktie.", "do": [{"open": {"window": "hit_rates", "instrument": "aktie"}}, {"point": {"window": "hit_rates", "target": "Welche Fälle"}}]}
+    ],
+    "lesson": "pruefen/fallzahl-und-zufall"
+  },
+  {
     "id": "fertige-frage",
     "question": "Wie tief fällt eine Aktie, bevor sie dreht?",
     "also": ["wie weit bewegt sich der Kurs in einem Monat", "was geschah nach den Quartalszahlen", "laufen meine Werte im Gleichschritt", "wann bewegt sich der Kurs am meisten", "fertige Fragen"],

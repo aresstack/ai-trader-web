@@ -9,6 +9,7 @@ import com.aresstack.aitrader.application.evidence.ShareSignals;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.evidence.EvidenceReport;
 import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
+import com.aresstack.aitrader.domain.evidence.PastCases;
 import com.aresstack.aitrader.domain.evidence.SignalDay;
 import com.aresstack.aitrader.domain.evidence.Situation;
 
@@ -156,6 +157,10 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
     private record Pass(SignalCatalog catalog, String rules, Map<String, Long> stamps) {
     }
 
+    /** What a share gives by these rules. */
+    private record Examined(SignalCatalog catalog, ShareSignals share) {
+    }
+
     private final PriceArchive archive;
     private final EvidenceStore store;
     private final Clock clock;
@@ -173,6 +178,10 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
     /** The answers are those of other rules than the ones that hold now. */
     private volatile boolean superseded;
     private volatile Answers answers = Answers.NONE;
+    /** The cases behind the answers; null as long as there are none. */
+    private volatile CaseBook book;
+    /** The share that was looked through last because it is not among the measured ones; the next question is mostly about it again. */
+    private volatile Examined examined;
     private volatile EvidenceStatus status = EvidenceStatus.NOTHING;
     private volatile String trouble = "";
 
@@ -328,7 +337,7 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
         String rules = catalog.rules();
         try {
             store.results().ifPresent(results -> {
-                answers = Answers.of(results);
+                answer(results);
                 superseded = !results.rules().equals(rules);
                 report(0, 0);
                 tell();
@@ -342,6 +351,11 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
         if (!answers.rules().equals(rules) || !answers.withWarrants()) outdated();
         report(0, 0);
         tell();
+    }
+
+    private void answer(EvidenceResults results) {
+        book = new CaseBook(store, results.rules());
+        answers = Answers.of(results);
     }
 
     private void outdated() {
@@ -467,7 +481,7 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
             return;
         }
         if (results != null) {
-            answers = Answers.of(results);
+            answer(results);
             superseded = catalog != wanted;
             trouble = "";
         }
@@ -634,10 +648,44 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
      */
     public ShareReading read(PriceHistory prices, int tradingDays) {
         if (prices.size() == 0) throw new IllegalArgumentException("no prices");
-        Recent share = Recent.of(catalog.examine(prices));
+        Recent share = Recent.of(examined(prices));
         Situation situation = situation(share);
         int first = share.days()[Math.max(1, Math.min(tradingDays, share.days().length)) - 1];
         return new ShareReading(share.isin(), share.name(), situation, LocalDate.ofEpochDay(share.days()[0]), share.since(first));
+    }
+
+    private ShareSignals examined(PriceHistory prices) {
+        SignalCatalog rules = catalog;
+        Examined last = examined;
+        if (last != null && last.catalog() == rules && last.share().isin().equals(prices.isin()) && last.share().stamp() == prices.stamp()) return last.share();
+        ShareSignals share = rules.examine(prices);
+        examined = new Examined(rules, share);
+        return share;
+    }
+
+    @Override public PastCases past(String subjectId, Situation situation, String isin, int days) {
+        CaseBook cases = book;
+        // While it is measured by new rules the stored shares are replaced one after the other.
+        if (cases == null || superseded) return PastCases.none(days);
+        try {
+            if (isin == null || isin.isBlank()) return cases.all(subjectId, situation, days);
+            Recent share = recent.get(isin);
+            return share == null ? PastCases.none(days)
+                    : cases.one(ShareSignals.key(share.market().id(), isin), subjectId, situation, days).orElseGet(() -> PastCases.none(days));
+        } catch (RuntimeException failure) {
+            // The store closes with the program.
+            if (closed()) return PastCases.none(days);
+            throw failure;
+        }
+    }
+
+    /**
+     * What became of a signal of a share that is not among the measured ones. Its whole history is worked through, about a
+     * tenth of a second; the next question about the same share is answered at once.
+     */
+    public PastCases past(PriceHistory prices, String subjectId, Situation situation, int days) {
+        CaseBook cases = book;
+        return cases == null || prices.size() == 0 ? PastCases.none(days) : cases.of(examined(prices), subjectId, situation, days);
     }
 
     @Override public EvidenceStatus status() {
