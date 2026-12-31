@@ -171,7 +171,7 @@
     "also": ["Bewegter Tag mit schwachem Ende", "Outside Bar", "Außenstab"],
     "short": "Ein Tag, der über das Hoch und unter das Tief des Vortags hinausging. Der Schluss zeigt, wer gewonnen hat.",
     "example": "Vortag 49 bis 51 €, heute 48 bis 52 €, Schluss 51,70 €: Erst haben die Verkäufer gedrückt, dann die Käufer gesiegt.",
-    "watch": "Mit großem Umsatz ist er mehr wert als an einem Tag, an dem kaum jemand handelt.",
+    "watch": "Mit viel Volumen ist er mehr wert als an einem Tag, an dem kaum jemand handelt.",
     "show": {"window": "strategies", "target": "Strategie"},
     "evidence": ["strategy/k12-outside-bar/buy", "strategy/k12-outside-bar/sell"],
     "related": ["Kerze", "Volumen", "Signal"]
