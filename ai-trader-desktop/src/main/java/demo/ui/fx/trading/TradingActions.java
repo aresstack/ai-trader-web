@@ -4,16 +4,20 @@ import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.trading.derivative.UnderlyingLink;
 import com.aresstack.aitrader.application.trading.desk.TradingDesk;
 import com.aresstack.aitrader.application.trading.plan.PlanIdea;
+import com.aresstack.aitrader.application.trading.position.OwnPosition;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
+import com.aresstack.aitrader.domain.AccountId;
+import com.aresstack.aitrader.domain.AccountPortfolio;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.alerts.AlertText;
 import com.aresstack.aitrader.domain.finder.DerivativeHit;
 import com.aresstack.aitrader.domain.finder.FinderKind;
+import com.aresstack.aitrader.domain.practice.PracticeAccounts;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.PlanId;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
@@ -39,24 +43,43 @@ public final class TradingActions {
     private static final int ORDER = 300;
     /** Buying and selling comes before everything else a security offers. */
     private static final int TICKET = 100;
+    /** After buying it for practice, before its alarms. */
+    private static final int HELD = 130;
 
     private TradingActions() {
     }
 
     /**
-     * "Order", "Handelsplan" and "Strategien prüfen" in the right-click menu of every security.
+     * "Order", "Position überwachen", "Handelsplan" and "Strategien prüfen" in the right-click menu of every security.
      *
      * @param workspace the desk in front at the moment of the click
      */
     public static void install(DesktopContext context, Supplier<FxWorkspace> workspace) {
-        context.research().find(InstrumentActions.class).ifPresent(actions -> actions.register("trading", ORDER, target -> {
+        InstrumentActions actions = context.research().find(InstrumentActions.class).orElse(null);
+        if (actions == null) return;
+        actions.register("order", TICKET, target -> ticket(target, workspace));
+        actions.register("position", HELD, target -> target.from() == PanelKind.POSITIONS ? List.of() : held(context, target.instrument()).map(key -> {
+            MenuItem watch = new MenuItem("Position überwachen");
+            watch.setId("position-watch");
+            watch.setOnAction(action -> position(context, key).run());
+            return List.of(watch);
+        }).orElse(List.of()));
+        actions.register("trading", ORDER, target -> {
             MenuItem plan = new MenuItem("Handelsplan");
             plan.setOnAction(action -> planFor(context, workspace.get(), target.instrument(), target.listing(), "", "", null));
             MenuItem strategies = new MenuItem("Strategien prüfen");
             strategies.setOnAction(action -> checkStrategies(workspace.get(), target.instrument(), target.listing()));
             return List.of(plan, strategies);
-        }));
-        context.research().find(InstrumentActions.class).ifPresent(actions -> actions.register("order", TICKET, target -> ticket(target, workspace)));
+        });
+    }
+
+    /** The position in this security, in the account that is chosen now; empty when nothing of it is held there. */
+    private static Optional<String> held(DesktopContext context, Instrument instrument) {
+        AccountPortfolio depot = context.accountOverview().portfolioProperty().get();
+        AccountId account = context.accountOverview().selectedProperty().get();
+        if (depot == null || account == null) return Optional.empty();
+        return depot.positions().stream().filter(one -> one.quantity() != null && one.quantity().signum() > 0 && instrument.id().equals(one.instrumentId()))
+                .findFirst().map(one -> OwnPosition.key(PracticeAccounts.isPractice(account) ? account : null, instrument.id()));
     }
 
     /** The order window at this security, in a chart with the price under the pointer as its limit. Sends nothing. */

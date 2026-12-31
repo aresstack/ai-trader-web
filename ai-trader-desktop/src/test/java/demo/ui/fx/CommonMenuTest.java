@@ -70,6 +70,7 @@ class CommonMenuTest {
             for (String common : List.of("Order", "Optionsscheine", "Im Übungskonto kaufen", "Alarm …", "Handelsplan", "Im Forschungslabor fragen", "Berater fragen")) {
                 assertEquals(1, texts.stream().filter(text -> text.contains(common)).count(), common + " in " + table + ": " + texts);
             }
+            if (table.equals("portfolio-positions")) assertTrue(texts.contains("Position überwachen"), texts::toString);
             List<String> named = texts.stream().filter(text -> !text.equals("—")).toList();
             assertEquals(named.stream().distinct().toList(), named, "nothing twice");
             for (int at = 0; at < texts.size(); at++) {
