@@ -192,8 +192,13 @@ public final class BranchGuide {
 
     /** Whether somebody who writes this may mean the line of business of that name: each word is in one of its names. */
     public boolean called(String name, String text) {
-        String names = words(List.of(name)).toLowerCase(Locale.ROOT);
-        return Stream.of(text.toLowerCase(Locale.ROOT).strip().split("\\s+")).allMatch(names::contains);
+        return mentions(words(List.of(name)), text);
+    }
+
+    /** Whether each word somebody writes is in these names; the sign in "Essen & Trinken" is none. */
+    public static boolean mentions(String names, String text) {
+        String all = names.toLowerCase(Locale.ROOT);
+        return Stream.of(text.toLowerCase(Locale.ROOT).split("\\s+")).filter(word -> !word.isEmpty() && !word.equals("&")).allMatch(all::contains);
     }
 
     /** The names and all other words for these lines of business, to look for a text in. */

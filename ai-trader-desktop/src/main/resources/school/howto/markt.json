@@ -49,7 +49,7 @@
     "question": "Wie läuft der Markt heute?",
     "also": ["DAX heute", "Börse heute", "steigen die Kurse", "Indizes ansehen", "wie steht New York"],
     "window": "indices",
-    "answer": "Die Marktübersicht zeigt die Indizes der Welt, nach Ländern geordnet. Klick einen an, dann siehst du die Aktien darin.\nDer Filter neben der Suche grenzt auf eine Region, ein Land oder eine Branche ein. Mit „Nach Branche“ steht zum Beispiel alles beieinander, was mit Banken zu tun hat.",
+    "answer": "Die Marktübersicht zeigt die Indizes der Welt, nach Ländern geordnet. Klick einen an, dann siehst du die Aktien darin.\nDer Filter neben der Suche grenzt auf eine Region, ein Land oder eine Branche ein. Unter „Nach Branche“ siehst du jede Branche mit einer kleinen Kurve und ihrer Veränderung.",
     "steps": [
       {"say": "Hier stehen die Indizes der Welt mit ihrer Veränderung von heute. Klick einen an, dann siehst du, welche Aktien ihn ziehen und welche ihn bremsen.", "do": [{"open": {"window": "indices"}}, {"set": {"window": "indices", "setting": "Ansicht", "value": "Nach Region"}}, {"point": {"window": "indices", "target": "Heute", "table": "index-catalog"}}]},
       {"say": "Und hier grenzt du ein, zum Beispiel auf Europa oder auf eine einzige Branche.", "do": [{"point": {"window": "indices", "target": "Region"}}]}
@@ -87,6 +87,18 @@
     "answer": "Im Fenster „Branchen“ steht die stärkste des letzten Monats oben.\nUnter „Zum Markt“ liest du, wie viele Prozentpunkte eine Branche besser oder schlechter war als alle Aktien zusammen. Ein Tag ist oft Zufall, der Monat zeigt eher eine Richtung.",
     "steps": [
       {"say": "Ganz oben steht die stärkste Branche des letzten Monats. Ein Klick auf eine Spalte sortiert nach einer anderen Zeit.", "do": [{"open": {"window": "sectors"}}, {"point": {"window": "sectors", "target": "Branche"}}]}
+    ],
+    "lesson": "usa/elf-branchen"
+  },
+  {
+    "id": "branche-verlauf",
+    "question": "Wie ist eine Branche in den letzten Monaten gelaufen?",
+    "also": ["Verlauf einer Branche", "Branchenindex", "Autobranche ansehen", "Kurve einer Branche", "Index für Banken"],
+    "window": "indices",
+    "answer": "Stell die Marktübersicht auf „Nach Branche“. Dann steht jede Branche mit einer kleinen Kurve da, und daneben, wie viel Prozent sie heute, in einem Monat und in einem Jahr gewonnen oder verloren hat.\nUnter dem Namen liest du, woher die Zahlen kommen. Gibt es für die Branche einen Index, sind es seine. Gibt es keinen, nimmt das Programm den Durchschnitt aus ihren Aktien und schreibt „berechnet“ dazu.",
+    "steps": [
+      {"say": "Hier hat jede Branche ihre eigene kleine Kurve, von den Autos bis zu den Versicherungen. Grün heißt, sie steht höher als vor drei Monaten.", "do": [{"open": {"window": "indices"}}, {"set": {"window": "indices", "setting": "Ansicht", "value": "Nach Branche"}}, {"point": {"window": "indices", "target": "3 Monate", "table": "branch-catalog"}}]},
+      {"say": "Klick eine an, dann siehst du ihre Firmen, die Gewinner des Tages zuerst. Liest du unter dem Namen das Wort berechnet, gibt es keinen Index dafür, und das Programm hat selbst gerechnet.", "do": [{"select": {"window": "indices", "row": "2", "table": "branch-catalog"}}]}
     ],
     "lesson": "usa/elf-branchen"
   },

@@ -103,6 +103,21 @@ class BranchGuideTest {
         assertEquals(Optional.empty(), guide.branch("Wasser"));
     }
 
+    @Test
+    void aLineOfBusinessIsFoundByWhatComdirectAndPeopleCallIt() {
+        for (String word : List.of("lebensmittel", "Essen und Trinken", "Essen & Trinken", "Trinken", "BIER", " getränke ")) {
+            assertEquals(List.of("Lebensmittel und Getränke"), called(word), word);
+        }
+        assertEquals(List.of("Halbleiter"), called("chips"));
+        assertEquals(List.of("Pharma und Gesundheit"), called("Gesundheit"));
+        assertEquals(List.of(), called("DAX"), "An index is looked for elsewhere.");
+        assertEquals(List.of(), called("Lebensmittel USA"), "Every word has to fit.");
+    }
+
+    private List<String> called(String text) {
+        return guide.all().stream().map(Business::name).filter(name -> guide.called(name, text)).toList();
+    }
+
     private List<String> of(String isin) {
         return guide.of(new StockSectors().find(isin).orElseThrow());
     }

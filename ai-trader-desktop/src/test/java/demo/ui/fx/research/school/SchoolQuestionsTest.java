@@ -105,6 +105,8 @@ class SchoolQuestionsTest {
             Wer sind die Tagesgewinner im DAX? → index-gewinner
             Welche Firmen stecken im DAX? → index-gewinner
             Wie läuft der DAX heute? → markt-heute
+            Wie ist die Autobranche zuletzt gelaufen? → branche-verlauf
+            Gibt es einen Index für Banken? → branche-verlauf
             Wie höre ich den Kurs als Musik? → kurs-als-musik
             Wann ist die nächste Wahl in den USA? → termin-politik
             Wann entscheidet die Notenbank über die Zinsen? → termin-wirtschaftsdaten

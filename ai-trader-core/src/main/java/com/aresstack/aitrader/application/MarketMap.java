@@ -13,7 +13,6 @@ import com.aresstack.aitrader.domain.MarketScope;
 
 import java.text.Collator;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -312,7 +311,7 @@ public final class MarketMap {
     public List<IndexEntry> indexes(Filter filter) {
         List<IndexEntry> found = entries.stream().filter(entry -> matches(entry, filter)).toList();
         return !found.isEmpty() || filter.text() == null ? found : entries.stream().filter(entry -> allowed(entry, filter)
-                && containsAll(IndexGuide.bundled().meaning(entry.index().isin()), filter.text())).toList();
+                && BranchGuide.mentions(IndexGuide.bundled().meaning(entry.index().isin()), filter.text())).toList();
     }
 
     public List<Company> companies() {
@@ -398,7 +397,7 @@ public final class MarketMap {
         entry.regions().forEach(value -> haystack.append(' ').append(value));
         entry.countries().forEach(value -> haystack.append(' ').append(value));
         haystack.append(' ').append(BranchGuide.bundled().words(entry.sectors()));
-        return containsAll(haystack.toString(), filter.text());
+        return BranchGuide.mentions(haystack.toString(), filter.text());
     }
 
     private static boolean matchesChoice(IndexEntry entry, Filter filter) {
@@ -438,7 +437,7 @@ public final class MarketMap {
         if (filter.text() == null) return true;
         StringBuilder haystack = new StringBuilder(company.name()).append(' ').append(company.isin()).append(' ').append(company.countryName());
         company.sectors().forEach(value -> haystack.append(' ').append(value));
-        return containsAll(haystack.toString(), filter.text());
+        return BranchGuide.mentions(haystack.toString(), filter.text());
     }
 
     /** What another window has chosen can be narrower than any line of business here: then the company's own industry decides. */
@@ -453,11 +452,6 @@ public final class MarketMap {
     private static boolean inRegion(Company company, String region) {
         if (NON_GEOGRAPHIC.contains(region)) return company.indexes().stream().anyMatch(entry -> entry.regions().contains(region));
         return company.country() != null && company.country().region().equals(region);
-    }
-
-    private static boolean containsAll(String haystack, String text) {
-        String lower = haystack.toLowerCase(Locale.ROOT);
-        return Arrays.stream(text.toLowerCase(Locale.ROOT).split("\\s+")).filter(token -> !token.isEmpty()).allMatch(lower::contains);
     }
 
     private static String blankToNull(String value) {
