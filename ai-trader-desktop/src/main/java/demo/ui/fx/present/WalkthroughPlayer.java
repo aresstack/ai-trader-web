@@ -74,7 +74,7 @@ public final class WalkthroughPlayer {
 
     /** Between two moves, so the eye can follow; after a sentence, as one breathes; after the user has done something. */
     private static final long BEAT = 450, BREATH = 500, PRAISE = 700;
-    private static final long LOOK = 250;
+    private static final long LOOK = 250, DRAWN = 80;
     private static final AtomicReference<WalkthroughPlayer> RUNNING = new AtomicReference<>();
 
     private final Walkthrough tour;
@@ -88,6 +88,8 @@ public final class WalkthroughPlayer {
     /** What is done once only, also when the user goes back. */
     private final Set<Move> done = Collections.newSetFromMap(new IdentityHashMap<>());
     private final Object lock = new Object();
+    /** Whether a step was shown already; only then is there a frame the next words must not stand beside. */
+    private boolean begun;
     private Thread worker;
     private Wish wish;
     private boolean paused;
@@ -262,6 +264,13 @@ public final class WalkthroughPlayer {
         }
     }
 
+    private static void veil(boolean on) {
+        Stagehand.onFx(() -> {
+            Spotlight.get().veil(on);
+            return null;
+        });
+    }
+
     private static void hold(boolean on) {
         Stagehand.onFx(() -> {
             Spotlight.get().hold(on);
@@ -271,10 +280,18 @@ public final class WalkthroughPlayer {
 
     private Left show(TourWindows windows, int at) throws InterruptedException {
         Step step = tour.steps().get(at);
-        tell(at, State.SHOWING, 0);
-        // The windows come first: what follows is looked for in them.
         List<Move> moves = new ArrayList<>(step.moves());
-        // One that ends where something is missing has to know what is there before it says a word.
+        // A window takes a moment to open: meanwhile the words can be read, and what the step before framed is over.
+        boolean told = !begun || windows.opens(moves);
+        if (told) {
+            if (begun) Stagehand.get().unpoint();
+            tell(at, State.SHOWING, 0);
+            // The words are drawn before the new window keeps the program busy.
+            if (begun) Stagehand.pause(DRAWN);
+        }
+        begun = true;
+        // The windows come first: what follows is looked for in them. A tour that ends where something is missing has to
+        // know what is there before it says a word.
         boolean worked = stopAtProblem || moves.stream().anyMatch(move -> !(move instanceof Move.Open || move instanceof Move.Point));
         while (!moves.isEmpty() && moves.get(0) instanceof Move.Open open) {
             moves.remove(0);
@@ -291,6 +308,18 @@ public final class WalkthroughPlayer {
             }
         }
         try (Awaited awaited = new Awaited(windows, step.until())) {
+            // The frame comes with the words. Beside the thing of the step before they would be about something else.
+            veil(!told);
+            try {
+                boolean framed = !moves.isEmpty() && windows.frame(moves.get(0));
+                if (framed && moves.get(0) instanceof Move.Point) moves.remove(0);
+                if (!told) {
+                    if (!framed && moves.stream().anyMatch(move -> TourWindows.frames(move) != null)) Stagehand.get().unpoint();
+                    tell(at, State.SHOWING, 0);
+                }
+            } finally {
+                veil(false);
+            }
             Telling telling = new Telling(at, step);
             boolean hurry = false;
             for (Move move : moves) {
