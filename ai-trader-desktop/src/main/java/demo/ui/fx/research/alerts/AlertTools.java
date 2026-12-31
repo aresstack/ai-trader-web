@@ -1,7 +1,6 @@
 package demo.ui.fx.research.alerts;
 
 import com.aresstack.aitrader.application.MarketOverview;
-import com.aresstack.aitrader.application.advisors.Advisor;
 import com.aresstack.aitrader.application.advisors.AdvisorTelling;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.alerts.AlertPreview;
@@ -255,7 +254,7 @@ final class AlertTools {
             return set(same.id(), now);
         }
         if (asked) return set(desk.add(request).id(), now);
-        return proposed(desk.propose(request.by(who())), now);
+        return proposed(desk.propose(request.by(AdvisorTelling.speaker())), now);
     }
 
     private AlertRequest request(AlertKind kind, About about, ToolArguments arguments, Spot spot) {
@@ -437,7 +436,7 @@ final class AlertTools {
 
     /** An advisor by itself touches only what it has proposed and nobody has agreed to. */
     private void mine(Alert alert, String done) {
-        if (alert.proposed() && alert.by().equals(who())) return;
+        if (alert.proposed() && alert.by().equals(AdvisorTelling.speaker())) return;
         throw new IllegalArgumentException("Nicht " + done + ": „" + alert.line() + "“ ist kein Vorschlag von dir. Hat der Nutzer es verlangt, schreib asked=true dazu; "
                 + "sonst frag ihn erst.");
     }
@@ -524,12 +523,6 @@ final class AlertTools {
         };
         if (last.isBefore(today)) throw new IllegalArgumentException("Der " + DAY.format(last) + " ist schon vorbei.");
         return last.plusDays(1).atStartOfDay(clock.getZone()).toInstant();
-    }
-
-    /** Who is speaking: one of the staff, or an assistant outside the program. */
-    private static String who() {
-        String id = AdvisorTelling.running().map(AdvisorTelling::advisorId).orElse("");
-        return Advisor.staff().stream().filter(advisor -> advisor.id().equals(id)).map(Advisor::title).findFirst().orElse("Berater");
     }
 
     // ── How it stands right now ────────────────────────────────
