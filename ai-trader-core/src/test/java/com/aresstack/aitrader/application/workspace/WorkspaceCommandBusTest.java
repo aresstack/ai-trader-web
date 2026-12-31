@@ -3,7 +3,6 @@ package com.aresstack.aitrader.application.workspace;
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.Watchlists;
 import com.aresstack.aitrader.application.news.story.StoryFilter;
-import com.aresstack.aitrader.application.news.story.StoryRegion;
 import com.aresstack.aitrader.application.port.WatchlistStore;
 import com.aresstack.aitrader.application.port.WorkspaceStore;
 import com.aresstack.aitrader.application.workspace.PanelSettings.ChartSettings;
@@ -205,8 +204,8 @@ class WorkspaceCommandBusTest {
         String first = bus.execute(new OpenPanel(PanelKind.NEWS, "A", null, false)).get().reference();
         String second = bus.execute(new OpenPanel(PanelKind.NEWS, "GELB", null, false)).get().reference();
         assertNotEquals(first, second);
-        var filtered = new PanelSettings.NewsSettings(StoryFilter.Scope.IMPORTANT, com.aresstack.aitrader.domain.NewsPeriod.TODAY,
-                java.util.Set.of("dpa"), java.util.Set.of("Zinsen"), java.util.Set.of(StoryRegion.USA));
+        var filtered = new PanelSettings.NewsSettings(StoryFilter.Scope.IMPORTANT, "", com.aresstack.aitrader.domain.NewsPeriod.TODAY,
+                java.util.Set.of("dpa"), java.util.Set.of("Zinsen"));
         bus.execute(new ConfigureNews(first, filtered)).get();
         assertEquals(filtered, bus.workspace().state().panel(first).orElseThrow().settings());
         assertEquals(new PanelSettings.NewsSettings(StoryFilter.Scope.THIS), bus.workspace().state().panel(second).orElseThrow().settings());
@@ -224,7 +223,7 @@ class WorkspaceCommandBusTest {
         assertEquals(shown.reference(), all.reference());
         assertEquals(1, all.state().panels().size());
         assertTrue(events.stream().anyMatch(event -> event instanceof PanelConfigured told && told.panel().panelId().equals(shown.reference())));
-        assertEquals("", new PanelSettings.NewsSettings(StoryFilter.Scope.ALL, "abo/abo-1/1767", null, null, null, null).followed(), "belongs to the subscriptions only");
+        assertEquals("", new PanelSettings.NewsSettings(StoryFilter.Scope.ALL, "abo/abo-1/1767", null, null, null).followed(), "belongs to the subscriptions only");
     }
 
     @Test void anArticleBringsTheWindowItIsReadInAlong() throws Exception {

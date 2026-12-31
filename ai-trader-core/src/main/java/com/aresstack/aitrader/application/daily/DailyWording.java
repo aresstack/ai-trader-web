@@ -59,7 +59,7 @@ final class DailyWording {
         for (DailyPart own : draft.parts()) {
             String text = written.get(own.section());
             SentenceCheck.Result result = text == null ? new SentenceCheck.Result(List.of(), List.of()) : check.part(text);
-            result.dropped().forEach(sentence -> dropped.add(own.section().title(draft.kind()) + ": " + sentence));
+            result.dropped().forEach(sentence -> dropped.add(own.section().title(draft.kind(), today, draft.points()) + ": " + sentence));
             // Where more had to go than could stay, the rest no longer makes sense either.
             boolean good = !result.kept().isEmpty() && result.kept().size() >= result.dropped().size();
             parts.add(good ? new DailyPart(own.section(), completed(draft, own.section(), result.kept()), true) : own);

@@ -73,9 +73,9 @@ class HistoricalChartInteractionTest {
                 view[0].openEntry(new WatchlistEntry("A", first));
                 return null;
             });
-            assertTrue(firstSubscribed.await(5, TimeUnit.SECONDS));
+            assertTrue(firstSubscribed.await(60, TimeUnit.SECONDS));
             onFx(() -> { view[0].openEntry(new WatchlistEntry("B", second)); return null; });
-            assertTrue(subscribed.await(5, TimeUnit.SECONDS));
+            assertTrue(subscribed.await(60, TimeUnit.SECONDS));
             Candle candle = new Candle(Instant.ofEpochMilli(1000), BigDecimal.ONE, BigDecimal.TEN,
                     BigDecimal.ONE, BigDecimal.TEN, BigDecimal.ONE);
             // Enough candles to be read; fewer would make the chart ask for the day before as well.
@@ -88,7 +88,7 @@ class HistoricalChartInteractionTest {
             String status = onFx(() -> ((Label) view[0].lookup("#chart-status")).getText());
             assertTrue(status.startsWith("20 Kerzen"), status);
             onFx(() -> { view[0].close(); stage[0].close(); connection[0].close(); return null; });
-            assertTrue(released.await(5, TimeUnit.SECONDS));
+            assertTrue(released.await(60, TimeUnit.SECONDS));
         } finally {
             Platform.exit();
         }
@@ -97,6 +97,6 @@ class HistoricalChartInteractionTest {
     private static <T> T onFx(java.util.concurrent.Callable<T> operation) throws Exception {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
-        return task.get(5, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }

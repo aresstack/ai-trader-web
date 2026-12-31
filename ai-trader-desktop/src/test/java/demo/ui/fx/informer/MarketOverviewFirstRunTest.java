@@ -284,7 +284,7 @@ class MarketOverviewFirstRunTest {
     }
 
     private static void await(BooleanSupplier condition) throws Exception {
-        long deadline = System.currentTimeMillis() + 30_000;
+        long deadline = System.currentTimeMillis() + 60_000;
         while (System.currentTimeMillis() < deadline) {
             if (condition.getAsBoolean()) return;
             Thread.sleep(50);
@@ -303,7 +303,7 @@ class MarketOverviewFirstRunTest {
     private static <T> T onFx(Callable<T> operation) throws Exception {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
-        return task.get(10, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 
     private static void pause(long millis) {

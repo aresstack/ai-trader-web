@@ -207,7 +207,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private java.math.BigDecimal changeReference;
     private java.time.LocalDate changeReferenceDay;
     private long rememberedAtNanos;
-    static final String WAITING = "Wird geladen, sobald die Verbindung steht.";
+    static final String WAITING = demo.ui.fx.connection.Offline.LATER;
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
     /** Trading hours of the listing on screen: which day "Heute" means and which prices lie outside the session. */
     private com.aresstack.aitrader.application.chart.VenueHours hours =
@@ -878,15 +878,20 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     }
 
     private com.aresstack.aitrader.application.chart.PriceLines priceLines;
+    private java.util.function.Supplier<Instrument> priceLinesOf = () -> null;
     private Subscription priceLineEvents = () -> { };
 
     /**
      * Horizontal price lines other parts of the program have for the charted security. They are asked again
      * whenever one of them says its lines changed; a line the user moved goes back to the part it came from.
+     *
+     * @param window whose window the chart is in, asked every time: in that of a warrant its share has the lines of this
+     *               warrant only; null for the charted security itself
      */
-    public void setPriceLines(com.aresstack.aitrader.application.chart.PriceLines lines) {
+    public void setPriceLines(com.aresstack.aitrader.application.chart.PriceLines lines, java.util.function.Supplier<Instrument> window) {
         priceLineEvents.close();
         priceLines = lines;
+        priceLinesOf = window;
         priceLineEvents = lines == null ? () -> { } : lines.listen(() -> {
             if (Platform.isFxApplicationThread()) showPriceLines();
             else Platform.runLater(this::showPriceLines);
@@ -902,7 +907,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private void showPriceLines() {
         if (closed) return;
         chart.setPriceLines(priceLines == null || picker.instrument() == null ? List.of()
-                : priceLines.lines(picker.instrument(), picker.listing()));
+                : priceLines.lines(picker.instrument(), picker.listing(), priceLinesOf.get()));
     }
 
     private java.util.function.Consumer<com.aresstack.aitrader.analysis.pattern.PatternMatch> onAskAdvisor;
@@ -2554,6 +2559,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         if (state == ConnectionController.State.RECONNECTING) {
             status.setText(demo.ui.fx.connection.StaleData.NOTICE);
         } else if (state == ConnectionController.State.CONNECTED) {
+            picker.askAgain();
             Listing listing = picker.listing();
             if (listing != null) {
                 if (kept) resumeHistory(listing);
@@ -2584,7 +2590,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             chart.setIndicators(List.of());
             reloadContributions(true);
             updateTrades();
-            chart.setPlaceholder("Nicht verbunden");
+            chart.setPlaceholder(WAITING);
             status.setText("");
         }
     }
@@ -3119,9 +3125,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
 
     private void showError(Throwable failure) {
         if (showHeldBack()) return;
-        String message = InstrumentText.failure(failure);
+        // Without a login nothing is wrong with the chart: it fills by itself after it.
+        boolean offline = connection.state() != ConnectionController.State.CONNECTED;
+        String message = offline ? WAITING : InstrumentText.failure(failure);
         chart.setPlaceholder(message);
-        status.setText(message);
+        status.setText(offline ? "" : message);
     }
 
     private void retireHistory() {

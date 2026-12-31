@@ -119,11 +119,10 @@ final class ChartPanel implements WorkspacePanel {
                         com.aresstack.aitrader.application.workspace.PanelKind.CHART, view))).orElse(List.of()));
         view.setDrawingActions(this::drawingActions);
         if (context.trading() != null) {
-            trade = new demo.ui.fx.trading.TradeCard(context, workspace, view.chart(), view::instrument, view::listing,
-                    () -> workspace.selection(this.state.selectionGroup()).map(Selection::instrument).orElse(null));
+            trade = new demo.ui.fx.trading.TradeCard(context, workspace, view.chart(), view::instrument, view::listing, this::owner);
             view.chart().setCompanion(trade);
         }
-        context.research().find(com.aresstack.aitrader.application.chart.PriceLines.class).ifPresent(view::setPriceLines);
+        context.research().find(com.aresstack.aitrader.application.chart.PriceLines.class).ifPresent(lines -> view.setPriceLines(lines, this::owner));
         context.research().find(com.aresstack.aitrader.application.chart.ChartEvents.class).ifPresent(view::setEvents);
         view.events().setOnAskAdvisor(this::askAdvisor);
         view.trend().setRecords(new demo.ui.fx.chart.TrendRecords(context.research()));
@@ -136,6 +135,11 @@ final class ChartPanel implements WorkspacePanel {
         view.titleProperty().addListener((observable, oldValue, value) -> retitle());
         apply(state);
         showLastState();
+    }
+
+    /** The security the window belongs to: in that of a warrant the chart shows its share. */
+    private com.aresstack.aitrader.domain.Instrument owner() {
+        return workspace.selection(state.selectionGroup()).map(Selection::instrument).orElse(null);
     }
 
     /** An alarm for the moment the price comes to a drawn line; a note or a circle has none. */

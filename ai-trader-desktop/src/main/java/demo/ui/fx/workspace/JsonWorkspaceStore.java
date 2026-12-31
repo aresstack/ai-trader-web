@@ -2,7 +2,6 @@ package demo.ui.fx.workspace;
 
 import com.aresstack.aitrader.application.port.WorkspaceStore;
 import com.aresstack.aitrader.application.news.story.StoryFilter;
-import com.aresstack.aitrader.application.news.story.StoryRegion;
 import com.aresstack.aitrader.application.timesales.TradeFilter;
 import com.aresstack.aitrader.application.workspace.CompanyTab;
 import com.aresstack.aitrader.application.workspace.PanelKind;
@@ -210,7 +209,7 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
             // one of today; only a new chart starts with today in one-minute candles.
             case CHART -> ChartSettingsJson.read(node);
             case NEWS -> new PanelSettings.NewsSettings(newsScope(node), node.path("followed").asText(""), enumValue(NewsPeriod.class, node.path("period").asText("")),
-                    readStrings(node.path("sources")), readStrings(node.path("themes")), readRegions(node.path("regions")));
+                    readStrings(node.path("sources")), readStrings(node.path("themes")));
             case TIME_AND_SALES -> new PanelSettings.TimeAndSalesSettings(
                     enumValue(com.aresstack.aitrader.domain.TimeAndSalesWindow.class, node.path("window").asText("")),
                     new TradeFilter(decimal(node.path("minimumSize")), node.path("largeOnly").asBoolean(false)));
@@ -294,9 +293,6 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                 if (!news.followed().isEmpty()) node.put("followed", news.followed());
                 if (!news.sources().isEmpty()) writeStrings(node.putArray("sources"), news.sources());
                 if (!news.themes().isEmpty()) writeStrings(node.putArray("themes"), news.themes());
-                if (!news.regions().isEmpty()) {
-                    writeStrings(node.putArray("regions"), news.regions().stream().map(Enum::name).collect(java.util.stream.Collectors.toSet()));
-                }
             }
             case PanelSettings.TimeAndSalesSettings timeAndSales -> node.put("window", timeAndSales.window().name())
                     .put("minimumSize", timeAndSales.filter().minimum().toPlainString()).put("largeOnly", timeAndSales.filter().largeOnly());
@@ -332,15 +328,6 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
         StoryFilter.Scope scope = enumValue(StoryFilter.Scope.class, node.path("scope").asText(""));
         if (scope != null) return scope;
         return node.path("onlySelectedInstrument").asBoolean(true) ? StoryFilter.Scope.THIS : StoryFilter.Scope.ALL;
-    }
-
-    private static java.util.Set<StoryRegion> readRegions(JsonNode node) {
-        java.util.Set<StoryRegion> regions = java.util.EnumSet.noneOf(StoryRegion.class);
-        for (String name : readStrings(node)) {
-            StoryRegion region = enumValue(StoryRegion.class, name);
-            if (region != null) regions.add(region);
-        }
-        return regions;
     }
 
     private static void writeStrings(ArrayNode node, java.util.Set<String> values) {

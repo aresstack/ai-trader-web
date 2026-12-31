@@ -87,6 +87,9 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
     /** Longer lines than this are hard to read. */
     static final double LINE = 560;
 
+    /** What is said before the first measurement. */
+    static final String NOT_YET = "Trefferquoten gibt es, sobald Tageskurse gesammelt sind.";
+
     /** Between the card and the list it stands beside. */
     private static final double BESIDE = 6;
 
@@ -411,8 +414,7 @@ public final class EvidenceCard extends VBox implements AutoCloseable {
         switch (status.state()) {
             case MEASURING -> nothing.loading("Die Trefferquoten werden gemessen" + (status.total() > 0 ? ": " + status.done() + " von " + status.total() + " Aktien" : ""))
                     .action("Anhalten", evidence::pause);
-            case WAITING, READY -> nothing.show(Icons.FLASK, "Noch nichts gemessen.")
-                    .reason(status.message().isEmpty() ? "Die Messung beginnt, sobald Tageskurse gesammelt sind." : status.message()).action(null, null);
+            case WAITING, READY -> nothing.show(Icons.FLASK, status.message().isEmpty() ? NOT_YET : status.message()).reason("").action(null, null);
             case PAUSED -> nothing.show(Icons.PAUSE, status.message()).action("Fortsetzen", evidence::resume);
         }
     }

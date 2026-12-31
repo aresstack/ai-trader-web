@@ -209,7 +209,7 @@ final class LabPrices {
 
     /** Null when nothing of the wanted time is stored. */
     private Series daily(LabNames.Found found, DailySeries kept, LocalDate first) {
-        List<DailyBar> bars = kept.bars().stream().filter(bar -> !bar.session().isBefore(first)).toList();
+        List<DailyBar> bars = kept.bars().stream().filter(bar -> !bar.session().isBefore(first) && priced(bar.close())).toList();
         if (bars.isEmpty()) return null;
         LocalDate last = SessionTimes.lastFinalDay(found.market(), clock.instant());
         ZoneId zone = found.market().zone();
@@ -254,7 +254,15 @@ final class LabPrices {
     }
 
     private static List<Candle> sound(List<Candle> candles) {
-        return candles.stream().filter(candle -> candle.time() != null && candle.close() != null).sorted(Comparator.comparing(Candle::time)).toList();
+        return candles.stream().filter(candle -> candle.time() != null && priced(candle.close())).sorted(Comparator.comparing(Candle::time)).toList();
+    }
+
+    /**
+     * No percentage and no logarithm goes over a price of nothing: a source has it where nobody traded, and oil stood below
+     * zero for one day in April 2020.
+     */
+    private static boolean priced(BigDecimal close) {
+        return close != null && close.signum() > 0;
     }
 
     /** The first day wanted, never earlier than the source has candles of this length. */

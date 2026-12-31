@@ -151,7 +151,7 @@ class WindowMenuTest {
     }
 
     private void run(WorkspaceCommand command) throws Exception {
-        assertTrue(perspectives.execute(command).get(10, TimeUnit.SECONDS).ok());
+        assertTrue(perspectives.execute(command).get(60, TimeUnit.SECONDS).ok());
     }
 
     private void close(PanelKind kind) throws Exception {

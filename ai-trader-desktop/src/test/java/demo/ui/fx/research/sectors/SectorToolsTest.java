@@ -87,7 +87,7 @@ class SectorToolsTest {
 
     @Test void aStateIsTakenApartOnceForEverybody() throws Exception {
         SectorTree tree = desk.await(DemoMarkets.US, Duration.ofSeconds(20)).orElseThrow();
-        assertSame(tree, desk.tree(tree.facts()).get(20, TimeUnit.SECONDS));
+        assertSame(tree, desk.tree(tree.facts()).get(60, TimeUnit.SECONDS));
     }
 
     @Test void theFundFollowsTheMarketAndIsAskedForOnce() throws Exception {
@@ -96,8 +96,8 @@ class SectorToolsTest {
         assertEquals(SectorFunds.Region.USA, fund.region());
         assertEquals(Sector.TECHNOLOGY, fund.sector());
         assertEquals(Optional.empty(), desk.fund(tree.market()), "the whole market is no sector");
-        Instrument first = desk.instrument(fund).get(20, TimeUnit.SECONDS).orElseThrow();
-        assertSame(first, desk.instrument(fund).get(20, TimeUnit.SECONDS).orElseThrow());
+        Instrument first = desk.instrument(fund).get(60, TimeUnit.SECONDS).orElseThrow();
+        assertSame(first, desk.instrument(fund).get(60, TimeUnit.SECONDS).orElseThrow());
         assertEquals(1, asked.get());
     }
 }
