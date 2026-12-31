@@ -539,11 +539,34 @@ public sealed interface WorkspaceCommand {
     /** Take back the newest closing, removing, arranging or adding of many, see {@link UndoHistory}. */
     record Undo() implements WorkspaceCommand { }
 
-    /** Push fields into the order tool without transmitting anything; opens the tool. */
-    record PrepareOrder(String group, OrderDraft.Side side, OrderDraft.Type type, BigDecimal quantity,
-                        BigDecimal limit, BigDecimal stop, LocalDate validUntil) implements WorkspaceCommand {
+    /**
+     * Fill in the order ticket for an instrument without transmitting anything. The ticket opens and shows the
+     * instrument whatever its chain is, and the windows linked with it go along; only then it hears of the fields, so
+     * that they never stand beside another instrument. A field that is null stays as it is.
+     *
+     * @param listing      the venue the order is meant for; null for the usual one
+     * @param instrumentId stands for the instrument where only a number of it is known
+     */
+    record PrepareOrder(Instrument instrument, Listing listing, String instrumentId, OrderDraft.Side side, OrderDraft.Type type,
+                        BigDecimal quantity, BigDecimal limit, BigDecimal stop, LocalDate validUntil) implements WorkspaceCommand {
         public PrepareOrder {
-            group = group == null ? WorkspaceState.DEFAULT_GROUP : group;
+            if (instrument == null && (instrumentId == null || instrumentId.isBlank())) {
+                throw new IllegalArgumentException("Instrument or instrument id is required.");
+            }
+        }
+
+        /** The ticket for this instrument, with nothing filled in yet. */
+        public static PrepareOrder of(Instrument instrument, Listing listing) {
+            return new PrepareOrder(instrument, listing, null, null, null, null, null, null, null);
+        }
+
+        public static PrepareOrder byId(String instrumentId) {
+            return new PrepareOrder(null, null, instrumentId, null, null, null, null, null, null);
+        }
+
+        /** The same with these fields; null leaves one to the user. */
+        public PrepareOrder with(OrderDraft.Side side, OrderDraft.Type type, BigDecimal quantity, BigDecimal limit) {
+            return new PrepareOrder(instrument, listing, instrumentId, side, type, quantity, limit, stop, validUntil);
         }
     }
 

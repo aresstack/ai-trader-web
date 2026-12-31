@@ -615,9 +615,7 @@ class WorkspaceCommandBusTest {
         perspectives.load();
         perspectives.active().observe(events::add);
         WorkspaceCommandBus bus = new WorkspaceCommandBus(perspectives, overview(), null, watchlists, null, Runnable::run);
-        assertFalse(bus.execute(new PrepareOrder("A", null, null, null, null, null, null)).get().ok());
-        bus.execute(SelectInstrument.of("A", sap, sapFra)).get();
-        assertTrue(bus.execute(new PrepareOrder("A", null, null, null, null, null, null)).get().ok());
+        assertTrue(bus.execute(PrepareOrder.of(sap, sapFra)).get().ok());
         assertTrue(bus.workspace().state().isToolOpen(PanelKind.ORDER), "preparing an order shows the order tool");
         assertTrue(events.stream().anyMatch(OrderDraftPrepared.class::isInstance));
         assertTrue(bus.execute(new AddToWatchlist(null, "SAP SE", sapFra)).get().ok());
