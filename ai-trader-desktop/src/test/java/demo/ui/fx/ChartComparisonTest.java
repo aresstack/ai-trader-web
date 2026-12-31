@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.workspace.PanelSettings;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.domain.ChartRange;
 import com.aresstack.aitrader.domain.Instrument;
+import demo.ui.fx.settings.MemoryPreferences;
 import demo.ui.fx.shell.PanelHost;
 import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
@@ -37,6 +38,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
 class ChartComparisonTest {
+    static {
+        // A run that was stopped halfway leaves its choices on the computer; they must not decide here.
+        MemoryPreferences.use();
+    }
+
     @TempDir Path home;
     private Robot robot;
 
