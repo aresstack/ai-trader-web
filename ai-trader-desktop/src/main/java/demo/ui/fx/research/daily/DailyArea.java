@@ -153,7 +153,7 @@ public final class DailyArea extends StackPane implements AutoCloseable {
         work(() -> room.reports().find(wish.report()).orElse(null), report -> {
             if (report == null) return;
             newest = true;
-            show(report, report.telling(wish.fact()).orElse(null), wish.aloud());
+            show(report, report.telling(wish.fact()).orElse(null), wish.aloud(), true);
         });
     }
 
@@ -164,9 +164,10 @@ public final class DailyArea extends StackPane implements AutoCloseable {
     /**
      * A report that is being got ready for the page.
      *
-     * @param found the sentence to bring into view; null for the beginning
+     * @param found  the sentence to bring into view; null for the beginning
+     * @param waited true when somebody asked for it; one that comes by itself gives way to whoever has begun to listen meanwhile
      */
-    private record Coming(DailyReport report, DailyReport.Passage found, boolean aloud) {
+    private record Coming(DailyReport report, DailyReport.Passage found, boolean aloud, boolean waited) {
     }
 
     /** Somebody has come to read: everything there is, and the report of now if it is missing. */
@@ -183,7 +184,7 @@ public final class DailyArea extends StackPane implements AutoCloseable {
             DailyReport report = found.report();
             boolean aloud = found.ofNow() && aloud();
             if (bare() && report == null) missing();
-            else if (report != null && (bare() || aloud || newest && before == arrivals && silent())) show(report, null, aloud);
+            else if (report != null && (bare() || aloud || newest && before == arrivals && silent())) show(report, null, aloud, aloud);
         });
     }
 
@@ -208,7 +209,7 @@ public final class DailyArea extends StackPane implements AutoCloseable {
         newest = false;
         aloudUntil = System.nanoTime();
         coming = null;
-        show(report, found, false);
+        show(report, found, false, true);
     }
 
     private void missing() {
@@ -229,9 +230,10 @@ public final class DailyArea extends StackPane implements AutoCloseable {
         // Whoever is listening or has picked an older report is not interrupted; the new one stands in the list.
         boolean aloud = ofNow(report) && aloud();
         if (bare() || asked || aloud || newest && silent()) {
+            boolean waited = asked || aloud;
             newest = true;
             asked = false;
-            show(report, null, aloud);
+            show(report, null, aloud, waited);
         } else again();
     }
 
@@ -259,15 +261,20 @@ public final class DailyArea extends StackPane implements AutoCloseable {
     /**
      * Gets a report ready and shows it. The last one wins: one that takes longer than the one after it is not shown any more.
      *
-     * @param found the sentence to bring into view; null for the beginning
+     * @param found  the sentence to bring into view; null for the beginning
+     * @param waited whether somebody asked for it
      */
-    private void show(DailyReport report, DailyReport.Passage found, boolean aloud) {
+    private void show(DailyReport report, DailyReport.Passage found, boolean aloud, boolean waited) {
         archive.mark(report);
         boolean again = coming != null && coming.report().id().equals(report.id());
-        Coming mine = coming = new Coming(report, found == null && again ? coming.found() : found, aloud || again && coming.aloud());
+        Coming mine = coming = new Coming(report, found == null && again ? coming.found() : found, aloud || again && coming.aloud(), waited || again && coming.waited());
         work(() -> shown(report), loaded -> {
             if (coming != mine) return;
             coming = null;
+            if (!mine.waited() && !silent()) {
+                again();
+                return;
+            }
             page.show(loaded);
             if (mine.found() != null) page.find(mine.found().section(), mine.found().at());
             if (mine.aloud() && page.reader().state() != ReportReader.State.READING) page.playOrPause();

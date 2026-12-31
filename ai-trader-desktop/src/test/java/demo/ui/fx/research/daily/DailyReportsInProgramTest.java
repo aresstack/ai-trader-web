@@ -81,7 +81,10 @@ class DailyReportsInProgramTest {
         SilentVoice.Said trade = stretch(1);
         assertEquals(ReportScriptTest.voice("handel"), trade.voice);
         trade.sounds(trade.pieces.get(2));
-        await("the sentence is marked", () -> marked() == 1);
+        await("the sentence is marked", () -> {
+            assertFalse(trade.brokenOff, "nobody has stopped it");
+            return marked() == 1;
+        });
         press("daily-play");
         await("silence", () -> trade.brokenOff);
 
