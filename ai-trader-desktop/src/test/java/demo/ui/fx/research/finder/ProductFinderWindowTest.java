@@ -11,7 +11,11 @@ import com.aresstack.aitrader.domain.finder.ProductFamily;
 import com.aresstack.aitrader.domain.trading.derivative.Expectation.View;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -282,6 +286,139 @@ class ProductFinderWindowTest extends FinderProgram {
 
     private static List<String> panels() throws Exception {
         return onFx(() -> desk.stage().getScene().getRoot().lookupAll(".finder").stream().filter(ProductFinderView.class::isInstance).map(node -> node.getId().substring("finder-".length())).toList());
+    }
+
+    @Test void noTextLiesOnAnotherInTheChart() throws Exception {
+        String panel = open(PanelKind.WARRANTS, desk.instrument(SHARE));
+        found(panel);
+        for (String aim : List.of("+2 %", "+4 %", "+6 %", "+8 %", "+11 %", "+15 %", "-2 %", "-5 %", "-11 %")) {
+            type(panel, "finder-target", aim);
+            found(panel);
+            List<String> covered = onFx(() -> {
+                TargetChart chart = view(panel).chart();
+                chart.layout();
+                List<Label> labels = chart.getChildrenUnmodifiable().stream().filter(Label.class::isInstance).map(Label.class::cast)
+                        .filter(label -> label.isVisible() && label.getStyleClass().stream().anyMatch(List.of("target-text", "tick")::contains)).toList();
+                List<String> both = new ArrayList<>();
+                for (Label one : labels) for (Label other : labels) {
+                    if (labels.indexOf(one) < labels.indexOf(other) && one.getBoundsInParent().intersects(other.getBoundsInParent())) both.add(one.getText() + " | " + other.getText());
+                }
+                return both;
+            });
+            assertEquals(List.of(), covered, aim);
+        }
+    }
+
+    // ── Number, unit and what comes of it (ticket 637) ──────────
+
+    private static String raw(String panel, String field) throws Exception {
+        return in(panel, view -> ((TextField) view.lookup("#" + field)).getText());
+    }
+
+    private static String beside(String panel, String field) throws Exception {
+        return in(panel, view -> view.lookup("#" + field + "-is").isVisible() ? ((Label) view.lookup("#" + field + "-is")).getText() : "");
+    }
+
+    private static LevelField.Mode mode(String panel, String field) throws Exception {
+        return in(panel, view -> (LevelField.Mode) ((ComboBox<?>) view.lookup("#" + field + "-unit")).getValue());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void turn(String panel, String field, LevelField.Mode wanted) throws Exception {
+        onFx(() -> {
+            ((ComboBox<LevelField.Mode>) view(panel).lookup("#" + field + "-unit")).setValue(wanted);
+            return null;
+        });
+        found(panel);
+    }
+
+    @Test void theFieldHoldsOnlyTheNumberAndStaysEmptyWhenItIsEmptied() throws Exception {
+        String panel = open(PanelKind.WARRANTS, desk.instrument(SHARE));
+        found(panel);
+        assertEquals(LevelField.Mode.AUTOMATIC, mode(panel, "finder-target"), "nobody has said anything");
+        assertEquals("", raw(panel, "finder-target"));
+        String automatic = beside(panel, "finder-target");
+        assertTrue(automatic.matches("\\d+(,\\d+)? \\$ \\(\\+\\d+(,\\d)? %\\)"), automatic);
+        assertFalse(beside(panel, "finder-term").isEmpty());
+        desk.shot("finder-automatic.png");
+
+        // The other way to say it takes over what stands there.
+        turn(panel, "finder-target", LevelField.Mode.PRICE);
+        String price = raw(panel, "finder-target");
+        assertTrue(automatic.startsWith(price + " $"), price + " of " + automatic);
+        assertTrue(beside(panel, "finder-target").matches("= \\+\\d+(,\\d)? %"), beside(panel, "finder-target"));
+        turn(panel, "finder-target", LevelField.Mode.PERCENT);
+        assertTrue(raw(panel, "finder-target").matches("\\+\\d+(,\\d)?"), raw(panel, "finder-target"));
+        assertTrue(beside(panel, "finder-target").matches("= [\\d.,]+ \\$"), beside(panel, "finder-target"));
+
+        // A number without a unit is meant in the one that stands beside it, with a German comma.
+        type(panel, "finder-target", "12,5");
+        found(panel);
+        assertEquals("+12,5", raw(panel, "finder-target"));
+        assertEquals(new java.math.BigDecimal("12.5"), in(panel, view -> view.opinion().target().percent()));
+        desk.shot("finder-percent.png");
+        type(panel, "finder-stop", "-6 %");
+        found(panel);
+        assertEquals("−6", raw(panel, "finder-stop"));
+        assertEquals(LevelField.Mode.PERCENT, mode(panel, "finder-stop"));
+
+        // Leaving the field takes the entry as Enter does; Escape forgets it.
+        onFx(() -> {
+            TextField target = (TextField) view(panel).lookup("#finder-target");
+            target.requestFocus();
+            target.setText("99");
+            target.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ESCAPE, false, false, false, false));
+            return null;
+        });
+        assertEquals("+12,5", raw(panel, "finder-target"));
+
+        // Emptied, it stays empty, and what is worked with now is marked as automatic.
+        for (String field : List.of("finder-target", "finder-stop")) {
+            onFx(() -> {
+                TextField emptied = (TextField) view(panel).lookup("#" + field);
+                emptied.requestFocus();
+                emptied.clear();
+                view(panel).table().requestFocus();
+                return null;
+            });
+            found(panel);
+            assertEquals("", raw(panel, field), field);
+            assertEquals(LevelField.Mode.AUTOMATIC, mode(panel, field));
+        }
+        assertEquals(automatic, beside(panel, "finder-target"));
+        turn(panel, "finder-stop", LevelField.Mode.NONE);
+        assertEquals("", beside(panel, "finder-stop"));
+        assertEquals(com.aresstack.aitrader.application.finder.Opinion.Level.NONE, in(panel, view -> view.opinion().stop()));
+
+        // Dragged in the chart it is a price, in the field as well.
+        onFx(() -> {
+            TargetChart chart = view(panel).chart();
+            double aim = view(panel).price().doubleValue() * 1.05;
+            mouse(chart, MouseEvent.MOUSE_PRESSED, chart.handle());
+            mouse(chart, MouseEvent.MOUSE_DRAGGED, chart.at(aim, 30));
+            mouse(chart, MouseEvent.MOUSE_RELEASED, chart.at(aim, 30));
+            return null;
+        });
+        found(panel);
+        assertEquals(LevelField.Mode.PRICE, mode(panel, "finder-target"));
+        assertEquals(in(panel, view -> view.opinion().target().price()).doubleValue(), Double.parseDouble(raw(panel, "finder-target").replace(".", "").replace(',', '.')), 0.001);
+
+        // Another share begins with nothing said; the first one still knows.
+        String dragged = raw(panel, "finder-target");
+        Instrument first = desk.instrument(SHARE), other = desk.instrument("DEMO-QNDL");
+        in(panel, view -> {
+            view.follow(other);
+            return null;
+        });
+        found(panel);
+        assertEquals(LevelField.Mode.AUTOMATIC, mode(panel, "finder-target"));
+        assertEquals("", raw(panel, "finder-target"));
+        in(panel, view -> {
+            view.follow(first);
+            return null;
+        });
+        found(panel);
+        assertEquals(dragged, raw(panel, "finder-target"));
     }
 
     @Test void everyCriterionOfTheProviderIsStillThere() throws Exception {

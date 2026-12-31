@@ -208,6 +208,7 @@ public final class Setting {
 
     public String value() {
         if (!members.isEmpty()) return members.stream().filter(member -> member.value().equals("an")).map(Setting::name).findFirst().orElse("");
+        if (AdvisorMay.meaning(node) != null) return AdvisorMay.meaning(node);
         if (node instanceof TextInputControl field) return field.getText() == null ? "" : field.getText();
         if (node instanceof DatePicker picker) return picker.getValue() == null ? "" : DAY.format(picker.getValue());
         if (node instanceof ComboBox<?> combo) return label(combo, combo.getValue());
