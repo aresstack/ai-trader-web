@@ -10,7 +10,6 @@ import com.aresstack.aitrader.application.trading.OrderSubmission;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
-import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.practice.PracticeAccounts;
 import com.aresstack.aitrader.domain.practice.PracticeSettings;
@@ -144,15 +143,14 @@ public final class PracticeDesk implements AutoCloseable {
         if (!target.equals(accounts.selectedProperty().get())) accounts.select(target);
         FxWorkspace current = workspace.get();
         if (current == null) return;
-        // The ticket follows the instrument of the workspace; its entries go in once the instrument is there.
-        current.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, ticket.instrument(), ticket.listing()))
-                .thenAccept(selected -> {
-                    if (!selected.ok()) return;
-                    current.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true)).thenRun(() -> Platform.runLater(() -> {
-                        waiting = new Waiting(ticket, current);
-                        ticketReaders.forEach(Runnable::run);
-                    }));
-                });
+        // The entries go in once the ticket is there and shows the instrument.
+        current.execute(WorkspaceCommand.PrepareOrder.of(ticket.instrument(), ticket.listing())).thenAccept(shown -> {
+            if (!shown.ok()) return;
+            Platform.runLater(() -> {
+                waiting = new Waiting(ticket, current);
+                ticketReaders.forEach(Runnable::run);
+            });
+        });
     }
 
     /** An order window hears here that a ticket is waiting and asks for it with {@link #take}. */

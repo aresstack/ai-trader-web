@@ -16,6 +16,7 @@ import com.aresstack.aitrader.domain.practice.PracticeOrder;
 import com.aresstack.aitrader.domain.trading.derivative.Expectation;
 import com.aresstack.aitrader.domain.trading.derivative.ProductAnswer;
 import demo.ui.fx.account.OrderText;
+import demo.ui.fx.trading.OutlookText;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -62,12 +63,6 @@ public final class PracticeWords {
         return OrderText.quantity(quantity) + " Stück";
     }
 
-    /** Money that is only an estimate, without cents; small amounts keep them. */
-    private static String about(BigDecimal amount) {
-        boolean small = amount.abs().compareTo(BigDecimal.TEN) < 0;
-        return new DecimalFormat(small ? "#,##0.00" : "#,##0", GERMAN).format(amount.abs()) + " €";
-    }
-
     /** What a product was chosen for, e.g. "Steigt Demo Bank AG bis 30. März auf 22,00 €". */
     static String expectation(String share, Expectation expectation, String currency, LocalDate today) {
         LocalDate day = today.plusDays(expectation.days());
@@ -84,12 +79,8 @@ public final class PracticeWords {
         ProductAnswer.Outcome bad = answer.badCase();
         String worse = answer.atStop().isPresent() ? "am Stopp bei " + AlertText.price(bad.underlying(), currency)
                 : "bei " + Expectation.BAD_CASE_PERCENT + " % in die falsche Richtung";
-        return "Für " + about(answer.invested().amount()) + ": am Ziel etwa " + result(answer.atTarget()) + ", " + worse + " etwa " + result(bad);
-    }
-
-    private static String result(ProductAnswer.Outcome outcome) {
-        BigDecimal amount = outcome.result().amount();
-        return (amount.signum() < 0 ? "−" : "+") + about(amount);
+        return "Für " + OutlookText.about(answer.invested().amount()) + ": am Ziel etwa " + OutlookText.result(answer.atTarget().result().amount()) + ", " + worse
+                + " etwa " + OutlookText.result(bad.result().amount());
     }
 
     static String price(BigDecimal value, String currency) {
@@ -151,6 +142,8 @@ public final class PracticeWords {
             lines.add("Danach " + (next.side() == OrderDraft.Side.BUY ? "kaufen" : "verkaufen") + ": "
                     + conditions(next.type(), next.limit(), next.stop(), next.trailingOffset(), currency));
         }
+        String outlook = check == null ? "" : OutlookText.of(check.outlook(), currency);
+        if (!outlook.isEmpty()) lines.add(outlook);
         return String.join("\n", lines);
     }
 

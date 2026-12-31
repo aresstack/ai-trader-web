@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.adapter.tbmx;
 
 import com.aresstack.aitrader.application.port.DisconnectReason;
+import com.aresstack.aitrader.application.port.NotConnected;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
@@ -157,7 +158,7 @@ public final class TbmxSnapshotClient implements AutoCloseable {
         final CompletableFuture<String> result;
         synchronized (this) {
             if (!isConnected() || requests == null) {
-                throw new IllegalStateException("Keine aktive TBMX-Verbindung.");
+                throw new NotConnected();
             }
             id = ++nextId;
             target = socket;
@@ -202,7 +203,7 @@ public final class TbmxSnapshotClient implements AutoCloseable {
         java.util.Objects.requireNonNull(onError, "onError");
         TbmxReadOnlyGuard.requireReadOnly(topic);
         if (!isConnected() || requests == null) {
-            throw new IllegalStateException("Keine aktive TBMX-Verbindung.");
+            throw new NotConnected();
         }
         long id = ++nextId;
         WebSocket target = socket;

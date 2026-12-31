@@ -69,6 +69,36 @@ class SecurityLookupTest {
         assertEquals(2, german.others().size());
     }
 
+    @Test void aNameTheBrokerCutsOffIsStillTheSame() {
+        SecurityLookup chips = new SecurityLookup(List.of(() -> List.of(new Security("US8740391003", "", "TSM", "TAIWAN SEMICONDUCTOR MANUFACTURING CO LTD"),
+                new Security("TW0002330008", "", "", "Taiwan Semiconductor Man.."))), null);
+        SecurityLookup.Answer meant = chips.find("TSMC");
+        assertEquals("TSM", meant.security().symbol());
+        assertEquals(List.of("TW0002330008"), meant.others().stream().map(Security::isin).toList());
+    }
+
+    @Test void whatEverybodyCallsAnIndexOrACommodityIsNoCompany() {
+        List<Security> similar = List.of(new Security("", "", "DXR", "DAXOR CORP"), new Security("CA6445351068", "", "NGD", "New Gold"),
+                new Security("", "", "DJT", "Trump Media & Technology"), new Security("", "", "CAC", "Camden National Corp"),
+                new Security("US6311031081", "", "NDAQ", "Nasdaq, Inc."));
+        SecurityLookup named = new SecurityLookup(List.of(() -> List.of(new Security("DE0008469008", "", "", "DAX")), () -> similar), null);
+        for (String asked : List.of("DAX", "dax 40", "846900", "DE0008469008")) {
+            SecurityLookup.Answer index = named.find(asked);
+            assertFalse(index.found(), asked);
+            assertEquals("DE0008469008", index.noShare().isin(), asked);
+            assertEquals(List.of(), index.others(), asked);
+        }
+        assertEquals("Rohstoff", named.find("Gold").noShare().kind());
+        assertEquals("DXR", named.find("Daxor").security().symbol());
+        assertEquals("NGD", named.find("New Gold").security().symbol());
+        assertEquals("NDAQ", named.find("Nasdaq").security().symbol(), "the exchange is a company of that name");
+        assertEquals("DJT", named.find("DJT").security().symbol(), "few people know an index by it");
+        SecurityLookup.Answer french = named.find("CAC");
+        assertEquals("CAC 40", french.noShare().name());
+        assertEquals(List.of("Camden National Corp"), french.others().stream().map(Security::name).toList(), "the share of that symbol is named beside it");
+        assertNull(lookup.find("SAP").noShare());
+    }
+
     @Test void whatIsUnknownIsLookedUpAtTheBroker() {
         assertEquals("US67066G1040", lookup.find("918422").security().isin());
         SecurityLookup.Answer nothing = lookup.find("Gibtesnicht");

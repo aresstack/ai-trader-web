@@ -1,6 +1,7 @@
 package demo.ui.fx;
 
 import com.aresstack.aitrader.application.InstrumentMasterData;
+import com.aresstack.aitrader.application.port.NotConnected;
 import com.aresstack.aitrader.application.search.InstrumentSearchFilter;
 import com.aresstack.aitrader.application.search.SearchText;
 import com.aresstack.aitrader.domain.Instrument;
@@ -108,6 +109,7 @@ public final class InstrumentText {
     }
 
     public static String failure(Throwable failure) {
+        if (failure instanceof NotConnected) return "Nicht verbunden";
         String message = failure.getMessage();
         if (message == null || message.isBlank()) return "Abruf fehlgeschlagen.";
         if (message.contains("TBMX-Verbindung")) return "Nicht verbunden";

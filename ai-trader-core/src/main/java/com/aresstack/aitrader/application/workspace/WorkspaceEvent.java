@@ -48,8 +48,12 @@ public sealed interface WorkspaceEvent {
 
     record NewsArticleOpened(long version, String articleId) implements WorkspaceEvent { }
 
-    /** Non-binding order fields pushed into the order tool; nothing is transmitted. */
-    record OrderDraftPrepared(long version, String group, OrderDraft.Side side, OrderDraft.Type type,
+    /**
+     * Non-binding order fields for the order ticket, which shows this instrument by now; nothing is transmitted.
+     *
+     * @param selection what the fields are for
+     */
+    record OrderDraftPrepared(long version, Selection selection, OrderDraft.Side side, OrderDraft.Type type,
                               BigDecimal quantity, BigDecimal limit, BigDecimal stop, LocalDate validUntil)
             implements WorkspaceEvent { }
 
