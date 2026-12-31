@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.events.EventFeed;
 import com.aresstack.aitrader.application.events.EventQuery;
 import com.aresstack.aitrader.application.world.HeadlinePlaces;
 import com.aresstack.aitrader.application.world.LeadIndexes;
+import com.aresstack.aitrader.application.world.WorldHeadlines;
 import com.aresstack.aitrader.application.world.WorldMarketSource;
 import com.aresstack.aitrader.application.world.WorldSituation;
 import com.aresstack.aitrader.domain.events.EventDetails;
@@ -120,8 +121,7 @@ class GlobePaneTest {
     private void open(WorldMarketSource prices, Mode wanted, double width, double height) throws Exception {
         EventCalendar calendar = calendar();
         onFx(() -> {
-            WorldSituation situation = new WorldSituation(CLOCK, LeadIndexes.bundled(), HeadlinePlaces.bundled(), prices, since -> List.of(),
-                    () -> null, () -> Optional.of(calendar));
+            WorldSituation situation = new WorldSituation(CLOCK, LeadIndexes.bundled(), HeadlinePlaces.bundled(), prices, WorldHeadlines.none(), () -> Optional.of(calendar));
             pane = new GlobePane(situation, prices, ZoneId.of("Europe/Berlin"), worker, wanted, new GlobePane.Listener() {
                 @Override public void country(String code) {
                     heard.add("country " + code);

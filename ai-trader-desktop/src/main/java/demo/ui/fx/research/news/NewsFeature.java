@@ -2,20 +2,29 @@ package demo.ui.fx.research.news;
 
 import com.aresstack.aitrader.application.background.BackgroundModel;
 import com.aresstack.aitrader.application.briefing.ReportDays;
+import com.aresstack.aitrader.application.company.SecurityLookup;
 import com.aresstack.aitrader.application.events.PastFigures;
 import com.aresstack.aitrader.application.insider.InsiderTrades;
 import com.aresstack.aitrader.application.news.CombinedNews;
 import com.aresstack.aitrader.application.news.NewsInGerman;
 import com.aresstack.aitrader.application.news.SymbolLookup;
+import com.aresstack.aitrader.application.news.reaction.NewsReactions;
+import com.aresstack.aitrader.application.news.reaction.ReactionText;
 import com.aresstack.aitrader.application.news.story.NewsDesk;
+import com.aresstack.aitrader.application.news.story.NewsViews;
+import com.aresstack.aitrader.application.news.story.StoryTexts;
+import com.aresstack.aitrader.application.news.tools.NewsTools;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.subscriptions.NewsSubscriptions;
+import com.aresstack.aitrader.application.tools.data.NamedSecurities;
 import com.aresstack.aitrader.application.workspace.Selection;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.research.ResearchViews;
 import javafx.scene.Node;
 
+import java.time.Duration;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -25,6 +34,9 @@ import java.util.Set;
  * signature. A failure in here is reported and leaves every other feature running.
  */
 public final class NewsFeature {
+    /** How long an advisor waits to hear what a warrant follows. */
+    private static final Duration PATIENCE = Duration.ofSeconds(8);
+
     private NewsFeature() {
     }
 
@@ -67,11 +79,19 @@ public final class NewsFeature {
                 demo.ui.fx.DemoMode.active() ? new DemoTranslations(setup.environment().clock().instant()) : new GermanNewsFiles(setup.folder("news")),
                 setup.environment().clock().withZone(java.time.ZoneId.systemDefault())));
         // All news in one place, for the window and for whoever else wants to know what matters.
-        setup.services().provide(NewsDesk.class, NewsDeskSetup.start(setup));
+        NewsDesk desk = NewsDeskSetup.start(setup);
+        setup.services().provide(NewsDesk.class, desk);
+        StoryTexts texts = PublisherPages.texts(setup.context());
+        setup.services().provide(StoryTexts.class, texts);
+        // What the windows show of it, so an advisor who is asked about "the news" reads the same ones.
+        NewsViews views = new NewsViews();
+        setup.services().provide(NewsViews.class, views);
+        new NewsTools(desk, views, texts, words -> subject(setup, words), (story, isin) -> setup.services().findOr(NewsReactions.class, NewsReactions.none())
+                .answer(NewsReactions.Question.of(story, isin)).flatMap(ReactionText::first), demo.ui.fx.DemoMode.active() ? "Demo: Diese Meldungen sind erfunden." : "").register(setup.tools());
         setup.services().provide(NewsWindowMemory.class, new NewsWindowMemory(setup.folder("news").resolve("window.json")));
         setup.services().provide(SymbolLookup.class, instrument -> intel.insider().symbolOf(instrument));
         setup.views().section("news", "Nachrichten", 100, (context, workspace) -> {
-            StoriesView view = new StoriesView(context, setup.services().find(NewsDesk.class).orElseThrow());
+            StoriesView view = new StoriesView(context, desk);
             view.setPrefHeight(320);
             return new ResearchViews.Section() {
                 @Override public Node node() { return view; }
@@ -81,5 +101,14 @@ public final class NewsFeature {
                 @Override public void close() { view.close(); }
             };
         });
+    }
+
+    /** The security an advisor names; its news are those of the share or index behind it. */
+    private static NewsTools.Subject subject(ResearchSetup setup, String words) {
+        NamedSecurities.Found found = new NamedSecurities(setup.context().overview(), setup.services().findOr(SecurityLookup.class, new SecurityLookup(List.of(), null))).find(words);
+        if (!found.known()) throw new IllegalArgumentException(found.problem());
+        ProductLinks links = setup.services().findOr(ProductLinks.class, ProductLinks.none());
+        links.await(found.instrument(), PATIENCE);
+        return new NewsTools.Subject(links.subject(found.instrument()), NewsFocus.of(found.instrument(), links, setup.context().overview(), Set.of()));
     }
 }

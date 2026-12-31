@@ -5,10 +5,12 @@ import com.aresstack.aitrader.application.news.NewsMerger;
 
 import java.time.Instant;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * One event with everything that was reported about it: one row of the news, however many publishers wrote it down.
@@ -53,6 +55,11 @@ public record NewsStory(String id, List<NewsReport> reports, NewsReport lead, In
         return reports.stream().flatMap(report -> report.categories().stream()).distinct().toList();
     }
 
+    /** The short name of its first report, see {@link NewsReport#code}. */
+    public String code() {
+        return reports.getFirst().code();
+    }
+
     /** The headline as its publisher wrote it, without the agency's label in front. */
     public String title() {
         return HeadlineReader.plain(lead.title());
@@ -87,10 +94,14 @@ public record NewsStory(String id, List<NewsReport> reports, NewsReport lead, In
         return lead.page().or(() -> reports.stream().flatMap(report -> report.page().stream()).findFirst());
     }
 
-    /** What the sources say beyond the title: the longest such sentence, that of the leading report first. */
+    /** What the sources say beyond the title: that of the leading report, otherwise the longest; empty when they only repeat the title. */
     public String teaser() {
-        if (!lead.teaser().isEmpty()) return lead.teaser();
-        return reports.stream().map(NewsReport::teaser).max(java.util.Comparator.comparingInt(String::length)).orElse("");
+        return Stream.concat(Stream.of(lead.teaser()), reports.stream().map(NewsReport::teaser).sorted(Comparator.comparingInt(String::length).reversed()))
+                .filter(this::tellsMore).findFirst().orElse("");
+    }
+
+    private boolean tellsMore(String teaser) {
+        return !teaser.isBlank() && !HeadlineReader.plain(teaser).equalsIgnoreCase(title());
     }
 
     /** Whether one of its reports has this id. */

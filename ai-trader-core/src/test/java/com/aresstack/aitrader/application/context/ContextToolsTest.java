@@ -47,43 +47,34 @@ class ContextToolsTest {
         return ((DeskToolResult.Text) toolbox.find(tool).orElseThrow().handler().call(arguments)).text();
     }
 
-    @Test void newsNameEverySourceMergeDuplicatesAndAreAskedOnce() throws Exception {
-        ExternalNewsPort first = source("eins", "Quelle Eins", item("eins", "Demo warns", "https://a.example.com/x?utm_source=q", "2026-12-29T09:00:00Z", "Auszug | Stimmung DEMO -0.60"));
-        ExternalNewsPort second = source("zwei", "Quelle Zwei", item("zwei", "Demo warns", "https://a.example.com/x", "2026-12-29T09:00:00Z", ""),
-                item("zwei", "Demo answers", "https://b.example.com/y", "2026-12-29T11:00:00Z", ""));
+    /** For whoever compares the sources, e.g. on why a share fell; the advisors' news come from the news desk. */
+    @Test void everySourceAnswersOnItsOwnAndIsAskedOnce() {
+        ExternalNewsPort first = source("eins", "Quelle Eins", item("eins", "Demo warns", "https://a.example.com/x", "2026-12-29T09:00:00Z", ""));
         ExternalNewsPort off = new ExternalNewsPort() {
-            @Override public String provider() { return "drei"; }
-            @Override public String label() { return "Quelle Drei"; }
+            @Override public String provider() { return "zwei"; }
+            @Override public String label() { return "Quelle Zwei"; }
             @Override public List<ExternalNewsItem> marketNews(Instant now) { return List.of(); }
             @Override public List<ExternalNewsItem> companyNews(String symbol, Instant now) { throw new SwitchedOff("nicht eingerichtet"); }
         };
-        MarketContext context = new MarketContext(() -> List.of(first, second, off), null, List.of(), null, null,
-                Clock.fixed(NOW, ZoneOffset.UTC));
-        DeskToolbox toolbox = new DeskToolbox();
-        ContextTools.register(toolbox, context);
-
-        String text = call(toolbox, "data_news", Map.of("symbol", "demo"));
-
-        assertTrue(text.startsWith("Meldungen zu DEMO"), text);
-        assertTrue(text.contains("Quelle Eins: 1 Meldungen") && text.contains("Quelle Drei: nichts, weil: nicht eingerichtet"), text);
-        assertEquals(1, text.split("Demo warns", -1).length - 1, text);
-        assertTrue(text.indexOf("Demo answers") < text.indexOf("Demo warns"), text);
-        assertTrue(text.contains("Stimmung DEMO -0.60"), text);
-        call(toolbox, "data_news", Map.of("symbol", "DEMO"));
-        assertEquals(2, asked.get());
-        assertTrue(call(toolbox, "data_news", Map.of()).contains("Quelle Eins: nichts, weil: liefert nur Unternehmensmeldungen"));
+        MarketContext context = new MarketContext(() -> List.of(first, off), null, List.of(), null, null, Clock.fixed(NOW, ZoneOffset.UTC));
+        List<MarketContext.Answer<ExternalNewsItem>> answers = context.news("demo", provider -> true);
+        assertEquals(List.of("Demo warns"), answers.getFirst().items().stream().map(ExternalNewsItem::title).toList());
+        assertEquals("nicht eingerichtet", answers.getLast().failure());
+        context.news("DEMO", "eins"::equals);
+        assertEquals(1, asked.get());
+        assertEquals("liefert nur Unternehmensmeldungen", context.news("", "eins"::equals).getFirst().failure());
     }
 
-    @Test void aHeadlineFoundByTheCompanyNameSaysThatItMayMeanAnotherCompany() throws Exception {
-        ExternalNewsItem byName = new ExternalNewsItem("eins", NewsKind.NEWS, "Demo Farms sold", "Verlag", "en", "https://a.example.com/farm",
+    @Test void aFilingFoundByTheCompanyNameSaysThatItMayMeanAnotherCompany() throws Exception {
+        ExternalNewsItem byName = new ExternalNewsItem("sec", NewsKind.NEWS, "Demo Farms sold", "Verlag", "en", "https://a.example.com/farm",
                 Instant.parse("2026-12-29T10:00:00Z"), null, NOW, List.of(NewsLink.company("DEMO", false)), "");
-        ExternalNewsItem bySymbol = item("eins", "Demo warns", "https://a.example.com/x", "2026-12-29T09:00:00Z", "");
-        MarketContext context = new MarketContext(() -> List.of(source("eins", "Quelle Eins", byName, bySymbol)), null, List.of(), null,
+        ExternalNewsItem bySymbol = item("sec", "Demo warns", "https://a.example.com/x", "2026-12-29T09:00:00Z", "");
+        MarketContext context = new MarketContext(List::of, source("sec", "SEC-Pflichtmeldungen", byName, bySymbol), List.of(), null,
                 null, Clock.fixed(NOW, ZoneOffset.UTC));
         DeskToolbox toolbox = new DeskToolbox();
         ContextTools.register(toolbox, context);
 
-        String text = call(toolbox, "data_news", Map.of("symbol", "DEMO"));
+        String text = call(toolbox, "data_filings", Map.of("symbol", "DEMO"));
 
         String farm = text.lines().filter(line -> line.contains("Demo Farms sold")).findFirst().orElseThrow();
         String warns = text.lines().filter(line -> line.contains("Demo warns")).findFirst().orElseThrow();
@@ -103,7 +94,7 @@ class ContextToolsTest {
         DataSources sources = new DataSources(Clock.fixed(NOW, ZoneOffset.UTC));
         sources.add(new DataSource("bank", "Bank", DataSource.Group.RATES, "Zinsen", "frei"), null, null);
         MarketContext context = new MarketContext(List::of, source("sec", "SEC-Pflichtmeldungen"), List.of(Watched.rates(sources, rates)),
-                url -> new ArticleReader.Article(url, "Titel", "Text", "Hinweis"), sources, Clock.fixed(NOW, ZoneOffset.UTC));
+                null, sources, Clock.fixed(NOW, ZoneOffset.UTC));
         DeskToolbox toolbox = new DeskToolbox();
         ContextTools.register(toolbox, context);
 
@@ -113,7 +104,6 @@ class ContextToolsTest {
         assertTrue(call(toolbox, "data_filings", Map.of("symbol", "DEMO")).contains("keine Meldungen"));
         assertTrue(call(toolbox, "data_sources", Map.of()).contains("Bank [bank]: liefert | zuletzt: Zinssätze ("),
                 "asking for the rates told the register that the bank delivers: " + call(toolbox, "data_sources", Map.of()));
-        assertTrue(call(toolbox, "data_article", Map.of("url", "https://a.example.com/x")).contains("Hinweis: Hinweis"));
-        assertEquals("Keine Nachrichtenquelle eingeschaltet.", call(toolbox, "data_news", Map.of()));
+        assertTrue(toolbox.find("data_news").isEmpty() && toolbox.find("data_article").isEmpty(), "the news are read where everybody reads them");
     }
 }

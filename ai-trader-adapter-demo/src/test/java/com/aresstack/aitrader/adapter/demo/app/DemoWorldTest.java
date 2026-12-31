@@ -12,6 +12,7 @@ import com.aresstack.aitrader.application.world.LeadIndexes;
 import com.aresstack.aitrader.application.world.WorldCases;
 import com.aresstack.aitrader.application.world.WorldCountries;
 import com.aresstack.aitrader.application.world.WorldDates;
+import com.aresstack.aitrader.application.world.WorldHeadlines;
 import com.aresstack.aitrader.application.world.WorldSituation;
 import com.aresstack.aitrader.application.world.WorldTopics;
 import com.aresstack.aitrader.domain.NewsHeadline;
@@ -44,7 +45,7 @@ class DemoWorldTest {
         List<NewsHeadline> headlines = new ArrayList<>();
         DemoWorld.headlines(now).forEach(item -> headlines.add(new NewsHeadline(item.url(), item.publishedAt(), item.title(), item.publisher())));
         WorldSituation situation = new WorldSituation(clock, LeadIndexes.bundled(), places, (index, sessions) -> Optional.empty(),
-                since -> headlines, () -> null, Optional::empty);
+                WorldHeadlines.of(headlines), Optional::empty);
         return new WorldCases(situation, places, countries, WorldTopics.bundled(), CaseArchive.none()).read();
     }
 

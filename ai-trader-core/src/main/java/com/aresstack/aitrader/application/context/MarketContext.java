@@ -9,18 +9,16 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 /**
- * What an advisor can look up about a US company and its surroundings without a window: headlines of the
- * connected news sources, the company's mandatory announcements, interest rates and, on request, one article.
+ * What can be looked up about a US company and its surroundings without a window: what each news source lists for it,
+ * the company's mandatory announcements, interest rates and, on request, one article. The news of the program as a whole
+ * are not here but at the news desk, {@code NewsDesk}, where the news window and the advisors read them.
  * Every provider sits behind a port, so one can be exchanged for another without the advisors noticing more
  * than a different name in the answer. An answer is kept for a while, so a talk that asks the same thing
  * several times costs a provider with a small daily allowance one request, not many.
@@ -90,19 +88,11 @@ public final class MarketContext {
     }
 
     /**
-     * Headlines of every switched-on source, each source on its own so a failing one hides nothing of the others.
+     * Headlines of the switched-on sources, each source on its own so a failing one hides nothing of the others.
      *
-     * @param symbol US ticker symbol; empty for general market news
-     */
-    public List<Answer<ExternalNewsItem>> news(String symbol) {
-        return news(symbol, provider -> true);
-    }
-
-    /**
-     * The same from some of the sources only, so that a source with a small daily allowance is not
-     * asked for a company nobody looks at.
-     *
-     * @param providers ids of the sources to ask, see {@link ExternalNewsPort#provider()}
+     * @param symbol    US ticker symbol; empty for general market news
+     * @param providers ids of the sources to ask, see {@link ExternalNewsPort#provider()}, so that a source with a small
+     *                  daily allowance is not asked for a company nobody looks at
      */
     public List<Answer<ExternalNewsItem>> news(String symbol, java.util.function.Predicate<String> providers) {
         String key = symbol == null ? "" : symbol.strip().toUpperCase(java.util.Locale.ROOT);
@@ -113,23 +103,6 @@ public final class MarketContext {
                     now -> key.isEmpty() ? source.marketNews(now) : source.companyNews(key, now)));
         }
         return result;
-    }
-
-    /** The headlines of all sources in one list, newest first, the same article once. */
-    public static List<ExternalNewsItem> merged(List<Answer<ExternalNewsItem>> answers) {
-        Set<String> seen = new LinkedHashSet<>();
-        List<ExternalNewsItem> all = new ArrayList<>();
-        for (Answer<ExternalNewsItem> answer : answers) {
-            for (ExternalNewsItem item : answer.items()) if (seen.add(item.canonicalUrl())) all.add(item);
-        }
-        all.sort(Comparator.comparing(MarketContext::time).reversed());
-        return all;
-    }
-
-    private static Instant time(ExternalNewsItem item) {
-        if (item.publishedAt() != null) return item.publishedAt();
-        if (item.publishedDay() != null) return item.publishedDay().atStartOfDay(java.time.ZoneOffset.UTC).toInstant();
-        return item.firstSeen();
     }
 
     /** The company's own mandatory announcements, newest first. */

@@ -24,7 +24,6 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -80,11 +79,11 @@ public final class WorldTools {
         toolbox.topic(ToolTopic.of("world", "the world situation: what is in the news country by country, open trading places, lead indexes, "
                         + "economic releases",
                 "Die Weltlage kennst du auch ohne ihr Fenster: world_overview gibt den Überblick (offene Handelsplätze, "
-                        + "Leitindizes, Länder mit den meisten Meldungen, anstehende Wirtschaftstermine), world_news die Meldungen, "
-                        + "die das Programm schon geladen hat, world_events die Wirtschaftstermine und world_markets die Leitindizes, "
-                        + "jeweils nach Land oder Region (place), Thema (topic) und Zeitraum. Frag bei allem zur Weltlage, zu einem "
-                        + "Land oder zum Tagesgeschehen zuerst dort, erst danach fremde Quellen, und sag erst dann, dass es nichts "
-                        + "gibt, wenn auch dort nichts steht. Nenne Quelle und Uhrzeit dessen, was du berichtest.",
+                        + "Leitindizes, Länder mit den meisten Meldungen, anstehende Wirtschaftstermine), world_news die Meldungen "
+                        + "nach Ländern, world_events die Wirtschaftstermine und world_markets die Leitindizes, "
+                        + "jeweils nach Land oder Region (place), Thema (topic) und Zeitraum. world_news und data_news lesen denselben "
+                        + "Bestand, den auch das Nachrichtenfenster zeigt; world_news nimmst du für ein Land oder die Weltlage. Sag erst "
+                        + "dann, dass es dazu nichts gibt, wenn auch dort nichts steht. Nenne Quelle und Uhrzeit dessen, was du berichtest.",
                 "welt", "politik", "politisch", "land", "länder", "region", "krieg", "konflikt", "zoll", "zölle", "sanktion", "wahl",
                 "regierung", "präsident", "notenbank", "fed", "ezb", "inflation", "konjunktur", "lieferkette", "china", "usa", "amerika",
                 "europa", "asien", "japan", "taiwan", "russ", "ukraine", "iran", "israel", "nahost", "opec", "trump", "leitindex", "leitindizes",
@@ -96,14 +95,14 @@ public final class WorldTools {
                 "The world situation the application already holds, as the Weltlage window shows it: which trading "
                         + "places are open, how the countries' lead indexes moved, which countries are most in the "
                         + "news and which publish economic figures next. Start here for any question about the world "
-                        + "situation; it works without the window being open and before any outside source is asked.",
+                        + "situation; it works without the window being open.",
                 List.of(text("day", day + " Default: today.", false)),
                 arguments -> DeskToolResult.text(tools.overview(string(arguments, "day")))));
         toolbox.register(new DeskTool("world_news",
-                "Headlines the application has already loaded (broker and all additional sources), newest first, each "
-                        + "with time, publisher, the countries it is about and a link where the source gives one. "
-                        + "Filter by country or region, by topic words and by period. Ask here before any outside "
-                        + "source and before saying there is no news.",
+                "The news of the program by country, the same stock the news window and data_news show, newest first, each "
+                        + "with its short name for data_article, time, publisher, the countries it is about and a link where the "
+                        + "source gives one. Filter by country or region, by topic words and by period, some months back. They are "
+                        + "loaded already, so this works while a source refuses. Ask here before saying there is no news.",
                 List.of(text("place", place, false),
                         text("topic", "Words the headline must contain, e.g. Zölle; several alternatives separated by commas.", false),
                         text("from", day + " Default: " + NEWS_DAYS + " days before the end.", false),
@@ -183,7 +182,7 @@ public final class WorldTools {
         }
 
         Instant until = live ? now : day.plusDays(1).atStartOfDay(zone).toInstant();
-        WorldSituation.News news = day.isAfter(today) ? new WorldSituation.News(List.of(), List.of(), now)
+        WorldSituation.News news = day.isAfter(today) ? new WorldSituation.News(List.of(), List.of(), "", now)
                 : situation.news(until.minus(Duration.ofDays(NEWS_DAYS)), live ? null : until);
         text.append("Meldungen der letzten ").append(NEWS_DAYS).append(" Tage · ").append(news.reports().size());
         Map<String, Integer> perCountry = new LinkedHashMap<>();
@@ -191,7 +190,7 @@ public final class WorldTools {
             for (String code : HeadlinePlaces.gather(report.countries())) perCountry.merge(code, 1, Integer::sum);
         }
         text.append(perCountry.isEmpty() ? "" : ", am meisten über " + ranked(perCountry, 8)).append('\n');
-        if (!news.sources().isEmpty()) text.append("  Quellen: ").append(String.join("; ", news.sources())).append('\n');
+        if (!news.state().isEmpty()) text.append("  ").append(news.state()).append('\n');
 
         WorldSituation.Releases releases = situation.releases(day, day.plusDays(EVENT_DAYS));
         text.append("Termine der nächsten ").append(EVENT_DAYS).append(" Tage · ");
@@ -257,21 +256,19 @@ public final class WorldTools {
                 + (until == null ? "jetzt" : MOMENT.format(until.atZone(zone))) + " (" + zone + ")"
                 + (topic.isBlank() ? "" : " · Thema „" + topic + "“");
         StringBuilder text = new StringBuilder(asked).append('\n');
-        if (!period.sources().isEmpty()) text.append("Quellen: ").append(String.join("; ", period.sources())).append('\n');
+        String state = period.state().isEmpty() ? "" : "\n" + period.state();
         if (found.isEmpty()) {
-            int kept = situation.news().reports().size();
-            text.append("Dazu liegt im Programm keine Meldung. Im Zeitraum liegen weltweit ").append(period.reports().size())
-                    .append(" Meldungen, insgesamt ").append(kept).append(" aus ").append(WorldSituation.NEWS_DAYS).append(" Tagen.");
-            if (kept > 0 && (!place.everywhere() || !topic.isBlank())) {
+            text.append("Dazu liegt im Programm keine Meldung. Im Zeitraum liegen weltweit ").append(period.reports().size()).append(" Meldungen.");
+            if (!(place.everywhere() && topic.isBlank()) && !situation.news().reports().isEmpty()) {
                 text.append(" Versuch es ohne Thema, mit einem größeren Zeitraum oder einer Region.");
             }
-            return text.toString();
+            return text.append(state).toString();
         }
         int shown = Math.max(1, Math.min(limit, MAX_LINES));
         text.append(found.size()).append(found.size() == 1 ? " Meldung" : " Meldungen")
                 .append(found.size() > shown ? ", die neuesten " + shown + " gezeigt" : "").append(". ").append(FOREIGN).append('\n');
         for (WorldSituation.Report report : found.subList(0, Math.min(shown, found.size()))) text.append(line(report)).append('\n');
-        return text.toString().stripTrailing();
+        return text.toString().stripTrailing() + state;
     }
 
     private String line(WorldSituation.Report report) {
@@ -281,7 +278,8 @@ public final class WorldTools {
                 : report.carriedBy().isBlank() || report.carriedBy().equalsIgnoreCase(publisher) ? publisher
                 : publisher + " über " + report.carriedBy();
         List<String> names = HeadlinePlaces.gather(report.countries()).stream().map(countries::name).sorted().toList();
-        return (time == null ? "Zeit unbekannt" : MOMENT.format(time.atZone(zone))) + " | " + (source.isBlank() ? "Quelle unbekannt" : source)
+        return (report.code().isEmpty() ? "" : "[" + report.code() + "] ")
+                + (time == null ? "Zeit unbekannt" : MOMENT.format(time.atZone(zone))) + " | " + (source.isBlank() ? "Quelle unbekannt" : source)
                 + " | " + report.headline().headline().replace('\n', ' ')
                 + " | " + (names.isEmpty() ? "nennt kein Land" : String.join(", ", names))
                 + (report.url().isBlank() ? "" : " | " + report.url());

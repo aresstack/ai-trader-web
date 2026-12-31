@@ -51,7 +51,7 @@ public final class CaseFixture {
     public static WorldCases cases(CaseArchive archive, Instant now, List<NewsHeadline> headlines) {
         HeadlinePlaces places = HeadlinePlaces.bundled();
         WorldSituation situation = new WorldSituation(Clock.fixed(now, ZoneOffset.UTC), List.of(), places, (index, sessions) -> Optional.empty(),
-                since -> headlines, () -> null, Optional::empty);
+                WorldHeadlines.of(headlines), Optional::empty);
         return new WorldCases(situation, places, WorldCountries.bundled(places), WorldTopics.bundled(), archive);
     }
 }

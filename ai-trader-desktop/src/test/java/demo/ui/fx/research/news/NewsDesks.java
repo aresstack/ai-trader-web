@@ -12,7 +12,6 @@ import com.aresstack.aitrader.application.world.HeadlinePlaces;
 import com.aresstack.aitrader.application.world.WorldTopics;
 
 import java.time.Clock;
-import java.time.ZoneId;
 import java.util.Map;
 import java.util.function.UnaryOperator;
 
@@ -23,8 +22,13 @@ public final class NewsDesks {
 
     /** Reads this feed and nothing else, keeps nothing, and asks nobody outside. */
     public static NewsDesk of(LiveNews feed) {
+        return of(feed, Clock.systemDefaultZone());
+    }
+
+    /** The same at a time of the test's own. */
+    public static NewsDesk of(LiveNews feed, Clock clock) {
         return new NewsDesk(() -> feed, () -> null, new HeadlineReader(WorldTopics.bundled(), HeadlinePlaces.bundled(), Companies.bundled(Industries.bundled())),
                 UnaryOperator.identity(), NewsArchive.none(), new NewsLook(NewsLook.Store.inMemory(NewsLook.State.none())), Map::of, NewsInGerman::none,
-                Clock.systemDefaultZone(), ZoneId.systemDefault()).start();
+                clock, clock.getZone()).start();
     }
 }

@@ -117,7 +117,7 @@ public final class ToolArguments {
      * @throws IllegalArgumentException when the words name no day
      */
     public Optional<LocalDate> day(String name, LocalDate today) {
-        return day(name, today, today, said -> said.nearest(today));
+        return day(name, today, day -> today.with(TemporalAdjusters.nextOrSame(day)), said -> said.nearest(today));
     }
 
     /**
@@ -127,10 +127,20 @@ public final class ToolArguments {
      * @throws IllegalArgumentException when the words name no day
      */
     public Optional<LocalDate> dayFrom(String name, LocalDate today, LocalDate first) {
-        return day(name, today, first, said -> said.from(first));
+        return day(name, today, day -> first.with(TemporalAdjusters.nextOrSame(day)), said -> said.from(first));
     }
 
-    private Optional<LocalDate> day(String name, LocalDate today, LocalDate first, Function<YearlessDay, LocalDate> year) {
+    /**
+     * A day that lies behind, like the one a report came out on: a weekday or a day without a year is the last one up to
+     * today, and today counts.
+     *
+     * @throws IllegalArgumentException when the words name no day
+     */
+    public Optional<LocalDate> dayUntil(String name, LocalDate today) {
+        return day(name, today, day -> today.with(TemporalAdjusters.previousOrSame(day)), said -> said.until(today));
+    }
+
+    private Optional<LocalDate> day(String name, LocalDate today, Function<DayOfWeek, LocalDate> weekday, Function<YearlessDay, LocalDate> year) {
         String words = text(name).toLowerCase(Locale.ROOT);
         if (words.isEmpty()) return Optional.empty();
         switch (words) {
@@ -142,9 +152,8 @@ public final class ToolArguments {
             default -> { }
         }
         for (DayOfWeek day : DayOfWeek.values()) {
-            // The next one, because a weekday is said about what is ahead; today when it is today.
             if (words.equals(day.getDisplayName(TextStyle.FULL, Locale.GERMAN).toLowerCase(Locale.ROOT)) || words.equals(day.name().toLowerCase(Locale.ROOT))) {
-                return Optional.of(first.with(TemporalAdjusters.nextOrSame(day)));
+                return Optional.of(weekday.apply(day));
             }
         }
         try {
