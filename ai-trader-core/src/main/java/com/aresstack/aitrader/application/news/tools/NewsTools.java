@@ -271,8 +271,10 @@ public final class NewsTools {
     }
 
     private static String onScreen(View view, List<NewsStory> all) {
+        if (!view.visible()) return ".";
+        if (view.instead()) return "; statt der Liste ist ein Artikel auf dem Bildschirm.";
         List<Integer> rows = view.onScreen().stream().map(story -> place(story, all)).filter(place -> place >= 0).sorted().toList();
-        if (rows.isEmpty()) return view.open() == null ? "." : "; statt der Liste ist ein Artikel auf dem Bildschirm.";
+        if (rows.isEmpty()) return ".";
         return rows.size() == all.size() ? ", alle auf dem Bildschirm." : ", auf dem Bildschirm Nummer " + (rows.getFirst() + 1) + " bis " + (rows.getLast() + 1) + ".";
     }
 

@@ -649,10 +649,17 @@ class StoriesViewTest {
         StoriesView view = bench.open(360, 420);
         onFx(() -> {
             view.setPanel("news-1");
+            view.set(new NewsSettings(Scope.ALL));
+            return null;
+        });
+        await("everything", () -> rows(view).contains(MARKET) && !views.front().orElseThrow().onScreen().isEmpty());
+        onFx(() -> {
             view.set(new NewsSettings(Scope.ALL).withThemes(Set.of("Unternehmen")));
             return null;
         });
         await("the chosen theme", () -> rows(view).contains(PLANT) && !rows(view).contains(MARKET));
+        NewsViews.View moved = views.front().orElseThrow();
+        assertTrue(moved.page().stories().containsAll(moved.onScreen()), "what stood there before the choice is not on screen any more");
         bench.brokerFailure = "Nicht angemeldet";
         bench.outsideFailure = "zu viele Abfragen (HTTP 429)";
         bench.desk.read();

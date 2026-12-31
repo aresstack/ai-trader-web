@@ -79,7 +79,7 @@ class NewsToolsTest extends NewsDeskBench {
         StoryPage page = StoryPage.of(desk.board().stories(), filter, focus, desk.look(), desk.text(), clock.now, BERLIN);
         List<NewsStory> all = page.stories();
         NewsStory reading = open.isEmpty() ? null : desk.board().story(open).orElseThrow();
-        return new NewsViews.View(id, filter, filter.scope() == Scope.THIS && focus.set(), focus, List.of(), page, all.subList(0, Math.min(rows, all.size())), reading, null, visible);
+        return new NewsViews.View(id, filter, filter.scope() == Scope.THIS && focus.set(), focus, List.of(), page, all.subList(0, Math.min(rows, all.size())), reading, reading != null && rows == 0, null, visible);
     }
 
     private void someNews() {
@@ -175,9 +175,12 @@ class NewsToolsTest extends NewsDeskBench {
         assertTrue(news().startsWith("Das Nachrichtenfenster news-2,"));
         String hidden = news("window", "news-3");
         assertTrue(hidden.startsWith("Das Nachrichtenfenster news-3, gerade verdeckt oder in einer anderen Ansicht."), hidden);
-        assertTrue(hidden.contains("Stadtfest"), hidden);
+        assertTrue(hidden.contains("Stadtfest") && !hidden.contains("auf dem Bildschirm"), hidden);
         String unknown = assertThrows(IllegalArgumentException.class, () -> news("window", "news-9")).getMessage();
         assertTrue(unknown.startsWith("Ein Nachrichtenfenster „news-9“ gibt es nicht. Offen sind news-2 (Wichtiges); news-1 (Alles); news-3"), unknown);
+        // Right after a choice the list still moves, and nobody knows yet what the user has before their eyes.
+        second.show(view("news-2", StoryFilter.of(Scope.ALL), MUSTER, 0, "", true));
+        assertTrue(news().contains("Auswahl: Alles\n4 Meldungen.\n"), news());
     }
 
     @Test void withoutAWindowTheProgramsStockAnswers() throws Exception {

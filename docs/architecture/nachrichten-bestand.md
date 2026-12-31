@@ -32,11 +32,11 @@ dieselbe Quelle gleichzeitig oder kurz nacheinander fragten. GDELT erlaubt eine 
 
 | Teil des Programms | Liest |
 | --- | --- |
-| Fenster „Nachrichten“, Meldungen im Chart, Hinweise zu Alarmen | `NewsDesk.board()` |
+| Fenster „Nachrichten“, Startseite, Meldungen im Chart, Hinweise zu Alarmen | `NewsDesk.board()` |
 | alle Berater: `data_news`, `data_article` (`NewsTools`) | `NewsViews` (was das Fenster gerade zeigt), `NewsDesk`, `StoryTexts` |
 | Weltlage: Kugel, Vorgänge, `world_news`, `world_overview` | `DeskHeadlines` über den Anschluss `WorldHeadlines` |
 | Forschungslabor (`news` im Python-Raum), Hypothesen | `DeskHeadlines.since` |
-| Aktienüberblick, Handelspläne, Alarme auf Meldungen, Rücksetzer, Tagesberichte, Watchlist, Startseite | werten noch selbst aus, teilen sich aber die Abrufe, siehe unten |
+| Aktienüberblick, Handelspläne, Alarme auf Meldungen, Rücksetzer, Tagesberichte, Watchlist | werten noch selbst aus, teilen sich aber die Abrufe, siehe unten |
 
 ## Was ein Berater liest
 
@@ -87,7 +87,7 @@ NewsFreshness.gaps(desk.board(), now, zone);  // was fehlen kann, in einem Satz;
 ## Was noch offen ist
 
 Aktienüberblick (`BriefingSources`), Handelspläne (`PlanIdeaSources`), Alarme (`AlertSupplies`), Rücksetzer (`CauseSources`),
-Tagesberichte (`DailyDesks`, `CauseReader`), Watchlist (`WatchDesk`) und Startseite (`today/cards/Headlines`) fragen nicht mehr
-doppelt, führen aber noch eigene Listen und kennen deshalb weder comdirects Nachrichtenseiten noch die gespeicherten 90 Tage.
-Der nächste Schritt ist, sie auf `NewsDesk` und `DeskHeadlines` umzustellen und mit einem Test zu sichern, dass niemand sonst
-eine Quelle fragt.
+Tagesberichte (`DailyDesks`, `CauseReader`) und Watchlist (`WatchDesk`) fragen nicht mehr doppelt, führen aber noch eigene Listen
+und kennen deshalb weder comdirects Nachrichtenseiten noch die gespeicherten 90 Tage. Der nächste Schritt ist, sie auf `NewsDesk`
+und `DeskHeadlines` umzustellen und mit einem Test zu sichern, dass niemand sonst eine Quelle fragt. Wie das geht, zeigt die
+Startseite (`today/cards/Headlines`).

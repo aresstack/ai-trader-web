@@ -23,13 +23,14 @@ public final class NewsViews {
      * @param security whether the news are those of one security, see {@code focus}
      * @param topics   the followed topics on screen by name; empty unless the list shows those
      * @param page     the whole list, also what the user would have to scroll to
-     * @param onScreen the rows the user has before their eyes, from the top; empty while an article takes the place of the list
+     * @param onScreen the rows the user has before their eyes, from the top; empty as long as the list moves or is hidden by an article
      * @param open     the story that is open for reading; null for none
+     * @param instead  whether that story takes the place of the list
      * @param marked   the story marked in the list; null for none
      * @param visible  whether the user sees the window; it goes on in the background, e.g. in another perspective
      */
     public record View(String window, StoryFilter filter, boolean security, Focus focus, List<String> topics, StoryPage page, List<NewsStory> onScreen,
-                       NewsStory open, NewsStory marked, boolean visible) {
+                       NewsStory open, boolean instead, NewsStory marked, boolean visible) {
         public View {
             window = window == null ? "" : window;
             Objects.requireNonNull(filter, "filter");

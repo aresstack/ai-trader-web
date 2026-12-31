@@ -451,7 +451,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         boolean security = filter.scope() == Scope.THIS && focus.set();
         boolean instead = place == Place.INSTEAD && reading();
         mirror.show(new NewsViews.View(panel, filter, security, focus, scopes.one().map(NewsSubscription::label).stream().toList(), page, instead ? List.of() : seen,
-                reading() ? reader.story().orElse(null) : null, list.chosen().orElse(null), onScreen()));
+                reading() ? reader.story().orElse(null) : null, instead, list.chosen().orElse(null), onScreen()));
     }
 
     /** Has the prices behind what is on screen read: the open story first, then the rows from the top. */
@@ -780,7 +780,8 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         reachBack();
         tellCategories();
         nothing();
-        list.show(page);
+        // What stood there before is not on screen any more; the list tells what is as soon as it rests.
+        if (list.show(page)) seen = List.of();
         Optional<NewsStory> reading = reader.story();
         boolean listed = reading.flatMap(list::indexOf).isPresent();
         if (reading.isPresent() && (listed || !anew || kept)) {

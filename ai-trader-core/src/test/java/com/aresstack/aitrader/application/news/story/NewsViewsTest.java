@@ -14,7 +14,7 @@ class NewsViewsTest {
     private final NewsViews views = new NewsViews();
 
     private static NewsViews.View view(String window, boolean visible) {
-        return new NewsViews.View(window, StoryFilter.of(Scope.ALL), false, Focus.none(), List.of(), new StoryPage(List.of()), List.of(), null, null, visible);
+        return new NewsViews.View(window, StoryFilter.of(Scope.ALL), false, Focus.none(), List.of(), new StoryPage(List.of()), List.of(), null, false, null, visible);
     }
 
     private List<String> all() {
