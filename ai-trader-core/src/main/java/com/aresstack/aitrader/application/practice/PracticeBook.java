@@ -265,13 +265,15 @@ final class PracticeBook {
     Optional<PracticeSize> suiting(PracticeOrder.Terms purchase, PracticeInstrument instrument, BigDecimal price, BigDecimal entry, BigDecimal market,
                                    BigDecimal stop, BigDecimal loss, BigDecimal stake, Instant at, Pricing pricing) {
         OrderOutlook.Charges charges = charges(purchase, instrument, at, pricing);
-        Optional<BigDecimal> byLoss = OrderOutlook.losing(loss, purchase.type(), entry, stop, charges);
+        BigDecimal money = available(pricing);
         Optional<BigDecimal> byStake = OrderOutlook.worth(stake, purchase.type(), entry, charges);
-        Optional<BigDecimal> byMoney = affordable(purchase, instrument, price, market, available(pricing), at, pricing);
-        if (byLoss.isEmpty() || byStake.isEmpty() || byMoney.isEmpty()) return Optional.empty();
-        PracticeSize size = new PracticeSize(byLoss.get(), PracticeSize.Limit.LOSS);
-        if (byStake.get().compareTo(size.pieces()) < 0) size = new PracticeSize(byStake.get(), PracticeSize.Limit.STAKE);
-        return Optional.of(byMoney.get().compareTo(size.pieces()) < 0 ? new PracticeSize(byMoney.get(), PracticeSize.Limit.MONEY) : size);
+        Optional<BigDecimal> byMoney = affordable(purchase, instrument, price, market, money, at, pricing);
+        if (byStake.isEmpty() || byMoney.isEmpty()) return Optional.empty();
+        boolean poor = byMoney.get().compareTo(byStake.get()) < 0;
+        BigDecimal most = poor ? byMoney.get() : byStake.get();
+        // Fewer pieces may cost a fee that more of them do not, so loss and money are looked at once more for the number that is left.
+        return OrderOutlook.losing(loss, purchase.type(), entry, stop, charges, most, pieces -> fits(purchase, pieces, instrument, price, market, money, at, pricing))
+                .map(pieces -> new PracticeSize(pieces, pieces.compareTo(most) < 0 ? PracticeSize.Limit.LOSS : poor ? PracticeSize.Limit.MONEY : PracticeSize.Limit.STAKE));
     }
 
     /** What an order for an instrument costs or brings, for any number of pieces at any price. */

@@ -41,7 +41,12 @@ public record OwnPosition(AccountId practice, String account, Instrument instrum
 
     /** Tells it from every other position of the user. */
     public String key() {
-        return (practice == null ? "depot" : practice.value()) + ":" + instrument.id();
+        return key(practice, instrument.id());
+    }
+
+    /** The key of what is held of a security in a practice account; {@code null} for the depot of the bank. */
+    public static String key(AccountId practice, String instrumentId) {
+        return (practice == null ? "depot" : practice.value()) + ":" + instrumentId;
     }
 
     /** Whether it is held with play money. */

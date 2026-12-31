@@ -106,6 +106,9 @@ class OrderOutlookInTicketTest {
             sell("1000");
             await("the bank's sale", () -> "Ergebnis etwa −1.124 €".equals(text("order-outlook")));
             assertEquals("", text("order-practice-outlook"));
+            // The depot may say something new without any price or balance changing.
+            desk.application().demoBroker().supply().account().position(new AccountId("DEMO-DEPOT-1"), CALL, "1000", "0.50");
+            await("the new price of the pieces", () -> "Ergebnis etwa +396 €".equals(text("order-outlook")));
             show(desk, call, bank);
             onFx(() -> {
                 control("order-buy", ToggleButton.class).orElseThrow().setSelected(true);

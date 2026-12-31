@@ -64,17 +64,18 @@ public final class WindowMenu {
     }
 
     /**
-     * A window that shows one security always opens as a new one, with the security in focus. Of the others the
-     * one that is open comes to the front; where a second one makes sense, it is offered once the first is open.
+     * The window that is open comes to the front, without one it opens; where a second one makes sense, it is offered
+     * once the first is open. A chart is always a new one.
      */
     private List<MenuItem> window(PanelKind kind) {
-        boolean always = kind.instrumentBound();
-        MenuItem open = entry(kind.label(), always ? WorkspaceCommand.OpenPanel.fresh(kind) : WorkspaceCommand.OpenPanel.of(kind),
-                kind == PanelKind.CHART ? DeskShortcuts.CHART_NEW : DeskShortcuts.view(kind));
+        MenuItem open = entry(kind.label(), WorkspaceCommand.OpenPanel.named(kind), kind == PanelKind.CHART ? DeskShortcuts.CHART_NEW : DeskShortcuts.view(kind));
         MenuTips.tip(open, PanelAbout.of(kind).sentence());
-        if (always || !kind.multiInstance() || perspectives.active().state().panelOfKind(kind).isEmpty()) return List.of(open);
-        MenuItem another = entry(kind.label() + ", weiteres Fenster",
-                new WorkspaceCommand.OpenPanel(kind, WorkspaceState.DEFAULT_GROUP, null, false), null);
+        // A window with a security of its own is none of those that come to the front, so the entry itself opens another one then.
+        boolean there = perspectives.active().state().panels().stream().filter(panel -> panel.kind() == kind)
+                .anyMatch(panel -> !kind.instrumentBound() || WorkspaceState.FOCUS_GROUP.equals(panel.group()));
+        if (!there || kind == PanelKind.CHART || !kind.multiInstance()) return List.of(open);
+        MenuItem another = entry(kind.label() + ", weiteres Fenster", kind.instrumentBound() ? WorkspaceCommand.OpenPanel.fresh(kind)
+                : new WorkspaceCommand.OpenPanel(kind, WorkspaceState.DEFAULT_GROUP, null, false), null);
         return List.of(open, MenuTips.tip(another, "Öffnet ein zweites Fenster dieser Art neben dem, das schon offen ist."));
     }
 

@@ -21,6 +21,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import static demo.ui.fx.DemoDesk.await;
@@ -160,6 +161,34 @@ class FinderTabsTest extends FinderProgram {
         await("closed; its neighbour with its own search", () -> row(panel).equals("[x Arvenix Systems]"));
         assertTrue(text(panel, "finder-target").endsWith("(+15 %)"));
         assertNull(onFx(() -> visible(panel, "#tab-close-" + shown(panel).tab())), "the last one cannot be closed");
+    }
+
+    /** "Such mir einen Put auf …": the advisor names some, and opens the window with the same question. */
+    @Test void theAdvisorSearchesAndShowsIt() throws Exception {
+        Map<String, Object> asked = Map.of("security", desk.instrument(OTHER).wkn(), "kind", "Put", "target", "-12 %", "until", "3 Monate", "show", true);
+        String told = desk.call("product_find", asked);
+        assertTrue(told.contains("(−12 %)") && told.contains("\n1. Put "), told);
+        await("the window", () -> onFx(() -> desk.workspace().state().panelOfKind(PanelKind.WARRANTS).isPresent()));
+        String panel = onFx(() -> desk.workspace().state().panelOfKind(PanelKind.WARRANTS).orElseThrow().panelId());
+        opened.add(panel);
+        List<ProductRow> lines = found(panel);
+        assertEquals(View.FALLS, in(panel, ProductFinderView::opinion).view());
+        assertTrue(text(panel, "finder-target").endsWith("(−12 %)"), text(panel, "finder-target"));
+        String first = lines.getFirst().product().product().wkn(), second = lines.stream().filter(ProductRow::buyable).skip(1).findFirst().orElseThrow().product().product().wkn();
+        assertTrue(told.contains("\n1. ") && told.contains("WKN " + first), "the same as in the window: " + told);
+
+        String compared = desk.call("product_compare", Map.of("securities", first + ", " + second, "target", "-12 %", "until", "3 Monate", "show", true));
+        assertTrue(compared.contains("WKN " + first) && compared.contains("WKN " + second), compared);
+        await("side by side", () -> onFx(() -> desk.workspace().state().panelOfKind(PanelKind.PRODUCT_COMPARISON).isPresent()));
+        opened.add(onFx(() -> desk.workspace().state().panelOfKind(PanelKind.PRODUCT_COMPARISON).orElseThrow().panelId()));
+        assertEquals(List.of(first, second).stream().sorted().toList(), onFx(() -> desk.services().find(FinderDesk.class).orElseThrow().held(desk.instrument(OTHER)).stream()
+                .map(held -> held.product().product().wkn()).sorted().toList()));
+        onFx(() -> {
+            FinderDesk shared = desk.services().find(FinderDesk.class).orElseThrow();
+            List.of(first, second).forEach(wkn -> shared.held(desk.instrument(OTHER)).stream().filter(held -> held.product().product().wkn().equals(wkn)).map(FinderDesk.Held::key).toList()
+                    .forEach(key -> shared.letGo(desk.instrument(OTHER), key)));
+            return null;
+        });
     }
 
     // ── What is on screen ──────────────────────────────────────

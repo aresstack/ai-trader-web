@@ -68,6 +68,7 @@ public final class FxStatusBar extends HBox {
         if (valuation != null) {
             // Written when the tooltip opens, so quote ticks cost nothing while nobody looks.
             depotValueLabel.getTooltip().setOnShowing(event -> depotValueLabel.getTooltip().setText(valuationNote()));
+            demo.ui.fx.ui.WhileShown.listen(this, () -> valuation::close);
         }
         depotLabel.setCursor(javafx.scene.Cursor.HAND);
         depotLabel.setOnMouseClicked(event -> showAccounts());

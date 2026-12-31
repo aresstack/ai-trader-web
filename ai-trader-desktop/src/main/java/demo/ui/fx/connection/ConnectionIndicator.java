@@ -14,9 +14,6 @@ public final class ConnectionIndicator extends Button {
     private final ConnectionController connection;
     private final Circle dot = new Circle(4);
     private final Tooltip tooltip = new Tooltip();
-    /** Ticks every second so the session timer runs; frozen values come from the controller's instants. */
-    private final javafx.animation.Timeline clock = new javafx.animation.Timeline(
-            new javafx.animation.KeyFrame(javafx.util.Duration.seconds(1), event -> update()));
 
     public ConnectionIndicator(ConnectionController connection) {
         this.connection = connection;
@@ -27,8 +24,8 @@ public final class ConnectionIndicator extends Button {
         setOnAction(event -> activate());
         connection.stateProperty().addListener((observable, old, next) -> update());
         connection.messageProperty().addListener((observable, old, next) -> update());
-        clock.setCycleCount(javafx.animation.Timeline.INDEFINITE);
-        clock.play();
+        // The session timer runs; frozen values come from the controller's instants.
+        demo.ui.fx.ui.WhileShown.every(this, javafx.util.Duration.seconds(1), this::update);
         update();
     }
 

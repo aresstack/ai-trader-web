@@ -421,9 +421,10 @@ public final class DataSources {
         silent = true;
     }
 
-    /** Forgets every provider, e.g. when the program ends its data sources. */
+    /** Forgets every provider and whoever listens, e.g. when the program ends its data sources. */
     public synchronized void clear() {
         silent = false;
+        listeners.clear();
         entries.clear();
         early.clear();
         more.clear();

@@ -138,6 +138,16 @@ public sealed interface WorkspaceCommand {
         }
 
         /**
+         * What somebody means who names a window in the menu, in the search or with its keys: the one that is open,
+         * and where a window shows an instrument, the one that follows the focus; without one it opens. A chart is
+         * always a further one.
+         */
+        public static OpenPanel named(PanelKind kind) {
+            if (kind == PanelKind.CHART) return fresh(kind);
+            return kind.instrumentBound() ? new OpenPanel(kind, WorkspaceState.FOCUS_GROUP, null, true) : of(kind);
+        }
+
+        /**
          * A further window, whichever ones are open. One that shows an instrument follows the window with the
          * focus until the user names an instrument in it or drops one onto it.
          */

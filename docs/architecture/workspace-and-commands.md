@@ -248,7 +248,8 @@ kann derselbe Wert in mehreren Charts mit verschiedenen Zeiträumen stehen.
 
 | Aktion | Verhalten | Command |
 |---|---|---|
-| Fenster über Menü, Rechtsklick oder Tastenkürzel öffnen | neues Fenster mit Kette ohne Farbe; das Suchfeld steht nur im Titel, wenn noch nirgends ein Instrument offen ist | `OpenPanel.fresh(kind)` |
+| Fenster über Menü, Rechtsklick, Suche oder Tastenkürzel öffnen | das offene mit der Kette ohne Farbe kommt nach vorn, sonst geht ein neues auf; ein Chart ist immer ein neuer. Das Suchfeld steht nur im Titel, wenn noch nirgends ein Instrument offen ist | `OpenPanel.named(kind)` |
+| „Orderbuch, weiteres Fenster“ im Menü | noch ein Fenster mit Kette ohne Farbe | `OpenPanel.fresh(kind)` |
 | Instrument im Titel eingeben oder hineinziehen | ein verknüpftes Fenster wird unverknüpft, ein unverknüpftes wechselt sein Instrument, bei einer Farbe wechselt die ganze Farbe | `AssignInstrument(panelId, …)` |
 | Doppelklick oder Enter in einer Liste, die andere Fenster steuert | der Wert geht an alle Fenster mit der Kette der Liste | `PickInstrument` |
 | in einer Liste Land, Region, Index oder Branche wählen | alle Listen mit derselben Kette zeigen nur noch das | `ShowPlace`, `ShowBranch` |

@@ -162,6 +162,8 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     private UnderlyingPrices underlying;
     private static final PracticeOrderForms PRACTICE_FORMS = new PracticeOrderForms();
     private final ChangeListener<com.aresstack.aitrader.domain.AccountId> accountListener = (observable, before, now) -> accountChanged();
+    /** What a sale brings depends on what the depot says its pieces have cost. */
+    private final ChangeListener<com.aresstack.aitrader.domain.AccountPortfolio> holdingsListener = (observable, before, now) -> updateEstimate();
     /** Where a prefilled order came from. */
     private String origin = "";
     /** The instrument the entries are for, and its venue; a number of pieces or a price says nothing about another one. */
@@ -472,6 +474,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         accountRow.getChildren().setAll(accountChooser, tradingMode);
         accountRow.setVisible(true);
         overview.selectedProperty().addListener(accountListener);
+        overview.portfolioProperty().addListener(holdingsListener);
         accountChanged();
     }
 
@@ -638,8 +641,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
             return;
         }
         ReviewOrderDraft.Review result = reviewer.review(draft.get(), lastQuote, List.copyOf(cash), LocalDate.now(), capabilities);
-        String description = OrderReviewText.describe(result, instrumentName,
-                side -> side == OrderDraft.Side.BUY ? "Kauf" : "Verkauf", OrderReviewText::typeName);
+        String description = described(result, instrumentName);
         if (result.rejected()) {
             // The venue's rules are only known here; a draft they reject is never offered for sending.
             review.setText(description);
@@ -1357,10 +1359,16 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
                 capabilities);
         String instrumentName = picker.instrument() == null
                 ? draft.get().listing().instrumentId() : picker.instrument().name();
-        review.setText(OrderReviewText.describe(result, instrumentName,
-                side -> side == OrderDraft.Side.BUY ? "Kauf" : "Verkauf", OrderReviewText::typeName));
+        review.setText(described(result, instrumentName));
         review.setVisible(true);
         status.setText("");
+    }
+
+    /** The order in words, with the fee the ticket shows for it. */
+    private String described(ReviewOrderDraft.Review result, String instrumentName) {
+        String fee = tradingNote.getText().lines().filter(line -> line.startsWith(demo.ui.fx.trading.OrderTicketNote.FEE)
+                && !line.contains(demo.ui.fx.trading.TradingText.UNKNOWN)).findFirst().orElse("");
+        return OrderReviewText.describe(result, instrumentName, side -> side == OrderDraft.Side.BUY ? "Kauf" : "Verkauf", OrderReviewText::typeName, fee);
     }
 
     /** What comes first is asked for first: without a security there is no venue to choose. */
@@ -1487,7 +1495,10 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         closed = true;
         connection.stateProperty().removeListener(connectionListener);
         cash.removeListener(cashListener);
-        if (accounts != null) accounts.selectedProperty().removeListener(accountListener);
+        if (accounts != null) {
+            accounts.selectedProperty().removeListener(accountListener);
+            accounts.portfolioProperty().removeListener(holdingsListener);
+        }
         if (accountChooser != null) accountChooser.close();
         if (practice != null) practice.close();
         if (dates != null) dates.close();

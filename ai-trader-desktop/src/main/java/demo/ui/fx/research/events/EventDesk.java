@@ -1,6 +1,7 @@
 package demo.ui.fx.research.events;
 
 import com.aresstack.aitrader.application.IndexDirectory;
+import com.aresstack.aitrader.application.Later;
 import com.aresstack.aitrader.application.briefing.ReportDays;
 import com.aresstack.aitrader.application.events.CalendarEntry;
 import com.aresstack.aitrader.application.events.CalendarItem;
@@ -43,11 +44,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
@@ -150,8 +149,7 @@ final class EventDesk implements CalendarReader {
         scope = new CalendarScope(new CalendarScope.Knowledge(sources.isinOfTicker(), isin -> context.research().find(StockSectors.class).flatMap(sectors -> sectors.find(isin)),
                 sources.companies(), this::members, links));
         markets = new LeadingMarkets(sources.leading(), calendar.clock());
-        upkeep = new CalendarUpkeep(calendar, worker,
-                (delay, task) -> CompletableFuture.delayedExecutor(delay.toMillis(), TimeUnit.MILLISECONDS, Runnable::run).execute(task));
+        upkeep = new CalendarUpkeep(calendar, worker, (delay, task) -> context.research().find(Later.class).ifPresent(later -> later.after(delay, Runnable::run, task)));
         upkeep.onChange(() -> {
             if (upkeep.busy()) return;
             asked = true;

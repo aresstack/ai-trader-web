@@ -37,6 +37,8 @@ final class AlertLines implements PriceLines.Source, AutoCloseable {
     private final List<Subscription> subscriptions = new ArrayList<>();
     private volatile Entered entered;
     private volatile List<String> drawn = List.of();
+    /** How the alarms stood at the last change. Charts ask often and on the JavaFX thread; working it out each time took it seconds. */
+    private volatile List<AlertView> known = List.of();
 
     /** @param elsewhere alarms another line stands for already, e.g. the stop of a trade plan */
     AlertLines(AlertDesk desk, PriceLines charts, Predicate<Alert> elsewhere, Clock clock) {
@@ -46,11 +48,12 @@ final class AlertLines implements PriceLines.Source, AutoCloseable {
         this.clock = clock;
         subscriptions.add(charts.register(this));
         subscriptions.add(desk.onChange(this::look));
+        look();
     }
 
     @Override public List<PriceLines.Line> lines(Instrument instrument, Listing listing) {
         List<PriceLines.Line> lines = new ArrayList<>();
-        for (AlertView view : desk.views()) {
+        for (AlertView view : known) {
             if (view.mark() == null || !shown(view) || !fits(view.follows(), instrument, listing) || elsewhere.test(view.alert())) continue;
             Alert alert = view.alert();
             boolean live = view.state() != AlertView.State.PROPOSED && alert.on();
@@ -101,9 +104,11 @@ final class AlertLines implements PriceLines.Source, AutoCloseable {
     }
 
     /** Some marks move by themselves, e.g. five percent below the highest price. Called every few seconds. */
-    void look() {
+    synchronized void look() {
+        List<AlertView> views = desk.views();
+        known = views;
         List<String> now = new ArrayList<>();
-        for (AlertView view : desk.views()) {
+        for (AlertView view : views) {
             if (view.mark() != null && shown(view)) now.add(view.alert().id() + ' ' + view.mark() + ' ' + view.state() + ' ' + view.alert().text() + ' ' + view.follows());
         }
         // The order follows the distance and says nothing here.
