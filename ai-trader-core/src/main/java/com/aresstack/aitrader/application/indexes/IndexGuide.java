@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.indexes;
 
+import com.aresstack.aitrader.domain.MarketGeography;
 import com.aresstack.aitrader.domain.MarketIndex;
 
 import java.io.BufferedReader;
@@ -43,6 +44,18 @@ public final class IndexGuide {
         /** Whether the indexes below it stand for a line of business each. */
         public boolean sectors() {
             return sectors;
+        }
+
+        /** The country, else the region, that everything below it belongs to; none for indexes from all over. */
+        public Optional<String> home() {
+            return switch (this) {
+                case DE, SECTOR_DE -> Optional.of("Deutschland");
+                case US, SECTOR_US -> Optional.of("USA");
+                case EU, SECTOR_EU -> Optional.of(MarketGeography.EUROPE);
+                case ASIA -> Optional.of(MarketGeography.ASIA);
+                case AMERICA -> Optional.of(MarketGeography.AMERICAS);
+                case EARLY, WORLD -> Optional.empty();
+            };
         }
     }
 

@@ -92,6 +92,10 @@ class SchoolQuestionsTest {
             Ist die Aktie im Aufwärtstrend? → trend-in-worten
             Wie vergleiche ich eine Aktie mit dem DAX? → kurse-vergleichen
             Welche Aktien bewegen den DAX? → index-treiber
+            Welche Aktien im DAX steigen heute am stärksten? → index-gewinner
+            Wer sind die Tagesgewinner im DAX? → index-gewinner
+            Welche Firmen stecken im DAX? → index-gewinner
+            Wie läuft der DAX heute? → markt-heute
             Wie höre ich den Kurs als Musik? → kurs-als-musik
             Wann ist die nächste Wahl in den USA? → termin-politik
             Wann entscheidet die Notenbank über die Zinsen? → termin-wirtschaftsdaten

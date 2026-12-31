@@ -70,7 +70,7 @@
     "short": "Ein Korb aus vielen Aktien, der zu einer einzigen Zahl verrechnet wird. Er zeigt, wie es einem ganzen Markt geht.",
     "example": "Steigt ein Index von 5.000 auf 5.050 Punkte, ist der Markt um 1 % gestiegen.",
     "watch": "Meistens zählen große Firmen mehr als kleine. Der Index kann also steigen, obwohl die meisten Aktien fallen.",
-    "show": {"window": "indices", "target": "Index"},
+    "show": {"window": "indices", "set": {"setting": "Ansicht", "value": "Nach Region"}, "target": "Index"},
     "related": ["Kursindex", "Performanceindex", "Marktbreite", "Gewichtung"],
     "lesson": "usa/elf-branchen"
   },
@@ -104,7 +104,7 @@
     "short": "Der bekannteste US-Index mit rund 500 großen Firmen, gewichtet nach ihrer Größe.",
     "example": "Die Technologiebranche allein machte Ende November 2026 rund 35 % davon aus, Grundstoffe nur 1,8 %.",
     "watch": "Wenige sehr große Firmen bestimmen seinen Kurs. Der Index kann steigen, während die meisten Aktien fallen.",
-    "show": {"window": "indices", "target": "Index"},
+    "show": {"window": "indices", "set": {"setting": "Ansicht", "value": "Nach Region"}, "target": "Index"},
     "related": ["Index", "Nasdaq-100", "Dow Jones", "Gewichtung"],
     "lesson": "usa/us-werte-finden",
     "sources": [

@@ -12,13 +12,17 @@ import demo.ui.fx.research.screener.StockChart.Range;
 import demo.ui.fx.ui.ChoiceMenu;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
+import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.TableColumn;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -130,6 +134,17 @@ class IndexesViewTest {
         node.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", key, false, false, false, false));
     }
 
+    /** A click on the title of a column. */
+    private static void title(ShareTable list, String column) throws Exception {
+        fx(() -> {
+            Node header = list.lookup(column);
+            Point2D at = header.localToScene(header.getLayoutBounds().getCenterX(), header.getLayoutBounds().getCenterY());
+            header.fireEvent(new MouseEvent(MouseEvent.MOUSE_RELEASED, at.getX(), at.getY(), at.getX(), at.getY(), MouseButton.PRIMARY, 1,
+                    false, false, false, false, false, false, false, true, false, true, null));
+            return null;
+        });
+    }
+
     private static void type(IndexesView view, String text) {
         ((TextField) view.lookup("#market-search .text-field")).setText(text);
     }
@@ -188,6 +203,21 @@ class IndexesViewTest {
             return null;
         });
         await("the company in the linked windows", () -> winner.equals(DemoMarkets.picked(workspace)));
+    }
+
+    @Test void aClickOnTheirChangeTurnsWinnersAndLosersAround(@TempDir Path folder) throws Exception {
+        IndexesView view = view(folder, 420);
+        awaitWinners(view);
+        ShareTable list = view.detailPart().table();
+        title(list, "#share-change");
+        assertEquals(fx(() -> changes(view).stream().sorted().toList()), fx(() -> changes(view)), "the losers first, with a single click");
+        title(list, "#share-change");
+        awaitWinners(view);
+        for (int click = 1; click <= 2; click++) title(list, "#share-name");
+        assertEquals(List.of("share-name"), fx(() -> list.getSortOrder().stream().map(TableColumn::getId).toList()));
+        title(list, "#share-name");
+        assertEquals(List.of("share-change"), fx(() -> list.getSortOrder().stream().map(TableColumn::getId).toList()), "never in no order at all");
+        awaitWinners(view);
     }
 
     @Test void whatAnotherWindowIsNarrowedToHoldsHereAndIsTakenBackHere(@TempDir Path folder) throws Exception {

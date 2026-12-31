@@ -30,10 +30,10 @@ import java.util.function.Function;
  *
  * <p>Where the data comes from: an index's regions, countries and sectors are the overview filters
  * Comdirect listed it under. Comdirect tags sector indexes (DAXsector, Dow Jones U.S. …) with no
- * region, so when at least {@value #DERIVED_SHARE_PERCENT} % of an index's collected members share
- * one country (or region), that country is added and the entry says it was derived. A company's
- * country is its ISIN country, its sectors are those of the sector indexes it belongs to; a company
- * in no sector index has no sector rather than a guessed one.
+ * region; where they are at home the {@link IndexGuide} says. For one it does not know, that country
+ * (or region) is added which at least {@value #DERIVED_SHARE_PERCENT} % of its collected members share,
+ * and the entry says it was derived. A company's country is its ISIN country, its sectors are those of
+ * the sector indexes it belongs to; a company in no sector index has no sector rather than a guessed one.
  */
 public final class MarketMap {
     static final int DERIVED_SHARE_PERCENT = 80;
@@ -214,6 +214,9 @@ public final class MarketMap {
         Set<String> countries = new LinkedHashSet<>();
         if (index.region() != null) classify(index.region(), regions, countries);
         for (String region : index.regions()) classify(region, regions, countries);
+        if (regions.isEmpty()) {
+            IndexGuide.bundled().about(index.isin()).flatMap(about -> about.heading().home()).ifPresent(home -> classify(home, regions, countries));
+        }
         boolean derived = false;
         if (countries.isEmpty() && composition != null && composition.members().size() >= DERIVED_MIN_MEMBERS) {
             List<MarketGeography.Country> memberCountries = composition.members().stream()

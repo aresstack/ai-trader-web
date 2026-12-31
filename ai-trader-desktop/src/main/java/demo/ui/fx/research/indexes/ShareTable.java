@@ -11,6 +11,7 @@ import demo.ui.fx.workspace.DesktopContext;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.FXCollections;
+import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
@@ -58,14 +59,11 @@ final class ShareTable extends TableView<ShareRow> {
                 indexes = quotes.text("share-indexes", "Indizes", row -> String.valueOf(company(row).indexes().size()), row -> company(row).indexes().size()),
                 isin = quotes.text("share-isin", "ISIN", Quoted::isin, Quoted::isin), time = quotes.time("share-time");
         getColumns().setAll(List.of(name, price, change, course, week, month, year, high, country, sector, indexes, isin, time));
-        if (!wide) {
-            change.setSortType(TableColumn.SortType.DESCENDING);
-            getSortOrder().add(change);
-        }
+        if (!wide) winnersOrLosers(change);
         TableColumns fit = TableColumns.of(this, id + "-list").always(name, change).fills(name, NAME).numbers(price, change, week, month, year, high, indexes, time);
         if (wide) fit.optional(price, country, sector, course, month, year, week, high, indexes, time, isin).offAtFirst(indexes, time, isin);
         else fit.optional(price, course, month, year, week, high, time, country, sector, indexes, isin).offAtFirst(time, country, sector, indexes, isin);
-        columns = fit.explain(change, "Veränderung am letzten Handelstag.")
+        columns = fit.explain(change, "Veränderung am letzten Handelstag." + (wide ? "" : " Ein Klick stellt die größten Verlierer nach oben, noch einer wieder die Gewinner."))
                 .explain(course, "Schlusskurse der letzten drei Monate. Grün heißt höher als am Anfang, rot tiefer.")
                 .explain(high, "So weit steht der Kurs unter dem höchsten der letzten zwölf Monate.")
                 .explain(country, "Das Land, in dem das Unternehmen seinen Sitz hat.")
@@ -82,6 +80,22 @@ final class ShareTable extends TableView<ShareRow> {
         });
         setRowFactory(table -> row(context));
         InstrumentDrag.source(this, () -> Optional.ofNullable(getSelectionModel().getSelectedItem()).map(Quoted::transfer));
+    }
+
+    /**
+     * What is in an index always has an order: the winners of the day first, and a click on the title of the column turns it
+     * around at once. Whoever has sorted by something else and clicks that away has the winners first again.
+     */
+    private void winnersOrLosers(TableColumn<ShareRow, ?> change) {
+        change.setSortType(TableColumn.SortType.DESCENDING);
+        getSortOrder().add(change);
+        getSortOrder().addListener((ListChangeListener<TableColumn<ShareRow, ?>>) clicked -> {
+            if (!getSortOrder().isEmpty()) return;
+            boolean itself = false;
+            while (clicked.next()) itself |= clicked.getRemoved().contains(change);
+            change.setSortType(itself ? TableColumn.SortType.ASCENDING : TableColumn.SortType.DESCENDING);
+            getSortOrder().add(change);
+        });
     }
 
     /** The companies in one index. */

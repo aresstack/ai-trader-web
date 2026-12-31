@@ -29,3 +29,9 @@
 .index-progress > .bar { -fx-background-color: -at-accent; -fx-background-insets: 0; -fx-background-radius: 0; -fx-padding: 1.5; }
 .index-offline { -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
 .index-offline .label { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
+
+/* The very first start, while the lists are fetched. */
+.market-first-load { -fx-background-color: -at-surface; }
+.market-first-load .label { -fx-text-fill: -at-text-muted; -fx-text-alignment: center; }
+.market-first-load .progress-bar > .bar { -fx-background-color: -at-accent; -fx-background-insets: 0; -fx-background-radius: 2; -fx-padding: 2; }
+.market-first-load .progress-bar > .track { -fx-background-color: -at-border; -fx-background-insets: 0; -fx-background-radius: 2; }
