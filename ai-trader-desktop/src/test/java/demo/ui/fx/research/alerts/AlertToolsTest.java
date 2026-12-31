@@ -202,6 +202,37 @@ class AlertToolsTest {
         assertEquals(2, call("alarm_list", "instrument", "DEMO-A").lines().count(), "only one is about this share");
     }
 
+    /** "Sag Bescheid, wenn einer meiner Werte heute 5 % fällt." */
+    @Test void oneForAWholeListIsSetToldAndChangedAsOne() throws Exception {
+        await("the lists are read", () -> desk().lists().all().stream().anyMatch(list -> list.name().equals("Demo-Werte") && list.size() > 5));
+        int size = desk().lists().all().stream().filter(list -> list.name().equals("Demo-Werte")).findFirst().orElseThrow().size();
+        String kinds = call("alarm_kinds");
+        assertTrue(kinds.contains("Für jeden Wert einer Liste (list) geht alles außer price, ") && kinds.contains("Demo-Werte (" + size + " Werte)"), kinds);
+
+        String answer = call("alarm_create", "list", "demo-werte", "asked", true);
+        Alert whole = only();
+        assertTrue(answer.startsWith("Der Alarm ist gesetzt: [" + whole.id() + "] Jeder in „Demo-Werte“ −5 % heute · wird beobachtet · gilt für " + size + " Werte, am nächsten dran: "
+                + "Demo Chemie AG noch "), answer);
+        assertTrue(answer.contains("und " + (size - 5) + " weitere Werte · meldet jedes Mal"), answer);
+        assertTrue(call("alarm_create", "list", "Demo-Werte", "settings", "percent=5", "asked", true).startsWith("Diesen Alarm gibt es schon: [" + whole.id()));
+
+        // It is one on each of these shares as well, and there is no other one on them.
+        String about = call("alarm_list", "instrument", "DEMO-C");
+        assertTrue(about.startsWith("Alarme zu Demo Chemie AG: 1 beobachtet.") && about.contains("Jeder in „Demo-Werte“"), about);
+
+        String changed = call("alarm_change", "id", whole.id(), "settings", "percent=8", "note", "Dann nachsehen, warum.", "asked", true);
+        assertTrue(changed.startsWith("Geändert: [" + whole.id() + "] Jeder in „Demo-Werte“ −8 % heute") && changed.contains("Vorher: −5 % heute."), changed);
+        assertEquals("Dann nachsehen, warum.", only().note());
+
+        assertTrue(refused("alarm_create", "list", "Mondwerte").contains("Es gibt: Mein Depot ("), refused("alarm_create", "list", "Mondwerte"));
+        assertTrue(refused("alarm_create", "list", "Demo-Werte", "instrument", "DEMO-A").contains("Entweder instrument oder list"));
+        assertTrue(refused("alarm_create", "list", "Demo-Werte", "waits_for", "price", "price", 100).contains("nur für ein einzelnes Wertpapier"));
+        assertEquals(whole.id(), only().id(), "nothing of that was set");
+
+        assertTrue(call("alarm_delete", "id", whole.id(), "asked", true).startsWith("Gelöscht: Jeder in „Demo-Werte“ −8 % heute"));
+        assertTrue(desk().all().isEmpty() && desk().views().isEmpty(), "with it goes what belongs to it");
+    }
+
     @Test void whatDoesNotFitIsSaidSoThatItCanBePutRight() throws Exception {
         assertTrue(refused("alarm_create", "instrument", "Mondfahrt AG", "price", 100).contains("Dazu finde ich kein Wertpapier"));
         assertTrue(refused("alarm_create", "waits_for", "entry").contains("nichts im Depot"));

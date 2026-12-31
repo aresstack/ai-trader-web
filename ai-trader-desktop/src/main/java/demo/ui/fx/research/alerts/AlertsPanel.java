@@ -319,9 +319,15 @@ final class AlertsPanel implements WorkspacePanel {
         return view.alert().name().isEmpty() ? "Alle Werte" : view.alert().name();
     }
 
-    /** What it waits for and why it was set. */
+    /** The same where there is no room for all of it: of an alarm for a list the name of the list alone. */
+    private static String brief(AlertView view) {
+        return view.alert().condition() instanceof ListCondition list ? list.name() : name(view);
+    }
+
+    /** What it waits for, which security of a list is nearest to that, and why it was set. */
     private static String what(AlertView view) {
-        String note = view.alert().note(), text = (view.state() == AlertView.State.PROPOSED ? "Vorschlag: " : "") + view.alert().text();
+        String note = view.alert().note(), text = (view.state() == AlertView.State.PROPOSED ? "Vorschlag: " : "") + view.alert().text()
+                + AlertWords.next(view).map(part -> "  ·  am nächsten: " + part.alert().name()).orElse("");
         return note.isEmpty() ? text : text + "  ·  " + note.replaceAll("\\s+", " ");
     }
 
@@ -390,7 +396,7 @@ final class AlertsPanel implements WorkspacePanel {
         /** Between a name and what stands in the same line. */
         private static final double GAP = 10;
         private final Label name = new Label(), about = new Label();
-        private String whole = "";
+        private String whole = "", brief = "";
         /** What the column beside needs in the line of the name. */
         private double stand;
         private final Region both = new VBox(name, about) {
@@ -405,7 +411,7 @@ final class AlertsPanel implements WorkspacePanel {
 
             @Override protected void layoutChildren() {
                 double beside = beside(), room = getWidth() + Math.max(0, beside - stand - GAP);
-                String fitting = ShortName.of(whole, room, part -> TextWidths.of(part, name.getFont()) + 1);
+                String fitting = TextWidths.of(whole, name.getFont()) + 1 <= room ? whole : ShortName.of(brief, room, part -> TextWidths.of(part, name.getFont()) + 1);
                 if (!fitting.equals(name.getText())) name.setText(fitting);
                 double above = name.prefHeight(-1), below = about.prefHeight(-1), top = snapPositionY(Math.max(0, (getHeight() - above - below) / 2));
                 name.resizeRelocate(0, top, room, above);
@@ -429,6 +435,7 @@ final class AlertsPanel implements WorkspacePanel {
             setTooltip(empty || view == null ? null : new Tooltip(all(view)));
             if (!two) return;
             whole = name(view);
+            brief = brief(view);
             about.setText(what(view));
             Confidential.mark(!view.alert().note().isEmpty(), about);
             stand = view.state() == AlertView.State.PROPOSED ? ANSWERS : TextWidths.of(AlertWords.stand(view, clock.instant(), clock.getZone()), STAND);

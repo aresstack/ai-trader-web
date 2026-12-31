@@ -13,6 +13,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /** How an alarm stands, in the words the list, the watchlist and the advisors share. */
 final class AlertWords {
@@ -25,7 +26,7 @@ final class AlertWords {
 
     /** In few words: "noch 1,2 %", "11:32 zu 98,40 €", "gestern 15:42", "wartet auf Kurse", "aus". */
     static String stand(AlertView view, Instant now, ZoneId zone) {
-        String way = view.distance() == null ? "" : view.distance().text();
+        String way = way(view);
         return switch (view.state()) {
             case FRESH -> hit(view, now, zone);
             // The mark stands beside it, and the price of that moment in the tooltip.
@@ -35,6 +36,17 @@ final class AlertWords {
             // The way says more than that the venue is closed; the symbol in front shows that it waits.
             case WAITING -> way.isEmpty() ? view.waiting() : way;
         };
+    }
+
+    /** How far it still is; for a whole list as far as the nearest of its securities, which is named elsewhere. */
+    private static String way(AlertView view) {
+        if (view.distance() == null) return "";
+        return next(view).map(part -> part.distance().text()).orElse(view.distance().text());
+    }
+
+    /** Of a whole list the security that is nearest. */
+    static Optional<AlertView> next(AlertView view) {
+        return view.parts().stream().filter(part -> part.distance() != null).findFirst();
     }
 
     /** "11:32 zu 98,40 €"; for one without a price only the time. */
@@ -104,7 +116,8 @@ final class AlertWords {
     /** The same in one line, for an advisor who speaks about the user instead of to them, with the price it follows. */
     static String told(AlertView view, Instant now, ZoneId zone) {
         Alert alert = said(view, now, zone);
-        String way = view.distance() == null ? "" : ", " + view.distance().text();
+        // Which securities of a list are how near is told further on.
+        String way = view.distance() == null || !view.parts().isEmpty() ? "" : ", " + view.distance().text();
         List<String> parts = new ArrayList<>();
         parts.add(alert.line());
         parts.add(switch (view.state()) {
