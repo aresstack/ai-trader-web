@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.adapter.sec;
 
 import com.aresstack.aitrader.application.news.SymbolMatch;
+import com.aresstack.aitrader.application.research.sectors.StockSectors;
 import com.aresstack.aitrader.domain.Instrument;
 import org.junit.jupiter.api.Test;
 
@@ -71,6 +72,26 @@ class SecDirectoryTest {
         assertTrue(symbols.company("US67066G1040", "").orElseThrow().certain());
         SecDirectory.Company reorganised = symbols.company("US30233Q1085", "").orElseThrow().company();
         assertFalse(reorganised.earlierCik().isEmpty(), "the years before stand under the earlier number");
+    }
+
+    @Test void aCompanyFromAbroadIsFoundByItsIsinToo() {
+        SecSymbols symbols = new SecSymbols(new SecDirectory(address -> new SecHttp.Response(403, ""), () -> false));
+        SymbolMatch match = symbols.symbolOf(share("IE00B4BNMY34", "ACCENTURE A DL-,0000225"));
+        assertEquals("ACN", match.symbol());
+        assertTrue(match.certain());
+        assertFalse(symbols.symbolOf(share("DE0000000001", "Demo Test Corp")).known(), "a German share is not looked up by its name");
+    }
+
+    @Test void everyMemberOfTheOfferedIndexesWithASymbolIsFoundByItsIsin() {
+        SecDirectory directory = new SecDirectory(address -> new SecHttp.Response(403, ""), () -> false);
+        List<String> missing = new ArrayList<>();
+        for (StockSectors.Classified share : StockSectors.shipped()) {
+            if (share.symbol().isEmpty()) continue;
+            String meant = directory.byTicker(share.symbol()).map(SecDirectory.Company::cik).orElse("");
+            String found = directory.byIsin(share.isin()).map(SecDirectory.Company::cik).orElse("nichts");
+            if (!found.equals(meant)) missing.add(share.isin() + " " + share.symbol() + ": " + found + " statt " + meant);
+        }
+        assertEquals(List.of(), missing, "a new member needs its line in us-shares.tsv");
     }
 
     @Test void aBrokersNameIsUnderstoodInSpiteOfItsShortenings() {

@@ -35,6 +35,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Insidergeschäfte: ein Satz, eine Zeile je Geschäft, wie aus Meldezeilen Geschäfte werden](oberflaeche/insidergeschaefte.md)
 - [Startseite „Heute“: was sie zeigt, Bedienung, eine Karte beisteuern](architecture/startseite-heute.md)
 - [Watchlist: ein Hinweis je Wert, Ansichten, einen Hinweis oder eine Spalte beisteuern](oberflaeche/watchlist.md)
+- [Handelsideen: was sich kaufen oder verkaufen lässt, wie eine Idee entsteht, Ideenbuch, eine Quelle ergänzen](architecture/handelsideen.md)
 - [Rücksetzer-Radar: warum eine Aktie gefallen ist und was aus solchen Fällen wurde, als Dienst für alle Fenster](architecture/ruecksetzer-radar.md)
 - [Nachrichten: eine Zeile je Geschichte, lesen daneben, was wichtig ist, der Dienst für andere Fenster](oberflaeche/nachrichten.md)
 - [Optionsscheine und Zertifikate finden: Suche nach der Erwartung, das Fenster von anderswo öffnen](oberflaeche/derivate-finden.md)

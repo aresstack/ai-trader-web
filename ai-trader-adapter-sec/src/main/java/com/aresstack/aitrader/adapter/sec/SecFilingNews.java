@@ -79,7 +79,7 @@ public final class SecFilingNews implements ExternalNewsPort {
 
     /** Mandatory announcements belong to a company, so there are none about the market as a whole. */
     @Override public List<ExternalNewsItem> marketNews(Instant now) {
-        return List.of();
+        throw new NotCovered("gibt es nur zu einzelnen Unternehmen");
     }
 
     @Override public List<ExternalNewsItem> companyNews(String symbol, Instant now) {

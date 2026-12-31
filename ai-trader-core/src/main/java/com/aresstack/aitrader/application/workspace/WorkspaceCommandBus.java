@@ -265,7 +265,7 @@ public final class WorkspaceCommandBus implements CommandBus {
             }
             case Undo ignored -> perspectives.history().undo().map(step -> CommandResult.ok(workspace().state()))
                     .orElseGet(() -> CommandResult.failed(workspace().state(), "Es gibt nichts mehr, was sich rückgängig machen lässt."));
-            case PrepareOrder prepare -> prepareOrder(workspace(), prepare);
+            case PrepareOrder prepare -> prepareOrder(prepare);
             case ShowNews show -> {
                 CommandResult window = openPanel(workspace(), OpenPanel.of(PanelKind.NEWS));
                 if (!window.ok()) yield window;
@@ -1519,22 +1519,32 @@ public final class WorkspaceCommandBus implements CommandBus {
         return emit(workspace, state -> new WatchlistChanged(state.version(), updated.id()));
     }
 
-    private CommandResult prepareOrder(Workspace workspace, PrepareOrder command) {
-        WorkspaceState next = workspace.update(current -> {
-            if (current.selection(command.group()).isEmpty()) return Workspace.Transition.unchanged(current);
-            List<WorkspaceEvent> events = new ArrayList<>();
-            WorkspaceState updated = current;
-            Optional<PanelState> order = current.panelOfKind(PanelKind.ORDER);
-            if (order.isPresent() && !current.inCenter(order.get().panelId()) && !current.tools().isOpen(order.get().panelId())) {
-                updated = current.withTools(current.tools().withOpen(order.get().panelId(), true));
-                events.add(new ToolsChanged(updated.version(), updated.tools()));
-            }
-            events.add(new OrderDraftPrepared(updated.version(), command.group(), command.side(), command.type(),
-                    command.quantity(), command.limit(), command.stop(), command.validUntil()));
-            return new Workspace.Transition(updated, events);
+    /**
+     * The steps the user would take one after the other: the ticket turns to the instrument, comes on screen and is
+     * filled in. One that goes with the others gets the instrument like a pick in a list, any other one as its own.
+     */
+    private CommandResult prepareOrder(PrepareOrder command) {
+        WorkspaceState state = workspace().state();
+        Instrument instrument = command.instrument() != null ? command.instrument() : resolveInstrument(command.instrumentId()).orElse(null);
+        if (instrument == null) return CommandResult.failed(state, "Wertpapier nicht gefunden: " + command.instrumentId());
+        PanelState ticket = state.panelOfKind(PanelKind.ORDER).orElse(null);
+        WorkspaceCommand show = new ShowTool(PanelKind.ORDER.id(), true);
+        // Only a window on screen leads the others, so one with a chain of its own is shown first.
+        List<WorkspaceCommand> steps = ticket == null || ticket.followsFocus()
+                ? List.of(SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, command.listing()), show)
+                : List.of(show, AssignInstrument.of(ticket.panelId(), instrument, command.listing()));
+        for (WorkspaceCommand step : steps) {
+            CommandResult taken = handle(step);
+            if (!taken.ok()) return taken;
+        }
+        WorkspaceState filled = workspace().update(current -> {
+            Selection shown = current.panelOfKind(PanelKind.ORDER).flatMap(panel -> current.selection(panel.selectionGroup())).orElse(null);
+            // The user was faster and has turned to another instrument, which these fields are not for.
+            if (shown == null || !shown.instrument().id().equals(instrument.id())) return Workspace.Transition.unchanged(current);
+            return new Workspace.Transition(current, List.of(new OrderDraftPrepared(current.version(), shown, command.side(), command.type(),
+                    command.quantity(), command.limit(), command.stop(), command.validUntil())));
         });
-        return next.selection(command.group()).isPresent() ? CommandResult.ok(next)
-                : CommandResult.failed(next, "Keine Auswahl in Gruppe " + command.group() + ".");
+        return CommandResult.ok(filled, filled.panelOfKind(PanelKind.ORDER).map(PanelState::panelId).orElse(null));
     }
 
     private CommandResult emit(Workspace workspace, java.util.function.Function<WorkspaceState, WorkspaceEvent> event) {
