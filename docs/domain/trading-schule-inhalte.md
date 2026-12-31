@@ -10,7 +10,7 @@ was man beachtet, wenn man etwas ändert.
 |---|---|
 | Kurse und Lektionen | 11 Kurse, 84 Lektionen, je drei bis sechs Minuten |
 | Lexikon | 572 Begriffe in elf Dateien, mit anderen Namen, Beispiel und Warnung |
-| Anleitungen „Wie mache ich …?“ | 258 in sechs Dateien, 256 davon mit „Zeig es mir“ |
+| Anleitungen „Wie mache ich …?“ | 259 in sechs Dateien, 257 davon mit „Zeig es mir“ |
 | Hilfe je Fenster | alle 45 Fensterarten |
 | Bilder | 58 |
 

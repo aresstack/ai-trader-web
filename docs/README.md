@@ -56,6 +56,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Forschungslabor: Berater rechnen mit Python, Abschottung, Daten für Skripte ergänzen](architecture/forschungslabor.md)
 - [Von der Weltlage zur Aktie: Vorgänge, Wirkungskette, Kurse seit dem Ereignis](architecture/wirkungskette.md)
 - [Ganze Märkte: ein Datenstand für Screener, Branchen und Marktkarte, Suchen und ihre Kurzform](architecture/ganze-maerkte.md)
+- [Marktübersicht: Indizes mit ihren Gewinnern und Verlierern, Namen und Erklärungen, einen Index ergänzen](oberflaeche/marktuebersicht.md)
 - [Branchen und Marktkarte: was die beiden Fenster zeigen, Regeln der Rechnung, ETF je Branche](oberflaeche/branchen-und-marktkarte.md)
 - [ETF-Screener: ETFs finden, nebeneinanderstellen und ihre Kaufkosten vergleichen](oberflaeche/etf-screener.md)
 - [Schwankung, Beta und Branchenverlauf je Aktie: ein Dienst für alle Fenster](architecture/statistik-je-aktie.md)

@@ -834,20 +834,15 @@ Weiterleitung auf dieselbe Seite mit `CIF_Check=true` ist kein Fehler. Eine miss
 oder deutlich kürzere Lesung verdeckt keine bessere frühere (`IndexDirectory.composition`; die
 letzte Antwort steht in `lastReading`).
 
-Desktop: Panel „Marktübersicht“ (`PanelKind.INDICES`, Slot links unten, früher „Indizes“).
-Bedienkonzept (2026-12-19 überarbeitet): Öffnen genügt. Ansichten Indizes, Branchen, Regionen
-und Unternehmen über eine gemeinsame Filterzeile (Freitext, Region, Land, Branche),
-kombinierbar (`MarketMap.Filter`). Doppelklick auf eine Branche, eine Region oder ein Land zeigt
-deren Unternehmen, auf einen Index dessen Mitglieder; Index und Unternehmen gehen dabei wie aus
-jeder Liste an die verknüpften Fenster. Was gewählt ist, gilt auch für die anderen Listen
-([Verknüpfung der Fenster](#verknüpfung-der-fenster)). Der Stern legt die Index-Watchlist an.
+Desktop: Panel „Marktübersicht“ (`PanelKind.INDICES`, Slot links unten, früher „Indizes“), am
+2026-12-30 neu gebaut. Bedienung und Aufbau: [Marktübersicht](../oberflaeche/marktuebersicht.md).
 
 - Datenbeschaffung unsichtbar: `IndexAutoUpdate` (Core) lädt die Indexliste, wenn keine da ist,
   aktualisiert sie im Hintergrund, wenn sie älter als 7 Tage ist, und holt Mitglieder, sobald
   ein Index gewählt wird, die Unternehmensansicht sie braucht oder eine Regions-/Landwahl
-  Branchenindizes verorten muss (fehlend oder älter als 7 Tage; Fehler frühestens nach 15 min
-  erneut). Eine Warteschlange, sichtbarer Index zuerst. Das Aktualisieren-Symbol erzwingt nur
-  Liste und gewählten Index sofort.
+  Branchenindizes verorten muss, die `IndexGuide` nicht kennt (fehlend oder älter als 7 Tage;
+  Fehler frühestens nach 15 min erneut). Eine Warteschlange, sichtbarer Index zuerst. „Listen
+  der Werte jetzt erneuern“ unter ⋯ erzwingt nur Liste und gewählten Index sofort.
 - Listen, die niemand ansieht, braucht das Programm trotzdem (Screener, Branchen, Marktkarte,
   Index-Watchlists). `MarketDataUpdates.keepCurrent` erneuert sie deshalb seit dem 2026-12-30
   selbst (`IndexAutoUpdate.renewOne`): höchstens eine je Minute, zuerst die der angebotenen
@@ -855,17 +850,17 @@ jeder Liste an die verknüpften Fenster. Was gewählt ist, gilt auch für die an
   Tag, ohne Mitgliederliste nach 30 Tagen, und wenn Comdirect nicht antwortet, mit wachsenden
   Pausen bis vier Stunden.
 - Fortschritt und Fehler im Klartext: erster Start mit Fortschrittsbalken („Schritt 14 von
-  30 · Automobile · 59 Indizes“), sonst ein Band über der Liste; technische Meldungen werden
-  übersetzt (`IndexAutoUpdate.describe`), gespeicherte Daten bleiben sichtbar.
+  30 · Automobile · 59 Indizes“), sonst eine dünne Linie über der Liste; technische Meldungen
+  werden übersetzt (`IndexAutoUpdate.describe`), gespeicherte Daten bleiben sichtbar.
 - Grundbestand: `IndexSeed` legt bei leerem Datenverzeichnis die mitgelieferte echte Erhebung
   ab (Katalog 2026-12-19 über 30 Filter, 128 Mitglieder-Snapshots mit Originalzeitpunkten, aus
   dem Stock-Repo per `tools/index-seed/build_index_seed.py`). Vorhandene Daten werden nie
   überschrieben; veraltete Teile ersetzt die automatische Aktualisierung.
 - Herkunft der Zuordnungen (`MarketMap`): Regionen/Branchen sind die Comdirect-Filter, unter
   denen ein Index erschien; Ländernamen darunter (Deutschland, USA …) werden als Land in ihrer
-  Region geführt (`MarketGeography`). Branchenindizes haben bei Comdirect keine Region; teilen
-  mindestens 80 % der Mitglieder ein Land (sonst eine Region), wird es ergänzt und mit „≈“
-  markiert. Unternehmen: Land = ISIN-Sitzland, Branche = Branchenindizes, in denen das
+  Region geführt (`MarketGeography`). Branchenindizes haben bei Comdirect keine Region; wo sie
+  zu Hause sind, sagt `IndexGuide`. Kennt er einen nicht, zählt das Land (sonst die Region), das
+  mindestens 80 % der Mitglieder teilen. Unternehmen: Land = ISIN-Sitzland, Branche = Branchenindizes, in denen das
   Unternehmen Mitglied ist; ohne solche Mitgliedschaft keine Branche (nicht geraten).
 
 Nachweise: `GraalPyCompatibilityTest` führt 35 Originaltests der Collector-Skripte in GraalPy
@@ -876,9 +871,9 @@ Seiten und den Vergleich durch die Python-Pipeline mit gescripteten DOM-Antworte
 `AITRADER_LIVE_INFORMER_CATALOG=1`) hat am 2026-12-19 die 40 DAX-Mitglieder in 15,5 s und
 den Katalog mit 128 Indizes über 30 Filter in 205 s live erfasst. Marktübersicht:
 `MarketMapTest`, `IndexAutoUpdateTest` (Core), `MarketMapRealDataTest` (echte Erhebung aus dem
-Grundbestand), `MarketOverviewFirstRunTest` (FX, leere Installation: Laden ohne Klick,
-Suche „DAX“/„Deutschland“, Mitglieder bei Auswahl, Europa + Chemie, Unternehmen, nicht
-erreichbares Comdirect; Bildschirmfotos `market-*.png` in beiden Themes).
+Grundbestand), `IndexesFirstRunTest` (FX, leere Installation: Laden ohne Klick, nicht
+erreichbares Comdirect), `IndexesViewTest` (FX, Demo-Märkte: Kurse, Gewinner und Verlierer,
+Weitergabe, Filter aus anderen Fenstern, schmal und breit).
 
 ### Wertpapierinformationen und Derivate-Finder (Comdirect Informer, Stand 2026-12-19)
 
