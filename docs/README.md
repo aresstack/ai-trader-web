@@ -47,6 +47,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Ereignisse im Chart: Marken an der Zeitachse, Bedienung, eine Quelle ergänzen](oberflaeche/ereignisse-im-chart.md)
 - [Einstellungsfenster: eine Einstellung oder Seite ergänzen, was wo steht](architecture/settings-window.md)
 - [KI im Hintergrund: wie das Programm von selbst ein Sprachmodell fragt, Tagesgrenze und Kosten](architecture/ki-im-hintergrund.md)
+- [Ein Bestand für alle Nachrichten: woher Fenster, Berater und Weltlage ihre Meldungen haben](architecture/nachrichten-bestand.md)
 - [Nachrichten auf Deutsch: der Dienst, der fremde Überschriften für alle Fenster übersetzt](architecture/nachrichten-auf-deutsch.md)
 - [Sicherung, Zurückholen, Umzug: was gesichert wird und wie ein Stand zurückkommt](architecture/sicherung.md)
 - [„Etwas stimmt nicht“: der Bericht zu einem Fehler, was darin steht und was vorher entfernt wird](architecture/problembericht.md)

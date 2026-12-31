@@ -1,18 +1,14 @@
 package demo.ui.fx.research.news;
 
 import com.aresstack.aitrader.application.news.story.NewsDesk;
-import com.aresstack.aitrader.application.news.story.NewsDesk.Board;
 import com.aresstack.aitrader.application.news.story.NewsStory;
 import com.aresstack.aitrader.application.port.Subscription;
 import javafx.application.Platform;
 
 import java.time.LocalDate;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Stream;
 
 /**
  * What the search of a news window finds in the days before those the desk holds in full. The desk looks through them on
@@ -70,15 +66,6 @@ final class OlderHits {
     /** What was found so far. */
     List<NewsStory> stories() {
         return found == null ? List.of() : found.stories();
-    }
-
-    /** Everything a search chooses from: what the desk has, and what was found of the days before. */
-    static List<NewsStory> together(Board board, List<NewsStory> older) {
-        if (older.isEmpty()) return board.stories();
-        // The desk may have some of it as well, because somebody asked for the news of one security.
-        Set<String> known = new HashSet<>();
-        older.forEach(story -> story.reports().forEach(report -> known.add(report.id())));
-        return Stream.concat(board.stories().stream().filter(story -> story.reports().stream().noneMatch(report -> known.contains(report.id()))), older.stream()).toList();
     }
 
     /** Gives the search up. */

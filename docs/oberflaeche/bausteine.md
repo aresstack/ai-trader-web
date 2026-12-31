@@ -424,6 +424,14 @@ OnScreen.follow(this, seen -> { if (seen) pulse.play(); else pulse.stop(); });  
 if (OnScreen.seen(this)) pulse.play();                                           // der Stand jetzt
 ```
 
+Ein Fenster, das alles neu schreibt, sobald es etwas Neues gibt, tut das über `WhenSeen`: sofort, wenn man es sieht, sonst
+einmal, wenn es wieder ins Bild kommt, egal wie oft es bis dahin verlangt wurde. Nach der Anmeldung meldet sich jede Quelle
+mehrmals; ohne das schreiben alle Fenster für niemanden, und das sichtbare wartet auf sie.
+
+```java
+private final WhenSeen writing = new WhenSeen(this, this::write);   // writing.run() statt write(), in close() writing.forget()
+```
+
 Daten dürfen weiter ankommen, nur das Bild wartet. Ein Diagramm, das über `chart.FramePaint` zeichnet, braucht nichts weiter:
 Verdeckt zeichnet es gar nicht, und sobald es zu sehen ist, einmal mit dem neuesten Stand.
 

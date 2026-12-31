@@ -4,10 +4,7 @@ import com.aresstack.aitrader.application.events.CalendarEntry;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.events.EventQuery;
 import com.aresstack.aitrader.application.events.SourceState;
-import com.aresstack.aitrader.application.news.CombinedNews;
-import com.aresstack.aitrader.application.news.NewsSourceState;
 import com.aresstack.aitrader.domain.NewsHeadline;
-import com.aresstack.aitrader.domain.news.NewsEntry;
 import com.aresstack.aitrader.domain.world.LeadIndex;
 
 import java.time.Clock;
@@ -16,32 +13,30 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashSet;
-import java.util.LinkedHashSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
- * What the application knows about the world right now, without a window: the headlines of the broker and of the
- * additional sources with the countries they are about, the economic releases by country and the countries' lead
- * indexes. It reads the same sources as the globe, so an advisor is told what the user sees there, whether the
- * Weltlage window is open or not.
+ * What the application knows about the world right now, without a window: its news with the countries they are about, the
+ * economic releases by country and the countries' lead indexes. The globe, the advisors and every other window read it
+ * here, so an advisor is told what the user sees, whether the Weltlage window is open or not.
  *
- * <p>Every read blocks and keeps its answer for a few minutes; call from a worker thread. A source that fails
- * leaves what was read before untouched and is named with its reason.
+ * <p>The news are those of {@link WorldHeadlines}, the same ones the news window shows; no question about them asks a
+ * source. Prices and dates are read when they are asked for and kept for a few minutes, so call from a worker thread.
  */
 public final class WorldSituation {
-    /** How far back headlines are kept, as far as the globe's timeline reaches. */
-    public static final int NEWS_DAYS = 33;
-    private static final Duration NEWS_AGE = Duration.ofMinutes(5);
     private static final Duration MARKET_AGE = Duration.ofMinutes(5);
     private static final Duration EVENT_AGE = Duration.ofMinutes(15);
     private static final int SESSIONS = 30;
+    private static final Comparator<Report> NEWEST_FIRST = Comparator.comparing((Report report) -> report.headline().time(),
+            Comparator.nullsFirst(Comparator.<Instant>naturalOrder())).reversed();
 
     /**
      * One headline with where it belongs and where it was read.
@@ -49,8 +44,9 @@ public final class WorldSituation {
      * @param countries ISO codes of the countries it names; empty when it names none
      * @param url       address at the publisher; empty when the source gives none, as the broker's headlines do
      * @param carriedBy the sources that carried it, e.g. "comdirect, Bundesbank"
+     * @param code      the short name its text can be asked for by; empty when it has none
      */
-    public record Report(NewsHeadline headline, Set<String> countries, String url, String carriedBy) {
+    public record Report(NewsHeadline headline, Set<String> countries, String url, String carriedBy, String code) {
     }
 
     /**
@@ -58,9 +54,10 @@ public final class WorldSituation {
      *
      * @param reports newest first
      * @param sources one line per source: what it delivered or why it delivered nothing
-     * @param readAt  when the sources were last read
+     * @param state   how new they are and which sources do not answer right now, in whole sentences
+     * @param readAt  when something last came in
      */
-    public record News(List<Report> reports, List<String> sources, Instant readAt) {
+    public record News(List<Report> reports, List<String> sources, String state, Instant readAt) {
     }
 
     /** One date with the countries it belongs to; empty when its source names a place nobody knows. */
@@ -81,31 +78,26 @@ public final class WorldSituation {
     private final List<LeadIndex> indexes;
     private final HeadlinePlaces places;
     private final WorldMarketSource marketSource;
-    private final Function<Instant, List<NewsHeadline>> brokerNews;
-    private final Supplier<CombinedNews> moreNews;
+    private final WorldHeadlines headlines;
     private final Supplier<Optional<EventCalendar>> calendars;
     private final Map<String, Instant> eventsAsked = new ConcurrentHashMap<>();
     private final Object newsLock = new Object();
     private final Object marketLock = new Object();
 
+    /** What was read last, and the same with its countries. */
+    private WorldHeadlines.Reading read;
     private News news;
     private WorldMarkets markets;
     private Instant marketsReadAt;
 
-    /**
-     * @param brokerNews the broker's headlines since a moment; may throw while there is no connection
-     * @param moreNews   the additional news sources, null inside while none are installed
-     * @param calendars  the event calendar, empty while the application has none
-     */
-    public WorldSituation(Clock clock, List<LeadIndex> indexes, HeadlinePlaces places, WorldMarketSource marketSource,
-                          Function<Instant, List<NewsHeadline>> brokerNews, Supplier<CombinedNews> moreNews,
+    /** @param calendars the event calendar, empty while the application has none */
+    public WorldSituation(Clock clock, List<LeadIndex> indexes, HeadlinePlaces places, WorldMarketSource marketSource, WorldHeadlines headlines,
                           Supplier<Optional<EventCalendar>> calendars) {
         this.clock = clock;
         this.indexes = List.copyOf(indexes);
         this.places = places;
         this.marketSource = marketSource;
-        this.brokerNews = brokerNews;
-        this.moreNews = moreNews;
+        this.headlines = headlines;
         this.calendars = calendars;
     }
 
@@ -117,25 +109,23 @@ public final class WorldSituation {
         return indexes;
     }
 
-    /** Every headline kept, newest first, read again from the sources at most every few minutes. */
+    /** Every headline there is, newest first; the same answer as before as long as nothing changed. */
     public News news() {
         synchronized (newsLock) {
-            Instant now = clock.instant();
-            if (news != null && Duration.between(news.readAt(), now).compareTo(NEWS_AGE) < 0) return news;
-            News read = readNews(now);
-            // A read that brought nothing does not wipe what an earlier one found; its source lines say why.
-            if (read.reports().isEmpty() && news != null && !news.reports().isEmpty()) {
-                List<String> sources = new ArrayList<>(read.sources());
-                sources.add("Gezeigt wird der letzte gültige Stand.");
-                read = new News(news.reports(), sources, now);
-            }
-            news = read;
+            WorldHeadlines.Reading now = headlines.read();
+            if (now.equals(read)) return news;
+            // Finding the countries takes longest, and most headlines were there before.
+            Map<NewsHeadline, Set<String>> known = news == null ? Map.of()
+                    : news.reports().stream().collect(Collectors.toMap(Report::headline, Report::countries, (one, same) -> one, HashMap::new));
+            news = new News(now.items().stream().map(item -> report(item, known.get(item.headline()))).toList(), now.sources(), now.state(),
+                    now.readAt() == null ? clock.instant() : now.readAt());
+            read = now;
             return news;
         }
     }
 
     /**
-     * The headlines between two moments.
+     * The headlines between two moments, also those of earlier weeks the program kept.
      *
      * @param since null for no lower bound
      * @param until null for no upper bound; with a bound a headline without a time is left out, because nobody
@@ -148,53 +138,25 @@ public final class WorldSituation {
             if (time != null && since != null && time.isBefore(since)) return false;
             return until == null || (time != null && !time.isAfter(until));
         }).toList();
-        return new News(within, all.sources(), all.readAt());
+        List<Report> earlier = since == null ? List.of() : earlier(since, until, within);
+        return new News(earlier.isEmpty() ? within : Stream.concat(within.stream(), earlier.stream()).sorted(NEWEST_FIRST).toList(), all.sources(), all.state(), all.readAt());
     }
 
-    private News readNews(Instant now) {
-        Instant since = now.minus(Duration.ofDays(NEWS_DAYS));
-        List<String> sources = new ArrayList<>();
-        List<NewsHeadline> broker = List.of();
-        NewsSourceState brokerState;
-        try {
-            broker = brokerNews.apply(since);
-            brokerState = NewsSourceState.ok(now);
-            sources.add("Broker: " + broker.size() + " Meldungen");
-        } catch (RuntimeException unreachable) {
-            brokerState = NewsSourceState.off("");
-            sources.add("Broker: nicht erreichbar" + reason(unreachable));
+    /** What was put away of the period, without what is there already because somebody asked for the news of one security. */
+    private List<Report> earlier(Instant since, Instant until, List<Report> there) {
+        Instant complete;
+        synchronized (newsLock) {
+            complete = read.since();
         }
-        List<Report> reports = new ArrayList<>();
-        Set<String> seen = new HashSet<>();
-        CombinedNews combined = moreNews.get();
-        if (combined == null) {
-            for (NewsHeadline headline : broker) {
-                if (seen.add(headline.id())) reports.add(report(headline, "", "Broker"));
-            }
-        } else {
-            try {
-                CombinedNews.Result result = combined.combine(broker, brokerState, null);
-                for (NewsEntry entry : result.entries()) {
-                    if (!seen.add(entry.id())) continue;
-                    Set<String> carriers = new LinkedHashSet<>();
-                    entry.evidence().forEach(evidence -> carriers.add(combined.labelOf(evidence.provider())));
-                    reports.add(report(entry.headline(), entry.url(), String.join(", ", carriers)));
-                }
-                result.sources().forEach(source -> sources.add(source.describe()));
-            } catch (RuntimeException unreadable) {
-                sources.add("Zusatzquellen: nicht gelesen" + reason(unreadable));
-                for (NewsHeadline headline : broker) {
-                    if (seen.add(headline.id())) reports.add(report(headline, "", "Broker"));
-                }
-            }
-        }
-        reports.sort(Comparator.comparing((Report report) -> report.headline().time() == null ? Instant.MIN
-                : report.headline().time()).reversed());
-        return new News(List.copyOf(reports), List.copyOf(sources), now);
+        Instant end = until != null && until.isBefore(complete) ? until : complete;
+        if (!since.isBefore(end)) return List.of();
+        Set<String> known = there.stream().map(report -> report.headline().id()).collect(Collectors.toSet());
+        return headlines.earlier(since, end).stream().filter(item -> !known.contains(item.headline().id())).map(item -> report(item, null)).toList();
     }
 
-    private Report report(NewsHeadline headline, String url, String carriedBy) {
-        return new Report(headline, Set.copyOf(WorldNews.countries(headline, places)), url == null ? "" : url, carriedBy);
+    /** @param known the countries it was found to name before; null when nobody looked yet */
+    private Report report(WorldHeadlines.Item item, Set<String> known) {
+        return new Report(item.headline(), known != null ? known : Set.copyOf(WorldNews.countries(item.headline(), places)), item.url(), item.carriedBy(), item.code());
     }
 
     /**

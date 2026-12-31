@@ -194,6 +194,37 @@ class DailyAreaTest {
         assertEquals(1, voice.said.size());
     }
 
+    @Test void whoBeginsToListenWhileANewReportIsOnItsWayIsNotInterrupted() throws Exception {
+        reports.create(DailyKind.EVENING, DailyReports.Words.PROGRAM, step -> { });
+        room.speakWith(() -> voice);
+        onFx(() -> {
+            area = new DailyArea(room, new DesktopContext(null, null, null, null, null, null, null, lookups::add), Set::of);
+            return null;
+        });
+        await("yesterday's report", () -> {
+            look();
+            return DailyKind.EVENING == shown() && lookups.isEmpty();
+        });
+
+        // The new one has come while nobody listened, but the window has not looked it up yet.
+        now = Samples.TUESDAY.atTime(8, 0).atZone(DailyDesks.ZONE).toInstant();
+        reports.create(DailyKind.MORNING, DailyReports.Words.PROGRAM, step -> { });
+        await("its arrival", () -> lookups.size() >= 2);
+        onFx(() -> {
+            area.page().playOrPause();
+            return null;
+        });
+        await("the voice", () -> !voice.said.isEmpty() && voice.said.getFirst().complete());
+        await("everything looked up", () -> {
+            look();
+            onFx(() -> null);
+            return lookups.isEmpty();
+        });
+        assertEquals(DailyKind.EVENING, shown());
+        assertEquals(ReportReader.State.READING, onFx(() -> area.page().reader().state()));
+        assertFalse(voice.said.getFirst().brokenOff);
+    }
+
     private DailyKind shown() throws Exception {
         return onFx(() -> Optional.ofNullable(area.page().shown()).map(ReportPage.Shown::report).map(DailyReport::kind).orElse(null));
     }

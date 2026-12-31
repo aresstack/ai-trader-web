@@ -111,7 +111,8 @@ public final class MarketIntel {
         news = new CombinedNews(finviz, more, store.news(), symbols, Clock.systemUTC(), Duration.ofMinutes(10));
         insider = new InsiderTrades(insiders, store.insider(), symbols, Clock.systemUTC(), Duration.ofMinutes(15));
         var filingText = sec.filingText();
-        context = context(usProviders, filings, filingText);
+        // Whoever asks one of these sources on their own gets the lists the news were put together from.
+        context = context(usProviders.stream().map(news::shared).toList(), news.shared(filings), filingText);
     }
 
     /** Each feed is a part of the one source. sec.gov refuses everybody who does not name a contact. */
@@ -390,11 +391,11 @@ public final class MarketIntel {
         // Invented feeds: subscribing, reading and cancelling work as usual, nothing is requested outside or stored.
         subscriptions = newsSource == null ? null : demoSubscriptions(clock);
         news = newsSource == null ? null : new CombinedNews(newsSource, List.of(subscriptions.asSource()), null, symbols, clock, Duration.ofMinutes(5));
-        // Synthetic sources, e.g. the demo: the advisors read the same invented headlines and no outside service.
+        // Synthetic sources, e.g. the demo: everybody reads the same invented headlines and no outside service.
         sources.clear();
         if (newsSource != null) DemoSources.fill(sources);
-        context = newsSource == null ? null : new com.aresstack.aitrader.application.context.MarketContext(() -> List.of(newsSource),
-                null, List.of(), null, sources, clock);
+        ExternalNewsPort shared = newsSource == null ? null : news.shared(newsSource);
+        context = shared == null ? null : new com.aresstack.aitrader.application.context.MarketContext(() -> List.of(shared), null, List.of(), null, sources, clock);
         insider = insiderSource == null ? null
                 : new InsiderTrades(insiderSource, null, symbols, clock, Duration.ofMinutes(15));
     }

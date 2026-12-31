@@ -37,8 +37,7 @@ class WorldSituationTest {
     private final List<EventQuery> asked = new ArrayList<>();
 
     private WorldSituation situation(Optional<EventCalendar> shared) {
-        return new WorldSituation(clock, List.of(), HeadlinePlaces.bundled(), (index, sessions) -> Optional.empty(), since -> List.of(),
-                () -> null, () -> shared);
+        return new WorldSituation(clock, List.of(), HeadlinePlaces.bundled(), (index, sessions) -> Optional.empty(), WorldHeadlines.none(), () -> shared);
     }
 
     private static MarketEvent event(EventKind kind, String country, int day, String title) {

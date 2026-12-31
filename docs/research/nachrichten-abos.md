@@ -31,8 +31,8 @@ Verlage. Die Adresse darf die eines Feeds sein oder die einer normalen Webseite:
 - Jede Meldung bleibt einmal erhalten (gleicher Link = gleiche Meldung), je Abo die neuesten 300. So bleiben
   die Meldungen der letzten Tage sichtbar, obwohl ein Feed selbst nur die neuesten zeigt.
 - Jede Meldung trägt die Herkunft ihres Abos (`NewsSubscription.origin`). So stehen die Meldungen aller Abos auch
-  zwischen allen anderen Nachrichten, mit denselben Filtern, Übersetzungen und derselben Bündelung, und bei den
-  Beratern in `data_news` ohne Symbol.
+  zwischen allen anderen Nachrichten, mit denselben Filtern, Übersetzungen und derselben Bündelung, auch wenn ein
+  Berater sie mit `data_news` liest.
 - Wer ein Abo abbestellt, nimmt seine Meldungen aus dem Fenster, außer eine andere Quelle brachte sie auch.
 - Höchstens 40 Abos laufen gleichzeitig.
 

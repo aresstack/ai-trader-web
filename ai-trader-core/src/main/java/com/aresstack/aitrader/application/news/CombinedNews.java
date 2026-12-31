@@ -20,17 +20,24 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Predicate;
 
 /**
  * The broker's headlines together with the additional sources. The broker feed stays the base: when
  * an additional source fails, its last valid list is shown with a warning, or nothing of it, and
  * the broker headlines and the other sources are delivered unchanged.
+ *
+ * <p>Every list of a source is read here for everybody: whoever wants one that is being read waits for that
+ * answer instead of asking the source as well, see {@link #shared} for those who read a source on their own.
  */
 public final class CombinedNews {
     /** Provider id and label under which several additional sources appear as one side of the comparison. */
     public static final String ADDITIONAL = "zusatz";
     public static final String ADDITIONAL_LABEL = "Zusatzquellen";
+    private static final String EMPTY = "Quelle lieferte eine leere Liste";
 
     private final ExternalNewsPort external;
     private final List<ExternalNewsPort> sources;
@@ -39,9 +46,13 @@ public final class CombinedNews {
     private final Clock clock;
     private final Duration refreshAfter;
     private final NewsMerger merger = new NewsMerger();
-    private final Map<String, Instant> lastAttempt = new java.util.concurrent.ConcurrentHashMap<>();
+    /** When a list was last asked for, successful or not; there once the answer is. */
+    private final Map<String, Instant> lastAttempt = new ConcurrentHashMap<>();
     /** Why the last attempt gave nothing; absent when it did. */
-    private final Map<String, NewsSourceState> lastFailure = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<String, NewsSourceState> lastFailure = new ConcurrentHashMap<>();
+    private final Map<String, ReentrantLock> reading = new ConcurrentHashMap<>();
+    /** Counts the wishes to read again: an answer that was on its way by then does not fulfil one. */
+    private final AtomicLong again = new AtomicLong();
 
     /**
      * @param refreshAfter a listing is read from the source again at the earliest after this time, so
@@ -80,11 +91,13 @@ public final class CombinedNews {
 
     /** Read every source again with the next load, e.g. after the user changed the sources or an access. */
     public void readAgain() {
+        again.incrementAndGet();
         lastAttempt.clear();
     }
 
     /** Read this one source again with the next load, because it holds something new. */
     public void readAgain(String provider) {
+        again.incrementAndGet();
         lastAttempt.keySet().removeIf(key -> key.startsWith(provider + "/"));
     }
 
@@ -187,13 +200,12 @@ public final class CombinedNews {
         List<SourceResult> results = new ArrayList<>();
         NewsSourceState state = null;
         for (ExternalNewsPort source : sources) {
-            Listing market = listing(source.provider() + "/market", () -> source.marketNews(now), now, asked.test(source));
+            Listing market = market(source, now, asked.test(source));
             int count = market.items().size();
             items.addAll(market.items());
             NewsSourceState own = market.state();
             if (symbol.known()) {
-                Listing company = listing(source.provider() + "/company/" + symbol.symbol(),
-                        () -> source.companyNews(symbol.symbol(), now), now, asked.test(source));
+                Listing company = company(source, symbol.symbol(), now, asked.test(source));
                 for (ExternalNewsItem item : company.items()) items.add(item.withLinks(companyLinks(item, symbol)));
                 count += company.items().size();
                 // One source alone counts as it always did: a failing part makes it stale or failed.
@@ -247,10 +259,13 @@ public final class CombinedNews {
         lastFailure.remove(key);
     }
 
+    /** It belongs to the symbol it was asked for: for certain only when that is the security's own and the source did not look for the company by its name. */
     private static List<NewsLink> companyLinks(ExternalNewsItem item, SymbolMatch symbol) {
+        Predicate<NewsLink> asked = link -> link.scope() == NewsScope.COMPANY && link.key().equalsIgnoreCase(symbol.symbol());
         List<NewsLink> links = new ArrayList<>(item.links());
-        links.removeIf(link -> link.scope() == NewsScope.COMPANY && link.key().equalsIgnoreCase(symbol.symbol()));
-        links.add(NewsLink.company(symbol.symbol(), symbol.certain()));
+        boolean guessed = links.stream().anyMatch(link -> asked.test(link) && !link.certain());
+        links.removeIf(asked);
+        links.add(NewsLink.company(symbol.symbol(), symbol.certain() && !guessed));
         return links;
     }
 
@@ -284,6 +299,33 @@ public final class CombinedNews {
                 entry.language(), entry.firstSeen(), entry.precision());
     }
 
+    /**
+     * One of the sources for somebody who reads it on their own, e.g. whoever looks for the reason a share fell. What it
+     * answers comes from the lists read here, so a source with a small allowance is asked once for all of them.
+     */
+    public ExternalNewsPort shared(ExternalNewsPort source) {
+        return new ExternalNewsPort() {
+            @Override public String provider() { return source.provider(); }
+            @Override public String label() { return source.label(); }
+            @Override public String accessNote() { return source.accessNote(); }
+            @Override public List<ExternalNewsItem> marketNews(Instant now) { return delivered(market(source, now, true)); }
+            @Override public List<ExternalNewsItem> companyNews(String symbol, Instant now) { return delivered(company(source, symbol, now, true)); }
+        };
+    }
+
+    /** What a source of its own would have answered: its list, or the reason there is no new one. */
+    private static List<ExternalNewsItem> delivered(Listing listing) {
+        String reason = listing.state().message();
+        return switch (listing.state().status()) {
+            case OK -> listing.items();
+            case OFF -> throw new ExternalNewsPort.SwitchedOff(reason);
+            case STALE, FAILED -> {
+                if (reason.equals(EMPTY)) yield List.of();
+                throw new IllegalStateException(reason);
+            }
+        };
+    }
+
     private record Listing(List<ExternalNewsItem> items, NewsSourceState state) {
     }
 
@@ -291,22 +333,61 @@ public final class CombinedNews {
         List<ExternalNewsItem> read();
     }
 
+    private Listing market(ExternalNewsPort source, Instant now, boolean asked) {
+        return listing(source.provider() + "/market", () -> source.marketNews(now), now, asked);
+    }
+
+    private Listing company(ExternalNewsPort source, String symbol, Instant now, boolean asked) {
+        return listing(source.provider() + "/company/" + symbol, () -> source.companyNews(symbol, now), now, asked);
+    }
+
     /**
-     * Read one listing, at most once per refresh interval. An empty or failed read keeps the last
-     * valid list and reports it as stale; first observations survive every refresh.
+     * Read one listing, at most once per refresh interval and once at a time.
      *
      * @param asked false to take what was read last, however old it is
      */
     private Listing listing(String key, Source source, Instant now, boolean asked) {
-        Optional<ExternalNewsStore.Listing> known = store.read(key);
-        Instant attempted = lastAttempt.get(key);
-        if (!asked || attempted != null && Duration.between(attempted, now).compareTo(refreshAfter) < 0) {
-            NewsSourceState failure = lastFailure.get(key);
-            if (failure != null) return withKept(known, failure);
-            return known.isEmpty() || known.get().items().isEmpty() ? new Listing(List.of(), NewsSourceState.failed(""))
-                    : new Listing(known.get().items(), NewsSourceState.ok(known.get().fetchedAt()));
+        if (!asked || readLately(key, now)) return standing(key);
+        ReentrantLock one = reading.computeIfAbsent(key, any -> new ReentrantLock());
+        one.lock();
+        try {
+            // Whoever had to wait here gets what the one before has just read.
+            return readLately(key, now) ? standing(key) : read(key, source, now);
+        } finally {
+            one.unlock();
         }
-        lastAttempt.put(key, now);
+    }
+
+    private boolean readLately(String key, Instant now) {
+        Instant attempted = lastAttempt.get(key);
+        return attempted != null && Duration.between(attempted, now).compareTo(refreshAfter) < 0;
+    }
+
+    /** What was read last. */
+    private Listing standing(String key) {
+        Optional<ExternalNewsStore.Listing> known = store.read(key);
+        NewsSourceState failure = lastFailure.get(key);
+        if (failure != null) return withKept(known, failure);
+        return known.isEmpty() || known.get().items().isEmpty() ? new Listing(List.of(), NewsSourceState.failed(""))
+                : new Listing(known.get().items(), NewsSourceState.ok(known.get().fetchedAt()));
+    }
+
+    private Listing read(String key, Source source, Instant now) {
+        long wish = again.get();
+        try {
+            return ask(key, source, now);
+        } finally {
+            lastAttempt.put(key, now);
+            if (again.get() != wish) lastAttempt.remove(key, now);
+        }
+    }
+
+    /**
+     * An empty or failed read keeps the last valid list and reports it as stale; first observations survive every
+     * refresh.
+     */
+    private Listing ask(String key, Source source, Instant now) {
+        Optional<ExternalNewsStore.Listing> known = store.read(key);
         NewsSourceState failure;
         try {
             List<ExternalNewsItem> fresh = source.read();
@@ -316,7 +397,7 @@ public final class CombinedNews {
                 lastFailure.remove(key);
                 return new Listing(remembered, NewsSourceState.ok(now));
             }
-            failure = NewsSourceState.failed("Quelle lieferte eine leere Liste");
+            failure = NewsSourceState.failed(EMPTY);
         } catch (ExternalNewsPort.SwitchedOff off) {
             // The user's choice, not an outage: the last list of a source that was switched off is not shown again.
             store.write(key, new ExternalNewsStore.Listing(now, List.of()));

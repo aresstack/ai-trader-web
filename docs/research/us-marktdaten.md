@@ -10,11 +10,10 @@ Anbieter gegen einen anderen getauscht wird. Handelsregeln gehören nicht dazu.
 | Werkzeug | Liefert | Quelle |
 | --- | --- | --- |
 | `data_sources` | Liste der Quellen mit Bedingungen und ob sie gerade bereit sind | alle |
-| `data_news` | Meldungen zu einem US-Symbol oder zur allgemeinen Lage, je Quelle mit Stand | GDELT, Marketaux, Finnhub |
+| `data_news`, `data_article` | Nachrichten aus dem Bestand, den auch das Fenster „Nachrichten“ zeigt, und der Text dahinter, siehe [Ein Bestand für alle Nachrichten](../architecture/nachrichten-bestand.md) | alle Nachrichtenquellen; Text von comdirect, Argos oder SEC EDGAR |
 | `data_filings` | Pflichtmeldungen des Unternehmens (8-K, 10-Q, 10-K) mit Zeit und Link | SEC EDGAR |
 | `data_company`, `data_analysts` | Geschäftszahlen und Analystenbewertungen jeder Aktie, siehe [Unternehmensdaten](unternehmensdaten.md) | SEC EDGAR, Informer, Finnhub |
 | `data_rates` | Renditen der US-Staatsanleihen je Laufzeit, effektiver Leitzins mit Zielband, SOFR | US-Finanzministerium, New York Fed |
-| `data_article` | Text eines einzelnen Artikels; bei einem SEC-Link der Meldungstext samt Pressemitteilung | Argos, SEC EDGAR |
 
 Jede Antwort nennt ihre Quelle und sagt ausdrücklich, wenn eine Quelle nichts geliefert hat und warum. Die
 Werkzeuge lesen nur; keines berührt eine Order. Sie stehen den Beratern im Programm und einem Assistenten
@@ -54,7 +53,7 @@ Auszug und Stimmung einer Meldung gehen nur an die Berater und werden nicht auf 
 
 ## Artikel lesen
 
-`data_article` öffnet einen einzelnen Artikel über Argos, den eigenen Browserdienst
+Den Text einer Meldung von comdirect liefert die Verbindung. Einen Artikel im Netz öffnet `data_article` über Argos, den eigenen Browserdienst
 (github.com/aresstack/argos), so wie ein Mensch den Link öffnet. Das Programm spricht dazu das Model Context
 Protocol mit der eingetragenen Adresse und ruft dort `web_open` (oder `web_open_url`) auf.
 

@@ -8,6 +8,7 @@ import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.ReadNewsArticle;
 import com.aresstack.aitrader.application.SecurityInformation;
 import com.aresstack.aitrader.application.Watchlists;
+import com.aresstack.aitrader.application.news.story.NewsDesk;
 import com.aresstack.aitrader.application.workspace.ListingPreference;
 import com.aresstack.aitrader.application.workspace.Perspectives;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommandBus;
@@ -41,6 +42,7 @@ import demo.ui.fx.BrokerInstruments;
 import demo.ui.fx.informer.CompanyDesk;
 import demo.ui.fx.informer.JsonIndexDataStore;
 import demo.ui.fx.informer.JsonSecurityInfoStore;
+import demo.ui.fx.research.news.NewsDesks;
 import demo.ui.fx.watchlist.LocalWatchlistStore;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
@@ -127,6 +129,11 @@ final class DemoLab {
         services.provide(DailyHistory.class, prices);
         services.provide(IndexUniverses.class, new IndexUniverses(indexes::catalog, indexes::composition));
         data = new LabData(context, services, CompanyDesk.lookup(context, false), symbol -> Optional.empty(), clock);
+    }
+
+    /** From now on there are the news of the demo's broker, at the one place the news window reads them from as well. */
+    void readNews() {
+        services.provide(NewsDesk.class, NewsDesks.of(context.news(), environment.clock()));
     }
 
     /** From now on the demo's warrants and certificates are looked up and calculated as in the program. */

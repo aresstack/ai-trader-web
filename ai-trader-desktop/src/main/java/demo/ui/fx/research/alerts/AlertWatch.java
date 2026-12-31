@@ -33,7 +33,8 @@ final class AlertWatch implements AutoCloseable {
         this.notices = notices;
         this.afterwards = afterwards;
         this.connection = connection;
-        follow = (observable, before, state) -> desk.connected(state == ConnectionController.State.CONNECTED);
+        // Opening every feed anew takes a moment, which the window is not to wait for.
+        follow = (observable, before, state) -> timer.execute(() -> connected(state == ConnectionController.State.CONNECTED));
         if (connection != null) {
             desk.connected(connection.state() == ConnectionController.State.CONNECTED);
             connection.stateProperty().addListener(follow);
@@ -49,6 +50,14 @@ final class AlertWatch implements AutoCloseable {
         timer.scheduleWithFixedDelay(this::look, SECONDS, SECONDS, TimeUnit.SECONDS);
     }
 
+    private void connected(boolean now) {
+        try {
+            desk.connected(now);
+        } catch (RuntimeException failure) {
+            LOG.log(System.Logger.Level.WARNING, "Alarme nicht neu verbunden", failure);
+        }
+    }
+
     private void look() {
         try {
             desk.tick();
@@ -60,8 +69,8 @@ final class AlertWatch implements AutoCloseable {
     }
 
     @Override public void close() {
-        timer.shutdownNow();
         if (connection != null) connection.stateProperty().removeListener(follow);
+        timer.shutdownNow();
         notices.close();
         desk.close();
     }

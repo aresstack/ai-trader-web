@@ -192,7 +192,7 @@ class WatchlistInTheDemoTest {
     /** The card for a value: its reasons in whole sentences, its range, its next date and since when it is watched. */
     private void theCardSaysMoreThanTheRow() throws Exception {
         String card = onFx(() -> {
-            WatchModel model = new WatchModel(desk.context(), WatchDesk.of(desk.context()), List.of(), new WatchModel.Listener() {
+            WatchModel model = new WatchModel(desk.context(), WatchDesk.of(desk.context()), List.of(), desk.stage().getScene().getRoot(), new WatchModel.Listener() {
                 @Override public void valuesChanged() {
                 }
 
@@ -217,7 +217,7 @@ class WatchlistInTheDemoTest {
 
     /** The one line about time and movement comes a moment after the card, and leaves with the next share. */
     private void aWarrantSaysWhatItStillNeeds() throws Exception {
-        WatchModel model = onFx(() -> new WatchModel(desk.context(), WatchDesk.of(desk.context()), List.of(), new WatchModel.Listener() {
+        WatchModel model = onFx(() -> new WatchModel(desk.context(), WatchDesk.of(desk.context()), List.of(), desk.stage().getScene().getRoot(), new WatchModel.Listener() {
             @Override public void valuesChanged() {
             }
 
