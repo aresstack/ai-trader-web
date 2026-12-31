@@ -76,6 +76,16 @@ class AlertConditionsTest {
             return alert.condition().missing(situation(List.of()));
         }
 
+        /** How far it still is, as the list says it. */
+        String way() {
+            return alert.condition().distance(situation(List.of())).orElseThrow().text();
+        }
+
+        /** Whether it stands behind those that can still go off. */
+        boolean behind() {
+            return !alert.condition().already(situation(List.of())).isEmpty();
+        }
+
         boolean look(List<Happening> happened) {
             Finding finding = alert.condition().check(situation(happened));
             alert = alert.with(finding.memory());
@@ -137,6 +147,55 @@ class AlertConditionsTest {
     }
 
     @Test
+    void whatHasBeenToldIsNotCalledNear() {
+        Watched watched = new Watched(new ChangeCondition(ChangeCondition.Since.TODAY, ChangeCondition.Direction.DOWN, of(8)), DEMO, 100);
+        watched.price("2027-03-10T10:00", 95, 100d);
+        assertEquals("noch 3,2 %", watched.way());
+        assertFalse(watched.behind());
+        assertTrue(watched.price("2027-03-10T10:01", 91.5, 100d));
+        assertEquals("schon gemeldet", watched.way());
+        watched.price("2027-03-10T10:02", 93.5, 100d);
+        assertEquals("schon gemeldet", watched.way(), "it has not recovered by a quarter of the fall, so nothing would come");
+        assertTrue(watched.behind());
+        watched.price("2027-03-10T10:03", 95, 100d);
+        assertEquals("noch 3,2 %", watched.way());
+        assertTrue(watched.price("2027-03-10T10:04", 91.5, 100d));
+        watched.price("2027-03-11T09:30", 91, 91.5);
+        assertEquals("noch 7,5 %", watched.way(), "a new day begins anew");
+
+        Watched either = new Watched(new ChangeCondition(ChangeCondition.Since.SET, ChangeCondition.Direction.ANY, of(2)), DEMO, 100);
+        assertTrue(either.price("2027-03-10T10:01", 101, null) || either.price("2027-03-10T10:02", 102.5, null));
+        assertEquals("schon gemeldet", either.way());
+        either.price("2027-03-10T10:03", 99, null);
+        assertEquals("noch 1,0 %", either.way(), "to the other side it is still open");
+    }
+
+    @Test
+    void whatWasSoBeforeTheAlarmHasToComeBackFirst() {
+        Watched change = new Watched(new ChangeCondition(ChangeCondition.Since.TODAY, ChangeCondition.Direction.DOWN, of(5)), DEMO, 93);
+        assertFalse(change.price("2027-03-10T10:00", 93, 100d));
+        assertEquals("schon darunter", change.way());
+        assertEquals("Der Kurs steht schon darunter. Es zählt, sobald er von oben wiederkommt.", change.alert.condition().already(change.situation(List.of())));
+
+        Watched entry = new Watched(new EntryCondition(true, of(5), instrument -> Optional.of(new Money(of(100), "EUR"))), DEMO, 90);
+        assertFalse(entry.price("2027-03-10T10:00", 90, null));
+        assertEquals("schon darunter", entry.way());
+        assertTrue(entry.behind());
+        entry.price("2027-03-10T10:01", 97, null);
+        assertEquals("noch 2,1 %", entry.way());
+
+        Watched high = new Watched(new ExtremeCondition(true), DEMO, 102);
+        high.days = List.of(day("2027-03-08", 100, 10), day("2027-03-09", 101, 10));
+        assertFalse(high.price("2027-03-10T10:00", 102, null));
+        assertEquals("schon darüber", high.way());
+        high.days = List.of(day("2027-03-09", 101, 10), day("2027-03-10", 102, 10));
+        assertTrue(high.price("2027-03-11T10:00", 103, null));
+        high.price("2027-03-11T10:01", 101.5, null);
+        assertEquals("schon gemeldet", high.way(), "a second high on the same day is none");
+        assertTrue(high.behind());
+    }
+
+    @Test
     void theLastCloseComesFromTheCandlesWhereTheVenueNamesNone() {
         Watched watched = new Watched(new ChangeCondition(ChangeCondition.Since.TODAY, ChangeCondition.Direction.UP, of(5)), DEMO, 100);
         watched.days = List.of(day("2027-03-09", 100, 10), day("2027-03-10", 101, 10));
@@ -158,8 +217,10 @@ class AlertConditionsTest {
         watched.days = days;
         assertFalse(volume(watched, "2027-03-10T10:00", 900));
         assertFalse(volume(watched, "2027-03-10T15:00", 1900));
+        assertFalse(watched.behind());
         assertTrue(volume(watched, "2027-03-10T16:00", 2500));
         assertEquals("wird heute ungewöhnlich stark gehandelt, 2,5-mal so viel wie üblich", watched.last.sentence());
+        assertTrue(watched.behind(), "today it tells nothing more");
         assertFalse(volume(watched, "2027-03-10T17:00", 3500));
         Watched late = new Watched(new VolumeCondition(of(2)), DEMO, 100);
         late.days = days;

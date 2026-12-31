@@ -71,8 +71,8 @@
   },
   {
     "window": "indices",
-    "purpose": "Alle wichtigen Indizes auf einen Blick, und dahinter die Aktien, die in ihnen stecken.",
-    "howto": ["markt-heute", "land-auswaehlen", "index-chart", "index-als-watchlist"],
+    "purpose": "Alle wichtigen Indizes auf einen Blick, und zu jedem die Aktien, die ihn heute ziehen oder bremsen.",
+    "howto": ["markt-heute", "index-gewinner", "land-auswaehlen", "index-chart", "index-als-watchlist"],
     "lesson": "usa/us-werte-finden",
     "terms": ["Index", "S&P 500", "Marktbreite"]
   },
@@ -121,7 +121,7 @@
   {
     "window": "company",
     "purpose": "Was die Firma tut, was sie verdient und welche Dividende sie zahlt.",
-    "howto": ["was-verdient-die-firma", "kgv-finden", "dividende-finden", "analysten-meinung", "firmen-vergleichen", "kennzahlen-neu-laden"],
+    "howto": ["was-verdient-die-firma", "letztes-quartal", "kgv-finden", "dividende-finden", "analysten-meinung", "firmen-vergleichen", "kennzahlen-neu-laden"],
     "lesson": "unternehmen/umsatz-gewinn-marge",
     "terms": ["Umsatz", "Gewinn", "KGV", "Bilanz", "Dividende"]
   },
@@ -288,10 +288,10 @@
   },
   {
     "window": "evaluation",
-    "purpose": "Zeigt, was deine echten Geschäfte gebracht haben, mit Gebühren und Steuern.",
-    "howto": ["echtes-ergebnis", "steuern-verstehen", "verluste-verrechnen"],
-    "lesson": "risiko/handelstagebuch",
-    "terms": ["Auswertung", "Realisierter Gewinn", "Gebühren", "Verlusttopf"]
+    "purpose": "Rechnet in Euro nach, was eine Strategie gebracht hätte, und was ein anderer Stopp oder ein anderes Ziel geändert hätte.",
+    "howto": ["strategie-in-euro", "stopp-ausprobieren", "strategie-mit-schein", "steuern-verstehen", "verluste-verrechnen"],
+    "lesson": "pruefen/ruecktest",
+    "terms": ["Auswertung", "Rücktest", "Kaufen und Halten", "Überanpassung", "Haltedauer"]
   },
   {
     "window": "ideas",
@@ -303,7 +303,7 @@
   {
     "window": "journal",
     "purpose": "Dein Tagebuch: jeder Handel mit Grund, Ergebnis und dem, was du daraus gelernt hast.",
-    "howto": ["tagebuch-fuehren", "aus-fehlern-lernen", "womit-verdiene-ich", "handelsstil-finden", "trefferquote-lesen", "fruehere-kaeufe-einlesen", "warum-habe-ich-das-gekauft"],
+    "howto": ["tagebuch-fuehren", "aus-fehlern-lernen", "womit-verdiene-ich", "echtes-ergebnis", "handelsstil-finden", "trefferquote-lesen", "fruehere-kaeufe-einlesen", "warum-habe-ich-das-gekauft"],
     "lesson": "risiko/handelstagebuch",
     "terms": ["Handelstagebuch", "Trefferquote", "Je Euro Risiko"]
   },

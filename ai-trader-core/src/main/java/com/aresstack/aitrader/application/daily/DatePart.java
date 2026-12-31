@@ -36,9 +36,13 @@ final class DatePart {
     private static final int HEAVY = 7;
     /** What else the great figures are called, by topic of the calendar; an advisor may use any of these words. */
     private static final Map<String, List<String>> ALSO = Map.of("inflation", List.of("Inflationsrate", "Verbraucherpreise", "Teuerung"),
-            "arbeitsmarktbericht", List.of("Arbeitsmarktdaten", "Arbeitsmarktzahlen", "Arbeitsmarkt"), "zinsentscheid", List.of("Zinsentscheidung", "Leitzins", "Notenbank"),
+            "arbeitsmarktbericht", List.of("Arbeitsmarktdaten", "Arbeitsmarktzahlen", "Arbeitsmarkt"), "zinsentscheid", List.of("Zinsentscheid", "Zinsentscheidung", "Leitzins", "Notenbank"),
             "einzelhandel", List.of("Einzelhandelsumsätze", "Einzelhandel"), "wachstum", List.of("Wachstum", "Bruttoinlandsprodukt"), "ifo", List.of("ifo", "Geschäftsklima"),
             "zew", List.of("ZEW"), "pce", List.of("PCE"), "arbeitslosenantraege", List.of("Erstanträge", "Arbeitslosenhilfe"), "verbraucherstimmung", List.of("Verbrauchervertrauen"));
+    /** Names of great figures that mean nothing else: one that stands in no statement is a date somebody made up. */
+    static final List<String> FIGURES = List.of("ifo", "Ifo", "Geschäftsklima", "ZEW", "PCE", "ISM", "ADP", "OPEC", "Arbeitsmarktbericht", "Arbeitsmarktdaten", "Arbeitsmarktzahlen", "Zinsentscheid", "Zinsentscheidung",
+            "Einkaufsmanagerindex", "Erzeugerpreise", "Verbraucherpreise", "Einzelhandelsumsatz", "Einzelhandelsumsätze", "Bruttoinlandsprodukt", "Erstanträge", "Industrieaufträge", "Industrieproduktion",
+            "Verbraucherstimmung", "Verbrauchervertrauen");
 
     /**
      * A date chosen for the report.

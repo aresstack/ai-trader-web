@@ -8,6 +8,7 @@ import com.aresstack.aitrader.domain.alerts.AlertKind;
 import com.aresstack.aitrader.domain.alerts.AlertMemory;
 import com.aresstack.aitrader.domain.alerts.AlertNeed;
 import com.aresstack.aitrader.domain.alerts.AlertText;
+import com.aresstack.aitrader.domain.alerts.Distance;
 import com.aresstack.aitrader.domain.alerts.Finding;
 import com.aresstack.aitrader.domain.alerts.Situation;
 import com.aresstack.aitrader.domain.alerts.Spot;
@@ -106,6 +107,31 @@ public record ChangeCondition(Since since, Direction direction, BigDecimal perce
         if (direction != Direction.ANY) return Optional.of(markOf(reference, direction == Direction.UP));
         if (now.price().isEmpty()) return Optional.empty();
         return Optional.of(markOf(reference, now.price().get().price().compareTo(reference) >= 0));
+    }
+
+    /** With "either way" that of the nearer mark. */
+    private Optional<Mark.Way> way(Situation now) {
+        if (direction != Direction.ANY) return Optional.of(direction == Direction.UP ? Mark.Way.UP : Mark.Way.DOWN);
+        return reference(now).flatMap(reference -> now.price().map(spot -> spot.price().compareTo(reference) >= 0 ? Mark.Way.UP : Mark.Way.DOWN));
+    }
+
+    /** Whether it has told this move, and the price has not made up for enough of it to tell it again. */
+    private boolean told(Situation now, Mark.Way way) {
+        return (since == Since.SET || now.memory().get("day").filter(now.day().toString()::equals).isPresent())
+                && now.memory().get(way == Mark.Way.UP ? "up" : "down").filter(Mark.DONE::equals).isPresent();
+    }
+
+    @Override public Optional<Distance> distance(Situation now) {
+        Mark.Way way = way(now).orElse(null);
+        Optional<Distance> left = way == null ? Optional.empty() : mark(now).flatMap(mark -> now.price().flatMap(spot -> Mark.distance(spot.price(), mark, way)));
+        return left.map(there -> told(now, way) ? new Distance(there.percent(), Mark.TOLD) : there);
+    }
+
+    @Override public String already(Situation now) {
+        Mark.Way way = way(now).orElse(null);
+        if (way == null) return "";
+        if (told(now, way)) return "Das ist schon gemeldet. Es zählt wieder, sobald der Kurs ein Stück zurück ist.";
+        return mark(now).flatMap(mark -> now.price().map(spot -> Mark.already(spot.price(), mark, way))).orElse("");
     }
 
     @Override public Finding check(Situation now) {

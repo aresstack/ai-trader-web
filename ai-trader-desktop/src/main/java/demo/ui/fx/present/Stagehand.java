@@ -71,7 +71,7 @@ public final class Stagehand {
     /** Windows that are shown and read but not operated. */
     private static final Set<PanelKind> SHOWN_ONLY = Set.of(PanelKind.ORDER, PanelKind.ASSISTANT);
     /** Windows without a chain in the title that nevertheless are about the security one hands them. */
-    private static final Set<PanelKind> ABOUT_ONE = Set.of(PanelKind.TRADE_PLAN, PanelKind.EVALUATION, PanelKind.PULLBACKS);
+    private static final Set<PanelKind> ABOUT_ONE = Set.of(PanelKind.TRADE_PLAN, PanelKind.PULLBACKS);
     /** So long a button is framed before it is pressed, in milliseconds. */
     private static final long PRESS_AFTER = 500;
     /** So long after a change a window may begin with what follows from it: many wait until nothing more is typed, in milliseconds. */

@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.events.EventQuery;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.Candle;
+import com.aresstack.aitrader.domain.FundamentalFigure;
 import com.aresstack.aitrader.domain.HistoryRequest;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
@@ -24,6 +25,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -67,6 +69,27 @@ class DemoReportsTest {
             assertTrue(past.stream().allMatch(report -> report.published().isBefore(NOW) && report.periodEnd().isBefore(report.day())), symbol);
             LocalDate today = LocalDate.of(2026, 12, 30);
             assertTrue(DemoReports.between(today, today.plusDays(100)).stream().anyMatch(report -> report.subject().symbol().equals(symbol)), symbol);
+        }
+    }
+
+    @Test void theQuartersOfACompanyFitItsYears() {
+        for (String now : List.of("2026-03-02T11:30:00Z", "2026-11-20T15:00:00Z", "2026-12-31T08:00:00Z")) {
+            DemoSecurityInfo information = new DemoSecurityInfo(Clock.fixed(Instant.parse(now), ZoneId.of("Europe/Berlin")), id -> null);
+            for (DemoCompanies.Company company : DemoCompanies.everywhere()) {
+                String about = company.instrument().symbol() + " on " + now;
+                Map<String, Double> sales = information.collectFundamentals(company.isin()).figures().stream().filter(figure -> figure.label().equals("Umsatz"))
+                        .collect(Collectors.toMap(FundamentalFigure::period, figure -> figure.value().doubleValue()));
+                List<String> quarters = sales.keySet().stream().filter(period -> period.startsWith("Q")).toList();
+                if (!company.instrument().currency().equals("USD")) {
+                    assertEquals(List.of(), quarters, about + " reports once a year");
+                    continue;
+                }
+                assertEquals(8, quarters.size(), about);
+                String year = sales.keySet().stream().filter(period -> period.matches("\\d{4}")).max(String::compareTo).orElseThrow();
+                double four = 0;
+                for (int number = 1; number <= 4; number++) four += sales.get("Q" + number + " " + year);
+                assertEquals(1, four / sales.get(year), 0.12, about + ": four quarters are a year");
+            }
         }
     }
 

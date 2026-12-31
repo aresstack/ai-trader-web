@@ -80,6 +80,91 @@ class FigureTableTest {
         assertEquals(List.of("2025"), grown.years().stream().map(Year::label).toList());
     }
 
+    /** An American company: whole years, and since the last one three quarters. */
+    private static List<FundamentalFigure> american() {
+        List<FundamentalFigure> figures = new java.util.ArrayList<>(List.of(figure("Umsatz", "2024", "400", "Mio. USD"), figure("Umsatz", "2025", "440", "Mio. USD"), figure("Umsatz", "2026e", "500", "Mio. USD"),
+                figure("Umsatz", "letzte 12 Monate", "470", "Mio. USD"), figure("Jahresüberschuss", "2024", "-10", "Mio. USD"), figure("Jahresüberschuss", "2025", "20", "Mio. USD"),
+                figure("Jahresüberschuss", "letzte 12 Monate", "30", "Mio. USD"), figure("Bilanzsumme", "2024", "900", "Mio. USD"), figure("Bilanzsumme", "2025", "950", "Mio. USD"),
+                figure("Eigenkapitalquote", "2025", "40", "%"), figure("Mitarbeiter", "2025", "9000", "")));
+        String[] quarters = {"Q3 2026", "Q2 2026", "Q1 2026", "Q4 2025", "Q3 2025", "Q2 2025", "Q1 2025", "Q4 2024", "Q3 2024"};
+        int[] sold = {126, 118, 112, 114, 120, 105, 101, 103, 99};
+        for (int i = 0; i < quarters.length; i++) {
+            figures.add(figure("Umsatz", quarters[i], String.valueOf(sold[i]), "Mio. USD"));
+            figures.add(figure("Bilanzsumme", quarters[i], String.valueOf(980 - 10 * i), "Mio. USD"));
+        }
+        figures.add(figure("Eigenkapitalquote", "Q3 2026", "42.5", "%"));
+        return figures;
+    }
+
+    @Test void whatHasBeenReportedSinceTheLastYearStandsBeforeIt() {
+        FigureTable table = FigureTable.reported(company(american(), List.of()));
+        assertFalse(table.quarters());
+        assertEquals(List.of("12 Monate", "2025", "2024"), table.years().stream().map(Year::label).toList());
+        Year now = table.years().getFirst();
+        assertTrue(now.running());
+        assertEquals("letzte 12 Monate", now.name());
+        assertEquals("Die letzten vier Quartale zusammen, bis zum 3. Quartal des Geschäftsjahres 2026.\nVermögen und Schulden: der Stand am Ende dieses Quartals.", now.explanation());
+        assertEquals("", table.years().getLast().explanation());
+        assertEquals(List.of("470 Mio.", "440 Mio.", "400 Mio."), texts(table.row(CompanyFigure.REVENUE).orElseThrow()));
+        assertEquals(List.of("980 Mio.", "950 Mio.", "900 Mio."), texts(table.row(CompanyFigure.TOTAL_ASSETS).orElseThrow()), "what it owns is not added up");
+        assertEquals(List.of("42,5 %", "40 %", "–"), texts(table.row(CompanyFigure.EQUITY_RATIO).orElseThrow()));
+        assertEquals(List.of("–", "9.000", "–"), texts(table.row(CompanyFigure.EMPLOYEES).orElseThrow()), "nobody counts them every quarter");
+        assertEquals("2025 gegenüber 2024: +10 %", table.change(table.row(CompanyFigure.REVENUE).orElseThrow()), "whole years beside each other");
+        assertEquals("", table.change(table.row(CompanyFigure.NET_INCOME).orElseThrow()), "from a loss there is no percentage");
+        assertEquals("", table.change(table.row(CompanyFigure.EQUITY_RATIO).orElseThrow()));
+
+        List<FundamentalFigure> split = american();
+        split.removeIf(figure -> figure.period().startsWith("letzte"));
+        assertEquals(List.of("2025", "2024"), FigureTable.reported(company(split, List.of())).years().stream().map(Year::label).toList(), "nobody can add the quarters up");
+        List<FundamentalFigure> complete = american();
+        complete.removeIf(figure -> figure.period().endsWith(" 2026"));
+        assertEquals(List.of("2025", "2024"), FigureTable.reported(company(complete, List.of())).years().stream().map(Year::label).toList(), "the last twelve months are the last year");
+    }
+
+    @Test void whatTheShareCostsTodayStandsWithTheLastTwelveMonths() {
+        List<FundamentalFigure> figures = american();
+        figures.add(figure("KGV", "2025", "18", ""));
+        FigureTable table = FigureTable.reported(company(figures, List.of()));
+        assertEquals(List.of("–", "18", "–"), texts(table.row(CompanyFigure.PE).orElseThrow()), "a provider only knows what it was at the end of a year");
+        FigureTable today = table.today(java.util.Map.of(CompanyFigure.PE, new BigDecimal("24.36"), CompanyFigure.PCF, new BigDecimal("12"), CompanyFigure.EQUITY_RATIO, new BigDecimal("99"),
+                CompanyFigure.MARKET_VALUE, new BigDecimal("7300000000")));
+        assertEquals(List.of("24,4", "18", "–"), texts(today.row(CompanyFigure.PE).orElseThrow()));
+        assertEquals(List.of("12", "–", "–"), texts(today.row(CompanyFigure.PCF).orElseThrow()), "a ratio no source states has a row of its own");
+        assertEquals(CompanyFigure.PCF.explanation(), today.row(CompanyFigure.PCF).orElseThrow().explanation());
+        assertEquals(List.of("42,5 %", "40 %", "–"), texts(today.row(CompanyFigure.EQUITY_RATIO).orElseThrow()), "what the company states itself stays");
+        assertEquals(List.of("Eigenkapitalquote", "KGV", "KCV", "Marktkapitalisierung"), today.blocks().getLast().rows().stream().map(Row::label).toList(), "in the order they are always read in");
+        assertEquals("7,3 Mrd.", texts(today.row(CompanyFigure.MARKET_VALUE).orElseThrow()).getFirst());
+        assertTrue(today.years().getFirst().explanation().endsWith("\nKGV, KUV und Ähnliches: zum Kurs von heute."), today.years().getFirst().explanation());
+        assertEquals(table.years().subList(1, 3), today.years().subList(1, 3));
+
+        assertEquals(table, table.today(java.util.Map.of()));
+        figures.removeIf(figure -> figure.period().startsWith("letzte"));
+        FigureTable yearly = FigureTable.reported(company(figures, List.of()));
+        assertEquals(yearly, yearly.today(java.util.Map.of(CompanyFigure.PE, new BigDecimal("24.36"))), "today's price does not belong to a year that is over");
+    }
+
+    @Test void theLastEightQuartersStandBesideTheirOwnYearBefore() {
+        FigureTable table = FigureTable.quarters(company(american(), List.of()));
+        assertTrue(table.quarters());
+        assertEquals(List.of("Q3 2026", "Q2 2026", "Q1 2026", "Q4 2025", "Q3 2025", "Q2 2025", "Q1 2025", "Q4 2024"), table.years().stream().map(Year::label).toList());
+        assertEquals("3. Quartal des Geschäftsjahres 2026", table.years().getFirst().explanation());
+        assertEquals("Q3 2026 gegenüber Q3 2025: +5 %", table.change(table.row(CompanyFigure.REVENUE).orElseThrow()), "never against the quarter before");
+        assertTrue(table.row(CompanyFigure.EMPLOYEES).isEmpty());
+        assertTrue(table.row(CompanyFigure.NET_INCOME).isEmpty(), "a whole year is no quarter");
+        List<FundamentalFigure> earned = american();
+        earned.add(figure("Jahresüberschuss", "Q3 2026", "9", "Mio. USD"));
+        assertEquals("Gewinn nach Steuern", FigureTable.quarters(company(earned, List.of())).row(CompanyFigure.NET_INCOME).orElseThrow().label(), "nothing of a quarter is called after the year");
+        assertEquals("Jahresüberschuss", FigureTable.reported(company(earned, List.of())).row(CompanyFigure.NET_INCOME).orElseThrow().label());
+
+        assertTrue(FigureTable.quarters(CompanyFigures.none()).isEmpty());
+        List<FundamentalFigure> yearly = american();
+        yearly.removeIf(figure -> figure.period().startsWith("Q"));
+        assertTrue(FigureTable.quarters(company(yearly, List.of())).isEmpty(), "a balance at the end of a year makes no quarter");
+        List<FundamentalFigure> former = american();
+        former.add(figure("Umsatz", "2027", "600", "Mio. USD"));
+        assertTrue(FigureTable.quarters(company(former, List.of())).isEmpty(), "a company that no longer reports quarters");
+    }
+
     @Test void moneyInAnotherCurrencyNamesItAndTwoRowsOfOneFigureKeepTheirNames() {
         FigureTable table = FigureTable.reported(company(List.of(
                 figure("Umsatz", "2023/24", "900", "Mio. EUR"), figure("Umsatz", "2024/25", "1.1", "Mrd. USD"),

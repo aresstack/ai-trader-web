@@ -81,7 +81,8 @@ class ProductNoticesTest {
             assertTrue(alarms.find(turbo).map(Alert::line).orElseThrow().startsWith("Demo Turbo Long 5 % vor dem Knock-out"));
             // Told once more, for a card leaves by itself after some seconds.
             notifications.tell(notice);
-            await("their cards", () -> onFx(() -> card(desk, "Alarm gesetzt").isPresent() && card(desk, notice.title()).isPresent()));
+            await("the card of the warrant", () -> onFx(() -> card(desk, notice.title()).isPresent()));
+            assertFalse(onFx(() -> card(desk, "Alarm gesetzt").isPresent()), "nobody has asked for that alarm, so it only stands in the list");
             both("product-notices", desk.stage().getScene().getRoot());
 
             // A click shows how the product stands.

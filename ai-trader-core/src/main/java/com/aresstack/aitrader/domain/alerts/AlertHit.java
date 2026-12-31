@@ -15,6 +15,8 @@ import java.util.Objects;
  * @param seen     the user has confirmed it
  */
 public record AlertHit(Instant time, BigDecimal price, String headline, String sentence, String detail, boolean missed, boolean seen) {
+    private static final String FROM_THEN = "(heute|morgen|in \\d+ Tagen) ";
+
     public AlertHit {
         Objects.requireNonNull(time, "time");
         headline = headline == null ? "" : headline;
@@ -25,6 +27,12 @@ public record AlertHit(Instant time, BigDecimal price, String headline, String s
     /** @param now the moment of the look; it counts when the condition names no time of its own */
     public static AlertHit of(Finding.Hit hit, Instant now, boolean missed) {
         return new AlertHit(hit.time() == null ? now : hit.time(), hit.price(), hit.headline(), hit.sentence(), hit.detail(), missed, false);
+    }
+
+    /** The same told on another day: "heute" and "morgen" counted from the day it happened. */
+    public AlertHit later() {
+        return new AlertHit(time, price, headline.replaceFirst("^" + FROM_THEN, ""), sentence.replaceFirst("^: " + FROM_THEN, ": ")
+                .replace("wird heute ", "wurde ").replace(" heute ", " "), detail, missed, seen);
     }
 
     public AlertHit confirmed() {

@@ -78,7 +78,7 @@ class AlertsWindowTest {
     }
 
     private List<String> names() throws Exception {
-        return onFx(() -> table().getItems().stream().map(row -> row.view().alert().instrument() == null ? "Alle Werte" : row.view().alert().name()).toList());
+        return onFx(() -> table().getItems().stream().map(row -> row.view().alert().name().isBlank() ? "Alle Werte" : row.view().alert().name()).toList());
     }
 
     private String status() throws Exception {
@@ -206,6 +206,61 @@ class AlertsWindowTest {
         });
         await("it is done", () -> view("Demo Chemie AG").state() == AlertView.State.DONE);
         await("it has gone down again", () -> !names().getFirst().equals("Demo Chemie AG"));
+    }
+
+    /** An alarm for a list stands there once, and besides it whatever one of its securities has reported. */
+    @Test void anAlarmForAListNamesTheNearestAndThoseThatHaveReported() throws Exception {
+        open();
+        String each = "Jeder in „Meine Basiswerte“";
+        await("its securities are watched", () -> desk().find("demo-list").isPresent() && !view(each).beginning() && view(each).distance() != null);
+        AlertView next = view(each).parts().getFirst();
+        Thread.sleep(1200);
+        assertEquals(next.distance().text(), onFx(() -> ((Labeled) row(each).orElseThrow().lookup(".alert-stand")).getText()));
+        assertTrue(shown(".alert-name .label").containsAll(List.of(each, "−8 % heute  ·  am nächsten: " + next.alert().name())), String.valueOf(shown(".alert-name .label")));
+        assertEquals(List.of(), cut());
+        wide(0);
+        assertTrue(shown(".alert-name .label").stream().anyMatch(name -> name.startsWith("Meine ")), "where it is narrow the name of the list is enough: " + shown(".alert-name .label"));
+        wide(0.25);
+
+        choose(each);
+        press("Jetzt auslösen (Demo)");
+        await("one of them has reported", () -> desk().unseen().stream().anyMatch(alert -> alert.partOf().equals("demo-list")));
+        String part = desk().unseen().stream().filter(alert -> alert.partOf().equals("demo-list")).findFirst().orElseThrow().id();
+        await("it has a row of its own", () -> onFx(() -> item(part).isPresent()));
+        assertEquals(AlertView.State.ARMED, view(each).state(), "the others go on being watched");
+        assertTrue(names().indexOf(next.alert().name()) < names().indexOf(each), "on top of the one for the list: " + names());
+        await("another one is the nearest now", () -> view(each).parts().getFirst().alert().name().equals(next.alert().name()) ? false
+                : shown(".alert-name .label").contains("−8 % heute  ·  am nächsten: " + view(each).parts().getFirst().alert().name()));
+        await("there is room for all of it", () -> cut().isEmpty());
+        program.shot("alerts-window-list.png");
+
+        // Seen, it is only the list again, until somebody asks for what has gone off.
+        onFx(() -> {
+            desk().seen(part);
+            return null;
+        });
+        await("its row is gone", () -> onFx(() -> item(part).isEmpty()));
+        ChoiceMenu<?> filter = onFx(() -> DemoDesk.control("alerts-filter", ChoiceMenu.class).orElseThrow());
+        onFx(() -> {
+            filter.getItems().stream().filter(item -> item.getText().equals("Ausgelöst")).findFirst().orElseThrow().fire();
+            return null;
+        });
+        await("there it is", () -> onFx(() -> item(part).filter(row -> row.view().state() == AlertView.State.DONE).isPresent()));
+        onFx(() -> {
+            table().getSelectionModel().clearSelection();
+            table().getSelectionModel().select(item(part).orElseThrow());
+            table().requestFocus();
+            table().fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.SPACE, false, false, false, false));
+            table().fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.DELETE, false, false, false, false));
+            return null;
+        });
+        assertTrue(desk().find("demo-list").orElseThrow().on(), "a single one of a list can neither be switched nor deleted");
+        List<String> offered = menu().stream().map(MenuItem::getText).filter(Objects::nonNull).toList();
+        assertTrue(offered.contains("Alarm für „Meine Basiswerte“ ändern …") && !offered.contains("Löschen") && !offered.contains("Einschalten"), offered.toString());
+    }
+
+    private Optional<AlertsPanel.Row> item(String alarm) {
+        return table().getItems().stream().filter(row -> row.view().alert().id().equals(alarm)).findFirst();
     }
 
     /** The height at which the text of this part of a row is drawn. */

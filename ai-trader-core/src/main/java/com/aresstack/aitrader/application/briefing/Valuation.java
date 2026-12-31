@@ -189,7 +189,7 @@ public record Valuation(List<Measure> measures, Answer answer, boolean loss) {
     }
 
     /** Shares of a year, or the newest count for year 0: stated, else profit divided by profit per share. */
-    private static BigDecimal shares(CompanyFigures figures, int year) {
+    static BigDecimal shares(CompanyFigures figures, int year) {
         List<CompanyFigures.Year> stated = figures.reported(CompanyFigure.SHARES);
         if (year == 0) {
             Optional<CompanyFigures.Year> newest = figures.newest(CompanyFigure.SHARES);
@@ -230,11 +230,11 @@ public record Valuation(List<Measure> measures, Answer answer, boolean loss) {
         return Optional.of(measure(Kind.DIVIDEND, now, past, positive(peers.stream().map(Peer::dividendYield).toList())));
     }
 
-    private record Multiple(BigDecimal value, String basis) {
+    record Multiple(BigDecimal value, String basis) {
     }
 
     /** Today's price of a number of shares against a figure. */
-    private static Optional<Multiple> multiple(SharePrices prices, CompanyFigures.Year figure, BigDecimal shares) {
+    static Optional<Multiple> multiple(SharePrices prices, CompanyFigures.Year figure, BigDecimal shares) {
         return prices.today(figure.unit()).map(price -> {
             BigDecimal ratio = ratio(price.value().multiply(shares), figure.value());
             return ratio == null ? null : new Multiple(ratio, basis(figure) + price.how());

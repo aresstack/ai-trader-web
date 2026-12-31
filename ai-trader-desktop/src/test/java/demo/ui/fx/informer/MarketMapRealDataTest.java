@@ -1,8 +1,10 @@
 package demo.ui.fx.informer;
 
 import com.aresstack.aitrader.application.MarketMap;
+import com.aresstack.aitrader.application.indexes.IndexGuide;
 import com.aresstack.aitrader.application.port.IndexDataStore;
 import com.aresstack.aitrader.domain.IndexComposition;
+import com.aresstack.aitrader.domain.MarketGeography;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -41,9 +43,21 @@ class MarketMapRealDataTest {
         assertTrue(dax.contains("MDAX Performance-Index"), dax.toString());
         List<String> germany = names(MAP.indexes(MarketMap.Filter.ALL.withText("Deutschland")));
         assertTrue(germany.containsAll(List.of("DAX Performance-Index", "TecDAX", "SDAX Performance-Index", "CDAX")), germany.toString());
-        // Sector indexes carry no region at Comdirect; their country comes from the members.
-        assertTrue(germany.contains("DAXsector Chemicals Performance-I.."), germany.toString());
+        // Sector indexes carry no region at Comdirect; where they are at home the guide says, however few members they have.
+        assertTrue(germany.containsAll(List.of("DAXsector Chemicals Performance-I..", "DAXsubsector Real Estate Performa..")), germany.toString());
         assertEquals(germany, names(MAP.indexes(MarketMap.Filter.ALL.withCountry("Deutschland"))));
+    }
+
+    /** Whoever picks a country finds everything the list shows below its heading, and every index has a name people know. */
+    @Test void everyIndexStandsInTheGuideAndIsFoundByThePlaceOfItsHeading() {
+        IndexGuide guide = IndexGuide.bundled();
+        for (MarketMap.IndexEntry entry : MAP.indexes()) {
+            IndexGuide.About about = guide.about(entry.index().isin()).orElseThrow(() -> new AssertionError(entry.index() + " has no line in index-guide.tsv"));
+            // Below "Europa" and the like stands also what comdirect lists under a neighbouring region.
+            about.heading().home().filter(home -> about.heading().sectors() || MarketGeography.countryNamed(home).isPresent())
+                    .ifPresent(home -> assertTrue(entry.countries().contains(home) || entry.regions().contains(home),
+                            about.name() + " stands below " + about.heading().label() + " but is at home in " + entry.regions() + entry.countries()));
+        }
     }
 
     @Test void regionCountryAndSectorChoicesComeFromTheData() {

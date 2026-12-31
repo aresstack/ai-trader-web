@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.currency.ReferenceRateSource;
 import com.aresstack.aitrader.application.currency.ReferenceRateTable;
 import com.aresstack.aitrader.application.currency.SharedCurrencyRates;
+import com.aresstack.aitrader.application.fundamentals.CompanyFigure;
 import com.aresstack.aitrader.application.fundamentals.CompanyFigures;
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.domain.AnalystConsensus;
@@ -100,6 +101,51 @@ class StockBriefingTest {
         assertEquals(MoveComparison.Verdict.QUIET, page.explanations().getFirst().comparison().verdict());
         assertTrue(page.explanations().getLast().move().percent() < -10);
         assertEquals(bars.get(bars.size() - 7).session(), page.explanations().getLast().move().session());
+    }
+
+    /** Whole years, and since the last one two quarters. */
+    private static SecurityFundamentals sinceTheYear(String currency, String earned) {
+        List<FundamentalFigure> figures = new ArrayList<>(List.of(
+                Samples.figure("Ergebnis je Aktie", "2025", "4", currency), Samples.figure("Umsatz", "2025", "1000", "Mio. " + currency), Samples.figure("Dividende je Aktie", "2025", "1", currency),
+                Samples.figure("Ergebnis je Aktie", "letzte 12 Monate", earned, currency), Samples.figure("Umsatz", "letzte 12 Monate", "1200", "Mio. " + currency),
+                Samples.figure("Operativer Cashflow", "letzte 12 Monate", "360", "Mio. " + currency), Samples.figure("Dividende je Aktie", "letzte 12 Monate", "1.8", currency),
+                Samples.figure("Jahresüberschuss", "letzte 12 Monate", earned.startsWith("-") ? "-100" : "150", "Mio. " + currency)));
+        for (String quarter : List.of("Q2 2026", "Q1 2026", "Q4 2025", "Q3 2025")) {
+            figures.add(new FundamentalFigure("Umsatz", quarter, new BigDecimal("300"), "Mio. " + currency, FundamentalFigure.Kind.HISTORICAL, null));
+            figures.add(new FundamentalFigure("Eigenkapital", quarter, new BigDecimal("600"), "Mio. " + currency, FundamentalFigure.Kind.HISTORICAL, null));
+            figures.add(new FundamentalFigure("Aktien im Umlauf", quarter, new BigDecimal("40"), "Mio.", FundamentalFigure.Kind.HISTORICAL, null));
+        }
+        return new SecurityFundamentals(Market.CHIP, "", "Demo Chip Corp", NOW, "Demo", "", DataAvailability.AVAILABLE, false, null, figures, List.of(), null);
+    }
+
+    private StockBriefing at90(SecurityFundamentals company) {
+        return StockBriefing.of(chip, prices(1).with(BriefingFacts.COMPANY, List.of(company), NOW), new StockBriefing.Quote(new BigDecimal("90"), null, "USD", NOW, true), NOW);
+    }
+
+    private static double ratio(StockBriefing page, CompanyFigure figure) {
+        return page.ratios().get(figure).doubleValue();
+    }
+
+    @Test void todaysPriceIsSetAgainstTheLastTwelveMonths() {
+        StockBriefing page = at90(sinceTheYear("USD", "3.6"));
+        assertEquals(25, ratio(page, CompanyFigure.PE), 1e-6);
+        assertEquals(3, ratio(page, CompanyFigure.PS), 1e-6, "40 million shares of 90 against 1.2 billion of revenue");
+        assertEquals(6, ratio(page, CompanyFigure.PB), 1e-6);
+        assertEquals(10, ratio(page, CompanyFigure.PCF), 1e-6);
+        assertEquals(2, ratio(page, CompanyFigure.DIVIDEND_YIELD), 1e-6);
+        assertEquals(3.6e9, ratio(page, CompanyFigure.MARKET_VALUE), 1);
+        assertEquals(25, ratio(page, CompanyFigure.EQUITY_RETURN), 1e-6, "150 million earned with 600 million of its own");
+        assertEquals(page.valuation().measure(Valuation.Kind.EARNINGS).orElseThrow().now(), page.ratios().get(CompanyFigure.PE), "the same number as on the page");
+    }
+
+    @Test void aLossHasNoPriceAndAnUnknownRateNoRatio() {
+        StockBriefing loss = at90(sinceTheYear("USD", "-2.5"));
+        assertFalse(loss.ratios().containsKey(CompanyFigure.PE));
+        assertTrue(ratio(loss, CompanyFigure.EQUITY_RETURN) < 0, "a loss eats up what the company owns");
+        assertEquals(3, ratio(loss, CompanyFigure.PS), 1e-6);
+        // Without a rate a price in dollars says nothing about a profit in yen; what the company does with its own money does.
+        assertEquals(java.util.Set.of(CompanyFigure.EQUITY_RETURN), at90(sinceTheYear("JPY", "3.6")).ratios().keySet());
+        assertTrue(page(prices(1)).ratios().isEmpty());
     }
 
     @Test void theLivePriceAtTheHomeMarketCountsAndAForeignOneDoesNot() {

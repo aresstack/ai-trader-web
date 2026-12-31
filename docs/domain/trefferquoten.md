@@ -1,6 +1,6 @@
 # Trefferquoten: wie oft Muster und Signale recht hatten
 
-Stand: 2026-12-30. Kern: `application.evidence`, `domain.evidence`. Messwerk: `ai-trader-analysis`, Paket
+Stand: 2026-12-31. Kern: `application.evidence`, `domain.evidence`. Messwerk: `ai-trader-analysis`, Paket
 `analysis.evidence`. Speicher: `H2EvidenceStore` in `ai-trader-adapter-warehouse`. Oberfläche:
 `demo.ui.fx.research.evidence`.
 
@@ -113,8 +113,8 @@ dort weiter, wo sie war. Was gemessen ist, bleibt lesbar.
 
 Das Bild stammt aus dem Demo-Modus mit erfundenen Unternehmen und Kursen.
 
-`PanelKind.HIT_RATES`, `HitRateView`. Zwei Fragen, ein Fenster: Welche Signale taugen etwas, und welche Aktien zeigen sie
-gerade?
+`PanelKind.HIT_RATES`, `HitRateView`. Drei Fragen, ein Fenster: Welche Signale taugen etwas, welche Aktien zeigen sie gerade,
+und wie ging es früher weiter?
 
 - **Liste.** Alle Signale untereinander (`EvidenceRanking`): zuerst die mit messbarem Vorteil, dann die mit messbarem Nachteil,
   danach die vielen ohne Unterschied. Oben steht nicht der höchste Mittelwert, sondern der Unterschied, der am sichersten ist;
@@ -127,6 +127,15 @@ gerade?
 - **Daneben** die Karte des gewählten Signals und die Aktien, die es zeigen, mit dem Kurs seitdem. Zeigt es gerade keine, stehen
   dort die der letzten 60 Handelstage. Ein Klick markiert die Aktie, ein Doppelklick gibt sie an die verknüpften Fenster, wie in
   [jeder Liste](../oberflaeche/bausteine.md#listen-die-andere-fenster-steuern-listpick).
+- **Frühere Fälle.** Die Überschrift dieser Liste ist eine Auswahl (`SignalFinds`): „Gerade bei 12 Aktien“, „Frühere Fälle“ oder
+  „Frühere Fälle bei …“ mit der Aktie im Blick. Jede Zeile (`SignalCases`) ist ein Fall: Aktie, Tag des Signals, der kleine
+  Kursverlauf davor und danach, was ein Kauf bis zum Ende der Haltedauer gebracht hätte, und dasselbe mit einem
+  Optionsschein. Von allen Aktien zusammen sind es die neuesten 300 der Lage, deren Zahlen die Karte zeigt, und nur solche,
+  deren Haltedauer vorbei ist. Wie viele es insgesamt sind, steht nur in der Karte: Sie lässt die weg, für die es am selben Tag
+  zu wenige vergleichbare Aktien gab. Von einer einzelnen Aktie ist es jeder Fall, auch der noch läuft („bisher +2,1 %“). Weil es bei
+  ihr wenige sind, wird gezählt statt eine Quote genannt: „Nach 10 Tagen stand der Kurs in 9 von 14 Fällen höher, üblich
+  wären 7.“ Die erste Frage nach allen Aktien dauert bei 700 Aktien und zehn Jahren etwa drei Sekunden, jede weitere
+  höchstens zwei Zehntel; bis dahin steht dort „Die Fälle werden gesucht“.
 - **Wege dorthin.** Das Menü, die Suche in der Titelleiste und in jeder Karte „Trefferquote“ unter ⋯ „Alle Signale im Vergleich“.
 - **„Was ist das?“** im Rechtsklick und in jeder Karte schlägt das Signal in der Trading-Schule nach. `SignalTerms` nennt das
   Wort dazu; `SignalTermsTest` wird rot, wenn das Lexikon ein Signal nicht erklärt.
@@ -137,8 +146,8 @@ Käufe, hier um alle Aktien zusammen.
 
 ## In einem Fenster verwenden
 
-Alle Antworten kommen aus dem Speicher und dürfen im UI-Thread gefragt werden. Fehlt der Dienst oder eine Messung, ist die
-Antwort leer.
+Alle Antworten außer `past(…)` kommen aus dem Speicher und dürfen im UI-Thread gefragt werden. Fehlt der Dienst oder eine
+Messung, ist die Antwort leer.
 
 ```java
 Evidence evidence = context.research().findOr(Evidence.class, Evidence.none());
@@ -157,6 +166,10 @@ List<SignalDay> found = evidence.signals(Situation.Market.US, 3);
 
 // Welche Aktien zeigen gerade welches Signal? Jede einmal, nach der Kennung des Signals
 Map<String, List<SignalDay>> showing = evidence.showing(Situation.ANY, 3);
+
+// Die Fälle selbst: wann kam das Signal, was wurde danach? Ohne ISIN die neuesten aller Aktien. Liest nach, also nicht im UI-Thread
+PastCases cases = evidence.past(subjectId, Situation.ANY, isin, 10);
+EvidenceText.counted(cases, subject.expectation());
 
 // Alle Signale nach dem, was sie taugen; hier nur die Kerzenmuster, nach zehn Handelstagen
 EvidenceRanking.of(evidence, Situation.ANY, 10, Set.of(EvidenceFamily.CANDLE_PATTERN)).rows(Verdict.BETTER);
@@ -190,7 +203,8 @@ Spalte setzt ihre Haltedauer in den Satz, die Auswahl darüber wechselt die Lage
 
 `evidence_ask` (ein Signal, auf Wunsch in der Lage einer Aktie), `evidence_share` (was eine Aktie gerade für Signale gibt und
 was daraus wurde), `evidence_ranking` (welche Signale etwas taugen), `evidence_found` (welche Aktien ein Signal zuletzt gaben),
-`evidence_status`, `evidence_pause` (hält die Messung an oder setzt sie fort), `evidence_show` (zeigt dem Nutzer die Karte).
+`evidence_cases` (die einzelnen Fälle eines Signals, von einer Aktie oder die neuesten von allen), `evidence_status`,
+`evidence_pause` (hält die Messung an oder setzt sie fort), `evidence_show` (zeigt dem Nutzer die Karte).
 Jede längere Antwort nennt auch, was ein Optionsschein gebracht hätte, und endet mit den Grenzen.
 
 ## Ein Signal ergänzen

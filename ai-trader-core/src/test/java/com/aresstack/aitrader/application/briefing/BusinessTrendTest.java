@@ -72,6 +72,44 @@ class BusinessTrendTest {
         assertEquals("tragbar", debt.word(), "two and a half years at the profit of this quarter");
     }
 
+    /** Four years, then one quarter and the same one a year before; in millions. */
+    private static BusinessTrend lately(double[] sold, double[] earned, String soldNow, String soldBefore, String earnedNow, String earnedBefore) {
+        return BusinessTrend.of(figures(join(years("Umsatz", "Mio. USD", sold), years("Jahresüberschuss", "Mio. USD", earned), new com.aresstack.aitrader.domain.FundamentalFigure[]{
+                figure("Umsatz", "Q1 2026", soldNow, "Mio. USD"), figure("Umsatz", "Q1 2025", soldBefore, "Mio. USD"),
+                figure("Jahresüberschuss", "Q1 2026", earnedNow, "Mio. USD"), figure("Jahresüberschuss", "Q1 2025", earnedBefore, "Mio. USD")})));
+    }
+
+    private static final double[] GROWING = {100, 120, 140, 160}, EARNING = {10, 13, 16, 20}, SHRINKING = {160, 140, 120, 100}, FALLING = {20, 16, 13, 10}, LOSING = {-5, -6, -7, -8};
+
+    @Test void theNewestQuarterStandsBesideTheSameOneAYearBefore() {
+        BusinessTrend trend = lately(GROWING, EARNING, "43.2", "40", "5.6", "5.2");
+        assertEquals("Letztes Quartal: Umsatz +8 %, Gewinn +7,7 % zum Vorjahr", trend.lately().text());
+        assertEquals("1. Quartal des Geschäftsjahres 2026\nUmsatz 43,2 Mio. $, ein Jahr davor 40 Mio. $\nGewinn 5,6 Mio. $, ein Jahr davor 5,2 Mio. $", trend.lately().numbers());
+        assertEquals("Ja, Umsatz und Gewinn wachsen", trend.answer(), "it goes on as before");
+        assertEquals("", trend.lately().turn());
+        assertFalse(trend.quarters(), "the rows show whole years");
+
+        assertEquals("Letztes Quartal: Umsatz +8 % zum Vorjahr, Verlust statt Gewinn", lately(GROWING, EARNING, "43.2", "40", "-1", "5").lately().text());
+        assertEquals("Letztes Quartal: Umsatz +8 % zum Vorjahr, Gewinn statt Verlust", lately(GROWING, EARNING, "43.2", "40", "1", "-5").lately().text());
+        assertEquals("Letztes Quartal: Umsatz +8 % zum Vorjahr, weniger Verlust", lately(GROWING, LOSING, "43.2", "40", "-1", "-5").lately().text());
+        assertEquals("Letztes Quartal: Umsatz +8 % zum Vorjahr, Gewinn vervielfacht", lately(GROWING, EARNING, "43.2", "40", "5", "1").lately().text());
+        assertTrue(BusinessTrend.of(figures(years("Umsatz", "Mio. EUR", 90, 95, 100))).lately().isEmpty(), "a company that reports once a year");
+        assertTrue(BusinessTrend.of(figures(join(years("Umsatz", "Mio. EUR", 90, 95, 100), new com.aresstack.aitrader.domain.FundamentalFigure[]{figure("Umsatz", "Q2 2025", "9", "Mio. EUR"),
+                figure("Umsatz", "Q2 2024", "8", "Mio. EUR")}))).lately().isEmpty(), "the whole year has been reported since");
+    }
+
+    @Test void theAnswerSaysWhatHasTurnedRoundOnlyLately() {
+        assertEquals("Umsatz und Gewinn wachsen, zuletzt aber weniger Umsatz und Gewinn", lately(GROWING, EARNING, "36", "40", "3", "5").answer());
+        assertEquals("Umsatz und Gewinn wachsen, zuletzt aber weniger Gewinn", lately(GROWING, EARNING, "41", "40", "4", "5").answer());
+        assertEquals("Umsatz und Gewinn wachsen, zuletzt aber Verlust", lately(GROWING, EARNING, "41", "40", "-4", "5").answer());
+        assertEquals("Ja, Umsatz und Gewinn wachsen", lately(GROWING, EARNING, "39.5", "40", "4.8", "5").answer(), "a little less is chance");
+        assertEquals("Umsatz und Gewinn sinken, zuletzt aber mehr Umsatz und Gewinn", lately(SHRINKING, FALLING, "44", "40", "6", "5").answer());
+        assertTrue(lately(SHRINKING, FALLING, "44", "40", "6", "5").lately().better());
+        assertEquals("Nein, Umsatz und Gewinn sinken", lately(SHRINKING, FALLING, "36", "40", "4", "5").answer());
+        assertEquals("Wächst, macht aber Verlust, zuletzt Gewinn", lately(GROWING, LOSING, "44", "40", "1", "-2").answer());
+        assertEquals("Umsatz wächst, aber der Gewinn sinkt", lately(GROWING, FALLING, "36", "40", "6", "5").answer(), "one thing better, another worse: the line below says it");
+    }
+
     @Test void twoQuartersWithALossAreNotTwoYears() {
         BusinessTrend trend = BusinessTrend.of(figures(figure("Umsatz", "Q3 2026", "100", "Mio. USD"), figure("Umsatz", "Q3 2025", "100", "Mio. USD"),
                 figure("Jahresüberschuss", "Q3 2026", "-20", "Mio. USD"), figure("Jahresüberschuss", "Q3 2025", "-10", "Mio. USD")));

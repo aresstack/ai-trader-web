@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.evidence;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.evidence.EvidenceReport;
 import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
+import com.aresstack.aitrader.domain.evidence.PastCases;
 import com.aresstack.aitrader.domain.evidence.SignalDay;
 import com.aresstack.aitrader.domain.evidence.Situation;
 
@@ -19,9 +20,9 @@ import java.util.Set;
  * daily prices the application has collected, always compared with what the other shares did over
  * the same days without the signal. It describes the past and promises nothing.
  *
- * <p>Found through {@code ResearchServices.find(Evidence.class)}. All answers come from memory and
- * return at once, so they may be asked on the UI thread; an empty answer means that nothing is
- * measured yet. {@link EvidenceIds} builds the ids, {@link EvidenceText} the words:
+ * <p>Found through {@code ResearchServices.find(Evidence.class)}. All answers but {@link #past} come from
+ * memory and return at once, so they may be asked on the UI thread; an empty answer means that nothing
+ * is measured yet. {@link EvidenceIds} builds the ids, {@link EvidenceText} the words:
  *
  * <pre>{@code
  * evidence.closest(EvidenceIds.pattern("hammer"), evidence.situation(isin))
@@ -93,6 +94,20 @@ public interface Evidence {
     /** The same for one signal. */
     default List<SignalDay> showing(String subjectId, Situation situation, int tradingDays) {
         return showing(situation, tradingDays).getOrDefault(subjectId, List.of());
+    }
+
+    /**
+     * What became of a signal case by case, for a purchase at the next open. Reads what is stored: some milliseconds for one
+     * share, up to three seconds for the first question about all of them. So not on the UI thread.
+     *
+     * @param situation where and when the signals were given; of one share its market does not matter
+     * @param isin      one share: every case, those that still run among them. Blank for all shares: only the newest ones that
+     *                  have lasted long enough
+     * @param days      trading days a share would have been held
+     * @return none for a share that is not measured, and as long as the measurement does not follow the rules in force
+     */
+    default PastCases past(String subjectId, Situation situation, String isin, int days) {
+        return PastCases.none(days);
     }
 
     EvidenceStatus status();

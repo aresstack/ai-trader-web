@@ -502,10 +502,10 @@
     "question": "Wie bekomme ich alle Aktien eines Index in eine Watchlist?",
     "also": ["DAX-Werte als Liste", "Index-Watchlist", "Mitglieder eines Index", "alle 40 Aktien aus dem DAX"],
     "window": "indices",
-    "answer": "Öffne die Marktübersicht und klick den Index an. Der Knopf „Mitglieder als Index-Watchlist anlegen“ macht daraus eine Liste, die sich später abgleichen lässt.",
+    "answer": "Klick den Index in der Marktübersicht an. Der Stern neben seinem Namen macht aus allen Aktien darin eine Watchlist, die sich später abgleichen lässt.",
     "steps": [
-      {"say": "Klick zuerst den Index an.", "do": [{"open": {"window": "indices"}}, {"select": {"window": "indices", "row": "1", "table": "index-catalog"}}]},
-      {"say": "Und dann diesen Knopf. Alle Aktien des Index stehen danach in einer eigenen Liste.", "do": [{"point": {"window": "indices", "target": "Mitglieder als Index-Watchlist anlegen"}}]}
+      {"say": "Klick zuerst den Index an.", "do": [{"open": {"window": "indices"}}, {"set": {"window": "indices", "setting": "Ansicht", "value": "Nach Region"}}, {"select": {"window": "indices", "row": "2", "table": "index-catalog"}}]},
+      {"say": "Und dann diesen Stern. Alle Aktien des Index stehen danach in einer eigenen Liste.", "do": [{"point": {"window": "indices", "target": "Mitglieder als Index-Watchlist anlegen"}}]}
     ],
     "lesson": "programm/watchlist"
   },

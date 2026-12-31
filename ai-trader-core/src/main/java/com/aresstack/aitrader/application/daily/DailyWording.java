@@ -52,7 +52,9 @@ final class DailyWording {
         } catch (RuntimeException refused) {
             return new Worded(draft.parts(), DailyAuthor.program(reason(refused)));
         }
-        SentenceCheck check = new SentenceCheck(facts, strangers, today, countriesNamed);
+        List<String> unknown = new ArrayList<>(strangers);
+        unknown.addAll(DatePart.FIGURES);
+        SentenceCheck check = new SentenceCheck(facts, unknown, today, countriesNamed);
         Map<DailySection, String> written = DailyPrompt.parts(answer.text());
         List<DailyPart> parts = new ArrayList<>();
         List<String> dropped = new ArrayList<>();
