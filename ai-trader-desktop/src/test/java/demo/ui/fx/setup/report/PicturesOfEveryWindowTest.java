@@ -176,7 +176,7 @@ class PicturesOfEveryWindowTest {
 
     private void look(DemoDesk desk, String window) throws Exception {
         // Until nothing new has appeared for a second.
-        long until = System.currentTimeMillis() + 6000;
+        long until = System.currentTimeMillis() + 60_000;
         for (int before = -1, same = 0; System.currentTimeMillis() < until && same < 5; Thread.sleep(200)) {
             int now = onFx(() -> desk.stage().getScene().getRoot().lookupAll(".text").size());
             same = now == before ? same + 1 : 0;

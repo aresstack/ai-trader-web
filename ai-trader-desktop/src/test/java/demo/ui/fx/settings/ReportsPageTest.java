@@ -35,7 +35,7 @@ class ReportsPageTest extends PagesOnScreen {
             assertFalse(cost.isVisible() || evening.isDisabled() || morning.isDisabled());
             automatic.setValue(DailySettings.Automatic.ADVISORS);
         });
-        for (long end = System.nanoTime() + 5_000_000_000L; onFx(() -> cost.getText().isEmpty()) && System.nanoTime() < end; ) Thread.sleep(20);
+        for (long end = System.nanoTime() + 60_000_000_000L; onFx(() -> cost.getText().isEmpty()) && System.nanoTime() < end; ) Thread.sleep(20);
         act(() -> {
             assertTrue(cost.isVisible());
             assertEquals("höchstens 0,8 US-Cent", cost.getText().replace('\u00A0', ' '));

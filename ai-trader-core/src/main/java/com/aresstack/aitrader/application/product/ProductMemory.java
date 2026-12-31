@@ -24,8 +24,8 @@ public final class ProductMemory {
     }
 
     /**
-     * @param marks     whether a product is drawn into the chart of its underlying, where the user decided it by hand; by
-     *                  its strongest identifier
+     * @param marks     whether a product is drawn into the chart of its underlying, where the user wants it other than
+     *                  usual; by its strongest identifier, apart for the window of the product itself
      * @param reminders when the user wants to hear of a product
      * @param told      occasions that were dealt with, and the last day they were seen
      */
@@ -39,9 +39,11 @@ public final class ProductMemory {
             told = told == null ? Map.of() : Map.copyOf(told);
         }
 
-        State marking(String product, boolean on) {
+        /** @param on null for what is usual */
+        State marking(String product, Boolean on) {
             Map<String, Boolean> next = new HashMap<>(marks);
-            next.put(product, on);
+            if (on == null) next.remove(product);
+            else next.put(product, on);
             return new State(next, reminders, told);
         }
 

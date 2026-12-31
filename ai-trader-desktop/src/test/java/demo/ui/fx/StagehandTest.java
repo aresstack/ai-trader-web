@@ -3,6 +3,10 @@ package demo.ui.fx;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import demo.ui.fx.present.Spotlight;
 import demo.ui.fx.present.Stagehand;
+import javafx.geometry.Bounds;
+import javafx.scene.Node;
+import javafx.scene.control.TableView;
+import javafx.scene.control.skin.TableColumnHeader;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -72,6 +76,40 @@ class StagehandTest {
         assertEquals(Optional.empty(), hands.selected("lab", ""), "nothing is chosen in a window that is closed");
         assertThrows(IllegalArgumentException.class, () -> hands.select("order", "1", ""));
         assertThrows(IllegalStateException.class, () -> onFx(() -> hands.open("news", "")), "never on the JavaFX thread");
+    }
+
+    /** In windows as narrow as the side column: a card further down, and a column of a table that is scrolled sideways. */
+    @Test void whatIsScrolledOutOfSightComesIntoIt() throws Exception {
+        Stagehand hands = Stagehand.get();
+        String positions = hands.open("positions", null);
+        hands.point(positions, "Stopp setzen", "");
+        seenInFull("the button on a card below the edge");
+        hands.point(positions, "Zeile 1", "");
+        seenInFull("the first card again");
+
+        String depot = hands.open("portfolio", null);
+        for (String column : List.of("Gewinnschwelle", "Währung", "Menge")) {
+            hands.point(depot, column, "");
+            await(column + " can be read in full", () -> onFx(() -> {
+                Node table = Spotlight.get().target();
+                for (Node node : table.lookupAll(".column-header")) {
+                    if (!(node instanceof TableColumnHeader header) || header.getTableColumn() == null || !column.equals(header.getTableColumn().getText())) continue;
+                    Bounds head = header.localToScene(header.getLayoutBounds()), whole = table.localToScene(table.getLayoutBounds());
+                    // The first column keeps its place at the left edge and hides what is behind it.
+                    double left = ((TableView<?>) table).getVisibleLeafColumn(0).getWidth();
+                    return head.getMinX() >= whole.getMinX() + left - 1 && head.getMaxX() <= whole.getMaxX() + 1;
+                }
+                return false;
+            }));
+        }
+        hands.unpoint();
+    }
+
+    private static void seenInFull(String what) throws Exception {
+        await(what + " is seen in full", () -> onFx(() -> {
+            Bounds frame = Spotlight.get().bounds(), wanted = Spotlight.get().wanted();
+            return frame != null && wanted != null && frame.contains(wanted);
+        }));
     }
 
     @Test void anAdvisorArrangesWindowsAndPressesWhatItMay() throws Exception {

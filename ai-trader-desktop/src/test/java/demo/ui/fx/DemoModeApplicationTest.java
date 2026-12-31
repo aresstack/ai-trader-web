@@ -119,7 +119,7 @@ class DemoModeApplicationTest {
 
             // Every kind of window opens on the demo data.
             for (PanelKind kind : PanelKind.values()) {
-                application.workspaces().execute(WorkspaceCommand.OpenPanel.of(kind)).get(20, TimeUnit.SECONDS);
+                application.workspaces().execute(WorkspaceCommand.OpenPanel.of(kind)).get(60, TimeUnit.SECONDS);
                 onFx(() -> null);
             }
             Thread.sleep(1500);

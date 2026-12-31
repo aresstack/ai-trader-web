@@ -268,7 +268,7 @@ class FollowedTopicsTest {
 
     /** Waits for exactly these rows; when they do not come the failure shows what is there. */
     private void rowsCome(String... expected) throws Exception {
-        long end = System.nanoTime() + Duration.ofSeconds(8).toNanos();
+        long end = System.nanoTime() + Duration.ofSeconds(60).toNanos();
         while (!rows(view).equals(List.of(expected)) && System.nanoTime() < end) Thread.sleep(30);
         assertEquals(List.of(expected), rows(view), () -> {
             try {

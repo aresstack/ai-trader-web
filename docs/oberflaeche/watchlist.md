@@ -10,20 +10,21 @@ ist, steht oben.
 | --- | --- |
 | Leiste | Liste wählen, Lupe, Reihenfolge, Ansicht, Menü „…“; ab 700 Pixel Breite mit Worten |
 | Zeilen (schmal) | zwei Zeilen je Wert: Name und Hinweis, rechts Kurs und Veränderung, dazwischen die kleine Linie |
-| Tabelle (breit) | Name, Linie, Kurs, Prozent; alles Weitere als Spalte zum Einschalten. Ein graues Kästchen am Anfang der Zeile sagt, dass es einen Grund zum Hinschauen gibt |
-| Vorschau | Karte neben der Zeile, sobald die Maus darauf ruht: bei einem Schein, wie viel Zeit und Bewegung er noch braucht (`ProductView`), Gründe als ganze Sätze, Chart, Spannen, Termin, Meldung, seit wann beobachtet |
+| Tabelle (breit) | Name, Linie, Kurs, Prozent, dazu Wunschkurs und Notiz, sobald etwas darin steht; alles Weitere als Spalte zum Einschalten. Ein graues Kästchen am Anfang der Zeile sagt, dass es einen Grund zum Hinschauen gibt |
+| Vorschau | Karte neben der Zeile, sobald die Maus darauf ruht: bei einem Schein, wie viel Zeit und Bewegung er noch braucht (`ProductView`), Gründe als ganze Sätze, Chart, Spannen, eigene Notiz und Wunschkurs, Termin, Meldung, seit wann beobachtet |
 | Fußzeile | „12 steigen, 5 fallen, im Mittel +0,4 %“, dazu der stärkste und der schwächste Wert; ein Klick wählt ihn aus |
 
 - **Ansicht:** „Automatisch“ nimmt unter 440 Pixeln die Zeilen, darüber die Tabelle. Beide zeigen dieselben Werte in
   derselben Reihenfolge, die Auswahl bleibt beim Wechsel erhalten.
 - **Reihenfolge:** „Wichtiges zuerst“ ist die Vorgabe. Werte mit einem Hinweis ab `WatchHint.TODAY` stehen im Abschnitt
-  „Heute wichtig“, alle anderen darunter in der eigenen Reihenfolge und in ihren Gruppen. „Größte Bewegung“, „Name“ und
-  „Nächster Termin“ ändern nur den Blick; die eigene Reihenfolge wird nie überschrieben. In der Tabelle sortiert auch
-  der Klick auf einen Spaltentitel.
+  „Heute wichtig“, alle anderen darunter in der eigenen Reihenfolge und in ihren Gruppen. „Größte Bewegung“, „Name“,
+  „Nächster Termin“ und „Nächster Wunschkurs“ ändern nur den Blick; die eigene Reihenfolge wird nie überschrieben. In der
+  Tabelle sortiert auch der Klick auf einen Spaltentitel. Solange kein Wert der Liste einen Termin oder einen Wunschkurs hat,
+  ist die Reihenfolge danach grau, mit dem Grund als Tooltip.
 - **Klick und Doppelklick:** Ein Klick und die Pfeiltasten markieren nur, die Liste lässt sich also in Ruhe pflegen. Ein Doppelklick
   oder Enter zeigt den Wert in allen verknüpften Fenstern; um seine Zeile steht dann ein gepunkteter Rahmen, siehe
   [Listen, die andere Fenster steuern](bausteine.md#listen-die-andere-fenster-steuern-listpick).
-- **Suche:** `Strg+F` oder einfach tippen. Gesucht wird in Name, WKN, ISIN, Gruppe und Hinweis.
+- **Suche:** `Strg+F` oder einfach tippen. Gesucht wird in Name, WKN, ISIN, Gruppe, Hinweis und in deiner Notiz.
 - **Das graue Kästchen** (`HintBox`) steht nur vor Werten, zu denen es einen Hinweis gibt, und nur dort rückt der Text ein
   Stück nach rechts. So kostet der Hinweis keine Spalte. Sein Bild sagt, worum es geht, orange heißt: heute wichtig. Der
   Tooltip nennt die Gründe („Hinweis: Prognose gestern“), bis zu vier untereinander. Es steht immer in der ersten Spalte,
@@ -87,6 +88,47 @@ Eine kopierte Liste aus dem Browser, einer Mail oder einer Tabelle wird zu Zeile
 
 Die Vorschau lebt in `ManyValues` (Core, ohne Oberfläche getestet): höchstens drei Fragen gleichzeitig an die Suche, eine späte Antwort
 auf eine alte Frage verfällt. Auf die Liste kommen sie mit einem Befehl, `WorkspaceCommand.AddManyToWatchlist`.
+
+## Notiz und Wunschkurs
+
+Zu jedem Wert passen ein Satz und ein Kurs, auf den man wartet. Beides steht auf einem Zettel (`NoteSlip`), der direkt an der
+Zeile aufgeht:
+
+| Weg | Was aufgeht |
+| --- | --- |
+| Rechtsklick, „Notiz und Wunschkurs …“, oder `F2` | der Zettel, das Schreibzeichen steht in der Notiz |
+| Klick in die Spalte „Notiz“ oder „Wunschkurs“ | derselbe Zettel, das Schreibzeichen steht im angeklickten Feld |
+| Klick auf die Notiz unter dem Namen, in den schmalen Zeilen | derselbe Zettel |
+
+- **Schreiben:** `Enter` speichert, `Umschalt+Enter` beginnt eine neue Zeile, `Tab` führt zum Kurs, `Esc` verwirft. Ein Klick
+  daneben speichert ebenfalls und tut zugleich, wofür er gedacht war. Lässt sich der Kurs nicht lesen, bleibt der alte stehen,
+  die Notiz ist trotzdem gespeichert, und die Fußzeile sagt es.
+- **Vorschläge** (`WishOffer`): höchstens drei Kurse unter dem jetzigen, die sich zu merken lohnen: das Tief der letzten vier Wochen
+  oder des Jahres, die nächste runde Marke und ein Schritt, der mehr ist als das übliche Hin und Her des Wertes, bei einer Aktie
+  5 %, bei einem Optionsschein bis zu 30 %. Ein Klick trägt den Kurs ein. Neben dem Feld steht, wie weit es noch ist („8,3 % tiefer“).
+- **Die Glocke** neben dem Kurs, auf dem Zettel wie in der Spalte, setzt mit einem Klick einen Alarm darauf und nimmt ihn mit
+  dem nächsten wieder weg. Es ist ein gewöhnlicher Kursalarm (`WishAlarms`), er steht auch im Fenster „Alarme“. Ändert sich der
+  Wunschkurs, geht er mit; verschwindet der Wunschkurs, verschwindet auch er.
+- **Spalten:** „Wunschkurs“ und „Notiz“ kommen von selbst, sobald in der Liste etwas darin steht, und gehen wieder, wenn nichts mehr
+  da ist. Wer eine davon abwählt, bekommt sie nicht wieder; wer eine leere einschaltet, behält sie.
+- **Schmale Zeilen:** Die Notiz steht unter dem Namen, wenn es keinen Hinweis gibt oder nur einen unter der Stufe `SOON`.
+- **Hinweis** (`WishHints`): Ist der Kurs da oder so nah, dass er es heute schaffen kann, steht es in der Zeile („Wunschkurs erreicht“,
+  „Wunschkurs nah, 1,2 %“), auch ohne Alarm.
+- **Löschen:** Felder leeren und speichern. Eine Karte „Notiz gelöscht“ bringt mit „Rückgängig“ alles zurück, auch den Alarm.
+
+Beides gehört zum Wertpapier, nicht zur Liste, und ist auf jeder Liste dasselbe. Die Notiz ist die neueste eigene aus dem
+Aktienüberblick (`SecurityNotes`), es gibt sie also nur einmal. Der Wunschkurs merkt sich seine Währung: Rechnet ein anderer
+Handelsplatz in Dollar, wird er damit nicht verglichen. `PersonalBook` ist der eine Weg zu beidem, auch für andere Teile des
+Programms:
+
+```java
+PersonalBook book = WatchDesk.of(context).book();
+Personal own = book.of(entry);                       // Notiz, Wunschkurs, Alarm
+Runnable back = book.write(watched, note, wish, alarm); // back.run() nimmt alles zurück
+```
+
+`write` legt Dateien an und gehört nicht auf den Oberflächen-Thread. Gespeichert wird der Wunschkurs unter
+`watchlist/wishes.json`.
 
 ## Mit der Maus ordnen
 
@@ -220,7 +262,8 @@ als „Übung: …“ und weiter unten.
 
 Der Katalog `QuoteColumn` nennt je Spalte Titel, Beschreibung, Art, Breite und den Rohwert aus einem `Watched`; fehlende
 Werte sind `null` und sortieren immer zuletzt. Eine Spalte, deren Inhalt ein anderer Teil des Programms kennt, kommt über
-`SuppliedColumn.offer(…)`; so stehen dort die Kursalarme.
+`SuppliedColumn.offer(…)`; so stehen dort die Kursalarme. Eine Spalte, die der Nutzer selbst füllt, nennt
+`QuoteColumn.personal()`: Sie nimmt erst Platz ein, wenn etwas darin steht.
 
 ## Aufbau
 
@@ -235,6 +278,8 @@ Werte sind `null` und sortieren immer zuletzt. Eine Spalte, deren Inhalt ein and
 | `WatchAdder`, `WatchArrivals` | die leere Zeile am Ende; was mit Werten geschieht, die auf die Liste kommen |
 | `WatchPaste`, `Pasted`, `ManyValuesDialog`, `PastedLine`, `BrokerValues` | viele Werte auf einmal: die Wege hinein, Text oder Datei, die Vorschau und eine Zeile darin, die Suche dahinter |
 | `ValueText`, `ValueLine`, `ValueLookup`, `ManyValues` (Core) | einen Text lesen, den gemeinten Wert finden, die Vorschau ohne Oberfläche |
+| `WatchNotes`, `NoteSlip`, `WishBell` | Notiz und Wunschkurs: der Zettel an der Zeile, was er enthält, die Glocke |
+| `PersonalBook`, `WishPrices`, `WishPrice`, `WishWay`, `WishOffer`, `WishAlarms`, `WishHints` (Core) | was der Nutzer zu einem Wert aufgeschrieben hat, wie weit es zum Wunschkurs ist, Vorschläge, der Alarm darauf, der Hinweis in der Zeile |
 | `WatchDrop`, `WatchLanding`, `WatchMarks`, `WatchFlow` | Ziehen mit der Maus: das Ablegen, was wo geschieht (ohne Oberfläche getestet), Linie und Rahmen, die Zeilen auf dem Bildschirm |
 | `WatchDesk`, `SmartDesk` | was sich alle Watchlist-Fenster teilen; die Listen, die sich selbst füllen |
 | `ListChoice` | ein Eintrag der Listenauswahl |

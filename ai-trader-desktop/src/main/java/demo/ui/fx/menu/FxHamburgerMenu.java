@@ -22,7 +22,7 @@ public final class FxHamburgerMenu {
 
     public static ContextMenu build(Scene scene, WindowMenu windows, ConnectionController connection, Runnable openSettings,
                                     FxShortcuts shortcuts) {
-        MenuItem connect = new MenuItem("Mit comdirect verbinden");
+        MenuItem connect = new MenuItem("Bei comdirect anmelden");
         connect.setOnAction(event -> connection.connect());
         connect.disableProperty().bind(connection.stateProperty().isNotEqualTo(ConnectionController.State.DISCONNECTED));
         MenuItem disconnect = new MenuItem("Verbindung trennen");

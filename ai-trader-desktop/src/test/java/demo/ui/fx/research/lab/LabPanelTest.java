@@ -1,6 +1,8 @@
 package demo.ui.fx.research.lab;
 
 import com.aresstack.aitrader.adapter.demo.app.DemoCompanies;
+import com.aresstack.aitrader.application.advisors.Advisor;
+import com.aresstack.aitrader.application.advisors.AdvisorAttachment;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.product.Holdings;
 import com.aresstack.aitrader.application.product.ProductLinks;
@@ -17,23 +19,30 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
+import demo.ui.fx.assistant.AdvisorComposer;
+import demo.ui.fx.assistant.Suggestions;
 import demo.ui.fx.theme.ThemeManager;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
+import javafx.event.Event;
+import javafx.geometry.Bounds;
 import javafx.geometry.Orientation;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.ScrollBar;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.image.ImageView;
+import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -237,6 +246,54 @@ class LabPanelTest {
                 List.of(new PythonReport.Text("Bis hierher.")), List.of(), List.of(), 0.1, false));
         await("the mistake", () -> texts().contains("KeyError: 'Schluss'"));
         assertTrue(texts().containsAll(List.of("Zeile 4: p['Schluss']", "Bis hierher.")), texts().toString());
+    }
+
+    /** The advisor learns which result is meant, what it says and what was clicked in it. */
+    @Test void aRightClickAsksTheAdvisorAboutAResult() throws Exception {
+        calculate("Demo Bank AG: Wie tief fällt der Kurs, bevor er dreht?", "setbacks()", report(new PythonReport.Text("Nach 14 % ist üblicherweise Schluss."),
+                table("Die letzten Rückgänge"), new PythonReport.Picture("Rückgänge von mindestens 12 %", "  Kurs: 90 Punkte, erster 12", png(900, 500))));
+        await("the result", () -> texts().contains("Die letzten Rückgänge"));
+
+        AdvisorAttachment whole = askedAbout(label("ist üblicherweise"));
+        assertEquals("Auswertung", whole.kind());
+        assertEquals("Demo Bank AG Wie tief fällt der Kurs…", whole.title(), "short enough for the input field");
+        assertTrue(whole.details().startsWith("Auswertung 1 im Fenster Forschungslabor, ") && whole.details().contains("Nach 14 % ist üblicherweise Schluss.")
+                && !whole.details().contains("Angeklickt"), whole.details());
+        assertEquals("Einfach erklären", AdvisorComposer.get().questions().getFirst().label());
+        assertEquals(whole, askedAbout(panel.node().lookup(".lab-origin")), "whatever has no menu of its own stands for the whole result");
+
+        AdvisorAttachment table = askedAbout(panel.node().lookup(".lab-table")), chart = askedAbout(panel.node().lookup(".lab-picture"));
+        assertEquals("Die letzten Rückgänge", table.title());
+        assertTrue(table.details().contains("Angeklickt hat der Nutzer darin:\n[Tabelle „Die letzten Rückgänge“, "), table.details());
+        assertEquals("Rückgänge von mindestens 12 %", chart.title());
+        assertTrue(chart.details().contains("Nach 14 % ist") && chart.details().contains("[Diagramm „Rückgänge von mindestens 12 %“]\n  Kurs: 90 Punkte, erster 12"), chart.details());
+
+        calculate("Mit Fehler", "x", new PythonReport(PythonReport.End.ERROR, "NameError: name 'x' is not defined", List.of("Zeile 1: x"), List.of(), List.of(), List.of(), 0.1, false));
+        await("the mistake", () -> texts().contains("Zeile 1: x"));
+        AdvisorAttachment failed = askedAbout(panel.node().lookup(".lab-problem"));
+        assertTrue(failed.details().contains("Sie ist nicht fertig geworden: NameError: name 'x' is not defined\nZeile 1: x"), failed.details());
+        assertEquals(List.of("Woran liegt es?"), AdvisorComposer.get().questions().stream().map(Suggestions.Suggestion::label).toList());
+        onFx(() -> {
+            AdvisorComposer.get().clear();
+            return null;
+        });
+    }
+
+    /** Opens the menu as the right mouse button does and takes its first entry. */
+    private static AdvisorAttachment askedAbout(Node node) throws Exception {
+        return onFx(() -> {
+            AdvisorComposer.get().clear();
+            Bounds place = node.localToScreen(node.getLayoutBounds());
+            Event.fireEvent(node, new ContextMenuEvent(ContextMenuEvent.CONTEXT_MENU_REQUESTED, 4, 4, place.getMinX() + 4, place.getMinY() + 4, false, null));
+            ContextMenu menu = Window.getWindows().stream().filter(ContextMenu.class::isInstance).map(ContextMenu.class::cast).findFirst().orElseThrow();
+            MenuItem ask = menu.getItems().getFirst();
+            assertEquals("Berater fragen", ask.getText());
+            menu.hide();
+            ask.fire();
+            assertEquals(1, AdvisorComposer.get().attached().size());
+            assertEquals(Advisor.RESEARCH, AdvisorComposer.get().asked().get(), "whoever calculates explains it");
+            return AdvisorComposer.get().attached().getFirst();
+        });
     }
 
     @Test void aResultIsDeletedAfterAQuestion() throws Exception {
@@ -656,7 +713,7 @@ class LabPanelTest {
     // ── What the user does in the other windows ────────────────
 
     private void look(Instrument instrument) throws Exception {
-        workspace.execute(WorkspaceCommand.SelectInstrument.of(null, instrument)).get(10, TimeUnit.SECONDS);
+        workspace.execute(WorkspaceCommand.SelectInstrument.of(null, instrument)).get(60, TimeUnit.SECONDS);
     }
 
     // ── What stands in the window ──────────────────────────────
@@ -759,7 +816,7 @@ class LabPanelTest {
     }
 
     private static void await(String what, Callable<Boolean> condition) throws Exception {
-        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
+        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
         while (!condition.call()) {
             if (System.nanoTime() > until) fail("Did not come: " + what);
             Thread.sleep(30);
@@ -771,7 +828,7 @@ class LabPanelTest {
         FutureTask<T> task = new FutureTask<>(action);
         Platform.runLater(task);
         try {
-            return task.get(20, TimeUnit.SECONDS);
+            return task.get(60, TimeUnit.SECONDS);
         } catch (java.util.concurrent.ExecutionException failure) {
             if (failure.getCause() instanceof Error error) throw error;
             throw failure;

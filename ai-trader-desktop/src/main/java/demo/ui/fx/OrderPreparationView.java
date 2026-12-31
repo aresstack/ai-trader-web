@@ -1059,6 +1059,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     private void connectionChanged(ConnectionController.State state) {
         demo.ui.fx.connection.StaleData.mark(quote, state == ConnectionController.State.RECONNECTING);
         if (state == ConnectionController.State.CONNECTED) {
+            picker.askAgain();
             if (picker.listing() != null) selectListing(picker.listing());
         } else if (state == ConnectionController.State.DISCONNECTED) {
             retireQuote();

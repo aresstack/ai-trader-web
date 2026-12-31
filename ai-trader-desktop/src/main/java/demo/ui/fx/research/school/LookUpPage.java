@@ -151,9 +151,9 @@ final class LookUpPage extends ShelfPage {
         Article page = new Article().title(kind.label());
         Optional<WindowHelp> help = schooling.library().window(kind.id());
         page.text(help.map(WindowHelp::purpose).orElse("Zu diesem Fenster steht hier noch nichts."));
-        page.links("Wie mache ich …?", schooling.library().howTosFor(kind.id()).stream()
-                .map(howTo -> new Article.Link(howTo.question(), Icons.ARROW_RIGHT, () -> school.showHowTo(howTo.id()))).toList());
         help.flatMap(known -> lesson(known.lesson())).ifPresent(page::actions);
+        page.list("Wie mache ich …?", schooling.library().howTosFor(kind.id()).stream()
+                .map(howTo -> new Article.Link(howTo.question(), Icons.ARROW_RIGHT, () -> school.showHowTo(howTo.id()))).toList());
         help.ifPresent(known -> page.links("Begriffe in diesem Fenster", terms(known.terms())));
         return page;
     }

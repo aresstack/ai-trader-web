@@ -73,6 +73,9 @@ späterer mehr als die Hälfte dieses Tages wieder abgibt. Nach zwei Tagen ohne 
 **Einschätzung.** „einen Blick wert“, „abwarten“ oder „Finger weg“, immer mit dem Hauptgrund dahinter und nie nur als
 Farbe. Die Regeln stehen in `Judge.verdict`, die Argumente dafür und dagegen in `Judge.points`.
 
+**Alles verloren?** Bei einer Insolvenz und bei Zweifeln an der Bilanz (`CauseFinding.grave()`) heißt es immer „Finger weg“,
+gleich was der Chart zeigt. Vergleichsfälle, Einstieg, Stopp und Schein fehlen dann, und `interesting` lässt die Zeile aus.
+
 ## Der passende Schein
 
 Gesucht wird nur für die geöffnete Aktie und nur in der Art, die der Nutzer bevorzugt. Rät die Einschätzung ab, erst auf
@@ -98,7 +101,11 @@ nichts, steht dort „kein Grund gefunden“ und keine Vermutung. Ein kleines Au
 | Nachrichtendienste, SEC-Meldungen, Analysten, Insider | je Aktie | für die zwölf größten Rückgänge und die Zeilen, die man sieht |
 | Dienste mit kleinem Tagesvorrat | knapp | nur für die Aktie im Detail |
 
-`HeadlineRules` ordnet eine Überschrift einer Art von Grund zu (Gewinnwarnung, Klage, Zölle, Kapitalerhöhung …),
+`HeadlineRules` ordnet eine Überschrift einer Art von Grund zu (Gewinnwarnung, verlorener Auftrag, gekürzte Dividende, Klage,
+Zölle, Kapitalerhöhung …), die Formulierungen dafür stehen in `HeadlineWords`. Was keine davon trifft, steht im Wortlaut da.
+Eine Insolvenz und Zweifel an der Bilanz nennt sie nur, wenn die Überschrift eindeutig diese Firma meint; geht ein
+Zulieferer pleite, bleibt es beim Wortlaut.
+
 `CauseFinder` gewichtet nach Zeitpunkt und danach, wie viel vom Rückgang auf die Firma geht. Das Sprachmodell darf für die
 geöffnete Aktie unter diesen Meldungen auswählen und daraus einen Satz bilden, mehr nicht ([KI im
 Hintergrund](ki-im-hintergrund.md)). Ohne Modell steht die Überschrift selbst da, auf Deutsch, wenn
@@ -106,6 +113,10 @@ Hintergrund](ki-im-hintergrund.md)). Ohne Modell steht die Überschrift selbst d
 
 **Eine Quelle ergänzen:** `CauseSource` umsetzen (Name, Aufwand, Meldungen in einem Zeitraum) und in `CauseSources.of`
 einreihen. Kann sie nicht antworten, sagt sie mit `Answer.silent(…)` in einem Satz, warum; das steht dann unter den Gründen.
+
+**Eine Art von Grund ergänzen:** ein Wert in `CauseKind`, sein Muster in `HeadlineWords.KINDS` (das erste passende gewinnt), sein
+Gewicht in `HeadlineRules` und, wenn etwas dabei zu bedenken ist, ein Satz in `Judge`. In `HeadlineRulesTest` gehören
+erfundene Überschriften dazu, auch solche, die nur so klingen.
 
 Fehlt einem Anbieter der Schlüssel, führt ein Klick unter den Gründen auf die Seite [„Zugänge“](../zugangsdaten.md). Sobald der
 Nutzer dort oder im Fenster [„Datenquellen“](datenquellen.md) etwas geändert hat, sucht der Radar von selbst noch einmal

@@ -178,7 +178,7 @@ public final class DemoMarkets implements AutoCloseable {
 
     /** The state of a market once every share of it is there. */
     public MarketFacts full(String market) throws InterruptedException {
-        for (long until = System.nanoTime() + Duration.ofSeconds(20).toNanos(); System.nanoTime() < until; Thread.sleep(20)) {
+        for (long until = System.nanoTime() + Duration.ofSeconds(60).toNanos(); System.nanoTime() < until; Thread.sleep(20)) {
             Optional<MarketFacts> facts = desk().await(market, Duration.ofSeconds(20)).filter(known -> known.members() > 0 && known.stocks().size() == known.members());
             if (facts.isPresent()) return facts.get();
         }

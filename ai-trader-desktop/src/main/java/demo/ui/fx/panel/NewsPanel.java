@@ -3,6 +3,7 @@ package demo.ui.fx.panel;
 import com.aresstack.aitrader.application.advisors.AdvisorAttachment;
 import com.aresstack.aitrader.application.news.story.NewsDesk;
 import com.aresstack.aitrader.application.news.story.NewsStory;
+import com.aresstack.aitrader.application.news.story.StoryFilter;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelSettings;
@@ -10,7 +11,9 @@ import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceEvent;
+import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.MarketScope;
 import demo.ui.fx.assistant.AdvisorComposer;
 import demo.ui.fx.assistant.Suggestions;
 import demo.ui.fx.research.news.StoriesView;
@@ -21,14 +24,20 @@ import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.value.ObservableValue;
+import javafx.collections.ObservableMap;
 import javafx.scene.Node;
 import javafx.scene.control.MenuItem;
 
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Objects;
 
-/** The news window: what matters, everything, or the news of the security the window follows. */
+/**
+ * The news window: what matters, everything, or the news of the security the window follows. It is a list and a window
+ * about one security at once, so it hears of both, and the user's last choice counts: "Japan" shows what there is about
+ * Japan, the next security its own news again.
+ */
 final class NewsPanel implements WorkspacePanel {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
 
@@ -39,6 +48,10 @@ final class NewsPanel implements WorkspacePanel {
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Nachrichten");
     private final Subscription events;
     private PanelState state;
+    /** Id of the security clicked in this window last, until the window is told of it. */
+    private String picked = "";
+    /** The security of the windows linked with this one as far as it was told; null as long as there is none. */
+    private Instrument current;
 
     NewsPanel(PanelState state, DesktopContext context, FxWorkspace workspace) {
         this.state = state;
@@ -47,11 +60,12 @@ final class NewsPanel implements WorkspacePanel {
         view = context.research().find(NewsDesk.class).map(desk -> new StoriesView(context, desk)).orElse(null);
         node = view != null ? view : new EmptyState(Icons.NEWS, "Nachrichten gibt es gerade nicht.");
         events = workspace.onEvent(event -> {
-            if (view != null && event instanceof WorkspaceEvent.NewsArticleOpened opened) view.open(opened.articleId());
+            if (view != null) heard(event);
         });
         if (view == null) return;
         view.setOnSettings(settings -> workspace.execute(new WorkspaceCommand.ConfigureNews(this.state.panelId(), settings)));
-        view.setOnSecurity(this::follow);
+        view.setOnMarket(this::narrow);
+        view.setOnSecurity(this::pick);
         view.setChosen(() -> workspace.instrument(this.state.selectionGroup()));
         view.setOnAsk(this::askAdvisor);
         view.setOnThesis(this::thesis);
@@ -59,9 +73,55 @@ final class NewsPanel implements WorkspacePanel {
         apply(state);
     }
 
-    /** A security the user clicked in a story becomes the one of all windows linked with this one. */
-    private void follow(Instrument instrument) {
-        workspace.execute(WorkspaceCommand.SelectInstrument.of(state.group(), instrument));
+    private void heard(WorkspaceEvent event) {
+        switch (event) {
+            case WorkspaceEvent.NewsArticleOpened opened -> view.open(opened.articleId());
+            case WorkspaceEvent.ScopeChanged changed when changed.group().equals(state.selectionGroup()) && changed.sourcePanelId() != null -> {
+                // Chosen just now, and not only brought along from another perspective.
+                if (!besideOtherNews()) view.turn();
+            }
+            case WorkspaceEvent.InstrumentSelected selected -> selected(selected);
+            default -> { }
+        }
+    }
+
+    /** Of two windows with news the one about a security keeps to it while the other one shows the place. */
+    private boolean besideOtherNews() {
+        WorkspaceState now = workspace.state();
+        return now.panelsInGroup(state.selectionGroup()).stream().anyMatch(other -> other.kind() == PanelKind.NEWS && !other.panelId().equals(state.panelId())
+                && now.onScreen(other) && other.settings() instanceof PanelSettings.NewsSettings news && news.scope() != StoryFilter.Scope.THIS);
+    }
+
+    /** The user turned to a security, also to the one the window has already: its news are what they want to see now. */
+    private void selected(WorkspaceEvent.InstrumentSelected selected) {
+        String group = selected.group(), source = selected.sourcePanelId();
+        Instrument instrument = selected.selection().instrument();
+        if (state.followsFocus() && group.equals(WorkspaceState.DEFAULT_GROUP) && source != null) {
+            // Picked in a list for everybody. Another one than before reaches this window in the next step.
+            if (current != null && !current.id().equals(instrument.id())) return;
+            if (source.equals(state.panelId())) picked = "";
+            else view.back();
+        } else if (group.equals(state.selectionGroup()) || group.equals(PanelState.ownGroup(state.panelId()))) {
+            // A company clicked in the news of a place leaves them where they are, and so does the security a start brings back.
+            boolean clicked = instrument.id().equals(picked), broughtBack = current == null && source == null;
+            picked = "";
+            current = instrument;
+            if (!clicked && !broughtBack) view.back();
+        }
+    }
+
+    /** What the user narrowed the news to holds for the windows linked with this one. */
+    private void narrow(MarketScope chosen) {
+        MarketScope before = workspace.scope();
+        if (!Objects.equals(before.place(), chosen.place())) workspace.showPlace(chosen.place());
+        if (!Objects.equals(before.branch(), chosen.branch())) workspace.showBranch(chosen.branch());
+    }
+
+    /** A security the user clicked in a story goes where the window's chain leads. */
+    private void pick(Instrument instrument) {
+        // An unlinked window goes on with its own; only a chart opens.
+        picked = state.linked() ? instrument.id() : "";
+        workspace.pick(instrument, null);
     }
 
     private void thesis(NewsStory story) {
@@ -105,6 +165,9 @@ final class NewsPanel implements WorkspacePanel {
     }
 
     @Override public void apply(PanelState updated) {
+        if (current == null || !updated.selectionGroup().equals(state.selectionGroup())) {
+            current = workspace.selection(updated.selectionGroup()).map(Selection::instrument).orElse(null);
+        }
         state = updated;
         if (view != null) view.set(updated.settings() instanceof PanelSettings.NewsSettings news ? news : (PanelSettings.NewsSettings) PanelSettings.defaultsFor(PanelKind.NEWS));
     }
@@ -117,6 +180,14 @@ final class NewsPanel implements WorkspacePanel {
     @Override public void selectionChanged(Selection selection) {
         title.set(selection == null ? "Nachrichten" : "Nachrichten – " + selection.instrument().name());
         if (view != null) view.show(selection == null ? null : selection.instrument());
+    }
+
+    @Override public void scopeChanged(MarketScope scope) {
+        if (view != null) view.narrow(scope);
+    }
+
+    @Override public ObservableMap<MarketScope.Part, String> outOfScope() {
+        return view == null ? null : view.gaps();
     }
 
     @Override public void close() {

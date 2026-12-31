@@ -18,6 +18,7 @@ import com.aresstack.aitrader.application.subscriptions.NewsSubscriptions;
 import com.aresstack.aitrader.application.subscriptions.SubscriptionFeeds;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.NewsHeadline;
+import com.aresstack.aitrader.domain.MarketScope;
 import com.aresstack.aitrader.domain.NewsPeriod;
 import com.aresstack.aitrader.domain.news.ExternalNewsItem;
 import com.aresstack.aitrader.domain.news.NewsKind;
@@ -577,7 +578,8 @@ class NewsDeskTest {
         assertEquals(List.of("n2"), ids(StoryFilter.of(Scope.ALL).withThemes(Set.of("Zinsen")), all, focus));
         assertEquals(List.of("n1", "n2"), ids(StoryFilter.of(Scope.ALL).withPeriod(NewsPeriod.TODAY), all, focus));
         assertEquals(List.of("n3"), ids(StoryFilter.of(Scope.ALL).withText("musterhausen BESUCHT"), all, focus));
-        assertEquals(List.of("n2"), ids(StoryFilter.of(Scope.ALL).withRegions(Set.of(StoryRegion.EUROPE)).withText("leitzins"), all, focus));
+        MarketPart europe = new MarketPart(MarketScope.ALL.withPlace(StoryRegion.place(Set.of(StoryRegion.EUROPE)).orElseThrow()), Set.of(), isin -> Optional.empty());
+        assertEquals(List.of("n2"), ids(StoryFilter.of(Scope.ALL).with(europe).withText("leitzins"), all, focus));
         assertEquals(List.of("n2"), ids(StoryFilter.of(Scope.THIS), all, new Focus("X", "", "Leitzins", "", Set.of(), "Leitzins")));
     }
 

@@ -6,7 +6,6 @@ import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.ChartRange;
 import com.aresstack.aitrader.domain.ChartStyle;
 import com.aresstack.aitrader.application.news.story.StoryFilter;
-import com.aresstack.aitrader.application.news.story.StoryRegion;
 import com.aresstack.aitrader.domain.NewsPeriod;
 import com.aresstack.aitrader.domain.TimeAndSalesWindow;
 
@@ -18,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /** Typed, persistable settings of one panel. */
 public sealed interface PanelSettings permits PanelSettings.ChartSettings, PanelSettings.NewsSettings,
@@ -251,7 +251,8 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
     }
 
     /**
-     * What a news window shows.
+     * What a news window shows, besides the place and the line of business it shares with the windows linked with it
+     * ({@link WorkspaceState#scopeOf}).
      *
      * @param scope    whose news: what matters, everything, the user's own securities, the one in the window, or what the
      *                 subscriptions brought
@@ -259,51 +260,40 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
      *                 for all of them
      * @param sources  publishers to show; empty for all
      * @param themes   themes to show, as {@code NewsStory} names them; empty for all
-     * @param regions  parts of the world to show; empty for all
      */
-    record NewsSettings(StoryFilter.Scope scope, String followed, NewsPeriod period, Set<String> sources, Set<String> themes,
-                        Set<StoryRegion> regions) implements PanelSettings {
+    record NewsSettings(StoryFilter.Scope scope, String followed, NewsPeriod period, Set<String> sources, Set<String> themes) implements PanelSettings {
         public NewsSettings {
             scope = scope == null ? StoryFilter.Scope.THIS : scope;
             followed = followed == null || scope != StoryFilter.Scope.FOLLOWED ? "" : followed.strip();
             period = period == null ? NewsPeriod.ALL : period;
             sources = sources == null ? Set.of() : Set.copyOf(sources);
             themes = themes == null ? Set.of() : Set.copyOf(themes);
-            regions = regions == null ? Set.of() : Set.copyOf(regions);
-        }
-
-        public NewsSettings(StoryFilter.Scope scope, NewsPeriod period, Set<String> sources, Set<String> themes, Set<StoryRegion> regions) {
-            this(scope, "", period, sources, themes, regions);
         }
 
         public NewsSettings(StoryFilter.Scope scope) {
-            this(scope, NewsPeriod.ALL, Set.of(), Set.of(), Set.of());
+            this(scope, "", NewsPeriod.ALL, Set.of(), Set.of());
         }
 
         /** What one subscription brought; empty for all of them. */
         public static NewsSettings following(String origin) {
-            return new NewsSettings(StoryFilter.Scope.FOLLOWED, origin, NewsPeriod.ALL, Set.of(), Set.of(), Set.of());
+            return new NewsSettings(StoryFilter.Scope.FOLLOWED, origin, NewsPeriod.ALL, Set.of(), Set.of());
         }
 
         /** Other news through the same filters; {@code origin} counts for the subscriptions only. */
         public NewsSettings with(StoryFilter.Scope other, String origin) {
-            return new NewsSettings(other, origin, period, sources, themes, regions);
+            return new NewsSettings(other, origin, period, sources, themes);
         }
 
         public NewsSettings with(NewsPeriod other) {
-            return new NewsSettings(scope, followed, other, sources, themes, regions);
+            return new NewsSettings(scope, followed, other, sources, themes);
         }
 
         public NewsSettings withSources(Set<String> other) {
-            return new NewsSettings(scope, followed, period, other, themes, regions);
+            return new NewsSettings(scope, followed, period, other, themes);
         }
 
         public NewsSettings withThemes(Set<String> other) {
-            return new NewsSettings(scope, followed, period, sources, other, regions);
-        }
-
-        public NewsSettings withRegions(Set<StoryRegion> other) {
-            return new NewsSettings(scope, followed, period, sources, themes, other);
+            return new NewsSettings(scope, followed, period, sources, other);
         }
     }
 
@@ -430,9 +420,10 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
         }
 
         /**
-         * Known columns once each in stored order; columns added by later versions follow hidden, except the one every
-         * list shows from its version on: it stands where a new layout has it. Something always tells which value a row is
-         * about: without WKN and ISIN the name stays.
+         * Known columns once each in stored order; columns added by later versions follow hidden, except those for what the
+         * user writes himself, which only show once there is something in them, and the one every list shows from its version
+         * on: it stands where a new layout has it. Something always tells which value a row is about: without WKN and ISIN the
+         * name stays.
          */
         private static List<ColumnLayout> normalise(List<ColumnLayout> stored) {
             List<ColumnLayout> result = new ArrayList<>();
@@ -451,7 +442,7 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
             for (QuoteColumn column : QuoteColumn.values()) {
                 if (seen.contains(column)) continue;
                 boolean added = !fresh && column == WITH_THE_VIEWS;
-                boolean visible = fresh && column.defaultVisible() || added;
+                boolean visible = fresh && column.defaultVisible() || added || column.personal();
                 ColumnLayout layout = new ColumnLayout(column.id(), visible, column.defaultWidth());
                 if (added) result.add(placeOf(column, result), layout);
                 else result.add(layout);
@@ -491,9 +482,15 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
             return Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, value));
         }
 
+        /** The columns that are there whatever the list holds. */
         public List<QuoteColumn> visibleColumns() {
-            return columns.stream().filter(ColumnLayout::visible)
-                    .map(WatchlistSettings::columnOf).filter(QuoteColumn::shown).toList();
+            return visibleColumns(column -> false);
+        }
+
+        /** @param written whether there is anything in a column for what the user writes himself, see {@link QuoteColumn#personal()} */
+        public List<QuoteColumn> visibleColumns(Predicate<QuoteColumn> written) {
+            return columns.stream().filter(ColumnLayout::visible).map(WatchlistSettings::columnOf).filter(QuoteColumn::shown)
+                    .filter(column -> !column.personal() || written.test(column)).toList();
         }
 
         public WatchlistSettings withWatchlist(String value) {

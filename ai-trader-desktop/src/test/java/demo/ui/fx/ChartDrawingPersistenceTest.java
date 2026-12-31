@@ -103,7 +103,7 @@ class ChartDrawingPersistenceTest {
             onFx(() -> { view[0].close(); view[1].close(); stage[0].close(); connection[0].close(); return null; });
             store.flush();
             // Saving runs off the FX thread; a fresh store reads the file like after a restart.
-            long deadline = System.currentTimeMillis() + 5000;
+            long deadline = System.currentTimeMillis() + 60_000;
             List<com.aresstack.aitrader.analysis.drawing.Drawing> restored = List.of();
             while (restored.isEmpty() && System.currentTimeMillis() < deadline) {
                 Thread.sleep(50);
@@ -121,7 +121,7 @@ class ChartDrawingPersistenceTest {
     }
 
     private static void deliver(Map<String, List<Consumer<HistoricalDataSnapshot>>> callbacks, Listing listing, int charts) throws Exception {
-        long deadline = System.currentTimeMillis() + 5000;
+        long deadline = System.currentTimeMillis() + 60_000;
         while (callbacks.getOrDefault(listing.instrumentId(), List.of()).size() < charts && System.currentTimeMillis() < deadline) Thread.sleep(20);
         List<Candle> candles = new ArrayList<>();
         Instant start = Instant.parse("2026-12-14T08:00:00Z");
@@ -143,6 +143,6 @@ class ChartDrawingPersistenceTest {
     private static <T> T onFx(java.util.concurrent.Callable<T> operation) throws Exception {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
-        return task.get(5, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }

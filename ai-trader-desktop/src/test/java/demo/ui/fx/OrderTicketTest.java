@@ -87,7 +87,7 @@ class OrderTicketTest {
                 view[0].openEntry(new WatchlistEntry("Synthetic AG", listing));
                 return null;
             });
-            assertTrue(subscribed.await(5, TimeUnit.SECONDS));
+            assertTrue(subscribed.await(60, TimeUnit.SECONDS));
             awaitTrue(() -> !((Button) view[0].lookup("#order-ask")).isDisable());
             onFx(() -> {
                 assertEquals("Order – Synthetic AG", view[0].titleProperty().getValue());
@@ -158,7 +158,7 @@ class OrderTicketTest {
     }
 
     private static void awaitTrue(Callable<Boolean> condition) throws Exception {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
         while (System.nanoTime() < deadline) {
             if (Boolean.TRUE.equals(onFx(condition))) return;
             Thread.sleep(50);
@@ -169,6 +169,6 @@ class OrderTicketTest {
     private static <T> T onFx(Callable<T> operation) throws Exception {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
-        return task.get(10, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }

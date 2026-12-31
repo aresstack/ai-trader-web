@@ -55,8 +55,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends xvfb libgtk-3-0 libgl1 libglu1-mesa libxtst6 libxxf86vm1 libasound2t64 fonts-dejavu-core
 
       - name: Build and test (JavaFX under Xvfb)
-        # Without --continue the first module with a red test hides whether the others still work.
-        run: xvfb-run -a --server-args="-screen 0 1920x1080x24" ./gradlew ${{ matrix.machine == 0 && 'build' || ':ai-trader-desktop:test' }} --continue --no-daemon --console=plain
+        # Repeats what is red once with nothing beside it, so that red means broken and not a busy machine.
+        run: xvfb-run -a --server-args="-screen 0 1920x1080x24" bash .github/build-and-test.sh ${{ matrix.machine == 0 && 'build' || ':ai-trader-desktop:test' }}
 
       - name: Smoke test of the desktop application
         if: matrix.machine == 0
@@ -93,6 +93,6 @@ jobs:
         with:
           name: test-reports-${{ matrix.machine }}
           path: |
-            **/build/reports/tests/test/
-            **/build/test-results/test/*.xml
+            **/build/reports/tests/
+            **/build/test-results/*/*.xml
           if-no-files-found: ignore

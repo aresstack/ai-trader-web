@@ -12,6 +12,7 @@ import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.research.etf.EtfArea;
 import com.aresstack.aitrader.domain.research.etf.EtfProduct.Distribution;
 import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.connection.Offline;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.panel.ListPick;
 import demo.ui.fx.research.etf.EtfDesk.Compared;
@@ -429,7 +430,7 @@ final class EtfView extends BorderPane implements AutoCloseable {
             showFilters(false);
         });
         else if (asking) empty.loading("Wird bei comdirect gesucht …").action(null, null);
-        else if (!text.isEmpty() && !online()) empty.show(Icons.SEARCH, "Nicht in der Liste. Nach der Anmeldung wird auch bei comdirect gesucht.").action("Anmelden", this::connect);
+        else if (!text.isEmpty() && !online()) Offline.say(empty, context.connection(), "Nicht in der Liste. Nach der Anmeldung wird auch bei comdirect gesucht.");
         else empty.show(Icons.SEARCH, text.length() < LETTERS && !text.isEmpty() ? "" : "Kein ETF gefunden.").action(null, null);
     }
 
@@ -456,7 +457,7 @@ final class EtfView extends BorderPane implements AutoCloseable {
 
     private void waiting(List<Compared> funds) {
         boolean loading = desk.progress(shownArea()).map(HistoryKeeper.Progress::state).filter(state -> state == HistoryKeeper.State.READY).isEmpty();
-        if (!online()) chart.empty().show(Icons.PLUG, "Nach der Anmeldung stehen hier die Kurse.").action("Anmelden", this::connect);
+        if (!online()) Offline.say(chart.empty(), context.connection(), "Nach der Anmeldung stehen hier die Kurse.");
         else if (loading) chart.empty().loading("Kurse werden gelesen …").action(null, null);
         else chart.empty().show(Icons.LINE_CHART, funds.size() > 1 ? "comdirect hat keine Kurse für diese ETFs." : "comdirect hat keine Kurse für diesen ETF.").action(null, null);
     }
@@ -497,10 +498,6 @@ final class EtfView extends BorderPane implements AutoCloseable {
 
     private boolean online() {
         return context == null || context.connection() == null || context.connection().state() == ConnectionController.State.CONNECTED;
-    }
-
-    private void connect() {
-        context.connection().connect();
     }
 
     // ── What the user picks ─────────────────────────────────────
