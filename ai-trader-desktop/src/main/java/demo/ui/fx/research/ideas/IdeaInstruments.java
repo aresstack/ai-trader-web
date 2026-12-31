@@ -58,6 +58,11 @@ final class IdeaInstruments {
         return found;
     }
 
+    /** As {@link #find}, but the broker is asked only about a share without stored prices: enough for a menu, which should not wait. */
+    Found quick(IdeaSecurity security) {
+        return known(security).or(() -> shares.series(security).map(series -> new Found(stored(series), series.listing()))).orElseGet(() -> find(security));
+    }
+
     /** The broker's instrument of a warrant, knock-out or certificate; empty when the broker does not know it. */
     Optional<Instrument> product(InstrumentRef product) {
         Instrument before = products.get(product.key());

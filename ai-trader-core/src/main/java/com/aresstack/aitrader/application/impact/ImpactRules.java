@@ -45,7 +45,8 @@ public final class ImpactRules {
      * A documented share of a company's business in a country.
      *
      * @param percent share in percent; null when the link is known but not its size
-     * @param what    what the share is of, "Umsatz" or "Autos"; {@link #SUPPLY} for what it buys there
+     * @param what    what the share is of, "Umsatz" or "Autos"; {@link #SUPPLY} for what it buys there, with the goods behind a
+     *                colon where the figure covers only them: "Einkauf: Schuhe"
      * @param period  "Geschäftsjahr 2025"
      */
     public record Exposure(String isin, String country, Double percent, String what, String period, Source source) {
@@ -53,7 +54,14 @@ public final class ImpactRules {
 
         /** True for goods bought there, false for business done there. */
         public boolean supply() {
-            return what.equals(SUPPLY);
+            return what.startsWith(SUPPLY);
+        }
+
+        /** What the percentage is of, in the genitive: "des Umsatzes", "der Autos", "des Einkaufs", "der Schuhe". */
+        public String whole() {
+            if (what.equals(SALES)) return "des Umsatzes";
+            if (what.equals(SUPPLY)) return "des Einkaufs";
+            return "der " + what.substring(what.indexOf(':') + 1).strip();
         }
     }
 

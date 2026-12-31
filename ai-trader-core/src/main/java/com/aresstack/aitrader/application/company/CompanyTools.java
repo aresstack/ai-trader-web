@@ -42,6 +42,8 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -58,6 +60,9 @@ public final class CompanyTools {
     private static final int DIVIDENDS = 6;
     private static final int RATINGS = 25;
     private static final int DESCRIPTION = 700;
+    /** Months after which the newest figures are old: a year, its report and one that comes late. */
+    private static final int OLD_AFTER = 18;
+    private static final Pattern LAST_DAY = Pattern.compile("bis (\\d{2}\\.\\d{2}\\.\\d{4})");
     private static final String NUMBER_ORDER = "Neueste zuerst; e = Schätzung.";
 
     private final SecurityLookup lookup;
@@ -155,6 +160,7 @@ public final class CompanyTools {
             if (snapshot.error() != null) text.append("Hinweis: ").append(snapshot.error()).append('\n');
             profile(text, snapshot);
             figures(text, snapshot, Math.max(1, Math.min(years, 10)));
+            outdated(text, snapshot);
             dividends(text, snapshot);
             sections(text, snapshot.sections());
             if (snapshot.forecast() == DataAvailability.LOGIN_REQUIRED) {
@@ -301,6 +307,16 @@ public final class CompanyTools {
         List<String> lines = new ArrayList<>();
         byOrigin.forEach((origin, from) -> lines.add(origin + ": " + String.join(", ", from)));
         text.append("Herkunft: ").append(String.join("; ", lines)).append('\n');
+    }
+
+    /** Some companies stopped reporting years ago; their last figures say nothing about today. */
+    private void outdated(StringBuilder text, SecurityFundamentals snapshot) {
+        LocalDate newest = snapshot.figures().stream().filter(figure -> figure.present() && figure.kind() != FundamentalFigure.Kind.ESTIMATE)
+                .map(figure -> LAST_DAY.matcher(figure.origin())).filter(Matcher::find).map(day -> LocalDate.parse(day.group(1), DAY))
+                .max(Comparator.naturalOrder()).orElse(null);
+        if (newest != null && newest.isBefore(LocalDate.now(zone).minusMonths(OLD_AFTER))) {
+            text.append("Achtung: Die neuesten Zahlen reichen nur bis ").append(DAY.format(newest)).append(". Über die Lage heute sagen sie nichts.\n");
+        }
     }
 
     private static void dividends(StringBuilder text, SecurityFundamentals snapshot) {
@@ -586,6 +602,12 @@ public final class CompanyTools {
 
     private static String unknown(String asked, SecurityLookup.Answer answer) {
         if (asked.isEmpty()) return "Nenne die Aktie: Name, ISIN, WKN oder US-Symbol.";
+        if (answer.noShare() != null) {
+            StringBuilder text = new StringBuilder("„" + asked + "“ steht für " + answer.noShare().name() + " (" + answer.noShare().kind() + ", ISIN "
+                    + answer.noShare().isin() + "). Geschäftszahlen und Analystenbewertungen gibt es nur zu Aktien; hier fehlt also nichts.\n");
+            others(text, answer);
+            return text.toString().stripTrailing();
+        }
         if (answer.others().isEmpty()) return "Kein Wertpapier „" + asked + "“ gefunden. Nenne die ISIN oder die WKN; ohne Anmeldung bei comdirect kennt das Programm nur Indexmitglieder, Watchlist-Werte und Unternehmen bei der SEC.";
         return "„" + asked + "“ passt auf mehrere Wertpapiere, nenne eines genauer:\n"
                 + String.join("\n", answer.others().stream().map(security -> "  " + security.described()).toList());

@@ -130,7 +130,8 @@ class QuotePanelTest {
         WorkspaceCommand.PrepareOrder purchase = (WorkspaceCommand.PrepareOrder) bench.commands.getLast();
         assertEquals(Side.BUY, purchase.side());
         assertEquals(new BigDecimal("101.95"), purchase.limit());
-        assertTrue(bench.commands.stream().anyMatch(command -> command instanceof WorkspaceCommand.SelectInstrument chosen && XETRA.equals(chosen.listing())));
+        assertEquals(SHARE, purchase.instrument());
+        assertEquals(XETRA, purchase.listing(), "at the venue whose price was clicked");
 
         // The last line leads to where the price comes from.
         onFx(() -> { bench.find("#quote-origin", Hyperlink.class).fire(); return null; });

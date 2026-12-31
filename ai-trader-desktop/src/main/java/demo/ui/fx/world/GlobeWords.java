@@ -36,6 +36,7 @@ final class GlobeWords {
             text.append(" Die Vorgänge daneben sind auf ").append(filter.place()).append(" eingegrenzt, ")
                     .append(running == 0 ? "keiner läuft." : running == 1 ? "einer läuft." : running + " laufen.");
         }
+        if (!globe.arcs().shown().home().isEmpty()) text.append('\n').append(business(globe.arcs().shown(), running, countries));
         text.append("\nKarte „").append(pane.mode().label()).append("“: ").append(pane.mode().hint()).append('.');
         if (pane.mode() == GlobePane.Mode.CASES && !pane.about().isEmpty()) text.append(" Kräftig gefärbt: ").append(pane.about()).append('.');
         if (pane.wanted() != pane.mode()) {
@@ -46,6 +47,13 @@ final class GlobeWords {
         if (!country.isEmpty()) text.append("\nKasten des Landes:\n").append(lines(globe.lines(country)));
         else if (!marked.isEmpty()) text.append('\n').append(each(globe, marked));
         return text.toString().stripTrailing();
+    }
+
+    /** Where the share the window is about sells and buys, as the arcs show it. */
+    private static String business(GlobeArcs.Company share, long running, WorldCountries countries) {
+        return "Es geht um " + share.name() + " (Sitz " + countries.brief(share.home()) + "). " + (share.ways().isEmpty() ? "Weitere Umsatz- oder Lieferländer sind nicht hinterlegt."
+                : "Bögen führen zu: " + share.ways().stream().map(GlobeArcs.Way::text).collect(Collectors.joining(", ")) + ".")
+                + (running == 0 ? " Gerade trifft sie kein laufender Vorgang." : " Daneben stehen nur die Vorgänge, die sie treffen: " + running + ".");
     }
 
     private static String region(Set<String> marked, WorldFilter filter, WorldCountries countries) {

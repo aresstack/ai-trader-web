@@ -89,7 +89,8 @@ von den Kundenseiten der comdirect gelesen wurde, steht in eigenen Zeilen, siehe
 4. Ein Fehler, bei dem der Nutzer etwas tun kann, wird als `SourceTrouble` geworfen: `waiting(…)`, bevor gefragt wurde, `refused(…)` nach
    einer Ablehnung. „Kennt dieses Unternehmen nicht“ ist kein Fehler der Quelle, sondern `NotCovered`. Der Text steht so im Fenster und
    im Protokoll, darum in Klartext und ohne Adressen. Ist ein Tageslimit erreicht, enthält er das Wort „Tageskontingent“, daran
-   erkennt die Seite „Zugänge“ den Zustand.
+   erkennt die Seite „Zugänge“ den Zustand. Ohne Verbindung zu comdirect werfen die Anschlüsse `NotConnected`; wer die Antwort
+   weitergibt, nennt diesen Grund und nicht „kein Kurs gefunden“.
 5. Braucht die Quelle einen Schlüssel oder eine Adresse, kommt eine Zeile in `DataAccesses` dazu, siehe
    [Zugänge und Schlüssel](../zugangsdaten.md).
 6. Für die Demo steht in `DemoSources` ein erfundener Zustand.

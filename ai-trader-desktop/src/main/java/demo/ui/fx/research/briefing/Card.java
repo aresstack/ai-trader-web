@@ -177,14 +177,19 @@ abstract class Card extends VBox {
 
     /** Offers the window with the details: a click on the title or the arrow opens it. */
     final void details(PanelKind target, String tooltip) {
+        details(() -> page.open(target), tooltip);
+    }
+
+    /** The same for a window that has to be told what to show. */
+    final void details(Runnable show, String tooltip) {
         IconButton open = AdvisorMay.press(new IconButton(Icons.ARROW_RIGHT, tooltip));
         open.setId(getId() + "-details");
-        open.setOnAction(event -> page.open(target));
+        open.setOnAction(event -> show.run());
         tools.getChildren().add(open);
         head.getStyleClass().add("linked");
         title.setTooltip(new Tooltip(tooltip));
         title.setOnMouseClicked(event -> {
-            if (event.getButton() == javafx.scene.input.MouseButton.PRIMARY && event.isStillSincePress()) page.open(target);
+            if (event.getButton() == javafx.scene.input.MouseButton.PRIMARY && event.isStillSincePress()) show.run();
         });
     }
 
