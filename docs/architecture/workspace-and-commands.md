@@ -329,7 +329,7 @@ sind fachlich (`UnknownInstrument`, `NotConnected`, `PanelNotFound`), keine Stac
 ## 6. Queries
 
 Lesend, ohne Zustandsänderung, mit denselben Use Cases wie die UI (`MarketOverview`,
-`LiveNews`, `ReadNewsArticle`, `ValuePortfolio`):
+`NewsDesk`, `StoryTexts`, `ValuePortfolio`):
 
 | Query | Liefert |
 |---|---|
@@ -338,8 +338,7 @@ Lesend, ohne Zustandsänderung, mit denselben Use Cases wie die UI (`MarketOverv
 | `GetListings(instrumentId)` | Listings |
 | `GetMarketData(listingId)` | `MarketDataSnapshot` |
 | `GetHistory(listingId, range, period)` | `HistoricalDataSnapshot` (Kerzen, begrenzt) |
-| `GetNews(instrumentId?, limit)` | Schlagzeilen |
-| `GetNewsArticle(id)` | Artikeltext |
+| `data_news`, `data_article` | Meldungen aus dem gemeinsamen Bestand und Artikeltexte, siehe [Ein Bestand für alle Nachrichten](nachrichten-bestand.md) |
 | `GetPortfolio()` / `GetCash()` | Depot, Guthaben |
 | `GetWatchlists()` | lokale Watchlists |
 | `ReviewOrderDraft(...)` | `ReviewOrderDraft.Review` ohne Übermittlung |

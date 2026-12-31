@@ -121,7 +121,7 @@ selben Ereignis gilt in diesem Sinn als zusätzlich.
 
 | Ort | Inhalt |
 |---|---|
-| core `domain/news`, `application/news` | Artikel, Nachweise, `NewsMerger`, `CombinedNews`, `NewsViewFilter`, `SymbolLookup` |
+| core `domain/news`, `application/news` | Artikel, Nachweise, `NewsMerger`, `CombinedNews`, `SecurityNews` (Meldungen zu einem Wert, für alle Fenster dieselben), `SymbolLookup` |
 | core `domain/insider`, `application/insider` | Meldezeile, `InsiderLedger` (Versionen, Blick „bekannt am“), `InsiderTrades`, `InsiderDeals` (Geschäfte aus den Zeilen), `InsiderWords` |
 | `ai-trader-adapter-finviz` `news`, `insider` | kopierte Listen und Nachrichtenexport lesen |
 | `ai-trader-adapter-feeds` | RSS- und Atom-Leser, mitgelieferte Feed-Liste, `FeedNews` |

@@ -47,8 +47,8 @@ vorgemerkt, weil es USA und Europa in einem Format liefert.
 ## Im Nachrichtenfenster
 
 Dieselben Anbieter erscheinen im Nachrichtenfenster als Zusatzquellen neben comdirect. Ist ein US-Index gewählt
-(etwa der Dow Jones, erkannt an Art „Index“ und einer ISIN, die mit US beginnt), zeigt das Fenster die
-allgemeinen US-Marktnachrichten dieser Anbieter als Nachrichten des Index; comdirect liefert dazu nichts.
+(etwa der Dow Jones, erkannt an Art „Index“ und einer ISIN, die mit US beginnt), zeigt das Fenster dazu auch die
+allgemeinen Nachrichten über den US-Markt; comdirect liefert zu solchen Indizes nichts.
 Auszug und Stimmung einer Meldung gehen nur an die Berater und werden nicht auf der Platte abgelegt.
 
 ## Artikel lesen
@@ -76,10 +76,10 @@ Alles hängt an vier Schnittstellen im Kern, die keinen Anbieter kennen:
 - `application.context.ArticleReader`: liest einen Artikel.
 
 Die Anbieter liegen im Modul `ai-trader-adapter-context` (SEC im Modul `ai-trader-adapter-sec`). Zusammengesteckt
-werden sie an einer Stelle, `MarketIntel.install` im Desktop: Dieselben Nachrichtenquellen gehen in das
-Nachrichtenfenster (`CombinedNews`) und in `MarketContext`, aus dem die Werkzeuge lesen. Ein neuer Anbieter ist
-eine neue Klasse hinter einer der vier Schnittstellen und eine Zeile in dieser Liste; die Berater merken davon
-nur den anderen Namen in der Antwort. `MarketContext` hält jede Antwort eine Weile vor (Nachrichten 15 Minuten,
+werden sie an einer Stelle, `MarketIntel.install` im Desktop: Die Nachrichtenquellen gehen über `CombinedNews` in den
+[gemeinsamen Bestand](../architecture/nachrichten-bestand.md), alles Übrige in `MarketContext`, aus dem die Werkzeuge lesen. Ein
+neuer Anbieter ist eine neue Klasse hinter einer der vier Schnittstellen und eine Zeile in dieser Liste; die Berater merken davon
+nur den anderen Namen in der Antwort. `MarketContext` hält jede Antwort eine Weile vor (Pflichtmeldungen 15 Minuten,
 Zinsen und Kennzahlen eine Stunde), damit ein Gespräch ein kleines Tageskontingent nicht aufbraucht.
 
 ## Stand der Prüfung
