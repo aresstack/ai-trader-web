@@ -3,6 +3,8 @@ package com.aresstack.aitrader.application.evidence;
 import com.aresstack.aitrader.domain.evidence.EvidenceReport;
 import com.aresstack.aitrader.domain.evidence.Expectation;
 import com.aresstack.aitrader.domain.evidence.Outcome;
+import com.aresstack.aitrader.domain.evidence.PastCase;
+import com.aresstack.aitrader.domain.evidence.PastCases;
 import com.aresstack.aitrader.domain.evidence.TypicalWarrant;
 import com.aresstack.aitrader.domain.evidence.Verdict;
 
@@ -16,6 +18,8 @@ public final class EvidenceText {
     private static final String[] WORDS = {"", "einem", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun",
             "zehn", "elf", "zwölf"};
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MM/yyyy");
+    /** With fewer cases of a share the number that would be usual says nothing. */
+    private static final int FEWEST_COUNTED = 5;
 
     /** What the figures cannot say; belongs under every longer answer. */
     public static final String LIMITS = "Grenzen: Gemessen wird an Aktien, die heute in den großen Indizes stehen; wer abgestürzt und "
@@ -194,6 +198,32 @@ public final class EvidenceText {
                     : "Kaum. Nach " + tradingDays(outcome.days()) + " waren es im Mittel " + percent(outcome.mean()) + ". " + usual
                       + " Der Unterschied ist kleiner als die Kosten von " + percent(report.costs()).replace("+", "") + ".";
         };
+    }
+
+    /**
+     * How the cases of a single share went. They are too few for a rate, so they are counted: "Nach 10 Tagen stand der Kurs in
+     * 9 von 14 Fällen höher, üblich wären 7." Empty as long as none has lasted that long.
+     */
+    public static String counted(PastCases cases, Expectation expectation) {
+        if (cases.finished() == 0) return "";
+        String after = "Nach " + cases.days() + (cases.days() == 1 ? " Tag" : " Tagen") + " stand der Kurs ", way = direction(expectation);
+        int hits = cases.hits(expectation);
+        if (cases.finished() == 1) return after + (hits == 1 ? way : "nicht " + way) + ".";
+        double usual = cases.usualHits(expectation);
+        return after + "in " + (hits == 0 ? "keinem" : number(hits)) + " von " + number(cases.finished()) + " Fällen " + way
+                + (cases.finished() < FEWEST_COUNTED || Double.isNaN(usual) ? "." : ", üblich wären " + number((int) Math.round(usual)) + ".");
+    }
+
+    /**
+     * What came of one case: "Zum ersten Kurs am Tag danach gekauft, nach zehn Handelstagen +4,2 %."
+     *
+     * @param days trading days the share would have been held; a case that has not lasted that long says so
+     */
+    public static String told(PastCase one, int days) {
+        if (one.move() == null) return "Das Signal ist vom neuesten Handelstag, danach gab es noch keinen Kurs.";
+        return "Zum ersten Kurs am Tag danach gekauft, nach "
+                + (one.passed() < days ? (one.passed() < WORDS.length ? WORDS[one.passed()] : number(one.passed())) + " von " : "") + tradingDays(days) + " "
+                + percent(one.move()) + ".";
     }
 
     /** What the figures rest on: "US-Aktien, 512 Werte, 03/2017 bis 12/2026". */

@@ -7,6 +7,8 @@ import com.aresstack.aitrader.domain.evidence.EvidenceReport;
 import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
 import com.aresstack.aitrader.domain.evidence.Expectation;
 import com.aresstack.aitrader.domain.evidence.Outcome;
+import com.aresstack.aitrader.domain.evidence.PastCase;
+import com.aresstack.aitrader.domain.evidence.PastCases;
 import com.aresstack.aitrader.domain.evidence.SignalDay;
 import com.aresstack.aitrader.domain.evidence.Situation;
 import com.aresstack.aitrader.domain.evidence.Verdict;
@@ -42,7 +44,7 @@ class EvidenceToolsTest {
     private final Map<String, EvidenceReport> reports = new HashMap<>();
     private final List<SignalDay> signals = new ArrayList<>();
     private final DeskToolbox toolbox = new DeskToolbox();
-    private boolean paused;
+    private boolean paused, current = true;
 
     EvidenceToolsTest() {
         add("pattern/hammer", Situation.ANY, 1.1, 0.6, Verdict.NO_DIFFERENCE);
@@ -51,10 +53,21 @@ class EvidenceToolsTest {
         add("indicator/rsi/down", Situation.ANY, -0.9, 0.5, Verdict.WORSE);
         signals.add(new SignalDay("DEMO1", "Beispiel Eins", Situation.Market.US, "pattern/hammer", TODAY));
         signals.add(new SignalDay("DEMO1", "Beispiel Eins", Situation.Market.US, "pullback/day-loss-5", TODAY.minusDays(1)));
-        EvidenceTools.register(toolbox, evidence(), (security, days) -> {
-            if (!security.equals("DEMO1")) throw new IllegalArgumentException("Zu „" + security + "“ finde ich keine Aktie.");
-            return new ShareReading("DEMO1", "Beispiel Eins", DOWN, TODAY, signals);
+        EvidenceTools.register(toolbox, evidence(), new ShareReading.Reader() {
+            @Override public ShareReading read(String security, int days) {
+                if (!security.equals("DEMO1")) throw new IllegalArgumentException("Zu „" + security + "“ finde ich keine Aktie.");
+                return new ShareReading("DEMO1", "Beispiel Eins", DOWN, TODAY, signals);
+            }
+
+            @Override public PastCases past(String security, String subjectId, Situation situation, int days) {
+                return !subjectId.equals("pattern/hammer") ? PastCases.none(days) : new PastCases(days, 7, 5, 2, 52, 47, List.of(
+                        past("DEMO1", 0, days, null, null), past("DEMO1", 4, days, -1.26, null), past("DEMO1", days, days, 4.2, 31.4)));
+            }
         });
+    }
+
+    private static PastCase past(String isin, int passed, int days, Double move, Double warrant) {
+        return new PastCase(isin, "Beispiel " + (isin.equals("DEMO1") ? "Eins" : "Zwei"), Situation.Market.US, TODAY.minusDays(passed), Math.min(passed, days), move, warrant, List.of(10.0, 11.0), 0);
     }
 
     private static EvidenceSubject subject(String id, EvidenceFamily family, String label, Expectation expectation) {
@@ -91,6 +104,16 @@ class EvidenceToolsTest {
 
             @Override public List<SignalDay> signals(Situation.Market market, int tradingDays) {
                 return market == Situation.Market.GERMANY ? List.of() : signals;
+            }
+
+            @Override public PastCases past(String subjectId, Situation situation, String isin, int days) {
+                assertEquals("", isin, "a single share is asked of the reader, who also knows the ones that are not measured");
+                return subjectId.equals("pattern/hammer") && current ? new PastCases(days, 30, 16, 14, Double.NaN, Double.NaN,
+                        java.util.stream.IntStream.range(0, 30).mapToObj(i -> past("DEMO2", days + i, days, 1.0 + i, -3.0)).toList()) : PastCases.none(days);
+            }
+
+            @Override public boolean current() {
+                return current;
             }
 
             @Override public EvidenceStatus status() {
@@ -156,6 +179,21 @@ class EvidenceToolsTest {
         assertTrue(answer.contains(EvidenceText.WARRANT), answer);
         assertTrue(call("evidence_ranking", Map.of()).contains(EvidenceText.WARRANT));
         assertFalse(call("evidence_ask", Map.of("signal", "Hammer")).contains("Optionsschein"), "nothing was reckoned there");
+    }
+
+    @Test void singleCasesAreToldForOneShareAndForAllOfThem() throws Exception {
+        String share = call("evidence_cases", Map.of("signal", "Hammer", "security", "DEMO1", "trend", "down"));
+        assertTrue(share.startsWith("Beispiel Eins (DEMO1) im Abwärtstrend\nHammer (steigende Kurse) [pattern/hammer]: 3 Fälle. "
+                + "Nach 10 Tagen stand der Kurs in 5 von 7 Fällen höher, üblich wären 4.\n"
+                + "  29.12.2026: vom neuesten Handelstag\n  25.12.2026: bisher −1,3 % nach 4 von 10 Tagen\n  19.12.2026: +4,2 %, mit einem Optionsschein +31 %\n"), share);
+        String all = call("evidence_cases", Map.of("signal", "Hammer", "days", 5));
+        assertTrue(all.startsWith("alle gemessenen Aktien\nHammer (steigende Kurse) [pattern/hammer]: die neuesten Fälle, jeweils nach fünf Handelstagen:\n"), all);
+        assertTrue(all.contains("  24.12.2026 Beispiel Zwei (DEMO2): +1,0 %, mit einem Optionsschein −3 %\n"), all);
+        assertTrue(all.contains("  und 5 ältere\n"), all);
+        assertTrue(call("evidence_cases", Map.of("signal", "Tagesverlust 5")).contains("kein Fall gefunden."));
+        current = false;
+        assertTrue(call("evidence_cases", Map.of("signal", "Hammer")).contains("neu gemessen"));
+        assertThrows(IllegalArgumentException.class, () -> call("evidence_cases", Map.of("signal", "Hammer", "days", 7)));
     }
 
     @Test void anUnclearNameIsAskedBack() {
