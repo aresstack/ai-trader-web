@@ -220,9 +220,9 @@
     "question": "Welche Börse hat gerade geöffnet?",
     "also": ["Öffnungszeiten", "hat New York schon auf", "wann öffnet die Börse", "Handelszeiten USA"],
     "window": "world",
-    "answer": "Xetra handelt von neun bis halb sechs, New York von halb vier nachmittags bis zehn Uhr abends deutscher Zeit.\nDie Weltkugel zeigt dir, welche Börse gerade offen ist. Zwei Wochen im März und eine Woche ab Ende Oktober öffnet New York eine Stunde früher.",
+    "answer": "Xetra handelt von neun bis halb sechs, New York von halb vier nachmittags bis zehn Uhr abends deutscher Zeit.\nAuf der Weltkugel ist jede offene Börse ein grüner Punkt. Zwei Wochen im März und eine Woche ab Ende Oktober öffnet New York eine Stunde früher.",
     "steps": [
-      {"say": "Hier siehst du, wo gerade gehandelt wird.", "do": [{"open": {"window": "world"}}, {"point": {"window": "world", "target": "Kurse"}}]}
+      {"say": "Ein grüner Punkt heißt, dass dort gerade gehandelt wird. Fahr mit der Maus darüber, dann steht da, bis wann.", "do": [{"open": {"window": "world"}}, {"set": {"window": "world", "setting": "Karte", "value": "Kurse"}}, {"point": {"window": "world", "target": "newyork"}}]}
     ],
     "lesson": "usa/wann-ist-was-offen"
   },
