@@ -216,8 +216,10 @@ public final class AiTraderApplication extends Application {
                 new demo.ui.fx.workspace.JsonSelectionPolicyStore(home.resolve("defaults.json"), formerVenue),
                 com.aresstack.aitrader.application.defaults.SelectionPolicy.defaults("FRA").withPreferredExchange(formerVenue));
         ListingPreference preference = defaults;
-        var indicatorProfiles = new com.aresstack.aitrader.application.profiles.IndicatorProfiles(
-                new demo.ui.fx.workspace.JsonIndicatorProfileStore(home.resolve("indicator-profiles.json")));
+        // The former indicator profiles are read once and go on as templates that hold the indicators alone.
+        var chartTemplates = new com.aresstack.aitrader.application.chart.template.ChartTemplates(
+                new demo.ui.fx.workspace.JsonChartTemplateStore(home.resolve("chart-templates.json"), home.resolve("indicator-profiles.json"),
+                        demo.ui.fx.chart.StarterTemplates.all()));
         perspectives = new Perspectives(new JsonWorkspaceStore(home.resolve("perspectives.json")));
         // An invented watchlist first: its first entry is what the perspectives start with.
         if (demoMode) {
@@ -228,7 +230,7 @@ public final class AiTraderApplication extends Application {
                 entry.listing().instrumentId(), entry.instrumentName(), entry.listing().id().value()))
                 .orElse(com.aresstack.aitrader.application.workspace.StartInstrument.DAX));
         var bus = new WorkspaceCommandBus(perspectives, overview, preference, watchlists, connectionActions())
-                .withDefaults(defaults).withIndicatorProfiles(indicatorProfiles);
+                .withDefaults(defaults).withChartTemplates(chartTemplates);
         connection.stateProperty().addListener((observable, oldValue, state) -> bus.connectionChanged(map(state)));
         fxPerspectives = new FxPerspectives(perspectives, bus);
         // Index data (public Informer pages, or the demo indexes) as JSON snapshots.
@@ -274,7 +276,7 @@ public final class AiTraderApplication extends Application {
         });
         context = new DesktopContext(overview, new LiveNews(sources.news()),
                 new ReadNewsArticle(sources.articles()), watchlists, accountOverview, connection, preference, worker, indices,
-                sources.orderCapabilities(), liveTrading(sources, worker), ownOrders, trades, indicatorProfiles,
+                sources.orderCapabilities(), liveTrading(sources, worker), ownOrders, trades, chartTemplates,
                 // The trade list counts its window back from the demo's time when that clock is frozen.
                 demoMode ? new com.aresstack.aitrader.application.timesales.TimeAndSales(sources.ticks(),
                         DemoMode.clock().withZone(java.time.ZoneId.systemDefault()))
@@ -329,7 +331,7 @@ public final class AiTraderApplication extends Application {
                         kind -> demo.ui.fx.research.ResearchPanels.offered(context, kind)),
                 new demo.ui.fx.workspace.JsonShortcutStore(home.resolve("shortcuts.json")));
         var settingsPages = new demo.ui.fx.settings.SettingsPages(settings, accesses, locatorSettings)
-                .indicatorProfiles(indicatorProfiles).defaults(defaults).shortcuts(shortcuts)
+                .chartTemplates(chartTemplates).defaults(defaults).shortcuts(shortcuts)
                 .trader(research.find(com.aresstack.aitrader.application.trader.TraderProfiles.class).orElse(null)).backups(backups)
                 .fees(new com.aresstack.aitrader.adapter.local.cost.JsonFeeTariffSource(home.resolve("trading")), java.time.Clock.systemDefaultZone(), demoMode)
                 .advisors(new demo.ui.fx.settings.AdvisorChoices(models, demoMode ? demo.ui.fx.setup.access.DemoModels.services()

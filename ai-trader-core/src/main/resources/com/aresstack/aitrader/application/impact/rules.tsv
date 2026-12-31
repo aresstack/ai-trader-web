@@ -9,7 +9,7 @@
 #             ausland   Firmen, die dort nicht zu Hause sind
 #             partner   Firmen aus dem Land, mit dem der Streit läuft
 #             umsatz    Firmen, die dort nachweislich viel verkaufen (exposures.tsv und eigene Länderverbindungen)
-#             einkauf   Firmen, die dort nachweislich viel einkaufen (eigene Länderverbindungen)
+#             einkauf   Firmen, die dort nachweislich viel einkaufen (exposures.tsv und eigene Länderverbindungen)
 #             genannt   Firmen, die in den Meldungen des Vorgangs vorkommen
 #             aus:US    Firmen aus diesem Land; aus:EU steht für ganz Europa
 #             Ein @CN dahinter lässt die Regel nur gelten, wenn der Vorgang China betrifft (mehrere mit Komma).

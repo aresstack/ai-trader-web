@@ -16,7 +16,7 @@
     {"say": "Dieses Programm hat alle seine Muster und Signale selbst nachgemessen, an echten Kursen der letzten Jahre. Hier stehen sie untereinander, und diese Spalte sagt dir, wie viele Fälle es waren.", "do": [{"open": {"window": "hit_rates"}}, {"point": {"window": "hit_rates", "target": "Fälle"}}]},
     {"say": "Unter jeder Trefferquote steht klein, wie oft es ohne das Signal genauso gekommen wäre. Was zählt, ist der Abstand zwischen den beiden.", "do": [{"point": {"window": "hit_rates", "target": "Trefferquote"}}]},
     {"say": "Was daraus folgt, liest du hier in einem Satz. Erschrick nicht, wenn da oft steht, dass es keinen messbaren Vorteil gibt, denn auch das spart dir Geld.", "do": [{"point": {"window": "hit_rates", "target": "Urteil"}}]},
-    {"task": "Jetzt du: Such dir ein Signal aus, von dem du schon gehört hast, und klick es an. Wie viele Fälle waren es, und was war sonst üblich?", "until": {"selected": {"window": "hit_rates"}}, "hint": "Oben im Fenster gibt es ein Suchfeld, tipp dort zum Beispiel Doppelboden ein. Ist die Liste noch leer, misst das Programm gerade, dann geh unten mit dem Pfeil weiter."}
+    {"task": "Jetzt du: Klick ein Signal an, von dem du schon gehört hast, und stell dann oben eine andere Haltedauer ein. Ist es immer noch besser als sonst?", "until": {"setting": {"window": "hit_rates", "setting": "Haltedauer"}}, "hint": "Die Haltedauer sagt, wie viele Tage nach dem Signal gemessen wird. Ist die Liste noch leer, misst das Programm gerade, dann geh unten mit dem Pfeil weiter."}
   ],
   "remember": "Drei Fragen an jede Trefferquote: Wie viele Fälle, besser als was, und wie groß waren die Verluste? Ohne Antwort ist sie nur eine Zahl.",
   "next": ["chart/muster", "pruefen/kosten"],

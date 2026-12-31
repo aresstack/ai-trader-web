@@ -48,10 +48,7 @@ public final class PanelFactory {
                 SearchExplorer explorer = new SearchExplorer(context, workspace);
                 yield simple("Suche", explorer.node(), explorer);
             }
-            case ORDER -> {
-                OrderPanel order = new OrderPanel(context, workspace);
-                yield simple("Order", order.node(), order);
-            }
+            case ORDER -> new OrderPanel(state, context, workspace);
             case ASSISTANT -> {
                 AssistantTool assistant = new AssistantTool(owner -> context.research().find(demo.ui.fx.settings.SettingsWindow.class)
                         .ifPresent(settings -> settings.show(owner, "advisors")));

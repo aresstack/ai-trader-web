@@ -26,6 +26,16 @@ public enum Effect {
         return verb;
     }
 
+    /** Tells it apart without a colour; those belong to prices. */
+    public String arrow() {
+        return switch (this) {
+            case HELPS -> "↗";
+            case HURTS -> "↘";
+            case MIXED -> "↔";
+            case OPEN -> "–";
+        };
+    }
+
     /** The effect when the event goes the other way. */
     public Effect opposite() {
         return this == HELPS ? HURTS : this == HURTS ? HELPS : this;

@@ -37,6 +37,10 @@ public record KnownInstrument(String isin, String kind, int rank, String name, L
         return kind.equals("Index");
     }
 
+    boolean isShare() {
+        return kind.equals("Aktie");
+    }
+
     /** The German securities number, where the ISIN contains it; empty otherwise. */
     public String wkn() {
         boolean contained = isin.startsWith("DE000") || isin.startsWith("EU000") || isin.startsWith("XC000");

@@ -169,6 +169,16 @@ public final class TrendControl implements AutoCloseable {
         return readings;
     }
 
+    /**
+     * The daily candles of a venue that were read for its trend, for others who need some of the same days.
+     *
+     * @param readOn the trading day of the venue it is now
+     * @return at least all from a day on; empty where they are not known
+     */
+    public List<com.aresstack.aitrader.domain.Candle> days(Listing venue, LocalDate readOn, LocalDate from) {
+        return TrendCourses.candles(overview, venue, readOn, from);
+    }
+
     private String describe(TrendReading reading) {
         String record = records == null || instrument == null ? "" : records.line(reading, instrument);
         return Ui.unitsKept(TrendWords.sentence(reading) + "\n" + TrendWords.reckoning(reading, listing == null ? "" : listing.currency())

@@ -1,9 +1,7 @@
 package demo.ui.fx.explorer;
 
 import com.aresstack.aitrader.application.workspace.PanelKind;
-import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
-import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.InstrumentSearchView;
 import demo.ui.fx.workspace.DesktopContext;
@@ -46,8 +44,7 @@ public final class SearchExplorer implements ExplorerView {
     }
 
     private void order(Instrument instrument) {
-        workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument));
-        workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
+        workspace.execute(WorkspaceCommand.PrepareOrder.of(instrument, null));
     }
 
     @Override public void close() {

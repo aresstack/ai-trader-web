@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.practice;
 
 import com.aresstack.aitrader.application.port.OrderTradingPort.OrderRejectedException;
 import com.aresstack.aitrader.application.trading.cost.DirectTrading;
+import com.aresstack.aitrader.application.trading.cost.OrderOutlook;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.OrderChange;
 import com.aresstack.aitrader.domain.OrderDraft;
@@ -226,17 +227,8 @@ final class PracticeBook {
         if (perEuro == null || perEuro.signum() <= 0) return Optional.empty();
         BigDecimal piece = price.multiply(instrument.factor()).divide(perEuro, MathContext.DECIMAL64);
         if (piece.signum() <= 0 || amount.signum() <= 0) return Optional.of(BigDecimal.ZERO);
-        BigInteger none = BigInteger.ZERO;
-        BigInteger most = amount.divide(piece, 0, RoundingMode.DOWN).toBigInteger();
-        // From a certain amount on some orders cost no fee, so all of it may fit where a little less would not.
-        if (most.signum() == 0 || fits(purchase, most, instrument, price, market, amount, at, pricing)) return Optional.of(new BigDecimal(most));
-        // Otherwise the fee grows with the order, and the largest number of pieces that still fits is found by halving.
-        while (none.compareTo(most) < 0) {
-            BigInteger middle = none.add(most).add(BigInteger.ONE).shiftRight(1);
-            if (fits(purchase, middle, instrument, price, market, amount, at, pricing)) none = middle;
-            else most = middle.subtract(BigInteger.ONE);
-        }
-        return Optional.of(new BigDecimal(none));
+        return Optional.of(new BigDecimal(OrderOutlook.largest(amount.divide(piece, 0, RoundingMode.DOWN).toBigInteger(),
+                pieces -> fits(purchase, pieces, instrument, price, market, amount, at, pricing))));
     }
 
     /** Whether an amount in euros pays for so many pieces with their fee. */
@@ -244,6 +236,48 @@ final class PracticeBook {
                          BigDecimal amount, Instant at, Pricing pricing) {
         return most(purchase.pieces(new BigDecimal(pieces)), instrument, price, market, at, pricing)
                 .filter(charge -> charge.value().add(charge.fee()).compareTo(amount) <= 0).isPresent();
+    }
+
+    /**
+     * What comes of an order in the end.
+     *
+     * @param exit   where the pieces of a purchase are sold again, unless its draft says so itself; {@code null} for none
+     * @param market the price an execution now would have; {@code null} when none is known
+     */
+    OrderOutlook outlook(OrderDraft draft, PracticeExit exit, PracticeInstrument instrument, BigDecimal market, Instant at, Pricing pricing) {
+        PracticeOrder.Terms terms = PracticeOrder.Terms.of(draft);
+        OrderOutlook.Charges charges = charges(terms, instrument, at, pricing);
+        if (terms.side() == OrderDraft.Side.SELL) {
+            return OrderOutlook.sale(draft, ledger.costOfNext(terms.listing().instrumentId(), terms.quantity()), market, charges);
+        }
+        PracticeExit ends = exit != null ? exit : draft.followUp() == null ? new PracticeExit(null, null) : PracticeExit.of(PracticeOrder.Terms.of(draft.followUp()));
+        return OrderOutlook.purchase(terms.type(), terms.quantity(), terms.conditions().entry(market), ends.target(), ends.stop(), charges);
+    }
+
+    /**
+     * How many pieces of a purchase suit the user, by what one trade may lose down to its stop, by what it may tie up, and by the
+     * free money.
+     *
+     * @param price what a piece may cost at most
+     * @param entry what it will probably cost
+     * @return empty without a stop below the entry, and while the exchange rate is not known
+     */
+    Optional<PracticeSize> suiting(PracticeOrder.Terms purchase, PracticeInstrument instrument, BigDecimal price, BigDecimal entry, BigDecimal market,
+                                   BigDecimal stop, BigDecimal loss, BigDecimal stake, Instant at, Pricing pricing) {
+        OrderOutlook.Charges charges = charges(purchase, instrument, at, pricing);
+        Optional<BigDecimal> byLoss = OrderOutlook.losing(loss, purchase.type(), entry, stop, charges);
+        Optional<BigDecimal> byStake = OrderOutlook.worth(stake, purchase.type(), entry, charges);
+        Optional<BigDecimal> byMoney = affordable(purchase, instrument, price, market, available(pricing), at, pricing);
+        if (byLoss.isEmpty() || byStake.isEmpty() || byMoney.isEmpty()) return Optional.empty();
+        PracticeSize size = new PracticeSize(byLoss.get(), PracticeSize.Limit.LOSS);
+        if (byStake.get().compareTo(size.pieces()) < 0) size = new PracticeSize(byStake.get(), PracticeSize.Limit.STAKE);
+        return Optional.of(byMoney.get().compareTo(size.pieces()) < 0 ? new PracticeSize(byMoney.get(), PracticeSize.Limit.MONEY) : size);
+    }
+
+    /** What an order for an instrument costs or brings, for any number of pieces at any price. */
+    private OrderOutlook.Charges charges(PracticeOrder.Terms order, PracticeInstrument instrument, Instant at, Pricing pricing) {
+        return (side, type, quantity, price) -> charge(new PracticeOrder.Terms(order.listing(), side, type, quantity, null, null, null, null, null, null), instrument,
+                price, at, pricing).map(charge -> new OrderOutlook.Charge(charge.value(), charge.fee()));
     }
 
     static BigDecimal euros(BigDecimal amount, BigDecimal perEuro) {
