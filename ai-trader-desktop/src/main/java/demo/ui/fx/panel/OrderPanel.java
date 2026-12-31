@@ -10,8 +10,6 @@ import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceEvent;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
-import com.aresstack.aitrader.domain.Instrument;
-import com.aresstack.aitrader.domain.Listing;
 import demo.ui.fx.OrderDesk;
 import demo.ui.fx.OrderPreparationView;
 import demo.ui.fx.practice.IndexOffer;
@@ -66,7 +64,8 @@ final class OrderPanel implements WorkspacePanel {
         if (context.research() != null) view.attachOffers(new IndexOffer(context, workspace, practice), new ShareOffer(context, workspace, practice));
         if (context.research() != null) context.research().find(EventViews.class).ifPresent(events -> view.attachDates(events.ahead(workspace)));
         UnderlyingPrices.of(context.research()).ifPresent(view::attachUnderlying);
-        view.setOnReturn(this::name);
+        // The windows linked with it go along; a venue picked in the ticket stays local, the chart keeps its own.
+        view.setOnReturn(workspace::turnTo);
         ScrollPane scroll = new ScrollPane(view);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
@@ -143,16 +142,7 @@ final class OrderPanel implements WorkspacePanel {
     /** An order for practising. The user may have been faster and looked at something else before it came. */
     private void fill(PracticeTicket ticket) {
         view.prepare(ticket);
-        if (workspace.instrument(state.selectionGroup()).filter(ticket.instrument()::sameAs).isEmpty()) name(ticket.instrument(), ticket.listing());
-    }
-
-    /**
-     * The ticket goes to a security by itself, e.g. back to an unfinished order. The windows linked with it go along; a
-     * venue picked in the ticket stays local, the chart keeps its own.
-     */
-    private void name(Instrument instrument, Listing listing) {
-        workspace.execute(state.followsFocus() ? WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing)
-                : WorkspaceCommand.AssignInstrument.of(state.panelId(), instrument, listing));
+        if (workspace.instrument(state.selectionGroup()).filter(ticket.instrument()::sameAs).isEmpty()) workspace.turnTo(ticket.instrument(), ticket.listing());
     }
 
     @Override public void close() {

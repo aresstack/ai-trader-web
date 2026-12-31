@@ -93,12 +93,12 @@ public final class DemoTodayMarkets {
     /** What the card "Märkte" can show in the demo, under the keys of the real markets, so that the same ones stand there at first. */
     public static List<MarketEntry> entries() {
         List<MarketEntry> entries = new ArrayList<>();
-        entries.add(new MarketEntry("dax", DemoIndexes.INSTRUMENT.name(), Group.EUROPE, false, Hours.XETRA, List.of(DemoIndexes.INSTRUMENT.id()), List.of(), "", 2, "",
+        entries.add(new MarketEntry("dax", DemoIndexes.INSTRUMENT.name(), Group.EUROPE, false, Hours.XETRA, ids(DemoIndexes.INSTRUMENT), List.of(), "", 2, "",
                 "Die zwölf erfundenen Unternehmen der Demo-Börse."));
-        entries.add(new MarketEntry("sp500", DemoIndexes.US_NAME, Group.USA, false, Hours.NEW_YORK, List.of(DemoIndexes.US_INSTRUMENT.id()), List.of(), "", 2, "",
+        entries.add(new MarketEntry("sp500", DemoIndexes.US_NAME, Group.USA, false, Hours.NEW_YORK, ids(DemoIndexes.US_INSTRUMENT), List.of(), "", 2, "",
                 "Sechzig erfundene US-Unternehmen."));
         for (Market each : MARKETS) {
-            entries.add(new MarketEntry(each.key(), each.instrument().name(), each.group(), each.tech(), each.hours(), List.of(each.instrument().id()), List.of(), "", 2,
+            entries.add(new MarketEntry(each.key(), each.instrument().name(), each.group(), each.tech(), each.hours(), ids(each.instrument()), List.of(), "", 2,
                     each.unit(), each.meaning()));
         }
         // The rate all sums of the demo are converted with stands still.
@@ -106,6 +106,11 @@ public final class DemoTodayMarkets {
         entries.add(new MarketEntry("ust10y", "Demo-Zinsen USA", Group.RATES, false, Hours.NEW_YORK, List.of(), List.of(), RATE, 2, "%",
                 "Rendite einer erfundenen zehnjährigen US-Staatsanleihe."));
         return entries;
+    }
+
+    /** The demo market knows it by its id, the daily prices kept on this computer by its ISIN. */
+    private static List<String> ids(Instrument instrument) {
+        return List.of(instrument.id(), instrument.isin());
     }
 
     /** The invented yield, published for every American trading day that is over. */

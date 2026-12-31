@@ -184,6 +184,7 @@ public final class WorkspaceCommandBus implements CommandBus {
             case SelectListing select -> selectListing(workspace(), select);
             // Only one that changes no window gets here; its chart is all there is to it, see showChart.
             case PickInstrument ignored -> CommandResult.ok(workspace().state());
+            case TurnToInstrument turn -> dispatch(addressed(workspace().state(), turn));
             case ShowPlace show -> narrow(workspace(), show.panelId(), scope -> scope.withPlace(show.place()));
             case ShowBranch show -> narrow(workspace(), show.panelId(), scope -> scope.withBranch(show.branch()));
             case OpenPanel open -> openFresh(workspace(), open);
@@ -535,12 +536,16 @@ public final class WorkspaceCommandBus implements CommandBus {
      * Where a pick in a list is meant for: a list with a plain chain speaks to everybody, one with a colour to the
      * windows of that colour, and an unlinked one keeps the pick to itself. If that one shows an instrument of its own,
      * such as the news of one share, it goes on showing it: a company named there is no reason to leave the share.
+     * A window that turns to an instrument by itself speaks to the same ones, and an unlinked one turns alone.
      */
     private static WorkspaceCommand addressed(WorkspaceState state, WorkspaceCommand command) {
         return switch (command) {
             case PickInstrument pick when list(state, pick.panelId()).filter(list -> !list.linked() && list.kind().instrumentBound()).isPresent() -> pick;
             case PickInstrument pick -> new SelectInstrument(list(state, pick.panelId()).map(PanelState::pickGroup).orElse(WorkspaceState.DEFAULT_GROUP),
                     pick.instrument(), pick.listing(), pick.instrumentId(), pick.panelId());
+            case TurnToInstrument turn -> turn.panelId() == null || state.panel(turn.panelId()).filter(PanelState::followsFocus).isPresent()
+                    ? SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, turn.instrument(), turn.listing())
+                    : AssignInstrument.of(turn.panelId(), turn.instrument(), turn.listing());
             case SelectInstrument pick when WorkspaceState.DEFAULT_GROUP.equals(pick.group()) -> list(state, pick.sourcePanelId())
                     .map(list -> new SelectInstrument(list.pickGroup(), pick.instrument(), pick.listing(), pick.instrumentId(), pick.sourcePanelId()))
                     .orElse(pick);
@@ -1538,11 +1543,10 @@ public final class WorkspaceCommandBus implements CommandBus {
         Instrument instrument = command.instrument() != null ? command.instrument() : resolveInstrument(command.instrumentId()).orElse(null);
         if (instrument == null) return CommandResult.failed(state, "Wertpapier nicht gefunden: " + command.instrumentId());
         PanelState ticket = state.panelOfKind(PanelKind.ORDER).orElse(null);
+        WorkspaceCommand turn = new TurnToInstrument(ticket == null ? null : ticket.panelId(), instrument, command.listing());
         WorkspaceCommand show = new ShowTool(PanelKind.ORDER.id(), true);
         // Only a window on screen leads the others, so one with a chain of its own is shown first.
-        List<WorkspaceCommand> steps = ticket == null || ticket.followsFocus()
-                ? List.of(SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, command.listing()), show)
-                : List.of(show, AssignInstrument.of(ticket.panelId(), instrument, command.listing()));
+        List<WorkspaceCommand> steps = ticket == null || ticket.followsFocus() ? List.of(turn, show) : List.of(show, turn);
         for (WorkspaceCommand step : steps) {
             CommandResult taken = handle(step);
             if (!taken.ok()) return taken;

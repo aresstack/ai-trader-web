@@ -27,7 +27,8 @@ erstellen“), `LiveNewsView` und `panel/NewsPanel` („These aus der gewählten
 
 ## Regeln der Oberfläche
 
-- Ein neues Fenster übernimmt das Instrument im Fokus bzw. den Plan in Arbeit. Daten laden von
+- Ein neues Fenster richtet sich nach der Kette in seinem Titel, wie jedes Fenster zu einem Wert
+  ([Verknüpfung der Fenster](../../architecture/workspace-and-commands.md#verknüpfung-der-fenster)). Daten laden von
   selbst; Eingaben rechnen nach kurzer Pause neu, es gibt keinen „Laden“- oder „Rechnen“-Knopf.
 - Während eine neue Antwort aussteht, ist das alte Ergebnis ausgeblendet.
 - Unbekannt bleibt unbekannt: eine Gebühr, die die Preisliste nicht nennt, fehlende Kostenauskunft, veralteter Bestand

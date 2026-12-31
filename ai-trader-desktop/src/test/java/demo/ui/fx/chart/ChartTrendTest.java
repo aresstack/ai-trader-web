@@ -10,6 +10,7 @@ import demo.ui.fx.DemoDesk;
 import demo.ui.fx.HistoricalChartView;
 import demo.ui.fx.MultiTimeframeView;
 import demo.ui.fx.Theme;
+import demo.ui.fx.settings.MemoryPreferences;
 import demo.ui.fx.shell.PanelHost;
 import demo.ui.fx.theme.ThemeManager;
 import javafx.geometry.Bounds;
@@ -47,6 +48,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** In the running program: a chart says in words where its security is heading, and so does the multi-timeframe view. */
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
 class ChartTrendTest {
+    static {
+        // A run that was stopped halfway leaves its choices on the computer; they must not decide here.
+        MemoryPreferences.use();
+    }
+
     private static final List<String> PLACES = List.of("#chart-trend-short", "#chart-trend-medium", "#chart-trend-long");
     @TempDir Path home;
 
