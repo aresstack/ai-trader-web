@@ -655,6 +655,12 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort.P
         return now == null ? Optional.empty() : Optional.of(now.price());
     }
 
+    /** That an order at this venue has to wait for its opening and until when, in German; empty while it is open. */
+    public String closed(Listing listing) {
+        PracticeMarket source = market;
+        return source == null ? "" : OrderWatch.closed(source.calendar(listing.exchangeId()), clock.instant());
+    }
+
     /** Money a new purchase can use: the cash without what open purchases will need. */
     public synchronized BigDecimal available(AccountId account) {
         return book(account).available(pricing);
