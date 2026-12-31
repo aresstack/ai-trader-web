@@ -41,7 +41,7 @@
     "steps": [
       {"say": "Hier steht zu jeder gefallenen Aktie der Grund, und ein Klick darauf zeigt die Meldung dazu.", "do": [{"open": {"window": "pullbacks"}}, {"point": {"window": "pullbacks", "target": "Grund"}}]},
       {"say": "Fallen alle, liegt es nicht an der Firma. Das siehst du hier.", "do": [{"point": {"window": "pullbacks", "target": "Woraus der Rückgang besteht"}}]},
-      {"say": "Und wenn du selbst nachlesen willst: Die Nachrichten zu genau dieser Aktie stehen hier.", "do": [{"open": {"window": "news", "instrument": "aktie"}}, {"point": {"window": "news", "target": "Meldungen"}}]}
+      {"say": "Und wenn du selbst nachlesen willst: Die Nachrichten zu genau dieser Aktie stehen hier.", "do": [{"open": {"window": "news", "instrument": "aktie"}}, {"point": {"window": "news", "target": "Zeile 1"}}]}
     ],
     "lesson": "ruecksetzer/warum-faellt-sie"
   },
@@ -52,7 +52,7 @@
     "window": "news",
     "answer": "Rechts in jeder Zeile steht, wie weit die Aktie am ersten Handelstag nach der Meldung gelaufen ist. Im Artikel siehst du auch die erste Stunde, alles seitdem und eine kleine Kurslinie. Der Strich darin ist der Zeitpunkt der Meldung.\nGeht es um keine Firma, etwa bei Zinsen oder Zöllen, steht dort der Leitindex des Landes.",
     "steps": [
-      {"say": "Hier steht rechts die Veränderung. Klick eine Meldung an, dann zeigt der Artikel den Verlauf, bei einem Optionsschein für den Schein und für die Aktie.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Meldungen"}}]}
+      {"say": "Hier steht rechts die Veränderung. Klick eine Meldung an, dann zeigt der Artikel den Verlauf, bei einem Optionsschein für den Schein und für die Aktie.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Zeile 1"}}]}
     ],
     "lesson": "nachrichten/erwartung-zaehlt"
   },
@@ -63,14 +63,14 @@
     "window": "news",
     "answer": "Drei Fragen: Wer meldet es, wann genau, und wer meldet es noch? Pflichtmitteilungen der Firma sind am verlässlichsten.\nEin Aktientipp, um den du nicht gebeten hast, ist fast immer eine Falle.",
     "steps": [
-      {"say": "Jede Zeile nennt Uhrzeit und Quelle. Steht dort „3 Quellen“, melden es drei, und im geöffneten Artikel stehen sie untereinander.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Meldungen"}}]}
+      {"say": "Jede Zeile nennt Uhrzeit und Quelle. Steht dort „3 Quellen“, melden es drei, und im geöffneten Artikel stehen sie untereinander.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Zeile 1"}}]}
     ],
     "lesson": "nachrichten/geruecht-oder-meldung"
   },
   {
     "id": "thema-verfolgen",
     "question": "Wie behalte ich ein Thema im Blick?",
-    "also": ["Nachrichten abonnieren", "Feed hinzufügen", "RSS-Feed", "Google News", "Thema verfolgen", "Meldungen zu Zöllen", "Abo anlegen"],
+    "also": ["Nachrichten abonnieren", "Neues zu einer Aktie erfahren", "Feed hinzufügen", "RSS-Feed", "Google News", "Thema verfolgen", "Meldungen zu Zöllen", "Abo anlegen"],
     "window": "news",
     "answer": "Klick im Fenster „Nachrichten“ auf das Feed-Zeichen neben der Suche, gib Suchwörter oder die Adresse einer Webseite ein und nimm „Verfolgen“. Den RSS-Feed der Seite findet das Programm selbst. Bei einer Meldung oder einer Aktie geht es auch mit der rechten Maustaste.\nDu kannst auch einen Berater bitten: „Behalte Chips aus Taiwan für mich im Auge.“",
     "steps": [
@@ -208,7 +208,7 @@
     "window": "company",
     "answer": "Klick im Fenster „Unternehmen“ auf „Dividende“. Dort stehen Betrag und Rendite für jedes Jahr.\nEine auffällig hohe Rendite kommt oft nur vom gefallenen Kurs.",
     "steps": [
-      {"say": "Ein Klick darauf, und du siehst Betrag und Rendite der letzten Jahre.", "do": [{"open": {"window": "company"}}, {"set": {"window": "company", "setting": "Reiter", "value": "Dividende"}}, {"point": {"window": "company", "target": "Dividende"}}]}
+      {"say": "Hier oben wählst du „Dividende“. Darunter stehen dann Betrag und Rendite der letzten Jahre.", "do": [{"open": {"window": "company"}}, {"set": {"window": "company", "setting": "Reiter", "value": "Dividende"}}, {"point": {"window": "company", "target": "Reiter"}}]}
     ],
     "lesson": "unternehmen/wachstum-oder-dividende"
   },
@@ -294,7 +294,7 @@
     "question": "Warum fehlen Kennzahlen oder sind sie alt?",
     "also": ["Kennzahlen aktualisieren", "keine Daten", "alte Zahlen", "neu lesen"],
     "window": "company",
-    "answer": "Klick oben am Fenster auf den runden Pfeil. In einem schmalen Fenster steht er im Menü mit den drei Punkten.\nManche Zahlen gibt es nur mit Anmeldung, und ein Index oder ein Fonds hat keine Bilanz. Ganz unten im Fenster steht, von wann die Angaben sind.",
+    "answer": "Klick oben am Fenster auf den runden Pfeil. In einem schmalen Fenster steht er im Menü mit den drei Punkten.\nManche Zahlen gibt es nur mit Anmeldung, und ein Index oder ein Fonds hat keine Bilanz. Ist eine Firma neu an der Börse, siehst du statt der Jahre erst einmal ihre Quartale. Ganz unten im Fenster steht, von wann die Angaben sind.",
     "steps": [
       {"say": "Dieser Knopf holt die Zahlen neu.", "do": [{"open": {"window": "company"}}, {"point": {"window": "company", "target": "Aktualisieren"}}]}
     ],
@@ -429,13 +429,13 @@
   {
     "id": "berater-wechseln",
     "question": "Welcher Berater ist wofür da?",
-    "also": ["Handelsberater", "Politikberater", "Forschungsberater", "anderen Berater wählen"],
+    "also": ["Handelsberater", "Politikberater", "Forschungsberater", "welcher Berater für Politik", "anderen Berater wählen"],
     "window": "assistant",
     "answer": "Der Handelsberater hilft bei Kauf, Verkauf und Produkten, der Politikberater bei Nachrichten und Weltgeschehen, der Forschungsberater rechnet Vermutungen nach. Du wechselst mit einem Klick auf sein Bild.\nWählst du den falschen, ist das nicht schlimm. Er antwortet trotzdem.",
     "steps": [
-      {"say": "Mit dem Handelsberater sprichst du über Kauf, Verkauf und Produkte.", "do": [{"open": {"window": "assistant"}}, {"point": {"window": "assistant", "target": "Handelsberater"}}]},
-      {"say": "Der Politikberater kennt die Nachrichten und das Weltgeschehen.", "do": [{"point": {"window": "assistant", "target": "Politikberater"}}]},
-      {"say": "Und der Forschungsberater rechnet nach, ob eine Vermutung stimmt.", "do": [{"point": {"window": "assistant", "target": "Forschungsberater"}}]}
+      {"say": "Mit dem Handelsberater sprichst du über Kauf, Verkauf und Produkte.", "do": [{"open": {"window": "assistant"}}, {"point": {"window": "assistant", "target": "Handelsberater."}}]},
+      {"say": "Der Politikberater kennt die Nachrichten und das Weltgeschehen.", "do": [{"point": {"window": "assistant", "target": "Politikberater."}}]},
+      {"say": "Und der Forschungsberater rechnet nach, ob eine Vermutung stimmt.", "do": [{"point": {"window": "assistant", "target": "Forschungsberater."}}]}
     ],
     "lesson": "programm/berater"
   },

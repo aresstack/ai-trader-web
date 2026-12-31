@@ -147,6 +147,7 @@ public final class BriefingSources {
         briefings.source(BriefingFacts.ANALYSTS, StockBriefings.SOON, Duration.ofMinutes(10), COMPANIES, new Analysts());
         briefings.source(BriefingFacts.REPORTS, StockBriefings.SOON, Duration.ofHours(1), COMPANIES, new Reports());
         briefings.source(BriefingFacts.INSIDERS, StockBriefings.LATER, Duration.ofMinutes(20), COMPANIES, new Insiders());
+        briefings.source(BriefingFacts.WORLD, StockBriefings.LATER, Duration.ofMinutes(10), COMPANIES, new World());
         briefings.source(BriefingFacts.PEERS, StockBriefings.LAST, Duration.ofMinutes(5), COMPANIES, new Peers());
         if (information != null) information.observe(event -> {
             if (event instanceof SecurityInformation.Event.FundamentalsUpdated updated) {
@@ -374,6 +375,17 @@ public final class BriefingSources {
             found.addAll(calendar.entries(soon.ofKinds(EnumSet.of(EventKind.ECONOMIC_RELEASE, EventKind.CENTRAL_BANK, EventKind.POLITICS)).forSubjects(places)));
             found.sort(Comparator.comparing(entry -> entry.timing().date()));
             return found;
+        }
+    }
+
+    /** The running events of the world, read once for every window and seen from this company. */
+    private final class World implements Source<WorldAround> {
+        @Override public WorldAround stored(Subject subject) {
+            return services.find(WorldAround.Source.class).flatMap(world -> world.known(subject.company())).orElse(null);
+        }
+
+        @Override public void read(Subject subject, Answer<WorldAround> answer) {
+            services.find(WorldAround.Source.class).flatMap(world -> world.read(subject.company())).ifPresent(answer::found);
         }
     }
 

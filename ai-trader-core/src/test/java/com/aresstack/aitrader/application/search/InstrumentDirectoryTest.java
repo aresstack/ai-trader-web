@@ -127,6 +127,28 @@ class InstrumentDirectoryTest {
                 "SDAX Performance-Index"), names("dax").subList(0, 5));
     }
 
+    @ParameterizedTest(name = "\"{0}\" is {1} and no company")
+    @CsvSource(delimiter = '|', textBlock = """
+            DAX          | DAX Performance-Index
+            846900       | DAX Performance-Index
+            DE0008469008 | DAX Performance-Index
+            Gold         | Gold (Unze in US-Dollar)
+            Öl           | Brent-Öl (Barrel in US-Dollar)
+            Dollar       | Euro in US-Dollar (EUR/USD)
+            IBEX         | IBEX 35
+            Bund-Future  | Euro-Bund-Future
+            4GLD         | Xetra-Gold
+            """)
+    void anIndexOrACommodityIsNoShare(String typed, String meant) {
+        assertEquals(meant, KNOWN.noShare(typed).orElseThrow().name());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Nasdaq", "Dow", "MSCI", "SAP", "Daxor", "Barrick", "DE0007164600", "Gibtesnicht", ""})
+    void aCompanyOfThatNameIsNotDeniedToBeOne(String typed) {
+        assertTrue(KNOWN.noShare(typed).isEmpty(), () -> KNOWN.noShare(typed).toString());
+    }
+
     @Test
     void nothingIsClaimedForAnUnknownText() {
         assertEquals(List.of(), names("xyzabcq"));

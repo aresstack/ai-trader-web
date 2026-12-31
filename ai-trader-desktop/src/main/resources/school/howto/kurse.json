@@ -48,11 +48,12 @@
   {
     "id": "indikatoren-speichern",
     "question": "Wie speichere ich meine Indikatoren für den nächsten Chart?",
-    "also": ["Indikatorprofil", "Indikatoren merken", "gleiche Indikatoren in jedem Chart", "Standard für neue Charts"],
+    "also": ["Vorlage für den Chart", "Aussehen des Charts speichern", "Chart immer gleich einstellen", "Indikatorprofil", "Indikatoren merken", "gleiche Indikatoren in jedem Chart", "Standard für neue Charts"],
     "window": "chart",
-    "answer": "Öffne im Chart das Symbol „Indikatoren“. Ganz oben speicherst du die Auswahl als Profil unter einem eigenen Namen.\nMit „Standard für neue Charts“ startet jeder neue Chart gleich damit.",
+    "answer": "Speichere das Aussehen des Charts als Vorlage: In den „Chart-Einstellungen“ unter „Vorlage“ steht dafür „Als Vorlage speichern“. Sie merkt sich die Indikatoren, die Darstellung und den Zeitraum, und du kannst abwählen, was nicht dazugehören soll.\nIn jedem anderen Chart reicht dort ein Klick auf ihren Namen. Mit „Vorgabe für Aktien“ beginnt jeder neue Chart einer Aktie gleich so, und für Indizes und Scheine geht das genauso.",
     "steps": [
-      {"say": "Oben in dieser Liste stehen die Profile.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Indikatoren"}}]}
+      {"say": "Hier stehen deine Vorlagen, und hier speicherst du neue.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}, {"point": {"window": "chart", "target": "Chart-Einstellungen > Vorlage"}}]},
+      {"say": "Beim Auswählen der Indikatoren findest du sie noch einmal, ganz unten in der Liste.", "do": [{"point": {"window": "chart", "target": "Indikatoren"}}]}
     ],
     "lesson": "chart/indikatoren"
   },
@@ -354,7 +355,7 @@
     "window": "depth",
     "answer": "Links stehen die Käufer, rechts die Verkäufer, und in der Mitte ihre besten Preise. Je länger ein Balken, desto mehr Stücke warten dort. Unten steht, was deine Order im Schnitt kosten würde.\nEin Klick auf einen Preis trägt ihn als Limit in die Order ein, gesendet wird dabei nichts. Für Optionsscheine gibt es kein Orderbuch: Dort siehst du, was der Emittent zahlt und verlangt.",
     "steps": [
-      {"say": "Links die Käufer, rechts die Verkäufer, und in der Mitte treffen sie sich. Je länger ein Balken, desto mehr Stücke warten dort.", "do": [{"open": {"window": "depth"}}, {"point": {"window": "depth", "target": "Stück"}}]},
+      {"say": "Links die Käufer, rechts die Verkäufer, und in der Mitte treffen sie sich. Je länger ein Balken, desto mehr Stücke warten dort.", "do": [{"open": {"window": "depth", "instrument": "aktie"}}, {"point": {"window": "depth", "target": "Orderbuch"}}]},
       {"say": "Oben steht die Spanne. So viel verlierst du je Stück, wenn du kaufst und sofort wieder verkaufst.", "do": [{"point": {"window": "depth", "target": "Spanne"}}]},
       {"say": "Mit einem Klick auf einen Preis steht er als Limit in deiner Order. Gesendet wird dabei nichts.", "do": [{"point": {"window": "depth", "target": "Brief"}}]}
     ],
@@ -511,7 +512,7 @@
   {
     "id": "alarm-setzen",
     "question": "Wie setze ich einen Kursalarm?",
-    "also": ["Alarm bei Kurs", "Benachrichtigung bei 40 Euro", "Preisalarm", "sag mir Bescheid, wenn die Aktie fällt", "Alarm anlegen"],
+    "also": ["Alarm bei Kurs", "Benachrichtigung bei 40 Euro", "Preisalarm", "sag mir Bescheid, wenn die Aktie fällt", "Nachricht, wenn der Kurs fällt", "Alarm anlegen"],
     "window": "alerts",
     "answer": "Klick mit der rechten Maustaste auf den Wert, in einer Liste oder im Chart, und wähl „Alarm …“. Ein guter Vorschlag steht schon im Feld, und darunter siehst du, wann der Alarm käme. Bei einem Optionsschein steht auch da, wo die Aktie dann ungefähr stünde.\nEin Alarm kauft und verkauft nichts, er sagt dir nur Bescheid. War das Programm aus, erfährst du beim nächsten Start, was du verpasst hast.",
     "steps": [
@@ -599,7 +600,7 @@
   {
     "id": "alarm-ton",
     "question": "Wie stelle ich den Ton der Alarme ein?",
-    "also": ["Alarm lauter", "Alarm ohne Ton", "Ruhezeit", "Alarm nachts aus", "Ansage bei Alarm"],
+    "also": ["Alarm lauter", "Alarm ohne Ton", "Alarmton ausschalten", "Ruhezeit", "Alarm nachts aus", "Ansage bei Alarm"],
     "window": "alerts",
     "answer": "Im Fenster „Kursalarme“ steht es unter den drei Punkten: „Ton und Ansage …“. Du wählst den Ton, lässt dir Alarme vorlesen oder legst eine Ruhezeit fest.\nDieselbe Seite findest du in den Einstellungen unter „Meldungen“.",
     "steps": [

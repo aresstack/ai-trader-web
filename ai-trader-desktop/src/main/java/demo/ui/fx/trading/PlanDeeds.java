@@ -5,9 +5,7 @@ import com.aresstack.aitrader.application.trading.plan.PlanAlarms;
 import com.aresstack.aitrader.application.trading.plan.PlanEditor;
 import com.aresstack.aitrader.application.trading.plan.PlanOrder;
 import com.aresstack.aitrader.application.trading.plan.PlanPrice;
-import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
-import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
@@ -223,12 +221,8 @@ final class PlanDeeds {
         if (accounts != null && accounts.practising() && accounts.bankAccountProperty().get() != null) accounts.select(accounts.bankAccountProperty().get());
         PlanOrder planned = purchase.order();
         OrderDraft.Type type = planned.from() != null ? OrderDraft.Type.STOP : planned.limit() != null ? OrderDraft.Type.LIMIT : null;
-        workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, purchase.instrument(), purchase.listing())).thenAccept(selected -> {
-            if (!selected.ok()) return;
-            workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
-            workspace.execute(new WorkspaceCommand.PrepareOrder(WorkspaceState.DEFAULT_GROUP, OrderDraft.Side.BUY, type, planned.pieces(), planned.limit(),
-                    planned.from(), planned.until()));
-        });
+        workspace.execute(new WorkspaceCommand.PrepareOrder(purchase.instrument(), purchase.listing(), null, OrderDraft.Side.BUY, type, planned.pieces(),
+                planned.limit(), planned.from(), planned.until()));
     }
 
     void close() {

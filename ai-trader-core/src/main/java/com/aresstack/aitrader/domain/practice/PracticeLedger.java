@@ -96,6 +96,15 @@ public final class PracticeLedger {
         return held == null ? BigDecimal.ZERO : held.openQuantity();
     }
 
+    /** What the pieces sold next have cost, the oldest first and fees included; {@code null} when there are not as many. */
+    public BigDecimal costOfNext(String instrumentId, BigDecimal quantity) {
+        FifoLots held = lots.get(instrumentId);
+        if (held == null || quantity.signum() <= 0 || quantity.compareTo(held.openQuantity()) > 0) return null;
+        FifoLots tried = new FifoLots();
+        held.openLots().forEach(lot -> tried.buy(lot.reference(), lot.time(), lot.quantity(), lot.cost()));
+        return tried.sell("", quantity).costBasis();
+    }
+
     /** Pieces of an instrument that are still there, by the id of the purchase they came with. */
     public Map<String, BigDecimal> openPieces(String instrumentId) {
         Map<String, BigDecimal> pieces = new LinkedHashMap<>();

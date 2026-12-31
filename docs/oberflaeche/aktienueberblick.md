@@ -17,6 +17,7 @@ Wert wissen will. Wer nur die fetten Zeilen liest, kennt das Wichtigste.
 | Was steht an? | nächste Zahlen, Dividende, Hauptversammlung, der letzte Bericht in Worten, Reaktion des Kurses auf die letzten acht | Terminkalender (`UpcomingEvents`, `EarningsHistory`) |
 | Was sagen andere? | Empfehlungen, Kursziele, Insider | Analysten, Insidermeldungen |
 | Nachrichten | die fünf wichtigsten, Listen und Doppeltes zuletzt | Nachrichtenbestand |
+| Weltlage | Welche laufenden Vorgänge treffen sie, und wo verkauft sie? Ein Klick öffnet den Vorgang auf der Weltkugel | [Wirkungskette](../architecture/wirkungskette.md) (`WorldAround`) |
 | Stärken und Schwächen | je drei, aus Zahlen berechnet; auf Knopfdruck vom Berater mit Belegen | alles davor, `BackgroundModel` |
 | Ähnliche Werte | Firmen derselben Branche | `companies.tsv`, Tageskurse |
 | Meine Position | Stücke, Scheine auf dieselbe Aktie, zum Schein auch die Aktie, je Konto eine eigene Zeile; Alarme | `PositionWatch.follow(security, …)`, `AlertDesk` |

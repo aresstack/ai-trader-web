@@ -37,6 +37,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -92,6 +93,27 @@ class CompanyToolsTest {
         assertTrue(call(failing, "data_company", Map.of("security", "Gibtesnicht")).startsWith("Kein Wertpapier „Gibtesnicht“ gefunden."));
         assertTrue(call(failing, "data_company", Map.of("security", "Demo")).startsWith("„Demo“ passt auf mehrere Wertpapiere"));
         assertEquals("Nenne die Aktie: Name, ISIN, WKN oder US-Symbol.", call(failing, "data_company", Map.of()));
+    }
+
+    @Test void anIndexHasNoFiguresAndThatIsNobodysFault() throws Exception {
+        DeskToolbox toolbox = tools(isin -> { throw new AssertionError("nothing to read"); }, null);
+        String words = "„DAX“ steht für DAX Performance-Index (Index, ISIN DE0008469008). Geschäftszahlen und Analystenbewertungen gibt es nur zu Aktien; hier fehlt also nichts.";
+        assertEquals(words, call(toolbox, "data_company", Map.of("security", "DAX")));
+        assertEquals(words, call(toolbox, "data_analysts", Map.of("security", "DAX")));
+    }
+
+    @Test void figuresOfYearsAgoAreMarkedAsOld() throws Exception {
+        assertFalse(call(tools(isin -> until(LocalDate.now().minusMonths(17)), null), "data_company", Map.of("security", ISIN)).contains("Achtung"));
+        store.fundamentals.clear();
+        LocalDate last = LocalDate.now().minusYears(6);
+        String text = call(tools(isin -> until(last), null), "data_company", Map.of("security", ISIN));
+        assertTrue(text.contains("Achtung: Die neuesten Zahlen reichen nur bis " + DateTimeFormatter.ofPattern("dd.MM.yyyy").format(last) + "."), text);
+    }
+
+    private static SecurityFundamentals until(LocalDate last) {
+        String origin = "SEC EDGAR, 10-K vom " + DateTimeFormatter.ofPattern("dd.MM.yyyy").format(last.plusDays(40)) + ", Geschäftsjahr bis " + DateTimeFormatter.ofPattern("dd.MM.yyyy").format(last);
+        return new SecurityFundamentals(ISIN, "", "Demo Chips Corp.", Instant.now(), "SEC EDGAR", "", DataAvailability.AVAILABLE, false, CompanyProfile.empty(),
+                List.of(new FundamentalFigure("Umsatz", String.valueOf(last.getYear()), new BigDecimal("40"), "Mrd. USD", FundamentalFigure.Kind.HISTORICAL, "40,00 Mrd.", origin)), List.of(), null);
     }
 
     @Test void aSlowSourceDoesNotHoldTheTalkUp() throws Exception {

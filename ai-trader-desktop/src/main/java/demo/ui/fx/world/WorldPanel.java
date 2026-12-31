@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.impact.Company;
 import com.aresstack.aitrader.application.impact.CountryIndustries;
 import com.aresstack.aitrader.application.impact.CountryIndustries.Firm;
 import com.aresstack.aitrader.application.impact.ImpactChain;
+import com.aresstack.aitrader.application.impact.ImpactRules.Exposure;
 import com.aresstack.aitrader.application.impact.IndustryChoice;
 import com.aresstack.aitrader.application.impact.IndustryGroups;
 import com.aresstack.aitrader.application.impact.WorldImpact;
@@ -141,6 +142,8 @@ public final class WorldPanel implements WorkspacePanel {
     private WorldCases.Board board = WorldCases.Board.none();
     private WorldView view = WorldView.none();
     private WorldSubject subject = WorldSubject.EVERYBODY;
+    /** What reaches the share asked for is being worked out. */
+    private boolean seeking;
     private boolean readOnce;
     private int viewTurn, subjectTurn, impactTurn;
     private volatile int priceTurn;
@@ -268,7 +271,7 @@ public final class WorldPanel implements WorkspacePanel {
                 desk.memory().change(state -> state.withLook(look -> look.withTicker(wanted))));
 
         // Whoever opened the window for a share sees that share; otherwise it stands as it was left.
-        Optional<Company> wanted = desk.asked();
+        Optional<WorldDesk.Question> wanted = desk.asked();
         filters.set(memory.themes(), memory.subject(), null);
         if (wanted.isPresent()) {
             about(wanted.get());
@@ -477,14 +480,17 @@ public final class WorldPanel implements WorkspacePanel {
         Asked about = new Asked(filters.kind(), filters.company());
         asked = about;
         if (about.company() == null) {
+            seeking = false;
             subject = subject(about, now);
             show();
             return;
         }
+        seeking = true;
         worker.execute(() -> {
             WorldSubject found = subject(about, now);
             Platform.runLater(() -> {
                 if (closed || turn != subjectTurn) return;
+                seeking = false;
                 subject = found;
                 show();
             });
@@ -562,8 +568,8 @@ public final class WorldPanel implements WorkspacePanel {
     }
 
     /** "Weltlage zur Aktie", from wherever in the program. */
-    private void ask(Company company) {
-        about(company);
+    private void ask(WorldDesk.Question question) {
+        about(question);
         layout.openDetail(false);
         // The answer is the list of what reaches the share; the globe has the window to itself again next time.
         layout.showAlone(false);
@@ -572,19 +578,23 @@ public final class WorldPanel implements WorkspacePanel {
         resubject();
     }
 
-    private void about(Company company) {
+    private void about(WorldDesk.Question question) {
+        Company company = question.company();
         turned = false;
         filters.reset();
         filters.about(WorldSubject.Kind.SHARE, company);
         linked.showAll(company);
         mapIndustry();
+        // The answer is events; the industries were what the user looked at before.
+        if (globe.mode() == GlobePane.Mode.INDUSTRIES) globe.choose(GlobePane.Mode.CASES);
         // The country looked at before has nothing to do with the share.
         globe.globe().select(null);
         globe.globe().mark(Set.of());
         globe.globe().pin(List.of());
         shownPlace = WorldFilter.ALL;
-        wish = CaseRow.Share.KEY;
-        desk.memory().change(state -> state.withFilter(Set.of(), WorldSubject.Kind.SHARE, company.isin()).withEvent(CaseRow.Share.KEY));
+        String begin = question.event() == null ? CaseRow.Share.KEY : question.event();
+        wish = begin;
+        desk.memory().change(state -> state.withFilter(Set.of(), WorldSubject.Kind.SHARE, company.isin()).withEvent(begin));
     }
 
     /** The share the user works with in the other windows; for a warrant the one behind it. */
@@ -613,14 +623,22 @@ public final class WorldPanel implements WorkspacePanel {
     /** Shows on the globe what an advisor wants to explain, the way the user would bring it about. */
     void show(GlobeWish wish) {
         turned = true;
+        if (wish.share() != null) {
+            ask(new WorldDesk.Question(wish.share(), wish.event()));
+        } else if (wish.about()) {
+            filters.about(WorldSubject.Kind.ALL, null);
+            filtered(false);
+        }
         if (!globeItem.isSelected()) globeItem.setSelected(true);
         if (layout.arrangement().narrow()) {
             layout.openDetail(false);
             if (layout.arrangement() == WorldLayout.Arrangement.ONE_AT_A_TIME) list(false);
         }
-        if (wish.event() != null) choose(wish.event());
+        if (wish.event() != null && wish.share() == null) choose(wish.event());
         if (wish.trade()) industry(wish.industry());
         if (wish.map() != null) globe.choose(wish.map());
+        // Otherwise the globe turns to the countries of the share as soon as they are known.
+        if (wish.place() != null) turned = true;
         GlobeView view = globe.globe();
         if (wish.place() != null && wish.click() && view.clickable(wish.place())) {
             filters.place(wish.place());
@@ -677,7 +695,7 @@ public final class WorldPanel implements WorkspacePanel {
 
     /** The globe has arrived, and wears what it was told to show. */
     boolean settled() {
-        return !globe.globe().flying() && globe.globe().mapCurrent();
+        return !seeking && !globe.globe().flying() && globe.globe().mapCurrent();
     }
 
     /** Another industry, from the card of a country or an advisor; null for all of them. */
@@ -875,7 +893,10 @@ public final class WorldPanel implements WorkspacePanel {
                 WorldCase worldCase = event.entry().worldCase();
                 yield !worldCase.partner().isEmpty() ? worldCase.partner() : worldCase.actors().isEmpty() ? "" : worldCase.actors().get(0);
             }
-            case CaseRow.Share share -> subject.exposures().isEmpty() ? share.company().home() : subject.exposures().get(0).country();
+            case CaseRow.Share share -> {
+                globe.globe().survey(globe.globe().arcs().shown().countries());
+                yield "";
+            }
             case CaseRow.Loose loose -> "";
         };
         if (!code.isEmpty()) globe.globe().flyToCountry(code);
@@ -941,13 +962,31 @@ public final class WorldPanel implements WorkspacePanel {
             list.select(chosen);
             list.reveal();
         }
+        business();
         if (!turned && list.selected() != null) {
-            if (filters.filter().place().isEmpty()) fly(list.selected());
+            // Whoever has narrowed the events to a place looks at that place; a share is shown with all it has to do with.
+            if (filters.filter().place().isEmpty()) {
+                if (subject.single()) globe.globe().survey(globe.globe().arcs().shown().countries());
+                else fly(list.selected());
+            }
             turned = true;
         }
         showDetail();
         state();
         headlines();
+    }
+
+    /** Draws on the globe where the share the list is about sells and buys; for another one than before the globe turns. */
+    private void business() {
+        GlobeArcs.Company company = subject.single() ? GlobeArcs.Company.of(subject.company(), subject.exposures(), impact.cases().countries()) : GlobeArcs.Company.NONE;
+        boolean another = !company.home().equals(globe.globe().arcs().shown().home()) || !company.name().equals(globe.globe().arcs().shown().name());
+        Map<String, String> parts = new HashMap<>();
+        for (ShareView.Place place : ShareView.places(subject.exposures(), reaching(), impact.cases().countries())) {
+            parts.merge(place.code(), place.what(), (one, more) -> one + ", " + more);
+        }
+        String name = subject.single() ? subject.company().name() : "";
+        globe.show(company, code -> parts.containsKey(code) ? name + ": " + parts.get(code) : "");
+        if (another && subject.single()) turned = false;
     }
 
     private List<CaseRow> rows() {
@@ -958,7 +997,7 @@ public final class WorldPanel implements WorkspacePanel {
             List<CaseRow> events = new ArrayList<>();
             subject.steps().forEach((id, step) -> view.find(id).filter(filter::takes)
                     .ifPresent(entry -> events.add(new CaseRow.Event(entry, step, view.moment(), zone))));
-            rows.add(new CaseRow.Share(subject.company(), subject.exposures().size(), events.size()));
+            rows.add(new CaseRow.Share(subject.company(), (int) subject.exposures().stream().map(Exposure::country).distinct().count(), events.size()));
             rows.addAll(events);
             return rows;
         }

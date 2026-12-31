@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.practice;
 
+import com.aresstack.aitrader.application.trading.cost.OrderOutlook;
 import com.aresstack.aitrader.domain.practice.PracticeOrder;
 
 import java.math.BigDecimal;
@@ -16,9 +17,10 @@ import java.util.Optional;
  * @param missing   why there are no costs, in German; empty when there are
  * @param replaced  open sales that give up pieces for this one; empty when enough are free
  * @param refusal   why the order would be refused, e.g. for a stop above the entry, in German; empty when it would be accepted
+ * @param outlook   what comes of the order in the end
  */
 public record PracticeCheck(BigDecimal available, BigDecimal held, BigDecimal free, Optional<Costs> costs, String missing, List<Replaced> replaced,
-                            String refusal) {
+                            String refusal, OrderOutlook outlook) {
     public PracticeCheck {
         replaced = List.copyOf(replaced);
     }

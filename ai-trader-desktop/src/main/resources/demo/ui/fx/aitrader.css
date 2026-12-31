@@ -187,6 +187,12 @@
     -fx-border-color: transparent transparent -at-chrome-border transparent; -fx-border-width: 0 0 1 0;
 }
 .panel-header .title { -fx-font-weight: bold; -fx-font-size: 11px; -fx-text-fill: -at-chrome-text; }
+/* A choice in a window's bar, e.g. the exchange: words with an arrow, a button only once the mouse is there. The bar is no higher than a field. */
+.panel-header .combo-box-base, .tool-header .combo-box-base { -fx-background-color: transparent; -fx-background-radius: 3; -fx-border-color: transparent;
+    -fx-min-height: 22; -fx-pref-height: 22; -fx-max-height: 22; }
+.panel-header .combo-box-base:hover, .panel-header .combo-box-base:showing, .tool-header .combo-box-base:hover, .tool-header .combo-box-base:showing { -fx-background-color: -at-hover; }
+.panel-header .combo-box-base:focus-visible, .tool-header .combo-box-base:focus-visible { -fx-border-color: -at-accent; }
+.panel-header .combo-box > .list-cell, .tool-header .combo-box > .list-cell { -fx-text-fill: -at-chrome-text; -fx-alignment: center-right; }
 /* In a window of its own the bar is part of a wider one, which has the line. */
 .title-bar > .panel-header { -fx-background-color: transparent; -fx-border-color: transparent; }
 /* Before the name of a window that shows an instrument: the chain and the instrument's code, a link to choose another. */
