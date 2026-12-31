@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.adapter.tbmx;
 
+import com.aresstack.aitrader.application.port.NotConnected;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.port.TickHistoryPort;
 import com.aresstack.aitrader.domain.Listing;
@@ -47,7 +48,7 @@ public final class TbmxTickHistoryPort implements TickHistoryPort {
 
     @Override public Subscription subscribe(Listing listing, TickHistoryRequest request,
                                             Consumer<TickHistorySnapshot> onSnapshot, Consumer<Throwable> onError) {
-        if (shared == null) throw new IllegalStateException("Keine aktive TBMX-Verbindung.");
+        if (shared == null) throw new NotConnected();
         // Windows with the same listing and start share one server stream.
         AutoCloseable subscription = (request.limit() <= SMALL ? small : shared).subscribe(topic(listing, request),
                 payload -> onSnapshot.accept(decode(listing, request, payload)), onError);
