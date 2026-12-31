@@ -19,6 +19,7 @@ import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand.PickInstrument.Chart;
 import com.aresstack.aitrader.domain.IndexComposition;
+import com.aresstack.aitrader.domain.IndexMember;
 import com.aresstack.aitrader.domain.MarketScope;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.dnd.InstrumentTransfer;
@@ -74,6 +75,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -483,9 +485,13 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
         Order order = shown == Show.SECTORS && filter.text() == null ? Order.SECTOR : Order.PLACE;
         List<IndexEntry> found = market.indexes(filter);
         MarketFacts prices = desk.prices().orElse(null);
-        table.show(IndexBoard.of(found, order, IndexGuide.bundled()), filter.text() != null || narrowed(), prices);
+        List<IndexBoard.Shelf> shelves = IndexBoard.of(found, order, IndexGuide.bundled());
+        table.show(shelves, filter.text() != null || narrowed(), prices);
         if (wanted != null && table.select(wanted)) wanted = null;
-        if (found.isEmpty()) {
+        if (shelves.isEmpty() && !found.isEmpty()) {
+            empty.show(Icons.FILTER, "Kein Index steht hier für eine einzelne Branche, aber " + (found.size() == 1 ? "einer" : number(found.size())) + " für den ganzen Markt.")
+                    .action("Zeigen", () -> show(Show.PLACES));
+        } else if (found.isEmpty()) {
             int firms = filter.text() == null ? 0 : market.companies(filter).size();
             if (firms > 0) empty.show(Icons.SEARCH, "Kein Index heißt so, aber " + (firms == 1 ? "ein" : number(firms)) + " Unternehmen.").action("Zeigen", () -> show(Show.COMPANIES));
             else nothing(empty, "Kein Index gefunden.");
@@ -494,7 +500,7 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
     }
 
     private void firms() {
-        List<Company> found = market.companies(filter);
+        List<Company> found = desk.companies(filter);
         Map<String, StockFacts> known = desk.known();
         companies.show(found.stream().map(company -> row(company, known.get(company.isin()))).toList());
         if (!found.isEmpty()) return;
@@ -527,8 +533,13 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
         IndexEntry entry = index.entry();
         MarketFacts prices = desk.prices(entry).orElse(null);
         Map<String, StockFacts> known = prices == null ? desk.known() : Map.of();
-        List<ShareRow> rows = entry.members().map(IndexComposition::members).orElse(List.of()).stream().flatMap(member -> market.company(member.isin()).stream()).distinct()
-                .map(company -> row(company, prices == null ? known.get(company.isin()) : prices.find(company.isin()).orElse(null))).toList();
+        // By their numbers: two companies are compared with all their indexes otherwise, and those with all their companies.
+        Map<String, ShareRow> members = new LinkedHashMap<>();
+        for (IndexMember member : entry.members().map(IndexComposition::members).orElse(List.of())) {
+            market.company(member.isin()).ifPresent(company -> members.computeIfAbsent(company.isin(),
+                    isin -> row(company, prices == null ? known.get(isin) : prices.find(isin).orElse(null))));
+        }
+        List<ShareRow> rows = List.copyOf(members.values());
         boolean pending = updates != null && updates.pending(index.isin());
         String about = rows.isEmpty() && pending ? "Die Werte dieses Index werden gerade gelesen." : listed(entry.composition());
         if (rows.isEmpty()) {

@@ -113,6 +113,11 @@ public final class InstrumentDirectory {
         return entry(isin).map(Entry::instrument);
     }
 
+    /** Its place in the list, the best known first; behind all of them for what is not in it. */
+    public int place(String isin) {
+        return entry(isin).map(Entry::position).orElse(entries.size());
+    }
+
     Optional<Entry> entry(String isin) {
         return isin == null || isin.isBlank() ? Optional.empty()
                 : Optional.ofNullable(byIsin.get(isin.strip().toUpperCase(Locale.ROOT)));

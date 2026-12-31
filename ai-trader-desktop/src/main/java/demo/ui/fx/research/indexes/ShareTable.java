@@ -71,6 +71,7 @@ final class ShareTable extends TableView<ShareRow> {
                 .explain(sector, "Aus den Branchenindizes, in denen das Unternehmen ist.")
                 .explain(indexes, "In so vielen Indizes ist das Unternehmen.")
                 .explain(time, "Von wann der Kurs ist.")
+                .explain(name, wide ? "Die bekanntesten stehen oben. Ein Klick ordnet nach dem Alphabet." : "Die Werte im Index. Ein Klick ordnet nach dem Alphabet.")
                 .install();
         // In the side column a name may be a little shorter, else there would be no room for a price beside it.
         widthProperty().map(width -> width.doubleValue() < NARROW ? SHORT_NAME : NAME).addListener((observable, before, comfort) -> columns.fills(name, comfort));

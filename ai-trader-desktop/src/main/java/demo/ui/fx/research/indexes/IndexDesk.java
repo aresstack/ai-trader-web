@@ -14,6 +14,7 @@ import com.aresstack.aitrader.application.research.history.HistoryGroup;
 import com.aresstack.aitrader.application.research.history.HistoryKeeper;
 import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.application.research.screener.IndexUniverses;
+import com.aresstack.aitrader.application.search.InstrumentDirectory;
 import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.informer.MarketDataUpdates;
 import demo.ui.fx.research.screener.StockDesk;
@@ -23,9 +24,11 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
@@ -58,6 +61,7 @@ public final class IndexDesk {
     private volatile MarketMap map;
     /** What the whole program calls a company, which is not always what an index does; by its ISIN. */
     private volatile Map<String, String> called = Map.of();
+    private volatile List<Company> bestKnown = List.of();
     /** Guarded by this. */
     private boolean building, again;
 
@@ -184,6 +188,8 @@ public final class IndexDesk {
         Map<String, String> now = new HashMap<>();
         for (Company company : next.companies()) now.put(company.isin(), names.apply(company.isin(), company.name()));
         called = now;
+        InstrumentDirectory known = InstrumentDirectory.bundled();
+        bestKnown = next.companies().stream().sorted(Comparator.comparingInt(company -> known.place(company.isin()))).toList();
         map = next;
         regrouped.run();
         tell();
@@ -192,6 +198,13 @@ public final class IndexDesk {
     /** What the program calls a company. */
     String name(Company company) {
         return called.getOrDefault(company.isin(), company.name());
+    }
+
+    /** The companies a choice leaves, the best known first: of thousands nobody looks for the one that begins with a number. */
+    List<Company> companies(MarketMap.Filter filter) {
+        Set<String> left = new HashSet<>();
+        for (Company company : map().companies(filter)) left.add(company.isin());
+        return bestKnown.stream().filter(company -> left.contains(company.isin())).toList();
     }
 
     // ── Their days ──────────────────────────────────────────────
