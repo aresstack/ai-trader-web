@@ -30,7 +30,7 @@ final class ChartSettingsJson {
                 comparisons(node.path("comparisons")), node.path("analysis").asBoolean(false), node.path("contributions").asBoolean(false),
                 node.has("patterns") ? strings(node.path("patterns")) : null, node.path("patternsHidden").asBoolean(false),
                 node.has("patternFilter") ? node.path("patternFilter").asText() : null,
-                node.path("patternLines").asInt(0), node.path("productPrices").asBoolean(false));
+                node.path("patternLines").asInt(0), node.path("productPrices").asBoolean(true));
     }
 
     static List<OverlaySpec> overlays(JsonNode node) {
@@ -75,7 +75,8 @@ final class ChartSettingsJson {
                 .put("showVolume", chart.showVolume());
         if (chart.analysis()) node.put("analysis", true);
         if (chart.contributions()) node.put("contributions", true);
-        if (chart.productPrices()) node.put("productPrices", true);
+        // Without a word about it nobody has changed to the share.
+        if (!chart.productPrices()) node.put("productPrices", false);
         if (chart.patternsHidden()) node.put("patternsHidden", true);
         if (chart.patternFilter() != null) node.put("patternFilter", chart.patternFilter());
         if (chart.patternLines() > 0) node.put("patternLines", chart.patternLines());

@@ -203,13 +203,13 @@ class ChartTemplatesInTheProgramTest {
             assertEquals(months.settings(), settings(program, program.run(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, program.instrument("DEMO-IX"), null))));
             assertEquals(ChartSettings.defaults(), settings(program, program.run(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, program.instrument("DEMO-C"), null))));
 
-            // A warrant has a look of its own, although the chart shows the share behind it.
+            // A warrant has a look of its own.
             templates(program).setStart(ChartedKind.PRODUCT, templates(program).all().get(1).id());
             show(program, "DEMO-G");
             await("the share again", () -> onFx(view::settings).range() == ChartRange.THREE_MONTHS);
             program.run(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, program.instrument("DEMO-OC1")));
             await("the warrant", () -> onFx(view::settings).equals(templates(program).all().get(1).settings()));
-            await("with the share in the chart", () -> onFx(() -> view.instrument() != null && view.instrument().name().contains("Chemie")));
+            await("with its own price in the chart", () -> onFx(() -> view.instrument() != null && view.instrument().id().equals("DEMO-OC1")));
             assertEquals(AggregationPeriod.FIFTEEN_MINUTES, settings(program, panel).period());
             fx(() -> assertTrue(((CheckMenuItem) entry(view, "Vorgabe für Optionsscheine und Zertifikate")).isSelected()));
         }

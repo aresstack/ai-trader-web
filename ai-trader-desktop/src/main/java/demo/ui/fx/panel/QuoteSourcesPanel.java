@@ -248,7 +248,8 @@ public final class QuoteSourcesPanel implements WorkspacePanel {
         Instant now = clock.instant();
         PriceOrigin origin = PriceOrigin.of(new PriceOrigin.Known(link == null ? ProductLink.itself(instrument) : link, listing, board.rows(), others, behind.price(),
                 context.listingPreference() instanceof Defaults defaults ? defaults.policy() : null, rates,
-                context.trading().mode() == TradingMode.DEMO ? "" : "comdirect"), now, zone);
+                context.trading().mode() == TradingMode.DEMO ? "" : "comdirect",
+                context.listingPreference() instanceof Defaults defaults ? defaults.compared(instrument) : List.of()), now, zone);
         card.show(origin);
         table.node().setVisible(origin.rows().size() > 1);
         table.show(origin.rows(), listing.id(), now);

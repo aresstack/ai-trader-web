@@ -147,7 +147,7 @@ class JsonWorkspaceStoreTest {
                 new PanelSettings.ComparisonSpec("US0000000010", "Demo Chip", "#0F9AA8", true));
         PanelConfiguration placed = new PanelConfiguration(PanelKind.CHART, "A",
                 new PanelSettings.ChartSettings(ChartRange.ONE_YEAR, AggregationPeriod.ONE_DAY, ChartStyle.LINE, false,
-                        indicators, comparisons).withPatterns(List.of("DOJI")).withPatternFilter("CONFIRMED").withPatternLines(40).withProductPrices(true),
+                        indicators, comparisons).withPatterns(List.of("DOJI")).withPatternFilter("CONFIRMED").withPatternLines(40).withProductPrices(false),
                 0, 0, new PanelBounds(12.5, 20, 640, 400), true);
         PanelConfiguration cascaded = new PanelConfiguration(PanelKind.QUOTE, null, null, 1, 0);
         PanelConfiguration analysing = new PanelConfiguration(PanelKind.CHART, "A",
@@ -178,8 +178,8 @@ class JsonWorkspaceStoreTest {
         assertEquals(List.of("DOJI"), ((PanelSettings.ChartSettings) chart.settings()).patterns());
         assertEquals("CONFIRMED", ((PanelSettings.ChartSettings) chart.settings()).patternFilter());
         assertEquals(40, ((PanelSettings.ChartSettings) chart.settings()).patternLines());
-        assertTrue(((PanelSettings.ChartSettings) chart.settings()).productPrices(), "the prices of the warrant instead of those of its share");
-        assertFalse(untouched.productPrices());
+        assertFalse(((PanelSettings.ChartSettings) chart.settings()).productPrices(), "the share stays where the user changed to it");
+        assertTrue(untouched.productPrices(), "nothing stored: the warrant itself");
         assertTrue(((PanelSettings.ChartSettings) chart.settings()).overlays().get(0).hidden());
         assertEquals("", ((PanelSettings.ChartSettings) chart.settings()).overlays().get(1).colour());
         PanelConfiguration news = loaded.perspectives().get(0).panels().get(1);
