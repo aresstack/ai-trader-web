@@ -36,7 +36,8 @@ Depotauswahl wie die Depots der Bank und benutzt dieselben Fenster. Alles bleibt
 - **Was dabei herauskommt:** Eine Zeile sagt es nach allen Gebühren in Euro: „Am Ziel etwa +240 €, am Stopp etwa −130 €“, bei
   einem Kauf ohne beides „Im Plus ab 5,22 € (+4,1 %)“, bei einem Verkauf „Ergebnis etwa +45 €“. Dieselbe Zeile steht in der
   Rückfrage und in der Ordermaske für ein Depot der Bank. Dort zählen deren Preisliste und der Einstand aus dem Depot
-  (`OrderOutlook`, `BankOutlook`).
+  (`OrderOutlook`, `BankOutlook`). Nennt die Liste nicht alle Kosten, etwa an einer Börse im Ausland, fehlt die Zeile dort.
+  Kann ein Kauf zu zwei Preisen zustande kommen, zählt der teurere.
 - **Verfügbar:** Depot, Ordermaske und Fußzeile nennen dieselbe Zahl, das Geld für den nächsten Kauf. Was offene
   Kauforders festhalten, steht im Tooltip.
 - **Ziel und Stopp:** beim Kauf gleich mit festlegen. Nach der Ausführung liegen beide als Verkaufsorder im Depot, eine
