@@ -12,7 +12,11 @@ import java.util.Optional;
  * any value with a mark, also for an indicator and its line.
  */
 public final class Mark {
-    private static final String SIDE = "side", ABOVE = "above", BELOW = "below", DONE = "done";
+    private static final String SIDE = "side", ABOVE = "above", BELOW = "below";
+    /** It has gone off, and the price has not left its mark yet. */
+    static final String DONE = "done";
+    /** How far it still is while one for every time does not count again yet. */
+    static final String TOLD = "schon gemeldet";
     /**
      * After going off, an alarm for every time counts again only when the price has left the mark by this share.
      * Otherwise a price that swings around its mark would report itself every second.

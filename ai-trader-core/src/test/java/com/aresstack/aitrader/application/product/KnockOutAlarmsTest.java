@@ -124,7 +124,7 @@ class KnockOutAlarmsTest {
         holding(TODAY, TURBO, WARRANT);
         restarted();
         holding(TODAY.plusDays(1), TURBO, WARRANT);
-        assertEquals(1, announced.size(), "the user hears once that it was set");
+        assertEquals(List.of(), announced, "nobody has asked for it just now, so it only stands in the list");
         desk.remove(KEY + key(TURBO));
         holding(TODAY.plusDays(1), TURBO);
         assertEquals(Optional.empty(), alarm(), "deleted is deleted");
@@ -138,7 +138,7 @@ class KnockOutAlarmsTest {
         wanting(5);
         holding(TODAY, TURBO);
         assertEquals("5 % vor dem Knock-out (90,00 $)", alarm().orElseThrow().text(), "and back");
-        assertEquals(1, announced.size());
+        assertEquals(List.of(), announced);
         desk.change(alarm().orElseThrow().id(), AlertRequest.of(TURBO, null, desk.kinds().create(KnockOutCondition.KIND, Map.of("percent", "2"))));
         wanting(8);
         holding(TODAY, TURBO);

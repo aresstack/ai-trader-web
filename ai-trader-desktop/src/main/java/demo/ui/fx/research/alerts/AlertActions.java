@@ -5,6 +5,7 @@ import com.aresstack.aitrader.analysis.alerts.DrawnLines;
 import com.aresstack.aitrader.analysis.drawing.Drawing;
 import com.aresstack.aitrader.analysis.drawing.DrawingScope;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
+import com.aresstack.aitrader.application.alerts.AlertLists;
 import com.aresstack.aitrader.application.alerts.AlertRequest;
 import com.aresstack.aitrader.application.alerts.AlertView;
 import com.aresstack.aitrader.domain.AggregationPeriod;
@@ -148,6 +149,16 @@ public final class AlertActions {
      */
     public void open(Node owner, double screenX, double screenY, Instrument instrument, Listing listing, BigDecimal price) {
         open(owner, screenX, screenY, strip -> strip.create(instrument, listing, price));
+    }
+
+    /**
+     * Opens the strip for an alarm on every security of a list, each for itself. On the JavaFX thread.
+     *
+     * @param list the id of a watchlist, or {@link com.aresstack.aitrader.application.alerts.sources.OwnLists#DEPOT}
+     */
+    public void openList(Node owner, double screenX, double screenY, String list) {
+        AlertLists.Listed whole = desk.lists().find(list).orElseThrow(() -> new IllegalArgumentException("Diese Liste gibt es nicht."));
+        open(owner, screenX, screenY, strip -> strip.create(whole));
     }
 
     /** Whether a price can come to this drawing; a note or a circle has no line for it. */

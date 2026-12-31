@@ -50,10 +50,23 @@ final class Cards {
     void click(String words) throws Exception {
         saying(words);
         onFx(() -> {
-            node(words).fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED, 5, 5, 5, 5, MouseButton.PRIMARY, 1, false, false, false, false,
-                    true, false, false, true, false, true, null));
+            click(node(words));
             return null;
         });
+    }
+
+    /** Clicks this one line of a card that is about several things. */
+    void follow(String line) throws Exception {
+        saying(line);
+        onFx(() -> {
+            click(node(line).lookupAll(".notice-lines .notice-text").stream().filter(one -> plain(((Labeled) one).getText()).contains(line)).findFirst().orElseThrow());
+            return null;
+        });
+    }
+
+    private static void click(Node node) {
+        node.fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED, 5, 5, 5, 5, MouseButton.PRIMARY, 1, false, false, false, false,
+                true, false, false, true, false, true, null));
     }
 
     /** A picture once the cards have come in. */
@@ -70,9 +83,13 @@ final class Cards {
         return nodes().stream().filter(card -> words(card).contains(words)).findFirst().orElseThrow();
     }
 
-    /** A number and its unit are kept on one line by a space of their own. */
     private static String words(Node card) {
         return card.lookupAll(".label").stream().filter(Labeled.class::isInstance).map(label -> ((Labeled) label).getText())
-                .filter(text -> text != null && !text.isBlank()).map(text -> text.replace('\u00a0', ' ')).collect(Collectors.joining(" | "));
+                .filter(text -> text != null && !text.isBlank()).map(Cards::plain).collect(Collectors.joining(" | "));
+    }
+
+    /** A number and its unit are kept on one line by a space of their own. */
+    private static String plain(String text) {
+        return text.replace('\u00a0', ' ');
     }
 }

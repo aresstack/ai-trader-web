@@ -365,8 +365,9 @@ einen Index „Index fällt?“ (`ProductQuestions`). Der Berater bekommt mit de
 - Ein Klick öffnet die Karte „Lage des Scheins“, bei mehreren Scheinen das Depot. Läuft die Zeit davon, führt der Knopf
   „Wechseln“ in der Meldung gleich zu den [Nachfolgern](#nachfolger).
 - Alle Einstellungen stehen im Einstellungsfenster unter „Meldungen“, Karte „Deine Scheine“. Sie gelten ab dem nächsten Blick.
-- `KnockOutAlarms` setzt den Alarm einmal je Schein. Löscht ihn der Nutzer, bleibt er weg; ändert er ihn, gehört er ihm. Wird
-  der Schein verkauft, verschwindet der Alarm. Hat er ausgelöst und der Kurs sich wieder entfernt, wacht er erneut.
+- `KnockOutAlarms` setzt den Alarm einmal je Schein, ohne eigene Karte (`AlertDesk.addUnasked`); er steht in der Liste mit „Depot“
+  unter „Von“. Löscht ihn der Nutzer, bleibt er weg; ändert er ihn, gehört er ihm. Wird der Schein verkauft, verschwindet der
+  Alarm. Hat er ausgelöst und der Kurs sich wieder entfernt, wacht er erneut.
 - Was schon gesagt wurde, steht in `ProductMemory` (`research/product/settings.json`).
 
 In der Demo liegt dafür immer ein Call im Depot, der in knapp drei Wochen ausläuft (`DemoDerivatives.LAST_WEEKS`).

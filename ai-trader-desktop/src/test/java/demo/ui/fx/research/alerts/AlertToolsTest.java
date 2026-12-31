@@ -7,9 +7,6 @@ import com.aresstack.aitrader.domain.alerts.Alert;
 import com.aresstack.aitrader.domain.alerts.AlertText;
 import com.aresstack.aitrader.domain.alerts.conditions.PriceCondition;
 import demo.ui.fx.DemoDesk;
-import javafx.scene.Node;
-import javafx.scene.control.ButtonBase;
-import javafx.scene.control.Labeled;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,12 +20,10 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static demo.ui.fx.DemoDesk.await;
-import static demo.ui.fx.DemoDesk.onFx;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -85,22 +80,12 @@ class AlertToolsTest {
     }
 
     private static List<String> cards() throws Exception {
-        return onFx(() -> program.stage().getScene().getRoot().lookupAll(".notice-card").stream()
-                .map(card -> String.join(" | ", card.lookupAll(".label").stream().filter(Labeled.class::isInstance).map(label -> ((Labeled) label).getText())
-                        .filter(Objects::nonNull).map(text -> text.replace('\u00a0', ' ')).toList())).toList());
+        return new Cards(program).all();
     }
 
     /** Presses a button on the card that says this. */
     private static void press(String card, String button) throws Exception {
-        await("a card says: " + card, () -> cards().stream().anyMatch(words -> words.contains(card)));
-        onFx(() -> {
-            Node on = program.stage().getScene().getRoot().lookupAll(".notice-card").stream()
-                    .filter(one -> one.lookupAll(".label").stream().anyMatch(label -> label instanceof Labeled words && words.getText() != null && words.getText().contains(card)))
-                    .findFirst().orElseThrow();
-            on.lookupAll(".notice-action").stream().filter(node -> node instanceof ButtonBase action && button.equals(action.getText()))
-                    .map(ButtonBase.class::cast).findFirst().orElseThrow().fire();
-            return null;
-        });
+        new Cards(program).press(card, button);
     }
 
     @Test void whatTheUserAsksForIsSetAtOnce() throws Exception {
@@ -167,7 +152,7 @@ class AlertToolsTest {
         String answer = call("alarm_change", "id", "[" + alert.id() + "]", "price", part(share, "1.1"), "asked", true);
         assertTrue(answer.startsWith("Geändert: [" + alert.id() + "] Demo Industrie AG über ") && answer.contains("Vorher: " + alert.text()), answer);
         assertEquals("Dann nachkaufen.", only().note());
-        press("Alarm geändert", "Rückgängig");
+        press("Vorher: " + alert.text(), "Rückgängig");
         await("it is as it was", () -> only().text().equals(alert.text()));
 
         call("alarm_change", "id", alert.id(), "note", "-", "every_time", true, "until", "2026-03-31", "asked", true);
@@ -200,6 +185,37 @@ class AlertToolsTest {
         assertTrue(list.startsWith("Alarme: 3 beobachtet."), list);
         assertEquals(4, list.lines().count(), list);
         assertEquals(2, call("alarm_list", "instrument", "DEMO-A").lines().count(), "only one is about this share");
+    }
+
+    /** "Sag Bescheid, wenn einer meiner Werte heute 5 % fällt." */
+    @Test void oneForAWholeListIsSetToldAndChangedAsOne() throws Exception {
+        await("the lists are read", () -> desk().lists().all().stream().anyMatch(list -> list.name().equals("Demo-Werte") && list.size() > 5));
+        int size = desk().lists().all().stream().filter(list -> list.name().equals("Demo-Werte")).findFirst().orElseThrow().size();
+        String kinds = call("alarm_kinds");
+        assertTrue(kinds.contains("Für jeden Wert einer Liste (list) geht alles außer price, ") && kinds.contains("Demo-Werte (" + size + " Werte)"), kinds);
+
+        String answer = call("alarm_create", "list", "demo-werte", "asked", true);
+        Alert whole = only();
+        assertTrue(answer.startsWith("Der Alarm ist gesetzt: [" + whole.id() + "] Jeder in „Demo-Werte“ −5 % heute · wird beobachtet · gilt für " + size + " Werte, am nächsten dran: "
+                + "Demo Chemie AG noch "), answer);
+        assertTrue(answer.contains("und " + (size - 5) + " weitere Werte · meldet jedes Mal"), answer);
+        assertTrue(call("alarm_create", "list", "Demo-Werte", "settings", "percent=5", "asked", true).startsWith("Diesen Alarm gibt es schon: [" + whole.id()));
+
+        // It is one on each of these shares as well, and there is no other one on them.
+        String about = call("alarm_list", "instrument", "DEMO-C");
+        assertTrue(about.startsWith("Alarme zu Demo Chemie AG: 1 beobachtet.") && about.contains("Jeder in „Demo-Werte“"), about);
+
+        String changed = call("alarm_change", "id", whole.id(), "settings", "percent=8", "note", "Dann nachsehen, warum.", "asked", true);
+        assertTrue(changed.startsWith("Geändert: [" + whole.id() + "] Jeder in „Demo-Werte“ −8 % heute") && changed.contains("Vorher: −5 % heute."), changed);
+        assertEquals("Dann nachsehen, warum.", only().note());
+
+        assertTrue(refused("alarm_create", "list", "Mondwerte").contains("Es gibt: Mein Depot ("), refused("alarm_create", "list", "Mondwerte"));
+        assertTrue(refused("alarm_create", "list", "Demo-Werte", "instrument", "DEMO-A").contains("Entweder instrument oder list"));
+        assertTrue(refused("alarm_create", "list", "Demo-Werte", "waits_for", "price", "price", 100).contains("nur für ein einzelnes Wertpapier"));
+        assertEquals(whole.id(), only().id(), "nothing of that was set");
+
+        assertTrue(call("alarm_delete", "id", whole.id(), "asked", true).startsWith("Gelöscht: Jeder in „Demo-Werte“ −8 % heute"));
+        assertTrue(desk().all().isEmpty() && desk().views().isEmpty(), "with it goes what belongs to it");
     }
 
     @Test void whatDoesNotFitIsSaidSoThatItCanBePutRight() throws Exception {
