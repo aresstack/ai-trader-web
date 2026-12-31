@@ -63,7 +63,7 @@ public final class ChartPresentation implements Presentable {
     }
 
     @Override public boolean loading() {
-        return view.chart().candles().isEmpty();
+        return view.loading();
     }
 
     @Override public List<Item> items() {

@@ -1162,6 +1162,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         return chart.drawings();
     }
 
+    /** Whether candles are still on their way; without the connection none are. */
+    public boolean loading() {
+        return chart.candles().isEmpty() && !demo.ui.fx.connection.Offline.is(connection);
+    }
+
     /** Its first two letters say nothing: a status that is cut needs room for some words. */
     private void showStatusWhereItFits() {
         status.setOpacity(status.getWidth() < Math.min(STATUS_WIDTH, status.prefWidth(-1)) ? 0 : 1);

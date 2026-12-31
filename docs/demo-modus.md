@@ -24,6 +24,9 @@ Gleichwertig ist die VM-Option `-Daitrader.demo=true`. Das Fenster trägt im Tit
 | `-Daitrader.demo.login=later` | Die Demo wartet auf „Anmelden“: So sehen die Fenster im echten Programm zwischen Start und Anmeldung aus |
 | `-Daitrader.home=<Ordner>` | eigenes Datenverzeichnis; ohne Angabe nutzt der Demo-Modus `~/.ai-trader/demo` |
 
+`AfterTheLoginTest` öffnet jedes Fenster ohne Anmeldung, meldet sich an und vergleicht es mit einem, das erst danach
+geöffnet wurde. Ein neues Fenster prüft er von selbst mit.
+
 Mit angehaltener Uhr zählen Chart, Time & Sales und der Nachrichtenabruf ihre Zeiträume vom
 Demo-Zeitpunkt aus zurück. Filter, die ein Fenster selbst am echten Datum festmacht (etwa „heute“ in
 der Nachrichtenliste), zeigen dann nur etwas, wenn der Demo-Zeitpunkt in diesen Zeitraum fällt.
