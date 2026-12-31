@@ -25,10 +25,10 @@ import java.util.function.Function;
 import java.util.function.ToDoubleFunction;
 
 /**
- * The columns the indexes and the companies have in common: what they cost, what they did on their trading day and in the time
- * before. Every column looks at its own part of a row, so a running price draws two cells anew and not the list.
+ * The columns that indexes, lines of business and companies have in common: what they cost, what they did on their trading day
+ * and in the time before. Every column looks at its own part of a row, so a running price draws two cells anew and not the list.
  *
- * @param <L> a line of the list; a heading has no security and leaves these columns empty
+ * @param <L> a line of the list; a heading leaves these columns empty
  */
 final class QuoteColumns<L> {
     private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
@@ -184,17 +184,8 @@ final class QuoteColumns<L> {
         return price.at() != null && price.at().atZone(BERLIN).toLocalDate().equals(today) ? TodayText.time(price.at()) : TodayText.ago(price.day(), today);
     }
 
-    /** What the price is about, for whoever wants to know more. */
     private String told(Quoted row) {
-        DayPrice price = row.price().get();
-        if (!price.known()) return row.missing() ? "comdirect führt keinen Kurs dafür." : "Der Kurs wird noch gelesen.";
-        LocalDate today = LocalDate.now(clock.withZone(BERLIN));
-        String currency = row.paper().map(paper -> paper.listing().currency()).filter(sign -> sign.length() == 3 && !sign.startsWith("P")).orElse("");
-        String amount = amount(price.price(), false) + (currency.isEmpty() ? "" : " " + currency);
-        String day = price.day() == null ? "" : TodayText.ago(price.day(), today);
-        String made = price.at() == null ? "Schlusskurs von " + day : "Kurs von " + day + ", " + TodayText.time(price.at()) + " Uhr";
-        String before = Double.isNaN(price.change()) ? "" : "\nHandelstag davor: " + amount(price.price() / (1 + price.change() / 100), false);
-        return amount + "\n" + (day.isEmpty() ? "" : made) + before;
+        return row.told(LocalDate.now(clock.withZone(BERLIN)));
     }
 
     // ── Cells ───────────────────────────────────────────────────

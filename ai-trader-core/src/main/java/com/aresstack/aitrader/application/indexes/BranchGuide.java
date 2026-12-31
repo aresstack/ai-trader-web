@@ -18,6 +18,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -187,6 +188,12 @@ public final class BranchGuide {
 
     private static Set<String> industriesOf(Sector sector) {
         return Usual.INDUSTRIES.getOrDefault(sector, Set.of());
+    }
+
+    /** Whether somebody who writes this may mean the line of business of that name: each word is in one of its names. */
+    public boolean called(String name, String text) {
+        String names = words(List.of(name)).toLowerCase(Locale.ROOT);
+        return Stream.of(text.toLowerCase(Locale.ROOT).strip().split("\\s+")).allMatch(names::contains);
     }
 
     /** The names and all other words for these lines of business, to look for a text in. */

@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
 
-/** Companies with their prices: those in an index, the winners of the day first, or all of a country or a line of business. */
+/** Companies with their prices: those in an index or a line of business, the winners of the day first, or all of a country. */
 final class ShareTable extends TableView<ShareRow> {
     private final CellTip tips = new CellTip();
     private final ObservableList<ShareRow> rows = FXCollections.observableArrayList();
@@ -65,10 +65,10 @@ final class ShareTable extends TableView<ShareRow> {
                 .explain(course, "Schlusskurse der letzten drei Monate. Grün heißt höher als am Anfang, rot tiefer.")
                 .explain(high, "So weit steht der Kurs unter dem höchsten der letzten zwölf Monate.")
                 .explain(country, "Das Land, in dem das Unternehmen seinen Sitz hat.")
-                .explain(sector, "Aus den Branchenindizes, in denen das Unternehmen ist.")
+                .explain(sector, "Die Branche, in der das Unternehmen arbeitet.")
                 .explain(indexes, "In so vielen Indizes ist das Unternehmen.")
                 .explain(time, "Von wann der Kurs ist.")
-                .explain(name, wide ? "Die bekanntesten stehen oben. Ein Klick ordnet nach dem Alphabet." : "Die Werte im Index. Ein Klick ordnet nach dem Alphabet.")
+                .explain(name, wide ? "Die bekanntesten stehen oben. Ein Klick ordnet nach dem Alphabet." : "Ein Klick ordnet nach dem Alphabet.")
                 .install();
         setSortPolicy(table -> {
             arrange();
@@ -108,10 +108,9 @@ final class ShareTable extends TableView<ShareRow> {
         return ((ShareRow) row).company();
     }
 
-    /** The line of business the program knows a company by, else that of the index it is in. */
+    /** The narrowest line of business it belongs to: "Biotech" rather than "Pharma und Gesundheit". */
     private static String sector(Quoted row) {
-        String known = row.facts() == null ? "" : row.facts().sector().map(sector -> sector.label()).orElse("");
-        return known.isEmpty() ? String.join(", ", company(row).sectors()) : known;
+        return company(row).sectors().stream().findFirst().orElse("");
     }
 
     private TableRow<ShareRow> row(DesktopContext context) {

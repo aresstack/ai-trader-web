@@ -22,8 +22,9 @@ import javafx.scene.control.MenuItem;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
-/** The market overview as a window: the indexes and what is in them. No instrument changes it. */
+/** The market overview as a window: the indexes, the lines of business and what is in them. No instrument changes it. */
 public final class IndexesPanel implements WorkspacePanel {
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Marktübersicht");
     private final IndexesView view;
@@ -71,7 +72,7 @@ public final class IndexesPanel implements WorkspacePanel {
         view.close();
     }
 
-    /** The selected index: what it says about itself, how its companies stand and its course. */
+    /** The selected index or line of business: what it says about itself, how its companies stand and its course. */
     private final class Shown implements Presentable {
         private static final String INDEX = "index", BREADTH = "breadth", CHART = "chart";
 
@@ -88,21 +89,26 @@ public final class IndexesPanel implements WorkspacePanel {
         }
 
         @Override public String heading() {
-            return "Ausgewählter Index";
+            return view.detailPart().shown() instanceof BranchRow ? "Ausgewählte Branche" : "Ausgewählter Index";
         }
 
         @Override public List<Item> items() {
             IndexDetail detail = view.detailPart();
-            IndexRow index = detail.index();
-            if (index == null || view.shown() == Show.COMPANIES) return List.of();
+            Quoted row = detail.shown();
+            if (row == null || view.shown() == Show.COMPANIES) return List.of();
             List<Item> items = new ArrayList<>();
-            DayPrice price = index.price().get();
-            String meaning = IndexGuide.bundled().meaning(index.isin());
-            items.add(new Item(INDEX, index.name() + (price.known() ? ": " + QuoteColumns.amount(price.price(), true) + " Punkte" : "")
-                    + (Double.isNaN(price.change()) ? "" : ", " + Change.percent(price.change(), 2) + " am letzten Handelstag") + (meaning.isEmpty() ? "" : ". " + meaning)));
+            DayPrice price = row.price().get();
+            String moved = Double.isNaN(price.change()) ? "" : Change.percent(price.change(), 2) + " am letzten Handelstag";
+            if (row instanceof BranchRow branch) {
+                items.add(new Item(INDEX, branch.name() + (moved.isEmpty() ? "" : ": " + moved) + ". " + branch.about().lines().skip(1).collect(Collectors.joining(". "))));
+            } else {
+                String meaning = IndexGuide.bundled().meaning(row.isin());
+                items.add(new Item(INDEX, row.name() + (price.known() ? ": " + QuoteColumns.amount(price.price(), true) + " Punkte" : "")
+                        + (moved.isEmpty() ? "" : ", " + moved) + (meaning.isEmpty() ? "" : ". " + meaning)));
+            }
             String said = detail.breadth().said();
-            if (!said.isEmpty()) items.add(new Item(BREADTH, "Von den Werten des Index: " + said));
-            if (detail.chart().isVisible()) items.add(new Item(CHART, "Chart von " + index.name() + ", " + detail.chart().range().label()));
+            if (!said.isEmpty()) items.add(new Item(BREADTH, (row instanceof BranchRow ? "Von den Unternehmen der Branche: " : "Von den Werten des Index: ") + said));
+            if (detail.chart().isVisible()) items.add(new Item(CHART, "Chart von " + row.name() + ", " + detail.chart().range().label()));
             return items;
         }
 

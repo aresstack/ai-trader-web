@@ -14,7 +14,22 @@
 .index-table .table-row-cell:more .index-title { -fx-text-fill: -at-accent; -fx-font-size: 11px; }
 .index-table .table-row-cell:more:hover .index-title { -fx-underline: true; }
 
-/* The selected index. */
+/* A line of business in two lines, what it is measured by below its name; the arrow unfolds its indexes. */
+.branch-table .index-title { -fx-padding: 0 3 0 3; }
+.branch-table .table-row-cell { -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 0.5 0; }
+.branch-table .table-row-cell:empty, .branch-table .table-row-cell:heading { -fx-border-color: transparent; }
+.branch-table .table-row-cell:odd { -fx-background-color: -at-surface; }
+.branch-table .table-row-cell:filled:hover { -fx-background-color: -at-hover; }
+.branch-table .table-row-cell:filled:selected { -fx-background-color: -at-selection; }
+.branch-table .table-row-cell:picked { -fx-background-position: left top, left bottom 1px, left top, right top; }
+.branch-table .table-row-cell:more .index-title { -fx-padding: 0 3 0 19; }
+.branch-table .branch-title { -fx-font-weight: bold; }
+.branch-table .table-row-cell:filled:selected .branch-basis { -fx-text-fill: -at-text-muted; }
+.branch-table .tree-disclosure-node { -fx-padding: 0; -fx-alignment: CENTER; -fx-cursor: hand; }
+.branch-table .tree-disclosure-node > .arrow { -fx-background-color: -at-text-muted; -fx-padding: 4 3 4 3; -fx-shape: "M 0 -3.5 L 4 0 L 0 3.5 z"; }
+.branch-table .tree-disclosure-node:hover > .arrow { -fx-background-color: -at-accent; }
+
+/* The selected index or line of business. */
 .index-detail { -fx-background-color: -at-surface; }
 .index-detail .index-head { -fx-background-color: -at-status; -fx-border-color: -at-border transparent -at-border transparent; -fx-border-width: 1 0 1 0; }
 .index-detail .section-title { -fx-padding: 0; }

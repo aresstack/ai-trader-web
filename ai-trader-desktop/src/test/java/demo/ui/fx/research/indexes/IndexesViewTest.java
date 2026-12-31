@@ -1,7 +1,6 @@
 package demo.ui.fx.research.indexes;
 
 import com.aresstack.aitrader.adapter.demo.app.DemoIndexes;
-import com.aresstack.aitrader.application.research.screener.IndexUniverses;
 import com.aresstack.aitrader.domain.IndexMember;
 import com.aresstack.aitrader.domain.MarketScope;
 import com.aresstack.aitrader.domain.MarketScope.Place;
@@ -92,7 +91,7 @@ class IndexesViewTest {
     /** A window with every index and its price on screen; nobody has clicked anything. */
     private IndexesView view(Path folder, double width) throws Exception {
         demo = DemoMarkets.open(DemoMarkets.EVENING);
-        demo.services.provide(IndexDesk.class, IndexDesk.create(demo.context, demo.services.find(IndexUniverses.class).orElseThrow(), demo.desk(), demo.clock));
+        demo.services.provide(IndexDesk.class, IndexDesk.create(demo.context, demo.services, demo.clock));
         workspace = fx(() -> demo.workspace(folder.resolve("desk.json")));
         return window("window", width);
     }

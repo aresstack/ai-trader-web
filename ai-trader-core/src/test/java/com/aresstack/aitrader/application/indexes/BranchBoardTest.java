@@ -75,15 +75,26 @@ class BranchBoardTest {
         assertEquals(List.of(TRADE.isin(), ONLINE.isin()), isins(shelf(Filter.ALL.withCountry("Deutschland"), "Handel").own()));
     }
 
-    /** The prices of these are kept anyway; of the others nobody knows any before somebody asks for the line of business. */
+    /** The prices of these are kept; of the others nobody knows any before somebody asks for the line of business. */
     @Test
     void theCompaniesOfTheBigIndexesAreKnownByName() {
         assertEquals(Set.of(FORD, GM), shelf(Filter.ALL, "Autos").kept());
         assertEquals(Set.of(BMW, STELLANTIS), shelf(Filter.ALL.withRegion("Europa"), "Autos").kept());
+        assertEquals(List.of("sp500"), Home.of(Filter.ALL, map).known(map), "the one of the demo mode is not there");
+        assertEquals(List.of("dax"), Home.of(Filter.ALL.withCountry("Deutschland"), map).known(map));
+        assertEquals(companies(shelf(Filter.ALL, "Autos")), BranchBoard.companies(map, Home.of(Filter.ALL, map), "Autos").stream().map(MarketMap.Company::isin).toList());
+    }
+
+    /** Nobody reads the prices of Japan unasked. Whoever looks at it gets them by its best known index. */
+    @Test
+    void elsewhereTheCompaniesOfTheBestKnownIndexesStandForThePlace() {
         Shelf japan = shelf(Filter.ALL.withCountry("Japan"), "Autos");
         assertEquals(List.of(TOYOTA), companies(japan));
-        assertEquals(Set.of(), japan.kept());
+        assertEquals(Set.of(TOYOTA), japan.kept());
         assertEquals(List.of(), japan.own());
+        assertEquals(List.of(), Home.of(Filter.ALL.withCountry("Japan"), map).known(map));
+        assertEquals(Set.of(TOYOTA), Home.of(Filter.ALL.withRegion("Asien"), map).priced(map).keySet());
+        assertEquals(Map.of(), Home.of(Filter.ALL.withCountry("Kanada"), map).priced(map), "no index, so nobody");
     }
 
     /** Linde has its seat in Ireland and is one of the large American companies. */
