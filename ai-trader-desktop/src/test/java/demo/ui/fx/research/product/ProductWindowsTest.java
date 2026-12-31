@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -86,6 +87,12 @@ class ProductWindowsTest {
 
     private boolean marked(String text) throws Exception {
         return onFx(() -> chart(panel(PanelKind.CHART)).priceLines().stream().map(PriceLines.Shown::line).map(PriceLines.Line::label).anyMatch(label -> label.contains(text)));
+    }
+
+    /** Where the chart draws the strikes and the most a warrant is worth, from below. */
+    private List<String> strikes() throws Exception {
+        return onFx(() -> chart(panel(PanelKind.CHART)).priceLines().stream().map(PriceLines.Shown::line).filter(line -> line.kind() == PriceLines.Kind.STRIKE)
+                .map(PriceLines.Line::price).sorted().map(BigDecimal::toPlainString).toList());
     }
 
     /** What an advisor reads in the window. */
@@ -223,11 +230,11 @@ class ProductWindowsTest {
 
             open(PanelKind.CHART, PanelKind.ANALYSTS);
             click(desk.instrument("DEMO-DC1"));
-            await("the marks of the one held", () -> marked("DEMO01: "));
-            assertFalse(marked("DEMO02: "));
+            await("the marks of the one held", () -> strikes().equals(List.of("78.00", "110.00")));
             await("ratings, which are found by the ISIN of the share", () -> read(PanelKind.ANALYSTS).contains("Musterbank"));
             click(desk.instrument("DEMO-DC2"));
-            await("the marks of the one looked at", () -> marked("DEMO02: "));
+            await("the marks of the one looked at and of no other", () -> strikes().equals(List.of("95.00", "110.00")));
+            assertFalse(marked("DEMO0"), "one alone needs no number");
             assertEquals("Chart: Demo Industrie AG", name(PanelKind.CHART));
 
             // The multi-timeframe view in the same window has the prices of the share too.

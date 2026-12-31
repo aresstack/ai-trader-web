@@ -58,11 +58,6 @@ public record NewsStory(String id, List<NewsReport> reports, NewsReport lead, In
         return HeadlineReader.plain(lead.title());
     }
 
-    /** The parts of the world it concerns. */
-    public Set<StoryRegion> regions() {
-        return StoryRegion.of(countries);
-    }
-
     public boolean important() {
         return weight >= StoryWeight.IMPORTANT;
     }

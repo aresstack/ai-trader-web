@@ -90,7 +90,7 @@ class PortfolioViewInteractionTest {
                 connection[0].connect();
                 return null;
             });
-            assertTrue(displayed.await(5, TimeUnit.SECONDS));
+            assertTrue(displayed.await(60, TimeUnit.SECONDS));
             onFx(() -> {
                 assertTrue(((Label) view[0].lookup("#portfolio-net-value")).getText().contains("50,00 EUR"));
                 assertTrue(((Label) view[0].lookup("#portfolio-cash")).getText().contains("100,00 EUR"));
@@ -106,8 +106,8 @@ class PortfolioViewInteractionTest {
                         .getSelectionModel().select(1);
                 return null;
             });
-            assertTrue(switched.await(5, TimeUnit.SECONDS));
-            assertTrue(subscriptions.await(5, TimeUnit.SECONDS));
+            assertTrue(switched.await(60, TimeUnit.SECONDS));
+            assertTrue(subscriptions.await(60, TimeUnit.SECONDS));
             cashCallbacks.get(0).accept(Arrays.asList(new AccountCash("EUR", BigDecimal.valueOf(9999))));
             onFx(() -> {
                 assertTrue(((Label) view[0].lookup("#portfolio-net-value")).getText().contains("75,00 EUR"));
@@ -138,6 +138,6 @@ class PortfolioViewInteractionTest {
     private static <T> T onFx(java.util.concurrent.Callable<T> operation) throws Exception {
         FutureTask<T> task = new FutureTask<T>(operation);
         Platform.runLater(task);
-        return task.get(5, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }

@@ -8,6 +8,7 @@ import com.aresstack.aitrader.application.ideas.TradeIdeas;
 import com.aresstack.aitrader.application.ideas.depots.AdvisorDepots;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
+import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.ideas.Dislike;
 import com.aresstack.aitrader.domain.ideas.IdeaBoard;
 import com.aresstack.aitrader.domain.ideas.IdeaEntry;
@@ -15,6 +16,7 @@ import com.aresstack.aitrader.domain.ideas.TradeIdea;
 import com.aresstack.aitrader.domain.ideas.WatchIdea;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import demo.ui.fx.assistant.Staff;
+import demo.ui.fx.connection.Offline;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.dnd.InstrumentLoad;
 import demo.ui.fx.panel.ListPick;
@@ -219,6 +221,10 @@ final class IdeasView extends BorderPane implements AutoCloseable {
                 if (!closed) state();
             });
         }));
+        // Without prices the window offers the login; the ideas themselves come as soon as the prices do.
+        until(Offline.follow(context.connection(), () -> {
+            if (getCenter() == waiting) read();
+        }));
         desk.wantedProperty().addListener(wanted);
         closing.add(() -> desk.wantedProperty().removeListener(wanted));
         context.research().find(TraderProfiles.class).ifPresent(profiles -> until(profiles.onChange(profile -> IdeasDesk.ui(() -> {
@@ -305,7 +311,9 @@ final class IdeasView extends BorderPane implements AutoCloseable {
 
     /** Before the first run is through, or without any prices. */
     private void empty(TradeIdeas.Progress progress) {
+        waiting.reason("").action(null, null);
         if (progress.running() || !board.computed()) waiting.loading(progress.step().isEmpty() ? "Die Ideen werden vorbereitet …" : step(progress));
+        else if (Offline.is(context.connection())) Offline.show(waiting, context.connection(), PanelKind.IDEAS.label());
         else waiting.show(Icons.BULB, "Es gibt noch keine Tageskurse, aus denen Ideen entstehen könnten.").reason(notes()).action("Neu rechnen", desk::refresh);
         if (getCenter() != waiting) setCenter(waiting);
     }

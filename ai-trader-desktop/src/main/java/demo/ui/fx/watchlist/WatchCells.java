@@ -5,22 +5,30 @@ import com.aresstack.aitrader.application.briefing.PriceRange;
 import com.aresstack.aitrader.application.watchlist.NextDate;
 import com.aresstack.aitrader.application.watchlist.QuoteColumn;
 import com.aresstack.aitrader.application.watchlist.Watched;
+import com.aresstack.aitrader.application.watchlist.WishWay;
 import com.aresstack.aitrader.domain.WatchlistEntry;
+import com.aresstack.aitrader.domain.alerts.AlertText;
 import demo.ui.fx.explorer.SuppliedColumn;
 import demo.ui.fx.present.AdvisorMay;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.ui.RangeBar;
 import demo.ui.fx.ui.Sparkline;
 import demo.ui.fx.ui.StyleSwitch;
 import demo.ui.fx.ui.TextWidths;
 import javafx.beans.value.ChangeListener;
+import javafx.css.PseudoClass;
 import javafx.geometry.HPos;
 import javafx.geometry.Pos;
+import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.control.TreeTableCell;
 import javafx.scene.control.TreeTableColumn;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 
 import java.math.BigDecimal;
@@ -61,6 +69,8 @@ final class WatchCells {
             case NAME -> new NameCell(column);
             case LINE -> new LineCell(column);
             case YEAR_RANGE -> new RangeCell(column);
+            case WISH -> new WishCell(column);
+            case NOTE -> new NoteCell(column);
             default -> new QuoteCell(quote, column);
         };
     }
@@ -97,6 +107,11 @@ final class WatchCells {
         /** The box and the picture the cell has anyway, from left to right. */
         List<Node> beside(Node box, Node picture) {
             return List.of(box, picture);
+        }
+
+        /** Whether the picture of the cell runs from its left to its right edge, however much its own entries need. */
+        boolean fills() {
+            return false;
         }
 
         /** Whether the groups fold in this column, so that its cells leave room for an arrow. */
@@ -171,6 +186,10 @@ final class WatchCells {
             super.layoutChildren();
             // Figures stand at the right edge of their column, the box always at the left one.
             if (getGraphic() == box && box != null && getAlignment().getHpos() == HPos.RIGHT) box.setLayoutX(snappedLeftInset());
+            if (fills() && getGraphic() instanceof Region whole) {
+                double left = snappedLeftInset();
+                whole.resizeRelocate(left, whole.getLayoutY(), Math.max(0, getWidth() - left - snappedRightInset()), whole.getHeight());
+            }
         }
     }
 
@@ -359,6 +378,112 @@ final class WatchCells {
             setAccessibleText(place == null ? null : yearText(row.value()));
             if (place != null) bar.set(0, place.doubleValue(), 100);
         }
+    }
+
+    /** What the user has written down himself: a click into the cell opens the slip, and an empty one shows a pen under the mouse. */
+    private abstract class OwnCell extends RowCell {
+        /** Stands in the empty cell. */
+        final Node pen = NoteSlip.pen();
+
+        /** @param price whether it is the price he waits for, not the note */
+        private OwnCell(TreeTableColumn<WatchRow, ?> home, boolean price) {
+            super(home);
+            getStyleClass().add("own-cell");
+            // The card of the row says all of it, so nothing here needs a tooltip of its own.
+            setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+            Confidential.mark(this);
+            addEventHandler(MouseEvent.MOUSE_CLICKED, event -> {
+                if (event.getButton() != MouseButton.PRIMARY || event.getClickCount() != 1 || !event.isStillSincePress()) return;
+                // With one of these keys the click marks rows.
+                if (event.isControlDown() || event.isShiftDown() || event.isShortcutDown()) return;
+                WatchRow row = getTableRow() == null ? null : getTableRow().getItem();
+                if (row != null && !row.isHead()) actions.note(row, this, price);
+            });
+        }
+
+        @Override boolean fills() {
+            return true;
+        }
+
+        @Override void turn(WatchRow before, WatchRow now) {
+            setCursor(now == null ? null : Cursor.TEXT);
+            if (now == null) setAccessibleText(null);
+        }
+    }
+
+    /** The price the user waits for, before it how far it still is, and behind it the bell for an alarm on it. */
+    private final class WishCell extends OwnCell {
+        private static final PseudoClass THERE = PseudoClass.getPseudoClass("there");
+        private final WishBell bell = new WishBell(actions);
+        private final Label way = new Label();
+        private final Label price = new Label();
+        private final HBox line;
+
+        private WishCell(TreeTableColumn<WatchRow, ?> home) {
+            super(home, true);
+            way.getStyleClass().add("wish-way");
+            way.setMinWidth(Region.USE_PREF_SIZE);
+            price.setMinWidth(Region.USE_PREF_SIZE);
+            Region gap = new Region();
+            HBox.setHgrow(gap, Priority.ALWAYS);
+            // Its place stays free where there is none, so that all prices end at the same edge.
+            bell.setManaged(actions.alarming());
+            line = new HBox(6, gap, way, price, bell);
+            line.setAlignment(Pos.CENTER_RIGHT);
+            HBox.setHgrow(line, Priority.ALWAYS);
+        }
+
+        @Override void draw(WatchRow row, WatchRow.Cell cell) {
+            picture(line);
+            WishWay wish = cell != null && cell.raw() instanceof WishWay wanted ? wanted : null;
+            // A price in the money of another venue says which money it is.
+            boolean foreign = wish != null && !wish.wish().in(row.entry().listing().currency());
+            bell.show(row, foreign || !actions.alarming() ? null : wish);
+            way.setText(wish == null ? "" : wish.brief());
+            way.pseudoClassStateChanged(THERE, wish != null && wish.there());
+            price.setText(wish == null ? "" : foreign ? wish.wish().text() : AlertText.price(wish.wish().price()));
+            price.setGraphic(wish == null ? pen : null);
+            setAccessibleText(words(row));
+        }
+
+        @Override String words(WatchRow row) {
+            return row.value().wish().map(WatchCells::wishText).orElse("");
+        }
+
+        @Override protected void layoutChildren() {
+            // In a column the user has made that narrow, half a distance would be a wrong one.
+            way.setVisible(getWidth() - snappedLeftInset() - snappedRightInset() >= line.prefWidth(-1) - 1);
+            super.layoutChildren();
+        }
+    }
+
+    /** The note in one line, as much of it as fits. */
+    private final class NoteCell extends OwnCell {
+        private final Label text = new Label();
+
+        private NoteCell(TreeTableColumn<WatchRow, ?> home) {
+            super(home, false);
+            text.setMinWidth(0);
+            text.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(text, Priority.ALWAYS);
+        }
+
+        @Override void draw(WatchRow row, WatchRow.Cell cell) {
+            picture(text);
+            String note = NoteSlip.line(row.value().own());
+            text.setText(note);
+            text.setGraphic(note.isEmpty() ? pen : null);
+            setAccessibleText(words(row));
+        }
+
+        @Override String words(WatchRow row) {
+            return row.value().own().note();
+        }
+    }
+
+    /** E.g. "38,50 €, 8,3 % tiefer, mit Alarm". */
+    static String wishText(WishWay wish) {
+        return wish.wish().text() + (wish.words().isEmpty() ? "" : ", " + wish.words()) + (wish.alarm() ? ", mit Alarm" : "");
     }
 
     /** E.g. "12 % unter dem Hoch, 45 % über dem Tief der letzten 52 Wochen". */

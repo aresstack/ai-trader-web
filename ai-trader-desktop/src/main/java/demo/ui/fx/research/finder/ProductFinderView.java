@@ -15,6 +15,8 @@ import com.aresstack.aitrader.domain.finder.ProductFamily;
 import com.aresstack.aitrader.domain.finder.ProductNames;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.derivative.ProductType;
+import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.connection.Offline;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.present.Presentable;
@@ -92,7 +94,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
     private final StackPane popupChart = new StackPane();
     private final VBox apart = new VBox(6);
     private final Companion more = new Companion(this, apart);
-    private final Subscription changes;
+    private final Subscription changes, login;
 
     private Instrument share;
     private Request asked;
@@ -110,6 +112,8 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
     private Subscription running = () -> { };
     private long asks, look;
     private boolean searching, looking, waiting, closed;
+    /** Nobody was logged in when the window asked last. */
+    private boolean offline;
     private Opinion next;
 
     public ProductFinderView(FinderKind window, FinderDesk desk, FxWorkspace workspace, String panelId) {
@@ -187,6 +191,9 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         });
         addEventFilter(javafx.scene.input.MouseEvent.MOUSE_ENTERED, event -> refreshWhenOld());
         changes = desk.onChange(this::changed);
+        login = Offline.follow(bank(), () -> {
+            if (offline && !searching && !closed && share != null) signedOut();
+        });
         chart.setMinWidth(0);
         arrange();
         words();
@@ -325,6 +332,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         running.close();
         long wanted = ++asks;
         searching = true;
+        offline = Offline.is(bank());
         bar.state(true, "", "Passende Produkte werden gesucht");
         running = desk.products().search(request, answer -> Platform.runLater(() -> {
             if (!closed && wanted == asks) heard(answer);
@@ -335,9 +343,27 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         return desk.kinds(window, share);
     }
 
+    private ConnectionController bank() {
+        return desk.context().connection();
+    }
+
+    /** The bank names the prices a search begins with: the window offers the login, and asks again by itself after it. */
+    private void signedOut() {
+        asked = null;
+        if (!Offline.is(bank())) ask();
+        else if (result == null) {
+            Offline.show(room.nothing(""), bank(), window.label());
+            bar.state(false, "", "");
+        }
+    }
+
     private void heard(Result answer) {
         heardFor = answer.request().opinion();
         searching = !answer.finished();
+        if (answer.state() == State.FAILED && offline && result == null) {
+            signedOut();
+            return;
+        }
         if (answer.expectation() != null && !answer.request().currency().isEmpty()) {
             desk.settle(share, answer.expectation());
             heardFor = desk.opinion(share);
@@ -742,6 +768,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         soon.stop();
         running.close();
         changes.close();
+        login.close();
         payoff.close();
         popup.hide();
         more.hide();

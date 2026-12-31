@@ -130,13 +130,9 @@ public final class Newsroom implements AutoCloseable {
         return schedule;
     }
 
+    /** Whether the broker answers; without its prices a report would be empty. Any thread. */
     boolean connected() {
         return connected.getAsBoolean();
-    }
-
-    /** Whether the report of now could be written: the exchanges trade that day, and the broker answers. Any thread. */
-    boolean possible() {
-        return schedule.belongsTo(reports.fitting(), reports.fittingDay()) && connected();
     }
 
     /** Whether a report is being written right now. Any thread. */
@@ -229,7 +225,7 @@ public final class Newsroom implements AutoCloseable {
      */
     synchronized boolean prepare() {
         DailyReport there = begun().current().orElse(null);
-        if (there != null && !early(there) || !possible()) return false;
+        if (there != null && !early(there) || !connected()) return false;
         DailyKind kind = reports.fitting();
         // Whoever has switched the advisors on and comes before the clock has looked gets theirs right away.
         boolean due = schedule.due(clock.instant(), preferences.current(), each -> settled(each, preferences.current())).filter(each -> each.kind() == kind).isPresent();

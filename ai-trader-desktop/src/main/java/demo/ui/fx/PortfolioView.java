@@ -42,6 +42,7 @@ import demo.ui.fx.account.NamedAmount;
 import demo.ui.fx.account.PositionValuationModel;
 import demo.ui.fx.account.RiskLines;
 import demo.ui.fx.account.SplitTable;
+import demo.ui.fx.connection.Offline;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.panel.ListPick;
 import demo.ui.fx.practice.PracticeDesk;
@@ -165,6 +166,7 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
             (observable, oldValue, value) -> accountChanged();
     private final javafx.beans.value.ChangeListener<PracticeReport> reportListener =
             (observable, oldValue, value) -> showReport(value);
+    private final com.aresstack.aitrader.application.port.Subscription login;
     private final javafx.beans.value.ChangeListener<AccountPortfolio> portfolioListener =
             (observable, oldValue, value) -> updatePortfolio(value);
     private final javafx.beans.value.ChangeListener<PortfolioSummary> summaryListener =
@@ -223,7 +225,6 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         for (Label label : List.of(quality, status)) label.managedProperty().bind(label.textProperty().isNotEmpty());
         setTop(new VBox(2, top, values, strip, risk));
         configureColumns();
-        showPlaceholder(null);
         // Every price exchanges the rows. What the table selects by itself meanwhile is no choice of the user.
         valuation.rows().addListener(exchangeBegins);
         // The model's rows are read-only; sorting happens on a projection bound to the table.
@@ -248,6 +249,8 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         overview.cash().addListener(cashListener);
         overview.selectedProperty().addListener(selectedListener);
         overview.portfolioProperty().addListener(portfolioListener);
+        login = Offline.follow(overview.connection(), () -> showPlaceholder(overview.portfolioProperty().get()));
+        showPlaceholder(overview.portfolioProperty().get());
         valuation.summaryProperty().addListener(summaryListener);
         accountChanged();
         updatePortfolio(overview.portfolioProperty().get());
@@ -412,8 +415,9 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
     /** Why there are no rows, and what to do about it. */
     private void showPlaceholder(AccountPortfolio portfolio) {
         if (portfolio == null) {
-            positions.setPlaceholder(new EmptyState(Icons.BRIEFCASE, overview.selectedProperty().get() == null && overview.accounts().isEmpty()
-                    ? "Bitte mit dem Broker verbinden." : overview.selectedProperty().get() == null ? "Kein Depot ausgewählt." : "Noch keine Depotdaten geladen."));
+            EmptyState empty = new EmptyState(Icons.BRIEFCASE, overview.selectedProperty().get() == null ? "Kein Depot ausgewählt." : "Noch keine Depotdaten geladen.");
+            if (Offline.is(overview.connection())) Offline.say(empty, overview.connection(), "Dein Depot siehst du, sobald du angemeldet bist.");
+            positions.setPlaceholder(empty);
         } else if (practising()) {
             positions.setPlaceholder(new EmptyState(Icons.BRIEFCASE, "Noch nichts gekauft.")
                     .reason("Rechtsklick auf ein Wertpapier, dann „Im Übungskonto kaufen“."));
@@ -994,6 +998,7 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         overview.cash().removeListener(cashListener);
         overview.selectedProperty().removeListener(selectedListener);
         overview.portfolioProperty().removeListener(portfolioListener);
+        login.close();
         valuation.summaryProperty().removeListener(summaryListener);
         if (ownsValuation) valuation.close();
     }

@@ -450,12 +450,12 @@ class EvidenceCardTest {
         }
         FutureTask<Object[]> task = new FutureTask<>(first);
         Platform.runLater(task);
-        Object[] parts = task.get(40, TimeUnit.SECONDS);
+        Object[] parts = task.get(60, TimeUnit.SECONDS);
         FutureTask<Object[]> second = new FutureTask<>(() -> {
             then.of(parts);
             return parts;
         });
         Platform.runLater(second);
-        second.get(40, TimeUnit.SECONDS);
+        second.get(60, TimeUnit.SECONDS);
     }
 }

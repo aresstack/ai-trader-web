@@ -47,6 +47,11 @@ public record DailyReport(String id, DailyKind kind, LocalDate day, Instant crea
         return facts.stream().filter(fact -> fact.id().equals(factId)).findFirst();
     }
 
+    /** The heading of a part in this report. */
+    public String title(DailySection section) {
+        return section.title(kind, day, watch);
+    }
+
     /** The statements of one part, the heaviest first. */
     public List<DailyFact> facts(DailySection section) {
         return facts.stream().filter(fact -> fact.section() == section).toList();
@@ -69,7 +74,7 @@ public record DailyReport(String id, DailyKind kind, LocalDate day, Instant crea
 
     /** The whole report with its headings, e.g. for copying. */
     public String text() {
-        return parts.stream().map(part -> part.section().title(kind) + "\n" + text(part)).collect(Collectors.joining("\n\n"));
+        return parts.stream().map(part -> title(part.section()) + "\n" + text(part)).collect(Collectors.joining("\n\n"));
     }
 
     /** The sentences in which all of the words stand, or else any of them, each with its part; for looking something up. */

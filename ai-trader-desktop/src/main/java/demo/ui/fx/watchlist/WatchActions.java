@@ -20,6 +20,20 @@ interface WatchActions {
     /** A click on the star of a row; the right mouse button always asks for all lists. */
     void starred(WatchRow row, Node star, boolean everyList);
 
+    /**
+     * The user wants to write something down about a value.
+     *
+     * @param at    where he has clicked; the slip opens below it
+     * @param price whether he has clicked on the price he waits for, not on the note
+     */
+    void note(WatchRow row, Node at, boolean price);
+
+    /** A click on the bell beside a wish price. */
+    void alarm(WatchRow row);
+
+    /** Whether there are alarms at all, so that a wish price has a bell. */
+    boolean alarming();
+
     /** The marked rows shall leave the list. */
     void remove();
 

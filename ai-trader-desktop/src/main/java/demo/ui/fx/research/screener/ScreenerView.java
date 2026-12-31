@@ -25,6 +25,7 @@ import com.aresstack.aitrader.domain.research.screener.ScreenerRun;
 import com.aresstack.aitrader.domain.research.screener.ScreenerTable;
 import com.aresstack.aitrader.domain.research.screener.SymbolLink;
 import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.connection.Offline;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.panel.ListPick;
@@ -856,7 +857,7 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
             return;
         }
         if (!connected()) {
-            status.setText("Für die Watchlist mit dem Broker verbinden: Der Handelsplatz kommt von comdirect.");
+            status.setText("Für die Watchlist musst du angemeldet sein: Der Handelsplatz kommt von comdirect.");
             return;
         }
         context.worker().execute(() -> {
@@ -976,7 +977,7 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
 
     private void showAssignDialog(Hit hit) {
         if (!connected()) {
-            status.setText("Für die Zuordnung mit dem Broker verbinden.");
+            status.setText(Offline.NEEDED);
             return;
         }
         TextInputDialog query = new TextInputDialog(hit.row.company().isEmpty() ? hit.row.symbol() : hit.row.company());
