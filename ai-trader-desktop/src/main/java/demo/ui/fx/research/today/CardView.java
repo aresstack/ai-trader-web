@@ -2,6 +2,7 @@ package demo.ui.fx.research.today;
 
 import com.aresstack.aitrader.application.today.TodayContent;
 import com.aresstack.aitrader.application.today.TodayLine;
+import com.aresstack.aitrader.application.today.TodayMoment;
 import com.aresstack.aitrader.application.today.TodayOverview;
 import javafx.scene.control.Label;
 import javafx.scene.layout.Region;
@@ -22,7 +23,10 @@ final class CardView extends CardFrame {
     private final List<LineView> lines = new ArrayList<>();
     private final Label sentence = new Label();
     private final List<Region> bones = new ArrayList<>();
+    /** So many of the lines are shown. */
     private int count;
+    /** So many lines the page has room for on each card, the head among them. */
+    private int most = TodayMoment.FEW + 1;
     private double line = 40;
 
     CardView(Host host) {
@@ -41,23 +45,36 @@ final class CardView extends CardFrame {
         boolean waiting = !content.visible();
         head.setVisible(content.head() != null);
         if (content.head() != null) head.show(content.head());
-        count = content.lines().size();
-        while (lines.size() < count) {
+        while (lines.size() < content.lines().size()) {
             LineView view = new LineView(host);
             lines.add(view);
             getChildren().add(view);
         }
         long own = content.lines().stream().filter(TodayLine::own).count();
-        for (int i = 0; i < lines.size(); i++) {
+        for (int i = 0; i < content.lines().size(); i++) {
             LineView view = lines.get(i);
-            view.setVisible(i < count);
-            if (i >= count) continue;
             view.show(content.lines().get(i));
-            view.own(content.lines().get(i).own() && own < count);
+            view.own(content.lines().get(i).own() && own < content.lines().size());
         }
+        count();
         sentence.setText(content.empty());
-        sentence.setVisible(count == 0 && !content.empty().isEmpty());
+        sentence.setVisible(content.lines().isEmpty() && !content.empty().isEmpty());
         bones(waiting ? EXPECTED : 0);
+    }
+
+    /** What the card shows from a larger window has more lines than this one has room for, until it is asked again. */
+    private void count() {
+        count = Math.min(shown().content().lines().size(), Math.max(TodayMoment.FEW, most - (head.isVisible() ? 1 : 0)));
+        for (int i = 0; i < lines.size(); i++) lines.get(i).setVisible(i < count);
+    }
+
+    /** @param lines so many the page has room for on each card */
+    void most(int lines) {
+        if (most == lines) return;
+        most = lines;
+        if (shown() == null) return;
+        count();
+        requestLayout();
     }
 
     /** Grey bars where the lines will stand, so that the page keeps its shape while it fills. */

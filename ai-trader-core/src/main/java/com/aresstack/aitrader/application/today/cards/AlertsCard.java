@@ -20,7 +20,6 @@ import java.util.function.Supplier;
 /** The alarms that have gone off, and those that are closest to it. */
 public final class AlertsCard implements TodayCard {
     public static final String KEY = "alerts";
-    private static final int MOST = 5;
 
     private final Supplier<Optional<List<AlertView>>> alerts;
 
@@ -51,7 +50,7 @@ public final class AlertsCard implements TodayCard {
             // What waits for something that has no distance, e.g. for any order to be filled, is never near.
             case ARMED, WAITING -> view.distance() != null;
             case DONE, OFF, EXPIRED -> false;
-        }).limit(MOST).map(view -> line(view, moment)).toList();
+        }).limit(moment.lines()).map(view -> line(view, moment)).toList();
         return TodayContent.of(lines);
     }
 
