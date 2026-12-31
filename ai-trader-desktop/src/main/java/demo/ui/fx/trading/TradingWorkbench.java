@@ -9,6 +9,7 @@ import com.aresstack.aitrader.domain.trading.PlanId;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
 import demo.ui.fx.workspace.DesktopContext;
+import demo.ui.fx.workspace.FxWorkspace;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleObjectProperty;
 
@@ -24,36 +25,46 @@ import java.util.Map;
  */
 public final class TradingWorkbench {
     /**
-     * A wish from another window to plan for a security. The trade plan takes it over and clears it.
+     * A wish from another window to plan for a security, or to open a plan there is already.
      *
-     * @param instrument the share or index, or a product on it
+     * @param plan       exactly this one; {@code null} for the plan that is about the instrument
+     * @param instrument the share or index, or a product on it; {@code null} with a plan
      * @param idea       what the plan starts with; {@code null} for none
      * @param product    what is to be bought; {@code null} when the plan looks for it
      * @param terms      terms of the product as the other window has read them; may be {@code null}
      * @param exit       strategy that says when to sell; {@code null} for none
      */
-    public record PlanRequest(Instrument instrument, Listing listing, PlanIdea idea, InstrumentRef product, DerivativeTerms terms, StrategySpec exit) {
+    public record PlanRequest(PlanId plan, Instrument instrument, Listing listing, PlanIdea idea, InstrumentRef product, DerivativeTerms terms, StrategySpec exit) {
+        static PlanRequest exactly(PlanId plan) {
+            return new PlanRequest(plan, null, null, null, null, null, null);
+        }
+
         static PlanRequest about(Instrument instrument, Listing listing) {
-            return new PlanRequest(instrument, listing, null, null, null, null);
+            return new PlanRequest(null, instrument, listing, null, null, null, null);
         }
 
         PlanRequest with(PlanIdea start) {
-            return new PlanRequest(instrument, listing, start, product, terms, exit);
+            return new PlanRequest(plan, instrument, listing, start, product, terms, exit);
         }
 
         PlanRequest buying(InstrumentRef wanted, DerivativeTerms read) {
-            return new PlanRequest(instrument, listing, idea, wanted, read, exit);
+            return new PlanRequest(plan, instrument, listing, idea, wanted, read, exit);
         }
 
         PlanRequest leaving(StrategySpec strategy) {
-            return new PlanRequest(instrument, listing, idea, product, terms, strategy);
+            return new PlanRequest(plan, instrument, listing, idea, product, terms, strategy);
         }
     }
 
-    private final ObjectProperty<PlanRequest> planRequest = new SimpleObjectProperty<>();
+    /** @param desk where the user made the wish: every perspective has a trade plan of its own */
+    record Asked(FxWorkspace desk, PlanRequest request) {
+    }
 
-    public ObjectProperty<PlanRequest> planRequestProperty() {
-        return planRequest;
+    private final ObjectProperty<Asked> asked = new SimpleObjectProperty<>();
+
+    /** What was asked of the trade plan last. The one of that perspective takes it over and clears it. */
+    ObjectProperty<Asked> askedProperty() {
+        return asked;
     }
 
     private final ObjectProperty<String> positionRequest = new SimpleObjectProperty<>();
@@ -100,7 +111,7 @@ public final class TradingWorkbench {
         return base.resolve("trading").resolve("desktop").resolve(name);
     }
 
-    /** The plan the user is working on; every trading panel follows it. */
+    /** The plan the user is working on, as the window of the trade plan shows it; the other trading panels go by it. */
     public ObjectProperty<PlanId> activePlanProperty() {
         return activePlan;
     }

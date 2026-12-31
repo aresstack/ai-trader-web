@@ -130,6 +130,20 @@ class ListPickTest {
         assertEquals(2, picked.size(), picked::toString);
     }
 
+    @Test void aRowThatStandsForNoInstrumentIsPickedInAListThatKnowsWhatToDoWithIt() throws Exception {
+        rows.add(Row.of("#unknown"));
+        TableView<Row> table = table();
+        click(row(table, "#unknown"), 2);
+        press(KeyCode.ENTER);
+        assertEquals(List.of(), picked, "a heading is nothing to pick");
+
+        TableView<Row> every = table(ListPick::everyRow);
+        click(row(every, "#unknown"), 2);
+        press(KeyCode.ENTER);
+        assertEquals(List.of("#unknown THERE", "#unknown THERE"), picked, "with the mouse as well as with the keyboard");
+        assertEquals("", framed(every), "no window shows it");
+    }
+
     @Test void theFrameFollowsWhatTheOtherWindowsShow() throws Exception {
         TableView<Row> table = table();
         shows("Beta", "XET");

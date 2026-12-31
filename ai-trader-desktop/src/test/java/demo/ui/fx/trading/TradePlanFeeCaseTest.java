@@ -63,7 +63,7 @@ public class TradePlanFeeCaseTest {
 
             // A new window starts with the instrument in focus, not empty.
             onFx(() -> {
-                assertEquals("Demo Industrie AG – Handelsplan", view.titleProperty().getValue());
+                assertEquals("Demo Industrie AG", view.editor().basis().share().name());
                 assertEquals("Demo", text(view, "#trading-mode"));
                 assertTrue(view.plan().isEmpty());
                 // A plan needs one sentence why; the window says so and keeps nothing yet.

@@ -169,6 +169,20 @@ public sealed interface WorkspaceCommand {
     }
 
     /**
+     * A window turns to an instrument without the user naming it there: the order ticket back to an order begun, the
+     * trade plan to a plan opened from its menu, the strategies to the share of a menu elsewhere. Its chain stays as it
+     * is: a window that goes along with the others takes them with it, as a pick in a list does, one with a colour takes
+     * that colour along, and an unlinked one changes the instrument of its own.
+     *
+     * @param panelId the window; null outside of any, which speaks to the plainly linked ones
+     */
+    record TurnToInstrument(String panelId, Instrument instrument, Listing listing) implements WorkspaceCommand {
+        public TurnToInstrument {
+            Objects.requireNonNull(instrument, "instrument");
+        }
+    }
+
+    /**
      * Open a new, independent window of an instrument-bound kind showing the given instrument
      * and, when known, listing; e.g. a double-click on a watchlist entry or a venue row.
      *

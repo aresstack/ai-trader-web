@@ -32,10 +32,10 @@ public final class TradingPanels {
     public static WorkspacePanel create(PanelState state, DesktopContext context, FxWorkspace workspace) {
         return switch (state.kind()) {
             case TRADE_PLAN -> {
+                // The frame around it names the security, a warrant together with the share behind it.
                 TradePlanView view = new TradePlanView(context, workspace);
-                yield panel(view, view.titleProperty(), view, selection -> {
-                    if (selection != null) view.showInstrument(selection.instrument(), selection.listing());
-                }, view::options, view.presentable());
+                yield panel(view, new ReadOnlyStringWrapper(state.kind().label()), view, selection -> view.showInstrument(
+                        selection == null ? null : selection.instrument(), selection == null ? null : selection.listing()), view::options, view.presentable());
             }
             case POSITIONS -> {
                 PositionsView view = new PositionsView(context, workspace);

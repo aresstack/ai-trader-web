@@ -177,7 +177,7 @@ class StrategiesViewTest {
                 assertEquals("purchase-" + (made - 1), chart.chart().drawings().selected().orElseThrow().id());
 
                 ((ButtonBase) view.lookup("#strategy-to-plan")).fire();
-                TradingWorkbench.PlanRequest request = TradingWorkbench.of(fx.context).planRequestProperty().get();
+                TradingWorkbench.PlanRequest request = TradingWorkbench.of(fx.context).askedProperty().get().request();
                 assertEquals(TradingTestDesk.UNDERLYING, request.instrument());
                 assertTrue(request.idea().text().startsWith(row.name()), request.idea().text());
                 assertEquals(row.strategy().id(), request.idea().entry().strategyId());

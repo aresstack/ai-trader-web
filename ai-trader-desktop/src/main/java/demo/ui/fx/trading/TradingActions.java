@@ -5,9 +5,7 @@ import com.aresstack.aitrader.application.trading.derivative.UnderlyingLink;
 import com.aresstack.aitrader.application.trading.desk.TradingDesk;
 import com.aresstack.aitrader.application.trading.plan.PlanIdea;
 import com.aresstack.aitrader.application.workspace.PanelKind;
-import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
-import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.finder.DerivativeHit;
@@ -58,16 +56,18 @@ public final class TradingActions {
      */
     public static void checkStrategies(FxWorkspace workspace, Instrument instrument, Listing listing) {
         workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.STRATEGIES)).thenAccept(opened -> {
-            if (!opened.ok() || opened.reference() == null) return;
-            boolean follows = opened.state().panel(opened.reference()).filter(PanelState::followsFocus).isPresent();
-            workspace.execute(follows ? WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing)
-                    : WorkspaceCommand.AssignInstrument.of(opened.reference(), instrument, listing));
+            if (opened.ok() && opened.reference() != null) workspace.execute(new WorkspaceCommand.TurnToInstrument(opened.reference(), instrument, listing));
         });
     }
 
-    /** Open the trade plan; it takes over the instrument in focus or the plan in work. */
+    /** Open the trade plan; it goes by the chain in its title, a new one with the other windows. */
     public static void openPlan(FxWorkspace workspace) {
-        workspace.execute(new WorkspaceCommand.OpenPanel(PanelKind.TRADE_PLAN, null, null, true));
+        workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.TRADE_PLAN));
+    }
+
+    /** Open exactly this plan. */
+    static void openPlan(DesktopContext context, FxWorkspace workspace, PlanId plan) {
+        plan(context, workspace, TradingWorkbench.PlanRequest.exactly(plan));
     }
 
     /**
@@ -83,10 +83,7 @@ public final class TradingActions {
 
     /** What opens this plan on the desk in front, e.g. from the notice of its alarm; any thread. */
     public static Runnable opening(DesktopContext context, PlanId plan) {
-        return () -> Async.onFx(() -> context.research().find(ActiveDesk.class).map(ActiveDesk::get).ifPresent(workspace -> {
-            TradingWorkbench.of(context).activePlanProperty().set(plan);
-            openPlan(workspace);
-        }));
+        return () -> Async.onFx(() -> context.research().find(ActiveDesk.class).map(ActiveDesk::get).ifPresent(workspace -> openPlan(context, workspace, plan)));
     }
 
     /**
@@ -103,7 +100,7 @@ public final class TradingActions {
 
     /** Open the trade plan with everything another window has to give it. */
     public static void plan(DesktopContext context, FxWorkspace workspace, TradingWorkbench.PlanRequest request) {
-        TradingWorkbench.of(context).planRequestProperty().set(request);
+        TradingWorkbench.of(context).askedProperty().set(new TradingWorkbench.Asked(workspace, request));
         openPlan(workspace);
     }
 
