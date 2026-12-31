@@ -122,11 +122,24 @@ class GlobeToolsTest {
         assertTrue(event.contains("Kräftig gefärbt: Länder des Vorgangs „US-Zölle auf Halbleiter“"), event);
     }
 
+    @Test void itShowsWhereAShareSellsAndBuys() throws Exception {
+        String told = show(Map.of("share", "Lumoptic Devices", "map", "Vorgänge"));
+        assertTrue(told.contains("Es geht um Lumoptic Devices (Sitz USA). Bögen führen zu: Taiwan: Einkauf 48"), told);
+        assertTrue(told.contains("China 22"), told);
+        assertTrue(told.contains("Daneben stehen nur die Vorgänge, die sie treffen: "), told);
+        assertEquals(List.of("TW", "CN", "TW"), globe(view -> view.arcs().shown().ways().stream().map(GlobeArcs.Way::country).toList()));
+        if (globe(GlobeView::threeD)) assertTrue(globe(view -> view.arcs().drawn()) > 0);
+
+        String all = show(Map.of("share", "alle"));
+        assertFalse(all.contains("Es geht um"), all);
+        assertEquals(List.of(), globe(view -> view.arcs().shown().ways()));
+    }
+
     @Test void whatItDoesNotUnderstandItSaysWithAWayOn() {
         for (Map<String, Object> wrong : List.<Map<String, Object>>of(Map.of("place", "Atlantis"), Map.of("industry", "Zeppeline"),
-                Map.of("map", "Wetter"), Map.of("zoom", "schräg"), Map.of("event", "Landung der Marsmenschen"))) {
+                Map.of("map", "Wetter"), Map.of("zoom", "schräg"), Map.of("event", "Landung der Marsmenschen"), Map.of("share", "Zeppelinwerke Atlantis"))) {
             String said = assertThrows(IllegalArgumentException.class, () -> show(wrong)).getMessage();
-            assertTrue(said.contains("Es gibt: ") || said.contains("Nenne ein Land") || said.contains("world_cases"), said);
+            assertTrue(said.contains("Es gibt: ") || said.contains("Nenne ein Land") || said.contains("world_cases") || said.contains("Nenne ihren Namen"), said);
         }
     }
 

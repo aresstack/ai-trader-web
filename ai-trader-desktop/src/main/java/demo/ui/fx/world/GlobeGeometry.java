@@ -38,6 +38,99 @@ final class GlobeGeometry {
     }
 
     /**
+     * The shortest way between two places, raised above the ground like the path of a throw.
+     *
+     * @param from   unit vector of the place it starts at
+     * @param to     where it ends; at the very same place the way has no length
+     * @param points how many points it is made of, two at least
+     * @param top    how high it rises in the middle, in radii of the globe
+     * @param aside  how far it leads past the shortest way in the middle, on its northern side; negative for the southern.
+     *               Seen from above, two ways between the same places lie beside each other by it
+     * @return the points as {x, y, z} in radii of the globe
+     */
+    static double[][] arc(double[] from, double[] to, int points, double top, double aside) {
+        double whole = Math.toRadians(angle(from, to));
+        double[] side = cross(from, to);
+        // Opposite each other, every way is the shortest; then the one that leads over the north is taken.
+        if (length(side) < 1e-6) side = cross(from, Math.abs(from[1]) > 0.99 ? new double[] {1, 0, 0} : new double[] {0, -1, 0});
+        side = unit(side);
+        double[] ahead = cross(side, from);
+        // North is up, and y points down.
+        double past = side[1] > 0 ? -aside : aside;
+        double[][] way = new double[points][];
+        for (int point = 0; point < points; point++) {
+            double part = (double) point / (points - 1);
+            double turned = whole * part, bow = Math.sin(Math.PI * part);
+            double[] on = new double[3];
+            for (int axis = 0; axis < 3; axis++) on[axis] = from[axis] * Math.cos(turned) + ahead[axis] * Math.sin(turned) + side[axis] * past * bow;
+            way[point] = unit(on);
+            for (int axis = 0; axis < 3; axis++) way[point][axis] *= 1 + top * bow;
+        }
+        return way;
+    }
+
+    /**
+     * From where several places are seen best: the place the farthest of them is nearest to, but never farther to the
+     * south or to the north than said.
+     *
+     * @param places unit vectors, at least one
+     * @return latitude and longitude, and how many degrees away the farthest place is
+     */
+    static double[] overlook(java.util.List<double[]> places, double south, double north) {
+        double[] best = {0, 0, Double.MAX_VALUE};
+        for (double latitude = south; latitude <= north; latitude += 5) {
+            for (double longitude = -180; longitude < 180; longitude += 5) best = better(places, latitude, longitude, best);
+        }
+        for (double step = 2.5; step > 0.05; step /= 2) {
+            double[] middle = best;
+            for (int up = -1; up <= 1; up++) {
+                for (int right = -1; right <= 1; right++) {
+                    best = better(places, Math.max(south, Math.min(north, middle[0] + up * step)), middle[1] + right * step, best);
+                }
+            }
+        }
+        return best;
+    }
+
+    private static double[] better(java.util.List<double[]> places, double latitude, double longitude, double[] best) {
+        double[] here = direction(latitude, longitude);
+        double farthest = 0;
+        for (double[] place : places) farthest = Math.max(farthest, angle(here, place));
+        return farthest < best[2] ? new double[] {latitude, longitude, farthest} : best;
+    }
+
+    private static double[] unit(double[] vector) {
+        double length = length(vector);
+        return new double[] {vector[0] / length, vector[1] / length, vector[2] / length};
+    }
+
+    private static double length(double[] vector) {
+        return Math.sqrt(vector[0] * vector[0] + vector[1] * vector[1] + vector[2] * vector[2]);
+    }
+
+    private static double[] cross(double[] a, double[] b) {
+        return new double[] {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
+    }
+
+    /**
+     * Whether the globe stands between the camera and a point on or above it.
+     *
+     * @param point    seen with the globe's middle at the origin and the camera in front of it on the z axis
+     * @param distance of the camera from the middle, in the same unit as the radius
+     */
+    static boolean hidden(double[] point, double radius, double distance) {
+        // The line of sight from the camera at (0, 0, -distance) meets the globe before it reaches the point.
+        double ahead = point[2] + distance;
+        double a = point[0] * point[0] + point[1] * point[1] + ahead * ahead;
+        double half = -distance * ahead;
+        double root = half * half - a * (distance * distance - radius * radius);
+        if (root <= 0) return false;
+        double met = (-half - Math.sqrt(root)) / a;
+        // A point on the ground is where the line ends, and not behind it.
+        return met > 0 && met < 1 - 1e-4;
+    }
+
+    /**
      * How far from the middle of the globe the camera has to stand so that everything within {@code angle} degrees of
      * the place it looks at fills this part of the smaller side of the view.
      */

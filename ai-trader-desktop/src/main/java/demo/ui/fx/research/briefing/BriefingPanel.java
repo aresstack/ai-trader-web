@@ -150,6 +150,7 @@ final class BriefingPanel implements WorkspacePanel, PageActions {
             case AHEAD -> new AheadCard(this);
             case OPINIONS -> new OpinionsCard(this);
             case NEWS -> new NewsCard(this);
+            case WORLD -> new WorldCard(this);
             case STRENGTHS -> new StrengthsCard(this, desk::advise);
             case PEERS -> new PeersCard(this);
             case POSITION -> new PositionCard(this);

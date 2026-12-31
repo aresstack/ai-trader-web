@@ -47,6 +47,8 @@ import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * The globe with the one clock of the window below it. The map mode chooses what the countries are coloured by, the
@@ -153,6 +155,8 @@ final class GlobePane extends BorderPane {
     private Marks marks = Marks.NONE;
     /** The industries of the countries; null until they have been read. */
     private IndustryMap industries;
+    /** What the company the window is about has to do with a country; empty for nothing. */
+    private Function<String, String> business = code -> "";
     /** The events of a country for its card, when they stand nowhere else. */
     private Function<String, List<CountryCard.Row>> events = code -> List.of();
     private WorldSituation.Releases releases = new WorldSituation.Releases(List.of(), true, List.of());
@@ -320,6 +324,12 @@ final class GlobePane extends BorderPane {
     void show(IndustryMap map) {
         industries = map;
         paint();
+    }
+
+    /** @param part what the company has to do with a country, for the pointer; empty for nothing */
+    void show(GlobeArcs.Company company, Function<String, String> part) {
+        business = part;
+        globe.connect(company);
     }
 
     /** @param byCode the running events of a country as rows of its card; none where they stand beside the globe anyway */
@@ -492,7 +502,7 @@ final class GlobePane extends BorderPane {
         };
         globe.showFacts(code -> facts(code, prices, events, day, future));
         globe.showSigns(layer.signs());
-        globe.showHints(layer::hint);
+        globe.showHints(code -> Stream.of(layer.hint(code), business.apply(code)).filter(said -> !said.isEmpty()).collect(Collectors.joining(" · ")));
         globe.showColours(layer::colour, layer.atlas());
         MapLayer.Scale scale = layer.scale();
         if (scale == null) globe.hideLegend();
