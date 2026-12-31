@@ -123,6 +123,6 @@ final class TodayPresentation implements Presentable {
     }
 
     @Override public boolean loading() {
-        return page.frames().stream().anyMatch(card -> !card.shown().content().visible());
+        return page.frames().stream().anyMatch(card -> card.shown().loading() && !card.shown().content().visible());
     }
 }

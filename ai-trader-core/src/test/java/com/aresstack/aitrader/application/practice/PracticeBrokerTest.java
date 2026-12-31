@@ -764,7 +764,9 @@ class PracticeBrokerTest {
         BrokerOrder waiting = place(draft(BUY, OrderDraft.Type.MARKET, "10"));
         assertEquals(OrderLifecycleStatus.ACTIVE, waiting.status());
         assertEquals("Der Handelsplatz hat geschlossen. Weiter geht es am Dienstag, 09:00 Uhr.", reason(waiting));
+        assertEquals(reason(waiting), broker.closed(XETRA), "whoever fills in a ticket can say it before the order is sent");
         market.now = Instant.parse("2026-03-03T08:00:30Z");
+        assertEquals("", broker.closed(XETRA));
         market.quote(XETRA, "101", "102");
         broker.tick();
         assertEquals(OrderLifecycleStatus.FILLED, order(waiting).status());
