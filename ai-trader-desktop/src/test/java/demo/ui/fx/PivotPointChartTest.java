@@ -59,11 +59,9 @@ class PivotPointChartTest {
         List<HistoryRequest> dailyRequests = new CopyOnWriteArrayList<>();
         HistoricalDataPort history = new HistoricalDataPort() {
             @Override public HistoricalDataSnapshot load(Listing listing, HistoryRequest request) {
-                // The trend in words reads its years of its own; this is about the days before today.
-                if (request.startDate().isAfter(today.toLocalDate().minusMonths(6))) {
-                    dailyRequests.add(request);
-                    loaded.countDown();
-                }
+                dailyRequests.add(request);
+                // The trend in words reads its years of its own; the levels wait for the days before today.
+                if (request.startDate().isAfter(today.toLocalDate().minusMonths(6))) loaded.countDown();
                 // The trading day before: high 110, low 98, close 105; today's own candle must not count.
                 return new HistoricalDataSnapshot(listing, AggregationPeriod.ONE_DAY, List.of(
                         candle(today.minusDays(4).withHour(0), 300, 200, 250),
