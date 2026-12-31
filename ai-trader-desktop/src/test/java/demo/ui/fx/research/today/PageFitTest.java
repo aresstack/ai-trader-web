@@ -1,7 +1,9 @@
 package demo.ui.fx.research.today;
 
+import com.aresstack.aitrader.application.today.TodayMoment;
 import org.junit.jupiter.api.Test;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -75,5 +77,21 @@ class PageFitTest {
         assertTrue(plan.cards().isEmpty());
         assertFalse(plan.scrolls());
         assertEquals(HEAD, plan.markets().y(), 0.5);
+    }
+
+    @Test void aLargeWindowHasRoomForFurtherLinesAndFillsItself() {
+        // The room the page has at 2560 × 1440; without a login there are few cards.
+        double[] room = {2465, 1320};
+        for (int cards : new int[]{3, 5, 8}) {
+            int most = PageFit.lines(room[0], room[1], HEAD, 10, cards);
+            assertTrue(most > TodayMoment.FEW, cards + " cards show " + most + " lines");
+            PageFit.Plan plan = PageFit.plan(room[0], room[1], HEAD, 10, Collections.nCopies(cards, most));
+            sound(plan);
+            assertFalse(plan.scrolls());
+            double end = plan.cards().stream().mapToDouble(card -> card.y() + card.height()).max().orElseThrow();
+            assertTrue(end > room[1] * 0.92, cards + " cards end at " + end);
+        }
+        assertEquals(TodayMoment.FEW, PageFit.lines(1270, 655, HEAD, 10, 5), "a small one shows few and well");
+        assertEquals(TodayMoment.FEW, PageFit.lines(1830, 960, HEAD, 10, 10));
     }
 }

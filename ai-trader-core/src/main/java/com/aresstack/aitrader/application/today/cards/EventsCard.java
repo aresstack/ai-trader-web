@@ -45,7 +45,6 @@ import java.util.function.Predicate;
  */
 public final class EventsCard implements TodayCard {
     public static final String KEY = "events";
-    private static final int MOST = 5;
     private static final String QUIET = "Heute steht nichts Wichtiges an.";
     /** So many days ahead the card looks for what comes next. */
     private static final int AHEAD = 7;
@@ -120,13 +119,13 @@ public final class EventsCard implements TodayCard {
         LocalDate to = until(moment);
         OwnValues.Values own = values.values();
         boolean pending = own.pending() || reading(TodayMoment.nextTradingDay(from.minusDays(1)));
-        List<TodayLine> lines = lines(dates(from, to, own, moment), MOST);
+        List<TodayLine> lines = lines(dates(from, to, own, moment), moment.lines());
         if (moment.weekend()) {
             if (lines.isEmpty() && !pending) return TodayContent.nothing("Nichts Wichtiges im Kalender.").titled(title(moment, to));
             return lines.isEmpty() ? TodayContent.PENDING : TodayContent.of(lines).titled(title(moment, to)).pending(pending);
         }
         if (lines.isEmpty() && pending) return TodayContent.PENDING;
-        int room = MOST - Math.max(1, lines.size());
+        int room = moment.lines() - Math.max(1, lines.size());
         List<TodayLine> next = room == 0 ? List.of() : lines(dates(to.plusDays(1), to.plusDays(AHEAD), own, moment), room);
         if (lines.isEmpty() && next.isEmpty()) return TodayContent.nothing(QUIET).titled(title(moment, to));
         List<TodayLine> all = new ArrayList<>(lines.isEmpty() ? List.of(TodayLine.of("quiet", QUIET)) : lines);

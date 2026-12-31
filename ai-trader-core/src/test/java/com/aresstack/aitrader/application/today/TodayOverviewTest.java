@@ -39,13 +39,15 @@ class TodayOverviewTest {
     };
 
     /** A card whose content and pace the test decides. */
-    private static final class Fake implements TodayCard {
+    private static class Fake implements TodayCard {
         final String key;
         final int morning, trading;
         final boolean broker, speaks;
         final AtomicInteger loads = new AtomicInteger();
         final List<Boolean> looks = java.util.Collections.synchronizedList(new ArrayList<>());
         volatile TodayContent content;
+        volatile TodayStore.Stored without;
+        volatile int room;
         volatile RuntimeException failure;
 
         Fake(String key, int morning, int trading, boolean broker, TodayContent content) {
@@ -69,8 +71,13 @@ class TodayOverviewTest {
         @Override public boolean speaks() { return speaks; }
         @Override public void watched(boolean open) { looks.add(open); }
 
+        @Override public Optional<TodayStore.Stored> offline(TodayMoment moment) {
+            return Optional.ofNullable(without);
+        }
+
         @Override public TodayContent load(TodayMoment moment) {
             loads.incrementAndGet();
+            room = moment.lines();
             if (failure != null) throw failure;
             return content;
         }
@@ -338,5 +345,109 @@ class TodayOverviewTest {
         overview.close();
         assertEquals("x", store.contents().get("a").content().lines().get(0).text());
         assertEquals(List.of(true, false), card.looks);
+    }
+
+    private static String text(TodayOverview.Page page, int card) {
+        return page.cards().get(card).content().lines().get(0).text();
+    }
+
+    @Test
+    void withoutAConnectionACardThatShowedNothingYetSaysWhatIsKeptOnThisComputer() {
+        Fake markets = new Fake("a", 1, 1, true, lines("Kurs von jetzt"));
+        markets.without = new TodayStore.Stored(lines("Schlusskurs"), DayPhaseTest.berlin("2026-03-03T22:00:00"));
+        cards.register(markets);
+        online.set(false);
+        TodayOverview.Page page = overview().read(Duration.ofSeconds(2));
+        assertEquals("Schlusskurs", text(page, 0));
+        assertTrue(page.cards().get(0).old());
+        assertEquals(DayPhaseTest.berlin("2026-03-03T22:00:00"), page.at());
+        assertEquals(0, markets.loads.get());
+        // It is worked out anew at every start: "gestern" is another day then.
+        overview.close();
+        assertTrue(store.contents().isEmpty());
+        online.set(true);
+        assertEquals("Kurs von jetzt", text(overview().read(Duration.ofSeconds(2)), 0));
+    }
+
+    @Test
+    void whatTheLastLoginShowedStaysUnlessSomethingOfALaterDayIsKept() {
+        store.save(new LinkedHashMap<>(Map.of("a", new TodayStore.Stored(lines("mit Tageslinie"), DayPhaseTest.berlin("2026-03-03T21:43:00")))));
+        Fake markets = new Fake("a", 1, 1, true, lines("Kurs von jetzt"));
+        markets.without = new TodayStore.Stored(lines("Schlusskurs vom Dienstag"), DayPhaseTest.berlin("2026-03-03T22:00:00"));
+        cards.register(markets);
+        online.set(false);
+        assertEquals("mit Tageslinie", text(overview().read(Duration.ofSeconds(2)), 0));
+        markets.without = new TodayStore.Stored(lines("Schlusskurs vom Mittwoch"), DayPhaseTest.berlin("2026-03-04T17:30:00"));
+        nanos.addAndGet(Duration.ofMinutes(2).toNanos());
+        assertEquals("Schlusskurs vom Mittwoch", text(overview.read(Duration.ofSeconds(2)), 0));
+        markets.without = null;
+        nanos.addAndGet(Duration.ofMinutes(2).toNanos());
+        assertEquals("Schlusskurs vom Mittwoch", text(overview.read(Duration.ofSeconds(2)), 0), "content never disappears because an answer is missing");
+    }
+
+    @Test
+    void nothingDisappearsWhileTheAnswerAfterTheLoginTakesLong() {
+        Fake markets = new Fake("a", 1, 1, true, TodayContent.PENDING);
+        markets.without = new TodayStore.Stored(lines("Schlusskurs"), DayPhaseTest.berlin("2026-03-03T22:00:00"));
+        cards.register(markets);
+        online.set(false);
+        overview().read(Duration.ofSeconds(2));
+        online.set(true);
+        for (int i = 0; i < 6; i++) {
+            nanos.addAndGet(Duration.ofSeconds(61).toNanos());
+            assertEquals("Schlusskurs", text(overview.read(Duration.ZERO), 0));
+        }
+        assertTrue(markets.loads.get() > 1);
+        markets.content = lines("Kurs von jetzt");
+        nanos.addAndGet(Duration.ofSeconds(6).toNanos());
+        assertEquals("Kurs von jetzt", text(overview.read(Duration.ZERO), 0));
+    }
+
+    @Test
+    void anAnswerWithoutTheBrokerThatComesAfterTheLoginCountsForNothing() {
+        Fake markets = new Fake("a", 1, 1, true, lines("Kurs von jetzt")) {
+            @Override public Optional<TodayStore.Stored> offline(TodayMoment moment) {
+                online.set(true);
+                return super.offline(moment);
+            }
+        };
+        markets.without = new TodayStore.Stored(lines("Schlusskurs"), DayPhaseTest.berlin("2026-03-03T22:00:00"));
+        cards.register(markets);
+        online.set(false);
+        assertEquals("Kurs von jetzt", text(overview().read(Duration.ofSeconds(2)), 0));
+    }
+
+    @Test
+    void aLargerWindowAsksForMoreLinesAtOnce() throws Exception {
+        Fake card = new Fake("a", 1, 1, false, lines("x"));
+        cards.register(card);
+        Subscription watching = overview().watch(() -> { });
+        until(() -> card.loads.get() == 1);
+        assertEquals(TodayMoment.FEW, card.room);
+        overview.room(9);
+        assertEquals(9, card.room);
+        overview.room(9);
+        assertEquals(2, card.loads.get());
+        watching.close();
+    }
+
+    @Test
+    void whatTheWorkerDidNotGetToIsWrittenAtTheEnd() throws Exception {
+        List<Runnable> stuck = new ArrayList<>();
+        AtomicBoolean ending = new AtomicBoolean();
+        Fake card = new Fake("a", 1, 1, false, lines("x"));
+        cards.register(card);
+        overview = new TodayOverview(cards, store, clock, nanos::get, task -> {
+            if (ending.get()) stuck.add(task);
+            else task.run();
+        }, online::get);
+        Subscription watching = overview.watch(() -> { });
+        until(() -> card.loads.get() > 0 && !overview.page().cards().get(0).loading());
+        ending.set(true);
+        // The window closes first; the worker takes the content but does not get to write it.
+        watching.close();
+        assertTrue(store.contents().isEmpty());
+        overview.close();
+        assertEquals("x", store.contents().get("a").content().lines().get(0).text());
     }
 }

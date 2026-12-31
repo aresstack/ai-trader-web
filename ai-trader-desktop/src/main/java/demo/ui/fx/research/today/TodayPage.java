@@ -37,7 +37,11 @@ final class TodayPage extends Region implements CardFrame.Host {
     private static final double TOP = 10;
     private static final double BOTTOM = 10;
     private static final double GRIP = 6;
+    /** From these heights of a line on its words are larger. */
     private static final double ROOMY = 46;
+    private static final double SPACIOUS = 60;
+    /** A window smaller than this has not got its size yet. */
+    private static final double MEASURED = 200;
 
     private final TodayOverview overview;
     private final TodayCards cards;
@@ -144,13 +148,15 @@ final class TodayPage extends Region implements CardFrame.Host {
         double top = TOP + header.prefHeight(width - PageFit.SCROLL_BAR) + PageFit.GAP;
         if (welcome != null) welcome.setVisible(welcoming());
         if (welcoming()) top += welcome.prefHeight(width - PageFit.SCROLL_BAR) + PageFit.GAP;
-        plan = PageFit.plan(width, height, top, markets == null ? 0 : markets.count(), shown.stream().map(CardView::height).toList());
+        int tiles = markets == null ? 0 : markets.count();
+        // A large window shows more of everything; the cards are asked for it once its size is known.
+        int most = PageFit.lines(width, height, top, tiles, shown.size());
+        shown.forEach(view -> view.most(most));
+        if (getScene() != null && width >= MEASURED && height >= MEASURED) overview.room(most);
+        plan = PageFit.plan(width, height, top, tiles, shown.stream().map(CardView::height).toList());
         // Where there is room, the words grow with their lines.
-        boolean roomy = plan.line() >= ROOMY;
-        if (roomy != getStyleClass().contains("roomy")) {
-            if (roomy) getStyleClass().add("roomy");
-            else getStyleClass().remove("roomy");
-        }
+        style("roomy", plan.line() >= ROOMY);
+        style("spacious", plan.line() >= SPACIOUS);
         double tall = Math.max(plan.height() + BOTTOM, plan.scrolls() ? 0 : getHeight());
         board.setMinSize(plan.width() + 2 * SIDE, tall);
         board.setPrefSize(plan.width() + 2 * SIDE, tall);
@@ -158,6 +164,12 @@ final class TodayPage extends Region implements CardFrame.Host {
         scroll.setVbarPolicy(plan.scrolls() ? ScrollPane.ScrollBarPolicy.ALWAYS : ScrollPane.ScrollBarPolicy.NEVER);
         board.requestLayout();
         scroll.resizeRelocate(0, 0, getWidth(), getHeight());
+    }
+
+    private void style(String name, boolean applies) {
+        if (applies == getStyleClass().contains(name)) return;
+        if (applies) getStyleClass().add(name);
+        else getStyleClass().remove(name);
     }
 
     /** Everything on the page; as high as it has to be, and only then does the page scroll. */

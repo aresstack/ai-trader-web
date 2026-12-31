@@ -11,6 +11,7 @@ import com.aresstack.aitrader.application.today.TodayContent;
 import com.aresstack.aitrader.application.today.TodayLine;
 import com.aresstack.aitrader.application.today.TodayLine.Trend;
 import com.aresstack.aitrader.application.today.TodayMoment;
+import com.aresstack.aitrader.application.today.TodayStore;
 import com.aresstack.aitrader.application.today.TodayTarget;
 import com.aresstack.aitrader.application.today.TodayText;
 import com.aresstack.aitrader.application.workspace.PanelKind;
@@ -110,6 +111,10 @@ public final class DepotCard implements TodayCard {
     }
 
     @Override public TodayContent load(TodayMoment moment) {
+        return load(moment, true);
+    }
+
+    private TodayContent load(TodayMoment moment, boolean online) {
         DepotSource.Depot depot = source.read().orElse(null);
         if (depot == null) return TodayContent.PENDING;
         if (depot == DepotSource.Depot.UNUSED) return TodayContent.NOTHING;
@@ -125,7 +130,12 @@ public final class DepotCard implements TodayCard {
         if (holdings.isEmpty() && lines.isEmpty() && (depot.value() == null || depot.value().signum() == 0)) {
             return TodayContent.nothing("Noch keine Werte im Depot.").pending(pending);
         }
-        return TodayContent.of(lines).head(head(depot, holdings, moment)).pending(pending);
+        return TodayContent.of(lines).head(head(depot, holdings, moment, online)).pending(pending);
+    }
+
+    /** The practice account keeps its books on this computer; the depot of the broker can only be read there. */
+    @Override public Optional<TodayStore.Stored> offline(TodayMoment moment) {
+        return source.read().filter(depot -> depot.course() != null || depot == DepotSource.Depot.UNUSED).map(depot -> new TodayStore.Stored(load(moment, false).pending(false), null));
     }
 
     private static String name(Held holding) {
@@ -137,13 +147,13 @@ public final class DepotCard implements TodayCard {
         return holding.behind() == null || holding.behind().instrument() == null ? "" : TodayText.name(holding.behind().instrument().name());
     }
 
-    private TodayLine head(DepotSource.Depot depot, List<Held> holdings, TodayMoment moment) {
+    private TodayLine head(DepotSource.Depot depot, List<Held> holdings, TodayMoment moment, boolean online) {
         Double value = depot.value() == null ? null : depot.value().doubleValue();
         if (value == null && !holdings.isEmpty() && holdings.stream().allMatch(holding -> holding.value().marketValue() != null)) {
             value = holdings.stream().mapToDouble(holding -> holding.value().marketValue().doubleValue()).sum();
         }
         TodayLine head = TodayLine.of("value", depot.name()).value(value == null ? "" : TodayText.money(value, depot.currency())).to(target());
-        if (depot.course() != null) return told(head, depot, moment);
+        if (depot.course() != null) return told(head, depot, moment, online);
         List<String> detail = new ArrayList<>();
         List<Held> moved = holdings.stream().filter(holding -> holding.gained() != null).toList();
         if (!moved.isEmpty()) {
@@ -170,12 +180,13 @@ public final class DepotCard implements TodayCard {
     }
 
     /** The head of a depot that keeps its own record: what the last trading day and the whole time have brought, costs included. */
-    private static TodayLine told(TodayLine head, DepotSource.Depot depot, TodayMoment moment) {
+    private static TodayLine told(TodayLine head, DepotSource.Depot depot, TodayMoment moment, boolean online) {
         List<String> detail = new ArrayList<>(List.of("Guthaben und Werte zusammen. Die Werte zählen so viel, wie ein Verkauf jetzt brächte."));
         LocalDate day = moment.lastTradingDay();
         Optional<BigDecimal> change = change(depot.course(), day);
         // Before the exchanges open nothing has moved yet, and what the day before has brought is the news.
-        if (moment.phase() == DayPhase.MORNING && (change.isEmpty() || change.get().signum() == 0)) {
+        // Without a connection nobody knows yet whether something has moved today.
+        if ((moment.phase() == DayPhase.MORNING || !online && day.equals(moment.today())) && (change.isEmpty() || change.get().signum() == 0)) {
             day = TodayMoment.previousTradingDay(moment.today());
             change = change(depot.course(), day);
         }
