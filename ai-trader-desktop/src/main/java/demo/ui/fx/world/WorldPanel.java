@@ -131,6 +131,7 @@ public final class WorldPanel implements WorkspacePanel {
     private final CheckMenuItem globeItem = new CheckMenuItem("Weltkugel zeigen");
     private final CheckMenuItem tickerItem = new CheckMenuItem("Schlagzeilen oben durchlaufen lassen");
     private final Timeline newsTimer;
+    private final PauseTransition secondLook = new PauseTransition(Duration.minutes(1));
     private final PauseTransition ownChanged = new PauseTransition(Duration.millis(400));
     private final PauseTransition pricesChanged = new PauseTransition(Duration.seconds(3));
     private final List<Subscription> subscriptions = new ArrayList<>();
@@ -300,10 +301,13 @@ public final class WorldPanel implements WorkspacePanel {
         if (workspace != null) subscriptions.add(workspace.onEvent(event -> focus()));
         focus();
 
-        // The sources are read again every ten minutes at the earliest; asking more often changes nothing.
+        // The news come in by themselves; the work is in putting the events together, so it is done now and then.
         newsTimer = new Timeline(new KeyFrame(Duration.minutes(10), event -> read()));
         newsTimer.setCycleCount(Animation.INDEFINITE);
         newsTimer.play();
+        // Right after the start of the program not every source may have answered the first time.
+        secondLook.setOnFinished(event -> read());
+        secondLook.play();
         list.empty().loading("Meldungen werden gelesen");
         board = cases.last();
         if (board.readAt() == null) remember();
@@ -389,7 +393,7 @@ public final class WorldPanel implements WorkspacePanel {
         });
     }
 
-    /** Reads the news sources; what is shown stays until they have answered. */
+    /** Reads the news there are now; what is shown stays until the events are put together. */
     private void read() {
         if (closed || !reading.compareAndSet(false, true)) return;
         state();
@@ -1238,6 +1242,7 @@ public final class WorldPanel implements WorkspacePanel {
     @Override public void close() {
         closed = true;
         newsTimer.stop();
+        secondLook.stop();
         ownChanged.stop();
         pricesChanged.stop();
         subscriptions.forEach(Subscription::close);

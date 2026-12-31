@@ -1,18 +1,10 @@
 package com.aresstack.aitrader.application.news.story;
 
-import com.aresstack.aitrader.application.LiveNews;
-import com.aresstack.aitrader.application.news.CombinedNews;
-import com.aresstack.aitrader.application.news.ExternalNewsPort;
-import com.aresstack.aitrader.application.news.ExternalNewsStore;
 import com.aresstack.aitrader.application.news.NewsInGerman;
 import com.aresstack.aitrader.application.news.NewsMerger;
 import com.aresstack.aitrader.application.news.PublicNews;
-import com.aresstack.aitrader.application.news.SymbolLookup;
-import com.aresstack.aitrader.application.news.SymbolMatch;
 import com.aresstack.aitrader.application.news.story.StoryFilter.Focus;
 import com.aresstack.aitrader.application.news.story.StoryFilter.Scope;
-import com.aresstack.aitrader.application.news.story.StoryWeight.Stake;
-import com.aresstack.aitrader.application.port.NewsPort;
 import com.aresstack.aitrader.application.subscriptions.NewsSubscription;
 import com.aresstack.aitrader.application.subscriptions.NewsSubscriptions;
 import com.aresstack.aitrader.application.subscriptions.SubscriptionFeeds;
@@ -22,84 +14,29 @@ import com.aresstack.aitrader.domain.MarketScope;
 import com.aresstack.aitrader.domain.NewsPeriod;
 import com.aresstack.aitrader.domain.news.ExternalNewsItem;
 import com.aresstack.aitrader.domain.news.NewsKind;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The one place all news come together: what stays, what is new, what a filter finds. Everything is invented. */
-class NewsDeskTest {
-    private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
-    private static final String MOTOREN = "DEMOMUSTER01";
-
-    /** A clock the test moves on. */
-    private static final class Hands extends Clock {
-        private volatile Instant now = Instant.parse("2026-12-28T07:00:00Z");
-
-        @Override public ZoneId getZone() {
-            return BERLIN;
-        }
-
-        @Override public Clock withZone(ZoneId zone) {
-            return this;
-        }
-
-        @Override public Instant instant() {
-            return now;
-        }
-    }
-
-    private static final class Shelf implements NewsArchive {
-        private final Map<LocalDate, Map<String, NewsReport>> days = new ConcurrentHashMap<>();
-
-        @Override public List<NewsReport> read(LocalDate day) {
-            return List.copyOf(days.getOrDefault(day, Map.of()).values());
-        }
-
-        @Override public void add(LocalDate day, Collection<NewsReport> reports) {
-            reports.forEach(report -> days.computeIfAbsent(day, key -> new LinkedHashMap<>()).put(report.id(), report));
-        }
-
-        @Override public void forgetBefore(LocalDate day) {
-            days.keySet().removeIf(kept -> kept.isBefore(day));
-        }
-    }
-
-    private final Hands clock = new Hands();
-    private final Shelf shelf = new Shelf();
-    private final List<NewsHeadline> broker = new ArrayList<>();
-    private final List<ExternalNewsItem> outside = new ArrayList<>();
-    private final List<NewsDesk> open = new ArrayList<>();
-    private volatile boolean online = true;
-    /** The broker's public pages: the headlines of one security page by page, and the lists that are due. */
-    private final List<List<PublicNews.Headline>> pages = new java.util.concurrent.CopyOnWriteArrayList<>();
-    private final java.util.Queue<PublicNews.Listing> lists = new java.util.concurrent.ConcurrentLinkedQueue<>();
-    private final List<Integer> pagesRead = new java.util.concurrent.CopyOnWriteArrayList<>();
-    /** What was read of the site, one after the other, and what happens while the next list is read. */
-    private final List<String> order = new java.util.concurrent.CopyOnWriteArrayList<>();
-    private final java.util.concurrent.atomic.AtomicReference<Runnable> meanwhile = new java.util.concurrent.atomic.AtomicReference<>(() -> { });
-    private volatile String refusal = "";
-    /** How often the source beside the broker was asked, and what the publishers' feeds hold by their address. */
-    private final java.util.concurrent.atomic.AtomicInteger wireRead = new java.util.concurrent.atomic.AtomicInteger();
+class NewsDeskTest extends NewsDeskBench {
+    /** What the publishers' feeds hold by their address. */
     private final Map<String, List<ExternalNewsItem>> feeds = new ConcurrentHashMap<>();
-    private NewsSubscriptions orders;
+
+    NewsDeskTest() {
+        company.add(item("Muster Motors opens a design studio", "https://demo.invalid/studio", clock.now.minus(Duration.ofHours(3))));
+    }
 
     private NewsSubscriptions orders() {
         return orders = new NewsSubscriptions(null, null, new SubscriptionFeeds() {
@@ -121,88 +58,8 @@ class NewsDeskTest {
         }, clock, Duration.ofMinutes(30));
     }
 
-    private final PublicNews site = new PublicNews() {
-        @Override public Page about(String isin, Kind kind, int page) {
-            if (!refusal.isEmpty()) throw new IllegalStateException(refusal);
-            pagesRead.add(page);
-            order.add("security");
-            return page < pages.size() ? new Page(pages.get(page), page + 1 < pages.size()) : new Page(List.of(), false);
-        }
-
-        @Override public java.util.Optional<Listing> next(boolean everything) {
-            Listing list = lists.poll();
-            if (list != null) order.add(list.category());
-            meanwhile.getAndSet(() -> { }).run();
-            return java.util.Optional.ofNullable(list);
-        }
-    };
-
-    private PublicNews.Headline listed(String id, String title, Duration ago) {
-        return new PublicNews.Headline(id, title, clock.now.minus(ago), "https://demo.invalid/inf/news/" + id);
-    }
-
     private static List<String> titles(NewsDesk desk) {
         return desk.board().stories().stream().map(NewsStory::title).toList();
-    }
-
-    @AfterEach void close() {
-        open.forEach(NewsDesk::close);
-    }
-
-    private NewsDesk desk(NewsLook look) {
-        LiveNews feed = new LiveNews(new NewsPort() {
-            @Override public List<NewsHeadline> loadNews() {
-                if (!online) throw new IllegalStateException("Nicht angemeldet");
-                return List.copyOf(broker);
-            }
-        });
-        CombinedNews combined = new CombinedNews(new ExternalNewsPort() {
-            @Override public String provider() {
-                return "wire";
-            }
-
-            @Override public String label() {
-                return "Drahtdienst";
-            }
-
-            @Override public List<ExternalNewsItem> marketNews(Instant now) {
-                wireRead.incrementAndGet();
-                return List.copyOf(outside);
-            }
-
-            @Override public List<ExternalNewsItem> companyNews(String symbol, Instant now) {
-                return List.of(item("Muster Motors opens a design studio", "https://demo.invalid/studio", clock.now.minus(Duration.ofHours(3))));
-            }
-        }, orders == null ? List.of() : List.of(orders.asSource()), ExternalNewsStore.inMemory(), instrument -> new SymbolMatch("MUST", true, ""), clock, Duration.ZERO);
-        NewsDesk desk = new NewsDesk(() -> feed, () -> combined, StoryMakerTest.reader(), id -> id.startsWith("DEMO") ? id : "", shelf, look,
-                () -> Map.of(MOTOREN, Stake.WATCHED), NewsInGerman::none, clock, BERLIN).with(site).with(orders).start();
-        open.add(desk);
-        await(() -> !desk.board().loading());
-        return desk;
-    }
-
-    private static NewsLook look() {
-        return new NewsLook(NewsLook.Store.inMemory(NewsLook.State.none()));
-    }
-
-    private ExternalNewsItem item(String title, String url, Instant time) {
-        return new ExternalNewsItem("wire", NewsKind.NEWS, title, "Newswire", "en", url, time, null, clock.now, List.of(), "One more sentence.");
-    }
-
-    private static void await(BooleanSupplier done) {
-        long end = System.nanoTime() + Duration.ofSeconds(10).toNanos();
-        while (!done.getAsBoolean()) {
-            assertTrue(System.nanoTime() < end, "nothing happened in time");
-            try {
-                Thread.sleep(15);
-            } catch (InterruptedException interrupted) {
-                throw new IllegalStateException(interrupted);
-            }
-        }
-    }
-
-    private void headline(String id, String title, Duration ago, String... tags) {
-        broker.add(new NewsHeadline(id, clock.now.minus(ago), title, "Agentur", List.of(tags)));
     }
 
     @Test void reportsOfAllSourcesBecomeStoriesAndKeepTheTeaser() {
@@ -255,7 +112,74 @@ class NewsDeskTest {
         assertTrue(desk.board().stories().getFirst().concerns(MOTOREN, ""));
     }
 
-    private static final Instrument SHARE = new Instrument(MOTOREN, "Mustermotoren", "", "EUR", "DE0000000009", "", java.math.BigDecimal.ONE, List.of(), "", "Aktie");
+    /** Windows, advisors and the notes of an alarm ask for the same share: its sources are read once for all of them. */
+    @Test void howeverManyAskAboutASecurityItIsLookedAfterOnce() throws Exception {
+        pages.add(List.of(listed("p1", "Mustermotoren baut Werk in Portugal", Duration.ofDays(3))));
+        NewsDesk desk = desk(look());
+        int broker = brokerRead.get(), wire = wireRead.get();
+        assertEquals(Optional.empty(), desk.lookedAfter(SHARE));
+        java.util.concurrent.CompletableFuture<?>[] all = new java.util.concurrent.CompletableFuture<?>[5];
+        for (int i = 0; i < all.length; i++) all[i] = desk.about(SHARE);
+        java.util.concurrent.CompletableFuture.allOf(all).get(10, java.util.concurrent.TimeUnit.SECONDS);
+        assertEquals(List.of("Muster Motors opens a design studio", "Mustermotoren baut Werk in Portugal"), titles(desk), "whoever waits for it finds everything on the board");
+        assertEquals(List.of(0), pagesRead);
+        assertEquals(broker, brokerRead.get(), "nobody needs the broker's list of everything for that");
+        int once = wireRead.get();
+        assertTrue(once > wire);
+        assertEquals(Optional.of(clock.now), desk.lookedAfter(SHARE));
+
+        clock.now = clock.now.plus(Duration.ofMinutes(4));
+        desk.about(SHARE).get(10, java.util.concurrent.TimeUnit.SECONDS);
+        assertEquals(once, wireRead.get(), "that is still fresh enough");
+        desk.about(SHARE, Duration.ofMinutes(3)).get(10, java.util.concurrent.TimeUnit.SECONDS);
+        assertTrue(wireRead.get() > once);
+        assertEquals(Optional.of(clock.now), desk.lookedAfter(SHARE));
+        assertTrue(desk.about(null).isDone());
+    }
+
+    /** What a question about last month gets, without bringing anything in or asking anybody. */
+    @Test void daysBeforeTheBoardAreReadFromTheDisk() throws Exception {
+        kept("museum", "Mustermotoren eröffnet Museum", Duration.ofDays(20), MOTOREN);
+        kept("repeat", "Mustermotoren eröffnet Museum", Duration.ofDays(20), MOTOREN);
+        kept("fest", "Stadtfest in Musterhausen gut besucht", Duration.ofDays(30));
+        kept("old", "Mustermotoren schließt Museum", Duration.ofDays(50), MOTOREN);
+        headline("now", "Mustermotoren hebt Prognose an", Duration.ofHours(1), MOTOREN);
+        NewsDesk desk = desk(look());
+        int broker = brokerRead.get(), wire = wireRead.get();
+        LocalDate today = clock.now.atZone(BERLIN).toLocalDate();
+        Focus motoren = new Focus(MOTOREN, "", "", "", Set.of(), "Mustermotoren");
+        assertEquals(List.of("museum", "old"), past(desk, motoren, "", null, null).stories().stream().map(NewsStory::id).toList());
+        assertEquals(2, past(desk, motoren, "", null, null).stories().getFirst().reports().size());
+        assertEquals(List.of("museum"), past(desk, motoren, "", today.minusDays(30), null).stories().stream().map(NewsStory::id).toList());
+        assertEquals(List.of("fest"), past(desk, Focus.none(), "", today.minusDays(35), today.minusDays(25)).stories().stream().map(NewsStory::id).toList());
+        NewsDesk.Found words = past(desk, Focus.none(), "museum schließt", null, null);
+        assertEquals(List.of("old"), words.stories().stream().map(NewsStory::id).toList());
+        assertEquals(List.of(desk.board().reach(), today.minusDays(50)), List.of(words.until(), words.first()));
+        assertEquals(Set.of("museum", "repeat", "fest"), desk.past(today.minusDays(30), today).get(10, java.util.concurrent.TimeUnit.SECONDS).stream()
+                .map(NewsReport::id).collect(java.util.stream.Collectors.toSet()), "every report of its own");
+        assertEquals(List.of("now"), all(desk));
+        assertEquals(List.of(broker, wire), List.of(brokerRead.get(), wireRead.get()));
+        assertEquals(List.of("now", "museum", "old"), desk.board().and(past(desk, motoren, "", null, null).stories()).stream().map(NewsStory::id).toList());
+    }
+
+    private static NewsDesk.Found past(NewsDesk desk, Focus about, String words, LocalDate from, LocalDate to) throws Exception {
+        return desk.past(about, words, from, to).get(10, java.util.concurrent.TimeUnit.SECONDS);
+    }
+
+    /** An advisor names a story by it, also in a conversation that goes on after a restart. */
+    @Test void aReportKeepsItsShortName() {
+        assertEquals("b2q7az", kept("museum", "Mustermotoren eröffnet Museum", Duration.ofDays(20)).code());
+        Set<String> names = new java.util.HashSet<>();
+        for (int i = 0; i < 5000; i++) names.add(kept("https://demo.invalid/news/" + i, "Stadtfest", Duration.ofDays(20)).code());
+        assertEquals(5000, names.size());
+        assertTrue(names.stream().allMatch(name -> name.matches("[a-z][a-z0-9]{5}")));
+    }
+
+    @Test void aTeaserThatOnlyRepeatsTheTitleIsNone() {
+        outside.add(new ExternalNewsItem("wire", NewsKind.NEWS, "Stadtfest in Musterhausen", "Newswire", "de", "https://demo.invalid/fest", clock.now.minus(Duration.ofHours(1)),
+                null, clock.now, List.of(), "Stadtfest in Musterhausen"));
+        assertEquals("", desk(look()).board().stories().getFirst().teaser());
+    }
 
     @Test void thePublicPagesOfASecurityReachBeyondTheBrokersList() {
         headline("n1", "Mustermotoren hebt Prognose an", Duration.ofMinutes(20), "DE0000000009");
@@ -288,14 +212,6 @@ class NewsDeskTest {
         settle(desk);
         assertEquals(List.of(0, 1, 2), pagesRead, "older than the program keeps news it does not read on, and the first page not twice in a moment");
         assertFalse(titles(desk).contains("Mustermotoren vor hundert Jahren"));
-    }
-
-    /** A report of the broker from days ago, as the program kept it. */
-    private NewsReport kept(String id, String title, Duration ago, String... tags) {
-        Instant time = clock.now.minus(ago);
-        NewsReport report = NewsReport.of(new NewsHeadline(id, time, title, "Agentur", List.of(tags)), time);
-        shelf.add(time.atZone(BERLIN).toLocalDate(), List.of(report));
-        return report;
     }
 
     private static List<String> all(NewsDesk desk) {

@@ -51,6 +51,11 @@ public final class StoryTimes {
         return days == 0 ? "Heute" : days == 1 ? "Gestern" : DAY.format(day);
     }
 
+    /** The words of {@link #full} and {@link #day} inside a sentence: "heute, 08:02", "gestern", "Montag, 28. Dezember". */
+    public static String within(String told) {
+        return told.startsWith("Heute") || told.startsWith("Gestern") ? told.substring(0, 1).toLowerCase(Locale.GERMANY) + told.substring(1) : told;
+    }
+
     /** "Neu seit 22:14", "Neu seit gestern, 22:14", "Neu seit Montag, 28. Dezember". */
     public static String since(Instant time, Instant now, ZoneId zone) {
         long days = days(time, now, zone);

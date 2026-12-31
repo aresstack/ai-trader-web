@@ -1,5 +1,7 @@
 package demo.ui.fx.research.news;
 
+import com.aresstack.aitrader.application.news.story.NewsDesk;
+import com.aresstack.aitrader.application.news.story.NewsViews;
 import com.aresstack.aitrader.application.news.story.StoryFilter.Scope;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.product.ProductLinks;
@@ -19,7 +21,6 @@ import demo.ui.fx.present.PanelReader;
 import demo.ui.fx.present.Setting;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.SearchField;
-import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.Hyperlink;
@@ -639,6 +640,43 @@ class StoriesViewTest {
             return null;
         });
         await("the chosen theme", () -> rows(view).contains(PLANT) && !rows(view).contains(MARKET));
+    }
+
+    /** Whoever answers questions on the news hears of the window what stands in it, also while no source answers any more. */
+    @Test void theWindowTellsWhatItShows() throws Exception {
+        NewsViews views = new NewsViews();
+        bench.services.provide(NewsViews.class, views);
+        StoriesView view = bench.open(360, 420);
+        onFx(() -> {
+            view.setPanel("news-1");
+            view.set(new NewsSettings(Scope.ALL).withThemes(Set.of("Unternehmen")));
+            return null;
+        });
+        await("the chosen theme", () -> rows(view).contains(PLANT) && !rows(view).contains(MARKET));
+        bench.brokerFailure = "Nicht angemeldet";
+        bench.outsideFailure = "zu viele Abfragen (HTTP 429)";
+        bench.desk.read();
+        await("both sources refuse", () -> bench.desk.board().sources().stream().filter(NewsDesk.Source::failed).map(NewsDesk.Source::name).toList()
+                .containsAll(List.of("comdirect", "Drahtdienst")));
+        bench.settle();
+
+        List<String> headlines = rows(view).stream().filter(row -> !row.startsWith("[")).toList();
+        NewsViews.View told = views.front().orElseThrow();
+        assertEquals("news-1", told.window());
+        assertEquals(headlines, onFx(() -> told.page().stories().stream().map(view::shown).toList()));
+        assertEquals(Set.of("Unternehmen"), told.filter().themes());
+        assertTrue(told.visible());
+        assertNull(told.open());
+        assertEquals(headlines.getFirst(), onFx(() -> view.shown(told.onScreen().getFirst())));
+
+        bench.click(view, PLANT);
+        assertEquals("n4", views.front().orElseThrow().open().id());
+        assertEquals(List.of(), views.front().orElseThrow().onScreen(), "the article stands in place of the list");
+        onFx(() -> {
+            view.close();
+            return null;
+        });
+        assertEquals(Optional.empty(), views.front());
     }
 
     /** Chooses an entry of a drop-down as an advisor would. */

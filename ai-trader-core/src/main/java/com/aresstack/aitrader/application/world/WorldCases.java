@@ -72,7 +72,8 @@ public final class WorldCases {
     /** Every report the last reading went by, for the events of an earlier moment. */
     private List<CaseReport> known = List.of();
     private boolean unsaved;
-    private Instant bundled;
+    /** The news the events were last put together from. */
+    private WorldSituation.News bundled;
     private volatile Board board = Board.none();
 
     public WorldCases(WorldSituation situation, HeadlinePlaces places, WorldCountries countries, WorldTopics topics, CaseArchive archive) {
@@ -115,11 +116,11 @@ public final class WorldCases {
         }
     }
 
-    /** The events as of now. Reads the news sources when their last answer is a few minutes old; call from a worker. */
+    /** The events as of now, put together again when there are other news than the last time; call from a worker. */
     public Board read() {
         WorldSituation.News news = situation.news();
         synchronized (reading) {
-            if (news.readAt().equals(bundled)) return board;
+            if (news == bundled) return board;
             if (kept == null) kept = loadKept();
             Instant now = situation.clock().instant();
             List<CaseReport> all = new ArrayList<>();
@@ -129,7 +130,7 @@ public final class WorldCases {
             CaseBundler.Bundle bundle = bundler.bundle(all);
             board = new Board(sorted(bundle, now), bundle.others(), news.sources(), news.readAt());
             known = List.copyOf(all);
-            bundled = news.readAt();
+            bundled = news;
             keep(bundle.matched());
             return board;
         }

@@ -57,6 +57,19 @@ class ToolArgumentsTest {
         assertEquals(Optional.empty(), given.dayFrom("missing", december, first));
     }
 
+    /** News come out on a day that is over, so nobody means the one ahead. */
+    @Test
+    void aDayThatLiesBehindIsTheLastOneSoCalled() {
+        LocalDate december = LocalDate.of(2026, 12, 30);
+        ToolArguments given = ToolArguments.of(Map.of("ahead", "5.1.", "past", "28.12.", "friday", "Freitag", "wednesday", "Mittwoch", "yesterday", "gestern"));
+        assertEquals(LocalDate.of(2026, 1, 5), given.dayUntil("ahead", december).orElseThrow());
+        assertEquals(LocalDate.of(2026, 12, 28), given.dayUntil("past", december).orElseThrow());
+        assertEquals(LocalDate.of(2026, 12, 25), given.dayUntil("friday", december).orElseThrow());
+        assertEquals(december, given.dayUntil("wednesday", december).orElseThrow(), "today counts");
+        assertEquals(LocalDate.of(2026, 12, 29), given.dayUntil("yesterday", december).orElseThrow());
+        assertEquals(Optional.empty(), given.dayUntil("missing", december));
+    }
+
     @Test
     void severalEntriesComeAsTextOrAsList() {
         assertEquals(List.of("SAP", "DAX", "EUR/USD"), several("SAP, DAX;EUR/USD\nSAP"));

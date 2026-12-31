@@ -18,6 +18,10 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -324,5 +328,96 @@ class CombinedNewsTest {
         keyed.failure = SourceTrouble.refused(SourceNeed.Kind.KEY, "lehnt den Schlüssel ab");
         now.set(START.plus(Duration.ofMinutes(6)));
         assertEquals("lehnt den Schlüssel ab", news.load(new LiveNews(() -> feed), null, null).sources().get(1).state().message());
+    }
+
+    /** A source that takes its time and counts how often it is asked. */
+    private final class Slow implements ExternalNewsPort {
+        final AtomicInteger asked = new AtomicInteger();
+        final CountDownLatch reading = new CountDownLatch(1), go = new CountDownLatch(1);
+
+        @Override public String provider() { return "slowfeed"; }
+        @Override public String label() { return "Langsame Quelle"; }
+        @Override public List<ExternalNewsItem> marketNews(Instant at) {
+            asked.incrementAndGet();
+            reading.countDown();
+            try {
+                go.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+            return List.of(item("Synthetic slow item", "https://alpha.example.test/slow", NewsLink.market()));
+        }
+        @Override public List<ExternalNewsItem> companyNews(String symbol, Instant at) { return List.of(); }
+    }
+
+    /** A window and an advisor want the same news at the same moment: the source hears of it once. */
+    @Test void whoeverAsksWhileASourceIsBeingReadWaitsForThatAnswer() throws Exception {
+        Slow source = new Slow();
+        CombinedNews news = new CombinedNews(source, null, null, clock, Duration.ofMinutes(5));
+        ExternalNewsPort shared = news.shared(source);
+        CompletableFuture<CombinedNews.Result> window = CompletableFuture.supplyAsync(() -> news.load(new LiveNews(() -> feed), null, null));
+        assertTrue(source.reading.await(10, TimeUnit.SECONDS));
+        CompletableFuture<List<ExternalNewsItem>> advisor = CompletableFuture.supplyAsync(() -> shared.marketNews(now.get()));
+        Thread.sleep(50);
+        assertFalse(advisor.isDone());
+        source.go.countDown();
+        assertEquals(2, window.get(10, TimeUnit.SECONDS).entries().size());
+        assertEquals(1, advisor.get(10, TimeUnit.SECONDS).size());
+        assertEquals(1, source.asked.get());
+    }
+
+    /** What the user ordered while a source was being read is not in that answer, so the next one asks again. */
+    @Test void aWishToReadAgainDuringAReadingIsNotLost() throws Exception {
+        Slow source = new Slow();
+        CombinedNews news = new CombinedNews(source, null, null, clock, Duration.ofMinutes(5));
+        CompletableFuture<CombinedNews.Result> reading = CompletableFuture.supplyAsync(() -> news.load(new LiveNews(() -> feed), null, null));
+        assertTrue(source.reading.await(10, TimeUnit.SECONDS));
+        news.readAgain("slowfeed");
+        source.go.countDown();
+        reading.get(10, TimeUnit.SECONDS);
+        news.load(new LiveNews(() -> feed), null, null);
+        assertEquals(2, source.asked.get());
+        news.load(new LiveNews(() -> feed), null, null);
+        assertEquals(2, source.asked.get());
+    }
+
+    /** A source that looks for a company by its name may have found another one of that name; that is not lost on the way. */
+    @Test void whatASourceOnlyGuessedStaysAGuess() {
+        Source source = new Source();
+        source.company.add(item("Synthetic farm sold", "https://alpha.example.test/farm", NewsLink.company("TST", false)));
+        source.company.add(item("Synthetic figures", "https://alpha.example.test/figures", NewsLink.company("TST", true)));
+        source.company.add(item("Synthetic item without a link", "https://alpha.example.test/plain", NewsLink.market()));
+        CombinedNews news = new CombinedNews(source, null, instrument -> new SymbolMatch("TST", true, ""), clock, Duration.ofMinutes(5));
+        List<NewsEntry> entries = news.combine(List.of(), NewsSourceState.ok(START), demo).entries();
+        assertEquals(List.of("Synthetic farm sold"), entries.stream().filter(NewsEntry::uncertainLink).map(entry -> entry.headline().headline()).toList());
+        assertTrue(entries.stream().allMatch(entry -> entry.headline().mentions("DEMO1")), "the filter for the security finds all three");
+    }
+
+    /** Whoever reads a source on their own gets what was read for all, and the reason when there is nothing new. */
+    @Test void aSharedSourceAnswersFromTheListsReadForEverybody() {
+        Source source = new Source();
+        source.company.add(item("Synthetic company item", "https://alpha.example.test/company", NewsLink.company("TST", true)));
+        CombinedNews news = new CombinedNews(source, null, instrument -> new SymbolMatch("TST", true, ""), clock, Duration.ofMinutes(5));
+        ExternalNewsPort shared = news.shared(source);
+        assertEquals("testfeed", shared.provider());
+        assertEquals("Testfeed", shared.label());
+        news.load(new LiveNews(() -> feed), null, demo);
+        assertEquals(2, source.calls);
+        assertEquals(List.of("Synthetic company item"), shared.companyNews("TST", now.get()).stream().map(ExternalNewsItem::title).toList());
+        assertEquals(List.of(), shared.marketNews(now.get()), "an empty list is an answer");
+        assertEquals(2, source.calls);
+
+        now.set(START.plus(Duration.ofMinutes(6)));
+        source.failure = new IllegalStateException("zu viele Abfragen (HTTP 429)");
+        assertEquals("zu viele Abfragen (HTTP 429)", assertThrows(IllegalStateException.class, () -> shared.companyNews("TST", now.get())).getMessage());
+        assertEquals(3, source.calls);
+        CombinedNews.Result window = news.load(new LiveNews(() -> feed), null, demo);
+        assertEquals(4, source.calls, "the list that was refused a moment ago is not asked for again");
+        assertEquals(2, window.entries().size(), "and what it had is still there");
+        assertEquals("zu viele Abfragen (HTTP 429)", window.sources().getFirst().state().message());
+
+        now.set(START.plus(Duration.ofMinutes(12)));
+        source.failure = new ExternalNewsPort.SwitchedOff("Abgeschaltet.");
+        assertThrows(ExternalNewsPort.SwitchedOff.class, () -> shared.companyNews("TST", now.get()));
     }
 }

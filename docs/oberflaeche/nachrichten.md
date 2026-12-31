@@ -54,6 +54,7 @@ wurde.
 | --- | --- |
 | `zoll stahl` | Meldungen, in denen beides vorkommt, die Reihenfolge ist egal |
 | `"genaue worte"` | nur diesen Wortlaut |
+| `zoll` | auch „Zölle“; mit Umlaut getippt zählt der Umlaut, `öl` findet nicht „Olympia“ |
 | `VW` | auch, was über Volkswagen geschrieben wird: Eine Firma hat mehrere Namen, und ihre ISIN geht auch |
 | `sap` | „SAP“ und „SAPs“, nicht „disappointing“: Bis zu drei Buchstaben zählen nur am Anfang eines Worts |
 | `KI` | „KI-Boom“, nicht „Kirche“: Bis zu drei Großbuchstaben sind eine Abkürzung und stehen für sich |
@@ -113,6 +114,13 @@ vorkommen. Neue Rubriken der Seite erscheinen dort von selbst.
 Behalten werden 90 Tage unter `news/cache/archive`, gezeigt werden zuerst 14. Gespeichert werden Überschrift, Zeit, Quelle
 und Link, dazu Rubrik und Werte, keine Artikeltexte.
 
+## Die Berater lesen mit
+
+„Was steht da in den Nachrichten?“ beantwortet jeder Berater mit dem, was gerade im Fenster steht, samt Auswahl, Filter und der
+offenen Meldung. Er fragt dafür keine Quelle, und eine Quelle, die gerade ablehnt, nimmt ihm nichts weg. Gibt es zu einer Meldung
+nur die Überschrift, sagt er das. Wie das zusammenhängt, steht in
+[Ein Bestand für alle Nachrichten](../architecture/nachrichten-bestand.md#was-ein-berater-liest).
+
 ## Was wichtig ist
 
 `StoryWeight` rechnet nach festen Regeln, ohne Sprachmodell: worum es geht (Zahlen, Übernahme, Zinsen …), wie viele Quellen
@@ -122,7 +130,8 @@ alles ab `StoryWeight.IMPORTANT`.
 
 ## Für andere Fenster: `NewsDesk`
 
-Alle Nachrichten des Programms kommen an einer Stelle zusammen. Wer Meldungen braucht, fragt dort und lädt nicht selbst:
+Alle Nachrichten des Programms kommen an einer Stelle zusammen. Wer Meldungen braucht, fragt dort und lädt nicht selbst, siehe
+[Ein Bestand für alle Nachrichten](../architecture/nachrichten-bestand.md):
 
 ```java
 NewsDesk desk = context.research().find(NewsDesk.class).orElse(null);
@@ -136,7 +145,8 @@ story.about(instrument.id(), isin);      // handelt sie direkt von diesem Wert?
 
 `board()` enthält die letzten zwei Wochen vollständig (`recent(zone)`) und von den Tagen davor nur, wonach jemand gefragt
 hat. Das hat einen Grund: Alle 90 Tage auf einmal kosten 86 MB und bei jeder neuen Meldung mehrere Sekunden Rechenzeit.
-`reachBack(day)` holt ganze Tage und ist für das Blättern gedacht; wer nur einen Wert braucht, nennt ihn dazu.
+`reachBack(day)` holt ganze Tage und ist für das Blättern gedacht; wer nur einen Wert braucht, nennt ihn dazu. Wer ältere Tage
+nur einmal lesen will, nimmt `past`: Das liest von der Platte und bringt nichts in die Fenster.
 
 Eine einzelne Meldung öffnet `WorkspaceCommand.OpenNewsArticle` mit `story.id()`, bestimmte Nachrichten `ShowNews` mit den
 gewünschten `NewsSettings`, etwa `NewsSettings.following("")` für alle Abos. Überschriften zeigt jedes Fenster auf
@@ -146,11 +156,12 @@ Deutsch über `NewsInGerman`, siehe [Nachrichten auf Deutsch](../architecture/na
 
 | Ort | Inhalt |
 | --- | --- |
-| core `application/news/story` | `NewsDesk` (sammeln), `StoryBundler` (bündeln), `StoryFilter`, `StoryWeight`, `StoryPage` (was ein Fenster zeigt), `ArchiveSearch`, `SearchWords` und `StoryText` (suchen) |
+| core `application/news/story` | `NewsDesk` (sammeln), `StoryBundler` (bündeln), `StoryFilter`, `StoryWeight`, `StoryPage` (was ein Fenster zeigt), `ArchiveSearch`, `SearchWords` und `StoryText` (suchen), `StoryTexts` (Artikeltexte), `NewsViews` (was die Fenster zeigen), `DeskHeadlines` (einzelne Überschriften) |
+| core `application/news/tools` | `NewsTools`: `data_news` und `data_article` für die Berater |
 | core `application/news/reaction` | `NewsReactions` (Kurse zu Meldungen, mit Zwischenspeicher), `PriceCourse` (Rechnung), `StoryMarkets` (Leitindex), `ReactionText` |
 | core `application/news/PublicNews` | Anschluss für Listen, die jeder lesen kann |
 | `ai-trader-adapter-comdirect` `news/ComdirectNews` | die Nachrichtenseiten der comdirect |
-| desktop `research/news` | `StoriesView` (Fenster), `OlderHits` (Treffer aus älteren Tagen), `StoryScopes` (Auswahl oben links), `FollowInput` und `FollowActions` (Thema verfolgen), `StoryList`, `StoryRow`, `StoryReader`, `ValueTag` und `ReactionTable` (Kurs nach der Meldung), `ReactionPrices` (Börsenplatz), `NewsDeskSetup`, `NewsArchiveFiles` |
+| desktop `research/news` | `StoriesView` (Fenster), `OlderHits` (Treffer aus älteren Tagen), `StoryScopes` (Auswahl oben links), `FollowInput` und `FollowActions` (Thema verfolgen), `StoryList`, `StoryRow`, `StoryReader`, `ValueTag` und `ReactionTable` (Kurs nach der Meldung), `ReactionPrices` (Börsenplatz), `NewsDeskSetup`, `NewsArchiveFiles`, `PublisherPages` (Seiten der Herausgeber lesen) |
 | `research-news.css` | Aussehen |
 
 ## Offen bis zur ersten echten Anmeldung

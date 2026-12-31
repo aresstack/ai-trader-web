@@ -63,6 +63,7 @@ final class NewsPanel implements WorkspacePanel {
             if (view != null) heard(event);
         });
         if (view == null) return;
+        view.setPanel(state.panelId());
         view.setOnSettings(settings -> workspace.execute(new WorkspaceCommand.ConfigureNews(this.state.panelId(), settings)));
         view.setOnMarket(this::narrow);
         view.setOnSecurity(this::pick);
@@ -144,7 +145,8 @@ final class NewsPanel implements WorkspacePanel {
         if (!original.isEmpty()) details.append("\nIm Original: ").append(original);
         if (!story.teaser().isBlank()) details.append("\nAnriss: ").append(story.teaser());
         if (!story.reasons().isEmpty()) details.append("\nWarum sie zählt: ").append(String.join(", ", story.reasons()));
-        details.append("\nview_read liest die Meldungen dieses Fensters, view_point rahmt diese mit Worten aus der Überschrift ein.");
+        details.append("\ndata_article liest den Text dazu (id ").append(story.code()).append("), data_news alles, was dieses Fenster zeigt. "
+                + "view_point rahmt die Meldung mit Worten aus ihrer Überschrift ein.");
         AdvisorComposer.get().attach(new AdvisorAttachment(Suggestions.NEWS_ITEM, name, details.toString()));
     }
 

@@ -37,6 +37,9 @@ import java.util.Set;
 public record NewsReport(String id, String title, String teaser, String language, Instant time, NewsTimePrecision precision,
                          Instant seen, NewsKind kind, List<Carrier> carriers, List<String> instruments, List<NewsLink> links,
                          List<String> countries, List<String> categories) {
+    /** So many characters has a short name, see {@link #code}. */
+    private static final int CODE = 6, LETTERS = 26;
+
     /**
      * One place a report was read at.
      *
@@ -133,6 +136,23 @@ public record NewsReport(String id, String title, String teaser, String language
         NewsReport all = other.and(this);
         return new NewsReport(id, title, all.teaser, all.language, time, precision, all.seen, kind, all.carriers, all.instruments, all.links, all.countries,
                 union(categories, other.categories));
+    }
+
+    /**
+     * A short name for it, such as {@code k3j9x2}. A model passes that on without a slip; ids are long, and some of them are
+     * made of addresses. A report always has the same one, also after a restart, because a conversation goes on then.
+     */
+    public String code() {
+        long hash = 7;
+        for (int i = 0; i < id.length(); i++) hash = hash * 1_000_003 + id.charAt(i);
+        // A letter first, so that nobody takes it for a number.
+        StringBuilder code = new StringBuilder().append((char) ('a' + Math.floorMod(hash, LETTERS)));
+        long rest = Math.floorDiv(hash, (long) LETTERS);
+        for (int i = 1; i < CODE; i++) {
+            code.append(Character.forDigit((int) Math.floorMod(rest, (long) Character.MAX_RADIX), Character.MAX_RADIX));
+            rest = Math.floorDiv(rest, (long) Character.MAX_RADIX);
+        }
+        return code.toString();
     }
 
     /** Whether it is known from the broker's public pages only. */

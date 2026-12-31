@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import static com.aresstack.aitrader.application.news.reaction.PriceCourseTest.BERLIN;
 import static com.aresstack.aitrader.application.news.reaction.PriceCourseTest.XETRA;
@@ -32,6 +33,12 @@ class ReactionTextTest {
         // On the day of the report itself there is no first day yet.
         assertEquals(List.of("Seitdem: −3 %"), ReactionText.moves(moved(null, null, -3.0), now, BERLIN));
         assertEquals("Xetra, 14:30", ReactionText.place(moved(null, null, -3.0), now, BERLIN));
+    }
+
+    @Test void insideASentenceTheMoveOfTheFirstDayCounts() {
+        assertEquals(Optional.of("Kurs am ersten Tag danach −4 %"), ReactionText.first(moved(-2.1, -4.0, 0.5)));
+        assertEquals(Optional.of("Kurs seitdem +0,5 %"), ReactionText.first(moved(-2.1, null, 0.5)), "that day still runs");
+        assertEquals(Optional.empty(), ReactionText.first(waiting(at("15 15:30"))));
     }
 
     @Test void beforeTheOpeningItSaysWhenTradingGoesOn() {

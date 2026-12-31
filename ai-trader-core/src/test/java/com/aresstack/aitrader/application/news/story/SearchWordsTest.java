@@ -33,6 +33,16 @@ class SearchWordsTest {
         assertTrue(finds("500", "S&P 500 mit Rekord"));
     }
 
+    @Test void aWordIsAlsoFoundWithTheUmlautOfItsPlural() {
+        assertTrue(finds("zoll halbleiter", "US-Zölle auf Halbleiter steigen"));
+        assertTrue(finds("zug", "Neue Züge für Musterstadt"));
+        assertTrue(finds("zölle", "Streit über Zölle"));
+        assertFalse(finds("öl", "Olympia beginnt"), "typed with an umlaut it has to be one");
+        assertFalse(finds("uber", "Streit über Zölle"), "the first letter counts");
+        assertFalse(finds("\"zoll\"", "Zölle steigen"), "in quotation marks the exact wording counts");
+        assertFalse(finds("KA", "Kämpfe an der Grenze"), "an abbreviation still stands alone");
+    }
+
     @Test void anAbbreviationInCapitalsStandsAlone() {
         assertTrue(finds("KI", "KI-Boom geht weiter"));
         assertFalse(finds("KI", "Kirche verkauft Aktien"));

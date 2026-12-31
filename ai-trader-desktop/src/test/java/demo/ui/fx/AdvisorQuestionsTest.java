@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.advisors.Advisor;
 import com.aresstack.aitrader.application.advisors.AdvisorBrief;
 import com.aresstack.aitrader.application.advisors.AdvisorModel;
 import com.aresstack.aitrader.application.advisors.AdvisorTools;
+import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.ToolTopic;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -78,6 +79,7 @@ class AdvisorQuestionsTest {
             Wie waren die letzten Quartalszahlen? → earnings
             Wie wirkt sich der Zollstreit auf meine Aktien aus? → world
             Welche Nachrichten gibt es zu Siemens? → world
+            Was steht da in den Nachrichten? → world
             Wann entscheidet die EZB? → world
             Welche Branche läuft gerade am besten? → sector
             Welcher ETF auf Halbleiter ist am günstigsten? → etf
@@ -130,11 +132,28 @@ class AdvisorQuestionsTest {
         }
     }
 
+    /** Whoever has the news in front of them may ask any advisor, not only the one for politics, and need not say which window. */
+    @Test
+    void everyAdvisorCanReadTheNewsTheUserSees() throws Exception {
+        try (DemoDesk desk = DemoDesk.open(home)) {
+            List<String> blind = new ArrayList<>();
+            for (Advisor advisor : Advisor.staff()) {
+                for (String question : List.of("Kannst du die Nachrichten lesen?", "Was steht da in den Nachrichten?", "Lies mir die Meldung vor.", "Fass das mal zusammen.")) {
+                    if (!offered(desk, advisor, question).containsAll(List.of("data_news", "data_article"))) blind.add(advisor.id() + ": " + question);
+                }
+            }
+            assertEquals(List.of(), blind);
+        }
+    }
+
     /** The topics of the tools the trading advisor is given for a question at the beginning of a conversation. */
     private static Set<String> topics(DemoDesk desk, String question) {
         Advisor advisor = Advisor.staff().stream().filter(one -> one.id().equals(Advisor.TRADE)).findFirst().orElseThrow();
+        return offered(desk, advisor, question).stream().map(ToolTopic::of).collect(Collectors.toCollection(TreeSet::new));
+    }
+
+    private static List<String> offered(DemoDesk desk, Advisor advisor, String question) {
         var request = new AdvisorModel.Request(advisor.id(), AdvisorBrief.of(advisor, LocalDate.of(2026, 3, 2), true), List.of(new AdvisorModel.Turn(true, question)));
-        return new AdvisorTools(() -> desk.application().toolbox(), tool -> true).offer(request).tools().stream()
-                .map(tool -> ToolTopic.of(tool.name())).collect(Collectors.toCollection(TreeSet::new));
+        return new AdvisorTools(() -> desk.application().toolbox(), tool -> true).offer(request).tools().stream().map(DeskTool::name).toList();
     }
 }

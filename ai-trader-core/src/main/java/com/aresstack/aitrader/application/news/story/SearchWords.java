@@ -19,6 +19,9 @@ import java.util.stream.Collectors;
  * <p>A short word is only found where a word begins: whoever looks for SAP does not mean "disappointing". Written in
  * capitals it is an abbreviation and stands alone: "KI" finds "KI-Boom", but not "Kirche". A company is also found by its
  * other names, so "VW" finds what is written about Volkswagen, and no headline writes "SAP SE".
+ *
+ * <p>"Zoll" also finds "Zölle". What was typed with an umlaut has to be written with it, so "Öl" does not find "Olympia",
+ * and the first letter counts, or a name like "Uber" would be found wherever something is about something else.
  */
 final class SearchWords {
     private static final int SHORT = 3;
@@ -32,11 +35,14 @@ final class SearchWords {
      *
      * @param begins    whether it has to stand at the beginning of a word
      * @param alone     whether the word has to end with it
+     * @param exact     whether an umlaut in the news counts as another letter than the vowel without its dots
      * @param companies ISINs of the companies that are called so
      */
-    private record Word(String text, boolean begins, boolean alone, Set<String> companies) {
+    private record Word(String text, boolean begins, boolean alone, boolean exact, Set<String> companies) {
         boolean in(String said) {
-            for (int at = said.indexOf(text); at >= 0; at = said.indexOf(text, at + 1)) {
+            String read = exact ? said : withoutDots(said);
+            for (int at = read.indexOf(text); at >= 0; at = read.indexOf(text, at + 1)) {
+                if (said.charAt(at) != text.charAt(0)) continue;
                 if (begins && at > 0 && Character.isLetterOrDigit(said.charAt(at - 1))) continue;
                 if (!alone || ends(said, at + text.length())) return true;
             }
@@ -72,7 +78,7 @@ final class SearchWords {
             if (parts.group(1) != null) {
                 quoted = true;
                 String phrase = plain(parts.group(1).strip());
-                if (!phrase.isEmpty()) words.add(new Word(phrase, true, true, Set.of()));
+                if (!phrase.isEmpty()) words.add(new Word(phrase, true, true, true, Set.of()));
                 continue;
             }
             Arrays.stream(BETWEEN.split(parts.group())).filter(piece -> !piece.isBlank()).forEach(pieces::add);
@@ -80,7 +86,8 @@ final class SearchWords {
         if (pieces.stream().anyMatch(piece -> !legalForm(piece))) pieces.removeIf(SearchWords::legalForm);
         for (String piece : pieces) {
             boolean small = piece.length() <= SHORT;
-            words.add(new Word(plain(piece), small, small && piece.length() > 1 && piece.chars().allMatch(Character::isUpperCase), called(piece, named)));
+            String text = plain(piece);
+            words.add(new Word(text, small, small && piece.length() > 1 && piece.chars().allMatch(Character::isUpperCase), !withoutDots(text).equals(text), called(piece, named)));
         }
         return new SearchWords(words, quoted ? Set.of() : calledTogether(pieces, named));
     }
@@ -125,6 +132,11 @@ final class SearchWords {
     /** Whether all words would occur if any of these were said as well, each as {@link #plain} writes it. */
     boolean fitWithAny(Collection<String> labels, String said, Collection<String> about) {
         return words.stream().allMatch(word -> word.fits(said, about) || labels.stream().anyMatch(word::in));
+    }
+
+    /** Every umlaut as the vowel it is made of, at the same place. */
+    private static String withoutDots(String text) {
+        return text.replace('ä', 'a').replace('ö', 'o').replace('ü', 'u');
     }
 
     /** Small letters, without the dots and apostrophes inside of words. */

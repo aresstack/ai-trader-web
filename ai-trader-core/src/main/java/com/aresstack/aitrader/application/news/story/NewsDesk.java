@@ -2,8 +2,10 @@ package com.aresstack.aitrader.application.news.story;
 
 import com.aresstack.aitrader.application.LiveNews;
 import com.aresstack.aitrader.application.impact.Companies;
+import com.aresstack.aitrader.application.impact.Company;
 import com.aresstack.aitrader.application.news.CombinedNews;
 import com.aresstack.aitrader.application.news.NewsInGerman;
+import com.aresstack.aitrader.application.news.NewsMerger;
 import com.aresstack.aitrader.application.news.NewsSourceState;
 import com.aresstack.aitrader.application.news.PublicNews;
 import com.aresstack.aitrader.application.news.story.StoryFilter.Focus;
@@ -28,10 +30,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -46,6 +50,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * All news of the program in one place: the broker's headlines, the additional sources and the user's subscriptions,
@@ -67,6 +72,10 @@ import java.util.function.Supplier;
  * ({@link #search}).
  *
  * <p>Every answer is a finished picture ({@link Board}) that is told to {@link #onChange}; nobody waits for a source.
+ * Whoever wants to know something reads that picture, or the days before it with {@link #past}: a question never asks a
+ * source again, so what was read stays there to be read while a source refuses to answer. Sources are asked by the desk
+ * alone: on its own time, because the user wants it ({@link #read}), and about one security ({@link #about}), however many
+ * windows and advisors ask for it.
  * All work is done on one background thread, which is never interrupted: a broken off question can cost the
  * connection to the broker. The public pages are read slowly, so they have a thread of their own.
  */
@@ -131,6 +140,14 @@ public final class NewsDesk implements AutoCloseable {
             return stories.stream().filter(story -> !story.reports().getLast().time().isBefore(start)).toList();
         }
 
+        /** These stories and those found in older days, each once: some of those may be here as well, because somebody asked for the news of one security. */
+        public List<NewsStory> and(List<NewsStory> older) {
+            if (older.isEmpty()) return stories;
+            Set<String> known = new HashSet<>();
+            older.forEach(story -> story.reports().forEach(report -> known.add(report.id())));
+            return Stream.concat(stories.stream().filter(story -> story.reports().stream().noneMatch(report -> known.contains(report.id()))), older.stream()).toList();
+        }
+
         /** The story one of whose reports has this id. */
         public Optional<NewsStory> story(String reportId) {
             for (NewsStory story : stories) if (story.id().equals(reportId)) return Optional.of(story);
@@ -154,6 +171,10 @@ public final class NewsDesk implements AutoCloseable {
 
     /** What was brought in of older days beside what the board holds in full: how far back, and what belongs to it. */
     private record Further(LocalDate back, Predicate<NewsReport> wanted) {
+    }
+
+    /** When the desk last looked after one security; {@code over} is done once the board has what came of it. */
+    private record Inquiry(Instant at, CompletableFuture<Void> over) {
     }
 
     private final Supplier<LiveNews> broker;
@@ -185,12 +206,14 @@ public final class NewsDesk implements AutoCloseable {
         return thread;
     });
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
+    private final CompletableFuture<Void> begun = new CompletableFuture<>();
     private final AtomicInteger watching = new AtomicInteger();
     private final AtomicBoolean reading = new AtomicBoolean();
     private final AtomicBoolean arranging = new AtomicBoolean();
     /** The securities whose next older page is on its way. */
-    private final Set<String> goingBack = java.util.concurrent.ConcurrentHashMap.newKeySet();
-    private final Map<String, Instant> companies = new HashMap<>();
+    private final Set<String> goingBack = ConcurrentHashMap.newKeySet();
+    /** By the id of the security. */
+    private final Map<String, Inquiry> inquiries = new ConcurrentHashMap<>();
     private volatile Function<NewsStory, Optional<Double>> moves = story -> Optional.empty();
     private volatile Function<String, Optional<String>> names = isin -> Optional.empty();
     /** The user's shares as of the last picture. */
@@ -291,6 +314,29 @@ public final class NewsDesk implements AutoCloseable {
         return board;
     }
 
+    /**
+     * The same for a caller that may wait, e.g. an advisor's tool: right after the start there is something on it, or the
+     * first reading is over, or the patience is. Never call it on the interface thread.
+     */
+    public Board board(Duration patience) {
+        CountDownLatch there = new CountDownLatch(1);
+        Runnable look = () -> {
+            if (!board.loading() || !board.stories().isEmpty()) there.countDown();
+        };
+        try (Subscription changes = onChange(look)) {
+            look.run();
+            there.await(patience.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
+        return board;
+    }
+
+    /** Done once every source was asked for the first time since the start; until then the board may only hold what was kept. */
+    public CompletableFuture<Void> firstReading() {
+        return begun.copy();
+    }
+
     public NewsLook look() {
         return look;
     }
@@ -313,9 +359,31 @@ public final class NewsDesk implements AutoCloseable {
         return new StoryText(german.get(), maker.companies(), names);
     }
 
+    /** The headline of a story in the language the user reads: a foreign one in German where there is a German version. */
+    public String headline(NewsStory story) {
+        return german.get().headline(story.lead().title()).map(HeadlineReader::plain).filter(title -> !title.isBlank()).orElse(story.title());
+    }
+
     /** What is known about the companies the stories name. */
     public Companies companies() {
         return maker.companies();
+    }
+
+    /** ISINs of the companies a report may be about: those its headline names and those a source relates it to. */
+    Set<String> isins(NewsReport report) {
+        return maker.companies(report);
+    }
+
+    /** What the user calls the security with this ISIN; empty when nobody has a name for it. */
+    public Optional<String> name(String isin) {
+        return names.apply(isin).or(() -> maker.companies().find(isin).map(Company::name)).filter(name -> !name.isBlank());
+    }
+
+    /** What a source is called, by the id a report was carried under. */
+    public String sourceName(String provider) {
+        if (provider.equals(PublicNews.PROVIDER)) return NewsMerger.COMDIRECT;
+        CombinedNews combined = more.get();
+        return combined == null ? provider : combined.labelOf(provider);
     }
 
     /** Told on the background thread whenever there is a new picture. */
@@ -343,18 +411,38 @@ public final class NewsDesk implements AutoCloseable {
     }
 
     /** Also reads what the additional sources, the broker and its public pages list about one security; at most every few minutes. */
-    public void about(Instrument instrument) {
-        if (instrument == null || instrument.id() == null || instrument.id().isBlank()) return;
-        run(() -> {
+    public CompletableFuture<Void> about(Instrument instrument) {
+        return about(instrument, COMPANY_AGAIN);
+    }
+
+    /**
+     * The same for somebody who is content with what the desk found a while ago. However many ask for the same security,
+     * it is looked after once.
+     *
+     * @param enough how long ago the last look may be
+     * @return done once the board has it, at once when nothing has to be read; nobody has to wait for it
+     */
+    public CompletableFuture<Void> about(Instrument instrument, Duration enough) {
+        if (instrument == null || instrument.id() == null || instrument.id().isBlank()) return CompletableFuture.completedFuture(null);
+        return inquiries.compute(instrument.id(), (id, last) -> last != null
+                && (!last.over().isDone() || Duration.between(last.at(), clock.instant()).compareTo(enough) < 0) ? last : inquire(instrument)).over();
+    }
+
+    /** When the desk last looked after this security alone; empty when it never did. */
+    public Optional<Instant> lookedAfter(Instrument instrument) {
+        return instrument == null || instrument.id() == null ? Optional.empty() : Optional.ofNullable(inquiries.get(instrument.id())).map(Inquiry::at);
+    }
+
+    private Inquiry inquire(Instrument instrument) {
+        Instant asked = clock.instant();
+        CompletableFuture<Void> listed = run(() -> {
             Instant now = clock.instant();
-            Instant asked = companies.get(instrument.id());
-            if (asked != null && Duration.between(asked, now).compareTo(COMPANY_AGAIN) < 0) return;
-            companies.put(instrument.id(), now);
+            // The broker answers at once, some of the others take their time.
+            byBroker(instrument, now);
             combine(instrument, now);
             arrange();
-            byBroker(instrument, now);
         });
-        readFirstPage(instrument);
+        return new Inquiry(asked, CompletableFuture.allOf(listed, readFirstPage(instrument)));
     }
 
     /** Older news on this security, a step further with every call, see {@link #olderAbout(Instrument, Focus)}. */
@@ -438,6 +526,63 @@ public final class NewsDesk implements AutoCloseable {
         return () -> ended.set(true);
     }
 
+    /**
+     * What is kept of the days before the board begins, for somebody who asks once: it is read from the disk and not
+     * brought in, and no source is asked.
+     *
+     * @param about the security whose news count; {@link Focus#none()} for all
+     * @param words as in {@link #search}; empty for whatever was written
+     * @param from  the first day that counts; null for as far back as anything is kept
+     * @param to    the last day that counts; null for all of them until the board begins
+     */
+    public CompletableFuture<Found> past(Focus about, String words, LocalDate from, LocalDate to) {
+        LocalDate until = before(to), first = from == null || from.isBefore(oldest()) ? oldest() : from;
+        return kept(() -> new ArchiveSearch(archive, finder, text()).all(about, words, until, first,
+                reports -> finder.stories(valid(reports), german.get()::headline, own, moves)), new Found(List.of(), until, null, true));
+    }
+
+    /**
+     * The single reports that are kept of the days before the board begins, for somebody who does not go by stories but
+     * e.g. by country. Making stories of whole weeks takes long, reading them does not.
+     *
+     * @param from the first day that counts
+     * @param to   the last day that counts; null for all of them until the board begins
+     */
+    public CompletableFuture<List<NewsReport>> past(LocalDate from, LocalDate to) {
+        LocalDate until = before(to), first = from.isBefore(oldest()) ? oldest() : from;
+        return kept(() -> {
+            List<NewsReport> all = new ArrayList<>();
+            for (LocalDate day = until.minusDays(1); !day.isBefore(first); day = day.minusDays(1)) all.addAll(archive.read(day));
+            return List.copyOf(valid(all));
+        }, List.of());
+    }
+
+    /** The first day a look at older days does not read any more. */
+    private LocalDate before(LocalDate last) {
+        LocalDate reach = board.reach();
+        return last != null && last.isBefore(reach) ? last.plusDays(1) : reach;
+    }
+
+    /** Reads what is on the disk beside the board, one question after the other. */
+    private <T> CompletableFuture<T> kept(Supplier<T> look, T nothing) {
+        CompletableFuture<T> told = new CompletableFuture<>();
+        try {
+            searches.execute(() -> {
+                T found = nothing;
+                try {
+                    found = look.get();
+                } catch (RuntimeException failure) {
+                    LOG.log(System.Logger.Level.WARNING, "Gespeicherte Nachrichten nicht gelesen", failure);
+                } finally {
+                    told.complete(found);
+                }
+            });
+        } catch (RejectedExecutionException closed) {
+            told.complete(nothing);
+        }
+        return told;
+    }
+
     private boolean reachTo(LocalDate day) {
         LocalDate wanted = day.isBefore(oldest()) ? oldest() : day;
         if (!wanted.isBefore(reach)) return false;
@@ -516,14 +661,15 @@ public final class NewsDesk implements AutoCloseable {
     // --- The broker's public pages -------------------------------------------------------------------
 
     /** The newest headlines on a security; they are not read again while they are fresh. */
-    private void readFirstPage(Instrument instrument) {
+    private CompletableFuture<Void> readFirstPage(Instrument instrument) {
         String isin = isin(instrument);
         PublicNews.Kind kind = kind(instrument);
-        if (isin.isEmpty() || kind == null) return;
-        onSite(() -> {
+        if (isin.isEmpty() || kind == null) return CompletableFuture.completedFuture(null);
+        // What was read is taken over by the worker; whatever it is given after that comes later.
+        return onSite(() -> {
             Progress known = progress.get(isin);
             if (known == null || Duration.between(known.at(), clock.instant()).compareTo(PAGE_AGAIN) >= 0) readPage(isin, kind, 0);
-        });
+        }).thenCompose(read -> run(() -> { }));
     }
 
     private void readPage(String isin, PublicNews.Kind kind, int page) {
@@ -575,7 +721,7 @@ public final class NewsDesk implements AutoCloseable {
 
     /** Reads the public pages that are due now and waits for them, for whoever checks this source; never call it on the screen's thread. */
     public void readSite() {
-        java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+        CountDownLatch done = new CountDownLatch(1);
         onSite(() -> {
             try {
                 listsAt = null;
@@ -591,20 +737,16 @@ public final class NewsDesk implements AutoCloseable {
         }
     }
 
-    private void onSite(Runnable task) {
-        try {
-            pages.execute(guarded(() -> {
-                try {
-                    task.run();
-                } catch (RuntimeException unreadable) {
-                    Source before = siteState;
-                    siteState = new Source(SITE, fromSite.size(), reason(unreadable).isBlank() ? "nicht erreichbar" : reason(unreadable), before == null ? null : before.asOf(), false);
-                    arrangeSoon();
-                }
-            }));
-        } catch (RejectedExecutionException ended) {
-            // The program ends.
-        }
+    private CompletableFuture<Void> onSite(Runnable task) {
+        return on(pages, () -> {
+            try {
+                task.run();
+            } catch (RuntimeException unreadable) {
+                Source before = siteState;
+                siteState = new Source(SITE, fromSite.size(), reason(unreadable).isBlank() ? "nicht erreichbar" : reason(unreadable), before == null ? null : before.asOf(), false);
+                arrangeSoon();
+            }
+        });
     }
 
     /** @param about the security whose page it is; its older news are shown as well, those of a list of everything are not */
@@ -676,7 +818,7 @@ public final class NewsDesk implements AutoCloseable {
         if (feed == null) brokerState = NewsSourceState.off("");
         else {
             try {
-                brokerHeadlines = feed.load(null);
+                brokerHeadlines = feed.fresh();
                 brokerState = NewsSourceState.ok(now);
                 brokerAt = now;
             } catch (RuntimeException unreachable) {
@@ -691,6 +833,7 @@ public final class NewsDesk implements AutoCloseable {
         if (followed == null && combined != null) followed = running;
         loading = false;
         arrange();
+        begun.complete(null);
     }
 
     /** A subscription was ordered, cancelled or read: its headlines are taken over now, and no other source is asked for that. */
@@ -823,12 +966,26 @@ public final class NewsDesk implements AutoCloseable {
         return text == null ? "" : text;
     }
 
-    private void run(Runnable task) {
+    private CompletableFuture<Void> run(Runnable task) {
+        return on(worker, task);
+    }
+
+    /** @return done once the task is over, however it ended */
+    private static CompletableFuture<Void> on(ExecutorService thread, Runnable task) {
+        CompletableFuture<Void> over = new CompletableFuture<>();
         try {
-            worker.execute(guarded(task));
+            thread.execute(() -> {
+                try {
+                    guarded(task).run();
+                } finally {
+                    over.complete(null);
+                }
+            });
         } catch (RejectedExecutionException ended) {
             // The program ends.
+            over.complete(null);
         }
+        return over;
     }
 
     private static Runnable guarded(Runnable task) {

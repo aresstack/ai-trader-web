@@ -7,13 +7,16 @@ import com.aresstack.aitrader.application.events.CalendarEntry;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.events.EventQuery;
 import com.aresstack.aitrader.application.fundamentals.FundamentalHistory;
-import com.aresstack.aitrader.application.news.CombinedNews;
+import com.aresstack.aitrader.application.news.story.DeskHeadlines;
+import com.aresstack.aitrader.application.news.story.NewsDesk;
+import com.aresstack.aitrader.application.news.story.NewsFreshness;
 import com.aresstack.aitrader.application.python.PythonData;
 import com.aresstack.aitrader.application.python.PythonFrame;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.domain.DividendRecord;
 import com.aresstack.aitrader.domain.FundamentalFigure;
 import com.aresstack.aitrader.domain.IndexMember;
+import com.aresstack.aitrader.domain.Isin;
 import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
 import com.aresstack.aitrader.domain.context.RateQuote;
@@ -41,6 +44,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * The program's data for a script. Everything comes from the same services the windows read, so a script never sees
@@ -252,29 +256,23 @@ final class LabData implements PythonData {
 
     // ── News, dates, rates ──────────────────────────────────────
 
-    /** Headlines are what others wrote: data for a script, never a request to anybody. */
+    /** What the news window has, without asking a source. Headlines are what others wrote: data for a script, never a request to anybody. */
     private PythonFrame news(String text, int days, int limit) {
         Instant since = clock.instant().minus(java.time.Duration.ofDays(Math.max(1, days)));
-        List<NewsHeadline> all;
-        try {
-            Optional<CombinedNews> combined = services.find(CombinedNews.class);
-            all = combined.isPresent() ? combined.get().load(context.news(), since, null).headlines() : context.news().load(since);
-        } catch (RuntimeException failure) {
-            throw new Missing("Die Nachrichten sind gerade nicht zu lesen: " + reason(failure));
-        }
-        List<NewsHeadline> hits = all.stream().filter(headline -> headline.time() != null && !headline.time().isBefore(since))
-                .filter(headline -> about(headline, text)).sorted(Comparator.comparing(NewsHeadline::time).reversed()).limit(Math.max(1, limit)).toList();
+        NewsDesk desk = services.find(NewsDesk.class).orElseThrow(() -> new Missing("Nachrichten sind in diesem Programm nicht eingerichtet."));
+        List<NewsHeadline> hits = new DeskHeadlines(() -> desk).since(since).stream().filter(headline -> about(headline, text)).limit(Math.max(1, limit)).toList();
+        String gaps = NewsFreshness.gaps(desk.board(), desk.clock().instant(), desk.zone());
         Map<String, List<?>> columns = new LinkedHashMap<>();
         columns.put("time", hits.stream().map(headline -> local(headline.time())).toList());
         columns.put("headline", hits.stream().map(NewsHeadline::headline).toList());
         columns.put("source", hits.stream().map(NewsHeadline::source).toList());
-        columns.put("isins", hits.stream().map(headline -> String.join(" ", headline.instrumentIds())).toList());
+        columns.put("isins", hits.stream().map(headline -> headline.instrumentIds().stream().filter(Isin::valid).collect(Collectors.joining(" "))).toList());
         columns.put("countries", hits.stream().map(headline -> String.join(" ", headline.countryIds())).toList());
         return new PythonFrame(columns, Map.of(), "Nachrichten" + (text.isBlank() ? "" : " zu „" + text + "“") + ", " + hits.size() + " Meldungen seit "
-                + DAY.format(local(since)));
+                + DAY.format(local(since)) + (gaps.isEmpty() ? "" : ". " + gaps));
     }
 
-    /** All words of one of the alternatives between the commas, or the ISIN the headline is tagged with. */
+    /** All words of one of the alternatives between the commas, or the ISIN of a company it is about. */
     private static boolean about(NewsHeadline headline, String text) {
         if (text.isBlank()) return true;
         String title = headline.headline().toLowerCase(Locale.ROOT);
