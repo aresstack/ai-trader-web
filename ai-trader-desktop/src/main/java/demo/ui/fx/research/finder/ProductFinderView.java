@@ -2,11 +2,14 @@ package demo.ui.fx.research.finder;
 
 import com.aresstack.aitrader.application.finder.AnswerText;
 import com.aresstack.aitrader.application.finder.FittingProduct;
+import com.aresstack.aitrader.application.finder.FittingProducts.Gap;
+import com.aresstack.aitrader.application.finder.FittingProducts.Picked;
 import com.aresstack.aitrader.application.finder.FittingProducts.Request;
 import com.aresstack.aitrader.application.finder.FittingProducts.Result;
 import com.aresstack.aitrader.application.finder.FittingProducts.State;
 import com.aresstack.aitrader.application.finder.Opinion;
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.trading.derivative.DerivativeAnalysis;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.Instrument;
@@ -14,6 +17,7 @@ import com.aresstack.aitrader.domain.finder.FinderKind;
 import com.aresstack.aitrader.domain.finder.ProductFamily;
 import com.aresstack.aitrader.domain.finder.ProductNames;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
+import com.aresstack.aitrader.domain.trading.derivative.Expectation;
 import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.connection.Offline;
@@ -46,10 +50,13 @@ import javafx.stage.Popup;
 import javafx.util.Duration;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -94,7 +101,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
     private final StackPane popupChart = new StackPane();
     private final VBox apart = new VBox(6);
     private final Companion more = new Companion(this, apart);
-    private final Subscription changes, login;
+    private final Subscription changes, login, links;
 
     private Instrument share;
     private Request asked;
@@ -117,6 +124,12 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
     private Opinion next;
     /** What the tab that is coming to the front showed when it was there last; null otherwise. */
     private Stand returning;
+    /** What the figures of the product to be replaced were asked for; null for none. */
+    private Former former;
+
+    /** @param at when the prices of the list were read, for the figures are asked for again together with them */
+    private record Former(String product, Expectation expectation, Instant at) {
+    }
 
     /**
      * What is looked for here and which product is chosen, for a tab that goes behind another one.
@@ -201,6 +214,9 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         });
         addEventFilter(javafx.scene.input.MouseEvent.MOUSE_ENTERED, event -> refreshWhenOld());
         changes = desk.onChange(this::changed);
+        links = desk.links().onChange(link -> Platform.runLater(() -> {
+            if (!closed && former == null) formerly();
+        }));
         login = Offline.follow(bank(), () -> {
             if (offline && !searching && !closed && share != null) signedOut();
         });
@@ -277,6 +293,8 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         closes = List.of();
         closesFor = "";
         volatility = 0;
+        former = null;
+        table.former(null);
         table.clear();
         if (returning != null && next != null && next.sameAs(returning.search().share())) table.prefer(returning.product());
         table.judge(null);
@@ -421,7 +439,8 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
 
     // ── Showing ─────────────────────────────────────────────────
 
-    private void show(Result answer) {
+    private void show(Result found) {
+        Result answer = withoutFormer(found);
         result = answer;
         shown = answer;
         boolean something = answer.products().values().stream().anyMatch(products -> !products.isEmpty());
@@ -441,8 +460,57 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
             room.loading("Passende Produkte werden gesucht …");
         }
         background(answer);
+        formerly();
         draw();
         compare();
+    }
+
+    // ── What is to be replaced ──────────────────────────────────
+
+    /** The product somebody holds and looks for a successor of, as soon as its terms are known. */
+    private Optional<DerivativeTerms> replaced() {
+        FinderDesk.Errand errand = share == null ? null : desk.errand(share);
+        return errand == null || errand.replaced() == null ? Optional.empty()
+                : desk.links().find(ProductLinks.instrument(errand.replaced())).terms().filter(terms -> ProductFamily.of(terms.type()).isPresent());
+    }
+
+    /** It has a line of its own and is not its own successor. */
+    private Result withoutFormer(Result answer) {
+        String old = replaced().map(terms -> terms.product().key()).orElse("");
+        if (old.isEmpty() || answer.all().stream().noneMatch(product -> product.product().key().equals(old))) return answer;
+        Map<ProductFamily, List<FittingProduct>> others = new LinkedHashMap<>();
+        answer.products().forEach((family, products) -> others.put(family, products.stream().filter(product -> !product.product().key().equals(old)).toList()));
+        return new Result(answer.request(), answer.state(), answer.expectation(), others, answer.share(), answer.gaps(), answer.inputs(), answer.currency(), answer.done(), answer.total(), answer.message(), answer.at());
+    }
+
+    /** Its figures for the same expectation and the same money, above those that could take its place. */
+    private void formerly() {
+        DerivativeTerms terms = replaced().orElse(null);
+        if (terms == null) {
+            former = null;
+            table.former(null);
+            return;
+        }
+        if (result == null || result.expectation() == null) return;
+        Former wanted = new Former(terms.product().key(), result.expectation(), result.at());
+        boolean same = former != null && former.product().equals(wanted.product()) && former.expectation().equals(wanted.expectation());
+        if (same && (!result.finished() || wanted.equals(former))) return;
+        former = wanted;
+        if (!same) table.former(ProductRow.former(terms, null, "Die Zahlen dazu werden gerade geholt."));
+        Request request = result.request();
+        desk.context().worker().execute(() -> {
+            Result valued;
+            try {
+                valued = desk.products().value(request, List.of(Picked.of(terms)));
+            } catch (RuntimeException unanswered) {
+                valued = null;
+            }
+            FittingProduct now = valued == null ? null : valued.all().stream().findFirst().orElse(null);
+            String reason = now != null ? "" : valued == null || valued.gaps().isEmpty() ? "Dafür gibt es gerade keinen Kurs." : valued.gaps().stream().map(Gap::reason).findFirst().orElseThrow();
+            Platform.runLater(() -> {
+                if (!closed && wanted.equals(former)) table.former(ProductRow.former(terms, now, reason));
+            });
+        });
     }
 
     /** The sentence at the top: what the user said and what came of it. */
@@ -612,9 +680,12 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
                 looking = false;
                 if (closed || share == null) return;
                 if (answer != null && wanted == look && answer.expectation() != null && next != null) {
-                    shown = answer;
+                    shown = withoutFormer(answer);
                     room.content();
-                    table.show(answer, desk.today());
+                    // Nobody asks the bank for its price while the mouse moves.
+                    replaced().ifPresent(terms -> table.former(ProductRow.former(terms, null, "Die Zahlen dazu kommen, sobald du loslässt.")));
+                    former = null;
+                    table.show(shown, desk.today());
                 }
                 // The mouse has gone on meanwhile.
                 if (next != null && !next.equals(opinion)) look(next);
@@ -807,6 +878,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         soon.stop();
         running.close();
         changes.close();
+        links.close();
         login.close();
         payoff.close();
         popup.hide();
