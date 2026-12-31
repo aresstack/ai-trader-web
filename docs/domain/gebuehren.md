@@ -141,10 +141,11 @@ comdirect wirklich nimmt.
 | `UsualOrder` | die sechs üblichen Orders der Seite und des Beraters |
 | `TypicalCosts` | Gebühr mit Annahme, für Vorausschauen und Rückblicke |
 | `CheaperOrder` | wie viele Stück mehr die Gebühr sparen |
+| `OrderOutlook` | was nach beiden Gebühren herauskommt: am Ziel, am Stopp, beim Verkauf, und ab welchem Kurs ein Kauf im Plus ist |
 | `VenueComparison` | was eine Order an jedem Handelsplatz kostet, siehe [Kurse und Börsenplätze](../oberflaeche/kurse-und-boersenplaetze.md) |
 | `FeeSettings.open(…)` | öffnet die Seite aus einem anderen Fenster |
 | `FeeTools` | `trader_fees` |
 
 Tests: `JsonFeeTariffSourceTest`, `FeeToolsTest` (`ai-trader-adapter-local`), `OwnConditionsTest`, `TariffCostPlanningTest`,
-`TypicalCostsTest`, `CheaperOrderTest` (`ai-trader-core`), `ReplayMarketGroupTest` (`ai-trader-analysis`), `FeesPageTest`,
-`TariffViewTest`, `CheaperOrderInTicketTest` (Fenster).
+`TypicalCostsTest`, `CheaperOrderTest`, `OrderOutlookTest` (`ai-trader-core`), `ReplayMarketGroupTest` (`ai-trader-analysis`),
+`FeesPageTest`, `TariffViewTest`, `CheaperOrderInTicketTest`, `OrderOutlookInTicketTest` (Fenster).

@@ -29,6 +29,13 @@ Depotauswahl wie die Depots der Bank und benutzt dieselben Fenster. Alles bleibt
   nach einem Klick unter den Positionen, wie viel Zeit und Bewegung er noch braucht.
 - **Menge:** Stück, Anteil am Guthaben oder am Bestand, oder ein Betrag in Euro. Gerechnet wird mit dem Kurs, für den das
   Geld reichen muss: Ein Kauf, der auf einen höheren Kurs wartet, bekommt entsprechend weniger Stück.
+- **Menge nach dem Verlust:** „Höchstens 100 € Verlust“ im selben Menü trägt so viele Stück ein, dass am Stopp nicht mehr als
+  dieser Betrag verloren geht, beide Gebühren eingerechnet. Betrag und größter Einsatz stehen in „Mein Handel“. Wer dort selbst
+  etwas eingestellt hat und mehr riskiert, bekommt in der Maske den Vorschlag „Mit 76 Stück höchstens 100 € Verlust“.
+- **Was dabei herauskommt:** Eine Zeile sagt es nach allen Gebühren in Euro: „Am Ziel etwa +240 €, am Stopp etwa −130 €“, bei
+  einem Kauf ohne beides „Im Plus ab 5,22 € (+4,1 %)“, bei einem Verkauf „Ergebnis etwa +45 €“. Dieselbe Zeile steht in der
+  Rückfrage und in der Ordermaske für ein Depot der Bank. Dort zählen deren Preisliste und der Einstand aus dem Depot
+  (`OrderOutlook`, `BankOutlook`).
 - **Verfügbar:** Depot, Ordermaske und Fußzeile nennen dieselbe Zahl, das Geld für den nächsten Kauf. Was offene
   Kauforders festhalten, steht im Tooltip.
 - **Ziel und Stopp:** beim Kauf gleich mit festlegen. Nach der Ausführung liegen beide als Verkaufsorder im Depot, eine
