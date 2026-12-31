@@ -48,7 +48,6 @@ final class IndexTable extends LineTable {
                 .offAtFirst(time, country, sector, members)
                 .explain(price, "Der Stand des Index in Punkten.")
                 .explain(change, "Veränderung am letzten Handelstag. Steht neben der Überschrift ein Tag, ist er gemeint, weil es heute noch keine Kurse gibt.")
-                .explain(course, "Schlussstände der letzten drei Monate. Grün heißt höher als am Anfang, rot tiefer.")
                 .explain(high, "So weit steht der Index unter dem höchsten Stand der letzten zwölf Monate.")
                 .explain(members, "So viele Werte des Index nennt comdirect.")
                 .explain(time, "Von wann der Kurs ist.")

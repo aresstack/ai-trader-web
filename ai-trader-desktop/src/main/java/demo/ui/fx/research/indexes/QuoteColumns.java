@@ -43,6 +43,9 @@ final class QuoteColumns<L> {
     private final Clock clock;
     private final Map<TableColumnBase<?, ?>, ToDoubleFunction<Quoted>> numbers = new IdentityHashMap<>();
     private final Map<TableColumnBase<?, ?>, Function<Quoted, ? extends Comparable<?>>> words = new IdentityHashMap<>();
+    private TableColumns columns;
+    private TableColumn<L, Stored> line;
+    private LineSpan span = LineSpan.MONTHS;
 
     /** @param security of a line; null for one without */
     QuoteColumns(TableView<L> table, Function<L, Quoted> security, Clock clock) {
@@ -100,14 +103,23 @@ final class QuoteColumns<L> {
         return column;
     }
 
-    /** The last three months as a small line. */
+    /** The last weeks or months as a small line, see {@link #span}. */
     TableColumn<L, Stored> line(String id) {
-        TableColumn<L, Stored> column = number(id, "3 Monate", row -> {
-            double[] closes = row.stored().get().line();
+        line = number(id, span.title(), row -> {
+            double[] closes = row.stored().get().line(span);
             return closes.length < 2 ? Double.NaN : closes[closes.length - 1] / closes[0];
         }, Quoted::stored);
-        column.setCellFactory(cells -> new LineCell<>());
-        return column;
+        line.setCellFactory(cells -> new LineCell());
+        return line;
+    }
+
+    /** How far back the small line goes from now on; its title says it. */
+    void span(LineSpan next) {
+        if (next == span) return;
+        span = next;
+        line.setText(span.title());
+        columns.explain(line, span.about());
+        table.refresh();
     }
 
     /** @param order what the column is sorted by */
@@ -148,6 +160,7 @@ final class QuoteColumns<L> {
      * @param usual the width up to which this holds
      */
     TableColumns filledByName(TableColumns columns, TableColumn<L, ?> name, double usual) {
+        this.columns = columns.explain(line, span.about());
         table.widthProperty().map(width -> width.doubleValue() < NARROW ? SHORT_NAME : usual).addListener((observable, before, comfort) -> columns.fills(name, comfort));
         return columns.fills(name, usual);
     }
@@ -234,21 +247,21 @@ final class QuoteColumns<L> {
         }
     }
 
-    private static final class LineCell<L> extends TableCell<L, Stored> {
-        private final Sparkline line = new Sparkline();
+    private final class LineCell extends TableCell<L, Stored> {
+        private final Sparkline drawn = new Sparkline();
 
         LineCell() {
-            line.setPrefSize(64, 18);
-            line.setMaxHeight(18);
-            setGraphic(line);
+            drawn.setPrefSize(64, 18);
+            drawn.setMaxHeight(18);
+            setGraphic(drawn);
         }
 
         @Override protected void updateItem(Stored stored, boolean empty) {
             super.updateItem(stored, empty);
-            double[] closes = empty || stored == null ? new double[0] : stored.line();
-            line.setVisible(closes.length > 1);
-            if (closes.length > 1) line.show(Arrays.stream(closes).boxed().toList(), closes[0]);
-            else line.clear();
+            double[] closes = empty || stored == null ? new double[0] : stored.line(span);
+            drawn.setVisible(closes.length > 1);
+            if (closes.length > 1) drawn.show(Arrays.stream(closes).boxed().toList(), closes[0]);
+            else drawn.clear();
         }
     }
 }

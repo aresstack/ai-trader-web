@@ -7,7 +7,11 @@ import demo.ui.fx.research.indexes.IndexesView.Show;
 import demo.ui.fx.research.screener.DemoMarkets;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.TableCell;
+import javafx.scene.control.TableView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
@@ -46,7 +50,7 @@ class BranchListTest extends IndexesOnScreen {
         await("a course for every line that can have one", () -> {
             List<BranchRow> rows = rows(view);
             return rows.stream().anyMatch(BranchRow::computed) && rows.stream().filter(row -> !row.without())
-                    .allMatch(row -> !Double.isNaN(row.price().get().change()) && row.stored().get().line().length > 40);
+                    .allMatch(row -> !Double.isNaN(row.price().get().change()) && row.stored().get().line(LineSpan.MONTHS).length > 40);
         });
     }
 
@@ -132,6 +136,50 @@ class BranchListTest extends IndexesOnScreen {
         List<BranchRow> without = fx(() -> rows(view).stream().filter(BranchRow::without).toList());
         assertEquals(more.count(), without.size());
         assertTrue(without.stream().allMatch(row -> List.of("zu wenige Unternehmen", "hier kein Unternehmen").contains(row.basis()) && !row.price().get().known()), "no number is made up");
+    }
+
+    /** Four weeks as in the watchlist, or three months. What is chosen holds for all lists of the window and stays. */
+    @Test void theSmallLinesShowThreeMonthsOrFourWeeks(@TempDir Path folder) throws Exception {
+        IndexesView view = lines(folder, 900);
+        assertEquals(List.of("3 Monate", "3 Monate"), fx(() -> titles(view)));
+        await("three months", () -> points(view, BANKS) == 63);
+        fx(() -> {
+            choice(view, "Kurslinie der letzten vier Wochen").fire();
+            return null;
+        });
+        assertEquals(List.of("4 Wochen", "4 Wochen"), fx(() -> titles(view)));
+        await("four weeks", () -> points(view, BANKS) == 20);
+        assertTrue(view.branches().isVisible(), "the view itself stays");
+        fx(() -> {
+            type(view, "Technologie");
+            view.show(Show.PLACES);
+            return null;
+        });
+        assertEquals("4 Wochen", fx(() -> title(view.table(), "index-line")));
+
+        IndexesView again = window("window", 900);
+        assertEquals(List.of("4 Wochen", "4 Wochen"), fx(() -> titles(again)), "another window finds it as it was left");
+        assertTrue(fx(() -> ((RadioMenuItem) choice(again, "Kurslinie der letzten vier Wochen")).isSelected()));
+    }
+
+    private static MenuItem choice(IndexesView view, String label) {
+        return ((MenuButton) view.lookup("#index-show")).getItems().stream().filter(item -> label.equals(item.getText())).findFirst().orElseThrow();
+    }
+
+    /** What stands above the small lines of the list and of the companies beside it. */
+    private static List<String> titles(IndexesView view) {
+        return List.of(title(view.branches(), "branch-line"), title(view.detailPart().table(), "share-line"));
+    }
+
+    private static String title(TableView<?> list, String column) {
+        return list.getColumns().stream().filter(one -> column.equals(one.getId())).findFirst().orElseThrow().getText();
+    }
+
+    /** From how many closes the small line of a line of business is drawn. */
+    private static int points(IndexesView view, String branch) {
+        return view.branches().lookupAll(".table-cell").stream().map(node -> (TableCell<?, ?>) node)
+                .filter(cell -> "branch-line".equals(cell.getTableColumn().getId()) && cell.getTableRow().getItem() instanceof Line.Business line && line.branch().name().equals(branch))
+                .map(cell -> (javafx.scene.shape.Path) cell.lookup(".line")).mapToInt(drawn -> drawn.getElements().size()).findFirst().orElse(0);
     }
 
     @Test void theArrowUnfoldsTheIndexesAndSelectsNothing(@TempDir Path folder) throws Exception {

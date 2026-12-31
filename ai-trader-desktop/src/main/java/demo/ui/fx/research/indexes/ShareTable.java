@@ -62,7 +62,6 @@ final class ShareTable extends TableView<ShareRow> {
         if (wide) fit.optional(price, country, sector, course, month, year, week, high, indexes, time, isin).offAtFirst(indexes, time, isin);
         else fit.optional(price, course, month, year, week, high, time, country, sector, indexes, isin).offAtFirst(time, country, sector, indexes, isin);
         columns = fit.explain(change, "Veränderung am letzten Handelstag." + (wide ? "" : " Ein Klick stellt die größten Verlierer nach oben, noch einer wieder die Gewinner."))
-                .explain(course, "Schlusskurse der letzten drei Monate. Grün heißt höher als am Anfang, rot tiefer.")
                 .explain(high, "So weit steht der Kurs unter dem höchsten der letzten zwölf Monate.")
                 .explain(country, "Das Land, in dem das Unternehmen seinen Sitz hat.")
                 .explain(sector, "Die Branche, in der das Unternehmen arbeitet.")
@@ -161,6 +160,12 @@ final class ShareTable extends TableView<ShareRow> {
         int at = selected == null ? -1 : rows.indexOf(selected);
         if (at >= 0) getSelectionModel().clearAndSelect(at);
         else getSelectionModel().clearSelection();
+    }
+
+    /** How far back the small lines go from now on. */
+    void span(LineSpan span) {
+        quotes.span(span);
+        arrange();
     }
 
     /** Selects a company and brings it into view; false when it is not in the list. */

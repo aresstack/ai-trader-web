@@ -97,7 +97,7 @@
     "window": "indices",
     "answer": "Stell die Marktübersicht auf „Nach Branche“. Dann steht jede Branche mit einer kleinen Kurve da, und daneben, wie viel Prozent sie heute, in einem Monat und in einem Jahr gewonnen oder verloren hat.\nUnter dem Namen liest du, woher die Zahlen kommen. Gibt es für die Branche einen Index, sind es seine. Gibt es keinen, nimmt das Programm den Durchschnitt aus ihren Aktien und schreibt „berechnet“ dazu.",
     "steps": [
-      {"say": "Hier hat jede Branche ihre eigene kleine Kurve, von den Autos bis zu den Versicherungen. Grün heißt, sie steht höher als vor drei Monaten.", "do": [{"open": {"window": "indices"}}, {"set": {"window": "indices", "setting": "Ansicht", "value": "Nach Branche"}}, {"point": {"window": "indices", "target": "3 Monate", "table": "branch-catalog"}}]},
+      {"say": "Hier hat jede Branche ihre eigene kleine Kurve, von den Autos bis zu den Versicherungen. Grün heißt, sie steht höher als vor drei Monaten.", "do": [{"open": {"window": "indices"}}, {"set": {"window": "indices", "setting": "Ansicht", "value": "Nach Branche"}}, {"set": {"window": "indices", "setting": "Ansicht", "value": "Kurslinie der letzten drei Monate"}}, {"point": {"window": "indices", "target": "3 Monate", "table": "branch-catalog"}}]},
       {"say": "Klick eine an, dann siehst du ihre Firmen, die Gewinner des Tages zuerst. Liest du unter dem Namen das Wort berechnet, gibt es keinen Index dafür, und das Programm hat selbst gerechnet.", "do": [{"select": {"window": "indices", "row": "2", "table": "branch-catalog"}}]}
     ],
     "lesson": "usa/elf-branchen"

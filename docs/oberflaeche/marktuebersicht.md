@@ -35,8 +35,10 @@ der Veränderung. Weitere Spalten holt ein Rechtsklick auf die Spaltentitel.
 
 ![Branchen in der Marktübersicht](../screenshots/marktuebersicht-branchen-metal.png)
 
-Linie, Prozentwerte, Farben und Zeiträume sind dieselben Bausteine wie in der Watchlist und in „Nach Region“
-(`QuoteColumns`, `Sparkline`). Alles rechnet sich von selbst neu, sobald neue Kurse da sind.
+Linie, Prozentwerte und Farben sind dieselben Bausteine wie in der Watchlist und in „Nach Region“ (`QuoteColumns`,
+`Sparkline`). Die Linie zeigt drei Monate oder wie in der Watchlist die letzten vier Wochen; das steht im Menü der Ansicht zur
+Wahl und gilt für alle Listen des Fensters. Eine Linie des laufenden Tages gibt es hier nicht: Gespeichert werden von allen
+Indizes und Aktien nur Tageskurse. Alles rechnet sich von selbst neu, sobald neue Kurse da sind.
 
 ### Woher die Zahlen einer Branche kommen
 

@@ -185,6 +185,12 @@ abstract class LineTable extends TableView<Line> {
                 .ifPresentOrElse(first -> select(first.isin()), () -> getSelectionModel().clearSelection());
     }
 
+    /** How far back the small lines go from now on. */
+    void span(LineSpan span) {
+        quotes.span(span);
+        if (sorted()) arrange();
+    }
+
     /** Whether the user has put the rows in an order of their own. */
     boolean sorted() {
         return !getSortOrder().isEmpty();

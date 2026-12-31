@@ -57,7 +57,9 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.ProgressBar;
+import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.SplitPane;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
@@ -130,7 +132,7 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
     private static final long NOW_AND_THEN = TimeUnit.SECONDS.toNanos(25);
     private static final String ALL = "";
     /** Under these names a window keeps what it shows. */
-    private static final String SHOWN = "index-show", RANGE = "index-range", SELECTED = "-selected", OPEN = "-open";
+    private static final String SHOWN = "index-show", LINE = "index-line", RANGE = "index-range", SELECTED = "-selected", OPEN = "-open";
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d. MMMM", Locale.GERMAN).withZone(ZoneId.of("Europe/Berlin"));
 
     private final DesktopContext context;
@@ -141,6 +143,7 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
     private final String owner = "indexes-" + UUID.randomUUID();
 
     private final ChoiceMenu<Show> show = new ChoiceMenu<>("Ansicht");
+    private final Map<LineSpan, RadioMenuItem> spans = new EnumMap<>(LineSpan.class);
     private final SearchField search = new SearchField("");
     private final ToggleIconButton narrow = new ToggleIconButton(Icons.FILTER, "Nach Region, Land und Branche filtern");
     private final CompactComboBox<String> regions = new CompactComboBox<>(value -> value.isEmpty() ? "Alle Regionen" : value);
@@ -219,6 +222,7 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
         });
 
         for (Show one : Show.values()) show.add(one, one.label());
+        spans();
         show.setId("index-show");
         show.setAccessibleText("Ansicht");
         show.setOnChosen(this::show);
@@ -354,6 +358,27 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
         box.setMinWidth(USE_PREF_SIZE);
     }
 
+    /** Below the views stands how far back the small lines go, as in the menu of the watchlist. */
+    private void spans() {
+        ToggleGroup one = new ToggleGroup();
+        for (LineSpan span : LineSpan.values()) {
+            RadioMenuItem item = new RadioMenuItem(span.label());
+            item.setToggleGroup(one);
+            item.setOnAction(event -> {
+                own.put(LINE, span.name());
+                span(span);
+            });
+            spans.put(span, item);
+        }
+        show.commands(List.copyOf(spans.values()));
+    }
+
+    private void span(LineSpan span) {
+        spans.get(span).setSelected(true);
+        for (LineTable list : lists()) list.span(span);
+        for (ShareTable list : List.of(companies, detail.table())) list.span(span);
+    }
+
     /** What the window showed last. */
     private void restore() {
         shown = own.get(SHOWN).flatMap(name -> value(Show.values(), name)).orElse(Show.PLACES);
@@ -362,6 +387,7 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
             own.own(list.getId() + SELECTED).ifPresent(row -> wanted.put(list, row));
             own.get(list.getId() + OPEN).ifPresent(names -> list.open(Set.of(names.split("\\|"))));
         }
+        span(own.get(LINE).flatMap(name -> value(LineSpan.values(), name)).orElse(LineSpan.MONTHS));
         Range range = own.get(RANGE).flatMap(name -> value(Range.values(), name)).orElse(Range.HALF);
         detail.range().setWanted(range);
         detail.chart().range(range);

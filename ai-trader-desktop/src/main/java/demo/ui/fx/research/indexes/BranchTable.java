@@ -77,7 +77,6 @@ final class BranchTable extends LineTable {
                 .offAtFirst(time)
                 .explain(name, "Darunter steht, woher die Zahlen kommen: von einem Index oder berechnet aus den Aktien der Branche.")
                 .explain(change, "Veränderung am letzten Handelstag. Steht neben der Überschrift ein Tag, ist er gemeint, weil es heute noch keine Kurse gibt.")
-                .explain(course, "Verlauf der letzten drei Monate. Grün heißt höher als am Anfang, rot tiefer.")
                 .explain(high, "So weit steht die Branche unter ihrem höchsten Stand der letzten zwölf Monate.")
                 .explain(companies, "So viele Unternehmen der Branche kennt das Programm hier.")
                 .explain(count, "So viele Indizes hat comdirect für die Branche. Der Pfeil vor dem Namen zeigt sie.")
