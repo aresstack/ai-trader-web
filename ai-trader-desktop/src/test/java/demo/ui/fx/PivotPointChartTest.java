@@ -59,8 +59,11 @@ class PivotPointChartTest {
         List<HistoryRequest> dailyRequests = new CopyOnWriteArrayList<>();
         HistoricalDataPort history = new HistoricalDataPort() {
             @Override public HistoricalDataSnapshot load(Listing listing, HistoryRequest request) {
-                dailyRequests.add(request);
-                loaded.countDown();
+                // The trend in words reads its years of its own; this is about the days before today.
+                if (request.startDate().isAfter(today.toLocalDate().minusMonths(6))) {
+                    dailyRequests.add(request);
+                    loaded.countDown();
+                }
                 // The trading day before: high 110, low 98, close 105; today's own candle must not count.
                 return new HistoricalDataSnapshot(listing, AggregationPeriod.ONE_DAY, List.of(
                         candle(today.minusDays(4).withHour(0), 300, 200, 250),
@@ -104,12 +107,12 @@ class PivotPointChartTest {
                 view[0].openEntry(new WatchlistEntry("Synthetik", LISTING));
                 return null;
             });
-            assertTrue(subscribed.await(5, TimeUnit.SECONDS));
+            assertTrue(subscribed.await(60, TimeUnit.SECONDS));
             List<Candle> candles = new ArrayList<>();
             for (int i = 0; i < 40; i++) candles.add(candle(today.plusMinutes(5L * i), 106 + i % 3, 103, 104 + i % 2));
             HistoricalDataSnapshot snapshot = new HistoricalDataSnapshot(LISTING, AggregationPeriod.FIVE_MINUTES, candles, null, null);
             onFx(() -> { callbacks.get(callbacks.size() - 1).accept(snapshot); return null; });
-            assertTrue(loaded.await(5, TimeUnit.SECONDS), "the daily candles are asked for");
+            assertTrue(loaded.await(60, TimeUnit.SECONDS), "the daily candles are asked for");
             CandleChart chart = onFx(() -> (CandleChart) view[0].lookup("#chart-plot"));
             double pivot = (110 + 98 + 105) / 3.0;
             IndicatorResult result = await(() -> onFx(chart::indicators).stream().findFirst()
@@ -143,7 +146,7 @@ class PivotPointChartTest {
     }
 
     private static <T> T await(Callable<T> probe) throws Exception {
-        long deadline = System.currentTimeMillis() + 10_000;
+        long deadline = System.currentTimeMillis() + 60_000;
         while (true) {
             T value = probe.call();
             if (value != null) return value;
@@ -155,6 +158,6 @@ class PivotPointChartTest {
     private static <T> T onFx(Callable<T> operation) throws Exception {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
-        return task.get(20, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }

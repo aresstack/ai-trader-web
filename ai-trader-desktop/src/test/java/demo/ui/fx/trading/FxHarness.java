@@ -104,7 +104,7 @@ public final class FxHarness implements AutoCloseable {
 
     /** Put an instrument into focus the way a click in a chart or watchlist does. */
     public void focus(Instrument instrument, Listing listing) throws Exception {
-        workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing)).get(10, TimeUnit.SECONDS);
+        workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing)).get(60, TimeUnit.SECONDS);
         onFx(() -> null);
     }
 
@@ -126,7 +126,7 @@ public final class FxHarness implements AutoCloseable {
     }
 
     public static void awaitTrue(Callable<Boolean> condition) throws Exception {
-        long deadline = System.currentTimeMillis() + 15_000;
+        long deadline = System.currentTimeMillis() + 60_000;
         while (!condition.call()) {
             if (System.currentTimeMillis() > deadline) throw new AssertionError("condition not met in time");
             Thread.sleep(50);

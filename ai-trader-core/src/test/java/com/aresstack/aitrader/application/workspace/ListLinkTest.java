@@ -221,6 +221,28 @@ class ListLinkTest {
         assertEquals("", narrowed(chart));
     }
 
+    @Test void theNewsAreNarrowedLikeAListAndShowOneInstrumentAllTheSame() {
+        String news = window(PanelKind.NEWS);
+        pick(window(PanelKind.WATCHLIST), sap);
+        run(new ShowPlace(window(PanelKind.INDICES), JAPAN));
+        run(new ShowBranch(news, CHIPS));
+        assertEquals("Japan, Halbleiter", narrowed(news));
+        assertEquals("Japan, Halbleiter", narrowed(window(PanelKind.INDICES)));
+        assertEquals("SAP", shown(news));
+    }
+
+    /** They may show their share all the while, and nobody sees the place behind it. */
+    @Test void aClickIntoNewsOfTheirOwnNarrowsNobody() {
+        String news = window(PanelKind.NEWS);
+        link(news, null);
+        run(new ShowPlace(news, JAPAN));
+        assertEquals("Japan", state().scope(FOCUS_GROUP).name(), "a choice in them does");
+        run(new ShowPlace(null, INDIA));
+        run(new FocusPanel(news));
+        assertEquals("Indien", state().scope(FOCUS_GROUP).name());
+        assertEquals("Japan", narrowed(news));
+    }
+
     @Test void placeAndLineOfBusinessHoldTogether() {
         String overview = window(PanelKind.INDICES);
         run(new ShowPlace(overview, JAPAN));

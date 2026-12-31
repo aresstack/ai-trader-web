@@ -68,6 +68,17 @@ class DailyScheduleTest {
     }
 
     @Test
+    void whileAnExchangeRestsTheMorningsReportStaysTheRightOne() {
+        assertEquals(DailyKind.BEFORE_NEW_YORK, schedule.fitting(at("2026-03-03", 14, 0)));
+        // New Year on a Friday: nothing opens in the afternoon, and nothing closes at night.
+        for (int hour : new int[] {9, 14, 20}) assertEquals(DailyKind.MORNING, schedule.fitting(at("2027-01-01", hour, 0)), hour + " Uhr");
+        // New York rests, Frankfurt trades and closes.
+        assertEquals(DailyKind.MORNING, schedule.fitting(at("2027-01-18", 14, 0)));
+        assertEquals(DailyKind.EVENING, schedule.fitting(at("2027-01-18", 20, 0)));
+        assertEquals(DailyKind.WEEK, schedule.fitting(at("2026-12-26", 14, 0)));
+    }
+
+    @Test
     void theReportBeforeNewYorkMovesWithItsOpening() {
         assertEquals(at("2026-03-03", 15, 0), schedule.at(DailyKind.BEFORE_NEW_YORK, LocalDate.parse("2026-03-03"), LocalTime.of(15, 0)));
         assertEquals(at("2026-03-10", 14, 0), schedule.at(DailyKind.BEFORE_NEW_YORK, LocalDate.parse("2026-03-10"), LocalTime.of(15, 0)));

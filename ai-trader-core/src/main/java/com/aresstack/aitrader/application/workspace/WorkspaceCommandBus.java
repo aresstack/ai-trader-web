@@ -181,7 +181,8 @@ public final class WorkspaceCommandBus implements CommandBus {
         return switch (command) {
             case SelectInstrument select -> selectInstrument(workspace(), select);
             case SelectListing select -> selectListing(workspace(), select);
-            case PickInstrument pick -> dispatch(addressed(workspace().state(), pick));
+            // Only one that changes no window gets here; its chart is all there is to it, see showChart.
+            case PickInstrument ignored -> CommandResult.ok(workspace().state());
             case ShowPlace show -> narrow(workspace(), show.panelId(), scope -> scope.withPlace(show.place()));
             case ShowBranch show -> narrow(workspace(), show.panelId(), scope -> scope.withBranch(show.branch()));
             case OpenPanel open -> openFresh(workspace(), open);
@@ -527,10 +528,12 @@ public final class WorkspaceCommandBus implements CommandBus {
 
     /**
      * Where a pick in a list is meant for: a list with a plain chain speaks to everybody, one with a colour to the
-     * windows of that colour, and an unlinked one keeps the pick to itself.
+     * windows of that colour, and an unlinked one keeps the pick to itself. If that one shows an instrument of its own,
+     * such as the news of one share, it goes on showing it: a company named there is no reason to leave the share.
      */
     private static WorkspaceCommand addressed(WorkspaceState state, WorkspaceCommand command) {
         return switch (command) {
+            case PickInstrument pick when list(state, pick.panelId()).filter(list -> !list.linked() && list.kind().instrumentBound()).isPresent() -> pick;
             case PickInstrument pick -> new SelectInstrument(list(state, pick.panelId()).map(PanelState::pickGroup).orElse(WorkspaceState.DEFAULT_GROUP),
                     pick.instrument(), pick.listing(), pick.instrumentId(), pick.panelId());
             case SelectInstrument pick when WorkspaceState.DEFAULT_GROUP.equals(pick.group()) -> list(state, pick.sourcePanelId())
@@ -544,6 +547,10 @@ public final class WorkspaceCommandBus implements CommandBus {
         return state.window(panelId).filter(panel -> panel.kind().lists());
     }
 
+    private Optional<Instrument> instrument(PickInstrument pick) {
+        return pick.instrument() != null ? Optional.of(completeMasterData(pick.instrument())) : resolveInstrument(pick.instrumentId());
+    }
+
     /**
      * What was picked is there to be seen: a chart opens where none goes by the list, and it comes forward where no
      * window of the centre that goes by the list is in sight.
@@ -555,7 +562,7 @@ public final class WorkspaceCommandBus implements CommandBus {
         synchronized (chartLock) {
             WorkspaceState state = workspace.state();
             PanelState list = list(state, pick.panelId()).orElse(null);
-            if (list != null && !list.linked()) return ownChart(workspace, list);
+            if (list != null && !list.linked()) return ownChart(workspace, list, pick);
             String group = list == null ? WorkspaceState.FOCUS_GROUP : list.group();
             // One that is hidden behind the list, in the same slot, cannot be shown without taking the list away.
             List<PanelState> charts = state.fromBackToFront().stream().filter(panel -> panel.kind() == PanelKind.CHART && group.equals(panel.group()))
@@ -564,7 +571,8 @@ public final class WorkspaceCommandBus implements CommandBus {
             if (charts.isEmpty()) return openPanel(workspace, new OpenPanel(PanelKind.CHART, group, null, false)).reference();
             String chart = charts.stream().filter(state::onScreen).reduce((back, front) -> front).orElseGet(charts::getLast).panelId();
             CentralWindows.Area area = areaOrUsual(state.perspectiveId());
-            boolean seen = state.panelsInGroup(group).stream()
+            // The news it was picked in need not show it themselves.
+            boolean seen = state.panelsInGroup(group).stream().filter(panel -> list == null || !panel.panelId().equals(list.panelId()))
                     .filter(panel -> panel.kind() == PanelKind.CHART || panel.kind().instrumentBound() && state.inCenter(panel.panelId()))
                     .anyMatch(panel -> CentralWindows.inSight(state, panel, area));
             if (!seen || pick.chart() == PickInstrument.Chart.IN_FRONT) workspace.update(current -> forward(current, chart));
@@ -573,9 +581,10 @@ public final class WorkspaceCommandBus implements CommandBus {
     }
 
     /** An unlinked list speaks to no other window: the pick gets a chart of its own, unless there is one already. */
-    private String ownChart(Workspace workspace, PanelState list) {
+    private String ownChart(Workspace workspace, PanelState list, PickInstrument pick) {
         WorkspaceState state = workspace.state();
-        Selection picked = state.selection(list.selectionGroup()).orElse(null);
+        Selection picked = list.kind().instrumentBound() ? instrument(pick).map(instrument -> new Selection(instrument, pick.listing())).orElse(null)
+                : state.selection(list.selectionGroup()).orElse(null);
         if (picked == null) return null;
         Optional<PanelState> there = state.fromBackToFront().stream().filter(panel -> panel.kind() == PanelKind.CHART && !panel.linked())
                 .filter(panel -> state.selectionOf(panel.panelId()).filter(shown -> shown.instrument().id().equals(picked.instrument().id())).isPresent())
@@ -742,7 +751,8 @@ public final class WorkspaceCommandBus implements CommandBus {
         PanelState panel = panelId == null ? null : state.panel(panelId).orElse(null);
         if (panel == null) return;
         if (panel.kind().instrumentBound()) activeWindows.worked(state, panel.selectionGroup(), panelId);
-        if (!panel.kind().narrowedBy().isEmpty()) leadLists(workspace(), panel);
+        // A click into the news of a security is no word about a place, even if the window has one in reserve.
+        if (!panel.kind().narrowedBy().isEmpty() && !panel.kind().instrumentBound()) leadLists(workspace(), panel);
     }
 
     /** A new independent window that starts with the given instrument; no other window changes. */

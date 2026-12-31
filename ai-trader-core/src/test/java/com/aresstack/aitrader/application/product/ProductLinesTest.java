@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static com.aresstack.aitrader.application.product.ProductWorld.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -63,10 +64,14 @@ class ProductLinesTest {
         return lines;
     }
 
-    /** Asks as a chart does: once more after everything has been worked out. */
     private List<String> shown(ProductLines lines, Listing venue) {
-        lines.lines(SHARE, venue);
-        return lines.lines(SHARE, venue).stream().map(line -> line.label() + " @ " + line.price().stripTrailingZeros().toPlainString()).toList();
+        return shown(lines, venue, SHARE);
+    }
+
+    /** Asks as a chart does: once more after everything has been worked out. */
+    private List<String> shown(ProductLines lines, Listing venue, Instrument window) {
+        lines.lines(SHARE, venue, window);
+        return lines.lines(SHARE, venue, window).stream().map(line -> line.label() + " @ " + line.price().stripTrailingZeros().toPlainString()).toList();
     }
 
     @Test void theMarksOfAHeldProductStandInTheChartOfTheShare() {
@@ -76,6 +81,11 @@ class ProductLinesTest {
         assertEquals(List.of("Basispreis @ 110", "Gewinnschwelle am 19.06. @ 120"), shown(lines, HOME));
         assertEquals(List.of(Kind.STRIKE, Kind.BREAK_EVEN), lines.lines(SHARE, HOME).stream().map(Line::kind).toList());
         assertEquals(List.of(), lines.lines(WARRANT, WARRANT_VENUE), "the product's own chart has other prices");
+    }
+
+    @Test void withoutWhatWasPaidTheBreakEvenIsThatOfAPurchaseNow() {
+        world.holds("DEMO-W", "300", null);
+        assertEquals(List.of("Basispreis @ 110", "Gewinnschwelle am 19.06. bei Kauf jetzt @ 122.2"), shown(lines(), HOME));
     }
 
     @Test void inAChartInEurosTheyStandInEuros() {
@@ -91,45 +101,95 @@ class ProductLinesTest {
         ProductLines lines = lines();
         assertEquals(List.of(), shown(lines, HOME), "a product nobody holds or looks at");
         lines.look(WARRANT);
-        assertEquals(List.of("Basispreis @ 110", "Gewinnschwelle am 19.06. bei Kauf jetzt @ 122.2"), shown(lines, HOME));
+        assertEquals(List.of("Basispreis @ 110", "Gewinnschwelle am 19.06. @ 122.2"), shown(lines, HOME));
         lines.look(world.links.get("DEMO-X").instrument());
         assertEquals("Basispreis @ 130", shown(lines, HOME).getFirst());
         world.holds("DEMO-W", "300", "1.00");
         assertEquals(List.of("DEMOW1: Basispreis", "DEMOX1: Basispreis"),
                 lines.lines(SHARE, HOME).stream().filter(line -> line.kind() == Kind.STRIKE).map(Line::label).toList());
         lines.look(SHARE);
-        assertEquals(2, lines.shown(SHARE).size(), "a share is not a product");
+        assertEquals(2, lines.shown(SHARE, SHARE).size(), "a share is not a product");
     }
 
     @Test void aWatchedProductIsOfferedButNotDrawn() {
         world.links.put("DEMO-X", call(product("DEMO-X", "Demo Call", "DEMOX1"), "130"));
         ProductLines lines = lines();
-        assertEquals(List.of(), lines.own(SHARE), "a search has shown them once, that is all");
+        assertEquals(List.of(), lines.own(SHARE, SHARE), "a search has shown them once, that is all");
         watched = List.of(InstrumentRef.of(SHARE), InstrumentRef.ofWkn("DEMOX1", ""));
-        assertEquals(List.of(world.links.get("DEMO-X")), lines.own(SHARE));
-        assertEquals(List.of(), lines.shown(SHARE));
-        lines.show(world.links.get("DEMO-X"), true);
-        assertEquals(List.of(world.links.get("DEMO-X")), lines.shown(SHARE));
+        assertEquals(List.of(world.links.get("DEMO-X")), lines.own(SHARE, SHARE));
+        assertEquals(List.of(), lines.shown(SHARE, SHARE));
+        lines.show(world.links.get("DEMO-X"), true, SHARE);
+        assertEquals(List.of(world.links.get("DEMO-X")), lines.shown(SHARE, SHARE));
     }
 
     @Test void whatIsSwitchedOffByHandStaysOff() {
         world.holds("DEMO-W", "300", "1.00");
         ProductLines lines = lines();
-        assertEquals(1, lines.shown(SHARE).size());
-        lines.show(world.links.get("DEMO-W"), false);
+        assertEquals(1, lines.shown(SHARE, SHARE).size());
+        lines.show(world.links.get("DEMO-W"), false, SHARE);
         assertEquals(List.of(), shown(lines, HOME));
         assertEquals(Map.of("DEMOW1", false), memory.current().marks());
-        lines.show(world.links.get("DEMO-W"), true);
+        lines.show(world.links.get("DEMO-W"), true, SHARE);
         assertEquals(2, shown(lines, HOME).size());
+        assertEquals(Map.of(), memory.current().marks(), "as usual: when it is sold, its marks go with it");
+    }
+
+    @Test void theWindowOfAProductShowsItsOwnMarksOnly() {
+        Instrument other = product("DEMO-X", "Demo Call", "DEMOX1");
+        world.links.put("DEMO-X", call(other, "130"));
+        world.holds("DEMO-W", "300", "1.00");
+        ProductLines lines = lines();
+        lines.look(other);
+        assertEquals(List.of("DEMOW1: Basispreis", "DEMOX1: Basispreis"), strikes(lines, SHARE), "the window of the share shows all of them");
+        assertEquals(List.of("Basispreis"), strikes(lines, WARRANT), "one alone needs no number");
+        assertEquals(List.of(new BigDecimal("130.00")), lines.lines(SHARE, HOME, other).stream().filter(line -> line.kind() == Kind.STRIKE).map(Line::price).toList());
+    }
+
+    @Test void aProductOnlyOpenedInAWindowLeavesNothingBehindInTheChartOfTheShare() {
+        ProductLines lines = lines();
+        assertEquals(List.of("Basispreis"), strikes(lines, WARRANT));
+        assertEquals(List.of(world.links.get("DEMO-W")), lines.own(SHARE, WARRANT), "offered in the menu of its window");
+        assertEquals(List.of(), strikes(lines, SHARE));
+        assertEquals(List.of(), lines.own(SHARE, SHARE));
+        int[] changes = {0};
+        charts.listen(() -> changes[0]++);
+        world.links.put("DEMO-W", call(WARRANT, "115"));
+        world.linked.accept(world.links.get("DEMO-W"));
+        assertEquals(1, changes[0], "its window hears of it when more is known");
+        assertEquals("Basispreis @ 115", shown(lines, HOME, WARRANT).getFirst());
+    }
+
+    @Test void whatIsChosenInTheWindowOfAProductCountsForItThereAlone() {
+        world.links.put("DEMO-X", call(product("DEMO-X", "Demo Call", "DEMOX1"), "130"));
+        ProductLink warrant = world.links.get("DEMO-W"), other = world.links.get("DEMO-X");
+        world.holds("DEMO-W", "300", "1.00");
+        ProductLines lines = lines();
+        lines.show(warrant, false, WARRANT);
+        assertEquals(List.of(), lines.shown(SHARE, WARRANT));
+        assertEquals(List.of(warrant), lines.shown(SHARE, SHARE));
+        lines.show(warrant, true, WARRANT);
+        lines.show(warrant, false, SHARE);
+        assertEquals(List.of(warrant), lines.shown(SHARE, WARRANT), "whoever opens the product wants to see its marks");
+        assertEquals(List.of(), lines.shown(SHARE, SHARE));
+        lines.show(other, true, WARRANT);
+        assertEquals(Set.of(warrant, other), Set.copyOf(lines.shown(SHARE, WARRANT)));
+        assertEquals(List.of(other), lines.shown(SHARE, SHARE));
+        lines.show(other, false, WARRANT);
+        assertEquals(List.of(warrant), lines.shown(SHARE, WARRANT));
+        assertEquals(Map.of("DEMOW1", false), memory.current().marks(), "only what is other than usual is kept");
+    }
+
+    private List<String> strikes(ProductLines lines, Instrument window) {
+        return lines.lines(SHARE, HOME, window).stream().filter(line -> line.kind() == Kind.STRIKE).map(Line::label).toList();
     }
 
     @Test void aProductLeavesTheChartWithItsLastDay() {
         world.holds("DEMO-W", "300", "1.00");
         ProductLines lines = lines();
         now = Instant.parse("2026-06-19T21:00:00Z");
-        assertEquals(1, lines.shown(SHARE).size());
+        assertEquals(1, lines.shown(SHARE, SHARE).size());
         now = Instant.parse("2026-06-20T06:00:00Z");
-        assertEquals(List.of(), lines.shown(SHARE), "nothing but the day has changed");
+        assertEquals(List.of(), lines.shown(SHARE, SHARE), "nothing but the day has changed");
     }
 
     @Test void aKnockOutHasOneLineForStrikeAndBarrier() {
@@ -162,6 +222,9 @@ class ProductLinesTest {
         lines.moved(drawn.get(2), SHARE, HOME, new BigDecimal("97"));
         lines.moved(lines.lines(SHARE, GERMANY).get(2), SHARE, GERMANY, new BigDecimal("80"));
         assertEquals(List.of("s DEMO-W DEMO-W.STU 1.70", "s DEMO-W DEMO-W.STU 2.00"), told);
+        lines.show(world.links.get("DEMO-W"), false, SHARE);
+        lines.moved(lines.lines(SHARE, HOME, WARRANT).get(2), SHARE, HOME, new BigDecimal("97"));
+        assertEquals("s DEMO-W DEMO-W.STU 1.70", told.get(2), "also in the window of the product, while the share does not show it");
     }
 
     @Test void whileThereAreNoPricesTheMarksStayWhereTheyAre() {

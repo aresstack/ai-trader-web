@@ -89,7 +89,7 @@ final class RatingsTab extends TabContent {
     /** In a narrow window the last one takes a line of its own. */
     private final FlowPane counts = new FlowPane(14, 2, count(Recommendation.BUY, buy), count(Recommendation.HOLD, hold), count(Recommendation.SELL, sell));
     private final Label only = Bits.wrapped("", "second");
-    private final Button connect = new Button("Verbinden");
+    private final Button connect = new Button(Offline.LOGIN);
     private final VBox lonely = new VBox(8, only, connect);
     private final Months months = new Months();
     private final VBox top = new VBox(6, counts, lonely);

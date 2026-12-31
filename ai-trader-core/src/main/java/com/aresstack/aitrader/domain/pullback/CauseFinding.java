@@ -74,6 +74,14 @@ public record CauseFinding(State state, List<PullbackCause> causes, List<CauseRe
         return causes.stream().findFirst();
     }
 
+    /**
+     * The reason over which shareholders may lose everything, wherever it stands among the others. Where there is one,
+     * neither earlier falls nor a plan for an entry say anything about this fall.
+     */
+    public Optional<PullbackCause> grave() {
+        return causes.stream().filter(cause -> cause.kind().grave()).findFirst();
+    }
+
     /** The search is over, whatever came of it. */
     public boolean done() {
         return state == State.FOUND || state == State.NONE;
