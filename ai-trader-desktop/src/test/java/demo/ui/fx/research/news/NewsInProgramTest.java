@@ -36,6 +36,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static demo.ui.fx.DemoDesk.await;
 import static demo.ui.fx.DemoDesk.onFx;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The news in the running program: what other windows open here, and what a change elsewhere brings. */
@@ -79,7 +80,7 @@ class NewsInProgramTest {
 
     /** "Wichtiges" is about nobody in particular, so the title names no share. One that is dropped on the window brings its news. */
     @Test void theTitleNamesAShareOnlyWhileTheNewsAreAboutIt() throws Exception {
-        Instrument chosen = DemoCompanies.all().get(0).instrument(), dropped = DemoCompanies.all().get(1).instrument();
+        Instrument chosen = DemoCompanies.all().get(0).instrument(), dropped = DemoCompanies.all().get(1).instrument(), picked = DemoCompanies.all().get(2).instrument();
         PanelState before = desk.workspace().state().panelOfKind(PanelKind.NEWS).orElseThrow();
         String window = before.panelId();
         desk.run(new WorkspaceCommand.ConfigureNews(window, new NewsSettings(Scope.THIS)));
@@ -91,10 +92,14 @@ class NewsInProgramTest {
         desk.run(new WorkspaceCommand.ConfigureNews(window, new NewsSettings(Scope.IMPORTANT)));
         await("what matters, and no share in the title", () -> !heading().startsWith("Direkt zu ") && named(window).isEmpty());
         assertEquals("Fenster " + window + " · Nachrichten", told(window).lines().findFirst().orElse(""), "an advisor is told the same");
-        desk.run(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, DemoCompanies.all().get(2).instrument()));
+        desk.run(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, picked));
         Thread.sleep(500);
         assertEquals("", named(window), "a share picked for the other windows changes neither");
         assertEquals("Wichtiges", onFx(() -> ((MenuButton) view().lookup("#news-scope")).getText()));
+        String beside = Stagehand.get().open(PanelKind.NEWS.id(), picked.name());
+        assertNotEquals(window, beside, "somebody who wants the news of the share does not find them there");
+        await("its news in a window of their own", () -> named(beside).equals(picked.name()));
+        desk.run(new WorkspaceCommand.ClosePanel(beside));
 
         desk.run(WorkspaceCommand.AssignInstrument.of(window, dropped, null));
         await("the news of " + dropped.name(), () -> isAbout(dropped) && named(window).equals(dropped.name()));

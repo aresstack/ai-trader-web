@@ -126,6 +126,10 @@ final class ListPanelFrame implements WorkspacePanel {
         return panel.outOfScope();
     }
 
+    @Override public ObservableValue<Boolean> aboutInstrument() {
+        return panel.aboutInstrument();
+    }
+
     @Override public void close() {
         panel.title().removeListener(renamed);
         lead.close();
