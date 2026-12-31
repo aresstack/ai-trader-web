@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.adapter.demo.app;
 
+import com.aresstack.aitrader.application.fundamentals.FundamentalHistory;
 import com.aresstack.aitrader.application.port.SecurityInfoPort;
 import com.aresstack.aitrader.application.sources.NotCovered;
 import com.aresstack.aitrader.domain.AnalystConsensus;
@@ -69,7 +70,10 @@ public final class DemoSecurityInfo implements SecurityInfoPort {
         int index = DemoCompanies.everywhere().indexOf(company) % 20;
         BigDecimal price = price(company);
         String currency = company.instrument().currency();
-        int current = clock.instant().atZone(ZONE).getYear();
+        // Those over there report every three months, and with them the one at home at Demo Xetra whose figures are in dollars.
+        List<DemoReports.Report> reports = currency.equals("USD") ? DemoReports.past(company.instrument().symbol(), clock.instant(), 8) : List.of();
+        // A whole year is out together with its fourth quarter; at the others it counts as reported once it is over.
+        int current = reports.isEmpty() ? today().getYear() : quarter(reports.getFirst()) / 4;
         Map<String, String> attributes = new LinkedHashMap<>();
         attributes.put("Sitz", american ? "Demo City" : "Demostadt");
         attributes.put("Gründung", String.valueOf(1950 + index * 4));
@@ -80,7 +84,7 @@ public final class DemoSecurityInfo implements SecurityInfoPort {
         CompanyProfile profile = new CompanyProfile(company.instrument().name(),
                 DemoPortraits.sentence(company) + " " + company.instrument().name() + " ist frei erfunden, alle Angaben auf dieser Seite sind ausgedacht.",
                 company.sector(), company.branch(), american ? "Demo-USA" : "Demoland", attributes);
-        DemoFigures business = new DemoFigures(company, price.doubleValue(), current);
+        DemoFigures business = reports.isEmpty() ? new DemoFigures(company, price.doubleValue(), current) : DemoFigures.told(company);
         Map<Integer, BigDecimal> closes = closes(company);
         Rows rows = new Rows("Mio. " + currency, currency);
         List<DividendRecord> dividends = new ArrayList<>();
@@ -107,8 +111,7 @@ public final class DemoSecurityInfo implements SecurityInfoPort {
                         yield == null ? null : BigDecimal.valueOf(yield).setScale(2, RoundingMode.HALF_EVEN), ""));
             }
         }
-        // The one at home at Demo Xetra that reports in dollars does it like the others over there.
-        if (currency.equals("USD")) quarters(rows, company, business);
+        if (!reports.isEmpty()) quarters(rows, reports, business);
         List<FundamentalFigure> figures = rows.figures();
         List<InfoSection> sections = new ArrayList<>(people.sections(business.year(current), price.doubleValue()));
         sections.add(new InfoSection("Hinweis", List.of("Angabe", "Wert"),
@@ -118,15 +121,19 @@ public final class DemoSecurityInfo implements SecurityInfoPort {
                 DataAvailability.AVAILABLE, sections, null);
     }
 
-    /** What American companies report every three months: the last eight quarters, the newest first, and the last four of them together. */
-    private void quarters(Rows rows, DemoCompanies.Company company, DemoFigures business) {
+    /** The quarter of the calendar a reported one ended in, counted as {@link FundamentalHistory#order} does. */
+    private static int quarter(DemoReports.Report report) {
+        return 4 * report.periodEnd().getYear() + (report.periodEnd().getMonthValue() + 2) / 3;
+    }
+
+    /** What a company reported every three months, the newest first, and the last four quarters together. */
+    private static void quarters(Rows rows, List<DemoReports.Report> reports, DemoFigures business) {
         List<DemoFigures.Year> told = new ArrayList<>();
-        for (DemoReports.Report report : DemoReports.past(company.instrument().symbol(), clock.instant(), 8)) {
-            // A quarter belongs to the year it began in, so none is reported for a year that is not over.
-            LocalDate began = report.periodEnd().withDayOfMonth(1).minusMonths(2);
-            int number = (began.getMonthValue() + 2) / 3;
-            DemoFigures.Year quarter = business.quarter(began.getYear(), number, report.figures().revenueActual().movePointLeft(6).doubleValue(), report.figures().epsActual().doubleValue());
-            rows.period("Q" + number + " " + began.getYear(), FundamentalFigure.Kind.HISTORICAL);
+        // Counted back from the newest: a report moved by a holiday must not leave a gap or name a quarter twice.
+        int order = quarter(reports.getFirst());
+        for (DemoReports.Report report : reports) {
+            DemoFigures.Year quarter = business.quarter(order, report.figures().revenueActual().movePointLeft(6).doubleValue(), report.figures().epsActual().doubleValue());
+            rows.period(FundamentalHistory.quarter(order--), FundamentalFigure.Kind.HISTORICAL);
             rows.result(quarter);
             rows.margins(quarter, business.money());
             rows.balance(quarter);

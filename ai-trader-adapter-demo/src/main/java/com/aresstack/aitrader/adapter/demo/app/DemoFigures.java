@@ -1,5 +1,7 @@
 package com.aresstack.aitrader.adapter.demo.app;
 
+import com.aresstack.aitrader.application.fundamentals.FundamentalHistory;
+
 import java.util.List;
 import java.util.Map;
 import java.util.function.ToDoubleFunction;
@@ -64,6 +66,11 @@ final class DemoFigures {
         trade = TRADES.getOrDefault(industry, USUAL);
     }
 
+    /** The business as the reports in the calendar tell it: the same on every day and whatever the share costs by then. */
+    static DemoFigures told(DemoCompanies.Company company) {
+        return new DemoFigures(company, company.open() == null ? 100 : Double.parseDouble(company.open()), DemoUsPrices.REFERENCE.getYear());
+    }
+
     Year year(int year) {
         double revenue, earnings, dividend;
         if (american != null) {
@@ -103,12 +110,13 @@ final class DemoFigures {
      * Three months of a year. What was sold and earned is what the company's report in the calendar says; what it owned at
      * their end lies between the balance sheets of the two years.
      *
-     * @param number  1 to 4
+     * @param order   which quarter it is, counted as {@link FundamentalHistory#order} does
      * @param revenue in millions
      */
-    Year quarter(int year, int number, double revenue, double earnings) {
+    Year quarter(int order, double revenue, double earnings) {
+        int year = (order - 1) / 4;
         Year before = year(year - 1), whole = year(year);
-        double part = number / 4d, shares = between(before.shares(), whole.shares(), part), debt = between(before.debt(), whole.debt(), part);
+        double part = (order - 4 * year) / 4d, shares = between(before.shares(), whole.shares(), part), debt = between(before.debt(), whole.debt(), part);
         return period(year, shares, revenue, earnings * shares, earnings, whole.dividend() / 4, between(before.equity(), whole.equity(), part), between(before.assets(), whole.assets(), part), debt,
                 between(before.cash(), whole.cash(), part), Double.isNaN(debt) ? 0 : debt * 0.01, year + part);
     }

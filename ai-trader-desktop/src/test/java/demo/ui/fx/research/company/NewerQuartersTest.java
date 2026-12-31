@@ -31,7 +31,7 @@ import static demo.ui.fx.research.company.ListUser.texts;
 import static demo.ui.fx.research.company.ListUser.unfolded;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** In late November the American companies of the demo have reported two quarters since their last whole year. */
+/** In late November the American companies of the demo have reported three quarters since their last whole year. */
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
 class NewerQuartersTest {
     @TempDir static Path home;
