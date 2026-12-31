@@ -151,7 +151,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
             lined();
         });
         if (WatchOrder.of(initial) != null) named = WatchOrder.of(initial);
-        model = new WatchModel(context, desk, SuppliedColumn.all(context), this);
+        model = new WatchModel(context, desk, SuppliedColumn.all(context.research()), this);
         bar = new WatchBar(new Choices());
         footer = new WatchFooter(this::reveal, () -> order(WatchOrder.URGENT));
         notes = new WatchNotes(context, workspace, desk, footer::notice);

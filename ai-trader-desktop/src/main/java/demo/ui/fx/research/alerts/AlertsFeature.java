@@ -107,8 +107,7 @@ public final class AlertsFeature {
         setup.services().provide(AlertActions.class, actions);
         setup.services().find(InstrumentActions.class).ifPresent(actions::install);
         AlertColumn column = new AlertColumn(desk, actions);
-        // The offers outlive the program in a test that starts it twice; each has its own column.
-        SuppliedColumn.offer(asking -> asking == context ? column : null);
+        SuppliedColumn.offer(setup.services(), column);
         AlertMemo memo = new AlertMemo(folder.resolve("window.json"), setup.environment().worker());
         setup.views().panel(PanelKind.ALERTS, (state, with, workspace) ->
                 new AlertsPanel(desk, actions, supplies, places, center, with, workspace, memo, view -> demo == null ? Optional.empty() : demo.trigger(view), clock));

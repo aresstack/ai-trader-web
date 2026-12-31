@@ -60,6 +60,11 @@ public final class GlobalSearch extends Region {
     private final DesktopContext context;
     private final FxPerspectives perspectives;
     private final SearchFieldWidth widths;
+    /** Kept here, because the choice of the width does not hold on to whoever listens. */
+    private final Runnable newWidth = () -> {
+        follow();
+        requestLayout();
+    };
     /** The visible field; its right edge is the right edge of this region, its left edge may lie outside of it. */
     private final HBox box = new HBox(6);
     private final Region grip = new Region();
@@ -101,11 +106,7 @@ public final class GlobalSearch extends Region {
         context.research().find(ProgramSearch.class).ifPresent(program -> finder.alsoFind(program, this::open));
         finder.offerActions(context.research());
         growth.addListener(observable -> requestLayout());
-        // The search lives as long as the title bar; the subscription may stay for the session.
-        widths.onChange(() -> {
-            follow();
-            requestLayout();
-        });
+        widths.onChange(newWidth);
         watchUse();
         field.focusedProperty().addListener((observable, was, focused) -> box.pseudoClassStateChanged(FOCUSED, focused));
     }
