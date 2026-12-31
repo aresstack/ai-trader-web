@@ -61,8 +61,8 @@ public final class DemoReports {
         }
     }
 
-    /** A company of Demo Xetra with its place in the thirteen weeks. */
-    private record German(DemoCompanies.Company company, int week, int weekday, MarketPhase phase, double price, double priceEarnings, double margin) {
+    /** A company of Demo Xetra with its place in the thirteen weeks and the business its reports tell of. */
+    private record German(DemoCompanies.Company company, int week, int weekday, MarketPhase phase, DemoFigures business) {
     }
 
     /** A small company of the calendar; it has neither a price nor a chart. */
@@ -182,14 +182,12 @@ public final class DemoReports {
 
     private static German german(DemoCompanies.Company company) {
         int[] place = GERMAN_WEEKS.get(company.instrument().id());
-        long seed = seed(company.instrument().symbol(), null);
         MarketPhase phase = switch (place[2]) {
             case 0 -> MarketPhase.UNKNOWN;
             case 1 -> MarketPhase.BEFORE_OPEN;
             default -> MarketPhase.AFTER_CLOSE;
         };
-        double price = company.open() == null ? 100 : Double.parseDouble(company.open());
-        return new German(company, place[0], place[1], phase, price, 11 + 14 * unit(seed, 1), 0.05 + 0.13 * unit(seed, 2));
+        return new German(company, place[0], place[1], phase, DemoFigures.told(company));
     }
 
     private static boolean american(German german) {
@@ -206,8 +204,9 @@ public final class DemoReports {
         for (LocalDate day : days(german.week(), german.weekday(), calendar(german), from, to)) {
             LocalDate period = period(day);
             long seed = seed(german.company().instrument().symbol(), day);
-            double earnings = german.price() / german.priceEarnings() / 4 * (0.9 + 0.2 * unit(seed, 3)) * Math.pow(1.06, period.getYear() - 2026);
-            double revenue = german.price() * german.company().shares() * 1_000_000d / german.priceEarnings() / german.margin() / 4;
+            // A quarter of what the page of the company says for the whole year.
+            DemoFigures.Year year = german.business().year(period.getYear());
+            double earnings = year.earnings() / 4 * (0.9 + 0.2 * unit(seed, 3)), revenue = year.revenue() * 1_000_000 / 4;
             EventTiming timing = EventTiming.on(day, german.phase(), american(german) ? MarketSession.NEW_YORK : MarketSession.BERLIN);
             double jump = german.company().instrument().id().equals(DemoPullback.INSTRUMENT_ID) ? 0.03 * (unit(seed, 4) - 0.4) : jump(german, day);
             reports.add(report(subject(german.company(), currency), timing, period, earnings, revenue, surprise(jump, seed), currency, seed));

@@ -11,7 +11,7 @@ import java.util.function.Predicate;
  * says the same thing about the same figure. The order is the one a table lists them in.
  */
 public enum CompanyFigure {
-    REVENUE(Statement.EARNINGS, Form.MONEY, "Umsatz", "Alles, was die Firma in einem Jahr eingenommen hat, vor Abzug der Kosten.",
+    REVENUE(Statement.EARNINGS, Form.MONEY, "Umsatz", "Alles, was die Firma einnimmt, vor Abzug der Kosten.",
             label -> label.startsWith("umsatz") && none(label, "rendite", "je aktie", "marge", "wachstum")),
     GROSS_PROFIT(Statement.EARNINGS, Form.MONEY, "Bruttogewinn",
             "Umsatz minus die Kosten für Waren und Herstellung. Miete, Werbung und Verwaltung sind noch nicht abgezogen.",
@@ -30,15 +30,15 @@ public enum CompanyFigure {
     PRETAX_INCOME(Statement.EARNINGS, Form.MONEY, "Gewinn vor Steuern",
             "Was nach allen Kosten und Zinsen übrig bleibt, bevor der Staat seine Steuern bekommt. Heißt auch Ergebnis der gewöhnlichen Geschäftstätigkeit.",
             label -> any(label, "ergebnis der gew", "gewinn vor steuern", "ergebnis vor steuern", "vorsteuerergebnis") && none(label, "je aktie")),
-    NET_INCOME(Statement.EARNINGS, Form.MONEY, "Jahresüberschuss", "Was am Ende des Jahres nach allen Kosten, Zinsen und Steuern übrig bleibt: der Gewinn.",
+    NET_INCOME(Statement.EARNINGS, Form.MONEY, "Jahresüberschuss", "Was nach allen Kosten, Zinsen und Steuern übrig bleibt: der Gewinn.",
             label -> any(label, "jahresüberschuss", "konzernergebnis", "ergebnis nach steuern", "nettogewinn") && none(label, "je aktie")
                     || label.equals("ergebnis") || label.equals("gewinn")),
     EPS(Statement.EARNINGS, Form.PER_SHARE, "Ergebnis je Aktie",
-            "Der Gewinn der Firma geteilt durch alle Aktien: So viel hat eine einzelne Aktie im Jahr verdient.",
+            "Der Gewinn der Firma geteilt durch alle Aktien: So viel davon entfällt auf eine einzelne Aktie.",
             label -> label.contains("je aktie") && any(label, "ergebnis", "gewinn") && none(label, "brutto", "vor steuern", "wachstum")),
     EPS_PRETAX(Statement.EARNINGS, Form.PER_SHARE, "Ergebnis je Aktie vor Steuern", "Der Gewinn vor Steuern geteilt durch alle Aktien. Heißt auch Ergebnis je Aktie brutto.",
             label -> label.contains("je aktie") && any(label, "ergebnis", "gewinn") && any(label, "brutto", "vor steuern") && none(label, "wachstum")),
-    DIVIDEND(Statement.EARNINGS, Form.PER_SHARE, "Dividende je Aktie", "Der Teil des Gewinns, den die Firma im Jahr je Aktie auszahlt.",
+    DIVIDEND(Statement.EARNINGS, Form.PER_SHARE, "Dividende je Aktie", "Der Teil des Gewinns, den die Firma je Aktie auszahlt.",
             label -> label.contains("dividende") && none(label, "rendite", "sonder", "vorzug", "summe", "zahlung", "wachstum")),
     PREFERRED_DIVIDEND(Statement.EARNINGS, Form.PER_SHARE, "Dividende Vorzugsaktien",
             "Dividende für Vorzugsaktien. Sie ist oft etwas höher, dafür dürfen diese Aktionäre nicht mitbestimmen.",
@@ -48,7 +48,7 @@ public enum CompanyFigure {
     PAYOUT(Statement.EARNINGS, Form.MONEY, "Ausschüttungssumme", "So viel Geld zahlt die Firma insgesamt als Dividende an alle Aktionäre aus.",
             label -> any(label, "ausschüttungssumme", "dividendenzahlung")),
     DEPRECIATION(Statement.EARNINGS, Form.MONEY, "Abschreibungen",
-            "Was Gebäude, Maschinen und Technik im Jahr an Wert verlieren. Das mindert den Gewinn, kostet in dem Jahr aber kein Geld.",
+            "Was Gebäude, Maschinen und Technik an Wert verlieren. Das mindert den Gewinn, kostet in dieser Zeit aber kein Geld.",
             label -> label.contains("abschreibung")),
     RESEARCH(Statement.EARNINGS, Form.MONEY, "Forschung und Entwicklung", "Was die Firma für die Entwicklung neuer Produkte ausgegeben hat.",
             label -> label.contains("forschung")),
