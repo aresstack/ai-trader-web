@@ -214,7 +214,7 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
         this.clock = clock;
         this.costs = costs;
         this.pace = pace;
-        int workers = Math.max(1, Math.min(LARGEST_CREW, (Runtime.getRuntime().availableProcessors() - 1) / 2));
+        int workers = Math.max(1, Math.min(LARGEST_CREW, Runtime.getRuntime().availableProcessors() / 2));
         AtomicInteger number = new AtomicInteger();
         crew = new ThreadPoolExecutor(workers, workers, 20, TimeUnit.SECONDS, new LinkedBlockingQueue<>(),
                 task -> quiet(task, "evidence-" + number.incrementAndGet()));
