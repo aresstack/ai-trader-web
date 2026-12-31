@@ -63,7 +63,7 @@ public class TradePlanFeeCaseTest {
 
             // A new window starts with the instrument in focus, not empty.
             onFx(() -> {
-                assertEquals("Demo Industrie AG – Handelsplan", view.titleProperty().getValue());
+                assertEquals("Demo Industrie AG", view.editor().basis().share().name());
                 assertEquals("Demo", text(view, "#trading-mode"));
                 assertTrue(view.plan().isEmpty());
                 // A plan needs one sentence why; the window says so and keeps nothing yet.
@@ -202,10 +202,13 @@ public class TradePlanFeeCaseTest {
                 TradingFixtures.discountCall(), null), "Produkt gewählt");
         data.holdReferencePosition(TradingFixtures.REFERENCE_QUANTITY);
         try (FxHarness fx = FxHarness.create(home, desk, Map.of())) {
-            // Without any instrument in focus the newest plan is shown, so the window is not empty.
+            // While the title names nothing the window is empty, but the plans there are can be opened from its menu.
             TradePlanView view = onFx(() -> new TradePlanView(fx.context, fx.workspace));
             fx.show(view, Theme.DARK, 1000, 900);
             onFx(() -> {
+                assertTrue(view.plan().isEmpty());
+                assertTrue(view.lookup("#plan-empty").isVisible());
+                view.planEntries().stream().filter(entry -> entry.getText() != null && entry.getText().startsWith(TradingFixtures.UNDERLYING.label())).findFirst().orElseThrow().fire();
                 assertTrue(view.plan().isPresent());
                 view.details().turnTo(PlanDetails.Page.SALE);
                 type(view, "#exit-stress", "");

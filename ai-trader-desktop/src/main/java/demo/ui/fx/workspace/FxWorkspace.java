@@ -192,17 +192,27 @@ public final class FxWorkspace implements AutoCloseable {
         return execute(WorkspaceCommand.PickInstrument.byId(panelId, instrumentId).with(chart));
     }
 
+    /**
+     * This window turns to an instrument by itself, e.g. back to an order begun or to a plan opened from its menu; the
+     * windows linked with it go along and its chain stays as it is, see {@link WorkspaceCommand.TurnToInstrument}. What
+     * the user names in the title of the window is an {@link WorkspaceCommand.AssignInstrument} instead.
+     */
+    public CompletableFuture<CommandResult> turnTo(Instrument instrument, Listing listing) {
+        return execute(new WorkspaceCommand.TurnToInstrument(panelId, instrument, listing));
+    }
+
     /** Whether a selection under this key was picked in a list that speaks to the same windows as this one's. */
     public boolean picksInto(String key) {
         return state.get().window(panelId).filter(panel -> panel.kind().lists()).map(PanelState::pickGroup).orElse(WorkspaceState.DEFAULT_GROUP).equals(key);
     }
 
     /**
-     * What the windows that go by this one's list show right now, wherever it was chosen; for an unlinked list what was
-     * picked in it last. Before the login the instrument they wait for, without its venue.
+     * What this window's chain says right now; for a list that is what the windows that go by it show, wherever it was
+     * chosen, and for an unlinked one what was picked in it last. Before the login the instrument waited for, without
+     * its venue.
      */
     public Optional<Selection> shown() {
-        String key = state.get().window(panelId).filter(panel -> panel.kind().lists()).map(PanelState::selectionGroup).orElse(WorkspaceState.FOCUS_GROUP);
+        String key = state.get().window(panelId).filter(panel -> panel.kind().linkable()).map(PanelState::selectionGroup).orElse(WorkspaceState.FOCUS_GROUP);
         return selection(key).or(() -> instrument(key).map(instrument -> new Selection(instrument, null)));
     }
 

@@ -133,7 +133,7 @@ class PlanDeedsTest {
             assertEquals(OrderDraft.Type.OCO, choice("order-follow-up-type"), "sold again at the target or at the stop, whichever comes first");
             BigDecimal from = number("order-stop"), out = number("order-follow-up-stop"), goal = number("order-follow-up-limit");
             assertTrue(out.compareTo(from) < 0 && from.compareTo(goal) < 0, out + " " + from + " " + goal);
-            assertEquals("Demo Industrie AG – Handelsplan", onFx(() -> view().titleProperty().getValue()), "the warrant in focus is the one of this plan, so the plan stays");
+            assertEquals("Demo Industrie AG", onFx(() -> view().editor().basis().share().name()), "the warrant in the title is the one of this plan, so the plan stays");
             assertEquals("Erst kaufen, wenn das Hoch genommen ist", text("plan-idea"));
             assertEquals(1, desk.context().trading().plans().plans().size(), "what is ordered is kept");
             assertEquals(practised, practice.broker().practiceOrders(account), "nothing was sent");

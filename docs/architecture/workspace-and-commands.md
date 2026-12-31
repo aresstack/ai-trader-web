@@ -197,6 +197,12 @@ Bereitet ein anderes Fenster eine Order vor, nennt `PrepareOrder` das Papier gle
 hat, behält ihre Kette und nimmt die mit ihr verknüpften Fenster mit. Erst dann bekommt sie Stückzahl und Preis
 (`OrderDraftPrepared`), so stehen diese nie neben einem anderen Papier.
 
+**Der Handelsplan** (`TradePlanView`) handelt von dem Wert, den sein Titel nennt: einer Aktie, einem Index oder einem Schein darauf,
+den der Plan dann kauft. Kommt dort ein anderer Wert hin, erscheint der Plan, den es zu ihm schon gibt, sonst ein neuer. Umgekehrt
+nimmt ein Plan, den der Nutzer in diesem Fenster oder aus einem anderen öffnet, den Titel und die verknüpften Fenster mit. So geht
+jedes Fenster vor, das von sich aus zu einem anderen Wert wechselt: `workspace.turnTo(…)` (`TurnToInstrument`) lässt seine Kette, wie
+sie ist. Nur wer den Wert im Titel selbst nennt, löst damit ein verknüpftes Fenster.
+
 **Zweite Stufe: Ort und Branche.** Fenster mit Listen teilen auch, worauf sie eingegrenzt sind: auf ein Land, eine Region oder einen
 Index, und auf eine Branche (`MarketScope`). Wählt der Nutzer in einem Fenster „Japan“, zeigen alle Fenster mit derselben Kette nur noch
 Japan, soweit sie das können (`PanelKind.narrowedBy()`).
@@ -246,6 +252,7 @@ kann derselbe Wert in mehreren Charts mit verschiedenen Zeiträumen stehen.
 | Instrument im Titel eingeben oder hineinziehen | ein verknüpftes Fenster wird unverknüpft, ein unverknüpftes wechselt sein Instrument, bei einer Farbe wechselt die ganze Farbe | `AssignInstrument(panelId, …)` |
 | Doppelklick oder Enter in einer Liste, die andere Fenster steuert | der Wert geht an alle Fenster mit der Kette der Liste | `PickInstrument` |
 | in einer Liste Land, Region, Index oder Branche wählen | alle Listen mit derselben Kette zeigen nur noch das | `ShowPlace`, `ShowBranch` |
+| einen anderen Plan oder die angefangene Order öffnen, „Strategien prüfen“ im Menü eines Werts | das Fenster geht zu diesem Wert, behält seine Kette und nimmt die mit ihr verknüpften Fenster mit | `TurnToInstrument(panelId, …)` |
 | Treffer der Suche, „Im neuen Chart zeigen“ im Menü einer Zeile | neuer Chart mit eigenem Instrument (durchgestrichene Kette) an dem Platz, der zu Charts passt | `OpenInstrumentPanel.of(CHART, …)` |
 | Doppelklick auf einen Handelsplatz | neuer Chart an genau diesem Platz; er behält ihn auch nach einem Neustart (`Selection.venueChosen`) | `OpenInstrumentPanel.at(CHART, …)` |
 | Kette ohne Farbe wählen | das Fenster mit dem Fokus behält sein Instrument, bis anderswo etwas gewählt wird; ein anderes zeigt, was die verknüpften Fenster zeigen | `LinkPanel(panelId, FOKUS)` |
@@ -264,7 +271,7 @@ Nullen und Prüfziffer. Der Platz ist immer 6 Zeichen breit, damit sich dahinter
 Kopieren zählt die volle ISIN. Ruht die Maus auf dem Kürzel, zeigt `InstrumentCard` Name, Art, WKN und ISIN, bei einem Schein auch
 Basiswert, Basispreis und Laufzeit (`ProductText`).
 
-**Schein und Aktie.** Ist ein Schein gewählt, zeigen Fenster über das Unternehmen und der Chart die Aktie dahinter. Das Instrument des
+**Schein und Aktie.** Ist ein Schein gewählt, zeigen Fenster über das Unternehmen die Aktie dahinter; der Chart zeigt den Schein und auf Knopfdruck die Aktie. Das Instrument des
 Fensters bleibt der Schein, auch für die Verknüpfung; hinter dem Namen des Fensters steht, was es zeigt. Siehe
 [Schein und Basiswert](schein-und-basiswert.md#welche-fenster-die-aktie-hinter-dem-schein-zeigen).
 
@@ -285,6 +292,7 @@ Projektion. Kein Command löst Netzwerkkommunikation auf dem FX-Thread aus.
 | `SelectInstrument` | `group`, `instrumentId` oder `listingId`, optional `source` | setzt Auswahl der Gruppe; Listing wird nach `SelectionDefaults` ergänzt |
 | `SelectListing` | `group`, `listingId` | wechselt Handelsplatz der Gruppe |
 | `PickInstrument` | `panelId` der Liste, Instrument und optional `listing`, `chart` | gibt einen Wert dorthin, wohin die Kette der Liste führt; `chart` sagt, ob ein Chart ihn zeigen soll: `NONE`, `THERE` (einer soll da sein) oder `IN_FRONT` |
+| `TurnToInstrument` | `panelId` oder null, `instrument`, `listing` | ein Fenster wechselt von sich aus zu einem Instrument; ohne Farbe gilt es für alle verknüpften, mit Farbe für die Farbe, durchgestrichen nur für das Fenster |
 | `ShowPlace` / `ShowBranch` | `panelId`, `place` oder `branch`, null für alles | grenzt die Listen mit derselben Kette ein, siehe [Verknüpfung der Fenster](#verknüpfung-der-fenster) |
 | `OpenPanel` | `kind`, `group`, optional `settings` | fügt Panel hinzu oder fokussiert vorhandenes |
 | `ClosePanel` | `panelId` | |
@@ -934,8 +942,8 @@ Dividende · Analysten · Kennzahlen, siehe [Unternehmen](../oberflaeche/unterne
 rechts unten jeder Vorlage, folgt dem Fenster mit dem Fokus. `PanelKind.ANALYSTS` und
 `PanelKind.FUNDAMENTAL_CHART` sind nur noch Einträge im Menü, die dieses Fenster im passenden
 Reiter öffnen (`PanelKind.window()`); `PanelKind.WARRANTS`/`CERTIFICATES` (Fenster der Mitte,
-mehrfach): Suche nach der eigenen Erwartung und, hinter dem Trichter „Alle Kriterien“, das Formular der Bank mit ihrer
-Trefferliste, beides beschrieben in [Optionsscheine und Zertifikate finden](../oberflaeche/derivate-finden.md).
+mehrfach): das Formular der Bank mit ihrer Trefferliste und, über „Vorschläge“ rechts neben den Reitern, die
+Suche nach der eigenen Erwartung, beides beschrieben in [Optionsscheine und Zertifikate finden](../oberflaeche/derivate-finden.md).
 Standardkriterien je Finder und Zertifikatetyp: `FinderDefaults`, `finder-defaults.json`. Vorlage „Derivate“ (Chart, beide
 Finder, Unternehmen offen). Einstellungen → Firmen und Derivate: automatische Aktualisierung ab n Tagen (0 = manuell).
 

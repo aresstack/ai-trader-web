@@ -21,7 +21,7 @@ final class VenuePage extends SettingsPage {
 
     private final Defaults defaults;
     private final ComboBox<String> preferred = new ComboBox<>();
-    private final CheckBox chartVenue = new CheckBox("Beim Öffnen eines Wertpapiers den liquidesten Handelsplatz vorwählen");
+    private final CheckBox chartVenue = new CheckBox("Beim Öffnen den meistgehandelten Platz nehmen");
     private final TextField chartExchanges = new TextField();
 
     /** @param defaults the venue rules, or null when this run has none; nothing is stored then */
@@ -35,23 +35,26 @@ final class VenuePage extends SettingsPage {
         preferred.setValue(stored(policy.preferredExchange()));
         section("Auswahl").row("Bevorzugter Handelsplatz", "An diesem Handelsplatz öffnet sich ein Wertpapier, das du oben oder in "
                 + "einem Fenster suchst. Wird es dort nicht gehandelt, gilt „Automatisch“.\n\n"
-                + "„Automatisch“ richtet sich nach der Art des Wertpapiers: " + rules(policy) + "\n\n"
+                + "„Automatisch“ nimmt den Platz, an dem das Wertpapier zuletzt am meisten gehandelt wurde, bei einem Schein den "
+                + "Emittenten. Eine Order beginnt an einem Platz in Euro. Ist das nicht bekannt, gilt: " + rules(policy) + "\n\n"
                 + "Einträge der Watchlist behalten ihren Handelsplatz, ebenso ein Wertpapier, bei dem du ihn von Hand gewechselt "
-                + "hast. Für den Chart gelten zusätzlich die Regeln unten.", preferred);
+                + "hast. Für den Chart gilt zusätzlich, was unten steht.", preferred);
 
         chartVenue.setId("chart-venue-preselect");
         chartVenue.setSelected(policy.preselectChartVenue());
         chartExchanges.setId("chart-exchanges");
         chartExchanges.setText(String.join(", ", policy.chartExchanges()));
         chartExchanges.setMaxWidth(200);
+        chartExchanges.setPromptText("nach Handel");
         chartExchanges.disableProperty().bind(chartVenue.selectedProperty().not());
         section("Chart")
-                .check(chartVenue, "Ein neuer Chart nimmt den ersten Handelsplatz dieser Reihenfolge, an dem das Wertpapier "
-                        + "gehandelt wird (XTR = Xetra, TDG = Tradegate), damit Kerzen und Volumen durchgängig sind. Ein oben "
+                .check(chartVenue, "Ein neuer Chart nimmt den Platz, an dem das Wertpapier in den letzten zwei Wochen am meisten "
+                        + "gehandelt wurde, bei einer US-Aktie also meist New York, bei einem Schein den Emittenten. Ein oben "
                         + "gewählter bevorzugter Handelsplatz geht vor. Eine Änderung von Hand im Chart bleibt bestehen; "
                         + "Fenster, die mit ihm verknüpft sind, zeigen denselben Platz, Orders behalten ihren.\n\n"
                         + "Abgeschaltet nimmt der Chart denselben Handelsplatz wie die anderen Fenster.")
-                .row("Reihenfolge der Kennungen", chartExchanges);
+                .row("Eigene Reihenfolge", "Kennungen, durch Komma getrennt, zum Beispiel XTR für Xetra und TDG für Tradegate. Der Chart "
+                        + "nimmt dann den ersten dieser Plätze, an dem das Wertpapier gehandelt wird. Bleibt das Feld leer, entscheidet der Handel.", chartExchanges);
     }
 
     @Override protected boolean told() {

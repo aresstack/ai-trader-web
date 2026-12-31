@@ -105,7 +105,7 @@ class TradePlanViewTest {
         withDesk((fx, desk) -> {
             TradePlanView view = opened(fx, Theme.METAL, 1240, 820);
             onFx(() -> {
-                assertEquals("Demo Industrie AG – Handelsplan", view.titleProperty().getValue());
+                assertEquals("Demo Industrie AG", view.editor().basis().share().name());
                 BigDecimal in = number(view, "#plan-entry"), out = number(view, "#plan-stop"), goal = number(view, "#plan-target");
                 assertTrue(out.compareTo(in) < 0 && in.compareTo(goal) < 0, out + " " + in + " " + goal);
                 assertEquals("100", text(view, "#plan-risk"), "what one trade may lose is known from the user's profile");

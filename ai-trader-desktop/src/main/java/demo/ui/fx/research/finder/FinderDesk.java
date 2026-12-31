@@ -60,8 +60,8 @@ import java.util.function.Consumer;
  */
 public final class FinderDesk {
     /** What the windows show of all this, by its name there; it comes back with {@link #rehearse} and need not be set again. */
-    public static final Set<String> SETTINGS = Set.of("Ich erwarte: Die Aktie", "Kursziel", "Bis wann", "Stopp", "Produktart", "Emittent");
-    private static final String TERM = "term", HORIZON = "term.horizon", KINDS = "kinds.", CRITERIA = "criteria.";
+    public static final Set<String> SETTINGS = Set.of("Ich erwarte: Die Aktie", "Kursziel", "Kursziel in", "Bis wann", "Stopp", "Stopp in", "Produktart", "Emittent");
+    private static final String TERM = "term", HORIZON = "term.horizon", KINDS = "kinds.", LIST = "list.";
     /** Answers that are there at once when the user comes back to a share. */
     private static final int REMEMBERED = 60;
     /** The kinds that are suggested beside each other: ways as different as possible to put money on the same expectation, the easiest to grasp first. */
@@ -350,13 +350,21 @@ public final class FinderDesk {
         tell();
     }
 
-    /** Whether the window shows every criterion of the provider's finder instead of the search by expectation. */
+    /**
+     * Whether the window begins with all products and the provider's filters instead of the suggestions. It does until the
+     * user turns to the suggestions; whoever shows the search begins with them.
+     */
     public boolean criteria(FinderKind window) {
-        return Boolean.parseBoolean(choices.get(CRITERIA + window.name(), "false"));
+        return Boolean.parseBoolean(choices.get(LIST + window.name(), String.valueOf(!rehearsed())));
     }
 
     public void criteria(FinderKind window, boolean shown) {
-        choices.put(CRITERIA + window.name(), String.valueOf(shown));
+        choices.put(LIST + window.name(), String.valueOf(shown));
+    }
+
+    /** Whether somebody shows the search at the moment, see {@link #rehearse}. */
+    public boolean rehearsed() {
+        return choices.isShown();
     }
 
     /** What was set last among all criteria of the provider. */
@@ -578,8 +586,15 @@ public final class FinderDesk {
      * @param afresh whether it begins as on the first day; otherwise with what the user has said
      */
     public Runnable rehearse(boolean afresh) {
-        Talk[] other = {turnTo(afresh ? new Talk(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Opinion.usual(View.RISES), Map.of()) : talk(choices.all()))};
+        Talk[] other = {turnTo(afresh ? new Talk(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Opinion.usual(View.RISES), Map.of()) : talk(withoutViews(choices.all())))};
         return () -> other[0] = turnTo(other[0]);
+    }
+
+    /** What is shown of the search are the suggestions, whichever view the user has chosen. */
+    private static Map<String, String> withoutViews(Map<String, String> chosen) {
+        Map<String, String> others = new HashMap<>(chosen);
+        others.keySet().removeIf(key -> key.startsWith(LIST));
+        return others;
     }
 
     private Talk talk(Map<String, String> chosen) {
@@ -610,7 +625,7 @@ public final class FinderDesk {
     // ── Telling the windows ─────────────────────────────────────
 
     /** Called on the FX thread whenever something a request consists of has changed. */
-    Subscription onChange(Runnable listener) {
+    public Subscription onChange(Runnable listener) {
         listeners.add(listener);
         return () -> listeners.remove(listener);
     }

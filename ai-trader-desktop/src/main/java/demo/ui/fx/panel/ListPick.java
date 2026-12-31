@@ -357,9 +357,9 @@ public final class ListPick<T> {
         return one != null && !one.isBlank() && one.equalsIgnoreCase(other);
     }
 
-    /** A row is its value at its venue, whatever its price. */
+    /** A row is its value at its venue, whatever its price; one that stands for no instrument is only itself. */
     private Object place(T row) {
         InstrumentTransfer transfer = value.apply(row);
-        return transfer == null ? null : transfer.listing() != null ? transfer.listing().id().value() : transfer.instrumentId();
+        return transfer == null ? row : transfer.listing() != null ? transfer.listing().id().value() : transfer.instrumentId();
     }
 }

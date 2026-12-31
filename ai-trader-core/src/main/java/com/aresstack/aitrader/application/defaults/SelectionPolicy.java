@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.defaults;
 
 import com.aresstack.aitrader.application.defaults.ListingRule.Purpose;
+import com.aresstack.aitrader.application.trading.cost.DirectTrading;
 import com.aresstack.aitrader.application.workspace.PanelSettings.ChartSettings;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.ChartRange;
@@ -8,6 +9,7 @@ import com.aresstack.aitrader.domain.ChartStyle;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.TradingVenue;
+import com.aresstack.aitrader.domain.product.ProductKinds;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -22,7 +24,7 @@ import java.util.Optional;
  *
  * <p>Venue priority: explicit user choice (handled by the caller), remembered choice for the
  * instrument, the venue the user prefers in the settings, rule for type and issuer, issuer rule,
- * type rule, perspective override, global default, first available listing. Only available listings
+ * the issuer himself for what he has issued, type rule, perspective override, global default, first available listing. Only available listings
  * are ever chosen. Binding order execution is explicitly outside this policy.
  *
  * @param preferredExchange the venue the user prefers for everything; empty when the rules decide
@@ -31,8 +33,8 @@ public record SelectionPolicy(List<ListingRule> rules, String globalExchange, Ma
                               boolean rememberManualChoice, Map<String, String> remembered,
                               List<ChartRule> chartRules, ChartRule globalChart,
                               boolean preselectChartVenue, List<String> chartExchanges, String preferredExchange) {
-    /** The most liquid venues for charts, in order: Xetra, then Tradegate. */
-    public static final List<String> DEFAULT_CHART_EXCHANGES = List.of("XTR", "TDG");
+    /** No order of its own: a chart then takes the venue with the most trading, see {@code LiquidVenues}. */
+    public static final List<String> DEFAULT_CHART_EXCHANGES = List.of();
 
     public SelectionPolicy(List<ListingRule> rules, String globalExchange, Map<String, String> perspectiveExchange,
                            boolean rememberManualChoice, Map<String, String> remembered,
@@ -73,26 +75,35 @@ public record SelectionPolicy(List<ListingRule> rules, String globalExchange, Ma
         if (instrument != null && remembered.containsKey(instrument.id())) candidates.add(remembered.get(instrument.id()));
         if (!preferredExchange.isEmpty()) candidates.add(preferredExchange);
         if (instrument != null) {
-            rules.stream().filter(rule -> rule.matches(instrument, purpose))
-                    .sorted(Comparator.comparingInt(ListingRule::specificity).reversed())
-                    .forEach(rule -> candidates.add(rule.exchangeId()));
+            List<ListingRule> matching = rules.stream().filter(rule -> rule.matches(instrument, purpose))
+                    .sorted(Comparator.comparingInt(ListingRule::specificity).reversed()).toList();
+            matching.stream().filter(rule -> !rule.issuer().isEmpty()).forEach(rule -> candidates.add(rule.exchangeId()));
+            if (ProductKinds.issued(instrument)) {
+                available.stream().filter(listing -> DirectTrading.at(listing, instrument.issuer())).forEach(listing -> candidates.add(listing.exchangeId()));
+            }
+            matching.stream().filter(rule -> rule.issuer().isEmpty()).forEach(rule -> candidates.add(rule.exchangeId()));
         }
         if (perspectiveId != null && perspectiveExchange.containsKey(perspectiveId)) candidates.add(perspectiveExchange.get(perspectiveId));
         if (!globalExchange.isEmpty()) candidates.add(globalExchange);
         return firstOf(candidates, available).or(() -> Optional.of(available.get(0)));
     }
 
-    /**
-     * The venue a chart preselects in its dropdown when an instrument is opened: the one the user
-     * prefers, else the first of the chart exchanges that the instrument is listed on. Empty when
-     * the preselection is switched off or none of them is available; the chart then keeps the venue
-     * it was given.
-     */
-    public Optional<Listing> chartListing(List<Listing> available) {
-        if (!preselectChartVenue || available == null) return Optional.empty();
-        List<String> candidates = new ArrayList<>(chartExchanges);
-        if (!preferredExchange.isEmpty()) candidates.add(0, preferredExchange);
+    /** What the user has decided himself: the venue picked by hand for this instrument, else the one preferred in the settings. */
+    public Optional<Listing> decided(Instrument instrument, List<Listing> available) {
+        if (available == null) return Optional.empty();
+        List<String> candidates = new ArrayList<>();
+        if (instrument != null && remembered.containsKey(instrument.id())) candidates.add(remembered.get(instrument.id()));
+        if (!preferredExchange.isEmpty()) candidates.add(preferredExchange);
         return firstOf(candidates, available);
+    }
+
+    /**
+     * The venue the user wants a chart to begin with: what he has {@linkplain #decided decided}, else the first of his own order
+     * of chart exchanges. Empty when he leaves it to the program or has switched the preselection off.
+     */
+    public Optional<Listing> chartListing(Instrument instrument, List<Listing> available) {
+        if (!preselectChartVenue || available == null) return Optional.empty();
+        return decided(instrument, available).or(() -> firstOf(chartExchanges, available));
     }
 
     private static Optional<Listing> firstOf(List<String> exchanges, List<Listing> available) {

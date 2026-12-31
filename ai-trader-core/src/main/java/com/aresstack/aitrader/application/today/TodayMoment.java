@@ -8,13 +8,31 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Objects;
 
-/** The moment the page is read at, with what every card asks about it. Days and times of day are German ones. */
-public record TodayMoment(Instant now, DayPhase phase) {
+/**
+ * The moment the page is read at, with what every card asks about it. Days and times of day are German ones.
+ *
+ * @param lines so many lines a card has room for, at least {@link #FEW}
+ */
+public record TodayMoment(Instant now, DayPhase phase, int lines) {
     public static final ZoneId ZONE = VenueCalendars.BERLIN;
+    /** What a card shows on a page of usual size. */
+    public static final int FEW = 5;
+    /** More than that nobody takes in at a glance, however large the window is. */
+    public static final int MANY = 16;
 
     public TodayMoment {
         Objects.requireNonNull(now, "now");
         Objects.requireNonNull(phase, "phase");
+        lines = Math.max(FEW, Math.min(MANY, lines));
+    }
+
+    public TodayMoment(Instant now, DayPhase phase) {
+        this(now, phase, FEW);
+    }
+
+    /** The same moment for a page with room for so many lines on each card. */
+    public TodayMoment room(int lines) {
+        return new TodayMoment(now, phase, lines);
     }
 
     public static TodayMoment at(Instant now) {

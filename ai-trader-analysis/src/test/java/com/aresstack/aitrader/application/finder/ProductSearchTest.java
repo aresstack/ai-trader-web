@@ -18,6 +18,7 @@ import com.aresstack.aitrader.application.trading.derivative.DerivativeAnalysis;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.application.workspace.ListingPreference;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.finder.DerivativeHit;
 import com.aresstack.aitrader.domain.finder.FinderForm;
 import com.aresstack.aitrader.domain.finder.FinderKind;
 import com.aresstack.aitrader.domain.finder.FinderOption;
@@ -27,6 +28,7 @@ import com.aresstack.aitrader.domain.finder.ProductFamily;
 import com.aresstack.aitrader.domain.finder.ProductRules;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trading.DataQuality;
+import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.Sourced;
 import com.aresstack.aitrader.domain.trading.TradingMode;
@@ -49,7 +51,9 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.Executor;
+import java.util.function.UnaryOperator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -78,6 +82,8 @@ class ProductSearchTest {
         final List<FinderQuery> asked = new ArrayList<>();
         final List<String> resolved = new ArrayList<>();
         String failure = "";
+        /** What the provider does to every hit before he lists it; null for one he does not have. */
+        UnaryOperator<DerivativeHit> listing = UnaryOperator.identity();
 
         @Override public FinderForm form(FinderKind kind, String productType) {
             FinderForm form = broker.derivativeFinderPort().form(kind, productType);
@@ -87,8 +93,13 @@ class ProductSearchTest {
 
         @Override public FinderResultPage search(FinderQuery query) {
             asked.add(query);
-            return failure.isEmpty() ? broker.derivativeFinderPort().search(query)
+            return failure.isEmpty() ? listed(broker.derivativeFinderPort().search(query))
                     : new FinderResultPage(query, List.of(), Map.of(), "", List.of(), 1, 0, 0, TradingFixtures.NOW, "Test", "", failure);
+        }
+
+        private FinderResultPage listed(FinderResultPage page) {
+            return new FinderResultPage(page.query(), page.columns(), page.sortKeys(), page.summary(), page.hits().stream().map(listing).filter(Objects::nonNull).toList(),
+                    page.page(), page.pageCount(), page.totalHits(), page.collectedAt(), page.source(), page.sourceUrl(), page.error());
         }
 
         @Override public List<FinderOption> underlyings(FinderKind kind, String text) {
@@ -455,5 +466,67 @@ class ProductSearchTest {
         Result result = all(search, Request.usual(index, View.RISES).of(ProductFamily.INDEX, ProductFamily.WARRANT)).getLast();
         assertNull(result.share(), "nobody can buy an index itself");
         assertTrue(result.finished());
+    }
+
+    // ── One product by its number (ticket 631) ──────────────────
+
+    /** A call that runs far longer than anybody expects something of a share, from an issuer who is not the first. */
+    private DerivativeHit longRunning(Instrument share) {
+        FinderForm form = provider.form(FinderKind.WARRANTS, "");
+        FormFiller filler = new FormFiller(form);
+        assertTrue(filler.underlying(new FinderOption(share.wkn(), share.name())) && filler.issuer("Musterbank"));
+        LocalDate today = LocalDate.now(environment.clock());
+        filler.maturity(today, today.plusMonths(18), today.plusMonths(24));
+        return broker.derivativeFinderPort().search(filler.query("")).hits().stream().filter(hit -> hit.cell("Typ").equals("Call")).findFirst().orElseThrow();
+    }
+
+    @Test void aProductIsFoundByItsNumberHoweverLittleItFitsTheExpectation() {
+        ProductSearch search = search();
+        Instrument share = instrument(DOLLAR_SHARE);
+        DerivativeHit wanted = longRunning(share);
+        Result suggested = all(search, Request.usual(share, View.RISES).of(ProductFamily.WARRANT)).getLast();
+        assertTrue(suggested.all().stream().noneMatch(product -> product.answer().terms().product().wkn().equals(wanted.wkn())), "otherwise this says nothing");
+
+        for (InstrumentRef number : List.of(InstrumentRef.ofWkn(wanted.wkn(), ""), new InstrumentRef("", "", wanted.isin(), ""))) {
+            FittingProducts.Numbered found = search.numbered(number);
+            assertEquals("", found.message());
+            assertTrue(found.listed());
+            assertEquals(wanted, found.hit(), "the provider's own row");
+            assertEquals(ProductFamily.WARRANT, found.family());
+            assertEquals(share.wkn(), found.underlying().wkn(), "with the share it is about");
+        }
+    }
+
+    @Test void aProductTheListLeavesOutIsShownFromItsOwnPageAndSaidToBeMissing() {
+        Instrument share = instrument(DOLLAR_SHARE);
+        DerivativeHit wanted = longRunning(share);
+        provider.listing = hit -> hit.wkn().equals(wanted.wkn()) ? null : hit;
+        FittingProducts.Numbered found = search().numbered(InstrumentRef.ofWkn(wanted.wkn(), ""));
+        assertFalse(found.listed());
+        assertEquals(share.wkn(), found.underlying().wkn());
+        for (String column : List.of("WKN", "Typ", "Emittent", "Geld", "Brief")) assertEquals(wanted.cell(column), found.hit().cell(column), column);
+        assertEquals(wanted.amount("Basispreis"), found.hit().amount("Basispreis"));
+
+        provider.failure = "comdirect ist gerade nicht erreichbar.";
+        assertEquals(wanted.wkn(), search().numbered(InstrumentRef.ofWkn(wanted.wkn(), "")).hit().wkn(), "also while the list does not answer");
+    }
+
+    @Test void aNumberNobodyKnowsAndAShareAreNoProduct() {
+        assertNull(search().numbered(InstrumentRef.ofWkn("ZZZZZZ", "")).hit());
+        FittingProducts.Numbered share = search().numbered(InstrumentRef.ofWkn(EURO_SHARE, ""));
+        assertNull(share.hit());
+        assertTrue(share.message().contains(EURO_SHARE), share.message());
+    }
+
+    @Test void productsWithoutAPriceAreNotPassedOverInSilence() {
+        provider.listing = hit -> {
+            Map<String, String> cells = new java.util.LinkedHashMap<>(hit.cells());
+            cells.put("Geld", "--");
+            cells.put("Brief", "--");
+            return new DerivativeHit(hit.wkn(), hit.isin(), hit.name(), hit.url(), cells);
+        };
+        Result none = all(search(), Request.usual(instrument(DOLLAR_SHARE), View.RISES).of(ProductFamily.WARRANT)).getLast();
+        assertTrue(none.all().isEmpty());
+        assertTrue(none.gaps().getFirst().reason().contains("gerade keine Kurse"), none.gaps().toString());
     }
 }

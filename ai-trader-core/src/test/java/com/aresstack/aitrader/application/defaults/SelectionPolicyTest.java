@@ -98,29 +98,39 @@ class SelectionPolicyTest {
         SelectionPolicy policy = SelectionPolicy.defaults("FRA").withPreferredExchange("TDG");
         assertEquals("IX", policy.chooseListing(index, only, Purpose.MARKET_DATA, null).orElseThrow().exchangeId());
         assertEquals("IX", policy.withRules(List.of()).chooseListing(index, only, Purpose.MARKET_DATA, null).orElseThrow().exchangeId());
-        assertTrue(policy.chartListing(only).isEmpty(), "the chart keeps it");
+        assertTrue(policy.chartListing(index, only).isEmpty(), "the chart keeps it");
     }
 
     @Test void aChartFollowsThePreferredVenueBeforeItsOwnOrder() {
         List<Listing> listings = List.of(listing("SHARE", "XTR"), listing("SHARE", "TDG"), listing("SHARE", "STG"));
         SelectionPolicy policy = SelectionPolicy.defaults("FRA").withPreferredExchange("STG");
-        assertEquals("STG", policy.chartListing(listings).orElseThrow().exchangeId());
-        assertEquals("XTR", policy.chartListing(listings.subList(0, 2)).orElseThrow().exchangeId(), "not listed there: the most liquid one");
-        assertTrue(policy.withChartVenuePreselection(false, null).chartListing(listings).isEmpty(), "switched off: the chart keeps the venue it was given");
+        assertEquals("STG", policy.chartListing(null, listings).orElseThrow().exchangeId());
+        assertTrue(policy.chartListing(null, listings.subList(0, 2)).isEmpty(), "not listed there: the venues are compared");
+        assertTrue(policy.withChartVenuePreselection(false, null).chartListing(null, listings).isEmpty(), "switched off: the chart keeps the venue it was given");
     }
 
-    @Test void chartVenuePreselectionPicksTheFirstLiquidVenueAndCanBeSwitchedOff() {
+    @Test void aChartKeepsWhatWasChosenByHandAndPrefersNoVenueByItself() {
         SelectionPolicy policy = SelectionPolicy.defaults("FRA");
         assertTrue(policy.preselectChartVenue(), "on by default");
         List<Listing> listings = List.of(listing("SHARE", "FRA"), listing("SHARE", "TDG"), listing("SHARE", "XTR"));
-        assertEquals("XTR", policy.chartListing(listings).orElseThrow().exchangeId(), "Xetra first");
-        assertEquals("TDG", policy.chartListing(List.of(listing("SHARE", "FRA"), listing("SHARE", "TDG"))).orElseThrow().exchangeId());
-        assertTrue(policy.chartListing(List.of(listing("SHARE", "FRA"), listing("SHARE", "DUS"))).isEmpty(), "none of them: the chart keeps its venue");
-        assertTrue(policy.withChartVenuePreselection(false, null).chartListing(listings).isEmpty(), "switched off");
+        assertTrue(policy.chartListing(null, listings).isEmpty(), "no blanket Xetra: the venues are compared instead");
+        Instrument share = instrument("SHARE", "Aktie", "");
+        assertEquals("FRA", policy.withPreferredExchange("XTR").remember("SHARE", "FRA").chartListing(share, listings).orElseThrow().exchangeId(), "chosen by hand");
         SelectionPolicy own = policy.withChartVenuePreselection(true, List.of("TDG"));
-        assertEquals("TDG", own.chartListing(listings).orElseThrow().exchangeId(), "own order");
-        assertEquals(SelectionPolicy.DEFAULT_CHART_EXCHANGES, policy.withChartVenuePreselection(true, List.of()).chartExchanges(), "empty order means the default");
+        assertEquals("TDG", own.chartListing(null, listings).orElseThrow().exchangeId(), "own order");
+        assertTrue(own.withChartVenuePreselection(false, null).chartListing(null, listings).isEmpty(), "switched off");
+        assertEquals(List.of(), policy.withChartVenuePreselection(true, List.of()).chartExchanges(), "an empty order leaves it to the trading");
         assertEquals(List.of("TDG"), own.withGlobalExchange("MUN").chartExchanges(), "other changes keep the chart venues");
+    }
+
+    @Test void theIssuerComesBeforeTheRuleForWarrants() {
+        SelectionPolicy policy = SelectionPolicy.defaults("FRA");
+        Listing issuer = new Listing(new ListingId("WRT.EMI"), "WRT", "EMI", "Morgan Stanley", "EUR", null);
+        List<Listing> listings = List.of(listing("WRT", "STG"), issuer);
+        Instrument warrant = instrument("WRT", "Optionsschein", "");
+        assertEquals(issuer, policy.chooseListing(warrant, listings, Purpose.MARKET_DATA, null).orElseThrow());
+        assertEquals("STG", policy.remember("WRT", "STG").chooseListing(warrant, listings, Purpose.MARKET_DATA, null).orElseThrow().exchangeId());
+        assertEquals("STG", policy.withPreferredExchange("STU").chooseListing(warrant, listings, Purpose.MARKET_DATA, null).orElseThrow().exchangeId());
     }
 
     @Test void chartDefaultsFollowInstrumentType() {

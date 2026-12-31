@@ -2,6 +2,7 @@ package demo.ui.fx.research.ideas;
 
 import com.aresstack.aitrader.application.chart.PriceLines;
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
@@ -139,8 +140,9 @@ class IdeaInOtherWindowsTest {
         return onFx(() -> program.services().find(ActiveDesk.class).orElseThrow().get().selection(WorkspaceState.DEFAULT_GROUP).map(selection -> selection.instrument()).orElse(null));
     }
 
+    /** The plot of a chart window; other windows, such as the market overview, have charts of their own. */
     private static CandleChart chart(Node node) {
-        if (node instanceof CandleChart chart) return chart;
+        if (node instanceof CandleChart chart && "chart-plot".equals(chart.getId())) return chart;
         if (node instanceof Parent parent) for (Node child : parent.getChildrenUnmodifiable()) {
             CandleChart found = chart(child);
             if (found != null) return found;
@@ -194,7 +196,10 @@ class IdeaInOtherWindowsTest {
         List<String> offered = offered(new BoardLine.Buy(second));
         assertTrue(offered.containsAll(List.of("Im Übungskonto kaufen", "Alarm …", "Handelsplan", "Watchlist", "Berater fragen")), offered.toString());
 
-        // What is held is a warrant: it goes to the windows, the chart shows its share with the stop of the rules.
+        // What is held is a warrant: it goes to the windows. Turned to its share, the chart shows the stop of the rules.
+        for (PanelState chart : program.workspace().state().panels()) {
+            if (chart.kind() == PanelKind.CHART) program.run(WorkspaceCommand.ConfigureChart.productPrices(chart.panelId(), false));
+        }
         for (PositionAdvice advice : board().positions()) {
             HeldPositions.Paper paper = desk().paper(advice.position()).orElseThrow();
             twice(new BoardLine.Held(advice));

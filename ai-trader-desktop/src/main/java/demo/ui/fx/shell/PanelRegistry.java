@@ -23,7 +23,7 @@ import java.util.Optional;
  * The panel instances of one perspective, one per panel id, independent of where they are
  * shown. Each panel sees the selection of its {@link PanelState#selectionGroup()}: its own
  * instrument, or that of the group it is explicitly linked to; one with tabs sees that of the tab in front. One that
- * listens to the lists, such as the trade plan, also hears of the security in focus: it is about what the user is at,
+ * listens to the lists, such as the hit rates, also hears of the security in focus: it is about what the user is at,
  * whichever window that came from. One with a list hears of the place and the line of business its group is narrowed to.
  * Tool slots and the central area only borrow a panel's node; moving a panel re-parents
  * the same instance, so subscriptions, inputs and scroll positions survive the move.

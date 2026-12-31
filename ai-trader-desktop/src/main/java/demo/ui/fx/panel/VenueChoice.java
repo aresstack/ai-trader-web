@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.exchanges.Freshness;
 import com.aresstack.aitrader.application.exchanges.VenueMark;
 import com.aresstack.aitrader.application.exchanges.VenueQuote;
 import com.aresstack.aitrader.application.product.ProductLinks;
+import com.aresstack.aitrader.application.venue.VenueGaps;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
@@ -150,8 +151,10 @@ public final class VenueChoice extends NotedComboBox<Listing> implements AutoClo
     }
 
     private void explain() {
-        setTooltip(new Tooltip(instrument == null ? "Handelsplatz" : getItems().size() < 2 && loaded
-                ? "Dieser Wert wird nur an diesem Handelsplatz gehandelt." : "Handelsplatz wechseln"));
+        String says = instrument == null ? "Handelsplatz" : getItems().size() < 2 && loaded
+                ? "Dieser Wert wird nur an diesem Handelsplatz gehandelt." : "Handelsplatz wechseln";
+        List<String> gaps = loaded ? VenueGaps.of(instrument, getItems()) : List.of();
+        setTooltip(new Tooltip(gaps.isEmpty() ? says : says + "\n" + String.join("\n", gaps)));
     }
 
     @Override public void close() {

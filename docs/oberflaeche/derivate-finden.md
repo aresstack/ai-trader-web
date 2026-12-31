@@ -1,10 +1,17 @@
 # Optionsscheine und Zertifikate finden
 
-Wer nur einen Satz im Kopf hat („Die Aktie steigt in drei Monaten um zehn Prozent“), findet in den Fenstern
-„Optionsscheine“ und „Zertifikate“ das passende Papier und sieht, was es im schlechten Fall kostet. Die Kriterien der
-Bank braucht er dafür nicht; sie stehen hinter dem Trichter „Alle Kriterien“.
+Die Fenster „Optionsscheine“ und „Zertifikate“ haben zwei Ansichten. Umgeschaltet wird rechts neben den Reitern
+(`ViewBox`), das Fenster merkt sich die Wahl:
 
-## Was das Fenster zeigt
+- **Ganze Liste** (damit beginnt es): alle Papiere zur Aktie, gefiltert nur nach dem, was der Nutzer selbst einstellt.
+- **Vorschläge**: Wer nur einen Satz im Kopf hat („Die Aktie steigt in drei Monaten um zehn Prozent“), findet das passende
+  Papier und sieht, was es im schlechten Fall kostet.
+
+Die Vorschläge sind mit Absicht eine Auswahl: Laufzeit und Basispreis passen zur Erwartung, gelesen wird je Frage eine Seite der
+Bank, und was keinen Kurs hat, lässt sich nicht bewerten. Ob es ein bestimmtes Papier gibt, beantwortet nur die ganze Liste.
+Zeigt jemand die Suche vor, etwa eine Lektion (`FinderDesk.rehearse`), stehen die Vorschläge vorn.
+
+## Vorschläge
 
 | Teil | Inhalt |
 | --- | --- |
@@ -19,8 +26,14 @@ Bank braucht er dafür nicht; sie stehen hinter dem Trichter „Alle Kriterien�
 - **Sofort gefüllt.** Die Vorgaben kommen aus „Mein Handel“ und aus der Schwankung der Aktie: übliche Haltedauer, ein Ziel,
   das der Kurs in dieser Zeit oft erreicht, ein Stopp, eine Stückzahl, bei der der schlechte Fall höchstens das erlaubte
   Risiko kostet. Der Emittent ist der zuletzt gewählte.
-- **Grau und schwarz.** Was das Programm eingesetzt hat, steht grau in der Leiste, was der Nutzer gesagt hat, schwarz. Ein
-  leeres Feld heißt: wieder die Vorgabe.
+- **Zahl, Einheit, Rechenwert** (`LevelField`). Bei Kursziel und Stopp steht im Feld nur die Zahl des Nutzers, daneben die Wahl, was
+  sie bedeutet (Kurs, Prozent, automatisch, beim Stopp auch „ohne“), und dahinter unveränderlich, was daraus folgt: „510 $ = +8,2 %“
+  oder „+12,5 % = 530,12 $“. Wer die Einheit wechselt, behält den Wert. Prozent bleiben Prozent, auch wenn der Kurs weiterläuft;
+  im Chart gezogen ist es ein Kurs.
+- **Automatisch ist sichtbar.** Ein geleertes Feld bleibt leer, daneben steht „automatisch“ und der Wert, mit dem gerechnet wird. Hat
+  der Kurs ein eigenes Ziel schon erreicht, steht das ebenfalls da.
+- **Berater und Lektionen** lesen Feld, Einheit und Rechenwert in einem, z. B. „510 $ (+8,2 %)“ (`AdvisorMay.means`), und dürfen
+  „+10 %“, „212“ oder „ohne“ eintragen.
 - **Beide Fenster, ein Satz.** Was zu einer Aktie gesagt wurde, gilt in beiden Fenstern und bleibt für diese Aktie, bis
   das Programm endet.
 - **Haken und Ausrufezeichen.** Der Haken heißt: Alle Faustregeln (`domain.finder.ProductRules`) sind eingehalten. Beim
@@ -41,7 +54,7 @@ Die Kette vor dem Namen sagt, ob der Reiter mitgeht (`WindowTabs`, Regeln in
 - **Verknüpft** (Vorgabe): Der Reiter zeigt die Aktie des Fensters, das vorn ist, oder die in der Watchlist gewählte.
 - **Durchgestrichen** (ein Klick auf die Kette): Der Reiter bleibt bei seiner Aktie. Von selbst geht kein neuer auf; das Plus öffnet
   den nächsten, wieder verknüpft. Die Kette im Titel des Fensters ist die des vorderen Reiters.
-- **Jeder Reiter ist eine eigene Suche.** Er behält Aktie, Satz, Produktart, gewähltes Papier und „Alle Kriterien“ mit allen Feldern.
+- **Jeder Reiter ist eine eigene Suche.** Er behält Aktie, Satz, Produktart, gewähltes Papier, Ansicht und alle Kriterien der Bank.
   Zurückschalten zeigt alles sofort wieder, ohne neue Frage. Ein neuer Reiter beginnt mit dem, was im vorderen steht.
 - **Was ein anderes Fenster sucht**, bekommt einen eigenen Reiter im offenen Fenster, damit die Suche des Nutzers stehen bleibt. Dieselbe
   Frage noch einmal bringt denselben Reiter nach vorn.
@@ -83,10 +96,17 @@ wenigsten.“). Erwartung, Einsatz und Farben sind dieselben wie in den beiden S
 Geöffnet wird es aus dem Fenstermenü, mit dem Knopf im Auszahlungsbild der Suche, mit „Mit anderen Scheinen vergleichen“ im
 Aktienüberblick und aus den Treffern der Bank („Vergleichen“ im Menü der Zeile, auch für mehrere markierte).
 
-## Alle Kriterien
+## Ganze Liste
 
-Der Trichter in der Titelleiste zeigt statt der Erwartung jedes Kriterium, nach dem die Bank suchen kann, und alle ihre
-Treffer. Das Fenster merkt sich die Wahl.
+Jedes Kriterium, nach dem die Bank suchen kann, und alle ihre Treffer.
+
+- **WKN, ISIN** findet ein einzelnes Papier, egal was sonst gesetzt ist; die übrigen Kriterien treten so lange zurück. Weil die Suche
+  der Bank keine Nummer annimmt, sagt die Produktseite, was es ist, und die Liste wird nach genau diesem Basispreis und dieser
+  Fälligkeit gefragt (`application.finder.ProductByNumber`). Fehlt das Papier dort, wird es trotzdem gezeigt, mit den Angaben
+  seiner Seite, und die Zeile über der Liste sagt „fehlt in der Liste von comdirect“.
+- **Basispreis, Schwelle und Cap gelten für ihre Aktie.** Beim Wechsel der Aktie sind sie leer und kommen mit ihr zurück; ein
+  Basispreis einer anderen Aktie ließe die Liste sonst leer. Alles andere gilt für jede Aktie.
+- **Ohne Treffer** steht da, was gesucht wird, mit „Zurücksetzen“.
 
 - **Die Liste lädt von selbst**, beim Öffnen und nach jeder Änderung: 0,2 Sekunden nach einer Auswahl, 0,45 Sekunden nach dem
   Wechsel der Aktie, nie zwei Fragen zugleich. Einen Knopf „Suchen“ gibt es nicht. Links steht ein Fortschritt, solange
@@ -123,7 +143,10 @@ context.research().find(FinderDesk.class).ifPresent(desk -> desk.open(
 
 `open(request)` sucht nach dieser Aktie, Erwartung, Produktart und in diesen Grenzen: endet nach diesem Tag, höchstens dieser
 Hebel, mindestens so weit weg von der Schwelle. Ist das Fenster offen, bekommt die Suche dort einen eigenen Reiter, sonst geht
-es auf. `open(request, schein)` sucht Nachfolger für einen Schein. Die
+es auf. `open(request, schein)` sucht Nachfolger für einen Schein: Er
+steht als erste Zeile in der Liste („Bisher: Call 70 bis 20.03.26“), gerechnet mit
+derselben Erwartung und demselben Einsatz wie die anderen, und bleibt dort, wie
+auch immer sortiert ist. Solange sein Kurs unterwegs ist, ist die Zeile leer. Die
 Grenzen stehen als kleine Marke in der Leiste; ein Klick darauf zeigt wieder alles. Auf dem JavaFX-Thread aufrufen.
 
 Wer nur die Papiere braucht und kein Fenster, fragt den Dienst dahinter: `context.research().find(FittingProducts.class)`,
@@ -136,14 +159,15 @@ siehe [P3 Derivate](../trading-system/packages/p3-derivate.md).
 | `FinderDesk` | was zu welcher Aktie gesagt, gefunden und festgehalten wurde, für alle drei Fenster gemeinsam; öffnet das Fenster von außen |
 | `ProductFinderView` | die Suche nach der Erwartung: folgt der Aktie, fragt den Dienst, legt Liste, Chart und Text an ihren Platz |
 | `panel.DerivativeFinderPanel` | das Fenster mit seinen Reitern: welche Suche vorn ist und was die anderen behalten (`ProductFinderView.Stand`) |
-| `ExpectationBar`, `SentencePane`, `SayField`, `KindBox` | die Leiste, deren Zeilen beim Suchen nicht springen; ein Feld versteht „212“, „+10 %“, „3 Monate“, „Ende Juni“, „30.3.“ (`application.finder.OpinionText`) |
+| `ExpectationBar`, `SentencePane`, `LevelField`, `SayField`, `KindBox` | die Leiste, deren Zeilen beim Suchen nicht springen; ein Feld versteht „212“, „+10 %“, „3 Monate“, „Ende Juni“, „30.3.“ (`application.finder.OpinionText`) |
 | `ProductTable`, `ProductRow` | die Liste |
 | `TargetChart` | der Chart mit Ziel und Stopp |
 | `ProductPane`, `HandOver` | das gewählte Papier in Worten und die Wege zu Order, Übungskonto, Alarm, Watchlist, Chart |
 | `PayoffView` mit `PayoffChart`, `PayoffLegend`, `AskLine` | das Auszahlungsbild und „was wäre, wenn“ |
 | `ProductFigures`, `application.finder.KeyFigures` | die Kennzahlen |
 | `Companion` | die Karte neben dem Fenster, wenn darin kein Platz ist |
-| `CriteriaView` mit `CriteriaForm`, `CriteriaHits`, `CriteriaMemory` | „Alle Kriterien“: das Formular der Bank in Spalten, ihre Trefferliste, was davon gemerkt wird |
+| `ViewBox` | die Wahl zwischen ganzer Liste und Vorschlägen |
+| `CriteriaView` mit `CriteriaForm`, `CriteriaHits`, `CriteriaMemory` | die ganze Liste: das Formular der Bank in Spalten, ihre Trefferliste, was davon gemerkt wird |
 | `FormLine` | wie ein Feld der Bank hier heißt und was es in Worten sagt |
 | `ComparisonView` | das Fenster „Produktvergleich“: stellt die Auswahl zusammen, fragt nach Vorschlägen und frischen Preisen |
 | `Lineup`, `ShareRoom` | welches Papier an welchem Platz und in welcher Farbe steht; was zu einer Aktie in allen Fenstern gilt |

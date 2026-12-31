@@ -118,7 +118,7 @@ Alle sind Dienste in `context.research()`, außer `Terms`, das direkt aufgerufen
   letzte, `reports().onReport(…)` sagt Bescheid, wenn einer entstanden ist, `show(…)` bringt ihn auf den Bildschirm.
 - **`application.chart.PriceLines`**: waagerechte Preislinien im Chart. Wer Linien hat (Alarm, Order, Stopp, Ziel,
   Knock-out), meldet eine `Source` an und ruft `changed()`, wenn sich etwas ändert. Der Chart fragt und zeichnet, eine
-  verschobene Linie geht an ihre Quelle zurück (`moved`). Zeigt das Fenster eines Scheins den Chart der Aktie, erfährt die
+  verschobene Linie geht an ihre Quelle zurück (`moved`). Hat der Nutzer das Fenster eines Scheins auf die Aktie umgestellt, erfährt die
   Quelle auch das (`lines(instrument, listing, window)`).
 - **`application.chart.ChartEvents`**: was mit einem Wert geschehen ist, als Marken an der Zeitachse. Wer Ereignisse kennt,
   meldet eine `Source` an; der Chart zeigt sie und gibt den Klick an sie zurück

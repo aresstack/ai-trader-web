@@ -227,8 +227,7 @@ final class PositionDeeds implements AutoCloseable {
         FxWorkspace desk = workspace.get();
         if (desk == null) return;
         if (held.plan() != null) {
-            TradingWorkbench.of(context).activePlanProperty().set(held.plan().id());
-            TradingActions.openPlan(desk);
+            TradingActions.openPlan(context, desk, held.plan().id());
             return;
         }
         boolean product = held.link().product() && held.link().known();

@@ -5,9 +5,7 @@ import com.aresstack.aitrader.application.trading.derivative.UnderlyingLink;
 import com.aresstack.aitrader.application.trading.desk.TradingDesk;
 import com.aresstack.aitrader.application.trading.plan.PlanIdea;
 import com.aresstack.aitrader.application.workspace.PanelKind;
-import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
-import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.finder.DerivativeHit;
@@ -67,7 +65,7 @@ public final class TradingActions {
      * @param request {@code null} for the strategy and the rules looked at last
      */
     public static void tryOut(DesktopContext context, FxWorkspace workspace, Instrument instrument, Listing listing, TradingWorkbench.TryOutRequest request) {
-        TradingWorkbench.of(context).tryOutRequestProperty().set(request);
+        TradingWorkbench.of(context).tryOutAskedProperty().set(request == null ? null : new TradingWorkbench.Asked<>(workspace, request));
         open(workspace, PanelKind.EVALUATION, instrument, listing);
     }
 
@@ -85,16 +83,18 @@ public final class TradingActions {
 
     private static void open(FxWorkspace workspace, PanelKind kind, Instrument instrument, Listing listing) {
         workspace.execute(WorkspaceCommand.OpenPanel.of(kind)).thenAccept(opened -> {
-            if (!opened.ok() || opened.reference() == null) return;
-            boolean follows = opened.state().panel(opened.reference()).filter(PanelState::followsFocus).isPresent();
-            workspace.execute(follows ? WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing)
-                    : WorkspaceCommand.AssignInstrument.of(opened.reference(), instrument, listing));
+            if (opened.ok() && opened.reference() != null) workspace.execute(new WorkspaceCommand.TurnToInstrument(opened.reference(), instrument, listing));
         });
     }
 
-    /** Open the trade plan; it takes over the instrument in focus or the plan in work. */
+    /** Open the trade plan; it goes by the chain in its title, a new one with the other windows. */
     public static void openPlan(FxWorkspace workspace) {
-        workspace.execute(new WorkspaceCommand.OpenPanel(PanelKind.TRADE_PLAN, null, null, true));
+        workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.TRADE_PLAN));
+    }
+
+    /** Open exactly this plan. */
+    static void openPlan(DesktopContext context, FxWorkspace workspace, PlanId plan) {
+        plan(context, workspace, TradingWorkbench.PlanRequest.exactly(plan));
     }
 
     /**
@@ -110,10 +110,7 @@ public final class TradingActions {
 
     /** What opens this plan on the desk in front, e.g. from the notice of its alarm; any thread. */
     public static Runnable opening(DesktopContext context, PlanId plan) {
-        return () -> Async.onFx(() -> context.research().find(ActiveDesk.class).map(ActiveDesk::get).ifPresent(workspace -> {
-            TradingWorkbench.of(context).activePlanProperty().set(plan);
-            openPlan(workspace);
-        }));
+        return () -> Async.onFx(() -> context.research().find(ActiveDesk.class).map(ActiveDesk::get).ifPresent(workspace -> openPlan(context, workspace, plan)));
     }
 
     /**
@@ -123,14 +120,14 @@ public final class TradingActions {
      */
     public static Runnable position(DesktopContext context, String key) {
         return () -> Async.onFx(() -> context.research().find(ActiveDesk.class).map(ActiveDesk::get).ifPresent(workspace -> {
-            TradingWorkbench.of(context).positionRequestProperty().set(key);
+            TradingWorkbench.of(context).positionAskedProperty().set(key == null ? null : new TradingWorkbench.Asked<>(workspace, key));
             workspace.execute(new WorkspaceCommand.OpenPanel(PanelKind.POSITIONS, null, null, true));
         }));
     }
 
     /** Open the trade plan with everything another window has to give it. */
     public static void plan(DesktopContext context, FxWorkspace workspace, TradingWorkbench.PlanRequest request) {
-        TradingWorkbench.of(context).planRequestProperty().set(request);
+        TradingWorkbench.of(context).planAskedProperty().set(new TradingWorkbench.Asked<>(workspace, request));
         openPlan(workspace);
     }
 

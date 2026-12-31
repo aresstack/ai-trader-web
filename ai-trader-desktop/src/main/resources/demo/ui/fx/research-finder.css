@@ -14,6 +14,7 @@
 .finder .criteria-form { -fx-padding: 6 10 2 10; -fx-spacing: 4; }
 .finder .criteria-form .combo-box-base, .finder .criteria-form .text-field { -fx-font-size: 12px; }
 .finder .criteria-form .text-field { -fx-padding: 0 6; }
+.finder .criteria-form .aside { -fx-opacity: 0.5; }
 .finder .criteria-line { -fx-padding: 0 6 0 10; }
 .finder .criteria-line .criteria-more { -fx-padding: 0; }
 
@@ -24,7 +25,8 @@
 .finder .tree-table-row-cell.unfit .tree-table-cell, .finder .tree-table-row-cell.missing .tree-table-cell,
 .finder .tree-table-row-cell.unfit .product-name, .finder .tree-table-row-cell.missing .product-name { -fx-text-fill: -at-text-faint; }
 .finder .tree-table-row-cell.rest .tree-table-cell, .finder .tree-table-row-cell.rest .product-name { -fx-text-fill: -at-accent; -fx-cursor: hand; }
-.finder .tree-table-row-cell.share-itself .tree-table-cell, .finder .tree-table-row-cell.share-itself .product-name { -fx-text-fill: -at-text-muted; }
+.finder .tree-table-row-cell.share-itself .tree-table-cell, .finder .tree-table-row-cell.share-itself .product-name,
+.finder .tree-table-row-cell.former .tree-table-cell, .finder .tree-table-row-cell.former .product-name { -fx-text-fill: -at-text-muted; }
 .finder .tree-table-row-cell:filled:selected .tree-table-cell, .finder .tree-table-row-cell:filled:selected .product-name { -fx-text-fill: -at-text; }
 
 .finder .chosen-product { -fx-padding: 6 8 7 10; -fx-background-color: -at-surface; -fx-border-color: -at-border transparent transparent transparent; -fx-border-width: 1 0 0 0; }

@@ -4,7 +4,6 @@ import com.aresstack.aitrader.application.workspace.CommandResult;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.Workspace;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
-import com.aresstack.aitrader.application.workspace.WorkspaceCommand.PickInstrument.Chart;
 import com.aresstack.aitrader.application.workspace.WorkspaceEvent;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
@@ -128,6 +127,20 @@ class ListPickTest {
         click(row(table, "Beta"), 1);
         click(empty(table), 2);
         assertEquals(2, picked.size(), picked::toString);
+    }
+
+    @Test void aRowThatStandsForNoInstrumentIsPickedInAListThatKnowsWhatToDoWithIt() throws Exception {
+        rows.add(Row.of("#unknown"));
+        TableView<Row> table = table();
+        click(row(table, "#unknown"), 2);
+        press(KeyCode.ENTER);
+        assertEquals(List.of(), picked, "a heading is nothing to pick");
+
+        TableView<Row> every = table(pick -> pick.everyRow().does((row, chart) -> picked.add(row.name() + " " + chart)));
+        click(row(every, "#unknown"), 2);
+        press(KeyCode.ENTER);
+        assertEquals(List.of("#unknown THERE", "#unknown THERE"), picked, "with the mouse as well as with the keyboard");
+        assertEquals("", framed(every), "no window shows it");
     }
 
     @Test void theFrameFollowsWhatTheOtherWindowsShow() throws Exception {

@@ -10,12 +10,15 @@ import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.derivative.ProductType;
+import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.panel.InstrumentActions;
+import demo.ui.fx.panel.ListPick;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.theme.ThemeManager;
 import demo.ui.fx.ui.CellTip;
 import demo.ui.fx.ui.ChoiceMenu;
 import demo.ui.fx.ui.TableColumns;
+import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.geometry.Orientation;
@@ -49,7 +52,8 @@ import java.util.function.Function;
 
 /**
  * What the plan can be carried out with: the products that fit its prices and its time, each with what it would win
- * and lose at the same risk, and the share itself below them to compare. A click takes one into the plan.
+ * and lose at the same risk, and the share itself below them to compare. A click takes one into the plan, a double click
+ * shows it in the windows linked with this one as well.
  */
 final class PlanProductsPane extends VBox {
     private static final double HEADER = 26;
@@ -71,13 +75,14 @@ final class PlanProductsPane extends VBox {
     private final TableColumns columns;
     private final CellTip tips = new CellTip();
     private final ResearchServices services;
-    private Consumer<PlanProduct> onChosen = product -> { };
+    private Consumer<PlanProduct> onChosen = product -> { }, onPicked = product -> { };
     private boolean filling;
     private boolean all;
     private PlanEditor editor;
     private PlanProducts.Offer offer;
 
-    PlanProductsPane(ResearchServices services) {
+    /** @param workspace seen from the window of the plan */
+    PlanProductsPane(ResearchServices services, FxWorkspace workspace) {
         super(4);
         this.services = services;
         kind.setId("plan-kind");
@@ -164,6 +169,8 @@ final class PlanProductsPane extends VBox {
                 .explain(even, "Ab diesem Kurs am Ende der Haltedauer machst du Gewinn");
         columns.install();
         table.setRowFactory(view -> new Row());
+        ListPick.in(table, workspace, line -> line.product().real() ? InstrumentTransfer.of(ProductLinks.instrument(line.product().product())) : null)
+                .does((line, chart) -> onPicked.accept(line.product()));
         table.getSelectionModel().selectedItemProperty().addListener((observable, before, line) -> {
             if (!filling && line != null) onChosen.accept(line.product());
         });
@@ -179,8 +186,14 @@ final class PlanProductsPane extends VBox {
         kind.setOnChosen(handler);
     }
 
+    /** One click: the plan buys this one. */
     void setOnChosen(Consumer<PlanProduct> handler) {
         onChosen = handler;
+    }
+
+    /** A double click: the windows linked with the plan show it as well. */
+    void setOnPicked(Consumer<PlanProduct> handler) {
+        onPicked = handler;
     }
 
     TableColumns columns() {

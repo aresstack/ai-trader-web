@@ -89,6 +89,8 @@ final class LessonStage {
     /** Everything the steps type into the search at the top. */
     private final Set<String> searched = new HashSet<>();
     private final Instrument worksWith;
+    /** Whether one of the steps is about the product search. */
+    private boolean searches;
     /** Whether the lesson is about orders and is therefore given in the practice account. */
     private boolean orders;
     /** Turns the product search from what the user has said there to what the lesson says, and back; null while it is not shown. */
@@ -121,6 +123,7 @@ final class LessonStage {
     private void note(Act act) {
         // Also what only points into the ticket: a button of the product search has filled it in and chosen the practice account.
         orders |= ORDERS.contains(act.window().toLowerCase());
+        searches |= kind(act.window()).filter(SEARCHES::contains).isPresent();
         if (act instanceof Act.Search search) searched.add(typed(search));
         if (act instanceof Act.Put put) kind(put.window()).ifPresent(kind -> script.computeIfAbsent(kind.window(), some -> new HashSet<>()).add(put.setting().toLowerCase()));
     }
@@ -156,9 +159,12 @@ final class LessonStage {
         back();
     }
 
-    /** What is said in the product search belongs to the whole program. A lesson begins it anew and leaves the user's own alone. */
+    /**
+     * What is said in the product search belongs to the whole program. A lesson begins it anew and leaves the user's own alone.
+     * An instruction goes on with what the user has said, but shows it in the suggestions, whichever view the user has open.
+     */
     private void borrow() {
-        if (!separate && SEARCHES.stream().noneMatch(script::containsKey)) return;
+        if (!separate && !searches) return;
         goals.finder().ifPresent(finder -> {
             search = Fx.call(() -> finder.rehearse(separate));
             searching = true;

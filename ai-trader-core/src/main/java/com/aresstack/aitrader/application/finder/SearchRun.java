@@ -205,9 +205,11 @@ final class SearchRun {
         }
         if (market == null && !startWithout(form.get(), underlying.get())) return;
         boolean offered = false;
+        int unpriced = 0;
         for (String issuer : issuers) {
             if (!new FormFiller(form.get()).issuer(issuer)) continue;
             List<Row> found = read(family, form.get(), underlying.get(), issuer);
+            unpriced = Math.max(unpriced, finder.unpriced(underlying.get(), type(family), issuer));
             if (found.isEmpty()) continue;
             offered = true;
             rows.put(family, found);
@@ -218,7 +220,8 @@ final class SearchRun {
         rows.remove(family);
         products.remove(family);
         String from = request.issuer() == null || request.issuer().isBlank() ? "" : " von " + request.issuer().strip();
-        gaps.put(family, "Keine passenden " + family.plural() + from + " gefunden.");
+        gaps.put(family, unpriced > 0 ? "comdirect nennt für passende " + family.plural() + from + " gerade keine Kurse. In der ganzen Liste stehen sie."
+                : "Keine passenden " + family.plural() + from + " gefunden.");
     }
 
     /** Without a price from the broker the provider's own list says what the underlying costs. */

@@ -1,18 +1,26 @@
 package com.aresstack.aitrader.application.today.cards;
 
-import com.aresstack.aitrader.application.LiveNews;
+import com.aresstack.aitrader.application.news.NewsInGerman;
+import com.aresstack.aitrader.application.news.story.NewsReport;
+import com.aresstack.aitrader.application.news.story.NewsStory;
 import com.aresstack.aitrader.application.today.TodayContent;
 import com.aresstack.aitrader.application.today.TodayLine;
+import com.aresstack.aitrader.application.today.TodayMoment;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.Watchlist;
+import com.aresstack.aitrader.domain.news.NewsEntry;
+import com.aresstack.aitrader.domain.news.NewsKind;
+import com.aresstack.aitrader.domain.news.NewsLink;
+import com.aresstack.aitrader.domain.news.NewsTimePrecision;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -24,6 +32,7 @@ class NewsCardTest {
     private Map<String, Underlyings.Behind> behind = Map.of();
     private List<Watchlist> lists;
     private int next = 1;
+    private static final OwnValues OWN_NOTHING = new OwnValues(List::of, DepotSource.none(), DepotSource.none(), new TodayMarket("2026-03-04T13:30:00").instruments(), Underlyings.none());
 
     NewsCardTest() {
         market.add(ALPHA, "Demo Alpha AG", "EUR");
@@ -37,8 +46,12 @@ class NewsCardTest {
     }
 
     private TodayContent load() {
+        return load(market.moment());
+    }
+
+    private TodayContent load(TodayMoment moment) {
         OwnValues values = new OwnValues(() -> lists, DepotSource.none(), DepotSource.none(), market.instruments(), (Instrument security) -> Optional.ofNullable(behind.get(security.isin())));
-        return new NewsCard(new Headlines(new LiveNews(market), () -> null, () -> market.now, TodayMarket.AT_ONCE, market.nanos::get), values).load(market.moment());
+        return new NewsCard(market.headlines(), values).load(moment);
     }
 
     private static List<String> texts(TodayContent content) {
@@ -111,7 +124,57 @@ class NewsCardTest {
     @Test
     void whileTheFirstAnswerIsMissingTheCardWaits() {
         OwnValues values = new OwnValues(() -> lists, DepotSource.none(), DepotSource.none(), market.instruments(), Underlyings.none());
-        NewsCard card = new NewsCard(new Headlines(new LiveNews(market), () -> null, () -> market.now, task -> { }, market.nanos::get), values);
+        NewsCard card = new NewsCard(market.headlines(true), values);
         assertTrue(card.load(market.moment()).pending());
+    }
+
+    @Test
+    void aLargeWindowGetsMoreOfBothPartsAndNoLoginIsNeeded() {
+        for (int i = 0; i < 9; i++) news("2026-03-04T0" + i + ":00:00", (i % 2 == 0 ? "Ölpreis" : "Leitzins") + " bewegt sich zum " + i + ". Mal überraschend");
+        news("2026-03-04T08:30:00", "Demo Alpha hebt Prognose an", ALPHA);
+        news("2026-03-04T08:40:00", "Demo Alpha meldet Übernahme", ALPHA);
+        TodayContent usual = load();
+        assertEquals(5, usual.lines().size());
+        TodayContent large = load(market.moment().room(10));
+        assertEquals(10, large.lines().size());
+        assertEquals(2, large.lines().stream().filter(TodayLine::own).count());
+        assertFalse(new NewsCard(market.headlines(), OWN_NOTHING).needsBroker());
+    }
+
+    @Test
+    void aReportOnOneCompanyIsNoNewsOfTheMarketsHoweverManyNamesItCarries() {
+        NewsHeadline one = new NewsHeadline("N1", TodayMarket.berlin("2026-03-04T09:00:00"), "Fremde Firma warnt vor Zöllen", "dpa-AFX", List.of("I-" + FOREIGN, FOREIGN));
+        assertTrue(Headlines.single(new NewsEntry(one, List.of(), List.of(), null, null, List.of(NewsLink.company(FOREIGN, true)), "de", null, null)));
+        assertFalse(Headlines.single(new NewsEntry(one, List.of(), List.of(), null, null, List.of(NewsLink.company(FOREIGN, true), NewsLink.company(SHARE, true)), "de", null, null)));
+    }
+
+    @Test
+    void theNewsAreReadMoreOftenWhileTheCardIsOnTheOpenPage() {
+        NewsCard card = new NewsCard(market.headlines(), OWN_NOTHING);
+        card.watched(true);
+        assertEquals(1, market.newsWatched);
+        card.watched(false);
+        assertEquals(0, market.newsWatched);
+    }
+
+    @Test
+    void aStoryStandsForAllReportsAboutIt() {
+        NewsReport first = report("a", "Demo Alpha raises outlook", "en", "Wire", "2026-03-04T08:00:00");
+        NewsReport second = report("b", "Demo Alpha hebt Prognose an", "", "dpa-AFX", "2026-03-04T08:05:00");
+        NewsStory story = new NewsStory("a", List.of(first, second), second, first.time(), "Prognose", false, Set.of(), Set.of("DE"), List.of(ALPHA), Set.of(ALPHA), Set.of("I-" + ALPHA), 7, List.of());
+        NewsEntry entry = Headlines.entry(story, NewsInGerman.none());
+        assertEquals("b", entry.id());
+        assertEquals("Demo Alpha hebt Prognose an", entry.headline().headline());
+        assertEquals("Wire", entry.headline().source());
+        assertEquals(1, entry.similar().size());
+        assertTrue(Headlines.german(entry));
+        assertTrue(Headlines.single(entry), "its id at the broker and its ISIN are one company");
+        NewsStory foreign = new NewsStory("a", List.of(first), first, first.time(), "Prognose", false, Set.of(), Set.of("DE"), List.of(ALPHA), Set.of(ALPHA), Set.of(), 7, List.of());
+        assertFalse(Headlines.german(Headlines.entry(foreign, NewsInGerman.none())), "nobody has translated it yet");
+    }
+
+    private static NewsReport report(String id, String title, String language, String publisher, String time) {
+        return new NewsReport(id, title, "", language, TodayMarket.berlin(time), NewsTimePrecision.EXACT, TodayMarket.berlin(time), NewsKind.NEWS,
+                List.of(new NewsReport.Carrier("feeds", id, publisher, "")), List.of(), List.of(), List.of());
     }
 }
