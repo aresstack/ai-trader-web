@@ -1,6 +1,8 @@
 package com.aresstack.aitrader.application.exchanges;
 
 import com.aresstack.aitrader.application.defaults.SelectionPolicy;
+import com.aresstack.aitrader.application.venue.VenueRanking.Basis;
+import com.aresstack.aitrader.application.venue.VenueRanking.Choice;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
@@ -30,7 +32,19 @@ class VenueReasonTest {
         assertEquals(new VenueReason("Bei Aktien nimmt das Programm Frankfurt, solange du nichts anderes wählst.", true), VenueReason.of(RULES, SHARE, ALL, FRANKFURT));
         assertEquals("Hier nimmt das Programm Frankfurt, solange du nichts anderes wählst.", why(RULES, OTHER, ALL, FRANKFURT));
         assertEquals("Diesen Platz nennt deine Bank zuerst.", why(RULES, OTHER, List.of(LOCAL, TRADEGATE), LOCAL));
-        assertEquals("Der Chart nimmt den Platz mit dem meisten Handel, und dieses Fenster folgt ihm.", why(RULES, SHARE, ALL, XETRA));
+        assertEquals("Der Chart beginnt nach deinen Einstellungen hier, und dieses Fenster folgt ihm.",
+                why(RULES.withChartVenuePreselection(true, List.of("XTR")), SHARE, ALL, XETRA));
+        Listing issuer = venue("EMI", "Morgan Stanley");
+        assertEquals("Hier stellt der Emittent selbst den Kurs.", why(RULES, instrument("Optionsschein"), List.of(LOCAL, issuer), issuer));
+    }
+
+    @Test void theComparisonOfTheVenuesSaysWhatDecided() {
+        Listing home = new Listing(new ListingId("DEMO.NAS"), "DEMO", "NAS", "Nasdaq", "USD", BigDecimal.ONE);
+        List<Listing> all = List.of(FRANKFURT, TRADEGATE, home);
+        List<Choice> compared = List.of(new Choice(home, Basis.VOLUME), new Choice(TRADEGATE, Basis.VOLUME));
+        assertEquals("Hier wird am meisten gehandelt.", VenueReason.of(RULES, SHARE, all, home, compared).words());
+        assertEquals("Von den Plätzen in Euro wird hier am meisten gehandelt.", VenueReason.of(RULES, SHARE, all, TRADEGATE, compared).words());
+        assertEquals("Du hast diesen Handelsplatz gewählt.", VenueReason.of(RULES.remember(SHARE.id(), "TDG"), SHARE, all, TRADEGATE, compared).words());
     }
 
     @Test void otherwiseItCameWithTheSecurity() {

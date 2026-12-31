@@ -52,8 +52,8 @@ public record PracticeExit(BigDecimal stop, BigDecimal target) {
      * @param market the present price; {@code null} when none is known
      */
     void around(PracticeOrder.Terms purchase, BigDecimal market) {
-        BigDecimal entry = purchase.conditions().entry(market);
-        if (stop != null && entry != null && stop.compareTo(entry) >= 0) throw new OrderRejectedException("Der Stopp muss unter dem Einstieg liegen.");
+        BigDecimal entry = purchase.conditions().entry(market), lowest = purchase.conditions().lowestEntry(market);
+        if (stop != null && lowest != null && stop.compareTo(lowest) >= 0) throw new OrderRejectedException("Der Stopp muss unter dem Einstieg liegen.");
         if (target != null && entry != null && target.compareTo(entry) <= 0) throw new OrderRejectedException("Das Ziel muss über dem Einstieg liegen.");
         if (stop != null && target != null && stop.compareTo(target) >= 0) throw new OrderRejectedException("Der Stopp muss unter dem Ziel liegen.");
     }

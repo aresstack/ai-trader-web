@@ -79,8 +79,8 @@ class LabApplicationTest {
         await("the warrant of the chart", () -> onFx(() -> control("lab-subject", Label.class).map(Label::getText).filter("Demo Industrie AG · DEMO01"::equals).isPresent()));
         DemoDesk.press("lab-ask-product");
         await("how it would have done", () -> shown().contains("hätte sich dieser Discount-Call auf Demo Industrie AG gelohnt, jetzt gekauft und bis zum letzten Tag, dem 19.06.2026, gehalten."));
-        // The price list of the demo and what the user usually puts into one trade.
-        assertTrue(shown().contains("Gebühren sind abgezogen, bei 2000 € Einsatz 3,90 € für den Kauf."), shown());
+        // The price list of the demo and what the user usually puts into one trade: buying that much is free at the issuer itself.
+        assertTrue(shown().contains("bei 2000 € Einsatz 3,90 € für den Verkauf, die Auszahlung am letzten Tag ist frei."), shown());
         // The right-click menu of any list leads to the questions about what was clicked, whatever the other windows show.
         Instrument chemistry = desk.instrument("DEMO-C");
         onFx(() -> {

@@ -58,6 +58,8 @@ steht neben jedem Platz, was bei der Wahl hilft:
 Gefragt werden die Plätze nur, solange die Liste offen ist. Was sie zuletzt gesagt haben, steht beim nächsten Öffnen sofort da.
 Hat die Auswahl in einem schmalen Fenster keinen Platz, steht dasselbe im Menü „⋯“.
 
+Welcher Platz sich von selbst öffnet: [Handelsplatz eines Treffers](../domain/instrumentensuche.md#handelsplatz-eines-treffers).
+
 | Baustein | Aufgabe |
 |---|---|
 | `application/exchanges/VenueMark` | was neben einem Platz steht |
@@ -251,7 +253,9 @@ Fenstern selbst stehen die passenden Fragen als Vorschlag bereit („Wo am güns
   der Vergleich mit dem üblichen Volumen, sonst nichts.
 - Wie viele Preise ein Handelsplatz im Orderbuch liefert, ob Zahl der Orders und Uhrzeit dabei sind und was der Emittent
   dort sendet (kein Orderbuch, ein leeres oder eines mit einer Zeile; alle drei Fälle sind vorgesehen).
-- Welche Plätze eines Optionsscheins comdirect liefert und wie der Emittent dort heißt.
+- Welche Plätze eines Optionsscheins comdirect liefert und wie der Emittent dort heißt. Beides steht nach dem Öffnen im Protokoll
+  („Handelsplatz für …“).
+- Ob comdirect zum Kurs des Emittenten auch Kerzen für den Chart liefert.
 - Ob der Emittent abends und vor 8 Uhr Kurse stellt und mit welcher Stückzahl.
 - Ob comdirect vor einer Order dieselbe Gebühr nennt wie die mitgelieferte [Preisliste](../domain/gebuehren.md).
 - Welche Plätze comdirect verzögert liefert und ob „Kursquellen“ das bei ihnen sagt.

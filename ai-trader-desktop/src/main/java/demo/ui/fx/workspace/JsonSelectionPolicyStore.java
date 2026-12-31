@@ -24,6 +24,7 @@ import java.util.Optional;
 
 /** JSON file with venue rules, chart defaults and remembered manual choices. */
 public final class JsonSelectionPolicyStore implements SelectionPolicyStore {
+    private static final List<String> FORMER_CHART_EXCHANGES = List.of("XTR", "TDG");
     private final Path file;
     private final String formerPreferredExchange;
     private final ObjectMapper json = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
@@ -58,6 +59,8 @@ public final class JsonSelectionPolicyStore implements SelectionPolicyStore {
             ChartRule global = root.has("globalChart") ? chartRule(root.path("globalChart")) : null;
             List<String> chartExchanges = new ArrayList<>();
             for (JsonNode node : root.path("chartExchanges")) if (!node.asText("").isBlank()) chartExchanges.add(node.asText());
+            // Stood there without anybody having asked for it, until the program compared the venues itself.
+            if (chartExchanges.equals(FORMER_CHART_EXCHANGES)) chartExchanges.clear();
             return Optional.of(new SelectionPolicy(rules, root.path("globalExchange").asText(""), perspectives,
                     root.path("rememberManualChoice").asBoolean(true), remembered, chartRules, global,
                     root.path("preselectChartVenue").asBoolean(true),

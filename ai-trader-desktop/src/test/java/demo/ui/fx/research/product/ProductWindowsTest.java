@@ -136,7 +136,8 @@ class ProductWindowsTest {
             click(desk.instrument("DEMO-OC1"));
             for (PanelKind kind : windows.keySet()) {
                 String label = kind.window().label();
-                await(kind + " shows it", () -> name(kind).equals(kind == PanelKind.QUOTE ? label : label + ": Demo Chemie AG"));
+                boolean own = kind == PanelKind.QUOTE || kind == PanelKind.CHART;
+                await(kind + " shows it", () -> name(kind).equals(own ? label : label + ": Demo Chemie AG"));
                 assertEquals("DEMO06", code(kind), "the window still belongs to the warrant");
             }
             String why = onFx(() -> title(PanelKind.ANALYSTS).name().getTooltip().getText());
@@ -144,11 +145,14 @@ class ProductWindowsTest {
             assertNull(onFx(() -> title(PanelKind.QUOTE).name().getTooltip()));
             await("the ratings of the share", () -> desk.call("view_read", Map.of("panel", windows.get(PanelKind.ANALYSTS))).contains("Musterbank"));
             assertTrue(desk.call("view_read", Map.of("panel", windows.get(PanelKind.NEWS))).contains("Nachrichten: Demo Chemie AG"), "an advisor reads it too");
-            await("the marks of the warrant", this::marked);
+            // The chart begins with the warrant that was chosen; its button leads to the share with the marks.
+            assertFalse(marked());
+            desk.call("view_press", Map.of("panel", windows.get(PanelKind.CHART), "button", "Kurs der Aktie zeigen"));
+            await("the marks of the warrant", () -> name(PanelKind.CHART).equals("Chart: Demo Chemie AG") && marked());
             assertTrue(desk.call("view_list", Map.of()).contains("Unternehmen, Reiter Analysten · Demo Call (zeigt Demo Chemie AG)"), desk.call("view_list", Map.of()));
             both("product-windows");
 
-            // The chart shows the share; its button names it and leads to the prices of the warrant and back.
+            // Now the button names the share and leads back to the prices of the warrant.
             assertEquals("DMC", onFx(() -> swap().getText()));
             assertTrue(desk.call("view_read", Map.of("panel", windows.get(PanelKind.CHART))).contains("Kurs des Scheins zeigen"), "an advisor knows what the button is for");
             desk.call("view_press", Map.of("panel", windows.get(PanelKind.CHART), "button", "Kurs des Scheins zeigen"));
@@ -180,6 +184,7 @@ class ProductWindowsTest {
             await("the share", () -> name(PanelKind.CHART).equals("Chart: Demo Chemie AG") && marked());
 
             // Another venue of the share is no other instrument for the window.
+            assertEquals("Börsen von Demo Chemie AG", items().getFirst().getText(), "nobody takes them for venues of the warrant");
             String venue = otherVenue();
             await("the venue is taken", () -> venue.equals(chosenVenue()));
             assertEquals("DEMO06", code(PanelKind.CHART));
@@ -208,6 +213,15 @@ class ProductWindowsTest {
     }
 
     private List<MenuItem> venues() throws Exception {
+        return items().stream().filter(RadioMenuItem.class::isInstance).toList();
+    }
+
+    /** The chart shows the share from now on, as with its button. */
+    private void toShare() throws Exception {
+        desk.run(WorkspaceCommand.ConfigureChart.productPrices(windows.get(PanelKind.CHART), false));
+    }
+
+    private List<MenuItem> items() throws Exception {
         return onFx(() -> {
             ((Button) panel(PanelKind.CHART).lookup("#chart-settings")).fire();
             ContextMenu menu = Window.getWindows().stream().filter(ContextMenu.class::isInstance).map(ContextMenu.class::cast).findFirst().orElseThrow();
@@ -229,6 +243,7 @@ class ProductWindowsTest {
             await("a share needs nothing", () -> need().isEmpty());
 
             open(PanelKind.CHART, PanelKind.ANALYSTS);
+            toShare();
             click(desk.instrument("DEMO-DC1"));
             await("the marks of the one held", () -> strikes().equals(List.of("78.00", "110.00")));
             await("ratings, which are found by the ISIN of the share", () -> read(PanelKind.ANALYSTS).contains("Musterbank"));
@@ -285,6 +300,7 @@ class ProductWindowsTest {
 
             // On a small screen, with a window of the side column as well.
             open(PanelKind.CHART);
+            toShare();
             click(desk.instrument("DEMO-OC1"));
             await("the share", () -> name(PanelKind.CHART).equals("Chart: Demo Chemie AG") && marked());
             both("product-windows-small");
@@ -313,6 +329,6 @@ class ProductWindowsTest {
     }
 
     private List<String> chartsOfTheLastTime() {
-        return desk.workspace().state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART).map(PanelState::panelId).toList();
+        return desk.workspace().state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART && panel.showsUnderlying()).map(PanelState::panelId).toList();
     }
 }

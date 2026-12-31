@@ -162,6 +162,8 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     private UnderlyingPrices underlying;
     private static final PracticeOrderForms PRACTICE_FORMS = new PracticeOrderForms();
     private final ChangeListener<com.aresstack.aitrader.domain.AccountId> accountListener = (observable, before, now) -> accountChanged();
+    /** What a sale brings depends on what the depot says its pieces have cost. */
+    private final ChangeListener<com.aresstack.aitrader.domain.AccountPortfolio> holdingsListener = (observable, before, now) -> updateEstimate();
     /** Where a prefilled order came from. */
     private String origin = "";
     /** The instrument the entries are for, and its venue; a number of pieces or a price says nothing about another one. */
@@ -472,6 +474,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         accountRow.getChildren().setAll(accountChooser, tradingMode);
         accountRow.setVisible(true);
         overview.selectedProperty().addListener(accountListener);
+        overview.portfolioProperty().addListener(holdingsListener);
         accountChanged();
     }
 
@@ -1492,7 +1495,10 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         closed = true;
         connection.stateProperty().removeListener(connectionListener);
         cash.removeListener(cashListener);
-        if (accounts != null) accounts.selectedProperty().removeListener(accountListener);
+        if (accounts != null) {
+            accounts.selectedProperty().removeListener(accountListener);
+            accounts.portfolioProperty().removeListener(holdingsListener);
+        }
         if (accountChooser != null) accountChooser.close();
         if (practice != null) practice.close();
         if (dates != null) dates.close();
