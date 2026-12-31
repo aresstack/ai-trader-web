@@ -34,6 +34,8 @@ import javafx.scene.control.TextField;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.stage.Popup;
+import javafx.stage.Window;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -338,6 +340,55 @@ class LessonInProgramTest {
     private static Bounds words() {
         Node card = desk.stage().getScene().getRoot().lookup("#step-card");
         return card.localToScene(card.getLayoutBounds());
+    }
+
+    @Test void whatTheAdvisorSearchesIsThereForItsStep() throws Exception {
+        HELD.addAll(List.of("Hier oben", "Und mit", "Danach"));
+        start(say("Hier oben tippst du den Namen.", new Act.Search(Act.Example.SHARE, Act.By.NAME, "")),
+                say("Und mit der Nummer.", new Act.Search(Act.Example.US_SHARE, Act.By.WKN, "")), say("Danach etwas anderes."), say("Und zum Schluss."));
+        await("the hits are there", () -> hits().contains("Demo Industrie AG"));
+        assertEquals("Demo Ind", searched());
+        await("the words stand beside them", () -> onFx(() -> Spotlight.get().target() != null && !words().intersects(hitList())));
+        desk.shot("lesson-search.png");
+        HELD.remove("Hier oben");
+        await("the next hits are there", () -> hits().contains("Demo US Corp") && !hits().contains("Demo Industrie AG"));
+        assertEquals("DEMOU1", searched());
+        HELD.remove("Und mit");
+        await("something else is said", () -> card().startsWith("Danach"));
+        await("the search is as it was", () -> searched().isEmpty() && hits().isEmpty());
+        // What the user writes meanwhile stays theirs.
+        onFx(() -> {
+            ((TextField) desk.stage().getScene().getRoot().lookup("#global-search")).setText("Bank");
+            return null;
+        });
+        HELD.clear();
+        await("the end", () -> card().startsWith("Zum Merken"));
+        press("lesson-done");
+        await("the lesson is over", () -> player().running().isEmpty());
+        assertEquals("Bank", searched());
+        onFx(() -> {
+            ((TextField) desk.stage().getScene().getRoot().lookup("#global-search")).clear();
+            return null;
+        });
+    }
+
+    /** What stands in the search at the top. */
+    private static String searched() throws Exception {
+        return ((TextField) node("global-search")).getText();
+    }
+
+    /** What the open list of hits says; empty while there is none. */
+    private static String hits() throws Exception {
+        return onFx(() -> Window.getWindows().stream().filter(window -> window instanceof Popup && window.isShowing())
+                .map(popup -> popup.getScene().getRoot().lookup(".search-popup .list-view")).filter(ListView.class::isInstance)
+                .map(list -> ((ListView<?>) list).getItems().toString()).findFirst().orElse(""));
+    }
+
+    /** Where the list of hits lies in the main window; on the JavaFX thread. */
+    private static Bounds hitList() {
+        Node list = Window.getWindows().stream().filter(window -> window instanceof Popup && window.isShowing())
+                .map(popup -> popup.getScene().getRoot().lookup(".search-popup")).filter(java.util.Objects::nonNull).findFirst().orElseThrow();
+        return desk.stage().getScene().getRoot().screenToLocal(list.localToScreen(list.getLayoutBounds()));
     }
 
     @Test void helpWithATaskComesBitByBit() throws Exception {

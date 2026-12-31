@@ -62,7 +62,7 @@
     "window": "indices",
     "answer": "Tipp „dax“ oben in das Suchfeld und drück Enter. Mit jedem anderen Index geht es genauso.",
     "steps": [
-      {"say": "Auch Indizes findest du über das Suchfeld.", "do": [{"point": {"window": "main", "target": "Name, Symbol, ISIN oder WKN"}}]}
+      {"say": "Auch Indizes findest du über das Suchfeld.", "do": [{"search": {"instrument": "index"}}]}
     ],
     "lesson": "programm/wertpapier-suchen"
   },

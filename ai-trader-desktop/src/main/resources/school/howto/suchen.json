@@ -6,7 +6,7 @@
     "window": "search",
     "answer": "Tipp oben rechts den Namen, das Kürzel, die WKN oder die ISIN ein. Enter öffnet den ersten Treffer als Chart.\nMit Strg und K springst du von überall in das Suchfeld.",
     "steps": [
-      {"say": "Hier oben tippst du los. Drei Buchstaben reichen meistens.", "do": [{"point": {"window": "main", "target": "Name, Symbol, ISIN oder WKN"}}]}
+      {"say": "Hier oben tippst du los. Drei Buchstaben reichen meistens.", "do": [{"search": {"instrument": "aktie"}}]}
     ],
     "lesson": "programm/wertpapier-suchen"
   },

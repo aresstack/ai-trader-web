@@ -9,6 +9,9 @@ import demo.ui.fx.present.Move;
 import demo.ui.fx.present.Stagehand;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxPerspectives;
+import javafx.scene.control.ListView;
+import javafx.stage.Popup;
+import javafx.stage.Window;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -230,6 +233,12 @@ final class LessonCheck {
         if (!soon(watch)) step.report("Wer es so macht, wie „Zeig es mir“ es vormacht, hat die Aufgabe nicht geschafft. Verlangt ist: " + task.goal() + ".");
     }
 
+    /** Whether the search at the top lists something for what was typed. */
+    private static boolean found() {
+        return Fx.call(() -> Window.getWindows().stream().filter(window -> window instanceof Popup && window.isShowing())
+                .anyMatch(popup -> popup.getScene().getRoot().lookup(".search-popup .list-view") instanceof ListView<?> hits && !hits.getItems().isEmpty()));
+    }
+
     private static boolean soon(BooleanSupplier condition) {
         return soon(PATIENCE, condition);
     }
@@ -284,6 +293,7 @@ final class LessonCheck {
                     String window = hands.window(point.window()).orElse(point.window());
                     framed.add(where + "„" + point.target() + "“ in " + name(point.window()) + ": " + hands.point(window, point.target(), point.table()).replace('\n', ' '));
                 }
+                if (LessonStage.searches(move) && !soon(COMES, LessonCheck::found)) report("Die Suche oben findet zu „" + ((Move.Set) move).value() + "“ nichts.");
                 if (move instanceof Move.Set set) {
                     String window = hands.window(set.window()).orElse(set.window());
                     // What is typed may be written another way afterwards; a choice or a switch stands on what was chosen.

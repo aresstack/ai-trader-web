@@ -49,7 +49,7 @@
     "also": ["Funktion suchen", "Befehl suchen", "Suche in der Titelleiste", "wo ist das Fenster", "Einstellung suchen"],
     "answer": "Tipp oben in die Suche der Titelleiste, was du vorhast, zum Beispiel „dunkel“, „Alarm löschen“ oder „Theta“. Sie findet nicht nur Aktien, sondern auch Fenster, Einstellungen, Anleitungen, Lektionen und Begriffe.\nMit Strg und K kommst du sofort hinein, und Enter öffnet den markierten Treffer. Das geht auch ohne Verbindung.",
     "steps": [
-      {"say": "Tipp hier ein, was du suchst. Unter „Programm“ stehen die Treffer, die kein Wertpapier sind.", "do": [{"point": {"window": "main", "target": "Name, Symbol, ISIN oder WKN"}}]}
+      {"say": "Tipp hier ein, was du suchst. Unter „Programm“ stehen die Treffer, die kein Wertpapier sind.", "do": [{"search": {"text": "dunkel"}}]}
     ],
     "lesson": "programm/wertpapier-suchen"
   },
@@ -60,7 +60,7 @@
     "answer": "Am schnellsten tippst du seinen Namen oben in die Suche und drückst Enter. Oder du klickst links oben auf das Menü und dann auf „Fenster öffnen“, dort stehen alle nach Themen sortiert.\nFür die wichtigsten gibt es Tasten, zum Beispiel Strg, Umschalt und C für den Chart.",
     "steps": [
       {"say": "In diesem Menü stehen alle Fenster, sortiert nach Themen.", "do": [{"point": {"window": "main", "target": "Menü > Fenster öffnen"}}]},
-      {"say": "Oder du tippst hier einfach den Namen ein.", "do": [{"point": {"window": "main", "target": "Name, Symbol, ISIN oder WKN"}}]}
+      {"say": "Oder du tippst hier einfach den Namen ein.", "do": [{"search": {"text": "Kalender"}}]}
     ],
     "lesson": "programm/fenster-anordnen"
   },
