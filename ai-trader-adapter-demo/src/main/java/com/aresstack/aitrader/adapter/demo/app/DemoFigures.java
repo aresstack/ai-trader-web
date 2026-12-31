@@ -1,6 +1,10 @@
 package com.aresstack.aitrader.adapter.demo.app;
 
+import com.aresstack.aitrader.application.fundamentals.FundamentalHistory;
+
+import java.util.List;
 import java.util.Map;
+import java.util.function.ToDoubleFunction;
 
 /**
  * The invented business of a demo company, year by year. Sales, profit and dividend come from the company itself; the
@@ -37,7 +41,7 @@ final class DemoFigures {
             Map.entry("Versorger", new Trade(0.42, 3.6, 0.29, 0.43, 0.27)), Map.entry("Erneuerbare Energien", new Trade(0.51, 4.6, 0.27, 0.51, 0.38)),
             Map.entry("Immobilien", new Trade(0.63, 7.5, 0.44, 0.43, 0.32)));
 
-    /** One year; money in millions, per share in units. What a line of business does not have is NaN. */
+    /** One year or a part of it; money in millions, per share in units. What a line of business does not have is NaN. */
     record Year(int year, double shares, double revenue, double net, double earnings, double dividend, double gross, double operating, double equity,
                 double assets, double debt, double cash, double cashFlow, double investments) {
     }
@@ -60,6 +64,11 @@ final class DemoFigures {
         american = DemoUsCompanies.byIsin(company.isin()).orElse(null);
         industry = DemoPortraits.industry(company);
         trade = TRADES.getOrDefault(industry, USUAL);
+    }
+
+    /** The business as the reports in the calendar tell it: the same on every day and whatever the share costs by then. */
+    static DemoFigures told(DemoCompanies.Company company) {
+        return new DemoFigures(company, company.open() == null ? 100 : Double.parseDouble(company.open()), DemoUsPrices.REFERENCE.getYear());
     }
 
     Year year(int year) {
@@ -86,12 +95,42 @@ final class DemoFigures {
         double borrowing = 0.90 + 0.26 * chance(4);
         double debt = trade.debt() == 0 ? Double.NaN : assets / size * trade.debt() * (0.7 + 0.6 * chance(5)) * Math.pow(borrowing, year - current);
         double cash = trade.debt() == 0 ? Double.NaN : assets * (0.05 + 0.13 * chance(6)) * (1 + 0.15 * Math.sin(year * 2.3));
-        double interest = Double.isNaN(debt) ? 0 : debt * 0.04;
+        return period(year, shares, revenue, net, earnings, dividend, equity, assets, debt, cash, Double.isNaN(debt) ? 0 : debt * 0.04, year);
+    }
+
+    private Year period(int year, double shares, double revenue, double net, double earnings, double dividend, double equity, double assets, double debt, double cash, double interest, double phase) {
         double operating = net > 0 ? net / 0.79 + interest : net + interest;
         double gross = trade.gross() == 0 ? Double.NaN : Math.max(operating * 1.08, revenue * trade.gross());
         double investments = trade.debt() == 0 ? Double.NaN : revenue * trade.investments();
-        double cashFlow = trade.debt() == 0 ? Double.NaN : net + investments * 0.85 + revenue * 0.02 * (1 + Math.sin(year * 1.3 + 7 * chance(7)));
+        double cashFlow = trade.debt() == 0 ? Double.NaN : net + investments * 0.85 + revenue * 0.02 * (1 + Math.sin(phase * 1.3 + 7 * chance(7)));
         return new Year(year, shares, revenue, net, earnings, dividend, gross, operating, equity, assets, debt, cash, cashFlow, investments);
+    }
+
+    /**
+     * Three months of a year. What was sold and earned is what the company's report in the calendar says; what it owned at
+     * their end lies between the balance sheets of the two years.
+     *
+     * @param order   which quarter it is, counted as {@link FundamentalHistory#order} does
+     * @param revenue in millions
+     */
+    Year quarter(int order, double revenue, double earnings) {
+        int year = (order - 1) / 4;
+        Year before = year(year - 1), whole = year(year);
+        double part = (order - 4 * year) / 4d, shares = between(before.shares(), whole.shares(), part), debt = between(before.debt(), whole.debt(), part);
+        return period(year, shares, revenue, earnings * shares, earnings, whole.dividend() / 4, between(before.equity(), whole.equity(), part), between(before.assets(), whole.assets(), part), debt,
+                between(before.cash(), whole.cash(), part), Double.isNaN(debt) ? 0 : debt * 0.01, year + part);
+    }
+
+    /** Four quarters as one time; the balance sheet is that of the last one. */
+    static Year together(List<Year> newestFirst) {
+        Year last = newestFirst.getFirst();
+        ToDoubleFunction<ToDoubleFunction<Year>> sum = figure -> newestFirst.stream().mapToDouble(figure).sum();
+        return new Year(last.year(), last.shares(), sum.applyAsDouble(Year::revenue), sum.applyAsDouble(Year::net), sum.applyAsDouble(Year::earnings), sum.applyAsDouble(Year::dividend),
+                sum.applyAsDouble(Year::gross), sum.applyAsDouble(Year::operating), last.equity(), last.assets(), last.debt(), last.cash(), sum.applyAsDouble(Year::cashFlow), sum.applyAsDouble(Year::investments));
+    }
+
+    private static double between(double before, double after, double part) {
+        return before + (after - before) * part;
     }
 
     /** Whether the company is a bank or an insurer; terms such as operating profit and free cash flow say nothing about those. */

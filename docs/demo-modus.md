@@ -51,7 +51,7 @@ plant.
 | Nachrichten | erfundene Meldungen der letzten zwei Wochen, jede beginnt mit „Simulierte Meldung“ |
 | Unternehmen, Analysten | erfundene Kennzahlen, Dividenden und Einstufungen für alle Demo-Aktien; für jedes andere Wertpapier „nicht verfügbar“ |
 | Optionsscheine, Zertifikate | je Demo-Aktie rund 2.000 Produkte aller Arten von drei erfundenen Emittenten, dazu Produkte auf die beiden Indizes und drei Baskets; Suche nach der Erwartung und mit denselben Kriterien wie das Original; der Produktvergleich stellt bis zu fünf davon nebeneinander |
-| Marktübersicht, Index-Watchlists | „Demo-Index 12“ (Deutschland) und „Demo-US-Index“ (USA, 60 Firmen, 11 Branchen) mit je einem Branchenindex; mit der Weltkugel verknüpft wie die echten; die mitgelieferte echte Indexsammlung wird im Demo-Modus nicht geladen |
+| Marktübersicht, Index-Watchlists | „Demo-Index 12“ (Deutschland) und „Demo-US-Index“ (USA, 60 Firmen, 11 Branchen), dazu ein Index je Branche, alle mit Kursen; mit der Weltkugel verknüpft wie die echten; die mitgelieferte echte Indexsammlung wird im Demo-Modus nicht geladen |
 | Handelssystem | wie bisher mit `-Daitrader.trading=demo` (siehe [Demo-Klickpfad](trading-system/packages/p6-oberflaeche.md)) |
 | Insidergeschäfte | erfundene Käufe, Verkäufe und Zuteilungen je Demo-Aktie; die US-Aktien melden wie echte, mit Teilkäufen, eingelösten Optionen, Steuern und angekündigten Verkäufen aus einem Jahr. Die SEC wird im Demo-Modus nicht abgefragt |
 | Screener | das Rücksetzer-Profil startet mit einer erfundenen Trefferliste aus drei Demo-Aktien; das selbst berechnete Profil „Demo-Index · Rücksetzer“ findet die Demo-Aktie DEMO-C aus ihrem Kursverlauf |

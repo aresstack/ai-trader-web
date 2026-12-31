@@ -15,9 +15,8 @@ import java.util.stream.Collectors;
  * @param to       last day, inclusive
  * @param kinds    kinds to show; empty means all
  * @param subjects symbols or ISINs to restrict to; null means the whole market, an empty set matches nothing
- * @param industry industry label to restrict to; empty means all
  */
-public record EventQuery(LocalDate from, LocalDate to, Set<EventKind> kinds, Set<String> subjects, String industry) {
+public record EventQuery(LocalDate from, LocalDate to, Set<EventKind> kinds, Set<String> subjects) {
     public EventQuery {
         java.util.Objects.requireNonNull(from, "from");
         java.util.Objects.requireNonNull(to, "to");
@@ -25,11 +24,10 @@ public record EventQuery(LocalDate from, LocalDate to, Set<EventKind> kinds, Set
         kinds = kinds == null || kinds.isEmpty() ? EnumSet.allOf(EventKind.class) : EnumSet.copyOf(kinds);
         subjects = subjects == null ? null : subjects.stream().filter(text -> text != null && !text.isBlank())
                 .map(text -> text.strip().toUpperCase(Locale.ROOT)).collect(Collectors.toUnmodifiableSet());
-        industry = industry == null ? "" : industry.strip();
     }
 
     public static EventQuery between(LocalDate from, LocalDate to) {
-        return new EventQuery(from, to, null, null, "");
+        return new EventQuery(from, to, null, null);
     }
 
     public static EventQuery day(LocalDate day) {
@@ -43,14 +41,10 @@ public record EventQuery(LocalDate from, LocalDate to, Set<EventKind> kinds, Set
     }
 
     public EventQuery ofKinds(Set<EventKind> newKinds) {
-        return new EventQuery(from, to, newKinds, subjects, industry);
+        return new EventQuery(from, to, newKinds, subjects);
     }
 
     public EventQuery forSubjects(Set<String> newSubjects) {
-        return new EventQuery(from, to, kinds, newSubjects, industry);
-    }
-
-    public EventQuery inIndustry(String newIndustry) {
-        return new EventQuery(from, to, kinds, subjects, newIndustry);
+        return new EventQuery(from, to, kinds, newSubjects);
     }
 }

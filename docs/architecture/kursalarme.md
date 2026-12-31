@@ -21,6 +21,8 @@ alarme.add(AlertRequest.at(zeitpunkt).title("Demo US legt Zahlen vor").key("even
 - `key` ist ein eigener Name, unter dem man den Alarm wiederfindet (`find`, `remove`). Ein zweiter Alarm mit
   demselben Schlüssel ersetzt den ersten.
 - `propose` statt `add`: ein Vorschlag, der erst nach dem Klick des Benutzers zählt. Wer von sich aus eine Idee hat, nimmt diesen Weg.
+- `addUnasked` statt `addAll`: Alarme, die zum Bestand gehören und nach denen gerade niemand gefragt hat, wie die für
+  Knock-out-Scheine. Sie zählen sofort und stehen in der Liste, aber keine Karte meldet, dass es sie gibt.
 - Kein Aufruf blockiert, alle dürfen aus dem Oberflächen-Thread kommen.
 
 `change` beginnt die Beobachtung neu, außer wenn sich nur Notiz, Ende oder „jedes Mal“ ändern. `preview` sagt, was ein Alarm
@@ -132,6 +134,31 @@ context.research().find(AlertActions.class).ifPresent(alarme ->
         alarme.onDrawing(chart, x, y, wert, handelsplatz, zeichnung, kursUnterDerMaus, kerzenlaenge));
 ```
 
+## Ein Alarm für eine ganze Liste
+
+„Wenn einer meiner Werte heute 5 % fällt“ ist ein einziger Alarm. Er gilt für das Depot, für die Basiswerte der eigenen Scheine
+oder für eine Watchlist, und wer später dazukommt, zählt von selbst mit.
+
+```java
+AlertCondition minus5 = new ChangeCondition(Since.TODAY, Direction.DOWN, BigDecimal.valueOf(5));
+alarme.add(AlertRequest.of(null, null, new ListCondition(OwnLists.DEPOT, "Mein Depot", minus5)).repeating());
+context.research().find(AlertActions.class).ifPresent(eingabe -> eingabe.openList(knopf, x, y, liste));   // fragt den Benutzer
+```
+
+- **Die Listen** nennt `AlertLists` (`desk.lists()`), gefüllt von `OwnLists`: „Mein Depot“ und „Meine Basiswerte“ aus dem Depot der
+  Bank und den Übungskonten zusammen, danach die Watchlists. Solange etwas nicht bekannt ist, etwa vor der Anmeldung, gilt nichts
+  als weggefallen. Ein Alarm beobachtet höchstens 100 Werte (`AlertLists.MOST`).
+- **Jeder Wert bekommt einen gewöhnlichen Alarm** (`Alert.partOf`), den `ListMembers` anlegt und wieder wegnimmt. Er wird beobachtet,
+  gespeichert und nachgeholt wie jeder andere, steht aber nur in der Liste, solange er etwas zu sagen hat. `alerts(wert)` kennt ihn
+  nicht, `covering(wert)` schon, `reported()` nennt alle, die sich gemeldet haben.
+- **Ändern, ausschalten und löschen** lässt sich nur der ganze Alarm. Bei einem einzelnen Wert führen diese Einträge dorthin.
+- **`AlertView.parts()`** sagt, wie es bei jedem steht, der nächste zuerst. Wer sich gerade gemeldet hat oder schon jenseits der Marke
+  steht, kommt zum Schluss, denn dort passiert so bald nichts.
+- **Arten:** alles, was bei jedem Wert dasselbe heißt (`AlertKind.takesList`). Ein bestimmter Kurs, eine gezeichnete Linie, Orders,
+  Suchen und Uhrzeiten gehen nicht.
+
+Geprüft mit `ListAlarmsTest` und `OwnListsTest`, im Programm mit `AlertsInTheProgramTest` und `AlertsWindowTest`.
+
 ## Eingabe, Linie, Spalte
 
 Überall, wo ein Wert steht, setzt ein Rechtsklick den Alarm: `AlertActions` hängt „Alarm …“ in das gemeinsame Menü
@@ -154,8 +181,10 @@ context.research().find(AlertActions.class).ifPresent(alarme ->
   ist, und lädt dafür im Hintergrund die Kerzen, die die Art braucht.
 - Der Hinweis unter der Eingabe sagt bei einem Schein auch, wo die Aktie dann steht, und bei einer Aktie, was die eigenen Scheine
   dann wert sind (`OtherSide`, siehe [In Kursen der Aktie denken](schein-und-basiswert.md#in-kursen-der-aktie-denken)).
-- Steht der Kurs schon jenseits der Marke, stellt die Eingabe von selbst auf die andere Richtung um. Hat der Benutzer die
-  Richtung gewählt, bleibt sie, und ein Satz sagt, ab wann der Alarm zählt.
+- Steht der Kurs schon jenseits der Marke, stellt die Eingabe bei Kurs, Durchschnitt und gezeichneter Linie von selbst auf die
+  andere Richtung um. Bei den übrigen Arten, und wenn der Benutzer die Richtung gewählt hat, bleibt sie, und ein Satz sagt, ab wann
+  der Alarm zählt (`AlertCondition.already`).
+- Oben in der Eingabe steht der Wert. Wer dort klickt, wählt stattdessen „Jeder in „Mein Depot““ oder eine andere Liste.
 - Was in einer Liste gerade nicht geht, ist grau und nennt den Grund (`AlertKind.impossible`). Lange Listen wie die der
   Muster haben eine Suche (`SearchableChoice`).
 - `AlertLines` zeichnet jeden Alarm, der an einem Kurs hängt, in alle Charts des Werts (`PriceLines`), auch den, der
@@ -178,6 +207,8 @@ sonst höchstens alle fünf Sekunden, damit unter der Maus nichts wegspringt.
   der Marke darin.
 - **Die Auswahl** über der Liste zeigt alle, nur überwachte, nur ausgelöste oder nur die des Werts im Fokus; ein Schein
   zählt dabei für seinen Basiswert. Sie bleibt über den Neustart (`alerts/window.json`).
+- **Ein Alarm für eine Liste** ist eine Zeile und nennt, wer am nächsten dran ist: „−5 % heute · am nächsten: Demo Chemie AG“.
+  Wer sich gemeldet hat, steht mit eigener Zeile darüber, bis der Benutzer es gesehen hat, und danach unter „Ausgelöst“.
 - **Ein Doppelklick oder Enter** gibt den Wert wie in jeder Liste an die verknüpften Fenster weiter, „Zeigen“ im Menü der
   Zeile führt dorthin, wo der Alarm hingehört. Entf löscht, die Leertaste schaltet um. Gelöschtes holt „Rückgängig“ auf der
   Karte zurück.
@@ -223,7 +254,7 @@ Löst einer aus, führt seine Karte zum Plan. Mehr in
 | --- | --- |
 | `alarm_list` | alle Alarme mit Kennung, Stand, Abstand und Kurs, oder nur die eines Werts |
 | `alarm_kinds` | worauf ein Alarm warten kann, mit den Angaben jeder Art, und was für einen Wert nicht geht und warum |
-| `alarm_create` | setzt einen Alarm oder schlägt ihn vor |
+| `alarm_create` | setzt einen Alarm oder schlägt ihn vor, mit `list` für jeden Wert einer Liste |
 | `alarm_change` | ändert, schaltet, nimmt einen Vorschlag im Namen des Nutzers an, vermerkt „gesehen“ |
 | `alarm_delete` | löscht oder zieht einen Vorschlag zurück |
 
@@ -232,6 +263,8 @@ Löst einer aus, führt seine Karte zum Plan. Mehr in
   ändert ein Berater frei, alles andere nur mit `asked`. Auch Ändern und Löschen lässt sich auf der Karte zurücknehmen (`AlertUndo`).
 - **Ohne Wert** ist der gemeint, den der Nutzer vor sich hat, am Handelsplatz, den er sieht. `venue` nimmt einen Handelsplatz oder
   eine Währung.
+- **`list`** nimmt den Namen einer Liste oder einen Teil davon („Depot“). Ohne weitere Angaben meldet sich jeder Wert, der heute 5 %
+  fällt, und zwar jedes Mal. Welche Listen es gibt, sagt `alarm_kinds`.
 - **Die Antwort** nennt, worauf der Alarm wartet, wie weit es noch ist und zu welchem Kurs. Sie warnt, wenn der Kurs schon jenseits
   steht oder die Marke so weit weg ist, dass Wert oder Währung verwechselt sein könnte. Denselben Alarm setzt sie nicht zweimal.
 - **`settings`** liest `AlertSettings`, so wie Modelle schreiben: `percent=5; direction=down`, dasselbe als JSON, mit dem Wert oder
@@ -249,6 +282,7 @@ Geprüft mit `AlertToolsTest` im laufenden Programm und `AlertSettingsTest`.
   „Kursverlauf wird geladen“.
 - **Jedes Mal** heißt: nach dem Auslösen muss der Kurs die Marke um 0,2 % verlassen, ehe sie wieder zählt. Bei einer
   Veränderung in Prozent muss er ein Viertel davon aufgeholt haben: Wer den ganzen Tag um −5 % pendelt, meldet sich einmal.
+  Bis dahin steht dort „schon gemeldet“ statt eines Abstands. Neue Hochs und ungewöhnlicher Handel kommen einmal am Tag.
 - **Ein Abo je Handelsplatz**, egal wie viele Alarme darauf liegen (`AlertFeed`).
 - **Nichts geht verloren.** Jeder Alarm weiß, bis wann er beobachtet wurde. Fehlen mehr als zwei Minuten
   (Programm aus, Rechner im Ruhezustand, Verbindung weg), geht `AlertReplay` die Zeit mit Kerzen durch und
@@ -283,6 +317,8 @@ context.research().find(Notifications.class).ifPresent(meldungen -> meldungen.te
 - `amend(notice)` ergänzt, was inzwischen bekannt ist: Der Text ändert sich auf derselben Karte und im Verlauf, ohne Ton
   und ohne dass die Meldung wieder als neu gilt.
 - Eine leere Zeile im Text beginnt einen Absatz. „−3,1 %“ und „+2,4 %“ stehen in Rot und Grün (`NoticeText`).
+- `about(zeilen)` ist für eine Karte über mehrere Dinge: Jedes steht auf einer eigenen Zeile (`Notice.Line`), die dorthin führt.
+  Wer die Karte schickt, nimmt eine erledigte Zeile mit `amend` heraus.
 - `open` ist der Ort, zu dem ein Klick auf die Karte führt. Er darf Zeit brauchen, der Aufruf kommt nicht aus
   dem Oberflächen-Thread.
 - `saying` nennt die Sätze, die ein Berater ansagt, `moving` die Richtung des Kurses für den Ton, `offering`
@@ -292,6 +328,11 @@ Gezeigt werden sie in `demo.ui.fx.notify`: `NoticeCenter` stapelt die Karten unt
 Verlauf hinter der Glocke in der Titelleiste. Alarme und Störungen bleiben stehen, bis sie jemand wegklickt,
 der Rest geht nach einigen Sekunden von selbst und zählt weiter als ungelesen.
 
+Die Karten nehmen höchstens gut ein Drittel der Höhe des Fensters ein, denn darunter liegt, womit der Benutzer arbeitet. Die neueste
+ist immer zu sehen, die anderen warten hinter „2 weitere“ und rücken nach, zuerst die, die bestätigt werden wollen. Ihre Zeit läuft
+erst, wenn man sie sieht. Geht derselbe Alarm wieder los, nachdem seine Meldung gelesen wurde, bekommt er im Verlauf einen neuen
+Eintrag, und der alte bleibt.
+
 Ton, Ansage, Meldung des Betriebssystems, Wiederholen bis zur Bestätigung und Ruhezeiten stehen in
 `NoticeSettings` und auf der Seite „Meldungen“ in den Einstellungen. Ist der Ton des Programms aus
 (`SoundSwitch`), bleibt es still. Windows zeigt eine Meldung nur, wenn das Programm nicht im Vordergrund ist
@@ -300,6 +341,10 @@ Ton, Ansage, Meldung des Betriebssystems, Wiederholen bis zur Bestätigung und R
 `AlertNotices` macht aus Alarmen Meldungen: ausgelöst, verpasst („während du weg warst“, alle auf einer Karte),
 gesetzt (mit „Rückgängig“), vorgeschlagen (mit „Setzen“ und „Ablehnen“). Karte und Alarm werden gemeinsam
 bestätigt. `AlertPlaces` weiß, wohin ein Alarm führt: zum Chart, zu den Nachrichten, zum Ereigniskalender.
+
+Fällt der Markt, melden sich die Werte einer Liste einer nach dem anderen. Der erste bekommt seine Karte wie jeder Alarm. Ab dem
+zweiten spricht eine gemeinsame Karte für alle, solange niemand die erste gesehen hat: „3 Alarme aus „Mein Depot““, jeder auf einer
+Zeile, die zu seinem Chart führt. Was binnen einer Minute dazukommt, steht nur dabei und macht keinen Ton mehr.
 
 ### Was auf der Karte eines Alarms steht
 

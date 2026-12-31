@@ -110,7 +110,9 @@ Ein Skript stammt von einem Sprachmodell, das fremde Texte liest. Deshalb kann e
 - Das Dateisystem, das Python sieht, liegt im Speicher und ist nach dem Schließen weg. Vom Rechner sieht es nichts.
 - Der einzige Weg nach draußen ist die Frage nach Daten (`desk`), und die beantwortet `LabData` nur lesend.
 - 60 Sekunden Rechenzeit (Warten auf Daten zählt nicht) und 1,5 GB Speicher je Skript, siehe `PythonLimits`. Danach wird
-  angehalten, notfalls wird der Browser beendet und beim nächsten Skript neu gestartet.
+  angehalten wie mit „Anhalten“, und was das Skript bis dahin gezeigt hat, bleibt stehen. Nur wenn es drei Sekunden lang
+  nicht hört, etwa mitten in einer großen Rechnung von numpy, wird Python beendet und neu gestartet; dann fehlt auch das
+  schon Gezeigte.
 - Jedes Skript beginnt leer, auch bei Einstellungen von numpy, pandas und `decimal`: Ein Ergebnis hängt nie davon ab, was
   vorher gerechnet wurde. Der Browser läuft neben dem Programm, die Oberfläche bleibt flüssig; nach 15 Minuten ohne
   Skript wird er geschlossen.

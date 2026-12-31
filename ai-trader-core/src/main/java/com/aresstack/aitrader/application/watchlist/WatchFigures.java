@@ -34,7 +34,7 @@ public record WatchFigures(DailyBar newest, PriceRange before, List<BigDecimal> 
     /** The quality of a price that was remembered from an earlier day, not delivered. */
     static final String REMEMBERED = "remembered";
     /** Four weeks of trading. */
-    static final int WEEKS = 20;
+    public static final int WEEKS = 20;
     /** How many days decide what volume is usual. */
     private static final int USUAL_DAYS = 20;
     /** Fewer days say nothing about what is usual. */

@@ -6,7 +6,7 @@
     "window": "search",
     "answer": "Tipp oben rechts den Namen, das Kürzel, die WKN oder die ISIN ein. Enter öffnet den ersten Treffer als Chart.\nMit Strg und K springst du von überall in das Suchfeld.",
     "steps": [
-      {"say": "Hier oben tippst du los. Drei Buchstaben reichen meistens.", "do": [{"point": {"window": "main", "target": "Name, Symbol, ISIN oder WKN"}}]}
+      {"say": "Hier oben tippst du los. Drei Buchstaben reichen meistens.", "do": [{"search": {"instrument": "aktie"}}]}
     ],
     "lesson": "programm/wertpapier-suchen"
   },
@@ -440,6 +440,17 @@
     "answer": "Wähl im Fenster „Trefferquoten“ oben links die Aktie, die du gerade ansiehst. Dann stehen dort nur noch die Signale, die sie in den letzten Handelstagen gezeigt hat.\nGezählt wird an Aktien, denen es ähnlich geht, zum Beispiel nur an solchen im Abwärtstrend.",
     "steps": [
       {"say": "Hier wählst du deine Aktie. Hinter dem Namen steht, wie viele Signale sie gerade zeigt.", "do": [{"open": {"window": "hit_rates", "instrument": "aktie"}}, {"point": {"window": "hit_rates", "target": "Markt"}}]}
+    ],
+    "lesson": "pruefen/fallzahl-und-zufall"
+  },
+  {
+    "id": "fruehere-faelle",
+    "question": "Wann kam ein Signal früher, und was wurde danach?",
+    "also": ["Beispiele für ein Muster", "frühere Fälle eines Signals", "wann hatte meine Aktie dieses Signal", "was passierte nach dem Muster"],
+    "window": "hit_rates",
+    "answer": "Klick im Fenster „Trefferquoten“ auf ein Signal und stell die Liste daneben auf „Frühere Fälle“. Jede Zeile zeigt, bei welcher Aktie es wann kam, wie der Kurs danach lief und was ein Kauf gebracht hätte.\nFür die Aktie, die du gerade ansiehst, gibt es dort einen eigenen Eintrag. Bei ihr sind es meist nur wenige Fälle. Das sind Beispiele und kein Beweis.",
+    "steps": [
+      {"say": "Hier stellst du die Liste um: gerade, früher, oder früher nur bei deiner Aktie.", "do": [{"open": {"window": "hit_rates", "instrument": "aktie"}}, {"point": {"window": "hit_rates", "target": "Welche Fälle"}}]}
     ],
     "lesson": "pruefen/fallzahl-und-zufall"
   },

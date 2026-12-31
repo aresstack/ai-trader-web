@@ -18,8 +18,10 @@ import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
 import com.aresstack.aitrader.domain.trading.plan.TradePlan;
 import com.aresstack.aitrader.domain.trading.strategy.ReviewCosts;
 import com.aresstack.aitrader.domain.trading.strategy.ReviewRequest;
+import com.aresstack.aitrader.domain.trading.strategy.SellRules;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyReview;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
+import com.aresstack.aitrader.domain.trading.strategy.TryOut;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -34,12 +36,15 @@ import java.util.Optional;
  * The past of one security, read once: its daily prices, what trading it costs and the calendar of
  * its venue. The strategies are then checked against it as often as a setting changes.
  *
- * @param listing where the prices come from
- * @param from    first day the check is about; the bars before it only warm the rules up
- * @param daily   empty when no source has prices for the security
+ * @param listing  where the prices come from
+ * @param from     first day the check is about; the bars before it only warm the rules up
+ * @param daily    empty when no source has prices for the security
+ * @param stake    what is put into one purchase; the costs are those of this amount
+ * @param costs    of buying and selling the security itself
+ * @param warrants of buying and selling a warrant on it, see {@link TypicalCosts#warrant}
  */
 public record PastOfSecurity(Instrument instrument, Listing listing, LocalDate from, LocalDate today, BarSeries daily,
-                             TradingCalendar calendar, ReviewCosts costs) {
+                             TradingCalendar calendar, Money stake, ReviewCosts costs, ReviewCosts warrants) {
     /** Bars before the period, so that every rule knows its averages on the first day. */
     private static final int WARM_UP_MONTHS = 6;
 
@@ -67,7 +72,8 @@ public record PastOfSecurity(Instrument instrument, Listing listing, LocalDate f
                 listing = daily.listing();
             }
         }
-        return new PastOfSecurity(instrument, listing, from, today, daily, calendar, costs(desk, listing, daily, stake, now));
+        return new PastOfSecurity(instrument, listing, from, today, daily, calendar, stake, costs(desk, listing, daily, stake, now),
+                TypicalCosts.warrant(desk.costs(), stake, now));
     }
 
     private static ReviewCosts costs(TradingDesk desk, Listing listing, BarSeries daily, Money stake, Instant now) {
@@ -83,7 +89,26 @@ public record PastOfSecurity(Instrument instrument, Listing listing, LocalDate f
 
     /** Check all buying strategies; blocking, call from a worker. */
     public StrategyReview check(TradingDesk desk, Optional<TradePlan> plan, Map<String, StrategySpec> specs) {
-        return desk.strategies().review(new ReviewRequest(daily, from, calendar, desk.environment().clock().instant(), costs, plan, specs));
+        return check(desk, plan, specs, SellRules.OWN, false);
+    }
+
+    /**
+     * The same with rules for selling of the user's own.
+     *
+     * @param warrant whether every purchase is made with a typical warrant instead of the security itself
+     */
+    public StrategyReview check(TradingDesk desk, Optional<TradePlan> plan, Map<String, StrategySpec> specs, SellRules rules, boolean warrant) {
+        return desk.strategies().review(request(desk, plan, specs, rules, warrant));
+    }
+
+    /** One buying strategy closely; blocking as well. The rest as in {@link #check(TradingDesk, Optional, Map, SellRules, boolean)}. */
+    public TryOut tryOut(TradingDesk desk, Optional<TradePlan> plan, Map<String, StrategySpec> specs, String strategyId, SellRules rules, boolean warrant) {
+        return desk.strategies().tryOut(request(desk, plan, specs, rules, warrant), strategyId);
+    }
+
+    private ReviewRequest request(TradingDesk desk, Optional<TradePlan> plan, Map<String, StrategySpec> specs, SellRules rules, boolean warrant) {
+        return new ReviewRequest(daily, from, calendar, desk.environment().clock().instant(), costs, plan, specs, rules,
+                warrant ? Optional.of(warrants) : Optional.empty());
     }
 
     private static Optional<DailySeries> stored(DailyHistory kept, Instrument instrument) {

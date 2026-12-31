@@ -93,6 +93,12 @@ public record Assessment(List<Point> strengths, List<Point> weaknesses, String a
             if (row.word().equals("gering") || row.word().equals("keine")) good.add(new Weighed(5, new Point("Kaum Schulden", evidence)));
             else if (row.word().equals("hoch") || row.word().equals("sehr hoch")) bad.add(new Weighed(row.word().equals("hoch") ? 5 : 8, new Point("Hohe Schulden", evidence)));
         });
+        // What has turned round only lately no yearly figure tells.
+        BusinessTrend.Lately lately = trend.lately();
+        if (!lately.turn().isEmpty()) {
+            Point point = new Point(lately.turn().endsWith("Verlust") ? "Zuletzt ein Quartal mit Verlust" : lately.better() && lately.turn().equals("Gewinn") ? "Zuletzt ein Quartal mit Gewinn" : "Zuletzt " + lately.turn(), lately.text());
+            (lately.better() ? good : bad).add(new Weighed(lately.better() ? 6 : 8, point));
+        }
         List<CompanyFigures.Year> paid = briefing.figures().reported(CompanyFigure.DIVIDEND);
         if (paid.size() >= 4 && rising(paid)) {
             good.add(new Weighed(4, new Point("Hebt die Dividende regelmäßig an", paid.getFirst().year() + " bis " + paid.getLast().year() + " von "

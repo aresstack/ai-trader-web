@@ -27,6 +27,7 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** What is said about a plan: only what matters, the worst first, in words that need no dictionary. */
@@ -108,15 +109,41 @@ class PlanHintsTest {
         assertTrue(PlanHints.of(again, List.of()).getFirst().grave());
     }
 
-    @Test void aSlipOfTheCommaAPassedStopAndAReachedTargetAreNoticed() {
+    /** Buying strength: entry and stop both lie above the price, and that is as it should be until the entry was reached. */
+    @Test void aPlanThatWaitsForItsBreakoutHasNotFailed() {
+        PlanEditor editor = editor(TradingFixtures.NOW);
+        editor.begin(basis(TODAY, "100"), USER);
+        editor.offer(share("1"));
+        editor.idea("Bricht aus");
+        editor.entry(of("120"));
+        editor.stop(of("105"));
+        editor.target(of("150"));
+        PlanHints.Hint waiting = PlanHints.of(editor, List.of()).getFirst();
+        assertEquals("Gekauft wird erst, wenn die Aktie auf 120,00 steigt.", waiting.text());
+        assertFalse(waiting.grave());
+        TradePlan kept = editor.save(TradePlan.OpenedFrom.CHART);
+
+        PlanBasis quiet = basis(TODAY.plusDays(5), "100");
+        PlanEditor again = editor(TradingFixtures.NOW.plus(Duration.ofDays(5)));
+        again.open(quiet, USER, kept);
+        again.offer(share("1"));
+        assertEquals(waiting.text(), said(again).getFirst(), "nothing has happened since");
+
+        List<Candle> days = new ArrayList<>(quiet.days());
+        Candle last = days.removeLast();
+        days.add(new Candle(last.time(), last.open(), of("121"), last.low(), last.close(), 1000));
+        again.open(new PlanBasis(quiet.share(), quiet.listing(), days, days, quiet.zone(), quiet.today(), quiet.calendar(), quiet.price(), 1.0), USER, kept);
+        again.offer(share("1"));
+        assertEquals("Der Kurs steht schon unter dem Stopp.", said(again).getFirst(), "it was bought at 120 and has fallen since");
+        assertTrue(PlanHints.of(again, List.of()).getFirst().grave());
+    }
+
+    @Test void aSlipOfTheCommaAndAReachedTargetAreNoticed() {
         PlanEditor editor = editor(TradingFixtures.NOW);
         editor.begin(basis(TODAY, "100"), USER);
         editor.offer(share("1"));
         editor.entry(of("1000"));
         assertEquals("Der Einstieg liegt weit weg vom Kurs. Stimmt das Komma?", said(editor).getFirst());
-        editor.entry(of("120"));
-        editor.stop(of("105"));
-        assertEquals("Der Kurs steht schon unter dem Stopp.", said(editor).getFirst());
         editor.entry(of("90"));
         editor.stop(of("85"));
         editor.target(of("99"));

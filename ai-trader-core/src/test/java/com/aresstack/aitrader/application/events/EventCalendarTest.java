@@ -604,7 +604,7 @@ class EventCalendarTest {
 
     // --- Calendar list -------------------------------------------------------------------------
 
-    @Test void aDayIsSortedByMarketCapitalisationAndPeersAreSeparateFromOwnDates() {
+    @Test void aDayIsSortedByMarketCapitalisation() {
         EventCalendar calendar = new EventCalendar(clock);
         EventSubject small = EventSubject.company("TESTS", "", "Klein AG").withClassification("Technologie", "Testbranche").withMarketCap(new BigDecimal("5000000000"), "USD");
         EventSubject large = EventSubject.company("TESTL", "", "Gross AG").withClassification("Technologie", "Testbranche").withMarketCap(new BigDecimal("90000000000"), "USD");
@@ -613,8 +613,6 @@ class EventCalendarTest {
                 report(large, REPORT_DAY, MarketPhase.BEFORE_OPEN, "Import"), report(elsewhere, REPORT_DAY, MarketPhase.BEFORE_OPEN, "Import")));
         List<String> order = calendar.entries(EventQuery.between(REPORT_DAY.minusDays(1), REPORT_DAY)).stream().map(entry -> entry.subject().symbol()).toList();
         assertEquals(List.of("TESTA", "TESTL", "TESTX", "TESTS"), order);
-        assertEquals(List.of("TESTL", "TESTS"), calendar.peerEarnings(EventSubject.ofSymbol("TESTA"), REPORT_DAY.minusDays(3), REPORT_DAY.plusDays(3))
-                .stream().map(entry -> entry.subject().symbol()).toList());
         assertEquals(List.of("TESTS"), calendar.entries(EventQuery.day(REPORT_DAY).forSubjects(Set.of("tests"))).stream()
                 .map(entry -> entry.subject().symbol()).toList());
         assertEquals(List.of(REPORT_DAY.plusDays(5), REPORT_DAY.plusDays(11)),

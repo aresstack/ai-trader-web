@@ -270,17 +270,76 @@ class NoticeCenterTest {
         assertEquals(List.of("a"), history.entries().stream().map(entry -> entry.notice().id()).toList(), "a mention is not kept");
     }
 
+    @Test void severalThingsOnOneCardAreGoneToOneByOne() throws Exception {
+        List<String> opened = new CopyOnWriteArrayList<>();
+        Notice several = new Notice("list", Notice.Kind.ALARM, "3 Alarme aus „Meine Werte“", "", null, NOW, () -> opened.add("all"));
+        List<Notice.Line> lines = new java.util.ArrayList<>(List.of(
+                new Notice.Line("Demo Handel AG −5,2 %, 12:28 Uhr", () -> opened.add("Handel")),
+                new Notice.Line("Demo Versicherung Holding Gesellschaft AG −5,0 %, 12:29 Uhr", () -> opened.add("Versicherung")),
+                new Notice.Line("Demo Chemie AG −6,1 %, 12:30 Uhr", () -> opened.add("Chemie"))));
+        notifications.tell(several.about(lines));
+        await("the card is up", () -> onFx(() -> center.shown().size() == 1));
+        assertEquals("Demo Handel AG −5,2 %, 12:28 Uhr", history.entries().getFirst().notice().text().split("\n\n")[0], "the history says the same in one piece");
+        shot("notice-several-metal.png");
+        Node card = onFx(() -> card("list"));
+        Node second = onFx(() -> lines(card).get(1));
+        onFx(() -> { click(second); return null; });
+        assertEquals(List.of("Versicherung"), opened);
+        assertEquals(1, onFx(center::shown).size(), "the others are still there");
+
+        // Whoever told it says what is left; the lines stay the same nodes, so that a click begun on one ends on it.
+        lines.remove(1);
+        notifications.amend(new Notice("list", Notice.Kind.ALARM, "2 Alarme aus „Meine Werte“", "", null, NOW.plusSeconds(60), several.open()).about(lines));
+        await("a line less", () -> onFx(() -> lines(card).size() == 2));
+        assertEquals(List.of("2 Alarme aus „Meine Werte“", "12:31"), onFx(() -> List.of(((Label) card.lookup(".notice-title")).getText(), ((Label) card.lookup(".notice-time")).getText())));
+        onFx(() -> { click(second); return null; });
+        assertEquals(List.of("Versicherung", "Chemie"), opened);
+        assertEquals(1, onFx(center::shown).size());
+        onFx(() -> { click(card); return null; });
+        assertEquals(List.of("Versicherung", "Chemie", "all"), opened);
+        assertEquals(List.of(), onFx(center::shown));
+    }
+
+    private static List<Node> lines(Node card) {
+        return List.copyOf(((VBox) card.lookup(".notice-lines")).getChildren());
+    }
+
     @Test void moreThanFitWaitBehindALine() throws Exception {
         for (int at = 1; at <= 7; at++) notifications.tell(alarm("a" + at, new CopyOnWriteArrayList<>()));
-        await("all are up", () -> onFx(() -> center.shown().size() == 7));
+        await("all are told", () -> onFx(() -> center.shown().size() == 7));
         assertEquals(1, heard.stream().filter(what -> what.startsWith("sound")).count(), "alarms of one moment ring once");
-        assertEquals("3 weitere", onFx(() -> ((Button) stage.getScene().lookup(".notice-more")).getText()));
+        List<String> up = onFx(() -> center.up().stream().map(Notice::id).toList());
+        assertEquals("a7", up.getLast(), "the newest is always there");
+        assertTrue(up.size() > 1 && up.size() < 5, up.toString());
+        assertEquals(7 - up.size() + " weitere", onFx(() -> ((Button) stage.getScene().lookup(".notice-more")).getText()));
         shot("notice-many-metal.png");
-        assertEquals(NoticeCards.MOST, onFx(() -> stage.getScene().getRoot().lookupAll(".notice-card").size()));
+        double covered = onFx(() -> up.stream().mapToDouble(id -> card(id).getLayoutBounds().getHeight()).sum()) / 640;
+        assertTrue(covered < 0.37, "they cover " + covered + " of the window");
+        onFx(() -> { stage.setHeight(1000); return null; });
+        await("a higher window has room for more", () -> onFx(() -> center.up().size() > up.size()));
+        onFx(() -> { stage.setHeight(300); return null; });
+        await("a low one only for the newest", () -> onFx(() -> center.up().stream().map(Notice::id).toList()).equals(List.of("a7")));
         onFx(() -> { ((Button) stage.getScene().lookup(".notice-more")).fire(); return null; });
         assertTrue(onFx(() -> bell().isOpen()));
         assertEquals(List.of(), onFx(center::shown));
         onFx(() -> { bell().close(); return null; });
+    }
+
+    @Test void whatOnlyPassesWaitsForRoomAndAnAlarmDoesNot() throws Exception {
+        onFx(() -> { stage.setHeight(300); return null; });
+        for (String id : List.of("one", "two")) notifications.tell(new Notice(id, Notice.Kind.INFO, "Hinweis " + id, "Gut zu wissen", NOW));
+        await("the newer one is up", () -> onFx(() -> center.up().stream().map(Notice::id).toList()).equals(List.of("two")));
+        await("then the other one, which nobody could read so far", () -> onFx(() -> center.up().stream().map(Notice::id).toList()).equals(List.of("one")));
+        await("both have gone", () -> onFx(() -> center.shown().isEmpty()));
+
+        onFx(() -> { stage.setHeight(640); return null; });
+        notifications.tell(alarm("alarm", new CopyOnWriteArrayList<>()));
+        for (String id : List.of("a", "b", "c", "d", "e")) notifications.tell(new Notice(id, Notice.Kind.INFO, "Hinweis " + id, "Gut zu wissen", NOW));
+        await("all are told", () -> onFx(() -> center.shown().size() == 6));
+        List<String> up = onFx(() -> center.up().stream().map(Notice::id).toList());
+        assertEquals("alarm", up.getFirst(), "what wants to be confirmed is not pushed away: " + up);
+        assertEquals("e", up.getLast());
+        assertTrue(up.size() < 6, up.toString());
     }
 
     @Test void whatIsSettledElsewhereLeavesTheScreen() throws Exception {

@@ -8,7 +8,7 @@ gegen comdirect sind in `docs/analysis/2026-12-17-implementation-status.md` doku
 
 | Funktion | Öffnen | Platz | Folgt der Auswahl |
 |---|---|---|---|
-| Indizes (Katalog, Mitglieder, Watchlist) | Symbol in der linken Leiste unten oder Menü ☰ → Fenster öffnen → Indizes | Slot links unten | nein |
+| Marktübersicht (Indizes und ihre Aktien, Watchlist) | Symbol in der linken Leiste unten oder Menü ☰ → Fenster öffnen → Marktübersicht | Slot links unten | ja, wenn ein Index gewählt wird |
 | Unternehmen (Profil, Bilanz, Prognose, Dividende, Analysten, Kennzahlen) | Symbol in der rechten Leiste unten oder ☰ → Fenster öffnen → Unternehmen, Analysten oder Kennzahlen | Slot rechts unten | ja, dem Wert im Fokus |
 | Optionsscheine (Finder) | Vorlage „Derivate“ oder ☰ → Fenster öffnen → Optionsscheine | Fenster der Mitte, mehrfach möglich | Basiswert aus der Auswahl, solange verknüpft |
 | Zertifikate (Finder) | Vorlage „Derivate“ oder ☰ → Fenster öffnen → Zertifikate | Fenster der Mitte, mehrfach möglich | Basiswert aus der Auswahl, solange verknüpft |
@@ -19,18 +19,11 @@ Unternehmenspanel; sie erscheint beim nächsten Start als eigener Reiter.
 
 ## Indizes
 
-![Indizes](screenshots/app-metal-indices.png)
-
-Oben der Katalog mit Filter, unten die Mitglieder des gewählten Index. „Werte“ nennt, wie viele
-Mitglieder bekannt sind; „4 von 575“ steht dort nur, wenn Comdirect wirklich nur einen Teil
-nennt, und „–“, wenn Comdirect für diesen Index gar keine Mitglieder nennt (zum Beispiel MSCI
-World). Von welchem Tag die Liste ist, sagt der Hinweis an der Zeile. Alle Listen erneuern sich
-jede Woche von selbst, solange das Programm läuft, auch ohne dass jemand den Index öffnet; das
-Aktualisieren-Symbol liest nur früher. Die Erhebung braucht keine Anmeldung. Doppelklick auf ein Mitglied löst
-es über die Brokersuche auf und gibt es an alle Fenster, die folgen (Chart, Nachrichten,
-Unternehmen). Der Stern legt eine Watchlist mit allen Mitgliedern an, die
-der Broker kennt; die Statuszeile nennt, wie viele aufgelöst wurden. Für beides ist die
-Brokerverbindung nötig, die Erhebung selbst nicht.
+Was das Fenster zeigt und wie man es bedient, beschreibt [Marktübersicht](oberflaeche/marktuebersicht.md). Die Listen der
+Indizes und ihrer Werte kommen aus dem Informer und brauchen keine Anmeldung. Sie erneuern sich jede Woche von selbst,
+solange das Programm läuft, auch ohne dass jemand den Index öffnet; „Listen der Werte jetzt erneuern“ unter ⋯ liest nur früher. Nennt
+Comdirect nur einen Teil der Werte oder gar keine (zum Beispiel beim MSCI World), sagt das der Tooltip am Namen des Index.
+Kurse und die Watchlist zum Stern brauchen die Brokerverbindung.
 
 ## Unternehmen
 

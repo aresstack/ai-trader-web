@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.briefing.BriefingFacts.Neighbourhood;
 import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.events.EarningsRecord;
 import com.aresstack.aitrader.application.events.PastReport;
+import com.aresstack.aitrader.application.fundamentals.CompanyFigure;
 import com.aresstack.aitrader.application.fundamentals.CompanyFigures;
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.application.research.history.DailySeries;
@@ -247,6 +248,11 @@ public final class StockBriefing {
 
     public Valuation valuation() {
         return once("valuation", () -> Valuation.of(prices(price(), currency(), yearEndPrices()), figures(), peers().stream().map(this::multiples).toList()));
+    }
+
+    /** What the share costs today against the company's last twelve months, for each ratio that can be worked out; empty without a price or without anything newer than a whole year. */
+    public Map<CompanyFigure, BigDecimal> ratios() {
+        return once("ratios", () -> TodaysRatios.of(prices(price(), currency(), Map.of()), figures()));
     }
 
     /** Prices of the company's share, which find their way into the currency of its figures. */

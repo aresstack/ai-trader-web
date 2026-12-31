@@ -14,11 +14,14 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Semaphore;
 import java.util.stream.Collectors;
 
 /** The room as the tests use it: a real browser, invented data and short limits. */
 final class TestRoom {
     static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 30, 9, 15);
+    /** A script tells the test how far it is: {@code _room.ask("here", "{}")}. */
+    static final Semaphore HERE = new Semaphore(0);
 
     private TestRoom() {
     }
@@ -58,6 +61,7 @@ final class TestRoom {
 
     /** Invented prices: a calm wave with a slow rise, different for every name. */
     static PythonFrame data(String source, Map<String, Object> question) {
+        if (source.equals("here")) HERE.release();
         if (source.equals("slow")) {
             try {
                 Thread.sleep(60_000);

@@ -200,15 +200,23 @@ public final class AlertDesk implements AutoCloseable {
 
     /** Several at once count as one step: the user is told once. */
     public List<Alert> addAll(List<AlertRequest> requests) {
-        return put(requests, false);
+        return put(requests, false, true);
+    }
+
+    /**
+     * What the program sets by itself, e.g. for every knock-out product the user holds. It stands in the list with whoever has
+     * set it; nobody is told, because nobody has asked for anything just now.
+     */
+    public List<Alert> addUnasked(List<AlertRequest> requests) {
+        return put(requests, false, false);
     }
 
     /** An alarm somebody else thinks useful; it watches nothing until the user has agreed. */
     public Alert propose(AlertRequest request) {
-        return put(List.of(request), true).getFirst();
+        return put(List.of(request), true, true).getFirst();
     }
 
-    private List<Alert> put(List<AlertRequest> requests, boolean proposed) {
+    private List<Alert> put(List<AlertRequest> requests, boolean proposed, boolean told) {
         List<Alert> added = new ArrayList<>();
         step(step -> {
             Instant now = clock.instant();
@@ -216,7 +224,7 @@ public final class AlertDesk implements AutoCloseable {
                 boolean replaced = !request.key().isEmpty() && alerts.values().removeIf(earlier -> earlier.key().equals(request.key()));
                 Alert alert = set(request, proposed, now, step);
                 added.add(alert);
-                if (!replaced) step.added.add(alert);
+                if (told && !replaced) step.added.add(alert);
             }
         });
         return List.copyOf(added);
@@ -304,6 +312,15 @@ public final class AlertDesk implements AutoCloseable {
             Map<String, List<AlertView>> parts = parts(now);
             return alerts.values().stream().filter(alert -> alert.partOf().isEmpty() || alert.unseen())
                     .map(alert -> view(alert, parts.get(alert.id()), now)).sorted(AlertView.NEAREST_FIRST).toList();
+        }
+    }
+
+    /** What single securities of whole lists have reported so far, also when the user has seen it; the newest first. */
+    public List<AlertView> reported() {
+        Instant now = clock.instant();
+        synchronized (lock) {
+            return alerts.values().stream().filter(alert -> !alert.partOf().isEmpty() && alert.last() != null).map(alert -> part(alert, now))
+                    .sorted(Comparator.comparing((AlertView view) -> view.alert().last().time()).reversed()).toList();
         }
     }
 

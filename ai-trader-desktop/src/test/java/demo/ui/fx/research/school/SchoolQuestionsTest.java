@@ -51,6 +51,7 @@ class SchoolQuestionsTest {
             Wie mache ich den Chart von SAP auf? → chart-oeffnen
             Wie sehe ich den Chart meines Scheins? → schein-im-chart
             Wie lege ich eine Watchlist an? → watchlist-anlegen
+            Kann mir ein Berater eine Watchlist anlegen? → watchlist-anlegen
             Wie füge ich eine Aktie zur Watchlist hinzu? → wert-beobachten
             Wie nehme ich SAP in meine Watchlist auf? → wert-beobachten
             Wie trage ich einen Wunschkurs ein? → wunschkurs
@@ -72,6 +73,10 @@ class SchoolQuestionsTest {
             Wie stelle ich auf das Übungskonto um? → konto-wechseln
             Wie lege ich einen Handelsplan an? → handelsplan-anlegen
             Wie viel habe ich dieses Jahr verdient? → echtes-ergebnis
+            Was hätte mir die Strategie gebracht? → strategie-in-euro
+            Welcher Stopp ist im Rücktest der beste? → stopp-ausprobieren
+            Was wäre, wenn ich länger gehalten hätte? → stopp-ausprobieren
+            Lohnt sich die Strategie mit einem Schein? → strategie-mit-schein
             Welche Fehler mache ich beim Handeln? → aus-fehlern-lernen
             Wie melde ich mich bei comdirect an? → anmelden
             Wo stelle ich das Design um? → hell-oder-dunkel
@@ -96,10 +101,16 @@ class SchoolQuestionsTest {
             Ist die Aktie im Aufwärtstrend? → trend-in-worten
             Wie vergleiche ich eine Aktie mit dem DAX? → kurse-vergleichen
             Welche Aktien bewegen den DAX? → index-treiber
+            Welche Aktien im DAX steigen heute am stärksten? → index-gewinner
+            Wer sind die Tagesgewinner im DAX? → index-gewinner
+            Welche Firmen stecken im DAX? → index-gewinner
+            Wie läuft der DAX heute? → markt-heute
             Wie höre ich den Kurs als Musik? → kurs-als-musik
             Wann ist die nächste Wahl in den USA? → termin-politik
             Wann entscheidet die Notenbank über die Zinsen? → termin-wirtschaftsdaten
             Warum ist der Termin nur geschätzt? → termin-geschaetzt
+            Welche deutschen Firmen berichten diese Woche? → termin-land-branche
+            Wie filtere ich den Kalender nach Land? → termin-land-branche
             Welcher Handelsstil passt zu mir? → handelsstil-finden
             Lohnt sich Daytrading? → handelsstil-finden
             Wie melde ich einen Fehler? → fehler-melden

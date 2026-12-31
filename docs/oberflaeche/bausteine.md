@@ -53,6 +53,11 @@ Was die Tabelle dann von selbst tut:
   (`table-columns.json` im Datenordner). `null` als Name speichert nichts. Merkt sich ein Fenster seine Spalten schon
   in den eigenen Einstellungen, bringt es statt des Namens einen `ColumnMemory.Store` mit, so wie die Watchlist.
 
+Neue Werte schreibt man in die Zeile, die schon da steht. Wer in einer `TableView` ein Element austauscht (`items.set`,
+`setAll`) oder `table.refresh()` ruft, lässt JavaFX alle Zeilen neu aufbauen. Kommen die Ergebnisse nach und nach, stockt
+davon jedes Mal das ganze Programm. Vorbild ist `PullbackTable`: Eine `Line` je Zeile ist zugleich der Wert, dem ihre Zellen
+folgen, und `arrange` lässt Zeilen nur kommen, gehen und wandern.
+
 Nicht genannte Spalten zählen als unwichtig, die rechte geht zuerst. Ganz ohne Angaben bleibt die erste Spalte.
 Eigene `setPrefWidth`-Werte braucht es nicht mehr; sie gelten nur noch für Spalten aus Knöpfen oder Bildern, bis
 diese gezeichnet sind. Spalten mit gleicher Mindest- und Höchstbreite (Stern, Symbol) bleiben fest.

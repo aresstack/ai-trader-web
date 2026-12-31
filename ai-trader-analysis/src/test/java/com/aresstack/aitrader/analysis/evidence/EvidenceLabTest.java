@@ -11,9 +11,14 @@ import com.aresstack.aitrader.application.evidence.EvidenceStatus;
 import com.aresstack.aitrader.application.evidence.InMemoryEvidenceStore;
 import com.aresstack.aitrader.application.evidence.ShareSignals;
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.domain.evidence.EvidenceReport;
 import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
+import com.aresstack.aitrader.domain.evidence.Expectation;
+import com.aresstack.aitrader.domain.evidence.ExpectedFluctuation;
 import com.aresstack.aitrader.domain.evidence.Outcome;
+import com.aresstack.aitrader.domain.evidence.PastCase;
+import com.aresstack.aitrader.domain.evidence.PastCases;
 import com.aresstack.aitrader.domain.evidence.SignalDay;
 import com.aresstack.aitrader.domain.evidence.Situation;
 import org.junit.jupiter.api.AfterEach;
@@ -37,6 +42,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class EvidenceLabTest {
@@ -129,6 +135,10 @@ class EvidenceLabTest {
 
         @Override public void read(String rules, java.util.function.Consumer<ShareSignals> reader) {
             store.read(rules, reader);
+        }
+
+        @Override public Optional<ShareSignals> share(String rules, String key) {
+            return store.share(rules, key);
         }
 
         @Override public void forget(String rules, Set<String> keys) {
@@ -295,6 +305,94 @@ class EvidenceLabTest {
     }
 
     /** Others wait for the end of the measurement before they say that there is nothing to tell. */
+    /** What came of a purchase at the open after a day, straight from the prices the shares are made of. */
+    private static double move(List<DailyBar> bars, int day, int held) {
+        return (bars.get(day + held).close().doubleValue() / bars.get(day + 1).open().doubleValue() - 1) * 100;
+    }
+
+    @Test void everyCaseCanBeLookedUp() throws InterruptedException {
+        Archive archive = new Archive(12, DAYS);
+        EvidenceLab lab = lab(archive);
+        assertTrue(lab.settled(LONG));
+        PastCases all = lab.past(LOSS, Situation.ANY, "", 10);
+        assertTrue(all.finished() >= lab.report(LOSS, Situation.ANY).orElseThrow().after(10).orElseThrow().cases(), "some could not be compared with others and are not in the record");
+        assertEquals(Math.min(CaseBook.MOST, all.finished()), all.newest().size());
+        assertTrue(all.higher() + all.lower() <= all.finished() && all.higher() > 0 && all.lower() > 0);
+        assertTrue(Double.isNaN(all.usualHits(Expectation.HIGHER)));
+        for (int i = 1; i < all.newest().size(); i++) assertFalse(all.newest().get(i).day().isAfter(all.newest().get(i - 1).day()));
+
+        int finished = 0;
+        for (int number = 0; number < 12; number++) {
+            String isin = "DEMO" + number;
+            List<DailyBar> bars = archive.market.bars(number);
+            List<LocalDate> days = bars.stream().map(bar -> bar.session()).toList();
+            PastCases one = lab.past(LOSS, new Situation(Situation.Market.GERMANY, null, null), isin, 10);
+            finished += one.finished();
+            assertEquals(one.finished(), one.newest().stream().filter(found -> !one.running(found)).count());
+            for (PastCase found : one.newest()) {
+                int day = days.indexOf(found.day());
+                assertEquals(isin, found.isin());
+                assertTrue(bars.get(day).close().doubleValue() / bars.get(day - 1).close().doubleValue() <= 0.97 + 1e-6, "the signal is a loss of three percent");
+                assertEquals(Math.min(10, DAYS - 1 - day), found.passed());
+                if (found.passed() == 0) assertNull(found.move());
+                else assertEquals(move(bars, day, found.passed()), found.move(), 0.01);
+                assertEquals(bars.get(day).close().doubleValue(), found.closes().get(found.signal()), 0.01);
+                assertEquals(bars.get(day + found.passed()).close().doubleValue(), found.closes().getLast(), 0.01);
+                assertEquals(found.passed() == 10 && day >= ExpectedFluctuation.LEAST, found.warrant() != null, "a warrant can be reckoned at the end, once there are enough prices");
+            }
+            int higher = 0;
+            for (int day = 0; day + 10 < DAYS; day++) if (move(bars, day, 10) > 0) higher++;
+            assertEquals(100.0 * higher / (DAYS - 10), one.usualHigher(), 0.3);
+            assertEquals(one.finished() * one.usualHigher() / 100, one.usualHits(Expectation.OPEN), 1e-9);
+            // The same prices from a share nobody measures.
+            assertEquals(one, lab.past(archive.prices(new PriceArchive.Listed(isin, "Beispiel " + isin, Situation.Market.US)).orElseThrow(), LOSS, Situation.ANY, 10));
+        }
+        assertEquals(all.finished(), finished);
+        assertEquals(PastCases.none(10), lab.past(LOSS, Situation.ANY, "UNKNOWN", 10));
+        assertEquals(0, lab.past("pattern/unknown", Situation.ANY, "DEMO1", 10).finished());
+        assertEquals(0, lab.past(LOSS, new Situation(Situation.Market.GERMANY, null, null), "", 10).finished());
+    }
+
+    @Test void theCasesOfASituationAreThoseOfItsDays() throws InterruptedException {
+        EvidenceLab lab = lab(new Archive(12, DAYS));
+        assertTrue(lab.settled(LONG));
+        for (String isin : List.of("", "DEMO4")) {
+            int days = 0, trends = 0, phases = 0;
+            PastCases any = lab.past(LOSS, Situation.ANY, isin, 5);
+            for (Situation.Trend trend : List.of(Situation.Trend.UP, Situation.Trend.SIDEWAYS, Situation.Trend.DOWN)) {
+                trends += lab.past(LOSS, new Situation(null, trend, null), isin, 5).finished();
+                for (Situation.Phase phase : List.of(Situation.Phase.RISING, Situation.Phase.MIXED, Situation.Phase.FALLING)) {
+                    days += lab.past(LOSS, new Situation(null, trend, phase), isin, 5).finished();
+                }
+            }
+            for (Situation.Phase phase : List.of(Situation.Phase.RISING, Situation.Phase.MIXED, Situation.Phase.FALLING)) {
+                Situation there = new Situation(null, null, phase);
+                int cases = lab.past(LOSS, there, isin, 5).finished();
+                phases += cases;
+                if (isin.isEmpty()) assertTrue(cases >= lab.report(LOSS, there).map(report -> report.after(5).orElseThrow().cases()).orElse(0), "the record counts by the same phases");
+            }
+            // Nothing is said about the first two hundred days, so these are missing in every part.
+            assertTrue(days > 0 && days <= trends && trends < any.finished() && days <= phases && phases < any.finished(), isin + ": " + days + ", " + trends + ", " + phases + " of " + any.finished());
+        }
+    }
+
+    @Test void theCasesFollowTheRulesInForce() throws InterruptedException {
+        Archive archive = new Archive(8, DAYS);
+        EvidenceLab lab = lab(archive, patterns(PatternStrictness.NORMAL));
+        assertTrue(lab.settled(LONG));
+        String signal = lab.subjects().stream().map(EvidenceSubject::id).filter(id -> lab.past(id, Situation.ANY, "", 5).finished() > 20).findFirst().orElseThrow();
+        archive.gate = new CountDownLatch(1);
+        lab.use(patterns(PatternStrictness.STRICT));
+        assertFalse(lab.current());
+        assertEquals(PastCases.none(5), lab.past(signal, Situation.ANY, "", 5), "the stored shares are being replaced");
+        archive.gate.countDown();
+        assertTrue(lab.settled(LONG));
+        assertTrue(lab.current());
+        int strict = lab.past(signal, Situation.ANY, "", 5).finished(), single = 0;
+        for (int i = 0; i < 8; i++) single += lab.past(signal, Situation.ANY, "DEMO" + i, 5).finished();
+        assertEquals(single, strict, "nothing of the rules before is left in memory");
+    }
+
     @Test void itIsNotDoneBeforeTheOutcomesArePutTogether() throws InterruptedException {
         Archive archive = new Archive(8, DAYS);
         archive.gate = new CountDownLatch(1);

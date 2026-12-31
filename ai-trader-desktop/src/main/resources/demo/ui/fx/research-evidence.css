@@ -39,4 +39,4 @@
 .two-texts .below { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
 /* No measurable difference: nothing to look at first. */
 .two-texts:quiet .above { -fx-text-fill: -at-text-muted; }
-.signal-shares .heading { -fx-font-weight: bold; }
+.signal-finds > .heading { -fx-font-weight: bold; }

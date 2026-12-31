@@ -138,7 +138,7 @@ public enum PanelKind {
         return switch (this) {
             case CHART, QUOTE, NEWS, TIMEFRAMES, EXCHANGES, TIME_AND_SALES, DEPTH, COMPANY, ANALYSTS,
                  FUNDAMENTAL_CHART, INSIDER_TRADES, QUOTE_SOURCES, STOCK_BRIEFING, WARRANTS, CERTIFICATES, PRODUCT_COMPARISON,
-                 VOLATILITY, STRATEGIES, ORDER -> true;
+                 VOLATILITY, STRATEGIES, EVALUATION, ORDER -> true;
             default -> false;
         };
     }
@@ -151,7 +151,7 @@ public enum PanelKind {
      */
     public Set<MarketScope.Part> narrowedBy() {
         return switch (this) {
-            case INDICES, WORLD, NEWS -> Set.of(MarketScope.Part.PLACE, MarketScope.Part.BRANCH);
+            case INDICES, WORLD, NEWS, EVENT_CALENDAR -> Set.of(MarketScope.Part.PLACE, MarketScope.Part.BRANCH);
             default -> Set.of();
         };
     }
@@ -186,7 +186,7 @@ public enum PanelKind {
      */
     public boolean aboutUnderlying() {
         return switch (this) {
-            case NEWS, COMPANY, ANALYSTS, FUNDAMENTAL_CHART, INSIDER_TRADES, STRATEGIES -> true;
+            case NEWS, COMPANY, ANALYSTS, FUNDAMENTAL_CHART, INSIDER_TRADES, STRATEGIES, EVALUATION -> true;
             default -> false;
         };
     }

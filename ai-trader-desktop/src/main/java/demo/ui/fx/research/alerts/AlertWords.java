@@ -7,22 +7,26 @@ import com.aresstack.aitrader.domain.alerts.AlertText;
 import demo.ui.fx.notify.NoticeTimes;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /** How an alarm stands, in the words the list, the watchlist and the advisors share. */
 final class AlertWords {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+    /** So many securities of a list are named with how far they are. */
+    private static final int NEAREST = 5;
 
     private AlertWords() {
     }
 
     /** In few words: "noch 1,2 %", "11:32 zu 98,40 €", "gestern 15:42", "wartet auf Kurse", "aus". */
     static String stand(AlertView view, Instant now, ZoneId zone) {
-        String way = view.distance() == null ? "" : view.distance().text();
+        String way = way(view);
         return switch (view.state()) {
             case FRESH -> hit(view, now, zone);
             // The mark stands beside it, and the price of that moment in the tooltip.
@@ -32,6 +36,17 @@ final class AlertWords {
             // The way says more than that the venue is closed; the symbol in front shows that it waits.
             case WAITING -> way.isEmpty() ? view.waiting() : way;
         };
+    }
+
+    /** How far it still is; for a whole list as far as the nearest of its securities, which is named elsewhere. */
+    private static String way(AlertView view) {
+        if (view.distance() == null) return "";
+        return next(view).map(part -> part.distance().text()).orElse(view.distance().text());
+    }
+
+    /** Of a whole list the security that is nearest. */
+    static Optional<AlertView> next(AlertView view) {
+        return view.parts().stream().filter(part -> part.distance() != null).findFirst();
     }
 
     /** "11:32 zu 98,40 €"; for one without a price only the time. */
@@ -54,7 +69,7 @@ final class AlertWords {
             case PROPOSED -> "Vorschlag" + (view.alert().by().isEmpty() ? "" : " von " + view.alert().by()) + "\nKlick: setzen";
             case ARMED -> "Wird beobachtet\nKlick: ausschalten";
             case WAITING -> "Wartet: " + view.waiting() + "\nKlick: ausschalten";
-            case DONE -> "Erledigt\nKlick: wieder einschalten";
+            case DONE -> view.alert().partOf().isEmpty() ? "Erledigt\nKlick: wieder einschalten" : "Ausgelöst und gesehen";
             case OFF -> "Aus\nKlick: einschalten";
             case EXPIRED -> "Abgelaufen\nKlick: ohne Ende einschalten";
         };
@@ -62,7 +77,7 @@ final class AlertWords {
 
     /** Everything there is to know about it, one thing a line. */
     static String all(AlertView view, Instant now, ZoneId zone) {
-        Alert alert = view.alert();
+        Alert alert = said(view, now, zone);
         List<String> lines = new ArrayList<>();
         lines.add(alert.line());
         AlertHit hit = alert.last();
@@ -73,6 +88,7 @@ final class AlertWords {
             if (over && !hit.detail().isEmpty()) lines.add(hit.detail());
         }
         if (view.state() == AlertView.State.WAITING) lines.add("Wartet: " + view.waiting());
+        if (!view.parts().isEmpty()) lines.addAll(nearest(view));
         if (view.state() == AlertView.State.PROPOSED) lines.add("Zählt erst, wenn du zustimmst");
         if (alert.repeating()) lines.add("Meldet jedes Mal");
         if (alert.until() != null) lines.add((view.state() == AlertView.State.EXPIRED ? "Galt bis " : "Gilt bis ") + until(alert, zone));
@@ -81,10 +97,27 @@ final class AlertWords {
         return String.join("\n", lines);
     }
 
+    /** What it reported on an earlier day was not "heute". */
+    private static Alert said(AlertView view, Instant now, ZoneId zone) {
+        return view.alert().on(LocalDate.ofInstant(now, zone), zone);
+    }
+
+    /** Of a whole list the securities that are nearest, and which ones are not being watched. */
+    private static List<String> nearest(AlertView view) {
+        List<String> lines = new ArrayList<>();
+        List<AlertView> near = view.parts().stream().filter(part -> part.distance() != null).limit(NEAREST).toList();
+        near.forEach(part -> lines.add(part.alert().name() + " " + part.distance().text()));
+        int rest = view.parts().size() - near.size();
+        if (!near.isEmpty() && rest > 0) lines.add("und " + rest + (rest == 1 ? " weiterer Wert" : " weitere Werte"));
+        if (view.state() == AlertView.State.ARMED && !view.waiting().isEmpty()) lines.add("Nicht alle werden beobachtet, " + view.waiting());
+        return lines;
+    }
+
     /** The same in one line, for an advisor who speaks about the user instead of to them, with the price it follows. */
     static String told(AlertView view, Instant now, ZoneId zone) {
-        Alert alert = view.alert();
-        String way = view.distance() == null ? "" : ", " + view.distance().text();
+        Alert alert = said(view, now, zone);
+        // Which securities of a list are how near is told further on.
+        String way = view.distance() == null || !view.parts().isEmpty() ? "" : ", " + view.distance().text();
         List<String> parts = new ArrayList<>();
         parts.add(alert.line());
         parts.add(switch (view.state()) {
@@ -101,6 +134,7 @@ final class AlertWords {
             parts.add("ausgelöst " + hit(view, now, zone) + (hit.missed() ? " in der Abwesenheit des Nutzers" : "")
                     + (hit.headline().isEmpty() || hit.headline().equals(alert.text()) ? "" : ": " + hit.headline()) + (hit.detail().isEmpty() ? "" : ", " + hit.detail().replace("\n", "; ")));
         }
+        if (!view.parts().isEmpty()) parts.add("gilt für " + view.parts().size() + (view.parts().size() == 1 ? " Wert, " : " Werte, am nächsten dran: ") + String.join(", ", nearest(view)));
         if (view.spot() != null && view.follows() != null) {
             boolean other = alert.instrument() != null && !view.follows().instrumentId().equals(alert.instrument().id());
             parts.add("Kurs" + (other ? " des Basiswerts " : " ") + AlertText.price(view.spot().price(), followed(view)) + " an " + view.follows().venue() + ", "

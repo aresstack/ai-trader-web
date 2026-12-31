@@ -40,6 +40,22 @@ nie unwissend am Abend vor den Zahlen kaufen. Woher die Termine kommen und wie Q
   Quelle, wie viele Termine ab heute sie nennt und wann sie gelesen wurde.
 - Ansicht, Auswahl, Spalten und Breiten bleiben über einen Neustart erhalten (`research/events/view.properties`).
 
+### Nur ein Land oder eine Branche
+
+Am Ende der Auswahl stehen „Land“ und „Branche“, hinter jedem Eintrag die Zahl der Termine in den gezeigten Tagen. Die Wahl gilt auch in
+Marktübersicht, Weltlage und Nachrichten, soweit sie mit dem Kalender verknüpft sind, und umgekehrt
+([Zweite Stufe: Ort und Branche](../architecture/workspace-and-commands.md#verknüpfung-der-fenster)). Was gilt, steht im Titel und geht dort
+mit einem Klick weg.
+
+- **Wohin ein Termin gehört**, sagt `CalendarScope`: eine Firma in das Land, aus dem sie geführt wird, und in das, in dem ihre Aktie zu
+  Hause ist; ein Schein dorthin, wo die Firma dahinter steht; ein Konjunkturtermin in sein Land, einer des Euroraums in jedes Land davon.
+  Nennt eine Quelle die Branche auf Englisch, übersetzt sie `IndustryNames` (`industry-names.txt`).
+- **Ein Index** aus der Marktübersicht zeigt die Firmen darin und die Konjunktur der Länder, aus denen die meisten kommen.
+- **„Meine Werte“ ohne einen Wert von dort** ist grau und nennt den Grund. Der Kalender zeigt dann „Wichtiges“ und sagt es einmal.
+- **Notenbanken, Konjunktur und Verfallstage** gelten für alle Branchen. „Branche“ ist dabei grau, ebenso das Kästchen im Titel.
+- **Eine leere Woche** nennt den nächsten Termin von dort, mit einem Knopf dorthin (`EmptyPage`).
+- **Rechts** stehen bei einer Einschränkung auch die kleineren Termine, denn in einem Land ist selten einer groß.
+
 ### Einzelheiten eines Berichts
 
 Erwartung, Ergebnis und Überraschung, nach dem Bericht ein Satz, was war. Darunter die letzten acht Berichte als Balken:
@@ -166,7 +182,7 @@ wenn sich die Antwort geändert haben kann.
 
 `calendar_events` und `earnings_history` lesen dasselbe ohne Fenster, siehe
 [Berater lesen Daten ohne Fenster](../architecture/berater-daten.md). Im Fenster selbst können sie jeden Termin nennen,
-wählen und einrahmen (`EventPresentation`).
+wählen und einrahmen und „Land“ und „Branche“ einstellen (`EventPresentation`).
 
 ## Was offen ist
 

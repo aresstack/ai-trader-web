@@ -8,8 +8,10 @@ import com.aresstack.aitrader.domain.briefing.daily.DailySection;
 import com.aresstack.aitrader.domain.briefing.daily.WatchOutcome;
 import com.aresstack.aitrader.domain.briefing.daily.WatchPoint;
 import com.aresstack.aitrader.domain.events.EventDetails;
+import com.aresstack.aitrader.domain.events.MarketPhase;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -143,7 +145,8 @@ final class ReviewPart {
     }
 
     private static WatchOutcome results(DailyInputs in, WatchPoint point) {
-        Double move = value(in, point.names()).map(DailyInputs.Value::percent).orElse(null);
+        LocalDate answer = answer(in, point);
+        Double move = value(in, point.names()).filter(value -> answer.equals(value.session())).map(DailyInputs.Value::percent).orElse(null);
         String share = move == null ? "" : Math.abs(move) < DailyText.STILL ? " Die Aktie hat sich kaum bewegt."
                 : " Die Aktie hat " + DailyText.percent(move) + (move > 0 ? " gewonnen." : " verloren.");
         EventDetails.Earnings earnings = date(in, point).map(CalendarText::earnings).orElse(null);
@@ -153,6 +156,12 @@ final class ReviewPart {
         int side = earnings.epsActual().compareTo(earnings.epsEstimate());
         return new WatchOutcome(point, side == 0 ? WatchOutcome.State.CAME_TRUE : WatchOutcome.State.CAME_DIFFERENTLY,
                 text + (side == 0 ? ", genau wie erwartet." : ", erwartet waren " + DailyText.price(earnings.epsEstimate(), earnings.currency()) + ".") + share);
+    }
+
+    /** The day of trade that answers results: the next one when they come after the close. What a share did on any other day is no answer to them. */
+    private static LocalDate answer(DailyInputs in, WatchPoint point) {
+        boolean late = date(in, point).map(item -> item.moment().timing().phase() == MarketPhase.AFTER_CLOSE).orElse(false);
+        return late ? MarketHours.next(point.day()) : point.day();
     }
 
     private static WatchOutcome market(DailyInputs in, WatchPoint point) {

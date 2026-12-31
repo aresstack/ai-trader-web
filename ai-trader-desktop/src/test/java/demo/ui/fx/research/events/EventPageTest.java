@@ -6,8 +6,12 @@ import com.aresstack.aitrader.application.events.CalendarSelection;
 import com.aresstack.aitrader.application.events.EconomicTopics;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.events.OwnValue;
+import com.aresstack.aitrader.domain.MarketScope;
 import com.aresstack.aitrader.domain.events.MarketPhase;
+import com.aresstack.aitrader.domain.research.sectors.Sector;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -87,5 +91,48 @@ class EventPageTest {
         EventPage list = page(LIST, CalendarSelection.ALL, TUESDAY);
         assertEquals(List.of("US-Inflation"), names(EventDigest.others(list)), "in a longer span only what is still ahead counts");
         assertTrue(EventDigest.heading(list).startsWith("In den nächsten Wochen"));
+
+        MarketScope usa = MarketScope.ALL.withPlace(MarketScope.Place.country("US", "USA"));
+        List<CalendarItem> reports = week.all().stream().filter(CalendarSelection.REPORTS::shows).toList();
+        EventPage narrowed = EventPage.of(WEEK, CalendarSelection.REPORTS, TUESDAY, new EventPage.Span(week.from(), week.to()), usa, reports, week.all());
+        assertEquals(List.of("Nordlicht Energy"), names(EventDigest.own(narrowed)));
+        assertEquals(List.of("Grossmann Optik", "Betrieb 1", "Wochenend Werke"), names(EventDigest.others(narrowed)), "of one country the small ones count as well");
+    }
+
+    @ParameterizedTest @CsvSource(delimiter = '|', textBlock = """
+            MINE      | In dieser Woche hat keiner deiner Werte einen Termin.                         | Wichtiges zeigen
+            IMPORTANT | In dieser Woche ist kein wichtiger Termin bekannt.                            | ''
+            REPORTS   | In dieser Woche sind keine Quartalszahlen bekannt.                            | ''
+            ECONOMY   | In dieser Woche ist kein Termin von Notenbank oder Konjunktur bekannt.        | ''
+            DIVIDENDS | In dieser Woche ist keine Dividende bekannt.                                  | ''
+            COMPANY   | In dieser Woche ist kein weiterer Firmentermin bekannt.                       | ''
+            EXPIRY    | In dieser Woche ist kein Verfallstag bekannt.                                 | ''
+            ALL       | In dieser Woche ist kein Termin bekannt.                                      | ''
+            """)
+    void aWeekWithoutADateSaysWhatIsMissing(CalendarSelection selection, String sentence, String button) {
+        assertEquals(new EmptyPage(sentence, EmptyPage.Step.values()[button.isEmpty() ? 0 : 2]), EmptyPage.of(empty(WEEK, selection, MarketScope.ALL, List.of()), null));
+        assertEquals(button, EmptyPage.of(empty(WEEK, selection, MarketScope.ALL, List.of()), null).step().label());
+    }
+
+    @Test void whatIsMissingIsToldWithTheCountryAndTheWayOn() {
+        MarketScope japan = MarketScope.ALL.withPlace(MarketScope.Place.country("JP", "Japan")), chips = japan.withBranch(MarketScope.Branch.of(Sector.TECHNOLOGY, "Halbleiter"));
+        assertEquals(new EmptyPage("In diesem Monat sind aus Japan keine Quartalszahlen bekannt.", EmptyPage.Step.UNFILTERED),
+                EmptyPage.of(empty(MONTH, CalendarSelection.REPORTS, japan, List.of()), null));
+        assertEquals(new EmptyPage("In diesen Wochen hat keiner deiner Werte aus Japan und der Branche Halbleiter einen Termin.", EmptyPage.Step.IMPORTANT),
+                EmptyPage.of(empty(LIST, CalendarSelection.MINE, chips, List.of()), null));
+
+        List<CalendarItem> known = page(WEEK, CalendarSelection.ALL, TUESDAY).all();
+        assertEquals(new EmptyPage("In dieser Woche ist aus Japan kein wichtiger Termin bekannt, nur ein kleinerer.", EmptyPage.Step.ALL),
+                EmptyPage.of(empty(WEEK, CalendarSelection.IMPORTANT, japan, known.subList(0, 1)), known.getLast()));
+        assertEquals("In dieser Woche ist kein wichtiger Termin bekannt, nur 2 kleinere.", EmptyPage.of(empty(WEEK, CalendarSelection.IMPORTANT, MarketScope.ALL, known.subList(0, 2)), null).sentence());
+
+        CalendarItem inflation = known.stream().filter(item -> item.title().equals("US-Inflation")).findFirst().orElseThrow();
+        assertEquals(new EmptyPage("In dieser Woche ist kein Termin von Notenbank oder Konjunktur bekannt. Als Nächstes: US-Inflation am Donnerstag, 21. Januar.", EmptyPage.Step.THERE),
+                EmptyPage.of(empty(WEEK, CalendarSelection.ECONOMY, MarketScope.ALL, List.of()), inflation));
+    }
+
+    private static EventPage empty(EventChoices.Layout layout, CalendarSelection selection, MarketScope scope, List<CalendarItem> within) {
+        EventPage.Span span = EventPage.span(layout, EventPage.start(layout, TUESDAY));
+        return new EventPage(layout, selection, TUESDAY, span.from(), span.to(), List.of(), List.of(), scope, within, within);
     }
 }

@@ -138,7 +138,10 @@ public final class DemoDesk implements AutoCloseable {
     public static DemoDesk signedOut(Path home) throws Exception {
         System.setProperty(DemoMode.LOGIN_PROPERTY, "later");
         try {
-            return start(furnished(home), "2026-03-02T11:30:00Z");
+            DemoDesk desk = start(furnished(home), "2026-03-02T11:30:00Z");
+            // What closing it brings back counts for the next test, and that one logs in as usual.
+            desk.before.remove(DemoMode.LOGIN_PROPERTY);
+            return desk;
         } finally {
             System.clearProperty(DemoMode.LOGIN_PROPERTY);
         }
@@ -297,6 +300,8 @@ public final class DemoDesk implements AutoCloseable {
         });
         demo.ui.fx.research.news.MarketIntel.get().uninstall();
         System.setProperties(before);
+        // One that was opened signed out has remembered it; the next one connects again.
+        System.clearProperty(DemoMode.LOGIN_PROPERTY);
         settle(home);
     }
 

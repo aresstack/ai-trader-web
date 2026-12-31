@@ -92,6 +92,11 @@ final class ValueLine {
         return values;
     }
 
+    /** Every part of a line for itself. */
+    static List<WrittenValue> each(String line) {
+        return pieces(line).stream().map(Piece::value).toList();
+    }
+
     private static List<Piece> pieces(String line) {
         char separator = line.indexOf('\t') >= 0 ? '\t' : line.indexOf(';') >= 0 ? ';' : line.contains(" | ") ? '|' : line.contains(" / ") ? '/' : ',';
         List<String> parts = new ArrayList<>(separator == '/' ? List.of(line.split("\\s+/\\s+")) : cells(line, separator));

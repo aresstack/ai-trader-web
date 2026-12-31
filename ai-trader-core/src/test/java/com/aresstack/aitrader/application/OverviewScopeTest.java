@@ -126,7 +126,7 @@ class OverviewScopeTest {
     }
 
     @Test void anIndexStandsForItsCompanies() {
-        Place dax = MARKET.index(DAX.isin()).orElseThrow().place("DAX");
+        Place dax = MARKET.index(DAX.isin()).orElseThrow().place();
         assertEquals(Place.index(DAX.isin(), "DAX", Set.of("DE")), dax);
         Filter filter = WORDS.show(Filter.ALL.withCountry("Japan").withSector("Chemie"), dax);
         assertEquals(Optional.of(dax), filter.index());
@@ -141,9 +141,9 @@ class OverviewScopeTest {
     }
 
     @Test void theCountriesOfAnIndexComeFromItsCompaniesOrItsRegion() {
-        assertEquals(Set.of("DE", "FR", "NL", "IT"), MARKET.index(STOXX.isin()).orElseThrow().place("Euro Stoxx 50").countries());
-        assertEquals(MarketGeography.codes("Europa"), MARKET.index(NORDIC.isin()).orElseThrow().place("OMX").countries());
-        assertEquals(Set.of(), MARKET.index(WORLD.isin()).orElseThrow().place("MSCI World").countries());
+        assertEquals(Set.of("DE", "FR", "NL", "IT"), MARKET.index(STOXX.isin()).orElseThrow().place().countries());
+        assertEquals(MarketGeography.codes("Europa"), MARKET.index(NORDIC.isin()).orElseThrow().place().countries());
+        assertEquals(Set.of(), MARKET.index(WORLD.isin()).orElseThrow().place().countries());
     }
 
     @Test void aWholeSectorIsSeveralSectorsHere() {
