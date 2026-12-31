@@ -16,6 +16,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * Finds the securities in a text that was copied somewhere or read from a file: one per line, several beside each other, or a table
@@ -85,8 +86,23 @@ public final class ValueText {
     }
 
     public static Content read(String text) {
-        List<String> lines = (text == null ? "" : text).replace("\uFEFF", "").replace('\u00a0', ' ').lines().filter(line -> !line.isBlank()).toList();
-        List<WrittenValue> read = titled(lines).or(() -> untitled(lines)).orElseGet(() -> listed(lines));
+        List<String> lines = lines(text);
+        return once(titled(lines).or(() -> untitled(lines)).orElseGet(() -> listed(lines, ValueLine::read)));
+    }
+
+    /**
+     * The same for a text that is known to be a list and nothing else: what stands between two commas is a value of its own, also a
+     * number behind a name.
+     */
+    public static Content each(String text) {
+        return once(listed(lines(text), ValueLine::each));
+    }
+
+    private static List<String> lines(String text) {
+        return (text == null ? "" : text).replace("\uFEFF", "").replace('\u00a0', ' ').lines().filter(line -> !line.isBlank()).toList();
+    }
+
+    private static Content once(List<WrittenValue> read) {
         List<WrittenValue> once = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (WrittenValue value : read) if (value.known() && seen.add(value.key())) once.add(value);
@@ -211,13 +227,13 @@ public final class ValueText {
 
     // ── A list ─────────────────────────────────────────────────
 
-    private static List<WrittenValue> listed(List<String> lines) {
+    private static List<WrittenValue> listed(List<String> lines, Function<String, List<WrittenValue>> reader) {
         List<WrittenValue> values = new ArrayList<>();
         String group = "";
         for (String line : lines) {
             Optional<String> title = ValueLine.title(line);
             if (title.isPresent()) group = title.get();
-            else for (WrittenValue value : ValueLine.read(line)) values.add(value.in(group));
+            else for (WrittenValue value : reader.apply(line)) values.add(value.in(group));
         }
         return values;
     }

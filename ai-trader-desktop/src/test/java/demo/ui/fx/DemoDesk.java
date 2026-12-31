@@ -300,6 +300,8 @@ public final class DemoDesk implements AutoCloseable {
         });
         demo.ui.fx.research.news.MarketIntel.get().uninstall();
         System.setProperties(before);
+        // One that was opened signed out has remembered it; the next one connects again.
+        System.clearProperty(DemoMode.LOGIN_PROPERTY);
         settle(home);
     }
 

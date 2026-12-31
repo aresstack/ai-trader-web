@@ -33,6 +33,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 
@@ -101,6 +102,7 @@ final class WatchModel implements AutoCloseable {
         watching.add(desk.lines().onChange(id -> Platform.runLater(() -> draw(rows.get(id)))));
         watching.add(desk.hints().onChange(() -> Platform.runLater(() -> later(rows.keySet()))));
         watching.add(desk.book().onChange(() -> Platform.runLater(this::noted)));
+        desk.opened(this);
         if (desk.complete()) {
             ageing.setCycleCount(Animation.INDEFINITE);
             ageing.play();
@@ -124,6 +126,12 @@ final class WatchModel implements AutoCloseable {
     WatchRow row(Listing listing) {
         WatchRow row = rows.get(listing.id());
         return row != null ? row : rows.values().stream().filter(each -> each.entry().listing().instrumentId().equals(listing.instrumentId())).findFirst().orElse(null);
+    }
+
+    /** The price a listing has in this window; empty while only an old one is known. */
+    Optional<MarketDataSnapshot> price(ListingId id) {
+        WatchRow row = rows.get(id);
+        return row == null || row.value().price() == null || row.value().remembered() ? Optional.empty() : Optional.of(row.value().price());
     }
 
     WatchSummary summary() {
@@ -365,6 +373,7 @@ final class WatchModel implements AutoCloseable {
         begin.stop();
         begin();
         watching.forEach(Subscription::close);
+        desk.closed(this);
         desk.hints().follow(this, List.of());
         retireAll();
     }
