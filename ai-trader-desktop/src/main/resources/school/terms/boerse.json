@@ -13,7 +13,7 @@
     "also": ["Stammaktien"],
     "short": "Die gewöhnliche Aktie einer Firma, mit Stimmrecht auf der Hauptversammlung.",
     "example": "Eine Firma zahlt je Stammaktie 2,00 € Dividende und je Vorzugsaktie 2,06 €. Dafür darf nur die Stammaktie mitstimmen.",
-    "watch": "Gibt es beide Sorten, nimm für den Handel meistens die mit dem größeren Umsatz. Dort ist die Spanne kleiner.",
+    "watch": "Gibt es beide Sorten, nimm für den Handel meistens die mit dem größeren Volumen. Dort ist die Spanne kleiner.",
     "related": ["Vorzugsaktie", "Aktie", "Hauptversammlung"],
     "lesson": "programm/wertpapier-suchen"
   },
@@ -22,7 +22,7 @@
     "also": ["Vorzugsaktien", "Vz"],
     "short": "Eine Aktie meistens ohne Stimmrecht, dafür mit etwas mehr Dividende als die Stammaktie derselben Firma.",
     "example": "2,06 € Dividende statt 2,00 €: Bei 100 Stück sind das 6 € mehr im Jahr.",
-    "watch": "Kurs und Umsatz der beiden Sorten können deutlich auseinanderlaufen. Achte beim Kauf auf die richtige Kennnummer.",
+    "watch": "Kurs und Volumen der beiden Sorten können deutlich auseinanderlaufen. Achte beim Kauf auf die richtige Kennnummer.",
     "related": ["Stammaktie", "Dividende"],
     "lesson": "programm/wertpapier-suchen"
   },
@@ -306,7 +306,7 @@
     "also": ["Tageshoch", "High"],
     "short": "Der höchste Kurs in einem Zeitraum, meistens an einem Tag.",
     "example": "Tageshoch 52,40 €, Schluss 50,10 €: Oben wurde also kräftig verkauft.",
-    "watch": "Ein Hoch in einer Minute mit wenig Umsatz sagt kaum etwas. Achte darauf, wie viel dort gehandelt wurde.",
+    "watch": "Ein Hoch in einer Minute mit wenig Volumen sagt kaum etwas. Achte darauf, wie viel dort gehandelt wurde.",
     "related": ["Tief", "Docht", "52-Wochen-Hoch"],
     "lesson": "chart/kerzen"
   },
@@ -442,7 +442,7 @@
   {
     "term": "Heimatbörse",
     "short": "Die Börse, an der eine Aktie zu Hause ist und am meisten gehandelt wird. Für US-Aktien ist das New York oder die Nasdaq.",
-    "example": "Eine US-Aktie wird in New York 5 Millionen Mal am Tag gehandelt und in Deutschland 3.000 Mal.",
+    "example": "Von einer US-Aktie wechseln in New York an einem Tag 5 Millionen Stück den Besitzer, in Deutschland 3.000.",
     "watch": "Die beste Spanne gibt es, solange die Heimatbörse offen ist. Für US-Aktien heißt das bei uns ab 15:30 Uhr.",
     "related": ["Handelsplatz", "Handelszeiten", "ADR"],
     "lesson": "order/handelsplatz"
@@ -490,7 +490,7 @@
     "term": "Nachtsitzung",
     "also": ["Übernachthandel", "Overnight"],
     "short": "Der nächtliche Handel an der Nasdaq und an der NYSE Arca, seit Dezember 2026, bei uns von 3 bis 10 Uhr.",
-    "example": "In der Nacht wird weniger als ein Prozent des üblichen Umsatzes gehandelt, und die Spannen sind etwa dreimal so breit.",
+    "example": "In der Nacht wird weniger als ein Prozent des üblichen Volumens gehandelt, und die Spannen sind etwa dreimal so breit.",
     "watch": "Nur Limit-Orders sind erlaubt. Ob deine Bank den Handel überhaupt anbietet, steht bei ihr.",
     "related": ["Vorbörse", "Nachbörse", "Limit-Order"],
     "lesson": "usa/wann-ist-was-offen",
@@ -550,10 +550,10 @@
   {
     "term": "Orderbuch",
     "also": ["Markttiefe", "Level 2"],
-    "short": "Die Liste aller wartenden Kauf- und Verkaufsaufträge mit Preis und Menge. Sie zeigt, wer beim nächsten Schritt nach oben oder unten wartet.",
+    "short": "Die Liste aller wartenden Kauf- und Verkaufsorders mit Preis und Menge. Sie zeigt, wer beim nächsten Schritt nach oben oder unten wartet.",
     "example": "Zum Verkauf stehen 100 Stück zu 20,00, 200 zu 20,10 und 500 zu 20,30 €. Wer sofort 500 kauft, zahlt im Schnitt 20,16 €.",
     "watch": "Große Orders können jederzeit wieder verschwinden. Verlass dich nicht auf eine dicke Zahl.",
-    "show": {"window": "depth", "target": "Stück"},
+    "show": {"window": "depth", "instrument": "aktie", "target": "Orderbuch"},
     "related": ["Geldkurs", "Briefkurs", "Liquidität", "Time & Sales"],
     "lesson": "order/market-oder-limit"
   },

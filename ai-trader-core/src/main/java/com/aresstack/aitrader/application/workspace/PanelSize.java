@@ -24,7 +24,7 @@ public record PanelSize(double leastWidth, double leastHeight, double goodWidth,
 
     public static PanelSize of(PanelKind kind) {
         return switch (kind) {
-            case CHART -> open(320, 220, 760, 440);
+            case CHART -> open(320, 240, 760, 440);
             case TIMEFRAMES -> open(400, 220, 900, 340);
             case QUOTE -> new PanelSize(230, 160, 340, 240, 480, 340);
             case DEPTH -> new PanelSize(320, 200, 620, 360, 900, 680);

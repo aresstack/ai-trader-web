@@ -119,7 +119,8 @@ final class LessonStage {
     }
 
     private void note(Act act) {
-        orders |= act instanceof Act.Open open && ORDERS.contains(open.window().toLowerCase());
+        // Also what only points into the ticket: a button of the product search has filled it in and chosen the practice account.
+        orders |= ORDERS.contains(act.window().toLowerCase());
         if (act instanceof Act.Search search) searched.add(typed(search));
         if (act instanceof Act.Put put) kind(put.window()).ifPresent(kind -> script.computeIfAbsent(kind.window(), some -> new HashSet<>()).add(put.setting().toLowerCase()));
     }

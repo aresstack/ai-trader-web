@@ -76,8 +76,8 @@ geschlossenes Fenster wird dafür nicht aufgebaut. Deshalb beginnt und endet ein
 
 ### Orders nur im Übungskonto
 
-Öffnet eine Lektion die Ordermaske oder die Orderliste, oder verlangt sie eine Übungsorder, wählt `LessonDepot` für ihre
-Dauer das Übungskonto. Geht der Nutzer zwischendurch in seine eigenen Fenster, gilt dort wieder sein Depot, ebenso am Ende
+Öffnet eine Lektion die Ordermaske oder die Orderliste, zeigt sie nur darauf, weil „Üben“ in der Suche die Maske ausgefüllt
+hat, oder verlangt sie eine Übungsorder, wählt `LessonDepot` für ihre Dauer das Übungskonto. Geht der Nutzer zwischendurch in seine eigenen Fenster, gilt dort wieder sein Depot, ebenso am Ende
 und nach einem Absturz beim nächsten Start. Von einem Depot der Bank merkt sich die Schule dabei nur, dass es eines war,
 nie die Nummer. „Zeig es mir“ füllt bei `practiceOrder` die Ordermaske aus und umrandet „Übungsorder senden“; senden muss
 der Nutzer selbst. Gibt es kein Übungskonto, erklärt der Berater den Schritt nur.

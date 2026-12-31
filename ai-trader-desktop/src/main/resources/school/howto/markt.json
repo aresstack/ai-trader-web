@@ -40,7 +40,7 @@
     "steps": [
       {"say": "Fang immer mit derselben Seite an. Diese Karte fasst den Tag in zwei Sätzen zusammen.", "do": [{"open": {"window": "today"}}, {"point": {"window": "today", "target": "heute"}}]},
       {"say": "Dann deine eigenen Werte: Was hat sich bewegt, und warum?", "do": [{"point": {"window": "today", "target": "movers"}}]},
-      {"say": "Und erst danach das Depot.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Positionswert"}}]}
+      {"say": "Und erst danach das Depot. In dieser Spalte steht, was der Tag aus jeder Position gemacht hat.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Heute"}}]}
     ],
     "lesson": "programm/mein-alltag"
   },
@@ -187,7 +187,19 @@
     "window": "world",
     "answer": "Öffne das Fenster „Weltlage“. Dort stehen die Vorgänge, die gerade laufen, und die Kugel zeigt, welche Länder sie betreffen.\nEin Klick auf einen Vorgang zeigt dir, welche deiner Werte er trifft und warum.",
     "steps": [
-      {"say": "Je kräftiger ein Land gefärbt ist, desto stärker betrifft es der gewählte Vorgang. Die Zahl sagt, wie viele Vorgänge dort laufen.", "do": [{"open": {"window": "world"}}, {"point": {"window": "world", "target": "Vorgänge"}}]}
+      {"say": "Je kräftiger ein Land gefärbt ist, desto stärker betrifft es der gewählte Vorgang. Die Zahl sagt, wie viele Vorgänge dort laufen.", "do": [{"open": {"window": "world"}}, {"set": {"window": "world", "setting": "Karte", "value": "Vorgänge"}}, {"point": {"window": "world", "target": "land-JP"}}]}
+    ],
+    "lesson": "nachrichten/weltlage-kugel"
+  },
+  {
+    "id": "land-auswaehlen",
+    "question": "Wie sehe ich nur, was ein bestimmtes Land betrifft?",
+    "also": ["Land auf der Weltkugel anklicken", "was ist in China los", "Vorgänge in einem Land", "Aktien aus Japan", "Marktübersicht zeigt nur noch ein Land"],
+    "window": "world",
+    "answer": "Klick das Land auf der Weltkugel an oder wähl es darüber aus. Dann siehst du nur noch, was dort läuft, und Marktübersicht und Nachrichten gehen gleich mit.\nWorauf ein Fenster eingegrenzt ist, steht vor seinem Namen. Ein Klick darauf zeigt wieder alles, ein Klick ins Meer auch.",
+    "steps": [
+      {"say": "Klickst du ein Land an, dreht sich die Kugel dorthin. Auf der kleinen Karte steht, welche Börse es hat und was dort läuft.", "do": [{"open": {"window": "world"}}, {"point": {"window": "world", "target": "land-JP"}}]},
+      {"say": "Hier wählst du ein Land aus der Liste, oder gleich eine ganze Region.", "do": [{"point": {"window": "world", "target": "Region oder Land"}}]}
     ],
     "lesson": "nachrichten/weltlage-kugel"
   },
@@ -208,9 +220,9 @@
     "question": "Welche Börse hat gerade geöffnet?",
     "also": ["Öffnungszeiten", "hat New York schon auf", "wann öffnet die Börse", "Handelszeiten USA"],
     "window": "world",
-    "answer": "Xetra handelt von neun bis halb sechs, New York von halb vier nachmittags bis zehn Uhr abends deutscher Zeit.\nDie Weltkugel zeigt dir, welche Börse gerade offen ist. Zwei Wochen im März und eine Woche ab Ende Oktober öffnet New York eine Stunde früher.",
+    "answer": "Xetra handelt von neun bis halb sechs, New York von halb vier nachmittags bis zehn Uhr abends deutscher Zeit.\nAuf der Weltkugel ist jede offene Börse ein grüner Punkt. Zwei Wochen im März und eine Woche ab Ende Oktober öffnet New York eine Stunde früher.",
     "steps": [
-      {"say": "Hier siehst du, wo gerade gehandelt wird.", "do": [{"open": {"window": "world"}}, {"point": {"window": "world", "target": "Kurse"}}]}
+      {"say": "Ein grüner Punkt heißt, dass dort gerade gehandelt wird. Fahr mit der Maus darüber, dann steht da, bis wann.", "do": [{"open": {"window": "world"}}, {"set": {"window": "world", "setting": "Karte", "value": "Kurse"}}, {"point": {"window": "world", "target": "newyork"}}]}
     ],
     "lesson": "usa/wann-ist-was-offen"
   },
