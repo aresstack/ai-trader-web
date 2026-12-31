@@ -43,9 +43,9 @@ final class Stored {
         return facts == null ? Double.NaN : facts.belowYearHigh();
     }
 
-    /** The closes of the last three months. */
-    double[] line() {
-        return course().recent(StockFacts.QUARTER);
+    /** The closes of the small line. */
+    double[] line(LineSpan span) {
+        return course().recent(span.closes());
     }
 
     private FundCourse course() {

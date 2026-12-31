@@ -1,5 +1,6 @@
 package demo.ui.fx.research.indexes;
 
+import com.aresstack.aitrader.analysis.research.indexes.BranchMeasure;
 import com.aresstack.aitrader.analysis.research.screener.MarketFacts;
 import com.aresstack.aitrader.analysis.research.screener.StockFacts;
 import com.aresstack.aitrader.application.IndexAutoUpdate;
@@ -8,8 +9,10 @@ import com.aresstack.aitrader.application.MarketMap.Company;
 import com.aresstack.aitrader.application.MarketMap.Filter;
 import com.aresstack.aitrader.application.MarketMap.IndexEntry;
 import com.aresstack.aitrader.application.OverviewScope;
+import com.aresstack.aitrader.application.indexes.BranchBoard;
+import com.aresstack.aitrader.application.indexes.BranchBoard.Home;
+import com.aresstack.aitrader.application.indexes.BranchGuide;
 import com.aresstack.aitrader.application.indexes.IndexBoard;
-import com.aresstack.aitrader.application.indexes.IndexBoard.Order;
 import com.aresstack.aitrader.application.indexes.IndexGuide;
 import com.aresstack.aitrader.application.notify.Notice;
 import com.aresstack.aitrader.application.notify.Notifications;
@@ -26,6 +29,7 @@ import demo.ui.fx.connection.Offline;
 import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.informer.IndexWatchlistSupport;
 import demo.ui.fx.panel.ListPick;
+import demo.ui.fx.research.indexes.IndexDesk.Branches;
 import demo.ui.fx.research.screener.FocusedShare;
 import demo.ui.fx.research.screener.SplitPlaces;
 import demo.ui.fx.research.screener.StockChart.Range;
@@ -53,7 +57,9 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.ProgressBar;
+import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.SplitPane;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
@@ -76,7 +82,9 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -88,9 +96,11 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
 
 /**
- * The indexes of the world with their prices, below headings by country or by line of business, and with the selected one the
+ * The indexes of the world with their prices below the names of their countries, or the lines of business of one place, each
+ * with the course of its index or one computed from its companies ({@link BranchTable}); and with the selected row the
  * companies in it, the winners of the day first. Opening it is enough: the lists come with the program and renew themselves
  * ({@link IndexAutoUpdate}), the stored days give every row a price at once and the running one follows.
  *
@@ -100,7 +110,7 @@ import java.util.concurrent.atomic.AtomicReference;
 public final class IndexesView extends BorderPane implements AutoCloseable {
     /** What the list shows. */
     public enum Show {
-        PLACES(Order.PLACE.label()), SECTORS(Order.SECTOR.label()), COMPANIES("Unternehmen");
+        PLACES("Nach Region"), SECTORS("Nach Branche"), COMPANIES("Unternehmen");
 
         private final String label;
 
@@ -122,7 +132,7 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
     private static final long NOW_AND_THEN = TimeUnit.SECONDS.toNanos(25);
     private static final String ALL = "";
     /** Under these names a window keeps what it shows. */
-    private static final String SHOWN = "index-show", SELECTED = "index-selected", OPEN = "index-open", RANGE = "index-range";
+    private static final String SHOWN = "index-show", LINE = "index-line", RANGE = "index-range", SELECTED = "-selected", OPEN = "-open";
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d. MMMM", Locale.GERMAN).withZone(ZoneId.of("Europe/Berlin"));
 
     private final DesktopContext context;
@@ -133,6 +143,7 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
     private final String owner = "indexes-" + UUID.randomUUID();
 
     private final ChoiceMenu<Show> show = new ChoiceMenu<>("Ansicht");
+    private final Map<LineSpan, RadioMenuItem> spans = new EnumMap<>(LineSpan.class);
     private final SearchField search = new SearchField("");
     private final ToggleIconButton narrow = new ToggleIconButton(Icons.FILTER, "Nach Region, Land und Branche filtern");
     private final CompactComboBox<String> regions = new CompactComboBox<>(value -> value.isEmpty() ? "Alle Regionen" : value);
@@ -144,21 +155,24 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
     private final HBox offline = new HBox(6, new Label("Noch keine Kurse"), login);
 
     private final IndexTable table;
+    private final BranchTable branches;
     private final ShareTable companies;
     private final IndexDetail detail;
-    private final EmptyState empty = new EmptyState(Icons.SEARCH, ""), nobody = new EmptyState(Icons.SEARCH, "");
+    private final EmptyState empty = new EmptyState(Icons.SEARCH, ""), nowhere = new EmptyState(Icons.SEARCH, ""), nobody = new EmptyState(Icons.SEARCH, "");
     private final SplitPane split = new SplitPane();
     private final SplitPlaces places;
     private final ProgressBar progress = new ProgressBar();
     private final FirstLoad first;
-    private final StackPane centre = new StackPane();
+    private final StackPane left = new StackPane(), centre = new StackPane();
     private final LivePrices live;
     private final FocusedShare focus;
     private final Subscription updateEvents;
     private final PauseTransition gather = new PauseTransition(Duration.millis(200)), settled = new PauseTransition(Duration.millis(150));
     private final AtomicBoolean telling = new AtomicBoolean();
-    private final AtomicReference<IndexEntry> asked = new AtomicReference<>();
+    private final AtomicReference<Wish> asked = new AtomicReference<>();
     private final Object asking = new Object();
+    /** The place whose companies are read for this window; guarded by {@link #asking}. */
+    private Home read;
     private final Runnable heard = this::refreshLater;
     private final ChangeListener<ConnectionController.State> connected = (observable, before, now) -> Platform.runLater(this::refresh);
 
@@ -169,9 +183,13 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
     private MarketScope scope = MarketScope.ALL;
     private final ObservableMap<MarketScope.Part, String> gaps = FXCollections.observableMap(new EnumMap<>(MarketScope.Part.class));
     private Show shown = Show.PLACES;
-    /** The index somebody asked for, until it is in the list. */
-    private String wanted;
-    /** The index whose companies stand in the window. */
+    /** The list that is shown, or was before the companies: that of the lines of business gives way to all indexes when somebody looks for one. */
+    private LineTable current;
+    /** Where the lines of business are measured. */
+    private Home home;
+    /** The row somebody asked for in a list, until it is there. */
+    private final Map<LineTable, String> wanted = new IdentityHashMap<>();
+    /** The index or the line of business whose companies stand in the window. */
     private String detailed;
     private Boolean beside, inline;
     /** Whether the user has asked for new lists, or for a watchlist of an index, and it is not there yet. */
@@ -179,6 +197,10 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
     private boolean updating, listing, closed;
     private int looks;
     private long arranged;
+
+    /** What has to be read for what is shown now; without a place or a row the part is null. */
+    private record Wish(Home place, IndexEntry index, String branch) {
+    }
 
     /** @param panelId the window it is shown in, which keeps its own choices; null without one */
     public IndexesView(DesktopContext context, FxWorkspace workspace, String panelId) {
@@ -189,7 +211,10 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
         ViewMemory memory = Optional.ofNullable(context.research()).flatMap(services -> services.find(ViewMemory.class)).orElseGet(() -> new ViewMemory(null, context.worker()));
         own = memory.window(panelId);
         getStyleClass().addAll("market-view", "indexes-view");
-        table = new IndexTable(context, desk.clock());
+        IndexRows rows = new IndexRows();
+        table = new IndexTable(context, desk.clock(), rows);
+        branches = new BranchTable(context, desk.clock(), rows);
+        current = table;
         companies = ShareTable.companies(context, desk.clock());
         detail = new IndexDetail(context, desk.clock());
         first = new FirstLoad(() -> {
@@ -197,6 +222,7 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
         });
 
         for (Show one : Show.values()) show.add(one, one.label());
+        spans();
         show.setId("index-show");
         show.setAccessibleText("Ansicht");
         show.setOnChosen(this::show);
@@ -206,7 +232,7 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
         search.setMinWidth(70);
         search.textProperty().addListener((observable, before, text) -> filter(filter.withText(text)));
         search.textField().addEventHandler(KeyEvent.KEY_PRESSED, event -> {
-            if (event.getCode() == KeyCode.DOWN) (shown == Show.COMPANIES ? companies : table).requestFocus();
+            if (event.getCode() == KeyCode.DOWN) (shown == Show.COMPANIES ? companies : current).requestFocus();
         });
         narrow.setId("index-filters");
         narrow.setOnAction(event -> {
@@ -245,27 +271,36 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
         offline.getStyleClass().add("index-offline");
 
         table.setPlaceholder(empty);
-        table.setMinSize(140, 80);
-        table.onShown(index -> {
-            looks = 0;
-            detail();
-            settled.playFromStart();
-        });
-        table.onMarked(index -> {
-            wanted = null;
-            own.keep(SELECTED, index.isin());
-        });
-        table.onOwnChart(this::ownChart);
-        table.onFolded(() -> {
-            own.put(OPEN, table.open().isEmpty() ? null : String.join("|", table.open()));
-            moved();
-        });
+        branches.setPlaceholder(nowhere);
+        for (LineTable list : lists()) {
+            list.setMinSize(140, 80);
+            list.onShown(row -> {
+                looks = 0;
+                detail();
+                settled.playFromStart();
+            });
+            list.onMarked(row -> {
+                wanted.remove(list);
+                own.keep(list.getId() + SELECTED, row.isin());
+            });
+            list.onOwnChart(this::ownChart);
+            list.onFolded(() -> {
+                own.put(list.getId() + OPEN, list.open().isEmpty() ? null : String.join("|", list.open()));
+                moved();
+            });
+        }
         // An index is an instrument to a chart and its companies to a list.
-        ListPick.in(table, workspace, IndexTable::transfer).does((line, chart) -> {
+        ListPick.in(table, workspace, LineTable::transfer).does((line, chart) -> {
             if (!(line instanceof Line.Entry entry)) return;
             choose(filter.withPlace(entry.index().entry().place()));
             pick(entry.index(), chart);
         }).also(line -> line instanceof Line.Entry entry && filter.index().filter(place -> place.index().equalsIgnoreCase(entry.index().isin())).isPresent());
+        // A line of business is one to every list as well, and its index an instrument to a chart. A computed line is none.
+        ListPick.in(branches, workspace, LineTable::transfer).does((line, chart) -> {
+            if (line instanceof Line.Business business) choose(filter.withSector(business.branch().name()));
+            if (LineTable.transfer(line) != null) pick(line.row(), chart);
+        }).everyRow().by(line -> line.row() == null ? line : line.row().isin()).prefer(line -> line instanceof Line.Business)
+                .also(line -> line instanceof Line.Business business && business.branch().name().equals(line()));
         companies.setPlaceholder(nobody);
         for (ShareTable list : List.of(companies, detail.table())) {
             ListPick.in(list, workspace, ShareRow::transfer).by(Quoted::isin);
@@ -276,7 +311,9 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
             detail.chart().range(range);
         });
         detail.star().setId("index-star");
-        detail.star().setOnAction(event -> table.selected().ifPresent(index -> watchlist(index.entry())));
+        detail.star().setOnAction(event -> {
+            if (detail.shown() instanceof IndexRow index) watchlist(index.entry());
+        });
         settled.setOnFinished(event -> fetch());
         gather.setOnFinished(event -> {
             telling.set(false);
@@ -287,6 +324,9 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
         addEventFilter(MouseEvent.MOUSE_RELEASED, event -> moved());
         addEventFilter(KeyEvent.KEY_RELEASED, event -> moved());
 
+        left.getChildren().addAll(table, branches);
+        left.setMinSize(140, 80);
+        turn(table);
         split.getStyleClass().add("market-split");
         places = new SplitPlaces(split, memory);
         progress.getStyleClass().add("index-progress");
@@ -318,12 +358,36 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
         box.setMinWidth(USE_PREF_SIZE);
     }
 
+    /** Below the views stands how far back the small lines go, as in the menu of the watchlist. */
+    private void spans() {
+        ToggleGroup one = new ToggleGroup();
+        for (LineSpan span : LineSpan.values()) {
+            RadioMenuItem item = new RadioMenuItem(span.label());
+            item.setToggleGroup(one);
+            item.setOnAction(event -> {
+                own.put(LINE, span.name());
+                span(span);
+            });
+            spans.put(span, item);
+        }
+        show.commands(List.copyOf(spans.values()));
+    }
+
+    private void span(LineSpan span) {
+        spans.get(span).setSelected(true);
+        for (LineTable list : lists()) list.span(span);
+        for (ShareTable list : List.of(companies, detail.table())) list.span(span);
+    }
+
     /** What the window showed last. */
     private void restore() {
         shown = own.get(SHOWN).flatMap(name -> value(Show.values(), name)).orElse(Show.PLACES);
         show.setWanted(shown);
-        wanted = own.own(SELECTED).orElse(null);
-        own.get(OPEN).ifPresent(names -> table.open(Set.of(names.split("\\|"))));
+        for (LineTable list : lists()) {
+            own.own(list.getId() + SELECTED).ifPresent(row -> wanted.put(list, row));
+            own.get(list.getId() + OPEN).ifPresent(names -> list.open(Set.of(names.split("\\|"))));
+        }
+        span(own.get(LINE).flatMap(name -> value(LineSpan.values(), name)).orElse(LineSpan.MONTHS));
         Range range = own.get(RANGE).flatMap(name -> value(Range.values(), name)).orElse(Range.HALF);
         detail.range().setWanted(range);
         detail.chart().range(range);
@@ -340,23 +404,42 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
         shown = next;
         show.setWanted(next);
         own.put(SHOWN, next.name());
-        // Not every index stands for a line of business; the one chosen last comes back with the others.
-        if (wanted == null) wanted = own.own(SELECTED).orElse(null);
-        lists();
+        // While somebody looked for a word the row chosen last may have been out of the list.
+        for (LineTable list : lists()) own.own(list.getId() + SELECTED).ifPresent(row -> wanted.putIfAbsent(list, row));
+        list();
         behindCompanies();
+        settled.playFromStart();
+    }
+
+    private List<LineTable> lists() {
+        return List.of(table, branches);
     }
 
     private void filter(Filter next) {
         if (next.equals(filter)) return;
-        filter = next;
+        take(next);
         offer();
-        lists();
+        list();
+        if (shown != Show.COMPANIES) current.reveal();
         behindCompanies();
         // A region or a country needs to know where the indexes of single lines of business belong: their companies tell.
         if (updates != null && (filter.region() != null || filter.country() != null || filter.area().isPresent())) {
             List<String> unplaced = market.unplaced().stream().map(entry -> entry.index().isin()).toList();
             if (!unplaced.isEmpty()) work(() -> updates.ensureMembers(unplaced));
         }
+    }
+
+    /** What the lists are narrowed to from now on; a line of business chosen anew is the selected one among all others. */
+    private void take(Filter next) {
+        String before = line();
+        filter = next;
+        if (line() != null && !line().equals(before)) wanted.put(branches, BranchRow.key(line()));
+    }
+
+    /** The chosen line of business as the list has it: of what another window chose by a name unknown here the first it is made of. */
+    private String line() {
+        if (filter.sector() != null) return filter.sector();
+        return filter.more().branch() == null ? null : BranchGuide.bundled().within(filter.more().branch()).stream().findFirst().orElse(null);
     }
 
     /** The user chose something here: it is shown at once and holds for the windows linked with this one. */
@@ -455,16 +538,16 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
             market = next;
             // Which countries and lines of business there are, only the data tells.
             OverviewScope words = new OverviewScope(market);
-            filter = words.show(words.show(filter, scope.place()), scope.branch());
+            take(words.show(words.show(filter, scope.place()), scope.branch()));
             sayWhatIsMissing(words);
             offer();
             behindCompanies();
         }
-        lists();
+        list();
         stand();
     }
 
-    private void lists() {
+    private void list() {
         if (closed || listing) return;
         listing = true;
         try {
@@ -475,29 +558,78 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
             split.setVisible(!none && !firms);
             if (none) return;
             if (firms) firms();
-            else indexes();
+            else if (shown != Show.SECTORS || !business()) indexes();
         } finally {
             listing = false;
         }
     }
 
+    private void turn(LineTable next) {
+        current = next;
+        for (LineTable list : lists()) list.setVisible(list == next);
+    }
+
     private void indexes() {
-        // A word is looked for among all indexes, also among those that stand for no line of business.
-        Order order = shown == Show.SECTORS && filter.text() == null ? Order.SECTOR : Order.PLACE;
+        turn(table);
         List<IndexEntry> found = market.indexes(filter);
-        MarketFacts prices = desk.prices().orElse(null);
-        List<IndexBoard.Shelf> shelves = IndexBoard.of(found, order, IndexGuide.bundled());
-        table.show(shelves, filter.text() != null || narrowed(), prices);
-        if (wanted != null && table.select(wanted)) wanted = null;
-        if (shelves.isEmpty() && !found.isEmpty()) {
-            empty.show(Icons.FILTER, "Kein Index steht hier für eine einzelne Branche, aber " + (found.size() == 1 ? "einer" : number(found.size())) + " für den ganzen Markt.")
-                    .action("Zeigen", () -> show(Show.PLACES));
-        } else if (found.isEmpty()) {
-            int firms = filter.text() == null ? 0 : market.companies(filter).size();
-            if (firms > 0) empty.show(Icons.SEARCH, "Kein Index heißt so, aber " + (firms == 1 ? "ein" : number(firms)) + " Unternehmen.").action("Zeigen", () -> show(Show.COMPANIES));
-            else nothing(empty, "Kein Index gefunden.");
+        table.show(IndexBoard.of(found, IndexGuide.bundled()), filter.text() != null || narrowed(), desk.prices().orElse(null));
+        arrive(table);
+        if (found.isEmpty()) {
+            int firms = market.companies(filter).size();
+            boolean named = filter.text() != null, line = !named && line() != null;
+            if (firms == 0) nothing(empty, "Kein Index gefunden.");
+            else empty.show(Icons.SEARCH, (named ? "Kein Index heißt so" : line ? "Kein Index steht hier für diese Branche" : "Hier gibt es keinen Index") + ", aber " + (firms == 1 ? "ein" : number(firms)) + " Unternehmen.")
+                    .action("Zeigen", () -> show(line ? Show.SECTORS : Show.COMPANIES));
         }
         detail();
+    }
+
+    /**
+     * The lines of business of the chosen place.
+     *
+     * @return false when somebody looks for a word that none of them has: then it is looked for among all indexes
+     */
+    private boolean business() {
+        Home place = desk.home(filter);
+        Branches known = desk.branches(filter).orElse(null);
+        List<BranchMeasure> found = known == null ? List.of() : known.measures();
+        String text = filter.text();
+        if (text != null && known != null) {
+            found = found.stream().filter(measure -> BranchGuide.bundled().called(measure.shelf().name(), text)).toList();
+            if (found.isEmpty()) return false;
+        }
+        turn(branches);
+        if (!place.equals(home)) {
+            home = place;
+            settled.playFromStart();
+        }
+        boolean reading = desk.progress().filter(IndexesView::reading).isPresent() || desk.progress(home).filter(IndexesView::reading).isPresent();
+        branches.show(home.name(), why(), known == null ? "" : unknown(known.board()), found, text != null, reading, desk.prices().orElse(null));
+        arrive(branches);
+        if (known == null) nowhere.loading("Die Branchen werden zusammengestellt …").action(null, null);
+        else nothing(nowhere, "Hier gibt es weder einen Index noch ein Unternehmen.");
+        detail();
+        return true;
+    }
+
+    /** Why the lines of business are measured at this place and at no other. */
+    private String why() {
+        String chosen = filter.country() != null ? filter.country() : filter.area().map(MarketScope.Place::name).orElse(filter.region());
+        if (home.name().equals(chosen) || filter.index().isPresent()) return "Alle Zahlen dieser Liste gelten für „" + home.name() + "“.";
+        return home.countries().contains("US") ? "Alle Zahlen dieser Liste kommen aus den USA, dort sind die meisten Unternehmen. Ein anderes Land oder eine Region steht oben zur Wahl."
+                : "Für „" + chosen + "“ allein hat comdirect keine Branchenindizes. Die Zahlen gelten für „" + home.name() + "“.";
+    }
+
+    /** Of many companies far away nobody has told the program what they do; empty where nearly all are known. */
+    private static String unknown(BranchBoard board) {
+        return board.unknown() * 20 < board.priced() || board.unknown() == 0 ? ""
+                : "Von " + number(board.unknown()) + " der " + number(board.priced()) + " Unternehmen dort ist die Branche nicht bekannt. Sie fehlen in dieser Liste.";
+    }
+
+    /** The row somebody has asked for is selected as soon as the list has it. */
+    private void arrive(LineTable list) {
+        String row = wanted.get(list);
+        if (row != null && list.select(row)) wanted.remove(list);
     }
 
     private void firms() {
@@ -523,14 +655,30 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
         return row;
     }
 
-    /** The selected index and its companies. */
+    /** The selected index or line of business with its companies. */
     private void detail() {
-        IndexRow index = table.selected().orElse(null);
-        if (index == null) {
+        Quoted row = current.selected().orElse(null);
+        if (row instanceof IndexRow index) detail(index);
+        else if (row instanceof BranchRow branch) detail(branch);
+        else {
             detailed = null;
-            detail.show(null, List.of(), "");
-            return;
+            detail.clear();
         }
+    }
+
+    private void detail(BranchRow branch) {
+        MarketFacts prices = desk.prices(home, branch.name()).orElse(null);
+        Map<String, StockFacts> known = prices == null ? desk.known() : Map.of();
+        List<ShareRow> rows = branch.shelf().companies().stream()
+                .map(company -> row(company, prices == null ? known.get(company.isin()) : prices.find(company.isin()).orElse(null))).toList();
+        if (rows.isEmpty()) detail.empty().show(Icons.SEARCH, "Hier kennt das Programm kein Unternehmen dieser Branche.").action(null, null);
+        boolean other = !branch.isin().equals(detailed);
+        detailed = branch.isin();
+        detail.show(branch, rows);
+        if (other) moved();
+    }
+
+    private void detail(IndexRow index) {
         IndexEntry entry = index.entry();
         MarketFacts prices = desk.prices(entry).orElse(null);
         Map<String, StockFacts> known = prices == null ? desk.known() : Map.of();
@@ -574,8 +722,10 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
 
     /** A thin line while prices are read, and a way to them where nobody has logged in yet. */
     private void stand() {
-        HistoryKeeper.Progress read = desk.progress().filter(IndexesView::reading)
-                .or(() -> table.selected().flatMap(index -> desk.progress(index.entry())).filter(IndexesView::reading)).orElse(null);
+        Quoted row = current.selected().orElse(null);
+        HistoryKeeper.Progress read = Stream.of(desk.progress(), current == branches && home != null ? desk.progress(home) : Optional.<HistoryKeeper.Progress>empty(),
+                        row instanceof IndexRow index ? desk.progress(index.entry()) : row instanceof BranchRow branch ? desk.progress(home, branch.name()) : Optional.<HistoryKeeper.Progress>empty())
+                .flatMap(Optional::stream).filter(IndexesView::reading).findFirst().orElse(null);
         IndexAutoUpdate.Status lists = renewing && updates != null ? updates.status() : IndexAutoUpdate.Status.IDLE;
         progress.setVisible(!market.isEmpty() && (read != null || lists.loading()));
         if (progress.isVisible()) progress.setProgress(lists.loading() ? lists.progress() < 0 ? ProgressBar.INDETERMINATE_PROGRESS : lists.progress() : read.share());
@@ -595,19 +745,22 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
 
     // ── What has to be fetched for it ───────────────────────────
 
-    /** The companies of the selected index and their days; whoever walks through the list only asks for the index he stops at. */
+    /** The companies of the place and of the selected row and their days; whoever walks through the list only asks for the row he stops at. */
     private void fetch() {
-        table.selected().map(IndexRow::entry).ifPresent(entry -> {
-            asked.set(entry);
-            work(() -> {
-                // One after the other, so that the newest wish is the last one heard.
-                synchronized (asking) {
-                    IndexEntry now = asked.getAndSet(null);
-                    if (now == null || closed) return;
-                    desk.show(owner, now);
-                    if (updates != null) updates.ensureMembers(now.index().isin());
-                }
-            });
+        Quoted row = current.selected().orElse(null);
+        asked.set(new Wish(shown == Show.SECTORS ? home : null, row instanceof IndexRow index ? index.entry() : null, row instanceof BranchRow branch ? branch.name() : null));
+        work(() -> {
+            // One after the other, so that the newest wish is the last one heard.
+            synchronized (asking) {
+                Wish now = asked.getAndSet(null);
+                if (now == null || closed) return;
+                if (!Objects.equals(read, now.place())) desk.show(owner, now.place());
+                read = now.place();
+                if (now.branch() != null && now.place() != null) desk.show(owner, now.place(), now.branch());
+                if (now.index() == null) return;
+                desk.show(owner, now.index());
+                if (updates != null) updates.ensureMembers(now.index().index().isin());
+            }
         });
     }
 
@@ -649,21 +802,20 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
 
     /** The rows whose prices should run. */
     private Collection<Quoted> running() {
-        List<Quoted> rows = new ArrayList<>();
+        Set<Quoted> rows = new LinkedHashSet<>();
         if (market.isEmpty()) return rows;
         if (shown == Show.COMPANIES) {
             rows.addAll(companies.visible());
             return rows;
         }
-        rows.addAll(table.visible());
-        table.selected().filter(index -> !rows.contains(index)).ifPresent(rows::add);
+        Stream.concat(current.visible().stream(), current.selected().stream()).map(row -> row instanceof BranchRow branch ? branch.index() : row).filter(Objects::nonNull).forEach(rows::add);
         List<ShareRow> all = detail.table().all();
         rows.addAll(all.size() <= RUNNING ? all : detail.table().visible());
         return rows;
     }
 
     private void arrived() {
-        table.arrived();
+        current.arrived();
         detail.breadth().show(detail.table().all());
         long now = System.nanoTime();
         if (++looks > FIRST_LOOKS && now - arranged < NOW_AND_THEN) return;
@@ -674,7 +826,7 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
             return;
         }
         if (!detail.table().isHover()) detail.table().arrange();
-        if (table.sorted() && !table.isHover()) table.arrange();
+        if (current.sorted() && !current.isHover()) current.arrange();
     }
 
     // ── What the user picks ─────────────────────────────────────
@@ -700,13 +852,14 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
 
     /** Selects an index; a word somebody has looked for gives way when it would hide it. */
     void look(String isin) {
-        if (table.select(isin)) return;
-        if (filter.text() != null && market.index(isin).isPresent()) {
+        if (current.select(isin)) return;
+        IndexEntry index = market.index(isin).orElse(null);
+        if (filter.text() != null && index != null) {
             search.setText("");
-            table.select(isin);
-        } else {
-            wanted = isin;
+            if (current.select(isin)) return;
         }
+        wanted.put(table, isin);
+        if (index != null && !index.sectors().isEmpty()) wanted.put(branches, isin);
     }
 
     /**
@@ -751,7 +904,7 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
         if (shown == Show.COMPANIES) {
             entries.add(companies.columns().menu());
         } else {
-            entries.add(table.columns().menu());
+            entries.add(current.columns().menu());
             Menu below = detail.table().columns().menu();
             below.setText("Spalten der Werte");
             entries.add(below);
@@ -760,7 +913,7 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
         renew.setDisable(updates == null || updates.status().loading());
         renew.setOnAction(event -> {
             renewing = true;
-            updates.refreshNow(table.selected().map(Quoted::isin).orElse(null));
+            updates.refreshNow(detail.shown() instanceof IndexRow index ? index.isin() : null);
             stand();
         });
         entries.add(renew);
@@ -807,7 +960,7 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
         choices(narrow.isSelected());
         split.getItems().clear();
         split.setOrientation(side ? Orientation.HORIZONTAL : Orientation.VERTICAL);
-        split.getItems().setAll(table, detail);
+        split.getItems().setAll(left, detail);
         places.arranged(side ? "indexes-wide" : "indexes-narrow", this::usual);
     }
 
@@ -824,8 +977,14 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
         return detail;
     }
 
+    /** The indexes by their countries. */
     IndexTable table() {
         return table;
+    }
+
+    /** The lines of business. */
+    BranchTable branches() {
+        return branches;
     }
 
     ShareTable companies() {
