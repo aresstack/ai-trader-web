@@ -44,6 +44,7 @@ public final class BriefingDigest {
             lines.add("Wichtige Nachrichten:");
             briefing.news().stream().limit(6).forEach(item -> lines.add("- " + TIME.format(item.time()) + " " + item.headline() + " (" + item.source() + ")"));
         }
+        briefing.facts().value(BriefingFacts.WORLD).ifPresent(world -> world(world, lines));
         List<String> missing = missing(briefing);
         if (!missing.isEmpty()) lines.add("Dazu liegen keine Daten vor: " + String.join(", ", missing) + ".");
         return String.join("\n", lines);
@@ -79,6 +80,7 @@ public final class BriefingDigest {
     private static void business(BusinessTrend trend, List<String> lines) {
         if (trend.isEmpty()) return;
         lines.add("Geschäftsverlauf: " + trend.finding() + (trend.quarters() ? ". Einen Jahresbericht gibt es noch nicht." : ""));
+        if (!trend.lately().isEmpty()) lines.add("- " + trend.lately().text() + " (" + trend.lately().numbers().replace("\n", "; ") + ")");
         for (BusinessTrend.Row row : trend.rows()) {
             lines.add("- " + row.kind().label() + ": " + String.join(", ", row.bars().stream().map(bar -> bar.time() + " " + row.text(bar.value())).toList())
                     + (row.word().isEmpty() ? "" : " (" + row.word() + ")"));
@@ -136,6 +138,15 @@ public final class BriefingDigest {
         lines.add("Ähnliche Werte" + (industry.isBlank() ? "" : " (" + industry + ")") + ": " + String.join(", ", briefing.peers().stream()
                 .map(peer -> peer.name() + (peer.percent() == null ? "" : " " + BriefingText.signed(peer.percent()))
                         + (peer.pe() == null ? "" : ", KGV " + BriefingText.number(peer.pe(), 0))).toList()));
+    }
+
+    private static void world(WorldAround world, List<String> lines) {
+        lines.add("Weltlage: " + world.verdict() + (world.events().isEmpty() ? "" : ". " + world.basis().replace("\n", " ")));
+        for (WorldAround.Event event : world.events()) {
+            lines.add("- " + event.title() + " [" + event.id() + "]" + (event.heading().isEmpty() ? "" : " (" + event.heading() + ")") + ": " + event.effect() + ", "
+                    + event.certainty() + ". " + event.reason() + (event.next().isEmpty() ? "" : " Als Nächstes: " + event.next() + "."));
+        }
+        world.business().forEach(line -> lines.add("- " + line.text()));
     }
 
     private static List<String> missing(StockBriefing briefing) {

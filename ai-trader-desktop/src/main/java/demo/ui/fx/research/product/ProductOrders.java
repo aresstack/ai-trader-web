@@ -7,9 +7,7 @@ import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.product.ProductSituations;
 import com.aresstack.aitrader.application.product.ProductSuccessors.Successor;
 import com.aresstack.aitrader.application.research.ResearchServices;
-import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
-import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.alerts.AlertText;
@@ -115,13 +113,8 @@ final class ProductOrders {
             services.find(PracticeDesk.class).ifPresent(practice -> practice.prepare(new PracticeTicket(instrument, null, side, pieces, null, null, null, origin)));
             return;
         }
-        services.find(ActiveDesk.class).map(ActiveDesk::get).ifPresent(workspace ->
-                // Only after the security is selected, so that the pieces never land on another one.
-                workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, null)).thenAccept(selected -> {
-                    if (!selected.ok()) return;
-                    workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
-                    workspace.execute(new WorkspaceCommand.PrepareOrder(WorkspaceState.DEFAULT_GROUP, side, limit == null ? null : OrderDraft.Type.LIMIT, pieces, limit, null, null));
-                }));
+        services.find(ActiveDesk.class).map(ActiveDesk::get).ifPresent(workspace -> workspace.execute(
+                WorkspaceCommand.PrepareOrder.of(instrument, null).with(side, limit == null ? null : OrderDraft.Type.LIMIT, pieces, limit)));
     }
 
     /** Something changed in the depot. When the old product is gone from the account it was sold in, its successor is next. */

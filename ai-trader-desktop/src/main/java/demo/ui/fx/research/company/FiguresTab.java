@@ -206,7 +206,7 @@ final class FiguresTab extends TabContent {
         Bits.show(head, !known.isEmpty());
         Bits.show(spans, !known.isEmpty());
         // A single year is no course of time, and the chart knows no quarters.
-        chart(company && answers.balance().years().size() > 1 && !answers.balance().quarters() ? briefing.subject().company() : null);
+        chart(company && answers.balance().years().stream().filter(year -> !year.running()).count() > 1 && !answers.balance().quarters() ? briefing.subject().company() : null);
         return true;
     }
 
@@ -308,11 +308,11 @@ final class FiguresTab extends TabContent {
         Label change = Bits.whole(row.known() ? row.change() : "–", row.known() ? "figure-strong" : "missing");
         if (row.way() != 0) change.getStyleClass().add(row.way() > 0 ? "price-up" : "price-down");
         RangeBar range = new RangeBar();
-        if (!Double.isNaN(row.place())) range.set(0, row.place(), 1);
-        range.setVisible(!Double.isNaN(row.place()));
+        boolean known = !Double.isNaN(row.place());
+        if (known) range.set(0, row.place(), 1);
         Bits.tip(range, "Hier steht der Kurs heute zwischen Tief und Hoch.");
         String style = row.telling() ? "list-figure" : "missing";
-        return new Node[]{Bits.whole(row.span().label(), "list-name"), change, value(row.lead(), "list-figure"), value(row.low(), "list-figure"), range, value(row.high(), "list-figure"),
+        return new Node[]{Bits.whole(row.span().label(), "list-name"), change, value(row.lead(), "list-figure"), value(row.low(), "list-figure"), known ? range : new Region(), value(row.high(), "list-figure"),
                 value(row.fluctuation(), style), value(row.together(), style), value(row.beta(), style)};
     }
 

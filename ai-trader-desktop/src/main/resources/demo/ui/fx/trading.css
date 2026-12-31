@@ -197,3 +197,44 @@
 .depot-risk { -fx-padding: 2 10 4 10; }
 .risk-line { -fx-text-fill: -at-text; -fx-underline: false; -fx-padding: 1 0 1 0; -fx-border-width: 0; }
 .risk-line:hover { -fx-underline: true; }
+
+/* Evaluation: what became of the money day by day, and what other rules for selling would have changed. */
+.try-out .value-large { -fx-font-size: 24px; }
+.try-out-heading { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; }
+.money-chart .path { -fx-fill: null; }
+.money-chart .grid { -fx-stroke: -at-border; -fx-stroke-width: 1; }
+.money-chart .zero { -fx-stroke: -at-border-strong; -fx-stroke-width: 1; }
+.money-chart .held { -fx-fill: -at-accent-soft; -fx-stroke: null; -fx-opacity: 0.5; }
+.money-chart .picked { -fx-fill: -at-accent-soft; -fx-stroke: -at-accent; -fx-stroke-width: 1; }
+.money-chart .keeping { -fx-stroke: -at-icon; -fx-stroke-width: 1.6; -fx-stroke-line-join: round; }
+.money-chart .strategy { -fx-stroke: -at-accent; -fx-stroke-width: 2; -fx-stroke-line-join: round; }
+.money-chart .cursor { -fx-stroke: -at-text-faint; -fx-stroke-width: 1; }
+.money-chart .strategy-dot { -fx-fill: -at-accent; -fx-stroke: -at-surface; -fx-stroke-width: 2; }
+.money-chart .keeping-dot { -fx-fill: -at-icon; -fx-stroke: -at-surface; -fx-stroke-width: 2; }
+.money-chart .strategy-name { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -at-text; }
+.money-chart .keeping-name { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
+.money-chart .money-scale { -fx-font-size: 10px; -fx-text-fill: -at-text-faint; }
+.money-card {
+    -fx-background-color: -at-surface-raised;
+    -fx-border-color: -at-border-strong;
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
+    -fx-padding: 5 8 6 8;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.22), 6, 0, 0, 1);
+}
+.money-card .label { -fx-font-size: 11px; }
+.money-card .money-card-day { -fx-font-weight: bold; }
+.toggle-button.sell-cell { -fx-background-color: -at-surface; -fx-background-insets: 0; -fx-border-color: -at-border; -fx-effect: null; -fx-padding: 3 5 4 5; -fx-alignment: top-left; }
+.toggle-button.sell-cell:hover { -fx-background-color: -at-hover; }
+.toggle-button.sell-cell:selected { -fx-background-color: -at-accent-soft; -fx-border-color: -at-accent; }
+.sell-cell .sell-result { -fx-font-weight: bold; -fx-text-fill: -at-text; }
+.sell-cell:selected .caption { -fx-text-fill: -at-text; }
+.sell-rules .text-field.invalid { -fx-border-color: -at-warn; }
+.sell-bar { -fx-background-radius: 1; }
+.sell-bar.gain { -fx-background-color: -at-up; }
+.sell-bar.loss { -fx-background-color: -at-down; }
+.quiet-fold > .title { -fx-background-color: transparent; -fx-border-color: -at-border transparent transparent transparent; -fx-padding: 5 0 5 0; -fx-cursor: hand; }
+.quiet-fold > .title > .text { -fx-font-weight: bold; }
+.quiet-fold:focused > .title { -fx-background-color: transparent; }
+.quiet-fold > .title:hover { -fx-background-color: -at-hover; }
+.quiet-fold > *.content { -fx-background-color: transparent; -fx-border-color: transparent; -fx-padding: 4 0 6 0; }

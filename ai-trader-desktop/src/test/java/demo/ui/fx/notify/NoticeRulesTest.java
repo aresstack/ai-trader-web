@@ -111,6 +111,39 @@ class NoticeRulesTest {
         assertEquals(List.of("new", "old"), ids(new NoticeHistory(file, Runnable::run)));
     }
 
+    @Test void whatIsConfirmedBeforeTheFileIsReadCountsAsRead() {
+        Path file = folder.resolve("history.json");
+        NoticeHistory earlier = new NoticeHistory(file, Runnable::run);
+        earlier.add(notice("a", NOW), false);
+        earlier.add(notice("b", NOW.plusSeconds(60)), false);
+        List<Runnable> later = new ArrayList<>();
+        NoticeHistory history = new NoticeHistory(file, later::add);
+        history.read("a");
+        while (!later.isEmpty()) later.removeFirst().run();
+        assertEquals(List.of("b", "a"), ids(history));
+        assertEquals(1, history.unread());
+        assertEquals(1, new NoticeHistory(file, Runnable::run).unread(), "it is written down");
+    }
+
+    @Test void anAlarmThatGoesOffAgainLeavesTheEarlierTimeInTheHistory() {
+        Path file = folder.resolve("history.json");
+        NoticeHistory history = new NoticeHistory(file, Runnable::run);
+        history.add(notice("a", NOW), false);
+        history.add(notice("a", NOW.plusSeconds(60)), false);
+        assertEquals(1, history.entries().size(), "nobody has seen the first one: the newest word on it is enough");
+        history.read("a");
+        history.add(notice("a", NOW.plusSeconds(3600)), false);
+        assertEquals(List.of(NOW.plusSeconds(3600), NOW.plusSeconds(60)), history.entries().stream().map(entry -> entry.notice().time()).toList());
+        assertEquals(1, history.unread());
+        history.amend(notice("a", NOW.plusSeconds(3600)).reading("Mehr dazu"));
+        assertEquals(List.of("Mehr dazu", "98,42 €"), history.entries().stream().map(entry -> entry.notice().text()).toList(), "what is found out belongs to the newest");
+        assertEquals(2, new NoticeHistory(file, Runnable::run).entries().size());
+
+        history.add(new Notice("problem", Notice.Kind.PROBLEM, "Quelle antwortet nicht", "", NOW), true);
+        history.add(new Notice("problem", Notice.Kind.PROBLEM, "Quelle antwortet nicht", "", NOW.plusSeconds(7200)), true);
+        assertEquals(1, history.entries().stream().filter(entry -> entry.notice().id().equals("problem")).count(), "the same problem is told once");
+    }
+
     @Test void aTimeIsSaidAsOneSaysIt() {
         assertEquals("12:30", NoticeTimes.moment(NOW, NOW.plusSeconds(60), BERLIN));
         assertEquals("gestern 12:30", NoticeTimes.moment(NOW, NOW.plus(Duration.ofDays(1)), BERLIN));

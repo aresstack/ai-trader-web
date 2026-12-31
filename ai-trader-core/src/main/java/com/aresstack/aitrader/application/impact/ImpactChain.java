@@ -153,10 +153,9 @@ public final class ImpactChain {
         String where = countries.inside(exposure.country());
         String when = exposure.period().isEmpty() ? "" : " (" + exposure.period() + ")";
         if (exposure.percent() == null) return "Die Firma " + (exposure.supply() ? "kauft" : "verkauft") + " auch " + where + when + ".";
-        String share = percent(exposure.percent());
-        if (exposure.supply()) return share + " des Einkaufs kommen aus " + countries.dative(exposure.country()) + when + ".";
-        return exposure.what().equals(Exposure.SALES) ? share + " des Umsatzes entstehen " + where + when + "."
-                : share + " der " + exposure.what() + " werden " + where + " verkauft" + when + ".";
+        String share = percent(exposure.percent()) + " " + exposure.whole();
+        if (exposure.supply()) return share + " kommen aus " + countries.dative(exposure.country()) + when + ".";
+        return share + (exposure.what().equals(Exposure.SALES) ? " entstehen " + where : " werden " + where + " verkauft") + when + ".";
     }
 
     static String percent(double value) {

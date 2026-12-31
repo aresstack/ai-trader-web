@@ -16,6 +16,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Datenquellen: wer liefert, wer nicht und warum; eine Quelle ergänzen](architecture/datenquellen.md)
 - [Handelssystem: Verträge, Zuständigkeiten, Pakete und Abnahmenachweis](trading-system/README.md)
 - [Strategien und Handelsplan in Klartext: was die Fenster zeigen, woher die Zahlen kommen](trading-system/strategien-und-handelsplan.md)
+- [Auswertung: was eine Strategie in Euro gebracht hätte, und was ein anderer Stopp geändert hätte](trading-system/auswertung.md)
 - [Positionsüberwachung: was über jede Position gesagt wird, woher Stopp und Ziel kommen](trading-system/positionsueberwachung.md)
 - [Zeiträume nach Börsentagen: was 1T, 5T und 1M zeigen, wann ein Tag beginnt, wie Fenster Kurse lesen](domain/boersentage.md)
 - [Indexbeiträge unter dem Chart: wer hat den Index bewegt (Bedienung, Rechnung, Datenlage)](indexbeitraege.md)
@@ -35,6 +36,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Insidergeschäfte: ein Satz, eine Zeile je Geschäft, wie aus Meldezeilen Geschäfte werden](oberflaeche/insidergeschaefte.md)
 - [Startseite „Heute“: was sie zeigt, Bedienung, eine Karte beisteuern](architecture/startseite-heute.md)
 - [Watchlist: ein Hinweis je Wert, Ansichten, einen Hinweis oder eine Spalte beisteuern](oberflaeche/watchlist.md)
+- [Handelsideen: was sich kaufen oder verkaufen lässt, wie eine Idee entsteht, Ideenbuch, eine Quelle ergänzen](architecture/handelsideen.md)
 - [Rücksetzer-Radar: warum eine Aktie gefallen ist und was aus solchen Fällen wurde, als Dienst für alle Fenster](architecture/ruecksetzer-radar.md)
 - [Nachrichten: eine Zeile je Geschichte, lesen daneben, was wichtig ist, der Dienst für andere Fenster](oberflaeche/nachrichten.md)
 - [Optionsscheine und Zertifikate finden: Suche nach der Erwartung, das Fenster von anderswo öffnen](oberflaeche/derivate-finden.md)
@@ -69,7 +71,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Investmentanalyse: Hypothesen aufstellen, an Kursen messen, Meldung, wenn eine widerlegt ist; Verfahren und Berichtsspeicher](research/investmentanalyse.md)
 
 - [Migrationsstrategie für dieses neue Repository](architecture/migration-strategy.md)
-- [Wiederverwendbare Indikatorprofile](architecture/indicator-profiles.md)
+- [Chartvorlagen: Aussehen eines Charts unter einem Namen, Vorgabe je Art von Wertpapier](architecture/chart-vorlagen.md)
 - [Index-Watchlists und Marktüberblick](architecture/index-watchlists.md)
 
 - [TBMX WebSocket – technische Implementierungsreferenz](analysis/tbmx-websocket-implementation.md)

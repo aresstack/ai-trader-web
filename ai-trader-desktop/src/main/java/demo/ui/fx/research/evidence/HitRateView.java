@@ -18,6 +18,7 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.evidence.EvidenceFamily;
 import com.aresstack.aitrader.domain.evidence.EvidenceReport;
 import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
+import com.aresstack.aitrader.domain.evidence.PastCases;
 import com.aresstack.aitrader.domain.evidence.SignalDay;
 import com.aresstack.aitrader.domain.evidence.Situation;
 import com.aresstack.aitrader.domain.evidence.Verdict;
@@ -127,7 +128,7 @@ final class HitRateView extends BorderPane implements AutoCloseable {
     private final HitRateTable table;
     private final EmptyState none = new EmptyState(Icons.TARGET, "");
     private final EvidenceCard card;
-    private final SignalShares shares;
+    private final SignalFinds finds;
     private final HitRateDetail detail;
     private final SplitPane split = new SplitPane();
     private final SplitPlaces dividers;
@@ -180,7 +181,8 @@ final class HitRateView extends BorderPane implements AutoCloseable {
         card = new EvidenceCard(evidence, warrants, days -> choose(choice.held(days)));
         card.offer(() -> table.selected().map(this::items).orElse(List.of()));
         StoredPrices prices = new StoredPrices(services, null);
-        shares = new SignalShares(evidence, worker, workspace, signal -> prices.recent(signal, SignalCourse.BARS), new SignalShares.Acts() {
+        SignalShares.Reader recent = signal -> prices.recent(signal, SignalCourse.BARS);
+        SignalShares.Acts acts = new SignalShares.Acts() {
             @Override public void pick(String isin, InstrumentTransfer one, Chart chart) {
                 if (workspace == null) return;
                 // Nobody tells of a share the windows show already.
@@ -197,10 +199,12 @@ final class HitRateView extends BorderPane implements AutoCloseable {
                 services.find(InstrumentActions.class).ifPresent(actions -> items.addAll(actions.items(target)));
                 return MenuDividers.tidy(items);
             }
-        });
+        };
+        SignalShares shares = new SignalShares(evidence, worker, workspace, recent, acts);
         shares.onPhase(phase -> choose(choice.of(phase)));
+        finds = new SignalFinds(evidence, memory, shares, new SignalCases(worker, workspace, this::past, recent, acts, evidence::current, warrants));
 
-        detail = new HitRateDetail(card, card.figures(), shares);
+        detail = new HitRateDetail(card, card.figures(), finds);
         detail.setId("hit-rates-detail");
         StackPane list = new StackPane(table.view());
         list.setMinWidth(0);
@@ -380,8 +384,13 @@ final class HitRateView extends BorderPane implements AutoCloseable {
             return;
         }
         share = meant;
-        if (choice.share()) refresh(true);
-        else say();
+        if (choice.share()) {
+            refresh(true);
+            return;
+        }
+        say();
+        // Its own cases may be the ones that are listed.
+        table.selected().ifPresent(this::detail);
     }
 
     // ---- filling
@@ -412,7 +421,7 @@ final class HitRateView extends BorderPane implements AutoCloseable {
         if (!Objects.equals(newestDay, status.newestDay())) {
             newestDay = status.newestDay();
             shareNow = null;
-            shares.forget();
+            finds.forget();
         }
         if (ofShare() && !read()) return;
         say();
@@ -591,7 +600,16 @@ final class HitRateView extends BorderPane implements AutoCloseable {
         if (!next.equals(detailed)) card.show(line.row(), there, choice.days());
         detailed = next;
         detail.setVisible(true);
-        shares.show(line.id(), situation(), choice.recent());
+        // A share has given a signal a few times at most: where only its signals are listed every case of it counts.
+        Situation own = ofShare() ? Situation.ANY : new Situation(null, choice.situation().trend(), choice.situation().phase());
+        finds.show(new SignalFinds.About(line.signal(), situation(), choice.recent(), there, choice.days(), figuresOf, ofShare() ? share : focus, own));
+    }
+
+    /** What became of a signal case by case; on a worker. */
+    private PastCases past(SignalCases.Wish wish) throws Exception {
+        ShareReading.Reader reader = wish.one() ? services.find(ShareReading.Reader.class).orElse(null) : null;
+        return reader != null ? reader.past(wish.isin(), wish.signal().id(), wish.situation(), wish.days())
+                : evidence.past(wish.signal().id(), wish.situation(), wish.isin(), wish.days());
     }
 
     // ---- one signal
@@ -634,7 +652,7 @@ final class HitRateView extends BorderPane implements AutoCloseable {
 
     @Override public void close() {
         closed = true;
-        shares.close();
+        finds.close();
         card.close();
         subscriptions.forEach(Subscription::close);
     }

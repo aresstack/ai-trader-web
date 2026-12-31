@@ -30,7 +30,7 @@ import java.util.Set;
 /** Works out in the background what the tabs show. The company's figures are gone through again only after they have changed. */
 final class CompanyWork {
     /** What only depends on the stored figures. */
-    private record Figures(List<SecurityFundamentals> of, FigureTable balance, Expectations expectations) {
+    private record Figures(List<SecurityFundamentals> of, FigureTable balance, FigureTable quarters, Expectations expectations) {
     }
 
     /** The tabs that show what the company itself reports. */
@@ -54,7 +54,7 @@ final class CompanyWork {
         CompanyFigures company = briefing.figures();
         Figures known = figures;
         if (known == null || known.of() != stored) {
-            known = new Figures(stored, FigureTable.reported(company), Expectations.of(company));
+            known = new Figures(stored, FigureTable.reported(company), FigureTable.quarters(company), Expectations.of(company));
             figures = known;
         }
         briefing.dates();
@@ -63,7 +63,7 @@ final class CompanyWork {
         String isin = about == null ? "" : about.isin().strip();
         List<DailyBar> index = facts.value(BriefingFacts.MARKET).map(market -> market.series().bars()).orElse(List.of());
         return new CompanyAnswers(briefing, CompanyFacts.of(company, directory.of(isin).orElse(null), briefing.price(), briefing.currency()), briefing.business(),
-                known.balance(), known.expectations(), dividends(company, briefing), PriceSpans.of(briefing.bars(), index, briefing.price(), briefing.today()),
+                known.balance().today(briefing.ratios()), known.quarters(), known.expectations(), dividends(company, briefing), PriceSpans.of(briefing.bars(), index, briefing.price(), briefing.today()),
                 customers(isin, company), unread(isin));
     }
 

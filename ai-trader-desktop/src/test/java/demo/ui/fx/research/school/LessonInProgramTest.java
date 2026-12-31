@@ -34,6 +34,8 @@ import javafx.scene.control.TextField;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.stage.Popup;
+import javafx.stage.Window;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -166,9 +168,10 @@ class LessonInProgramTest {
         return Stagehand.get().window("chart").flatMap(Stagehand.get()::chart).orElseThrow();
     }
 
-    /** What the lesson has drawn into the chart in front. */
+    /** What the lesson has drawn into the chart in front; nothing while its window is still opening. */
     private static List<Drawing> pointedOut() throws Exception {
-        return onFx(() -> chart().drawings().drawings().stream().filter(DrawingLayer::passing).toList());
+        return onFx(() -> Stagehand.get().window("chart").flatMap(Stagehand.get()::chart)
+                .map(chart -> chart.drawings().drawings().stream().filter(DrawingLayer::passing).toList()).orElse(List.of()));
     }
 
     private static String active() throws Exception {
@@ -338,6 +341,55 @@ class LessonInProgramTest {
     private static Bounds words() {
         Node card = desk.stage().getScene().getRoot().lookup("#step-card");
         return card.localToScene(card.getLayoutBounds());
+    }
+
+    @Test void whatTheAdvisorSearchesIsThereForItsStep() throws Exception {
+        HELD.addAll(List.of("Hier oben", "Und mit", "Danach"));
+        start(say("Hier oben tippst du den Namen.", new Act.Search(Act.Example.SHARE, Act.By.NAME, "")),
+                say("Und mit der Nummer.", new Act.Search(Act.Example.US_SHARE, Act.By.WKN, "")), say("Danach etwas anderes."), say("Und zum Schluss."));
+        await("the hits are there", () -> hits().contains("Demo Industrie AG"));
+        assertEquals("Demo Ind", searched());
+        await("the words stand beside them", () -> onFx(() -> Spotlight.get().target() != null && !words().intersects(hitList())));
+        desk.shot("lesson-search.png");
+        HELD.remove("Hier oben");
+        await("the next hits are there", () -> hits().contains("Demo US Corp") && !hits().contains("Demo Industrie AG"));
+        assertEquals("DEMOU1", searched());
+        HELD.remove("Und mit");
+        await("something else is said", () -> card().startsWith("Danach"));
+        await("the search is as it was", () -> searched().isEmpty() && hits().isEmpty());
+        // What the user writes meanwhile stays theirs.
+        onFx(() -> {
+            ((TextField) desk.stage().getScene().getRoot().lookup("#global-search")).setText("Bank");
+            return null;
+        });
+        HELD.clear();
+        await("the end", () -> card().startsWith("Zum Merken"));
+        press("lesson-done");
+        await("the lesson is over", () -> player().running().isEmpty());
+        assertEquals("Bank", searched());
+        onFx(() -> {
+            ((TextField) desk.stage().getScene().getRoot().lookup("#global-search")).clear();
+            return null;
+        });
+    }
+
+    /** What stands in the search at the top. */
+    private static String searched() throws Exception {
+        return ((TextField) node("global-search")).getText();
+    }
+
+    /** What the open list of hits says; empty while there is none. */
+    private static String hits() throws Exception {
+        return onFx(() -> Window.getWindows().stream().filter(window -> window instanceof Popup && window.isShowing())
+                .map(popup -> popup.getScene().getRoot().lookup(".search-popup .list-view")).filter(ListView.class::isInstance)
+                .map(list -> ((ListView<?>) list).getItems().toString()).findFirst().orElse(""));
+    }
+
+    /** Where the list of hits lies in the main window; on the JavaFX thread. */
+    private static Bounds hitList() {
+        Node list = Window.getWindows().stream().filter(window -> window instanceof Popup && window.isShowing())
+                .map(popup -> popup.getScene().getRoot().lookup(".search-popup")).filter(java.util.Objects::nonNull).findFirst().orElseThrow();
+        return desk.stage().getScene().getRoot().screenToLocal(list.localToScreen(list.getLayoutBounds()));
     }
 
     @Test void helpWithATaskComesBitByBit() throws Exception {
@@ -547,6 +599,26 @@ class LessonInProgramTest {
         DemoDesk.press("order-confirm-send");
         await("it is noticed", () -> card().startsWith("Zum Merken"));
         assertEquals(given + 1, practice.broker().practiceOrders(own).size());
+        press("lesson-done");
+        await("the lesson is over", () -> player().running().isEmpty());
+        assertEquals(bank, onFx(() -> accounts.selectedProperty().get()), "the depot the user had chosen");
+    }
+
+    /** "Üben" in the search for products chooses the practice account, though no step of the lesson opens the ticket itself. */
+    @Test void afterPractisingAProductTheDepotIsTheUsersAgain() throws Exception {
+        PracticeDesk practice = desk.services().find(PracticeDesk.class).orElseThrow();
+        var accounts = desk.context().accountOverview();
+        await("the bank's depot is there", () -> onFx(() -> accounts.bankAccountProperty().get() != null));
+        AccountId bank = onFx(() -> accounts.bankAccountProperty().get());
+        onFx(() -> {
+            accounts.select(bank);
+            return null;
+        });
+        start(say("Rechne den Schein durch.", new Act.Open("warrants", Act.Example.SHARE)),
+                say("Ein Klick auf Üben füllt die Order aus.", new Act.Press("warrants", "Üben"), new Act.Point("order", "Menge", "")));
+        await("the ticket is filled in", () -> onFx(() -> DemoDesk.control("order-limit", TextField.class).filter(limit -> !limit.getText().isEmpty()).isPresent()));
+        assertTrue(onFx(() -> practice.own(accounts.selectedProperty().get())), "nothing in a lesson reaches a bank");
+        await("that was all", () -> card().startsWith("Zum Merken"));
         press("lesson-done");
         await("the lesson is over", () -> player().running().isEmpty());
         assertEquals(bank, onFx(() -> accounts.selectedProperty().get()), "the depot the user had chosen");

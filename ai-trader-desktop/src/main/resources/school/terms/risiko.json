@@ -263,17 +263,17 @@
     "short": "Ein begründeter Vorschlag mit Einstieg, Stopp, Ziel und Frist. Ohne diese vier Dinge ist es nur eine Meinung.",
     "example": "„Nach dem Rücksetzer kaufen über 40 €, Stopp 38 €, Ziel 46 €, gilt zwei Wochen.“",
     "watch": "Lies zuerst, was dagegen spricht. Zwei passende Ideen sind besser als zehn schöne.",
-    "show": {"window": "ideas", "set": {"setting": "Was das Fenster zeigt", "value": "Ideen"}, "target": "Kaufen"},
+    "show": {"window": "ideas", "set": {"setting": "Was das Fenster zeigt", "value": "Ideen"}, "target": "Zeile 2"},
     "related": ["Ideenbuch", "Trefferquote", "These"],
     "lesson": "pruefen/handelsideen"
   },
   {
     "term": "Handelstagebuch",
-    "also": ["Trading-Tagebuch", "Tagebuch", "Trading Journal"],
+    "also": ["Trading-Tagebuch", "Tagebuch", "Trading Journal", "Echte Geschäfte"],
     "short": "Hält jeden Handel fest: Kauf, Verkauf und Ergebnis von selbst, den Grund und die Lehre daraus von dir.",
     "example": "Nach 30 Einträgen siehst du zum Beispiel: Käufe am ersten Tag nach schlechten Zahlen gingen fast immer schief.",
     "watch": "Benote, ob du dich an den Plan gehalten hast, und nicht, ob du gewonnen hast.",
-    "show": {"window": "journal", "target": "Warum hast du gekauft?"},
+    "show": {"window": "journal", "set": {"setting": "Auswertung", "value": "aus"}, "target": "Warum hast du gekauft?"},
     "related": ["Handelsplan", "Dispositionseffekt", "Trefferquote"],
     "lesson": "risiko/handelstagebuch"
   },
@@ -283,7 +283,7 @@
     "short": "Was dir jeder Euro gebracht hat, den du bis zum Stopp riskiert hast. So lassen sich kleine und große Geschäfte vergleichen.",
     "example": "100 € riskiert und 150 € gewonnen: 1,50 € je Euro Risiko. 100 € riskiert und 100 € verloren: minus 1 €.",
     "watch": "Es zählen nur Geschäfte mit Stopp. Hattest du ihn nur im Kopf, trag ihn im Handelstagebuch nach.",
-    "show": {"window": "journal", "target": "Je Euro Risiko"},
+    "show": {"window": "journal", "target": "Je Risiko"},
     "related": ["Stopp", "Chance-Risiko-Verhältnis", "Handelstagebuch"],
     "lesson": "risiko/handelstagebuch"
   },
@@ -312,7 +312,7 @@
   {
     "term": "Boden",
     "also": ["Bodenbildung", "Kursboden"],
-    "short": "Der Bereich, in dem ein Sturz ausläuft: keine neuen Tiefs mehr, weniger Umsatz, und schlechte Nachrichten tun nicht mehr weh.",
+    "short": "Der Bereich, in dem ein Sturz ausläuft: keine neuen Tiefs mehr, weniger Volumen, und schlechte Nachrichten tun nicht mehr weh.",
     "example": "Tief bei 40 €, Erholung auf 44 €, noch einmal 41 €: Das höhere Tief ist ein gutes Zeichen.",
     "watch": "Einen Boden erkennst du sicher erst hinterher. Wer ein paar Prozent später kauft, bezahlt dafür mit etwas Gewinn und schläft besser.",
     "show": {"window": "chart", "target": "Muster"},
@@ -323,7 +323,7 @@
   {
     "term": "Kapitulation",
     "also": ["Ausverkauf", "Panikverkauf", "Selling Climax"],
-    "short": "Der Tag, an dem fast alle aufgeben: großer Kurssturz und riesiger Umsatz. Danach sind oft kaum noch Verkäufer übrig.",
+    "short": "Der Tag, an dem fast alle aufgeben: großer Kurssturz und riesiges Volumen. Danach sind oft kaum noch Verkäufer übrig.",
     "example": "Üblich sind 1 Million Stück am Tag, heute sind es 6 Millionen bei minus 12 %, und der Schluss liegt deutlich über dem Tief.",
     "watch": "Es sieht erst hinterher so eindeutig aus. Warte, ob das Tief dieses Tages hält.",
     "show": {"window": "chart", "target": "Volumen anzeigen"},
@@ -389,7 +389,7 @@
     "term": "Signal",
     "also": ["Kaufsignal", "Verkaufssignal", "Signale", "Signalintervall", "Handelssignal"],
     "short": "Der Moment, in dem die Bedingungen einer Regel erfüllt sind.",
-    "example": "Der Kurs schließt zum ersten Mal wieder im Bollinger-Band: Für die Regel „Rückkehr ins Band“ ist das ein Kauf.",
+    "example": "Der Kurs schließt zum ersten Mal wieder im Bollinger-Band: Für die Regel „Zurück in die übliche Spanne“ ist das ein Kauf.",
     "watch": "Es zählt der Schlusskurs einer Kerze und nicht der Moment dazwischen. Und es ist ein Hinweis und keine Order.",
     "show": {"window": "strategies", "target": "Signal"},
     "related": ["Strategie", "Bestätigung", "Trefferquote"],
@@ -401,7 +401,7 @@
     "short": "Spielt eine Regel an alten Kursen durch. Er zeigt, was früher gewesen wäre, und nicht, was kommt.",
     "example": "Eine Regel hätte in fünf Jahren 40 Käufe gemacht, 22 davon mit Gewinn. Ob das gut ist, zeigt erst der Vergleich mit beliebigen Tagen.",
     "watch": "Vier Fehler machen ihn zu schön: überdrehte Einstellungen, fehlende Pleiten, ein Blick in die Zukunft und vergessene Kosten.",
-    "show": {"window": "evaluation", "target": "Rücktest und Simulation"},
+    "show": {"window": "evaluation", "target": "Strategie"},
     "related": ["Überanpassung", "Überlebensfehler", "Blick in die Zukunft", "Slippage"],
     "lesson": "pruefen/ruecktest"
   },

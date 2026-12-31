@@ -5,12 +5,15 @@ import com.aresstack.aitrader.analysis.ideas.ChartIdeas;
 import com.aresstack.aitrader.analysis.ideas.ChartPlanner;
 import com.aresstack.aitrader.analysis.ideas.HoldingRules;
 import com.aresstack.aitrader.application.backup.LiveFiles;
+import com.aresstack.aitrader.application.chart.PriceLines;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.events.EventQuery;
 import com.aresstack.aitrader.application.evidence.Evidence;
 import com.aresstack.aitrader.application.finder.FittingProducts;
 import com.aresstack.aitrader.application.ideas.IdeaDebates;
 import com.aresstack.aitrader.application.ideas.IdeaPreferences;
+import com.aresstack.aitrader.application.ideas.IdeaPriceLines;
 import com.aresstack.aitrader.application.ideas.IdeaSource;
 import com.aresstack.aitrader.application.ideas.IdeaStore;
 import com.aresstack.aitrader.application.ideas.IdeaTools;
@@ -84,7 +87,10 @@ public final class IdeasFeature {
         TradeIdeas ideas = new TradeIdeas(new TradeIdeas.Parts(clock, store, shares, facts, new ChartPlanner(), new HoldingRules(),
                 sources(services, shares, new CompanyPages(reader), instruments),
                 new SearchedProducts(() -> services.find(FittingProducts.class), profile, PRODUCT_PATIENCE), preferences, positions, IdeaAuthors::name));
-        IdeasDesk desk = new IdeasDesk(ideas, store, instruments, shares, facts, positions, clock, DemoMode.active() ? IdeasDesk.Pace.IMMEDIATE : IdeasDesk.Pace.GENTLE);
+        InFront front = new InFront(new IdeaPriceLines(services.findOr(PriceLines.class, new PriceLines()), services.findOr(CurrencyRates.class, CurrencyRates.none()),
+                clock, IdeasView.ZONE));
+        IdeasDesk desk = new IdeasDesk(ideas, store, instruments, shares, facts, positions, front, clock,
+                DemoMode.active() ? IdeasDesk.Pace.IMMEDIATE : IdeasDesk.Pace.GENTLE);
         if (DemoMode.active()) desk.before(new DemoBook(store, shares, facts, preferences, clock)::fill);
         DebateDesk.Speakers speakers = DemoMode.active() ? new DemoSpeakers() : new ModelSpeakers(services);
         IdeaDebates debates = new IdeaDebates(ideas, store, speakers, clock, IdeasView.ZONE);

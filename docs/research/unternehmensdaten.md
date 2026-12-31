@@ -41,7 +41,9 @@ KGV, KBV und KUV hängen vom Kurs ab. Der Bestand enthält dafür Ergebnis je Ak
 Der Screener rechnet mit denselben Zahlen, siehe [Ganze Märkte](../architecture/ganze-maerkte.md).
 
 Die Liste der Unternehmen liegt dem Programm bei (`company-tickers.tsv`, `us-shares.tsv`), weil die SEC ihre aktuelle
-Liste nur gegen eine Kontaktangabe herausgibt. Mit Kontaktangabe wird die aktuelle verwendet.
+Liste nur gegen eine Kontaktangabe herausgibt. Mit Kontaktangabe wird die aktuelle verwendet. `us-shares.tsv` ordnet einer
+ISIN Symbol und Nummer zu, auch bei Unternehmen mit Sitz im Ausland wie Accenture oder Garmin. Ein neues Indexmitglied mit
+US-Symbol braucht dort eine Zeile, sonst schlägt `SecDirectoryTest` fehl.
 
 ### Berichte, die in den Daten fehlen
 
@@ -72,6 +74,11 @@ Wer neu an der Börse ist, hat noch keinen Jahresbericht. So lange zählen seine
 Fenster und Berater vergleichen das letzte mit demselben Quartal des Jahres davor. Unternehmen aus dem Ausland berichten
 meist nur einmal im Jahr (20-F, 40-F). Reicht eines seine Quartalszahlen als Mitteilung ein (6-K), wie Arm, zählen auch die.
 
+Bei allen anderen stehen die Quartale neben den Jahren. `CompanyFigures.everyQuarter()` nennt alle, `lately()` das letzte
+neben demselben im Vorjahr und `running(Zeile)` die letzten zwölf Monate einer Zeile, bei Vermögen und Schulden den Stand
+am Ende des letzten Quartals. `running(Zeile)` ist leer, solange das letzte Quartal noch zum letzten ganzen Jahr gehört:
+Dann wäre beides dasselbe.
+
 ## Was die Berater fragen können
 
 | Werkzeug | Liefert |
@@ -80,4 +87,6 @@ meist nur einmal im Jahr (20-F, 40-F). Reicht eines seine Quartalszahlen als Mit
 | `data_analysts` | Urteil, einzelne Bewertungen mit Haus, Tag, Kursziel und Trefferquote des Hauses, die neueste zuerst, Verlauf der Empfehlungen; vor alten Bewertungen und Häusern mit wenigen Prognosen steht „Vorsicht“, nach den Grenzen in den Einstellungen; mit `house` die Begründung eines Hauses und seine anderen Bewertungen, mit `best_houses` jedes Haus einmal, das treffsicherste zuerst; ohne Anmeldung die Zahlen von Finnhub oder der Grund, warum es keine gibt |
 
 Beide nehmen Name, ISIN, WKN oder US-Symbol. `SecurityLookup` sucht in Watchlists, Indexmitgliedern und der Liste der SEC
-und erst danach beim Broker. Passt ein Name auf mehrere Unternehmen, kommt die Liste zurück und keine Vermutung.
+und erst danach beim Broker. Passt ein Name auf mehrere Unternehmen, kommt die Liste zurück und keine Vermutung. Mit „DAX“
+oder „Gold“ meint niemand ein Unternehmen, das ähnlich heißt (`InstrumentDirectory.noShare`): Die Antwort sagt, wofür der
+Name steht, und dass deshalb nichts fehlt. Sind die neuesten Zahlen eines Unternehmens älter als 18 Monate, steht das dabei.

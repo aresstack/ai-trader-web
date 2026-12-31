@@ -19,4 +19,9 @@ interface CompanyPage {
     void go(String code, String name);
 
     void go(Instrument instrument);
+
+    /** Whether the user wants the balance sheet by quarters where a company reports them. Every window remembers its own answer. */
+    boolean quarters();
+
+    void quarters(boolean wanted);
 }

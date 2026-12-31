@@ -14,6 +14,9 @@ import java.util.function.Predicate;
  * asks while it holds its own lock, so every answer comes at once, from memory and without another lock.
  */
 public interface AlertLists {
+    /** One alarm watches no more securities than this: each of them takes a price of its own that keeps coming in. */
+    int MOST = 100;
+
     /** A security on a list and the venue whose price counts there; without one the program chooses it. */
     record Member(Instrument instrument, Listing listing) {
         public Member {

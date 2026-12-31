@@ -3,7 +3,6 @@ package com.aresstack.aitrader.adapter.sec;
 import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.research.screener.CompanyPageFigures;
 import com.aresstack.aitrader.application.research.screener.StockFiguresPort;
-import com.aresstack.aitrader.application.research.sectors.StockSectors;
 import com.aresstack.aitrader.domain.DataAvailability;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
 import com.aresstack.aitrader.domain.research.screener.StockFigures;
@@ -32,7 +31,6 @@ public final class SecMarketFigures implements StockFiguresPort {
     static final String SOURCE = "SEC EDGAR";
     private static final System.Logger LOG = System.getLogger("com.aresstack.aitrader.adapter.sec");
     private static final String RESOURCE = "us-figures.tsv";
-    private static final StockSectors SECTORS = new StockSectors();
     /** How many shares one receipt stands for, with the companies from abroad that are in the American indexes as receipts. */
     private static final Map<String, Integer> PER_RECEIPT = Map.of("USN070592100", 1, "US7223041028", 4);
     /** Days this close are the end of the same period. */
@@ -80,7 +78,7 @@ public final class SecMarketFigures implements StockFiguresPort {
     @Override public void load(Collection<String> isins, Map<String, StockFigures> known, Consumer<StockFigures> found) {
         Map<String, Shares> companies = new LinkedHashMap<>();
         for (String isin : isins) {
-            company(isin).ifPresent(company -> companies.computeIfAbsent(company.cik(), any -> new Shares(company, new ArrayList<>())).isins().add(isin));
+            directory.byIsin(isin).ifPresent(company -> companies.computeIfAbsent(company.cik(), any -> new Shares(company, new ArrayList<>())).isins().add(isin));
         }
         if (companies.isEmpty()) return;
         SecFilings filings = new SecFilings(transport, clock);
@@ -103,12 +101,6 @@ public final class SecMarketFigures implements StockFiguresPort {
             }
         }
         if (unread != null && (!read || failed == GIVE_UP)) throw unread;
-    }
-
-    private Optional<SecDirectory.Company> company(String isin) {
-        Optional<SecDirectory.Company> share = directory.byIsin(isin);
-        // Companies with their seat abroad have no US ISIN; the classification names their ticker symbol.
-        return share.isPresent() ? share : SECTORS.find(isin).map(StockSectors.Classified::symbol).filter(symbol -> !symbol.isEmpty()).flatMap(directory::byTicker);
     }
 
     private boolean reportedSince(SecDirectory.Company company, StockFigures known, Map<String, LocalDate> balances, SecFilings filings) {

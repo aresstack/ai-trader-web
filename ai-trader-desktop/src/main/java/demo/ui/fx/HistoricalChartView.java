@@ -142,6 +142,10 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private final demo.ui.fx.chart.IndicatorPopup indicatorPopup = new demo.ui.fx.chart.IndicatorPopup();
     private final demo.ui.fx.ui.IconButton indicatorButton = new demo.ui.fx.ui.IconButton(
             demo.ui.fx.toolwindow.Icons.INDICATORS, "Indikatoren");
+    private final demo.ui.fx.ui.IconButton settingsButton = new demo.ui.fx.ui.IconButton(
+            demo.ui.fx.toolwindow.Icons.SLIDERS, "Chart-Einstellungen");
+    /** How the chart looks under a name; null where nothing offers templates. */
+    private demo.ui.fx.chart.TemplateControl templates;
     private List<com.aresstack.aitrader.domain.Candle> candles = List.of();
     /** Chart and candlestick patterns: what is looked for, the button, and the worker that looks. */
     private final java.util.Set<com.aresstack.aitrader.analysis.pattern.PatternKind> patterns =
@@ -347,7 +351,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         // The picker stays the selection model but is not shown; header and footer mirror it.
         picker.setVisible(false);
         picker.setManaged(false);
-        demo.ui.fx.ui.IconButton settings = new demo.ui.fx.ui.IconButton(demo.ui.fx.toolwindow.Icons.SLIDERS, "Chart-Einstellungen");
+        demo.ui.fx.ui.IconButton settings = settingsButton;
         settings.setId("chart-settings");
         javafx.scene.control.ContextMenu settingsMenu = new javafx.scene.control.ContextMenu();
         demo.ui.fx.present.AdvisorMay.open(settings, () -> settingsItems(latest)).setOnAction(event -> {
@@ -364,6 +368,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         indicatorButton.setId("chart-indicators");
         indicatorPopup.setOnChange(this::indicatorsChanged);
         indicatorPopup.setAvailable(this::available);
+        indicatorPopup.setColours(this::indicatorColour);
         indicatorButton.setOnAction(event -> {
             loadFundamentals(false);
             indicatorPopup.show(indicatorButton, List.copyOf(indicators));
@@ -433,6 +438,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         footer.getChildren().addAll(pillSlot, status, grow, valuesSlot, extraSlot, growRight, contributionSlot, periodSlot, venueSlot, musicSlot, styleButton, settings);
         demo.ui.fx.ui.Ui.clipToBounds(footer);
         chart.setId("chart-plot");
+        // In a low window the candles give way as far as they can still be painted; the rows above and below them stay whole.
+        chart.setMinHeight(120);
         chart.setPlaceholder("Kein Wertpapier ausgewählt");
         chart.setCaption("");
         chart.setDark(demo.ui.fx.theme.ThemeManager.get().dark());
@@ -1477,6 +1484,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         items.add(new SeparatorMenuItem());
         items.addAll(tradeItems());
         items.add(new SeparatorMenuItem());
+        if (templates != null) items.add(templates.menu(settingsButton));
         // Range, interval and trading venue are here as well, so they stay reachable when a narrow window has no room for their chips.
         items.add(choice("Zeitraum", ranges, List.of(ChartRange.values())));
         items.add(choice("Intervall", periods, List.of(AggregationPeriod.values())));
@@ -2097,9 +2105,10 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         return menu;
     }
 
-    /** Offer the shared indicator profiles in the indicator popup; {@code null} hides them. */
-    public void setIndicatorProfiles(com.aresstack.aitrader.application.profiles.IndicatorProfiles profiles) {
-        indicatorPopup.setProfiles(profiles);
+    /** The chart templates, in the menus of this chart and among its indicators. The chart closes them with itself. */
+    public void setTemplates(demo.ui.fx.chart.TemplateControl control) {
+        templates = control;
+        control.among(indicatorPopup);
     }
 
     /** Active indicators, e.g. for tests and the assistant. */
@@ -2124,10 +2133,14 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         syncVolume();
         rebuildQuickBar();
         pushIndicatorColours();
-        indicatorButton.setTooltipText(specs.isEmpty() ? "Indikatoren" : "Indikatoren: "
-                + String.join(", ", specs.stream().map(com.aresstack.aitrader.analysis.indicator.IndicatorSpec::label).toList()));
+        nameIndicators();
         recomputeIndicators();
         settingsChanged();
+    }
+
+    private void nameIndicators() {
+        indicatorButton.setTooltipText(indicators.isEmpty() ? "Indikatoren" : "Indikatoren: "
+                + String.join(", ", indicators.stream().map(com.aresstack.aitrader.analysis.indicator.IndicatorSpec::label).toList()));
     }
 
     /** Moves what belonged to an indicator that is gone to the one new indicator of its kind, if there is exactly one. */
@@ -2201,6 +2214,13 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         DailyKey key = fits ? dailyKey : new DailyKey(listing, first.minusDays(14), readOn);
         if (!fits) dailyCandles = List.of();
         dailyKey = key;
+        // The trend is told from the same candles over more years: what was read for it is not asked for again.
+        List<com.aresstack.aitrader.domain.Candle> known = trend.days(listing, readOn, key.from());
+        if (!known.isEmpty()) {
+            dailyLoading = false;
+            dailyCandles = known;
+            return known;
+        }
         dailyLoading = true;
         Thread loader = new Thread(() -> {
             List<com.aresstack.aitrader.domain.Candle> days = List.of();
@@ -2285,7 +2305,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 syncVolume();
                 rebuildQuickBar();
                 pushIndicatorColours();
+                nameIndicators();
                 recomputeIndicators();
+                indicatorPopup.follow(List.copyOf(indicators));
             }
         } finally {
             applyingSettings = false;
@@ -2303,6 +2325,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         choose.setOnAction(event -> search.textField().requestFocus());
         items.add(choose);
         items.add(new SeparatorMenuItem());
+        if (templates != null) items.add(templates.menu(indicatorButton));
         items.add(choice("Darstellung", styles, List.of(ChartStyle.values())));
         items.add(choice("Zeitraum", ranges, List.of(ChartRange.values())));
         items.add(choice("Intervall", periods, List.of(AggregationPeriod.values())));
@@ -3130,6 +3153,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         musicSubscription.run();
         soundSubscription.run();
         indicatorPopup.close();
+        if (templates != null) templates.close();
         fundamentalEvents.close();
         priceLineEvents.close();
         patternRules.run();

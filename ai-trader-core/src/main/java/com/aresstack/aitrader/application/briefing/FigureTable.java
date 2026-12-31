@@ -10,6 +10,8 @@ import com.aresstack.aitrader.application.fundamentals.FundamentalHistory.Series
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -20,7 +22,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Yearly figures of a company as a table, the newest year first; quarters where it has not reported a whole year so far. The rows have the names and the explanations of
+ * Figures of a company as a table, the newest first: by years or by quarters. The rows have the names and the explanations of
  * {@link CompanyFigure}, whatever the provider calls them, and the numbers are rounded the way they are said. A row the
  * application does not know keeps the provider's name, a year without a value stays empty.
  *
@@ -31,13 +33,27 @@ import java.util.stream.Collectors;
 public record FigureTable(List<Year> years, String currency, List<Block> blocks) {
     /** Marks a missing value. */
     public static final String MISSING = "–";
+    /** Two years, so that every quarter of the last one stands beside its own year before. */
+    static final int QUARTERS = 8;
 
     /**
-     * @param year     counts up from column to column
-     * @param label    the fiscal year, e.g. "2025" or "2024/25", or a quarter such as "Q3 2026"
-     * @param expected true for a year that is only estimated so far
+     * One column.
+     *
+     * @param year        counts up from column to column; {@link CompanyFigures#NOW} for the last twelve months
+     * @param label       the fiscal year, e.g. "2025" or "2024/25", a quarter such as "Q3 2026", or "12 Monate"
+     * @param expected    true for a year that is only estimated so far
+     * @param explanation what the column covers when its label does not say it, for a tooltip; empty for a year
      */
-    public record Year(int year, String label, boolean expected) {
+    public record Year(int year, String label, boolean expected, String explanation) {
+        /** Whether the column is no fiscal year but what the company has reported since: its last twelve months. */
+        public boolean running() {
+            return year == CompanyFigures.NOW;
+        }
+
+        /** As a sentence names it: "2025" or "letzte 12 Monate". */
+        public String name() {
+            return running() ? "letzte " + label : label;
+        }
     }
 
     /** @param value in base units; null when the provider names none */
@@ -62,29 +78,85 @@ public record FigureTable(List<Year> years, String currency, List<Block> blocks)
 
     public static final FigureTable EMPTY = new FigureTable(List.of(), "", List.of());
 
-    /** Every reported year with everything the provider states about it, or the quarters of a company without a whole year. */
+    /**
+     * Every reported year with everything the provider states about it. Before them stand the last twelve months as soon as
+     * the company has reported a quarter since. One that has not reported a whole year so far is told by its quarters.
+     */
     public static FigureTable reported(CompanyFigures figures) {
-        FundamentalHistory told = figures.quarters().isEmpty() ? figures.history() : figures.quarters();
-        List<Series> series = told.series().stream().filter(entry -> entry.points().stream().anyMatch(point -> !point.estimate())).toList();
-        return of(series, point -> !point.estimate());
+        if (!figures.quarters().isEmpty()) return of(stated(figures.quarters()), point -> !point.estimate(), "");
+        List<Series> years = stated(figures.history());
+        List<Series> now = years.stream().map(entry -> figures.running(entry.label()).map(point -> with(entry, point)).orElse(entry)).toList();
+        // What a company owns today says little beside empty cells for what it earns.
+        boolean told = now.stream().anyMatch(entry -> CompanyFigures.isResult(entry.label()) && entry.point(CompanyFigures.NOW).isPresent());
+        return of(told ? now : years, point -> !point.estimate(), told ? quarter(FundamentalHistory.quarter(figures.newestSinceTheYear())) : "");
+    }
+
+    /** The last quarters of a company that has reported whole years as well; empty when it reports only once a year. */
+    public static FigureTable quarters(CompanyFigures figures) {
+        if (!figures.quarters().isEmpty() || figures.lately().isEmpty()) return EMPTY;
+        List<Series> all = stated(figures.everyQuarter());
+        List<Integer> newest = all.stream().filter(entry -> CompanyFigures.isResult(entry.label())).flatMap(entry -> entry.points().stream()).map(Point::year).distinct()
+                .sorted(Comparator.reverseOrder()).limit(QUARTERS).toList();
+        return newest.size() < 2 ? EMPTY : of(all, point -> newest.contains(point.year()), "");
+    }
+
+    /**
+     * The same table with what the share costs today in the column of the last twelve months. A source states such ratios for
+     * whole years at most; one it does not know at all gets a row of its own.
+     *
+     * @param ratios today's ratios, see {@link StockBriefing#ratios}
+     */
+    public FigureTable today(Map<CompanyFigure, BigDecimal> ratios) {
+        if (ratios.isEmpty() || isEmpty() || !years.getFirst().running()) return this;
+        Map<Statement, List<Row>> rows = new TreeMap<>();
+        blocks.forEach(block -> rows.put(block.statement(), new ArrayList<>(block.rows())));
+        ratios.forEach((figure, value) -> {
+            List<Row> of = rows.computeIfAbsent(figure.statement(), ignored -> new ArrayList<>());
+            Cell now = new Cell(value, text(value, figure.form(), ""));
+            int at = 0;
+            while (at < of.size() && of.get(at).figure() != figure) at++;
+            Row known = at < of.size() ? of.get(at) : new Row(figure, figure.label(), figure.explanation(), Collections.nCopies(years.size(), Cell.NONE));
+            if (known.cells().getFirst().known()) return;
+            List<Cell> cells = new ArrayList<>(known.cells());
+            cells.set(0, now);
+            Row filled = new Row(known.figure(), known.label(), known.explanation(), List.copyOf(cells));
+            if (at < of.size()) of.set(at, filled);
+            else of.add(filled);
+        });
+        Year now = years.getFirst();
+        List<Year> columns = new ArrayList<>(years);
+        columns.set(0, new Year(now.year(), now.label(), false, now.explanation() + "\nKGV, KUV und Ähnliches: zum Kurs von heute."));
+        return new FigureTable(List.copyOf(columns), currency, blocks(rows));
+    }
+
+    private static List<Series> stated(FundamentalHistory history) {
+        return history.series().stream().filter(entry -> entry.points().stream().anyMatch(point -> !point.estimate())).toList();
+    }
+
+    private static Series with(Series series, Point newest) {
+        List<Point> points = new ArrayList<>(series.points());
+        points.add(newest);
+        return new Series(series.label(), series.group(), series.unit(), series.mixedUnits(), points);
     }
 
     /** The years to come, and beside them the last reported one to compare with; only figures somebody estimates. */
     public static FigureTable expected(CompanyFigures figures) {
         List<Series> series = figures.history().series().stream().filter(entry -> entry.points().stream().anyMatch(Point::estimate)).toList();
         int last = series.stream().flatMap(entry -> entry.points().stream()).filter(point -> !point.estimate()).mapToInt(Point::year).max().orElse(0);
-        return of(series, point -> point.estimate() ? point.year() > last : point.year() == last);
+        return of(series, point -> point.estimate() ? point.year() > last : point.year() == last, "");
     }
 
-    private static FigureTable of(List<Series> series, java.util.function.Predicate<Point> shown) {
+    /** @param until the quarter the last twelve months end with, where they are a column */
+    private static FigureTable of(List<Series> series, java.util.function.Predicate<Point> shown, String until) {
         Map<Integer, Year> years = new TreeMap<>(Comparator.reverseOrder());
         for (Series entry : series) {
             for (Point point : entry.points()) {
-                if (shown.test(point)) years.merge(point.year(), year(point), (one, other) -> one.expected() ? other : one);
+                if (shown.test(point)) years.merge(point.year(), year(point, until), (one, other) -> one.expected() ? other : one);
             }
         }
         if (years.isEmpty()) return EMPTY;
         String currency = currency(series);
+        boolean quarters = quarterly(years.values());
         Map<CompanyFigure, Long> rowsOf = series.stream().flatMap(entry -> CompanyFigure.of(entry.label()).stream())
                 .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
         Map<Statement, List<Row>> blocks = new TreeMap<>();
@@ -95,15 +167,37 @@ public record FigureTable(List<Year> years, String currency, List<Block> blocks)
             if (cells.stream().noneMatch(Cell::known)) continue;
             Statement statement = figure == null ? Statement.of(entry.group()) : figure.statement();
             blocks.computeIfAbsent(statement, ignored -> new ArrayList<>()).add(new Row(figure,
-                    figure != null && rowsOf.get(figure) == 1 ? figure.label() : entry.label(), figure == null ? "" : figure.explanation(), cells));
+                    figure == null || rowsOf.get(figure) > 1 ? entry.label() : quarters ? ofQuarter(figure) : figure.label(), figure == null ? "" : figure.explanation(), cells));
         }
-        // Known rows in the order they are read in, unknown ones after them as the provider lists them.
-        blocks.values().forEach(rows -> rows.sort(Comparator.comparingInt(row -> row.figure() == null ? Integer.MAX_VALUE : row.figure().ordinal())));
-        return new FigureTable(List.copyOf(years.values()), currency, blocks.entrySet().stream().map(block -> new Block(block.getKey(), List.copyOf(block.getValue()))).toList());
+        return new FigureTable(List.copyOf(years.values()), currency, blocks(blocks));
     }
 
-    private static Year year(Point point) {
-        return new Year(point.year(), point.period().replaceAll("(?i)\\s*e$", "").strip(), point.estimate());
+    /** The name of a row between quarters, where nothing can be called after the year. */
+    private static String ofQuarter(CompanyFigure figure) {
+        return figure == CompanyFigure.NET_INCOME ? "Gewinn nach Steuern" : figure.label();
+    }
+
+    private static boolean quarterly(Collection<Year> years) {
+        return !years.isEmpty() && years.iterator().next().label().startsWith("Q");
+    }
+
+    /** Known rows in the order they are read in, unknown ones after them as the provider lists them. */
+    private static List<Block> blocks(Map<Statement, List<Row>> rows) {
+        rows.values().forEach(of -> of.sort(Comparator.comparingInt(row -> row.figure() == null ? Integer.MAX_VALUE : row.figure().ordinal())));
+        return rows.entrySet().stream().map(block -> new Block(block.getKey(), List.copyOf(block.getValue()))).toList();
+    }
+
+    private static Year year(Point point, String until) {
+        if (point.year() == CompanyFigures.NOW) {
+            return new Year(point.year(), "12 Monate", false, "Die letzten vier Quartale zusammen, bis zum " + until + ".\nVermögen und Schulden: der Stand am Ende dieses Quartals.");
+        }
+        String label = point.period().replaceAll("(?i)\\s*e$", "").strip();
+        return new Year(point.year(), label, point.estimate(), quarter(label));
+    }
+
+    /** "3. Quartal des Geschäftsjahres 2026" for "Q3 2026", which need not be the third one of the calendar; empty for a year. */
+    static String quarter(String label) {
+        return label.startsWith("Q") ? label.charAt(1) + ". Quartal des Geschäftsjahres" + label.substring(2) : "";
     }
 
     /** The currency most of the money is in, by the newest year of every row. */
@@ -143,7 +237,27 @@ public record FigureTable(List<Year> years, String currency, List<Block> blocks)
 
     /** Whether the columns are quarters. */
     public boolean quarters() {
-        return !years.isEmpty() && years.getFirst().label().startsWith("Q");
+        return quarterly(years);
+    }
+
+    /**
+     * How the newest whole period of a row compares with the one a year before, e.g. "Q3 2026 gegenüber Q3 2025: +8,1 %":
+     * one quarter of the year is often better than the next, so a quarter only says something beside its own year before.
+     * Empty for a ratio, and where a loss makes a percentage meaningless.
+     */
+    public String change(Row row) {
+        if (row.figure() == null || row.figure().form() != Form.MONEY && row.figure().form() != Form.PER_SHARE && row.figure().form() != Form.COUNT) return "";
+        for (int i = 0; i < years.size(); i++) {
+            Year now = years.get(i);
+            if (now.expected() || now.running() || !row.cells().get(i).known()) continue;
+            for (int j = i + 1; j < years.size(); j++) {
+                if (years.get(j).year() != now.year() - (quarters() ? 4 : 1) || !row.cells().get(j).known()) continue;
+                double before = row.cells().get(j).value().doubleValue(), today = row.cells().get(i).value().doubleValue();
+                return before <= 0 || today < 0 ? "" : now.label() + " gegenüber " + years.get(j).label() + ": " + BriefingText.signed((today / before - 1) * 100);
+            }
+            return "";
+        }
+        return "";
     }
 
     public Optional<Row> row(CompanyFigure figure) {

@@ -239,9 +239,10 @@ public final class SchoolFiles {
                 case "point" -> new Act.Point(inner.text("window"), inner.text("target"), inner.optional("table"));
                 case "select" -> new Act.Select(inner.text("window"), inner.text("row"), inner.optional("table"));
                 case "press" -> new Act.Press(inner.text("window"), inner.text("button"));
+                case "search" -> search(inner);
                 case "draw" -> new Act.Draw(inner.optional("window", "chart"), figure(inner), inner.optional("text"));
                 case "indicator" -> new Act.Indicator(inner.optional("window", "chart"), inner.text("name"), inner.flag("show", true));
-                default -> throw inner.wrong("Einen Handgriff „" + one.getKey() + "“ gibt es nicht. Zur Wahl: open, close, set, point, select, press, draw, indicator.");
+                default -> throw inner.wrong("Einen Handgriff „" + one.getKey() + "“ gibt es nicht. Zur Wahl: open, close, set, point, select, press, search, draw, indicator.");
             });
             inner.done();
         }
@@ -251,6 +252,14 @@ public final class SchoolFiles {
     private static Act.Example example(Fields fields) {
         String word = fields.optional("instrument");
         return word.isEmpty() ? null : Act.Example.of(word).orElseThrow(() -> fields.wrong("„instrument“ ist aktie, us-aktie oder index, nicht „" + word + "“."));
+    }
+
+    private static Act.Search search(Fields fields) {
+        Act.Example example = example(fields);
+        String text = fields.optional("text");
+        if ((example == null) == text.isEmpty()) throw fields.wrong("Gesucht wird entweder nach „instrument“ oder nach „text“.");
+        String by = fields.optional("by", "name");
+        return new Act.Search(example, Act.By.of(by).orElseThrow(() -> fields.wrong("„by“ ist name, symbol, wkn oder isin, nicht „" + by + "“.")), text);
     }
 
     private static Act.Figure figure(Fields fields) {
