@@ -4,114 +4,36 @@ import com.aresstack.aitrader.adapter.demo.app.DemoIndexes;
 import com.aresstack.aitrader.domain.IndexMember;
 import com.aresstack.aitrader.domain.MarketScope;
 import com.aresstack.aitrader.domain.MarketScope.Place;
-import demo.ui.fx.Theme;
 import demo.ui.fx.research.indexes.IndexesView.Show;
 import demo.ui.fx.research.screener.DemoMarkets;
 import demo.ui.fx.research.screener.StockChart.Range;
 import demo.ui.fx.ui.ChoiceMenu;
-import demo.ui.fx.workspace.FxWorkspace;
-import javafx.application.Platform;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
-import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
-import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
-import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
-import javafx.stage.Stage;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.Callable;
-import java.util.concurrent.FutureTask;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The index list of the market overview as somebody uses it, on the invented markets of the demo mode. */
+/** The index list of the market overview as somebody uses it. */
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
-class IndexesViewTest {
+class IndexesViewTest extends IndexesOnScreen {
     private static final String GERMAN = DemoIndexes.baskets().getFirst().instrument().isin(), US = DemoIndexes.US_INSTRUMENT.isin();
-
-    private final List<IndexesView> open = new ArrayList<>();
-    private DemoMarkets demo;
-    private FxWorkspace workspace;
-    private Stage stage;
-
-    @BeforeAll static void startFx() {
-        Platform.startup(() -> Platform.setImplicitExit(false));
-    }
-
-    @AfterAll static void stopFx() {
-        Platform.exit();
-    }
-
-    @AfterEach void tidy() throws Exception {
-        for (IndexesView view : open) fx(() -> {
-            view.close();
-            return null;
-        });
-        if (stage != null) fx(() -> {
-            stage.hide();
-            return null;
-        });
-        if (demo != null) demo.close();
-    }
-
-    private static <T> T fx(Callable<T> work) throws Exception {
-        FutureTask<T> task = new FutureTask<>(work);
-        Platform.runLater(task);
-        return task.get(60, TimeUnit.SECONDS);
-    }
-
-    private static void await(String what, Callable<Boolean> condition) throws Exception {
-        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
-        while (!fx(condition)) {
-            assertTrue(System.nanoTime() < until, "waited in vain for " + what);
-            Thread.sleep(25);
-        }
-    }
-
-    /** A window with every index and its price on screen; nobody has clicked anything. */
-    private IndexesView view(Path folder, double width) throws Exception {
-        demo = DemoMarkets.open(DemoMarkets.EVENING);
-        demo.services.provide(IndexDesk.class, IndexDesk.create(demo.context, demo.services, demo.clock));
-        workspace = fx(() -> demo.workspace(folder.resolve("desk.json")));
-        return window("window", width);
-    }
-
-    private IndexesView window(String panelId, double width) throws Exception {
-        IndexesView view = fx(() -> {
-            IndexesView created = new IndexesView(demo.context, workspace, panelId);
-            Scene scene = new Scene(created, width, 900);
-            Theme.METAL.apply(scene);
-            if (stage == null) stage = new Stage();
-            stage.setScene(scene);
-            stage.show();
-            stage.setWidth(width);
-            stage.setHeight(900);
-            return created;
-        });
-        open.add(view);
-        await("the indexes", () -> !view.table().getItems().isEmpty() || !view.companies().getItems().isEmpty());
-        return view;
-    }
 
     private static List<IndexRow> rows(IndexesView view) {
         return view.table().getItems().stream().filter(Line.Entry.class::isInstance).map(line -> ((Line.Entry) line).index()).toList();
@@ -129,10 +51,6 @@ class IndexesViewTest {
         return view.detailPart().table().getItems().stream().map(share -> share.price().get().change()).toList();
     }
 
-    private static void press(Node node, KeyCode key) {
-        node.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", key, false, false, false, false));
-    }
-
     /** A click on the title of a column. */
     private static void title(ShareTable list, String column) throws Exception {
         fx(() -> {
@@ -144,22 +62,8 @@ class IndexesViewTest {
         });
     }
 
-    private static void type(IndexesView view, String text) {
-        ((TextField) view.lookup("#market-search .text-field")).setText(text);
-    }
-
     private static String text(Node node) {
         return node instanceof Label label ? label.getText() : "";
-    }
-
-    /** Another window narrows the linked ones to a place, and the frame of this one passes it on. */
-    private void elsewhere(IndexesView view, Place place) throws Exception {
-        fx(() -> workspace.showPlace(place));
-        await("the place in the workspace", () -> place.equals(workspace.scope().place()));
-        fx(() -> {
-            view.show(workspace.scope());
-            return null;
-        });
     }
 
     private void awaitWinners(IndexesView view) throws Exception {
@@ -193,7 +97,7 @@ class IndexesViewTest {
         });
         await("the index in the linked windows", () -> US.equals(DemoMarkets.picked(workspace)));
         await("its companies for the lists", () -> workspace.scope().place() != null && US.equals(workspace.scope().place().index()));
-        assertEquals(20, fx(() -> names(view).size()), "no other index disappears for it");
+        assertEquals(DemoIndexes.baskets().stream().mapToInt(basket -> 1 + basket.lines().size()).sum(), fx(() -> names(view).size()), "no other index disappears for it");
 
         String winner = fx(() -> view.detailPart().table().getItems().getFirst().isin());
         fx(() -> {
@@ -282,7 +186,7 @@ class IndexesViewTest {
             view.detailPart().range().getItems().stream().filter(item -> Range.QUARTER.label().equals(item.getText())).findFirst().orElseThrow().fire();
             return null;
         });
-        await("lines of business as headings", () -> !headings(view).isEmpty() && !headings(view).contains("Deutschland"));
+        await("the lines of business", () -> view.branches().isVisible() && !view.branches().getItems().isEmpty());
         IndexesView again = window("another", 420);
         assertEquals(Show.SECTORS, fx(again::shown));
         assertEquals(Range.QUARTER, fx(() -> ((ChoiceMenu<?>) again.detailPart().range()).value()));

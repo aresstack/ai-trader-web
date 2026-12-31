@@ -390,18 +390,23 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
 
     private void filter(Filter next) {
         if (next.equals(filter)) return;
-        String before = line();
-        filter = next;
-        // A chosen line of business is the selected one among all others.
-        if (line() != null && !line().equals(before)) wanted.put(branches, BranchRow.key(line()));
+        take(next);
         offer();
         list();
+        if (shown != Show.COMPANIES) current.reveal();
         behindCompanies();
         // A region or a country needs to know where the indexes of single lines of business belong: their companies tell.
         if (updates != null && (filter.region() != null || filter.country() != null || filter.area().isPresent())) {
             List<String> unplaced = market.unplaced().stream().map(entry -> entry.index().isin()).toList();
             if (!unplaced.isEmpty()) work(() -> updates.ensureMembers(unplaced));
         }
+    }
+
+    /** What the lists are narrowed to from now on; a line of business chosen anew is the selected one among all others. */
+    private void take(Filter next) {
+        String before = line();
+        filter = next;
+        if (line() != null && !line().equals(before)) wanted.put(branches, BranchRow.key(line()));
     }
 
     /** The chosen line of business as the list has it: of what another window chose by a name unknown here the first it is made of. */
@@ -506,7 +511,7 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
             market = next;
             // Which countries and lines of business there are, only the data tells.
             OverviewScope words = new OverviewScope(market);
-            filter = words.show(words.show(filter, scope.place()), scope.branch());
+            take(words.show(words.show(filter, scope.place()), scope.branch()));
             sayWhatIsMissing(words);
             offer();
             behindCompanies();

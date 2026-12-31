@@ -4,8 +4,11 @@ import com.aresstack.aitrader.analysis.research.indexes.BranchMeasure;
 import com.aresstack.aitrader.analysis.research.screener.MarketFacts;
 import com.aresstack.aitrader.application.MarketMap.IndexEntry;
 import com.aresstack.aitrader.application.today.TodayText;
+import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.ui.TableColumns;
+import demo.ui.fx.ui.TextWidths;
 import demo.ui.fx.workspace.DesktopContext;
+import javafx.css.PseudoClass;
 import javafx.geometry.HPos;
 import javafx.geometry.VPos;
 import javafx.scene.Node;
@@ -38,6 +41,9 @@ final class BranchTable extends LineTable {
     private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
     /** The heights of the two lines of a row, the room for the arrow before them, and how far an index is moved in. */
     private static final double UPPER = 18, LOWER = 15, ARROW = 16, INDENT = 14;
+    private static final PseudoClass INDEX = PseudoClass.getPseudoClass("index"), NARROW = PseudoClass.getPseudoClass("narrow");
+    /** Up to this width a name is worth more than another column: the longest has "Lebensmittel und Getränke". */
+    private static final double WHOLE = 220;
     /** Up to so many lines without any numbers are shown at once: nobody should have to ask for one or two more. */
     private static final int FEW = 2;
 
@@ -65,7 +71,7 @@ final class BranchTable extends LineTable {
                 count = quotes.text("branch-indexes", "Indizes", row -> row instanceof BranchRow branch ? String.valueOf(branch.shelf().indexes().size()) : "", BranchTable::indexes),
                 time = quotes.time("branch-time");
         getColumns().setAll(List.of(name, change, course, week, month, year, high, companies, count, time));
-        columns = quotes.filledByName(TableColumns.of(this, "branch-list"), name).always(name, change)
+        columns = quotes.filledByName(TableColumns.of(this, "branch-list"), name, WHOLE).always(name, change)
                 .optional(course, month, year, companies, count, week, high, time)
                 .numbers(change, week, month, year, high, companies, count, time)
                 .offAtFirst(time)
@@ -77,6 +83,8 @@ final class BranchTable extends LineTable {
                 .explain(count, "So viele Indizes hat comdirect für die Branche. Der Pfeil vor dem Namen zeigt sie.")
                 .explain(time, "Von wann die Kurse sind.")
                 .install();
+        // Bold names need more room, which a narrow list does not have.
+        widthProperty().addListener((observable, before, width) -> pseudoClassStateChanged(NARROW, width.doubleValue() < QuoteColumns.NARROW));
         addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (event.getCode() != KeyCode.RIGHT && event.getCode() != KeyCode.LEFT) return;
             if (!(getSelectionModel().getSelectedItem() instanceof Line.Business line) || line.branch().shelf().indexes().isEmpty()) return;
@@ -117,6 +125,7 @@ final class BranchTable extends LineTable {
             row.measured(measure, measure.index() == null ? null : indexes.get(measure.index().index().isin()), place, reading);
             next.add(row);
         }
+        boolean other = found.isEmpty() || !place.equals(this.place);
         this.place = place;
         this.why = why;
         this.whole = whole;
@@ -124,6 +133,7 @@ final class BranchTable extends LineTable {
         arrange();
         arrived();
         columns.refresh();
+        if (other) reveal();
     }
 
     @Override List<Line> lines() {
@@ -197,8 +207,10 @@ final class BranchTable extends LineTable {
         private final Label name = new Label(), below = new Label(), arrow = new Label();
         private final Region sign = new Region();
         private final Pane both = new Pane() {
+            /** Every name asks for the room of the longest, else columns would leave when that one is scrolled into view. */
             @Override protected double computePrefWidth(double height) {
-                return Math.ceil(indent() + Math.max(name.prefWidth(-1), below.prefWidth(-1)));
+                double longest = found.stream().mapToDouble(row -> TextWidths.of(row.name(), name.getFont())).max().orElse(0);
+                return Math.ceil(indent() + Math.max(longest + 1, Math.max(name.prefWidth(-1), below.prefWidth(-1))));
             }
 
             @Override protected double computeMinWidth(double height) {
@@ -212,7 +224,7 @@ final class BranchTable extends LineTable {
             @Override protected void layoutChildren() {
                 double from = indent(), room = Math.max(0, getWidth() - from);
                 arrow.resizeRelocate(0, 0, ARROW, UPPER + LOWER);
-                layoutInArea(name, from, 0, room, UPPER, 0, HPos.LEFT, VPos.CENTER);
+                layoutInArea(name, from, 0, room, below.getText().isEmpty() ? UPPER + LOWER : UPPER, 0, HPos.LEFT, VPos.CENTER);
                 layoutInArea(below, from, UPPER, room, LOWER, 0, HPos.LEFT, VPos.CENTER);
             }
         };
@@ -223,6 +235,8 @@ final class BranchTable extends LineTable {
             below.getStyleClass().addAll("caption", "branch-basis");
             below.setMinWidth(0);
             sign.getStyleClass().add("arrow");
+            // Beside no text it would grow to the size of its label.
+            sign.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
             arrow.getStyleClass().add("tree-disclosure-node");
             arrow.setGraphic(sign);
             tips.on(arrow, () -> getItem() instanceof Line.Business line ? line.open() ? "Indizes ausblenden" : "Indizes zeigen" : "");
@@ -259,10 +273,14 @@ final class BranchTable extends LineTable {
                 arrow.setVisible(!business.branch().shelf().indexes().isEmpty());
                 sign.setRotate(business.open() ? 90 : 0);
             } else if (line instanceof Line.Entry entry) {
+                String listed = entry.index().entry().index().name();
                 name.setText(entry.name());
-                below.setText(entry.index().entry().index().name());
+                below.setText(listed.equals(entry.name()) ? "" : listed);
                 arrow.setVisible(false);
             }
+            name.pseudoClassStateChanged(INDEX, line instanceof Line.Entry);
+            // For the advisors two things and not one long name.
+            AdvisorMay.read(below, below.getText().isEmpty() ? null : "(" + below.getText() + ")");
             both.requestLayout();
             return both;
         }

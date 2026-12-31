@@ -28,16 +28,17 @@ class BranchBoardTest {
     private static final Instant AT = Instant.parse("2026-12-30T08:00:00Z");
     // Names as comdirect writes them: the big indexes are found by them.
     private static final MarketIndex SP500 = index("US6488151084", "S&P 500 INDEX,RTH", "USA"), DAX = index("DE0008469008", "DAX Performance-Index", "Deutschland"),
-            EURO = index("EU0009658145", "EURO STOXX 50 Index (Kurs) (EUR)", "Europa"), NIKKEI = index("JP9010C00002", "Nikkei225©", "Japan");
+            EURO = index("EU0009658145", "EURO STOXX 50 Index (Kurs) (EUR)", "Europa"), WIDE = index("EU0009658186", "EURO STOXX Index (Kurs) (EUR)", "Europa"),
+            NIKKEI = index("JP9010C00002", "Nikkei225©", "Japan");
     /** Comdirect says of these neither where they are at home nor, for some of them, the right line of business. */
     private static final MarketIndex CARS_DE = index("DE0009660084", "DAXsector All Automobile"), CARS_EU = index("CH0009093821", "STOXX Europe 600 Automobiles"),
             CARS_US = index("XC0006881061", "Dow Jones U.S. Automobiles"), TRADE = index("DE0009660340", "DAXsector Retail"), ONLINE = index("DE0007238081", "DAXsubsector Retail, Internet");
 
-    private static final String BMW = "DE0005190003", MERCEDES = "DE0007100000", VW = "DE0007664039", STELLANTIS = "NL00150001Q9", FORD = "US3453708600", GM = "US37045V1008", TOYOTA = "JP3633400001";
+    private static final String BMW = "DE0005190003", MERCEDES = "DE0007100000", VW = "DE0007664039", STELLANTIS = "NL00150001Q9", RENAULT = "FR0000131906", FORD = "US3453708600", GM = "US37045V1008", TOYOTA = "JP3633400001";
 
     private final Map<String, IndexComposition> members = new LinkedHashMap<>();
     private final MarketMap map = MarketMap.of(new IndexCatalog(AT, "Test", "", List.of(
-            with(SP500, FORD, GM, "US5949181045", "IE000S9YS762"), with(DAX, BMW, MERCEDES, VW, "DE0007164600"), with(EURO, BMW, STELLANTIS, "FR0000120271"), with(NIKKEI, TOYOTA),
+            with(SP500, FORD, GM, "US5949181045", "IE000S9YS762"), with(DAX, BMW, MERCEDES, VW, "DE0007164600"), with(EURO, BMW, STELLANTIS, "FR0000120271"), with(WIDE, BMW, STELLANTIS, RENAULT), with(NIKKEI, TOYOTA),
             with(CARS_DE, BMW, MERCEDES, VW), with(CARS_EU, BMW, STELLANTIS), with(CARS_US, FORD, GM, "XX0000000017"), with(TRADE, "XX0000000011", "XX0000000012"), with(ONLINE, "XX0000000011"))),
             isin -> Optional.ofNullable(members.get(isin)));
 
@@ -67,7 +68,7 @@ class BranchBoardTest {
         assertEquals(List.of(BMW, MERCEDES, VW), companies(germany));
         assertEquals(List.of(CARS_EU.isin()), isins(europe.own()), "the German one does not stand for Europe");
         assertEquals(List.of(CARS_DE.isin()), isins(europe.others()));
-        assertEquals(List.of(BMW, MERCEDES, VW, STELLANTIS), companies(europe));
+        assertEquals(List.of(BMW, MERCEDES, VW, STELLANTIS, RENAULT), companies(europe));
     }
 
     @Test
@@ -79,10 +80,18 @@ class BranchBoardTest {
     @Test
     void theCompaniesOfTheBigIndexesAreKnownByName() {
         assertEquals(Set.of(FORD, GM), shelf(Filter.ALL, "Autos").kept());
-        assertEquals(Set.of(BMW, STELLANTIS), shelf(Filter.ALL.withRegion("Europa"), "Autos").kept());
+        assertEquals(Set.of(BMW, STELLANTIS, RENAULT), shelf(Filter.ALL.withRegion("Europa"), "Autos").kept(), "not only the fifty biggest");
         assertEquals(List.of("sp500"), Home.of(Filter.ALL, map).known(map), "the one of the demo mode is not there");
         assertEquals(List.of("dax"), Home.of(Filter.ALL.withCountry("Deutschland"), map).known(map));
         assertEquals(companies(shelf(Filter.ALL, "Autos")), BranchBoard.companies(map, Home.of(Filter.ALL, map), "Autos").stream().map(MarketMap.Company::isin).toList());
+    }
+
+    /** In the demo mode there is no Euro Stoxx. */
+    @Test
+    void withoutItsUsualIndexesAPlaceIsMeasuredByThoseThereAre() {
+        MarketMap little = MarketMap.of(new IndexCatalog(AT, "Test", "", List.of(with(DAX, BMW, MERCEDES), with(CARS_DE, BMW, MERCEDES))), isin -> Optional.ofNullable(members.get(isin)));
+        assertEquals(Set.of(BMW, MERCEDES), Home.of(Filter.ALL.withRegion("Europa"), little).priced(little).keySet());
+        assertEquals(Map.of(), Home.of(Filter.ALL, little).priced(little));
     }
 
     /** Nobody reads the prices of Japan unasked. Whoever looks at it gets them by its best known index. */
@@ -135,7 +144,8 @@ class BranchBoardTest {
     }
 
     private static String name(String isin) {
-        return List.of(BMW, MERCEDES, VW, STELLANTIS, FORD, GM).indexOf(isin) >= 0 ? "A" + List.of(BMW, MERCEDES, VW, STELLANTIS, FORD, GM).indexOf(isin) : "B" + isin;
+        int place = List.of(BMW, MERCEDES, VW, STELLANTIS, RENAULT, FORD, GM).indexOf(isin);
+        return place >= 0 ? "A" + place : "B" + isin;
     }
 
     private static MarketIndex index(String isin, String name, String... places) {

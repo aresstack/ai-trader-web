@@ -320,7 +320,7 @@ public final class IndexDesk {
     /** The group the companies of a place are kept as, whose prices stand for it. */
     private String market(Home home) {
         List<String> known = home.known(map());
-        return known.size() == 1 ? known.getFirst() : HOME + home.name();
+        return known.size() == 1 && home.wider().isEmpty() ? known.getFirst() : HOME + home.name();
     }
 
     private static String companies(Home home, String branch) {

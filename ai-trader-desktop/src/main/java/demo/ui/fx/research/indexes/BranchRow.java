@@ -96,9 +96,9 @@ final class BranchRow extends Quoted {
         return reading ? "Kurse werden gelesen" : "noch keine Kurse";
     }
 
-    /** The same in the title above its companies. */
+    /** The same in the title above its companies: whoever looks at the course there should not take it for that of an index. */
     String note() {
-        return index != null ? "gemessen am Index " + index.name() : computed() ? basis() + ", kein offizieller Index" : basis();
+        return computed() ? "berechnet, kein offizieller Index" : basis();
     }
 
     /** "11 Unternehmen, 1 Index". */

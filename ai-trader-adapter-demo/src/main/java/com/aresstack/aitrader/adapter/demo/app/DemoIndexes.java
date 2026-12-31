@@ -103,7 +103,7 @@ public final class DemoIndexes implements IndexCatalogPort, IndexMembersPort {
         return List.of(XETRA, US);
     }
 
-    /** The two markets and their lines of business, those near 1,000 points at the members' given prices. */
+    /** The two markets and their lines of business, those near 1,000 points at the members' given prices. At another level they would jump: the days of before are stored. */
     private static final List<Basket> PRICED = Stream.concat(baskets().stream(), baskets().stream().flatMap(market -> market.lines().stream().map(line -> index(market, line)))).toList();
 
     private static Basket index(Basket market, Line line) {

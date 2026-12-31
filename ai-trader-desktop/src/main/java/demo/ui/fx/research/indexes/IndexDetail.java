@@ -153,8 +153,8 @@ final class IndexDetail extends VBox implements AutoCloseable {
         setVisible(true);
         name.setText(next.name());
         about.setText(told);
-        // Candles need the highest and lowest price of a day, which a computed line does not have.
-        chart.chart().setStyle(next instanceof BranchRow branch && branch.computed() ? ChartStyle.LINE : ChartStyle.CANDLESTICK);
+        // Candles need the highest and lowest price of a day, which a computed line does not have; a mere line looks like one of the averages.
+        chart.chart().setStyle(next instanceof BranchRow branch && branch.computed() ? ChartStyle.MOUNTAIN : ChartStyle.CANDLESTICK);
         chart.show(next.facts());
         table.show(shares);
         breadth.show(shares);

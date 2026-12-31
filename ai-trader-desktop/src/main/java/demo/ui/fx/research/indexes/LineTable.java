@@ -253,6 +253,12 @@ abstract class LineTable extends TableView<Line> {
         if (intoView) scrollTo(Math.max(0, row - 2));
     }
 
+    /** After another list has come: the selected row is in it, but perhaps further down. */
+    void reveal() {
+        int row = selected == null ? -1 : at(selected), fit = (int) (getHeight() / getFixedCellSize()) - 2;
+        if (row >= 0) scrollTo(row < fit ? 0 : Math.max(0, row - 2));
+    }
+
     /** Selects a row, unfolding what it is in; false when the list has no such row. */
     boolean select(String isin) {
         if (at(isin) < 0 && !bringIn(isin) || at(isin) < 0) return false;

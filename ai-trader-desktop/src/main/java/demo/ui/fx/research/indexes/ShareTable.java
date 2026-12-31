@@ -58,7 +58,7 @@ final class ShareTable extends TableView<ShareRow> {
                 isin = quotes.text("share-isin", "ISIN", Quoted::isin, Quoted::isin), time = quotes.time("share-time");
         getColumns().setAll(List.of(name, price, change, course, week, month, year, high, country, sector, indexes, isin, time));
         if (!wide) winnersOrLosers(change);
-        TableColumns fit = quotes.filledByName(TableColumns.of(this, id + "-list"), name).always(name, change).numbers(price, change, week, month, year, high, indexes, time);
+        TableColumns fit = quotes.filledByName(TableColumns.of(this, id + "-list"), name, QuoteColumns.NAME).always(name, change).numbers(price, change, week, month, year, high, indexes, time);
         if (wide) fit.optional(price, country, sector, course, month, year, week, high, indexes, time, isin).offAtFirst(indexes, time, isin);
         else fit.optional(price, course, month, year, week, high, time, country, sector, indexes, isin).offAtFirst(time, country, sector, indexes, isin);
         columns = fit.explain(change, "Veränderung am letzten Handelstag." + (wide ? "" : " Ein Klick stellt die größten Verlierer nach oben, noch einer wieder die Gewinner."))

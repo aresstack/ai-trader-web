@@ -33,7 +33,10 @@ import java.util.function.ToDoubleFunction;
 final class QuoteColumns<L> {
     private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
     /** In a list narrower than this a name may be a little shorter, so that a price has room beside it. */
-    private static final double NARROW = 320, NAME = 190, SHORT_NAME = 130;
+    static final double NARROW = 320;
+    private static final double SHORT_NAME = 130;
+    /** What is enough for a name, unless a list has longer ones. */
+    static final double NAME = 190;
 
     private final TableView<L> table;
     private final Function<L, Quoted> security;
@@ -139,10 +142,14 @@ final class QuoteColumns<L> {
         words.put(column, Quoted::key);
     }
 
-    /** The name takes the room and is read whole: before it is cut, the other columns leave, at last the price as well. */
-    TableColumns filledByName(TableColumns columns, TableColumn<L, ?> name) {
-        table.widthProperty().map(width -> width.doubleValue() < NARROW ? SHORT_NAME : NAME).addListener((observable, before, comfort) -> columns.fills(name, comfort));
-        return columns.fills(name, NAME);
+    /**
+     * The name takes the room and is read whole: before it is cut, the other columns leave, at last the price as well.
+     *
+     * @param usual the width up to which this holds
+     */
+    TableColumns filledByName(TableColumns columns, TableColumn<L, ?> name, double usual) {
+        table.widthProperty().map(width -> width.doubleValue() < NARROW ? SHORT_NAME : usual).addListener((observable, before, comfort) -> columns.fills(name, comfort));
+        return columns.fills(name, usual);
     }
 
     // ── The order ───────────────────────────────────────────────

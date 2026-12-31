@@ -42,7 +42,7 @@ final class IndexTable extends LineTable {
                 members = quotes.text("index-count", "Werte", row -> count(entry(row)), row -> size(entry(row))),
                 time = quotes.time("index-time");
         getColumns().setAll(List.of(name, price, change, course, week, month, year, high, country, sector, members, time));
-        columns = quotes.filledByName(TableColumns.of(this, "index-list"), name).always(name, change)
+        columns = quotes.filledByName(TableColumns.of(this, "index-list"), name, QuoteColumns.NAME).always(name, change)
                 .optional(price, course, month, year, week, high, time, country, members, sector)
                 .numbers(price, change, week, month, year, high, members, time)
                 .offAtFirst(time, country, sector, members)

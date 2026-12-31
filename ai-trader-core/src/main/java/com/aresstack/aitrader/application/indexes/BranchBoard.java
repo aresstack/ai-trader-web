@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * The lines of business at one place: which indexes stand for each of them there and which companies it has.
@@ -39,18 +40,26 @@ public record BranchBoard(Home home, List<Shelf> shelves) {
      * @param countries the ISO codes of its countries
      * @param markets   the indexes whose companies' daily prices the application keeps anyway, by their code in
      *                  {@link IndexUniverses}; empty for a place it keeps none of unasked
+     * @param wider     further indexes by their ISIN, whose companies are read when somebody looks at the place: of the fifty
+     *                  biggest of Europe alone most lines of business would have two or three
      */
-    public record Home(String name, Set<String> countries, List<String> markets) {
+    public record Home(String name, Set<String> countries, List<String> markets, List<String> wider) {
         /** So many companies are read at most for a place whose prices nobody keeps before he looks at it. */
         private static final int MOST = 600;
         /** Three places have big indexes the application reads every day, the others only what comdirect lists. */
-        private static final Home USA = new Home("USA", Set.of("US"), List.of("sp500", IndexUniverses.DEMO_US)),
-                GERMANY = new Home("Deutschland", Set.of("DE"), List.of("dax", "mdax", "sdax", "tecdax", IndexUniverses.DEMO)),
-                EUROPE = new Home(MarketGeography.EUROPE, MarketGeography.codes(MarketGeography.EUROPE), List.of("estoxx50"));
+        private static final Home USA = new Home("USA", Set.of("US"), List.of("sp500", IndexUniverses.DEMO_US), List.of()),
+                GERMANY = new Home("Deutschland", Set.of("DE"), List.of("dax", "mdax", "sdax", "tecdax", IndexUniverses.DEMO), List.of()),
+                // "Stoxx Europe 50" with those from London and Zurich, and "Euro Stoxx" with about 260 of the euro area.
+                EUROPE = new Home(MarketGeography.EUROPE, MarketGeography.codes(MarketGeography.EUROPE), List.of("estoxx50"), List.of("EU0009658160", "EU0009658186"));
 
         public Home {
             countries = Set.copyOf(countries);
             markets = List.copyOf(markets);
+            wider = List.copyOf(wider);
+        }
+
+        private Home(String name, Set<String> countries) {
+            this(name, countries, List.of(), List.of());
         }
 
         /**
@@ -73,21 +82,21 @@ public record BranchBoard(Home home, List<Shelf> shelves) {
             if (name.equals(GERMANY.name())) return GERMANY;
             Optional<Country> country = MarketGeography.countryNamed(name);
             if (country.filter(known -> known.region().equals(EUROPE.name())).isPresent()) return EUROPE;
-            return new Home(name, country.map(known -> Set.of(known.code())).orElse(Set.of()), List.of());
+            return new Home(name, country.map(known -> Set.of(known.code())).orElse(Set.of()));
         }
 
         private static Home region(String name) {
             if (name.equals(EUROPE.name())) return EUROPE;
             Set<String> codes = MarketGeography.codes(name);
             // "Welt" and "Rohstoffe" are no places.
-            return codes.isEmpty() || codes.containsAll(USA.countries()) ? USA : new Home(name, codes, List.of());
+            return codes.isEmpty() || codes.containsAll(USA.countries()) ? USA : new Home(name, codes);
         }
 
         /** Such as the euro area: Europe when most of its countries are there. */
         private static Home area(MarketScope.Place place) {
             if (place.countries().containsAll(USA.countries())) return USA;
             if (place.countries().stream().filter(EUROPE.countries()::contains).count() * 2 >= place.countries().size()) return EUROPE;
-            return new Home(place.name(), place.countries(), List.of());
+            return new Home(place.name(), place.countries());
         }
 
         /** Those of its markets whose companies the map knows, by their code; in the demo mode others than with a real broker. */
@@ -100,12 +109,13 @@ public record BranchBoard(Home home, List<Shelf> shelves) {
         }
 
         /**
-         * The companies whose daily prices stand for the place, each with its name: those of its markets, and where it has none
-         * those of its best known indexes, which are read when somebody looks at the place.
+         * The companies whose daily prices stand for the place, each with its name: those of its own indexes, and where the map
+         * has none of them those of its best known ones, which are read when somebody looks at the place.
          */
         public Map<String, String> priced(MarketMap map) {
-            List<IndexEntry> indexes = markets.isEmpty() ? map.indexes().stream().filter(entry -> entry.sectors().isEmpty() && inside(entry)).sorted(BEST_KNOWN).toList()
-                    : IndexUniverses.defaults().stream().filter(market -> markets.contains(market.code())).flatMap(market -> index(market, map).stream()).toList();
+            List<IndexEntry> indexes = Stream.concat(IndexUniverses.defaults().stream().filter(market -> markets.contains(market.code())).flatMap(market -> index(market, map).stream()),
+                    wider.stream().flatMap(isin -> map.index(isin).stream()).filter(entry -> size(entry) > 0)).toList();
+            if (indexes.isEmpty()) indexes = map.indexes().stream().filter(entry -> entry.sectors().isEmpty() && inside(entry)).sorted(BEST_KNOWN).toList();
             Map<String, String> companies = new LinkedHashMap<>();
             for (IndexEntry index : indexes) {
                 Map<String, String> more = new LinkedHashMap<>(companies);

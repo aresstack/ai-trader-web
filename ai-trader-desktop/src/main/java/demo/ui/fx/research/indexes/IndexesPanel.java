@@ -100,7 +100,8 @@ public final class IndexesPanel implements WorkspacePanel {
             DayPrice price = row.price().get();
             String moved = Double.isNaN(price.change()) ? "" : Change.percent(price.change(), 2) + " am letzten Handelstag";
             if (row instanceof BranchRow branch) {
-                items.add(new Item(INDEX, branch.name() + (moved.isEmpty() ? "" : ": " + moved) + ". " + branch.about().lines().skip(1).collect(Collectors.joining(". "))));
+                items.add(new Item(INDEX, branch.name() + (moved.isEmpty() ? "" : ": " + moved) + ". "
+                        + branch.about().lines().skip(1).map(line -> line.endsWith(".") ? line : line + ".").collect(Collectors.joining(" "))));
             } else {
                 String meaning = IndexGuide.bundled().meaning(row.isin());
                 items.add(new Item(INDEX, row.name() + (price.known() ? ": " + QuoteColumns.amount(price.price(), true) + " Punkte" : "")
