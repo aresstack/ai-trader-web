@@ -96,8 +96,11 @@ public final class ComparisonView extends BorderPane implements AutoCloseable {
     private record Said(Opinion opinion, String currency, TraderProfile profile) {
     }
 
-    /** @param at when its price was asked for */
-    private record Known(FittingProduct product, Said said, Instant at) {
+    /**
+     * @param at    how old its price is
+     * @param asked when somebody asked for it last; the broker may have had no newer price then
+     */
+    private record Known(FittingProduct product, Said said, Instant at, Instant asked) {
     }
 
     private final FinderDesk desk;
@@ -122,7 +125,7 @@ public final class ComparisonView extends BorderPane implements AutoCloseable {
     /** What was found or worked out last, whose expectation and prices everything is measured with, and for what. */
     private Result frame;
     private Said frameFor;
-    private Instant frameAt;
+    private Instant frameAt, frameAsked;
     /** The search for suggestions and its answer. */
     private Request searched;
     private Result found;
@@ -395,15 +398,19 @@ public final class ComparisonView extends BorderPane implements AutoCloseable {
     }
 
     /** Takes over what a search or a valuation has found out for what the user expects now. */
-    private void learn(Result answer, Instant at) {
+    private void learn(Result answer, Instant asked) {
         if (answer.expectation() == null || answer.inputs() == null) return;
+        Instant at = answer.at() == null ? asked : answer.at();
         for (FittingProduct product : answer.all()) {
-            known.merge(product.product().key(), new Known(product, said, at), (before, next) -> before.said().equals(said) && before.at().isAfter(at) ? before : next);
+            // The newer price stays, and nobody asks again before it is time to.
+            known.merge(product.product().key(), new Known(product, said, at, asked), (before, next) -> !before.said().equals(said) || !before.at().isAfter(at) ? next
+                    : before.asked().isBefore(asked) ? new Known(before.product(), said, before.at(), asked) : before);
         }
-        if (frame == null || !said.equals(frameFor) || !at.isBefore(frameAt)) {
+        if (frame == null || !said.equals(frameFor) || !asked.isBefore(frameAsked)) {
             frame = answer;
             frameFor = said;
             frameAt = at;
+            frameAsked = asked;
         }
     }
 
@@ -715,7 +722,7 @@ public final class ComparisonView extends BorderPane implements AutoCloseable {
     }
 
     private void refreshWhenOld() {
-        if (share != null && !searching && !valuing && frame != null && old(frameAt)) refresh();
+        if (share != null && !searching && !valuing && frame != null && old(frameAsked)) refresh();
     }
 
     private boolean old(Instant at) {
@@ -740,11 +747,12 @@ public final class ComparisonView extends BorderPane implements AutoCloseable {
         running.close();
         running = () -> { };
         long wanted = ++asks;
-        searching = desk.remembered(request).filter(before -> before.at() != null && !old(before.at())).isEmpty();
-        if (!searching) return;
-        running = desk.products().search(request, answer -> Platform.runLater(() -> {
+        Optional<Result> before = desk.remembered(request).filter(answer -> answer.at() != null && !old(answer.at()));
+        searching = before.isEmpty();
+        if (searching) running = desk.products().search(request, answer -> Platform.runLater(() -> {
             if (!closed && wanted == asks) heard(request, answer);
         }));
+        else heard(request, before.get());
     }
 
     private void heard(Request request, Result answer) {
@@ -794,7 +802,7 @@ public final class ComparisonView extends BorderPane implements AutoCloseable {
     }
 
     private boolean fresh(Known product) {
-        return product != null && product.said().equals(said) && !old(product.at());
+        return product != null && product.said().equals(said) && !old(product.asked());
     }
 
     private void valued(Result answer, List<Place> own) {

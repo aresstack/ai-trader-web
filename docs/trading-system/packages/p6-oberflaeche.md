@@ -12,7 +12,8 @@ Stand: 2026-12-22. Keine Vertragsdatei geändert. Alle Fenster sprechen nur mit 
 | `PlanObservationsView`, `PlanObservationStore`, `PlanObservationSources` | `trading` | herangezogene Beobachtungen des Plans (Nachricht, Insidermeldung, Branchenabstand, Termin, Notiz) mit Quelle, Datenstand und damals bekanntem Termin; spätere Abweichungen werden daneben angehängt |
 | `PositionsView` | `trading` | alle Positionen aus Depot und Übungskonto, auch ohne Plan, mit einem Satz und dem Knopf, der hilft ([positionsueberwachung.md](../positionsueberwachung.md)) |
 | `StrategiesView` | `trading` | Katalog, Testparameter, Prüfung am Instrument im Fokus, Abdeckung |
-| `EvaluationView` | `trading` | Import mit Vorschau, Handelsideen, Läufe, Vergleichsdepot; echt und simuliert getrennt |
+| `EvaluationView` | `trading` | was eine Strategie in Euro gebracht hätte, mit eigenem Stopp, Ziel und eigener Haltedauer ([auswertung.md](../auswertung.md)) |
+| `RecordsView` | `trading` | Import mit Vorschau, Handelsideen, Läufe, Vergleichsdepot; echt und simuliert getrennt; öffnet sich aus dem Menü der Auswertung |
 | `TariffView` | `trading` | einzelne Regeln der Preisliste in einer Tabelle ändern; Einstieg über Einstellungen → Gebühren |
 | `TradingActions`, `TradingWorkbench` | `trading` | Übergaben zwischen den Fenstern: Plan in Arbeit, Wunsch nach einer These |
 | `OrderTicketNote` | `trading` | Tarifgebühr, freie Stücke und Rest für die Ordermaske in Worten |

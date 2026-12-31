@@ -251,9 +251,9 @@ final class PullbackView extends BorderPane implements AutoCloseable {
         table.view().getSelectionModel().selectedItemProperty().addListener((observable, before, after) -> {
             if (filling || after == null) return;
             firstLook.decided();
-            tell(after, true);
+            tell(after.getValue(), true);
         });
-        ListPick.in(table.view(), workspace, row -> PullbackActions.transfer(row.stock()));
+        ListPick.in(table.view(), workspace, row -> PullbackActions.transfer(row.getValue().stock()));
         // One share can have been marked more than once.
         ListPick.in(reviews.view(), workspace, review -> stock(review.mark()).map(PullbackActions::transfer).orElse(null)).by(PullbackReview::mark);
         // While the user points at the table no row moves; what waited is done as soon as the mouse rests or leaves.
@@ -467,7 +467,7 @@ final class PullbackView extends BorderPane implements AutoCloseable {
         }
         if (told.progress().state() != PullbackList.State.LOADING) {
             choose();
-        } else if (firstLook.open(told) && !reviewing.isSelected() && !table.view().getItems().isEmpty() && choosing.getStatus() != Animation.Status.RUNNING) {
+        } else if (firstLook.open(told) && !reviewing.isSelected() && !table.rows().isEmpty() && choosing.getStatus() != Animation.Status.RUNNING) {
             choosing.playFromStart();
             // The detail has its place already, so that the rows do not move once it is filled.
             if (subject == null) {
@@ -481,7 +481,7 @@ final class PullbackView extends BorderPane implements AutoCloseable {
     private void choose() {
         choosing.stop();
         if (latest == null || reviewing.isSelected()) return;
-        firstLook.next(latest, table.view().getItems(), focus, System.nanoTime()).ifPresent(row -> tell(row, false));
+        firstLook.next(latest, table.rows(), focus, System.nanoTime()).ifPresent(row -> tell(row, false));
         // Not one of the first rows is left, so there is nothing to look at.
         if (subject == null && asked == null && latest.progress().state() != PullbackList.State.LOADING) split.getItems().remove(detail);
     }
@@ -507,7 +507,8 @@ final class PullbackView extends BorderPane implements AutoCloseable {
     private void select() {
         var selection = table.view().getSelectionModel();
         int at = -1;
-        for (int i = 0; subject != null && subject.span() == span && i < table.view().getItems().size(); i++) if (table.view().getItems().get(i).isin().equals(subject.isin())) at = i;
+        List<Pullback> rows = table.rows();
+        for (int i = 0; subject != null && subject.span() == span && i < rows.size(); i++) if (rows.get(i).isin().equals(subject.isin())) at = i;
         if (at < 0) selection.clearSelection();
         else if (selection.getSelectedIndex() != at) selection.clearAndSelect(at);
     }
@@ -625,7 +626,7 @@ final class PullbackView extends BorderPane implements AutoCloseable {
 
     /** A fall that is not picked from the list, or another span of the one that is. */
     private void look(Subject wanted) {
-        Optional<Pullback> row = wanted.span() == span && latest != null ? PullbackRows.find(table.view().getItems(), wanted.isin()) : Optional.empty();
+        Optional<Pullback> row = wanted.span() == span && latest != null ? PullbackRows.find(table.rows(), wanted.isin()) : Optional.empty();
         firstLook.decided();
         asked = null;
         asking = false;
@@ -694,7 +695,7 @@ final class PullbackView extends BorderPane implements AutoCloseable {
         asking = false;
         if (found.fall() != null) {
             // A fall that stands in the list is looked at over the span of the list.
-            boolean listed = latest != null && PullbackRows.find(table.view().getItems(), found.fall().isin()).isPresent();
+            boolean listed = latest != null && PullbackRows.find(table.rows(), found.fall().isin()).isPresent();
             look(listed ? new Subject(found.fall().instrument(), found.fall().isin(), span) : found.fall());
             return;
         }
@@ -717,7 +718,7 @@ final class PullbackView extends BorderPane implements AutoCloseable {
         focus = isin;
         // A question asked here comes before what another window happens to show.
         if (reviewing.isSelected() || asking || subject != null && subject.isin().equalsIgnoreCase(isin)) return;
-        Optional<Pullback> row = PullbackRows.find(table.view().getItems(), isin);
+        Optional<Pullback> row = PullbackRows.find(table.rows(), isin);
         if (row.isPresent()) {
             firstLook.decided();
             tell(row.get(), false);
@@ -745,7 +746,7 @@ final class PullbackView extends BorderPane implements AutoCloseable {
         if (subject == null) return Optional.empty();
         PullbackCase found = detail.shown();
         if (found != null && found.pullback().isin().equals(subject.isin())) return Optional.of(found.pullback());
-        return subject.span() == span ? PullbackRows.find(table.view().getItems(), subject.isin()) : Optional.empty();
+        return subject.span() == span ? PullbackRows.find(table.rows(), subject.isin()) : Optional.empty();
     }
 
     private static Optional<PullbackStock> stock(PullbackMark mark) {
@@ -762,7 +763,7 @@ final class PullbackView extends BorderPane implements AutoCloseable {
     private void mark(Pullback row, PullbackMark.Kind kind) {
         seen.stop();
         boolean leaves = kind == PullbackMark.Kind.DISMISSED && !desk.files().choices().dismissed();
-        Optional<Pullback> next = leaves && !reviewing.isSelected() ? PullbackRows.beside(table.view().getItems(), row.isin()) : Optional.empty();
+        Optional<Pullback> next = leaves && !reviewing.isSelected() ? PullbackRows.beside(table.rows(), row.isin()) : Optional.empty();
         radar.mark(row, kind);
         // Whoever takes a decision back has still seen the fall.
         if (kind == null) radar.mark(row, PullbackMark.Kind.SEEN);

@@ -18,6 +18,7 @@ import com.aresstack.aitrader.domain.trading.plan.Thesis;
 import com.aresstack.aitrader.domain.trading.plan.ThesisState;
 import com.aresstack.aitrader.domain.trading.plan.PlanChange;
 import com.aresstack.aitrader.domain.trading.plan.TradePlan;
+import com.aresstack.aitrader.domain.trading.strategy.SellRules;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
 import com.aresstack.aitrader.domain.trading.strategy.TypicalTrade;
 import org.junit.jupiter.api.Test;
@@ -233,6 +234,24 @@ class PlanEditorTest {
         // Without the strategy its habits have no say any more.
         editor.entryRule(null);
         assertNotEquals(of("111.00"), editor.target());
+    }
+
+    @Test void rulesTriedOutOnThePastBecomeStopTargetAndHoldingTime() {
+        StrategySpec buys = new StrategySpec("k09-macd", 1, Map.of(), AggregationPeriod.ONE_DAY, null);
+        TypicalTrade usual = new TypicalTrade(9, 14, 0.11, 0.07);
+        editor.begin(basis("100"), USER);
+        editor.take(new PlanIdea(PlanIdea.Kind.STRATEGY, "Schwung dreht nach oben", "Strategie", null, null, buys, List.of(), usual, 0, new SellRules(false, 6.5, 0, 45)));
+        assertEquals(of("93.50"), editor.stop());
+        assertTrue(editor.ownStop());
+        assertEquals(of("111.00"), editor.target(), "without a target of the user it is what the strategy usually brought");
+        assertFalse(editor.ownTarget());
+        assertEquals(45, editor.holdingDays());
+
+        editor.begin(basis("100"), USER);
+        editor.take(new PlanIdea(PlanIdea.Kind.STRATEGY, "Schwung dreht nach oben", "Strategie", null, null, buys, List.of(), usual, 0, new SellRules(true, 0, 25, 0)));
+        assertEquals(of("125.00"), editor.target());
+        assertFalse(editor.ownStop());
+        assertEquals(20, editor.holdingDays());
     }
 
     @Test void aTradeIdeaBringsItsPrices() {

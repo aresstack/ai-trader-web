@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.trading.plan;
 
+import com.aresstack.aitrader.domain.trading.strategy.SellRules;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
 import com.aresstack.aitrader.domain.trading.strategy.TypicalTrade;
 
@@ -19,8 +20,10 @@ import java.util.Objects;
  * @param exits  strategies that go with it to get out again
  * @param usual  how purchases of that strategy usually went here, for stop, target and holding time; {@code null} when unknown
  * @param days   trading days it is meant to take; 0 when it does not say
+ * @param rules  stop, target and holding time the user has tried out for that strategy; {@code null} without
  */
-public record PlanIdea(Kind kind, String text, String source, Instant at, Prices prices, StrategySpec entry, List<StrategySpec> exits, TypicalTrade usual, int days) {
+public record PlanIdea(Kind kind, String text, String source, Instant at, Prices prices, StrategySpec entry, List<StrategySpec> exits, TypicalTrade usual, int days,
+                       SellRules rules) {
     public enum Kind {
         TRADE_IDEA("Handelsidee"), PULLBACK("Rücksetzer"), STRATEGY("Kaufsignal"), COURSE("Kursverlauf"), NEWS("Nachricht");
 
@@ -46,6 +49,10 @@ public record PlanIdea(Kind kind, String text, String source, Instant at, Prices
         source = source == null ? "" : source.strip();
         exits = exits == null ? List.of() : List.copyOf(exits);
         days = Math.max(0, days);
+    }
+
+    public PlanIdea(Kind kind, String text, String source, Instant at, Prices prices, StrategySpec entry, List<StrategySpec> exits, TypicalTrade usual, int days) {
+        this(kind, text, source, at, prices, entry, exits, usual, days, null);
     }
 
     /** An idea that does not say how long it takes. */
