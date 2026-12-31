@@ -288,6 +288,33 @@ class ProductFinderWindowTest extends FinderProgram {
         return onFx(() -> desk.stage().getScene().getRoot().lookupAll(".finder").stream().filter(ProductFinderView.class::isInstance).map(node -> node.getId().substring("finder-".length())).toList());
     }
 
+    @Test void theStopIsDraggedInTheChartAndTheFieldFollows() throws Exception {
+        String panel = open(PanelKind.WARRANTS, desk.instrument(SHARE));
+        found(panel);
+        String target = beside(panel, "finder-target");
+        double now = in(panel, view -> view.price().doubleValue());
+        onFx(() -> {
+            TargetChart chart = view(panel).chart();
+            double stop = view(panel).shown().expectation().stop().doubleValue();
+            mouse(chart, MouseEvent.MOUSE_PRESSED, chart.at(stop, 4));
+            mouse(chart, MouseEvent.MOUSE_DRAGGED, chart.at(now * 0.97, 4));
+            return null;
+        });
+        assertEquals(LevelField.Mode.PRICE, mode(panel, "finder-stop"), "while the mouse is down");
+        onFx(() -> {
+            TargetChart chart = view(panel).chart();
+            mouse(chart, MouseEvent.MOUSE_RELEASED, chart.at(now * 0.97, 4));
+            return null;
+        });
+        found(panel);
+        double stop = in(panel, view -> view.opinion().stop().price().doubleValue());
+        assertEquals(now * 0.97, stop, now * 0.005);
+        assertEquals(stop, Double.parseDouble(raw(panel, "finder-stop").replace(".", "").replace(',', '.')), 0.001);
+        assertTrue(beside(panel, "finder-stop").matches("= −(2,[7-9]|3|3,[1-3]) %"), beside(panel, "finder-stop"));
+        assertEquals(LevelField.Mode.AUTOMATIC, mode(panel, "finder-target"), "the target is still nobody's");
+        assertEquals(target, beside(panel, "finder-target"));
+    }
+
     @Test void noTextLiesOnAnotherInTheChart() throws Exception {
         String panel = open(PanelKind.WARRANTS, desk.instrument(SHARE));
         found(panel);
