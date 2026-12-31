@@ -59,7 +59,7 @@ public final class ChartPresentation implements Presentable {
     }
 
     @Override public String heading() {
-        return "Trend, erkannte Muster, Ereignisse und Zeichnungen im Chart";
+        return "Trend, Zeichnungen, erkannte Muster und Ereignisse im Chart";
     }
 
     @Override public boolean loading() {
@@ -76,9 +76,10 @@ public final class ChartPresentation implements Presentable {
     }
 
     /**
-     * The patterns in the order an advisor reads them: formations, what is still open or confirmed first; then
-     * the candlestick patterns, those that glow for a highlight first (the user or an advisor marked them),
-     * then the rare ones before the frequent ones, the newest first. The short list ends after some of them.
+     * Everything in the order an advisor reads it, because a long list is cut at its end: what the user and the advisors
+     * have drawn; then the formations, what is still open or confirmed first; then the candlestick patterns, those that
+     * glow for a highlight first (the user or an advisor marked them), then the rare ones before the frequent ones, the
+     * newest first. The short list ends after some of them.
      */
     private List<Item> listed(boolean everything) {
         CandleChart chart = view.chart();
@@ -102,6 +103,12 @@ public final class ChartPresentation implements Presentable {
             most = Math.max(most, (int) marks.stream().filter(match -> glowing.containsKey(PatternLayer.id(match))).count());
         }
         List<Item> items = new ArrayList<>(view.trend().named());
+        for (Drawing drawing : view.drawings().drawings()) {
+            String words = drawing.attribute("text");
+            items.add(new Item(drawing.id(), "Zeichnung · " + view.drawings().tools().find(drawing.tool()).map(DrawingTool::label).orElse(drawing.tool())
+                    + (words.isEmpty() ? "" : " · „" + words + "“") + ChanceRiskTool.levels(drawing).map(levels -> " · Einstieg " + price(levels.entry())
+                    + ", Stopp " + price(levels.stop()) + ", Ziel " + price(levels.target())).orElse("")));
+        }
         for (PatternMatch match : formations) items.add(item(match, candles, glowing));
         for (PatternMatch match : everything ? marks : marks.subList(0, Math.min(most, marks.size()))) {
             items.add(item(match, candles, glowing));
@@ -109,12 +116,6 @@ public final class ChartPresentation implements Presentable {
         List<Event> events = events();
         for (Event event : events.reversed().subList(0, everything ? events.size() : Math.min(EVENTS, events.size()))) {
             items.add(new Item(id(event), event.kind().label() + " · " + chart.describe(event)));
-        }
-        for (Drawing drawing : view.drawings().drawings()) {
-            String words = drawing.attribute("text");
-            items.add(new Item(drawing.id(), "Zeichnung · " + view.drawings().tools().find(drawing.tool()).map(DrawingTool::label).orElse(drawing.tool())
-                    + (words.isEmpty() ? "" : " · „" + words + "“") + ChanceRiskTool.levels(drawing).map(levels -> " · Einstieg " + price(levels.entry())
-                    + ", Stopp " + price(levels.stop()) + ", Ziel " + price(levels.target())).orElse("")));
         }
         return items;
     }
