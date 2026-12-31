@@ -10,6 +10,7 @@ import com.aresstack.aitrader.application.workspace.WorkspaceCommand.*;
 import com.aresstack.aitrader.application.workspace.WorkspaceEvent.*;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.ChartRange;
+import com.aresstack.aitrader.domain.ChartStyle;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -624,31 +626,72 @@ class WorkspaceCommandBusTest {
         assertTrue(watchlists.all().get(0).entries().isEmpty());
     }
 
-    @Test void defaultIndicatorProfileFillsOnlyNewChartsWithoutExplicitSettings() throws Exception {
-        var stored = new AtomicReference<>(com.aresstack.aitrader.application.profiles.IndicatorProfileSet.empty());
-        var profiles = new com.aresstack.aitrader.application.profiles.IndicatorProfiles(
-                new com.aresstack.aitrader.application.port.IndicatorProfileStore() {
-                    @Override public com.aresstack.aitrader.application.profiles.IndicatorProfileSet load() { return stored.get(); }
-                    @Override public void save(com.aresstack.aitrader.application.profiles.IndicatorProfileSet set) { stored.set(set); }
-                });
-        WorkspaceCommandBus bus = bus(Runnable::run).withIndicatorProfiles(profiles);
-        String plain = bus.execute(new OpenPanel(PanelKind.CHART, "A", null, false)).get().reference();
-        assertTrue(((ChartSettings) bus.workspace().state().panel(plain).orElseThrow().settings()).overlays().isEmpty(),
-                "no default profile, no indicators");
+    private static com.aresstack.aitrader.application.chart.template.ChartTemplates templates() {
+        var stored = new AtomicReference<>(com.aresstack.aitrader.application.chart.template.ChartTemplateSet.empty());
+        return new com.aresstack.aitrader.application.chart.template.ChartTemplates(new com.aresstack.aitrader.application.port.ChartTemplateStore() {
+            @Override public com.aresstack.aitrader.application.chart.template.ChartTemplateSet load() { return stored.get(); }
+            @Override public void save(com.aresstack.aitrader.application.chart.template.ChartTemplateSet set) { stored.set(set); }
+        });
+    }
 
+    private static ChartSettings chart(WorkspaceCommandBus bus, String panel) {
+        return (ChartSettings) bus.workspace().state().panel(panel).orElseThrow().settings();
+    }
+
+    @Test void newChartsStartWithTheTemplateOfTheirKind() throws Exception {
+        var templates = templates();
+        perspectives = new Perspectives(store);
+        perspectives.load(StartInstrument.DAX);
+        WorkspaceCommandBus bus = new WorkspaceCommandBus(perspectives, overviewWithDetails(), null, null, null, Runnable::run).withChartTemplates(templates);
+        String plain = bus.execute(new OpenPanel(PanelKind.CHART, "A", null, false)).get().reference();
+        assertEquals(ChartSettings.defaults(), chart(bus, plain), "nothing chosen: as every new chart");
+
+        var all = Set.of(com.aresstack.aitrader.application.chart.template.ChartTemplate.Part.values());
         List<PanelSettings.OverlaySpec> trend = List.of(new PanelSettings.OverlaySpec("SMA", Map.of("period", "50.0")),
                 new PanelSettings.OverlaySpec("RSI", Map.of("period", "14.0")));
-        profiles.setDefault(profiles.create("Trend", trend).id());
-        String profiled = bus.execute(new OpenPanel(PanelKind.CHART, "A", null, false)).get().reference();
-        assertEquals(trend, ((ChartSettings) bus.workspace().state().panel(profiled).orElseThrow().settings()).overlays());
+        ChartSettings weeks = ChartSettings.defaults().withRange(ChartRange.SIX_MONTHS).withOverlays(trend);
+        ChartSettings line = ChartSettings.defaults().withStyle(ChartStyle.LINE);
+        templates.setStart(com.aresstack.aitrader.application.chart.template.ChartedKind.SHARE, templates.create("Wochen", all, weeks).id());
+        templates.setStart(com.aresstack.aitrader.application.chart.template.ChartedKind.INDEX, templates.create("Linie", all, line).id());
 
-        bus.execute(new CreatePerspective("Neu", null)).get();
-        assertTrue(bus.workspace().state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART)
-                .allMatch(panel -> ((ChartSettings) panel.settings()).overlays().equals(trend)), "blank perspective chart");
+        assertEquals(weeks, chart(bus, bus.execute(new OpenPanel(PanelKind.CHART, "A", null, false)).get().reference()), "most charts show shares");
+        Instrument index = new Instrument("DEMOIDX", "Demo Index", "", "", "", "", null, List.of("FRA"), "", "Index");
+        Listing indexFra = new Listing(new ListingId("DEMOIDX.FRA"), "DEMOIDX", "FRA", "Frankfurt", "EUR", null);
+        assertEquals(line, chart(bus, bus.execute(new OpenInstrumentPanel(PanelKind.CHART, index, indexFra, null)).get().reference()));
+        // As an older entry of the watchlist: what kind of security it is, the broker knows.
+        Instrument entry = new Instrument(eonDetails.id(), eonDetails.name(), "Frankfurt", "EUR", "", "", null, List.of("FRA"));
+        assertEquals("", entry.type());
+        assertEquals(weeks, chart(bus, bus.execute(new OpenInstrumentPanel(PanelKind.CHART, entry, eonFra, null)).get().reference()));
+
+        // A new perspective brings its own periods, the rest comes from the template.
+        for (WorkspaceConfiguration built : PerspectiveTemplates.all()) {
+            bus.execute(new CreatePerspective("Neu", built.id())).get();
+            assertEquals(built.panels().stream().filter(panel -> panel.kind() == PanelKind.CHART)
+                            .map(panel -> ((ChartSettings) panel.settings()).withOverlays(trend)).toList(),
+                    bus.workspace().state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART).map(PanelState::settings).toList(), built.name());
+        }
+        assertTrue(PerspectiveTemplates.all().stream().flatMap(built -> built.panels().stream()).anyMatch(panel -> panel.kind() == PanelKind.CHART));
 
         ChartSettings explicit = ChartSettings.defaults().withRange(ChartRange.ONE_YEAR);
         String restored = bus.execute(new OpenPanel(PanelKind.CHART, "A", explicit, false)).get().reference();
-        assertEquals(explicit, bus.workspace().state().panel(restored).orElseThrow().settings(),
-                "explicit chart configuration stays as it is");
+        assertEquals(explicit, chart(bus, restored), "explicit chart configuration stays as it is");
+    }
+
+    @Test void templatesThatCannotBeReadKeepNoChartFromOpening() throws Exception {
+        WorkspaceCommandBus bus = bus(Runnable::run).withChartTemplates(new com.aresstack.aitrader.application.chart.template.ChartTemplates(
+                new com.aresstack.aitrader.application.port.ChartTemplateStore() {
+                    @Override public com.aresstack.aitrader.application.chart.template.ChartTemplateSet load() { throw new IllegalStateException("neuere Version"); }
+                    @Override public void save(com.aresstack.aitrader.application.chart.template.ChartTemplateSet set) { }
+                }));
+        assertEquals(ChartSettings.defaults(), chart(bus, bus.execute(new OpenPanel(PanelKind.CHART, "A", null, false)).get().reference()));
+    }
+
+    @Test void aChartGetsAWholeNewLookAtOnce() throws Exception {
+        WorkspaceCommandBus bus = bus(Runnable::run);
+        String chart = bus.execute(new OpenPanel(PanelKind.CHART, "A", ChartSettings.defaults().withAnalysis(true).withProductPrices(true), false)).get().reference();
+        ChartSettings look = ChartSettings.defaults().withRange(ChartRange.ONE_YEAR).withStyle(ChartStyle.LINE).withContributions(true).withPatternsHidden(true);
+        bus.execute(new DressChart(chart, look)).get();
+        assertEquals(look.withAnalysis(true).withProductPrices(true), chart(bus, chart), "the view of the window and whose prices it shows stay");
+        assertFalse(bus.execute(new DressChart("gibt-es-nicht", look)).get().ok());
     }
 }

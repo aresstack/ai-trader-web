@@ -173,7 +173,7 @@ public final class Perspectives implements AutoCloseable {
 
     /**
      * Adjust the charts of perspectives created from a built-in template or blank, e.g. with the
-     * default indicator profile. Copies of stored perspectives keep their charts unchanged.
+     * chart template for shares. Copies of stored perspectives keep their charts unchanged.
      */
     public void setFreshChartSettings(java.util.function.UnaryOperator<PanelSettings.ChartSettings> adjust) {
         freshChart = adjust == null ? java.util.function.UnaryOperator.identity() : adjust;

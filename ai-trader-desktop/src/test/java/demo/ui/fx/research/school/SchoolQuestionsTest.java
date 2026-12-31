@@ -43,6 +43,8 @@ class SchoolQuestionsTest {
             Wie zeichne ich eine Trendlinie ein? → linie-zeichnen
             Wie blende ich den RSI ein? → indikator-einblenden
             Wie füge ich einen Indikator hinzu? → indikator-einblenden
+            Wie speichere ich das Aussehen von meinem Chart? → indikatoren-speichern
+            Kann jeder neue Chart gleich mit meinen Indikatoren starten? → indikatoren-speichern
             Wie stelle ich den Zeitraum im Chart ein? → zeitraum-aendern
             Wie mache ich den Chart von SAP auf? → chart-oeffnen
             Wie sehe ich den Chart meines Scheins? → schein-im-chart
