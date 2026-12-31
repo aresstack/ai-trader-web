@@ -31,6 +31,8 @@ public record Happening(String source, String id, Instant time, String title, St
     public static final String NEWS = "news", INSIDER = "insider", ANALYSTS = "analysts", ORDERS = "orders", SCREENER = "screener";
     /** Name of the detail that holds the day, as 2026-12-30, where no time is known. */
     public static final String DAY = "day";
+    /** Name of the detail that holds every other id it was ever reported under, with blanks between them. */
+    public static final String ALSO = "also";
 
     public Happening {
         Objects.requireNonNull(source, "source");
@@ -54,6 +56,14 @@ public record Happening(String source, String id, Instant time, String title, St
 
     public String detail(String name) {
         return details.getOrDefault(name, "");
+    }
+
+    /** Every id it may have been told under before, its own among them. */
+    public Set<String> ids() {
+        Set<String> ids = new TreeSet<>(List.of(detail(ALSO).split(" ")));
+        ids.remove("");
+        ids.add(id);
+        return ids;
     }
 
     /** The day it is dated by; empty when the source names none or knows the very time. */

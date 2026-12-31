@@ -7,13 +7,11 @@ import com.aresstack.aitrader.application.briefing.SessionMove;
 import com.aresstack.aitrader.application.events.CalendarEntry;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.events.EventQuery;
-import com.aresstack.aitrader.application.news.CombinedNews;
 import com.aresstack.aitrader.application.news.NewsInGerman;
-import com.aresstack.aitrader.application.news.NewsSourceState;
+import com.aresstack.aitrader.application.news.SecurityNews;
 import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.domain.AnalystRating;
 import com.aresstack.aitrader.domain.Instrument;
-import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
 import com.aresstack.aitrader.domain.events.MarketSession;
 
@@ -36,7 +34,6 @@ final class CauseReader {
     private final DailyDesk desk;
     private final DailyKind kind;
     private final Instant now;
-    private List<NewsHeadline> broker;
 
     CauseReader(DailyDesk desk, DailyKind kind, Instant now) {
         this.desk = desk;
@@ -69,23 +66,9 @@ final class CauseReader {
     }
 
     private List<NewsRanking.Ranked> news(Instrument share) {
-        CombinedNews combined = desk.services().find(CombinedNews.class).orElse(null);
-        if (combined == null) return List.of();
-        List<NewsHeadline> headlines = broker();
-        return NewsRanking.of(combined.combine(headlines, headlines.isEmpty() ? NewsSourceState.off("") : NewsSourceState.ok(now), share).entries(), share.id(),
-                desk.overview().commonName(share), now);
-    }
-
-    /** One list of the broker's headlines serves every share. */
-    private synchronized List<NewsHeadline> broker() {
-        if (broker == null) {
-            try {
-                broker = desk.headlines().apply(now.minus(kind == DailyKind.WEEK ? WEEK_BACK : DAYS_BACK));
-            } catch (RuntimeException unavailable) {
-                broker = List.of();
-            }
-        }
-        return broker;
+        SecurityNews.Found found = desk.services().findOr(SecurityNews.class, SecurityNews.none())
+                .read(share, now.minus(kind == DailyKind.WEEK ? WEEK_BACK : DAYS_BACK), SecurityNews.Effort.FREE);
+        return NewsRanking.of(found.entries(), share.id(), desk.overview().commonName(share), now);
     }
 
     private DailyInputs.Cause cause(MoveReasons.Reason reason, List<NewsRanking.Ranked> news) {

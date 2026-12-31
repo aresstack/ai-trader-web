@@ -76,13 +76,6 @@ public final class DemoNews implements NewsPort, NewsArticlePort {
         return List.copyOf(headlines);
     }
 
-    @Override public List<NewsHeadline> loadNews(Instant since) {
-        // A caller counts back from the real time; with a frozen demo clock the period is moved to the demo's time.
-        java.time.Duration ahead = java.time.Duration.between(clock.instant(), Instant.now());
-        Instant from = ahead.compareTo(java.time.Duration.ofMinutes(1)) > 0 ? since.minus(ahead) : since;
-        return loadNews().stream().filter(headline -> !headline.time().isBefore(from)).toList();
-    }
-
     @Override public String loadBody(String newsId) {
         String note = "\n\nDiese Meldung ist frei erfunden und gehört zu den Demo-Daten. Sie beschreibt kein reales Unternehmen.";
         java.util.Optional<DemoSetbacks.Story> setback = DemoSetbacks.byId(newsId);

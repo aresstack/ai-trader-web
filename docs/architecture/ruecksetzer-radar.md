@@ -97,9 +97,13 @@ nichts, steht dort „kein Grund gefunden“ und keine Vermutung. Ein kleines Au
 | Quelle | Aufwand | Gefragt wird |
 |---|---|---|
 | Ereigniskalender (Zahlen, Dividenden) | keiner | immer |
-| Nachrichten der Bank | eine Abfrage für alle | alle fünf Minuten |
-| Nachrichtendienste, SEC-Meldungen, Analysten, Insider | je Aktie | für die zwölf größten Rückgänge und die Zeilen, die man sieht |
-| Dienste mit kleinem Tagesvorrat | knapp | nur für die Aktie im Detail |
+| Nachrichten, die das Programm schon hat | keiner | immer |
+| Nachrichten zu dieser einen Aktie, SEC-Meldungen, Analysten, Insider | je Aktie | für die zwölf größten Rückgänge und die Zeilen, die man sieht |
+| Nachrichtenquellen mit kleinem Tagesvorrat und die Seite der Aktie bei comdirect | knapp | nur für die Aktie im Detail |
+
+Die Nachrichten kommen aus dem [gemeinsamen Bestand](nachrichten-bestand.md) (`SecurityNews`), also sind es dieselben wie im
+Nachrichtenfenster. Gibt es zu einer Aktie mehr Meldungen, als behalten werden (`CauseResearch.MOST`), bleiben die, die einen
+Rückgang am ehesten erklären.
 
 `HeadlineRules` ordnet eine Überschrift einer Art von Grund zu (Gewinnwarnung, verlorener Auftrag, gekürzte Dividende, Klage,
 Zölle, Kapitalerhöhung …), die Formulierungen dafür stehen in `HeadlineWords`. Was keine davon trifft, steht im Wortlaut da.

@@ -2,7 +2,8 @@ package demo.ui.fx.trading;
 
 import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.ideas.TradeIdeas;
-import com.aresstack.aitrader.application.news.CombinedNews;
+import com.aresstack.aitrader.application.news.NewsInGerman;
+import com.aresstack.aitrader.application.news.SecurityNews;
 import com.aresstack.aitrader.application.pullback.PullbackRadar;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.trading.desk.PastOfSecurity;
@@ -12,6 +13,7 @@ import com.aresstack.aitrader.application.trading.plan.PlanIdea;
 import com.aresstack.aitrader.application.trading.plan.PlanIdeas;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.NewsHeadline;
+import com.aresstack.aitrader.domain.news.NewsEntry;
 import com.aresstack.aitrader.domain.pullback.Pullback;
 import com.aresstack.aitrader.domain.pullback.PullbackCase;
 import com.aresstack.aitrader.domain.pullback.PullbackSpan;
@@ -104,12 +106,13 @@ final class PlanIdeaSources implements AutoCloseable {
         return List.of();
     }
 
+    /** What is written about the share, in German where the news window knows it already; nothing is translated for this list alone. */
     private List<NewsHeadline> news(ResearchServices services, Instrument share) {
         Instant since = desk.environment().clock().instant().minus(NEWS_SINCE);
-        List<NewsHeadline> all = services.find(CombinedNews.class).map(news -> news.load(context.news(), since, share).headlines())
-                .orElseGet(() -> context.news().load(since));
-        return all.stream().filter(report -> report.time() != null && !report.time().isBefore(since))
-                .filter(report -> report.mentions(share.id()) || !share.isin().isBlank() && report.mentions(share.isin())).toList();
+        NewsInGerman german = services.findOr(NewsInGerman.class, NewsInGerman.none());
+        return services.findOr(SecurityNews.class, SecurityNews.none()).read(share, since, SecurityNews.Effort.FULL).entries().stream().map(NewsEntry::headline)
+                .filter(report -> !report.time().isBefore(since))
+                .map(report -> new NewsHeadline(report.id(), report.time(), german.shown(report.headline()), report.source(), report.instrumentIds(), report.countryIds())).toList();
     }
 
     @Override public void close() {

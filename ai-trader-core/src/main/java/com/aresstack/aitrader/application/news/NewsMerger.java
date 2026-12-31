@@ -46,6 +46,10 @@ import java.util.Set;
  */
 public final class NewsMerger {
     public static final String COMDIRECT = "comdirect";
+    /** Where a day begins that a source states without a time: the ones that do are American. */
+    public static final ZoneId DAYS = ZoneId.of("America/New_York");
+    /** Two headlines with so many words in common say the same. */
+    private static final double SAME = 0.6;
     private static final Set<String> STOP_WORDS = Set.of("the", "a", "an", "of", "to", "in", "on", "for", "and", "or",
             "as", "at", "by", "with", "from", "is", "are", "its", "after", "der", "die", "das", "und", "im",
             "auf", "mit", "von", "zu", "für", "nach", "ein", "eine", "update", "roundup");
@@ -57,7 +61,7 @@ public final class NewsMerger {
 
     /** Two hours for the same agency report, twelve hours and 60 % common words for a bundled story. */
     public NewsMerger() {
-        this(Duration.ofHours(2), Duration.ofHours(12), 0.6, ZoneId.of("America/New_York"));
+        this(Duration.ofHours(2), Duration.ofHours(12), SAME, DAYS);
     }
 
     /**
@@ -246,6 +250,29 @@ public final class NewsMerger {
         Set<String> all = new HashSet<>(left);
         all.addAll(right);
         return (double) common.size() / all.size();
+    }
+
+    /** Whether two headlines say the same in nearly the same words, e.g. that of an agency and that of a paper which took it over. */
+    public static boolean alike(String one, String other) {
+        return normalized(one).equals(normalized(other)) || jaccard(tokens(one), tokens(other)) >= SAME;
+    }
+
+    /**
+     * Every id an article may have had: it changes when a source that knows it better has it as well, e.g. once the broker
+     * lists what was found elsewhere. Those of the similar reports count, too; the id it has now comes first.
+     */
+    public static Set<String> ids(NewsEntry entry) {
+        Set<String> ids = new LinkedHashSet<>(List.of(entry.id()));
+        for (NewsEvidence place : entry.evidence()) {
+            if (place.itemId().isBlank()) continue;
+            ids.add(switch (place.provider()) {
+                case COMDIRECT -> place.itemId();
+                case PublicNews.PROVIDER -> PublicNews.PROVIDER + ":" + place.itemId();
+                default -> externalId(place.itemId());
+            });
+        }
+        entry.similar().forEach(other -> ids.addAll(ids(other)));
+        return ids;
     }
 
     static String externalId(String canonicalUrl) {

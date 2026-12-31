@@ -1,6 +1,5 @@
 package com.aresstack.aitrader.application.briefing;
 
-import com.aresstack.aitrader.application.LiveNews;
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.SecurityInformation;
 import com.aresstack.aitrader.application.events.CalendarEntry;
@@ -9,9 +8,8 @@ import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.events.PastReport;
 import com.aresstack.aitrader.application.events.UpcomingEvent;
 import com.aresstack.aitrader.application.events.UpcomingEvents;
-import com.aresstack.aitrader.application.news.CombinedNews;
-import com.aresstack.aitrader.application.news.ExternalNewsPort;
-import com.aresstack.aitrader.application.news.ExternalNewsStore;
+import com.aresstack.aitrader.application.news.InventedNews;
+import com.aresstack.aitrader.application.news.SecurityNews;
 import com.aresstack.aitrader.application.news.SymbolLookup;
 import com.aresstack.aitrader.application.news.SymbolMatch;
 import com.aresstack.aitrader.application.port.SecurityInfoPort;
@@ -24,7 +22,6 @@ import com.aresstack.aitrader.domain.Candle;
 import com.aresstack.aitrader.domain.DataAvailability;
 import com.aresstack.aitrader.domain.HistoricalDataSnapshot;
 import com.aresstack.aitrader.domain.Instrument;
-import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
 import com.aresstack.aitrader.domain.events.EventKind;
 import com.aresstack.aitrader.domain.events.EventStatus;
@@ -56,11 +53,9 @@ class BriefingSourcesTest {
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-03-04T19:30:00Z"), ZoneOffset.UTC);
     private final Market market = new Market();
     private final ResearchServices services = new ResearchServices();
-    private final Map<String, List<NewsRanking.Ranked>> shelf = new HashMap<>();
     private final List<String> collected = new ArrayList<>();
     private final Map<String, SecurityFundamentals> stored = new HashMap<>();
-    private List<NewsHeadline> broker = List.of();
-    private RuntimeException brokerDown;
+    private final InventedNews news = new InventedNews();
     private final SecurityInformation information = new SecurityInformation(port(), store(), () -> Duration.ofDays(1));
     private final StockBriefings briefings = new StockBriefings(CLOCK, () -> Market.MAP, Runnable::run);
     private BriefingFacts facts;
@@ -70,19 +65,11 @@ class BriefingSourcesTest {
         MarketOverview overview = new MarketOverview(query -> List.of(), instrument -> List.of(Market.listing(instrument.isin(), "FX", "USD")),
                 (listing, request) -> new HistoricalDataSnapshot(listing, request.period(), List.of(candle("2026-03-02T23:00:00Z", "1.10"), candle("2026-03-03T23:00:00Z", "1.12")), null, null),
                 null, () -> List.of());
-        LiveNews feed = new LiveNews(() -> {
-            if (brokerDown != null) throw brokerDown;
-            return broker;
-        });
         services.provide(DailyHistory.class, market);
         services.provide(EventCalendar.class, new EventCalendar(CLOCK));
         services.provide(SymbolLookup.class, instrument -> instrument.isin().startsWith("US") ? new SymbolMatch("DMO", true, "") : SymbolMatch.none(""));
-        services.provide(CombinedNews.class, new CombinedNews(ExternalNewsPort.unavailable("x", "X", "aus"), ExternalNewsStore.inMemory(), SymbolLookup.none(), CLOCK, Duration.ofMinutes(5)));
-        BriefingSources.Headlines headlines = new BriefingSources.Headlines() {
-            @Override public List<NewsRanking.Ranked> load(String key) { return shelf.getOrDefault(key, List.of()); }
-            @Override public void save(String key, List<NewsRanking.Ranked> found) { shelf.put(key, found); }
-        };
-        new BriefingSources(CLOCK, overview, feed, information, () -> Market.MAP, Market.DIRECTORY, List.of(), services, headlines, product -> null).connect(briefings);
+        services.provide(SecurityNews.class, news);
+        new BriefingSources(CLOCK, overview, information, () -> Market.MAP, Market.DIRECTORY, List.of(), services, product -> null).connect(briefings);
     }
 
     private void look(Instrument instrument) {
@@ -107,8 +94,8 @@ class BriefingSourcesTest {
         market.source.put("us|" + Market.IRISH_CHIP, prices(Market.IRISH_CHIP, "Emerald Devices", -2));
         market.source.put("de|" + Market.GERMAN_CHIP, prices(Market.GERMAN_CHIP, "Demo Halbleiter AG", -1));
         market.source.put("index|" + Market.SP500, prices(Market.SP500, "S&P 500", -0.5));
-        broker = List.of(new NewsHeadline("n1", CLOCK.instant().minusSeconds(3600), "Demo Chip senkt die Prognose", "Demo Agentur", List.of("I-" + Market.CHIP)),
-                new NewsHeadline("n2", CLOCK.instant().minusSeconds(60), "Etwas über eine andere Firma", "Demo Agentur", List.of("I-ANDERE")));
+        news.entries = List.of(InventedNews.entry("n1", CLOCK.instant().minusSeconds(3600), "Demo Chip senkt die Prognose", "Demo Agentur", "I-" + Market.CHIP),
+                InventedNews.entry("n2", CLOCK.instant().minusSeconds(60), "Etwas über eine andere Firma", "Demo Agentur", "I-ANDERE"));
         connect();
         look(Market.share(Market.CHIP, "Demo Chip Corp"));
         assertFalse(facts.loading());
@@ -121,7 +108,7 @@ class BriefingSourcesTest {
         assertTrue(market.asked.contains("de|" + Market.GERMAN_CHIP));
         assertTrue(collected.containsAll(List.of(Market.CHIP, Market.CHIP_B)), "auch die Vergleichsfirmen bekommen ihre Zahlen");
         assertEquals(List.of("Demo Chip senkt die Prognose"), facts.value(BriefingFacts.NEWS).orElseThrow().stream().map(NewsRanking.Ranked::headline).toList());
-        assertEquals(1, shelf.get(Market.CHIP).size());
+        assertEquals(List.of("FULL Demo Chip Corp"), news.asked, "wer die Seite ansieht, bekommt alles, was es gibt");
         StockBriefing page = StockBriefing.of(subject, facts, null, CLOCK.instant());
         assertEquals("Halbleiter", page.explanations().getFirst().sector());
         assertEquals("Demo Chip senkt die Prognose", page.explanations().getFirst().reason());
@@ -131,13 +118,31 @@ class BriefingSourcesTest {
         assertTrue(collected.size() <= before + 1, collected.toString());
     }
 
-    @Test void keptHeadlinesStayWhenTheBrokerIsOffline() {
-        shelf.put(Market.CHIP, List.of(new NewsRanking.Ranked("n0", CLOCK.instant().minusSeconds(90_000), "Von gestern", "Demo", "", true, null, 1, 0)));
-        brokerDown = new IllegalStateException("Nicht verbunden.");
+    @Test void headlinesTheProgramHasAreThereWhenNoSourceAnswers() {
+        news.reached = false;
+        news.entries = List.of(InventedNews.entry("n0", CLOCK.instant().minusSeconds(90_000), "Von gestern", "Demo", Market.CHIP));
         connect();
         look(Market.share(Market.CHIP, "Demo Chip Corp"));
         assertEquals("Von gestern", facts.value(BriefingFacts.NEWS).orElseThrow().getFirst().headline());
-        assertEquals("Nicht verbunden.", facts.fact(BriefingFacts.NEWS).problem());
+        assertEquals("", facts.fact(BriefingFacts.NEWS).problem());
+        look(Market.share(Market.CHIP_B, "Beta Silicon"));
+        assertEquals("Nachrichten sind gerade nicht erreichbar.", facts.fact(BriefingFacts.NEWS).problem(), "an empty list would say that nothing happened");
+    }
+
+    @Test void aHeadlineThatComesInReachesTheOpenPage() {
+        connect();
+        look(Market.share(Market.CHIP, "Demo Chip Corp"));
+        assertEquals(List.of(), facts.value(BriefingFacts.NEWS).orElse(List.of()));
+        news.told(InventedNews.entry("n1", CLOCK.instant().minusSeconds(5), "Demo Chip übernimmt Konkurrenten", "Demo", Market.CHIP));
+        assertEquals("Demo Chip übernimmt Konkurrenten", facts.value(BriefingFacts.NEWS).orElseThrow().getFirst().headline());
+        assertEquals(1, news.asked.size(), "a source is not asked again for it: " + news.asked);
+    }
+
+    /** The ideas go through dozens of shares; the sources with a small allowance are for the one the user looks at. */
+    @Test void aPageNobodyLooksAtAsksOnlyTheSourcesWithoutALimit() {
+        connect();
+        briefings.complete(Subject.of(Market.share(Market.CHIP, "Demo Chip Corp"), null, Market.MAP), Duration.ofSeconds(1));
+        assertEquals(List.of("FREE Demo Chip Corp"), news.asked);
     }
 
     @Test void whatAnotherWindowReadsReachesThePage() {

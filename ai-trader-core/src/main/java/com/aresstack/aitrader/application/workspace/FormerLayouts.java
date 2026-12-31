@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.workspace;
 
+import com.aresstack.aitrader.application.news.story.StoryFilter;
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.PanelConfiguration;
 
 import java.util.ArrayList;
@@ -13,12 +14,15 @@ import java.util.stream.Collectors;
  * What stored perspectives still hold of earlier versions.
  *
  * <p>The built-in ones were laid out in fixed pixels once. One that its user never touched gets the present layout;
- * as soon as a window was opened, closed, moved or set up in it, it stays. And "Analysten" and "Kennzahlen-Chart"
- * were windows beside "Unternehmen" before they became tabs of it.
+ * as soon as a window was opened, closed, moved or set up in it, it stays. "Analysten" and "Kennzahlen-Chart"
+ * were windows beside "Unternehmen" before they became tabs of it. And for a day the market overview came with news
+ * that did not go along with the chart beside them.
  */
 final class FormerLayouts {
     /** Recorded among the introduced templates once this was done. */
     static final String DONE = "layout-in-shares";
+    /** The same for the news of the market overview. */
+    static final String NEWS_GO_ALONG = "market-news-go-along";
 
     private record Former(Set<PanelKind> open, List<PanelConfiguration> central) { }
 
@@ -50,6 +54,15 @@ final class FormerLayouts {
         WorkspaceConfiguration renewed = new WorkspaceConfiguration(stored.id(), name, template.tools(), template.panels(),
                 template.selections());
         return StartInstrument.of(stored).map(kept -> StartInstrument.in(renewed, kept)).orElse(renewed);
+    }
+
+    /** The market overview with news that go along with the security, if they still stand on what they came with. */
+    static WorkspaceConfiguration goingAlong(WorkspaceConfiguration stored) {
+        if (!stored.id().equals("market")) return stored;
+        PanelSettings came = new PanelSettings.NewsSettings(StoryFilter.Scope.IMPORTANT);
+        return new WorkspaceConfiguration(stored.id(), stored.name(), stored.tools(), stored.panels().stream()
+                .map(panel -> !panel.inCenter() && panel.settings().equals(came) ? panel.withSettings(came.turnedToInstrument()) : panel).toList(),
+                stored.selections(), stored.scopes());
     }
 
     /**

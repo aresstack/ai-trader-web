@@ -112,7 +112,11 @@ public final class PanelRegistry implements AutoCloseable {
             case WorkspaceEvent.PanelFocused focused -> workspace.state().panel(focused.panelId()).ifPresent(panel ->
                     demo.ui.fx.assistant.AdvisorComposer.get().worksIn(panel.panelId(), panel.kind()));
             case WorkspaceEvent.LayoutReplaced replaced -> sync(replaced.state());
-            case WorkspaceEvent.PanelConfigured configured -> apply(configured.panel());
+            case WorkspaceEvent.PanelConfigured configured -> {
+                apply(configured.panel());
+                // Linked with others or set to other news, the window may be about something else now.
+                demo.ui.fx.assistant.AdvisorComposer.get().refresh();
+            }
             case WorkspaceEvent.PanelMoved moved -> apply(moved.panel());
             case WorkspaceEvent.PanelDockingChanged changed -> apply(changed.panel());
             case WorkspaceEvent.InstrumentSelected selected -> {

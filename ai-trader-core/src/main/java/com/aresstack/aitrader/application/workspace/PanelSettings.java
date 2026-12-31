@@ -23,6 +23,11 @@ import java.util.function.Predicate;
 public sealed interface PanelSettings permits PanelSettings.ChartSettings, PanelSettings.NewsSettings,
         PanelSettings.TimeAndSalesSettings, PanelSettings.WatchlistSettings, PanelSettings.CompanySettings, PanelSettings.NoSettings {
 
+    /** What a window is set to once the user gives it an instrument: whatever it showed so far, it is about that one then. */
+    default PanelSettings turnedToInstrument() {
+        return this;
+    }
+
     /** Indicator or drawing placed over the price series; computed later by the analysis module. */
     /**
      * One configured indicator of a chart window.
@@ -277,6 +282,10 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
         /** What one subscription brought; empty for all of them. */
         public static NewsSettings following(String origin) {
             return new NewsSettings(StoryFilter.Scope.FOLLOWED, origin, NewsPeriod.ALL, Set.of(), Set.of());
+        }
+
+        @Override public NewsSettings turnedToInstrument() {
+            return scope == StoryFilter.Scope.THIS ? this : with(StoryFilter.Scope.THIS, "");
         }
 
         /** Other news through the same filters; {@code origin} counts for the subscriptions only. */

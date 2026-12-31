@@ -334,6 +334,7 @@ class StoriesViewTest {
         bench.settle();
         assertEquals(own, rows(view));
         assertEquals(List.of("Dieser Wert", "Alle Regionen"), menus(view));
+        assertTrue(onFx(() -> view.aboutSecurity().getValue()), "the title names the share");
 
         onFx(() -> {
             view.turn();
@@ -343,6 +344,7 @@ class StoriesViewTest {
         assertEquals(List.of(STUDY), rows(view).stream().filter(row -> !row.startsWith("[")).toList());
         assertEquals(List.of("Wichtiges", "USA"), menus(view));
         assertEquals(Map.of(), onFx(() -> Map.copyOf(view.gaps())));
+        assertFalse(onFx(() -> view.aboutSecurity().getValue()), "and here the place alone");
         assertTrue(status(view).startsWith("1 Meldung seit Di "), status(view));
 
         onFx(() -> {
@@ -352,6 +354,7 @@ class StoriesViewTest {
         });
         await("the next share", () -> rows(view).getFirst().equals("[Direkt zu Sample Pharma]"));
         assertEquals(List.of("Dieser Wert", "Alle Regionen"), menus(view));
+        assertTrue(onFx(() -> view.aboutSecurity().getValue()));
 
         // The user may go to and fro in the drop-down as well: the place holds for every list, and a list without it is not far.
         onFx(() -> {
@@ -359,6 +362,7 @@ class StoriesViewTest {
             return null;
         });
         await("everything about the USA", () -> rows(view).equals(List.of("[Gestern]", STUDY)));
+        assertFalse(onFx(() -> view.aboutSecurity().getValue()));
         onFx(() -> {
             view.narrow(MarketScope.ALL);
             return null;

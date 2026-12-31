@@ -140,5 +140,14 @@ public interface WorkspacePanel extends AutoCloseable {
         return null;
     }
 
+    /**
+     * Whether what the window shows right now is about its instrument. One that can also show something else, such as the
+     * news that matter to everybody, says so here, and its title then does not name the instrument. Null for a window that
+     * is always about it.
+     */
+    default ObservableValue<Boolean> aboutInstrument() {
+        return null;
+    }
+
     @Override void close();
 }

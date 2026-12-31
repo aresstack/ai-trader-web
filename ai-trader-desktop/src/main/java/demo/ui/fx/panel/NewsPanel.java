@@ -102,13 +102,23 @@ final class NewsPanel implements WorkspacePanel {
             if (current != null && !current.id().equals(instrument.id())) return;
             if (source.equals(state.panelId())) picked = "";
             else view.back();
-        } else if (group.equals(state.selectionGroup()) || group.equals(PanelState.ownGroup(state.panelId()))) {
+        } else if (given(group)) {
+            picked = "";
+            current = instrument;
+            view.back();
+        } else if (group.equals(state.selectionGroup())) {
             // A company clicked in the news of a place leaves them where they are, and so does the security a start brings back.
             boolean clicked = instrument.id().equals(picked), broughtBack = current == null && source == null;
             picked = "";
             current = instrument;
             if (!clicked && !broughtBack) view.back();
         }
+    }
+
+    /** Whether a linked window got a security of its own just now, which unlinks it; one it only remembers for later does not. */
+    private boolean given(String group) {
+        return state.linked() && group.equals(PanelState.ownGroup(state.panelId()))
+                && workspace.state().panel(state.panelId()).filter(now -> !now.linked()).isPresent();
     }
 
     /** What the user narrowed the news to holds for the windows linked with this one. */
@@ -190,6 +200,11 @@ final class NewsPanel implements WorkspacePanel {
 
     @Override public ObservableMap<MarketScope.Part, String> outOfScope() {
         return view == null ? null : view.gaps();
+    }
+
+    /** On "Wichtiges" or a topic the news are not those of the security the window follows. */
+    @Override public ObservableValue<Boolean> aboutInstrument() {
+        return view == null ? null : view.aboutSecurity();
     }
 
     @Override public void close() {

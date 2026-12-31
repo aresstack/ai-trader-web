@@ -1,6 +1,5 @@
 package com.aresstack.aitrader.application.briefing;
 
-import com.aresstack.aitrader.application.LiveNews;
 import com.aresstack.aitrader.application.MarketMap;
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.SecurityInformation;
@@ -17,8 +16,8 @@ import com.aresstack.aitrader.application.events.UpcomingEvent;
 import com.aresstack.aitrader.application.events.UpcomingEvents;
 import com.aresstack.aitrader.application.fundamentals.CompanyFigures;
 import com.aresstack.aitrader.application.insider.InsiderTrades;
-import com.aresstack.aitrader.application.news.CombinedNews;
 import com.aresstack.aitrader.application.news.NewsSourceState;
+import com.aresstack.aitrader.application.news.SecurityNews;
 import com.aresstack.aitrader.application.news.SymbolLookup;
 import com.aresstack.aitrader.application.news.SymbolMatch;
 import com.aresstack.aitrader.application.research.ResearchServices;
@@ -35,10 +34,10 @@ import com.aresstack.aitrader.domain.IndexComposition;
 import com.aresstack.aitrader.domain.IndexMember;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
-import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
 import com.aresstack.aitrader.domain.events.EventKind;
 import com.aresstack.aitrader.domain.insider.InsiderRecord;
+import com.aresstack.aitrader.domain.news.NewsEntry;
 import com.aresstack.aitrader.domain.research.etf.EtfMasterFacts;
 import com.aresstack.aitrader.domain.world.LeadIndex;
 
@@ -59,6 +58,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -66,30 +66,10 @@ import java.util.stream.Stream;
  * service that is not installed leaves its part empty and the rest of the page as it is.
  */
 public final class BriefingSources {
-    /** Keeps the ranked headlines of a security between sessions, so its page has something to read at once. */
-    public interface Headlines {
-        List<NewsRanking.Ranked> load(String key);
-
-        void save(String key, List<NewsRanking.Ranked> headlines);
-
-        static Headlines forgetful() {
-            return new Headlines() {
-                @Override public List<NewsRanking.Ranked> load(String key) {
-                    return List.of();
-                }
-
-                @Override public void save(String key, List<NewsRanking.Ranked> headlines) {
-                }
-            };
-        }
-    }
-
     /** Daily prices the figures over five years and a valuation against the last years need, and those a comparison of the last weeks needs. */
     private static final int YEARS = 1_520, YEAR = 300;
     private static final int HEADLINES = 24;
     private static final Duration NEWS_WINDOW = Duration.ofDays(21);
-    /** One list of the broker's headlines serves every page read within this time. */
-    private static final Duration SHARED_LIST = Duration.ofSeconds(60);
     /** Company figures of others only serve a comparison; they are read again rarely. */
     private static final Duration PEER_FIGURES = Duration.ofDays(30), PEER_AGAIN = Duration.ofHours(12);
     /** Members of an index small enough to read each one's prices for the page. */
@@ -99,38 +79,29 @@ public final class BriefingSources {
 
     private final Clock clock;
     private final MarketOverview overview;
-    private final LiveNews feed;
     private final SecurityInformation information;
     private final Supplier<MarketMap> map;
     private final CompanyDirectory directory;
     private final Collection<LeadIndex> leads;
     private final ResearchServices services;
-    private final Headlines headlines;
     private final Function<Instrument, ProductState> products;
     private final Map<String, Instant> askedForPeers = new ConcurrentHashMap<>();
-    private List<NewsHeadline> sharedList;
-    private NewsSourceState sharedState;
-    private Instant sharedAt;
 
     /**
-     * @param feed        the broker's headlines; null without them
      * @param information company figures and ratings; null without them
      * @param map         the collected index members
      * @param leads       lead index per country
      * @param products    reads how a derivative stands, null when it cannot; blocking
      */
-    public BriefingSources(Clock clock, MarketOverview overview, LiveNews feed, SecurityInformation information, Supplier<MarketMap> map,
-                           CompanyDirectory directory, Collection<LeadIndex> leads, ResearchServices services, Headlines headlines,
-                           Function<Instrument, ProductState> products) {
+    public BriefingSources(Clock clock, MarketOverview overview, SecurityInformation information, Supplier<MarketMap> map, CompanyDirectory directory,
+                           Collection<LeadIndex> leads, ResearchServices services, Function<Instrument, ProductState> products) {
         this.clock = clock;
         this.overview = overview;
-        this.feed = feed;
         this.information = information;
         this.map = map;
         this.directory = directory;
         this.leads = List.copyOf(leads);
         this.services = services;
-        this.headlines = headlines;
         this.products = products;
     }
 
@@ -162,6 +133,11 @@ public final class BriefingSources {
         };
         services.find(UpcomingEvents.class).ifPresentOrElse(upcoming -> upcoming.onChange(dates),
                 () -> services.find(EventCalendar.class).ifPresent(calendar -> calendar.onChange(changes -> dates.run())));
+        // News come in all the time; a page nobody looks at takes them over when somebody does.
+        services.find(SecurityNews.class).ifPresent(news -> news.onChange(() -> {
+            Set<String> open = briefings.watched().stream().map(known -> known.subject().key()).collect(Collectors.toSet());
+            if (!open.isEmpty()) briefings.changed(BriefingFacts.NEWS, subject -> open.contains(subject.key()));
+        }));
     }
 
     /** What a security is looked at next to. */
@@ -294,44 +270,30 @@ public final class BriefingSources {
 
     // ── News and dates ────────────────────────────────────────
 
+    /** The same news the news window shows for it; what the program has already is there at once. */
     private final class News implements Source<List<NewsRanking.Ranked>> {
         @Override public List<NewsRanking.Ranked> stored(Subject subject) {
-            List<NewsRanking.Ranked> kept = headlines.load(Subject.key(subject.company()));
-            return kept.isEmpty() ? null : kept;
+            List<NewsRanking.Ranked> known = services.find(SecurityNews.class).map(news -> ranked(subject, news.known(subject.company(), since()))).orElse(List.of());
+            return known.isEmpty() ? null : known;
         }
 
         @Override public void read(Subject subject, Answer<List<NewsRanking.Ranked>> answer) {
-            CombinedNews combined = services.find(CombinedNews.class).orElse(null);
-            if (combined == null) return;
-            Instrument company = subject.company();
-            Instant now = clock.instant();
-            List<NewsHeadline> broker;
-            NewsSourceState state;
-            synchronized (headlines) {
-                if (sharedAt == null || Duration.between(sharedAt, now).compareTo(SHARED_LIST) >= 0) readBroker(now);
-                broker = sharedList;
-                state = sharedState;
-            }
-            CombinedNews.Result result = combined.combine(broker, state, company);
-            List<NewsRanking.Ranked> ranked = NewsRanking.of(result.entries(), company.id(), company.name(), now).stream()
-                    .filter(item -> item.time().isAfter(now.minus(NEWS_WINDOW))).limit(HEADLINES).toList();
+            SecurityNews news = services.find(SecurityNews.class).orElse(null);
+            if (news == null) return;
+            SecurityNews.Found found = news.read(subject.company(), since(), answer.shown() ? SecurityNews.Effort.FULL : SecurityNews.Effort.FREE);
+            List<NewsRanking.Ranked> ranked = ranked(subject, found.entries());
             // An empty list while no source answered is no news about the company.
-            boolean silent = state.status() == NewsSourceState.Status.FAILED && ranked.isEmpty();
-            if (silent) throw new IllegalStateException(state.message().isBlank() ? "Nachrichten sind gerade nicht erreichbar." : state.message());
+            if (ranked.isEmpty() && !found.reached()) throw new IllegalStateException("Nachrichten sind gerade nicht erreichbar.");
             answer.found(ranked);
-            if (!ranked.isEmpty()) headlines.save(Subject.key(company), ranked);
         }
-    }
 
-    private void readBroker(Instant now) {
-        try {
-            sharedList = feed == null ? List.of() : feed.load(now.minus(NEWS_WINDOW));
-            sharedState = feed == null ? NewsSourceState.off("") : NewsSourceState.ok(now);
-            sharedAt = now;
-        } catch (RuntimeException failure) {
-            sharedList = List.of();
-            sharedState = NewsSourceState.failed(failure.getMessage() == null ? "" : failure.getMessage());
-            sharedAt = null;
+        private Instant since() {
+            return clock.instant().minus(NEWS_WINDOW);
+        }
+
+        private List<NewsRanking.Ranked> ranked(Subject subject, List<NewsEntry> entries) {
+            Instrument company = subject.company();
+            return NewsRanking.of(entries, company.id(), company.name(), clock.instant()).stream().filter(item -> item.time().isAfter(since())).limit(HEADLINES).toList();
         }
     }
 
@@ -532,6 +494,10 @@ public final class BriefingSources {
 
             @Override public boolean wanted() {
                 return true;
+            }
+
+            @Override public boolean shown() {
+                return false;
             }
         });
     }

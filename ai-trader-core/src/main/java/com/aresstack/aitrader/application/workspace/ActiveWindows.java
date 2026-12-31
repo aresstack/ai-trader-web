@@ -13,6 +13,9 @@ import java.util.Set;
  * closed, parked or hidden, the one worked in before takes over; of the windows nobody has worked in yet,
  * the topmost of the centre counts.
  *
+ * <p>A window that is about something else at the moment, such as the important news, does not lead, whatever
+ * instrument it keeps for later ({@link PanelState#aboutInstrument()}).
+ *
  * <p>A list shows many instruments and never leads by itself. One picked in it does: the followers show it
  * until the user turns to a window that leads. The same holds for the instrument of a leading window that
  * follows from now on: linking it changes nothing, whichever window lies behind it.
@@ -48,13 +51,13 @@ final class ActiveWindows {
     /**
      * The user worked with an instrument.
      *
-     * @param key     the selection key it is kept under
+     * @param key     the selection key it is kept under; null when the window is about something else at the moment
      * @param panelId the window it happened in; null for lists, chat and tools
      */
     synchronized void worked(WorkspaceState state, String key, String panelId) {
         Trail trail = trail(state.perspectiveId());
         // A window without an instrument does not take the focus away from the last one that has one.
-        if (state.selection(key).isPresent()) trail.key = key;
+        if (key != null && state.selection(key).isPresent()) trail.key = key;
         PanelState panel = panelId == null ? null : state.panel(panelId).orElse(null);
         if (panel == null || !panel.kind().instrumentBound()) return;
         trail.windows.remove(panelId);
@@ -65,7 +68,7 @@ final class ActiveWindows {
         if (leads(state, panel) && state.selection(panel.selectionGroup()).isPresent()) trail.held = false;
     }
 
-    /** A window follows from now on. If it was the one that led, none takes its place: its instrument stays. */
+    /** A window follows from now on, or is about something else. If it was the one that led, none takes its place: its instrument stays. */
     synchronized void follows(String perspectiveId, String panelId) {
         Trail trail = trail(perspectiveId);
         if (trail.handed != null && trail.handed.panelId().equals(panelId)) trail.held = true;
@@ -160,7 +163,7 @@ final class ActiveWindows {
     }
 
     private static boolean leads(WorkspaceState state, PanelState panel) {
-        return panel.kind().instrumentBound() && !panel.followsFocus() && state.onScreen(panel);
+        return panel.kind().instrumentBound() && panel.aboutInstrument() && !panel.followsFocus() && state.onScreen(panel);
     }
 
     private Trail trail(String perspectiveId) {

@@ -18,7 +18,7 @@ import java.util.zip.CRC32;
 public record AlertMemory(Map<String, String> values) {
     public static final AlertMemory EMPTY = new AlertMemory(Map.of());
     /** So many handled happenings are remembered; older ones are never reported again by their sources. */
-    private static final int REMEMBERED = 160;
+    private static final int REMEMBERED = 400;
 
     public AlertMemory {
         values = values == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(values));

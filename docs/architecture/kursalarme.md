@@ -62,7 +62,9 @@ Was die Arten vom übrigen Programm wissen müssen, holen sie über `application
 Basiswert eines Knock-outs (`ProductBarriers`), Termine (`ComingDates`), offene und ausgeführte Orders
 (`OwnOrders`), Nachrichten (`Headlines`), Insidergeschäfte (`InsiderReports`) und Bewertungen
 (`AnalystRatings`). `AlertSupplies` verbindet sie mit den laufenden Diensten. Bei einem Schein zählen Nachrichten,
-Termine und Zahlen des Basiswerts, denn die bewegen ihn.
+Termine und Zahlen des Basiswerts, denn die bewegen ihn. Nachrichten kommen aus dem
+[gemeinsamen Bestand](nachrichten-bestand.md): Alle drei Minuten lässt `Headlines` die Quellen lesen, falls das nicht gerade
+geschehen ist. Taucht eine schon gemeldete Meldung später bei einer weiteren Quelle auf, bleibt sie gemeldet (`Happening.ids`).
 
 `pattern` wohnt bei der Mustererkennung (`analysis.evidence.PatternCondition`).
 Sie sieht jeden fertigen Tag genau einmal an, mit denselben Regeln wie der Chart. Eine Kerzenform zählt mit ihrem

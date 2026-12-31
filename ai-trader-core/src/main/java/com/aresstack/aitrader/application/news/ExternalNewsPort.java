@@ -21,6 +21,14 @@ public interface ExternalNewsPort {
         return "";
     }
 
+    /**
+     * Whether it answers only a few questions a day or lets the next one wait. It is then asked about a single security
+     * only for somebody who waits for that one, never for a whole list of them.
+     */
+    default boolean scarce() {
+        return false;
+    }
+
     /** General market news and blogs. */
     List<ExternalNewsItem> marketNews(Instant now);
 

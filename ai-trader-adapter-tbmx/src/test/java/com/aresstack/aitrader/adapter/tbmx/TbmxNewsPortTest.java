@@ -36,7 +36,6 @@ class TbmxNewsPortTest {
         assertEquals(java.util.List.of("DE", "276"), news.getFirst().countryIds());
         assertTrue(news.get(1).countryIds().isEmpty());
         assertEquals("", news.get(1).source());
-        assertEquals(com.aresstack.aitrader.domain.NewsHistoryMode.SNAPSHOT, port.historyMode());
     }
 
     private static final String ON_ONE = "{\"id\":\"a\",\"modifiedTime\":3000,\"headline\":\"Synthetic A\",\"instrumentIds\":[\"DEMO1\",\"DEMO2\"]}";

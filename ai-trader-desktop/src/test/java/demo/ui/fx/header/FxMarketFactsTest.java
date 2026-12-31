@@ -39,7 +39,7 @@ class FxMarketFactsTest {
                 new RateQuote("EFFR", "Effektiver Leitzins der USA", "", LocalDate.parse("2026-12-28"), 3.58, "Zielband der Fed 3.50 bis 3.75 %"));
         InterestRatesPort ecb = rates("ecb", "Europäische Zentralbank", "Quelle: Statistik der EZB.",
                 new RateQuote("ECBDFR", "Leitzins der EZB (Einlagesatz)", "", LocalDate.parse("2026-12-28"), 2.0, ""));
-        MarketContext context = new MarketContext(List::of, null, List.of(fed, ecb), null, null, Clock.systemUTC());
+        MarketContext context = new MarketContext(null, List.of(fed, ecb), null, null, Clock.systemUTC());
         MarketOverview market = new MarketOverview(query -> List.of(), instrument -> List.of(), List::of);
 
         FxMarketFacts[] facts = new FxMarketFacts[1];

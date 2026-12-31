@@ -1,6 +1,5 @@
 package com.aresstack.aitrader.application.news;
 
-import com.aresstack.aitrader.application.LiveNews;
 import com.aresstack.aitrader.application.sources.NotCovered;
 import com.aresstack.aitrader.application.sources.SourceTrouble;
 import com.aresstack.aitrader.domain.Instrument;
@@ -15,11 +14,14 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
@@ -148,37 +150,36 @@ public final class CombinedNews {
      *                      or none is assigned
      * @param externalState state of the additional sources taken together: fresh as soon as one of them is
      * @param sources       every additional source on its own
+     * @param silent        why sources that were asked about one company had nothing new, each with its name
      */
     public record Result(List<NewsEntry> entries, NewsComparison comparison, SymbolMatch symbol,
-                         NewsSourceState externalState, List<SourceResult> sources) {
+                         NewsSourceState externalState, List<SourceResult> sources, List<String> silent) {
         public Result {
             entries = List.copyOf(entries);
             sources = sources == null ? List.of() : List.copyOf(sources);
-        }
-
-        public Optional<NewsEntry> entry(String id) {
-            for (NewsEntry entry : entries) {
-                if (entry.id().equals(id)) return Optional.of(entry);
-                for (NewsEntry similar : entry.similar()) if (similar.id().equals(id)) return Optional.of(similar);
-            }
-            return Optional.empty();
-        }
-
-        /** Rows for the news table. */
-        public List<NewsHeadline> headlines() {
-            return entries.stream().map(NewsEntry::headline).toList();
+            silent = silent == null ? List.of() : List.copyOf(silent);
         }
     }
 
     /**
-     * Merge broker headlines that were already loaded with the additional source.
+     * Everything the additional sources list in general, merged with broker headlines that were already loaded.
      *
      * @param comdirect      headlines of the broker feed; empty when the load failed
      * @param comdirectState outcome of the broker load
-     * @param instrument     selected instrument whose company news are added; null for market news only
      */
-    public Result combine(List<NewsHeadline> comdirect, NewsSourceState comdirectState, Instrument instrument) {
-        return combine(comdirect, comdirectState, instrument, source -> true);
+    public Result combine(List<NewsHeadline> comdirect, NewsSourceState comdirectState) {
+        return combine(comdirect, comdirectState, null, source -> true, source -> false);
+    }
+
+    /**
+     * What the additional sources have on one security alone, merged with the broker headlines it stands in: their lists on
+     * its company. An index has none; what moves its market is among the general news and not about the index.
+     *
+     * @param asked the sources whose list on the company may be read when it is due; those of the others, like every
+     *              general list, stand as they were read last
+     */
+    public Result about(List<NewsHeadline> comdirect, NewsSourceState comdirectState, Instrument instrument, Predicate<ExternalNewsPort> asked) {
+        return combine(comdirect, comdirectState, Objects.requireNonNull(instrument), source -> false, asked);
     }
 
     /**
@@ -188,26 +189,34 @@ public final class CombinedNews {
      */
     public Result combineAgain(String provider, List<NewsHeadline> comdirect, NewsSourceState comdirectState) {
         readAgain(provider);
-        return combine(comdirect, comdirectState, null, source -> source.provider().equals(provider));
+        return combine(comdirect, comdirectState, null, source -> source.provider().equals(provider), source -> false);
     }
 
-    /** @param asked whether a source may be read when it is due; the others stand as they were read last */
-    private Result combine(List<NewsHeadline> comdirect, NewsSourceState comdirectState, Instrument instrument, Predicate<ExternalNewsPort> asked) {
+    /**
+     * @param instrument null for everything
+     * @param general    whether the general list of a source may be read when it is due; those of the others stand as they were read last
+     * @param single     the same for its list on the company
+     */
+    private Result combine(List<NewsHeadline> comdirect, NewsSourceState comdirectState, Instrument instrument,
+                           Predicate<ExternalNewsPort> general, Predicate<ExternalNewsPort> single) {
         Instant now = clock.instant();
         SymbolMatch symbol = instrument == null ? SymbolMatch.none("") : Objects.requireNonNullElse(
                 symbols.symbolOf(instrument), SymbolMatch.none(""));
         List<ExternalNewsItem> items = new ArrayList<>();
         List<SourceResult> results = new ArrayList<>();
+        List<String> silent = new ArrayList<>();
         NewsSourceState state = null;
         for (ExternalNewsPort source : sources) {
-            Listing market = market(source, now, asked.test(source));
+            Listing market = market(source, now, general.test(source));
             int count = market.items().size();
-            items.addAll(market.items());
+            if (instrument == null) items.addAll(market.items());
             NewsSourceState own = market.state();
-            if (symbol.known()) {
-                Listing company = company(source, symbol.symbol(), now, asked.test(source));
+            Listing company = symbol.known() ? company(source, symbol.symbol(), now, single.test(source)) : UNREAD;
+            // A list nobody asked for yet says nothing about its source.
+            if (company != UNREAD) {
                 for (ExternalNewsItem item : company.items()) items.add(item.withLinks(companyLinks(item, symbol)));
                 count += company.items().size();
+                if (single.test(source) && silent(company.state())) silent.add(source.label() + ": " + company.state().message());
                 // One source alone counts as it always did: a failing part makes it stale or failed.
                 // Next to others, a source that delivers one of its two lists is still a working source.
                 own = sources.size() == 1 ? worse(own, company.state()) : better(own, company.state());
@@ -215,32 +224,28 @@ public final class CombinedNews {
             results.add(new SourceResult(source.provider(), source.label(), count, own));
             state = state == null ? own : better(state, own);
         }
-        NewsMerger.Result merged = merger.merge(comdirect, comdirectState,
+        NewsMerger.Result merged = merger.merge(instrument == null ? comdirect : concerning(comdirect, items, instrument), comdirectState,
                 new NewsMerger.External(externalProvider(), externalLabel(), items, state));
-        List<NewsEntry> entries;
-        if (instrument != null && symbol.known()) {
-            entries = merged.entries().stream().map(entry -> tagged(entry, symbol.symbol(), instrument.id())).toList();
-        } else if (instrument != null && instrument.isIndex() && instrument.isin().length() >= 2) {
-            // An index has no company news; what belongs to it is the general news of its country's market.
-            String country = instrument.isin().substring(0, 2).toUpperCase(java.util.Locale.ROOT);
-            entries = merged.entries().stream().map(entry -> marketTagged(entry, country, instrument.id())).toList();
-        } else {
-            entries = merged.entries();
-        }
-        return new Result(entries, merged.comparison(), symbol, state, results);
+        List<NewsEntry> entries = merged.entries();
+        if (symbol.known()) entries = entries.stream().map(entry -> tagged(entry, symbol.symbol(), instrument.id())).toList();
+        if (instrument != null) entries = entries.stream().filter(entry -> concerns(entry, instrument.id())).toList();
+        return new Result(entries, merged.comparison(), symbol, state, results, silent);
     }
 
-    /** Load the broker headlines through the given feed and combine them. A failing feed is reported, not thrown. */
-    public Result load(LiveNews feed, Instant since, Instrument instrument) {
-        List<NewsHeadline> headlines = List.of();
-        NewsSourceState state;
-        try {
-            headlines = feed.load(since);
-            state = NewsSourceState.ok(clock.instant());
-        } catch (RuntimeException failure) {
-            state = NewsSourceState.failed(message(failure));
-        }
-        return combine(headlines, state, instrument);
+    /** The broker headlines that are about the security, and those a source has as well: the same report has to become one. */
+    private static List<NewsHeadline> concerning(List<NewsHeadline> comdirect, List<ExternalNewsItem> items, Instrument instrument) {
+        Set<String> titles = new HashSet<>();
+        for (ExternalNewsItem item : items) titles.add(NewsMerger.normalized(item.title()));
+        return comdirect.stream().filter(headline -> headline.mentions(instrument.id()) || titles.contains(NewsMerger.normalized(headline.headline()))).toList();
+    }
+
+    private static boolean concerns(NewsEntry entry, String instrumentId) {
+        return entry.headline().mentions(instrumentId) || entry.similar().stream().anyMatch(other -> concerns(other, instrumentId));
+    }
+
+    /** Whether a source could not answer. That it has nothing on a company, or that the user switched it off, is an answer. */
+    private static boolean silent(NewsSourceState state) {
+        return !state.ok() && state.status() != NewsSourceState.Status.OFF && !state.message().equals(EMPTY) && !state.message().isBlank();
     }
 
     /**
@@ -252,7 +257,7 @@ public final class CombinedNews {
         if (items == null || items.isEmpty()) throw new IllegalArgumentException("Die Liste enthält keine Meldungen.");
         Instant now = clock.instant();
         String key = external.provider() + (symbol == null || symbol.isBlank() ? "/market"
-                : "/company/" + symbol.strip().toUpperCase(java.util.Locale.ROOT));
+                : "/company/" + symbol.strip().toUpperCase(Locale.ROOT));
         List<ExternalNewsItem> known = store.read(key).map(ExternalNewsStore.Listing::items).orElse(List.of());
         store.write(key, new ExternalNewsStore.Listing(now, remember(items, known)));
         lastAttempt.put(key, now);
@@ -284,30 +289,16 @@ public final class CombinedNews {
                 entry.language(), entry.firstSeen(), entry.precision());
     }
 
-    /** General news of a country's market carry the id of that country's selected index, so the instrument filter finds them. */
-    private static NewsEntry marketTagged(NewsEntry entry, String country, String instrumentId) {
-        boolean market = entry.links().stream()
-                .anyMatch(link -> link.scope() == NewsScope.MARKET && link.key().equalsIgnoreCase(country));
-        List<NewsEntry> similar = entry.similar().stream().map(other -> marketTagged(other, country, instrumentId)).toList();
-        NewsHeadline row = entry.headline();
-        if (market && !row.mentions(instrumentId)) {
-            List<String> ids = new ArrayList<>(row.instrumentIds());
-            ids.add(instrumentId);
-            row = new NewsHeadline(row.id(), row.time(), row.headline(), row.source(), ids, row.countryIds());
-        }
-        return new NewsEntry(row, entry.evidence(), similar, entry.kind(), entry.exclusivity(), entry.links(),
-                entry.language(), entry.firstSeen(), entry.precision());
-    }
-
     /**
-     * One of the sources for somebody who reads it on their own, e.g. whoever looks for the reason a share fell. What it
-     * answers comes from the lists read here, so a source with a small allowance is asked once for all of them.
+     * One of the sources for somebody who looks something up there that is more than news, e.g. a company's filings. What it
+     * answers comes from the lists read here, so the source is asked once for both.
      */
     public ExternalNewsPort shared(ExternalNewsPort source) {
         return new ExternalNewsPort() {
             @Override public String provider() { return source.provider(); }
             @Override public String label() { return source.label(); }
             @Override public String accessNote() { return source.accessNote(); }
+            @Override public boolean scarce() { return source.scarce(); }
             @Override public List<ExternalNewsItem> marketNews(Instant now) { return delivered(market(source, now, true)); }
             @Override public List<ExternalNewsItem> companyNews(String symbol, Instant now) { return delivered(company(source, symbol, now, true)); }
         };
@@ -328,6 +319,9 @@ public final class CombinedNews {
 
     private record Listing(List<ExternalNewsItem> items, NewsSourceState state) {
     }
+
+    /** What is known of a list nobody has read yet. */
+    private static final Listing UNREAD = new Listing(List.of(), NewsSourceState.failed(""));
 
     private interface Source {
         List<ExternalNewsItem> read();
@@ -368,7 +362,7 @@ public final class CombinedNews {
         Optional<ExternalNewsStore.Listing> known = store.read(key);
         NewsSourceState failure = lastFailure.get(key);
         if (failure != null) return withKept(known, failure);
-        return known.isEmpty() || known.get().items().isEmpty() ? new Listing(List.of(), NewsSourceState.failed(""))
+        return known.isEmpty() || known.get().items().isEmpty() ? UNREAD
                 : new Listing(known.get().items(), NewsSourceState.ok(known.get().fetchedAt()));
     }
 

@@ -47,30 +47,21 @@ class ContextToolsTest {
         return ((DeskToolResult.Text) toolbox.find(tool).orElseThrow().handler().call(arguments)).text();
     }
 
-    /** For whoever compares the sources, e.g. on why a share fell; the advisors' news come from the news desk. */
-    @Test void everySourceAnswersOnItsOwnAndIsAskedOnce() {
-        ExternalNewsPort first = source("eins", "Quelle Eins", item("eins", "Demo warns", "https://a.example.com/x", "2026-12-29T09:00:00Z", ""));
-        ExternalNewsPort off = new ExternalNewsPort() {
-            @Override public String provider() { return "zwei"; }
-            @Override public String label() { return "Quelle Zwei"; }
-            @Override public List<ExternalNewsItem> marketNews(Instant now) { return List.of(); }
-            @Override public List<ExternalNewsItem> companyNews(String symbol, Instant now) { throw new SwitchedOff("nicht eingerichtet"); }
-        };
-        MarketContext context = new MarketContext(() -> List.of(first, off), null, List.of(), null, null, Clock.fixed(NOW, ZoneOffset.UTC));
-        List<MarketContext.Answer<ExternalNewsItem>> answers = context.news("demo", provider -> true);
-        assertEquals(List.of("Demo warns"), answers.getFirst().items().stream().map(ExternalNewsItem::title).toList());
-        assertEquals("nicht eingerichtet", answers.getLast().failure());
-        context.news("DEMO", "eins"::equals);
+    @Test void aCompanysFilingsAreAskedForOnceInAWhile() {
+        MarketContext context = new MarketContext(source("sec", "SEC-Pflichtmeldungen", item("sec", "Demo warns", "https://a.example.com/x", "2026-12-29T09:00:00Z", "")),
+                List.of(), null, null, Clock.fixed(NOW, ZoneOffset.UTC));
+        assertEquals(List.of("Demo warns"), context.filings("demo").items().stream().map(ExternalNewsItem::title).toList());
+        assertEquals("", context.filings("DEMO").failure());
         assertEquals(1, asked.get());
-        assertEquals("liefert nur Unternehmensmeldungen", context.news("", "eins"::equals).getFirst().failure());
+        assertTrue(new MarketContext(null, List.of(), null, null, Clock.fixed(NOW, ZoneOffset.UTC)).filings("DEMO").failed());
     }
 
     @Test void aFilingFoundByTheCompanyNameSaysThatItMayMeanAnotherCompany() throws Exception {
         ExternalNewsItem byName = new ExternalNewsItem("sec", NewsKind.NEWS, "Demo Farms sold", "Verlag", "en", "https://a.example.com/farm",
                 Instant.parse("2026-12-29T10:00:00Z"), null, NOW, List.of(NewsLink.company("DEMO", false)), "");
         ExternalNewsItem bySymbol = item("sec", "Demo warns", "https://a.example.com/x", "2026-12-29T09:00:00Z", "");
-        MarketContext context = new MarketContext(List::of, source("sec", "SEC-Pflichtmeldungen", byName, bySymbol), List.of(), null,
-                null, Clock.fixed(NOW, ZoneOffset.UTC));
+        MarketContext context = new MarketContext(source("sec", "SEC-Pflichtmeldungen", byName, bySymbol), List.of(), null, null,
+                Clock.fixed(NOW, ZoneOffset.UTC));
         DeskToolbox toolbox = new DeskToolbox();
         ContextTools.register(toolbox, context);
 
@@ -93,8 +84,8 @@ class ContextToolsTest {
         };
         DataSources sources = new DataSources(Clock.fixed(NOW, ZoneOffset.UTC));
         sources.add(new DataSource("bank", "Bank", DataSource.Group.RATES, "Zinsen", "frei"), null, null);
-        MarketContext context = new MarketContext(List::of, source("sec", "SEC-Pflichtmeldungen"), List.of(Watched.rates(sources, rates)),
-                null, sources, Clock.fixed(NOW, ZoneOffset.UTC));
+        MarketContext context = new MarketContext(source("sec", "SEC-Pflichtmeldungen"), List.of(Watched.rates(sources, rates)), null, sources,
+                Clock.fixed(NOW, ZoneOffset.UTC));
         DeskToolbox toolbox = new DeskToolbox();
         ContextTools.register(toolbox, context);
 

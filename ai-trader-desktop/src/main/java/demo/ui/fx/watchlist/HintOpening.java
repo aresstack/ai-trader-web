@@ -78,7 +78,7 @@ final class HintOpening {
     private void open(WorkspaceCommand.OpenInstrumentPanel wanted, boolean years) {
         WorkspaceState state = workspace.state();
         Optional<PanelState> there = state.panels().stream().filter(panel -> panel.kind() == wanted.kind())
-                .filter(panel -> state.selectionOf(panel.panelId()).map(selection -> selection.instrument().id().equals(wanted.instrument().id())).orElse(false))
+                .filter(panel -> state.subjectOf(panel.panelId()).map(selection -> selection.instrument().id().equals(wanted.instrument().id())).orElse(false))
                 .filter(panel -> !years || showsYears(panel)).findFirst();
         if (there.isPresent()) {
             String id = there.get().panelId();

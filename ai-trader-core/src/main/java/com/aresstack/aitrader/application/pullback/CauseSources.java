@@ -1,17 +1,16 @@
 package com.aresstack.aitrader.application.pullback;
 
-import com.aresstack.aitrader.application.LiveNews;
 import com.aresstack.aitrader.application.SecurityInformation;
-import com.aresstack.aitrader.application.context.MarketContext;
 import com.aresstack.aitrader.application.events.CalendarEntry;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.events.EventQuery;
 import com.aresstack.aitrader.application.insider.InsiderTrades;
+import com.aresstack.aitrader.application.news.NewsMerger;
+import com.aresstack.aitrader.application.news.SecurityNews;
 import com.aresstack.aitrader.application.news.SymbolLookup;
 import com.aresstack.aitrader.application.news.SymbolMatch;
 import com.aresstack.aitrader.domain.AnalystOpinions;
 import com.aresstack.aitrader.domain.AnalystRating;
-import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.Trend;
 import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.events.EventKind;
@@ -19,48 +18,45 @@ import com.aresstack.aitrader.domain.events.MarketPhase;
 import com.aresstack.aitrader.domain.insider.InsiderRecord;
 import com.aresstack.aitrader.domain.insider.InsiderTransaction;
 import com.aresstack.aitrader.domain.insider.InsiderTransactionType;
-import com.aresstack.aitrader.domain.news.ExternalNewsItem;
+import com.aresstack.aitrader.domain.news.NewsEntry;
+import com.aresstack.aitrader.domain.news.NewsEvidence;
 import com.aresstack.aitrader.domain.news.NewsScope;
 import com.aresstack.aitrader.domain.pullback.CauseKind;
 import com.aresstack.aitrader.domain.pullback.CauseReport;
 import com.aresstack.aitrader.domain.pullback.PullbackStock;
 
 import java.math.BigDecimal;
-import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
-import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
- * The sources the application already has, asked for the reason of a fall: event calendar, broker
- * news, news providers for US companies, mandatory announcements, analysts and insider reports.
- * Each one stands alone, so a failing one only says why it is silent.
+ * The sources the application already has, asked for the reason of a fall: event calendar, the program's news
+ * with the companies' mandatory announcements, analysts and insider reports. Each one stands alone, so a
+ * failing one only says why it is silent.
  */
 public final class CauseSources {
-    /** Providers with a small daily allowance or a long wait between two questions. */
-    static final Set<String> SCARCE_PROVIDERS = Set.of("gdelt", "marketaux");
     /** Prefix of reports that are opened inside the application instead of at an address. */
     public static final String BROKER = "broker:";
     private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
-    private static final int MOST = 60;
+    private static final int MOST = CauseResearch.MOST;
 
     private CauseSources() {
     }
 
     /** Everything there is, the cheapest first. A supplier may give null while its part is not there. */
-    public static List<CauseSource> of(Supplier<EventCalendar> calendar, Supplier<LiveNews> broker, Supplier<MarketContext> context,
-                                       Supplier<InsiderTrades> insiders, Supplier<SecurityInformation> information, SymbolLookup symbols, Clock clock) {
-        return List.of(calendar(calendar, symbols), broker(broker, clock), filings(context, symbols),
-                news("Nachrichten", CauseSource.Effort.REQUEST, context, symbols, provider -> !SCARCE_PROVIDERS.contains(provider)),
-                analysts(information), insiders(insiders),
-                news("Nachrichtensuche", CauseSource.Effort.SCARCE, context, symbols, SCARCE_PROVIDERS::contains));
+    public static List<CauseSource> of(Supplier<EventCalendar> calendar, Supplier<SecurityNews> news, Supplier<InsiderTrades> insiders,
+                                       Supplier<SecurityInformation> information, SymbolLookup symbols) {
+        return List.of(calendar(calendar, symbols), news(CauseSource.Effort.NONE, news, symbols), news(CauseSource.Effort.REQUEST, news, symbols),
+                analysts(information), insiders(insiders), news(CauseSource.Effort.SCARCE, news, symbols));
     }
 
     /** Quarterly figures with their surprise, and dividends. */
@@ -120,99 +116,60 @@ public final class CauseSources {
                 null, MarketPhase.BEFORE_OPEN, entry.source().url(), "de", true), CauseKind.DIVIDEND, "Dividendenabschlag " + amount);
     }
 
-    /** The broker's own headlines, tagged with the instruments they speak of; read at most every five minutes for all stocks together. */
-    public static CauseSource broker(Supplier<LiveNews> news, Clock clock) {
-        return new CauseSource() {
-            private List<NewsHeadline> headlines = List.of();
-            private Instant readAt = Instant.MIN;
-            private String failure = "";
-
-            @Override public String name() {
-                return "comdirect";
-            }
-
-            @Override public Effort effort() {
-                return Effort.NONE;
-            }
-
-            @Override public Answer reports(PullbackStock stock, Instant from, Instant until) {
-                List<NewsHeadline> known = read(from);
-                List<CauseCandidate> found = new ArrayList<>();
-                for (NewsHeadline headline : known) {
-                    if (headline.time() == null || headline.time().isBefore(from) || headline.time().isAfter(until)) continue;
-                    boolean tagged = headline.mentions(stock.instrument().id());
-                    if (!tagged && !HeadlineRules.names(headline.headline(), stock.name())) continue;
-                    found.add(CauseCandidate.headline(CauseReport.at(BROKER + headline.id(), headline.headline(), headline.source().isBlank() ? "comdirect" : headline.source(),
-                            headline.time(), BERLIN, "", "de", tagged)));
-                }
-                return new Answer(found, failure.isEmpty() ? List.of() : List.of("comdirect: " + failure));
-            }
-
-            private synchronized List<NewsHeadline> read(Instant from) {
-                Instant now = clock.instant();
-                if (Duration.between(readAt.equals(Instant.MIN) ? Instant.EPOCH : readAt, now).compareTo(Duration.ofMinutes(5)) < 0) return headlines;
-                LiveNews feed = news.get();
-                if (feed == null) return List.of();
-                readAt = now;
-                try {
-                    headlines = feed.load(from);
-                    failure = "";
-                } catch (RuntimeException unavailable) {
-                    failure = message(unavailable);
-                }
-                return headlines;
-            }
+    /**
+     * What the program's news say about the company, the same the news window shows; no source is asked for it beside the
+     * others. Each effort brings what the one below it does, and more.
+     */
+    public static CauseSource news(CauseSource.Effort effort, Supplier<SecurityNews> news, SymbolLookup symbols) {
+        String name = switch (effort) {
+            case NONE -> "Gelesene Nachrichten";
+            case REQUEST -> "Nachrichten";
+            case SCARCE -> "Nachrichtensuche";
         };
-    }
-
-    /** Headlines of the news providers for US companies, asked by ticker symbol. */
-    public static CauseSource news(String name, CauseSource.Effort effort, Supplier<MarketContext> context, SymbolLookup symbols, Predicate<String> providers) {
         return source(name, effort, (stock, from, until) -> {
-            MarketContext source = context.get();
-            if (source == null) return CauseSource.Answer.of(List.of());
-            SymbolMatch symbol = symbols.symbolOf(stock.instrument());
-            if (symbol == null || !symbol.known()) return noSymbol(stock);
-            List<CauseCandidate> found = new ArrayList<>();
-            List<String> silent = new ArrayList<>();
-            for (MarketContext.Answer<ExternalNewsItem> answer : source.news(symbol.symbol(), providers)) {
-                // A source the user switched off is his choice, not a gap worth mentioning.
-                if (answer.failed() && !answer.failure().equals("ausgeschaltet")) silent.add(answer.label() + ": " + answer.failure());
-                for (ExternalNewsItem item : answer.items()) candidate(item, answer.label(), symbol.certain(), stock, from, until).ifPresent(found::add);
+            SecurityNews known = news.get();
+            if (known == null) return CauseSource.Answer.of(List.of());
+            if (effort == CauseSource.Effort.NONE) return CauseSource.Answer.of(candidates(known.known(stock.instrument(), from), stock, from, until));
+            SecurityNews.Found found = known.read(stock.instrument(), from, effort == CauseSource.Effort.REQUEST ? SecurityNews.Effort.FREE : SecurityNews.Effort.FULL);
+            List<String> silent = new ArrayList<>(found.silent());
+            if (!found.reached()) silent.add("Nachrichten: gerade keine Quelle erreichbar");
+            if (effort == CauseSource.Effort.REQUEST) noSymbol(stock, symbols).ifPresent(silent::add);
+            return new CauseSource.Answer(candidates(found.entries(), stock, from, until), silent);
+        });
+    }
+
+    /** Every report of the stories that falls into this time; where there are too many, those that say most. */
+    private static List<CauseCandidate> candidates(List<NewsEntry> stories, PullbackStock stock, Instant from, Instant until) {
+        List<CauseCandidate> found = new ArrayList<>();
+        for (NewsEntry story : stories) {
+            boolean certain = story.links().stream().anyMatch(link -> link.scope() == NewsScope.COMPANY && link.certain());
+            Stream.concat(Stream.of(story), story.similar().stream()).flatMap(report -> candidate(report, certain, stock, from, until).stream()).forEach(found::add);
+        }
+        if (found.size() <= MOST) return found;
+        return found.stream().sorted(Comparator.comparingDouble((CauseCandidate one) -> HeadlineRules.read(one.report().headline(), stock.name()).weight()).reversed()).limit(MOST).toList();
+    }
+
+    /** @param certain whether its story is known to be about the company */
+    private static Optional<CauseCandidate> candidate(NewsEntry report, boolean certain, PullbackStock stock, Instant from, Instant until) {
+        Instant time = report.headline().time();
+        String title = report.headline().headline(), publisher = report.headline().source();
+        // What the broker has is opened in the program, everything else at its address.
+        String item = report.evidence().stream().filter(place -> place.provider().equals(NewsMerger.COMDIRECT)).map(NewsEvidence::itemId)
+                .filter(id -> !id.isBlank()).findFirst().orElse("");
+        String id = item.isEmpty() ? "news:" + report.id() : BROKER + item, url = item.isEmpty() ? report.url() : "";
+        if (publisher.isBlank() && !item.isEmpty()) publisher = NewsMerger.COMDIRECT;
+        boolean sure = certain || HeadlineRules.names(title, stock.name());
+        return switch (report.precision()) {
+            case EXACT -> time.isBefore(from) || time.isAfter(until) ? Optional.empty()
+                    : Optional.of(CauseCandidate.headline(CauseReport.at(id, title, publisher, time, BERLIN, url, report.language(), sure)));
+            case DAY -> {
+                LocalDate day = time.atZone(NewsMerger.DAYS).toLocalDate();
+                yield day.isBefore(from.atZone(BERLIN).toLocalDate()) || day.isAfter(until.atZone(BERLIN).toLocalDate()) ? Optional.empty()
+                        : Optional.of(CauseCandidate.headline(new CauseReport(id, title, publisher, day, null, MarketPhase.UNKNOWN, url, report.language(), sure)));
             }
-            return new CauseSource.Answer(found.stream().limit(MOST).toList(), silent);
-        });
-    }
-
-    /** The company's own announcements at the SEC. */
-    public static CauseSource filings(Supplier<MarketContext> context, SymbolLookup symbols) {
-        return source("SEC", CauseSource.Effort.REQUEST, (stock, from, until) -> {
-            MarketContext source = context.get();
-            if (source == null) return CauseSource.Answer.of(List.of());
-            SymbolMatch symbol = symbols.symbolOf(stock.instrument());
-            // The news source says already that there is no symbol.
-            if (symbol == null || !symbol.known()) return CauseSource.Answer.of(List.of());
-            MarketContext.Answer<ExternalNewsItem> answer = source.filings(symbol.symbol());
-            if (answer.failed() && answer.asOf() == null) return CauseSource.Answer.of(List.of());
-            List<CauseCandidate> found = new ArrayList<>();
-            for (ExternalNewsItem item : answer.items()) candidate(item, "SEC", symbol.certain(), stock, from, until).ifPresent(found::add);
-            return new CauseSource.Answer(found, answer.failed() ? List.of(answer.label() + ": " + answer.failure()) : List.of());
-        });
-    }
-
-    private static java.util.Optional<CauseCandidate> candidate(ExternalNewsItem item, String label, boolean symbolCertain, PullbackStock stock, Instant from, Instant until) {
-        boolean certain = symbolCertain && item.links().stream().noneMatch(link -> link.scope() == NewsScope.COMPANY && !link.certain());
-        String publisher = item.publisher().isEmpty() ? label : item.publisher();
-        String id = item.provider() + ":" + item.canonicalUrl();
-        if (item.publishedAt() != null) {
-            if (item.publishedAt().isBefore(from) || item.publishedAt().isAfter(until)) return java.util.Optional.empty();
-            return java.util.Optional.of(CauseCandidate.headline(CauseReport.at(id, item.title(), publisher, item.publishedAt(), BERLIN, item.url(), item.language(),
-                    certain || HeadlineRules.names(item.title(), stock.name()))));
-        }
-        if (item.publishedDay() == null || item.publishedDay().isBefore(from.atZone(BERLIN).toLocalDate()) || item.publishedDay().isAfter(until.atZone(BERLIN).toLocalDate())) {
-            return java.util.Optional.empty();
-        }
-        return java.util.Optional.of(CauseCandidate.headline(new CauseReport(id, item.title(), publisher, item.publishedDay(), null, MarketPhase.UNKNOWN,
-                item.url(), item.language(), certain)));
+            // Nobody knows when it was published, so it explains nothing.
+            case OBSERVED -> Optional.empty();
+        };
     }
 
     /** Analysts who lowered their view, as the broker lists them. */
@@ -274,9 +231,11 @@ public final class CauseSources {
         });
     }
 
-    private static CauseSource.Answer noSymbol(PullbackStock stock) {
-        // Only for a US company is a missing ticker a gap; others are not covered by these providers anyway.
-        return stock.isin().startsWith("US") ? CauseSource.Answer.silent("US-Nachrichten: zu " + stock.name() + " ist kein Börsenkürzel bekannt") : CauseSource.Answer.of(List.of());
+    /** Only for a US company is a missing ticker a gap; others are not covered by the sources that go by it anyway. */
+    private static Optional<String> noSymbol(PullbackStock stock, SymbolLookup symbols) {
+        if (!stock.isin().startsWith("US")) return Optional.empty();
+        SymbolMatch symbol = symbols.symbolOf(stock.instrument());
+        return symbol != null && symbol.known() ? Optional.empty() : Optional.of("US-Nachrichten: zu " + stock.name() + " ist kein Börsenkürzel bekannt");
     }
 
     private interface Asked {

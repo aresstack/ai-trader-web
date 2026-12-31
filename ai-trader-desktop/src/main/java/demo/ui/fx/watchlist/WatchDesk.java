@@ -2,7 +2,6 @@ package demo.ui.fx.watchlist;
 
 import com.aresstack.aitrader.adapter.local.watchlist.JsonFiguresStore;
 import com.aresstack.aitrader.adapter.local.watchlist.JsonWatchMemory;
-import com.aresstack.aitrader.application.LiveNews;
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.briefing.NewsRanking;
@@ -12,7 +11,9 @@ import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.events.EventQuery;
 import com.aresstack.aitrader.application.evidence.Evidence;
 import com.aresstack.aitrader.application.news.NewsInGerman;
+import com.aresstack.aitrader.application.news.SecurityNews;
 import com.aresstack.aitrader.application.notify.Notice;
+import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.application.watchlist.AlarmHints;
 import com.aresstack.aitrader.application.watchlist.DayLines;
@@ -76,7 +77,8 @@ public final class WatchDesk implements AutoCloseable {
     private static final ZoneId BROKER_ZONE = ZoneId.of("Europe/Berlin");
     /** Requests in a row leave the broker room for what the user does meanwhile. */
     private static final Duration PAUSE = Duration.ofMillis(40);
-    private static final Duration NEWS_EVERY = Duration.ofMinutes(4);
+    /** The news are looked through at most so often, however quickly they come in. */
+    private static final Duration NEWS_EVERY = Duration.ofSeconds(20);
     /** The calendar is filled this far ahead when nobody has opened it yet. */
     private static final int CALENDAR_DAYS = 8;
 
@@ -159,14 +161,16 @@ public final class WatchDesk implements AutoCloseable {
             hints.register(dates);
             fill(calendar);
         });
-        LiveNews feed = context.news();
-        if (feed != null) {
-            news = new WatchNews(feed::load, clock, context.worker(), NEWS_EVERY);
+        context.research().find(SecurityNews.class).ifPresent(all -> {
+            ProductLinks links = context.research().findOr(ProductLinks.class, ProductLinks.none());
+            news = new WatchNews(all, links::subject, clock, context.worker(), NEWS_EVERY);
+            // What a warrant is on is only found out while it is on the list already.
+            links.onChange(link -> news.again());
             NewsInGerman german = german();
             news.language(german::shown);
             german.onChange(() -> news.language(german::shown));
             hints.register(news);
-        }
+        });
         hints.register(new PriceHints(dates, news, smart.falls().orElse(null), context.research().find(Evidence.class).orElse(null)));
         context.research().find(AlertDesk.class).ifPresent(desk -> hints.register(new AlarmHints(desk)));
         context.research().find(IdeasDesk.class).ifPresent(desk -> hints.register(new IdeaHints(desk.ideas()::board, SmartDesk.changes(desk.ideas()),
@@ -183,7 +187,6 @@ public final class WatchDesk implements AutoCloseable {
         figures.online(online);
         lines.online(online);
         smart.online(online);
-        if (news != null) news.online(online);
     }
 
     /** The calendar only knows what somebody has looked up; a list wants to know the next days without being asked. */

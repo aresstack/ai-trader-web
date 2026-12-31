@@ -13,7 +13,6 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.InstrumentSearchResult;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
-import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.depth.MarketDepth;
 import java.util.List;
 import java.util.Objects;
@@ -23,28 +22,27 @@ import java.util.function.Consumer;
 public final class MarketOverview {
     private final InstrumentSearchPort instruments;
     private final HistoryPort legacyHistory;
-    private final NewsPort news;
     private final ListingPort listings;
     private final HistoricalDataPort historicalData;
     private final MarketDataPort marketData;
     private final List<Consumer<MarketDataSnapshot>> quoteListeners = new CopyOnWriteArrayList<>();
 
+    /** @param news of no use here: the news desk alone reads the broker's headlines */
     public MarketOverview(InstrumentSearchPort instruments, HistoryPort history, NewsPort news) {
-        this(instruments, history, news, null, null, null);
+        this(instruments, history, null, null, null);
     }
 
+    /** @param news of no use here: the news desk alone reads the broker's headlines */
     public MarketOverview(InstrumentSearchPort instruments, ListingPort listings,
                           HistoricalDataPort historicalData, MarketDataPort marketData,
                           NewsPort news) {
-        this(instruments, null, news, listings, historicalData, marketData);
+        this(instruments, null, listings, historicalData, marketData);
     }
 
-    private MarketOverview(InstrumentSearchPort instruments, HistoryPort legacyHistory,
-                           NewsPort news, ListingPort listings,
+    private MarketOverview(InstrumentSearchPort instruments, HistoryPort legacyHistory, ListingPort listings,
                            HistoricalDataPort historicalData, MarketDataPort marketData) {
         this.instruments = Objects.requireNonNull(instruments, "instruments");
         this.legacyHistory = legacyHistory;
-        this.news = Objects.requireNonNull(news, "news");
         this.listings = listings;
         this.historicalData = historicalData;
         this.marketData = marketData;
@@ -143,9 +141,5 @@ public final class MarketOverview {
             java.util.function.Consumer<Throwable> onError) {
         if (marketData == null) throw new IllegalStateException("Market data service is unavailable.");
         return MarketDepthFeed.subscribe(marketData, listing, levels, onDepth, onError);
-    }
-
-    public List<NewsHeadline> news() {
-        return List.copyOf(news.loadNews());
     }
 }

@@ -23,5 +23,5 @@ Der Marktüberblick ist ohne manuelles Eintippen von Werten nutzbar: DAX, MDAX, 
 
 ## Perspektiven
 
-Der „Marktüberblick“ zeigt die Indizes links, wichtige Nachrichten rechts, in der Mitte die Marktkarte über Chart und
+Der „Marktüberblick“ zeigt die Indizes links, die Nachrichten zu dem gewählten Wert rechts, in der Mitte die Marktkarte über Chart und
 Ereigniskalender. Alle Vorlagen stehen in `docs/oberflaeche/fensterplaetze.md`.

@@ -188,8 +188,6 @@ class DemoBrokerTest {
             assertTrue(broker.newsArticlePort().loadBody(headline.id()).contains("frei erfunden"), headline.id());
         }
         assertTrue(news.stream().anyMatch(headline -> headline.mentions("DEMO-A") || headline.mentions("DEMO-B")));
-        assertFalse(broker.newsPort().loadNews(java.time.Instant.now().minus(Duration.ofDays(3))).isEmpty(),
-                "the last three days, counted from the real time, are the demo's last three days");
         broker.shutdown();
     }
 

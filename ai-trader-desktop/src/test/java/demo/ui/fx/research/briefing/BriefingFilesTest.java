@@ -3,7 +3,6 @@ package demo.ui.fx.research.briefing;
 import com.aresstack.aitrader.application.briefing.Assessment;
 import com.aresstack.aitrader.application.briefing.BriefingCard;
 import com.aresstack.aitrader.application.briefing.BriefingLayout;
-import com.aresstack.aitrader.application.briefing.NewsRanking;
 import com.aresstack.aitrader.application.briefing.SecurityNote;
 import com.aresstack.aitrader.application.briefing.SecurityNotes;
 import org.junit.jupiter.api.Test;
@@ -72,7 +71,6 @@ class BriefingFilesTest {
     @Test void withoutAFileThePageIsAsItComes() {
         assertEquals(BriefingFiles.View.STANDARD, files().view());
         assertTrue(files().assessments().isEmpty());
-        assertTrue(files().headlines().load("XX0000000001").isEmpty());
         assertTrue(new SecurityNotes(files().notes(), CLOCK).all().isEmpty());
     }
 
@@ -83,12 +81,14 @@ class BriefingFilesTest {
         assertEquals(Map.of("XX0000000001", written), files().assessments());
     }
 
-    @Test void keepsTheHeadlinesOfEachSecurityApart() {
-        NewsRanking.Ranked one = new NewsRanking.Ranked("n1", NOW, "Demo Industrie hebt Prognose an", "Demo Ticker", "", true, NewsRanking.Topic.FORECAST, 9, 2);
-        NewsRanking.Ranked other = new NewsRanking.Ranked("n2", NOW, "Demo US wins contract", "Demo Wire", "https://example.com/2", false, null, 3, 1);
-        files().headlines().save("XX0000000001", List.of(one));
-        files().headlines().save("id:DEMO/US 1", List.of(other));
-        assertEquals(List.of(one), files().headlines().load("XX0000000001"));
-        assertEquals(List.of(other), files().headlines().load("id:DEMO/US 1"));
+    /** They are among the news of the program now. */
+    @Test void headlinesOfItsOwnAreThrownAway() throws Exception {
+        files().saveAssessments(Map.of());
+        Path old = Files.createDirectories(folder.resolve("headlines")).resolve("xx0000000001.json");
+        Files.writeString(old, "{}");
+        files().forgetHeadlines();
+        assertFalse(Files.exists(old.getParent()));
+        assertTrue(Files.exists(folder.resolve("strengths.json")));
+        files().forgetHeadlines();
     }
 }

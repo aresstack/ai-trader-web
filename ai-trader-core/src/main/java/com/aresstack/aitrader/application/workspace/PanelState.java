@@ -200,6 +200,11 @@ public record PanelState(String panelId, PanelKind kind, String group, PanelSett
         return Optional.ofNullable(bounds);
     }
 
+    /** Whether what the window is set to is about its instrument, unlike the news that matter to everybody. */
+    public boolean aboutInstrument() {
+        return settings.turnedToInstrument().equals(settings);
+    }
+
     public PanelState withSettings(PanelSettings value) {
         return new PanelState(panelId, kind, group, value, row, column, undocked, bounds, maximized, minimized, tabs, tab);
     }

@@ -1,9 +1,15 @@
 package demo.ui.fx.trading;
 
 import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
+import com.aresstack.aitrader.application.news.NewsInGerman;
+import com.aresstack.aitrader.application.news.SecurityNews;
+import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.trading.desk.TradingDesk;
+import com.aresstack.aitrader.application.trading.plan.PlanIdea;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.NewsHeadline;
+import com.aresstack.aitrader.domain.news.NewsEntry;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.plan.PlanChange;
@@ -34,8 +40,11 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.math.BigDecimal;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import static demo.ui.fx.trading.FxHarness.awaitTrue;
 import static demo.ui.fx.trading.FxHarness.onFx;
@@ -133,6 +142,52 @@ class TradePlanViewTest {
             assertEquals(1, kept.versions().size());
             close(view);
         });
+    }
+
+    /** The program's news, in the words the news window has for them. */
+    @Test void reportsAreOfferedInGermanWhereThatIsKnown() throws Exception {
+        withDesk((fx, desk) -> {
+            Instant now = desk.environment().clock().instant();
+            fx.context.research().provide(SecurityNews.class, written(report(now.minusSeconds(3_600), "Demo Industrie AG raises its outlook"),
+                    report(now.minusSeconds(7_200), "Demo Industrie AG opens a plant")));
+            fx.context.research().provide(NewsInGerman.class, new NewsInGerman(() -> {
+                throw new AssertionError("nothing is translated for this list");
+            }, known(Map.of("Demo Industrie AG raises its outlook", "Demo Industrie AG hebt den Ausblick an"), now), desk.environment().clock()));
+            TradePlanView view = opened(fx, Theme.METAL, 1240, 820);
+            PlanIdeaRow row = (PlanIdeaRow) view.lookup("#plan-idea").getParent().getParent();
+            awaitTrue(() -> onFx(() -> !reports(row).isEmpty()));
+            assertEquals(List.of("Demo Industrie AG hebt den Ausblick an", "Demo Industrie AG opens a plant"), onFx(() -> reports(row)));
+            close(view);
+        });
+    }
+
+    private static List<String> reports(PlanIdeaRow row) {
+        return row.ideas().stream().filter(idea -> idea.kind() == PlanIdea.Kind.NEWS).map(PlanIdea::text).toList();
+    }
+
+    private static NewsEntry report(Instant time, String headline) {
+        return new NewsEntry(new NewsHeadline(headline, time, headline, "Demo Wire"), List.of(), List.of(), null, null, List.of(), "en", null, null);
+    }
+
+    private static SecurityNews written(NewsEntry... entries) {
+        return new SecurityNews() {
+            @Override public List<NewsEntry> known(Instrument security, Instant since) { return List.of(entries); }
+            @Override public Found read(Instrument security, Instant since, Effort effort) { return new Found(List.of(entries), List.of(), true); }
+            @Override public Found latest(Instant since, Duration enough) { return Found.nothing(); }
+            @Override public Subscription onChange(Runnable changed) { return () -> { }; }
+            @Override public Subscription watch() { return () -> { }; }
+        };
+    }
+
+    private static NewsInGerman.Store known(Map<String, String> german, Instant at) {
+        Map<String, NewsInGerman.Kept> headlines = german.entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, each -> new NewsInGerman.Kept(each.getValue(), at)));
+        return new NewsInGerman.Store() {
+            @Override public boolean on() { return true; }
+            @Override public void on(boolean wanted) { }
+            @Override public NewsInGerman.Texts load() { return new NewsInGerman.Texts(headlines, Map.of()); }
+            @Override public void save(NewsInGerman.Texts texts) { }
+        };
     }
 
     @Test void whatCannotBeDoneSaysWhy() throws Exception {

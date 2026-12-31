@@ -13,12 +13,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Supplier;
 
 /**
- * What can be looked up about a US company and its surroundings without a window: what each news source lists for it,
- * the company's mandatory announcements, interest rates and, on request, one article. The news of the program as a whole
- * are not here but at the news desk, {@code NewsDesk}, where the news window and the advisors read them.
+ * What can be looked up about a US company and its surroundings without a window: the company's mandatory announcements,
+ * its estimates, interest rates and, on request, one article. News are not here but at the news desk, {@code NewsDesk},
+ * where every part of the program reads them.
  * Every provider sits behind a port, so one can be exchanged for another without the advisors noticing more
  * than a different name in the answer. An answer is kept for a while, so a talk that asks the same thing
  * several times costs a provider with a small daily allowance one request, not many.
@@ -34,13 +33,12 @@ public final class MarketContext {
     private record Kept(Object answer, Instant at) {
     }
 
-    private final Supplier<List<ExternalNewsPort>> news;
     private final ExternalNewsPort filings;
     private final List<InterestRatesPort> rates;
     private final ArticleReader articles;
     private final DataSources sources;
     private final Clock clock;
-    private final Duration keepNews;
+    private final Duration keepFilings;
     private final Duration keepRates;
     private final Map<String, Kept> kept = new ConcurrentHashMap<>();
     private volatile List<CompanyFactsPort> facts = List.of();
@@ -61,24 +59,19 @@ public final class MarketContext {
         return result;
     }
 
-    /**
-     * @param news    the news sources switched on at the moment of asking
-     * @param filings the companies' own mandatory announcements; null when there is no such source
-     */
-    public MarketContext(Supplier<List<ExternalNewsPort>> news, ExternalNewsPort filings, List<InterestRatesPort> rates,
-                         ArticleReader articles, DataSources sources, Clock clock) {
-        this(news, filings, rates, articles, sources, clock, Duration.ofMinutes(15), Duration.ofHours(1));
+    /** @param filings the companies' own mandatory announcements; null when there is no such source */
+    public MarketContext(ExternalNewsPort filings, List<InterestRatesPort> rates, ArticleReader articles, DataSources sources, Clock clock) {
+        this(filings, rates, articles, sources, clock, Duration.ofMinutes(15), Duration.ofHours(1));
     }
 
-    public MarketContext(Supplier<List<ExternalNewsPort>> news, ExternalNewsPort filings, List<InterestRatesPort> rates,
-                         ArticleReader articles, DataSources sources, Clock clock, Duration keepNews, Duration keepRates) {
-        this.news = news == null ? List::of : news;
+    public MarketContext(ExternalNewsPort filings, List<InterestRatesPort> rates, ArticleReader articles, DataSources sources, Clock clock,
+                         Duration keepFilings, Duration keepRates) {
         this.filings = filings;
         this.rates = rates == null ? List.of() : List.copyOf(rates);
         this.articles = articles == null ? ArticleReader.unavailable("Kein Artikelleser eingerichtet.") : articles;
         this.sources = sources == null ? new DataSources(clock) : sources;
         this.clock = clock == null ? Clock.systemUTC() : clock;
-        this.keepNews = keepNews;
+        this.keepFilings = keepFilings;
         this.keepRates = keepRates;
     }
 
@@ -87,30 +80,12 @@ public final class MarketContext {
         return sources;
     }
 
-    /**
-     * Headlines of the switched-on sources, each source on its own so a failing one hides nothing of the others.
-     *
-     * @param symbol    US ticker symbol; empty for general market news
-     * @param providers ids of the sources to ask, see {@link ExternalNewsPort#provider()}, so that a source with a small
-     *                  daily allowance is not asked for a company nobody looks at
-     */
-    public List<Answer<ExternalNewsItem>> news(String symbol, java.util.function.Predicate<String> providers) {
-        String key = symbol == null ? "" : symbol.strip().toUpperCase(java.util.Locale.ROOT);
-        List<Answer<ExternalNewsItem>> result = new ArrayList<>();
-        for (ExternalNewsPort source : news.get()) {
-            if (!providers.test(source.provider())) continue;
-            result.add(ask("news/" + source.provider() + "/" + key, source.provider(), source.label(), keepNews,
-                    now -> key.isEmpty() ? source.marketNews(now) : source.companyNews(key, now)));
-        }
-        return result;
-    }
-
     /** The company's own mandatory announcements, newest first. */
     public Answer<ExternalNewsItem> filings(String symbol) {
         if (filings == null) return new Answer<>("", "Pflichtmeldungen", List.of(), "Keine Quelle für Pflichtmeldungen eingerichtet.", null);
         String key = symbol == null ? "" : symbol.strip().toUpperCase(java.util.Locale.ROOT);
         if (key.isEmpty()) return new Answer<>(filings.provider(), filings.label(), List.of(), "Pflichtmeldungen gibt es nur zu einem Unternehmen; nenne sein US-Symbol.", null);
-        return ask("filings/" + key, filings.provider(), filings.label(), keepNews, now -> filings.companyNews(key, now));
+        return ask("filings/" + key, filings.provider(), filings.label(), keepFilings, now -> filings.companyNews(key, now));
     }
 
     /** The interest rates of every publisher; {@code days} published days per rate. */

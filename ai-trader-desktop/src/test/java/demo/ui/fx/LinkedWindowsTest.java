@@ -305,16 +305,17 @@ class LinkedWindowsTest {
         start();
         String news = open(PanelKind.NEWS), overview = open(PanelKind.INDICES), chart = of(PanelKind.CHART);
         pick(INDUSTRY);
-        await("the news of the share", () -> "Dieser Wert".equals(text("#news-scope")) && heading().startsWith("Direkt zu Demo Industrie"));
+        await("the news of the share", () -> "Dieser Wert".equals(text("#news-scope")) && heading().startsWith("Direkt zu Demo Industrie") && visible(code(news)));
 
         onFx(() -> desk.workspace().in(overview).showPlace(MarketScope.Place.country("US", "USA")));
         await("the news from there", () -> "Wichtiges".equals(text("#news-scope")) && visible("#scope-place-" + news));
         assertEquals("USA", text("#scope-place-" + news));
+        assertFalse(visible(code(news)), "the title names what the news are about, and that is not the share");
         assertEquals(INDUSTRY, shown(chart));
 
         // The same share once more is a choice as well, and its news do not name a place.
         pickIn(of(PanelKind.WATCHLIST), INDUSTRY);
-        await("the news of the share again", () -> heading().startsWith("Direkt zu Demo Industrie") && !visible("#scope-place-" + news));
+        await("the news of the share again", () -> heading().startsWith("Direkt zu Demo Industrie") && !visible("#scope-place-" + news) && visible(code(news)));
         assertTrue(visible("#scope-place-" + overview), "the other window stays with the place");
 
         // Chosen in the news, a region holds for the other windows; a company clicked there reaches the chart, and the list stays.

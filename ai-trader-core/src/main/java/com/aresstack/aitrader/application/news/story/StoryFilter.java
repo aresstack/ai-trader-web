@@ -93,8 +93,13 @@ public record StoryFilter(Scope scope, Set<String> themes, MarketPart market, Se
 
         /** Whether the story belongs to the news of the security. */
         public boolean holds(NewsStory story) {
-            if (story.concerns(instrumentId, isin) || named(story)) return true;
+            if (relates(story)) return true;
             return !country.isEmpty() && story.companies().isEmpty() && in(story.countries());
+        }
+
+        /** Whether the story names the security or a source relates it to it; what only concerns the market of an index does neither. */
+        boolean relates(NewsStory story) {
+            return story.concerns(instrumentId, isin) || named(story);
         }
 
         /** An index of the euro area is moved by what concerns all of it, not by every news from one of its countries. */

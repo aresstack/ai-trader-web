@@ -8,12 +8,10 @@ import com.aresstack.aitrader.application.research.history.DailySeries;
 import com.aresstack.aitrader.application.workspace.ListingPreference;
 import com.aresstack.aitrader.domain.AnalystRating;
 import com.aresstack.aitrader.domain.Instrument;
-import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.Watchlist;
 import com.aresstack.aitrader.domain.world.LeadIndex;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
@@ -34,7 +32,6 @@ import java.util.function.UnaryOperator;
  * @param indexes    the indexes a report tells of, the most important of each region first
  * @param closes     their daily closes
  * @param early      prices before a home market has opened
- * @param headlines  the broker's headlines since a moment
  * @param ratings    what analysts said about a share, by its ISIN, as far as it was read before
  * @param identified completes a security the broker names without its ISIN
  * @param ideas      the program's own trade ideas; empty while there are none
@@ -43,8 +40,8 @@ import java.util.function.UnaryOperator;
  */
 public record DailyDesk(MarketOverview overview, ListingPreference venues, Supplier<List<Watchlist>> watchlists, BooleanSupplier practising,
                         BooleanSupplier connected, Supplier<MarketMap> companies, List<LeadIndex> indexes, IndexCloses closes, Early early,
-                        Function<Instant, List<NewsHeadline>> headlines, Function<String, List<AnalystRating>> ratings, UnaryOperator<Instrument> identified,
-                        Supplier<Optional<TradeIdeas>> ideas, String source, ResearchServices services, ZoneId zone) {
+                        Function<String, List<AnalystRating>> ratings, UnaryOperator<Instrument> identified, Supplier<Optional<TradeIdeas>> ideas, String source,
+                        ResearchServices services, ZoneId zone) {
     /** Daily closes of an index. Blocks; empty when the source does not know it. */
     @FunctionalInterface
     public interface IndexCloses {

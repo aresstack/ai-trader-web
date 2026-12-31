@@ -12,6 +12,8 @@ import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.DemoDesk;
 import demo.ui.fx.panel.InstrumentActions;
+import demo.ui.fx.present.Stagehand;
+import demo.ui.fx.ui.InstrumentCodeLink;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.Label;
 import javafx.scene.control.Menu;
@@ -34,6 +36,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static demo.ui.fx.DemoDesk.await;
 import static demo.ui.fx.DemoDesk.onFx;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The news in the running program: what other windows open here, and what a change elsewhere brings. */
@@ -73,6 +76,52 @@ class NewsInProgramTest {
             desk.run(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, chosen));
             await("the news of " + chosen.name() + ", not of the one before", () -> heading().startsWith("Direkt zu ") && chosen.name().startsWith(heading().substring(10)));
         }
+    }
+
+    /** "Wichtiges" is about nobody in particular, so the title names no share. One that is dropped on the window brings its news. */
+    @Test void theTitleNamesAShareOnlyWhileTheNewsAreAboutIt() throws Exception {
+        Instrument chosen = DemoCompanies.all().get(0).instrument(), dropped = DemoCompanies.all().get(1).instrument(), picked = DemoCompanies.all().get(2).instrument();
+        PanelState before = desk.workspace().state().panelOfKind(PanelKind.NEWS).orElseThrow();
+        String window = before.panelId();
+        desk.run(new WorkspaceCommand.ConfigureNews(window, new NewsSettings(Scope.THIS)));
+        desk.run(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, chosen));
+        await("the news of " + chosen.name(), () -> isAbout(chosen) && named(window).equals(chosen.name()));
+        assertTrue(told(window).startsWith("Fenster " + window + " · Nachrichten · „" + chosen.name() + " – Nachrichten“ · " + chosen.name()), told(window));
+        assertTrue(told(window).contains("atchlist"), told(window));
+
+        desk.run(new WorkspaceCommand.ConfigureNews(window, new NewsSettings(Scope.IMPORTANT)));
+        await("what matters, and no share in the title", () -> !heading().startsWith("Direkt zu ") && named(window).isEmpty());
+        assertEquals("Fenster " + window + " · Nachrichten", told(window).lines().findFirst().orElse(""), "an advisor is told the same");
+        desk.run(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, picked));
+        Thread.sleep(500);
+        assertEquals("", named(window), "a share picked for the other windows changes neither");
+        assertEquals("Wichtiges", onFx(() -> ((MenuButton) view().lookup("#news-scope")).getText()));
+        String beside = Stagehand.get().open(PanelKind.NEWS.id(), picked.name());
+        assertNotEquals(window, beside, "somebody who wants the news of the share does not find them there");
+        await("its news in a window of their own", () -> named(beside).equals(picked.name()));
+        desk.run(new WorkspaceCommand.ClosePanel(beside));
+
+        desk.run(WorkspaceCommand.AssignInstrument.of(window, dropped, null));
+        await("the news of " + dropped.name(), () -> isAbout(dropped) && named(window).equals(dropped.name()));
+        assertEquals("Dieser Wert", onFx(() -> ((MenuButton) view().lookup("#news-scope")).getText()));
+
+        desk.run(new WorkspaceCommand.LinkPanel(window, WorkspaceState.FOCUS_GROUP));
+        desk.run(new WorkspaceCommand.ConfigureNews(window, (NewsSettings) before.settings()));
+    }
+
+    private static boolean isAbout(Instrument instrument) throws Exception {
+        return heading().startsWith("Direkt zu ") && instrument.name().startsWith(heading().substring(10));
+    }
+
+    /** The security the title of the window names; empty for none. */
+    private static String named(String window) throws Exception {
+        return onFx(() -> desk.stage().getScene().getRoot().lookup("#instrument-code-" + window) instanceof InstrumentCodeLink code && code.isVisible()
+                ? code.instrument().name() : "");
+    }
+
+    /** What an advisor reads of the window. */
+    private static String told(String window) {
+        return Stagehand.get().read(window, 1, 1, "");
     }
 
     @Test void aStoryAnotherWindowNamesIsOpenedAlsoWhileThereIsNoNewsWindow() throws Exception {

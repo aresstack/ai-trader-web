@@ -3,14 +3,17 @@ package com.aresstack.aitrader.application.workspace;
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.defaults.Defaults;
 import com.aresstack.aitrader.application.defaults.SelectionPolicy;
+import com.aresstack.aitrader.application.news.story.StoryFilter.Scope;
 import com.aresstack.aitrader.application.port.SelectionPolicyStore;
 import com.aresstack.aitrader.application.port.WorkspaceStore;
+import com.aresstack.aitrader.application.workspace.PanelSettings.NewsSettings;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand.*;
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.PanelConfiguration;
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.SelectionReference;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
+import com.aresstack.aitrader.domain.NewsPeriod;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -18,6 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
@@ -333,6 +337,64 @@ class WindowLinkTest {
         run(new LinkPanel(news, WorkspaceState.FOCUS_GROUP));
         run(new LinkPanel(news, null));
         assertEquals("BMW", shown(news), "the newer choice replaces the older one");
+    }
+
+    /** News that matter to everybody, everything or a topic: a security for this very window means that one's news. */
+    @Test void newsOfSomethingElseTurnToTheSecurityTheWindowIsGiven() {
+        start();
+        chart(sap, sapEtr);
+        String news = side(PanelKind.NEWS);
+        NewsSettings matters = new NewsSettings(Scope.IMPORTANT, "", NewsPeriod.TODAY, Set.of("Demo Presse"), Set.of());
+        NewsSettings own = new NewsSettings(Scope.THIS, "", NewsPeriod.TODAY, Set.of("Demo Presse"), Set.of());
+        run(new ConfigureNews(news, matters));
+        run(SelectInstrument.of("A", bmw, bmwEtr));
+        assertEquals("BMW", shown(news));
+        assertEquals(matters, panel(news).settings(), "what is picked for all windows does not change what this one was set to");
+        assertFalse(bus.execute(new AssignInstrument(news, null, null, "GIBTSNICHT")).join().ok());
+        assertEquals(matters, panel(news).settings());
+
+        run(AssignInstrument.of(news, eon, eonFra));
+        assertEquals("EOAN", shown(news));
+        assertEquals(own, panel(news).settings(), "through the same filters");
+
+        run(new ConfigureNews(news, NewsSettings.following("")));
+        run(AssignInstrument.of(news, sap, sapEtr));
+        assertEquals(new NewsSettings(Scope.THIS), panel(news).settings(), "a window with a security of its own");
+
+        String other = run(OpenPanel.fresh(PanelKind.NEWS)).reference();
+        for (String window : List.of(news, other)) {
+            run(new LinkPanel(window, YELLOW.id()));
+            run(new ConfigureNews(window, matters));
+        }
+        run(AssignInstrument.of(news, bmw, bmwEtr));
+        assertEquals(List.of("BMW", "BMW"), List.of(shown(news), shown(other)));
+        assertEquals(List.of(own, matters), List.of(panel(news).settings(), panel(other).settings()), "the other window of the colour was not asked");
+    }
+
+    /** Their title names no security, so a click into them says nothing about the one they keep for later. */
+    @Test void newsOfSomethingElseLeadNoOtherWindow() {
+        start();
+        String chart = chart(sap, sapEtr), news = side(PanelKind.NEWS), company = of(PanelKind.COMPANY);
+        run(AssignInstrument.of(news, eon, eonFra));
+        assertEquals("EOAN", shown(company));
+        run(new ConfigureNews(news, new NewsSettings(Scope.IMPORTANT)));
+        assertTrue(bus.leadingWindow(state()).isEmpty());
+        assertEquals("EOAN", shown(company), "it stays, although the chart with SAP lies behind");
+
+        click(chart);
+        click(news);
+        assertEquals("SAP", shown(company));
+        assertEquals(chart, bus.leadingWindow(state()).orElseThrow().panelId());
+        assertEquals(sapEtr, bus.focusSelection(state()).orElseThrow().listing());
+        run(new LinkPanel(news, BLUE.id()));
+        run(new LinkPanel(news, null));
+        assertEquals("SAP", shown(company), "neither does its chain");
+
+        run(SelectInstrument.of("A", bmw, bmwEtr));
+        run(new ConfigureNews(news, new NewsSettings(Scope.THIS)));
+        assertEquals("EOAN", shown(news));
+        assertEquals("EOAN", shown(company), "back to its security it leads like any other window");
+        assertEquals(eonFra, bus.focusSelection(state()).orElseThrow().listing());
     }
 
     /** The trade plan does it when the user opens another plan in it: nobody named an instrument there. */

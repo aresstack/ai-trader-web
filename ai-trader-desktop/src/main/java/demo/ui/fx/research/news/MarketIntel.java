@@ -111,8 +111,8 @@ public final class MarketIntel {
         news = new CombinedNews(finviz, more, store.news(), symbols, Clock.systemUTC(), Duration.ofMinutes(10));
         insider = new InsiderTrades(insiders, store.insider(), symbols, Clock.systemUTC(), Duration.ofMinutes(15));
         var filingText = sec.filingText();
-        // Whoever asks one of these sources on their own gets the lists the news were put together from.
-        context = context(usProviders.stream().map(news::shared).toList(), news.shared(filings), filingText);
+        // The filings are among the news as well: whoever looks them up by themselves gets the lists those were put together from.
+        context = context(news.shared(filings), filingText);
     }
 
     /** Each feed is a part of the one source. sec.gov refuses everybody who does not name a contact. */
@@ -212,6 +212,7 @@ public final class MarketIntel {
             @Override public String provider() { return source.provider(); }
             @Override public String label() { return source.label(); }
             @Override public String accessNote() { return settings.enabled(source.provider()) ? source.accessNote() : "ausgeschaltet"; }
+            @Override public boolean scarce() { return source.scarce(); }
             @Override public List<com.aresstack.aitrader.domain.news.ExternalNewsItem> marketNews(java.time.Instant now) {
                 if (!settings.enabled(source.provider())) throw new SwitchedOff("ausgeschaltet");
                 return source.marketNews(now);
@@ -223,8 +224,8 @@ public final class MarketIntel {
         };
     }
 
-    /** What the advisors look up without a window: the same providers, the SEC, interest rates and Argos. */
-    private com.aresstack.aitrader.application.context.MarketContext context(List<ExternalNewsPort> usProviders, ExternalNewsPort filings,
+    /** What the advisors look up without a window: the SEC, interest rates, figures and Argos; the news they read at the news desk. */
+    private com.aresstack.aitrader.application.context.MarketContext context(ExternalNewsPort filings,
                                                                              com.aresstack.aitrader.application.context.ArticleReader filingText) {
         ContextSettings chosen = providers;
         var reader = new com.aresstack.aitrader.adapter.context.ArgosArticles(contextHttp::send, chosen::argos,
@@ -239,7 +240,7 @@ public final class MarketIntel {
                 () -> filingText.read(url), article -> article.text().isEmpty() ? 0 : 1);
         com.aresstack.aitrader.application.context.ArticleReader argos = url ->
                 com.aresstack.aitrader.adapter.sec.SecFilingText.reads(url) ? documents.read(url) : browser.read(url);
-        return new com.aresstack.aitrader.application.context.MarketContext(() -> usProviders, filings,
+        return new com.aresstack.aitrader.application.context.MarketContext(filings,
                 List.of(known(SourceCatalog.TREASURY, new com.aresstack.aitrader.adapter.context.TreasuryYields(contextHttp::send, Clock.systemUTC())),
                         known(SourceCatalog.NEW_YORK_FED, new com.aresstack.aitrader.adapter.context.NewYorkFedRates(contextHttp::send, Clock.systemUTC())),
                         known(SourceCatalog.ECB, new com.aresstack.aitrader.adapter.context.EcbKeyRates(contextHttp::send))),
@@ -394,8 +395,7 @@ public final class MarketIntel {
         // Synthetic sources, e.g. the demo: everybody reads the same invented headlines and no outside service.
         sources.clear();
         if (newsSource != null) DemoSources.fill(sources);
-        ExternalNewsPort shared = newsSource == null ? null : news.shared(newsSource);
-        context = shared == null ? null : new com.aresstack.aitrader.application.context.MarketContext(() -> List.of(shared), null, List.of(), null, sources, clock);
+        context = newsSource == null ? null : new com.aresstack.aitrader.application.context.MarketContext(null, List.of(), null, sources, clock);
         insider = insiderSource == null ? null
                 : new InsiderTrades(insiderSource, null, symbols, clock, Duration.ofMinutes(15));
     }

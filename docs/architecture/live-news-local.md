@@ -22,6 +22,10 @@ Article reading: separate NewsArticlePort and ReadNewsArticle use case, on-deman
 
 ## Filters and history (ticket #19)
 
+> Gone since 31 December 2026: `NewsFilter`, `NewsSelection`, `NewsPort.historyMode()` and `loadNews(Instant)`. The window filters with
+> `StoryFilter`, and everything older than the snapshot comes from the program's own 90 days, see
+> [Ein Bestand für alle Nachrichten](nachrichten-bestand.md).
+
 - Core: `NewsPeriod` (Heute, Seit gestern, 3 Tage, 1 Woche, 2 Wochen, 1 Monat, Alle; anchored at local midnight like the relative ranges of the original ProTrader), `NewsFilter` (period, sources, countries/regions, text, instrument) and `NewsSelection` (matches, coverage, available sources/countries, metadata gaps). Filter logic is UI-independent and unit-tested.
 - Server history vs. local filtering: `NewsPort.historyMode()` declares `SERVER_HISTORY` or `SNAPSHOT`. Only a server-history provider receives the period start (`loadNews(Instant)`). The TBMX port stays `SNAPSHOT`, because period parameters of the web `newsItems` request are not verified; periods then filter the delivered snapshot locally. The status line shows hits of delivered headlines, and the tooltip shows the delivered span and its origin. When a period reaches further back than the oldest delivered headline the status says "Bestand erst ab …" instead of implying older news.
 - Metadata: `countryIds` are taken verbatim (textual or numeric) from the provider. Headlines without source or country never match a restricted filter unless "Ohne Angabe" is selected; nothing is guessed. Comparable legacy semantics: `NewsRequestManager` with instrument/country/text filters and `News.isActiveInRange`.

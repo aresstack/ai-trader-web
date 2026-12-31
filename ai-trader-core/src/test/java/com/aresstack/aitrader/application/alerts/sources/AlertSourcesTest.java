@@ -7,15 +7,19 @@ import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.insider.InsiderStore;
 import com.aresstack.aitrader.application.insider.InsiderTrades;
 import com.aresstack.aitrader.application.insider.InsiderTradesPort;
+import com.aresstack.aitrader.application.news.InventedNews;
+import com.aresstack.aitrader.application.news.SecurityNews;
 import com.aresstack.aitrader.application.news.SymbolMatch;
 import com.aresstack.aitrader.application.port.SecurityInfoPort;
 import com.aresstack.aitrader.application.port.SecurityInfoStore;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.domain.AccountId;
+import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.AnalystOpinions;
 import com.aresstack.aitrader.domain.AnalystRating;
 import com.aresstack.aitrader.domain.BrokerOrder;
+import com.aresstack.aitrader.domain.Candle;
 import com.aresstack.aitrader.domain.DataAvailability;
 import com.aresstack.aitrader.domain.ExecutionBookingStatus;
 import com.aresstack.aitrader.domain.Instrument;
@@ -30,7 +34,10 @@ import com.aresstack.aitrader.domain.SecurityFundamentals;
 import com.aresstack.aitrader.domain.alerts.Alert;
 import com.aresstack.aitrader.domain.alerts.AlertCondition;
 import com.aresstack.aitrader.domain.alerts.AlertMemory;
+import com.aresstack.aitrader.domain.alerts.Finding;
 import com.aresstack.aitrader.domain.alerts.Happening;
+import com.aresstack.aitrader.domain.alerts.Situation;
+import com.aresstack.aitrader.domain.alerts.Spot;
 import com.aresstack.aitrader.domain.alerts.conditions.AnalystCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.DateCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.InsiderCondition;
@@ -46,6 +53,8 @@ import com.aresstack.aitrader.domain.events.MarketEvent;
 import com.aresstack.aitrader.domain.events.MarketPhase;
 import com.aresstack.aitrader.domain.insider.InsiderTransaction;
 import com.aresstack.aitrader.domain.insider.InsiderTransactionType;
+import com.aresstack.aitrader.domain.news.NewsEntry;
+import com.aresstack.aitrader.domain.news.NewsEvidence;
 import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
@@ -70,6 +79,7 @@ import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** What the rest of the program knows, as the alarms see it. */
@@ -223,23 +233,69 @@ class AlertSourcesTest {
         return instrument.id().equals(TURBO.id()) ? SHARE : instrument;
     }
 
+    /** A few minutes later, with what a source has told until then. */
+    private static Situation situation(Alert alert, AlertMemory memory, List<Happening> happened) {
+        return new Situation() {
+            @Override public Instant time() { return NOW.plus(Duration.ofMinutes(5)); }
+            @Override public ZoneId zone() { return BERLIN; }
+            @Override public Alert alert() { return alert; }
+            @Override public AlertMemory memory() { return memory; }
+            @Override public Optional<Spot> price() { return Optional.empty(); }
+            @Override public List<Candle> bars(AggregationPeriod period) { return List.of(); }
+            @Override public boolean running(AggregationPeriod period) { return false; }
+            @Override public List<Happening> happened() { return happened; }
+        };
+    }
+
+    private static Headlines headlines(InventedNews news) {
+        return new Headlines(() -> news, AlertSourcesTest::subject, Clock.fixed(NOW, BERLIN));
+    }
+
     @Test
     void newsAboutTheUnderlyingAreNewsForItsWarrants() {
-        List<String> asked = new ArrayList<>();
-        Headlines headlines = new Headlines((since, about) -> {
-            asked.add(about == null ? "alles" : about.name());
-            return List.of(new NewsHeadline("1", NOW.minusSeconds(60), "Demo Industrie hebt die Prognose an", "Demo"),
-                    new NewsHeadline("2", NOW.minusSeconds(120), "Zollstreit mit den USA", "Demo"),
-                    new NewsHeadline("3", NOW.minusSeconds(180), "Ausblick auf die Woche", "Demo", List.of("demo-a")),
-                    new NewsHeadline("4", NOW.minus(Duration.ofDays(3)), "Demo Industrie vor drei Tagen", "Demo"));
-        }, AlertSourcesTest::subject, Clock.fixed(NOW, BERLIN));
-        List<Happening> read = headlines.read(List.of(alert(TURBO, new NewsCondition(List.of())), alert(SHARE, new NewsCondition(List.of())),
+        InventedNews news = new InventedNews();
+        news.entries = List.of(InventedNews.entry("1", NOW.minusSeconds(60), "Demo Industrie hebt die Prognose an", "Demo"),
+                InventedNews.entry("2", NOW.minusSeconds(120), "Zollstreit mit den USA", "Demo"),
+                InventedNews.entry("3", NOW.minusSeconds(180), "Ausblick auf die Woche", "Demo", "demo-a"),
+                InventedNews.entry("4", NOW.minus(Duration.ofDays(3)), "Demo Industrie vor drei Tagen", "Demo"));
+        List<Happening> read = headlines(news).read(List.of(alert(TURBO, new NewsCondition(List.of())), alert(SHARE, new NewsCondition(List.of())),
                 alert(null, new NewsCondition(List.of("Zoll")))));
-        assertEquals(List.of("Demo Industrie AG", "alles"), asked, "one question for the share and its warrant");
+        assertEquals(List.of("SCARCE Demo Industrie AG", "alles"), news.asked, "one question for the share and its warrant");
         assertEquals(List.of("3", "2", "1"), read.stream().map(Happening::id).toList());
         assertTrue(read.getFirst().about(TURBO) && read.getFirst().about(SHARE));
         assertTrue(read.getLast().about(TURBO));
         assertFalse(read.get(1).about(SHARE), "a headline that names nobody is about nobody");
+    }
+
+    /** Only with an answer an alarm knows that nothing has happened. */
+    @Test
+    void whileNoSourceAnswersTheAlarmsAreToldSo() {
+        InventedNews news = new InventedNews();
+        news.entries = List.of(InventedNews.entry("1", NOW.minusSeconds(60), "Demo Industrie hebt die Prognose an", "Demo"));
+        news.reached = false;
+        List<Alert> waiting = List.of(alert(SHARE, new NewsCondition(List.of())));
+        assertThrows(IllegalStateException.class, () -> headlines(news).read(waiting));
+        assertThrows(IllegalStateException.class, () -> new Headlines(SecurityNews::none, AlertSourcesTest::subject, Clock.fixed(NOW, BERLIN)).read(waiting));
+    }
+
+    /** A report found on the web first gets the broker's id once he lists it as well. */
+    @Test
+    void aHeadlineIsToldOnceWhateverItIsCalledLater() {
+        InventedNews news = new InventedNews();
+        NewsEntry broker = InventedNews.entry("4711", NOW.plusSeconds(60), "Demo Industrie hebt die Prognose an", "Demo", "demo-a");
+        NewsEvidence page = new NewsEvidence("comdirect-web", "4711", "", broker.headline().headline(), "https://example.com/4711", NOW.plusSeconds(60), null);
+        NewsEntry first = new NewsEntry(new NewsHeadline("comdirect-web:4711", NOW.plusSeconds(60), broker.headline().headline(), "", List.of("demo-a")), List.of(page),
+                List.of(), null, null, List.of(), "de", null, null);
+        NewsEntry later = new NewsEntry(broker.headline(), List.of(broker.evidence().getFirst(), page), List.of(), null, null, List.of(), "de", null, null);
+        NewsCondition condition = new NewsCondition(List.of());
+        Alert alert = alert(SHARE, condition);
+        news.entries = List.of(first);
+        Finding told = condition.check(situation(alert, AlertMemory.EMPTY, headlines(news).read(List.of(alert))));
+        assertTrue(told.hit().isPresent());
+        news.entries = List.of(later);
+        assertTrue(condition.check(situation(alert, told.memory(), headlines(news).read(List.of(alert)))).hit().isEmpty(), "the same report again");
+        news.entries = List.of(later, InventedNews.entry("4712", NOW.plusSeconds(120), "Demo Industrie baut neues Werk", "Demo", "demo-a"));
+        assertTrue(condition.check(situation(alert, told.memory(), headlines(news).read(List.of(alert)))).hit().isPresent());
     }
 
     private static List<Alert> listed(int count, AlertCondition condition) {
@@ -254,24 +310,22 @@ class AlertSourcesTest {
 
     @Test
     void aLongListReadsTheNewsAboutAnythingInsteadOfAskingForEachOfThem() {
-        List<String> asked = new ArrayList<>();
-        Headlines headlines = new Headlines((since, about) -> {
-            asked.add(about == null ? "alles" : about.name());
-            return List.of(new NewsHeadline("1", NOW.minusSeconds(60), "Demowert7 hebt die Prognose an", "Demo"),
-                    new NewsHeadline("2", NOW.minusSeconds(120), "Ausblick auf die Woche", "Demo", List.of("demo-3")));
-        }, AlertSourcesTest::subject, Clock.fixed(NOW, BERLIN));
+        InventedNews news = new InventedNews();
+        news.entries = List.of(InventedNews.entry("1", NOW.minusSeconds(60), "Demowert7 hebt die Prognose an", "Demo"),
+                InventedNews.entry("2", NOW.minusSeconds(120), "Ausblick auf die Woche", "Demo", "demo-3"));
+        Headlines headlines = headlines(news);
         List<Alert> many = listed(30, new NewsCondition(List.of()));
         List<Happening> read = headlines.read(many);
-        assertEquals(List.of("alles"), asked);
+        assertEquals(List.of("alles"), news.asked);
         assertEquals(List.of("a3"), many.stream().filter(alert -> read.getFirst().about(alert.instrument())).map(Alert::id).toList());
         assertEquals(List.of("a7"), many.stream().filter(alert -> read.getLast().about(alert.instrument())).map(Alert::id).toList());
-        asked.clear();
+        news.asked.clear();
         many.add(alert(SHARE, new NewsCondition(List.of())));
         headlines.read(many);
-        assertEquals(List.of("Demo Industrie AG", "alles"), asked, "who has an alarm of its own is asked for by itself");
-        asked.clear();
+        assertEquals(List.of("SCARCE Demo Industrie AG", "alles"), news.asked, "who has an alarm of its own is asked for by itself");
+        news.asked.clear();
         headlines.read(many.subList(0, 5));
-        assertEquals(5, asked.size(), "a short one can ask for each");
+        assertEquals(6, news.asked.size(), "a short one can ask for each");
     }
 
     @Test

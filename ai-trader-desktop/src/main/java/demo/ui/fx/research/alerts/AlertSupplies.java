@@ -19,7 +19,7 @@ import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.evidence.Evidence;
 import com.aresstack.aitrader.application.insider.InsiderTrades;
-import com.aresstack.aitrader.application.news.CombinedNews;
+import com.aresstack.aitrader.application.news.SecurityNews;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.practice.PracticeBroker;
 import com.aresstack.aitrader.application.practice.PracticePosition;
@@ -28,7 +28,6 @@ import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.domain.AccountPosition;
 import com.aresstack.aitrader.domain.BrokerOrder;
 import com.aresstack.aitrader.domain.Instrument;
-import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.alerts.Happening;
 import com.aresstack.aitrader.domain.alerts.conditions.AnalystCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.ChangeCondition;
@@ -48,7 +47,6 @@ import com.aresstack.aitrader.domain.alerts.conditions.VolumeCondition;
 import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.trading.Money;
 import demo.ui.fx.HistoricalChartView;
-import demo.ui.fx.research.news.MarketIntel;
 import demo.ui.fx.workspace.DesktopContext;
 
 import java.math.BigDecimal;
@@ -154,7 +152,7 @@ final class AlertSupplies implements AutoCloseable {
 
     /** Lets the desk hear of what happens outside the prices. */
     void feed(AlertDesk desk) {
-        desk.source(new Headlines(this::headlines, this::subject, clock))
+        desk.source(new Headlines(() -> services.findOr(SecurityNews.class, SecurityNews.none()), this::subject, clock))
                 .source(new InsiderReports(() -> services.find(InsiderTrades.class), this::subject))
                 .source(new AnalystRatings(context::securityInfo, this::subject, clock));
     }
@@ -186,12 +184,6 @@ final class AlertSupplies implements AutoCloseable {
         } catch (RuntimeException unknown) {
             return "";
         }
-    }
-
-    private List<NewsHeadline> headlines(Instant since, Instrument about) {
-        CombinedNews news = MarketIntel.get().news();
-        if (news == null) throw new IllegalStateException("Keine Nachrichtenquelle.");
-        return news.load(context.news(), since, about).headlines();
     }
 
     /**
