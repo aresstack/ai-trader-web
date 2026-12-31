@@ -24,6 +24,7 @@ import com.aresstack.aitrader.domain.AnalystOpinions;
 import com.aresstack.aitrader.domain.AnalystRating;
 import com.aresstack.aitrader.domain.Candle;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.Isin;
 import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.events.EventSubject;
 import com.aresstack.aitrader.domain.events.MarketPhase;
@@ -40,6 +41,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -114,6 +116,7 @@ class LabDataTest {
         questions.put("insiders", Map.of("name", BANK));
         lab.services.provide(UpcomingEvents.class, new Reports());
         questions.put("earnings", Map.of("name", BANK));
+        lab.readNews();
         questions.put("news", Map.of("days", 30));
         lab.calculateProducts();
         questions.put("product", Map.of("name", "DEMO01"));
@@ -403,8 +406,12 @@ class LabDataTest {
     }
 
     @Test void newsAreFoundByWordsAndByTheShareTheyAreTaggedWith() {
+        assertThrows(PythonData.Missing.class, () -> lab.data.answer("news", Map.of("days", 10)), "this program has no news");
+        lab.readNews();
         PythonFrame all = lab.data.answer("news", Map.of("days", 10));
         assertTrue(all.rows() > 3);
+        assertTrue(all.columns().get("isins").stream().allMatch(isins -> isins.toString().isEmpty() || Arrays.stream(isins.toString().split(" ")).allMatch(Isin::valid)),
+                "only numbers a script can look up: " + all.columns().get("isins"));
         assertFalse(((LocalDateTime) all.columns().get("time").get(0)).isBefore((LocalDateTime) all.columns().get("time").get(1)), "newest first");
         String word = all.columns().get("headline").get(0).toString().split(" ")[0];
         PythonFrame hits = lab.data.answer("news", Map.of("days", 10, "text", "gibtesnicht, " + word));

@@ -3,7 +3,9 @@ package demo.ui.fx.research.news;
 import com.aresstack.aitrader.adapter.demo.app.DemoCompanies;
 import com.aresstack.aitrader.application.news.story.NewsDesk;
 import com.aresstack.aitrader.application.news.story.NewsStory;
+import com.aresstack.aitrader.application.news.story.StoryFilter.Scope;
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.PanelSettings.NewsSettings;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
@@ -23,8 +25,10 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static demo.ui.fx.DemoDesk.await;
@@ -82,6 +86,28 @@ class NewsInProgramTest {
             await("the story is open", () -> onFx(() -> DemoDesk.control("news", StoriesView.class).flatMap(StoriesView::chosen)
                     .filter(chosen -> chosen.id().equals(story.id())).isPresent()));
         }
+    }
+
+    /** The headlines are on screen and an advisor is asked what they say: it answers with these and asks no source for them. */
+    @Test void anAdvisorReadsWhatTheWindowShows() throws Exception {
+        onFx(() -> {
+            view().set(new NewsSettings(Scope.IMPORTANT));
+            return null;
+        });
+        await("the list", () -> NewsBench.rows(view()).size() > 5);
+        Instant read = news().board().readAt();
+        // The window says at each invented headline that it is one, the answer says it once.
+        List<String> headlines = NewsBench.rows(view()).stream().filter(row -> !row.startsWith("[")).limit(60).map(row -> row.replaceFirst("^Demo: ", "")).toList();
+        String told = desk.call("data_news", Map.of("limit", 60));
+        assertTrue(told.contains("Das Nachrichtenfenster ") && told.contains("Auswahl: Wichtiges") && told.contains("erfunden"), told);
+        List<String> rows = told.lines().filter(line -> line.matches("\\d+\\. \\[.*")).toList();
+        assertEquals(headlines.size(), rows.size(), told);
+        for (int i = 0; i < rows.size(); i++) assertTrue(rows.get(i).contains(" | " + headlines.get(i)), headlines.get(i) + " is not told in " + rows.get(i));
+
+        // And the article behind the first one, by the short name it was told with.
+        String article = desk.call("data_article", Map.of("id", rows.getFirst().replaceAll("^\\d+\\. \\[(\\w+)].*", "$1")));
+        assertTrue(article.contains(headlines.getFirst()) && article.contains("Gemeldet:"), article);
+        assertEquals(read, news().board().readAt(), "a question is no reason to ask the sources");
     }
 
     @Test void aSourceTheUserSetsUpElsewhereIsReadWithoutAClickHere() throws Exception {

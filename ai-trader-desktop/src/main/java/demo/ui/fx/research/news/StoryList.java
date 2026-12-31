@@ -59,6 +59,10 @@ final class StoryList extends ListView<StoryList.Row> {
         setMinSize(0, 0);
         setCellFactory(list -> new Cell());
         resting.setOnFinished(event -> rested());
+        // Behind another tab nothing is on screen, and the list may have moved there.
+        sceneProperty().addListener((observable, before, now) -> {
+            if (now != null) resting.playFromStart();
+        });
         getSelectionModel().selectedItemProperty().addListener((observable, before, now) -> {
             if (!arranging && now != null) onChosen.accept(now.story());
         });
@@ -83,7 +87,8 @@ final class StoryList extends ListView<StoryList.Row> {
         return Optional.ofNullable(getSelectionModel().getSelectedItem()).map(Row::story);
     }
 
-    void show(StoryPage page) {
+    /** @return whether other rows stand there now, or the same ones in another order */
+    boolean show(StoryPage page) {
         List<Row> rows = new ArrayList<>();
         for (StoryPage.Section section : page.sections()) {
             boolean first = true;
@@ -96,7 +101,7 @@ final class StoryList extends ListView<StoryList.Row> {
         resting.playFromStart();
         if (rows.equals(getItems())) {
             update();
-            return;
+            return false;
         }
         if (sameOrder(rows)) {
             // Nothing moves when a story only got another source or another weight.
@@ -107,7 +112,7 @@ final class StoryList extends ListView<StoryList.Row> {
                 arranging = false;
             }
             update();
-            return;
+            return false;
         }
         NewsStory chosen = chosen().orElse(null);
         int top = firstVisible();
@@ -121,6 +126,7 @@ final class StoryList extends ListView<StoryList.Row> {
             arranging = false;
         }
         scrollTo(anchor == null ? 0 : indexOf(anchor).orElse(0));
+        return true;
     }
 
     private boolean sameOrder(List<Row> rows) {

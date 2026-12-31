@@ -3,10 +3,7 @@ package demo.ui.fx.research.insight;
 import com.aresstack.aitrader.application.LiveNews;
 import com.aresstack.aitrader.application.SecurityInformation;
 import com.aresstack.aitrader.application.insight.Evidence;
-import com.aresstack.aitrader.application.news.CombinedNews;
-import com.aresstack.aitrader.application.news.ExternalNewsPort;
-import com.aresstack.aitrader.application.news.ExternalNewsStore;
-import com.aresstack.aitrader.application.news.SymbolLookup;
+import com.aresstack.aitrader.application.news.story.NewsDesk;
 import com.aresstack.aitrader.application.port.SecurityInfoPort;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.research.history.DailyBar;
@@ -17,9 +14,11 @@ import com.aresstack.aitrader.domain.DataAvailability;
 import com.aresstack.aitrader.domain.FundamentalFigure;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
+import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
 import com.aresstack.aitrader.domain.insight.Hypothesis;
 import demo.ui.fx.informer.JsonSecurityInfoStore;
+import demo.ui.fx.research.news.NewsDesks;
 import demo.ui.fx.workspace.DesktopContext;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -34,6 +33,8 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -47,12 +48,9 @@ class DeskEvidenceTest {
     /** A Wednesday, one o'clock in Frankfurt. */
     private Instant now = Instant.parse("2026-03-04T12:00:00Z"), read = now;
     private Duration tooOld = Duration.ofDays(7);
-    private boolean answers = true;
+    private volatile boolean answers = true;
     private int asked;
-    private final LiveNews feed = new LiveNews(() -> {
-        if (!answers) throw new IllegalStateException("Es besteht keine Verbindung.");
-        return List.of();
-    });
+    private NewsDesk desk;
     private final Clock clock = new Clock() {
         @Override public ZoneId getZone() {
             return ZoneOffset.UTC;
@@ -69,7 +67,7 @@ class DeskEvidenceTest {
 
     private Evidence evidence() {
         ResearchServices services = new ResearchServices();
-        services.provide(CombinedNews.class, new CombinedNews(ExternalNewsPort.unavailable("demo", "Demo-Quelle", "Sie ist ausgeschaltet."), ExternalNewsStore.inMemory(), SymbolLookup.none(), clock, Duration.ZERO));
+        if (desk != null) services.provide(NewsDesk.class, desk);
         services.provide(DailyHistory.class, (isin, name, market, sessions) -> Optional.of(new DailySeries(isin, "demo-chip", "DCH", name, "", new Listing(new ListingId("demo-chip-etr"), "demo-chip", "ETR", "Xetra", "EUR", BigDecimal.ONE), true,
                 LocalDate.of(2026, 3, 2), Stream.of("2026-03-02", "2026-03-03", "2026-03-04").map(day -> new DailyBar(LocalDate.parse(day), null, null, null, new BigDecimal(day.substring(8)), BigDecimal.TEN)).toList(), read)));
         SecurityInformation companies = new SecurityInformation(new SecurityInfoPort() {
@@ -84,7 +82,7 @@ class DeskEvidenceTest {
                 throw new AssertionError("nobody asked for analysts");
             }
         }, new JsonSecurityInfoStore(home), () -> tooOld);
-        return new DeskEvidence(new DesktopContext(null, feed, null, null, null, null, null, Runnable::run, null, companies, null), services, clock);
+        return new DeskEvidence(new DesktopContext(null, new LiveNews(List::of), null, null, null, null, null, Runnable::run, null, companies, null), services, clock);
     }
 
     private static LocalDate newest(Evidence evidence) {
@@ -116,11 +114,29 @@ class DeskEvidenceTest {
         assertEquals(2, asked, "what is there is not read again");
     }
 
-    @Test void aNewsFeedThatFailsIsNotOneThatHasNothingToReport() {
-        Evidence evidence = evidence();
-        assertEquals("", evidence.headlines(now.minus(Duration.ofDays(14))).note(), "there is just no news");
-        answers = false;
-        assertEquals("Die Nachrichten von comdirect konnten nicht gelesen werden: Es besteht keine Verbindung.", evidence.headlines(now.minus(Duration.ofDays(14))).note());
+    @Test void aNewsFeedThatFailsIsNotOneThatHasNothingToReport() throws Exception {
+        assertEquals("Keine Nachrichtenquelle angebunden.", evidence().headlines(now).note());
+        NewsHeadline raised = new NewsHeadline("n1", now.minus(Duration.ofHours(2)), "Demo Chip AG hebt Prognose an", "Agentur", List.of(CHIP.isin()));
+        try (NewsDesk read = NewsDesks.of(new LiveNews(() -> {
+            if (!answers) throw new IllegalStateException("Es besteht keine Verbindung.");
+            return List.of(raised);
+        }), clock)) {
+            desk = read;
+            Evidence evidence = evidence();
+            Instant since = now.minus(Duration.ofDays(14));
+            assertEquals(new Evidence.Headlines("news", List.of(raised), ""), evidence.headlines(since));
+
+            answers = false;
+            CountDownLatch told = new CountDownLatch(1);
+            desk.onChange(() -> {
+                if (desk.board().sources().getFirst().failed()) told.countDown();
+            });
+            desk.read();
+            assertTrue(told.await(10, TimeUnit.SECONDS));
+            Evidence.Headlines later = evidence.headlines(since);
+            assertEquals(List.of(raised), later.items(), "what was read stays");
+            assertTrue(later.note().startsWith("Zuletzt nicht geantwortet: comdirect (Es besteht keine Verbindung, zuletzt gelesen heute, 12:00)."), later.note());
+        }
     }
 
     @Test void whoWantsToReadCompanyDataByHandIsNotOverruled() {

@@ -13,6 +13,7 @@ import com.aresstack.aitrader.application.world.CaseArchive;
 import com.aresstack.aitrader.application.world.HeadlinePlaces;
 import com.aresstack.aitrader.application.world.WorldCases;
 import com.aresstack.aitrader.application.world.WorldCountries;
+import com.aresstack.aitrader.application.world.WorldHeadlines;
 import com.aresstack.aitrader.application.world.WorldSituation;
 import com.aresstack.aitrader.application.world.WorldTopics;
 import com.aresstack.aitrader.domain.NewsHeadline;
@@ -60,8 +61,7 @@ final class WorldSample {
             String[] part = line.split("\\s*\\|\\s*", 3);
             headlines.add(new NewsHeadline("t" + headlines.size(), Instant.parse(part[0]), part[2], part[1], List.of(), List.of()));
         }
-        WorldSituation situation = new WorldSituation(clock, List.of(), places, (index, sessions) -> Optional.empty(), since -> headlines,
-                () -> null, Optional::empty);
+        WorldSituation situation = new WorldSituation(clock, List.of(), places, (index, sessions) -> Optional.empty(), WorldHeadlines.of(headlines), Optional::empty);
         WorldCases cases = new WorldCases(situation, places, countries, WorldTopics.bundled(), CaseArchive.none());
         // Closes of 18, 23, 28 and 29 December.
         CasePrices prices = company -> Optional.ofNullable(closes.get(company.isin()))

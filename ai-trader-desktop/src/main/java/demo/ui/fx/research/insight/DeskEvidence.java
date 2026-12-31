@@ -2,16 +2,17 @@ package demo.ui.fx.research.insight;
 
 import com.aresstack.aitrader.application.SecurityInformation;
 import com.aresstack.aitrader.application.insight.Evidence;
-import com.aresstack.aitrader.application.news.CombinedNews;
-import com.aresstack.aitrader.application.news.NewsMerger;
+import com.aresstack.aitrader.application.news.story.DeskHeadlines;
+import com.aresstack.aitrader.application.news.story.NewsDesk;
+import com.aresstack.aitrader.application.news.story.NewsFreshness;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.research.history.DailySeries;
 import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.application.research.history.SessionTimes;
+import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
 import com.aresstack.aitrader.domain.insight.Hypothesis;
-import com.aresstack.aitrader.domain.news.NewsComparison;
 import demo.ui.fx.workspace.DesktopContext;
 
 import java.time.Clock;
@@ -27,7 +28,7 @@ import java.util.logging.Logger;
 
 /**
  * What the analysis methods read, taken from what the application already collects: the shared daily bars of
- * the screener, the merged news of the news window and the figures of the company window. Nothing is
+ * the screener, the news of the news window and the figures of the company window. Nothing is
  * fetched a second way; a partner feature that is missing is a data gap in the report.
  */
 final class DeskEvidence implements Evidence {
@@ -78,18 +79,13 @@ final class DeskEvidence implements Evidence {
         return Optional.of(SessionTimes.lastFinalDay(markets(security).getFirst(), clock.instant()));
     }
 
+    /** What the news window has. A source that does not answer is named: without a word about it that would look like one with nothing to report. */
     @Override public Headlines headlines(Instant since) {
-        try {
-            Optional<CombinedNews> combined = services.find(CombinedNews.class);
-            if (combined.isEmpty()) return new Headlines("news", context.news().load(since), "");
-            CombinedNews.Result read = combined.get().load(context.news(), since, null);
-            // The merged news only tell of a feed that failed. Without a word about it that would look like a feed with nothing to report.
-            NewsComparison.SourceLine broker = read.comparison().source(NewsMerger.COMDIRECT);
-            return new Headlines("news", read.headlines(), broker == null || !broker.failed() ? "" : "Die Nachrichten von " + broker.label() + " konnten nicht gelesen werden: " + broker.failure());
-        } catch (RuntimeException failure) {
-            return new Headlines("news", List.of(), "Die Nachrichten konnten nicht gelesen werden: "
-                    + (failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage()));
-        }
+        Optional<NewsDesk> found = services.find(NewsDesk.class);
+        if (found.isEmpty()) return Evidence.none().headlines(since);
+        NewsDesk desk = found.get();
+        List<NewsHeadline> items = new DeskHeadlines(() -> desk).since(since);
+        return new Headlines("news", items, NewsFreshness.gaps(desk.board(), desk.clock().instant(), desk.zone()));
     }
 
     /** What the company window would show: read when it is missing or older than the user allows in the settings, never when they want to do that by hand. */

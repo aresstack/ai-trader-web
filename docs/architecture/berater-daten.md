@@ -50,6 +50,13 @@ dort der Handel stattfindet.
 
 Ein Platz, der nicht antwortet, hält die Antwort höchstens sechs Sekunden auf.
 
+## Nachrichten: `data_news`, `data_article`
+
+Alle Berater lesen den Bestand, den auch das Fenster „Nachrichten“ zeigt, und fragen dafür keine Quelle. Ohne Angaben kommt, was
+der Nutzer gerade vor sich hat, samt Auswahl, Filter und offener Meldung. `isin`, `search`, `from` und `to` gehen durch alles, was in
+90 Tagen gespeichert wurde. `data_article` gibt den Text zu einer Meldung oder sagt, warum es keinen gibt. Näheres in
+[Ein Bestand für alle Nachrichten](nachrichten-bestand.md).
+
 ## Termine: `calendar_events(from, to, show, security, place, industry)`
 
 Was der [Ereigniskalender](../trading-system/packages/s8-ereigniskalender.md) weiß, in deutscher Zeit: Quartalszahlen,

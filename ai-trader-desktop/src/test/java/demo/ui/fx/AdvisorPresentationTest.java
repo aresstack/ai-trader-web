@@ -220,7 +220,7 @@ class AdvisorPresentationTest {
             assertTrue(japan.contains("Japan | Nikkei 225 | "), japan);
             String worldNews = call(tools, "world_news", Map.of("from", "2026-02-01"));
             log.append(worldNews).append("\n\n");
-            assertTrue(worldNews.contains("Quellen: "), worldNews);
+            assertTrue(worldNews.contains(" Meldungen, die neuesten ") && worldNews.contains("Stand der Nachrichten: "), worldNews);
             log.append(call(tools, "world_events", Map.of())).append("\n\n");
 
             String order = texts.get(PanelKind.ORDER);

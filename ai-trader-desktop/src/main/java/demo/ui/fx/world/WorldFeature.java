@@ -2,6 +2,7 @@ package demo.ui.fx.world;
 
 import com.aresstack.aitrader.adapter.demo.app.DemoCompanies;
 import com.aresstack.aitrader.adapter.demo.app.DemoWorld;
+import com.aresstack.aitrader.adapter.demo.app.DemoWorldArchive;
 import com.aresstack.aitrader.adapter.demo.app.DemoWorldDates;
 import com.aresstack.aitrader.adapter.demo.app.DemoWorldMarkets;
 import com.aresstack.aitrader.application.MarketOverview;
@@ -22,6 +23,8 @@ import com.aresstack.aitrader.application.impact.IndustryTools;
 import com.aresstack.aitrader.application.impact.StoredCasePrices;
 import com.aresstack.aitrader.application.impact.WorldImpact;
 import com.aresstack.aitrader.application.insight.Insights;
+import com.aresstack.aitrader.application.news.story.DeskHeadlines;
+import com.aresstack.aitrader.application.news.story.NewsDesk;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.research.history.HistoryKeeper;
@@ -48,7 +51,6 @@ import demo.ui.fx.SelectionDefaults;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.research.ResearchSetup;
-import demo.ui.fx.research.news.MarketIntel;
 import demo.ui.fx.ui.MenuTips;
 import demo.ui.fx.workspace.ActiveDesk;
 import demo.ui.fx.workspace.DesktopContext;
@@ -86,12 +88,10 @@ public final class WorldFeature {
         // One reading of the world for the window, the advisors and every other feature.
         WorldMarketSource markets = demo ? new DemoWorldMarkets(clock) : new HistoryWorldMarkets(() -> services.find(DailyHistory.class), clock);
         WorldSituation situation = new WorldSituation(clock, LeadIndexes.bundled(), places, markets,
-                since -> context.news() == null ? List.of() : context.news().load(since),
-                () -> MarketIntel.get().news(), () -> services.find(EventCalendar.class));
+                new DeskHeadlines(() -> services.find(NewsDesk.class).orElse(null)), () -> services.find(EventCalendar.class));
         services.provide(WorldSituation.class, situation);
 
-        // The invented headlines move along with the date, so the demo has nothing to keep.
-        CaseArchive archive = demo ? CaseArchive.none() : new CaseFile(setup.folder("world").resolve("events.json"));
+        CaseArchive archive = demo ? new DemoWorldArchive(clock, places) : new CaseFile(setup.folder("world").resolve("events.json"));
         WorldTopics topics = WorldTopics.bundled();
         WorldCases cases = new WorldCases(situation, places, countries, topics, archive);
         Industries industries = Industries.bundled();

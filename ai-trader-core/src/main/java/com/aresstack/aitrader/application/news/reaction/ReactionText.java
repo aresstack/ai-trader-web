@@ -12,6 +12,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 /** What a price made of a report, in the words a reader sees. */
 public final class ReactionText {
@@ -41,6 +42,11 @@ public final class ReactionText {
         if (reaction.day() != null) lines.add(DAY + ": " + move(reaction.day()));
         lines.add(SINCE + ": " + move(reaction.since()));
         return lines;
+    }
+
+    /** The one move that says most, inside a sentence: "Kurs am ersten Tag danach −3,7 %", while that day runs "Kurs seitdem −3,7 %"; empty as long as nobody has traded. */
+    public static Optional<String> first(PriceReaction reaction) {
+        return Optional.ofNullable(reaction.first()).map(percent -> (reaction.day() != null ? "Kurs am ersten Tag danach " : "Kurs seitdem ") + move(percent));
     }
 
     /** Why there is no move yet: "Handel ab 15:30", "Handel ab morgen, 09:00"; without known hours "Noch kein Handel". */

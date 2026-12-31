@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.news.story.HeadlineReader;
 import com.aresstack.aitrader.application.news.story.NewsReport;
 import com.aresstack.aitrader.application.news.story.NewsReport.Place;
 import com.aresstack.aitrader.application.news.story.NewsStory;
+import com.aresstack.aitrader.application.news.story.StoryTexts;
 import com.aresstack.aitrader.application.news.story.StoryTimes;
 import com.aresstack.aitrader.domain.news.NewsTimePrecision;
 import demo.ui.fx.toolwindow.Icons;
@@ -77,7 +78,7 @@ final class StoryReader extends BorderPane {
     private final HBox actions = new HBox(2);
     private final Region gap = new Region();
     private NewsStory story;
-    private ArticleTexts.Text text = ArticleTexts.Text.NONE;
+    private StoryTexts.Text text = StoryTexts.Text.NONE;
     private boolean original;
     private boolean loading;
     private double size;
@@ -161,7 +162,7 @@ final class StoryReader extends BorderPane {
             scroll.setVvalue(0);
         }
         if (!same || otherLead && text.text().isEmpty()) {
-            text = ArticleTexts.Text.NONE;
+            text = StoryTexts.Text.NONE;
             loading = texts.read(shown, found -> {
                 loading = false;
                 text = found;
@@ -219,8 +220,7 @@ final class StoryReader extends BorderPane {
     }
 
     private void writeText() {
-        String teaser = HeadlineReader.plain(story.lead().title()).equalsIgnoreCase(story.teaser().strip()) ? "" : story.teaser();
-        String words = text.text().isEmpty() ? teaser : text.text();
+        String words = text.text().isEmpty() ? story.teaser() : text.text();
         body.setVisible(!words.isBlank());
         if (!words.equals(body.getUserData())) {
             body.setUserData(words);

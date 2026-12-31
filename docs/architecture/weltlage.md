@@ -293,14 +293,15 @@ mit dessen Grund.
 ## Weltlage für die Berater (2026-12-29)
 
 Die Berater erreichen die Daten der Weltlage ohne das Fenster. `WorldSituation` (Kern,
-`application.world`) liest dieselben Quellen wie die Kugel: Broker-Meldungen und Zusatzquellen
-(`CombinedNews`), den Ereigniskalender und die Kurshistorie der Leitindizes. Jede Lesung wird einige
-Minuten behalten; eine Quelle, die ausfällt, lässt den letzten Stand stehen und wird mit ihrem Grund genannt.
+`application.world`) liest dasselbe wie die Kugel: die Meldungen aus dem Bestand des Fensters „Nachrichten“
+(`WorldHeadlines`, siehe [Ein Bestand für alle Nachrichten](nachrichten-bestand.md)), den Ereigniskalender und die
+Kurshistorie der Leitindizes. Eine Frage lädt keine Meldungen nach. Eine Quelle, die ausfällt, lässt den letzten Stand
+stehen und wird mit ihrem Grund genannt.
 
 | Werkzeug | liefert |
 |---|---|
 | `world_overview` | offene Handelsplätze, stärkste und schwächste Leitindizes, Länder mit den meisten Meldungen, Wirtschaftstermine der nächsten 7 Tage |
-| `world_news` | geladene Meldungen nach `place`, `topic`, `from`, `to`: Zeit, Verlag und Quelle, Überschrift, Länder, Link |
+| `world_news` | geladene Meldungen nach `place`, `topic`, `from`, `to`: kurzer Name für `data_article`, Zeit, Verlag und Quelle, Überschrift, Länder, Link; weiter zurück aus den gespeicherten 90 Tagen |
 | `world_events` | Wirtschaftstermine nach `place`, `topic`, `from`, `to`: Zeit am Ort des Nutzers, Land, Werte, Status, Quelle |
 | `world_markets` | Leitindex je Land: letzter Kurs, Veränderung, Tag des Kurses, was fehlt |
 
