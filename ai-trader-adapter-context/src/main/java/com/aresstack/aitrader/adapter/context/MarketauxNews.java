@@ -75,6 +75,10 @@ public final class MarketauxNews implements ExternalNewsPort {
                 + budget.perDay() + " Abfragen frei";
     }
 
+    @Override public boolean scarce() {
+        return true;
+    }
+
     @Override public List<ExternalNewsItem> marketNews(Instant now) {
         return listing("market", marketEvery, now,
                 "countries=us&language=en&must_have_entities=true&published_after=" + ContextHttp.encode(AFTER.format(now.minus(Duration.ofDays(2)))), "");

@@ -68,8 +68,8 @@ final class CompanyReader implements CompanyPages.Reader, AutoCloseable {
         if (own == null) {
             own = new StockBriefings(clock, map);
             // A share has no product state, so nobody has to read one.
-            new BriefingSources(clock, setup.context().overview(), setup.context().news(), setup.context().securityInfo(), map, CompanyDirectory.bundled(),
-                    LeadIndexes.bundled(), setup.services(), BriefingSources.Headlines.forgetful(), instrument -> null).connect(own);
+            new BriefingSources(clock, setup.context().overview(), setup.context().securityInfo(), map, CompanyDirectory.bundled(),
+                    LeadIndexes.bundled(), setup.services(), instrument -> null).connect(own);
         }
         return own;
     }

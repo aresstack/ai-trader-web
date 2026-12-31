@@ -142,6 +142,10 @@ public final class Watched {
                 return port.accessNote();
             }
 
+            @Override public boolean scarce() {
+                return port.scarce();
+            }
+
             @Override public List<ExternalNewsItem> marketNews(Instant now) {
                 return sources.watch(id, part, () -> port.marketNews(now), List::size);
             }

@@ -72,8 +72,8 @@ public final class BriefingDesk implements AutoCloseable {
         this.notes = notes;
         view = new ReadOnlyObjectWrapper<>(files.view());
         written.putAll(files.assessments());
-        sources = new BriefingSources(clock, context.overview(), context.news(), context.securityInfo(), this::map, directory, LeadIndexes.bundled(),
-                context.research(), files.headlines(), new ProductReader(context)::read);
+        sources = new BriefingSources(clock, context.overview(), context.securityInfo(), this::map, directory, LeadIndexes.bundled(),
+                context.research(), new ProductReader(context)::read);
         briefings = new StockBriefings(clock, this::map);
         sources.connect(briefings);
         if (context.indices() != null) context.indices().observe(event -> map.set(null));
@@ -85,6 +85,7 @@ public final class BriefingDesk implements AutoCloseable {
 
     /** Looks after the open pages from now on. */
     void start() {
+        files.forgetHeadlines();
         ticker.scheduleWithFixedDelay(briefings::tick, TICK_SECONDS, TICK_SECONDS, TimeUnit.SECONDS);
     }
 

@@ -5,10 +5,10 @@ import com.aresstack.aitrader.adapter.sec.SecHttp;
 import com.aresstack.aitrader.adapter.sec.SecMarketFigures;
 import com.aresstack.aitrader.analysis.pullback.LocalPullbackRadar;
 import com.aresstack.aitrader.analysis.research.screener.StockFacts;
-import com.aresstack.aitrader.application.context.MarketContext;
 import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.insider.InsiderTrades;
+import com.aresstack.aitrader.application.news.SecurityNews;
 import com.aresstack.aitrader.application.news.SymbolLookup;
 import com.aresstack.aitrader.application.news.SymbolMatch;
 import com.aresstack.aitrader.application.pullback.CauseSource;
@@ -62,7 +62,7 @@ public final class PullbackFeature {
         PullbackCompanies companies = new KnownCompanies(() -> services.find(EventCalendar.class).orElse(null), context::securityInfo,
                 () -> services.find(InsiderTrades.class).orElse(null), figures(services, demo, clock), services.findOr(CurrencyRates.class, CurrencyRates.none()), clock);
         LocalPullbackRadar radar = new LocalPullbackRadar(new LocalPullbackRadar.Parts(markets, history(services), services.find(HistoryKeeper.class).orElse(null),
-                new DeskQuotes(context.overview()), demo ? invented(services, clock) : sources(context, services, clock), companies,
+                new DeskQuotes(context.overview()), demo ? invented(services, clock) : sources(context, services), companies,
                 new ModelSentence(services), files, online, clock));
         // Closed with the other research services when the application ends.
         services.provide(PullbackRadar.class, radar);
@@ -76,10 +76,10 @@ public final class PullbackFeature {
     }
 
     /** The features are installed in any order, so every partner is looked up when it is needed. */
-    private static List<CauseSource> sources(DesktopContext context, ResearchServices services, Clock clock) {
+    private static List<CauseSource> sources(DesktopContext context, ResearchServices services) {
         SymbolLookup symbols = instrument -> services.find(SymbolLookup.class).map(lookup -> lookup.symbolOf(instrument)).orElseGet(() -> SymbolMatch.none(""));
-        return CauseSources.of(() -> services.find(EventCalendar.class).orElse(null), context::news, () -> services.find(MarketContext.class).orElse(null),
-                () -> services.find(InsiderTrades.class).orElse(null), context::securityInfo, symbols, clock);
+        return CauseSources.of(() -> services.find(EventCalendar.class).orElse(null), () -> services.find(SecurityNews.class).orElse(null),
+                () -> services.find(InsiderTrades.class).orElse(null), context::securityInfo, symbols);
     }
 
     /** In the demo mode only the stories of the invented market count; its other headlines speak of days that are not in its prices. */

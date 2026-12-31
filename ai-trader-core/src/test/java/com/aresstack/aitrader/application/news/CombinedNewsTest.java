@@ -1,6 +1,5 @@
 package com.aresstack.aitrader.application.news;
 
-import com.aresstack.aitrader.application.LiveNews;
 import com.aresstack.aitrader.application.sources.NotCovered;
 import com.aresstack.aitrader.application.sources.SourceNeed;
 import com.aresstack.aitrader.application.sources.SourceTrouble;
@@ -18,6 +17,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -65,22 +65,35 @@ class CombinedNewsTest {
                 List.of(link));
     }
 
+    private CombinedNews.Result all(CombinedNews news) {
+        return news.combine(feed, NewsSourceState.ok(now.get()));
+    }
+
+    private CombinedNews.Result about(CombinedNews news, Instrument instrument) {
+        return news.about(feed, NewsSourceState.ok(now.get()), instrument, source -> true);
+    }
+
+    private static List<String> titles(CombinedNews.Result result) {
+        return result.entries().stream().map(entry -> entry.headline().headline()).toList();
+    }
+
     /** T14: a failing additional module leaves the broker news usable. */
     @Test void failingSourceLeavesTheBrokerHeadlinesUntouched() {
         Source source = new Source();
         source.failure = new IllegalStateException("Seite nicht erreichbar");
         CombinedNews news = new CombinedNews(source, null, null, clock, Duration.ofMinutes(5));
-        CombinedNews.Result result = news.load(new LiveNews(() -> feed), null, demo);
-        assertEquals(List.of("c1"), result.entries().stream().map(NewsEntry::id).toList());
-        assertEquals(NewsSourceState.Status.FAILED, result.externalState().status());
-        assertFalse(result.comparison().complete());
-        assertTrue(result.comparison().describe().contains("Seite nicht erreichbar"));
+        for (CombinedNews.Result result : List.of(all(news), about(news, demo))) {
+            assertEquals(List.of("c1"), result.entries().stream().map(NewsEntry::id).toList());
+            assertEquals(NewsSourceState.Status.FAILED, result.externalState().status());
+            assertFalse(result.comparison().complete());
+            assertTrue(result.comparison().describe().contains("Seite nicht erreichbar"));
+        }
     }
 
     @Test void aSourceWithoutGeneralNewsIsNoFailure() {
         Source source = new Source();
         source.failure = new NotCovered("gibt es nur zu einzelnen Unternehmen");
-        CombinedNews.Result result = new CombinedNews(source, null, null, clock, Duration.ofMinutes(5)).load(new LiveNews(() -> feed), null, null);
+        CombinedNews.Result result = all(new CombinedNews(source, null, null, clock, Duration.ofMinutes(5)));
         assertEquals(NewsSourceState.Status.OFF, result.externalState().status());
         assertEquals("Testfeed: gibt es nur zu einzelnen Unternehmen", result.sources().getFirst().describe());
     }
@@ -89,7 +102,7 @@ class CombinedNewsTest {
         Source source = new Source();
         source.market.add(item("Synthetic market item", "https://alpha.example.test/m", NewsLink.market()));
         CombinedNews news = new CombinedNews(source, null, null, clock, Duration.ofMinutes(5));
-        CombinedNews.Result result = news.load(new LiveNews(() -> { throw new IllegalStateException("getrennt"); }), null, null);
+        CombinedNews.Result result = news.combine(List.of(), NewsSourceState.failed("getrennt"));
         assertEquals(1, result.entries().size());
         assertEquals(0, result.comparison().source("testfeed").additional(), "no exclusivity without the broker feed");
     }
@@ -104,12 +117,14 @@ class CombinedNewsTest {
         Instrument germanIndex = new Instrument("IDX2", "Demo Leitindex", "IX", "", "DE0000000002", "", java.math.BigDecimal.ONE,
                 List.of(), "", "Index");
 
-        NewsViewFilter onlyInstrument = new NewsViewFilter(NewsViewFilter.Origin.ALL, "IDX1", false, false);
-        List<String> shown = onlyInstrument.apply(news.combine(List.of(), NewsSourceState.ok(START), usIndex).entries()).stream()
-                .map(entry -> entry.headline().headline()).toList();
-        assertEquals(List.of("Synthetic Wall Street item"), shown);
-        assertTrue(new NewsViewFilter(NewsViewFilter.Origin.ALL, "IDX2", false, false)
-                .apply(news.combine(List.of(), NewsSourceState.ok(START), germanIndex).entries()).isEmpty());
+        assertEquals(List.of(), titles(about(news, usIndex)), "a question about one security asks for no general list");
+        assertEquals(0, source.calls);
+        all(news);
+        CombinedNews.Result us = about(news, usIndex);
+        assertEquals(List.of("Synthetic Wall Street item"), titles(us));
+        assertTrue(us.entries().getFirst().headline().mentions("IDX1"));
+        assertEquals(List.of(), titles(about(news, germanIndex)));
+        assertEquals(1, source.calls);
     }
 
     @Test void whatOneSourceBringsAnewIsThereWithoutAskingTheOthers() {
@@ -126,9 +141,9 @@ class CombinedNewsTest {
             @Override public List<ExternalNewsItem> companyNews(String symbol, Instant at) { return List.of(); }
         };
         CombinedNews news = new CombinedNews(other, List.of(subscriptions), null, null, clock, Duration.ofMinutes(10));
-        assertEquals(1, news.combine(List.of(), NewsSourceState.ok(START), null).entries().size());
+        assertEquals(1, news.combine(List.of(), NewsSourceState.ok(START)).entries().size());
         orders.add(item("Synthetic order item", "https://alpha.example.test/order", NewsLink.market()).withProvider("abo/abo-1/1767"));
-        assertEquals(1, news.combine(List.of(), NewsSourceState.ok(START), null).entries().size(), "each source is read again after its time only");
+        assertEquals(1, news.combine(List.of(), NewsSourceState.ok(START)).entries().size(), "each source is read again after its time only");
 
         now.set(START.plus(Duration.ofHours(3)));
         CombinedNews.Result again = news.combineAgain("abo", List.of(), NewsSourceState.ok(START));
@@ -138,7 +153,7 @@ class CombinedNewsTest {
         assertEquals(START, again.sources().get(0).state().asOf());
         assertEquals("Abos", news.labelOf("abo/abo-1/1767"), "an order is named like all of them");
         assertEquals("about", news.labelOf("about"), "and not everything that begins alike");
-        assertEquals(2, news.combine(List.of(), NewsSourceState.ok(START), null).entries().size(), "whoever asks next gets it as well");
+        assertEquals(2, news.combine(List.of(), NewsSourceState.ok(START)).entries().size(), "whoever asks next gets it as well");
         assertEquals(2, other.calls);
     }
 
@@ -146,11 +161,11 @@ class CombinedNewsTest {
         Source source = new Source();
         source.market.add(item("Synthetic market item", "https://alpha.example.test/m", NewsLink.market()));
         CombinedNews news = new CombinedNews(source, null, null, clock, Duration.ofMinutes(5));
-        assertEquals(NewsSourceState.Status.OK, news.combine(feed, NewsSourceState.ok(START), null).externalState().status());
+        assertEquals(NewsSourceState.Status.OK, all(news).externalState().status());
 
         source.market = new ArrayList<>();
         now.set(START.plusSeconds(600));
-        CombinedNews.Result stale = news.combine(feed, NewsSourceState.ok(now.get()), null);
+        CombinedNews.Result stale = all(news);
         assertEquals(NewsSourceState.Status.STALE, stale.externalState().status());
         assertEquals(START, stale.externalState().asOf());
         assertEquals(2, stale.entries().size(), "last valid list stays visible");
@@ -161,14 +176,14 @@ class CombinedNewsTest {
         Source source = new Source();
         source.market.add(item("Synthetic market item", "https://alpha.example.test/m", NewsLink.market()));
         CombinedNews news = new CombinedNews(source, null, null, clock, Duration.ofMinutes(5));
-        news.combine(feed, NewsSourceState.ok(START), null);
-        news.combine(feed, NewsSourceState.ok(START), null);
+        all(news);
+        all(news);
         assertEquals(1, source.calls, "second request inside the interval is served from the stored list");
 
         now.set(START.plusSeconds(3_600));
         source.market = new ArrayList<>(List.of(
                 item("Synthetic market item", "https://alpha.example.test/m?utm_source=later", NewsLink.market())));
-        CombinedNews.Result later = news.combine(feed, NewsSourceState.ok(now.get()), null);
+        CombinedNews.Result later = all(news);
         NewsEntry entry = later.entries().stream().filter(e -> e.id().startsWith("ext:")).findFirst().orElseThrow();
         assertEquals(START, entry.firstSeen());
         assertEquals(2, source.calls);
@@ -180,31 +195,62 @@ class CombinedNewsTest {
         source.company.add(item("Synthetic company item", "https://alpha.example.test/c", NewsLink.company("DEMO", true)));
 
         CombinedNews without = new CombinedNews(source, null, SymbolLookup.none(), clock, Duration.ofMinutes(5));
-        CombinedNews.Result none = without.combine(feed, NewsSourceState.ok(START), demo);
+        CombinedNews.Result none = about(without, demo);
         assertFalse(none.symbol().known());
-        assertEquals(2, none.entries().size(), "no symbol, no company news: nothing is guessed");
+        assertEquals(List.of("Synthetische Meldung"), titles(none), "no symbol, no company news: nothing is guessed");
+        assertEquals(0, source.calls);
 
         CombinedNews guessed = new CombinedNews(source, null, instrument -> new SymbolMatch("demo", false, "Anzeige-Symbol"),
                 clock, Duration.ofMinutes(5));
-        CombinedNews.Result result = guessed.combine(feed, NewsSourceState.ok(START), demo);
+        CombinedNews.Result result = about(guessed, demo);
+        assertEquals(Set.of("Synthetische Meldung", "Synthetic company item"), Set.copyOf(titles(result)), "and none about anything else");
         NewsEntry company = result.entries().stream().filter(e -> e.headline().headline().contains("company")).findFirst().orElseThrow();
         assertTrue(company.headline().mentions("DEMO1"), "instrument filter finds the article");
         assertTrue(company.uncertainLink());
+    }
 
-        NewsViewFilter onlyInstrument = new NewsViewFilter(NewsViewFilter.Origin.ALL, "DEMO1", false, false);
-        assertEquals(2, onlyInstrument.apply(result.entries()).size());
-        NewsViewFilter withMarket = new NewsViewFilter(NewsViewFilter.Origin.ALL, "DEMO1", false, true);
-        assertEquals(3, withMarket.apply(result.entries()).size(), "market news are switched on separately");
-        NewsViewFilter comdirect = new NewsViewFilter(NewsViewFilter.Origin.COMDIRECT, null, false, false);
-        assertEquals(List.of("c1"), comdirect.apply(result.entries()).stream().map(NewsEntry::id).toList());
-        NewsViewFilter additional = new NewsViewFilter(NewsViewFilter.Origin.ADDITIONAL, null, false, false);
-        assertEquals(2, additional.apply(result.entries()).size());
+    /** The same report at the broker and at a source is one, also where only the source says whom it is about. */
+    @Test void aReportTheBrokerHasAsWellKeepsItsId() {
+        Source source = new Source();
+        source.company.add(item("Synthetic shared item", "https://alpha.example.test/shared", NewsLink.company("DEMO", true)));
+        CombinedNews news = new CombinedNews(source, null, instrument -> new SymbolMatch("DEMO", true, ""), clock, Duration.ofMinutes(5));
+        List<NewsHeadline> broker = List.of(feed.getFirst(), new NewsHeadline("c2", START, "Synthetic shared item", "TESTWIRE", List.of(), List.of()),
+                new NewsHeadline("c3", START, "Something else entirely", "TESTWIRE", List.of(), List.of()));
+        CombinedNews.Result result = news.about(broker, NewsSourceState.ok(START), demo, any -> true);
+        assertEquals(Set.of("c1", "c2"), result.entries().stream().map(NewsEntry::id).collect(java.util.stream.Collectors.toSet()));
+    }
+
+    /** A source that allows few questions is left alone; what it said before still counts. */
+    @Test void aQuestionAboutACompanyAsksOnlyWhomItMay() {
+        Source free = new Source();
+        free.failure = new IllegalStateException("antwortet nicht");
+        Other scarce = new Other() {
+            @Override public boolean scarce() { return true; }
+            @Override public List<ExternalNewsItem> companyNews(String symbol, Instant at) {
+                asked++;
+                return List.of(item("Synthetic scarce item", "https://alpha.example.test/scarce", NewsLink.company("DEMO", true)));
+            }
+        };
+        CombinedNews news = new CombinedNews(free, List.of(scarce), null, instrument -> new SymbolMatch("DEMO", true, ""), clock, Duration.ofMinutes(5));
+        CombinedNews.Result light = news.about(List.of(), NewsSourceState.ok(START), demo, source -> !source.scarce());
+        assertEquals(List.of(), light.entries());
+        assertEquals(List.of("Testfeed: antwortet nicht"), light.silent());
+        assertEquals(0, scarce.asked);
+        assertEquals("", light.sources().getLast().state().message(), "nobody asked it, so nothing is wrong with it");
+
+        CombinedNews.Result full = news.about(List.of(), NewsSourceState.ok(START), demo, ExternalNewsPort::scarce);
+        assertEquals(List.of("Synthetic scarce item"), titles(full));
+        assertEquals(List.of(), full.silent(), "only who was asked can have been silent");
+        assertEquals(List.of("Synthetic scarce item"), titles(news.about(List.of(), NewsSourceState.ok(START), demo, source -> !source.scarce())));
+        assertEquals(1, scarce.asked);
+        assertTrue(news.shared(scarce).scarce());
     }
 
     /** A second source with its own id, e.g. the automatic feeds next to the hand-copied list. */
-    private final class Other implements ExternalNewsPort {
+    private class Other implements ExternalNewsPort {
         List<ExternalNewsItem> market = new ArrayList<>();
         RuntimeException failure;
+        int asked;
 
         @Override public String provider() { return "otherfeed"; }
         @Override public String label() { return "Zweitquelle"; }
@@ -226,7 +272,7 @@ class CombinedNewsTest {
                 "https://bank.example.test/a", now.get(), null, now.get(), List.of(NewsLink.market())));
         CombinedNews news = new CombinedNews(finviz, List.of(feeds), null, null, clock, Duration.ofMinutes(5));
 
-        CombinedNews.Result result = news.load(new LiveNews(() -> feed), null, null);
+        CombinedNews.Result result = all(news);
 
         assertEquals(2, result.entries().size());
         assertEquals(NewsSourceState.Status.OK, result.externalState().status());
@@ -246,7 +292,7 @@ class CombinedNewsTest {
         Other feeds = new Other();
         feeds.failure = new IllegalStateException("nicht erreichbar");
         CombinedNews news = new CombinedNews(finviz, List.of(feeds), null, null, clock, Duration.ofMinutes(5));
-        CombinedNews.Result result = news.load(new LiveNews(() -> feed), null, null);
+        CombinedNews.Result result = all(news);
         assertEquals(List.of("c1"), result.entries().stream().map(NewsEntry::id).toList());
         assertEquals(NewsSourceState.Status.FAILED, result.externalState().status());
         assertFalse(result.comparison().complete());
@@ -263,7 +309,7 @@ class CombinedNewsTest {
         news.importListing(null, List.of(item("Synthetic copied item", "https://alpha.example.test/copied", NewsLink.market())));
 
         now.set(START.plus(Duration.ofMinutes(6)));
-        CombinedNews.Result result = news.load(new LiveNews(() -> feed), null, null);
+        CombinedNews.Result result = all(news);
 
         assertEquals(3, result.entries().size());
         assertEquals(NewsSourceState.Status.STALE, result.sources().get(0).state().status());
@@ -274,11 +320,11 @@ class CombinedNewsTest {
         Source source = new Source();
         source.market.add(item("Synthetic market item", "https://alpha.example.test/again", NewsLink.market()));
         CombinedNews news = new CombinedNews(source, null, null, clock, Duration.ofMinutes(5));
-        news.load(new LiveNews(() -> feed), null, null);
-        news.load(new LiveNews(() -> feed), null, null);
+        all(news);
+        all(news);
         assertEquals(1, source.calls);
         news.readAgain();
-        news.load(new LiveNews(() -> feed), null, null);
+        all(news);
         assertEquals(2, source.calls);
     }
 
@@ -290,20 +336,20 @@ class CombinedNewsTest {
         feeds.market.add(new ExternalNewsItem("otherfeed", NewsKind.NEWS, "Synthetic feed item", "Test Bank", "en",
                 "https://bank.example.test/off", now.get(), null, now.get(), List.of(NewsLink.market())));
         CombinedNews news = new CombinedNews(finviz, List.of(feeds), null, null, clock, Duration.ofMinutes(5));
-        assertEquals(2, news.load(new LiveNews(() -> feed), null, null).entries().size());
+        assertEquals(2, all(news).entries().size());
 
         feeds.failure = new ExternalNewsPort.SwitchedOff("Kein allgemeiner Feed eingeschaltet.");
         news.readAgain();
-        CombinedNews.Result off = news.load(new LiveNews(() -> feed), null, null);
+        CombinedNews.Result off = all(news);
         assertEquals(List.of("c1"), off.entries().stream().map(NewsEntry::id).toList());
         assertEquals(NewsSourceState.Status.OFF, off.sources().get(1).state().status());
-        CombinedNews.Result again = news.load(new LiveNews(() -> feed), null, null);
+        CombinedNews.Result again = all(news);
         assertEquals(1, again.entries().size(), "also within the waiting time");
         assertEquals(NewsSourceState.Status.OFF, again.sources().get(1).state().status(), "and it still counts as switched off, not as failing");
 
         feeds.failure = null;
         news.readAgain();
-        assertEquals(2, news.load(new LiveNews(() -> feed), null, null).entries().size());
+        assertEquals(2, all(news).entries().size());
     }
 
     /** KeePass is not open yet: nobody was asked, so nothing failed, and what was read before stays on screen. */
@@ -314,20 +360,20 @@ class CombinedNewsTest {
         keyed.market.add(new ExternalNewsItem("otherfeed", NewsKind.NEWS, "Synthetic keyed item", "Test Bank", "en",
                 "https://bank.example.test/keyed", now.get(), null, now.get(), List.of(NewsLink.market())));
         CombinedNews news = new CombinedNews(finviz, List.of(keyed), null, null, clock, Duration.ofMinutes(5));
-        CombinedNews.Result first = news.load(new LiveNews(() -> feed), null, null);
+        CombinedNews.Result first = all(news);
         assertEquals(NewsSourceState.Status.OFF, first.sources().get(0).state().status());
         assertEquals("Testfeed: kein Zugang", first.sources().get(0).describe());
 
         keyed.failure = SourceTrouble.waiting(SourceNeed.Kind.KEEPASS, "KeePass antwortet nicht");
         news.readAgain();
-        CombinedNews.Result waiting = news.load(new LiveNews(() -> feed), null, null);
+        CombinedNews.Result waiting = all(news);
         assertEquals(2, waiting.entries().size());
         assertEquals(NewsSourceState.Status.STALE, waiting.sources().get(1).state().status());
         assertEquals("KeePass antwortet nicht", waiting.sources().get(1).state().message());
 
         keyed.failure = SourceTrouble.refused(SourceNeed.Kind.KEY, "lehnt den Schlüssel ab");
         now.set(START.plus(Duration.ofMinutes(6)));
-        assertEquals("lehnt den Schlüssel ab", news.load(new LiveNews(() -> feed), null, null).sources().get(1).state().message());
+        assertEquals("lehnt den Schlüssel ab", all(news).sources().get(1).state().message());
     }
 
     /** A source that takes its time and counts how often it is asked. */
@@ -355,7 +401,7 @@ class CombinedNewsTest {
         Slow source = new Slow();
         CombinedNews news = new CombinedNews(source, null, null, clock, Duration.ofMinutes(5));
         ExternalNewsPort shared = news.shared(source);
-        CompletableFuture<CombinedNews.Result> window = CompletableFuture.supplyAsync(() -> news.load(new LiveNews(() -> feed), null, null));
+        CompletableFuture<CombinedNews.Result> window = CompletableFuture.supplyAsync(() -> all(news));
         assertTrue(source.reading.await(10, TimeUnit.SECONDS));
         CompletableFuture<List<ExternalNewsItem>> advisor = CompletableFuture.supplyAsync(() -> shared.marketNews(now.get()));
         Thread.sleep(50);
@@ -370,14 +416,14 @@ class CombinedNewsTest {
     @Test void aWishToReadAgainDuringAReadingIsNotLost() throws Exception {
         Slow source = new Slow();
         CombinedNews news = new CombinedNews(source, null, null, clock, Duration.ofMinutes(5));
-        CompletableFuture<CombinedNews.Result> reading = CompletableFuture.supplyAsync(() -> news.load(new LiveNews(() -> feed), null, null));
+        CompletableFuture<CombinedNews.Result> reading = CompletableFuture.supplyAsync(() -> all(news));
         assertTrue(source.reading.await(10, TimeUnit.SECONDS));
         news.readAgain("slowfeed");
         source.go.countDown();
         reading.get(10, TimeUnit.SECONDS);
-        news.load(new LiveNews(() -> feed), null, null);
+        all(news);
         assertEquals(2, source.asked.get());
-        news.load(new LiveNews(() -> feed), null, null);
+        all(news);
         assertEquals(2, source.asked.get());
     }
 
@@ -388,7 +434,7 @@ class CombinedNewsTest {
         source.company.add(item("Synthetic figures", "https://alpha.example.test/figures", NewsLink.company("TST", true)));
         source.company.add(item("Synthetic item without a link", "https://alpha.example.test/plain", NewsLink.market()));
         CombinedNews news = new CombinedNews(source, null, instrument -> new SymbolMatch("TST", true, ""), clock, Duration.ofMinutes(5));
-        List<NewsEntry> entries = news.combine(List.of(), NewsSourceState.ok(START), demo).entries();
+        List<NewsEntry> entries = news.about(List.of(), NewsSourceState.ok(START), demo, any -> true).entries();
         assertEquals(List.of("Synthetic farm sold"), entries.stream().filter(NewsEntry::uncertainLink).map(entry -> entry.headline().headline()).toList());
         assertTrue(entries.stream().allMatch(entry -> entry.headline().mentions("DEMO1")), "the filter for the security finds all three");
     }
@@ -401,7 +447,8 @@ class CombinedNewsTest {
         ExternalNewsPort shared = news.shared(source);
         assertEquals("testfeed", shared.provider());
         assertEquals("Testfeed", shared.label());
-        news.load(new LiveNews(() -> feed), null, demo);
+        all(news);
+        about(news, demo);
         assertEquals(2, source.calls);
         assertEquals(List.of("Synthetic company item"), shared.companyNews("TST", now.get()).stream().map(ExternalNewsItem::title).toList());
         assertEquals(List.of(), shared.marketNews(now.get()), "an empty list is an answer");
@@ -411,10 +458,10 @@ class CombinedNewsTest {
         source.failure = new IllegalStateException("zu viele Abfragen (HTTP 429)");
         assertEquals("zu viele Abfragen (HTTP 429)", assertThrows(IllegalStateException.class, () -> shared.companyNews("TST", now.get())).getMessage());
         assertEquals(3, source.calls);
-        CombinedNews.Result window = news.load(new LiveNews(() -> feed), null, demo);
-        assertEquals(4, source.calls, "the list that was refused a moment ago is not asked for again");
+        CombinedNews.Result window = about(news, demo);
+        assertEquals(3, source.calls, "the list that was refused a moment ago is not asked for again");
         assertEquals(2, window.entries().size(), "and what it had is still there");
-        assertEquals("zu viele Abfragen (HTTP 429)", window.sources().getFirst().state().message());
+        assertEquals(List.of("Testfeed: zu viele Abfragen (HTTP 429)"), window.silent());
 
         now.set(START.plus(Duration.ofMinutes(12)));
         source.failure = new ExternalNewsPort.SwitchedOff("Abgeschaltet.");

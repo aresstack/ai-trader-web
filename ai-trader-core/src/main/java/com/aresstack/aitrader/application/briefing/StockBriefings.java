@@ -56,6 +56,9 @@ public final class StockBriefings implements AutoCloseable {
 
         /** False once nobody looks at the page any more; a long reading stops then. */
         boolean wanted();
+
+        /** Whether a window shows it, and not only somebody who goes through a whole list of securities needs it. */
+        boolean shown();
     }
 
     /** Hears about the changes of one page. The subject may change once: when a derivative's underlying becomes known. */
@@ -75,8 +78,11 @@ public final class StockBriefings implements AutoCloseable {
     private record Step<T>(Part<T> part, int rank, Duration reuse, Set<SecurityForm> forms, Source<T> source) {
     }
 
-    /** @param parts what the watcher shows; null for everything */
-    private record Look(Watcher watcher, Set<Part<?>> parts) {
+    /**
+     * @param parts  what the watcher shows; null for everything
+     * @param window whether the user sees it
+     */
+    private record Look(Watcher watcher, Set<Part<?>> parts, boolean window) {
         private boolean at(Part<?> part) {
             return parts == null || parts.contains(part);
         }
@@ -101,6 +107,10 @@ public final class StockBriefings implements AutoCloseable {
         /** Whether somebody looks at this part. The product's data are always needed: they name the underlying. */
         private boolean wants(Part<?> part) {
             return !looks.isEmpty() && (part == BriefingFacts.PRODUCT || looks.stream().anyMatch(look -> look.at(part)));
+        }
+
+        private boolean shows(Part<?> part) {
+            return looks.stream().anyMatch(look -> look.window() && look.at(part));
         }
     }
 
@@ -148,12 +158,15 @@ public final class StockBriefings implements AutoCloseable {
      * @param parts what is shown; null for everything
      */
     public Subscription watch(Subject subject, Set<Part<?>> parts, Watcher watcher) {
+        return look(subject, new Look(watcher, parts == null ? null : Set.copyOf(parts), true));
+    }
+
+    private Subscription look(Subject subject, Look look) {
         Page page = page(subject);
-        Look look = new Look(watcher, parts == null ? null : Set.copyOf(parts));
         page.looks.add(look);
         if (!load(page, false)) {
             synchronized (page) {
-                watcher.changed(page.subject, page.facts);
+                look.watcher().changed(page.subject, page.facts);
             }
         }
         return () -> page.looks.remove(look);
@@ -192,7 +205,7 @@ public final class StockBriefings implements AutoCloseable {
             }
         };
         long end = System.nanoTime() + patience.toNanos();
-        try (Subscription ignored = watch(subject, waiting)) {
+        try (Subscription ignored = look(subject, new Look(waiting, null, false))) {
             synchronized (page) {
                 while (!settled(page)) {
                     long left = TimeUnit.NANOSECONDS.toMillis(end - System.nanoTime());
@@ -348,6 +361,10 @@ public final class StockBriefings implements AutoCloseable {
 
                 @Override public boolean wanted() {
                     return page.wants(step.part());
+                }
+
+                @Override public boolean shown() {
+                    return page.shows(step.part());
                 }
             });
         } catch (RuntimeException failure) {

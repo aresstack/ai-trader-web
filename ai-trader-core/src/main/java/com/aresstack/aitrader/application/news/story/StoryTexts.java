@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 /**
  * The texts behind the headlines: the broker's own article, otherwise the publisher's page as far as this program may read
@@ -26,11 +27,12 @@ public final class StoryTexts {
     private static final int REMEMBERED = 200;
     /** More than a few attempts only make the reader wait. */
     private static final int ATTEMPTS = 3;
+    private static final String LOGIN = "Artikel von comdirect gibt es nach der Anmeldung.";
 
     /**
      * @param text   the readable text; empty when there is none
      * @param note   what the reader has to know about it, e.g. why there is none; may be empty
-     * @param report the report it belongs to; null without a text
+     * @param report the report it belongs to; null without a text and for an article nobody has the report of
      */
     public record Text(String text, String note, NewsReport report) {
         public static final Text NONE = new Text("", "", null);
@@ -57,8 +59,11 @@ public final class StoryTexts {
         }
     }
 
-    /** One place the text of a report can be read at. */
+    /** One place the text of a report can be read at; an article of which only the broker's id is known has no report. */
     private record Way(NewsReport report, String item, String url) {
+        private String id() {
+            return report == null ? item : report.id();
+        }
     }
 
     private final ReadNewsArticle broker;
@@ -98,16 +103,31 @@ public final class StoryTexts {
         Optional<Text> before = known(story);
         if (before.isPresent()) return before.get();
         List<Way> ways = ways(story);
-        if (ways.isEmpty()) return Text.NONE;
-        String key = story.lead().id();
+        return ways.isEmpty() ? Text.NONE : once(story.lead().id(), () -> known(story), ways);
+    }
+
+    /** The broker's article with this id, for whoever kept only that of a report; otherwise like {@link #read(NewsStory)}. */
+    public Text article(String item) {
+        Supplier<Optional<Text>> before = () -> {
+            synchronized (known) {
+                return Optional.ofNullable(known.get(item));
+            }
+        };
+        Optional<Text> text = before.get();
+        if (text.isPresent()) return text.get();
+        if (broker == null || !connected.getAsBoolean()) return new Text("", LOGIN, null);
+        return once(item, before, List.of(new Way(null, item, "")));
+    }
+
+    /** @param before what is known of it by now */
+    private Text once(String key, Supplier<Optional<Text>> before, List<Way> ways) {
         CompletableFuture<Text> mine = new CompletableFuture<>();
         CompletableFuture<Text> other = underWay.putIfAbsent(key, mine);
         if (other != null) return other.join();
         Text text = Text.NONE;
         try {
             // Between the first look and here the one who was asked before may have come back with it.
-            text = known(story).orElseGet(() -> fetch(ways));
-            if (!text.empty()) remember(text);
+            text = before.get().orElseGet(() -> fetch(ways));
             return text;
         } finally {
             underWay.remove(key, mine);
@@ -125,7 +145,7 @@ public final class StoryTexts {
         List<NewsReport> reports = stories.stream().flatMap(story -> story.reports().stream()).toList();
         List<String> reasons = new ArrayList<>();
         if (broker != null && !connected.getAsBoolean() && reports.stream().anyMatch(report -> report.atBroker().isPresent())) {
-            reasons.add("Artikel von comdirect gibt es nach der Anmeldung.");
+            reasons.add(LOGIN);
         }
         List<String> obstacles = reports.stream().map(NewsReport::url).filter(url -> !url.isEmpty()).map(pages::obstacle).filter(reason -> !reason.isEmpty()).distinct().toList();
         if (!obstacles.isEmpty()) reasons.add("Die Seiten der Herausgeber kann das Programm nicht lesen: " + String.join("; ", obstacles) + ".");
@@ -156,10 +176,10 @@ public final class StoryTexts {
             try {
                 if (way.url().isEmpty()) {
                     String text = broker.load(way.item()).strip();
-                    if (!text.isEmpty()) return new Text(text, "", way.report());
+                    if (!text.isEmpty()) return remember(way, new Text(text, "", way.report()));
                 } else {
                     Article article = pages.read(way.url());
-                    if (!article.text().isEmpty()) return new Text(article.text(), article.note(), way.report());
+                    if (!article.text().isEmpty()) return remember(way, new Text(article.text(), article.note(), way.report()));
                 }
             } catch (RuntimeException failure) {
                 if (reason.isEmpty() && failure.getMessage() != null) reason = failure.getMessage();
@@ -168,10 +188,11 @@ public final class StoryTexts {
         return new Text("", reason, null);
     }
 
-    private void remember(Text text) {
+    private Text remember(Way way, Text text) {
         synchronized (known) {
-            known.put(text.report().id(), text);
+            known.put(way.id(), text);
             while (known.size() > REMEMBERED) known.remove(known.keySet().iterator().next());
         }
+        return text;
     }
 }

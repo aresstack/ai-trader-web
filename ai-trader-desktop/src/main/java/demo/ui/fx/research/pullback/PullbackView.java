@@ -2,6 +2,7 @@ package demo.ui.fx.research.pullback;
 
 import com.aresstack.aitrader.application.finder.FittingProduct;
 import com.aresstack.aitrader.application.news.NewsInGerman;
+import com.aresstack.aitrader.application.news.story.StoryTexts;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.pullback.CauseSources;
 import com.aresstack.aitrader.application.pullback.PullbackList;
@@ -889,14 +890,10 @@ final class PullbackView extends BorderPane implements AutoCloseable {
         return new CauseBox.Reader() {
             @Override public void text(CauseReport report, Consumer<String> told) {
                 context.worker().execute(() -> {
-                    String text;
-                    try {
-                        text = context.articles().load(report.id().substring(CauseSources.BROKER.length())).strip();
-                        if (text.isEmpty()) text = "Zu dieser Meldung gibt es keinen Text.";
-                    } catch (RuntimeException unavailable) {
-                        text = "Der Text ließ sich nicht laden" + (unavailable.getMessage() == null ? "." : ": " + unavailable.getMessage());
-                    }
-                    String shown = text;
+                    StoryTexts.Text text = desk.services().find(StoryTexts.class).map(texts -> texts.article(report.id().substring(CauseSources.BROKER.length())))
+                            .orElse(StoryTexts.Text.NONE);
+                    String shown = !text.empty() ? text.text() : text.note().isEmpty() ? "Zu dieser Meldung gibt es keinen Text."
+                            : "Der Text ließ sich nicht laden: " + text.note();
                     Platform.runLater(() -> told.accept(shown));
                 });
             }

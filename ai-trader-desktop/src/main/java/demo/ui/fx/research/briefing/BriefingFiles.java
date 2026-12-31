@@ -3,8 +3,6 @@ package demo.ui.fx.research.briefing;
 import com.aresstack.aitrader.adapter.local.VersionedJsonFile;
 import com.aresstack.aitrader.application.briefing.Assessment;
 import com.aresstack.aitrader.application.briefing.BriefingLayout;
-import com.aresstack.aitrader.application.briefing.BriefingSources;
-import com.aresstack.aitrader.application.briefing.NewsRanking;
 import com.aresstack.aitrader.application.briefing.SecurityNote;
 import com.aresstack.aitrader.application.briefing.SecurityNotes;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -17,13 +15,10 @@ import java.io.IOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicReference;
@@ -32,13 +27,11 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * What the page keeps on this computer: the notes, the advisors' strengths and weaknesses, the user's cards and
- * the last headlines of each security. Written in the background, so no click waits for the disk; what cannot be
- * read counts as not there.
+ * What the page keeps on this computer: the notes, the advisors' strengths and weaknesses and the user's cards.
+ * Written in the background, so no click waits for the disk; what cannot be read counts as not there.
  */
 final class BriefingFiles {
     private static final Logger LOG = Logger.getLogger(BriefingFiles.class.getName());
-    private static final Duration HEADLINES_KEPT = Duration.ofDays(30);
 
     /**
      * How the user wants the page.
@@ -131,36 +124,18 @@ final class BriefingFiles {
         assessmentsToWrite.offer(new LinkedHashMap<>(state));
     }
 
-    // ── Headlines ─────────────────────────────────────────────
-
-    /** One small file for each security, so reading the news of one never rewrites the others. */
-    BriefingSources.Headlines headlines() {
+    /** The page once kept the headlines of each security for itself; now it takes them from the news of the program. */
+    void forgetHeadlines() {
         Path place = folder.resolve("headlines");
-        worker.execute(() -> forgetOld(place));
-        return new BriefingSources.Headlines() {
-            @Override public List<NewsRanking.Ranked> load(String key) {
-                return each(of(place, key).read().map(data -> data.path("headlines")).orElse(null), NewsRanking.Ranked.class);
+        worker.execute(() -> {
+            if (!Files.isDirectory(place)) return;
+            try (DirectoryStream<Path> files = Files.newDirectoryStream(place, "*.json*")) {
+                for (Path file : files) Files.deleteIfExists(file);
+                Files.deleteIfExists(place);
+            } catch (IOException | RuntimeException unreadable) {
+                LOG.log(Level.FINE, "Old headlines stay.", unreadable);
             }
-
-            @Override public void save(String key, List<NewsRanking.Ranked> state) {
-                write(of(place, key), list("headlines", state));
-            }
-        };
-    }
-
-    private VersionedJsonFile of(Path place, String key) {
-        String name = key.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-");
-        return new VersionedJsonFile(place.resolve((name.isBlank() ? "other" : name) + ".json"), 1, "stock-briefing/1", null);
-    }
-
-    private static void forgetOld(Path place) {
-        if (!Files.isDirectory(place)) return;
-        Instant limit = Instant.now().minus(HEADLINES_KEPT);
-        try (DirectoryStream<Path> files = Files.newDirectoryStream(place)) {
-            for (Path file : files) if (Files.getLastModifiedTime(file).toInstant().isBefore(limit)) Files.deleteIfExists(file);
-        } catch (IOException | RuntimeException unreadable) {
-            LOG.log(Level.FINE, "Old headlines stay.", unreadable);
-        }
+        });
     }
 
     // ── Reading and writing ───────────────────────────────────

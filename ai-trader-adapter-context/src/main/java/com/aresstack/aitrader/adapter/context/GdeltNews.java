@@ -61,6 +61,11 @@ public final class GdeltNews implements ExternalNewsPort {
         return "Abruf der offenen Artikelsuche des GDELT-Projekts, ohne Schlüssel; Unternehmen werden über ihren Namen gesucht";
     }
 
+    /** One question every five seconds. */
+    @Override public boolean scarce() {
+        return true;
+    }
+
     @Override public List<ExternalNewsItem> marketNews(Instant now) {
         return search("(\"stock market\" OR \"wall street\" OR \"federal reserve\" OR tariffs) sourcecountry:US sourcelang:english",
                 "1d", now, "");

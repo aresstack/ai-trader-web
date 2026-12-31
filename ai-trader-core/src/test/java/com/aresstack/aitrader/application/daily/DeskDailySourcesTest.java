@@ -9,10 +9,7 @@ import com.aresstack.aitrader.application.impact.ImpactChain;
 import com.aresstack.aitrader.application.impact.ImpactRules;
 import com.aresstack.aitrader.application.impact.Industries;
 import com.aresstack.aitrader.application.impact.WorldImpact;
-import com.aresstack.aitrader.application.news.CombinedNews;
-import com.aresstack.aitrader.application.news.ExternalNewsPort;
-import com.aresstack.aitrader.application.news.ExternalNewsStore;
-import com.aresstack.aitrader.application.news.SymbolLookup;
+import com.aresstack.aitrader.application.news.InventedNews;
 import com.aresstack.aitrader.application.world.CaseDates;
 import com.aresstack.aitrader.application.world.CaseFixture;
 import com.aresstack.aitrader.application.world.HeadlinePlaces;
@@ -20,7 +17,6 @@ import com.aresstack.aitrader.application.world.WorldCases;
 import com.aresstack.aitrader.application.world.WorldDates;
 import com.aresstack.aitrader.application.world.WorldTopics;
 import com.aresstack.aitrader.domain.Instrument;
-import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
 import com.aresstack.aitrader.domain.briefing.daily.DailySection;
 import com.aresstack.aitrader.domain.events.EventDetails;
@@ -265,16 +261,15 @@ class DeskDailySourcesTest {
         market.prices(CAR, EVENING, bar(FRIDAY, "50"), bar(MONDAY, "50"), bar(TUESDAY, "50.1"));
         market.watches(CHIP);
         market.watches(CAR);
-        market.headlines = List.of(new NewsHeadline("n1", at(TUESDAY, 15, 40), "Demo Chip senkt die Prognose", "Demo Agentur", List.of(CHIP.id())),
-                new NewsHeadline("n2", at(TUESDAY, 15, 45), "Demo Autobau senkt die Prognose", "Demo Agentur", List.of(CAR.id())));
-        market.services.provide(CombinedNews.class, new CombinedNews(ExternalNewsPort.unavailable("x", "X", "aus"), ExternalNewsStore.inMemory(), SymbolLookup.none(),
-                Clock.fixed(EVENING, ZoneOffset.UTC), Duration.ofMinutes(5)));
+        market.news.entries = List.of(InventedNews.entry("n1", at(TUESDAY, 15, 40), "Demo Chip senkt die Prognose", "Demo Agentur", CHIP.id()),
+                InventedNews.entry("n2", at(TUESDAY, 15, 45), "Demo Autobau senkt die Prognose", "Demo Agentur", CAR.id()));
         List<DailyInputs.Value> values = read(DailyKind.EVENING, EVENING).values();
         DailyInputs.Cause cause = values.getFirst().causes().getFirst();
         assertEquals("Demo Chip senkt die Prognose", cause.text());
         assertTrue(cause.headline());
         assertEquals("Demo Agentur", cause.source());
         assertEquals(List.of(), values.getLast().causes(), "wer sich kaum bewegt, braucht keinen Grund");
+        assertEquals(List.of("FREE " + CHIP.name()), market.news.asked, "ein Bericht geht durch viele Werte und schont die Quellen, die wenig erlauben");
     }
 
     @Test void theWorldIsReadFromTheEventsTheProgramFollows() {
@@ -340,9 +335,10 @@ class DeskDailySourcesTest {
         DailyDesk whole = market.desk(List.of(DAX));
         market.prices(CAR, EVENING, bar(MONDAY, "50"), bar(TUESDAY, "49"));
         market.watches(CAR);
+        market.news.failure = new IllegalStateException("Keine Nachrichten");
         DailyDesk broken = new DailyDesk(whole.overview(), whole.venues(), whole.watchlists(), whole.practising(), () -> false, () -> null, whole.indexes(),
-                (index, sessions) -> { throw new IllegalStateException("Zeitüberschreitung"); }, whole.early(), since -> { throw new IllegalStateException("Keine Nachrichten"); },
-                whole.ratings(), whole.identified(), whole.ideas(), whole.source(), whole.services(), whole.zone());
+                (index, sessions) -> { throw new IllegalStateException("Zeitüberschreitung"); }, whole.early(), whole.ratings(),
+                whole.identified(), whole.ideas(), whole.source(), whole.services(), whole.zone());
         DailyInputs in = new DeskDailySources(broken).read(DailyKind.EVENING, EVENING, step -> { });
         assertEquals(-2, only(in).percent(), 1e-9);
         assertEquals(List.of(), in.markets());

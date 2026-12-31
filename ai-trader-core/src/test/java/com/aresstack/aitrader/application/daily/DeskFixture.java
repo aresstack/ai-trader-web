@@ -3,6 +3,8 @@ package com.aresstack.aitrader.application.daily;
 import com.aresstack.aitrader.application.MarketMap;
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.currency.CurrencyRates;
+import com.aresstack.aitrader.application.news.InventedNews;
+import com.aresstack.aitrader.application.news.SecurityNews;
 import com.aresstack.aitrader.application.port.InstrumentSearchPort;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.product.Holdings;
@@ -19,7 +21,6 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
-import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.Watchlist;
 import com.aresstack.aitrader.domain.WatchlistEntry;
 import com.aresstack.aitrader.domain.currency.ExchangeRate;
@@ -63,7 +64,7 @@ final class DeskFixture implements DailyHistory {
     final ResearchServices services = new ResearchServices();
     List<Holdings.Held> held = new ArrayList<>();
     List<WatchlistEntry> watched = new ArrayList<>();
-    List<NewsHeadline> headlines = List.of();
+    final InventedNews news = new InventedNews();
     DailyDesk.Early early = DailyDesk.Early.none();
     MarketMap companies;
     boolean practising;
@@ -74,6 +75,7 @@ final class DeskFixture implements DailyHistory {
 
     DeskFixture() {
         services.provide(DailyHistory.class, this);
+        services.provide(SecurityNews.class, news);
         services.provide(Holdings.class, new Holdings() {
             @Override public List<Held> all() { return List.copyOf(held); }
             @Override public Optional<String> account() { return depotRead ? Optional.of("DEMO") : Optional.empty(); }
@@ -162,7 +164,7 @@ final class DeskFixture implements DailyHistory {
                     return Optional.ofNullable(quotes.get(listing.id().value())).orElseThrow(() -> new IllegalStateException("Kein Kurs."));
                 }, List::of);
         return new DailyDesk(overview, ListingPreference.first(), () -> watched.isEmpty() ? List.of() : List.of(new Watchlist("w", "Meine Werte", watched)), () -> practising, () -> connected,
-                () -> companies, indexes, (index, sessions) -> Optional.ofNullable(series.get("index|" + index.isin())), early, since -> headlines, isin -> List.of(), instrument -> instrument,
+                () -> companies, indexes, (index, sessions) -> Optional.ofNullable(series.get("index|" + index.isin())), early, isin -> List.of(), instrument -> instrument,
                 Optional::empty, "Demo-Broker", services, DailyFixtures.BERLIN);
     }
 

@@ -212,6 +212,7 @@ public final class MarketIntel {
             @Override public String provider() { return source.provider(); }
             @Override public String label() { return source.label(); }
             @Override public String accessNote() { return settings.enabled(source.provider()) ? source.accessNote() : "ausgeschaltet"; }
+            @Override public boolean scarce() { return source.scarce(); }
             @Override public List<com.aresstack.aitrader.domain.news.ExternalNewsItem> marketNews(java.time.Instant now) {
                 if (!settings.enabled(source.provider())) throw new SwitchedOff("ausgeschaltet");
                 return source.marketNews(now);

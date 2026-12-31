@@ -34,7 +34,7 @@ record NewOnes(List<Happening> found, AlertMemory memory, Instant time) {
         List<Happening> found = new ArrayList<>();
         List<String> handled = new ArrayList<>();
         for (Happening happening : now.happened()) {
-            if (!wanted.test(happening) || memory.handled(happening.id()) || past(happening, now)) continue;
+            if (!wanted.test(happening) || happening.ids().stream().anyMatch(memory::handled) || past(happening, now)) continue;
             handled.add(happening.id());
             if (!first || !known(happening, now)) found.add(happening);
         }

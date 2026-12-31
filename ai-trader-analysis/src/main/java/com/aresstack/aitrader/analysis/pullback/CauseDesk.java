@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.pullback.CauseResearch;
 import com.aresstack.aitrader.application.pullback.CauseSource;
 import com.aresstack.aitrader.application.pullback.CauseSource.Effort;
 import com.aresstack.aitrader.application.pullback.CauseWriter;
+import com.aresstack.aitrader.application.pullback.HeadlineRules;
 import com.aresstack.aitrader.application.pullback.PullbackStore;
 import com.aresstack.aitrader.domain.pullback.CauseFinding;
 import com.aresstack.aitrader.domain.pullback.FallDay;
@@ -18,6 +19,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -56,6 +58,14 @@ final class CauseDesk {
         private Instant at;
         private int open;
         private int round;
+
+        /** Where there are more reports than are kept, those that say least about a fall go. */
+        private void trim(String company) {
+            if (candidates.size() <= CauseResearch.MOST) return;
+            candidates.values().stream()
+                    .sorted(Comparator.comparingDouble((CauseCandidate one) -> one.kind() != null ? 1 : HeadlineRules.read(one.report().headline(), company).weight()).reversed())
+                    .skip(CauseResearch.MOST).map(one -> one.report().id()).toList().forEach(candidates::remove);
+        }
 
         private CauseResearch research() {
             return new CauseResearch(List.copyOf(candidates.values()), silent.values().stream().flatMap(List::stream).distinct().toList(), written, about,
@@ -143,6 +153,7 @@ final class CauseDesk {
                 CauseSource.Answer answer = ask(source, stock, from, until);
                 own.execute(() -> {
                     for (CauseCandidate candidate : answer.candidates()) file.candidates.put(candidate.report().id(), candidate);
+                    file.trim(stock.name());
                     if (answer.silent().isEmpty()) file.silent.remove(source.name());
                     else file.silent.put(source.name(), answer.silent());
                     if (--file.open == 0) finish(file, stock.isin(), day, depth, now);

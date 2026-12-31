@@ -131,7 +131,8 @@ class NewsDeskTest extends NewsDeskBench {
         clock.now = clock.now.plus(Duration.ofMinutes(4));
         desk.about(SHARE).get(10, java.util.concurrent.TimeUnit.SECONDS);
         assertEquals(once, wireRead.get(), "that is still fresh enough");
-        desk.about(SHARE, Duration.ofMinutes(3)).get(10, java.util.concurrent.TimeUnit.SECONDS);
+        clock.now = clock.now.plus(Duration.ofMinutes(7));
+        desk.about(SHARE).get(10, java.util.concurrent.TimeUnit.SECONDS);
         assertTrue(wireRead.get() > once);
         assertEquals(Optional.of(clock.now), desk.lookedAfter(SHARE));
         assertTrue(desk.about(null).isDone());
