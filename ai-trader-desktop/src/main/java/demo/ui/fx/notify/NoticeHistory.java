@@ -14,7 +14,9 @@ import java.time.DateTimeException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -41,6 +43,8 @@ public final class NoticeHistory {
     private final AtomicBoolean writing = new AtomicBoolean();
     private volatile Function<Notice, Runnable> opener = notice -> null;
     private List<Entry> entries = List.of();
+    /** What was read before the file was; ids of notices. */
+    private final Set<String> readEarly = new HashSet<>();
     private boolean loaded;
 
     /** @param file where the notices are kept; null keeps them only until the program ends */
@@ -71,16 +75,25 @@ public final class NoticeHistory {
         return (int) entries.stream().filter(entry -> !entry.read()).count();
     }
 
-    /** Puts a notice on top; one of the same id goes. */
+    /** Puts a notice on top; it takes the place of an earlier one about the same matter. */
     public void add(Notice notice, boolean read) {
         change(all -> {
-            all.removeIf(entry -> entry.notice().id().equals(notice.id()));
+            all.removeIf(entry -> replaces(notice, entry));
             int at = 0;
             while (at < all.size() && all.get(at).notice().time().isAfter(notice.time())) at++;
             all.add(at, new Entry(notice, read));
             while (all.size() > Notifications.KEPT) all.removeLast();
             return true;
         });
+    }
+
+    /**
+     * Of the same id is the same matter, and only the newest word on it counts. An alarm that goes off again after the user
+     * has seen it is something else: it stays to be looked up that it went off before as well.
+     */
+    private static boolean replaces(Notice later, Entry earlier) {
+        Notice before = earlier.notice();
+        return before.id().equals(later.id()) && !(earlier.read() && before.kind() == Notice.Kind.ALARM && before.time().isBefore(later.time()));
     }
 
     /** More is known about a notice; it stays in its place, and read when it was read. */
@@ -97,6 +110,9 @@ public final class NoticeHistory {
     }
 
     public void read(String id) {
+        synchronized (this) {
+            if (!loaded) readEarly.add(id);
+        }
         mark(entry -> entry.notice().id().equals(id));
     }
 
@@ -152,10 +168,12 @@ public final class NoticeHistory {
             loaded = true;
             // What was told while the file was being read is newer and stays on top.
             List<Entry> all = new ArrayList<>(entries);
-            more = !all.isEmpty();
-            for (Entry entry : stored) {
-                if (all.stream().noneMatch(known -> known.notice().id().equals(entry.notice().id()))) all.add(entry);
+            more = !all.isEmpty() || !readEarly.isEmpty();
+            for (Entry found : stored) {
+                Entry entry = readEarly.contains(found.notice().id()) ? new Entry(found.notice(), true) : found;
+                if (entries.stream().noneMatch(known -> replaces(known.notice(), entry))) all.add(entry);
             }
+            readEarly.clear();
             all.sort(Comparator.comparing((Entry entry) -> entry.notice().time()).reversed());
             entries = List.copyOf(all.size() > Notifications.KEPT ? all.subList(0, Notifications.KEPT) : all);
         }

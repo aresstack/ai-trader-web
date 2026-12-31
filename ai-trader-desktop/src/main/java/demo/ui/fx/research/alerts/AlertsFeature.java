@@ -9,7 +9,6 @@ import com.aresstack.aitrader.application.alerts.sources.OwnLists;
 import com.aresstack.aitrader.application.alerts.sources.PositionAlarms;
 import com.aresstack.aitrader.application.chart.PriceLines;
 import com.aresstack.aitrader.application.company.SecurityLookup;
-import com.aresstack.aitrader.application.notify.Notice;
 import com.aresstack.aitrader.application.notify.Notifications;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.product.Holdings;
@@ -57,7 +56,9 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -92,10 +93,13 @@ public final class AlertsFeature {
         setup.services().provide(NoticeCenter.class, center);
         AlertSupplies supplies = new AlertSupplies(context, setup.services(), clock);
         setup.services().provide(AlertSupplies.class, supplies);
+        // The open windows of the alarms by their ids; only touched on the JavaFX thread.
+        Map<String, AlertsPanel> windows = new HashMap<>();
         AlertPlaces places = new AlertPlaces(setup.environment().worker(), kind -> ResearchPanels.offered(context, kind), supplies::subject,
                 () -> setup.services().find(AlertSearches.class), () -> setup.services().find(EventViews.class), () -> setup.services().find(PracticeDesk.class),
                 alert -> setup.services().find(PlanAlarms.class).flatMap(plans -> plans.plan(alert)).map(plan -> TradingActions.opening(context, plan.id())).orElse(null),
-                (window, list) -> Platform.runLater(() -> setup.services().find(ActiveDesk.class).map(ActiveDesk::get).ifPresent(desk -> show(desk, window, list))));
+                (window, list) -> Platform.runLater(() -> setup.services().find(ActiveDesk.class).map(ActiveDesk::get).ifPresent(desk -> show(desk, window, list))),
+                (window, alarms) -> Platform.runLater(() -> Optional.ofNullable(windows.get(window)).ifPresent(panel -> panel.bring(alarms))));
         center.history().openWith(notice -> places.chart(notice.instrument()));
 
         Path file = folder.resolve("alerts.json");
@@ -111,7 +115,7 @@ public final class AlertsFeature {
         DemoAlerts demo = setup.services().find(DemoMarket.class).map(prices -> new DemoAlerts(desk, prices, clock)).orElse(null);
         if (first && demo != null) demo.fill(context.connection());
         setup.services().provide(AlertDesk.class, desk);
-        center.history().openWith(notice -> place(notice, desk, places));
+        center.history().openWith(notice -> AlertNotices.place(notice, desk, places));
         AlertNotices notices = new AlertNotices(desk, notifications, center::mention, places, background(context, setup.services(), supplies, market, clock),
                 setup.environment().worker(), clock);
         AlertLines lines = new AlertLines(desk, setup.services().findOr(PriceLines.class, new PriceLines()),
@@ -123,8 +127,12 @@ public final class AlertsFeature {
         // The offers outlive the program in a test that starts it twice; each has its own column.
         SuppliedColumn.offer(asking -> asking == context ? column : null);
         AlertMemo memo = new AlertMemo(folder.resolve("window.json"), setup.environment().worker());
-        setup.views().panel(PanelKind.ALERTS, (state, with, workspace) ->
-                new AlertsPanel(desk, actions, supplies, places, center, with, workspace, memo, view -> demo == null ? Optional.empty() : demo.trigger(view), clock));
+        setup.views().panel(PanelKind.ALERTS, (state, with, workspace) -> {
+            AlertsPanel panel = new AlertsPanel(desk, actions, supplies, places, center, with, workspace, memo,
+                    view -> demo == null ? Optional.empty() : demo.trigger(view), clock, () -> windows.remove(state.panelId()));
+            windows.put(state.panelId(), panel);
+            return panel;
+        });
         AlertWatch watch = new AlertWatch(desk, notices, () -> {
             lines.look();
             column.look();
@@ -191,13 +199,6 @@ public final class AlertsFeature {
                 return supplies.links().find(instrument).lastDay();
             }
         };
-    }
-
-    /** Where a notice of an earlier run leads: to the place of its alarm while there is one, else to its security. */
-    private static Runnable place(Notice notice, AlertDesk desk, AlertPlaces places) {
-        Runnable chart = places.chart(notice.instrument());
-        if (!notice.id().startsWith(AlertNotices.ALERT)) return chart;
-        return desk.find(notice.id().substring(AlertNotices.ALERT.length())).map(places::of).orElse(chart);
     }
 
     /** The newest trade from the list of the last trades; empty when there is none within a moment. */

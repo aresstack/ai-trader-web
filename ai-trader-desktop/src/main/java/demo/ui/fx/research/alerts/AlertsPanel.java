@@ -69,6 +69,7 @@ import javafx.util.Duration;
 import java.text.Collator;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -84,6 +85,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * The window of the alarms: what has gone off on top, then what is being watched, the nearest first. It shows how far
@@ -157,6 +159,9 @@ final class AlertsPanel implements WorkspacePanel {
     private final Map<String, Row> known = new HashMap<>();
     private final Timeline clockwork = new Timeline(new KeyFrame(Duration.seconds(1), event -> look()));
     private final Subscription changes, elsewhere;
+    private final Runnable gone;
+    /** What the user has come for from a notice: on top until they look for something else, though it counts as seen by now. */
+    private Set<String> brought = Set.of();
     /** The security the user is working with in the other windows. */
     private Selection focus;
     private long ordered;
@@ -164,9 +169,12 @@ final class AlertsPanel implements WorkspacePanel {
     private boolean leaving;
     private boolean closed;
 
-    /** @param trigger lets an alarm go off by hand, which only the demo can */
+    /**
+     * @param trigger lets an alarm go off by hand, which only the demo can
+     * @param gone    told when the window is closed
+     */
     AlertsPanel(AlertDesk desk, AlertActions actions, AlertSupplies supplies, AlertPlaces places, NoticeCenter center, DesktopContext context,
-                FxWorkspace workspace, AlertMemo memo, Function<AlertView, Optional<Runnable>> trigger, Clock clock) {
+                FxWorkspace workspace, AlertMemo memo, Function<AlertView, Optional<Runnable>> trigger, Clock clock, Runnable gone) {
         this.desk = desk;
         this.actions = actions;
         this.supplies = supplies;
@@ -178,6 +186,7 @@ final class AlertsPanel implements WorkspacePanel {
         this.memo = memo;
         this.trigger = trigger;
         this.clock = clock;
+        this.gone = gone;
         courses = new AlertCourses(context, clock, this::look);
         root.getStyleClass().add("alerts");
         root.setId("alerts-window");
@@ -245,7 +254,8 @@ final class AlertsPanel implements WorkspacePanel {
         state.setMaxWidth(30);
         state.setResizable(false);
         table.setSortPolicy(sorted -> {
-            arrange();
+            if (brought.isEmpty()) arrange();
+            else bring(Set.of());
             return true;
         });
         table.setRowFactory(view -> new AlertRow());
@@ -459,6 +469,10 @@ final class AlertsPanel implements WorkspacePanel {
         private void look(AlertView view) {
             getStyleClass().removeAll("alert-fresh", "alert-quiet", "alert-proposed");
             if (view == null) return;
+            if (brought.contains(view.alert().id())) {
+                getStyleClass().add("alert-fresh");
+                return;
+            }
             switch (view.state()) {
                 case FRESH -> getStyleClass().add("alert-fresh");
                 case PROPOSED -> getStyleClass().add("alert-proposed");
@@ -474,7 +488,7 @@ final class AlertsPanel implements WorkspacePanel {
     private void look() {
         if (closed) return;
         List<AlertView> all = desk.views();
-        List<AlertView> shown = all.stream().filter(this::wanted).toList();
+        List<AlertView> shown = Stream.concat(all.stream().filter(this::wanted), reported()).toList();
         Set<String> ids = new HashSet<>();
         boolean moved = shown.size() != rows.size();
         for (AlertView view : shown) {
@@ -495,6 +509,24 @@ final class AlertsPanel implements WorkspacePanel {
         summary(all);
     }
 
+    /** What single securities of a list have reported and the user has seen: while they ask for it, or have come for it. */
+    private Stream<AlertView> reported() {
+        boolean every = filter.value() == Show.GONE_OFF;
+        if (!every && brought.isEmpty()) return Stream.empty();
+        return desk.reported().stream().filter(view -> !view.alert().unseen() && (every || brought.contains(view.alert().id())))
+                .map(view -> new AlertView(view.alert(), AlertView.State.DONE, "", view.spot(), view.mark(), null, false, view.follows()));
+    }
+
+    /** Puts these alarms on top, whatever the list shows else, until the user sorts it or chooses what it shows. */
+    void bring(Collection<String> alarms) {
+        brought = Set.copyOf(alarms);
+        if (!brought.isEmpty()) filter.setWanted(Show.ALL);
+        look();
+        arrange();
+        table.refresh();
+        if (!brought.isEmpty()) table.scrollTo(0);
+    }
+
     private void course(Row row) {
         AlertView view = row.view();
         // What is over needs no price any more; it keeps the picture it had.
@@ -512,7 +544,8 @@ final class AlertsPanel implements WorkspacePanel {
         ordered = System.currentTimeMillis();
         Comparator<Row> order = table.getComparator() != null && !table.getSortOrder().isEmpty() ? table.getComparator()
                 : Comparator.comparing(Row::view, AlertView.NEAREST_FIRST);
-        List<Row> next = known.values().stream().sorted(Comparator.comparing(Row::view, AlertView.NEAREST_FIRST)).sorted(order).toList();
+        List<Row> next = known.values().stream().sorted(Comparator.comparing(Row::view, AlertView.NEAREST_FIRST)).sorted(order)
+                .sorted(Comparator.comparing(row -> !brought.contains(row.id))).toList();
         if (next.equals(rows)) return;
         Set<Row> chosen = new HashSet<>(selected());
         rows.setAll(next);
@@ -567,7 +600,7 @@ final class AlertsPanel implements WorkspacePanel {
         for (Show one : Show.values()) if (one.name().equals(memo.text(FILTER))) filter.setWanted(one);
         filter.setOnChosen(chosen -> {
             memo.text(FILTER, filter.wanted().name());
-            look();
+            bring(Set.of());
         });
         add.setId("alerts-add");
         // It only opens the strip; what is in it counts once the user has set it.
@@ -582,7 +615,7 @@ final class AlertsPanel implements WorkspacePanel {
     private void show(Show what) {
         filter.setWanted(what);
         memo.text(FILTER, what.name());
-        look();
+        bring(Set.of());
     }
 
     private void focused() {
@@ -633,7 +666,7 @@ final class AlertsPanel implements WorkspacePanel {
     }
 
     private List<MenuItem> items(ContextMenu menu, List<Row> about) {
-        List<Row> chosen = List.copyOf(about);
+        List<Row> chosen = List.copyOf(about), alarms = chosen.stream().filter(AlertsPanel::own).toList();
         if (chosen.isEmpty()) return List.of(item("Alarm setzen …", this::set));
         List<MenuItem> items = new ArrayList<>();
         Set<AlertView.State> states = chosen.stream().map(row -> row.view().state()).collect(Collectors.toSet());
@@ -648,19 +681,17 @@ final class AlertsPanel implements WorkspacePanel {
             if (places.of(row.alert()) != null) items.add(item("Zeigen", () -> open(row)));
             items.add(item(whole == null ? "Ändern …" : "Alarm für „" + list(whole) + "“ ändern …",
                     () -> actions.change(table, menu.getAnchorX(), menu.getAnchorY(), row.alert())));
-            if (whole != null) {
-                items.add(item("Alarm für „" + list(whole) + "“ löschen", () -> undo.remove(List.of(whole.id()))));
-                return items;
-            }
+            if (whole != null) items.add(item("Alarm für „" + list(whole) + "“ löschen", () -> undo.remove(List.of(whole.id()))));
         }
+        if (alarms.isEmpty()) return items;
         boolean watched = states.contains(AlertView.State.ARMED) || states.contains(AlertView.State.WAITING);
         if (watched) items.add(item("Ausschalten", () -> {
             each(chosen, AlertView.State.ARMED, desk::disarm);
             each(chosen, AlertView.State.WAITING, desk::disarm);
         }));
-        else if (!states.contains(AlertView.State.PROPOSED)) items.add(item("Einschalten", () -> chosen.forEach(row -> desk.arm(row.id))));
+        else if (!states.contains(AlertView.State.PROPOSED)) items.add(item("Einschalten", () -> alarms.forEach(row -> desk.arm(row.id))));
         if (chosen.size() == 1) trigger.apply(chosen.getFirst().view()).ifPresent(run -> items.add(item("Jetzt auslösen (Demo)", run)));
-        items.add(item(chosen.size() == 1 ? "Löschen" : chosen.size() + " Alarme löschen", () -> remove(chosen)));
+        items.add(item(alarms.size() == 1 ? "Löschen" : alarms.size() + " Alarme löschen", () -> remove(chosen)));
         return items;
     }
 
@@ -670,8 +701,8 @@ final class AlertsPanel implements WorkspacePanel {
 
     /** What one security of a list has reported goes with being seen; the alarm for the list stays. */
     private void remove(List<Row> chosen) {
-        undo.remove(ids(chosen.stream().filter(row -> row.alert().partOf().isEmpty()).toList()));
-        chosen.stream().filter(row -> !row.alert().partOf().isEmpty()).forEach(row -> desk.seen(row.id));
+        undo.remove(chosen.stream().filter(AlertsPanel::own).map(row -> row.id).toList());
+        chosen.stream().filter(row -> !own(row)).forEach(row -> desk.seen(row.id));
     }
 
     private static void each(List<Row> rows, AlertView.State state, Consumer<String> change) {
@@ -685,11 +716,17 @@ final class AlertsPanel implements WorkspacePanel {
     }
 
     private void toggle(Row row) {
-        switch (row.view().state()) {
-            case FRESH -> desk.seen(row.id);
-            case ARMED, WAITING -> desk.disarm(row.id);
-            case PROPOSED, DONE, OFF, EXPIRED -> desk.arm(row.id);
-        }
+        AlertView.State state = row.view().state();
+        if (state == AlertView.State.FRESH) desk.seen(row.id);
+        // One security of a list is switched with the whole list only, and that has a row of its own.
+        else if (!own(row)) return;
+        else if (state == AlertView.State.ARMED || state == AlertView.State.WAITING) desk.disarm(row.id);
+        else desk.arm(row.id);
+    }
+
+    /** Whether the row is an alarm, not just what one security of a list has reported. */
+    private static boolean own(Row row) {
+        return row.alert().partOf().isEmpty();
     }
 
     /** To what the alarm is about; whoever looks at one that has gone off has seen it. */
@@ -711,10 +748,6 @@ final class AlertsPanel implements WorkspacePanel {
         // A linked window that shows the security by then is brought to the front instead of a second one.
         if (window != null) passed.whenComplete((result, failure) -> window.run());
         if (chart != Chart.NONE && alert.unseen()) desk.seen(row.id);
-    }
-
-    private static List<String> ids(List<Row> rows) {
-        return rows.stream().map(row -> row.id).toList();
     }
 
     private List<Row> selected() {
@@ -764,5 +797,6 @@ final class AlertsPanel implements WorkspacePanel {
         changes.close();
         elsewhere.close();
         courses.close();
+        gone.run();
     }
 }

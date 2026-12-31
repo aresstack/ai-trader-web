@@ -22,6 +22,8 @@ import demo.ui.fx.present.Stagehand;
 import demo.ui.fx.research.events.EventViews;
 import javafx.application.Platform;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.Executor;
 import java.util.function.BiConsumer;
@@ -45,6 +47,7 @@ final class AlertPlaces implements AlertNotices.Places {
     private final Supplier<Optional<PracticeDesk>> practice;
     private final Function<Alert, Runnable> plans;
     private final BiConsumer<String, String> watchlists;
+    private final BiConsumer<String, Collection<String>> alarms;
 
     /**
      * @param offered  whether the program has a window of this kind
@@ -54,10 +57,11 @@ final class AlertPlaces implements AlertNotices.Places {
      * @param practice the practice accounts, where a position can be sold
      * @param plans    brings the trade plan on screen an alarm belongs to; null for one that belongs to none
      * @param watchlists shows in a window, named first, the watchlist with this id
+     * @param alarms   puts the alarms with these ids on top in a window of the alarms, named first
      */
     AlertPlaces(Executor worker, Predicate<PanelKind> offered, UnaryOperator<Instrument> subject, Supplier<Optional<AlertSearches>> searches,
                 Supplier<Optional<EventViews>> events, Supplier<Optional<PracticeDesk>> practice, Function<Alert, Runnable> plans,
-                BiConsumer<String, String> watchlists) {
+                BiConsumer<String, String> watchlists, BiConsumer<String, Collection<String>> alarms) {
         this.worker = worker;
         this.offered = offered;
         this.subject = subject;
@@ -66,6 +70,7 @@ final class AlertPlaces implements AlertNotices.Places {
         this.practice = practice;
         this.plans = plans;
         this.watchlists = watchlists;
+        this.alarms = alarms;
     }
 
     @Override public Runnable of(Alert alert) {
@@ -73,7 +78,7 @@ final class AlertPlaces implements AlertNotices.Places {
         if (window != null) return window;
         // The same goes for a barrier.
         Runnable chart = chart(alert.condition().kind().equals(KnockOutCondition.KIND) ? about(alert) : alert.instrument());
-        return chart != null ? chart : list();
+        return chart != null ? chart : list(List.of(alert.id()));
     }
 
     /** The window that shows what the alarm waited for; null where that is a chart. */
@@ -101,8 +106,8 @@ final class AlertPlaces implements AlertNotices.Places {
         return alert.instrument() == null ? null : subject.apply(alert.instrument());
     }
 
-    @Override public Runnable list() {
-        return offered.test(PanelKind.ALERTS) ? open(PanelKind.ALERTS, null) : null;
+    @Override public Runnable list(Collection<String> first) {
+        return offered.test(PanelKind.ALERTS) ? open(PanelKind.ALERTS, null, window -> alarms.accept(window, first)) : null;
     }
 
     /** At its stop or target a practice position is mostly sold: the ticket opens filled in, and nothing is sent. */

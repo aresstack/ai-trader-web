@@ -7,6 +7,7 @@ import com.aresstack.aitrader.domain.alerts.AlertText;
 import demo.ui.fx.notify.NoticeTimes;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -56,7 +57,7 @@ final class AlertWords {
             case PROPOSED -> "Vorschlag" + (view.alert().by().isEmpty() ? "" : " von " + view.alert().by()) + "\nKlick: setzen";
             case ARMED -> "Wird beobachtet\nKlick: ausschalten";
             case WAITING -> "Wartet: " + view.waiting() + "\nKlick: ausschalten";
-            case DONE -> "Erledigt\nKlick: wieder einschalten";
+            case DONE -> view.alert().partOf().isEmpty() ? "Erledigt\nKlick: wieder einschalten" : "Ausgelöst und gesehen";
             case OFF -> "Aus\nKlick: einschalten";
             case EXPIRED -> "Abgelaufen\nKlick: ohne Ende einschalten";
         };
@@ -64,7 +65,7 @@ final class AlertWords {
 
     /** Everything there is to know about it, one thing a line. */
     static String all(AlertView view, Instant now, ZoneId zone) {
-        Alert alert = view.alert();
+        Alert alert = said(view, now, zone);
         List<String> lines = new ArrayList<>();
         lines.add(alert.line());
         AlertHit hit = alert.last();
@@ -84,6 +85,11 @@ final class AlertWords {
         return String.join("\n", lines);
     }
 
+    /** What it reported on an earlier day was not "heute". */
+    private static Alert said(AlertView view, Instant now, ZoneId zone) {
+        return view.alert().on(LocalDate.ofInstant(now, zone), zone);
+    }
+
     /** Of a whole list the securities that are nearest, and which ones are not being watched. */
     private static List<String> nearest(AlertView view) {
         List<String> lines = new ArrayList<>();
@@ -97,7 +103,7 @@ final class AlertWords {
 
     /** The same in one line, for an advisor who speaks about the user instead of to them, with the price it follows. */
     static String told(AlertView view, Instant now, ZoneId zone) {
-        Alert alert = view.alert();
+        Alert alert = said(view, now, zone);
         String way = view.distance() == null ? "" : ", " + view.distance().text();
         List<String> parts = new ArrayList<>();
         parts.add(alert.line());
@@ -115,6 +121,7 @@ final class AlertWords {
             parts.add("ausgelöst " + hit(view, now, zone) + (hit.missed() ? " in der Abwesenheit des Nutzers" : "")
                     + (hit.headline().isEmpty() || hit.headline().equals(alert.text()) ? "" : ": " + hit.headline()) + (hit.detail().isEmpty() ? "" : ", " + hit.detail().replace("\n", "; ")));
         }
+        if (!view.parts().isEmpty()) parts.add("gilt für " + view.parts().size() + (view.parts().size() == 1 ? " Wert, " : " Werte, am nächsten dran: ") + String.join(", ", nearest(view)));
         if (view.spot() != null && view.follows() != null) {
             boolean other = alert.instrument() != null && !view.follows().instrumentId().equals(alert.instrument().id());
             parts.add("Kurs" + (other ? " des Basiswerts " : " ") + AlertText.price(view.spot().price(), followed(view)) + " an " + view.follows().venue() + ", "

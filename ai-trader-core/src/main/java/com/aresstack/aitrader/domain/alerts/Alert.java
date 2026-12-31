@@ -5,6 +5,8 @@ import com.aresstack.aitrader.domain.Listing;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Objects;
 
 /**
@@ -67,6 +69,17 @@ public record Alert(String id, Instrument instrument, Listing listing, AlertCond
     public String headline() {
         if (last == null) return line();
         return name().isEmpty() ? last.headline() : name() + (last.sentence().startsWith(":") ? ": " : " ") + last.headline();
+    }
+
+    /** The alarm as one speaks about it on this day: what it reported on an earlier one was not "heute". */
+    public Alert on(LocalDate today, ZoneId zone) {
+        return last == null || last.time().atZone(zone).toLocalDate().equals(today) ? this : later();
+    }
+
+    /** The same where the time stands beside what it reported last. */
+    public Alert later() {
+        return last == null ? this : new Alert(id, instrument, listing, condition, note, by, key, repeating, until, on, proposed, created,
+                createdPrice, memory, watchedUntil, last.later());
     }
 
     /** The key under which this alarm for a whole list keeps the one for a security on it. */
