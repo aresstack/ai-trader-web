@@ -63,7 +63,7 @@ final class SecDirectory {
         return Optional.ofNullable(company != null ? company : Shipped.BY_TICKER.get(key));
     }
 
-    /** The company behind a US share of the bundled index collection; exact, not guessed from a name. */
+    /** The company behind a share of the shipped list, whatever country its ISIN names; exact, not guessed from a name. */
     Optional<Company> byIsin(String isin) {
         String[] share = isin == null ? null : Shipped.BY_ISIN.get(isin.strip().toUpperCase(Locale.ROOT));
         if (share == null) return Optional.empty();
@@ -73,7 +73,7 @@ final class SecDirectory {
                 .orElseGet(() -> new Company(share[1], share[0], "", "")));
     }
 
-    /** Every company with the ISIN of its shares as far as the bundled index collection knows it, otherwise empty. */
+    /** Every company with the ISIN of its shares as far as the shipped list knows it, otherwise empty. */
     List<Map.Entry<Company, String>> withIsin() {
         Map<String, String> isins = new LinkedHashMap<>();
         Shipped.BY_ISIN.forEach((isin, share) -> isins.putIfAbsent(key(share[0]), isin));

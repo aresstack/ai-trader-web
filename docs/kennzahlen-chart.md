@@ -30,7 +30,7 @@ derselben Zeitachse.
 Zehn Kennzahlen stehen in der Indikator-Auswahl des Charts (Suchwort „Kennzahl“, Marke „Kennzahl“ rechts in der
 Liste): Umsatz, Gewinn (Jahresüberschuss), EPS, Dividende, Dividendenrendite, KGV, KBV, KUV, Eigenkapitalquote,
 Cashflow. Sie verhalten sich wie jeder Indikator: eigenes Kästchen oben links, Klick blendet aus, Rechtsklick
-ändert Farbe oder entfernt, gespeichert mit dem Fenster und in Indikator-Profilen, für die Berater über
+ändert Farbe oder entfernt, gespeichert mit dem Fenster und in [Chartvorlagen](architecture/chart-vorlagen.md), für die Berater über
 `chart_indicator` erreichbar.
 
 - Gezeichnet wird im unteren Bereich des Charts auf dessen Zeitachse: der Wert eines Geschäftsjahres liegt flach

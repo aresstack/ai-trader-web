@@ -1,5 +1,6 @@
 package demo.ui.fx;
 
+import com.aresstack.aitrader.application.port.NotConnected;
 import com.aresstack.aitrader.application.search.InstrumentSearchFilter;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.InstrumentSearchResult;
@@ -54,6 +55,11 @@ class InstrumentTextTest {
         assertEquals("1 weiterer Treffer ohne Angaben vom Broker", InstrumentText.hitNote(result(3, 4, List.of("DEMO9"), 0)));
         assertEquals("4 weitere Treffer ohne Angaben vom Broker", InstrumentText.hitNote(result(16, 20, List.of("A", "B", "C", "D"), 0)));
         assertEquals("100 von 250 Treffern · Suchbegriff genauer eingeben", InstrumentText.hitNote(result(100, 250, List.of(), 150)));
+    }
+
+    @Test void aMissingConnectionIsSaidInTheWordsOfTheWindows() {
+        assertEquals("Nicht verbunden", InstrumentText.failure(new NotConnected()));
+        assertEquals("Broker antwortet nicht.", InstrumentText.failure(new IllegalStateException("TBMX antwortet nicht.")));
     }
 
     @Test void hitsTheBrokerSaysNothingAboutAreExplainedOnDemand() {

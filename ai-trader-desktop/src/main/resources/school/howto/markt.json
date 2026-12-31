@@ -62,7 +62,7 @@
     "window": "indices",
     "answer": "Tipp „dax“ oben in das Suchfeld und drück Enter. Mit jedem anderen Index geht es genauso.",
     "steps": [
-      {"say": "Auch Indizes findest du über das Suchfeld.", "do": [{"point": {"window": "main", "target": "Name, Symbol, ISIN oder WKN"}}]}
+      {"say": "Auch Indizes findest du über das Suchfeld.", "do": [{"search": {"instrument": "index"}}]}
     ],
     "lesson": "programm/wertpapier-suchen"
   },
@@ -200,6 +200,17 @@
     "steps": [
       {"say": "Klickst du ein Land an, dreht sich die Kugel dorthin. Auf der kleinen Karte steht, welche Börse es hat und was dort läuft.", "do": [{"open": {"window": "world"}}, {"point": {"window": "world", "target": "land-JP"}}]},
       {"say": "Hier wählst du ein Land aus der Liste, oder gleich eine ganze Region.", "do": [{"point": {"window": "world", "target": "Region oder Land"}}]}
+    ],
+    "lesson": "nachrichten/weltlage-kugel"
+  },
+  {
+    "id": "welt-aktie",
+    "question": "Was hat die Weltlage mit meiner Aktie zu tun?",
+    "also": ["Umsatzländer", "trifft der Zoll meine Aktie", "wo verkauft die Firma", "Länder einer Firma", "betrifft mich das"],
+    "window": "stock_briefing",
+    "answer": "Im „Aktienüberblick“ nennt die Karte „Weltlage“ die Vorgänge, die sie gerade treffen, und die Länder, in denen sie verkauft. Ein Klick auf einen Vorgang zeigt dir auf der Weltkugel, warum.\nIn jedem anderen Fenster hilft ein Rechtsklick auf die Aktie: „Weltlage zur Aktie“.",
+    "steps": [
+      {"say": "Hier steht, ob die Weltlage der Firma gerade nützt oder schadet.", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}, {"point": {"window": "stock_briefing", "target": "Weltlage"}}]}
     ],
     "lesson": "nachrichten/weltlage-kugel"
   },

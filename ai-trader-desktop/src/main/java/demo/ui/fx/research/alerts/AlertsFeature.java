@@ -5,10 +5,10 @@ import com.aresstack.aitrader.adapter.local.alerts.JsonAlertStore;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.alerts.AlertMarket;
 import com.aresstack.aitrader.application.alerts.AlertRequest;
+import com.aresstack.aitrader.application.alerts.sources.OwnLists;
 import com.aresstack.aitrader.application.alerts.sources.PositionAlarms;
 import com.aresstack.aitrader.application.chart.PriceLines;
 import com.aresstack.aitrader.application.company.SecurityLookup;
-import com.aresstack.aitrader.application.notify.Notice;
 import com.aresstack.aitrader.application.notify.Notifications;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.product.Holdings;
@@ -18,8 +18,13 @@ import com.aresstack.aitrader.application.timesales.TimeAndSales;
 import com.aresstack.aitrader.application.tools.data.NamedSecurities;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.application.trading.plan.PlanAlarms;
+import com.aresstack.aitrader.application.trading.position.PositionSource;
+import com.aresstack.aitrader.application.trading.position.PracticePositions;
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.PanelSettings;
+import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
@@ -47,10 +52,13 @@ import javafx.application.Platform;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -66,6 +74,8 @@ import java.util.concurrent.TimeoutException;
 public final class AlertsFeature {
     /** The last trades of a venue, or an answer of the windows, come within a moment or not at all; seconds. */
     private static final int PATIENCE = 5;
+    /** The depot tells of every new price; what lies in it changes far less often. */
+    private static final Duration LISTS = Duration.ofSeconds(1);
 
     private AlertsFeature() {
     }
@@ -83,22 +93,29 @@ public final class AlertsFeature {
         setup.services().provide(NoticeCenter.class, center);
         AlertSupplies supplies = new AlertSupplies(context, setup.services(), clock);
         setup.services().provide(AlertSupplies.class, supplies);
+        // The open windows of the alarms by their ids; only touched on the JavaFX thread.
+        Map<String, AlertsPanel> windows = new HashMap<>();
         AlertPlaces places = new AlertPlaces(setup.environment().worker(), kind -> ResearchPanels.offered(context, kind), supplies::subject,
                 () -> setup.services().find(AlertSearches.class), () -> setup.services().find(EventViews.class), () -> setup.services().find(PracticeDesk.class),
-                alert -> setup.services().find(PlanAlarms.class).flatMap(plans -> plans.plan(alert)).map(plan -> TradingActions.opening(context, plan.id())).orElse(null));
+                alert -> setup.services().find(PlanAlarms.class).flatMap(plans -> plans.plan(alert)).map(plan -> TradingActions.opening(context, plan.id())).orElse(null),
+                (window, list) -> Platform.runLater(() -> setup.services().find(ActiveDesk.class).map(ActiveDesk::get).ifPresent(desk -> show(desk, window, list))),
+                (window, alarms) -> Platform.runLater(() -> Optional.ofNullable(windows.get(window)).ifPresent(panel -> panel.bring(alarms))));
         center.history().openWith(notice -> places.chart(notice.instrument()));
 
         Path file = folder.resolve("alerts.json");
         AlertMarket market = AlertMarket.of(context.overview(), context.listingPreference(), listing -> lastTrade(context.timeAndSales(), listing));
         AlertDesk desk = new AlertDesk(supplies.kinds(), new JsonAlertStore(file), market, clock, setup.environment().worker());
         supplies.feed(desk);
+        OwnLists lists = lists(setup, supplies);
+        setup.services().provide(OwnLists.class, lists);
+        desk.lists(lists);
         // An executed order is worth knowing without having to ask for it; it stands in the list like any other alarm.
         boolean first = !Files.exists(file);
         if (first) desk.add(AlertRequest.of(null, null, new OrderCondition()).repeating());
         DemoAlerts demo = setup.services().find(DemoMarket.class).map(prices -> new DemoAlerts(desk, prices, clock)).orElse(null);
         if (first && demo != null) demo.fill(context.connection());
         setup.services().provide(AlertDesk.class, desk);
-        center.history().openWith(notice -> place(notice, desk, places));
+        center.history().openWith(notice -> AlertNotices.place(notice, desk, places));
         AlertNotices notices = new AlertNotices(desk, notifications, center::mention, places, background(context, setup.services(), supplies, market, clock),
                 setup.environment().worker(), clock);
         AlertLines lines = new AlertLines(desk, setup.services().findOr(PriceLines.class, new PriceLines()),
@@ -109,8 +126,12 @@ public final class AlertsFeature {
         AlertColumn column = new AlertColumn(desk, actions);
         SuppliedColumn.offer(setup.services(), column);
         AlertMemo memo = new AlertMemo(folder.resolve("window.json"), setup.environment().worker());
-        setup.views().panel(PanelKind.ALERTS, (state, with, workspace) ->
-                new AlertsPanel(desk, actions, supplies, places, center, with, workspace, memo, view -> demo == null ? Optional.empty() : demo.trigger(view), clock));
+        setup.views().panel(PanelKind.ALERTS, (state, with, workspace) -> {
+            AlertsPanel panel = new AlertsPanel(desk, actions, supplies, places, center, with, workspace, memo,
+                    view -> demo == null ? Optional.empty() : demo.trigger(view), clock, () -> windows.remove(state.panelId()));
+            windows.put(state.panelId(), panel);
+            return panel;
+        });
         AlertWatch watch = new AlertWatch(desk, notices, () -> {
             lines.look();
             column.look();
@@ -123,6 +144,20 @@ public final class AlertsFeature {
         setup.services().provide(PositionAlarms.class, positions);
         setup.services().provide(PositionOffers.class, offers(context, new PositionOffers(positions, desk, center::mention, places::chart, setup.environment().worker(), clock)));
         watch.start(() -> supplies.followOrders(desk));
+    }
+
+    /** The watchlist window shows this list from now on, as if the user had chosen it there. */
+    private static void show(FxWorkspace desk, String window, String list) {
+        desk.state().panel(window).map(PanelState::settings).filter(PanelSettings.WatchlistSettings.class::isInstance).map(PanelSettings.WatchlistSettings.class::cast)
+                .ifPresent(settings -> desk.execute(new WorkspaceCommand.ConfigureWatchlist(window, settings.withWatchlist(list))));
+    }
+
+    /** What an alarm can be for as a whole. */
+    private static OwnLists lists(ResearchSetup setup, AlertSupplies supplies) {
+        DesktopContext context = setup.context();
+        List<PositionSource> practice = supplies.practice().<PositionSource>map(PracticePositions::new).map(List::of).orElse(List.of());
+        return new OwnLists(context.watchlists(), Holdings.of(context.trading().data()), context.trading().data()::instrument, practice, supplies::links,
+                setup.environment().worker(), LISTS).start();
     }
 
     /** What stands behind an alarm that has gone off, asked from the features of the program that know. */
@@ -163,13 +198,6 @@ public final class AlertsFeature {
                 return supplies.links().find(instrument).lastDay();
             }
         };
-    }
-
-    /** Where a notice of an earlier run leads: to the place of its alarm while there is one, else to its security. */
-    private static Runnable place(Notice notice, AlertDesk desk, AlertPlaces places) {
-        Runnable chart = places.chart(notice.instrument());
-        if (!notice.id().startsWith(AlertNotices.ALERT)) return chart;
-        return desk.find(notice.id().substring(AlertNotices.ALERT.length())).map(places::of).orElse(chart);
     }
 
     /** The newest trade from the list of the last trades; empty when there is none within a moment. */

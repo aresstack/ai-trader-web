@@ -8,6 +8,8 @@ import com.aresstack.aitrader.domain.evidence.EvidenceFamily;
 import com.aresstack.aitrader.domain.evidence.EvidenceReport;
 import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
 import com.aresstack.aitrader.domain.evidence.Outcome;
+import com.aresstack.aitrader.domain.evidence.PastCase;
+import com.aresstack.aitrader.domain.evidence.PastCases;
 import com.aresstack.aitrader.domain.evidence.SignalDay;
 import com.aresstack.aitrader.domain.evidence.Situation;
 import com.aresstack.aitrader.domain.evidence.Verdict;
@@ -33,6 +35,8 @@ public final class EvidenceTools {
     private static final int MOST_ANSWERS = 4;
     private static final int MOST_NAMED = 25;
     private static final int LIST = 15;
+    /** So many single cases are told of each signal. */
+    private static final int CASES = 25;
 
     private EvidenceTools() {
     }
@@ -74,6 +78,15 @@ public final class EvidenceTools {
                 List.of(text("signal", "Name or id of the signal, as in evidence_ask.", true), market,
                         number("days", "Trading days to look back, 1 to 20. Default 1: the last finished trading day.")),
                 arguments -> DeskToolResult.text(found(evidence, string(arguments, "signal"), market(string(arguments, "market")), number(arguments, "days", 1, 20)))));
+        toolbox.register(new DeskTool("evidence_cases",
+                "Single cases from the past: when a signal came at which share, and what became of a purchase at the next open, with the share and "
+                        + "with a typical warrant. For one share every case and how many of them ended higher, for all shares the newest ones. Use it to show "
+                        + "what a signal looked like in practice or how a share behaved after it before. One share has few cases, they are examples "
+                        + "and no proof: how good a signal is says evidence_ask.",
+                List.of(text("signal", "Name or id of the signal, as in evidence_ask.", true),
+                        text("security", "Name, WKN or ISIN of a share; leave out for all measured shares.", false), market, trend, phase,
+                        number("days", "Trading days the share is held: 1, 5, 10, 20 or 60. Default 10.")),
+                arguments -> DeskToolResult.text(cases(evidence, reader, arguments))));
         toolbox.register(DeskTool.of("evidence_status",
                 "How far the measurement of patterns and signals is, what it rests on, and what its limits are.",
                 arguments -> DeskToolResult.text(status(evidence.status()) + "\n" + EvidenceText.LIMITS)));
@@ -181,7 +194,7 @@ public final class EvidenceTools {
     private static String ranking(Evidence evidence, Situation situation, String family, int days) {
         Optional<EvidenceFamily> only = family(family);
         if (!evidence.status().hasResults()) return "Noch nichts gemessen. " + status(evidence.status());
-        if (!EvidenceReport.HOLDING_DAYS.contains(days)) throw new IllegalArgumentException("Gemessen sind 1, 5, 10, 20 und 60 Handelstage.");
+        held(days);
         EvidenceRanking ranking = EvidenceRanking.of(evidence, situation, days, only.map(Set::of).orElse(Set.of()));
         StringBuilder text = new StringBuilder(situation.text()).append(", ").append(days).append(days == 1 ? " Handelstag" : " Handelstage")
                 .append(" nach dem Signal: ").append(ranking.rows().size()).append(" Signale geprüft, ").append(ranking.count(Verdict.BETTER))
@@ -216,6 +229,40 @@ public final class EvidenceTools {
                     text.append("  Bisher: ").append(EvidenceText.sentence(report)).append('\n'));
         }
         return text.append(status(evidence.status())).toString();
+    }
+
+    private static String cases(Evidence evidence, ShareReading.Reader reader, Map<String, Object> arguments) throws Exception {
+        List<EvidenceSubject> subjects = subjects(evidence, string(arguments, "signal"));
+        Situation situation = situation(arguments);
+        int days = held(number(arguments, "days", EvidenceReport.HEADLINE_DAYS, 60));
+        String security = string(arguments, "security");
+        ShareReading share = security.isEmpty() ? null : reader.read(security, 1);
+        StringBuilder text = new StringBuilder(share == null ? situation.text() : (share.name() + " (" + share.isin() + ") " + situation.days()).strip()).append('\n');
+        for (EvidenceSubject subject : subjects) {
+            PastCases found = share == null ? evidence.past(subject.id(), situation, "", days) : reader.past(share.isin(), subject.id(), situation, days);
+            text.append(subject.label()).append(" (").append(subject.expectation().label()).append(") [").append(subject.id()).append("]: ");
+            if (found.newest().isEmpty()) {
+                text.append(evidence.current() ? "kein Fall gefunden.\n" : "Gerade wird nach geänderten Regeln neu gemessen, danach sind die Fälle wieder da.\n");
+                continue;
+            }
+            if (share == null) text.append("die neuesten Fälle, jeweils nach ").append(EvidenceText.tradingDays(days)).append(":\n");
+            else text.append(EvidenceText.cases(found.newest().size())).append(". ").append(EvidenceText.counted(found, subject.expectation())).append('\n');
+            found.newest().stream().limit(CASES).forEach(one -> text.append("  ").append(line(one, share == null, days)).append('\n'));
+            if (found.newest().size() > CASES) text.append("  und ").append(found.newest().size() - CASES).append(" ältere\n");
+        }
+        text.append("Gekauft zum ersten Kurs am Tag nach dem Signal, ohne Kosten. Einzelne Fälle sind Beispiele und kein Beweis.\n");
+        return text.append(status(evidence.status())).toString();
+    }
+
+    private static String line(PastCase one, boolean named, int days) {
+        return DAY.format(one.day()) + (named ? " " + one.name() + " (" + one.isin() + ")" : "") + ": "
+                + (one.move() == null ? "vom neuesten Handelstag" : one.passed() < days ? "bisher " + EvidenceText.percent(one.move()) + " nach " + one.passed() + " von " + days + " Tagen"
+                : EvidenceText.percent(one.move())) + (one.warrant() == null ? "" : ", mit einem Optionsschein " + EvidenceText.whole(one.warrant()));
+    }
+
+    private static int held(int days) {
+        if (!EvidenceReport.HOLDING_DAYS.contains(days)) throw new IllegalArgumentException("Gemessen sind 1, 5, 10, 20 und 60 Handelstage.");
+        return days;
     }
 
     private static String status(EvidenceStatus status) {

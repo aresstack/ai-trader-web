@@ -403,7 +403,11 @@ final class ReplayEvaluation implements Evaluation {
                     + " Positionen ohne belegtes Ergebnis (Ausführung unbestimmt oder Gebühr unbekannt) sind nicht enthalten; ihre Spannen stehen an der Position."));
         }
         if (run.state() != SimulationRun.State.FINISHED && run.spec().kind() != RunSpec.Kind.LIVE_SHADOW) {
-            findings.add(Finding.warning(RUN_FAILED, "Der Lauf ist nicht abgeschlossen (" + run.state() + ")."));
+            findings.add(Finding.warning(RUN_FAILED, switch (run.state()) {
+                case CANCELLED -> "Der Rücktest wurde abgebrochen, die Zahlen sind unvollständig.";
+                case FAILED -> "Der Rücktest ist gescheitert, die Zahlen sind unvollständig.";
+                default -> "Der Rücktest läuft noch.";
+            }));
         }
         Optional<Money> benchmark = Optional.ofNullable(progress.benchmark()).map(amount -> new Money(amount, currency));
         return PerformanceMetrics.report(PerformanceReport.Origin.SIMULATED, Optional.of(id), currency, positions, skipped, benchmark, findings);

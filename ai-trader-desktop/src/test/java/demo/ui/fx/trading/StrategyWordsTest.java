@@ -3,10 +3,13 @@ package demo.ui.fx.trading;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.trading.strategy.ReviewCosts;
 import com.aresstack.aitrader.domain.trading.strategy.ReviewTrade;
+import com.aresstack.aitrader.domain.trading.strategy.SellRules;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyDefinition;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyReview;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyTrial;
+import com.aresstack.aitrader.domain.trading.strategy.TryOut;
+import com.aresstack.aitrader.domain.trading.strategy.TryOutFigures;
 import com.aresstack.aitrader.domain.trading.strategy.TypicalTrade;
 import org.junit.jupiter.api.Test;
 
@@ -81,6 +84,51 @@ class StrategyWordsTest {
         assertTrue(StrategyRow.buy(good.strategy(), review(50, good), TODAY, ZoneOffset.UTC).convincing());
         assertTrue(StrategyRow.buy(rare.strategy(), review(50, rare), TODAY, ZoneOffset.UTC).rare());
         assertFalse(StrategyRow.hold(review(50)).proven() || StrategyRow.hold(review(50)).rare());
+    }
+
+    /** With a lever every rule looks good while the price rises. */
+    @Test void withWarrantsTheShareDecides() {
+        StrategyTrial proven = trial("a", 12, 60), weak = trial("a", 12, 20), rare = trial("a", 4, 90);
+        assertEquals("Hat sich hier bewährt", StrategyWords.judgement(tryOut(0, proven, proven), false));
+        assertEquals("Halten brachte hier mehr", StrategyWords.judgement(tryOut(0, weak, weak), false));
+        assertEquals("Hat sich hier bewährt", StrategyWords.judgement(tryOut(120, trial("a", 12, 300), proven), false));
+        assertEquals("Mit der Aktie bewährt, mit Scheinen nicht", StrategyWords.judgement(tryOut(120, trial("a", 12, -30), proven), false));
+        assertEquals("Mit dem Index bewährt, mit Scheinen nicht", StrategyWords.judgement(tryOut(120, trial("a", 12, -30), proven), true));
+        assertEquals("Mit der Aktie selbst brachte Halten mehr", StrategyWords.judgement(tryOut(120, trial("a", 12, 300), weak), false));
+        assertEquals("Zu selten gekauft, um es zu beurteilen", StrategyWords.judgement(tryOut(120, trial("a", 4, 300), rare), false));
+        assertEquals("Hat hier nie gekauft", StrategyWords.judgement(tryOut(120, trial("a", 0, 0), trial("a", 0, 0)), false));
+    }
+
+    @Test void whatAPurchaseBroughtIsSaidInEuro() {
+        assertEquals("Ein Gewinn brachte im Schnitt 150 €, ein Verlust kostete 80 €. Gehalten wurde im Schnitt 12 Tage. Unterwegs waren einmal 210 € wieder weg.",
+                inMoney(150.2, -79.8, 210, 12.4));
+        assertEquals("Jeder abgeschlossene Kauf ging auf und brachte im Schnitt 150 €. Gehalten wurde im Schnitt einen Tag.", inMoney(150, 0, 0, 0.6));
+        assertEquals("Kein abgeschlossener Kauf ging auf, im Schnitt kostete einer 80 €. Gehalten wurde im Schnitt 3 Tage.", inMoney(0, -80, 0.4, 3));
+        assertEquals("In dieser Zeit kein einziges Mal gekauft.", StrategyWords.inMoney(trial("a", 0, 0), figures(0, 0, 0, 0)));
+    }
+
+    @Test void everyRuleForSellingHasAPlainName() {
+        assertEquals(List.of("ohne", "3 %", "5 %", "7,5 %", "8 %", "12 %", "20 %"), names(SellRules.Limit.STOP, SellRules.OWN.with(SellRules.Limit.STOP, 7.5)));
+        assertEquals(List.of("beliebig", "1 Woche", "2 Wochen", "4 Wochen", "3 Monate", "6 Monate"), names(SellRules.Limit.DAYS, SellRules.OWN));
+        assertEquals(List.of("beliebig", "1 Tag", "1 Woche"), names(SellRules.Limit.DAYS, SellRules.OWN.with(SellRules.Limit.DAYS, 1)).subList(0, 3));
+        assertEquals(List.of("beachten", "ignorieren"), names(SellRules.Limit.OWN_WAY, SellRules.OWN));
+    }
+
+    private static List<String> names(SellRules.Limit limit, SellRules rules) {
+        return rules.choices(limit).stream().map(value -> plain(SellRuleGrid.words(limit, value))).toList();
+    }
+
+    private static String inMoney(double gain, double loss, double setback, double days) {
+        return plain(StrategyWords.inMoney(trial("a", 12, 60), figures(gain, loss, setback, days)));
+    }
+
+    private static TryOutFigures figures(double gain, double loss, double setback, double days) {
+        return new TryOutFigures(2000, 0, 0, List.of(), List.of(), gain, loss, 1, setback, 0, 0, days);
+    }
+
+    /** @param term of the warrants; 0 when the share itself is bought */
+    private static TryOut tryOut(int term, StrategyTrial bought, StrategyTrial share) {
+        return new TryOut(review(50, bought), SellRules.OWN, ReviewCosts.NONE, List.of(), List.of(), List.of(), List.of(), term, share);
     }
 
     private static String plain(String text) {

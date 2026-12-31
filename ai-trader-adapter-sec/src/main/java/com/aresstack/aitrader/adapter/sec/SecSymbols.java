@@ -9,9 +9,10 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * The US ticker symbol of an instrument: by its ISIN for the shares of the bundled index collection, which is
- * exact, otherwise proposed by the company name in the SEC's list. Only instruments with a US ISIN are looked up
- * by name, only an unambiguous name counts, and such a proposal is marked as unconfirmed until the user accepts it.
+ * The US ticker symbol of an instrument: by its ISIN for the shares of the shipped list, which is exact and knows
+ * companies with their seat abroad too, e.g. Accenture; otherwise proposed by the company name in the SEC's list. Only
+ * instruments with a US ISIN are looked up by name, only an unambiguous name counts, and such a proposal is marked as
+ * unconfirmed until the user accepts it.
  */
 public final class SecSymbols implements SymbolLookup {
     /** A company found for a security. */
@@ -27,11 +28,11 @@ public final class SecSymbols implements SymbolLookup {
     }
 
     @Override public SymbolMatch symbolOf(Instrument instrument) {
+        Optional<SecDirectory.Company> share = instrument == null ? Optional.empty() : directory.byIsin(instrument.isin());
+        if (share.isPresent()) return new SymbolMatch(share.get().ticker(), true, "über die ISIN bei der SEC zugeordnet");
         if (instrument == null || !instrument.isin().toUpperCase(Locale.ROOT).startsWith("US")) {
             return SymbolMatch.none("Kein US-Wertpapier: kein Symbol bei der SEC gesucht");
         }
-        Optional<SecDirectory.Company> share = directory.byIsin(instrument.isin());
-        if (share.isPresent()) return new SymbolMatch(share.get().ticker(), true, "über die ISIN bei der SEC zugeordnet");
         if (SecNames.words(instrument.name(), false).isEmpty()) return SymbolMatch.none("Name ohne unterscheidbare Bestandteile");
         SecNames.Hit hit = names().find(instrument.name());
         if (hit.ciks().isEmpty()) return SymbolMatch.none("Kein Unternehmen dieses Namens bei der SEC gefunden");

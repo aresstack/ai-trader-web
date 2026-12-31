@@ -36,6 +36,20 @@ class TypicalCostsTest {
         assertFalse(review.basis().contains("angenommen"));
     }
 
+    @Test void aWarrantCostsTheFeeOfAnyIssuerAndItsGapIsNotCountedTwice() {
+        List<FeeRequest> asked = new ArrayList<>();
+        CostPlanning costs = (CostPlanning) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {CostPlanning.class}, (proxy, method, arguments) -> {
+            asked.add((FeeRequest) arguments[0]);
+            return FeeQuote.estimated(Money.eur("10"), "1", "rule");
+        });
+        ReviewCosts warrant = TypicalCosts.warrant(costs, Money.eur("2000"), NOW);
+        assertEquals(0.5, warrant.buyPercent(), 1e-9);
+        assertEquals(0.5, warrant.sellPercent(), 1e-9);
+        assertEquals("WARRANT", asked.get(0).productGroup());
+        assertEquals("", asked.get(0).issuer(), "no issuer the bank has an agreement with");
+        assertTrue(warrant.basis().startsWith("Bei 2.000 € Einsatz 10 € für den Kauf und 10 € für den Verkauf"), warrant.basis());
+    }
+
     @Test void withoutATariffAnAssumptionIsCalledOne() {
         ReviewCosts review = TypicalCosts.review(CostPlanning.unavailable("kein Tarif"), "XETRA", new BigDecimal("50"), Money.eur("2500"), NOW);
         assertTrue(review.assumed());

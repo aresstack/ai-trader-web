@@ -80,7 +80,7 @@ public final class KnockOutAlarms {
             if (!one.situation().knockedOut() && !changed(desk, one.key(), earlier)) added.add(request(desk, one, limit));
         }
         memory.change(state -> state.forgetting(obsolete::contains).telling(current, today));
-        if (!added.isEmpty()) desk.addAll(added);
+        if (!added.isEmpty()) desk.addUnasked(added);
     }
 
     private static AlertRequest request(AlertDesk desk, OwnProduct one, String limit) {

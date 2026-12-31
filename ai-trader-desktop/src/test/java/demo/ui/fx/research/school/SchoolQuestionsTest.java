@@ -27,6 +27,8 @@ class SchoolQuestionsTest {
             Wie wählt man den richtigen Optionsschein aus? → optionsschein-finden
             Wie finde ich einen Call auf SAP? → optionsschein-finden
             Nach welchen Kriterien filtere ich Optionsscheine? → selbst-filtern
+            Wie halte ich einen Reiter bei den Optionsscheinen fest? → suche-behalten
+            Wie kann ich einen Tab anpinnen? → suche-behalten
             Welcher Schein ist besser? → produkte-vergleichen
             Wie oft hätte sich mein Schein gelohnt? → schein-gelohnt
             Wie groß ist die Chance, dass sich der Schein lohnt? → schein-gelohnt
@@ -43,6 +45,8 @@ class SchoolQuestionsTest {
             Wie zeichne ich eine Trendlinie ein? → linie-zeichnen
             Wie blende ich den RSI ein? → indikator-einblenden
             Wie füge ich einen Indikator hinzu? → indikator-einblenden
+            Wie speichere ich das Aussehen von meinem Chart? → indikatoren-speichern
+            Kann jeder neue Chart gleich mit meinen Indikatoren starten? → indikatoren-speichern
             Wie stelle ich den Zeitraum im Chart ein? → zeitraum-aendern
             Wie mache ich den Chart von SAP auf? → chart-oeffnen
             Wie sehe ich den Chart meines Scheins? → schein-im-chart
@@ -68,6 +72,10 @@ class SchoolQuestionsTest {
             Wie stelle ich auf das Übungskonto um? → konto-wechseln
             Wie lege ich einen Handelsplan an? → handelsplan-anlegen
             Wie viel habe ich dieses Jahr verdient? → echtes-ergebnis
+            Was hätte mir die Strategie gebracht? → strategie-in-euro
+            Welcher Stopp ist im Rücktest der beste? → stopp-ausprobieren
+            Was wäre, wenn ich länger gehalten hätte? → stopp-ausprobieren
+            Lohnt sich die Strategie mit einem Schein? → strategie-mit-schein
             Welche Fehler mache ich beim Handeln? → aus-fehlern-lernen
             Wie melde ich mich bei comdirect an? → anmelden
             Wo stelle ich das Design um? → hell-oder-dunkel

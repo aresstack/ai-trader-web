@@ -1,6 +1,6 @@
 # P5 Historie: Import, FIFO, Positionsgruppen, Replay, Vergleichsdepot, Kennzahlen
 
-Stand: 2026-12-22.
+Stand: 2026-12-22. Zu sehen ist das unter „Buchungen und genaue Rücktests“ im Menü der [Auswertung](../auswertung.md).
 
 ## Was es gibt
 

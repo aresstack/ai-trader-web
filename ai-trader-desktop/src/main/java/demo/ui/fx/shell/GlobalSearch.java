@@ -3,9 +3,7 @@ package demo.ui.fx.shell;
 import com.aresstack.aitrader.application.search.ProgramEntry;
 import com.aresstack.aitrader.application.search.ProgramSearch;
 import com.aresstack.aitrader.application.workspace.PanelKind;
-import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
-import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.search.InstrumentFinder;
@@ -268,9 +266,7 @@ public final class GlobalSearch extends Region {
         leave();
         var workspace = perspectives.active();
         if (shift) {
-            // The order ticket follows group A.
-            workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument));
-            workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
+            workspace.execute(WorkspaceCommand.PrepareOrder.of(instrument, null));
         } else if (alt) {
             // Onto the list every star means; where several are, they open below the field to choose from.
             Stars.of(context).add(box, workspace, InstrumentTransfer.of(instrument));

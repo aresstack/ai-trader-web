@@ -98,12 +98,7 @@ final class CaseText {
 
     /** The effect with an arrow, so it is told apart without colours, which belong to prices: "↗ Rückenwind". */
     static String effect(Effect effect) {
-        return switch (effect) {
-            case HELPS -> "↗ " + effect.label();
-            case HURTS -> "↘ " + effect.label();
-            case MIXED -> "↔ " + effect.label();
-            case OPEN -> "– " + effect.label();
-        };
+        return effect.arrow() + " " + effect.label();
     }
 
     /** "+1,2 %"; empty for an unknown move. */

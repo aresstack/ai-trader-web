@@ -23,7 +23,7 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckMenuItem;
-import javafx.scene.control.Label;
+import javafx.scene.control.Labeled;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.TableView;
 import javafx.scene.input.MouseButton;
@@ -176,7 +176,7 @@ class HitRateViewTest {
     }
 
     private static String text(HitRateView view, String id) {
-        return ((Label) view.lookup(id)).getText();
+        return ((Labeled) view.lookup(id)).getText();
     }
 
     private static void click(Node node) {
@@ -258,6 +258,98 @@ class HitRateViewTest {
             assertTrue(choice(view, "place").getItems().stream().anyMatch(item -> (members.get(1).name() + "  ·  1 Signal").equals(item.getText())), "its own signals are offered");
             return null;
         });
+    }
+
+    private static TableView<?> cases(HitRateView view) {
+        return (TableView<?>) view.lookup("#signal-cases");
+    }
+
+    /** Chooses in the heading of the lists. */
+    @SuppressWarnings("unchecked") private static void list(HitRateView view, String entry) {
+        ((ChoiceMenu<SignalFinds.Kind>) view.lookup("#signal-shares-title")).getItems().stream().filter(item -> entry.equals(item.getText())).findFirst()
+                .orElseThrow(() -> new AssertionError(entry)).fire();
+    }
+
+    @Test void theCasesBehindAHitRateCanBeLookedThrough() throws Exception {
+        IndexMember first = members.get(0), second = members.get(1);
+        records.happened(first.isin(), first.name(), DEAL, 0).happened(first.isin(), first.name(), DEAL, 4).happened(first.isin(), first.name(), DEAL, 41);
+        for (int ago : new int[] {70, 95, 120, 141, 160}) records.happened(first.isin(), first.name(), DEAL, ago);
+        for (int ago : new int[] {12, 33, 64}) records.happened(second.isin(), second.name(), DEAL, ago);
+        records.more = 4800;
+        HitRateView view = window("one", 1160, 700);
+        fx(() -> {
+            assertFalse(cases(view).getParent().isVisible());
+            assertEquals(List.of(), records.asked, "nobody looks for what nobody wants to see");
+            list(view, "Frühere Fälle");
+            return null;
+        });
+        await("the cases", () -> cases(view).getItems().size() == 9);
+        await("their lines", () -> cells(cases(view), 1).getFirst().equals(second.name()));
+        fx(() -> {
+            assertFalse(shares(view).getParent().isVisible());
+            assertEquals("Frühere Fälle", text(view, "#signal-shares-title"));
+            assertEquals("Die neuesten 9 Fälle, 10 Tage gehalten", text(view, "#signal-cases-note"));
+            assertEquals(List.of("Aktie", "Signal am", "Verlauf", "Danach", "Schein"), cases(view).getVisibleLeafColumns().stream().map(javafx.scene.control.TableColumn::getText).toList());
+            assertEquals(List.of(second.name(), "11.12.2026", "", "+4,0 %", "+36 %"), cells(cases(view), 0), "the newest one that has lasted ten days");
+            return null;
+        });
+        pictures("faelle");
+        fx(() -> {
+            // How long the share is held is chosen above, and the cases follow.
+            pick(view, "days", "nach 20 Tagen");
+            return null;
+        });
+        await("the cases after twenty days", () -> text(view, "#signal-cases-note").equals("Die neuesten 8 Fälle, 20 Tage gehalten"));
+
+        // A double click hands the share of a case on; from now on its own cases can be listed.
+        fx(() -> {
+            assertEquals(first.name(), cells(cases(view), 1).getFirst());
+            cases(view).getSelectionModel().select(1);
+            click(row(cases(view), 1));
+            click(row(cases(view), 1), 2);
+            return null;
+        });
+        await("the linked windows", () -> DemoMarkets.picked(workspace).equals(first.isin()));
+        await("the dotted frame", () -> row(cases(view), 1).getPseudoClassStates().contains(PICKED));
+        fx(() -> {
+            pick(view, "days", "nach 10 Tagen");
+            list(view, "Frühere Fälle bei " + demo.instrument(first.isin()).name());
+            return null;
+        });
+        await("the cases of the share", () -> cases(view).getItems().size() == 8 && cells(cases(view), 0).size() == 4);
+        await("their lines", () -> cells(cases(view), 0).getFirst().equals("29.12.2026"));
+        fx(() -> {
+            assertEquals("Nach 10 Tagen stand der Kurs in 3 von 6 Fällen höher, üblich wären 3.", text(view, "#signal-cases-note"));
+            assertEquals(List.of("29.12.2026", "", "–", "–"), cells(cases(view), 0));
+            assertEquals(List.of("23.12.2026", "", "bisher +1,6 %", "–"), cells(cases(view), 1));
+            return null;
+        });
+        pictures("faelle-aktie");
+        fx(() -> {
+            // A share that never gave it says so, and so does one while new rules are at work.
+            view.selected(demo.instrument(members.get(20).isin()));
+            return null;
+        });
+        await("the answer that there is none", () -> cases(view).getItems().isEmpty());
+        fx(() -> {
+            assertEquals(demo.instrument(members.get(20).isin()).name() + " hat dieses Signal in den gemessenen Kursen nie gezeigt.", ((EmptyState) cases(view).getPlaceholder()).text());
+            records.current = false;
+            table(view).getSelectionModel().select(signals(view).indexOf(MACD));
+            return null;
+        });
+        await("the reason", () -> ((EmptyState) cases(view).getPlaceholder()).text().startsWith("Gerade wird nach geänderten Regeln neu gemessen"));
+
+        // After a restart the same list is open; until the other windows say which share is looked at it is the one of all shares.
+        records.current = true;
+        HitRateView again = window("two", 1160, 700);
+        fx(() -> {
+            assertEquals("Frühere Fälle", text(again, "#signal-shares-title"));
+            again.selected(demo.instrument(first.isin()));
+            assertEquals("Frühere Fälle bei " + demo.instrument(first.isin()).name(), text(again, "#signal-shares-title"));
+            table(again).getSelectionModel().select(signals(again).indexOf(DEAL));
+            return null;
+        });
+        await("the cases of the share after a restart", () -> cases(again).getItems().size() == 8);
     }
 
     @Test void whereAndHowLongAreChosenAboveAndAlsoInTheCard() throws Exception {

@@ -111,6 +111,7 @@ class ListAlarmsTest {
         price(DEMO, 94);
         assertEquals(List.of("Demo Industrie AG", "Jeder in „Meine Werte“"), desk.views().stream().map(view -> view.alert().name()).toList());
         assertEquals(AlertView.State.FRESH, desk.views().getFirst().state());
+        assertEquals("Demo Handel noch 2,1 %", whole().distance().text(), "the one that has just reported is not the next one");
         assertEquals(1, desk.unseen().size());
         desk.seen(desk.unseen().getFirst().id());
         assertEquals(1, desk.views().size(), "seen, it goes on quietly");

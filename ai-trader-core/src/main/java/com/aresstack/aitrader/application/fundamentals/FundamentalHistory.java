@@ -125,7 +125,8 @@ public final class FundamentalHistory {
                 && year(figure.period()) != null && ofOneDay(figure.label()) ? order(figure.period()) : null, figure -> quarter(order(figure.period())));
     }
 
-    private static boolean ofOneDay(String label) {
+    /** Whether a row says what the company owned on one day, not what it earned over a time. */
+    static boolean ofOneDay(String label) {
         return CompanyFigure.of(label).filter(figure -> figure.statement() == CompanyFigure.Statement.BALANCE || figure == CompanyFigure.EQUITY_RATIO).isPresent();
     }
 
@@ -225,7 +226,7 @@ public final class FundamentalHistory {
     }
 
     /** The quarter that {@link #order} gives this number, e.g. "Q3 2026". */
-    static String quarter(int order) {
+    public static String quarter(int order) {
         return "Q" + ((order - 1) % 4 + 1) + " " + (order - 1) / 4;
     }
 

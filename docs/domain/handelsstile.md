@@ -78,7 +78,8 @@ Nachricht. Tageskerzen reichen, entscheiden kann man abends.
 3. **Planen:** „Handelsplan“ mit Stopp, Ziel, Haltedauer und einer Stückzahl aus dem Verlust, den man höchstens will.
 4. **Produkt:** Die Suche nach der Erwartung („bis dann bei so viel“) ordnet Scheine danach, was übrig bleibt.
 5. **Begleiten:** „Positionsüberwachung“ und Kursalarme melden Stopp, Ziel, Frist und nahe Quartalszahlen.
-6. **Lernen:** Handelstagebuch und „Auswertung“.
+6. **Lernen:** Das Handelstagebuch zeigt, was die eigenen Käufe gebracht haben, die
+   [„Auswertung“](../trading-system/auswertung.md), was ein anderer Stopp, ein anderes Ziel oder längeres Halten geändert hätte.
 
 **Berater.** Sie lesen alle diese Fenster, zeigen Stellen darin, wägen eine Idee mit zwei Stimmen ab und füllen die Order im
 Übungskonto aus. Kaufen und Senden bleibt beim Nutzer.

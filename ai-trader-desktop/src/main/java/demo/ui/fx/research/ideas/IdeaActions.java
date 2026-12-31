@@ -6,10 +6,8 @@ import com.aresstack.aitrader.application.ideas.IdeaText;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.trader.PositionSize;
 import com.aresstack.aitrader.application.workspace.PanelKind;
-import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand.PickInstrument.Chart;
-import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
@@ -273,11 +271,7 @@ final class IdeaActions {
         // The bank's depot, also when the windows show the practice account at the moment.
         AccountOverviewController accounts = context.accountOverview();
         if (accounts != null && accounts.practising() && accounts.bankAccountProperty().get() != null) accounts.select(accounts.bankAccountProperty().get());
-        workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing)).thenAccept(selected -> {
-            if (!selected.ok()) return;
-            workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
-            workspace.execute(new WorkspaceCommand.PrepareOrder(WorkspaceState.DEFAULT_GROUP, side, type, quantity, limit, null, null));
-        });
+        workspace.execute(WorkspaceCommand.PrepareOrder.of(instrument, listing).with(side, type, quantity, limit));
     }
 
     // ---- alarms
