@@ -5,6 +5,8 @@ import com.aresstack.aitrader.domain.evidence.EvidenceReport;
 import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
 import com.aresstack.aitrader.domain.evidence.Expectation;
 import com.aresstack.aitrader.domain.evidence.Outcome;
+import com.aresstack.aitrader.domain.evidence.PastCase;
+import com.aresstack.aitrader.domain.evidence.PastCases;
 import com.aresstack.aitrader.domain.evidence.Situation;
 import com.aresstack.aitrader.domain.evidence.Verdict;
 import com.aresstack.aitrader.domain.evidence.WarrantOutcome;
@@ -118,6 +120,31 @@ class EvidenceTextTest {
         assertEquals("Es gibt 85 Fälle, aber sie stammen aus zu wenigen verschiedenen Zeiträumen für eine Aussage.", EvidenceText.sentence(crowded));
         EvidenceReport none = report(Expectation.HIGHER, 0.7, outcome(10, 0, 0, 0, 0.6, 52, Verdict.TOO_FEW));
         assertEquals("Noch kein Fall gemessen", EvidenceText.brief(none));
+    }
+
+    @Test
+    void theFewCasesOfAShareAreCountedAndNeverGivenAsARate() {
+        assertEquals("Nach 10 Tagen stand der Kurs in 9 von 14 Fällen höher, üblich wären 7.", EvidenceText.counted(new PastCases(10, 14, 9, 5, 52, 47, List.of()), Expectation.HIGHER));
+        assertEquals("Nach 1 Tag stand der Kurs in 5 von 14 Fällen tiefer, üblich wären 7.", EvidenceText.counted(new PastCases(1, 14, 9, 5, 52, 47, List.of()), Expectation.LOWER));
+        assertEquals("Nach 10 Tagen stand der Kurs in keinem von 3 Fällen höher.", EvidenceText.counted(new PastCases(10, 3, 0, 3, 52, 47, List.of()), Expectation.HIGHER));
+        assertEquals("Nach 10 Tagen stand der Kurs höher.", EvidenceText.counted(new PastCases(10, 1, 1, 0, 52, 47, List.of()), Expectation.OPEN));
+        assertEquals("Nach 10 Tagen stand der Kurs nicht tiefer.", EvidenceText.counted(new PastCases(10, 1, 1, 0, 52, 47, List.of()), Expectation.LOWER));
+        assertEquals("Nach 10 Tagen stand der Kurs in 9 von 14 Fällen höher.",
+                EvidenceText.counted(new PastCases(10, 14, 9, 5, Double.NaN, Double.NaN, List.of()), Expectation.HIGHER), "what is usual is not known for all shares together");
+        assertEquals("", EvidenceText.counted(PastCases.none(10), Expectation.HIGHER));
+    }
+
+    @Test
+    void aSingleCaseSaysHowFarItHasCome() {
+        assertEquals("Zum ersten Kurs am Tag danach gekauft, nach zehn Handelstagen +4,2 %.", EvidenceText.told(oneCase(10, 4.21), 10));
+        assertEquals("Zum ersten Kurs am Tag danach gekauft, nach einem Handelstag 0,0 %.", EvidenceText.told(oneCase(1, 0.0), 1));
+        assertEquals("Zum ersten Kurs am Tag danach gekauft, nach vier von zehn Handelstagen −1,3 %.", EvidenceText.told(oneCase(4, -1.26), 10));
+        assertEquals("Zum ersten Kurs am Tag danach gekauft, nach 35 von 60 Handelstagen −1,3 %.", EvidenceText.told(oneCase(35, -1.26), 60));
+        assertEquals("Das Signal ist vom neuesten Handelstag, danach gab es noch keinen Kurs.", EvidenceText.told(oneCase(0, null), 10));
+    }
+
+    private static PastCase oneCase(int passed, Double move) {
+        return new PastCase("DEMO1", "Beispiel Eins", Situation.Market.US, LocalDate.of(2026, 12, 29), passed, move, null, List.of(10.0), 0);
     }
 
     @Test
