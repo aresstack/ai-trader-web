@@ -15,8 +15,9 @@ Depotauswahl wie die Depots der Bank und benutzt dieselben Fenster. Alles bleibt
   zeigt den besten Schein aus bis zu drei Arten, die in „Mein Handel“ stehen, und was er am Ziel bringt und am Stopp
   kostet. Ein Klick füllt die Ordermaske mit Stückzahl, Ziel und Stopp aus. Im Chart ist der Kurs unter der Maus das Ziel,
   sonst eine übliche Bewegung.
-- **Ein anderes Wertpapier ansehen:** Die Ordermaske zeigt immer das Wertpapier, das auch Chart und Kurse zeigen. Was für ein
-  anderes schon eingetragen war, geht nicht verloren: „Angefangene Order: …“ führt dorthin zurück.
+- **Ein anderes Wertpapier ansehen:** Die Ordermaske zeigt immer das Wertpapier, das auch Chart und Kurse zeigen, solange die
+  Kette in ihrem Titel nicht durchgestrichen ist. Was für ein anderes schon eingetragen war, geht nicht verloren:
+  „Angefangene Order: …“ führt dorthin zurück.
 - **Schein in Kursen der Aktie:** Neben Limit und Stop, unter Ziel und Stopp steht der passende Kurs der Aktie. Beides lässt sich
   eintippen, siehe [In Kursen der Aktie denken](schein-und-basiswert.md#in-kursen-der-aktie-denken).
 - **Statt der Aktie ein Schein:** Neben dem Namen einer Aktie in der Ordermaske steht das Zeichen für Optionsscheine. Dahinter
@@ -29,6 +30,13 @@ Depotauswahl wie die Depots der Bank und benutzt dieselben Fenster. Alles bleibt
   nach einem Klick unter den Positionen, wie viel Zeit und Bewegung er noch braucht.
 - **Menge:** Stück, Anteil am Guthaben oder am Bestand, oder ein Betrag in Euro. Gerechnet wird mit dem Kurs, für den das
   Geld reichen muss: Ein Kauf, der auf einen höheren Kurs wartet, bekommt entsprechend weniger Stück.
+- **Menge nach dem Verlust:** „Höchstens 100 € Verlust“ im selben Menü trägt so viele Stück ein, dass am Stopp nicht mehr als
+  dieser Betrag verloren geht, beide Gebühren eingerechnet. Betrag und größter Einsatz stehen in „Mein Handel“. Wer dort selbst
+  etwas eingestellt hat und mehr riskiert, bekommt in der Maske den Vorschlag „Mit 76 Stück höchstens 100 € Verlust“.
+- **Was dabei herauskommt:** Eine Zeile sagt es nach allen Gebühren in Euro: „Am Ziel etwa +240 €, am Stopp etwa −130 €“, bei
+  einem Kauf ohne beides „Im Plus ab 5,22 € (+4,1 %)“, bei einem Verkauf „Ergebnis etwa +45 €“. Dieselbe Zeile steht in der
+  Rückfrage und in der Ordermaske für ein Depot der Bank. Dort zählen deren Preisliste und der Einstand aus dem Depot
+  (`OrderOutlook`, `BankOutlook`).
 - **Verfügbar:** Depot, Ordermaske und Fußzeile nennen dieselbe Zahl, das Geld für den nächsten Kauf. Was offene
   Kauforders festhalten, steht im Tooltip.
 - **Ziel und Stopp:** beim Kauf gleich mit festlegen. Nach der Ausführung liegen beide als Verkaufsorder im Depot, eine

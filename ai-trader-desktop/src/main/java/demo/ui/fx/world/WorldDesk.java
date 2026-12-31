@@ -40,10 +40,18 @@ final class WorldDesk {
     private final Executor worker;
     private final Map<String, Instrument> instruments = new ConcurrentHashMap<>();
     private final Map<String, Long> looked = new ConcurrentHashMap<>();
-    private final List<Consumer<Company>> listeners = new CopyOnWriteArrayList<>();
+    private final List<Consumer<Question>> listeners = new CopyOnWriteArrayList<>();
     private final List<WorldPanel> windows = new CopyOnWriteArrayList<>();
-    private Company asked;
+    private Question asked;
     private long askedAt;
+
+    /**
+     * Which events reach a share.
+     *
+     * @param event id of the event to begin with; null for the share itself with its countries
+     */
+    record Question(Company company, String event) {
+    }
 
     /**
      * @param markets    the closes of the lead indexes
@@ -151,23 +159,27 @@ final class WorldDesk {
 
     /** Opens the window with the events that reach this share; call on the interface thread. */
     void ask(Company company) {
-        asked = company;
+        ask(new Question(company, null));
+    }
+
+    void ask(Question question) {
+        asked = question;
         askedAt = System.nanoTime();
         openWindow.run();
-        listeners.forEach(listener -> listener.accept(company));
+        listeners.forEach(listener -> listener.accept(question));
         // A window that was open knows it now; another one opened later begins as it was left.
         if (!listeners.isEmpty()) asked = null;
     }
 
     /** What the user has just asked for; the window that opens because of it begins with that. */
-    Optional<Company> asked() {
-        Company company = System.nanoTime() - askedAt < OPENING ? asked : null;
+    Optional<Question> asked() {
+        Question question = System.nanoTime() - askedAt < OPENING ? asked : null;
         asked = null;
-        return Optional.ofNullable(company);
+        return Optional.ofNullable(question);
     }
 
     /** Told on the interface thread when the user wants to see the world for a share. */
-    Subscription onAsk(Consumer<Company> listener) {
+    Subscription onAsk(Consumer<Question> listener) {
         listeners.add(listener);
         return () -> listeners.remove(listener);
     }

@@ -182,7 +182,7 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
         search.setOnAction(action -> idea().ifPresent(idea -> products.wanted().ifPresent(kind -> actions.search(idea.security(), kind))));
         chartButton.setId("idea-chart-open");
         chartButton.setOnAction(action -> {
-            if (shown != null && shown.security() != null) actions.pick(shown.security(), Chart.IN_FRONT);
+            if (shown != null) actions.pick(shown, Chart.IN_FRONT);
         });
         aside.setId("idea-aside");
         aside.setText("Ausblenden");

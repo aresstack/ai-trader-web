@@ -33,7 +33,8 @@ class WorldFeatureTest {
     @Test void anAdvisorFollowsAnEventToTheUsersSharesAndTheirPrices() throws Exception {
         WorldImpact world = desk.services().find(WorldImpact.class).orElseThrow();
         assertTrue(world.own().size() >= 20, "the shares of both demo watchlists: " + world.own().size());
-        await("the demo market's prices are stored", () -> !world.reaction(world.clock().instant().minusSeconds(7 * 86_400)).isEmpty());
+        // The prices come one share after the other, on a busy machine slower than the first of them.
+        await("the prices of the user's shares are stored", () -> !ownShares(desk.call("world_impact", Map.of("case", "Zölle auf Halbleiter"))).contains("Keine Tageskurse"));
 
         String events = desk.call("world_cases", Map.of("own", true));
         assertTrue(events.contains("US-Zölle auf Halbleiter"), events);
@@ -42,12 +43,16 @@ class WorldFeatureTest {
         String impact = desk.call("world_impact", Map.of("case", "Zölle auf Halbleiter"));
         assertTrue(impact.contains("Lumoptic Devices"), impact);
         assertTrue(impact.contains("Halbleiter aus den USA"), impact);
-        assertFalse(impact.substring(impact.indexOf("Eigene Werte"), impact.indexOf("Weitere betroffene")).contains("Keine Tageskurse"), impact);
+        assertTrue(ownShares(impact).contains("Kurs "), impact);
 
         String back = desk.call("world_impact", Map.of("stock", "Demo Automobil AG"));
         assertTrue(back.contains("29 % des Umsatzes entstehen in China"), back);
         assertFalse(desk.call("world_news", Map.of()).isBlank(), "the older tools share the same reading of the world");
         assertTrue(List.of("world_cases", "world_impact", "world_news", "world_events", "world_markets").stream()
                 .allMatch(tool -> desk.application().toolbox().find(tool).isPresent()));
+    }
+
+    private static String ownShares(String impact) {
+        return impact.substring(impact.indexOf("Eigene Werte"), impact.indexOf("Weitere betroffene"));
     }
 }

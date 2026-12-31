@@ -2,42 +2,56 @@ package demo.ui.fx.panel;
 
 import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceEvent;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.Listing;
+import demo.ui.fx.OrderDesk;
 import demo.ui.fx.OrderPreparationView;
 import demo.ui.fx.practice.IndexOffer;
 import demo.ui.fx.practice.PracticeDesk;
+import demo.ui.fx.practice.PracticeTicket;
 import demo.ui.fx.practice.ShareOffer;
 import demo.ui.fx.research.events.EventViews;
 import demo.ui.fx.research.product.UnderlyingPrices;
 import demo.ui.fx.settings.FeeSettings;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
+import javafx.application.Platform;
+import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.value.ObservableValue;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.StackPane;
 
+import java.util.Optional;
+
 /**
- * Order ticket in the right column. It shows the security in focus like every window with the plain chain, so nobody
- * looks at one chart and buys something else, and accepts prepared drafts. It is not part of the panel grid, so it
- * manages its own event subscription.
+ * The order ticket. It shows what its chain says like every other window about one security, so nobody looks at one chart
+ * and buys something else, and takes the orders other windows prepare. What the title says is always what the order is
+ * for: where the ticket turns to a security by itself, it names it there as well.
  */
-public final class OrderPanel implements AutoCloseable {
+final class OrderPanel implements WorkspacePanel {
     private final FxWorkspace workspace;
     private final OrderPreparationView view;
     private final Node node;
+    private final ObservableValue<String> title = new ReadOnlyStringWrapper(PanelKind.ORDER.label()).getReadOnlyProperty();
     private final Subscription events;
-    private final Subscription tickets;
+    private Subscription tickets = () -> { };
+    private PanelState state;
 
-    public OrderPanel(DesktopContext context, FxWorkspace workspace) {
+    OrderPanel(PanelState state, DesktopContext context, FxWorkspace workspace) {
+        this.state = state;
         this.workspace = workspace;
         view = new OrderPreparationView(context.overview(), context.connection(),
                 context.accountOverview() == null ? null : context.accountOverview().cash(),
-                desk(context).map(demo.ui.fx.OrderDesk::costs).orElse(null), context.orderCapabilities());
+                desk(context).map(OrderDesk::costs).orElse(null), context.orderCapabilities());
         desk(context).ifPresent(view::attachOrderDesk);
         view.setLinked(true);
         view.setListingPreference(context.listingPreference());
@@ -51,9 +65,7 @@ public final class OrderPanel implements AutoCloseable {
         if (context.research() != null) view.attachOffers(new IndexOffer(context, workspace, practice), new ShareOffer(context, workspace, practice));
         if (context.research() != null) context.research().find(EventViews.class).ifPresent(events -> view.attachDates(events.ahead(workspace)));
         UnderlyingPrices.of(context.research()).ifPresent(view::attachUnderlying);
-        // Back to an unfinished order goes the whole desk; a venue picked in the ticket stays local, the chart keeps its own.
-        view.setOnReturn((instrument, listing) ->
-                workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing)));
+        view.setOnReturn(this::name);
         ScrollPane scroll = new ScrollPane(view);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
@@ -62,15 +74,11 @@ public final class OrderPanel implements AutoCloseable {
         StackPane.setAlignment(sendBar, Pos.BOTTOM_CENTER);
         node = new StackPane(scroll, sendBar);
         events = workspace.onEvent(this::onEvent);
-        workspace.selection(WorkspaceState.FOCUS_GROUP).or(() -> workspace.selection(WorkspaceState.DEFAULT_GROUP)).ifPresent(this::follow);
-        if (practice == null) {
-            tickets = () -> { };
-            return;
-        }
-        // An order another window has prepared; this one may only have been opened for it.
-        Runnable fetch = () -> practice.take(workspace).ifPresent(view::prepare);
+        if (practice == null) return;
+        Runnable fetch = () -> practice.take(workspace).ifPresent(this::fill);
         tickets = practice.onTicket(fetch);
-        fetch.run();
+        // This window may only have been opened for an order that is waiting. It hears first what it shows.
+        Platform.runLater(fetch);
         view.setOnSent(result -> {
             if (context.accountOverview().practising() && !practice.settingsProperty().get().keepTicketOpen()) {
                 workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, false));
@@ -79,42 +87,71 @@ public final class OrderPanel implements AutoCloseable {
         });
     }
 
-    private static java.util.Optional<demo.ui.fx.OrderDesk> desk(DesktopContext context) {
-        return context.research() == null ? java.util.Optional.empty() : context.research().find(demo.ui.fx.OrderDesk.class);
+    private static Optional<OrderDesk> desk(DesktopContext context) {
+        return context.research() == null ? Optional.empty() : context.research().find(OrderDesk.class);
     }
 
-    public Node node() {
+    @Override public Node node() {
         return node;
+    }
+
+    @Override public ObservableValue<String> title() {
+        return title;
+    }
+
+    /** The form can be looked at without a security, too. */
+    @Override public boolean needsInstrument() {
+        return false;
+    }
+
+    @Override public void apply(PanelState updated) {
+        state = updated;
+    }
+
+    /** Turn to this security. A venue that suits charts says nothing about where to trade: the order goes to the usual one. */
+    @Override public void selectionChanged(Selection selection) {
+        if (selection == null) view.showSelection(null, null);
+        else if (!view.shows(selection.instrument())) view.showSelection(selection.instrument(), selection.venueChosen() ? null : selection.listing());
     }
 
     private void onEvent(WorkspaceEvent event) {
         switch (event) {
-            case WorkspaceEvent.InstrumentSelected selected when WorkspaceState.FOCUS_GROUP.equals(selected.group()) ->
-                    follow(selected.selection());
-            // Picked in a list once more, perhaps at another venue.
-            case WorkspaceEvent.InstrumentSelected selected when WorkspaceState.DEFAULT_GROUP.equals(selected.group()) ->
-                    takeVenue(selected.selection());
+            case WorkspaceEvent.InstrumentSelected selected when pickedFor(selected) -> takeVenue(selected.selection());
             // A venue the user takes for this security in another window is meant for its order, too.
-            case WorkspaceEvent.ListingSelected selected -> takeVenue(selected.selection());
-            case WorkspaceEvent.OrderDraftPrepared draft when WorkspaceState.DEFAULT_GROUP.equals(draft.group()) -> {
-                // It is for the last pick in a list, whichever window has the focus by now.
-                workspace.selection(WorkspaceState.DEFAULT_GROUP).ifPresent(pick -> {
-                    follow(pick);
-                    takeVenue(pick);
-                });
+            case WorkspaceEvent.ListingSelected selected when state.followsFocus() || selected.group().equals(state.selectionGroup()) ->
+                    takeVenue(selected.selection());
+            case WorkspaceEvent.OrderDraftPrepared draft -> {
+                selectionChanged(draft.selection());
+                takeVenue(draft.selection());
                 view.applyDraft(draft.side(), draft.type(), draft.quantity(), draft.limit(), draft.stop(), draft.validUntil());
             }
             default -> { }
         }
     }
 
-    /** Turn to this security. A venue that suits charts says nothing about where to trade: the order goes to the usual one. */
-    private void follow(Selection selection) {
-        if (!view.shows(selection.instrument())) view.showSelection(selection.instrument(), selection.venueChosen() ? null : selection.listing());
+    /** Picked in a list, perhaps once more and at another venue, or dropped onto this window. */
+    private boolean pickedFor(WorkspaceEvent.InstrumentSelected selected) {
+        if (state.followsFocus()) return WorkspaceState.DEFAULT_GROUP.equals(selected.group());
+        return selected.group().equals(state.selectionGroup()) && !selected.selection().venueChosen();
     }
 
     private void takeVenue(Selection selection) {
         if (view.shows(selection.instrument()) && !view.shows(selection.listing())) view.showSelection(selection.instrument(), selection.listing());
+    }
+
+    /** An order for practising. The user may have been faster and looked at something else before it came. */
+    private void fill(PracticeTicket ticket) {
+        view.prepare(ticket);
+        if (workspace.instrument(state.selectionGroup()).filter(ticket.instrument()::sameAs).isEmpty()) name(ticket.instrument(), ticket.listing());
+    }
+
+    /**
+     * The ticket goes to a security by itself, e.g. back to an unfinished order. The windows linked with it go along; a
+     * venue picked in the ticket stays local, the chart keeps its own.
+     */
+    private void name(Instrument instrument, Listing listing) {
+        workspace.execute(state.followsFocus() ? WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing)
+                : WorkspaceCommand.AssignInstrument.of(state.panelId(), instrument, listing));
     }
 
     @Override public void close() {
