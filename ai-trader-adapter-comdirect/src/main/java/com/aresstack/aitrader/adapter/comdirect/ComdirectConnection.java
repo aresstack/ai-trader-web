@@ -13,6 +13,7 @@ import com.aresstack.aitrader.application.port.InstrumentSearchPort;
 import com.aresstack.aitrader.application.port.ListingPort;
 import com.aresstack.aitrader.application.port.MarketDataPort;
 import com.aresstack.aitrader.application.port.NewsPort;
+import com.aresstack.aitrader.application.port.NotConnected;
 import com.microsoft.playwright.*;
 import java.net.URI;
 import java.util.Map;
@@ -61,7 +62,7 @@ public final class ComdirectConnection implements BrokerSessionPort {
     }
 
     public String inspectAccountStructure() {
-        if (!client.isConnected()) throw new IllegalStateException("Keine aktive TBMX-Verbindung.");
+        if (!client.isConnected()) throw new NotConnected();
         return new com.aresstack.aitrader.adapter.tbmx.AccountSchemaProbe(client).inspect();
     }
 

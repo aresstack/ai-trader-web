@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.news;
 
 import com.aresstack.aitrader.application.LiveNews;
+import com.aresstack.aitrader.application.sources.NotCovered;
 import com.aresstack.aitrader.application.sources.SourceTrouble;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.NewsHeadline;
@@ -321,6 +322,9 @@ public final class CombinedNews {
             store.write(key, new ExternalNewsStore.Listing(now, List.of()));
             known = Optional.empty();
             failure = NewsSourceState.off(message(off));
+        } catch (NotCovered elsewhere) {
+            // It works, but keeps nothing of this kind, e.g. the SEC's filings, which always belong to a company.
+            failure = NewsSourceState.off(message(elsewhere));
         } catch (SourceTrouble trouble) {
             // Not asked, e.g. because KeePass is not open yet: no outage either, and the last list stays.
             failure = trouble.asked() ? NewsSourceState.failed(message(trouble)) : NewsSourceState.off(message(trouble));
