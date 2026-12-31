@@ -38,6 +38,9 @@ class AdvisorQuestionsTest {
             Such mir einen Call auf die Deutsche Bank bis Juni. → product
             Ich möchte auf fallende Kurse setzen, welcher Put passt? → product
             Welcher Schein ist besser, der oder der? → product
+            Such mir einen Call auf SAP bis Juni mit Hebel 5. → product
+            Finde mir ein Bonuszertifikat auf Siemens. → product
+            Vergleich mir die drei Knock-outs. → product
             Habe ich Scheine, die bald auslaufen? → product
             Was passiert mit meinem Schein, wenn die Aktie fünf Prozent fällt? → product
             Ist mein Schein zu teuer? → product, statistics
