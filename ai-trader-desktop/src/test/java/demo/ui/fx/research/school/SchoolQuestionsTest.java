@@ -72,6 +72,10 @@ class SchoolQuestionsTest {
             Wie stelle ich auf das Übungskonto um? → konto-wechseln
             Wie lege ich einen Handelsplan an? → handelsplan-anlegen
             Wie viel habe ich dieses Jahr verdient? → echtes-ergebnis
+            Was hätte mir die Strategie gebracht? → strategie-in-euro
+            Welcher Stopp ist im Rücktest der beste? → stopp-ausprobieren
+            Was wäre, wenn ich länger gehalten hätte? → stopp-ausprobieren
+            Lohnt sich die Strategie mit einem Schein? → strategie-mit-schein
             Welche Fehler mache ich beim Handeln? → aus-fehlern-lernen
             Wie melde ich mich bei comdirect an? → anmelden
             Wo stelle ich das Design um? → hell-oder-dunkel

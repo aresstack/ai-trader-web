@@ -8,6 +8,7 @@ import com.aresstack.aitrader.application.school.SchoolLibrary;
 import com.aresstack.aitrader.application.whiteboard.BoardElement;
 import com.aresstack.aitrader.application.whiteboard.SvgReader;
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.domain.school.Act;
 import com.aresstack.aitrader.domain.school.LessonStep;
 import org.junit.jupiter.api.Test;
 
@@ -86,9 +87,10 @@ class SchoolFilesTest {
 
     @Test void aMistakeIsNamedWithItsPlace() {
         Map<String, String> files = Map.of(
-                "courses.json", "[{\"id\":\"a\",\"title\":\"A\",\"for\":\"Alle.\",\"lessons\":[\"a/eins\",\"a/fehlt\",\"a/zwei\"]}]",
+                "courses.json", "[{\"id\":\"a\",\"title\":\"A\",\"for\":\"Alle.\",\"lessons\":[\"a/eins\",\"a/fehlt\",\"a/zwei\",\"a/drei\"]}]",
                 "lessons/a/eins.json", lesson("a/eins", "{\"say\":\"Hallo.\",\"doo\":[]}"),
                 "lessons/a/zwei.json", lesson("a/zwei", "{\"say\":\"Hallo.\",\"do\":[{\"point\":{\"window\":\"chart\"}}]}"),
+                "lessons/a/drei.json", lesson("a/drei", "{\"say\":\"Hallo.\",\"do\":[{\"search\":{\"by\":\"wkn\"}}]}"),
                 "terms/index.json", "[\"t.json\"]",
                 "terms/t.json", "[{\"term\":\"Omega\",\"short\":\"Hebel.\",\"example\":\"8.\"},{\"term\":\"Delta\"}]");
         SchoolFiles.Loaded loaded = new SchoolFiles(path -> files.containsKey(path)
@@ -96,6 +98,7 @@ class SchoolFilesTest {
         assertEquals(List.of("lessons/a/eins.json, Schritt 1: Das Feld „doo“ kennt die Schule nicht.",
                 "lessons/a/fehlt.json: Diese Datei gibt es nicht.",
                 "lessons/a/zwei.json, Schritt 1, do, point: „target“ fehlt.",
+                "lessons/a/drei.json, Schritt 1, do, search: Gesucht wird entweder nach „instrument“ oder nach „text“.",
                 "terms/t.json, Eintrag 2: „short“ fehlt."), loaded.problems());
         assertEquals(1, loaded.content().terms().size(), "the entry beside the broken one is there");
     }
@@ -104,7 +107,8 @@ class SchoolFilesTest {
         Map<String, String> files = Map.of("courses.json", "[{\"id\":\"a\",\"title\":\"A\",\"for\":\"Alle.\",\"lessons\":[\"a/eins\"]}]",
                 "lessons/a/eins.json", lesson("a/eins", """
                         {"say":"Schau.","do":[{"open":{"window":"chart","instrument":"us-aktie"}},{"draw":{"what":"trendlinie"}},
-                          {"indicator":{"name":"rsi","show":false}},{"select":{"window":"warrants","row":"1"}},{"close":{"window":"chart"}}],
+                          {"indicator":{"name":"rsi","show":false}},{"select":{"window":"warrants","row":"1"}},{"close":{"window":"chart"}},
+                          {"search":{"instrument":"aktie","by":"wkn"}},{"search":{"text":"Kalender"}}],
                           "picture":"bild.svg"},
                         {"task":"Mach es.","until":{"practiceOrder":{"side":"kauf","type":"stop-limit"}},"hint":"So."},
                         {"task":"Bestätige."},
@@ -118,7 +122,9 @@ class SchoolFilesTest {
         SchoolLibrary library = loaded.content().library();
         List<LessonStep> steps = library.lesson("a/eins").orElseThrow().steps();
         assertEquals(6, steps.size());
-        assertEquals(5, ((LessonStep.Say) steps.get(0)).acts().size());
+        List<Act> acts = ((LessonStep.Say) steps.get(0)).acts();
+        assertEquals(7, acts.size());
+        assertEquals(List.of(new Act.Search(Act.Example.SHARE, Act.By.WKN, ""), new Act.Search(null, Act.By.NAME, "Kalender")), acts.subList(5, 7));
         assertEquals(1, ((LessonStep.Question) steps.get(3)).right());
         assertEquals(5, ((LessonStep.Replay) steps.get(4)).cases());
         assertEquals(LessonStep.Replay.USUAL_CASES, ((LessonStep.Replay) steps.get(5)).cases());

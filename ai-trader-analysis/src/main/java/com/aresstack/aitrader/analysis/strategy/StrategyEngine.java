@@ -27,6 +27,7 @@ import com.aresstack.aitrader.domain.trading.strategy.StrategyParameter;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyReview;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySignal;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
+import com.aresstack.aitrader.domain.trading.strategy.TryOut;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -305,5 +306,9 @@ public final class StrategyEngine implements StrategyAnalysis {
 
     @Override public StrategyReview review(ReviewRequest request) {
         return new StrategyReviewer(this, indicators).review(request);
+    }
+
+    @Override public TryOut tryOut(ReviewRequest request, String strategyId) {
+        return new StrategyReviewer(this, indicators).tryOut(request, strategyId);
     }
 }

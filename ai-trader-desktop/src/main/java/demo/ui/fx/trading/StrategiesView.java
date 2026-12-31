@@ -4,7 +4,6 @@ import com.aresstack.aitrader.analysis.evidence.StrategyRecord;
 import com.aresstack.aitrader.analysis.pattern.PatternRules;
 import com.aresstack.aitrader.application.evidence.Evidence;
 import com.aresstack.aitrader.application.port.Subscription;
-import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.application.trading.desk.PastOfSecurity;
@@ -133,7 +132,7 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
 
         rule = new StrategyRulePane(desk.strategies()::validate, this::settingsChanged);
         exact = new StrategyExactCheck(desk, context.worker(), () -> plan);
-        detail = new StrategyDetail(rule, exact, this::takeIntoPlan);
+        detail = new StrategyDetail(rule, exact, this::takeIntoPlan, this::tryOut);
         detail.chart().setLoading(busy::isVisible);
         buying = new StrategyTable("strategies-buy", false, this::hitRate);
         selling = new StrategyTable("strategies-sell", true, this::hitRate);
@@ -489,18 +488,23 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
         StrategyRow row = shown().view().getSelectionModel().getSelectedItem();
         Optional<StrategySpec> wanted = spec();
         if (row == null || row.strategy() == null || wanted.isEmpty() || instrument == null) return;
-        TradingWorkbench.PlanRequest about = TradingWorkbench.PlanRequest.about(instrument, listing);
         if (row.strategy().kind() == StrategyDefinition.Kind.EXIT) {
-            TradingActions.plan(context, workspace, about.leaving(wanted.get()));
+            TradingActions.plan(context, workspace, TradingWorkbench.PlanRequest.about(instrument, listing).leaving(wanted.get()));
             return;
         }
-        // A warrant the user looks at is the one to buy; its entry, stop and target are still those of the share.
-        Instrument paper = chosen.get();
-        if (paper != null && !InstrumentRef.of(paper).sameInstrument(InstrumentRef.of(instrument))) {
-            about = about.buying(InstrumentRef.of(paper), context.research().findOr(ProductLinks.class, ProductLinks.none()).find(paper).terms().orElse(null));
-        }
+        TradingWorkbench.PlanRequest about = TradingActions.about(context, instrument, listing, chosen.get());
         StrategyTrial trial = row.trial().filter(made -> past != null && made.spec() != null).orElseGet(() -> StrategyTrial.notChecked(row.strategy(), wanted.get(), ""));
         TradingActions.plan(context, workspace, about.with(PlanIdeas.strategy(trial, past == null ? List.of() : past.daily().closedCandles(), desk.strategies())));
+    }
+
+    /** Over to the evaluation with this strategy and the same years. */
+    private void tryOut() {
+        StrategyRow row = shown().view().getSelectionModel().getSelectedItem();
+        if (row == null || row.strategy() == null || instrument == null) return;
+        Instrument paper = chosen.get();
+        boolean product = paper != null && !InstrumentRef.of(paper).sameInstrument(InstrumentRef.of(instrument));
+        TradingActions.tryOut(context, workspace, product ? paper : instrument, product ? null : listing,
+                new TradingWorkbench.TryOutRequest(row.strategy().id(), null, null, years.value()));
     }
 
     /** The list this catalogue follows, and what of it is not here; for whoever misses a strategy. */

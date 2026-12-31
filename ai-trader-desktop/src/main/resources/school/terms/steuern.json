@@ -200,7 +200,7 @@
     "short": "Der Tag, an dem du wirklich gekauft oder verkauft hast.",
     "example": "Freitag gekauft, am Dienstag gebucht: Der Geschäftstag ist der Freitag.",
     "watch": "Für Gewinn, Verlust und deine Notizen zählt dieser Tag und nicht die Buchung.",
-    "show": {"window": "evaluation", "target": "Geschäftstag"},
+    "show": {"window": "evaluation", "target": "Optionen > Buchungen und genaue Rücktests …"},
     "related": ["Buchungstag", "Erfüllung", "Steuertag"]
   },
   {
@@ -209,7 +209,7 @@
     "short": "Der Tag, an dem Geld und Wertpapiere auf deinem Konto eingetragen werden, meistens ein oder zwei Tage nach dem Handel.",
     "example": "Verkauf am Montag, Buchung am Mittwoch: Das Geld steht oft trotzdem sofort für neue Käufe bereit.",
     "watch": "Vergleichst du Kurse mit deinen Abrechnungen, nimm den Geschäftstag und nicht diesen.",
-    "show": {"window": "evaluation", "target": "Buchungstag"},
+    "show": {"window": "evaluation", "target": "Optionen > Buchungen und genaue Rücktests …"},
     "related": ["Geschäftstag", "Erfüllung"]
   },
   {
@@ -218,7 +218,7 @@
     "short": "Der Tag und der Betrag, mit denen die Bank deinen Verkauf bei der Steuer verrechnet hat.",
     "example": "Verkauf am 30. Dezember, Steuertag am 2. Januar: Der Gewinn zählt möglicherweise schon ins neue Jahr.",
     "watch": "Willst du etwas noch in diesem Jahr verrechnen, warte nicht bis zum letzten Handelstag.",
-    "show": {"window": "evaluation", "target": "Steuertag"},
+    "show": {"window": "evaluation", "target": "Optionen > Buchungen und genaue Rücktests …"},
     "related": ["Verlusttopf", "Geschäftstag", "Buchungstag"],
     "lesson": "steuern/verluste-verrechnen"
   },
@@ -228,7 +228,7 @@
     "short": "Was unter dem Strich übrig blieb: alle Verkäufe minus alle Käufe, mit Gebühren und Steuern, die in den Umsätzen stehen.",
     "example": "Für 1.000 € gekauft, für 1.150 € verkauft, 20 € Gebühren: 130 €.",
     "watch": "Offene Stücke sind noch nicht dabei. Das steht in der Spalte daneben.",
-    "show": {"window": "evaluation", "target": "Ergebnis aus Umsätzen"},
+    "show": {"window": "evaluation", "target": "Optionen > Buchungen und genaue Rücktests …"},
     "related": ["Realisierter Gewinn", "Gebühren", "Geschäftstag"]
   }
 ]
