@@ -21,7 +21,7 @@ anstehen und welcher Wert einen zweiten Blick verdient. Jede Zeile führt in das
 | Märkte | Kurse und Tagesverlauf der Indizes, Euro/Dollar, Öl, Gold, Zinsen | immer oben |
 | Tagesbericht | `ReportCard`: den [Bericht der Tageszeit](../research/tagesberichte.md) mit einem Klick anhören; darunter, worauf er zu achten rät, abends zuerst, was davon eingetreten ist, am Wochenende die Bilanz der Woche | morgens und am Wochenende gleich hinter den Märkten, abends hinter Depot und Terminen, während des Handels hinter allem mit Kursen |
 | Heute wichtig | Ereigniskalender: wichtige Termine und die eigener Werte; an ruhigen Tagen auch die nächsten sieben Tage | morgens vorn, sonst in der ersten Reihe |
-| Nachrichten für mich | `CombinedNews`, deutsche Schlagzeilen, eigene Werte zuerst | in der Mitte |
+| Nachrichten für mich | `NewsDesk`, deutsche Schlagzeilen, eigene Werte zuerst; auch ohne Anmeldung | in der Mitte |
 | Mein Depot | Depot der Bank: Wert, heute, gesamt, stärkster und schwächster Wert, nah an Stopp oder Knock-out, offene Orders. Kurse in fremder Währung sind umgerechnet; in „heute“ zählt die Bewegung der Währung mit | während des Handels vorn, abends an zweiter Stelle |
 | Übungskonto | das Übungskonto, sobald es benutzt wurde; nie mit dem Depot verrechnet | hinter dem, was das echte Geld betrifft |
 | Meine Werte in Bewegung | Depot, Übungskonto und Watchlists, mit dem Grund, wenn einer bekannt ist | abends und am Wochenende vorn |
@@ -31,7 +31,8 @@ anstehen und welcher Wert einen zweiten Blick verdient. Jede Zeile führt in das
 
 Regeln, die für alle gelten:
 
-- Höchstens fünf Zeilen je Karte. Eine Karte, deren Dienst fehlt oder die nichts zu sagen hat, erscheint nicht.
+- Höchstens fünf Zeilen je Karte. Auf einem großen Bildschirm werden es bis zu 16 (`PageFit.lines`); jede Karte erfährt
+  in `TodayMoment.lines()`, wie viele Platz haben. Erst danach werden die Zeilen höher. Eine Karte, deren Dienst fehlt oder die nichts zu sagen hat, erscheint nicht.
 - Zu einem Schein steht in der zweiten Zeile, was die Aktie dahinter heute macht, und wann er verfällt, wenn das in den
   nächsten 30 Tagen ist. Die Aktien hinter gehaltenen Scheinen zählen bei Terminen und Nachrichten als eigene Werte.
 - „Im Depot“ heißt immer das Depot der Bank. Ein Wert, der nur im Übungskonto liegt, heißt auch so, egal welches
@@ -53,7 +54,23 @@ Regeln, die für alle gelten:
 ## Sofort da
 
 Die Seite erscheint mit dem zuletzt gespeicherten Stand, die Karten füllen sich einzeln. Ohne Verbindung bleibt dieser
-Stand stehen, mit seiner Uhrzeit und „Anmelden“. Gespeichert wird 30 Sekunden nach dem ersten Inhalt, dann bei
+Stand stehen, mit seiner Uhrzeit und „Anmelden“.
+
+Gibt es keinen Stand oder liegt Neueres auf der Platte, zeigt jede Karte, was sie ohne die Bank weiß (`TodayCard.offline`):
+
+| Karte | ohne Anmeldung |
+|---|---|
+| Märkte | Schlusskurse der Indizes aus den gespeicherten Tageskerzen (`LastCloses`), Euro/Dollar als Referenzkurs der EZB, Zinsen |
+| Meine Werte in Bewegung | dieselben Tageskerzen der eigenen Werte; bei einem Schein die Aktie dahinter |
+| Stark gefallen | was `PullbackRadar` gespeichert hat |
+| Übungskonto | seine Bücher liegen auf dem Computer; ohne Kurse steht keine Null für heute da |
+| Nachrichten, Termine, Alarme, Ideen, Tagesbericht | wie sonst auch |
+| Mein Depot | nur der letzte Stand |
+
+Jeder Kurs sagt, von welchem Tag er ist („gestern“, „Fr 15:02“). Der Stand der letzten Anmeldung weicht nur einem Stand
+von einem späteren Tag. Dieser Inhalt wird nicht gespeichert, sondern bei jedem Start neu ermittelt.
+
+Gespeichert wird 30 Sekunden nach dem ersten Inhalt, dann bei
 Änderungen und beim Beenden.
 
 Beim allerersten Start hat der Ereigniskalender viele Wochen zu lesen. Die Tage, die auf der Seite stehen, liest er
@@ -100,7 +117,8 @@ Ein Beispiel aus dem Programm, mit großer Zeile und eigenem Ziel je Zeile: `app
 - Ein Fehler lässt den letzten Inhalt stehen.
 - Die Zeit kommt aus `TodayMoment`, nie aus `Instant.now()`: Der Demo-Modus hält die Uhr an.
 - Kleine Tageslinie: `TodayLine.course(…)`. Grün und Rot nur für Kursbewegungen (`Trend.of(prozent)`), sonst `Trend.NONE`.
-- Lebt die Karte von Daten der Bank, gibt `needsBroker()` `true` zurück. Ohne Verbindung bleibt dann ihr letzter Inhalt.
+- Lebt die Karte von Daten der Bank, gibt `needsBroker()` `true` zurück. Ohne Verbindung bleibt dann ihr letzter Inhalt;
+  gab es keinen, antwortet `offline(…)`, wenn die Karte ohne die Bank etwas weiß.
 
 ## Aufbau
 
@@ -122,6 +140,7 @@ in einer Summe.
 
 - Fachlogik: `application/today/**` im Test des Cores, ohne Fenster.
 - Bedienung im ganzen Programm: `TodayInProgramTest` (mit `AITRADER_FX_TEST=1` und Xvfb).
+- Ohne Anmeldung und danach: `TodaySignedOutTest`; von Hand mit `-Daitrader.demo.login=later`.
 - Demo-Modus: `--demo`, eine andere Uhrzeit mit `-Daitrader.demo.time=2026-12-29T19:30:00Z`.
 
 Nur mit einer echten Anmeldung zu prüfen: ob die Suche der Bank Öl, Gold und die Indikationen findet, die Tageslinien

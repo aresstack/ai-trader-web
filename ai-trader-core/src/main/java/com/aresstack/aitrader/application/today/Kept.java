@@ -63,6 +63,11 @@ public final class Kept<T> {
         return !answered;
     }
 
+    /** Whether there is a value; asks for nothing. */
+    public synchronized boolean known() {
+        return value != null;
+    }
+
     /** The next reading asks again. */
     public synchronized void expire() {
         due = true;

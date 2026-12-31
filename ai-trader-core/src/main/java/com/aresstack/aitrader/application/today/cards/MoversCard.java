@@ -15,6 +15,7 @@ import com.aresstack.aitrader.application.today.TodayLine;
 import com.aresstack.aitrader.application.today.TodayLine.Course;
 import com.aresstack.aitrader.application.today.TodayLine.Trend;
 import com.aresstack.aitrader.application.today.TodayMoment;
+import com.aresstack.aitrader.application.today.TodayStore;
 import com.aresstack.aitrader.application.today.TodayTarget;
 import com.aresstack.aitrader.application.today.TodayText;
 import com.aresstack.aitrader.application.workspace.PanelKind;
@@ -35,31 +36,34 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
 
 /**
  * The user's values that move the most, each with the reason in half a sentence when a report, a dividend or a headline
  * gives one. A warrant moves because the share behind it does, so that share is named first. Whoever has no values of
- * his own yet sees those of the first index list.
+ * his own yet sees those of the first index list. Without a login the last closes kept on this computer are compared, for
+ * a warrant those of its share.
  */
 public final class MoversCard implements TodayCard {
     public static final String KEY = "movers";
-    private static final int MOST = 5;
     /** Less than this, in percent, is no movement. */
     private static final double MOVES = 0.3;
 
     private final OwnValues values;
     private final TodayQuotes quotes;
     private final DayCourses courses;
+    private final LastCloses closes;
     private final Headlines headlines;
     private final EventCalendar calendar;
 
     /** @param calendar the reports and dividends that explain a move */
-    public MoversCard(OwnValues values, TodayQuotes quotes, DayCourses courses, Headlines headlines, EventCalendar calendar) {
+    public MoversCard(OwnValues values, TodayQuotes quotes, DayCourses courses, LastCloses closes, Headlines headlines, EventCalendar calendar) {
         this.values = Objects.requireNonNull(values, "values");
         this.quotes = Objects.requireNonNull(quotes, "quotes");
         this.courses = Objects.requireNonNull(courses, "courses");
+        this.closes = Objects.requireNonNull(closes, "closes");
         this.headlines = Objects.requireNonNull(headlines, "headlines");
         this.calendar = Objects.requireNonNull(calendar, "calendar");
     }
@@ -82,25 +86,34 @@ public final class MoversCard implements TodayCard {
     }
 
     /**
-     * @param day the trading day the change belongs to
+     * @param currency of the price
+     * @param day      the trading day the change belongs to
      */
-    private record Moved(OwnValues.Own own, double change, BigDecimal price, LocalDate day, Course course) {
+    private record Moved(OwnValues.Own own, double change, BigDecimal price, String currency, LocalDate day, Course course) {
         Moved with(Course course) {
-            return new Moved(own, change, price, day, course);
+            return new Moved(own, change, price, currency, day, course);
         }
+    }
+
+    /**
+     * The values to look at.
+     *
+     * @param index the index whose shares stand in; empty for the user's own values
+     */
+    private record Looked(List<OwnValues.Own> own, String index) {
+    }
+
+    /** The user's own values, or while there are none those of the first index list; empty when there is no such list either. */
+    private Optional<Looked> looked(List<OwnValues.Own> own) {
+        return own.isEmpty() ? values.standIn().map(list -> new Looked(list.shares(), list.index())) : Optional.of(new Looked(own, ""));
     }
 
     @Override public TodayContent load(TodayMoment moment) {
         OwnValues.Values mine = values.values();
-        List<OwnValues.Own> own = mine.own();
-        String index = "";
-        if (own.isEmpty()) {
-            if (mine.pending()) return TodayContent.PENDING;
-            OwnValues.StandIn standIn = values.standIn().orElse(null);
-            if (standIn == null) return TodayContent.NOTHING;
-            own = standIn.shares();
-            index = standIn.index();
-        }
+        if (mine.own().isEmpty() && mine.pending()) return TodayContent.PENDING;
+        Looked looked = looked(mine.own()).orElse(null);
+        if (looked == null) return TodayContent.NOTHING;
+        List<OwnValues.Own> own = looked.own();
         List<TodayInstruments.Found> papers = new ArrayList<>();
         for (OwnValues.Own value : own) {
             if (value.listing() != null) papers.add(value.paper());
@@ -117,22 +130,20 @@ public final class MoversCard implements TodayCard {
             MarketDataSnapshot quote = prices.get(value.listing().id());
             BigDecimal price = TodayQuotes.price(quote).orElse(null);
             if (moment.weekend()) {
-                courses.week(value.listing(), quote).ifPresent(week -> moves.add(new Moved(value, week.change(), price, week.to(), week.course())));
+                courses.week(value.listing(), quote).ifPresent(week -> moves.add(new Moved(value, week.change(), price, value.listing().currency(), week.to(), week.course())));
                 pending |= courses.weekPending(value.listing());
                 continue;
             }
             OptionalDouble change = TodayQuotes.change(quote);
             if (change.isEmpty()) continue;
-            moves.add(new Moved(value, change.getAsDouble(), price, DayCourses.day(value.paper(), quote).orElse(moment.lastTradingDay()), null));
+            moves.add(new Moved(value, change.getAsDouble(), price, value.listing().currency(), DayCourses.day(value.paper(), quote).orElse(moment.lastTradingDay()), null));
         }
-        // Once there is something of today, yesterday's moves are over.
-        LocalDate newest = moves.stream().map(Moved::day).max(Comparator.naturalOrder()).orElse(moment.today());
-        List<Moved> shown = moves.stream().filter(move -> moment.weekend() || move.day().equals(newest)).filter(move -> Math.abs(move.change()) >= MOVES)
-                .sorted(Comparator.comparingDouble((Moved move) -> Math.abs(move.change())).reversed()).limit(MOST).toList();
-        String title = title(index, moment, newest);
+        LocalDate newest = newest(moves, moment);
+        List<Moved> shown = largest(moves, newest, moment);
+        String title = title(looked.index(), moment, newest);
         if (shown.isEmpty()) {
             if (pending) return TodayContent.PENDING.titled(title);
-            return moves.isEmpty() ? TodayContent.NOTHING : TodayContent.nothing(moment.weekend() ? "Kaum Bewegung in dieser Woche." : "Bisher kaum Bewegung.").titled(title);
+            return moves.isEmpty() ? TodayContent.NOTHING : quiet(moment, newest).titled(title);
         }
         // Only what is shown needs its course through the day.
         if (!moment.weekend()) {
@@ -142,6 +153,41 @@ public final class MoversCard implements TodayCard {
         List<NewsEntry> news = moment.weekend() ? List.of() : headlines.recent();
         List<TodayLine> lines = shown.stream().map(move -> line(move, moment, prices, news)).toList();
         return TodayContent.of(lines).titled(title).pending(pending || !moment.weekend() && headlines.pending());
+    }
+
+    /** Once there is something of today, yesterday's moves are over. */
+    private static LocalDate newest(List<Moved> moves, TodayMoment moment) {
+        return moves.stream().map(Moved::day).max(Comparator.naturalOrder()).orElse(moment.today());
+    }
+
+    private static List<Moved> largest(List<Moved> moves, LocalDate newest, TodayMoment moment) {
+        return moves.stream().filter(move -> moment.weekend() || move.day().equals(newest)).filter(move -> Math.abs(move.change()) >= MOVES)
+                .sorted(Comparator.comparingDouble((Moved move) -> Math.abs(move.change())).reversed()).limit(moment.lines()).toList();
+    }
+
+    private static TodayContent quiet(TodayMoment moment, LocalDate newest) {
+        return TodayContent.nothing(moment.weekend() ? "Kaum Bewegung in dieser Woche." : newest.equals(moment.today()) ? "Bisher kaum Bewegung." : "Kaum Bewegung.");
+    }
+
+    @Override public Optional<TodayStore.Stored> offline(TodayMoment moment) {
+        // No daily prices are kept of a warrant: the share behind it tells what happened.
+        Looked looked = looked(values.values().subjects()).orElse(null);
+        if (looked == null) return Optional.empty();
+        List<Moved> moves = new ArrayList<>();
+        Instant made = null;
+        for (OwnValues.Own value : looked.own()) {
+            LastCloses.Close close = closes.share(value.instrument().isin(), moment.now()).orElse(null);
+            Double change = close == null ? null : close.change(moment.weekend());
+            if (change == null) continue;
+            moves.add(new Moved(value, change, close.price(), close.listing().currency(), close.day(), null));
+            if (made == null || close.at().isAfter(made)) made = close.at();
+        }
+        if (moves.isEmpty()) return Optional.empty();
+        LocalDate newest = newest(moves, moment);
+        List<NewsEntry> news = moment.weekend() ? List.of() : headlines.recent();
+        List<TodayLine> lines = largest(moves, newest, moment).stream().map(move -> line(move, moment, Map.of(), news)).toList();
+        TodayContent content = lines.isEmpty() ? quiet(moment, newest) : TodayContent.of(lines);
+        return Optional.of(new TodayStore.Stored(content.titled(title(looked.index(), moment, newest)), made));
     }
 
     private static String title(String index, TodayMoment moment, LocalDate newest) {
@@ -181,7 +227,7 @@ public final class MoversCard implements TodayCard {
             }
         }
         return TodayLine.of(value.instrument().id(), TodayText.name(value.instrument().name())).note(String.join(": ", note)).own(true)
-                .value(TodayText.price(move.price(), value.listing().currency())).change(TodayText.percent(move.change()), Trend.of(move.change()))
+                .value(TodayText.price(move.price(), move.currency())).change(TodayText.percent(move.change()), Trend.of(move.change()))
                 .course(move.course()).detail(String.join("\n", detail)).to(TodayTarget.chart(value.instrument(), value.listing()));
     }
 
