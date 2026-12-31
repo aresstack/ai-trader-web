@@ -49,12 +49,23 @@ hineinsieht, bekommt eine neue Fassung mit dem Handelsschluss. Einer von den Ber
 3. Sollen die Berater schreiben, bekommt das Modell nur diese Aussagen, mit einer einzigen Frage für alle Abschnitte
    (`DailyPrompt`). Was der Nutzer besitzt und wie viel es wert ist, bekommt es nie in Euro zu sehen (`DailyFact.secret`);
    diese Sätze setzt das Programm danach ein.
-4. `SentenceCheck` prüft jeden Satz einzeln. Er bleibt nur, wenn jede Zahl, jeder Tag, jede Uhrzeit und jedes Zitat in einer
-   Aussage über genau den Wert steht, von dem der Satz spricht, wenn aus einem Plus kein Minus wurde, wenn keine Firma und kein
-   Land auftaucht, das nicht genannt war, und wenn er nichts behauptet, was sich nicht prüfen lässt („Rekordhoch“). Was
-   durchfällt, fällt weg und wird nie berichtigt. Wie viele Sätze das waren, steht im Tooltip des Verfassers, die Gründe hebt der
-   Bericht auf (`DailyAuthor.dropped`).
+4. `SentenceCheck` prüft jeden Satz einzeln. Er bleibt nur, wenn
+   - jede Zahl, jeder Tag, jede Uhrzeit und jedes Zitat in einer Aussage über genau den Wert steht, von dem der Satz spricht. Was
+     der „Call auf Demo Industrie“ verlor, ist nicht der Verlust der Aktie (`SentenceSubjects`).
+   - Richtung, Tag und Stand stimmen: gestiegen oder gefallen, heute oder gestern, erwartet oder schon gemeldet
+     (`SentenceClaims`). Sagt keine Aussage, ob eine Rendite auf ihren Stand gestiegen oder gefallen ist, darf auch der Satz es
+     nicht behaupten.
+   - keine Firma, kein Land und kein Termin auftaucht, der nicht genannt war, und nichts behauptet wird, was sich nicht prüfen
+     lässt („Rekordhoch“).
+
+   Was durchfällt, fällt weg und wird nie berichtigt. Wie viele Sätze das waren, steht im Tooltip des Verfassers, die Gründe hebt
+   der Bericht auf (`DailyAuthor.dropped`).
 5. Bleibt von einem Abschnitt weniger als die Hälfte, steht dort der Text aus den Daten.
+
+Eine Prüfung, die Richtiges verwirft, macht einen bezahlten Bericht wertlos. Deshalb stehen in `model-sentences.txt` gut 300 Sätze,
+so formuliert, wie Sprachmodelle schreiben, jeder als richtig oder falsch gekennzeichnet; `ModelSentencesTest` hält beides fest.
+Wer eine Regel ändert oder einen falschen Satz in einem Bericht findet, trägt ihn zuerst dort ein. Auch was das Programm selbst
+schreibt, muss die Prüfung in jedem Test bestehen (`DailyFixtures.draft`).
 
 ## Zwei Minuten
 
@@ -82,7 +93,9 @@ Unter „Worauf ich achten würde“ nennt ein Bericht Punkte, an denen man spä
 eine Konjunkturzahl mit ihrer Erwartung, Quartalszahlen, die Richtung eines Marktes, eine Kursmarke, die halten soll, ein
 gefallener Wert, der sich erholt. Punkte und Marken folgen aus Regeln, nie aus einer Vermutung des Modells. Der Abendbericht
 schlägt die Punkte vom Morgen nach und sagt, was eingetreten ist und was nicht; der Wochenbericht zählt sie zusammen. Es gilt,
-was zuerst gesagt wurde: Eine neue Fassung vom Mittag kann den Morgen nicht mehr verbessern (`WatchBook`).
+was zuerst gesagt wurde: Eine neue Fassung vom Mittag kann den Morgen nicht mehr verbessern (`WatchBook`). Zu Quartalszahlen
+nennt er die Bewegung der Aktie nur von dem Handelstag, der auf sie antwortet, also vom nächsten, wenn sie nach Börsenschluss
+kamen (`ReviewPart.answer`).
 
 Für einen Gipfel oder eine Wahl nennt nie jemand eine Zahl, und Destatis und comdirect nennen zu deutschen Zahlen nur den Tag.
 Solche Termine sagt der Bericht mit dem an, worum es geht (`politics-dates.tsv`), zählt sie aber nicht mit. Gibt es abends

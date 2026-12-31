@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.world.HeadlinePlaces;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.briefing.daily.DailyAuthor;
 import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
+import com.aresstack.aitrader.domain.briefing.daily.DailyPart;
 import com.aresstack.aitrader.domain.briefing.daily.DailyReport;
 import com.aresstack.aitrader.domain.briefing.daily.WatchOutcome;
 import com.aresstack.aitrader.domain.briefing.daily.WatchPoint;
@@ -38,6 +39,9 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.stream.Collectors;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** Invented markets, companies and headlines around a Tuesday in March 2026. */
 final class DailyFixtures {
@@ -150,8 +154,12 @@ final class DailyFixtures {
     }
 
     static CalendarEntry results(LocalDate day, String actual) {
+        return results(day, MarketPhase.AFTER_CLOSE, actual);
+    }
+
+    static CalendarEntry results(LocalDate day, MarketPhase phase, String actual) {
         return entry("eb", EventKind.EARNINGS_RELEASE, EventSubject.company("DEMOB", "", "Demo Halbleiter SE").withMarketCap(new BigDecimal("96500000000"), "USD"),
-                EventTiming.us(day, MarketPhase.AFTER_CLOSE), new EventDetails.Earnings(new BigDecimal("3.10"), actual == null ? null : new BigDecimal(actual), null, null, "USD"));
+                EventTiming.us(day, phase), new EventDetails.Earnings(new BigDecimal("3.10"), actual == null ? null : new BigDecimal(actual), null, null, "USD"));
     }
 
     /** The dates the way the calendar gives them, with the usual jump of the one company that reports. */
@@ -197,7 +205,7 @@ final class DailyFixtures {
         List<DailyInputs.Value> values = List.of(industrie, chips(), warrant(industrie, 45, null));
         return new DailyInputs(DailyKind.EVENING, at(TUESDAY, 22, 15), BERLIN, markets, rates(), values, new DailyInputs.Depot(false, TUESDAY, 0.8, new BigDecimal("96.40"), "EUR", List.of()), world(),
                 appointments(prices(TUESDAY, "3.3"), results(TUESDAY, null), ifo(TUESDAY.plusDays(1))),
-                List.of(new DailyInputs.Idea("Demo Versand AG", DailyInputs.Idea.State.TARGET, "Die Idee zu Demo Versand hat ihr Ziel bei 44,00 € erreicht.")), List.of());
+                List.of(new DailyInputs.Idea("Demo Versand AG", DailyInputs.Idea.State.TARGET, "Die Idee zu Demo Versand hat ihr Ziel bei 44,00 € erreicht, mit 8,2 % Gewinn.")), List.of());
     }
 
     /** Three o'clock on Tuesday: the American shares trade in Germany already, Frankfurt is open. */
@@ -212,7 +220,7 @@ final class DailyFixtures {
                 0.0, 1.1, 0.9, null, List.of(), null, null, "", "comdirect", at(TUESDAY, 14, 58));
         DailyInputs.Value knockOut = warrant(early, 210, "181.00");
         return new DailyInputs(DailyKind.BEFORE_NEW_YORK, at(TUESDAY, 15, 0), BERLIN, markets, rates(), List.of(early, drinks, industrie(), knockOut), null, world(), dates(TUESDAY),
-                List.of(new DailyInputs.Idea("Demo Versand AG", DailyInputs.Idea.State.NEW, "Neu bei den Ideen: Demo Versand mit einem Ziel bei 48,00 €.")), List.of());
+                List.of(new DailyInputs.Idea("Demo Versand AG", DailyInputs.Idea.State.NEW, "Neu bei den Ideen: Demo Versand mit einem Ziel bei 48,00 € und einem Stopp bei 40,00 €.")), List.of());
     }
 
     /** The same data read for another report at another moment. */
@@ -241,6 +249,11 @@ final class DailyFixtures {
                 value.percent(), value.week(), value.usual(), value.low(), value.causes(), value.product(), value.underlying(), value.advice(), value.source(), value.at());
     }
 
+    static DailyInputs.Value traded(DailyInputs.Value value, LocalDate session) {
+        return new DailyInputs.Value(value.key(), value.name(), value.isin(), value.symbol(), value.country(), value.held(), value.price(), value.currency(), session, value.running(), value.early(),
+                value.percent(), value.week(), value.usual(), value.low(), value.causes(), value.product(), value.underlying(), value.advice(), value.source(), value.at());
+    }
+
     static final LocalDate SATURDAY = TUESDAY.plusDays(4);
 
     static DailyInputs week() {
@@ -251,16 +264,23 @@ final class DailyFixtures {
         List<DailyInputs.Appointment> dates = new ArrayList<>(appointments(ifo(TUESDAY.plusDays(1))));
         dates.addAll(dates(wednesday));
         return new DailyInputs(DailyKind.WEEK, at(SATURDAY, 10, 0), BERLIN, markets, rates(), values(), null, world(), dates,
-                List.of(new DailyInputs.Idea("Demo Versand AG", DailyInputs.Idea.State.TARGET, "Die Idee zu Demo Versand hat ihr Ziel bei 44,00 € erreicht."),
-                        new DailyInputs.Idea("Demo Reederei AG", DailyInputs.Idea.State.STOP, "Die Idee zu Demo Reederei wurde bei 12,10 € ausgestoppt.")), List.of());
+                List.of(new DailyInputs.Idea("Demo Versand AG", DailyInputs.Idea.State.TARGET, "Die Idee zu Demo Versand hat ihr Ziel bei 44,00 € erreicht, mit 8,2 % Gewinn."),
+                        new DailyInputs.Idea("Demo Reederei AG", DailyInputs.Idea.State.STOP, "Die Idee zu Demo Reederei endete am Stopp bei 12,10 €, mit 3,1 % Verlust.")), List.of());
     }
 
     static DailyDraft draft(DailyInputs in) {
         return draft(in, List.of(), List.of());
     }
 
+    /** The program's report. What it says itself has to pass the check it holds a language model to, or right sentences would be lost there. */
     static DailyDraft draft(DailyInputs in, List<WatchPoint> due, List<WatchOutcome> settled) {
-        return DailyDraft.of(in, due, settled);
+        DailyDraft draft = DailyDraft.of(in, due, settled);
+        SentenceCheck check = new SentenceCheck(draft.facts(), DatePart.FIGURES, in.today(), PLACES::countries);
+        for (DailyPart part : draft.parts()) {
+            String cited = part.sentences().stream().map(sentence -> sentence.facts().isEmpty() ? sentence.text() : sentence.text() + " [" + String.join(", ", sentence.facts()) + "]").collect(Collectors.joining(" "));
+            assertEquals(List.of(), check.part(cited).dropped(), () -> in.kind() + ", " + part.section());
+        }
+        return draft;
     }
 
     /** The report as it is kept when nobody words it. */

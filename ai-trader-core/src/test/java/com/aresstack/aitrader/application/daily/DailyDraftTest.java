@@ -157,7 +157,7 @@ class DailyDraftTest {
         says(waiting, "Der DAX liegt 0,5 % im Minus bei 24.202 Punkten", "Demo Halbleiter liegt in Deutschland 2,6 % im Plus bei 190,20 €.",
                 "US-Inflation kam um 14:30 Uhr, das Ergebnis steht noch nicht im Kalender.",
                 "Nach Börsenschluss in New York legt Demo Halbleiter Quartalszahlen vor, erwartet werden 3,10 $ Gewinn je Aktie.",
-                "Vorsicht: Bis zum Knock-out fehlen nur noch 4,8 %.", "Neu bei den Ideen: Demo Versand mit einem Ziel bei 48,00 €.");
+                "Vorsicht: Bis zum Knock-out fehlen nur noch 4,8 %.", "Neu bei den Ideen: Demo Versand mit einem Ziel bei 48,00 € und einem Stopp bei 40,00 €.");
         DailyInputs out = DailyFixtures.withDates(in, DailyFixtures.appointments(DailyFixtures.prices(DailyFixtures.TUESDAY, "3.3"), DailyFixtures.results(DailyFixtures.TUESDAY, null)));
         says(DailyFixtures.text(DailyFixtures.draft(out)), "US-Inflation, veröffentlicht um 14:30 Uhr: 3,3 %, mehr als die erwarteten 3,1 %. Die Preise steigen schneller als erwartet.");
     }
@@ -201,13 +201,30 @@ class DailyDraftTest {
         says(review, "US-Inflation: Gemeldet wurden 3,3 %, mehr als die erwarteten 3,1 %. Die Preise steigen schneller als erwartet.",
                 "Erwartet war für den DAX ein Tag im Minus, und so kam es: Er hat 0,9 % verloren.",
                 "Demo Industrie hat sich erholt und 1,3 % gewonnen.", "Zu den Zahlen von Demo Halbleiter steht noch kein Ergebnis im Kalender.",
-                "Die Idee zu Demo Versand hat ihr Ziel bei 44,00 € erreicht.");
+                "Die Idee zu Demo Versand hat ihr Ziel bei 44,00 € erreicht, mit 8,2 % Gewinn.");
         assertEquals(List.of(WatchOutcome.State.CAME_TRUE, WatchOutcome.State.OPEN, WatchOutcome.State.CAME_DIFFERENTLY, WatchOutcome.State.CAME_TRUE),
                 evening.outcomes().stream().map(WatchOutcome::state).toList());
         says(DailyFixtures.text(evening), "Die Werte in deinem Depot haben heute zusammen 0,8 % gewonnen, das sind 96,40 €.", "Morgen um 10 Uhr: ifo-Geschäftsklima. Beim letzten Mal waren es 88,4 Punkte.",
                 "Worauf ich als Nächstes achten würde");
         // Without a morning report the evening still says what came out.
         says(DailyFixtures.text(DailyFixtures.draft(DailyFixtures.evening())), "US-Inflation, veröffentlicht um 14:30 Uhr: 3,3 %, mehr als die erwarteten 3,1 %. Die Preise steigen schneller als erwartet.");
+    }
+
+    @Test
+    void whatAShareDidIsToldAsTheAnswerToItsResultsOnlyOnTheDayItAnsweredThem() {
+        String earned = "Demo Halbleiter hat 3,20 $ je Aktie verdient, erwartet waren 3,10 $.";
+        String answered = earned + " Die Aktie hat 3,4 % gewonnen.";
+        LocalDate next = DailyFixtures.TUESDAY.plusDays(1);
+        assertEquals(List.of(earned, answered), List.of(outcome(MarketPhase.AFTER_CLOSE, DailyFixtures.TUESDAY), outcome(MarketPhase.AFTER_CLOSE, next)));
+        assertEquals(List.of(answered, earned), List.of(outcome(MarketPhase.BEFORE_OPEN, DailyFixtures.TUESDAY), outcome(MarketPhase.BEFORE_OPEN, next)));
+    }
+
+    /** What becomes of the results the morning pointed to when the share traded last on {@code session}. */
+    private static String outcome(MarketPhase phase, LocalDate session) {
+        WatchPoint point = DailyFixtures.draft(DailyFixtures.morning()).points().stream().filter(each -> each.kind() == WatchPoint.Kind.RESULTS).findFirst().orElseThrow();
+        DailyInputs in = DailyFixtures.with(DailyFixtures.withDates(DailyFixtures.evening(), DailyFixtures.appointments(DailyFixtures.results(DailyFixtures.TUESDAY, phase, "3.20"))),
+                List.of(DailyFixtures.traded(DailyFixtures.chips(), session)));
+        return DailyText.plain(ReviewPart.outcome(in, point).text());
     }
 
     @Test
