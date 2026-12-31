@@ -1,7 +1,9 @@
 package com.aresstack.aitrader.adapter.demo.app;
 
+import com.aresstack.aitrader.application.indexes.BranchGuide;
 import com.aresstack.aitrader.application.port.IndexCatalogPort;
 import com.aresstack.aitrader.application.port.IndexMembersPort;
+import com.aresstack.aitrader.application.research.sectors.StockSectors.Classified;
 import com.aresstack.aitrader.domain.IndexCatalog;
 import com.aresstack.aitrader.domain.IndexComposition;
 import com.aresstack.aitrader.domain.IndexMember;
@@ -12,19 +14,21 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.stream.IntStream;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
  * Invented indexes: one over the twelve {@link DemoCompanies} of Demo Xetra, one over the sixty
- * {@link DemoUsCompanies}, and one per sector of each. The market overview, index watchlists, the
+ * {@link DemoUsCompanies}, and of each some for single lines of business. The market overview, index watchlists, the
  * screener and the sector views so have two complete markets, a small one and one of a sensible size. They are at home in
  * Germany and the USA like their companies on the globe, so that the globe and the overview can go by each other.
+ *
+ * <p>As with the real ones not every line of business has an index: chips, for example, are only measured by their companies.
  */
 public final class DemoIndexes implements IndexCatalogPort, IndexMembersPort {
     static final String SOURCE = "Demo-Daten";
@@ -39,14 +43,25 @@ public final class DemoIndexes implements IndexCatalogPort, IndexMembersPort {
             BigDecimal.ONE, List.of(DemoUsCompanies.NYSE), "DUX", "Index");
 
     /**
+     * An index of a market for one line of business.
+     *
+     * @param number   the end of its ISIN, never used for another one; the market itself has the zero
+     * @param name     what it is called behind the name of its market
+     * @param business the line of business, as in the {@link BranchGuide}
+     */
+    record Line(int number, String name, String business) {
+    }
+
+    /**
      * An index whose level is the sum of its members' prices times their share counts over a divisor.
      *
+     * @param lines     the lines of business of a whole market that have an index of their own
      * @param companies the members
      * @param divisor   chosen so that the index stands at a round level at the members' given prices
      */
-    public record Basket(Instrument instrument, String region, String regionLabel, String sectorPrefix, String sectorIsinBody,
-                         List<DemoCompanies.Company> companies, BigDecimal divisor) {
+    public record Basket(Instrument instrument, String region, String regionLabel, List<Line> lines, List<DemoCompanies.Company> companies, BigDecimal divisor) {
         public Basket {
+            lines = List.copyOf(lines);
             companies = List.copyOf(companies);
         }
 
@@ -62,47 +77,45 @@ public final class DemoIndexes implements IndexCatalogPort, IndexMembersPort {
             return companies.stream().filter(company -> company.isin().equals(isin)).findFirst().map(this::pointsPerPrice);
         }
 
-        List<String> sectors() {
-            Set<String> sectors = new LinkedHashSet<>();
-            for (DemoCompanies.Company company : companies) sectors.add(company.sector());
-            return List.copyOf(sectors);
+        private List<DemoCompanies.Company> in(Line line) {
+            return companies.stream().filter(company -> BranchGuide.bundled().of(BUSINESSES.get(company.isin())).contains(line.business())).toList();
         }
 
-        private List<DemoCompanies.Company> inSector(String sector) {
-            return companies.stream().filter(company -> company.sector().equals(sector)).toList();
-        }
-
-        private String sectorIsin(int position) {
-            return DemoCompanies.isin(sectorIsinBody + (position + 1));
+        private String isin(Line line) {
+            return DemoCompanies.isin(instrument.wkn() + line.number());
         }
     }
 
+    /** The industry of every invented company by its ISIN. */
+    private static final Map<String, Classified> BUSINESSES = DemoStockFigures.sectors().stream().collect(Collectors.toUnmodifiableMap(Classified::isin, Function.identity()));
+
     /** Near 10,000 points at the members' starting prices. */
-    private static final Basket XETRA = new Basket(INSTRUMENT, "DEMO", "Deutschland", "Demo ", "DEMOIX", DemoCompanies.all(), new BigDecimal("15.35"));
+    private static final Basket XETRA = new Basket(INSTRUMENT, "DEMO", "Deutschland", List.of(new Line(1, "Demo Industrie", "Industrie"), new Line(2, "Demo Technologie", "Technologie"),
+            new Line(4, "Demo Versorger", "Strom und Wasser"), new Line(6, "Demo Gesundheit", "Pharma und Gesundheit")), DemoCompanies.all(), new BigDecimal("15.35"));
     /** Near 7,000 points at the members' given prices. */
-    private static final Basket US = new Basket(US_INSTRUMENT, "DEMOUS", "USA", "Demo US ", "DEMOUX", DemoUsCompanies.all(), new BigDecimal("2150"));
+    private static final Basket US = new Basket(US_INSTRUMENT, "DEMOUS", "USA", List.of(new Line(1, "Demo US Technologie", "Technologie"), new Line(5, "Demo US Gesundheit", "Pharma und Gesundheit"),
+            new Line(7, "Demo US Industrie", "Industrie"), new Line(8, "Demo US Öl und Gas", "Öl und Gas"), new Line(10, "Demo US Versorger", "Strom und Wasser"),
+            new Line(11, "Demo US Immobilien", "Immobilien"), new Line(12, "Demo US Banken", "Banken"), new Line(13, "Demo US Handel", "Handel"),
+            new Line(14, "Demo US Lebensmittel", "Lebensmittel und Getränke")), DemoUsCompanies.all(), new BigDecimal("2150"));
 
     /** The two indexes over whole markets. */
     public static List<Basket> baskets() {
         return List.of(XETRA, US);
     }
 
-    /** The two markets and one index per sector of each, near 1,000 points at the members' given prices. */
-    private static final List<Basket> PRICED = Stream.concat(baskets().stream(), baskets().stream().flatMap(market -> {
-        List<String> sectors = market.sectors();
-        return IntStream.range(0, sectors.size()).mapToObj(position -> sector(market, sectors.get(position), position));
-    })).toList();
+    /** The two markets and their lines of business, those near 1,000 points at the members' given prices. */
+    private static final List<Basket> PRICED = Stream.concat(baskets().stream(), baskets().stream().flatMap(market -> market.lines().stream().map(line -> index(market, line)))).toList();
 
-    private static Basket sector(Basket market, String sector, int position) {
+    private static Basket index(Basket market, Line line) {
         Instrument whole = market.instrument();
-        List<DemoCompanies.Company> members = market.inSector(sector);
+        List<DemoCompanies.Company> members = market.in(line);
         BigDecimal worth = members.stream().map(company -> new BigDecimal(company.open() == null ? "100" : company.open()).multiply(BigDecimal.valueOf(company.shares()))).reduce(BigDecimal.ZERO, BigDecimal::add);
-        Instrument instrument = new Instrument(whole.id() + "-" + (position + 1), market.sectorPrefix() + sector, whole.venue(), "PKT",
-                market.sectorIsin(position), "", BigDecimal.ONE, whole.exchangeIds(), "", "Index");
-        return new Basket(instrument, market.region(), market.regionLabel(), "", "", members, worth.divide(new BigDecimal(1000), 4, RoundingMode.HALF_EVEN));
+        Instrument instrument = new Instrument(whole.id() + "-" + line.number(), line.name(), whole.venue(), "PKT", market.isin(line), "", BigDecimal.ONE,
+                whole.exchangeIds(), "", "Index");
+        return new Basket(instrument, market.region(), market.regionLabel(), List.of(), members, worth.divide(new BigDecimal(1000), 4, RoundingMode.HALF_EVEN));
     }
 
-    /** Every index with a level of its own: the two markets and their sectors. */
+    /** Every index with a level of its own: the two markets and their lines of business. */
     static List<Basket> priced() {
         return PRICED;
     }
@@ -127,12 +140,9 @@ public final class DemoIndexes implements IndexCatalogPort, IndexMembersPort {
             MarketIndex.IndexFilter region = new MarketIndex.IndexFilter("region", basket.region(), basket.regionLabel());
             indexes.add(new MarketIndex(basket.instrument().isin(), basket.instrument().name(), "demo://index/" + basket.instrument().id(),
                     basket.regionLabel(), basket.companies().size(), null, List.of(region)));
-            List<String> sectors = basket.sectors();
-            for (int i = 0; i < sectors.size(); i++) {
-                String sector = sectors.get(i);
-                indexes.add(new MarketIndex(basket.sectorIsin(i), basket.sectorPrefix() + sector,
-                        "demo://index/" + basket.instrument().id() + "/" + sector.toLowerCase(Locale.ROOT).replace(' ', '-'), basket.regionLabel(),
-                        basket.inSector(sector).size(), null, List.of(region, new MarketIndex.IndexFilter("sector", sector, sector))));
+            for (Line line : basket.lines()) {
+                indexes.add(new MarketIndex(basket.isin(line), line.name(), "demo://index/" + basket.instrument().id() + "/" + line.business().toLowerCase(Locale.ROOT).replace(' ', '-'),
+                        basket.regionLabel(), basket.in(line).size(), null, List.of(region, new MarketIndex.IndexFilter("sector", line.business(), line.business()))));
             }
         }
         (progress == null ? Progress.NONE : progress).report(1, 1, "Demo-Indizes", indexes.size());
@@ -158,12 +168,7 @@ public final class DemoIndexes implements IndexCatalogPort, IndexMembersPort {
     }
 
     private static List<IndexMember> members(String isin) {
-        for (Basket basket : baskets()) {
-            if (basket.instrument().isin().equals(isin)) return members(basket.companies());
-            List<String> sectors = basket.sectors();
-            for (int i = 0; i < sectors.size(); i++) if (basket.sectorIsin(i).equals(isin)) return members(basket.inSector(sectors.get(i)));
-        }
-        return List.of();
+        return priced().stream().filter(index -> index.instrument().isin().equals(isin)).findFirst().map(index -> members(index.companies())).orElse(List.of());
     }
 
     private static List<IndexMember> members(List<DemoCompanies.Company> companies) {
