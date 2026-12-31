@@ -11,6 +11,7 @@ import com.aresstack.aitrader.domain.MarketScope;
 import com.aresstack.aitrader.domain.research.sectors.Sector;
 import demo.ui.fx.present.Spotlight;
 import demo.ui.fx.present.Stagehand;
+import demo.ui.fx.ui.ChoiceMenu;
 import demo.ui.fx.watchlist.WatchRow;
 import javafx.css.PseudoClass;
 import javafx.geometry.Bounds;
@@ -19,6 +20,7 @@ import javafx.scene.control.ContextMenu;
 import javafx.scene.control.IndexedCell;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.ListCell;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.TableRow;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.KeyCode;
@@ -163,23 +165,17 @@ class LinkedWindowsTest {
         await("the chart behind it as well, once the user turns to it", () -> BANK.equals(shown(chart)));
     }
 
-    /** A window without a chain, such as the trade plan, is about what the user is at, not about the last line clicked in a list. */
-    @Test void aWindowWithoutAChainFollowsTheUserAsWell() throws Exception {
+    /** A window with a list of its own, such as the hit rates, is about what the user is at as well, not about the last line clicked in another list. */
+    @Test void aWindowWithAListGoesWithTheUserAsWell() throws Exception {
         start();
         pick(CHEMISTRY);
-        String chart = Stagehand.get().open("chart", INDUSTRY);
-        // As from the menu "Fenster öffnen".
-        String plan = desk.run(new WorkspaceCommand.OpenPanel(PanelKind.TRADE_PLAN, WorkspaceState.DEFAULT_GROUP, null, true));
-        await("the plan is about the chart in front", () -> about(plan, INDUSTRY));
-        String rules = desk.run(new WorkspaceCommand.OpenPanel(PanelKind.STRATEGIES, WorkspaceState.DEFAULT_GROUP, null, true));
-        await("the strategies, which have a chain, too", () -> INDUSTRY.equals(shown(rules)));
-
-        desk.run(WorkspaceCommand.AssignInstrument.of(plan, desk.context().overview().findInstruments(BANK).instruments().getFirst(), null));
-        await("what another window hands to it", () -> about(plan, BANK));
+        String chart = Stagehand.get().open("chart", INDUSTRY), rules = open(PanelKind.STRATEGIES);
+        open(PanelKind.HIT_RATES);
+        await("both are about the chart in front", () -> INDUSTRY.equals(shown(rules)) && offersSignalsOf(INDUSTRY));
         desk.run(WorkspaceCommand.AssignInstrument.of(chart, desk.context().overview().findInstruments(CHEMISTRY).instruments().getFirst(), null));
-        await("both follow the chart, although its new security is the last one picked in a list", () -> CHEMISTRY.equals(shown(rules)) && about(plan, CHEMISTRY));
+        await("they follow it, although its new security is the last one picked in a list", () -> CHEMISTRY.equals(shown(rules)) && offersSignalsOf(CHEMISTRY));
         pick(BANK);
-        await("and the list", () -> BANK.equals(shown(rules)) && about(plan, BANK));
+        await("and the list", () -> BANK.equals(shown(rules)) && offersSignalsOf(BANK));
     }
 
     @Test void anAdvisorReadsAndSetsChainAndInstrument() throws Exception {
@@ -414,8 +410,10 @@ class LinkedWindowsTest {
     }
 
     /** Whether the title of a window names this security. */
-    private static boolean about(String panelId, String name) {
-        return Stagehand.get().read(panelId, 1, 1, "").lines().findFirst().orElse("").contains("„" + name);
+    /** Whether the menu of the hit rates offers those of the share alone, and of no other one. */
+    private boolean offersSignalsOf(String name) throws Exception {
+        return onFx(() -> node("#hit-rates-place") instanceof ChoiceMenu<?> places
+                && places.getItems().stream().map(MenuItem::getText).filter(text -> text != null && text.startsWith("Demo ")).allMatch(text -> text.startsWith(name)));
     }
 
     private String venue(String panelId) throws Exception {

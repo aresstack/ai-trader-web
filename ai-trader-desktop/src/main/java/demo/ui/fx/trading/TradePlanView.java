@@ -517,7 +517,8 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
     private void name() {
         naming.invalidate();
         told = named().map(Selection::instrument).orElse(null);
-        if (!there() || told != null && about(told)) return;
+        // While another plan is being read this one is on its way out, whatever has been dropped on it before.
+        if (!there() || busy.isVisible() || told != null && about(told)) return;
         // Who has a product in all windows gets the one of this plan.
         InstrumentRef product = told != null && links().find(told).product() ? editor.named().orElse(null) : null;
         PlanBasis basis = editor.basis();
@@ -540,7 +541,10 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         workspace.turnTo(security, listing).whenComplete((result, failure) -> Platform.runLater(() -> {
             turns--;
             // What the user has asked this window for since then is newer than what the title says.
-            if (!closed && turns == 0 && !(busy.isVisible() && wanted.leads())) follow();
+            if (closed || turns > 0 || busy.isVisible() && wanted.leads()) return;
+            follow();
+            // The title goes on naming the other one; the plan stays all the same, because the user has asked for it.
+            if (result != null && !result.ok() && told != null && there() && !busy.isVisible() && !about(told)) say(result.message(), true);
         }));
     }
 

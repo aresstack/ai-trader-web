@@ -4,7 +4,6 @@ import com.aresstack.aitrader.application.workspace.CommandResult;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.Workspace;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
-import com.aresstack.aitrader.application.workspace.WorkspaceCommand.PickInstrument.Chart;
 import com.aresstack.aitrader.application.workspace.WorkspaceEvent;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
@@ -137,7 +136,7 @@ class ListPickTest {
         press(KeyCode.ENTER);
         assertEquals(List.of(), picked, "a heading is nothing to pick");
 
-        TableView<Row> every = table(ListPick::everyRow);
+        TableView<Row> every = table(pick -> pick.everyRow().does((row, chart) -> picked.add(row.name() + " " + chart)));
         click(row(every, "#unknown"), 2);
         press(KeyCode.ENTER);
         assertEquals(List.of("#unknown THERE", "#unknown THERE"), picked, "with the mouse as well as with the keyboard");
