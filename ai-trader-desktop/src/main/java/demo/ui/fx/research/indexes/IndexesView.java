@@ -22,6 +22,7 @@ import com.aresstack.aitrader.domain.IndexComposition;
 import com.aresstack.aitrader.domain.IndexMember;
 import com.aresstack.aitrader.domain.MarketScope;
 import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.connection.Offline;
 import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.informer.IndexWatchlistSupport;
 import demo.ui.fx.panel.ListPick;
@@ -139,7 +140,7 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
     private final CompactComboBox<String> sectors = new CompactComboBox<>(value -> value.isEmpty() ? "Alle Branchen" : value);
     private final Button reset = new Button("Zurücksetzen");
     private final FlowPane choices = new FlowPane(4, 4);
-    private final Button login = new Button("Anmelden");
+    private final Button login = new Button(Offline.LOGIN);
     private final HBox offline = new HBox(6, new Label("Noch keine Kurse"), login);
 
     private final IndexTable table;
@@ -544,12 +545,12 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
         String about = rows.isEmpty() && pending ? "Die Werte dieses Index werden gerade gelesen." : listed(entry.composition());
         if (rows.isEmpty()) {
             if (pending) detail.empty().loading("Die Werte werden gelesen …").action(null, null);
-            else detail.empty().show(Icons.LINE_CHART, about).action("Chart öffnen", () -> pick(index, Chart.IN_FRONT));
+            else detail.empty().show(Icons.LINE_CHART, about).action("Chart", () -> pick(index, Chart.IN_FRONT));
         }
         boolean other = !index.isin().equals(detailed);
         detailed = index.isin();
         detail.show(index, rows, about);
-        detail.listable(making ? "Die Liste entsteht gerade." : rows.isEmpty() ? about : online() ? "" : "Dafür muss das Programm bei comdirect angemeldet sein.");
+        detail.listable(making ? "Die Liste entsteht gerade." : rows.isEmpty() ? about : online() ? "" : Offline.NEEDED);
         if (other) moved();
     }
 
@@ -589,7 +590,7 @@ public final class IndexesView extends BorderPane implements AutoCloseable {
     }
 
     private boolean online() {
-        return context.connection() != null && context.connection().state() == ConnectionController.State.CONNECTED;
+        return context.connection() != null && !Offline.is(context.connection());
     }
 
     // ── What has to be fetched for it ───────────────────────────

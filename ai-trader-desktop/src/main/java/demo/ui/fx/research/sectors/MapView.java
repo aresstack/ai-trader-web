@@ -200,8 +200,11 @@ final class MapView extends BorderPane implements AutoCloseable {
     private void follow() {
         if (wanted == null || map == null) return;
         SectorTree.Row row = map.tree().find(wanted).orElse(null);
+        boolean whole = wanted.isEmpty() || row != null && row.level() == Level.MARKET;
+        // While the days are still being read the first shares are there alone: what is asked for comes with the others.
+        if (!whole && (row == null || row.level() != Level.STOCK && map.frame(row.key()).isEmpty())) return;
         wanted = null;
-        if (row == null || row.level() == Level.MARKET) zoomTo(null);
+        if (whole) zoomTo(null);
         else if (row.level() == Level.STOCK) {
             zoomTo(row.sector().map(Enum::name).orElse(null));
             canvas.mark(row.key());
@@ -280,6 +283,7 @@ final class MapView extends BorderPane implements AutoCloseable {
     }
 
     void zoomTo(String key) {
+        wanted = null;
         String next = key == null || map != null && map.frame(key).isEmpty() ? null : key;
         if (Objects.equals(next, zoom)) return;
         zoom = next;

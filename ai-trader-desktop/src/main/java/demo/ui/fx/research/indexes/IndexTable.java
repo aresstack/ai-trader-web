@@ -11,6 +11,7 @@ import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.theme.ThemeManager;
+import demo.ui.fx.ui.CellTip;
 import demo.ui.fx.ui.TableColumns;
 import demo.ui.fx.workspace.DesktopContext;
 import javafx.beans.binding.Bindings;
@@ -27,7 +28,6 @@ import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
-import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
@@ -58,6 +58,7 @@ final class IndexTable extends TableView<Line> {
     private static final PseudoClass HEADING = PseudoClass.getPseudoClass("heading"), MORE = PseudoClass.getPseudoClass("more");
 
     private final Clock clock;
+    private final CellTip tips = new CellTip();
     private final ObservableList<Line> lines = FXCollections.observableArrayList();
     private final Map<String, IndexRow> rows = new HashMap<>();
     private final QuoteColumns<Line> quotes;
@@ -365,12 +366,10 @@ final class IndexTable extends TableView<Line> {
     /** The name of an index, or a heading over the whole width of the list. */
     private final class NameCell extends TableCell<Line, Line> {
         private final Across across = new Across(this);
-        private final Tooltip tip = new Tooltip();
 
         NameCell() {
             getStyleClass().add("index-title");
-            tip.setWrapText(true);
-            tip.setMaxWidth(420);
+            tips.on(this, () -> getItem() instanceof Line.Entry entry ? about(entry.index()) : "");
             // A cell cuts off what is wider than itself; a heading is meant to be.
             skinProperty().addListener((observable, before, skin) -> setClip(null));
         }
@@ -380,7 +379,6 @@ final class IndexTable extends TableView<Line> {
             across.day.textProperty().unbind();
             boolean heading = !empty && line instanceof Line.Heading;
             setGraphic(heading ? across : null);
-            setTooltip(null);
             if (empty || line == null) {
                 setText(null);
                 return;
@@ -391,11 +389,7 @@ final class IndexTable extends TableView<Line> {
                     across.title.setText(title.name());
                     across.day.textProperty().bind(day(title.name()));
                 }
-                case Line.Entry entry -> {
-                    setText(entry.name());
-                    tip.setText(about(entry.index()));
-                    setTooltip(tip);
-                }
+                case Line.Entry entry -> setText(entry.name());
                 case Line.More more -> setText(more.open() ? "Weniger" : more.count() + " weitere");
             }
         }

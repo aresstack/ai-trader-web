@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.MarketMap.IndexEntry;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.theme.ThemeManager;
+import demo.ui.fx.ui.CellTip;
 import demo.ui.fx.ui.TableColumns;
 import demo.ui.fx.workspace.DesktopContext;
 import javafx.beans.binding.Bindings;
@@ -17,7 +18,6 @@ import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
-import javafx.scene.control.Tooltip;
 import javafx.stage.WindowEvent;
 
 import java.time.Clock;
@@ -30,6 +30,7 @@ import java.util.function.Consumer;
 final class ShareTable extends TableView<ShareRow> {
     private static final double NARROW = 320, NAME = 190, SHORT_NAME = 130;
 
+    private final CellTip tips = new CellTip();
     private final ObservableList<ShareRow> rows = FXCollections.observableArrayList();
     private final QuoteColumns<ShareRow> quotes;
     private final TableColumns columns;
@@ -169,24 +170,14 @@ final class ShareTable extends TableView<ShareRow> {
         return Visible.items(this);
     }
 
-    private static final class NameCell extends TableCell<ShareRow, ShareRow> {
-        private final Tooltip tip = new Tooltip();
-
+    private final class NameCell extends TableCell<ShareRow, ShareRow> {
         NameCell() {
-            tip.setWrapText(true);
-            tip.setMaxWidth(420);
+            tips.on(this, () -> getItem() == null ? "" : about(getItem()));
         }
 
         @Override protected void updateItem(ShareRow share, boolean empty) {
             super.updateItem(share, empty);
-            if (empty || share == null) {
-                setText(null);
-                setTooltip(null);
-                return;
-            }
-            setText(share.name());
-            tip.setText(about(share));
-            setTooltip(tip);
+            setText(empty || share == null ? null : share.name());
         }
     }
 

@@ -131,7 +131,7 @@ class IndexesFirstRunTest {
             onFx(() -> view[0].table().select("GB00BJDQQQ59"));
             await(() -> fx(() -> view[0].lookup("#index-members .empty-sentence") instanceof Label sentence
                     && sentence.getText().equals("comdirect nennt die Werte dieses Index nicht.")));
-            assertEquals("Chart öffnen", onFx(() -> ((Button) view[0].lookup("#index-members .empty-action")).getText()));
+            assertEquals("Chart", onFx(() -> ((Button) view[0].lookup("#index-members .empty-action")).getText()));
             snapshot(stage[0], Theme.METAL, "market-index-without-list-metal.png");
 
             // Region and line of business combine; the list of companies fetches what it needs by itself.
