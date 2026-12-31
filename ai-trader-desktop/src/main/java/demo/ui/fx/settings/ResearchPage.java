@@ -36,7 +36,7 @@ final class ResearchPage extends SettingsPage {
         ratings = weight == null ? null : new RatingLimitFields(weight);
         if (ratings != null) ratings.addTo(section("Blasse Zeilen bei Analysten"));
 
-        criteria = section("Standardkriterien für Optionsscheine und Zertifikate").help("Womit die Suche über „Alle Kriterien“ beginnt, "
+        criteria = section("Standardkriterien für Optionsscheine und Zertifikate").help("Womit die ganze Liste beginnt, "
                 + "je Zertifikateart, z. B. mit einer bestimmten Restlaufzeit. Gemerkt werden sie in den Fenstern „Optionsscheine“ und "
                 + "„Zertifikate“ unter ⋯ → „Kriterien als Standard merken“.");
         list();

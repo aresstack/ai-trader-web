@@ -287,16 +287,15 @@ class ProductFinderWindowTest extends FinderProgram {
     @Test void everyCriterionOfTheProviderIsStillThere() throws Exception {
         String panel = open(PanelKind.WARRANTS, desk.instrument(SHARE));
         found(panel);
-        toggleCriteria();
+        turnTo(ViewBox.View.LIST);
         await("the provider's form", () -> onFx(() -> view(panel) == null && desk.stage().getScene().getRoot().lookupAll("*").stream().anyMatch(CriteriaView.class::isInstance)));
-        toggleCriteria();
+        turnTo(ViewBox.View.SUGGESTIONS);
         assertFalse(found(panel).isEmpty(), "and back");
     }
 
-    private static void toggleCriteria() throws Exception {
-        await("the button", () -> onFx(() -> control("finder-all-criteria", ButtonBase.class).isPresent()));
+    private static void turnTo(ViewBox.View wanted) throws Exception {
         onFx(() -> {
-            control("finder-all-criteria", ButtonBase.class).orElseThrow().fire();
+            ((ViewBox) desk.stage().getScene().getRoot().lookup("#finder-shows")).setValue(wanted);
             return null;
         });
     }

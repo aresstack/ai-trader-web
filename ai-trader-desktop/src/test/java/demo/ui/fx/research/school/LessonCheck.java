@@ -156,7 +156,8 @@ final class LessonCheck {
     /** What this window does not have of all that is looked for in it, each with the reason in words. */
     private Map<Act, String> missing(Act.Open open, Collection<Act> acts) {
         Stagehand hands = Stagehand.get();
-        LessonStage stage = new LessonStage(store, perspectives, hands, new LessonGoals(context, perspectives, hands), false, List.of());
+        LessonStage stage = new LessonStage(store, perspectives, hands, new LessonGoals(context, perspectives, hands), false,
+                List.of(new LessonStep.Say(open.window(), List.of(open), "")));
         stage.enter(shared);
         Map<Act, String> left = new LinkedHashMap<>();
         acts.forEach(act -> left.put(act, ""));

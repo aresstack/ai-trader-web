@@ -934,8 +934,8 @@ Dividende · Analysten · Kennzahlen, siehe [Unternehmen](../oberflaeche/unterne
 rechts unten jeder Vorlage, folgt dem Fenster mit dem Fokus. `PanelKind.ANALYSTS` und
 `PanelKind.FUNDAMENTAL_CHART` sind nur noch Einträge im Menü, die dieses Fenster im passenden
 Reiter öffnen (`PanelKind.window()`); `PanelKind.WARRANTS`/`CERTIFICATES` (Fenster der Mitte,
-mehrfach): Suche nach der eigenen Erwartung und, hinter dem Trichter „Alle Kriterien“, das Formular der Bank mit ihrer
-Trefferliste, beides beschrieben in [Optionsscheine und Zertifikate finden](../oberflaeche/derivate-finden.md).
+mehrfach): das Formular der Bank mit ihrer Trefferliste und, über „Vorschläge“ rechts neben den Reitern, die
+Suche nach der eigenen Erwartung, beides beschrieben in [Optionsscheine und Zertifikate finden](../oberflaeche/derivate-finden.md).
 Standardkriterien je Finder und Zertifikatetyp: `FinderDefaults`, `finder-defaults.json`. Vorlage „Derivate“ (Chart, beide
 Finder, Unternehmen offen). Einstellungen → Firmen und Derivate: automatische Aktualisierung ab n Tagen (0 = manuell).
 
