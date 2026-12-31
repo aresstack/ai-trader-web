@@ -7,6 +7,7 @@ import com.aresstack.aitrader.domain.TrailingOffset;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.math.RoundingMode;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
@@ -89,14 +90,34 @@ class OrderOutlookTest {
 
     @Test void thePiecesForAnAllowedLossPayTheirFeesOutOfIt() {
         // Each piece loses 2 euros, and both orders cost 3.90.
-        same("46", OrderOutlook.losing(d("100"), MARKET, d("20"), d("18"), FREE_FROM_1000).orElseThrow());
+        same("46", losing("100", d("20"), "18", FREE_FROM_1000).orElseThrow());
         // Large enough to be free, all of it goes into the pieces.
-        same("100", OrderOutlook.losing(d("200"), MARKET, d("20"), d("18"), FREE_FROM_1000).orElseThrow());
-        same("0", OrderOutlook.losing(d("5"), MARKET, d("20"), d("18"), FREE_FROM_1000).orElseThrow());
+        same("100", losing("200", d("20"), "18", FREE_FROM_1000).orElseThrow());
+        same("0", losing("5", d("20"), "18", FREE_FROM_1000).orElseThrow());
         // A tenth of a cent per piece is not lost to the rounding of cents: 90 euros are left for it, and what does not make a cent.
-        same("90004", OrderOutlook.losing(d("110"), MARKET, d("0.021"), d("0.020"), TEN_EUROS).orElseThrow());
-        assertTrue(OrderOutlook.losing(d("100"), MARKET, d("20"), d("20"), TEN_EUROS).isEmpty());
-        assertTrue(OrderOutlook.losing(d("100"), MARKET, null, d("18"), TEN_EUROS).isEmpty());
+        same("90004", losing("110", d("0.021"), "0.020", TEN_EUROS).orElseThrow());
+        assertTrue(losing("100", d("20"), "20", TEN_EUROS).isEmpty());
+        assertTrue(losing("100", null, "18", TEN_EUROS).isEmpty());
         same("49", OrderOutlook.worth(d("999"), MARKET, d("20"), TEN_EUROS).orElseThrow());
+    }
+
+    private static Optional<BigDecimal> losing(String most, BigDecimal entry, String stop, OrderOutlook.Charges charges) {
+        return OrderOutlook.losing(d(most), MARKET, entry, d(stop), charges, d("1000000"), pieces -> true);
+    }
+
+    @Test void fewerPiecesThanAreFreePayTheirFeesAgain() {
+        // 100 pieces are free and lose 10 euros. 49 would lose only 4.90, but pay 7.80 on top.
+        same("100", losing("10", d("20"), "19.90", FREE_FROM_1000).orElseThrow());
+        same("22", OrderOutlook.losing(d("10"), MARKET, d("20"), d("19.90"), FREE_FROM_1000, d("49"), pieces -> true).orElseThrow());
+        // The money may be enough for a large order that is free, and not for a slightly smaller one that is not.
+        BigDecimal money = d("1000");
+        same("49", OrderOutlook.losing(d("20"), MARKET, d("20"), d("19.90"), FREE_FROM_1000, d("49"), pieces -> pays(money, pieces)).orElseThrow());
+        same("50", OrderOutlook.losing(d("20"), MARKET, d("20"), d("19.90"), FREE_FROM_1000, d("50"), pieces -> pays(money, pieces)).orElseThrow());
+        same("4", OrderOutlook.losing(d("20"), MARKET, d("20"), d("19.90"), FREE_FROM_1000, d("50"), pieces -> pays(d("84"), pieces)).orElseThrow());
+    }
+
+    private static boolean pays(BigDecimal money, BigInteger pieces) {
+        OrderOutlook.Charge charge = FREE_FROM_1000.of(OrderDraft.Side.BUY, MARKET, new BigDecimal(pieces), d("20")).orElseThrow();
+        return charge.value().add(charge.fee()).compareTo(money) <= 0;
     }
 }
