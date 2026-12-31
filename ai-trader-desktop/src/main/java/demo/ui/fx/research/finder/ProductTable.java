@@ -45,6 +45,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -84,6 +85,7 @@ final class ProductTable extends TreeTableView<ProductRow> {
     private LocalDate today;
     private boolean filling, barriers = true, barrierWanted;
     private String selected = "";
+    private ProductRow former;
 
     /**
      * What the ring behind a product says: whether it is in the picture, in which colour, and what a click does.
@@ -190,6 +192,7 @@ final class ProductTable extends TreeTableView<ProductRow> {
     /** The rest of a kind instead of the line that offers it. */
     private void showAll(ProductFamily family, int at) {
         if (result == null || !opened.add(family)) return;
+        deselect();
         arrange();
         TreeItem<ProductRow> first = getTreeItem(at);
         if (first == null || first.getValue().product() == null) return;
@@ -284,17 +287,40 @@ final class ProductTable extends TreeTableView<ProductRow> {
         opened.clear();
         closed.clear();
         apart.clear();
+        deselect();
         filling = true;
         root.getChildren().clear();
         items.clear();
         filling = false;
     }
 
+    /** The product the others are to replace stands first, however the list is sorted; null for none. */
+    void former(ProductRow row) {
+        if (Objects.equals(former, row)) return;
+        former = row;
+        if (result != null) rearrange();
+    }
+
     private void fill() {
         barriers = result.all().stream().anyMatch(product -> product.answer().barrierDistance().isPresent());
         layout.show(barrier, barriers && barrierWanted);
+        rearrange();
+    }
+
+    /**
+     * Puts the lines in order and selects again what was selected. The table stumbles over a selected line that is
+     * taken out of it, so nothing is selected meanwhile.
+     */
+    private void rearrange() {
+        deselect();
         arrange();
         reselect();
+    }
+
+    private void deselect() {
+        filling = true;
+        getSelectionModel().clearSelection();
+        filling = false;
     }
 
     /** Puts the lines in order: as the user sorted them, otherwise the best first; gaps and the share stay at the end. */
@@ -327,6 +353,7 @@ final class ProductTable extends TreeTableView<ProductRow> {
         if (kinds > 1) top = sorted(top);
         for (Gap gap : result.gaps()) if (result.of(gap.family()).isEmpty()) top.add(item(ProductRow.missing(gap.family(), gap.reason()), used));
         if (result.share() != null) top.add(item(ProductRow.of(result.share()), used));
+        if (former != null) top.addFirst(item(former, used));
         if (!top.equals(root.getChildren())) root.getChildren().setAll(top);
         items.keySet().retainAll(used);
         filling = false;
@@ -360,7 +387,7 @@ final class ProductTable extends TreeTableView<ProductRow> {
     private void reselect() {
         if (result == null) return;
         TreeItem<ProductRow> again = find(selected).or(() -> result.best().or(() -> result.bestOfEach().stream().findFirst()).flatMap(best -> find(ProductRow.of(best).key())))
-                .or(() -> root.getChildren().stream().filter(item -> item.getValue().buyable()).findFirst()).orElse(null);
+                .or(() -> root.getChildren().stream().filter(item -> item.getValue().buyable() && item.getValue().former() == null).findFirst()).orElse(null);
         filling = true;
         if (again == null) getSelectionModel().clearSelection();
         else getSelectionModel().select(again);
@@ -465,6 +492,7 @@ final class ProductTable extends TreeTableView<ProductRow> {
     private String name(TreeItem<ProductRow> item) {
         ProductRow row = item.getValue();
         if (row == null) return "";
+        if (row.former() != null) return "Bisher: " + ProductNames.brief(row.former()).whole();
         if (row.more() > 0) return row.more() + " weitere";
         if (row.product() == null) return row.family().plural();
         if (row.family() == ProductFamily.SHARE) return result != null && result.request().underlying().isIndex() ? "Der Index selbst" : "Die Aktie selbst";
@@ -484,6 +512,7 @@ final class ProductTable extends TreeTableView<ProductRow> {
         if (row.more() > 0) return "Zeigt alle " + row.family().plural() + ", die zu deiner Erwartung gefunden wurden.";
         if (row.product() == null) return row.missing();
         if (words == null) return "";
+        if (row.former() != null) return "Dafür suchst du einen Nachfolger. Gerechnet ist es mit demselben Einsatz wie die anderen.\n\n" + words.story(row.product());
         List<String> doubts = words.doubts(row.product());
         return words.story(row.product()) + (doubts.isEmpty() ? "" : "\n\nWas dagegen spricht:\n– " + String.join("\n– ", doubts));
     }
@@ -497,9 +526,10 @@ final class ProductTable extends TreeTableView<ProductRow> {
 
         @Override protected void updateItem(ProductRow row, boolean empty) {
             super.updateItem(row, empty);
-            getStyleClass().removeAll("unfit", "missing", "share-itself", "rest");
+            getStyleClass().removeAll("unfit", "missing", "share-itself", "rest", "former");
             if (empty || row == null) return;
             if (row.more() > 0) getStyleClass().add("rest");
+            else if (row.former() != null) getStyleClass().add("former");
             else if (row.product() == null) getStyleClass().add("missing");
             else if (row.family() == ProductFamily.SHARE) getStyleClass().add("share-itself");
             else if (!row.product().answer().suitable()) getStyleClass().add("unfit");
@@ -570,7 +600,7 @@ final class ProductTable extends TreeTableView<ProductRow> {
             name.setText(whole.endsWith(more) ? whole.substring(0, whole.length() - more.length()) : whole);
             shorter.setText(ProductNames.shorter(name.getText()));
             twin.setText(more);
-            boolean marked = row != null && row.buyable();
+            boolean marked = row != null && row.buyable() && row.former() == null;
             mark.setVisible(marked);
             good.setVisible(marked && row.product().recommended());
             doubtful.setVisible(marked && !row.product().recommended());
