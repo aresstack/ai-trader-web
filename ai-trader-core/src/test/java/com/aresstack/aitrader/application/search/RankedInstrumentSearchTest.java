@@ -281,7 +281,8 @@ class RankedInstrumentSearchTest {
             throw new IllegalStateException("damaged");
         });
         assertEquals("Daxor Beispiel Corp.", names(search.find("daxor")).getFirst());
-        assertEquals(Optional.empty(), search.commonName(STANDARD_DAX));
+        assertEquals(Optional.of("DAX"), search.commonName(STANDARD_DAX), "indexes have a list of their own");
+        assertEquals(Optional.empty(), search.commonName(instrument("US0378331005", "APPLE INC.", "", "Aktie")));
     }
 
     @Test
@@ -316,10 +317,25 @@ class RankedInstrumentSearchTest {
     @Test
     void namesInstrumentsTheWayPeopleDo() {
         var search = over(new Broker());
-        assertEquals(Optional.of("DAX Performance-Index"), search.commonName(STANDARD_DAX));
+        assertEquals(Optional.of("DAX"), search.commonName(STANDARD_DAX), "as in the list of all indexes");
         assertEquals(Optional.of("Apple"), search.commonName(new Instrument("DEMO1", "APPLE INC.", "", "", "US0378331005", "",
                 BigDecimal.ONE, List.of())));
         assertEquals(Optional.empty(), search.commonName(demo(1, "Wolkenbau N.V.", "Aktie")));
-        assertEquals(Optional.empty(), new RankedInstrumentSearch(new Broker(), InstrumentDirectory::empty).commonName(STANDARD_DAX));
+        assertEquals(Optional.empty(), search.commonName(demo(1, "WOLKENBAU CALL 12/26", "Optionsschein")), "only the name of a listed company is written anew");
+    }
+
+    @Test
+    void aCompanyThatIsOnlyListedIsNamedInReadableLetters() {
+        var search = new RankedInstrumentSearch(new Broker(), () -> InstrumentDirectory.of(List.of(new KnownInstrument("XX000DEMO018", "Aktie", 34, "WOLKENBAU THERAP. DL-,01", List.of()))));
+        assertEquals(Optional.of("Wolkenbau Therap."), search.commonName(instrument("XX000DEMO018", "WOLKENBAU THERAP. DL-,01", "", "Aktie")));
+    }
+
+    /** "Every index that is in the list of the market overview has its name from there": no window calls it differently. */
+    @Test
+    void everyIndexOfTheGuideHasOneName() {
+        var search = over(new Broker());
+        for (var about : com.aresstack.aitrader.application.indexes.IndexGuide.bundled().all()) {
+            assertEquals(Optional.of(about.name()), search.commonName(instrument(about.isin(), "INDEX", "", "Index")), about.isin());
+        }
     }
 }

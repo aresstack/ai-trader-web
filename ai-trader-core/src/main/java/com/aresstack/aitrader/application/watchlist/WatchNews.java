@@ -128,6 +128,11 @@ public final class WatchNews implements WatchHints.Source {
         if (read) listeners.forEach(Runnable::run);
     }
 
+    /** Whether the feed is being asked at the moment. */
+    public synchronized boolean looking() {
+        return asking;
+    }
+
     /** The headlines of the last day about a value, the heaviest first. */
     public List<NewsRanking.Ranked> about(WatchlistEntry entry) {
         return known.getOrDefault(entry.listing().instrumentId(), List.of());

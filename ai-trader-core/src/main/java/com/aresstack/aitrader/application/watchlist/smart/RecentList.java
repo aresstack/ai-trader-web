@@ -16,8 +16,8 @@ import java.util.stream.Collectors;
  */
 public final class RecentList extends SharedList {
     private final RecentlyViewed viewed;
-    /** The order on screen; empty while no window shows the list. */
-    private List<ListingId> order = List.of();
+    /** The order on screen; null while no window shows the list. */
+    private List<ListingId> order;
 
     public RecentList(RecentlyViewed viewed) {
         super("recent", "Zuletzt angesehen", "Die Werte, die du dir zuletzt angesehen hast, egal in welchem Fenster.");
@@ -26,7 +26,7 @@ public final class RecentList extends SharedList {
 
     @Override public synchronized List<WatchlistEntry> entries() {
         List<WatchlistEntry> latest = viewed.latest();
-        if (order.isEmpty()) return latest;
+        if (order == null) return latest;
         Map<ListingId, WatchlistEntry> known = latest.stream().collect(Collectors.toMap(entry -> entry.listing().id(), Function.identity(), (one, other) -> one));
         List<WatchlistEntry> shown = new ArrayList<>(latest.stream().filter(entry -> !order.contains(entry.listing().id())).toList());
         for (ListingId id : order) if (known.containsKey(id)) shown.add(known.get(id));
@@ -52,7 +52,7 @@ public final class RecentList extends SharedList {
         }
         return List.of(viewed.onChange(this::changed), () -> {
             synchronized (this) {
-                order = List.of();
+                order = null;
             }
         });
     }

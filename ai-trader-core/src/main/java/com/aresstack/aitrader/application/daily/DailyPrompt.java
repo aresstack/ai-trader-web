@@ -61,7 +61,7 @@ final class DailyPrompt {
                 1. Du benutzt nur die Bausteine unten. Kein eigenes Wissen über Kurse, Firmen, Länder, Termine oder Ereignisse, keine Vermutung.
                 2. Jede Zahl, jeden Tag und jede Uhrzeit schreibst du genau so ab, wie sie im Baustein steht. Nicht runden, nicht umrechnen, nicht zusammenzählen, nichts abzählen.
                 3. Hinter jeden Satz setzt du die Nummern der benutzten Bausteine, zum Beispiel [M1] oder [W2, W3].
-                4. Einen Grund für eine Kursbewegung nennst du nur, wenn ein Baustein ihn nennt.
+                4. Einen Grund für eine Kursbewegung nennst du nur, wenn ein Baustein ihn nennt. Auch ob etwas stieg oder fiel, erwartet wird oder schon gemeldet ist, sagst du nur, wie es im Baustein steht.
                 5. Englische Überschriften gibst du auf Deutsch mit eigenen Worten wieder, ohne Anführungszeichen.
                 6. Kurze, ganze Sätze. Keine Aufzählungszeichen, keine Klammern außer den Nummern, keine Abkürzungen, die man nicht vorlesen kann.
                 7. Du sprichst den Leser mit du an. Keine Begrüßung, keine Floskeln, keine Aufforderung zu kaufen oder zu verkaufen.

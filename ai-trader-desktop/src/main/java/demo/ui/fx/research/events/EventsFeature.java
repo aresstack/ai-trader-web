@@ -33,12 +33,14 @@ import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Isin;
+import com.aresstack.aitrader.domain.MarketScope;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.present.Presentable;
 import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.research.news.MarketIntel;
 import demo.ui.fx.research.sources.SourceCatalog;
 import javafx.beans.value.ObservableValue;
+import javafx.collections.ObservableMap;
 import javafx.scene.Node;
 
 import java.time.Duration;
@@ -140,6 +142,8 @@ public final class EventsFeature {
                 @Override public Presentable presentable() { return view.presentable(); }
                 @Override public void apply(PanelState panelState) { }
                 @Override public void selectionChanged(Selection selection) { view.show(selection == null ? null : selection.instrument()); }
+                @Override public void scopeChanged(MarketScope scope) { view.narrow(scope); }
+                @Override public ObservableMap<MarketScope.Part, String> outOfScope() { return view.gaps(); }
                 @Override public void close() { view.close(); }
             };
         });

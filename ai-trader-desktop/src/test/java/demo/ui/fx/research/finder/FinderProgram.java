@@ -40,6 +40,7 @@ abstract class FinderProgram {
             desk.stage().setHeight(1080);
             return null;
         });
+        suggestions(true);
     }
 
     @AfterAll static void stop() throws Exception {
@@ -60,6 +61,15 @@ abstract class FinderProgram {
     }
 
     // ── The user ──────────────────────────────────────────────
+
+    /** The tests of the suggestions turn to them once; the window itself begins with the whole list. */
+    static void suggestions(boolean wanted) throws Exception {
+        onFx(() -> {
+            FinderDesk shared = desk.services().find(FinderDesk.class).orElseThrow();
+            for (FinderKind kind : FinderKind.values()) shared.criteria(kind, !wanted);
+            return null;
+        });
+    }
 
     String open(PanelKind kind, Instrument instrument) throws Exception {
         String panel = desk.run(WorkspaceCommand.OpenInstrumentPanel.of(kind, instrument, null));

@@ -313,7 +313,7 @@ final class WayBack {
             List<WatchlistEntry> added = list.entries().stream().filter(entry -> before == null || !before.contains(entry.listing().id())).toList();
             if (before != null && added.isEmpty()) return null;
             int count = added.size();
-            String what = before == null ? "„" + list.name() + "“ mit " + (count == 1 ? "einem Wert" : count + " Werten") + " angelegt"
+            String what = before == null ? "„" + list.name() + "“" + (count == 0 ? "" : count == 1 ? " mit einem Wert" : " mit " + count + " Werten") + " angelegt"
                     : (count == 1 ? "„" + added.getFirst().instrumentName() + "“" : count + " Werte") + " zu „" + list.name() + "“ hinzugefügt";
             Set<ListingId> ids = added.stream().map(entry -> entry.listing().id()).collect(Collectors.toSet());
             return new Step(what, () -> {

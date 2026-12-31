@@ -66,6 +66,8 @@ public final class EntryFinder implements AutoCloseable {
     private final Map<String, Found> known = new ConcurrentHashMap<>();
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
     private volatile boolean unsaved;
+    /** Whether something was not to be found since the listeners were told last. */
+    private volatile boolean missed;
 
     /** @param lists the lists of the user; their entries need no search */
     public EntryFinder(Supplier<List<Watchlist>> lists, Source source, Store store, Clock clock, Executor worker, Duration pause) {
@@ -73,7 +75,7 @@ public final class EntryFinder implements AutoCloseable {
         this.source = source;
         this.store = store;
         this.clock = clock;
-        queue = new ReadingQueue<>(this::read, InstrumentRef::key, worker, clock, pause, this::save);
+        queue = new ReadingQueue<>(this::read, InstrumentRef::key, worker, clock, pause, this::done);
         worker.execute(this::load);
     }
 
@@ -124,14 +126,22 @@ public final class EntryFinder implements AutoCloseable {
         // What the last run knew may only just have been read.
         Found before = known.get(security.key());
         if (before != null && Duration.between(before.at(), clock.instant()).compareTo(HOLDS) <= 0) return true;
+        missed = true;
         Optional<WatchlistEntry> entry = source.find(security);
-        entry.ifPresent(answer -> {
-            known.put(security.key(), new Found(answer.withGroup(""), clock.instant()));
-            unsaved = true;
-        });
-        // Also a list that waits for nothing any more has something to say.
+        if (entry.isEmpty()) return false;
+        known.put(security.key(), new Found(entry.get().withGroup(""), clock.instant()));
+        unsaved = true;
+        missed = false;
         listeners.forEach(Runnable::run);
-        return entry.isPresent();
+        return true;
+    }
+
+    /** Nothing is left to ask for. Also a list that waits in vain has something to say, and only now it is known that it does. */
+    private void done() {
+        save();
+        if (!missed) return;
+        missed = false;
+        listeners.forEach(Runnable::run);
     }
 
     private void save() {

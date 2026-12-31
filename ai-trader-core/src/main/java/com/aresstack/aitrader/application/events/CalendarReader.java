@@ -17,6 +17,11 @@ public interface CalendarReader {
     /** What the user holds or watches, with the underlyings of the products among it. */
     List<OwnValue> own();
 
+    /** Tells which of the dates belong to a country, a part of the world, an index or a line of business. */
+    default CalendarScope scope() {
+        return CalendarScope.standard();
+    }
+
     /**
      * Somebody has these days on the screen, and the calendar knows nothing about them yet: their reports and figures are
      * read before everything else. Returns at once; {@link #between} has them as soon as they are there.

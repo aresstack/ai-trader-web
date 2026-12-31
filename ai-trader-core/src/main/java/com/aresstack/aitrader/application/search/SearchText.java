@@ -32,6 +32,12 @@ public final class SearchText {
         return core(words(fold(left))).equals(core(words(fold(right))));
     }
 
+    /** Whether two names have a word in common that says something about the company. */
+    public static boolean related(String left, String right) {
+        List<String> known = core(words(fold(right)));
+        return core(words(fold(left))).stream().anyMatch(known::contains);
+    }
+
     /** Lower case, umlauts written out, no accents, every separator one blank. */
     static String fold(String text) {
         if (text == null || text.isBlank()) return "";

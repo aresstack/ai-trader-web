@@ -354,7 +354,7 @@ ist, samt der ganzen Karte des Landes. Das Fenster öffnet sich dabei von selbst
 
 ## Nächste Schritte
 
-1. Auch Nachrichten, Screener und Ereigniskalender folgen dem Land (`PanelKind.narrowedBy()`).
+1. Auch der Screener folgt dem Land (`PanelKind.narrowedBy()`), so wie Nachrichten und Ereigniskalender.
 2. Fokus des Landes an die Meldungen weitergeben (Klick auf die Zahl öffnet die Meldungen des Landes).
 3. Suche lädt den besten Treffer sofort; leere „Kein Instrument ausgewählt"-Fenster entfallen in
    den Vorlagen.
