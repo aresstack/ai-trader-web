@@ -1,0 +1,37 @@
+# The lines of business of the market overview, written by hand (2026-12-31), in alphabetical order.
+# name <tab> its industries, those of the company directory separated by commas, or * for the whole sector of that name <tab> what
+# comdirect calls it, separated by | <tab> other words somebody may look for, separated by |
+#
+# Names are those the globe uses (impact/industry-groups.tsv) wherever the industries are the same. "Banken", "Biotech" and the
+# like are lines of their own here because comdirect has an index for exactly them. An industry may belong to several lines.
+
+Autos	Autohersteller,Autozulieferer,Autohandel	Automobile	Auto|Automobil|Fahrzeuge|Lkw
+Banken	Banken	Banken	Bank|Geldinstitute
+Bau und Baustoffe	Bau und Baustoffe,Wohnungsbau		Bauwirtschaft|Zement|Hausbau
+Bergbau und Metalle	Metalle und Bergbau,Gold und Silber		Minen|Stahl|Kupfer|Rohstoffe
+Biotech	Biotechnologie	Biotechnologie	Gentechnik
+Chemie	Chemie	Chemie	Kunststoffe|Dünger
+Dienstleister	Dienstleister für Firmen,Entsorgung,Vermietung und Leasing,Bildung und Dienste für Privatkunden		Zeitarbeit|Müll
+Elektronik und Geräte	Elektronikbauteile,Computer und Geräte,Netzwerk- und Funktechnik	Hardware	Smartphones
+Elektrotechnik	Elektrotechnik		Stromnetze|Automatisierung
+Finanzdienste	Kreditgeber,Zahlungsdienste,Vermögensverwalter und Börsen		Finanzen|Kreditkarten|Fonds
+Halbleiter	Halbleiter	Halbleiter	Chips
+Handel	Einzelhandel,Supermärkte,Online-Handel,Großhandel	Einzelhandel	Händler|Onlinehandel
+Immobilien	Immobilien	Immobilien	Wohnungen|REIT
+Industrie	*	Industrie	
+Internet	Internet	Internet	Suchmaschinen|Soziale Medien
+Konsumgüter	Haushalt und Körperpflege,Möbel und Hausgeräte,Mode und Luxus		Konsum|Kosmetik|Kleidung|Schuhe
+Lebensmittel und Getränke	Lebensmittel,Getränke,Tabak	Essen & Trinken	Essen und Trinken|Nahrungsmittel|Bier
+Luftfahrt und Rüstung	Luftfahrt und Rüstung		Verteidigung|Raumfahrt|Flugzeugbau
+Maschinenbau	Maschinenbau		Anlagenbau
+Medien und Spiele	Medien und Unterhaltung,Videospiele		Fernsehen|Streaming|Musik|Kino
+Öl und Gas	Öl und Gas,Öl-Dienstleister	Energie	Erdöl|Erdgas|Pipelines
+Papier und Verpackung	Verpackung und Papier		Holz
+Pharma und Gesundheit	Pharma,Biotechnologie,Labore und Auftragsforschung,Medizintechnik,Gesundheitsdienste,Krankenversicherer	Gesundheit	Arzneimittel|Medikamente|Kliniken
+Reisen und Freizeit	Reisen und Freizeit,Fluggesellschaften,Restaurants	Freizeit	Hotels|Airlines|Tourismus
+Software	Software,IT-Dienstleister	Software|IT-Services	IT-Dienste|Cloud|IT-Sicherheit
+Strom und Wasser	Versorger,Erneuerbare Energien	Versorger	Solar|Windkraft|Atomkraft|Energieversorger
+Technologie	*	Technologie	Technik|Tech
+Telekommunikation	Telekommunikation	Kommunikation	Telekom|Mobilfunk
+Transport und Logistik	Transport und Logistik,Eisenbahn		Bahn|Schiffe|Spedition|Post
+Versicherungen	Versicherungen		Versicherer

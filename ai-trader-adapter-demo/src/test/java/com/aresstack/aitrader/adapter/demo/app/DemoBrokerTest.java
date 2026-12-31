@@ -276,14 +276,13 @@ class DemoBrokerTest {
         broker.shutdown();
     }
 
-    @Test void indexesCoverEveryCompanyAndCompareCompleteSnapshots() {
+    @Test void theIndexOfAMarketHasAllItsCompaniesAndCompleteSnapshotsCompare() {
         DemoBroker broker = connected();
         IndexCatalog catalog = broker.indexCatalogPort().collectCatalog(IndexCatalogPort.Progress.NONE);
         assertTrue(catalog.indexes().size() > 3);
         IndexComposition all = broker.indexMembersPort().collectMembers(catalog.byIsin(DemoIndexes.ALL_ISIN).orElseThrow());
         assertTrue(all.complete());
         assertEquals(DemoCompanies.all().size(), all.members().size());
-        Set<String> inSectors = new HashSet<>();
         List<IndexComposition> sectors = new ArrayList<>();
         for (var index : catalog.indexes()) {
             assertTrue(Isin.valid(index.isin()));
@@ -291,10 +290,9 @@ class DemoBrokerTest {
             assertEquals(1, index.sectors().size());
             IndexComposition members = broker.indexMembersPort().collectMembers(index);
             assertEquals(index.constituentCount(), members.members().size());
-            members.members().forEach(member -> inSectors.add(member.isin()));
+            assertTrue(DemoIndexes.baskets().stream().anyMatch(market -> members.members().stream().allMatch(member -> market.pointsPerPrice(member.isin()).isPresent())), "one market each: " + index.name());
             sectors.add(members);
         }
-        assertEquals(DemoCompanies.everywhere().size(), inSectors.size(), "every company belongs to exactly one sector index");
         IndexComposition.Change change = broker.indexMembersPort().compare(sectors.get(0), sectors.get(1));
         assertEquals(sectors.get(1).members().size(), change.added().size());
         assertEquals(sectors.get(0).members().size(), change.removed().size());

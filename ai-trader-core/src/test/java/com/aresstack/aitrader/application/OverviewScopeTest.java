@@ -1,8 +1,6 @@
 package com.aresstack.aitrader.application;
 
 import com.aresstack.aitrader.application.MarketMap.Filter;
-import com.aresstack.aitrader.application.briefing.CompanyDirectory;
-import com.aresstack.aitrader.application.research.sectors.StockSectors;
 import com.aresstack.aitrader.domain.IndexCatalog;
 import com.aresstack.aitrader.domain.IndexComposition;
 import com.aresstack.aitrader.domain.IndexMember;
@@ -71,20 +69,13 @@ class OverviewScopeTest {
         assertNull(OverviewScope.of(Filter.ALL.withSector("Wasser")).branch(), "a sector that has come up since");
     }
 
-    @Test void everySectorOfComdirectHasTheNameTheOtherWindowsUse() {
-        List<String> industries = CompanyDirectory.bundled().industries();
-        for (String name : List.of("Automobile", "Banken", "Biotechnologie", "Chemie", "Einzelhandel", "Energie", "Essen & Trinken", "Freizeit", "Gesundheit",
-                "Halbleiter", "Hardware", "Immobilien", "Industrie", "Internet", "IT-Services", "Kommunikation", "Software")) {
+    @Test void aLineOfBusinessGoesToTheOtherWindowsAndComesBackAsTheSameChoice() {
+        for (String name : MARKET.sectors()) {
+            if (name.equals("Wasser")) continue;
             Branch branch = OverviewScope.of(Filter.ALL.withSector(name)).branch();
             assertNotNull(branch, name);
-            assertTrue(industries.containsAll(branch.industries()), name + ": " + branch);
-            for (String industry : branch.industries()) {
-                String isin = CompanyDirectory.bundled().members(industry).stream()
-                        .filter(each -> new StockSectors().find(each).filter(share -> share.sector() == branch.sector()).isPresent()).findFirst().orElse(null);
-                assertNotNull(isin, name + " has companies in " + branch);
-            }
-            // The way back leads to the same choice.
-            assertEquals(Optional.of(name), ComdirectSectors.name(branch));
+            assertEquals(name, branch.name());
+            assertEquals(Filter.ALL.withSector(name), WORDS.show(Filter.ALL, branch));
         }
     }
 
@@ -116,7 +107,6 @@ class OverviewScopeTest {
         assertEquals(Place.country("DE", "Deutschland"), OverviewScope.of(germany).place());
         assertEquals(germany, WORDS.show(euro, Place.country("DE", "Deutschland")));
         assertEquals(EURO, OverviewScope.of(germany.withCountry(null)).place());
-        assertEquals(List.of("Europa"), MARKET.byRegion(euro).stream().map(MarketMap.RegionGroup::name).toList());
     }
 
     @Test void aRegionThatLiesInTheAreaCountsUntilTheMembersAreKnown() {
@@ -146,14 +136,18 @@ class OverviewScopeTest {
         assertEquals(Set.of(), MARKET.index(WORLD.isin()).orElseThrow().place().countries());
     }
 
-    @Test void aWholeSectorIsSeveralSectorsHere() {
+    @Test void aWholeSectorHasTheIndexesOfAllLinesOfBusinessInIt() {
         Filter technology = WORDS.show(Filter.ALL.withSector("Chemie"), Branch.of(Sector.TECHNOLOGY));
-        assertNull(technology.sector());
+        assertEquals(Filter.ALL.withSector("Technologie"), technology);
         assertEquals(List.of("DAXsubsector Semiconductors", "Dow Jones U.S. Software Index"), names(technology));
-        assertEquals(List.of("Halbleiter", "Software"), MARKET.bySector(technology).stream().map(MarketMap.Group::name).toList());
-        assertEquals(6, MARKET.companies(technology).size());
+        assertEquals(9, MARKET.companies(technology).size(), "three of them are only in the lists of whole markets");
         assertEquals(Branch.of(Sector.TECHNOLOGY), OverviewScope.of(technology).branch());
         assertEquals(Filter.ALL.withSector("Halbleiter"), WORDS.show(technology, Branch.of(Sector.TECHNOLOGY, "Halbleiter")));
+        // One the overview has no name for stays what it is, and finds what belongs to it for the better part.
+        Filter materials = WORDS.show(Filter.ALL, Branch.of(Sector.MATERIALS));
+        assertNull(materials.sector());
+        assertEquals(List.of("DAXsector Chemicals"), names(materials));
+        assertEquals(Branch.of(Sector.MATERIALS), OverviewScope.of(materials).branch());
     }
 
     @Test void aListThatGoesByWholeSectorsKnowsThemAsWell() {
@@ -170,16 +164,25 @@ class OverviewScopeTest {
         Filter filter = WORDS.show(Filter.ALL, digital);
         assertEquals(List.of("DAXsubsector Semiconductors", "Dow Jones U.S. Software Index"), names(filter));
         assertEquals(digital, OverviewScope.of(filter).branch(), "the word the user knows stays");
-        Branch cars = new Branch("Autos", Sector.DISCRETIONARY, Set.of("Autohersteller", "Autozulieferer", "Autohandel"));
-        assertEquals(List.of("Automobile"), ComdirectSectors.names(cars));
-        assertEquals(List.of("Automobile"), ComdirectSectors.names(Branch.of(Sector.DISCRETIONARY, "Autozulieferer")));
-        assertEquals(List.of("Energie"), ComdirectSectors.names(Branch.of(Sector.UTILITIES)));
+        assertEquals(8, MARKET.companies(filter).size(), "those of the two indexes, and a maker of chips each from the Netherlands and Japan");
+    }
+
+    /** Narrower than any line of business here: the indexes are those of the line it is in, the companies its own alone. */
+    @Test void ofASingleIndustryOnlyItsOwnCompaniesAreLeft() {
+        Branch devices = Branch.of(Sector.TECHNOLOGY, "Computer und Geräte");
+        MarketIndex american = index("US6488151084", "S&P 500 INDEX,RTH", region("USA")), electronics = index("DE0007238230", "DAXsubsector Electronic Components", sector("Hardware"));
+        MarketMap market = MarketMap.of(new IndexCatalog(AT, "Comdirect", "", List.of(american, electronics)),
+                isin -> isin.equals(american.isin()) ? Optional.of(members(american, "US0378331005", "US5949181045")) : Optional.empty());
+        Filter filter = new OverviewScope(market).show(Filter.ALL, devices);
+        assertEquals(devices, filter.more().branch());
+        assertEquals(List.of("US0378331005"), market.companies(filter).stream().map(MarketMap.Company::isin).toList());
+        assertEquals(List.of(electronics), market.indexes(filter).stream().map(MarketMap.IndexEntry::index).toList());
     }
 
     @Test void placeAndSectorHoldTogether() {
         Filter filter = WORDS.show(WORDS.show(Filter.ALL, Place.country("DE", "Deutschland")), Branch.of(Sector.TECHNOLOGY));
         assertEquals(List.of("DAXsubsector Semiconductors"), names(filter));
-        assertEquals(List.of("Chemie"), MARKET.bySector(filter.withSector("Chemie")).stream().map(MarketMap.Group::name).toList());
+        assertEquals(List.of("DAXsector Chemicals"), names(filter.withSector("Chemie")));
     }
 
     // ── Back to everything ─────────────────────────────────────

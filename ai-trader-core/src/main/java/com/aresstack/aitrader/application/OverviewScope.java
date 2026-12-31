@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application;
 
+import com.aresstack.aitrader.application.indexes.BranchGuide;
 import com.aresstack.aitrader.domain.MarketGeography;
 import com.aresstack.aitrader.domain.MarketScope;
 import com.aresstack.aitrader.domain.MarketScope.Branch;
@@ -13,12 +14,12 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Between the choices of the market overview, which have Comdirect's names, and what all windows with a list
- * understand ({@link MarketScope}): "Asien" and "Japan" are places everywhere, "Hardware" is a line of business.
+ * Between the choices of the market overview and what all windows with a list understand ({@link MarketScope}): "Asien" and
+ * "Japan" are places everywhere, "Autos" is a line of business.
  *
- * <p>The other way round the overview takes what it can: a country it knows, one of its regions or sectors by the
- * choice of that name; an index, an area such as the euro area and a whole sector such as "Technologie" as they are
- * ({@link MarketMap.Filter#more}). For the rest it says what is missing.
+ * <p>The other way round the overview takes what it can: a country it knows, one of its regions or lines of business
+ * ({@link BranchGuide}) by the choice of that name; an index, an area such as the euro area and a line of business it has no
+ * name for, such as "Fluggesellschaften", as they are ({@link MarketMap.Filter#more}). For the rest it says what is missing.
  */
 public final class OverviewScope {
     private final MarketMap market;
@@ -31,7 +32,7 @@ public final class OverviewScope {
 
     /** What the choice means to other windows; "Welt" and "Rohstoffe" are no places, they stay in the overview. */
     public static MarketScope of(MarketMap.Filter filter) {
-        return new MarketScope(place(filter), filter.sector() != null ? ComdirectSectors.branch(filter.sector()).orElse(null) : filter.more().branch());
+        return new MarketScope(place(filter), filter.sector() != null ? BranchGuide.bundled().branch(filter.sector()).orElse(null) : filter.more().branch());
     }
 
     private static Place place(MarketMap.Filter filter) {
@@ -62,8 +63,8 @@ public final class OverviewScope {
 
     /** The filter that shows a line of business, starting from what is chosen now. */
     public MarketMap.Filter show(MarketMap.Filter now, Branch branch) {
-        if (branch == null || !knows(branch)) return now.sector() != null && ComdirectSectors.branch(now.sector()).isEmpty() ? now : now.withBranch(null);
-        return ComdirectSectors.name(branch).map(now::withSector).orElseGet(() -> now.withBranch(branch));
+        if (branch == null || !knows(branch)) return now.sector() != null && BranchGuide.bundled().branch(now.sector()).isEmpty() ? now : now.withBranch(null);
+        return BranchGuide.bundled().exactly(branch).map(same -> now.withSector(same.name())).orElseGet(() -> now.withBranch(branch));
     }
 
     /** Why the overview cannot be narrowed to a part of the scope, in a sentence; no entry for what it can use. */
@@ -87,6 +88,7 @@ public final class OverviewScope {
     }
 
     private boolean knows(Branch branch) {
-        return ComdirectSectors.belongs(market.sectors(), branch);
+        List<String> present = market.sectors();
+        return present.contains(branch.name()) || BranchGuide.bundled().within(branch).stream().anyMatch(present::contains);
     }
 }

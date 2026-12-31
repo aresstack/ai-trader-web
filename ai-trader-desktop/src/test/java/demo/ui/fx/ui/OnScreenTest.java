@@ -55,6 +55,32 @@ class OnScreenTest {
         });
     }
 
+    @Test void whatIsAskedForOutOfSightIsDoneOnceWhenItIsSeen() throws Exception {
+        onFx(() -> {
+            WhenSeen writing = new WhenSeen(node, () -> told.add(true));
+            writing.run();
+            assertEquals(List.of(), told, "in no window yet");
+            new Scene(root);
+            assertEquals(List.of(true), told);
+            writing.run();
+            assertEquals(List.of(true, true), told, "at once while it is seen");
+            front.setVisible(false);
+            writing.run();
+            writing.run();
+            assertEquals(2, told.size());
+            front.setVisible(true);
+            assertEquals(3, told.size(), "asked twice, done once");
+            front.setVisible(false);
+            front.setVisible(true);
+            assertEquals(3, told.size(), "nothing new, nothing to do");
+            front.setVisible(false);
+            writing.run();
+            writing.forget();
+            front.setVisible(true);
+            assertEquals(3, told.size(), "closed meanwhile");
+        });
+    }
+
     @Test void followsItToAnotherPlace() throws Exception {
         onFx(() -> {
             new Scene(root);

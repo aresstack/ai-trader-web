@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
 
-/** Companies with their prices: those in an index, the winners of the day first, or all of a country or a line of business. */
+/** Companies with their prices: those in an index or a line of business, the winners of the day first, or all of a country. */
 final class ShareTable extends TableView<ShareRow> {
     private final CellTip tips = new CellTip();
     private final ObservableList<ShareRow> rows = FXCollections.observableArrayList();
@@ -58,17 +58,16 @@ final class ShareTable extends TableView<ShareRow> {
                 isin = quotes.text("share-isin", "ISIN", Quoted::isin, Quoted::isin), time = quotes.time("share-time");
         getColumns().setAll(List.of(name, price, change, course, week, month, year, high, country, sector, indexes, isin, time));
         if (!wide) winnersOrLosers(change);
-        TableColumns fit = quotes.filledByName(TableColumns.of(this, id + "-list"), name).always(name, change).numbers(price, change, week, month, year, high, indexes, time);
+        TableColumns fit = quotes.filledByName(TableColumns.of(this, id + "-list"), name, QuoteColumns.NAME).always(name, change).numbers(price, change, week, month, year, high, indexes, time);
         if (wide) fit.optional(price, country, sector, course, month, year, week, high, indexes, time, isin).offAtFirst(indexes, time, isin);
         else fit.optional(price, course, month, year, week, high, time, country, sector, indexes, isin).offAtFirst(time, country, sector, indexes, isin);
         columns = fit.explain(change, "Veränderung am letzten Handelstag." + (wide ? "" : " Ein Klick stellt die größten Verlierer nach oben, noch einer wieder die Gewinner."))
-                .explain(course, "Schlusskurse der letzten drei Monate. Grün heißt höher als am Anfang, rot tiefer.")
                 .explain(high, "So weit steht der Kurs unter dem höchsten der letzten zwölf Monate.")
                 .explain(country, "Das Land, in dem das Unternehmen seinen Sitz hat.")
-                .explain(sector, "Aus den Branchenindizes, in denen das Unternehmen ist.")
+                .explain(sector, "Die Branche, in der das Unternehmen arbeitet.")
                 .explain(indexes, "In so vielen Indizes ist das Unternehmen.")
                 .explain(time, "Von wann der Kurs ist.")
-                .explain(name, wide ? "Die bekanntesten stehen oben. Ein Klick ordnet nach dem Alphabet." : "Die Werte im Index. Ein Klick ordnet nach dem Alphabet.")
+                .explain(name, wide ? "Die bekanntesten stehen oben. Ein Klick ordnet nach dem Alphabet." : "Ein Klick ordnet nach dem Alphabet.")
                 .install();
         setSortPolicy(table -> {
             arrange();
@@ -108,10 +107,9 @@ final class ShareTable extends TableView<ShareRow> {
         return ((ShareRow) row).company();
     }
 
-    /** The line of business the program knows a company by, else that of the index it is in. */
+    /** The narrowest line of business it belongs to: "Biotech" rather than "Pharma und Gesundheit". */
     private static String sector(Quoted row) {
-        String known = row.facts() == null ? "" : row.facts().sector().map(sector -> sector.label()).orElse("");
-        return known.isEmpty() ? String.join(", ", company(row).sectors()) : known;
+        return company(row).sectors().stream().findFirst().orElse("");
     }
 
     private TableRow<ShareRow> row(DesktopContext context) {
@@ -162,6 +160,12 @@ final class ShareTable extends TableView<ShareRow> {
         int at = selected == null ? -1 : rows.indexOf(selected);
         if (at >= 0) getSelectionModel().clearAndSelect(at);
         else getSelectionModel().clearSelection();
+    }
+
+    /** How far back the small lines go from now on. */
+    void span(LineSpan span) {
+        quotes.span(span);
+        arrange();
     }
 
     /** Selects a company and brings it into view; false when it is not in the list. */

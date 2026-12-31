@@ -1,16 +1,39 @@
 package demo.ui.fx.research.indexes;
 
-/** A line of the index list. */
+/** A line of one of the lists of indexes. */
 sealed interface Line {
-    /** Above the indexes of a country or a line of business. */
+    /** Above the indexes of a country, or above the lines of business of a place. */
     record Heading(String name) implements Line {
     }
 
-    /** @param name what the index is called there; below "Branchen USA" it need not say its country again */
+    /**
+     * An index.
+     *
+     * @param name what it is called there; below "Branchen USA" it need not say its country again
+     */
     record Entry(IndexRow index, String name) implements Line {
     }
 
-    /** Brings the indexes of a heading that are not shown at first, or takes them away again. */
+    /**
+     * A line of business; the indexes that stand for it are the entries below it.
+     *
+     * @param told what it is measured by, in a few words
+     * @param open whether its indexes are shown
+     */
+    record Business(BranchRow branch, String told, boolean open) implements Line {
+    }
+
+    /** Brings what a heading does not show at first, or takes it away again. */
     record More(String heading, int count, boolean open) implements Line {
+    }
+
+    /** What stands there with a price; null for a heading and for "9 weitere". */
+    default Quoted row() {
+        return switch (this) {
+            case Entry entry -> entry.index();
+            case Business business -> business.branch();
+            case Heading heading -> null;
+            case More more -> null;
+        };
     }
 }
