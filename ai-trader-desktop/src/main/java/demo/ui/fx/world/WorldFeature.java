@@ -5,9 +5,11 @@ import com.aresstack.aitrader.adapter.demo.app.DemoWorld;
 import com.aresstack.aitrader.adapter.demo.app.DemoWorldDates;
 import com.aresstack.aitrader.adapter.demo.app.DemoWorldMarkets;
 import com.aresstack.aitrader.application.MarketOverview;
+import com.aresstack.aitrader.application.briefing.WorldAround;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.events.EventQuery;
 import com.aresstack.aitrader.application.events.GermanMoment;
+import com.aresstack.aitrader.application.impact.AroundCompany;
 import com.aresstack.aitrader.application.impact.CaseMoves;
 import com.aresstack.aitrader.application.impact.Companies;
 import com.aresstack.aitrader.application.impact.Company;
@@ -43,12 +45,15 @@ import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.BrokerInstruments;
 import demo.ui.fx.DemoMode;
 import demo.ui.fx.SelectionDefaults;
+import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.research.news.MarketIntel;
+import demo.ui.fx.ui.MenuTips;
 import demo.ui.fx.workspace.ActiveDesk;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
+import javafx.scene.control.MenuItem;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -63,6 +68,8 @@ import java.util.Optional;
 public final class WorldFeature {
     /** Like the calendar's own upkeep; whoever pages further makes it read on. */
     private static final int DATES_AHEAD = 35;
+    /** Among the entries that look at a security, see {@link InstrumentActions#register}. */
+    private static final int MENU = 440;
 
     private WorldFeature() {
     }
@@ -116,11 +123,32 @@ public final class WorldFeature {
                 () -> services.find(ActiveDesk.class).ifPresent(front -> front.get().execute(WorkspaceCommand.OpenPanel.of(PanelKind.WORLD))),
                 context.worker());
         services.provide(WorldDesk.class, desk);
+        services.provide(WorldAround.Source.class, new AroundCompany(impact, own::share));
+        WorldOfShare around = new WorldOfShare() {
+            @Override public boolean knows(Instrument security) {
+                return own.share(security).isPresent();
+            }
+
+            @Override public void show(Instrument security, String event) {
+                own.share(security).ifPresent(company -> desk.ask(new WorldDesk.Question(company, event)));
+            }
+        };
+        services.provide(WorldOfShare.class, around);
+        services.find(InstrumentActions.class).ifPresent(actions -> actions.register("world", MENU, target -> entry(around, target.instrument())));
 
         WorldTools.register(setup.tools(), situation, countries, MarketCentres.major(), politics, places, zone);
         ImpactTools.register(setup.tools(), impact);
         IndustryTools.register(setup.tools(), book, countries);
         GlobeTools.register(setup.tools(), desk);
+    }
+
+    /** "Weltlage zur Aktie" in the menu of every share, and of every product on one. */
+    private static List<MenuItem> entry(WorldOfShare around, Instrument security) {
+        if (!around.knows(security)) return List.of();
+        MenuItem item = new MenuItem("Weltlage zur Aktie");
+        item.setId("world-of-share");
+        item.setOnAction(event -> around.show(security, null));
+        return List.of(MenuTips.tip(item, "Welche Vorgänge in der Welt die Aktie treffen, ob sie helfen oder schaden, und in welchen Ländern die Firma ihr Geschäft macht"));
     }
 
     /** Elections, summits, deadlines and rate decisions stand in the calendar like every other date, also when it has been read before. */

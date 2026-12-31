@@ -48,11 +48,12 @@
   {
     "id": "indikatoren-speichern",
     "question": "Wie speichere ich meine Indikatoren für den nächsten Chart?",
-    "also": ["Indikatorprofil", "Indikatoren merken", "gleiche Indikatoren in jedem Chart", "Standard für neue Charts"],
+    "also": ["Vorlage für den Chart", "Aussehen des Charts speichern", "Chart immer gleich einstellen", "Indikatorprofil", "Indikatoren merken", "gleiche Indikatoren in jedem Chart", "Standard für neue Charts"],
     "window": "chart",
-    "answer": "Öffne im Chart das Symbol „Indikatoren“. Ganz oben speicherst du die Auswahl als Profil unter einem eigenen Namen.\nMit „Standard für neue Charts“ startet jeder neue Chart gleich damit.",
+    "answer": "Speichere das Aussehen des Charts als Vorlage: In den „Chart-Einstellungen“ unter „Vorlage“ steht dafür „Als Vorlage speichern“. Sie merkt sich die Indikatoren, die Darstellung und den Zeitraum, und du kannst abwählen, was nicht dazugehören soll.\nIn jedem anderen Chart reicht dort ein Klick auf ihren Namen. Mit „Vorgabe für Aktien“ beginnt jeder neue Chart einer Aktie gleich so, und für Indizes und Scheine geht das genauso.",
     "steps": [
-      {"say": "Oben in dieser Liste stehen die Profile.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Indikatoren"}}]}
+      {"say": "Hier stehen deine Vorlagen, und hier speicherst du neue.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}, {"point": {"window": "chart", "target": "Chart-Einstellungen > Vorlage"}}]},
+      {"say": "Beim Auswählen der Indikatoren findest du sie noch einmal, ganz unten in der Liste.", "do": [{"point": {"window": "chart", "target": "Indikatoren"}}]}
     ],
     "lesson": "chart/indikatoren"
   },

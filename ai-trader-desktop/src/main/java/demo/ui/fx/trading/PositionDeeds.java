@@ -7,9 +7,7 @@ import com.aresstack.aitrader.application.trading.position.PositionNote;
 import com.aresstack.aitrader.application.trading.position.PositionNote.Step;
 import com.aresstack.aitrader.application.trading.position.WatchedPosition;
 import com.aresstack.aitrader.application.workspace.PanelKind;
-import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
-import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
@@ -144,12 +142,7 @@ final class PositionDeeds implements AutoCloseable {
             return;
         }
         account(position);
-        FxWorkspace desk = workspace.get();
-        desk.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, position.instrument(), position.listing())).thenAccept(selected -> {
-            if (!selected.ok()) return;
-            desk.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
-            desk.execute(new WorkspaceCommand.PrepareOrder(WorkspaceState.DEFAULT_GROUP, OrderDraft.Side.SELL, null, quantity, null, null, null));
-        });
+        workspace.get().execute(WorkspaceCommand.PrepareOrder.of(position.instrument(), position.listing()).with(OrderDraft.Side.SELL, null, quantity, null));
     }
 
     /** The orders that hold its pieces, in the account it lies in. */

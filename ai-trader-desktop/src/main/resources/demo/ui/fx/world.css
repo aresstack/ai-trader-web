@@ -57,6 +57,15 @@
 /* A strait or another spot somebody speaks of. */
 .globe-label.pin { -fx-text-fill: #1a1208; -fx-font-weight: bold; -fx-font-size: 12px; -fx-padding: 1 6 1 6; -fx-background-color: #f2c879; }
 .globe-pin { -fx-fill: rgba(242, 200, 121, 0.25); -fx-stroke: #f2c879; -fx-stroke-width: 2; }
+/* Where a company sells: a bright arc to each country; what it buys comes along a dashed one. */
+.globe-arc { -fx-stroke: #a6e3ff; -fx-stroke-line-cap: round; -fx-stroke-line-join: round; -fx-opacity: 0.95; }
+.globe-arc.bought { -fx-stroke: #f2c879; -fx-stroke-dash-array: 3 7; }
+.globe-arc-glow { -fx-stroke: rgba(108, 196, 230, 0.20); -fx-stroke-line-cap: round; -fx-stroke-line-join: round; }
+.globe-arc-glow.bought { -fx-stroke: rgba(242, 200, 121, 0.14); }
+.globe-arc-end { -fx-fill: #e8f7ff; -fx-stroke: #12202c; -fx-stroke-width: 1; }
+.globe-arc-end.bought { -fx-fill: #f2c879; }
+.globe-label.arc { -fx-text-fill: #e8f7ff; -fx-font-weight: bold; -fx-font-size: 12px; -fx-padding: 1 5 1 5; -fx-background-color: rgba(12, 16, 22, 0.78); }
+.globe-label.arc.bought { -fx-text-fill: #f2c879; }
 .globe-hover {
     -fx-text-fill: #e8f7ff;
     -fx-font-size: 12px;

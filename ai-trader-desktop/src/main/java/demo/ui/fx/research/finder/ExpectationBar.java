@@ -16,6 +16,7 @@ import demo.ui.fx.research.trader.TraderProfilePane;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.ui.TextWidths;
 import demo.ui.fx.ui.Ui;
 import demo.ui.fx.ui.ValueChip;
 import javafx.geometry.Pos;
@@ -28,10 +29,10 @@ import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.Tooltip;
-import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.text.Font;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -51,6 +52,11 @@ final class ExpectationBar extends HBox {
     private static final String ALL_ISSUERS = "";
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMANY), DAY_AND_TIME = DateTimeFormatter.ofPattern("dd.MM. HH:mm", Locale.GERMANY);
     private static final double VIEW_WIDTH = 104, LEVEL_WIDTH = 112, TERM_WIDTH = 96, KINDS_WIDTH = 190, ISSUER_WIDTH = 142;
+    /** Room for "8 von 9" with the turning wheel, also while only the time stands there. */
+    private static final double STATE_WIDTH = 68;
+    /** The font of the dropdowns, and what stands around their text: the arrow and the edges. */
+    private static final Font CHOICE_FONT = Font.font("Segoe UI", 12);
+    private static final double AROUND = 34;
 
     /** What the user does here. */
     interface Wishes {
@@ -133,19 +139,15 @@ final class ExpectationBar extends HBox {
         status.getStyleClass().add("caption");
         status.setMinWidth(Region.USE_PREF_SIZE);
 
-        FlowPane parts = new FlowPane(8, 3, group(view, to, target, chart), termBox(), group(word("Stopp"), stop), money, errand);
-        if (window != null) parts.getChildren().add(group(kinds, issuer));
-        parts.setRowValignment(javafx.geometry.VPos.CENTER);
-        parts.setPrefWrapLength(1);
-        parts.setMinWidth(0);
-        HBox.setHgrow(parts, Priority.ALWAYS);
+        List<Node> parts = new ArrayList<>(List.of(group(view, to, target, chart), termBox(), group(word("Stopp"), stop), money, errand));
+        if (window != null) parts.add(group(kinds, issuer));
         HBox state = group(turning, status);
-        state.setMinWidth(Region.USE_PREF_SIZE);
         state.setMinHeight(Ui.CONTROL_HEIGHT);
         state.setMaxHeight(Ui.CONTROL_HEIGHT);
+        SentencePane sentence = new SentencePane(state, STATE_WIDTH, parts);
+        HBox.setHgrow(sentence, Priority.ALWAYS);
         setAlignment(Pos.TOP_LEFT);
-        setSpacing(8);
-        getChildren().addAll(parts, state);
+        getChildren().add(sentence);
         busy(false);
         errand(null);
     }
@@ -281,7 +283,13 @@ final class ExpectationBar extends HBox {
     void look(Kinds chosen, View expected, boolean index) {
         filling = true;
         kinds.show(chosen, expected, index);
+        fit(kinds, chosen.label(), KINDS_WIDTH);
         filling = false;
+    }
+
+    /** A dropdown is as wide as what is chosen in it: in a narrow window the sentence then needs a line less. */
+    private static void fit(CompactComboBox<?> choice, String text, double most) {
+        choice.setPrefWidth(Math.min(most, TextWidths.of(text, CHOICE_FONT) + AROUND));
     }
 
     /** What the window was opened for elsewhere, with the way back to everything; null for nothing. */
@@ -302,6 +310,7 @@ final class ExpectationBar extends HBox {
         filling = true;
         if (!names.equals(issuer.getItems())) issuer.getItems().setAll(names);
         issuer.setValue(chosen);
+        fit(issuer, issuer.getConverter().toString(chosen), ISSUER_WIDTH);
         filling = false;
     }
 

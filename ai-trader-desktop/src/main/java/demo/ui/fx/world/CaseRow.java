@@ -105,7 +105,8 @@ sealed interface CaseRow {
     /**
      * The share the list is about.
      *
-     * @param events how many events reach it
+     * @param countries how many countries it is known to sell to or to buy from
+     * @param events    how many events reach it
      */
     record Share(Company company, int countries, int events) implements CaseRow {
         static final String KEY = "share";

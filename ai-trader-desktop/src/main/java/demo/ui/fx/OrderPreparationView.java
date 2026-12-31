@@ -591,11 +591,11 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         updateEstimate();
     }
 
-    /** Fill the ticket with an order for the practice account, for the user to look at and send. The instrument has been chosen before. */
+    /** Fill the ticket with an order for the practice account, for the user to look at and send. The ticket shows its security first. */
     public void prepare(PracticeTicket ticket) {
         if (!practising()) return;
-        turnTo(ticket.instrument());
-        if (shows(ticket.instrument()) && !shows(ticket.listing())) picker.showListingWithAlternatives(ticket.instrument(), ticket.listing());
+        if (!shows(ticket.instrument()) || !shows(ticket.listing())) picker.showListingWithAlternatives(ticket.instrument(), ticket.listing());
+        turnTo(picker.instrument());
         comesFrom(ticket.origin());
         boolean sale = ticket.side() == OrderDraft.Side.SELL;
         (sale ? sell : buy).setSelected(true);

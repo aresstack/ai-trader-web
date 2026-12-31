@@ -2,7 +2,9 @@ package demo.ui.fx.settings;
 
 import com.aresstack.aitrader.analysis.timeframe.Timeframe;
 import com.aresstack.aitrader.analysis.timeframe.TimeframePreferences;
-import com.aresstack.aitrader.application.profiles.IndicatorProfiles;
+import com.aresstack.aitrader.application.chart.template.ChartTemplate;
+import com.aresstack.aitrader.application.chart.template.ChartTemplates;
+import com.aresstack.aitrader.application.chart.template.ChartedKind;
 import demo.ui.fx.timeframe.TimeframeChoice;
 import demo.ui.fx.timeframe.TimeframeSettings;
 import demo.ui.fx.toolwindow.Icons;
@@ -11,18 +13,26 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /** "Chart": what new charts start with, and the timeframes of the multi-timeframe view. */
 final class ChartPage extends SettingsPage {
+    private static final System.Logger LOG = System.getLogger(ChartPage.class.getName());
+
+    private final ChartTemplates templates;
+    private final Map<ChartedKind, ComboBox<String>> starts = new EnumMap<>(ChartedKind.class);
     private final TimeframeSettings settings;
     private final TimeframeChoice timeframes;
 
-    /** @param profiles the indicator profiles, or null when this run has none */
-    ChartPage(IndicatorProfiles profiles, TimeframeSettings settings) {
+    /** @param templates the chart templates, or null when this run has none */
+    ChartPage(ChartTemplates templates, TimeframeSettings settings) {
         super("chart", "Chart", Icons.CANDLES);
+        this.templates = templates;
         this.settings = settings;
-        if (profiles != null) newCharts(profiles);
+        if (templates != null) newCharts(templates);
 
         timeframes = new TimeframeChoice(settings.preferences());
         SettingsSection ladder = section("Zeiträume und Farben").help("Welche Zeiträume die Multi-Timeframe-Ansicht lädt und in "
@@ -40,35 +50,26 @@ final class ChartPage extends SettingsPage {
                 problem(empty ? "Zeiträume und Farben: mindestens einen Zeitraum einschalten." : ""));
     }
 
-    /** Applies at once; charts that are already open keep their indicators. */
-    private void newCharts(IndicatorProfiles profiles) {
-        ComboBox<String> profile = new ComboBox<>();
-        profile.setId("default-indicator-profile");
-        Label feedback = new Label();
-        feedback.setWrapText(true);
-        feedback.managedProperty().bind(feedback.textProperty().isNotEmpty());
+    /** One template for each kind of security; charts that are already open stay as they are. */
+    private void newCharts(ChartTemplates templates) {
+        SettingsSection section = section("Neue Charts").help("Neue Charts beginnen mit dieser Vorlage, je nachdem, was sie zeigen. Eigene Vorlagen "
+                + "speicherst du im Chart: Chart-Einstellungen, dann „Vorlage“. Offene Charts bleiben, wie sie sind.");
         try {
-            var known = profiles.snapshot();
-            List<String> ids = new ArrayList<>(List.of(""));
-            known.profiles().forEach(entry -> ids.add(entry.id()));
-            profile.getItems().setAll(ids);
-            Controls.named(profile, id -> id.isEmpty() ? "Kein Standardprofil"
-                    : known.find(id).map(entry -> entry.name()).orElse(id));
-            profile.setValue(known.defaultId() == null ? "" : known.defaultId());
-            profile.valueProperty().addListener((observable, before, id) -> {
-                try {
-                    profiles.setDefault(id == null || id.isEmpty() ? null : id);
-                    feedback.setText("");
-                } catch (RuntimeException failure) {
-                    feedback.setText(failure.getMessage());
-                }
-            });
-        } catch (RuntimeException failure) {
-            profile.setDisable(true);
-            feedback.setText(failure.getMessage());
+            var known = templates.snapshot();
+            List<String> ids = new ArrayList<>(List.of(ChartTemplate.STANDARD.id()));
+            known.templates().forEach(template -> ids.add(template.id()));
+            for (ChartedKind kind : ChartedKind.values()) {
+                ComboBox<String> choice = new ComboBox<>();
+                choice.setId("new-chart-" + kind.name().toLowerCase(Locale.ROOT));
+                choice.getItems().setAll(ids);
+                Controls.named(choice, id -> known.find(id).orElse(ChartTemplate.STANDARD).name());
+                choice.setValue(templates.startOf(kind).id());
+                section.row(kind.label(), choice);
+                starts.put(kind, choice);
+            }
+        } catch (RuntimeException unreadable) {
+            section.wide(new Label(unreadable.getMessage()));
         }
-        section("Neue Charts").row("Indikatorprofil", "Neue Charts starten mit den Indikatoren dieses Profils. Profile legst du im "
-                + "Indikator-Popup eines Charts an; bestehende Charts bleiben unverändert.", profile).wide(feedback);
     }
 
     @Override protected boolean told() {
@@ -79,5 +80,13 @@ final class ChartPage extends SettingsPage {
         TimeframePreferences chosen = timeframes.over(settings.preferences());
         // Every change reloads the open panels; without one they stay as they are.
         if (!chosen.equals(settings.preferences())) settings.update(chosen);
+        starts.forEach((kind, choice) -> {
+            try {
+                templates.setStart(kind, choice.getValue());
+            } catch (RuntimeException failure) {
+                // Deleted in a chart meanwhile, or the disk is full: this kind keeps what it had.
+                LOG.log(System.Logger.Level.WARNING, "The template for new charts was not kept", failure);
+            }
+        });
     }
 }

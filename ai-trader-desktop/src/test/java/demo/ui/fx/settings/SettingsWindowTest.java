@@ -11,11 +11,14 @@ import com.aresstack.aitrader.analysis.timeframe.TimeframePreferences;
 import com.aresstack.aitrader.application.advisors.Advisor;
 import com.aresstack.aitrader.application.analysts.RatingLimits;
 import com.aresstack.aitrader.application.background.BackgroundModel;
+import com.aresstack.aitrader.application.chart.template.ChartTemplate;
+import com.aresstack.aitrader.application.chart.template.ChartedKind;
 import com.aresstack.aitrader.application.daily.DailySettings;
 import com.aresstack.aitrader.application.product.ProductReminders;
 import com.aresstack.aitrader.application.shortcut.DeskShortcuts;
 import com.aresstack.aitrader.application.shortcut.KeyChord;
 import com.aresstack.aitrader.application.shortcut.ShortcutAction;
+import com.aresstack.aitrader.application.workspace.PanelSettings;
 import com.aresstack.aitrader.application.workspace.SnapLayout;
 import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
 import com.aresstack.aitrader.domain.finder.FinderKind;
@@ -67,6 +70,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -75,14 +79,14 @@ import static org.junit.jupiter.api.Assertions.*;
 class SettingsWindowTest extends PagesOnScreen {
     /** Whoever moves or adds a setting: this is the list of what the window offers, and where. */
     @Test void everySettingHasItsPlace() throws Exception {
-        onFx(() -> stores.profiles.create("Trend", List.of()));
+        onFx(() -> stores.templates.create("Trend", Set.of(ChartTemplate.Part.INDICATORS), PanelSettings.ChartSettings.defaults()));
         open(null, LARGE);
         assertEquals(List.of("Allgemein", "Darstellung", "Chart", "Muster", "Handelsplatz", "Mein Handel", "Gebühren", "Firmen und Derivate", "Ton",
                 "Meldungen", "Berater", "Tagesberichte", "Tastenkombinationen", "Zugänge", "Anmeldung", "Sicherung"), pages().stream().map(SettingsPage::title).toList());
         Map<String, List<String>> expected = new LinkedHashMap<>();
         expected.put("general", List.of("search-field-grows", "tooltip-delay", "setup-again"));
         expected.put("appearance", List.of("theme", "price-colours", "price-glow", "program-size", "row-height", "snap-layout", "snap-rows", "snap-columns", "snap-gap"));
-        List<String> chart = new ArrayList<>(List.of("default-indicator-profile", "timeframe-reset"));
+        List<String> chart = new ArrayList<>(List.of("new-chart-share", "new-chart-index", "new-chart-product", "new-chart-other", "timeframe-reset"));
         for (Timeframe timeframe : Timeframe.values()) {
             chart.add("timeframe-enabled-" + timeframe.name());
             chart.add("timeframe-colour-" + timeframe.name());
@@ -155,7 +159,7 @@ class SettingsWindowTest extends PagesOnScreen {
     }
 
     @Test void everythingEnteredIsStoredAndShownAgain() throws Exception {
-        String profile = onFx(() -> stores.profiles.create("Trend", List.of()).id());
+        String template = onFx(() -> stores.templates.create("Trend", Set.of(ChartTemplate.Part.INDICATORS), PanelSettings.ChartSettings.defaults()).id());
         TimeframePreferences layers = TimeframePreferences.defaults().withLayer(AnalysisLayer.FIGURES, false).withLayer(AnalysisLayer.EXTRA_AVERAGES, true);
         TimeframeSettings.get().update(layers);
         FinderDefaults.get().save(FinderKind.WARRANTS, "", Map.of("ID_GROUP_ISSUER", "4711"), "Morgan Stanley");
@@ -181,7 +185,10 @@ class SettingsWindowTest extends PagesOnScreen {
         });
         choose("chart");
         onFx(() -> {
-            this.<ComboBox<String>>control("default-indicator-profile").setValue(profile);
+            ComboBox<String> shares = control("new-chart-share");
+            assertEquals(List.of("Standard", "Trend"), shares.getItems().stream().map(shares.getConverter()::toString).toList());
+            this.<ComboBox<String>>control("new-chart-index").setValue(template);
+            assertEquals(ChartTemplate.STANDARD, stores.templates.startOf(ChartedKind.INDEX), "kept only on saving");
             this.<CheckBox>control("timeframe-enabled-FOUR_YEARS").setSelected(false);
             this.<ColorPicker>control("timeframe-colour-ONE_DAY").setValue(Color.web("#00C853"));
             return null;
@@ -299,7 +306,7 @@ class SettingsWindowTest extends PagesOnScreen {
         assertEquals(Theme.DARK, ThemeManager.get().theme());
         assertEquals(SnapLayout.CUSTOM_ID, SnapSettings.get().defaultLayoutId());
         assertEquals(List.of(3, 4, 6), List.of(SnapSettings.get().customRows(), SnapSettings.get().customColumns(), SnapSettings.get().gap()));
-        assertEquals(profile, restarted.profiles.snapshot().defaultId());
+        assertEquals(Map.of(ChartedKind.INDEX, template), restarted.templates.snapshot().defaults());
         TimeframePreferences timeframes = TimeframeSettings.get().preferences();
         assertFalse(timeframes.enabled(Timeframe.FOUR_YEARS));
         assertEquals("#00C853", timeframes.colour(Timeframe.ONE_DAY));

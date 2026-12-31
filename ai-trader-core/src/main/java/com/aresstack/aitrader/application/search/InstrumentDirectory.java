@@ -136,6 +136,23 @@ public final class InstrumentDirectory {
     }
 
     /**
+     * The index, commodity, currency, fund or future everybody means with this name, ISIN or WKN: "DAX" is no short form of
+     * the company Daxor. Empty for a share, and when a well-known company has that very name: "Nasdaq" runs the
+     * exchange, too.
+     */
+    public Optional<KnownInstrument> noShare(String text) {
+        SearchQuery query = SearchQuery.of(text);
+        List<KnownInstrument> named = matches(query, Integer.MAX_VALUE).stream()
+                .filter(match -> match.fit().atLeast(SearchFit.Tier.NAME)).map(match -> match.entry().instrument()).toList();
+        if (named.isEmpty() || named.getFirst().isShare()) return Optional.empty();
+        // A symbol is no name: GOLD was Barrick's. And few know that a company is called Ibex, too.
+        boolean company = named.stream().filter(share -> share.isShare() && share.wellKnown())
+                .anyMatch(share -> SearchNames.of(List.of(share.name())).fit(query, false).atLeast(SearchFit.Tier.NAME));
+        return company ? Optional.empty() : Optional.of(named.getFirst())
+                .filter(best -> best.wellKnown() || query.isNumber(best.isin()) || query.isNumber(best.wkn()));
+    }
+
+    /**
      * The first of its names that is short enough for a sign and means nothing else: the index is DAX, its
      * indication is not.
      */

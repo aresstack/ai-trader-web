@@ -100,7 +100,7 @@
   {
     "window": "world",
     "purpose": "Was gerade in der Welt passiert, welche deiner Werte es trifft, und die Erdkugel mit Börsen, Kursen und Branchen der Länder.",
-    "howto": ["welt-heute", "land-auswaehlen", "branche-welt", "boerse-offen", "zeit-vordrehen"],
+    "howto": ["welt-heute", "welt-aktie", "land-auswaehlen", "branche-welt", "boerse-offen", "zeit-vordrehen"],
     "lesson": "nachrichten/weltlage-kugel",
     "terms": ["Weltlage", "Handelszeiten", "Zoll", "Sanktionen"]
   },
@@ -156,7 +156,7 @@
   {
     "window": "stock_briefing",
     "purpose": "Beantwortet auf einer Seite die wichtigsten Fragen zu einem Wert: warum er sich bewegt, ob er teuer ist, wie das Geschäft läuft und was ansteht.",
-    "howto": ["aktie-schnell-pruefen", "warum-faellt-die-aktie", "staerken-und-schwaechen", "notiz-schreiben", "ueberblick-teile-wegklappen", "falle-erkennen"],
+    "howto": ["aktie-schnell-pruefen", "warum-faellt-die-aktie", "staerken-und-schwaechen", "notiz-schreiben", "ueberblick-teile-wegklappen", "falle-erkennen", "welt-aktie"],
     "lesson": "unternehmen/firmen-vergleichen",
     "terms": ["Aktienüberblick", "Wertfalle", "Quartalszahlen"]
   },
@@ -198,14 +198,14 @@
   {
     "window": "warrants",
     "purpose": "Findet Optionsscheine zu einer Aktie und zeigt, welche zu deiner Erwartung passen.",
-    "howto": ["optionsschein-finden", "selbst-filtern", "restlaufzeit-waehlen", "basispreis-waehlen", "schein-pruefen", "schein-rechnen", "produkte-vergleichen", "aktie-oder-schein", "vergleich-schlechter-fall"],
+    "howto": ["optionsschein-finden", "suche-behalten", "selbst-filtern", "restlaufzeit-waehlen", "basispreis-waehlen", "schein-pruefen", "schein-rechnen", "produkte-vergleichen", "aktie-oder-schein", "vergleich-schlechter-fall"],
     "lesson": "derivate/optionsschein-auswaehlen",
     "terms": ["Basispreis", "Restlaufzeit", "Omega", "Spanne", "Implizite Volatilität"]
   },
   {
     "window": "certificates",
     "purpose": "Findet Zertifikate und Knock-outs, vom Discount bis zum Kapitalschutz.",
-    "howto": ["zertifikat-finden", "zertifikat-typ", "knock-out-finden", "produkte-vergleichen", "emittent-pruefen"],
+    "howto": ["zertifikat-finden", "zertifikat-typ", "knock-out-finden", "suche-behalten", "produkte-vergleichen", "emittent-pruefen"],
     "lesson": "derivate/zertifikat-finden",
     "terms": ["Zertifikat", "Discount-Zertifikat", "Bonus-Zertifikat", "Knock-out-Zertifikat", "Barriere"]
   },

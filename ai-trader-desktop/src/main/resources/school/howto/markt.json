@@ -217,6 +217,17 @@
     "lesson": "nachrichten/weltlage-kugel"
   },
   {
+    "id": "welt-aktie",
+    "question": "Was hat die Weltlage mit meiner Aktie zu tun?",
+    "also": ["Umsatzländer", "trifft der Zoll meine Aktie", "wo verkauft die Firma", "Länder einer Firma", "betrifft mich das"],
+    "window": "stock_briefing",
+    "answer": "Im „Aktienüberblick“ nennt die Karte „Weltlage“ die Vorgänge, die sie gerade treffen, und die Länder, in denen sie verkauft. Ein Klick auf einen Vorgang zeigt dir auf der Weltkugel, warum.\nIn jedem anderen Fenster hilft ein Rechtsklick auf die Aktie: „Weltlage zur Aktie“.",
+    "steps": [
+      {"say": "Hier steht, ob die Weltlage der Firma gerade nützt oder schadet.", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}, {"point": {"window": "stock_briefing", "target": "Weltlage"}}]}
+    ],
+    "lesson": "nachrichten/weltlage-kugel"
+  },
+  {
     "id": "branche-welt",
     "question": "In welchen Ländern sitzt eine Branche?",
     "also": ["Branchen auf der Weltkugel", "wofür ist ein Land bekannt", "Autoländer", "wo sitzen die Halbleiterfirmen", "Branchen nach Land"],
