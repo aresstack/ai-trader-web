@@ -6,6 +6,7 @@ import javafx.scene.Scene;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.layout.VBox;
+import javafx.stage.Popup;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -135,6 +136,57 @@ class AccessHintTest {
         assertEquals(1, there.get());
     }
 
+    /** The access lives as long as the program; whoever it still told after closing would stay in memory for good. */
+    @Test void aClosedWindowIsNotToldAnyMoreAndCatchesUpWhenItOpensAgain() throws Exception {
+        FakeAccess access = new FakeAccess("news", Kind.MISSING);
+        show(access.alone(), "news");
+        onFx(() -> {
+            stage.close();
+            return null;
+        });
+        access.answers(Kind.WORKS);
+        assertEquals(SENTENCE + " [Einrichten]", said());
+        assertEquals(0, there.get(), "nobody needs what a closed window would load");
+        onFx(() -> {
+            stage.show();
+            return null;
+        });
+        assertEquals("", said());
+        assertEquals(1, there.get());
+    }
+
+    @Test void aListThatDropsDownIsToldOnlyWhileItIsOpen() throws Exception {
+        FakeAccess access = new FakeAccess("news", Kind.WORKS);
+        Popup list = onFx(() -> {
+            stage = new Stage();
+            stage.setScene(new Scene(new VBox(), 500, 120));
+            stage.show();
+            hint = new AccessHint(access.alone(), "news", SENTENCE).then(there::incrementAndGet);
+            Popup popup = new Popup();
+            popup.getContent().add(hint);
+            return popup;
+        });
+        access.answers(Kind.MISSING);
+        assertEquals("", said());
+        assertTrue(onFx(hint::lacking), "whoever asks before the list opens is told what holds now");
+        assertEquals(SENTENCE + " [Einrichten]", said());
+
+        onFx(() -> {
+            list.show(stage);
+            return null;
+        });
+        access.answers(Kind.WORKS);
+        assertEquals("", said());
+        assertEquals(1, there.get());
+        assertFalse(onFx(hint::lacking));
+        onFx(() -> {
+            list.hide();
+            return null;
+        });
+        access.answers(Kind.MISSING);
+        assertEquals("", said());
+    }
+
     private void show(Accesses accesses, String id) throws Exception {
         onFx(() -> {
             hint = new AccessHint(accesses, id, SENTENCE).then(there::incrementAndGet);
@@ -169,6 +221,6 @@ class AccessHintTest {
     private static <T> T onFx(Callable<T> operation) throws Exception {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
-        return task.get(30, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }

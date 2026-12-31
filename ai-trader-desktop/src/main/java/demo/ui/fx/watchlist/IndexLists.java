@@ -5,6 +5,7 @@ import com.aresstack.aitrader.domain.IndexWatchlistLink;
 import com.aresstack.aitrader.domain.Watchlist;
 import com.aresstack.aitrader.domain.WatchlistEntry;
 import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.connection.Offline;
 import demo.ui.fx.informer.IndexWatchlistSupport;
 import demo.ui.fx.workspace.DesktopContext;
 import javafx.application.Platform;
@@ -83,7 +84,7 @@ final class IndexLists {
     /** Collect the members from the Informer, then create or align the index watchlist; needs the broker. */
     private void synchronize(IndexWatchlists service, String name, Function<IndexWatchlists, IndexWatchlists.SyncResult> action) {
         if (context.connection().state() != ConnectionController.State.CONNECTED) {
-            say.accept("Für Index-Watchlists mit dem Broker verbinden.");
+            say.accept(Offline.after("Index-Watchlists"));
             return;
         }
         say.accept(name + ": Mitglieder werden erfasst und abgeglichen …");

@@ -85,8 +85,10 @@ final class ReviewPart {
         if (came > 0) pieces.add(came + (came == 1 ? " ist" : " sind") + " eingetreten");
         if (other > 0) pieces.add(other + (other == 1 ? " kam" : " kamen") + " anders");
         if (open > 0) pieces.add(open + (open == 1 ? " ist" : " sind") + " offen");
-        draft.say(DailyFact.of(DailySection.REVIEW, "Die Woche", "Von " + all.size() + " Punkten, auf die wir geachtet haben: " + DailyText.list(pieces) + ".", weight)
-                .from("Vergleich mit den früheren Berichten", in.now(), ""), 9);
+        String text = came == all.size() || other == all.size() || open == all.size()
+                ? (all.size() == 2 ? "Beide" : "Alle " + all.size()) + " Punkte, auf die wir geachtet haben, " + (came > 0 ? "sind eingetreten." : other > 0 ? "kamen anders." : "sind noch offen.")
+                : "Von " + all.size() + " Punkten, auf die wir geachtet haben: " + DailyText.list(pieces) + ".";
+        draft.say(DailyFact.of(DailySection.REVIEW, "Die Woche", text, weight).from("Vergleich mit den früheren Berichten", in.now(), ""), 9);
         return weight - 1;
     }
 

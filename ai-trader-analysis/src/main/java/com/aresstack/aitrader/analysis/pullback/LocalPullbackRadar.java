@@ -27,11 +27,13 @@ import com.aresstack.aitrader.domain.pullback.PullbackCase;
 import com.aresstack.aitrader.domain.pullback.PullbackDrop;
 import com.aresstack.aitrader.domain.pullback.PullbackFacts;
 import com.aresstack.aitrader.domain.pullback.PullbackMark;
+import com.aresstack.aitrader.domain.pullback.PullbackPlan;
 import com.aresstack.aitrader.domain.pullback.PullbackReview;
 import com.aresstack.aitrader.domain.pullback.PullbackSpan;
 import com.aresstack.aitrader.domain.pullback.PullbackStock;
 import com.aresstack.aitrader.domain.pullback.PullbackUniverse;
 import com.aresstack.aitrader.domain.pullback.PullbackVerdict;
+import com.aresstack.aitrader.domain.pullback.SimilarCases;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -847,12 +849,21 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
         PullbackVerdict verdict = Judge.verdict(facts(reading, finding, facts));
         PullbackMark mark = marks().stream().filter(each -> each.about(reading.stock().stock.isin(), reading.drop().worstDay())).findFirst().orElse(null);
         return new Pullback(reading.stock().stock, reading.span(), reading.drop(), MarketBoard.line(reading.bars(), reading.span()), reading.parts(), reading.adjustment(),
-                finding, reading.cases(), verdict, reading.trend().turn(), mark);
+                finding, cases(reading, finding), verdict, reading.trend().turn(), mark);
+    }
+
+    /** A company that may be lost is not one of many that fell; what became of those says nothing about it. */
+    private static SimilarCases cases(MarketBoard.Reading reading, CauseFinding finding) {
+        return finding.grave().isPresent() ? null : reading.cases();
+    }
+
+    private static PullbackPlan plan(MarketBoard.Reading reading, CauseFinding finding) {
+        return finding.grave().isPresent() ? null : reading.plan();
     }
 
     private Judge.Facts facts(MarketBoard.Reading reading, CauseFinding finding, PullbackFacts company) {
         LocalDate today = LocalDate.ofInstant(clock.instant(), board(reading).calendar().zone());
-        return new Judge.Facts(reading.span(), reading.drop(), reading.stock().stock.currency(), reading.parts(), reading.adjustment(), reading.trend(), reading.plan(), reading.cases(), finding, company, today);
+        return new Judge.Facts(reading.span(), reading.drop(), reading.stock().stock.currency(), reading.parts(), reading.adjustment(), reading.trend(), plan(reading, finding), cases(reading, finding), finding, company, today);
     }
 
     private MarketBoard board(MarketBoard.Reading reading) {
@@ -1017,7 +1028,7 @@ public final class LocalPullbackRadar implements PullbackRadar, AutoCloseable {
         PullbackFacts facts = exam.factsDone ? exam.facts : parts.companies().facts(stock, false);
         Pullback pullback = row(reading, finding, facts);
         Instant at = exam.told == null ? clock.instant() : exam.told.at();
-        PullbackCase found = new PullbackCase(pullback, MarketBoard.days(reading.bars(), fall.from()), reading.trend(), reading.plan(),
+        PullbackCase found = new PullbackCase(pullback, MarketBoard.days(reading.bars(), fall.from()), reading.trend(), plan(reading, finding),
                 Judge.points(facts(reading, finding, facts)), notes(finding), changes(exam.stock.bars.until(until)), at);
         if (!found.equals(exam.told)) {
             exam.told = new PullbackCase(pullback, found.days(), found.trend(), found.plan(), found.points(), found.notes(), found.changes(), clock.instant());

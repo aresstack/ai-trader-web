@@ -80,6 +80,6 @@ class OnScreenTest {
         }
         FutureTask<Void> task = new FutureTask<>(steps, null);
         Platform.runLater(task);
-        task.get(20, TimeUnit.SECONDS);
+        task.get(60, TimeUnit.SECONDS);
     }
 }

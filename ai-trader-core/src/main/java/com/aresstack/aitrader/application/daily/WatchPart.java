@@ -50,7 +50,7 @@ final class WatchPart {
     private WatchPart(DailyInputs in) {
         this.in = in;
         names = ValuePart.names(in);
-        day = DatePart.span(in.kind(), in.today())[0];
+        day = DatePart.ahead(in.kind(), in.today());
         closing = MarketHours.closing(day, in.zone());
     }
 
@@ -69,11 +69,8 @@ final class WatchPart {
         lows();
         idea();
         if (draft.lines().isEmpty()) {
-            draft.say(DailyFact.of(DailySection.WATCH, switch (in.kind()) {
-                case MORNING, BEFORE_NEW_YORK -> "Heute drängt sich nichts auf: kein großer Termin, und keiner deiner Werte steht an einer wichtigen Marke.";
-                case EVENING -> "Für den nächsten Handelstag drängt sich nichts auf: kein großer Termin, und keiner deiner Werte steht an einer wichtigen Marke.";
-                case WEEK -> "Für die nächste Woche drängt sich nichts auf: kein großer Termin, und keiner deiner Werte steht an einer wichtigen Marke.";
-            }, 1), 5);
+            String when = in.kind() == DailyKind.WEEK ? "Für die nächste Woche" : day.equals(in.today()) ? "Heute" : "Für den nächsten Handelstag";
+            draft.say(DailyFact.of(DailySection.WATCH, when + " drängt sich nichts auf: kein großer Termin, und keiner deiner Werte steht an einer wichtigen Marke.", 1), 5);
         }
     }
 
@@ -108,6 +105,8 @@ final class WatchPart {
         if (asia) from.add("Asien");
         if (dax.ahead() != null) from.add("dem Handel vor der Eröffnung");
         if (Math.abs(average) < HINT || !oneWay) return;
+        // Whoever trades the index before the opening knows what the others did. Against their price it would be no hint.
+        if (dax.ahead() != null && dax.ahead().percent() * Math.signum(average) < HINT / 2) return;
         market(dax, average > 0, "Die Vorgaben aus " + DailyText.list(from) + " sind ");
     }
 

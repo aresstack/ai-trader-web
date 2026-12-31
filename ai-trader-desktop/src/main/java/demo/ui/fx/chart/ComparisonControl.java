@@ -330,7 +330,7 @@ public final class ComparisonControl implements AutoCloseable {
         if (spec.hidden()) lines.add("Ausgeblendet");
         else if (!standing.reason().isEmpty()) lines.add(standing.reason());
         else if (standing.phase() == ComparisonFeed.Phase.LOADING) lines.add("Kurse werden geladen.");
-        else if (standing.phase() == ComparisonFeed.Phase.WAITING && instrument != null) lines.add("Wird geladen, sobald die Verbindung steht.");
+        else if (standing.phase() == ComparisonFeed.Phase.WAITING && instrument != null) lines.add(demo.ui.fx.connection.Offline.LATER);
         return String.join("\n", lines);
     }
 

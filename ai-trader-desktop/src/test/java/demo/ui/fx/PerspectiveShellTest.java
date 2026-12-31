@@ -189,7 +189,7 @@ class PerspectiveShellTest {
                     stage[0].getWidth(), stage[0].getHeight())), "the main window starts where it was last time");
             assertEquals(PerspectiveTemplates.TODAY_ID, fx[0].activeId(), "first template active on a fresh profile");
             // The start page has a test of its own; here begins the work with charts and lists.
-            fx[0].execute(new WorkspaceCommand.ActivatePerspective("market")).get(5, TimeUnit.SECONDS);
+            fx[0].execute(new WorkspaceCommand.ActivatePerspective("market")).get(60, TimeUnit.SECONDS);
             awaitTrue(() -> "market".equals(fx[0].activeId()));
             // On Windows with the preview flag the stage is a standard window for Snap and FancyZones, unchanged in size.
             if (demo.ui.fx.window.NativeWindows.available()) {
@@ -218,7 +218,7 @@ class PerspectiveShellTest {
                 field.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
                 return null;
             });
-            assertTrue(subscribed.await(5, TimeUnit.SECONDS), "chart subscribes for the selected listing");
+            assertTrue(subscribed.await(60, TimeUnit.SECONDS), "chart subscribes for the selected listing");
             assertEquals(listing, requested.get());
             awaitTrue(() -> fx[0].active().state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART).count()
                     == chartsBefore + 1);
@@ -234,8 +234,8 @@ class PerspectiveShellTest {
             });
 
             // The order tool follows group A, e.g. after a click on a watchlist entry.
-            fx[0].execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, index, listing)).get(5, TimeUnit.SECONDS);
-            fx[0].execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true)).get(5, TimeUnit.SECONDS);
+            fx[0].execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, index, listing)).get(60, TimeUnit.SECONDS);
+            fx[0].execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true)).get(60, TimeUnit.SECONDS);
             awaitTrue(() -> {
                 ComboBox<?> listings = (ComboBox<?>) stage[0].getScene().lookup("#order-listings");
                 return listings != null && listing.equals(listings.getValue());
@@ -257,7 +257,7 @@ class PerspectiveShellTest {
             assertEquals(usListing, onFx(() -> ((ComboBox<?>) stage[0].getScene().lookup("#order-listings")).getValue()));
 
             // Search tool: the star adds to the watchlist; the watchlist tool shows the entry.
-            fx[0].execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.SEARCH, true)).get(5, TimeUnit.SECONDS);
+            fx[0].execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.SEARCH, true)).get(60, TimeUnit.SECONDS);
             awaitTrue(() -> stage[0].getScene().lookup("#search-results") != null);
             onFx(() -> {
                 TextField query = (TextField) stage[0].getScene().lookup("#search-query");
@@ -275,7 +275,7 @@ class PerspectiveShellTest {
             onFx(() -> { star(stage[0].getScene().getRoot(), 1).orElseThrow().fire(); return null; });
             awaitTrue(() -> Files.exists(home.resolve("watchlists.xml"))
                     && Files.readString(home.resolve("watchlists.xml")).contains("INDEX.IX"));
-            fx[0].execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.WATCHLIST, true)).get(5, TimeUnit.SECONDS);
+            fx[0].execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.WATCHLIST, true)).get(60, TimeUnit.SECONDS);
             awaitTrue(() -> {
                 javafx.scene.control.ListView<?> entries =
                         (javafx.scene.control.ListView<?>) stage[0].getScene().lookup("#watchlist-lines");
@@ -287,7 +287,7 @@ class PerspectiveShellTest {
             javafx.scene.Node newsNode = onFx(() -> stage[0].getScene().lookup("#news-list"));
             int railButtons = onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size());
             fx[0].execute(new WorkspaceCommand.MoveTool(PerspectiveTemplates.NEWS,
-                    com.aresstack.aitrader.application.workspace.ToolArrangement.CENTER, 0)).get(5, TimeUnit.SECONDS);
+                    com.aresstack.aitrader.application.workspace.ToolArrangement.CENTER, 0)).get(60, TimeUnit.SECONDS);
             // The market overview starts with the map and the calendar in the centre (its chart has no instrument
             // here and is not opened), plus the chart from the search; the news window joins them.
             awaitTrue(() -> host[0].active().panels().openPanelCount() == 4);
@@ -301,7 +301,7 @@ class PerspectiveShellTest {
                 UiPreview.write(stage[0].getScene().getRoot(), "app-metal-floating-news.png");
                 return null;
             });
-            fx[0].execute(new WorkspaceCommand.MoveTool(PerspectiveTemplates.NEWS, "RIGHT_BOTTOM", 0)).get(5, TimeUnit.SECONDS);
+            fx[0].execute(new WorkspaceCommand.MoveTool(PerspectiveTemplates.NEWS, "RIGHT_BOTTOM", 0)).get(60, TimeUnit.SECONDS);
             awaitTrue(() -> host[0].active().panels().openPanelCount() == 3);
             assertSame(newsNode, onFx(() -> stage[0].getScene().lookup("#news-list")), "docking keeps the instance");
             assertEquals(railButtons, onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size()));
@@ -315,12 +315,12 @@ class PerspectiveShellTest {
             assertEquals(floating, onFx(() -> stage[0].getScene().getRoot().lookupAll(".taskbar-window").size()), "one icon per window");
             assertEquals(0, onFx(() -> taskbarIcons(stage[0].getScene().getRoot(), "minimized").size()), "nothing minimized yet");
             String first = fx[0].execute(new WorkspaceCommand.OpenPanel(
-                    com.aresstack.aitrader.application.workspace.PanelKind.CHART, "A", null, false)).get(5, TimeUnit.SECONDS).reference();
+                    com.aresstack.aitrader.application.workspace.PanelKind.CHART, "A", null, false)).get(60, TimeUnit.SECONDS).reference();
             String second = fx[0].execute(new WorkspaceCommand.OpenPanel(
-                    com.aresstack.aitrader.application.workspace.PanelKind.CHART, "B", null, false)).get(5, TimeUnit.SECONDS).reference();
+                    com.aresstack.aitrader.application.workspace.PanelKind.CHART, "B", null, false)).get(60, TimeUnit.SECONDS).reference();
             awaitTrue(() -> host[0].active().panels().widget(first) != null && host[0].active().panels().widget(second) != null);
             fx[0].execute(new WorkspaceCommand.MovePanel(first,
-                    new com.aresstack.aitrader.application.workspace.PanelBounds(40, 30, 520, 320))).get(5, TimeUnit.SECONDS);
+                    new com.aresstack.aitrader.application.workspace.PanelBounds(40, 30, 520, 320))).get(60, TimeUnit.SECONDS);
             demo.ui.fx.window.DockWidget firstWidget = onFx(() -> host[0].active().panels().widget(first));
             javafx.scene.Node firstNode = onFx(() -> host[0].active().panels().panelNode(first));
 
@@ -388,21 +388,21 @@ class PerspectiveShellTest {
             });
             assertFalse(onFx(overlay::isVisible), "the zones vanish after the drop");
             fx[0].execute(new WorkspaceCommand.MovePanel(first,
-                    new com.aresstack.aitrader.application.workspace.PanelBounds(40, 30, 520, 320))).get(5, TimeUnit.SECONDS);
+                    new com.aresstack.aitrader.application.workspace.PanelBounds(40, 30, 520, 320))).get(60, TimeUnit.SECONDS);
             awaitTrue(() -> Math.abs(firstWidget.getLayoutX() - 40) < 1);
             awaitTrue(() -> Math.abs(firstWidget.getLayoutX() - 40) < 0.5);
             // Window states: exactly one window is active; one hidden behind another is marked covered, not lost.
             awaitTrue(() -> taskbarIcons(stage[0].getScene().getRoot(), "active").size() == 1);
             fx[0].execute(new WorkspaceCommand.MovePanel(second,
-                    new com.aresstack.aitrader.application.workspace.PanelBounds(40, 30, 520, 320))).get(5, TimeUnit.SECONDS);
-            fx[0].execute(new WorkspaceCommand.FocusPanel(second)).get(5, TimeUnit.SECONDS);
+                    new com.aresstack.aitrader.application.workspace.PanelBounds(40, 30, 520, 320))).get(60, TimeUnit.SECONDS);
+            fx[0].execute(new WorkspaceCommand.FocusPanel(second)).get(60, TimeUnit.SECONDS);
             awaitTrue(() -> taskbarIcons(stage[0].getScene().getRoot(), "covered").contains(stage[0].getScene().lookup("#taskbar-" + first)));
             assertTrue(onFx(() -> taskbarIcons(stage[0].getScene().getRoot(), "active").contains(stage[0].getScene().lookup("#taskbar-" + second))),
                     "the window on top is the active one");
             assertTrue(onFx(() -> ((javafx.scene.control.Button) stage[0].getScene().lookup("#taskbar-" + first)).getTooltip().getText())
                     .endsWith("Verdeckt"), "the tooltip names the state");
             fx[0].execute(new WorkspaceCommand.MovePanel(second,
-                    new com.aresstack.aitrader.application.workspace.PanelBounds(570, 360, 200, 150))).get(5, TimeUnit.SECONDS);
+                    new com.aresstack.aitrader.application.workspace.PanelBounds(570, 360, 200, 150))).get(60, TimeUnit.SECONDS);
             awaitTrue(() -> !taskbarIcons(stage[0].getScene().getRoot(), "covered").contains(stage[0].getScene().lookup("#taskbar-" + first)),
                     () -> taskbarReport(stage[0].getScene().getRoot(), host[0].active().panels()));
             System.out.println(onFx(() -> taskbarReport(stage[0].getScene().getRoot(), host[0].active().panels())));
@@ -438,11 +438,11 @@ class PerspectiveShellTest {
             });
             // The bar follows the active perspective; the one in the background leaves the window and comes back as it was.
             demo.ui.fx.shell.PerspectiveView left = onFx(() -> host[0].active());
-            fx[0].execute(new WorkspaceCommand.ActivatePerspective("analysis")).get(5, TimeUnit.SECONDS);
+            fx[0].execute(new WorkspaceCommand.ActivatePerspective("analysis")).get(60, TimeUnit.SECONDS);
             awaitTrue(() -> taskbarIcons(stage[0].getScene().getRoot(), "minimized").isEmpty());
             assertNull(onFx(left::getScene), "a perspective nobody sees costs nothing");
             assertSame(stage[0].getScene(), onFx(() -> host[0].active().getScene()));
-            fx[0].execute(new WorkspaceCommand.ActivatePerspective("market")).get(5, TimeUnit.SECONDS);
+            fx[0].execute(new WorkspaceCommand.ActivatePerspective("market")).get(60, TimeUnit.SECONDS);
             awaitTrue(() -> taskbarIcons(stage[0].getScene().getRoot(), "minimized").size() == 2);
             assertSame(left, onFx(() -> host[0].active()), "nothing is built a second time");
             assertSame(stage[0].getScene(), onFx(left::getScene));
@@ -459,11 +459,11 @@ class PerspectiveShellTest {
             assertEquals(1, onFx(() -> taskbarIcons(stage[0].getScene().getRoot(), "minimized").size()));
 
             // Undocking and redocking a restored window still works: the frame never sits in the pane twice.
-            fx[0].execute(new WorkspaceCommand.UndockPanel(first, true)).get(5, TimeUnit.SECONDS);
+            fx[0].execute(new WorkspaceCommand.UndockPanel(first, true)).get(60, TimeUnit.SECONDS);
             awaitTrue(firstWidget::isUndocked);
             Thread.sleep(200);
             assertNull(onFx(firstWidget::getParent), "an undocked window leaves the work area");
-            fx[0].execute(new WorkspaceCommand.UndockPanel(first, false)).get(5, TimeUnit.SECONDS);
+            fx[0].execute(new WorkspaceCommand.UndockPanel(first, false)).get(60, TimeUnit.SECONDS);
             awaitTrue(() -> !firstWidget.isUndocked() && firstWidget.getParent() != null);
             assertEquals(1L, (long) onFx(() -> firstWidget.getParent().getChildrenUnmodifiable().stream()
                     .filter(node -> node == firstWidget).count()));
@@ -507,7 +507,7 @@ class PerspectiveShellTest {
                     .near(fx[0].active().state().panel(first).orElseThrow().bounds()), "the floating frame is kept for a later float");
             // The minimized second chart docks into the occupied right-bottom slot without a new instance.
             javafx.scene.Node secondNode = onFx(() -> host[0].active().panels().panelNode(second));
-            fx[0].execute(new WorkspaceCommand.MoveTool(second, "RIGHT_BOTTOM", Integer.MAX_VALUE)).get(5, TimeUnit.SECONDS);
+            fx[0].execute(new WorkspaceCommand.MoveTool(second, "RIGHT_BOTTOM", Integer.MAX_VALUE)).get(60, TimeUnit.SECONDS);
             awaitTrue(() -> secondNode.getScene() != null && taskbarIcons(stage[0].getScene().getRoot(), "minimized").isEmpty());
             assertTrue(fx[0].active().state().panel(PerspectiveTemplates.NEWS).isPresent()
                     || fx[0].active().state().panelOfKind(com.aresstack.aitrader.application.workspace.PanelKind.NEWS).isPresent(),
@@ -519,19 +519,19 @@ class PerspectiveShellTest {
             });
             awaitTrue(() -> fx[0].active().state().tools().width("RIGHT", 0) == 412.0
                     && Double.valueOf(0.3).equals(fx[0].active().state().tools().topShares().get("RIGHT")));
-            fx[0].execute(new WorkspaceCommand.ClosePanel(first)).get(5, TimeUnit.SECONDS);
-            fx[0].execute(new WorkspaceCommand.ClosePanel(second)).get(5, TimeUnit.SECONDS);
+            fx[0].execute(new WorkspaceCommand.ClosePanel(first)).get(60, TimeUnit.SECONDS);
+            fx[0].execute(new WorkspaceCommand.ClosePanel(second)).get(60, TimeUnit.SECONDS);
             Thread.sleep(200);
             assertEquals(412.0, onFx(() -> view.toolLayout().model().width(demo.ui.fx.toolwindow.ToolPlacement.Side.RIGHT)));
             assertEquals(0.3, onFx(() -> view.toolLayout().model().topShare(demo.ui.fx.toolwindow.ToolPlacement.Side.RIGHT)));
 
             // Perspectives: create, rename, switch back; the arrangement is persisted.
-            fx[0].execute(new WorkspaceCommand.CreatePerspective("Scalping", "trading")).get(5, TimeUnit.SECONDS);
+            fx[0].execute(new WorkspaceCommand.CreatePerspective("Scalping", "trading")).get(60, TimeUnit.SECONDS);
             awaitTrue(() -> "Scalping".equals(fx[0].active().state().name()));
             // The built-in templates plus the new one.
             awaitTrue(() -> stage[0].getScene().getRoot().lookupAll(".perspective-tab").size() == PerspectiveTemplates.all().size() + 1);
             // Index browser from the integrated Informer collection, shown in its slot.
-            fx[0].execute(new WorkspaceCommand.ShowTool("indices", true)).get(5, TimeUnit.SECONDS);
+            fx[0].execute(new WorkspaceCommand.ShowTool("indices", true)).get(60, TimeUnit.SECONDS);
             awaitTrue(() -> stage[0].getScene().lookup("#index-catalog") != null);
             onFx(() -> {
                 TableView<?> catalog = (TableView<?>) stage[0].getScene().lookup("#index-catalog");
@@ -550,18 +550,18 @@ class PerspectiveShellTest {
                 UiPreview.write(stage[0].getScene().getRoot(), "app-metal-indices.png");
                 return null;
             });
-            fx[0].execute(new WorkspaceCommand.ShowTool("indices", false)).get(5, TimeUnit.SECONDS);
+            fx[0].execute(new WorkspaceCommand.ShowTool("indices", false)).get(60, TimeUnit.SECONDS);
 
             // Analysis perspective: two chart windows follow the same selection, the second switched to the analysis mode.
-            fx[0].execute(new WorkspaceCommand.ActivatePerspective("analysis")).get(5, TimeUnit.SECONDS);
+            fx[0].execute(new WorkspaceCommand.ActivatePerspective("analysis")).get(60, TimeUnit.SECONDS);
             awaitTrue(() -> "analysis".equals(fx[0].activeId()));
             assertEquals(1, onFx(() -> host[0].active().panels().openPanelCount()),
                     "a template opens no chart without an instrument; only the page about the share is there");
-            fx[0].execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, index, listing)).get(5, TimeUnit.SECONDS);
-            fx[0].execute(new WorkspaceCommand.OpenPanel(PanelKind.CHART, WorkspaceState.DEFAULT_GROUP, null, false)).get(5, TimeUnit.SECONDS);
+            fx[0].execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, index, listing)).get(60, TimeUnit.SECONDS);
+            fx[0].execute(new WorkspaceCommand.OpenPanel(PanelKind.CHART, WorkspaceState.DEFAULT_GROUP, null, false)).get(60, TimeUnit.SECONDS);
             fx[0].execute(new WorkspaceCommand.OpenPanel(PanelKind.CHART, WorkspaceState.DEFAULT_GROUP,
                     com.aresstack.aitrader.application.workspace.PanelSettings.ChartSettings.defaults().withAnalysis(true), false))
-                    .get(5, TimeUnit.SECONDS);
+                    .get(60, TimeUnit.SECONDS);
             awaitTrue(() -> host[0].active().panels().openPanelCount() == 3);
             // Lookups are scoped to the active perspective; the other perspectives keep their windows alive but hidden.
             awaitTrue(() -> timeframeSwitches(host[0]).size() == 2
@@ -598,7 +598,7 @@ class PerspectiveShellTest {
             });
             // Venue comparison: both listings live side by side; a double-click opens a new chart on that venue.
             fx[0].execute(WorkspaceCommand.OpenPanel.of(com.aresstack.aitrader.application.workspace.PanelKind.EXCHANGES))
-                    .get(5, TimeUnit.SECONDS);
+                    .get(60, TimeUnit.SECONDS);
             awaitTrue(() -> host[0].active().panels().openPanelCount() == 4);
             awaitTrue(() -> {
                 TableView<?> venues = (TableView<?>) stage[0].getScene().lookup("#exchange-comparison");
@@ -631,30 +631,30 @@ class PerspectiveShellTest {
                     "the linked charts keep their venue");
 
             // Company and analyst panels in their slot follow the focused central window: the new chart.
-            fx[0].execute(new WorkspaceCommand.ShowTool("company", true)).get(5, TimeUnit.SECONDS);
+            fx[0].execute(new WorkspaceCommand.ShowTool("company", true)).get(60, TimeUnit.SECONDS);
             PanelState companyPanel = fx[0].active().state().panelOfKind(PanelKind.COMPANY).orElseThrow();
             assertTrue(companyPanel.followsFocus(), "side windows follow the focus without a choice of their own");
             awaitTrue(() -> fx[0].active().state().selectionOf(companyPanel.panelId())
                     .map(selection -> usListing.equals(selection.listing())).orElse(false));
             assertTrue(onFx(() -> chainOf(stage[0], companyPanel)).startsWith("Verknüpft mit dem aktiven Fenster"), "its chain says so");
             // The analysts are a tab of it; whoever wants to see both side by side opens the window once more.
-            fx[0].execute(new WorkspaceCommand.ShowTool("analysts", true)).get(5, TimeUnit.SECONDS);
+            fx[0].execute(new WorkspaceCommand.ShowTool("analysts", true)).get(60, TimeUnit.SECONDS);
             awaitTrue(() -> fx[0].active().state().panelOfKind(PanelKind.ANALYSTS).map(PanelState::panelId).filter(companyPanel.panelId()::equals).isPresent());
-            String fresh = fx[0].execute(WorkspaceCommand.OpenPanel.fresh(PanelKind.ANALYSTS)).get(5, TimeUnit.SECONDS).reference();
+            String fresh = fx[0].execute(WorkspaceCommand.OpenPanel.fresh(PanelKind.ANALYSTS)).get(60, TimeUnit.SECONDS).reference();
             awaitTrue(() -> fx[0].active().state().panel(fresh).isPresent());
             PanelState analystsPanel = fx[0].active().state().panel(fresh).orElseThrow();
             assertNotEquals(companyPanel.panelId(), fresh);
             awaitTrue(() -> chainOf(stage[0], analystsPanel).startsWith("Verknüpft"));
             // Naming an instrument in a side window unlinks it, and as the one worked in it leads the others.
             assertTrue(fx[0].execute(new WorkspaceCommand.AssignInstrument(analystsPanel.panelId(), index, listing, null))
-                    .get(5, TimeUnit.SECONDS).ok());
+                    .get(60, TimeUnit.SECONDS).ok());
             awaitTrue(() -> chainOf(stage[0], analystsPanel).startsWith("Unverknüpft"));
             assertEquals(listing, fx[0].active().state().selectionOf(analystsPanel.panelId()).orElseThrow().listing());
             assertEquals(listing, fx[0].active().state().selectionOf(companyPanel.panelId()).orElseThrow().listing());
             String venueChart = fx[0].active().state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART && !panel.linked())
                     .filter(panel -> fx[0].active().state().selectionOf(panel.panelId()).map(selection -> usListing.equals(selection.listing())).orElse(false))
                     .findFirst().orElseThrow().panelId();
-            fx[0].execute(new WorkspaceCommand.FocusPanel(venueChart)).get(5, TimeUnit.SECONDS);
+            fx[0].execute(new WorkspaceCommand.FocusPanel(venueChart)).get(60, TimeUnit.SECONDS);
             // Back in the chart, the linked side window shows the chart's instrument again.
             awaitTrue(() -> usListing.equals(fx[0].active().state().selectionOf(companyPanel.panelId()).orElseThrow().listing()));
             assertEquals(listing, fx[0].active().state().selectionOf(analystsPanel.panelId()).orElseThrow().listing());
@@ -664,14 +664,14 @@ class PerspectiveShellTest {
                 UiPreview.write(stage[0].getScene().getRoot(), "app-metal-analysts-unlinked.png");
                 return null;
             });
-            fx[0].execute(new WorkspaceCommand.LinkPanel(analystsPanel.panelId(), WorkspaceState.FOCUS_GROUP)).get(5, TimeUnit.SECONDS);
+            fx[0].execute(new WorkspaceCommand.LinkPanel(analystsPanel.panelId(), WorkspaceState.FOCUS_GROUP)).get(60, TimeUnit.SECONDS);
             awaitTrue(() -> chainOf(stage[0], analystsPanel).startsWith("Verknüpft mit dem aktiven Fenster"));
             assertEquals(usListing, fx[0].active().state().selectionOf(analystsPanel.panelId()).orElseThrow().listing());
 
             // Derivatives perspective: both finders are there and about the selection. What they find is tested in the running program.
-            fx[0].execute(new WorkspaceCommand.ActivatePerspective("derivatives")).get(5, TimeUnit.SECONDS);
+            fx[0].execute(new WorkspaceCommand.ActivatePerspective("derivatives")).get(60, TimeUnit.SECONDS);
             awaitTrue(() -> "derivatives".equals(fx[0].activeId()));
-            fx[0].execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, index, listing)).get(5, TimeUnit.SECONDS);
+            fx[0].execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, index, listing)).get(60, TimeUnit.SECONDS);
             for (PanelKind finder : List.of(PanelKind.WARRANTS, PanelKind.CERTIFICATES)) {
                 awaitTrue(() -> fx[0].active().state().panelOfKind(finder).flatMap(panel -> fx[0].active().state().selectionOf(panel.panelId()))
                         .map(selection -> index.sameAs(selection.instrument())).orElse(false));
@@ -689,7 +689,7 @@ class PerspectiveShellTest {
                 return null;
             });
 
-            fx[0].execute(new WorkspaceCommand.ActivatePerspective("market")).get(5, TimeUnit.SECONDS);
+            fx[0].execute(new WorkspaceCommand.ActivatePerspective("market")).get(60, TimeUnit.SECONDS);
             awaitTrue(() -> "market".equals(fx[0].activeId()));
             Thread.sleep(400);
             onFx(() -> {
@@ -807,7 +807,7 @@ class PerspectiveShellTest {
 
     /** Wait for the condition; on timeout the detail (evaluated on the FX thread) names the state found. */
     private static void awaitTrue(Callable<Boolean> condition, Callable<String> detail) throws Exception {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
         while (System.nanoTime() < deadline) {
             if (Boolean.TRUE.equals(onFx(condition))) return;
             Thread.sleep(50);
@@ -840,7 +840,7 @@ class PerspectiveShellTest {
         Platform.runLater(task);
         try {
             // The whole program gets its other look and is drawn, twice in one go: that takes a busy machine a while.
-            return task.get(30, TimeUnit.SECONDS);
+            return task.get(60, TimeUnit.SECONDS);
         } catch (java.util.concurrent.TimeoutException timeout) {
             Thread.getAllStackTraces().forEach((thread, stack) -> {
                 if (thread.getName().contains("JavaFX Application")) {

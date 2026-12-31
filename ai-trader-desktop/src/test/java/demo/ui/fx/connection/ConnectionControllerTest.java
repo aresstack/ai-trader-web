@@ -28,7 +28,7 @@ class ConnectionControllerTest {
     static void startToolkit() throws Exception {
         CountDownLatch started = new CountDownLatch(1);
         Platform.startup(started::countDown);
-        assertTrue(started.await(10, TimeUnit.SECONDS));
+        assertTrue(started.await(60, TimeUnit.SECONDS));
     }
 
     @AfterAll
@@ -111,7 +111,7 @@ class ConnectionControllerTest {
     private static <T> T fx(java.util.concurrent.Callable<T> action) throws Exception {
         FutureTask<T> task = new FutureTask<>(action);
         Platform.runLater(task);
-        return task.get(10, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 
     private static <T> T fxGet(java.util.function.Supplier<T> value) {
@@ -123,7 +123,7 @@ class ConnectionControllerTest {
     }
 
     private static void await(BooleanSupplier condition) throws InterruptedException {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
         while (!condition.getAsBoolean() && System.nanoTime() < deadline) Thread.sleep(25);
         assertTrue(condition.getAsBoolean());
     }

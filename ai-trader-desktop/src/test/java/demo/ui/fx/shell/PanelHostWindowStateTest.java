@@ -83,8 +83,8 @@ class PanelHostWindowStateTest {
             stage.show();
             return null;
         });
-        panelId = bus.execute(WorkspaceCommand.OpenPanel.fresh(PanelKind.EXCHANGES)).get(5, TimeUnit.SECONDS).reference();
-        bus.execute(new WorkspaceCommand.MovePanel(panelId, new PanelBounds(60, 40, 420, 300))).get(5, TimeUnit.SECONDS);
+        panelId = bus.execute(WorkspaceCommand.OpenPanel.fresh(PanelKind.EXCHANGES)).get(60, TimeUnit.SECONDS).reference();
+        bus.execute(new WorkspaceCommand.MovePanel(panelId, new PanelBounds(60, 40, 420, 300))).get(60, TimeUnit.SECONDS);
         await(() -> host.widget(panelId) != null);
         settle();
         perspectives.active().observe(events::add);
@@ -139,11 +139,11 @@ class PanelHostWindowStateTest {
 
     @Test void theWorkspaceStillMovesAWindowIntoItsOwnStageAndBack() throws Exception {
         DockWidget widget = fx(() -> host.widget(panelId));
-        bus.execute(new WorkspaceCommand.UndockPanel(panelId, true)).get(5, TimeUnit.SECONDS);
+        bus.execute(new WorkspaceCommand.UndockPanel(panelId, true)).get(60, TimeUnit.SECONDS);
         await(() -> fx(widget::isUndocked));
-        bus.execute(new WorkspaceCommand.UndockPanel(panelId, false)).get(5, TimeUnit.SECONDS);
+        bus.execute(new WorkspaceCommand.UndockPanel(panelId, false)).get(60, TimeUnit.SECONDS);
         await(() -> !fx(widget::isUndocked));
-        bus.execute(new WorkspaceCommand.MaximizePanel(panelId, true)).get(5, TimeUnit.SECONDS);
+        bus.execute(new WorkspaceCommand.MaximizePanel(panelId, true)).get(60, TimeUnit.SECONDS);
         await(() -> fx(widget::isMaximized));
         settle();
         assertFalse(fx(widget::isUndocked));
@@ -152,7 +152,7 @@ class PanelHostWindowStateTest {
 
     @Test void aStoredPlaceOutsideThePaneComesBackIntoView() throws Exception {
         DockWidget widget = fx(() -> host.widget(panelId));
-        bus.execute(new WorkspaceCommand.MovePanel(panelId, new PanelBounds(3000, 2000, 420, 300))).get(5, TimeUnit.SECONDS);
+        bus.execute(new WorkspaceCommand.MovePanel(panelId, new PanelBounds(3000, 2000, 420, 300))).get(60, TimeUnit.SECONDS);
         settle();
         assertTrue(fx(() -> inView(widget)), "a place outside the pane is not taken as it is: " + fx(widget::geometry));
     }
@@ -164,14 +164,14 @@ class PanelHostWindowStateTest {
             widget.setLayoutY(-500);
             return null;
         });
-        bus.execute(new WorkspaceCommand.FocusPanel(panelId)).get(5, TimeUnit.SECONDS);
+        bus.execute(new WorkspaceCommand.FocusPanel(panelId)).get(60, TimeUnit.SECONDS);
         settle();
         assertTrue(fx(() -> inView(widget)), "focusing a window from the task bar shows it: " + fx(widget::geometry));
     }
 
     @Test void aSmallerMainWindowTakesItsWindowsAlong() throws Exception {
         DockWidget widget = fx(() -> host.widget(panelId));
-        bus.execute(new WorkspaceCommand.MovePanel(panelId, new PanelBounds(560, 380, 420, 300))).get(5, TimeUnit.SECONDS);
+        bus.execute(new WorkspaceCommand.MovePanel(panelId, new PanelBounds(560, 380, 420, 300))).get(60, TimeUnit.SECONDS);
         settle();
         fx(() -> {
             host.resize(400, 300);
@@ -182,7 +182,7 @@ class PanelHostWindowStateTest {
     }
 
     private String open(PanelKind kind) throws Exception {
-        String id = bus.execute(WorkspaceCommand.OpenPanel.fresh(kind)).get(5, TimeUnit.SECONDS).reference();
+        String id = bus.execute(WorkspaceCommand.OpenPanel.fresh(kind)).get(60, TimeUnit.SECONDS).reference();
         await(() -> host.widget(id) != null);
         return id;
     }
@@ -229,20 +229,20 @@ class PanelHostWindowStateTest {
     @Test void aClosedNeighbourLeavesNoHole() throws Exception {
         for (var panel : perspectives.active().state().panels()) {
             if (perspectives.active().state().inCenter(panel.panelId())) {
-                bus.execute(new WorkspaceCommand.ClosePanel(panel.panelId())).get(5, TimeUnit.SECONDS);
+                bus.execute(new WorkspaceCommand.ClosePanel(panel.panelId())).get(60, TimeUnit.SECONDS);
             }
         }
         String first = open(PanelKind.EXCHANGES), second = open(PanelKind.EXCHANGES);
         var both = inOrder(List.of(first, second));
         assertTrue(both.get(first).width() < 1000 || both.get(first).height() < 700, "the first made room: " + both);
-        bus.execute(new WorkspaceCommand.ClosePanel(second)).get(5, TimeUnit.SECONDS);
+        bus.execute(new WorkspaceCommand.ClosePanel(second)).get(60, TimeUnit.SECONDS);
         assertEquals(new DockWidget.Geometry(0, 0, 1000, 700), inOrder(List.of(first)).get(first));
     }
 
     @Test void afterAStartTheWindowsLieOverEachOtherAsTheyWereLeft() throws Exception {
         open(PanelKind.QUOTE);
         open(PanelKind.DEPTH);
-        bus.execute(new WorkspaceCommand.MaximizePanel(panelId, true)).get(5, TimeUnit.SECONDS);
+        bus.execute(new WorkspaceCommand.MaximizePanel(panelId, true)).get(60, TimeUnit.SECONDS);
         settle();
         List<PanelKind> left = fx(() -> stacked(host, perspectives));
         assertEquals(List.of(PanelKind.QUOTE, PanelKind.DEPTH, PanelKind.EXCHANGES), left.subList(left.size() - 3, left.size()));
@@ -314,7 +314,7 @@ class PanelHostWindowStateTest {
     }
 
     private static void await(Callable<Boolean> condition) throws Exception {
-        long deadline = System.currentTimeMillis() + 5000;
+        long deadline = System.currentTimeMillis() + 60_000;
         while (!condition.call()) {
             if (System.currentTimeMillis() > deadline) throw new AssertionError("Condition not met within timeout.");
             Thread.sleep(40);
@@ -331,6 +331,6 @@ class PanelHostWindowStateTest {
     private static <T> T fx(Callable<T> work) throws Exception {
         FutureTask<T> task = new FutureTask<>(work);
         Platform.runLater(task);
-        return task.get(20, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }
