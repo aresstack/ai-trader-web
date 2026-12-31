@@ -7,6 +7,10 @@ import com.aresstack.aitrader.application.port.ListingPort;
 import com.aresstack.aitrader.application.port.MarketDataPort;
 import com.aresstack.aitrader.application.port.NewsPort;
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.research.history.DailyBar;
+import com.aresstack.aitrader.application.research.history.DailyHistory;
+import com.aresstack.aitrader.application.research.history.DailySeries;
+import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.application.today.TodayMoment;
 import com.aresstack.aitrader.domain.AccountPosition;
 import com.aresstack.aitrader.domain.AggregationPeriod;
@@ -20,6 +24,7 @@ import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.Watchlist;
 import com.aresstack.aitrader.domain.WatchlistEntry;
+import com.aresstack.aitrader.domain.news.NewsEntry;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -46,7 +51,9 @@ final class TodayMarket implements InstrumentSearchPort, ListingPort, Historical
     final Map<ListingId, List<Candle>> days = new HashMap<>();
     final List<NewsHeadline> news = new ArrayList<>();
     final Map<ListingId, Consumer<MarketDataSnapshot>> streams = new LinkedHashMap<>();
+    final Map<String, DailySeries> kept = new HashMap<>();
     final AtomicLong nanos = new AtomicLong(1);
+    int newsWatched;
     final MarketOverview overview = new MarketOverview(this, this, this, this, this);
     boolean streaming = true;
     Instant now;
@@ -123,6 +130,50 @@ final class TodayMarket implements InstrumentSearchPort, ListingPort, Historical
         TodayQuotes quotes = new TodayQuotes(overview, AT_ONCE, nanos::get);
         quotes.online(true);
         return quotes;
+    }
+
+    /** What the news of the program hold: every headline of this broker as an entry of its own. */
+    Headlines headlines() {
+        return headlines(false);
+    }
+
+    Headlines headlines(boolean pending) {
+        return new Headlines(new Headlines.Source() {
+            @Override public Headlines.News read() {
+                return new Headlines.News(news.stream().sorted(java.util.Comparator.comparing(NewsHeadline::time).reversed())
+                        .map(headline -> new NewsEntry(headline, List.of(), List.of(), null, null, List.of(), "", null, null)).toList(), pending);
+            }
+
+            @Override public Subscription watch() {
+                newsWatched++;
+                return () -> newsWatched--;
+            }
+        }, () -> now);
+    }
+
+    /** Daily prices kept on this computer, by the id of the market and the ISIN. */
+    LastCloses closes() {
+        return new LastCloses(() -> Optional.of(new DailyHistory() {
+            @Override public Optional<DailySeries> series(String isin, String name, HomeMarket market, int sessions) {
+                throw new AssertionError("Without a login nobody asks the broker");
+            }
+
+            @Override public Optional<DailySeries> stored(String isin, HomeMarket market) {
+                return Optional.ofNullable(kept.get(market.id() + " " + isin));
+            }
+        }));
+    }
+
+    /** Keeps the closes of consecutive weekdays, the last one on the given day, as somebody read them at that moment. */
+    void keep(HomeMarket home, String isin, LocalDate last, String read, double... closes) {
+        List<DailyBar> bars = new ArrayList<>();
+        LocalDate day = last;
+        for (int i = closes.length - 1; i >= 0; i--) {
+            BigDecimal close = BigDecimal.valueOf(closes[i]);
+            bars.add(0, new DailyBar(day, close, close, close, close, null));
+            day = day.minusDays(day.getDayOfWeek().getValue() == 1 ? 3 : 1);
+        }
+        kept.put(home.id() + " " + isin, new DailySeries(isin, "I-" + isin, "", instruments.get(isin).name(), "", listings.get(isin), true, bars.getFirst().session(), bars, berlin(read)));
     }
 
     DayCourses courses() {

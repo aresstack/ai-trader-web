@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.today;
 
 import java.time.Duration;
+import java.util.Optional;
 
 /**
  * One card of the page "Heute". A feature registers its card at {@link TodayCards}; the page itself knows none.
@@ -32,9 +33,20 @@ public interface TodayCard {
         return Duration.ofSeconds(30);
     }
 
-    /** Whether it lives on the broker's data. Without a connection such a card keeps its last content. */
+    /** Whether it lives on the broker's data. Without a connection such a card keeps its last content, see {@link #offline}. */
     default boolean needsBroker() {
         return false;
+    }
+
+    /**
+     * What a card that {@link #needsBroker} can show without a connection: what is kept on this computer or published for
+     * everybody. The content of the last login stays in front of it, unless this is from a later day. Every price in it says
+     * which day it is from.
+     *
+     * @return with the moment its newest price was made, null when it has none; empty when there is nothing of that kind
+     */
+    default Optional<TodayStore.Stored> offline(TodayMoment moment) throws Exception {
+        return Optional.empty();
     }
 
     /**

@@ -1,9 +1,10 @@
 package com.aresstack.aitrader.application.today.cards;
 
-import com.aresstack.aitrader.application.LiveNews;
 import com.aresstack.aitrader.application.events.EventCalendar;
+import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.application.today.TodayContent;
 import com.aresstack.aitrader.application.today.TodayLine;
+import com.aresstack.aitrader.application.today.TodayStore;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.IndexWatchlistLink;
 import com.aresstack.aitrader.domain.Instrument;
@@ -55,7 +56,7 @@ class MoversCardTest {
 
     private MoversCard card() {
         OwnValues values = new OwnValues(() -> lists, depot, DepotSource.none(), market.instruments(), (Instrument security) -> Optional.ofNullable(behind.get(security.isin())));
-        return new MoversCard(values, market.quotes(), market.courses(), new Headlines(new LiveNews(market), () -> null, () -> market.now, TodayMarket.AT_ONCE, market.nanos::get), calendar);
+        return new MoversCard(values, market.quotes(), market.courses(), market.closes(), market.headlines(), calendar);
     }
 
     private static EventSource source(Instant at) {
@@ -165,5 +166,28 @@ class MoversCardTest {
     void aQuietDayIsSaidToBeOne() {
         lists = List.of(market.watchlist("Meine", GAMMA));
         assertEquals("Bisher kaum Bewegung.", card().load(market.moment()).empty());
+    }
+
+    @Test
+    void withoutALoginTheKeptClosesTellWhatMovedAndTheShareStandsForItsWarrant() {
+        behind = Map.of(CALL, new Underlyings.Behind(market.instrument(SHARE), market.listings.get(SHARE), LocalDate.of(2026, 9, 18), null));
+        lists = List.of(market.watchlist("Meine", ALPHA, BETA, GAMMA, CALL));
+        market.keep(HomeMarket.GERMANY, ALPHA, LocalDate.of(2026, 3, 3), "2026-03-03T18:20:00", 100, 102);
+        market.keep(HomeMarket.GERMANY, GAMMA, LocalDate.of(2026, 3, 2), "2026-03-02T18:20:00", 20, 30);
+        market.keep(HomeMarket.US, SHARE, LocalDate.of(2026, 3, 3), "2026-03-03T22:20:00", 50, 47);
+        market.news.add(new NewsHeadline("N1", TodayMarket.berlin("2026-03-03T14:00:00"), "Demo Alpha hebt Prognose für das Gesamtjahr an", "dpa-AFX", List.of("I-" + ALPHA)));
+        market.now = TodayMarket.berlin("2026-03-04T08:00:00");
+        TodayStore.Stored kept = card().offline(market.moment()).orElseThrow();
+        assertEquals("Meine Werte gestern", kept.content().title());
+        assertEquals(List.of("Demo Chip Corp. 47,00 $ −6,00 %", "Demo Alpha AG 102,00 € +2,00 %"),
+                kept.content().lines().stream().map(line -> line.text() + " " + line.value() + " " + line.change()).toList(), "what moved the day before does not mix with it");
+        assertEquals("Demo Alpha hebt Prognose für das Gesamtjahr an", kept.content().lines().get(1).note());
+        assertEquals(TodayMarket.berlin("2026-03-03T22:00:00"), kept.at());
+        assertTrue(market.streams.isEmpty(), "nothing is asked of the broker");
+    }
+
+    @Test
+    void withoutALoginAndWithoutKeptClosesTheCardHasNothingToSay() {
+        assertEquals(Optional.empty(), card().offline(market.moment()));
     }
 }

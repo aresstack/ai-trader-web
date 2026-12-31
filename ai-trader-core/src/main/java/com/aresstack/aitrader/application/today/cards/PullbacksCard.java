@@ -10,6 +10,7 @@ import com.aresstack.aitrader.application.today.TodayLine;
 import com.aresstack.aitrader.application.today.TodayLine.Course;
 import com.aresstack.aitrader.application.today.TodayLine.Trend;
 import com.aresstack.aitrader.application.today.TodayMoment;
+import com.aresstack.aitrader.application.today.TodayStore;
 import com.aresstack.aitrader.application.today.TodayTarget;
 import com.aresstack.aitrader.application.today.TodayText;
 import com.aresstack.aitrader.application.workspace.PanelKind;
@@ -19,16 +20,18 @@ import com.aresstack.aitrader.domain.pullback.PullbackUniverse;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.util.Comparator;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
 
-/** The five fallen shares that deserve a second look, each with the reason of its fall. */
+/** The fallen shares that deserve a second look, each with the reason of its fall. */
 public final class PullbacksCard implements TodayCard {
     public static final String KEY = "pullbacks";
-    private static final int MOST = 5;
     /** So many falls are looked at to find the interesting ones. */
     private static final int LOOKED = 40;
 
@@ -56,22 +59,39 @@ public final class PullbacksCard implements TodayCard {
     }
 
     @Override public TodayContent load(TodayMoment moment) {
+        return read(moment, true).content();
+    }
+
+    /** The radar also judges the daily prices kept on this computer. */
+    @Override public Optional<TodayStore.Stored> offline(TodayMoment moment) {
+        return Optional.of(read(moment, false));
+    }
+
+    private TodayStore.Stored read(TodayMoment moment, boolean online) {
+        TodayStore.Stored nothing = new TodayStore.Stored(TodayContent.NOTHING, null);
         PullbackRadar service = radar.get().orElse(null);
-        if (service == null) return TodayContent.NOTHING;
+        if (service == null) return nothing;
         PullbackUniverse universe = PullbackUniverse.byClock(moment.now());
         PullbackSpan span = moment.weekend() ? PullbackSpan.WEEK : PullbackSpan.TODAY;
         PullbackList list = service.list(universe, span, LOOKED);
-        if (list.progress().state() == PullbackList.State.UNKNOWN) return TodayContent.NOTHING;
+        if (list.progress().state() == PullbackList.State.UNKNOWN) return nothing;
         // A dip of one percent is an ordinary day, not a fall.
         double fallen = moment.weekend() ? -4 : -2;
-        List<TodayLine> lines = list.interesting(LOOKED).stream().filter(row -> row.drop().percent() <= fallen).limit(MOST).map(row -> line(row)).toList();
-        String where = universe.equals(PullbackUniverse.USA) ? " in den USA" : universe.single() ? " im " + universe.label() : " in " + universe.label();
-        String title = "Stark gefallen" + where + (moment.weekend() ? ", diese Woche" : "");
+        List<TodayLine> lines = list.interesting(LOOKED).stream().filter(row -> row.drop().percent() <= fallen).limit(moment.lines()).map(PullbacksCard::line).toList();
+        boolean american = universe.equals(PullbackUniverse.USA);
+        String where = american ? " in den USA" : universe.single() ? " im " + universe.label() : " in " + universe.label();
+        LocalDate day = list.day() == null ? moment.today() : list.day();
+        String title = (moment.weekend() || day.equals(moment.today()) ? "Stark gefallen" : TodayText.capital(TodayText.ago(day, moment.today())) + " stark gefallen") + where
+                + (moment.weekend() ? ", diese Woche" : "");
         // Right after the connection the radar has not noticed it yet.
-        boolean pending = !list.progress().settled() || list.progress().state() == PullbackList.State.OFFLINE;
-        if (!lines.isEmpty()) return TodayContent.of(lines).titled(title).pending(pending);
-        // A quiet day leaves its place to the others.
-        return pending ? TodayContent.PENDING.titled(title) : TodayContent.NOTHING;
+        boolean pending = !list.progress().settled() || online && list.progress().state() == PullbackList.State.OFFLINE;
+        TodayContent content = !lines.isEmpty() ? TodayContent.of(lines).titled(title).pending(pending)
+                // A quiet day leaves its place to the others.
+                : pending ? TodayContent.PENDING.titled(title) : TodayContent.NOTHING;
+        Instant end = (american ? TodayMoment.newYork() : TodayMoment.xetra()).sessionEnd(day);
+        // In the middle of a day its prices are as old as the newest of them.
+        Instant made = list.rows().stream().map(row -> row.drop().priceAt()).filter(Objects::nonNull).max(Comparator.naturalOrder()).orElse(moment.now());
+        return new TodayStore.Stored(content, made.isBefore(end) ? made : end);
     }
 
     /** The prices of the day are the broker's; without them the falls of the last visit stay. */
