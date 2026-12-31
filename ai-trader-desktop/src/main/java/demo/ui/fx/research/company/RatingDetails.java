@@ -38,7 +38,7 @@ final class RatingDetails extends VBox {
     private final ProgressBar bar = new ProgressBar();
     private final HBox loading = new HBox(bar);
     private final Label trouble = Bits.wrapped("", "second");
-    private final Button help = new Button("Verbinden");
+    private final Button help = new Button(Offline.LOGIN);
     private final IconButton repeat = new IconButton(Icons.REFRESH, "Noch einmal versuchen");
     private final HBox missing = Bits.line(6, trouble, repeat, help);
     private final ReadingText reason = new ReadingText();
@@ -98,7 +98,7 @@ final class RatingDetails extends VBox {
     private void trouble(Reports.State state, AnalystReport report) {
         boolean offline = state instanceof Reports.Failed && Offline.is(page.desk().context().connection());
         String text = switch (state) {
-            case Reports.Failed failed -> offline ? "Die Begründung gibt es, sobald du mit dem Broker verbunden bist." : "Nicht verfügbar";
+            case Reports.Failed failed -> offline ? Offline.after("Die Begründung") : "Nicht verfügbar";
             case Reports.None none -> "Zu dieser Bewertung gibt es keinen Bericht.";
             case Reports.Read read -> report.text().isEmpty() ? "Zu dieser Bewertung steht keine Begründung da." : "";
             case Reports.Loading waiting -> "";

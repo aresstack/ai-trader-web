@@ -36,7 +36,7 @@ class ReportCardTest {
         private Instant now = DailyFixtures.at(DailyFixtures.TUESDAY, 7, 0);
         private DailyInputs in;
         private int asked;
-        private boolean possible = true;
+        private boolean connected = true;
         private boolean writing;
         private final Clock clock = new Clock() {
             @Override public ZoneId getZone() {
@@ -66,8 +66,8 @@ class ReportCardTest {
             return reports;
         }
 
-        @Override public boolean possible() {
-            return possible;
+        @Override public boolean connected() {
+            return connected;
         }
 
         @Override public boolean writing() {
@@ -109,9 +109,21 @@ class ReportCardTest {
         assertEquals(ReportWish.LISTEN, wish(content.head()));
         assertEquals(List.of(), content.lines());
         assertEquals(0, bench.asked, "the card itself writes nothing");
-        // On a holiday, or without a connection, the click would lead to nothing.
-        bench.possible = false;
+        // Without a connection the click would lead to nothing.
+        bench.connected = false;
         assertSame(TodayContent.NOTHING, bench.at(DailyFixtures.TUESDAY, 7, 0));
+    }
+
+    @Test
+    void onAHolidayTheCardOffersTheMorningsReportAllDay() {
+        Bench bench = new Bench();
+        LocalDate newYear = LocalDate.of(2027, 1, 1);
+        bench.write(DailyFixtures.read(DailyFixtures.morning(), DailyKind.MORNING, DailyFixtures.at(newYear, 9, 0)));
+        for (int hour : new int[] {10, 14, 21}) {
+            TodayContent content = bench.at(newYear, hour, 0);
+            assertEquals("Morgenbericht", content.title(), hour + " Uhr");
+            assertEquals("Stand 9:00 Uhr", content.head().note(), hour + " Uhr");
+        }
     }
 
     @Test
@@ -133,7 +145,7 @@ class ReportCardTest {
             assertEquals(line.detail(), DailyText.plain(morning.fact(wish.fact()).orElseThrow().statement()));
         }
         // A report that cannot be written again is still there to be read.
-        bench.possible = false;
+        bench.connected = false;
         assertEquals(4, bench.at(DailyFixtures.TUESDAY, 8, 0).lines().size());
     }
 

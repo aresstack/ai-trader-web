@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.news.story;
 
 import com.aresstack.aitrader.application.news.NewsInGerman;
+import com.aresstack.aitrader.application.world.HeadlinePlaces;
 import com.aresstack.aitrader.domain.NewsPeriod;
 
 import java.time.Duration;
@@ -13,16 +14,18 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Which stories a window shows. Empty sets narrow nothing.
  *
  * @param scope      whose stories
  * @param themes     themes as {@link NewsStory#themes()} names them, and categories of the broker's site as {@link #category} writes them
+ * @param market     the place and the line of business the news are to be about
  * @param publishers publishers as the sources name them
  * @param text       words that all have to occur in a story, see {@link StoryText}; in quotation marks the exact wording
  */
-public record StoryFilter(Scope scope, Set<String> themes, Set<StoryRegion> regions, Set<String> publishers, NewsPeriod period, String text) {
+public record StoryFilter(Scope scope, Set<String> themes, MarketPart market, Set<String> publishers, NewsPeriod period, String text) {
     private static final String CATEGORY = "comdirect: ";
 
     /** Whose stories are shown. */
@@ -48,7 +51,8 @@ public record StoryFilter(Scope scope, Set<String> themes, Set<StoryRegion> regi
      * @param instrumentId id of the security in the window; empty when there is none
      * @param isin         ISIN of the share the news are about, for a warrant that of its underlying; may be empty
      * @param name         everyday name of a security that is no company, e.g. "DAX" or "Gold"; empty for a share
-     * @param country      home country of an index, whose news are those of its market; empty otherwise
+     * @param country      home country of an index, whose news are those of its market, {@link HeadlinePlaces#EURO_AREA} for one
+     *                     of the euro area; empty otherwise
      * @param own          ISINs of the shares in the depot and on the watchlists
      * @param label        what the user calls the security, e.g. "SAP"; empty when there is none
      * @param followed     the subscriptions whose news are wanted, each as {@code NewsSubscription.origin} writes it
@@ -90,7 +94,12 @@ public record StoryFilter(Scope scope, Set<String> themes, Set<StoryRegion> regi
         /** Whether the story belongs to the news of the security. */
         public boolean holds(NewsStory story) {
             if (story.concerns(instrumentId, isin) || named(story)) return true;
-            return !country.isEmpty() && story.companies().isEmpty() && story.countries().contains(country);
+            return !country.isEmpty() && story.companies().isEmpty() && in(story.countries());
+        }
+
+        /** An index of the euro area is moved by what concerns all of it, not by every news from one of its countries. */
+        private boolean in(Set<String> countries) {
+            return country.equals(HeadlinePlaces.EURO_AREA) ? countries.containsAll(HeadlinePlaces.euroMembers()) : countries.contains(country);
         }
 
         /** Whether the story is about the security itself and does not only mention it beside others. */
@@ -132,7 +141,7 @@ public record StoryFilter(Scope scope, Set<String> themes, Set<StoryRegion> regi
     public StoryFilter {
         scope = scope == null ? Scope.ALL : scope;
         themes = themes == null ? Set.of() : Set.copyOf(themes);
-        regions = regions == null ? Set.of() : Set.copyOf(regions);
+        market = market == null ? MarketPart.WHOLE : market;
         publishers = publishers == null ? Set.of() : Set.copyOf(publishers);
         period = period == null ? NewsPeriod.ALL : period;
         text = text == null ? "" : text.strip();
@@ -149,36 +158,31 @@ public record StoryFilter(Scope scope, Set<String> themes, Set<StoryRegion> regi
     }
 
     public static StoryFilter of(Scope scope) {
-        return new StoryFilter(scope, Set.of(), Set.of(), Set.of(), NewsPeriod.ALL, "");
+        return new StoryFilter(scope, Set.of(), MarketPart.WHOLE, Set.of(), NewsPeriod.ALL, "");
     }
 
     public StoryFilter with(Scope value) {
-        return new StoryFilter(value, themes, regions, publishers, period, text);
+        return new StoryFilter(value, themes, market, publishers, period, text);
     }
 
     public StoryFilter withThemes(Collection<String> value) {
-        return new StoryFilter(scope, Set.copyOf(value), regions, publishers, period, text);
+        return new StoryFilter(scope, Set.copyOf(value), market, publishers, period, text);
     }
 
-    public StoryFilter withRegions(Collection<StoryRegion> value) {
-        return new StoryFilter(scope, themes, Set.copyOf(value), publishers, period, text);
+    public StoryFilter with(MarketPart value) {
+        return new StoryFilter(scope, themes, value, publishers, period, text);
     }
 
     public StoryFilter withPublishers(Collection<String> value) {
-        return new StoryFilter(scope, themes, regions, Set.copyOf(value), period, text);
+        return new StoryFilter(scope, themes, market, Set.copyOf(value), period, text);
     }
 
     public StoryFilter withPeriod(NewsPeriod value) {
-        return new StoryFilter(scope, themes, regions, publishers, value, text);
+        return new StoryFilter(scope, themes, market, publishers, value, text);
     }
 
     public StoryFilter withText(String value) {
-        return new StoryFilter(scope, themes, regions, publishers, period, value);
-    }
-
-    /** True when something besides scope and period narrows the list. */
-    public boolean narrows() {
-        return !themes.isEmpty() || !regions.isEmpty() || !publishers.isEmpty() || !text.isEmpty();
+        return new StoryFilter(scope, themes, market, publishers, period, value);
     }
 
     /** The stories that pass, found by what is written in them alone. */
@@ -195,11 +199,12 @@ public record StoryFilter(Scope scope, Set<String> themes, Set<StoryRegion> regi
     public List<NewsStory> apply(Collection<NewsStory> stories, Focus focus, StoryText said, Instant now, ZoneId zone) {
         Instant start = period.start(now, zone).orElse(Instant.MIN);
         SearchWords words = said.words(text);
+        Predicate<NewsStory> here = market.stories(said);
         List<NewsStory> found = new ArrayList<>();
         for (NewsStory story : stories) {
             if (story.time().isBefore(start) || !inScope(story, focus)) continue;
             if (!themes.isEmpty() && themes.stream().noneMatch(theme -> has(story, theme))) continue;
-            if (!regions.isEmpty() && story.regions().stream().noneMatch(regions::contains)) continue;
+            if (!here.test(story)) continue;
             if (!publishers.isEmpty() && story.publishers().stream().noneMatch(publishers::contains)) continue;
             if (!words.none() && !words.fit(said.of(story), story.companies())) continue;
             found.add(story);

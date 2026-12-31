@@ -22,12 +22,18 @@ import java.util.Set;
  * about the security itself, then what only mentions it, and below that what else matters, so the window of a security
  * nobody writes about still tells something. A search finds everything: the hits among the news the window shows come
  * first, the others below them, each the newest first; with a caption for every day most captions would have one hit.
+ *
+ * <p>Narrowed to a place or a line of business, "Wichtiges" goes on with everything else about it: of most countries
+ * little is important, and whoever chose one wants to know what there is. A security has its own news wherever the
+ * windows beside it are narrowed to.
  */
 public record StoryPage(List<Section> sections) {
     /** What else matters stays a glance beside the security the window is about. */
     static final int BESIDES = 25;
     /** Above the hits of a search outside of what the window shows, with and without any inside. */
     static final String FURTHER = "Weitere Treffer", ELSEWHERE = "Treffer in allen Nachrichten";
+    /** Above what is not important about a place or a line of business, with and without anything that is. */
+    static final String MORE = "Weitere Meldungen", ONLY = "Gerade nichts Wichtiges. Alle Meldungen";
 
     /**
      * @param caption empty where the section needs none
@@ -57,30 +63,37 @@ public record StoryPage(List<Section> sections) {
     /** @param said what a story can be found by */
     public static StoryPage of(Collection<NewsStory> stories, StoryFilter filter, Focus focus, NewsLook look, StoryText said, Instant now, ZoneId zone) {
         boolean security = filter.scope() == Scope.THIS && focus.set();
+        boolean searching = !said.words(filter.text()).none();
+        boolean narrowed = !security && !filter.market().whole();
         // Without a security in the window there is nothing to narrow to; what matters is the better answer than everything.
         Scope scope = filter.scope() == Scope.THIS && !security ? Scope.IMPORTANT : filter.scope();
-        boolean searching = !said.words(filter.text()).none();
-        List<NewsStory> found = filter.with(scope).apply(stories, focus, said, now, zone);
-        List<Section> sections = new ArrayList<>(security ? security(found, focus) : searching ? List.of(new Section(hits(scope), false, false, found))
+        // About a place the window shows more than what matters, and so do the hits.
+        if (searching && narrowed && scope == Scope.IMPORTANT) scope = Scope.ALL;
+        StoryFilter asked = security ? filter.with(MarketPart.WHOLE) : filter.with(scope);
+        List<NewsStory> found = asked.apply(stories, focus, said, now, zone);
+        List<Section> sections = new ArrayList<>(security ? security(found, focus) : searching ? List.of(new Section(hits(scope, filter.market()), false, false, found))
                 : scope == Scope.IMPORTANT ? byLook(found, look, now, zone) : byDay(found, now, zone));
         if (searching) {
-            List<NewsStory> others = scope == Scope.ALL ? List.of() : without(found, filter.with(Scope.ALL).apply(stories, focus, said, now, zone));
+            StoryFilter everything = asked.with(Scope.ALL).with(MarketPart.WHOLE);
+            List<NewsStory> others = everything.equals(asked) ? List.of() : without(found, everything.apply(stories, focus, said, now, zone));
             sections.add(new Section(found.isEmpty() ? ELSEWHERE : FURTHER, false, false, others));
         } else if (security) {
-            List<NewsStory> others = without(found, filter.with(Scope.IMPORTANT).apply(stories, focus, said, now, zone));
+            List<NewsStory> others = without(found, asked.with(Scope.IMPORTANT).apply(stories, focus, said, now, zone));
             sections.add(new Section(found.isEmpty() ? "Keine Meldung zu " + called(focus) + ". Sonst wichtig" : "Außerdem wichtig", false, false, true,
                     others.subList(0, Math.min(BESIDES, others.size()))));
+        } else if (narrowed && scope == Scope.IMPORTANT) {
+            sections.add(new Section(found.isEmpty() ? ONLY : MORE, false, false, without(found, asked.with(Scope.ALL).apply(stories, focus, said, now, zone))));
         }
         return new StoryPage(sections);
     }
 
     /** What the hits among the news of the window are called. */
-    private static String hits(Scope scope) {
+    private static String hits(Scope scope, MarketPart market) {
         return switch (scope) {
             case IMPORTANT -> "Wichtige Treffer";
             case MINE -> "Treffer zu deinen Werten";
             case FOLLOWED -> "Treffer in deinen Abos";
-            case ALL, THIS -> "";
+            case ALL, THIS -> market.whole() ? "" : "Treffer zu „" + market.scope().name() + "“";
         };
     }
 

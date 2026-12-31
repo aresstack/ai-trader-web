@@ -3,6 +3,7 @@ package demo.ui.fx.research.product;
 import com.aresstack.aitrader.application.product.ProductLines;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.product.ProductLink;
@@ -19,6 +20,7 @@ import javafx.scene.control.MenuItem;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 
 /**
@@ -66,7 +68,8 @@ final class ProductActions {
     }
 
     private List<MenuItem> ofUnderlying(Target target) {
-        List<ProductLink> own = lines.own(target.instrument());
+        Instrument window = owner(target);
+        List<ProductLink> own = lines.own(target.instrument(), window);
         if (own.isEmpty()) return List.of();
         List<MenuItem> items = new ArrayList<>();
         Menu products = new Menu("Deine Scheine");
@@ -78,12 +81,12 @@ final class ProductActions {
         }));
         items.add(products);
         if (target.from() == PanelKind.CHART) {
-            List<ProductLink> drawn = lines.shown(target.instrument());
+            List<ProductLink> drawn = lines.shown(target.instrument(), window);
             Menu marks = new Menu("Marken im Chart");
             for (ProductLink link : own) {
                 CheckMenuItem mark = new CheckMenuItem(ProductText.brief(link));
                 mark.setSelected(drawn.contains(link));
-                mark.setOnAction(event -> lines.show(link, mark.isSelected()));
+                mark.setOnAction(event -> lines.show(link, mark.isSelected(), window));
                 marks.getItems().add(mark);
             }
             items.add(marks);
@@ -112,7 +115,17 @@ final class ProductActions {
     private void go(Target target, Instrument other) {
         String window = window(target.owner());
         if (window != null) execute(WorkspaceCommand.AssignInstrument.of(window, other, null));
-        else FxWorkspace.around(target.owner()).or(() -> services.find(ActiveDesk.class).map(ActiveDesk::get)).ifPresent(seen -> seen.pick(other, null));
+        else workspace(target).ifPresent(seen -> seen.pick(other, null));
+    }
+
+    /** The security the chart window belongs to: that of a warrant shows its share. */
+    private Instrument owner(Target target) {
+        String chart = chart(target);
+        return chart == null ? target.instrument() : workspace(target).flatMap(seen -> seen.state().selectionOf(chart)).map(Selection::instrument).orElse(target.instrument());
+    }
+
+    private Optional<FxWorkspace> workspace(Target target) {
+        return FxWorkspace.around(target.owner()).or(() -> services.find(ActiveDesk.class).map(ActiveDesk::get));
     }
 
     private void execute(WorkspaceCommand command) {

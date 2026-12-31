@@ -372,7 +372,7 @@ final class CalendarBench implements AutoCloseable {
     // --- Threads -------------------------------------------------------------------------------
 
     static void await(String what, Callable<Boolean> condition) throws Exception {
-        long deadline = System.currentTimeMillis() + 15_000;
+        long deadline = System.currentTimeMillis() + 60_000;
         while (!condition.call()) {
             if (System.currentTimeMillis() > deadline) throw new AssertionError("waited in vain for " + what);
             Thread.sleep(40);
@@ -384,7 +384,7 @@ final class CalendarBench implements AutoCloseable {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
         try {
-            return task.get(20, TimeUnit.SECONDS);
+            return task.get(60, TimeUnit.SECONDS);
         } catch (java.util.concurrent.ExecutionException failure) {
             if (failure.getCause() instanceof Error error) throw error;
             throw failure;

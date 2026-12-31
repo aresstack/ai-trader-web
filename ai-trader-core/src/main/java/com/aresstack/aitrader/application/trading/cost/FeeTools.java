@@ -25,8 +25,11 @@ public final class FeeTools {
     private FeeTools() {
     }
 
-    /** @param stake what the user puts into one trade, for a question that names no amount */
-    public static void register(DeskToolbox toolbox, CostPlanning costs, Supplier<Money> stake, Clock clock) {
+    /**
+     * @param costs the price list of the moment, read when an advisor asks
+     * @param stake what the user puts into one trade, for a question that names no amount
+     */
+    public static void register(DeskToolbox toolbox, Supplier<CostPlanning> costs, Supplier<Money> stake, Clock clock) {
         toolbox.topic(ToolTopic.of("trader", "what an order costs at the user's bank", "", "gebühr", "orderkosten", "preisliste", "provision"));
         toolbox.register(new DeskTool("trader_fees",
                 "What orders cost at the user's bank, by its price list and with the user's own discount. Without a product: the usual "
@@ -37,7 +40,7 @@ public final class FeeTools {
                         new DeskTool.Parameter("product", "One of " + names() + ".", DeskTool.Kind.TEXT, false),
                         new DeskTool.Parameter("issuer", "The bank that issues the product, e.g. BNP Paribas.", DeskTool.Kind.TEXT, false),
                         new DeskTool.Parameter("venue", "Where it is traded, e.g. Xetra. Left out: directly with the bank.", DeskTool.Kind.TEXT, false)),
-                arguments -> DeskToolResult.text(answer(costs, arguments, stake.get(), clock))));
+                arguments -> DeskToolResult.text(answer(costs.get(), arguments, stake.get(), clock))));
     }
 
     private static String answer(CostPlanning costs, Map<String, Object> arguments, Money usual, Clock clock) {

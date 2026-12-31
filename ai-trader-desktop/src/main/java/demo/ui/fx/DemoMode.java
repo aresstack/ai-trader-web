@@ -43,13 +43,17 @@ import java.util.List;
  *   <li>the data directory is {@code ~/.ai-trader/demo} unless {@code aitrader.home} names another,
  *       so layouts, watchlists and plans of the demo never mix with the real ones;</li>
  *   <li>{@code -Daitrader.demo.time=2026-03-16T10:30:00Z} freezes the clock, which makes every
- *       number repeatable for automated interface tests.</li>
+ *       number repeatable for automated interface tests;</li>
+ *   <li>{@code -Daitrader.demo.login=later} leaves the login to the user: the windows then show what they show in the
+ *       real program between the start and the login, and "Anmelden" lets the invented data in.</li>
  * </ul>
  * No order function exists in this mode; binding orders stay locked as everywhere else.
  */
 public final class DemoMode {
     public static final String PROPERTY = "aitrader.demo";
     public static final String TIME_PROPERTY = "aitrader.demo.time";
+    /** With the value {@code later} the demo waits until somebody logs in, as the real program does after its start. */
+    public static final String LOGIN_PROPERTY = "aitrader.demo.login";
     public static final String ARGUMENT = "--demo";
     public static final String WATCHLIST = "Demo-Werte";
     /** A second watchlist with invented American shares, for the hours after Xetra has closed. */
@@ -87,6 +91,11 @@ public final class DemoMode {
         } catch (DateTimeParseException invalid) {
             throw new IllegalArgumentException("-D" + TIME_PROPERTY + " erwartet einen Zeitpunkt wie 2026-03-16T10:30:00Z, nicht „" + fixed + "“.");
         }
+    }
+
+    /** Whether the demo connects by itself. */
+    static boolean connects() {
+        return !System.getProperty(LOGIN_PROPERTY, "").strip().equalsIgnoreCase("later");
     }
 
     public static boolean clockRuns() {

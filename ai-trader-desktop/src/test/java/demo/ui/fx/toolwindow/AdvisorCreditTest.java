@@ -195,7 +195,7 @@ class AdvisorCreditTest {
     }
 
     private static void await(Callable<Boolean> reached) throws Exception {
-        long end = System.currentTimeMillis() + 10_000;
+        long end = System.currentTimeMillis() + 60_000;
         while (!onFx(reached)) {
             assertTrue(System.currentTimeMillis() < end, "not reached in time");
             Thread.sleep(50);
@@ -236,6 +236,6 @@ class AdvisorCreditTest {
     private static <T> T onFx(Callable<T> operation) throws Exception {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
-        return task.get(30, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }

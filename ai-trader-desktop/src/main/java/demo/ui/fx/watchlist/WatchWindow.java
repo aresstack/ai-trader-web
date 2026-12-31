@@ -393,7 +393,7 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
         if (marked > 1) more.add(marked + " markiert");
         if (state == ConnectionController.State.DISCONNECTED && list != null && !list.entries().isEmpty()) {
             boolean priced = model.rows().stream().anyMatch(row -> row.value().last().isPresent());
-            more.add(priced ? "letzter Stand" : "Kurse nach dem Verbinden");
+            more.add(priced ? "letzter Stand" : "Kurse nach der Anmeldung");
         }
         footer.show(list == null ? null : model.summary(), String.join(" · ", more), list == null ? null : IndexLists.origin(list));
     }
