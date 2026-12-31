@@ -94,7 +94,9 @@ class ProblemReportInTheProgramTest {
         String told = (text(inside, "zustand.txt") + text(inside, "protokoll.txt")).replace("DEMO-GTX", "gettex");
         assertTrue(told.contains("Demo-Modus"), told);
         assertTrue(told.contains("Trading"), told);
-        for (String own : own()) assertFalse(told.contains(own), () -> own + " stands in the report:\n" + lines(told, own));
+        // The code of a venue is nothing of the user's; that of Demo gettex begins like the id of a share.
+        String withoutVenue = told.replace("[DEMO-GTX]", "[]");
+        for (String own : own()) assertFalse(withoutVenue.contains(own), () -> own + " stands in the report:\n" + lines(withoutVenue, own));
         assertFalse(told.contains("Mustermann"), "the user's name in a path");
 
         BufferedImage picture = ImageIO.read(new java.io.ByteArrayInputStream(inside.get("bild-1.png")));
