@@ -20,8 +20,9 @@ import java.util.Optional;
 /**
  * The single cases behind the figures of one measurement: when which share gave a signal, and what became of it.
  *
- * <p>For a question about all shares every one of them is read from the store. That takes a second or two, so they are held
- * for the next question, some fifty megabytes for ten years of seven hundred shares, until somebody else needs the memory.
+ * <p>For a question about all shares every one of them is read from the store. For ten years of seven hundred shares that takes some
+ * three seconds, so they are held for the next question, which takes a tenth of one: about seventy megabytes, until somebody
+ * else needs the memory.
  */
 final class CaseBook {
     /** So many cases of all shares together are told, the newest ones; hardly anybody looks through more. */

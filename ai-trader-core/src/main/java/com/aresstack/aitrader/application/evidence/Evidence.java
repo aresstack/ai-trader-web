@@ -98,7 +98,7 @@ public interface Evidence {
 
     /**
      * What became of a signal case by case, for a purchase at the next open. Reads what is stored: some milliseconds for one
-     * share, a second or two for the first question about all of them. So not on the UI thread.
+     * share, up to three seconds for the first question about all of them. So not on the UI thread.
      *
      * @param situation where and when the signals were given; of one share its market does not matter
      * @param isin      one share: every case, those that still run among them. Blank for all shares: only the newest ones that

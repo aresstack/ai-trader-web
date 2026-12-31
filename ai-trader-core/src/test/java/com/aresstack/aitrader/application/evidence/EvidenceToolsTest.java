@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -61,12 +62,12 @@ class EvidenceToolsTest {
 
             @Override public PastCases past(String security, String subjectId, Situation situation, int days) {
                 return !subjectId.equals("pattern/hammer") ? PastCases.none(days) : new PastCases(days, 7, 5, 2, 52, 47, List.of(
-                        past("DEMO1", 0, days, null, null), past("DEMO1", 4, days, -1.26, null), past("DEMO1", days, days, 4.2, 31.4)));
+                        caseOf("DEMO1", 0, days, null, null), caseOf("DEMO1", 4, days, -1.26, null), caseOf("DEMO1", days, days, 4.2, 31.4)));
             }
         });
     }
 
-    private static PastCase past(String isin, int passed, int days, Double move, Double warrant) {
+    private static PastCase caseOf(String isin, int passed, int days, Double move, Double warrant) {
         return new PastCase(isin, "Beispiel " + (isin.equals("DEMO1") ? "Eins" : "Zwei"), Situation.Market.US, TODAY.minusDays(passed), Math.min(passed, days), move, warrant, List.of(10.0, 11.0), 0);
     }
 
@@ -109,7 +110,7 @@ class EvidenceToolsTest {
             @Override public PastCases past(String subjectId, Situation situation, String isin, int days) {
                 assertEquals("", isin, "a single share is asked of the reader, who also knows the ones that are not measured");
                 return subjectId.equals("pattern/hammer") && current ? new PastCases(days, 30, 16, 14, Double.NaN, Double.NaN,
-                        java.util.stream.IntStream.range(0, 30).mapToObj(i -> past("DEMO2", days + i, days, 1.0 + i, -3.0)).toList()) : PastCases.none(days);
+                        IntStream.range(0, 30).mapToObj(i -> caseOf("DEMO2", days + i, days, 1.0 + i, -3.0)).toList()) : PastCases.none(days);
             }
 
             @Override public boolean current() {
