@@ -328,9 +328,10 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
 
     /** What the picture says as long as there is nothing to draw. */
     private String gap() {
-        if (instrument == null) return "Noch kein Wert gewählt.";
         if (busy.isVisible()) return "Kurse werden geladen …";
-        return Offline.is(context.connection()) ? Offline.after("Tageskurse") : "Keine Tageskurse vorhanden.";
+        // Before the login a security in the title may not have been looked up yet.
+        if (Offline.is(context.connection())) return Offline.after("Tageskurse");
+        return instrument == null ? "Noch kein Wert gewählt." : "Keine Tageskurse vorhanden.";
     }
 
     /** The plan being worked on when it is about this security, else the newest one that is. */

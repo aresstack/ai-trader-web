@@ -920,7 +920,7 @@ public final class WorkspaceCommandBus implements CommandBus {
         List<PanelState> candidates = state.panels().stream().filter(panel -> panel.kind() == command.kind())
                 .sorted(Comparator.comparing(panel -> !panel.settings().equals(command.settings()))).toList();
         Optional<PanelState> linked = candidates.stream().filter(panel -> Objects.equals(panel.group(), group)).findFirst();
-        if (!WorkspaceState.DEFAULT_GROUP.equals(group) && !WorkspaceState.FOCUS_GROUP.equals(group)) return linked;
+        if (!WorkspaceState.DEFAULT_GROUP.equals(command.group())) return linked;
         return linked.or(() -> candidates.stream().filter(panel -> !panel.linked()).findFirst())
                 .or(() -> candidates.stream().filter(panel -> panel.colour().isPresent()).findFirst());
     }

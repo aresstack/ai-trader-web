@@ -43,7 +43,7 @@ import java.util.function.Consumer;
  * What all pages of securities share: the loader with its sources, the notes, how the user arranged his cards and
  * what the advisors wrote. One for the whole program, so two windows with the same stock ask only once.
  */
-public final class BriefingDesk {
+public final class BriefingDesk implements AutoCloseable {
     /** How often the loader looks whether something on an open page has grown old. */
     private static final int TICK_SECONDS = 20;
 
@@ -58,6 +58,11 @@ public final class BriefingDesk {
     private final ReadOnlyObjectWrapper<BriefingFiles.View> view;
     private final Map<String, Assessment> written = new ConcurrentHashMap<>();
     private final ReadOnlyObjectWrapper<String> writtenFor = new ReadOnlyObjectWrapper<>();
+    private final ScheduledExecutorService ticker = Executors.newSingleThreadScheduledExecutor(run -> {
+        Thread thread = new Thread(run, "stock-briefing-clock");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     BriefingDesk(DesktopContext context, Clock clock, BriefingFiles files, CompanyDirectory directory, SecurityNotes notes) {
         this.context = context;
@@ -80,12 +85,11 @@ public final class BriefingDesk {
 
     /** Looks after the open pages from now on. */
     void start() {
-        ScheduledExecutorService ticker = Executors.newSingleThreadScheduledExecutor(run -> {
-            Thread thread = new Thread(run, "stock-briefing-clock");
-            thread.setDaemon(true);
-            return thread;
-        });
         ticker.scheduleWithFixedDelay(briefings::tick, TICK_SECONDS, TICK_SECONDS, TimeUnit.SECONDS);
+    }
+
+    @Override public void close() {
+        ticker.shutdownNow();
     }
 
     /** The collected index members; made again only after the collection has changed. */

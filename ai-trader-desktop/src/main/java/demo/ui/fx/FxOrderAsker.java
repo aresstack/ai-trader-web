@@ -49,12 +49,12 @@ final class FxOrderAsker implements OrderFlow.Asker {
         sending.setId("order-confirm-send");
         ((Button) alert.getDialogPane().lookupButton(no)).setDefaultButton(true);
         sending.setDefaultButton(false);
+        OrderSummary summary = new OrderSummary(text);
+        alert.getDialogPane().setContent(summary);
         if (tickFirst) {
             CheckBox read = new CheckBox("Angaben geprüft");
             read.setId("order-confirm-read");
-            Label overview = new Label(text);
-            overview.setWrapText(true);
-            alert.getDialogPane().setContent(new VBox(12, overview, read));
+            alert.getDialogPane().setContent(new VBox(12, summary, read));
             sending.disableProperty().bind(read.selectedProperty().not());
         }
         Dialogs.decorate(alert);

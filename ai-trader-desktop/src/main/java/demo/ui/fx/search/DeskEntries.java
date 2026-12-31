@@ -60,15 +60,15 @@ public final class DeskEntries {
         search.register("commands", 300, desk::commands);
     }
 
-    /** As in the menu: a window that shows one security opens as a new one, of the others the open one comes to the front. */
+    /** As in the menu: the window that is open comes to the front, without one it opens. */
     private List<ProgramEntry> windows() {
         List<ProgramEntry> entries = new ArrayList<>();
         for (PanelGroup group : PanelGroup.values()) {
             for (PanelKind kind : group.kinds()) {
                 if (!offered.test(kind)) continue;
                 PanelAbout about = PanelAbout.of(kind);
-                entries.add(new ProgramEntry("Fenster", kind.label(), about.sentence(), about.words(), () -> perspectives.execute(
-                        kind.instrumentBound() ? WorkspaceCommand.OpenPanel.fresh(kind) : WorkspaceCommand.OpenPanel.of(kind))));
+                entries.add(new ProgramEntry("Fenster", kind.label(), about.sentence(), about.words(),
+                        () -> perspectives.execute(WorkspaceCommand.OpenPanel.named(kind))));
             }
         }
         return entries;

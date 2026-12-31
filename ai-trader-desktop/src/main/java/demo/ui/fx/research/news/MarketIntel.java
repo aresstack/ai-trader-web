@@ -416,6 +416,8 @@ public final class MarketIntel {
         feeds = null;
         providers = null;
         context = null;
+        screenerSymbols = SymbolLookup.none();
+        changes.clear();
         sources.clear();
         assignments = new SymbolAssignments(null);
     }

@@ -1,15 +1,13 @@
 package demo.ui.fx.explorer;
 
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.watchlist.QuoteColumn;
 import com.aresstack.aitrader.domain.WatchlistEntry;
-import demo.ui.fx.workspace.DesktopContext;
 import javafx.scene.control.IndexedCell;
 
 import java.util.List;
-import java.util.Objects;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.Function;
+import java.util.stream.Stream;
 
 /**
  * A column of the watchlist whose content neither the entry nor its price holds, e.g. the next price alarm. A feature
@@ -28,14 +26,14 @@ public interface SuppliedColumn {
     /** Told, on any thread, when values have changed. */
     Subscription onChange(Runnable changed);
 
-    List<Function<DesktopContext, SuppliedColumn>> OFFERS = new CopyOnWriteArrayList<>();
+    /** The columns features have offered, kept among the services of their program so that they end with it. */
+    record Offers(List<SuppliedColumn> columns) { }
 
-    /** @param offer makes the column for a window, or gives null where it is not available */
-    static void offer(Function<DesktopContext, SuppliedColumn> offer) {
-        OFFERS.add(offer);
+    static void offer(ResearchServices services, SuppliedColumn column) {
+        services.provide(Offers.class, new Offers(Stream.concat(all(services).stream(), Stream.of(column)).toList()));
     }
 
-    static List<SuppliedColumn> all(DesktopContext context) {
-        return OFFERS.stream().map(offer -> offer.apply(context)).filter(Objects::nonNull).toList();
+    static List<SuppliedColumn> all(ResearchServices services) {
+        return services.find(Offers.class).map(Offers::columns).orElse(List.of());
     }
 }

@@ -230,7 +230,7 @@ final class HeldPositions implements Supplier<List<HeldPosition>> {
     }
 
     /** A price of the venue in the currency the share is looked at in; {@code null} without a rate. */
-    private BigDecimal converted(BigDecimal price, String from, String to) {
+    BigDecimal converted(BigDecimal price, String from, String to) {
         if (price == null || from == null || from.isBlank() || to == null || to.isBlank() || from.equals(to)) return price;
         Double have = euros.apply(from), want = euros.apply(to);
         return have == null || want == null || want == 0 ? null : PriceLevels.price(price.doubleValue() * have / want);

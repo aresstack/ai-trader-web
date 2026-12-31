@@ -36,7 +36,7 @@ class CommonMenuTest {
                 return null;
             });
             desk.run(new WorkspaceCommand.ActivatePerspective("portfolio"));
-            check("portfolio-positions", List.of("Im neuen Chart zeigen", "Nachrichten anzeigen", "—", "Order vorbereiten", "Verkauf vorbereiten (Positionsmenge)"),
+            check("portfolio-positions", List.of("Im neuen Chart zeigen", "Nachrichten anzeigen", "—", "Order", "Verkaufen"),
                     List.of("Kennung kopieren"));
 
             desk.run(new WorkspaceCommand.ShowTool(PanelKind.ORDERS.id(), true));
@@ -49,7 +49,7 @@ class CommonMenuTest {
                 control("search-query", TextField.class).orElseThrow().fireEvent(new javafx.event.ActionEvent());
                 return null;
             });
-            check("search-results", List.of("Chart öffnen", "Order vorbereiten"), List.of("Kennung kopieren", "Details kopieren"));
+            check("search-results", List.of("Chart öffnen"), List.of("Kennung kopieren", "Details kopieren"));
         }
     }
 
@@ -67,9 +67,10 @@ class CommonMenuTest {
             });
             assertEquals(before, texts.subList(0, before.size()), texts::toString);
             assertEquals(after, texts.subList(texts.size() - after.size(), texts.size()), texts::toString);
-            for (String common : List.of("Im Übungskonto kaufen", "Alarm …", "Handelsplan", "Im Forschungslabor fragen", "Berater fragen")) {
+            for (String common : List.of("Order", "Optionsscheine", "Im Übungskonto kaufen", "Alarm …", "Handelsplan", "Im Forschungslabor fragen", "Berater fragen")) {
                 assertEquals(1, texts.stream().filter(text -> text.contains(common)).count(), common + " in " + table + ": " + texts);
             }
+            if (table.equals("portfolio-positions")) assertTrue(texts.contains("Position überwachen"), texts::toString);
             List<String> named = texts.stream().filter(text -> !text.equals("—")).toList();
             assertEquals(named.stream().distinct().toList(), named, "nothing twice");
             for (int at = 0; at < texts.size(); at++) {

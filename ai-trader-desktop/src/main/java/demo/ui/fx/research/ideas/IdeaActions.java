@@ -2,6 +2,8 @@ package demo.ui.fx.research.ideas;
 
 import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.alerts.AlertRequest;
+import com.aresstack.aitrader.application.finder.FittingProducts;
+import com.aresstack.aitrader.application.finder.Opinion;
 import com.aresstack.aitrader.application.ideas.IdeaText;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.trader.PositionSize;
@@ -11,6 +13,7 @@ import com.aresstack.aitrader.application.workspace.WorkspaceCommand.PickInstrum
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.finder.ProductFamily;
 import com.aresstack.aitrader.domain.ideas.IdeaDirection;
 import com.aresstack.aitrader.domain.ideas.IdeaEntry;
 import com.aresstack.aitrader.domain.ideas.IdeaProduct;
@@ -20,11 +23,13 @@ import com.aresstack.aitrader.domain.ideas.PriceLevels;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
 import com.aresstack.aitrader.domain.ideas.WatchIdea;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
+import com.aresstack.aitrader.domain.trading.derivative.Expectation.View;
 import demo.ui.fx.account.AccountOverviewController;
 import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.practice.PracticeTicket;
+import demo.ui.fx.research.finder.FinderDesk;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.scene.Node;
@@ -33,11 +38,13 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 /**
  * What the user can do with an idea: look at its chart, look for its warrant, be told when a mark is reached, fill
@@ -123,11 +130,15 @@ final class IdeaActions {
         });
     }
 
-    /** The search for the products of a kind, on this share. */
-    void search(IdeaSecurity security, TraderProfile.Product kind) {
+    /** The search for the products of a kind that gain when the idea comes true, with its stop and its target. */
+    void search(TradeIdea idea, TraderProfile.Product kind) {
         if (workspace == null) return;
-        PanelKind search = kind == TraderProfile.Product.WARRANT ? PanelKind.WARRANTS : PanelKind.CERTIFICATES;
-        with(security, found -> workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(search, found.instrument(), found.listing())));
+        int days = (int) Math.max(1, ChronoUnit.DAYS.between(desk.today(), IdeaText.ends(idea)));
+        Opinion opinion = new Opinion(idea.direction() == IdeaDirection.RISING ? View.RISES : View.FALLS, Opinion.Level.at(idea.levels().target()), days,
+                Opinion.Level.at(idea.levels().stop()), null, null);
+        ProductFamily[] families = Stream.of(ProductFamily.values()).filter(family -> family.product() == kind).toArray(ProductFamily[]::new);
+        with(idea.security(), found -> context.research().find(FinderDesk.class).ifPresent(finder ->
+                finder.open(FittingProducts.Request.of(found.instrument(), opinion).in(idea.security().currency()).of(families))));
     }
 
     // ---- the order ticket

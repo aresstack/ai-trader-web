@@ -20,8 +20,9 @@ final class OrderReviewText {
     private OrderReviewText() {
     }
 
+    /** @param fee what the order costs as far as the program knows, in a line of its own; empty when it does not */
     static String describe(ReviewOrderDraft.Review review, String instrumentName,
-                           Function<OrderDraft.Side, String> side, Function<OrderDraft.Type, String> type) {
+                           Function<OrderDraft.Side, String> side, Function<OrderDraft.Type, String> type, String fee) {
         OrderDraft draft = review.draft();
         List<String> lines = new ArrayList<>();
         lines.add(review.rejected() ? "Unverbindlicher Entwurf – am Handelsplatz so nicht zulässig" : "Unverbindlicher Entwurf");
@@ -38,7 +39,7 @@ final class OrderReviewText {
         for (OrderFormRules.Finding finding : review.findings()) {
             lines.add("Nicht zulässig: " + (finding.followUp() ? "Folgeorder – " : "") + violation(finding.violation()));
         }
-        lines.add("Kosten: nicht enthalten – unverbindliche Anbietervorschau über „Kosten“.");
+        lines.add(fee.isBlank() ? "Kosten: unverbindliche Anbietervorschau über „Kosten“" : fee);
         return String.join("\n", lines);
     }
 

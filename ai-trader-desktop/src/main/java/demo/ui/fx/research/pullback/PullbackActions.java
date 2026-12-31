@@ -64,7 +64,6 @@ final class PullbackActions {
     List<MenuItem> items(PullbackStock stock, BigDecimal price, Node owner) {
         Instrument instrument = stock.instrument();
         List<MenuItem> items = new ArrayList<>();
-        items.add(item("Optionsscheine suchen", () -> open(PanelKind.WARRANTS, stock)));
         items.add(item("Im neuen Chart zeigen", () -> open(PanelKind.CHART, stock)));
         items.add(item("Aktienüberblick", () -> open(PanelKind.STOCK_BRIEFING, stock)));
         items.add(item("Nachrichten", () -> open(PanelKind.NEWS, stock)));

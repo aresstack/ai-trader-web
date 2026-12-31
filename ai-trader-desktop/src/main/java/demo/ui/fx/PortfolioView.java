@@ -531,12 +531,12 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
 
     private TableRow<PositionValuation> row() {
         TableRow<PositionValuation> row = new TableRow<PositionValuation>();
-        MenuItem sale = menuItem("Verkauf vorbereiten (Positionsmenge)", () -> run(actions.prepareSale(), row.getItem()));
+        MenuItem sale = menuItem("Verkaufen", () -> run(actions.prepareSale(), row.getItem()));
         ContextMenu menu = new ContextMenu(
                 menuItem("Im neuen Chart zeigen", () -> run(actions.openChart(), row.getItem())),
                 menuItem("Nachrichten anzeigen", () -> run(actions.openNews(), row.getItem())),
                 new SeparatorMenuItem(),
-                menuItem("Order vorbereiten", () -> run(actions.prepareOrder(), row.getItem())),
+                menuItem("Order", () -> run(actions.prepareOrder(), row.getItem())),
                 sale,
                 InstrumentActions.place(),
                 menuItem("Kennung kopieren", () -> copy(row.getItem().position().instrumentId())));

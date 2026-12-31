@@ -54,6 +54,11 @@ public final class InstrumentActions {
         public Target {
             Objects.requireNonNull(instrument, "instrument");
         }
+
+        /** A line in the search for warrants and certificates: that window has an order and a plan of its own to offer. */
+        public boolean product() {
+            return from == PanelKind.WARRANTS || from == PanelKind.CERTIFICATES || from == PanelKind.PRODUCT_COMPARISON;
+        }
     }
 
     @FunctionalInterface
@@ -69,8 +74,9 @@ public final class InstrumentActions {
 
     /**
      * @param id    names the feature; registering the same id again replaces its entries
-     * @param order position in the menu, lower comes first (a product's share 50, practice account 100, alarm 200,
-     *              windows 300, watchlist 400, notes 500, advisor 600); a divider stands before 100, 300 and 500
+     * @param order position in the menu, lower comes first (a product's share 50, order 100, search for products 110,
+     *              practice account 120, alarm 200, windows 300, watchlist 400, notes 500, advisor 600); a divider stands
+     *              before 100, 300 and 500
      */
     public void register(String id, int order, Contributor contributor) {
         entries.removeIf(entry -> entry.id().equals(id));

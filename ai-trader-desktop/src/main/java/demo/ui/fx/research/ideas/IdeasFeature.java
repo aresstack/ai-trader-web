@@ -4,6 +4,7 @@ import com.aresstack.aitrader.adapter.warehouse.H2IdeaStore;
 import com.aresstack.aitrader.analysis.ideas.ChartIdeas;
 import com.aresstack.aitrader.analysis.ideas.ChartPlanner;
 import com.aresstack.aitrader.analysis.ideas.HoldingRules;
+import com.aresstack.aitrader.application.alerts.sources.PositionAlarms;
 import com.aresstack.aitrader.application.backup.LiveFiles;
 import com.aresstack.aitrader.application.chart.PriceLines;
 import com.aresstack.aitrader.application.currency.CurrencyRates;
@@ -37,6 +38,8 @@ import com.aresstack.aitrader.application.research.sectors.ScreenerHits;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.events.EventKind;
+import com.aresstack.aitrader.domain.ideas.IdeaDirection;
+import com.aresstack.aitrader.domain.ideas.IdeaEntry;
 import com.aresstack.aitrader.domain.pullback.PullbackSpan;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import demo.ui.fx.DemoMode;
@@ -97,6 +100,10 @@ public final class IdeasFeature {
         DebateDesk weighing = new DebateDesk(debates, speakers, desk::atStop);
         // Closed with the other research services when the application ends.
         services.provide(IdeasDesk.class, desk);
+        services.find(PositionAlarms.class).ifPresent(marks -> marks.follow((held, about, rising, currency) -> ideas.book().open(shares.of(about))
+                .map(IdeaEntry::idea).filter(idea -> rising == (idea.direction() == IdeaDirection.RISING)).map(idea -> new PositionAlarms.Intent(
+                        positions.converted(idea.levels().stop(), idea.security().currency(), currency),
+                        positions.converted(idea.levels().target(), idea.security().currency(), currency), "wie in der Handelsidee"))));
         services.provide(CompanyReader.class, reader);
         setup.views().panel(PanelKind.IDEAS, (state, panelContext, workspace) -> new IdeasPanel(panelContext, workspace, desk, weighing, clock));
         IdeaTools.register(setup.tools(), ideas, debates, new AdvisorAccess(context.overview(), services, shares, desk), clock, IdeasView.ZONE);
