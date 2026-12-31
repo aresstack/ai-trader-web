@@ -92,7 +92,7 @@ public final class PositionsView extends BorderPane implements AutoCloseable {
     private final AtomicReference<Board> arrived = new AtomicReference<>();
     private final ListPick<WatchedPosition> picks;
     private final InSight inSight;
-    private final ChangeListener<String> wanted = (observable, before, key) -> wanted();
+    private final ChangeListener<TradingWorkbench.Asked<String>> wanted = (observable, before, key) -> wanted();
     private Subscription following = () -> { };
     private Board board;
     private List<WatchedPosition> shown = List.of();
@@ -146,7 +146,7 @@ public final class PositionsView extends BorderPane implements AutoCloseable {
                 .map(held -> new InstrumentActions.Target(held.instrument(), held.listing(), null, PanelKind.POSITIONS, this)));
 
         show(watch.now());
-        TradingWorkbench.of(context).positionRequestProperty().addListener(wanted);
+        TradingWorkbench.of(context).positionAskedProperty().addListener(wanted);
         // Prices are only followed while somebody sees them.
         inSight = new InSight(this, seen -> {
             following.close();
@@ -239,10 +239,11 @@ public final class PositionsView extends BorderPane implements AutoCloseable {
 
     /** Another part of the program wants one of them to be seen; one that is not known yet is waited for. */
     private void wanted() {
-        ObjectProperty<String> request = TradingWorkbench.of(context).positionRequestProperty();
-        WatchedPosition held = request.get() == null ? null : board.find(request.get()).orElse(null);
+        ObjectProperty<TradingWorkbench.Asked<String>> asked = TradingWorkbench.of(context).positionAskedProperty();
+        TradingWorkbench.Asked<String> wish = asked.get();
+        WatchedPosition held = wish == null || !wish.desk().same(workspace) ? null : board.find(wish.request()).orElse(null);
         if (held == null) return;
-        request.set(null);
+        asked.set(null);
         if (!shown.contains(held)) {
             place.setWanted(Place.ALL);
             memory.keep(PLACE, Place.ALL);
@@ -400,7 +401,7 @@ public final class PositionsView extends BorderPane implements AutoCloseable {
 
     @Override public void close() {
         closed = true;
-        TradingWorkbench.of(context).positionRequestProperty().removeListener(wanted);
+        TradingWorkbench.of(context).positionAskedProperty().removeListener(wanted);
         inSight.close();
         following.close();
         detail.close();

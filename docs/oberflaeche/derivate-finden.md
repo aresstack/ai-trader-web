@@ -26,8 +26,14 @@ Zeigt jemand die Suche vor, etwa eine Lektion (`FinderDesk.rehearse`), stehen di
 - **Sofort gefüllt.** Die Vorgaben kommen aus „Mein Handel“ und aus der Schwankung der Aktie: übliche Haltedauer, ein Ziel,
   das der Kurs in dieser Zeit oft erreicht, ein Stopp, eine Stückzahl, bei der der schlechte Fall höchstens das erlaubte
   Risiko kostet. Der Emittent ist der zuletzt gewählte.
-- **Grau und schwarz.** Was das Programm eingesetzt hat, steht grau in der Leiste, was der Nutzer gesagt hat, schwarz. Ein
-  leeres Feld heißt: wieder die Vorgabe.
+- **Zahl, Einheit, Rechenwert** (`LevelField`). Bei Kursziel und Stopp steht im Feld nur die Zahl des Nutzers, daneben die Wahl, was
+  sie bedeutet (Kurs, Prozent, automatisch, beim Stopp auch „ohne“), und dahinter unveränderlich, was daraus folgt: „510 $ = +8,2 %“
+  oder „+12,5 % = 530,12 $“. Wer die Einheit wechselt, behält den Wert. Prozent bleiben Prozent, auch wenn der Kurs weiterläuft;
+  im Chart gezogen ist es ein Kurs.
+- **Automatisch ist sichtbar.** Ein geleertes Feld bleibt leer, daneben steht „automatisch“ und der Wert, mit dem gerechnet wird. Hat
+  der Kurs ein eigenes Ziel schon erreicht, steht das ebenfalls da.
+- **Berater und Lektionen** lesen Feld, Einheit und Rechenwert in einem, z. B. „510 $ (+8,2 %)“ (`AdvisorMay.means`), und dürfen
+  „+10 %“, „212“ oder „ohne“ eintragen.
 - **Beide Fenster, ein Satz.** Was zu einer Aktie gesagt wurde, gilt in beiden Fenstern und bleibt für diese Aktie, bis
   das Programm endet.
 - **Haken und Ausrufezeichen.** Der Haken heißt: Alle Faustregeln (`domain.finder.ProductRules`) sind eingehalten. Beim
@@ -150,7 +156,7 @@ siehe [P3 Derivate](../trading-system/packages/p3-derivate.md).
 | `FinderDesk` | was zu welcher Aktie gesagt, gefunden und festgehalten wurde, für alle drei Fenster gemeinsam; öffnet das Fenster von außen |
 | `ProductFinderView` | die Suche nach der Erwartung: folgt der Aktie, fragt den Dienst, legt Liste, Chart und Text an ihren Platz |
 | `panel.DerivativeFinderPanel` | das Fenster mit seinen Reitern: welche Suche vorn ist und was die anderen behalten (`ProductFinderView.Stand`) |
-| `ExpectationBar`, `SentencePane`, `SayField`, `KindBox` | die Leiste, deren Zeilen beim Suchen nicht springen; ein Feld versteht „212“, „+10 %“, „3 Monate“, „Ende Juni“, „30.3.“ (`application.finder.OpinionText`) |
+| `ExpectationBar`, `SentencePane`, `LevelField`, `SayField`, `KindBox` | die Leiste, deren Zeilen beim Suchen nicht springen; ein Feld versteht „212“, „+10 %“, „3 Monate“, „Ende Juni“, „30.3.“ (`application.finder.OpinionText`) |
 | `ProductTable`, `ProductRow` | die Liste |
 | `TargetChart` | der Chart mit Ziel und Stopp |
 | `ProductPane`, `HandOver` | das gewählte Papier in Worten und die Wege zu Order, Übungskonto, Alarm, Watchlist, Chart |

@@ -26,7 +26,7 @@ public final class EvaluationView extends BorderPane implements AutoCloseable {
     private final TradingWorkbench workbench;
     private final TryOutPage strategy;
     private Dialog<Void> records;
-    private final ChangeListener<TradingWorkbench.TryOutRequest> wished = (observable, before, request) -> take(request);
+    private final ChangeListener<TradingWorkbench.Asked<TradingWorkbench.TryOutRequest>> wished = (observable, before, wish) -> take(wish);
 
     /** @param chosen what the user has chosen in the window: the share that is looked at, or a warrant on it; {@code null} for nothing */
     public EvaluationView(DesktopContext context, FxWorkspace workspace, Supplier<Instrument> chosen) {
@@ -37,14 +37,14 @@ public final class EvaluationView extends BorderPane implements AutoCloseable {
         getStyleClass().add("evaluation-view");
         setId("evaluation-view");
         setCenter(strategy);
-        workbench.tryOutRequestProperty().addListener(wished);
-        take(workbench.tryOutRequestProperty().get());
+        workbench.tryOutAskedProperty().addListener(wished);
+        take(workbench.tryOutAskedProperty().get());
     }
 
-    private void take(TradingWorkbench.TryOutRequest request) {
-        if (request == null) return;
-        workbench.tryOutRequestProperty().set(null);
-        strategy.wish(request);
+    private void take(TradingWorkbench.Asked<TradingWorkbench.TryOutRequest> wish) {
+        if (wish == null || !wish.desk().same(workspace)) return;
+        workbench.tryOutAskedProperty().set(null);
+        strategy.wish(wish.request());
     }
 
     /** @param selected a share or an index, never a product on one: the frame around this window hands over what is behind it */
@@ -77,7 +77,7 @@ public final class EvaluationView extends BorderPane implements AutoCloseable {
     }
 
     @Override public void close() {
-        workbench.tryOutRequestProperty().removeListener(wished);
+        workbench.tryOutAskedProperty().removeListener(wished);
         strategy.close();
     }
 }
