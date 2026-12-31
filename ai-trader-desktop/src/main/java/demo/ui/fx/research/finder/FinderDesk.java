@@ -583,7 +583,9 @@ public final class FinderDesk {
     }
 
     private Talk talk(Map<String, String> chosen) {
-        return new Talk(Map.copyOf(said), Map.copyOf(currencies), Map.copyOf(errands), Map.copyOf(held), Map.copyOf(looked), habit, chosen);
+        Map<String, Map<FinderKind, Held>> seen = new HashMap<>();
+        looked.forEach((share, windows) -> seen.put(share, new EnumMap<>(windows)));
+        return new Talk(Map.copyOf(said), Map.copyOf(currencies), Map.copyOf(errands), Map.copyOf(held), seen, habit, chosen);
     }
 
     /** @return what applied until now */
