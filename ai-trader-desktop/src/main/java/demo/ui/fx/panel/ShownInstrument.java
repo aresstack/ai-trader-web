@@ -20,6 +20,8 @@ import java.util.function.Consumer;
  * yet what is behind the product such a window waits. Where only the user can tell, it asks; a chart shows the prices
  * of the product meanwhile, a window about the company has nothing to tell without the answer.
  *
+ * <p>A trade plan is about both, what is bought and what it moves with: it gets the product and names the share as well.
+ *
  * <p>The window's instrument stays the one that was chosen: its title, its star and the windows linked to it name the
  * product. Everything here happens on the JavaFX thread.
  */
@@ -31,6 +33,8 @@ final class ShownInstrument implements AutoCloseable {
     private final boolean asks;
     /** Whether the product has something to show in the window by itself. */
     private final boolean either;
+    /** Whether the window gets the product and tells about the share behind it as well. */
+    private final boolean both;
     /** Whether the window sets the figures of the share against its price and is told where it is traded; a chart finds the best venue by itself. */
     private final boolean venue;
     private final Subscription news;
@@ -48,7 +52,8 @@ final class ShownInstrument implements AutoCloseable {
         this.content = content;
         this.told = told;
         either = state.kind().choosesUnderlying();
-        asks = either || state.showsUnderlying();
+        both = state.kind() == PanelKind.TRADE_PLAN;
+        asks = either || both || state.showsUnderlying();
         venue = state.kind() == PanelKind.COMPANY;
         underlying = state.showsUnderlying();
         news = asks ? links.onChange(changed -> Platform.runLater(() -> changed(changed))) : () -> { };
@@ -119,9 +124,9 @@ final class ShownInstrument implements AutoCloseable {
         return link;
     }
 
-    /** The share or index the window shows instead of the product it is about; null while it shows that one. */
+    /** The share or index the window tells about besides the product chosen, or instead of it; null while it has only that one. */
     Instrument behind() {
-        return underlying && product() && link.known() ? link.subject() : null;
+        return (underlying || both) && product() && link.known() ? link.subject() : null;
     }
 
     /** Whether the window waits for the answer what is behind the product. */
