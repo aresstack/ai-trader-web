@@ -1,10 +1,12 @@
 package demo.ui.fx.research.ideas;
 
 import com.aresstack.aitrader.application.alerts.AlertDesk;
+import com.aresstack.aitrader.application.alerts.sources.PositionAlarms;
 import com.aresstack.aitrader.application.ideas.IdeaText;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.AccountId;
+import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.ideas.HeldPosition;
 import com.aresstack.aitrader.domain.ideas.IdeaBoard;
 import com.aresstack.aitrader.domain.ideas.IdeaEntry;
@@ -104,7 +106,12 @@ class IdeasInProgramTest {
     }
 
     private static BigDecimal number(String field) throws Exception {
-        String text = onFx(() -> control(field, TextField.class).map(TextField::getText).orElse(""));
+        return number(field, "$");
+    }
+
+    /** @param end what the number ends at, "$" for the end of the text */
+    private static BigDecimal number(String field, String end) throws Exception {
+        String text = onFx(() -> control(field, TextField.class).map(TextField::getText).orElse("")).replace('\u00a0', ' ').split(end)[0];
         return text.isBlank() ? null : new BigDecimal(text.replace(".", "").replace(',', '.'));
     }
 
@@ -386,6 +393,20 @@ class IdeasInProgramTest {
         Thread.sleep(900);
         program.shot("ideas-advisor.png");
         assertTrue(tool("ideas_results", Map.of("of", "Politik")).contains("Berater Politik"));
+
+        // Whoever goes on from an idea takes its prices along: to the alarms of what he bought, and to the search for products.
+        TradeIdea followed = board().buy().stream().map(IdeaEntry::idea).filter(idea -> !idea.id().equals(best.id())).findFirst().orElseThrow();
+        Instrument share = program.context().overview().findInstruments(followed.security().isin()).instruments().getFirst();
+        String offered = program.services().find(PositionAlarms.class).orElseThrow().stopFor(practice.account(), share, null).orElseThrow().text();
+        assertTrue(offered.endsWith(", wie in der Handelsidee"), offered);
+        choose(new BoardLine.Buy(board().buy().stream().filter(entry -> entry.idea().id().equals(followed.id())).findFirst().orElseThrow()));
+        await("another idea", () -> text("idea-name").equals(followed.security().name()));
+        await("its warrant", () -> onFx(() -> control("idea-products", ProductTable.class).orElseThrow().getItems().stream().anyMatch(way -> way.kind() == TraderProfile.Product.WARRANT)));
+        choose(way(TraderProfile.Product.WARRANT));
+        press("idea-search");
+        await("the search starts with the target of the idea", () -> number("finder-target", " ") != null && number("finder-target", " ").compareTo(followed.levels().target()) == 0);
+        assertPrice(followed.levels().stop(), number("finder-stop", " "), "stop of the search");
+        program.shot("ideas-search.png");
 
         assertEquals(bankOrders, program.account().orders(BANK), "no order went to the bank");
         assertEquals(practiceOrders, practice.broker().practiceOrders(practice.account()), "and none to the practice account");
