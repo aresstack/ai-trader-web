@@ -28,8 +28,8 @@ import java.util.function.Consumer;
  * risen to it, a sale takes the profit above the present price and limits the loss below it.
  */
 final class PracticeActions {
-    /** Comes first in the common menu, see {@link InstrumentActions#register}. */
-    private static final int ORDER = 100;
+    /** After "Order" and the search for products, see {@link InstrumentActions#register}. */
+    private static final int ORDER = 120;
     /** So long a click waits for the present price, in milliseconds. Without it the price clicked becomes a limit. */
     private static final int PATIENCE = 1_000;
 

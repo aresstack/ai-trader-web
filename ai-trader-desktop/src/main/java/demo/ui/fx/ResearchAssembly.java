@@ -35,6 +35,8 @@ final class ResearchAssembly {
     static ResearchServices services() {
         ResearchServices services = new ResearchServices();
         services.provide(ResearchViews.class, new ResearchViews());
+        // What waits for minutes ends with the program instead of keeping it in memory.
+        services.provide(com.aresstack.aitrader.application.Later.class, new com.aresstack.aitrader.application.Later());
         // What features offer each other without knowing one another: the entries of a security's
         // right-click menu, what the search finds in the program, notices to the user, and price lines in the charts.
         services.provide(demo.ui.fx.panel.InstrumentActions.class, new demo.ui.fx.panel.InstrumentActions());

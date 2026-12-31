@@ -229,6 +229,17 @@ public final class FinderDesk {
         open(request, null);
     }
 
+    /** The products on a security as the user last looked for them, for one of these products those on its share. */
+    public void open(Instrument security) {
+        Instrument share = underlying(security);
+        open(Request.of(share, opinion(share)));
+    }
+
+    /** Where the user looks for what he usually trades. */
+    PanelKind usual() {
+        return window(List.of()) == FinderKind.WARRANTS ? PanelKind.WARRANTS : PanelKind.CERTIFICATES;
+    }
+
     /** The same for somebody who holds a product and looks for another one instead, e.g. with a later end. */
     public void open(Request request, InstrumentRef replaced) {
         FinderKind window = window(request.families());

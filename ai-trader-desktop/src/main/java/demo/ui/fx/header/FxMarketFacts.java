@@ -11,8 +11,7 @@ import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.context.RateQuote;
 import demo.ui.fx.connection.ConnectionController;
-import javafx.animation.KeyFrame;
-import javafx.animation.Timeline;
+import demo.ui.fx.ui.WhileShown;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -76,13 +75,10 @@ public final class FxMarketFacts {
         usRate.show(MarketFacts.rate(US_TITLE, MarketFacts.US_RATE, null, provider -> ""));
         euroRate.show(MarketFacts.rate(EURO_TITLE, MarketFacts.EURO_RATE, null, provider -> ""));
         pair.show(MarketFacts.missingPair(PAIR_TITLE, "Kein Kurs: Du bist nicht angemeldet."));
-        // The figures live as long as the title bar; timer and listener may stay for the session.
-        Timeline again = new Timeline(new KeyFrame(ASK_AGAIN, event -> {
+        WhileShown.every(usRate, ASK_AGAIN, () -> {
             askRates();
             askCourse(version);
-        }));
-        again.setCycleCount(Timeline.INDEFINITE);
-        again.play();
+        });
         askRates();
         if (connection != null) {
             connection.stateProperty().addListener((observable, before, now) -> follow(now));

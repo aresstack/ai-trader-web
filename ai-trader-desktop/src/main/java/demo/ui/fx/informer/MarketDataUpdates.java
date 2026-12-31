@@ -1,7 +1,7 @@
 package demo.ui.fx.informer;
 
 import com.aresstack.aitrader.application.IndexAutoUpdate;
-import com.aresstack.aitrader.application.IndexDirectory;
+import com.aresstack.aitrader.application.Later;
 import com.aresstack.aitrader.application.research.screener.IndexUniverses;
 import com.aresstack.aitrader.domain.MarketIndex;
 import demo.ui.fx.workspace.DesktopContext;
@@ -9,20 +9,15 @@ import demo.ui.fx.workspace.DesktopContext;
 import java.time.Duration;
 import java.util.HashSet;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.WeakHashMap;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 /**
- * One automatic index update per index directory, shared by every open market overview and the
+ * One automatic index update for the whole program, shared by every open market overview and the
  * renewal in the background, so nothing is collected twice. Collections run on the context's worker.
  */
 public final class MarketDataUpdates {
-    private static final Map<IndexDirectory, IndexAutoUpdate> UPDATES = new WeakHashMap<>();
     /** The start of the program belongs to the windows. */
     private static final Duration AFTER_START = Duration.ofMinutes(2);
 
@@ -30,9 +25,12 @@ public final class MarketDataUpdates {
     }
 
     public static synchronized Optional<IndexAutoUpdate> of(DesktopContext context) {
-        IndexDirectory directory = context.indices();
-        if (directory == null) return Optional.empty();
-        return Optional.of(UPDATES.computeIfAbsent(directory, key -> new IndexAutoUpdate(key, context.worker())));
+        if (context.indices() == null) return Optional.empty();
+        return context.research().find(IndexAutoUpdate.class).or(() -> {
+            IndexAutoUpdate made = new IndexAutoUpdate(context.indices(), context.worker());
+            context.research().provide(IndexAutoUpdate.class, made);
+            return Optional.of(made);
+        });
     }
 
     /**
@@ -44,7 +42,7 @@ public final class MarketDataUpdates {
     }
 
     private static void later(Duration pause, DesktopContext context, IndexAutoUpdate updates) {
-        CompletableFuture.delayedExecutor(pause.toMillis(), TimeUnit.MILLISECONDS, context.worker()).execute(() -> {
+        context.research().find(Later.class).ifPresent(timer -> timer.after(pause, context.worker(), () -> {
             Duration next = pause;
             try {
                 next = updates.renewOne(needed(context));
@@ -54,7 +52,7 @@ public final class MarketDataUpdates {
             } finally {
                 later(next, context, updates);
             }
-        });
+        }));
     }
 
     private static Set<String> needed(DesktopContext context) {

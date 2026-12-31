@@ -49,7 +49,7 @@ class CommonMenuTest {
                 control("search-query", TextField.class).orElseThrow().fireEvent(new javafx.event.ActionEvent());
                 return null;
             });
-            check("search-results", List.of("Chart öffnen", "Order vorbereiten"), List.of("Kennung kopieren", "Details kopieren"));
+            check("search-results", List.of("Chart öffnen"), List.of("Kennung kopieren", "Details kopieren"));
         }
     }
 
@@ -67,7 +67,7 @@ class CommonMenuTest {
             });
             assertEquals(before, texts.subList(0, before.size()), texts::toString);
             assertEquals(after, texts.subList(texts.size() - after.size(), texts.size()), texts::toString);
-            for (String common : List.of("Im Übungskonto kaufen", "Alarm …", "Handelsplan", "Im Forschungslabor fragen", "Berater fragen")) {
+            for (String common : List.of("Order", "Optionsscheine", "Im Übungskonto kaufen", "Alarm …", "Handelsplan", "Im Forschungslabor fragen", "Berater fragen")) {
                 assertEquals(1, texts.stream().filter(text -> text.contains(common)).count(), common + " in " + table + ": " + texts);
             }
             List<String> named = texts.stream().filter(text -> !text.equals("—")).toList();

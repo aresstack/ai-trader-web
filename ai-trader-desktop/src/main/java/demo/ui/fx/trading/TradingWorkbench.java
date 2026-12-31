@@ -15,8 +15,6 @@ import javafx.beans.property.SimpleObjectProperty;
 
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.IdentityHashMap;
-import java.util.Map;
 
 /**
  * What the trading panels of one application share on the JavaFX thread: the plan being worked
@@ -81,8 +79,6 @@ public final class TradingWorkbench {
         return positionRequest;
     }
 
-    private static final Map<TradingDesk, TradingWorkbench> INSTANCES = new IdentityHashMap<>();
-
     private final ObjectProperty<PlanId> activePlan = new SimpleObjectProperty<>();
     private final ExitPlanStore exitPlans;
     private final PlanObservationStore observations;
@@ -98,11 +94,15 @@ public final class TradingWorkbench {
         this.strategySettings = strategySettings;
     }
 
+    /** One for all windows of the program these services belong to. */
     public static synchronized TradingWorkbench of(DesktopContext context) {
-        return INSTANCES.computeIfAbsent(context.trading(), desk -> {
+        return context.research().find(TradingWorkbench.class).orElseGet(() -> {
+            TradingDesk desk = context.trading();
             WindowMemory windows = new WindowMemory(storeFile(desk, "windows"), context.worker());
-            return new TradingWorkbench(new ExitPlanStore(storeFile(desk, "exit-previews")), new PlanObservationStore(storeFile(desk, "plan-observations")),
+            TradingWorkbench made = new TradingWorkbench(new ExitPlanStore(storeFile(desk, "exit-previews")), new PlanObservationStore(storeFile(desk, "plan-observations")),
                     windows, new WindowMemory(storeFile(desk, "plan-drafts"), context.worker()), new StrategySettings(windows, desk.strategies()::defaults));
+            context.research().provide(TradingWorkbench.class, made);
+            return made;
         });
     }
 

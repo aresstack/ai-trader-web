@@ -470,6 +470,8 @@
 .dialog-pane .header-panel { -fx-background-color: -at-surface-raised; }
 .dialog-pane .header-panel .label { -fx-text-fill: -at-text; -fx-font-size: 13px; -fx-font-weight: bold; }
 .dialog-pane .label, .dialog-pane .check-box, .dialog-pane .radio-button { -fx-text-fill: -at-text; }
+.dialog-pane .order-summary .caption { -fx-text-fill: -at-text-muted; }
+.dialog-pane .order-summary .order-summary-title { -fx-font-weight: bold; }
 /* Round is one out of several, square is each for itself. */
 .radio-button .radio, .check-box .box { -fx-background-color: -at-field; -fx-border-color: -at-field-border; -fx-border-radius: 8; -fx-background-radius: 8; }
 .check-box .box { -fx-border-radius: 3; -fx-background-radius: 3; }

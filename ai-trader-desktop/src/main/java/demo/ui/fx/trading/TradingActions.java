@@ -10,17 +10,21 @@ import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.alerts.AlertText;
 import com.aresstack.aitrader.domain.finder.DerivativeHit;
 import com.aresstack.aitrader.domain.finder.FinderKind;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.PlanId;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
+import demo.ui.fx.account.OrderText;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.workspace.ActiveDesk;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.scene.control.MenuItem;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -33,12 +37,14 @@ import java.util.function.Supplier;
 public final class TradingActions {
     /** Place of the trading windows in the common menu, among the entries that open windows. */
     private static final int ORDER = 300;
+    /** Buying and selling comes before everything else a security offers. */
+    private static final int TICKET = 100;
 
     private TradingActions() {
     }
 
     /**
-     * "Handelsplan" and "Strategien prüfen" in the right-click menu of every security.
+     * "Order", "Handelsplan" and "Strategien prüfen" in the right-click menu of every security.
      *
      * @param workspace the desk in front at the moment of the click
      */
@@ -50,6 +56,19 @@ public final class TradingActions {
             strategies.setOnAction(action -> checkStrategies(workspace.get(), target.instrument(), target.listing()));
             return List.of(plan, strategies);
         }));
+        context.research().find(InstrumentActions.class).ifPresent(actions -> actions.register("order", TICKET, target -> ticket(target, workspace)));
+    }
+
+    /** The order window at this security, in a chart with the price under the pointer as its limit. Sends nothing. */
+    private static List<MenuItem> ticket(InstrumentActions.Target target, Supplier<FxWorkspace> workspace) {
+        // An index cannot be bought, only products on it. The depot has entries of its own, for the pieces held.
+        if (target.instrument().isIndex() || target.from() == PanelKind.PORTFOLIO) return List.of();
+        BigDecimal price = target.listing() == null || target.price() == null ? null : AlertText.rounded(target.price());
+        MenuItem order = new MenuItem("Order" + (price == null ? "" : " zu " + OrderText.price(price)));
+        order.setId("order-prepare");
+        WorkspaceCommand.PrepareOrder ticket = WorkspaceCommand.PrepareOrder.of(target.instrument(), target.listing());
+        order.setOnAction(action -> workspace.get().execute(price == null ? ticket : ticket.with(null, OrderDraft.Type.LIMIT, null, price)));
+        return List.of(order);
     }
 
     /**

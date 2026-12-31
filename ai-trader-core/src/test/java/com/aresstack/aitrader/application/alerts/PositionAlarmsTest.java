@@ -90,6 +90,25 @@ class PositionAlarmsTest {
     }
 
     @Test
+    void whoeverFollowedAnIdeaIsOfferedItsPrices() {
+        past();
+        link = product(ProductType.CLASSIC_CALL, null);
+        alarms.follow((held, about, rising, currency) -> held.equals(PRODUCT) && about.equals(DEMO) && rising && currency.equals("EUR")
+                ? Optional.of(new PositionAlarms.Intent(of(97), of(109), "wie in der Handelsidee")) : Optional.empty());
+        Offer both = alarms.after(new Purchase(PRACTICE, PRODUCT, null, false, false)).orElseThrow();
+        assertEquals("Demo Industrie AG unter 97,00 € (−3,0 %) und über 109,00 € (+9,0 %), wie in der Handelsidee", both.text());
+        assertEquals("Stopp für Demo Schein 1 im Übungskonto, wie in der Handelsidee.", both.alarms().getFirst().note());
+
+        // A price the course has passed already is none to wait for any more.
+        price = of(96);
+        Offer late = alarms.stopFor(PRACTICE, PRODUCT, null).orElseThrow();
+        assertTrue(late.text().startsWith("Demo Industrie AG unter ") && !late.text().contains("97,00") && !late.text().contains("Handelsidee"), late.text());
+        assertEquals("Demo Industrie AG über 109,00 € (+14 %), wie in der Handelsidee", alarms.targetFor(PRACTICE, PRODUCT, null).orElseThrow().text());
+        price = of(100);
+        assertEquals("Demo Industrie AG unter 90,86 € (−9,1 %) und über 120,00 € (+20 %)", alarms.after(bought()).orElseThrow().text(), "the share itself was bought for another reason");
+    }
+
+    @Test
     void whatWasSoldTakesItsAlarmsAlong() {
         past();
         List<Alert> set = desk.addAll(alarms.after(bought()).orElseThrow().alarms());

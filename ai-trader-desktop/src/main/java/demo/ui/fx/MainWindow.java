@@ -209,17 +209,11 @@ public class MainWindow {
         return java.util.Optional.empty();
     }
 
-    /**
-     * Shortcut for a view: an instrument-bound kind brings its last window forward or, without
-     * one, opens a fresh window with the instrument in focus; other kinds open as before.
-     */
+    /** The keys of a view do what its entry in the menu does. A new chart has keys of its own, these bring the last one forward. */
     private WorkspaceCommand showView(PanelKind kind) {
-        if (!kind.instrumentBound()) return WorkspaceCommand.OpenPanel.of(kind);
-        java.util.List<com.aresstack.aitrader.application.workspace.PanelState> panels = perspectives.active().state().panels()
-                .stream().filter(panel -> panel.kind() == kind.window()).toList();
-        if (panels.isEmpty()) return WorkspaceCommand.OpenPanel.fresh(kind);
-        // An entry that is a tab of a window finds its window by itself and turns it to that tab.
-        return new WorkspaceCommand.ShowTool(kind == kind.window() ? panels.get(panels.size() - 1).panelId() : kind.id(), true);
+        if (kind != PanelKind.CHART) return WorkspaceCommand.OpenPanel.named(kind);
+        return perspectives.active().state().panels().stream().filter(panel -> panel.kind() == kind).reduce((before, last) -> last)
+                .<WorkspaceCommand>map(last -> new WorkspaceCommand.ShowTool(last.panelId(), true)).orElseGet(() -> WorkspaceCommand.OpenPanel.fresh(kind));
     }
 
     private void cycle(int offset) {

@@ -338,7 +338,6 @@ public final class InstrumentSearchView extends BorderPane implements AutoClosea
         TableRow<Instrument> row = new TableRow<>();
         ContextMenu menu = new ContextMenu(
                 menuItem("Chart öffnen", () -> run(actions.openChart(), row.getItem())),
-                menuItem("Order vorbereiten", () -> run(actions.openOrder(), row.getItem())),
                 InstrumentActions.place(),
                 menuItem("Kennung kopieren", () -> copy(row.getItem().id())),
                 menuItem("Details kopieren", () -> copy(InstrumentText.details(row.getItem()))));

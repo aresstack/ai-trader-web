@@ -686,11 +686,6 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
             workspace.execute(WatchWindow.chart(row));
         }
 
-        @Override public void order(WatchRow row) {
-            InstrumentTransfer entry = WatchTransfers.of(row);
-            workspace.execute(WorkspaceCommand.PrepareOrder.of(entry.instrument(), entry.listing()));
-        }
-
         @Override public void note(WatchRow row) {
             preview.hide();
             view.see(row);

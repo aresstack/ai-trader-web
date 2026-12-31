@@ -32,6 +32,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Function;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
@@ -88,6 +89,28 @@ public final class PositionAlarms {
         }
     }
 
+    /**
+     * Where somebody who buys means to get out again, e.g. because he follows an idea of the program.
+     *
+     * @param stop   a price of what is watched; null for none
+     * @param target the same
+     * @param origin goes on in the middle of a sentence: "wie in der Handelsidee"
+     */
+    public record Intent(BigDecimal stop, BigDecimal target, String origin) {
+    }
+
+    /** Knows what somebody meant with a purchase. */
+    @FunctionalInterface
+    public interface Intents {
+        /**
+         * @param held     what was bought
+         * @param about    what is watched: the same, or what moves it
+         * @param rising   whether the purchase gains while that price rises
+         * @param currency the prices are wanted in
+         */
+        Optional<Intent> of(Instrument held, Instrument about, boolean rising, String currency);
+    }
+
     /** A price of a position, and where it comes from; the reason may be empty. */
     private record Level(BigDecimal price, String reason) {
     }
@@ -100,6 +123,7 @@ public final class PositionAlarms {
     private final Clock clock;
     /** The user was asked about them; what was sold and bought again is another position. */
     private final Set<Position> asked = ConcurrentHashMap.newKeySet();
+    private final List<Intents> intents = new CopyOnWriteArrayList<>();
 
     /**
      * @param prices      what a security costs at a venue now; may block
@@ -113,6 +137,11 @@ public final class PositionAlarms {
         this.prices = Objects.requireNonNull(prices, "prices");
         this.holdingDays = Objects.requireNonNull(holdingDays, "holdingDays");
         this.clock = Objects.requireNonNull(clock, "clock");
+    }
+
+    /** What this source knows comes before the usual distances; of several the one that was added first is heard first. */
+    public void follow(Intents source) {
+        intents.add(source);
     }
 
     /** What to ask the user after a purchase; empty when there is nothing to ask, or when they were asked already. */
@@ -212,6 +241,9 @@ public final class PositionAlarms {
             stop = new Level(AlertText.rounded(mirrored(stop.price(), now)), "");
             target = new Level(AlertText.rounded(mirrored(target.price(), now)), "");
         }
+        Optional<Intent> intent = intents.stream().map(source -> source.of(purchase.security(), about, rising, listing.currency())).flatMap(Optional::stream).findFirst();
+        stop = intent.map(meant -> meant(meant.stop(), now, !rising, meant.origin())).orElse(stop);
+        target = intent.map(meant -> meant(meant.target(), now, rising, meant.origin())).orElse(target);
 
         List<AlertRequest> alarms = new ArrayList<>();
         List<String> words = new ArrayList<>();
@@ -222,7 +254,14 @@ public final class PositionAlarms {
         if (wantsTarget) add(alarms, words, about, listing, now, target, !rising, "Ziel", purchase, position.key() + TARGET, until);
         if (alarms.isEmpty()) return Optional.empty();
         String title = (alarms.size() == 2 ? "Stopp und Ziel" : wantsStop ? "Stopp" : "Ziel") + " als Alarm?";
-        return Optional.of(new Offer(about, title, about.name() + " " + String.join(" und ", words), List.copyOf(alarms)));
+        // Whoever followed an idea or a plan recognises its prices.
+        String origin = intent.map(Intent::origin).filter(from -> alarms.stream().allMatch(alarm -> alarm.note().contains(from))).map(from -> ", " + from).orElse("");
+        return Optional.of(new Offer(about, title, about.name() + " " + String.join(" und ", words) + origin, List.copyOf(alarms)));
+    }
+
+    /** A price that was meant, while it still lies on its side of the present one; else null. */
+    private static Level meant(BigDecimal price, BigDecimal now, boolean above, String origin) {
+        return price != null && price.signum() > 0 && (above ? price.compareTo(now) > 0 : price.compareTo(now) < 0) ? new Level(AlertText.rounded(price), origin) : null;
     }
 
     private static void add(List<AlertRequest> alarms, List<String> words, Instrument about, Listing listing, BigDecimal now, Level level,

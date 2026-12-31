@@ -10,6 +10,7 @@ import javafx.scene.image.WritableImage;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.StackPane;
+import javafx.stage.Stage;
 import javafx.scene.transform.Transform;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -39,7 +40,9 @@ class FxClockLabelTest {
             onFx(() -> {
                 SoundSwitch sound = new SoundSwitch(store);
                 FxClockLabel clock = new FxClockLabel(strokes::incrementAndGet, sound);
-                new Scene(new StackPane(clock));
+                Stage stage = new Stage();
+                stage.setScene(new Scene(new StackPane(clock)));
+                stage.show();
                 Tooltip tooltip = new Tooltip();
                 LocalDateTime day = LocalDateTime.of(2026, 12, 28, 17, 0, 0);
                 strokes.set(0);

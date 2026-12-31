@@ -638,8 +638,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
             return;
         }
         ReviewOrderDraft.Review result = reviewer.review(draft.get(), lastQuote, List.copyOf(cash), LocalDate.now(), capabilities);
-        String description = OrderReviewText.describe(result, instrumentName,
-                side -> side == OrderDraft.Side.BUY ? "Kauf" : "Verkauf", OrderReviewText::typeName);
+        String description = described(result, instrumentName);
         if (result.rejected()) {
             // The venue's rules are only known here; a draft they reject is never offered for sending.
             review.setText(description);
@@ -1357,10 +1356,16 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
                 capabilities);
         String instrumentName = picker.instrument() == null
                 ? draft.get().listing().instrumentId() : picker.instrument().name();
-        review.setText(OrderReviewText.describe(result, instrumentName,
-                side -> side == OrderDraft.Side.BUY ? "Kauf" : "Verkauf", OrderReviewText::typeName));
+        review.setText(described(result, instrumentName));
         review.setVisible(true);
         status.setText("");
+    }
+
+    /** The order in words, with the fee the ticket shows for it. */
+    private String described(ReviewOrderDraft.Review result, String instrumentName) {
+        String fee = tradingNote.getText().lines().filter(line -> line.startsWith(demo.ui.fx.trading.OrderTicketNote.FEE)
+                && !line.contains(demo.ui.fx.trading.TradingText.UNKNOWN)).findFirst().orElse("");
+        return OrderReviewText.describe(result, instrumentName, side -> side == OrderDraft.Side.BUY ? "Kauf" : "Verkauf", OrderReviewText::typeName, fee);
     }
 
     /** What comes first is asked for first: without a security there is no venue to choose. */
