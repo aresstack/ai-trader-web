@@ -19,6 +19,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -54,16 +55,16 @@ class DemoTodayMarketsTest {
     @Test void everyMarketIsFoundAndMovesLikeAMarket() {
         DemoBroker broker = at("2026-12-29T16:00:00Z");
         for (MarketEntry entry : DemoTodayMarkets.entries()) {
-            for (String id : entry.ids()) {
-                if (id.equals("EUR/USD") || entry.key().equals("eurusd")) continue;
-                Instrument instrument = broker.market().resolve(id).orElseThrow(() -> new AssertionError(entry.key() + ": " + id));
-                assertEquals(entry.name(), instrument.name());
-                List<Candle> days = days(broker, instrument, LocalDate.of(2026, 1, 5));
-                assertTrue(days.size() > 200, entry.key() + " has " + days.size() + " days");
-                for (int i = 1; i < days.size(); i++) {
-                    double move = days.get(i).close().doubleValue() / days.get(i - 1).close().doubleValue() - 1;
-                    assertTrue(Math.abs(move) < 0.12, entry.key() + " moves " + move + " on " + days.get(i).time());
-                }
+            if (entry.ids().isEmpty() || entry.key().equals("eurusd")) continue;
+            // Like the page: the first identifier the broker knows. The others lead to the daily prices kept on this computer.
+            Instrument instrument = entry.ids().stream().map(broker.market()::resolve).flatMap(Optional::stream).findFirst()
+                    .orElseThrow(() -> new AssertionError(entry.key() + ": " + entry.ids()));
+            assertEquals(entry.name(), instrument.name());
+            List<Candle> days = days(broker, instrument, LocalDate.of(2026, 1, 5));
+            assertTrue(days.size() > 200, entry.key() + " has " + days.size() + " days");
+            for (int i = 1; i < days.size(); i++) {
+                double move = days.get(i).close().doubleValue() / days.get(i - 1).close().doubleValue() - 1;
+                assertTrue(Math.abs(move) < 0.12, entry.key() + " moves " + move + " on " + days.get(i).time());
             }
         }
         broker.shutdown();
