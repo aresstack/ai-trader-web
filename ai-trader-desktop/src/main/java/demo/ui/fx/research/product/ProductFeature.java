@@ -10,8 +10,10 @@ import com.aresstack.aitrader.application.chart.PriceLines;
 import com.aresstack.aitrader.application.company.SecurityLookup;
 import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.events.UpcomingEvents;
+import com.aresstack.aitrader.application.finder.FittingProduct;
 import com.aresstack.aitrader.application.finder.FittingProducts;
 import com.aresstack.aitrader.application.notify.Notifications;
+import com.aresstack.aitrader.application.product.FinderTools;
 import com.aresstack.aitrader.application.product.Holdings;
 import com.aresstack.aitrader.application.product.KnockOutAlarms;
 import com.aresstack.aitrader.application.product.ProductDirectory;
@@ -31,6 +33,7 @@ import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.practice.PracticeAccounts;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.research.finder.FinderDesk;
 import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.workspace.DesktopContext;
 import javafx.animation.KeyFrame;
@@ -100,6 +103,15 @@ public final class ProductFeature {
         Supplier<List<ProductWatch.Depot>> own = () -> chosen.account().map(AccountId::new).filter(PracticeAccounts::isPractice).isPresent() ? depots.reversed() : depots;
         new ProductTools(securities, products.links(), products.situations(), products.successors(), own, events(services),
                 (product, successors) -> Platform.runLater(() -> ProductCard.beside(services, product, successors)), setup.environment()).register(setup.tools());
+        new FinderTools(securities, products.links(), () -> services.findOr(FittingProducts.class, FittingProducts.none()), new FinderTools.Window() {
+            @Override public void search(FittingProducts.Request request) {
+                Platform.runLater(() -> services.find(FinderDesk.class).ifPresent(finder -> finder.open(request)));
+            }
+
+            @Override public void compare(FittingProducts.Request request, List<FittingProduct> found) {
+                Platform.runLater(() -> services.find(FinderDesk.class).ifPresent(finder -> finder.compare(request, found)));
+            }
+        }, setup.environment()).register(setup.tools());
     }
 
     /** Asked every time: the calendar is installed later than this. */

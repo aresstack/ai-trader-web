@@ -152,6 +152,20 @@ Grenzen stehen als kleine Marke in der Leiste; ein Klick darauf zeigt wieder all
 Wer nur die Papiere braucht und kein Fenster, fragt den Dienst dahinter: `context.research().find(FittingProducts.class)`,
 siehe [P3 Derivate](../trading-system/packages/p3-derivate.md).
 
+## Was die Berater dazu können
+
+`FinderTools` (`application/product`) sind zwei weitere Werkzeuge des Themas `product`, siehe auch
+[Schein und Basiswert](../architecture/schein-und-basiswert.md#was-die-berater-dazu-können). Sie fragen denselben Dienst wie die
+Fenster und sagen dieselben Sätze.
+
+| Werkzeug | Antwortet auf |
+|---|---|
+| `product_find` | „Such mir einen Call auf SAP bis Juni mit Hebel 5“: die besten Papiere mit Kosten, Gewinn am Ziel, schlechtem Fall und dem, was dagegen spricht. Was der Nutzer offen lässt, füllt das Programm. „Hebel“ heißt, um wie viel Prozent sich das Papier bei 1 % der Aktie bewegt; gezeigt wird, was höchstens 30 % daneben liegt, sonst das Nächste |
+| `product_compare` | „Welcher von denen ist besser?“: zwei bis fünf Papiere auf dieselbe Aktie, für dieselbe Erwartung und dasselbe Risiko |
+
+Mit `show` öffnet der Berater die Suche mit derselben Frage in einem eigenen Reiter oder stellt die Papiere im Produktvergleich
+nebeneinander. Keines der Werkzeuge füllt eine Order aus.
+
 ## Wo was steht
 
 | Klasse (`demo.ui.fx.research.finder`) | Aufgabe |
