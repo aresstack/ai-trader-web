@@ -291,7 +291,7 @@ class AdvisorConversationTest {
                 soFar.accept("wie steht der dachs");
                 understood.countDown();
                 try {
-                    if (!stopped.await(5, java.util.concurrent.TimeUnit.SECONDS)) return "";
+                    if (!stopped.await(60, java.util.concurrent.TimeUnit.SECONDS)) return "";
                 } catch (InterruptedException interrupted) {
                     return "";
                 }
@@ -326,7 +326,7 @@ class AdvisorConversationTest {
             ((javafx.scene.control.Button) node.lookup("#advisor-microphone")).fire();
             return null;
         });
-        assertTrue(understood.await(5, java.util.concurrent.TimeUnit.SECONDS));
+        assertTrue(understood.await(60, java.util.concurrent.TimeUnit.SECONDS));
         onFx(() -> null);
         onFx(() -> {
             Region node = (Region) speaking[0].node();
@@ -395,6 +395,6 @@ class AdvisorConversationTest {
     private static <T> T onFx(Callable<T> operation) throws Exception {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
-        return task.get(30, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }

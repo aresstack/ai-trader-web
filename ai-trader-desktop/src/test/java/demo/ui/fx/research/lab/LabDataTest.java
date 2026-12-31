@@ -22,6 +22,7 @@ import com.aresstack.aitrader.application.python.PythonTools;
 import com.aresstack.aitrader.application.research.history.DailySeries;
 import com.aresstack.aitrader.domain.AnalystOpinions;
 import com.aresstack.aitrader.domain.AnalystRating;
+import com.aresstack.aitrader.domain.Candle;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.events.EventSubject;
@@ -148,6 +149,18 @@ class LabDataTest {
         evidence.done = false;
         assertEquals("Die Signale sind noch nicht gemessen: Misst, 3 von 40 Aktien.",
                 assertThrows(PythonData.Missing.class, () -> lab.data.answer("signals", Map.of())).getMessage());
+    }
+
+    /** Nothing can be calculated in percent from a price of zero, and a source has one where nobody traded. */
+    @Test void aPriceOfNothingIsLeftOut() {
+        int all = lab.data.answer("prices", Map.of("name", BANK, "days", 30, "period", "1h")).rows(), daily = lab.data.answer("prices", Map.of("name", BANK, "days", 90)).rows();
+        lab.candles = candle -> candle.time().atZone(DemoLab.BERLIN).toLocalDate().equals(TODAY.minusDays(1))
+                ? new Candle(candle.time(), candle.open(), candle.high(), BigDecimal.valueOf(-37), candle.volume().signum() == 0 ? BigDecimal.ZERO : BigDecimal.valueOf(-36.98), candle.volume()) : candle;
+        PythonFrame hours = lab.data.answer("prices", Map.of("name", BANK, "days", 30, "period", "1h")), days = lab.data.answer("prices", Map.of("name", BANK, "days", 90));
+        assertTrue(hours.rows() < all, hours.rows() + " of " + all);
+        assertEquals(daily - 1, days.rows());
+        for (PythonFrame frame : List.of(hours, days)) assertTrue(frame.columns().get("close").stream().allMatch(close -> (Double) close > 0));
+        assertFalse(lab.data.answer("closes", Map.of("names", List.of(BANK), "days", 90)).columns().get("time").contains(TODAY.minusDays(1)));
     }
 
     @Test void severalClosingPricesStandSideBySide() {

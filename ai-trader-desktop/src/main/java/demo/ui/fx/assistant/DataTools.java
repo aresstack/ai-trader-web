@@ -83,7 +83,7 @@ public final class DataTools {
             throw new IllegalStateException("Das Depot ist gerade nicht lesbar.", failure);
         }
         AccountState bank = context.trading().data().account();
-        return new DepotTools.Depot(connected(context), bank.account() == null ? "Bitte mit dem Broker verbinden." : "Die Positionen werden noch gelesen.",
+        return new DepotTools.Depot(connected(context), bank.account() == null ? "Bitte anmelden." : "Die Positionen werden noch gelesen.",
                 bank.positionsKnown() ? new AccountPortfolio(null, TraderProfile.CURRENCY, bank.positions()) : null, null, orders);
     }
 

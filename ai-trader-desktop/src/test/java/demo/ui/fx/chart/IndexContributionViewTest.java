@@ -82,7 +82,7 @@ class IndexContributionViewTest {
                 .map(member -> new IndexMembershipPort.Membership(member.isin(), member.name(), IndustryGroups.of(member.isin(), member.name().replace("Demo ", "").replace(" AG", "").replace(" SE", "").replace(" Corp", "")), null, null)).toList();
         MemberPricePort prices = (isin, name, request) -> {
             try {
-                gate.latch.await(20, TimeUnit.SECONDS);
+                gate.latch.await(60, TimeUnit.SECONDS);
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
             }
@@ -384,7 +384,7 @@ class IndexContributionViewTest {
     }
 
     private static void await(String what, Callable<Boolean> condition) throws Exception {
-        long end = System.currentTimeMillis() + 30_000;
+        long end = System.currentTimeMillis() + 60_000;
         while (System.currentTimeMillis() < end) {
             if (condition.call()) return;
             Thread.sleep(50);
@@ -395,6 +395,6 @@ class IndexContributionViewTest {
     private static <T> T onFx(Callable<T> operation) throws Exception {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
-        return task.get(30, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }

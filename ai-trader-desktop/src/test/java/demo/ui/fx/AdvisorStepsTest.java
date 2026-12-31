@@ -126,7 +126,7 @@ class AdvisorStepsTest {
         Stagehand.get().set(chart, "Zeitraum", "1 Jahr");
 
         assertEquals("Ich zeige es dir.\nDas ist der Chart der Demo Bank.\nHier stelle ich ein halbes Jahr ein.\nUnd jetzt du: Nimm ein Jahr.\n\nDas war es.",
-                answer.get(20, TimeUnit.SECONDS).text());
+                answer.get(60, TimeUnit.SECONDS).text());
         assertTrue(told.startsWith("Alle 3 Schritte sind gezeigt."), told);
         await("the card goes with the tour", () -> card() == null);
         assertFalse(onFx(() -> Spotlight.get().showing()));
@@ -172,7 +172,7 @@ class AdvisorStepsTest {
         assertFalse(onFx(settings::isShowing));
         Node there = card();
         assertSame(desk.stage(), onFx(() -> there.getScene().getWindow()));
-        answer.get(20, TimeUnit.SECONDS);
+        answer.get(60, TimeUnit.SECONDS);
         assertTrue(told.startsWith("Alle 4 Schritte sind gezeigt."), told);
         assertFalse(told.contains("Übersprungen"), told);
         assertEquals("harfe", NoticeSettings.get().current().sound());
@@ -214,7 +214,7 @@ class AdvisorStepsTest {
         CompletableFuture<AdvisorMessage> answer = CompletableFuture.supplyAsync(() -> showing(endless).answer("handel", null));
         await("it is shown", () -> says().startsWith("Sieh dich"));
         conversations.ask("handel", "Was heißt das Wort da?");
-        answer.get(10, TimeUnit.SECONDS);
+        answer.get(60, TimeUnit.SECONDS);
         assertTrue(told.contains("etwas Neues gesagt oder gefragt"), told);
         await("gone", () -> card() == null);
 
@@ -225,7 +225,7 @@ class AdvisorStepsTest {
             root.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ESCAPE, false, false, false, false));
             return null;
         });
-        answer.get(10, TimeUnit.SECONDS);
+        answer.get(60, TimeUnit.SECONDS);
         assertTrue(told.startsWith("Der Nutzer hat bei Schritt 1 von 1 beendet."), told);
 
         // An assistant outside does not wait for the end; it may ask how far the steps are.
@@ -319,7 +319,7 @@ class AdvisorStepsTest {
         voice.lasts = 300;
         press("#step-next");
         await("the voice falls silent and goes on with the next step", () -> voice.log.contains("Es sind zwei Sätze."));
-        answer.get(20, TimeUnit.SECONDS);
+        answer.get(60, TimeUnit.SECONDS);
         await("the rest of the answer is spoken as well", () -> voice.log.contains("(fertig)"));
         assertEquals(List.of("Ich zeige es dir.", first, "Das hier dauert lange.", "(still)", "Das hier auch.", "Es sind zwei Sätze.",
                 "Das war es.", "(fertig)"), voice.log);

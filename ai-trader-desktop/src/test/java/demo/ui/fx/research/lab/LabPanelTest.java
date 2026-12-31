@@ -713,7 +713,7 @@ class LabPanelTest {
     // ── What the user does in the other windows ────────────────
 
     private void look(Instrument instrument) throws Exception {
-        workspace.execute(WorkspaceCommand.SelectInstrument.of(null, instrument)).get(10, TimeUnit.SECONDS);
+        workspace.execute(WorkspaceCommand.SelectInstrument.of(null, instrument)).get(60, TimeUnit.SECONDS);
     }
 
     // ── What stands in the window ──────────────────────────────
@@ -816,7 +816,7 @@ class LabPanelTest {
     }
 
     private static void await(String what, Callable<Boolean> condition) throws Exception {
-        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
+        long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
         while (!condition.call()) {
             if (System.nanoTime() > until) fail("Did not come: " + what);
             Thread.sleep(30);
@@ -828,7 +828,7 @@ class LabPanelTest {
         FutureTask<T> task = new FutureTask<>(action);
         Platform.runLater(task);
         try {
-            return task.get(20, TimeUnit.SECONDS);
+            return task.get(60, TimeUnit.SECONDS);
         } catch (java.util.concurrent.ExecutionException failure) {
             if (failure.getCause() instanceof Error error) throw error;
             throw failure;

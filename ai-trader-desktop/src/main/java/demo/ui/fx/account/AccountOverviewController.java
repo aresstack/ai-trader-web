@@ -33,7 +33,7 @@ import java.util.concurrent.Executors;
  * Used on the FX thread.
  */
 public final class AccountOverviewController implements AutoCloseable {
-    private static final String NOT_CONNECTED = "Bitte mit dem Broker verbinden.";
+    private static final String NOT_CONNECTED = "Bitte anmelden.";
     private final AccountDataPort provider;
     private final PracticeBroker practice;
     private final ConnectionController connection;
@@ -120,6 +120,9 @@ public final class AccountOverviewController implements AutoCloseable {
     public ReadOnlyObjectProperty<AccountId> bankAccountProperty() { return bank.getReadOnlyProperty(); }
     public ReadOnlyObjectProperty<AccountPortfolio> portfolioProperty() { return portfolio.getReadOnlyProperty(); }
     public ReadOnlyStringProperty statusProperty() { return status.getReadOnlyProperty(); }
+
+    /** The login the depots of the bank depend on. */
+    public ConnectionController connection() { return connection; }
 
     /** The user's choice; it is remembered. */
     public void select(AccountId account) {

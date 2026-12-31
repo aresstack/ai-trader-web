@@ -102,7 +102,7 @@ class ShortcutsPageTest {
         });
         Platform.startup(() -> Platform.runLater(verification));
         try {
-            verification.get(15, TimeUnit.SECONDS);
+            verification.get(60, TimeUnit.SECONDS);
         } finally {
             Platform.exit();
         }

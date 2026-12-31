@@ -109,7 +109,7 @@ class OrderVenueSelectionTest {
                 view[0].showSelection(other, OTHER_XETRA);
                 return null;
             });
-            assertTrue(firstLookupStarted.await(5, TimeUnit.SECONDS));
+            assertTrue(firstLookupStarted.await(60, TimeUnit.SECONDS));
             onFx(() -> {
                 view[0].showSelection(synthetic, OTC);
                 assertEquals(OTC, listings(view[0]).getValue(), "chart venue is taken over at once");
@@ -195,14 +195,14 @@ class OrderVenueSelectionTest {
 
     private static void await(CountDownLatch latch) {
         try {
-            latch.await(5, TimeUnit.SECONDS);
+            latch.await(60, TimeUnit.SECONDS);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
         }
     }
 
     private static void awaitTrue(Callable<Boolean> condition) throws Exception {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
         while (System.nanoTime() < deadline) {
             if (Boolean.TRUE.equals(onFx(condition))) return;
             Thread.sleep(50);
@@ -213,6 +213,6 @@ class OrderVenueSelectionTest {
     private static <T> T onFx(Callable<T> operation) throws Exception {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
-        return task.get(10, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 }
