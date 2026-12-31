@@ -93,7 +93,7 @@ class ProblemReportInTheProgramTest {
         String told = text(inside, "zustand.txt") + text(inside, "protokoll.txt");
         assertTrue(told.contains("Demo-Modus"), told);
         assertTrue(told.contains("Trading"), told);
-        for (String own : own()) assertFalse(told.contains(own), () -> own + " stands in the report:\n" + lines(told, own));
+        for (String own : own()) assertFalse(names(told, own), () -> own + " stands in the report:\n" + lines(told, own));
         assertFalse(told.contains("Mustermann"), "the user's name in a path");
 
         BufferedImage picture = ImageIO.read(new java.io.ByteArrayInputStream(inside.get("bild-1.png")));
@@ -121,7 +121,12 @@ class ProblemReportInTheProgramTest {
     }
 
     private static String lines(String told, String own) {
-        return String.join("\n", told.lines().filter(line -> line.contains(own)).limit(5).toList());
+        return String.join("\n", told.lines().filter(line -> names(line, own)).limit(5).toList());
+    }
+
+    /** Whether the text has it as a word of its own: "DEMO-G" is a share, "DEMO-GTX" a venue. */
+    private static boolean names(String text, String own) {
+        return java.util.regex.Pattern.compile("(?<![\\p{L}\\d])" + java.util.regex.Pattern.quote(own) + "(?![\\p{L}\\d])").matcher(text).find();
     }
 
     /** In how many of the rows of the picture a longer piece is covered. */

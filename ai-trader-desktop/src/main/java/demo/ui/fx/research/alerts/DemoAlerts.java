@@ -62,7 +62,8 @@ final class DemoAlerts {
             @Override public void changed(ObservableValue<? extends ConnectionController.State> state, ConnectionController.State before, ConnectionController.State now) {
                 if (now != ConnectionController.State.CONNECTED) return;
                 connection.stateProperty().removeListener(this);
-                fill();
+                // Working out a dozen prices would hold up the window in the very moment in which everything fills.
+                Thread.ofVirtual().name("demo-alerts").start(DemoAlerts.this::fill);
             }
         });
     }

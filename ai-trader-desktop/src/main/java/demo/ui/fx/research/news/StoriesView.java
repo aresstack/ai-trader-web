@@ -51,6 +51,7 @@ import demo.ui.fx.ui.MultiChoiceMenu;
 import demo.ui.fx.ui.SearchField;
 import demo.ui.fx.ui.ToggleIconButton;
 import demo.ui.fx.ui.Ui;
+import demo.ui.fx.ui.WhenSeen;
 import demo.ui.fx.workspace.DesktopContext;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
@@ -210,6 +211,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
     private boolean open;
     /** A story was opened since the user asked for the list that is on screen or on its way: it stays, whether the list has it or not. */
     private boolean kept;
+    private final WhenSeen composing = new WhenSeen(this, this::compose);
     private boolean busy, again, afresh, closed;
     private String wanted = "";
     private String message = "";
@@ -693,10 +695,13 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         if (closed) return;
         afresh |= another;
         if (another) kept = false;
-        if (busy) {
-            again = true;
-            return;
-        }
+        if (busy) again = true;
+        else composing.run();
+    }
+
+    /** Only for somebody who sees it: the news of a hundred sources arrive one after another. */
+    private void compose() {
+        if (closed || busy) return;
         busy = true;
         again = false;
         boolean anew = afresh;
@@ -1377,6 +1382,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
     @Override public void close() {
         if (closed) return;
         closed = true;
+        composing.forget();
         clock.stop();
         typed.stop();
         priced.stop();

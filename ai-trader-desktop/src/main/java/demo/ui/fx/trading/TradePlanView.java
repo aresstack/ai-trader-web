@@ -49,6 +49,7 @@ import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.Toolbar;
 import demo.ui.fx.ui.Ui;
 import demo.ui.fx.ui.ValueChip;
+import demo.ui.fx.ui.WhenSeen;
 import demo.ui.fx.workspace.ActiveDesk;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
@@ -157,6 +158,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
     private final List<AutoCloseable> subscriptions = new ArrayList<>();
     private final ChangeListener<TradingWorkbench.Asked<TradingWorkbench.PlanRequest>> planWanted = (observable, before, wish) -> asked(wish);
     private final ChangeListener<AccountPortfolio> depotChanged;
+    private final WhenSeen writing = new WhenSeen(this, this::write);
     private final ChangeListener<AccountId> bankChanged = (observable, before, after) -> fill();
 
     /** What the title named last; the same once more changes nothing. */
@@ -1109,8 +1111,13 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
 
     // ---- what is on screen ----
 
-    /** Everything from the editor; called after every change, so it only sets what differs. */
+    /** After every change; while the window is out of sight it is written once, when it comes back. */
     private void fill() {
+        writing.run();
+    }
+
+    /** Everything from the editor; it only sets what differs. */
+    private void write() {
         if (closed || !there()) return;
         PlanBasis basis = editor.basis();
         String unit = basis.currency();
@@ -1189,6 +1196,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         if (closed) return;
         keep();
         closed = true;
+        writing.forget();
         prices.stop();
         searchSoon.stop();
         keepSoon.stop();

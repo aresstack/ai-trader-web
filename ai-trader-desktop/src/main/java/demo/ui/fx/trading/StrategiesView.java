@@ -31,6 +31,7 @@ import demo.ui.fx.research.trader.TraderProfilePane;
 import demo.ui.fx.ui.ChoiceMenu;
 import demo.ui.fx.ui.Dialogs;
 import demo.ui.fx.ui.Toolbar;
+import demo.ui.fx.ui.WhenSeen;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.animation.PauseTransition;
@@ -106,6 +107,8 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
     private PastOfSecurity past;
     private StrategyReview review;
     private Optional<TradePlan> plan = Optional.empty();
+    /** The list is only written while somebody sees it: every new hit rate and every change of the plan asks for it. */
+    private final WhenSeen writing = new WhenSeen(this, this::write);
     private boolean filling;
     /** A changed number sorts the list anew; the strategy it belongs to is not to slip out of sight. */
     private boolean keepInSight;
@@ -350,8 +353,13 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
 
     // ---- what is on screen ----
 
-    /** Fill list, answer and detail from what is known; nothing jumps when only the figures change. */
     private void fill() {
+        writing.run();
+    }
+
+    /** Fill list, answer and detail from what is known; nothing jumps when only the figures change. */
+    private void write() {
+        if (closed) return;
         LocalDate today = past == null ? LocalDate.now(desk.environment().clock()) : past.today();
         ZoneId zone = past == null || past.calendar() == null ? ZoneId.systemDefault() : past.calendar().zone();
         filling = true;
@@ -535,6 +543,7 @@ public final class StrategiesView extends BorderPane implements AutoCloseable {
 
     @Override public void close() {
         closed = true;
+        writing.forget();
         typed.stop();
         workbench.activePlanProperty().removeListener(planChanged);
         subscriptions.forEach(Subscription::close);
