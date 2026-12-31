@@ -41,7 +41,7 @@ final class PracticeActions {
         actions.register("practice", ORDER, target -> {
             List<MenuItem> items = new ArrayList<>(items(desk, target, context.worker()));
             // An index cannot be bought, only products on it.
-            ProductMenu.on(target, desk, context, problem).ifPresent(products -> items.add(items.isEmpty() ? 0 : 1, products));
+            if (!target.product()) ProductMenu.on(target, desk, context, problem).ifPresent(products -> items.add(items.isEmpty() ? 0 : 1, products));
             return items;
         });
     }

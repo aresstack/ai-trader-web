@@ -67,7 +67,7 @@ public final class TradingActions {
             plan.setOnAction(action -> planFor(context, workspace.get(), target.instrument(), target.listing(), "", "", null));
             MenuItem strategies = new MenuItem("Strategien prüfen");
             strategies.setOnAction(action -> checkStrategies(workspace.get(), target.instrument(), target.listing()));
-            return List.of(plan, strategies);
+            return target.product() ? List.of(strategies) : List.of(plan, strategies);
         });
     }
 
@@ -82,8 +82,8 @@ public final class TradingActions {
 
     /** The order window at this security, in a chart with the price under the pointer as its limit. Sends nothing. */
     private static List<MenuItem> ticket(InstrumentActions.Target target, Supplier<FxWorkspace> workspace) {
-        // An index cannot be bought, only products on it. The depot has entries of its own, for the pieces held.
-        if (target.instrument().isIndex() || target.from() == PanelKind.PORTFOLIO) return List.of();
+        // An index cannot be bought, only products on it. The depot and the search for products have entries of their own.
+        if (target.instrument().isIndex() || target.from() == PanelKind.PORTFOLIO || target.product()) return List.of();
         BigDecimal price = target.listing() == null || target.price() == null ? null : AlertText.rounded(target.price());
         MenuItem order = new MenuItem("Order" + (price == null ? "" : " zu " + OrderText.price(price)));
         order.setId("order-prepare");

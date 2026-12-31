@@ -403,7 +403,7 @@ class ComparisonWindowTest extends FinderProgram {
             menu.hide();
             return texts;
         });
-        assertTrue(entries.containsAll(List.of("Üben …", "Kaufen …", "Chart öffnen", "Im Vergleich behalten", "Aus dem Vergleich nehmen")), entries.toString());
+        assertTrue(entries.containsAll(List.of("Üben …", "Order", "Chart öffnen", "Im Vergleich behalten", "Aus dem Vergleich nehmen")), entries.toString());
         assertEquals(before, keys(panel));
         assertEquals(List.of("", "Vorschlag", "Vorschlag"), products(panel).stream().map(Column::how).toList());
     }

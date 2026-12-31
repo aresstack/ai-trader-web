@@ -30,7 +30,7 @@ final class ProductMenu extends ContextMenu {
      * @param row    the line in question; null or without a product when there is none
      */
     ProductMenu(FinderDesk desk, HandOver hand, PanelKind window, Node owner, Supplier<ProductRow> row, Supplier<Instrument> share, List<Own> own) {
-        MenuItem practise = item("Üben …", () -> hand.practise(row.get().product(), share.get())), buy = item("Kaufen …", () -> hand.order(row.get().product(), share.get())),
+        MenuItem practise = item("Üben …", () -> hand.practise(row.get().product(), share.get())), buy = item("Order", () -> hand.order(row.get().product(), share.get())),
                 chart = item("Chart öffnen", () -> hand.chart(row.get().product(), share.get())), page = item("Seite bei comdirect öffnen", () -> hand.page(row.get().product()));
         getItems().addAll(practise, buy, chart);
         own.forEach(each -> getItems().add(each.item()));

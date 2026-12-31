@@ -54,6 +54,11 @@ public final class InstrumentActions {
         public Target {
             Objects.requireNonNull(instrument, "instrument");
         }
+
+        /** A line in the search for warrants and certificates: that window has an order and a plan of its own to offer. */
+        public boolean product() {
+            return from == PanelKind.WARRANTS || from == PanelKind.CERTIFICATES || from == PanelKind.PRODUCT_COMPARISON;
+        }
     }
 
     @FunctionalInterface
