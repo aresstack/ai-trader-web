@@ -108,6 +108,8 @@ class SchoolQuestionsTest {
             Wann ist die nächste Wahl in den USA? → termin-politik
             Wann entscheidet die Notenbank über die Zinsen? → termin-wirtschaftsdaten
             Warum ist der Termin nur geschätzt? → termin-geschaetzt
+            Welche deutschen Firmen berichten diese Woche? → termin-land-branche
+            Wie filtere ich den Kalender nach Land? → termin-land-branche
             Welcher Handelsstil passt zu mir? → handelsstil-finden
             Lohnt sich Daytrading? → handelsstil-finden
             Wie melde ich einen Fehler? → fehler-melden

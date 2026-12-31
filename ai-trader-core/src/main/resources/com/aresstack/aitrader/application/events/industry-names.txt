@@ -1,0 +1,116 @@
+# Industries in the words of the program (CompanyDirectory), and what others call them. Read by IndustryNames.
+#
+#   Own name: name of a source | another name
+#
+# The English names are those of Finviz's calendar pages as read in December 2026, with the few more its list of
+# industries has. A company the program knows by its ISIN keeps the industry it has there; this list serves the others.
+
+# --- Raw materials ---
+Chemie: Agricultural Inputs | Chemicals | Specialty Chemicals
+Metalle und Bergbau: Aluminum | Coking Coal | Copper | Other Industrial Metals & Mining | Steel | Thermal Coal | Uranium
+Gold und Silber: Gold | Silver | Other Precious Metals & Mining
+Bau und Baustoffe: Building Materials | Building Products & Equipment | Engineering & Construction | Lumber & Wood Production
+Verpackung und Papier: Paper & Paper Products | Packaging & Containers
+
+# --- Communication ---
+Medien und Unterhaltung: Advertising Agencies | Broadcasting | Entertainment | Publishing
+Videospiele: Electronic Gaming & Multimedia
+Internet: Internet Content & Information
+Telekommunikation: Telecom Services
+
+# --- Consumers ---
+Mode und Luxus: Apparel Manufacturing | Apparel Retail | Footwear & Accessories | Luxury Goods | Textile Manufacturing
+Autohandel: Auto & Truck Dealerships
+Autohersteller: Auto Manufacturers | Recreational Vehicles
+Autozulieferer: Auto Parts
+Einzelhandel: Department Stores | Discount Stores | Home Improvement Retail | Specialty Retail | Pharmaceutical Retailers
+Möbel und Hausgeräte: Furnishings, Fixtures & Appliances
+Reisen und Freizeit: Gambling | Leisure | Lodging | Resorts & Casinos | Travel Services
+Online-Handel: Internet Retail
+Bildung und Dienste für Privatkunden: Personal Services | Education & Training Services
+Wohnungsbau: Residential Construction
+Restaurants: Restaurants
+Getränke: Beverages - Brewers | Beverages - Non-Alcoholic | Beverages - Wineries & Distilleries
+Lebensmittel: Confectioners | Farm Products | Packaged Foods
+Supermärkte: Food Distribution | Grocery Stores
+Haushalt und Körperpflege: Household & Personal Products
+Tabak: Tobacco
+
+# --- Energy ---
+Öl-Dienstleister: Oil & Gas Drilling | Oil & Gas Equipment & Services
+Öl und Gas: Oil & Gas E&P | Oil & Gas Integrated | Oil & Gas Midstream | Oil & Gas Refining & Marketing
+
+# --- Money ---
+Vermögensverwalter und Börsen: Asset Management | Capital Markets | Financial Conglomerates | Financial Data & Stock Exchanges
+Banken: Banks - Diversified | Banks - Regional
+Kreditgeber: Credit Services | Mortgage Finance
+Versicherungen: Insurance - Diversified | Insurance - Life | Insurance - Property & Casualty | Insurance - Reinsurance | Insurance - Specialty | Insurance Brokers
+
+# --- Health ---
+Biotechnologie: Biotechnology
+Labore und Auftragsforschung: Diagnostics & Research
+Pharma: Drug Manufacturers - General | Drug Manufacturers - Specialty & Generic
+Gesundheitsdienste: Health Information Services | Medical Care Facilities | Medical Distribution
+Krankenversicherer: Healthcare Plans
+Medizintechnik: Medical Devices | Medical Instruments & Supplies
+
+# --- Industry ---
+Luftfahrt und Rüstung: Aerospace & Defense
+Fluggesellschaften: Airlines
+Transport und Logistik: Airports & Air Services | Infrastructure Operations | Integrated Freight & Logistics | Marine Shipping | Trucking
+Eisenbahn: Railroads
+Dienstleister für Firmen: Business Equipment & Supplies | Consulting Services | Security & Protection Services | Specialty Business Services | Staffing & Employment Services
+Mischkonzerne: Conglomerates
+Elektrotechnik: Electrical Equipment & Parts
+Maschinenbau: Farm & Heavy Construction Machinery | Specialty Industrial Machinery | Metal Fabrication | Tools & Accessories
+Großhandel: Industrial Distribution | Electronics & Computer Distribution
+Entsorgung: Pollution & Treatment Controls | Waste Management
+Vermietung und Leasing: Rental & Leasing Services
+
+# --- Property ---
+Immobilien: REIT - Diversified | REIT - Healthcare Facilities | REIT - Hotel & Motel | REIT - Industrial | REIT - Mortgage | REIT - Office | REIT - Residential | REIT - Retail | REIT - Specialty | Real Estate - Development | Real Estate - Diversified | Real Estate Services
+
+# --- Technology ---
+Netzwerk- und Funktechnik: Communication Equipment
+Computer und Geräte: Computer Hardware | Consumer Electronics
+Elektronikbauteile: Electronic Components | Scientific & Technical Instruments
+IT-Dienstleister: Information Technology Services
+Halbleiter: Semiconductors | Semiconductor Equipment & Materials
+Software: Software - Application | Software - Infrastructure
+Erneuerbare Energien: Solar | Utilities - Renewable
+Versorger: Utilities - Diversified | Utilities - Independent Power Producers | Utilities - Regulated Electric | Utilities - Regulated Gas | Utilities - Regulated Water
+
+# --- No industry: funds, and companies without a business of their own ---
+-: Closed-End Fund - Debt | Closed-End Fund - Equity | Closed-End Fund - Foreign | Exchange Traded Fund | Shell Companies
+
+# --- Other German words, among them those of the invented companies ---
+Bau und Baustoffe: Baustoffe
+Chemie: Spezialchemie
+Computer und Geräte: Hardware
+Elektronikbauteile: Elektronik
+Einzelhandel: Handel
+Autohersteller: Autos | Fahrzeugbau
+Gold und Silber: Goldförderer
+Haushalt und Körperpflege: Haushaltswaren | Körperpflege
+Immobilien: Büroimmobilien | Funkmasten | Logistikimmobilien
+Internet: Soziale Medien
+IT-Dienstleister: IT-Dienste
+Labore und Auftragsforschung: Diagnostik
+Lebensmittel: Nahrungsmittel
+Luftfahrt und Rüstung: Luftfahrt | Rüstung
+Maschinenbau: Baumaschinen
+Medien und Unterhaltung: Medien | Streaming
+Metalle und Bergbau: Bergbau | Stahl
+Mode und Luxus: Bekleidung
+Netzwerk- und Funktechnik: Netzwerktechnik
+Öl und Gas: Pipelines
+Öl-Dienstleister: Öldienste
+Online-Handel: Onlinehandel
+Pharma: Arzneimittel
+Reisen und Freizeit: Hotels | Reisen
+Software: IT-Sicherheit
+Transport und Logistik: Transport
+Vermögensverwalter und Börsen: Börsen | Vermögensverwalter
+Verpackung und Papier: Verpackungen
+Versorger: Stromerzeugung | Stromversorger | Wasserversorger
+Wohnungsbau: Hausbau

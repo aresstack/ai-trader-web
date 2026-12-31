@@ -126,6 +126,18 @@
     "lesson": "usa/quartalszahlen"
   },
   {
+    "id": "termin-land-branche",
+    "question": "Wie sehe ich nur Termine aus einem Land oder einer Branche?",
+    "also": ["Termine aus Deutschland", "nur deutsche Firmen im Kalender", "welche Autofirmen berichten", "Termine nach Land", "Termine nach Branche", "Kalender filtern"],
+    "window": "event_calendar",
+    "answer": "Öffne im Ereigniskalender die Auswahl der Termine. Ganz unten stehen „Land“ und „Branche“, dahinter jeweils, wie viele Termine es gerade gibt.\nMarktübersicht, Weltlage und Nachrichten gehen mit, wenn sie verknüpft sind. Ein Klick auf das Kreuz oben im Titel zeigt wieder alles.",
+    "steps": [
+      {"say": "Hier wählst du das Land. Gleich darunter stehen die Branchen.", "do": [{"open": {"window": "event_calendar"}}, {"point": {"window": "event_calendar", "target": "Welche Termine > Land"}}]},
+      {"say": "Danach steht oben im Titel, was gerade gilt. Mit dem Kreuz daneben siehst du wieder alles."}
+    ],
+    "lesson": "usa/quartalszahlen"
+  },
+  {
     "id": "termin-geschaetzt",
     "question": "Wie genau ist ein geschätzter Termin?",
     "also": ["Tag geschätzt", "voraussichtlich um den", "Termin nicht bestätigt", "Termin nur geschätzt", "warum hat sich der Termin verschoben"],

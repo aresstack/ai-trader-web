@@ -2,8 +2,8 @@ package demo.ui.fx.research.events;
 
 import com.aresstack.aitrader.application.events.CalendarItem;
 import com.aresstack.aitrader.application.events.CalendarItems;
+import com.aresstack.aitrader.application.events.CalendarScope;
 import com.aresstack.aitrader.application.events.CalendarSelection;
-import com.aresstack.aitrader.application.events.CalendarText;
 import com.aresstack.aitrader.application.events.DaySlot;
 import com.aresstack.aitrader.application.events.EarningsRecord;
 import com.aresstack.aitrader.application.events.EventQuery;
@@ -12,6 +12,7 @@ import com.aresstack.aitrader.application.events.ItemBrief;
 import com.aresstack.aitrader.application.events.SourceState;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.MarketScope;
 import com.aresstack.aitrader.domain.events.EventSubject;
 import demo.ui.fx.panel.ListPick;
 import demo.ui.fx.present.AdvisorMay;
@@ -28,6 +29,7 @@ import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.value.ObservableValue;
+import javafx.collections.ObservableMap;
 import javafx.geometry.Bounds;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
@@ -69,8 +71,8 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
     static final double BELOW = 560;
     /** So many reports beside the own ones get their history read, the ones everybody talks about. */
     private static final int HISTORIES = 12;
-    /** How far ahead the next own date is looked for when the shown days have none. */
-    private static final int NEXT_OWN = 120;
+    /** How far ahead the next date is looked for when the shown days have none. */
+    private static final int NEXT = 120;
 
     private final EventDesk desk;
     private final EventChoices choices;
@@ -82,6 +84,7 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
     private final Label period = new Label();
     private final ChoiceMenu<EventChoices.Layout> layout = new ChoiceMenu<>("Ansicht");
     private final ChoiceMenu<CalendarSelection> selection = new ChoiceMenu<>("Welche Termine");
+    private final EventScope scope;
     private final EventStand stand = new EventStand();
     private final Label note = new Label();
     private final PauseTransition noteEnds = new PauseTransition(Duration.seconds(8));
@@ -114,7 +117,8 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
     private Runnable reveal;
     /** The date another window asked for, until its days are there; null for none. */
     private EventDesk.Wanted wanted;
-    private long asked;
+    /** Numbers of the look at the calendar begun last and of the one shown. */
+    private long asked, answered;
     /** A reminder came or went: the tiles are made anew although the dates are the same. */
     private boolean belled;
     private boolean closed, atToday = true;
@@ -135,6 +139,11 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
         this.desk = desk;
         this.choices = choices;
         actions = new EventActions(desk, workspace, this::tell);
+        scope = new EventScope(workspace, selection, () -> {
+            // What was said about the country before is no longer so.
+            tell("");
+            load();
+        });
         today = desk.today();
         start = EventPage.start(choices.layout(), EventPage.opening(today));
         getStyleClass().add("event-calendar");
@@ -231,7 +240,7 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
         for (CalendarSelection choice : CalendarSelection.values()) selection.add(choice, choice.label());
         CalendarSelection before = choices.selection();
         selection.setWanted(before == null ? CalendarSelection.MINE : before);
-        ownAvailable();
+        ownAvailable(true);
         selection.setOnChosen(this::select);
         IconButton more = AdvisorMay.open(new IconButton(Icons.MORE, "Weitere Befehle"), this::commands);
         more.setId("events-more");
@@ -284,12 +293,25 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
     private void select(CalendarSelection what) {
         selection.setWanted(what);
         choices.selection(what);
+        tell("");
         load();
     }
 
-    private void ownAvailable() {
+    /** @param owned whether one of the own values belongs to the chosen country and line of business */
+    private void ownAvailable(boolean owned) {
         boolean own = !desk.own().isEmpty();
-        selection.setAvailable(CalendarSelection.MINE, own, CalendarSelection.MINE.label(), "Depot und Watchlists sind leer");
+        selection.setAvailable(CalendarSelection.MINE, own && owned, CalendarSelection.MINE.label(),
+                own ? "keiner " + CalendarScope.from(scope.chosen()) : "Depot und Watchlists sind leer");
+    }
+
+    /** The window is narrowed to a country and a line of business now, chosen here or in a window linked with it. */
+    void narrow(MarketScope chosen) {
+        scope.heard(chosen);
+    }
+
+    /** Why the dates cannot be narrowed to one of them as things stand; for the title. */
+    ObservableMap<MarketScope.Part, String> gaps() {
+        return scope.gaps();
     }
 
     private void showStand() {
@@ -342,9 +364,10 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
         if (closed) return;
         soon.stop();
         today = desk.today();
-        ownAvailable();
+        if (desk.own().isEmpty()) ownAvailable(false);
         EventChoices.Layout shape = layout.value();
-        CalendarSelection what = selection.value();
+        CalendarSelection wish = selection.wanted();
+        MarketScope narrowed = scope.chosen();
         EventPage.Span span = EventPage.span(shape, start);
         LocalDate day = today;
         period.setText(EventPage.text(shape, span, day));
@@ -356,12 +379,23 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
         EventPage before = page;
         try {
             desk.worker().execute(() -> {
-                EventPage fresh = EventPage.of(shape, what, day, span, desk.between(span.from(), span.to()));
-                CalendarItem next = fresh.chosen().isEmpty() && what == CalendarSelection.MINE ? nextOwn(span.to()) : null;
+                List<CalendarItem> dates = desk.between(span.from(), span.to());
+                EventScope.Narrowed found = EventScope.Narrowed.of(desk.scope(), narrowed, wish, desk.own(), dates);
+                EventPage fresh = EventPage.of(shape, found.selection(), day, span, found.scope(), found.within(), dates);
+                CalendarItem next = fresh.chosen().isEmpty() ? next(fresh, day) : null;
                 // What is on the screen stays there: nobody wants a tile to be replaced under the mouse.
                 boolean same = !fresh.chosen().isEmpty() && fresh.equals(before);
                 Platform.runLater(() -> {
-                    if (!closed && number == asked) show(fresh, next, same && page == before);
+                    if (closed || number != asked) return;
+                    narrowed(found, wish);
+                    show(fresh, next, same && page == before);
+                });
+                // The dates go first: what there is to choose shows only once somebody opens the list.
+                EventScope.Offer offer = EventScope.Offer.of(desk.scope(), narrowed, found, dates);
+                Platform.runLater(() -> {
+                    if (closed || number != asked) return;
+                    scope.show(offer);
+                    answered = number;
                 });
             });
         } catch (RuntimeException rejected) {
@@ -369,10 +403,19 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
         }
     }
 
-    /** The next date of an own value after the shown days; null when none is known. */
-    private CalendarItem nextOwn(LocalDate after) {
-        LocalDate from = after.isBefore(today) ? today : after.plusDays(1);
-        return desk.between(from, from.plusDays(NEXT_OWN)).stream().filter(CalendarSelection.MINE::shows).min(CalendarItems.BY_TIME).orElse(null);
+    /** The next date of what is chosen after the shown days; null when none is known. */
+    private CalendarItem next(EventPage shown, LocalDate today) {
+        LocalDate from = shown.to().isBefore(today) ? today : shown.to().plusDays(1);
+        return desk.scope().narrow(desk.between(from, from.plusDays(NEXT)), shown.scope()).stream().filter(shown.selection()::shows).min(CalendarItems.BY_TIME).orElse(null);
+    }
+
+    /** Whether own values are among what is chosen, and what of it has no effect; a choice made here that leaves none of them says so. */
+    private void narrowed(EventScope.Narrowed found, CalendarSelection wish) {
+        ownAvailable(found.owned());
+        scope.show(found);
+        if (scope.chosenHere() && wish == CalendarSelection.MINE && !found.owned() && !desk.own().isEmpty()) {
+            tell("Keiner deiner Werte kommt " + CalendarScope.from(scope.chosen()) + ", deshalb steht hier „" + found.selection().label() + "“.");
+        }
     }
 
     // --- Showing them --------------------------------------------------------------------------
@@ -439,23 +482,22 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
     }
 
     private void nothing(EventPage fresh, CalendarItem next) {
-        String when = fresh.layout() == EventChoices.Layout.MONTH ? "In diesem Monat" : fresh.layout() == EventChoices.Layout.WEEK ? "In dieser Woche" : "In diesen Wochen";
-        if (fresh.selection() == CalendarSelection.MINE) {
-            String sentence = when + " hat keiner deiner Werte einen Termin.";
-            if (next == null) {
-                empty.show(Icons.CALENDAR, sentence).action("Wichtiges zeigen", () -> select(CalendarSelection.IMPORTANT));
-            } else {
-                empty.show(Icons.CALENDAR, sentence + " Als Nächstes: " + next.title() + ", " + next.group().label() + " " + CalendarText.on(next, today) + ".")
-                        .action("Dorthin", () -> {
-                            goTo(next.day());
-                            choose(next);
-                        });
-            }
+        if (fresh.selection() != CalendarSelection.MINE && desk.upkeep().busy() && fresh.all().isEmpty()) {
+            empty.loading("Termine werden gelesen").action(null, null);
             return;
         }
-        boolean reading = desk.upkeep().busy() && fresh.all().isEmpty();
-        if (reading) empty.loading("Termine werden gelesen").action(null, null);
-        else empty.show(Icons.CALENDAR, when + " ist dafür nichts bekannt.").action(null, null);
+        EmptyPage nothing = EmptyPage.of(fresh, next);
+        Runnable step = switch (nothing.step()) {
+            case NOTHING -> null;
+            case THERE -> () -> {
+                goTo(next.day());
+                choose(next);
+            };
+            case IMPORTANT -> () -> select(CalendarSelection.IMPORTANT);
+            case ALL -> () -> select(CalendarSelection.ALL);
+            case UNFILTERED -> scope::everything;
+        };
+        empty.show(Icons.CALENDAR, nothing.sentence()).action(step == null ? null : nothing.step().label(), step);
     }
 
     private static void board(ScrollPane scroll, Region board) {
@@ -496,7 +538,7 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
     /** Reads the former reports of the own values and of the names everybody watches; the rest is read on a click. */
     private void histories(EventPage fresh) {
         List<EventSubject> wanted = new ArrayList<>();
-        fresh.all().stream().filter(item -> item.group() == CalendarItem.Group.REPORT).filter(item -> item.mine() || item.size() == CalendarItem.Size.LARGE)
+        fresh.within().stream().filter(item -> item.group() == CalendarItem.Group.REPORT).filter(item -> item.mine() || item.size() == CalendarItem.Size.LARGE)
                 .sorted(CalendarItems.BY_IMPORTANCE).limit(HISTORIES).forEach(item -> wanted.add(item.entry().subject()));
         // The one asked for last is read first, and the own values stand at the top of the list.
         for (int index = wanted.size() - 1; index >= 0; index--) desk.history().request(wanted.get(index));
@@ -612,6 +654,15 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
 
     CalendarItem chosen() {
         return chosen;
+    }
+
+    EventScope scope() {
+        return scope;
+    }
+
+    /** Whether something that was chosen is not on the screen yet. */
+    boolean loading() {
+        return page == null || scope.underway() || answered != asked;
     }
 
     EventChoices.Layout shape() {
