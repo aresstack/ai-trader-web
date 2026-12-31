@@ -433,6 +433,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         footer.getChildren().addAll(pillSlot, status, grow, valuesSlot, extraSlot, growRight, contributionSlot, periodSlot, venueSlot, musicSlot, styleButton, settings);
         demo.ui.fx.ui.Ui.clipToBounds(footer);
         chart.setId("chart-plot");
+        // In a low window the candles give way as far as they can still be painted; the rows above and below them stay whole.
+        chart.setMinHeight(120);
         chart.setPlaceholder("Kein Wertpapier ausgewählt");
         chart.setCaption("");
         chart.setDark(demo.ui.fx.theme.ThemeManager.get().dark());

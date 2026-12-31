@@ -86,7 +86,7 @@
     "also": ["Triple Bottom"],
     "short": "Drei Tiefs auf ungefähr derselben Höhe. Die Unterstützung hat also dreimal gehalten.",
     "example": "Tiefs bei 45,00, 45,20 und 44,90 €, dazwischen Hochs um 49 €. Über 49 € gilt er als bestätigt.",
-    "watch": "Jeder weitere Test verbraucht Käufer. Beim vierten Mal bricht so eine Marke oft.",
+    "watch": "Eine alte Händlerregel sagt: Jeder weitere Test verbraucht Käufer. Verlass dich also nicht darauf, dass die Marke auch beim vierten Mal hält.",
     "show": {"window": "chart", "target": "Muster"},
     "evidence": ["pattern/triple-bottom", "pattern/triple-bottom/breakout", "pattern/triple-bottom/failure"],
     "related": ["Doppelboden", "Unterstützung", "Bestätigung"]
@@ -117,7 +117,7 @@
     "also": ["Umgekehrte Kopf-Schulter-Formation", "Inverse SKS", "Inverted Head and Shoulders"],
     "short": "Drei Tiefs, das mittlere am tiefsten. Beim dritten Mal kommen die Käufer schon früher als vorher.",
     "example": "Tiefs bei 44, 40 und 43,50 €, die Hochs dazwischen bei 48 €. Über 48 € ist sie bestätigt.",
-    "watch": "Für Käufer gefallener Aktien eine der nützlicheren Formen. Den Schlusskurs über der Linie musst du trotzdem abwarten.",
+    "watch": "Wer gefallene Aktien kauft, hält besonders nach dieser Form Ausschau. Den Schlusskurs über der Linie musst du trotzdem abwarten.",
     "show": {"window": "chart", "target": "Muster"},
     "evidence": ["pattern/inverted-head-and-shoulders", "pattern/inverted-head-and-shoulders/breakout", "pattern/inverted-head-and-shoulders/failure"],
     "related": ["Kopf-Schulter-Formation", "Doppelboden", "Boden"]

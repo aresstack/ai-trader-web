@@ -55,6 +55,8 @@ public final class Spotlight {
     private Window window;
     private Runnable onEnd;
     private boolean held;
+    /** Whether the next frame waits to be seen until the words to it are there. */
+    private boolean veiled;
     /** How often the window may still be scrolled to where the target is; it can move while its window is still being filled. */
     private int scrolls;
     private double rolled;
@@ -115,12 +117,27 @@ public final class Spotlight {
         window = scene.getWindow();
         if (window != null) window.addEventHandler(WindowEvent.WINDOW_HIDDEN, windowGone);
         place();
-        pulse.playFromStart();
+        if (veiled) frame.setOpacity(0);
+        else pulse.playFromStart();
     }
 
     /** From now on, or no longer, a click of the user leaves the frame where it is. */
     void hold(boolean on) {
         held = on;
+    }
+
+    /**
+     * While this is on, what is framed next is not seen yet. A window may still have to move for it, and the frame shall come
+     * at the same moment as the words to it. The frame that is up now stays until the next one is found.
+     */
+    void veil(boolean on) {
+        veiled = on;
+        // One that was up all along needs no second look.
+        if (!on && target != null && frame.getOpacity() == 0) pulse.playFromStart();
+    }
+
+    boolean veiled() {
+        return veiled;
     }
 
     /** The user clicked, or closed the menu that was opened for them. */
