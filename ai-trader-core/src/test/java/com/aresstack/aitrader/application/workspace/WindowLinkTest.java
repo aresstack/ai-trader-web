@@ -414,6 +414,25 @@ class WindowLinkTest {
         }
     }
 
+    @Test void aWindowNamedInTheMenuIsTheOneThatIsOpenWhileItFollowsTheFocus() {
+        start();
+        String chart = chart(sap, sapEtr);
+        String depth = run(OpenPanel.named(PanelKind.DEPTH)).reference();
+        assertTrue(panel(depth).followsFocus());
+        assertEquals(depth, run(OpenPanel.named(PanelKind.DEPTH)).reference(), "a second one would show the same");
+        run(AssignInstrument.of(depth, eon, eonFra));
+        click(chart);
+        String second = run(OpenPanel.named(PanelKind.DEPTH)).reference();
+        assertFalse(depth.equals(second), "the one with an instrument of its own shows something else than the user is at");
+        assertEquals("SAP", shown(second));
+        assertEquals(second, run(OpenPanel.named(PanelKind.DEPTH)).reference());
+        assertFalse(second.equals(run(OpenPanel.fresh(PanelKind.DEPTH)).reference()), "\"weiteres Fenster\"");
+
+        String company = of(PanelKind.COMPANY);
+        assertEquals(company, run(OpenPanel.named(PanelKind.ANALYSTS)).reference(), "a tab opens in its window");
+        assertFalse(run(OpenPanel.named(PanelKind.CHART)).reference().equals(run(OpenPanel.named(PanelKind.CHART)).reference()), "a chart is always a further one");
+    }
+
     @Test void aChartFollowsAnotherWindowWhenItIsLinked() {
         start();
         String chart = chart(sap, sapEtr);

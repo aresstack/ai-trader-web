@@ -5,8 +5,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 
 import demo.ui.fx.sound.SoundSwitch;
-import javafx.animation.KeyFrame;
-import javafx.animation.Timeline;
+import demo.ui.fx.ui.WhileShown;
 import javafx.geometry.Pos;
 import javafx.geometry.VPos;
 import javafx.scene.Cursor;
@@ -43,7 +42,6 @@ public final class FxClockLabel extends StackPane {
     public enum SecondMode {HAND, DIGITS, OFF}
 
     private final Canvas canvas;
-    private final Timeline timeline;
     private DisplayMode displayMode = DisplayMode.ANALOG;
     private SecondMode secondMode = SecondMode.OFF;
     private boolean showSeconds = false;
@@ -68,12 +66,11 @@ public final class FxClockLabel extends StackPane {
         setCursor(Cursor.HAND);
         setAccessibleText("Uhr");
         dark = demo.ui.fx.theme.ThemeManager.get().dark();
-        // The clock lives as long as the title bar; the subscription may stay for the session.
-        demo.ui.fx.theme.ThemeManager.get().onChange(theme -> {
+        WhileShown.listen(this, () -> demo.ui.fx.theme.ThemeManager.get().onChange(theme -> {
             dark = theme.dark();
             if (displayMode == DisplayMode.DIGITAL) drawDigital(LocalTime.now());
             else drawAnalogClock(LocalTime.now());
-        });
+        }));
 
         canvas = new Canvas(SIZE, SIZE);
         getChildren().add(canvas);
@@ -123,14 +120,13 @@ public final class FxClockLabel extends StackPane {
         soundItem.setSelected(sound.on());
         soundItem.setOnAction(e -> sound.set(soundItem.isSelected()));
         ctx.getItems().addAll(displayMenu, secondMenu, new SeparatorMenuItem(), soundItem);
-        // The clock lives as long as the title bar; the subscription may stay for the session.
-        sound.onChange(on -> {
+        WhileShown.listen(this, () -> sound.onChange(on -> {
             if (!on) BellSound.silence();
             // Switching the sounds on is answered with one stroke: whether they can be heard is known at once.
             else this.bell.run();
             soundItem.setSelected(on);
             update(tooltip);
-        });
+        })::run);
 
         setOnMouseClicked(e -> {
             if (e.getButton() == MouseButton.SECONDARY) {
@@ -141,9 +137,7 @@ public final class FxClockLabel extends StackPane {
         });
 
         update(tooltip);
-        timeline = new Timeline(new KeyFrame(Duration.seconds(1), e -> update(tooltip)));
-        timeline.setCycleCount(Timeline.INDEFINITE);
-        timeline.play();
+        WhileShown.every(this, Duration.seconds(1), () -> update(tooltip));
     }
 
     private void update(Tooltip tooltip) {

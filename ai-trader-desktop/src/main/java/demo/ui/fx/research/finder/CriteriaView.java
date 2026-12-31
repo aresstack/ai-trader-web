@@ -639,7 +639,7 @@ public final class CriteriaView extends Region implements AutoCloseable {
 
     private void rows() {
         ContextMenu menu = new ContextMenu();
-        MenuItem buy = new MenuItem("Kaufen …"), chart = new MenuItem("Chart öffnen"), compare = new MenuItem("Vergleichen"), plan = new MenuItem("In den Handelsplan"),
+        MenuItem buy = new MenuItem("Order"), chart = new MenuItem("Chart öffnen"), compare = new MenuItem("Vergleichen"), plan = new MenuItem("Handelsplan"),
                 open = new MenuItem("Seite bei comdirect öffnen");
         buy.setOnAction(event -> hits.selected().ifPresent(hit -> hand.order(paper(hit), subject(), null, hit.amount("Brief").orElse(null))));
         chart.setOnAction(event -> chart());

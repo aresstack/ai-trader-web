@@ -149,8 +149,8 @@ public final class PositionMarks {
         }
     }
 
-    /** Points stay what they are; {@code null} without a rate. */
-    BigDecimal converted(BigDecimal price, String from, String to) {
+    /** A price in another currency; points stay what they are; {@code null} without a rate. */
+    public BigDecimal converted(BigDecimal price, String from, String to) {
         if (price == null) return null;
         Optional<CurrencyUnit> have = CurrencyUnit.of(from), want = CurrencyUnit.of(to);
         if (have.isEmpty() || want.isEmpty() || have.equals(want)) return price;

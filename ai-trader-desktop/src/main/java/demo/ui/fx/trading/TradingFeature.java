@@ -1,6 +1,7 @@
 package demo.ui.fx.trading;
 
 import com.aresstack.aitrader.application.alerts.AlertDesk;
+import com.aresstack.aitrader.application.alerts.sources.PositionAlarms;
 import com.aresstack.aitrader.application.chart.PriceLines;
 import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.notify.Notifications;
@@ -14,17 +15,18 @@ import com.aresstack.aitrader.application.trading.plan.PlanMoves;
 import com.aresstack.aitrader.application.trading.plan.PlanPriceLines;
 import com.aresstack.aitrader.application.trading.plan.PlanSizes;
 import com.aresstack.aitrader.application.trading.position.BankPositions;
+import com.aresstack.aitrader.application.trading.position.PositionMarks;
 import com.aresstack.aitrader.application.trading.position.PositionNotices;
 import com.aresstack.aitrader.application.trading.position.PositionSource;
 import com.aresstack.aitrader.application.trading.position.PositionWatch;
 import com.aresstack.aitrader.application.trading.position.PracticePositions;
+import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
+import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import demo.ui.fx.research.ResearchSetup;
+import demo.ui.fx.ui.Minutes;
 import demo.ui.fx.workspace.ActiveDesk;
 import demo.ui.fx.workspace.DesktopContext;
-import javafx.animation.Animation;
-import javafx.animation.KeyFrame;
-import javafx.animation.Timeline;
 
 import java.time.Duration;
 import java.util.List;
@@ -50,7 +52,8 @@ public final class TradingFeature {
         services.provide(PlanAlarms.class, alarms);
         PositionNotices notices = notices(setup, positions, alarms);
         services.provide(PositionNotices.class, notices);
-        services.provide(Minutes.class, new Minutes(notices::look));
+        Minutes.of(services).add(notices::look);
+        services.find(PositionAlarms.class).ifPresent(marks -> marks.follow((held, about, rising, currency) -> planned(setup.context(), held, about, rising, currency)));
         PlanSizes sizes = new PlanSizes(desk, () -> services.findOr(CurrencyRates.class, CurrencyRates.none()),
                 () -> services.find(TraderProfiles.class).map(TraderProfiles::current).orElseGet(TraderProfile::standard), () -> services.find(ProductSituations.class));
         PlanPriceLines lines = new PlanPriceLines(desk.plans(), alarms, new PlanMoves(desk.plans(), sizes::of, setup.environment().clock()),
@@ -73,19 +76,11 @@ public final class TradingFeature {
         return new PositionNotices(positions, alarms::tells, new ToldPositions(memory), voice, setup.environment().clock(), setup.environment().worker());
     }
 
-    /** Does something every minute until the program ends. */
-    private static final class Minutes implements AutoCloseable {
-        private final Timeline time;
-
-        Minutes(Runnable task) {
-            time = new Timeline(new KeyFrame(javafx.util.Duration.minutes(1), tick -> task.run()));
-            time.setCycleCount(Animation.INDEFINITE);
-            time.play();
-        }
-
-        @Override public void close() {
-            Async.onFx(time::stop);
-        }
+    /** Whoever bought by a trade plan gets out where it says; a plan is always one for rising prices. */
+    private static Optional<PositionAlarms.Intent> planned(DesktopContext context, Instrument held, Instrument about, boolean rising, String currency) {
+        PositionMarks marks = new PositionMarks(context.research().findOr(CurrencyRates.class, CurrencyRates.none()));
+        return PositionMarks.plan(context.trading().plans().plans(), InstrumentRef.of(held), InstrumentRef.of(about)).filter(plan -> rising).flatMap(plan -> plan.current().levels())
+                .map(levels -> new PositionAlarms.Intent(marks.converted(levels.stop(), levels.currency(), currency), marks.converted(levels.target(), levels.currency(), currency), "wie im Handelsplan"));
     }
 
     /** The watch over everything the user holds. It rests until somebody follows it. */

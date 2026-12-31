@@ -34,18 +34,29 @@ public record OrderConditions(OrderDraft.Side side, OrderDraft.Type type, BigDec
     }
 
     /**
-     * What the pieces of a purchase will probably cost: a limit above the present price is not used up, a stop below it goes
-     * off at once.
+     * What a purchase reckons with as the price of its pieces: a limit above the present price is not used up, a stop below it
+     * goes off at once. Where the order may buy at different prices it is the dearest: the stop of an OCO order, and the
+     * level a trailing stop starts from.
      *
      * @param market the present price; {@code null} when none is known
      * @return {@code null} while no price can be told
      */
     public BigDecimal entry(BigDecimal market) {
         return switch (type) {
-            case LIMIT, OCO -> market == null ? limit : limit.min(market);
+            case MARKET -> market;
+            case LIMIT -> market == null ? limit : limit.min(market);
             case STOP -> market == null ? stop : stop.max(market);
-            case STOP_LIMIT -> limit;
-            case MARKET, TRAILING_STOP -> market;
+            case OCO -> market == null ? stop : market.compareTo(limit) <= 0 ? market : stop.max(market);
+            case STOP_LIMIT, TRAILING_STOP -> purchasePrice(market);
+        };
+    }
+
+    /** The lowest of these prices: an OCO order may also buy at its limit, and a trailing stop follows the falling price. */
+    public BigDecimal lowestEntry(BigDecimal market) {
+        return switch (type) {
+            case OCO -> limit.min(entry(market));
+            case TRAILING_STOP -> market;
+            default -> entry(market);
         };
     }
 

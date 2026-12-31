@@ -30,6 +30,7 @@ import javafx.beans.property.ReadOnlyStringWrapper;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -107,6 +108,10 @@ public final class IdeasDesk implements AutoCloseable {
         this.front = front;
         this.clock = clock;
         this.pace = pace;
+    }
+
+    LocalDate today() {
+        return LocalDate.ofInstant(clock.instant(), IdeasView.ZONE);
     }
 
     /** The ideas themselves; reading them never waits. */

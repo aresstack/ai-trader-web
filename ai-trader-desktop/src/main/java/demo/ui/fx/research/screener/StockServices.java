@@ -5,6 +5,7 @@ import com.aresstack.aitrader.adapter.demo.app.DemoStockFigures;
 import com.aresstack.aitrader.adapter.sec.SecHttp;
 import com.aresstack.aitrader.adapter.sec.SecMarketFigures;
 import com.aresstack.aitrader.application.IndexDirectory;
+import com.aresstack.aitrader.application.Later;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.events.EventCalendar;
@@ -37,9 +38,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.Executor;
-import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -74,13 +72,9 @@ record StockServices(IndexUniverses universes, DailyHistory history, BooleanSupp
         if (connection != null) connection.stateProperty().addListener((observable, before, now) -> {
             if (now != ConnectionController.State.CONNECTED) return;
             setup.services().find(HistoryKeeper.class).ifPresent(HistoryKeeper::wake);
-            if (!demo) later(context.worker(), services.searches().stocks()::refreshFigures);
+            if (!demo) setup.services().find(Later.class).ifPresent(later -> later.after(AFTER_START, context.worker(), services.searches().stocks()::refreshFigures));
         });
         return services;
-    }
-
-    private static void later(Executor worker, Runnable task) {
-        CompletableFuture.delayedExecutor(AFTER_START.toMillis(), TimeUnit.MILLISECONDS, worker).execute(task);
     }
 
     /** @param folder where searches and figures are kept; null keeps them for this session only */

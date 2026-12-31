@@ -1,5 +1,6 @@
 package demo.ui.fx.shell;
 
+import java.lang.ref.WeakReference;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.prefs.Preferences;
@@ -21,7 +22,7 @@ public final class SearchFieldWidth {
     private static final SearchFieldWidth INSTANCE = new SearchFieldWidth(Preferences.userNodeForPackage(SearchFieldWidth.class));
 
     private final Preferences store;
-    private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
+    private final List<WeakReference<Runnable>> listeners = new CopyOnWriteArrayList<>();
     private boolean grows = true;
     private double resting = DEFAULT_RESTING;
     private double grown = DEFAULT_GROWN;
@@ -91,13 +92,20 @@ public final class SearchFieldWidth {
         }
     }
 
-    /** Tells the listener every time the choice changes, on the thread that changed it. */
+    /**
+     * Tells the listener every time the choice changes, on the thread that changed it. Whoever listens keeps the listener:
+     * the choice outlives every window and would otherwise keep a closed one, and all it shows, in memory.
+     */
     public void onChange(Runnable listener) {
-        listeners.add(listener);
+        listeners.add(new WeakReference<>(listener));
     }
 
     private void changed() {
-        for (Runnable listener : listeners) listener.run();
+        for (WeakReference<Runnable> known : listeners) {
+            Runnable listener = known.get();
+            if (listener == null) listeners.remove(known);
+            else listener.run();
+        }
     }
 
     private static double usable(double width, double otherwise) {

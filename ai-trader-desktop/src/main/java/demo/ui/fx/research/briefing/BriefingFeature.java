@@ -31,6 +31,7 @@ public final class BriefingFeature {
         setup.services().provide(SecurityNotes.class, notes);
         CompanyDirectory companies = DemoMode.active() ? DemoPortraits.directory().and(CompanyDirectory.bundled()) : CompanyDirectory.bundled();
         BriefingDesk desk = new BriefingDesk(setup.context(), setup.environment().clock(), files, companies, notes);
+        setup.services().provide(BriefingDesk.class, desk);
         desk.start();
         RatingSettings ratings = new RatingSettings(setup.folder("briefing"), setup.context().worker());
         setup.services().provide(RatingWeight.class, ratings.weight());

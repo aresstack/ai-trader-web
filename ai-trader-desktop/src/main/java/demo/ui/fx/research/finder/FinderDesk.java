@@ -229,6 +229,17 @@ public final class FinderDesk {
         open(request, null);
     }
 
+    /** The products on a security as the user last looked for them, for one of these products those on its share. */
+    public void open(Instrument security) {
+        Instrument share = underlying(security);
+        open(Request.of(share, opinion(share)));
+    }
+
+    /** Where the user looks for what he usually trades. */
+    PanelKind usual() {
+        return window(List.of()) == FinderKind.WARRANTS ? PanelKind.WARRANTS : PanelKind.CERTIFICATES;
+    }
+
     /** The same for somebody who holds a product and looks for another one instead, e.g. with a later end. */
     public void open(Request request, InstrumentRef replaced) {
         FinderKind window = window(request.families());
@@ -554,6 +565,14 @@ public final class FinderDesk {
                 compare(workspace, underlying);
             });
         });
+    }
+
+    /** Puts products somebody has found elsewhere beside each other, for what is expected in the request. Call it on the FX thread. */
+    public void compare(Request request, List<FittingProduct> products) {
+        // Whoever said nothing of their own compares for what the user expects.
+        if (!request.opinion().equals(Opinion.usual(request.view())) || request.view() != opinion(request.underlying()).view()) say(request.underlying(), request.opinion());
+        holdOnly(request.underlying(), products.stream().limit(MOST_HELD).toList());
+        context.research().find(ActiveDesk.class).ifPresent(front -> compare(front.get(), request.underlying()));
     }
 
     /** What is looked for to have something to compare with: the kinds the user trades, or successors for what he wants to give up. */

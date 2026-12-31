@@ -139,6 +139,26 @@ class WindowMenuTest {
                 && Math.abs(widgets().getFirst().getWidth() - area().getWidth()) < 3));
     }
 
+    @Test void theMenuBringsTheOpenWindowForwardAndOffersAnother() throws Exception {
+        for (PanelKind kind : List.of(PanelKind.DEPTH, PanelKind.EXCHANGES, PanelKind.CHART)) close(kind);
+        await("the desk is empty", () -> places().isEmpty());
+        fire("Markttiefe");
+        await("it opens", () -> places().size() == 1);
+        fire("Markttiefe");
+        fire("Markttiefe, weiteres Fenster");
+        await("only the second entry opens another one", () -> places().size() == 2);
+        assertEquals(2, onFx(() -> perspectives.active().state().panels().stream().filter(panel -> panel.kind() == PanelKind.DEPTH).count()).intValue());
+    }
+
+    private void fire(String window) throws Exception {
+        MenuItem entry = onFx(() -> rightClick(area()).stream().filter(Menu.class::isInstance).flatMap(group -> ((Menu) group).getItems().stream())
+                .filter(item -> window.equals(item.getText())).findFirst().orElseThrow(() -> new AssertionError("no entry " + window)));
+        onFx(() -> {
+            entry.fire();
+            return null;
+        });
+    }
+
     /** Every window has a sentence, and none of them is a mere repetition of its name. */
     @Test void everyWindowSaysWhatItIsFor() throws Exception {
         for (MenuItem group : onFx(() -> new demo.ui.fx.menu.WindowMenu(perspectives, new demo.ui.fx.shortcut.FxShortcuts(

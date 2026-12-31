@@ -98,7 +98,6 @@ class WatchlistQuoteTableTest {
     @Test void groupsSortLiveAndRestoreTheLayout() throws Exception {
         Platform.startup(() -> Platform.setImplicitExit(false));
         Alarms alarms = new Alarms();
-        SuppliedColumn.offer(context -> alarms);
         Listing sap = listing("SAP"), sie = listing("SIE"), aapl = listing("AAPL"), msft = listing("MSFT"), bas = listing("BAS");
         MarketDataPort marketData = new MarketDataPort() {
             @Override public MarketDataSnapshot load(Listing value) { return null; }
@@ -145,6 +144,7 @@ class WatchlistQuoteTableTest {
                 var context = new DesktopContext(overview, new LiveNews(List::of), new ReadNewsArticle(id -> ""),
                         watchlists, new AccountOverviewController(accounts, connection.get()), connection.get(),
                         ListingPreference.first(), worker);
+                SuppliedColumn.offer(context.research(), alarms);
                 explorer.set(new WatchlistExplorer(context, fx.active(), layout, reported::add));
                 stage[0] = new Stage();
                 stage[0].setScene(new Scene(new javafx.scene.layout.StackPane(explorer.get().node()), 620, 300));

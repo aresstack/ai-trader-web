@@ -320,9 +320,9 @@ class CriteriaWindowTest extends FinderProgram {
             return rows;
         });
         List<String> entries = onFx(() -> menu.getItems().stream().map(javafx.scene.control.MenuItem::getText).filter(java.util.Objects::nonNull).toList());
-        assertTrue(entries.containsAll(List.of("Kaufen …", "Chart öffnen", "Vergleichen", "In den Handelsplan", "Seite bei comdirect öffnen")), entries.toString());
+        assertTrue(entries.containsAll(List.of("Order", "Chart öffnen", "Vergleichen", "Handelsplan", "Seite bei comdirect öffnen")), entries.toString());
         onFx(() -> {
-            menu.getItems().stream().filter(item -> "Kaufen …".equals(item.getText())).findFirst().orElseThrow().fire();
+            menu.getItems().stream().filter(item -> "Order".equals(item.getText())).findFirst().orElseThrow().fire();
             menu.hide();
             return null;
         });
