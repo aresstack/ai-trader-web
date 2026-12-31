@@ -139,8 +139,9 @@ class IdeaInOtherWindowsTest {
         return onFx(() -> program.services().find(ActiveDesk.class).orElseThrow().get().selection(WorkspaceState.DEFAULT_GROUP).map(selection -> selection.instrument()).orElse(null));
     }
 
+    /** The plot of a chart window; other windows, such as the market overview, have charts of their own. */
     private static CandleChart chart(Node node) {
-        if (node instanceof CandleChart chart) return chart;
+        if (node instanceof CandleChart chart && "chart-plot".equals(chart.getId())) return chart;
         if (node instanceof Parent parent) for (Node child : parent.getChildrenUnmodifiable()) {
             CandleChart found = chart(child);
             if (found != null) return found;
