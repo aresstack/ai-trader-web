@@ -147,4 +147,29 @@ class StagehandTest {
         desk.call("view_set", Map.of("panel", "programm", "setting", "Perspektive", "value", before));
         await("back in the first perspective", () -> onFx(() -> desk.application().workspaces().active().state().name().equals(before)));
     }
+
+    @Test void anAdvisorTakesATabOutAndLaysItBack() throws Exception {
+        String company = Stagehand.get().open("company", "DEMO-ARVX");
+        String out = desk.call("view_window", Map.of("panel", company, "action", "herauslösen", "tab", "Analysten"));
+        String analysts = onFx(() -> desk.application().workspaces().active().state().panels().getLast().panelId());
+        assertEquals("Der Reiter „Analysten“ steht jetzt in einem eigenen Fenster, " + analysts + ".", out);
+        String list = desk.call("view_list", Map.of());
+        assertTrue(list.contains("  " + analysts + " · analysts · Analysten · Arvenix Systems"), list);
+        assertTrue(list.contains("  " + company + " · company · Unternehmen, Reiter Profil (daneben Bilanz, Prognose, Dividende, Kennzahlen)"), list);
+
+        // What cannot be done is said with what can.
+        assertTrue(refused(company, "herauslösen", "Analysten").contains("Es gibt: Profil, Bilanz, Prognose, Dividende, Kennzahlen."));
+        assertEquals("Der einzige Reiter hat schon ein eigenes Fenster.", refused(analysts, "herauslösen", ""));
+        assertEquals("Dieses Fenster hat keine Reiter.", refused("news", "herauslösen", ""));
+        assertTrue(refused(company, "zerlegen", "").contains("herauslösen, zurücklegen"));
+
+        assertEquals("Der Reiter „Analysten“ steht jetzt im Fenster „Unternehmen“, " + company + ". Sein eigenes Fenster, " + analysts + ", ist damit geschlossen.",
+                desk.call("view_window", Map.of("panel", analysts, "action", "zurücklegen")));
+        assertTrue(desk.call("view_read", Map.of("panel", company)).contains("Reiter = Analysten"));
+        assertEquals("Es ist kein anderes Fenster offen, in das dieser Reiter passt.", refused(company, "zurücklegen", "Bilanz"));
+    }
+
+    private String refused(String panel, String action, String tab) {
+        return assertThrows(RuntimeException.class, () -> desk.call("view_window", Map.of("panel", panel, "action", action, "tab", tab))).getMessage();
+    }
 }

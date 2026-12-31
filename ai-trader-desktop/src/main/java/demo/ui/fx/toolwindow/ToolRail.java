@@ -59,6 +59,7 @@ public final class ToolRail extends VBox {
         marker.setVisible(false);
         rebuild();
         model.onChange(ignored -> rebuild());
+        model.onRename(ignored -> rebuild());
     }
 
     private VBox section(ToolPlacement.Section section) {

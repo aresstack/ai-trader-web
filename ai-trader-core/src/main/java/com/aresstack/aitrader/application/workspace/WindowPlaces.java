@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 /**
  * Finds places for the windows of the central area, so that they stand side by side instead of on top
@@ -43,6 +44,12 @@ public final class WindowPlaces {
         }
     }
 
+    /** A side of a window or of a free area. */
+    public enum Side { LEFT, RIGHT, ABOVE, BELOW }
+
+    /** For a window that has no place yet and is about to get one. */
+    private static final PanelBounds WHOLE = PanelBounds.share(0, 0, 1, 1);
+
     private final double width;
     private final double height;
     private final double gap;
@@ -63,24 +70,24 @@ public final class WindowPlaces {
      * @param windows the open windows, the longest open first
      */
     public Map<String, PanelBounds> open(List<Window> windows, String id, PanelKind kind) {
+        return open(windows, id, kind, null);
+    }
+
+    /** @param near the open window the new one was a part of: if one has to give up room, it is this one, as far as it can; null for none */
+    Map<String, PanelBounds> open(List<Window> windows, String id, PanelKind kind, String near) {
         PanelSize need = PanelSize.of(kind);
         List<Stack> stacks = stacks(windows);
         Optional<PanelBounds> free = free(stacks, need);
         if (free.isPresent()) return Map.of(id, share(free.get()));
-        Optional<Cut> cut = cut(stacks, need);
+        List<Stack> own = stacks.stream().filter(stack -> stack.windows().stream().anyMatch(window -> window.id().equals(near))).toList();
+        Optional<Cut> cut = (own.isEmpty() ? Optional.<Cut>empty() : cut(own, need)).or(() -> cut(stacks, need));
         if (cut.isPresent()) {
             Map<String, PanelBounds> places = new LinkedHashMap<>();
             cut.get().stack().windows().forEach(window -> places.put(window.id(), share(cut.get().rest())));
             places.put(id, share(cut.get().part()));
             return places;
         }
-        if (windows.stream().allMatch(window -> window.place().shared())) {
-            List<Window> all = new ArrayList<>(reading(windows));
-            all.add(new Window(id, kind, PanelBounds.share(0, 0, 1, 1)));
-            Optional<Map<String, PanelBounds>> packed = packed(all);
-            if (packed.isPresent()) return packed.get();
-        }
-        return Map.of(id, share(cover(stacks, need)));
+        return packed(windows, windows.size(), new Window(id, kind, WHOLE), any -> true).orElseGet(() -> Map.of(id, share(cover(stacks, own, need))));
     }
 
     /** The windows in the order one reads them: from top to bottom, in a row from left to right. */
@@ -199,6 +206,58 @@ public final class WindowPlaces {
                 .or(() -> cuts.stream().max(Comparator.comparingDouble(Cut::worth)));
     }
 
+    /**
+     * A new window at a side of an open one, which gives it half of its place. Where that is too small for two, all windows
+     * move together into rows or columns in which the new one stands at this side of the open one.
+     *
+     * @param windows all open windows; this one may stand elsewhere at the moment, e.g. fill the area
+     * @return the new places; empty when there is no room at this side
+     */
+    Optional<Map<String, PanelBounds>> beside(List<Window> windows, Window open, Side side, String id, PanelKind kind) {
+        Optional<Map<String, PanelBounds>> divided = divided(open, side, id, kind);
+        int place = reading(windows).stream().map(Window::id).toList().indexOf(open.id());
+        if (divided.isPresent() || place < 0) return divided;
+        boolean first = side == Side.LEFT || side == Side.ABOVE;
+        int mine = first ? place : place + 1, its = first ? place + 1 : place;
+        return packed(windows, mine, new Window(id, kind, WHOLE), places -> stands(places[mine], side, places[its]));
+    }
+
+    /** Whether a window has another one next to it, with at least half of the shorter of the two edges that face each other. */
+    private static boolean stands(PanelBounds place, Side side, PanelBounds other) {
+        double away = switch (side) {
+            case LEFT -> other.x() - place.right();
+            case RIGHT -> place.x() - other.right();
+            case ABOVE -> other.y() - place.bottom();
+            case BELOW -> place.y() - other.bottom();
+        };
+        double facing = side == Side.LEFT || side == Side.RIGHT
+                ? (Math.min(place.bottom(), other.bottom()) - Math.max(place.y(), other.y())) / Math.min(place.height(), other.height())
+                : (Math.min(place.right(), other.right()) - Math.max(place.x(), other.x())) / Math.min(place.width(), other.width());
+        return away > -0.5 && facing >= 0.5;
+    }
+
+    /**
+     * An open window and a new one divide its place: the new one gets the half at this side, or as much as leaves both of
+     * them readable. Windows behind the open one stay where they are, the two cover them as it did alone.
+     *
+     * @return the places of both; empty when the open one is too small for two
+     */
+    private Optional<Map<String, PanelBounds>> divided(Window open, Side side, String id, PanelKind kind) {
+        PanelSize need = PanelSize.of(kind), other = PanelSize.of(open.kind());
+        PanelBounds place = open.place().in(width, height, gap);
+        boolean across = side == Side.LEFT || side == Side.RIGHT, first = side == Side.LEFT || side == Side.ABOVE;
+        double length = (across ? place.width() : place.height()) - gap;
+        double least = across ? need.leastWidth() : need.leastHeight(), otherLeast = across ? other.leastWidth() : other.leastHeight();
+        if (length < least + otherLeast) return Optional.empty();
+        double part = Math.clamp(Math.round(length / 2), least, length - otherLeast), cut = first ? part : length - part;
+        PanelBounds front = across ? at(place.x(), place.y(), cut, place.height()) : at(place.x(), place.y(), place.width(), cut);
+        PanelBounds back = across ? at(place.x() + cut + gap, place.y(), length - cut, place.height())
+                : at(place.x(), place.y() + cut + gap, place.width(), length - cut);
+        PanelBounds mine = first ? front : back, rest = first ? back : front;
+        if (!need.fits(mine.width(), mine.height()) || !other.fits(rest.width(), rest.height())) return Optional.empty();
+        return Optional.of(Map.of(id, share(mine), open.id(), share(rest)));
+    }
+
     /** How much of a length the new window gets, or 0 when one of the two would end up below its least. */
     private static double part(double length, double least, double good, double most, double otherLeast, double otherGood,
                                double otherMost) {
@@ -236,12 +295,15 @@ public final class WindowPlaces {
      * No room left: the new window lies on others, but never on half of one. It takes the place with the
      * fewest windows on it that is large enough, else the places of a few neighbours together. Only where
      * windows placed by hand hang into each other is it simply as large as it has to be.
+     *
+     * @param own the windows it is to be seen beside; it lies on them only when there is no other place
      */
-    private PanelBounds cover(List<Stack> stacks, PanelSize need) {
+    private PanelBounds cover(List<Stack> stacks, List<Stack> own, PanelSize need) {
         double leastWidth = Math.min(need.leastWidth(), width - 2 * gap), leastHeight = Math.min(need.leastHeight(), height - 2 * gap);
-        return stacks.stream().filter(stack -> need.fits(stack.place().width(), stack.place().height()))
-                .min(Comparator.comparingInt(stack -> stack.windows().size())).map(Stack::place)
-                .or(() -> together(stacks, leastWidth, leastHeight))
+        return on(stacks.stream().filter(stack -> !own.contains(stack)).toList(), need)
+                .or(() -> together(stacks, own, leastWidth, leastHeight))
+                .or(() -> on(own, need))
+                .or(() -> together(stacks, List.of(), leastWidth, leastHeight))
                 .orElseGet(() -> {
                     PanelBounds largest = stacks.stream().map(Stack::place)
                             .max(Comparator.comparingDouble(place -> place.width() * place.height())).orElseThrow();
@@ -251,8 +313,17 @@ public final class WindowPlaces {
                 });
     }
 
-    /** The smallest rectangle over as few windows as possible that is large enough and cuts through none. */
-    private Optional<PanelBounds> together(List<Stack> stacks, double leastWidth, double leastHeight) {
+    private static Optional<PanelBounds> on(List<Stack> stacks, PanelSize need) {
+        return stacks.stream().filter(stack -> need.fits(stack.place().width(), stack.place().height()))
+                .min(Comparator.comparingInt(stack -> stack.windows().size())).map(Stack::place);
+    }
+
+    /**
+     * The smallest rectangle over as few windows as possible that is large enough and cuts through none.
+     *
+     * @param open these may not be covered either
+     */
+    private Optional<PanelBounds> together(List<Stack> stacks, List<Stack> open, double leastWidth, double leastHeight) {
         List<Double> lefts = new ArrayList<>(List.of(gap)), rights = new ArrayList<>(List.of(width - gap));
         List<Double> tops = new ArrayList<>(List.of(gap)), bottoms = new ArrayList<>(List.of(height - gap));
         for (Stack stack : stacks) {
@@ -268,7 +339,7 @@ public final class WindowPlaces {
             for (double top : tops) for (double bottom : bottoms) {
                 if (bottom - top < leastHeight - 0.5) continue;
                 PanelBounds place = at(left, top, right - left, bottom - top);
-                int covered = covered(stacks, place);
+                int covered = covered(stacks, open, place);
                 if (covered < 0 || covered > fewest || covered == fewest && best != null
                         && place.width() * place.height() >= best.width() * best.height()) continue;
                 best = place;
@@ -278,11 +349,11 @@ public final class WindowPlaces {
         return Optional.ofNullable(best);
     }
 
-    /** How many windows lie completely under this place, or -1 when it would cut through one. */
-    private static int covered(List<Stack> stacks, PanelBounds place) {
+    /** How many windows lie completely under this place, or -1 when it would cut through one or cover one that is to stay open. */
+    private static int covered(List<Stack> stacks, List<Stack> open, PanelBounds place) {
         int covered = 0;
         for (Stack stack : stacks) {
-            if (place.covers(stack.place())) covered += stack.windows().size();
+            if (place.covers(stack.place()) && !open.contains(stack)) covered += stack.windows().size();
             else if (place.overlaps(stack.place())) return -1;
         }
         return covered;
@@ -328,8 +399,6 @@ public final class WindowPlaces {
 
     /** A window may grow by a strip that is too narrow for another one even when it has nothing to show in it. */
     private static final double STRIP = 160;
-
-    private enum Side { LEFT, RIGHT, ABOVE, BELOW }
 
     /** The windows at one side of a free area, grown over it; empty when they do not close its edge exactly. */
     private Map<String, PanelBounds> grown(List<Stack> stacks, PanelBounds free, Side side, boolean useful) {
@@ -382,7 +451,7 @@ public final class WindowPlaces {
         double w = width - 2 * gap, h = height - 2 * gap;
         switch (arrangement) {
             case COLUMNS -> rows(places, windows, columnsThatFit(windows, w), gap, gap, w, h);
-            case GRID -> packed(windows).ifPresentOrElse(places::putAll,
+            case GRID -> packed(windows, any -> true).ifPresentOrElse(places::putAll,
                     () -> rows(places, windows, gridColumns(windows, w, h), gap, gap, w, h));
             case MAIN_AND_STACK -> {
                 Window main = windows.get(0);
@@ -442,10 +511,24 @@ public final class WindowPlaces {
     private static final int MOST_PACKED = 14;
 
     /**
+     * The open windows and a new one, see {@link #packed(List, Predicate)}. Those the user placed by hand stay: then none moves.
+     *
+     * @param at the place of the new one among the others, in the order one reads them
+     */
+    private Optional<Map<String, PanelBounds>> packed(List<Window> open, int at, Window more, Predicate<PanelBounds[]> wanted) {
+        if (!open.stream().allMatch(window -> window.place().shared())) return Optional.empty();
+        List<Window> all = new ArrayList<>(reading(open));
+        all.add(at, more);
+        return packed(all, wanted);
+    }
+
+    /**
      * All windows in full rows, or all in full columns, whichever shows them better: each as wide and as
      * high as it needs, keeping their order. Empty when they cannot all be readable.
+     *
+     * @param wanted which ways to place them come into question, in the same order
      */
-    private Optional<Map<String, PanelBounds>> packed(List<Window> windows) {
+    private Optional<Map<String, PanelBounds>> packed(List<Window> windows, Predicate<PanelBounds[]> wanted) {
         int count = windows.size();
         if (count == 0 || count > MOST_PACKED) return Optional.empty();
         PanelSize[] needs = windows.stream().map(window -> PanelSize.of(window.kind())).toArray(PanelSize[]::new);
@@ -455,7 +538,7 @@ public final class WindowPlaces {
             // Every way to break the list into lines: a set bit ends a line behind that window.
             for (int breaks = 0; breaks < 1 << (count - 1); breaks++) {
                 PanelBounds[] places = lines(needs, breaks, rows);
-                if (places == null) continue;
+                if (places == null || !wanted.test(places)) continue;
                 double value = 1;
                 for (int i = 0; i < count; i++) {
                     value *= needs[i].comfort(places[i].width(), places[i].height()) * shape(needs[i], places[i]);

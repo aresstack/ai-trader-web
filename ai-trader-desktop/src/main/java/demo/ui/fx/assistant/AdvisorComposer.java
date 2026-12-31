@@ -31,12 +31,14 @@ public final class AdvisorComposer {
     /**
      * A window the user works in, as an advisor needs it to find it: id, kind and the security it shows.
      *
+     * @param kind      the entry that leads to what it shows
+     * @param name      what the window is called
      * @param details   what the security is where its name does not say it, e.g. the terms of a warrant; else empty
      * @param questions what one asks about this security, besides what one asks about such a window
      */
-    public record View(String panelId, PanelKind kind, String instrument, String details, List<Suggestions.Suggestion> questions) {
+    public record View(String panelId, PanelKind kind, String name, String instrument, String details, List<Suggestions.Suggestion> questions) {
         public View(String panelId, PanelKind kind, String instrument) {
-            this(panelId, kind, instrument, "", List.of());
+            this(panelId, kind, kind.label(), instrument, "", List.of());
         }
 
         /** The window as an attachment, so that a question about "this window" says which one. */
@@ -45,7 +47,7 @@ public final class AdvisorComposer {
             // A list shows many; the one meant is the one the user clicked.
             boolean one = kind.instrumentBound();
             String shown = !named ? "" : (one ? " · zeigt " : " · ausgewählt ist ") + instrument + (details.isEmpty() ? "" : " (" + details + ")");
-            return new AdvisorAttachment("Fenster", named ? kind.label() + (one ? " " : " · ") + instrument : kind.label(), "Fenster " + panelId + " (" + kind.label() + ")" + shown
+            return new AdvisorAttachment("Fenster", named ? name + (one ? " " : " · ") + instrument : name, "Fenster " + panelId + " (" + name + ")" + shown
                     + " · das Fenster, in dem der Nutzer zuletzt gearbeitet hat; view_read liest, was es zeigt.");
         }
     }

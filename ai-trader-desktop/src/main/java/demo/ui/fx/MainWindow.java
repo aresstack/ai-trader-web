@@ -168,7 +168,11 @@ public class MainWindow {
                 .on(DeskShortcuts.WINDOW_MAXIMIZE, frame::toggleMaximize)
                 .on(DeskShortcuts.WINDOW_MINIMIZE, () -> stage.setIconified(true))
                 .on(DeskShortcuts.WINDOWS_RESET, () -> perspectives.execute(new WorkspaceCommand.ResetPerspective(perspectives.activeId())))
+                .onFirst(DeskShortcuts.TAB_APART, () -> host.active().tabs().apart())
+                .onFirst(DeskShortcuts.TAB_LEFT, () -> host.active().tabs().shift(-1))
+                .onFirst(DeskShortcuts.TAB_RIGHT, () -> host.active().tabs().shift(1))
                 .on(DeskShortcuts.SETTINGS, openSettings);
+        host.setShortcuts(shortcuts);
         for (Arrangement arrangement : Arrangement.values()) {
             shortcuts.on(DeskShortcuts.arrange(arrangement), () -> perspectives.execute(new WorkspaceCommand.ArrangeWindows(arrangement)));
         }

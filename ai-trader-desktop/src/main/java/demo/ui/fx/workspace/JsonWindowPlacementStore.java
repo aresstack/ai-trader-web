@@ -1,10 +1,10 @@
 package demo.ui.fx.workspace;
 
+import com.aresstack.aitrader.application.workspace.WindowPlacement;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import demo.ui.fx.window.WindowPlacement;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -24,24 +24,30 @@ public final class JsonWindowPlacementStore {
     public synchronized Optional<WindowPlacement> load() {
         if (!Files.exists(file)) return Optional.empty();
         try {
-            JsonNode root = json.readTree(Files.readString(file));
-            if (!root.path("width").isNumber() || !root.path("height").isNumber()
-                    || !root.path("x").isNumber() || !root.path("y").isNumber()) {
-                return Optional.empty();
-            }
-            return Optional.of(new WindowPlacement(root.path("x").asDouble(), root.path("y").asDouble(),
-                    root.path("width").asDouble(), root.path("height").asDouble(), root.path("maximized").asBoolean(false)));
+            return read(json.readTree(Files.readString(file)));
         } catch (IOException | RuntimeException unreadable) {
             return Optional.empty();
         }
+    }
+
+    static Optional<WindowPlacement> read(JsonNode node) {
+        if (!node.path("width").isNumber() || !node.path("height").isNumber() || !node.path("x").isNumber() || !node.path("y").isNumber()) {
+            return Optional.empty();
+        }
+        return Optional.of(new WindowPlacement(node.path("x").asDouble(), node.path("y").asDouble(),
+                node.path("width").asDouble(), node.path("height").asDouble(), node.path("maximized").asBoolean(false)));
+    }
+
+    static void write(ObjectNode node, WindowPlacement placement) {
+        node.put("x", placement.x()).put("y", placement.y()).put("width", placement.width())
+                .put("height", placement.height()).put("maximized", placement.maximized());
     }
 
     /** Best effort: a place that cannot be written is simply not remembered. */
     public synchronized void save(WindowPlacement placement) {
         if (placement.equals(written)) return;
         ObjectNode root = json.createObjectNode();
-        root.put("x", placement.x()).put("y", placement.y()).put("width", placement.width())
-                .put("height", placement.height()).put("maximized", placement.maximized());
+        write(root, placement);
         try {
             Files.createDirectories(file.toAbsolutePath().getParent());
             Path temporary = file.resolveSibling(file.getFileName() + ".tmp");

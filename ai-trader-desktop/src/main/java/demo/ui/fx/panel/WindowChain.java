@@ -58,7 +58,7 @@ final class WindowChain extends Chain {
         if (!state.kind().instrumentBound()) return ofAList();
         if (followsFocus()) {
             return FOLLOW + workspace.leadingWindow().filter(leader -> !leader.panelId().equals(state.panelId()))
-                    .map(leader -> ": " + WindowTitle.text(name(workspace.instrument(leader.selectionGroup())), leader.kind().label())).orElse("");
+                    .map(leader -> ": " + WindowTitle.text(name(workspace.instrument(leader.selectionGroup())), leader.label())).orElse("");
         }
         return colour().map(colour -> GROUP + colour.label() + ": zeigt dasselbe Wertpapier wie alle Fenster dieser Farbe")
                 .orElse(UNLINKED + ": behält sein eigenes Wertpapier");

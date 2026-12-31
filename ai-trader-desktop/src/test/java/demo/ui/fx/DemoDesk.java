@@ -204,6 +204,16 @@ public final class DemoDesk implements AutoCloseable {
         return application.workspaces().active();
     }
 
+    /** The frame of a window of the middle, wherever it stands; null for one at the side and for one that is not there. */
+    public demo.ui.fx.window.DockWidget frame(String panelId) {
+        return application.desk().active().panels().widget(panelId);
+    }
+
+    /** What a window shows, with its title. */
+    public demo.ui.fx.panel.WorkspacePanel panel(String panelId) {
+        return application.desk().active().registry().existing(panelId).orElseThrow();
+    }
+
     /** What the features of the running program offer each other. */
     public ResearchServices services() {
         return application.context().research();

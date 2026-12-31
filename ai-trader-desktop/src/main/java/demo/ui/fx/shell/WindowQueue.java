@@ -26,6 +26,7 @@ final class WindowQueue {
     private boolean running;
     /** A window is on its way through the event queue; the next one waits for the frame that shows it. */
     private boolean building;
+    private Runnable afterwards;
 
     private final AnimationTimer frames = new AnimationTimer() {
         @Override public void handle(long now) {
@@ -85,6 +86,18 @@ final class WindowQueue {
         goOn();
     }
 
+    /** Runs this once nothing waits any more. */
+    void afterwards(Runnable then) {
+        afterwards = then;
+        done();
+    }
+
+    private void done() {
+        if (!waiting.isEmpty() || afterwards == null) return;
+        Platform.runLater(afterwards);
+        afterwards = null;
+    }
+
     private void build(Waiting next) {
         // Out of the queue first: whoever asks for the window while it is being built must not begin it a second time.
         waiting.remove(next);
@@ -97,6 +110,7 @@ final class WindowQueue {
             current.getUncaughtExceptionHandler().uncaughtException(current, failure);
         }
         if (waiting.isEmpty()) StartStep.CONTENT.reached();
+        done();
     }
 
     private int indexOf(String id) {

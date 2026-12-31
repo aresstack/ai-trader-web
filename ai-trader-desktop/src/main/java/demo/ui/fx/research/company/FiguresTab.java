@@ -10,7 +10,6 @@ import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.application.research.statistics.SecurityStatistics;
 import com.aresstack.aitrader.application.workspace.CompanyTab;
-import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.statistics.MarketBeta;
 import com.aresstack.aitrader.domain.statistics.SpanRisk;
@@ -333,9 +332,12 @@ final class FiguresTab extends TabContent {
             default -> "";
         };
         form.setText(text);
-        instead.setText(kind == SecurityForm.INDEX ? "Aktien ansehen" : "Was er enthält");
-        instead.setOnAction(event -> page.open(kind == SecurityForm.INDEX ? PanelKind.INDICES : PanelKind.STOCK_BRIEFING));
-        Bits.show(instead, kind == SecurityForm.INDEX || kind == SecurityForm.FUND);
+        Instead there = Instead.of(kind);
+        if (there != null) {
+            instead.setText(there.text());
+            instead.setOnAction(event -> page.open(there.kind()));
+        }
+        Bits.show(instead, there != null);
         Bits.show(other, !text.isEmpty());
     }
 

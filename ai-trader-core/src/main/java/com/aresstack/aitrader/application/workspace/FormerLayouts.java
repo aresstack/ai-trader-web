@@ -118,7 +118,7 @@ final class FormerLayouts {
     private static boolean same(PanelConfiguration former, PanelConfiguration panel) {
         if (former.kind() != panel.kind() || !former.settings().equals(panel.settings())) return false;
         // Not the group: how windows are linked changed over time without the user's doing. An instrument of its own is.
-        if (panel.maximized() || panel.minimized() || panel.selection() != null || PanelConfiguration.PINNED.equals(panel.group())) return false;
+        if (panel.maximized() || panel.minimized() || panel.undocked() || panel.selection() != null || PanelConfiguration.PINNED.equals(panel.group())) return false;
         PanelBounds now = panel.bounds(), then = former.bounds();
         if (now == null || now.shared()) return true;
         return then != null && now.x() == then.x() && now.y() == then.y() && now.width() == then.width() && now.height() == then.height();

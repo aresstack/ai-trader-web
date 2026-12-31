@@ -11,6 +11,8 @@ package demo.ui.fx.window;
 final class SnapGesture {
     enum Result { IGNORED, DRAG_STARTED, ZONES_SHOWN, ZONES_HIDDEN, DROPPED_IN_ZONE, DROPPED, CANCELLED }
 
+    /** The first button went down on this title bar. Pressed elsewhere, the pointer may come across it as well. */
+    private boolean held;
     private boolean dragging;
     private boolean zones;
 
@@ -25,19 +27,20 @@ final class SnapGesture {
     /** The first button goes down: a fresh gesture; nothing moves until the pointer does. */
     Result primaryPressed() {
         reset();
+        held = true;
         return Result.IGNORED;
     }
 
     /** The pointer moves with the first button held: the drag starts once, then it only moves. */
     Result dragged(boolean primaryDown) {
-        if (!primaryDown || dragging) return Result.IGNORED;
+        if (!held || !primaryDown || dragging) return Result.IGNORED;
         dragging = true;
         return Result.DRAG_STARTED;
     }
 
     /** The second button goes down while the first is held: the zones toggle; alone it means nothing here. */
     Result secondaryPressed(boolean primaryDown) {
-        if (!primaryDown) return Result.IGNORED;
+        if (!held || !primaryDown) return Result.IGNORED;
         dragging = true;
         zones = !zones;
         return zones ? Result.ZONES_SHOWN : Result.ZONES_HIDDEN;
@@ -64,6 +67,7 @@ final class SnapGesture {
     }
 
     void reset() {
+        held = false;
         dragging = false;
         zones = false;
     }

@@ -1,5 +1,6 @@
 package demo.ui.fx.window;
 
+import com.aresstack.aitrader.application.workspace.WindowPlacement;
 import demo.ui.fx.workspace.JsonWindowPlacementStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

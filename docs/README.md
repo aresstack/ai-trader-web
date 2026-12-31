@@ -30,6 +30,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Je Sache ein Wort: wie die Dinge im Programm heißen, und der Test darüber](oberflaeche/woerter.md)
 - [Kurse und Börsenplätze: wo der Kauf am wenigsten kostet, was die Fenster zeigen, wie sie rechnen](oberflaeche/kurse-und-boersenplaetze.md)
 - [Wo Fenster stehen: freier Platz, Anteile statt Pixel, Größen je Fensterart](oberflaeche/fensterplaetze.md)
+- [Reiter: herausnehmen, zurücklegen, ordnen, und was dabei gilt](oberflaeche/reiter.md)
 - [Der Start des Programms: erst das Fenster, dann eines nach dem anderen, wo steht, wie lange es dauert](oberflaeche/programmstart.md)
 - [Aktienüberblick: ein Wert auf einen Blick, Karten, Laden, eine Karte ergänzen](oberflaeche/aktienueberblick.md)
 - [Unternehmen: Profil, Bilanz, Prognose, Dividende, Analysten und Kennzahlen in einem Fenster](oberflaeche/unternehmen.md)

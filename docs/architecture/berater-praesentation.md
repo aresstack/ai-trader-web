@@ -10,7 +10,7 @@ bedienen und darin etwas einrahmen, wie bei einer Präsentation. Die Werkzeuge s
 |---|---|
 | `view_list` | Perspektiven, offene Fenster der aktiven Perspektive und die Fensterarten, die sich öffnen lassen |
 | `view_open(kind, instrument?)` | öffnet ein Fenster oder holt es nach vorn; ein Chart desselben Werts wird nicht doppelt geöffnet. Auch Handelsplan, Strategien und Rücksetzer gehen zu einem Wertpapier auf. Mit dem Namen einer Perspektive wechselt es dorthin |
-| `view_window(panel, action)` | schließen, maximieren, wiederherstellen, minimieren |
+| `view_window(panel, action, tab?, into?)` | schließen, maximieren, wiederherstellen, minimieren; „herauslösen“ gibt einem Reiter ein eigenes Fenster, „zurücklegen“ legt ihn in ein anderes, siehe [Reiter herausnehmen](../oberflaeche/reiter.md) |
 | `view_read(panel, rows?, from?, containing?)` | Einstellungen mit ihren Wahlmöglichkeiten, Knöpfe und Menüs, Tabellen zeilenweise, Texte, und was das Fenster malt (z. B. erkannte Muster mit Id) |
 | `view_set(panel, setting, value)` | stellt eine Einstellung wie der Nutzer: Auswahl, Filtertext, Datum, Schalter, Reiter; „leer“ leert ein Feld. Die Antwort sagt, was daraus geworden ist, siehe [Was aus einer Eingabe wird](#was-aus-einer-eingabe-wird) |
 | `view_press(panel, button)` | rahmt einen Knopf ein und drückt ihn, aber nur, wenn das Fenster ihn freigegeben hat (`AdvisorMay.press`) |

@@ -21,9 +21,17 @@ import java.util.Objects;
  * UI-independent user intentions. JavaFX, the integrated assistant and MCP issue the same
  * commands. There is intentionally no command that places, changes or cancels an order.
  *
- * <p>Workspace commands address the active perspective unless {@code perspectiveId} says otherwise.
+ * <p>Workspace commands address the active perspective unless {@code perspectiveId} says otherwise, or the window they
+ * are about belongs to another one, see {@link OfWindow}.
  */
 public sealed interface WorkspaceCommand {
+    /**
+     * A command of a window, or about it. One that stands beside the main window stays on screen when the user turns to
+     * another perspective, and what happens in it holds in its own.
+     */
+    sealed interface OfWindow extends WorkspaceCommand {
+        String panelId();
+    }
 
     /**
      * Select an instrument for a group; either a resolved instrument or a provider id. A pick in a window with a
@@ -64,7 +72,7 @@ public sealed interface WorkspaceCommand {
      *
      * @param panelId the window with the list; null for a pick made outside of any
      */
-    record PickInstrument(String panelId, Instrument instrument, Listing listing, String instrumentId, Chart chart) implements WorkspaceCommand {
+    record PickInstrument(String panelId, Instrument instrument, Listing listing, String instrumentId, Chart chart) implements OfWindow {
         /** What a pick does about the chart that goes by the list. */
         public enum Chart {
             /** Nothing: whoever picks opens another window for it. */
@@ -102,14 +110,14 @@ public sealed interface WorkspaceCommand {
      * @param panelId the window; null for a choice made outside of any window, which holds for the plainly linked ones
      * @param place   null for the whole world
      */
-    record ShowPlace(String panelId, MarketScope.Place place) implements WorkspaceCommand { }
+    record ShowPlace(String panelId, MarketScope.Place place) implements OfWindow { }
 
     /**
      * The same for a line of business.
      *
      * @param branch null for all of them
      */
-    record ShowBranch(String panelId, MarketScope.Branch branch) implements WorkspaceCommand { }
+    record ShowBranch(String panelId, MarketScope.Branch branch) implements OfWindow { }
 
     /** Change the listing of the group's current instrument. */
     record SelectListing(String group, Listing listing, String listingId, String sourcePanelId)
@@ -161,7 +169,7 @@ public sealed interface WorkspaceCommand {
      * followed the one with the focus is unlinked by it; a window with a colour changes the whole colour.
      */
     record AssignInstrument(String panelId, Instrument instrument, Listing listing, String instrumentId)
-            implements WorkspaceCommand {
+            implements OfWindow {
         public AssignInstrument {
             Objects.requireNonNull(panelId, "panelId");
             if (instrument == null && (instrumentId == null || instrumentId.isBlank())) {
@@ -185,7 +193,7 @@ public sealed interface WorkspaceCommand {
      *
      * @param panelId the window; null outside of any, which speaks to the plainly linked ones
      */
-    record TurnToInstrument(String panelId, Instrument instrument, Listing listing) implements WorkspaceCommand {
+    record TurnToInstrument(String panelId, Instrument instrument, Listing listing) implements OfWindow {
         public TurnToInstrument {
             Objects.requireNonNull(instrument, "instrument");
         }
@@ -224,13 +232,20 @@ public sealed interface WorkspaceCommand {
     }
 
     /** @param forgotten no step the user could take back, for a window that only stood there to show something, as in a lesson */
-    record ClosePanel(String panelId, boolean forgotten) implements WorkspaceCommand {
+    record ClosePanel(String panelId, boolean forgotten) implements OfWindow {
         public ClosePanel(String panelId) {
             this(panelId, false);
         }
     }
 
-    record UndockPanel(String panelId, boolean undocked) implements WorkspaceCommand { }
+    record UndockPanel(String panelId, boolean undocked) implements OfWindow { }
+
+    /** Remember where on the screens a window stands that was taken out of the main window. */
+    record PlaceOutside(String panelId, WindowPlacement place) implements OfWindow {
+        public PlaceOutside {
+            Objects.requireNonNull(place, "place");
+        }
+    }
 
     /**
      * The central area of a perspective is on screen in this size. Windows that have no place yet get one
@@ -260,7 +275,7 @@ public sealed interface WorkspaceCommand {
      * minus the gap on every side (a setting, 0 by default so neighbours touch like windows in
      * FancyZones without spacing), becomes the window's geometry; a maximized window is restored first.
      */
-    record SnapPanel(String panelId, SnapZone zone, double areaWidth, double areaHeight, double gap) implements WorkspaceCommand {
+    record SnapPanel(String panelId, SnapZone zone, double areaWidth, double areaHeight, double gap) implements OfWindow {
         public static final double DEFAULT_GAP = 0;
 
         public SnapPanel {
@@ -280,20 +295,20 @@ public sealed interface WorkspaceCommand {
     }
 
     /** Remember where the user placed a panel window. */
-    record MovePanel(String panelId, PanelBounds bounds) implements WorkspaceCommand {
+    record MovePanel(String panelId, PanelBounds bounds) implements OfWindow {
         public MovePanel {
             Objects.requireNonNull(bounds, "bounds");
         }
     }
 
-    record MaximizePanel(String panelId, boolean maximized) implements WorkspaceCommand { }
+    record MaximizePanel(String panelId, boolean maximized) implements OfWindow { }
 
     /**
      * Park a central window in the status bar, or restore it. The panel instance, its bounds and
      * its maximized state stay untouched, so the restore returns to exactly the previous frame.
      * Only windows in the central area can be minimized; slot panels are hidden instead.
      */
-    record MinimizePanel(String panelId, boolean minimized) implements WorkspaceCommand { }
+    record MinimizePanel(String panelId, boolean minimized) implements OfWindow { }
 
     /**
      * Link a window to the one with the focus ({@link WorkspaceState#FOCUS_GROUP}), to a colour
@@ -310,7 +325,7 @@ public sealed interface WorkspaceCommand {
      *
      * @param keepShown unlinking keeps the instrument shown now, also when the window remembers one of its own
      */
-    record LinkPanel(String panelId, String group, boolean keepShown) implements WorkspaceCommand {
+    record LinkPanel(String panelId, String group, boolean keepShown) implements OfWindow {
         public LinkPanel(String panelId, String group) {
             this(panelId, group, false);
         }
@@ -324,17 +339,17 @@ public sealed interface WorkspaceCommand {
      * @param instrument what it starts with; null for what the linked windows show
      * @param listing    the venue the instrument comes with; null for the usual one
      */
-    record OpenTab(String panelId, Instrument instrument, Listing listing) implements WorkspaceCommand {
+    record OpenTab(String panelId, Instrument instrument, Listing listing) implements OfWindow {
         public OpenTab(String panelId) {
             this(panelId, null, null);
         }
     }
 
     /** Bring a tab to the front of its window. The window then shows its instrument and has its link; the tab behind keeps its own. */
-    record ShowTab(String panelId, String tabId) implements WorkspaceCommand { }
+    record ShowTab(String panelId, String tabId) implements OfWindow { }
 
     /** Close a tab. In place of the one in front comes its neighbour; the only one of a window stays. */
-    record CloseTab(String panelId, String tabId) implements WorkspaceCommand { }
+    record CloseTab(String panelId, String tabId) implements OfWindow { }
 
     /**
      * Link a tab, which need not be in front, like {@link LinkPanel} does it with a window. An unlinked tab keeps what it
@@ -342,17 +357,61 @@ public sealed interface WorkspaceCommand {
      *
      * @param group {@link WorkspaceState#FOCUS_GROUP}, a colour, or null to unlink it
      */
-    record LinkTab(String panelId, String tabId, String group) implements WorkspaceCommand { }
+    record LinkTab(String panelId, String tabId, String group) implements OfWindow { }
+
+    /**
+     * Take a tab out of its window into one of its own; everything it shows goes along. The only tab of a window stays, it has
+     * a window of its own already. The answer refers to the new window.
+     *
+     * <p>No tab changes what it shows because of that. A view goes on being about the instrument of the window, and a tab with
+     * an instrument of its own takes it along together with its chain. Only two windows with a plain chain always show the
+     * same: where the tab and the one that is in front of the old window now have different instruments, a plain chain is
+     * crossed out, so that they can be compared.
+     *
+     * @param tab   its name, see {@link PanelState#tabNames()}
+     * @param place where the new window goes; null for {@link WindowPlace.Free}
+     */
+    record TakeOutTab(String panelId, String tab, WindowPlace place) implements OfWindow {
+        public TakeOutTab {
+            Objects.requireNonNull(panelId, "panelId");
+            Objects.requireNonNull(tab, "tab");
+            place = place == null ? new WindowPlace.Free() : place;
+        }
+
+        public TakeOutTab(String panelId, String tab) {
+            this(panelId, tab, null);
+        }
+    }
+
+    /**
+     * Put a tab into another window that takes it ({@link PanelState#takes}), where it comes to the front, or to another place
+     * in its own. A view shows the instrument of the window it stands in; a tab with an instrument of its own keeps it, by the
+     * same rules as in {@link TakeOutTab}. A window that has given away its last tab is closed.
+     *
+     * @param toPanelId the window it goes to; its own to change the order
+     * @param index     its place among the other tabs there; negative for the usual one
+     */
+    record MoveTab(String panelId, String tab, String toPanelId, int index) implements OfWindow {
+        public MoveTab {
+            Objects.requireNonNull(panelId, "panelId");
+            Objects.requireNonNull(tab, "tab");
+            Objects.requireNonNull(toPanelId, "toPanelId");
+        }
+
+        public MoveTab(String panelId, String tab, String toPanelId) {
+            this(panelId, tab, toPanelId, -1);
+        }
+    }
 
     /** Bring a panel window to the front. */
-    record FocusPanel(String panelId) implements WorkspaceCommand { }
+    record FocusPanel(String panelId) implements OfWindow { }
 
     /** Patch chart settings of one panel or of all chart panels in a group; null fields are kept. */
     /** Null fields stay as they are; {@code overlays} replaces the whole indicator list when given. */
     record ConfigureChart(String panelId, String group, ChartRange range, AggregationPeriod period,
                           ChartStyle style, Boolean showVolume, List<PanelSettings.OverlaySpec> overlays, Boolean analysis,
                           Boolean contributions, Boolean productPrices)
-            implements WorkspaceCommand {
+            implements OfWindow {
         public ConfigureChart {
             if (panelId == null && group == null) throw new IllegalArgumentException("Panel or group is required.");
             overlays = overlays == null ? null : List.copyOf(overlays);
@@ -390,7 +449,7 @@ public sealed interface WorkspaceCommand {
      * patterns. What the window around it decides stays: the multi-timeframe analysis, the index contributions and
      * whether it shows a product's own prices.
      */
-    record KeepChart(String panelId, PanelSettings.ChartSettings settings) implements WorkspaceCommand {
+    record KeepChart(String panelId, PanelSettings.ChartSettings settings) implements OfWindow {
         public KeepChart {
             Objects.requireNonNull(panelId, "panelId");
             Objects.requireNonNull(settings, "settings");
@@ -401,7 +460,7 @@ public sealed interface WorkspaceCommand {
      * Give a chart window a whole new look, e.g. that of a template: like {@link KeepChart}, and the index contributions
      * go along. Whether the window shows the multi-timeframe view and a product's own prices stays with the window.
      */
-    record DressChart(String panelId, PanelSettings.ChartSettings settings) implements WorkspaceCommand {
+    record DressChart(String panelId, PanelSettings.ChartSettings settings) implements OfWindow {
         public DressChart {
             Objects.requireNonNull(panelId, "panelId");
             Objects.requireNonNull(settings, "settings");
@@ -409,7 +468,7 @@ public sealed interface WorkspaceCommand {
     }
 
     /** Change what one news window shows. */
-    record ConfigureNews(String panelId, PanelSettings.NewsSettings settings) implements WorkspaceCommand {
+    record ConfigureNews(String panelId, PanelSettings.NewsSettings settings) implements OfWindow {
         public ConfigureNews {
             Objects.requireNonNull(panelId, "panelId");
             Objects.requireNonNull(settings, "settings");
@@ -418,14 +477,14 @@ public sealed interface WorkspaceCommand {
 
     /** Change the time a Time-&amp;-Sales panel looks back on and/or which trades it shows; null keeps the current value. */
     record ConfigureTimeAndSales(String panelId, TimeAndSalesWindow window, TradeFilter filter)
-            implements WorkspaceCommand {
+            implements OfWindow {
         public ConfigureTimeAndSales {
             Objects.requireNonNull(panelId, "panelId");
         }
     }
 
     /** Store the layout of one watchlist view: shown list, columns, sorting and collapsed groups. */
-    record ConfigureWatchlist(String panelId, PanelSettings.WatchlistSettings settings) implements WorkspaceCommand {
+    record ConfigureWatchlist(String panelId, PanelSettings.WatchlistSettings settings) implements OfWindow {
         public ConfigureWatchlist {
             Objects.requireNonNull(panelId, "panelId");
             Objects.requireNonNull(settings, "settings");
@@ -433,7 +492,7 @@ public sealed interface WorkspaceCommand {
     }
 
     /** Turns a window "Unternehmen" to one of its tabs, where it stays. */
-    record ConfigureCompany(String panelId, CompanyTab tab) implements WorkspaceCommand {
+    record ConfigureCompany(String panelId, CompanyTab tab) implements OfWindow {
         public ConfigureCompany {
             Objects.requireNonNull(panelId, "panelId");
             Objects.requireNonNull(tab, "tab");
@@ -441,7 +500,7 @@ public sealed interface WorkspaceCommand {
     }
 
     /** Whether a window "Unternehmen" shows the balance sheet by quarters instead of by whole years, where a company reports them. */
-    record ShowQuarters(String panelId, boolean quarters) implements WorkspaceCommand {
+    record ShowQuarters(String panelId, boolean quarters) implements OfWindow {
         public ShowQuarters {
             Objects.requireNonNull(panelId, "panelId");
         }

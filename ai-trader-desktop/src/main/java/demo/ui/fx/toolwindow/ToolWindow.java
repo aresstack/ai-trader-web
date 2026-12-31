@@ -33,4 +33,8 @@ public record ToolWindow(String id, String title, String icon, ToolPlacement def
                       Supplier<List<MenuItem>> options) {
         this(id, title, icon, defaultPlacement, content, options, null);
     }
+
+    ToolWindow named(String title, String icon) {
+        return new ToolWindow(id, title, icon, defaultPlacement, content, options, header);
+    }
 }

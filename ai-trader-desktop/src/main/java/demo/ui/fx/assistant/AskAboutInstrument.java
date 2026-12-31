@@ -51,14 +51,15 @@ public final class AskAboutInstrument {
      * @return empty once the window is gone
      */
     public static Optional<AdvisorComposer.View> view(ResearchServices services, WorkspaceState state, String panelId) {
-        Optional<PanelKind> found = state.panel(panelId).map(PanelState::kind);
-        if (found.isEmpty()) return Optional.empty();
-        PanelKind kind = found.get();
+        PanelState window = state.panel(panelId).orElse(null);
+        if (window == null) return Optional.empty();
+        PanelKind kind = window.face();
         // What the user picks in a list goes to the windows of its chain.
-        Optional<Selection> chosen = LISTS.contains(kind) ? state.panel(panelId).flatMap(list -> state.selection(list.pickGroup())) : state.subjectOf(panelId).filter(any -> kind.instrumentBound());
+        Optional<Selection> chosen = LISTS.contains(kind) ? state.selection(window.pickGroup()) : state.subjectOf(panelId).filter(any -> kind.instrumentBound());
         Optional<AdvisorComposer.View> product = chosen.map(Selection::instrument).flatMap(instrument -> ProductQuestions.about(services, instrument)
-                .map(about -> new AdvisorComposer.View(panelId, kind, instrument.name(), about.details(), about.all())));
-        return product.or(() -> Optional.of(new AdvisorComposer.View(panelId, kind, state.subjectOf(panelId).map(shown -> shown.instrument().name()).orElse(null))));
+                .map(about -> new AdvisorComposer.View(panelId, kind, window.label(), instrument.name(), about.details(), about.all())));
+        return product.or(() -> Optional.of(new AdvisorComposer.View(panelId, kind, window.label(),
+                state.subjectOf(panelId).map(shown -> shown.instrument().name()).orElse(null), "", List.of())));
     }
 
     static AdvisorAttachment attachment(InstrumentActions.Target target, Optional<ProductQuestions> product) {

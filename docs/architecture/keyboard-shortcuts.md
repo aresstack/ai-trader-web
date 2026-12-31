@@ -1,6 +1,6 @@
 # Konfigurierbare Tastenkombinationen
 
-Stand: 2026-12-30. Ticket #22.
+Stand: 2026-12-31. Tickets #22 und #638.
 
 ## Vorbild
 
@@ -29,6 +29,8 @@ Der alte Pro-Trader hatte unter Einstellungen einen Editor „Tastaturbefehle“
 | Fenster | Hauptfenster maximieren/wiederherstellen; minimieren | F11; nicht belegt |
 | Fenster | Fenster anordnen: nebeneinander; großes Fenster, übrige daneben; Raster | Strg+Umschalt+1, 2, 3 |
 | Fenster | Anordnung der Perspektive zurücksetzen | nicht belegt |
+| Fenster | Reiter in ein eigenes Fenster und zurück ([Regeln](../oberflaeche/reiter.md)) | Strg+Umschalt+R |
+| Fenster | Reiter nach links; nach rechts | Strg+Umschalt+Bild auf; Strg+Umschalt+Bild ab |
 | Allgemein | Letztes Schließen oder Löschen rückgängig machen ([Regeln](../oberflaeche/fensterplaetze.md#rückgängig)) | Strg+Z |
 | Allgemein | Einstellungen öffnen; Hilfe zu dem Fenster, in dem man arbeitet (Trading-Schule, „Nachschlagen“) | Strg+, ; F1 |
 
@@ -41,7 +43,9 @@ Die bisher fest verdrahteten Kombinationen (Strg+K, Strg+F, Strg+T, Strg+W, Strg
 - Strg+A/C/V/X/Y lassen sich nicht belegen, sie gehören dem Eingabefeld, Alt+F4 dem Betriebssystem.
 - Strg+Z gehört zuerst dem Feld oder Whiteboard, in dem man arbeitet. Nur wenn dort nichts zurückzunehmen ist, holt
   es das zuletzt Geschlossene oder Gelöschte zurück.
-- Die Accelerators hängen nur an der Szene des Hauptfensters. Modale Dialoge und andere Fenster lösen sie nicht aus.
+- Die Accelerators hängen nur an der Szene des Hauptfensters. Modale Dialoge und andere Fenster lösen sie nicht aus. Nur die drei
+  Tasten für Reiter gelten auch in einem Fenster neben dem Programm (`TabMenu.pressed`).
+- Eine Taste, die auch eine Tabelle oder Liste kennt, etwa Bild ab, bekommt das Programm mit `FxShortcuts.onFirst` zuerst.
 
 ## Bedienung
 

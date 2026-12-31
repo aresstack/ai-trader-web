@@ -112,7 +112,13 @@ public final class NativeWindows {
         return value instanceof Long hwnd && hwnd != 0 ? Optional.of(hwnd) : Optional.empty();
     }
 
-    /** Hand the drag to the system; true when the native move loop ran. */
+    /**
+     * Hand the drag to the system, which comes back when the user lets go. Call it from the mouse event itself: what
+     * {@code Platform.runLater} starts has to be over on Windows before the next task gets its turn, so from there the whole
+     * program would stand still as long as the user holds the window.
+     *
+     * @return whether the system moved the window
+     */
     public static boolean beginMove(Stage stage) {
         Optional<Long> hwnd = handle(stage);
         return hwnd.isPresent() && support().beginMove(hwnd.get());

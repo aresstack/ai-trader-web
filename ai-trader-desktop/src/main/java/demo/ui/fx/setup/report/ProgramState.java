@@ -119,7 +119,7 @@ final class ProgramState {
             boolean center = desk.inCenter(panel.panelId());
             String how = center ? panel.undocked() ? " (eigenes Fenster)" : panel.minimized() ? " (minimiert)" : panel.maximized() ? " (groß)" : ""
                     : desk.tools().isOpen(panel.panelId()) ? "" : " (zu)";
-            (center ? middle : side).add(panel.kind().label() + how);
+            (center ? middle : side).add(panel.label() + how);
         }
         if (!middle.isEmpty()) line("In der Mitte", String.join(", ", middle));
         if (!side.isEmpty()) line("Am Rand", String.join(", ", side));

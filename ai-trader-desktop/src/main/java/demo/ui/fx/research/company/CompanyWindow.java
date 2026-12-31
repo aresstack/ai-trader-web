@@ -14,12 +14,14 @@ import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.connection.Offline;
 import demo.ui.fx.panel.InstrumentActions;
+import demo.ui.fx.panel.Luggage;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.present.Presentable;
 import demo.ui.fx.research.briefing.BriefingDesk;
 import demo.ui.fx.research.briefing.BriefingWatch;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.EmptyState;
+import demo.ui.fx.ui.TabStrip;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
@@ -41,10 +43,11 @@ import java.util.Set;
 
 /**
  * "Unternehmen": everything there is to read about a company, in six tabs. Only the tab in front is filled, from what is
- * stored at first and then from whatever the sources add. Each window remembers its own tab, so two of them can show two
- * tabs of the same company. An index or a fund has no balance sheet: only the figures of its price are shown then, and
- * the tab the user wanted is back with the next share. For a warrant the frame around the window finds the share behind
- * it, so a product itself never gets here.
+ * stored at first and then from whatever the sources add. Whoever wants to see two of them beside each other takes one out
+ * into a window of its own, which is another one of these with this tab only; the tab goes there as it is ({@link #leave}).
+ * An index or a fund has no balance sheet: only the figures of its price are shown then, and the tab the user wanted is
+ * back with the next share. For a warrant the frame around the window finds the share behind it, so a product itself never
+ * gets here.
  */
 public final class CompanyWindow implements WorkspacePanel, CompanyPage {
     /** What the tabs are made of. */
@@ -62,7 +65,7 @@ public final class CompanyWindow implements WorkspacePanel, CompanyPage {
     private final EmptyState gap = new EmptyState(Icons.BUILDING, "");
     private final SourceLine foot;
     private final BorderPane root = new BorderPane();
-    private final Map<CompanyTab, TabContent> contents = new EnumMap<>(CompanyTab.class);
+    private final Map<CompanyTab, Sheet> sheets = new EnumMap<>(CompanyTab.class);
     private final BriefingWatch<CompanyAnswers> watch;
     private final PauseTransition waiting = new PauseTransition(PATIENCE);
     private final Presentable presentation = new CompanyPresentation(this);
@@ -74,7 +77,31 @@ public final class CompanyWindow implements WorkspacePanel, CompanyPage {
     private Selection selection;
     private CompanyTab wanted;
     private CompanyAnswers answers;
+    /** What a tab has brought along from its window before; it does until this window has answers of its own. */
+    private Packed brought;
     private boolean closed;
+
+    /** A tab that has been looked at, and the link by which it knows its window. */
+    private record Sheet(TabContent content, PageLink page) {
+    }
+
+    /**
+     * A tab on its way to another window.
+     *
+     * @param sheet   null for one nobody has looked at yet
+     * @param about   what the window it comes from was about
+     * @param answers what is known about that; null when nothing was yet
+     * @param reading whether its content is being read because the user wants it
+     */
+    private record Packed(Sheet sheet, Selection about, CompanyAnswers answers, PageCurrency currency, boolean reading) implements Luggage {
+        boolean isAbout(Selection next) {
+            return about != null && next != null && about.instrument().id().equals(next.instrument().id());
+        }
+
+        @Override public void close() {
+            if (sheet != null) sheet.content().close();
+        }
+    }
 
     public CompanyWindow(BriefingDesk desk, PanelState state, FxWorkspace workspace, RatingSettings ratings) {
         this.desk = desk;
@@ -104,6 +131,11 @@ public final class CompanyWindow implements WorkspacePanel, CompanyPage {
         return state.settings() instanceof PanelSettings.CompanySettings company ? company.tab() : CompanyTab.PROFILE;
     }
 
+    /** The tabs that stand in this window, from left to right. */
+    List<CompanyTab> views() {
+        return state.settings() instanceof PanelSettings.CompanySettings company ? company.tabs() : List.of(CompanyTab.values());
+    }
+
     @Override public boolean quarters() {
         return state.settings() instanceof PanelSettings.CompanySettings company && company.quarters();
     }
@@ -117,16 +149,21 @@ public final class CompanyWindow implements WorkspacePanel, CompanyPage {
     @Override public void selectionChanged(Selection next) {
         selection = next;
         if (watch.follow(next)) {
-            answers = null;
             reading.clear();
-            stage.getChildren().clear();
-            waiting.playFromStart();
+            if (brought != null && !brought.isAbout(next)) brought = null;
+            answers = brought == null ? null : brought.answers();
+            if (brought != null && brought.reading()) reading.add(brought.sheet().content().tab());
+            if (answers == null) {
+                stage.getChildren().clear();
+                waiting.playFromStart();
+            }
         }
         paint();
     }
 
     private void answered(CompanyAnswers next) {
         if (closed) return;
+        brought = null;
         answers = next;
         waiting.stop();
         paint();
@@ -164,36 +201,46 @@ public final class CompanyWindow implements WorkspacePanel, CompanyPage {
             case OTHER -> "Das gibt es nur bei Aktien.";
             case STOCK, DERIVATIVE -> "";
         };
-        if (!reason.isEmpty()) for (CompanyTab tab : CompanyTab.values()) if (tab != CompanyTab.FIGURES) gone.put(tab, reason);
+        if (!reason.isEmpty()) for (CompanyTab tab : views()) if (tab != CompanyTab.FIGURES) gone.put(tab, reason);
         return gone;
     }
 
-    /** The tab in front: the one the user wants, or the only one this kind of security has. */
+    /** The tab in front: the one the user wants, or the only one this kind of security has, if it stands in this window. */
     CompanyTab front() {
-        return gone().containsKey(wanted) ? CompanyTab.FIGURES : wanted;
+        return gone().containsKey(wanted) && views().contains(CompanyTab.FIGURES) ? CompanyTab.FIGURES : wanted;
     }
 
     private TabContent content(CompanyTab tab) {
-        return contents.computeIfAbsent(tab, wanted -> {
+        return sheets.computeIfAbsent(tab, wanted -> {
+            PageLink page = new PageLink(this);
             TabContent content = switch (wanted) {
-                case PROFILE -> new ProfileTab(this);
-                case BALANCE -> new BalanceTab(this);
-                case FORECAST -> new ForecastTab(this);
-                case DIVIDENDS -> new DividendTab(this);
-                case ANALYSTS -> new RatingsTab(this, ratings);
-                case FIGURES -> new FiguresTab(this);
+                case PROFILE -> new ProfileTab(page);
+                case BALANCE -> new BalanceTab(page);
+                case FORECAST -> new ForecastTab(page);
+                case DIVIDENDS -> new DividendTab(page);
+                case ANALYSTS -> new RatingsTab(page, ratings);
+                case FIGURES -> new FiguresTab(page);
             };
             // Never wider than the window: what has no room there wraps, leaves or rolls.
             content.node().setMinSize(0, 0);
-            return content;
-        });
+            return new Sheet(content, page);
+        }).content();
     }
 
     /** Shows what is known in the tab in front; everything else waits until it is looked at. */
     private void paint() {
         if (closed) return;
         CompanyTab front = front();
-        tabs.show(front, gone());
+        Map<CompanyTab, String> gone = gone();
+        tabs.show(views(), front, gone);
+        if (gone.containsKey(front)) {
+            // Nothing in this window has anything for it, the figures stand in another one.
+            waiting.stop();
+            Instead there = Instead.of(SecurityForm.of(selection.instrument()));
+            gap(gap.show(Icons.BUILDING, gone.get(front)).reason("").action(there == null ? null : there.text(), there == null ? null : () -> open(there.kind())));
+            foot(null);
+            return;
+        }
         if (answers == null) {
             foot(null);
             return;
@@ -248,6 +295,8 @@ public final class CompanyWindow implements WorkspacePanel, CompanyPage {
         if (answers == null || information == null || !reading.add(content.tab())) return;
         String isin = answers.isin();
         long of = selection == null ? 0 : selection.instrument().hashCode();
+        // The tab may stand in another window when the answer comes.
+        PageLink page = sheets.get(content.tab()).page();
         desk.context().worker().execute(() -> {
             try {
                 if (!isin.isEmpty() && content.part() == BriefingFacts.COMPANY) information.refreshFundamentals(isin);
@@ -255,19 +304,21 @@ public final class CompanyWindow implements WorkspacePanel, CompanyPage {
             } catch (RuntimeException unreadable) {
                 // What is stored stays; the loader says why there is nothing new.
             }
-            Platform.runLater(() -> {
-                if (closed || selection == null || selection.instrument().hashCode() != of) return;
-                reading.remove(content.tab());
-                watch.reckon();
-                paint();
-            });
+            Platform.runLater(() -> page.window().loaded(content.tab(), of));
         });
+        paint();
+    }
+
+    private void loaded(CompanyTab tab, long of) {
+        if (closed || selection == null || selection.instrument().hashCode() != of) return;
+        reading.remove(tab);
+        watch.reckon();
         paint();
     }
 
     @Override public void refresh() {
         watch.refresh();
-        if (answers == null) return;
+        if (answers == null || nothing()) return;
         TabContent content = content(front());
         content.refresh();
         if (content.part() != BriefingFacts.PRICES) load(content);
@@ -280,7 +331,7 @@ public final class CompanyWindow implements WorkspacePanel, CompanyPage {
     }
 
     @Override public PageCurrency currency() {
-        return watch.currency();
+        return brought == null ? watch.currency() : brought.currency();
     }
 
     @Override public void open(PanelKind kind) {
@@ -318,7 +369,7 @@ public final class CompanyWindow implements WorkspacePanel, CompanyPage {
     }
 
     @Override public List<MenuItem> options() {
-        return answers == null ? List.of() : content(front()).options();
+        return answers == null || nothing() ? List.of() : content(front()).options();
     }
 
     @Override public Presentable presentable() {
@@ -331,21 +382,62 @@ public final class CompanyWindow implements WorkspacePanel, CompanyPage {
     }
 
     void release() {
-        contents.values().forEach(TabContent::release);
+        sheets.values().forEach(sheet -> sheet.content().release());
+    }
+
+    /** Whether this kind of security has nothing for any tab in this window. */
+    private boolean nothing() {
+        return gone().containsKey(front());
     }
 
     /** Whether the tab in front is still waiting for its first content. */
     boolean loading() {
-        if (selection == null) return false;
+        if (selection == null || nothing()) return false;
         if (answers == null) return true;
         return answers.briefing().facts().fact(content(front()).part()).loading() && content(front()).marks(answers).isEmpty();
     }
 
     @Override public void apply(PanelState next) {
         boolean before = quarters();
+        List<CompanyTab> stood = views();
         state = next;
+        if (!stood.equals(views())) {
+            // What stands in another window now has been taken there; what is left of it here is of no use any more.
+            for (CompanyTab tab : List.copyOf(sheets.keySet())) if (!views().contains(tab)) sheets.remove(tab).content().close();
+            wanted = tab(next);
+            paint();
+            return;
+        }
         if (before != quarters() && tab(next) == wanted) paint();
         turn(tab(next));
+    }
+
+    // ── From window to window ─────────────────────────────────
+
+    @Override public TabStrip tabStrip() {
+        return tabs;
+    }
+
+    /** The tab goes as it is, with every line the user has opened, and with what is known, so that it is there at once in the other window. */
+    @Override public Luggage leave(String view) {
+        CompanyTab tab = CompanyTab.valueOf(view);
+        boolean reads = reading.remove(tab);
+        return new Packed(sheets.remove(tab), selection, answers, currency(), reads);
+    }
+
+    @Override public void enter(String view, Luggage luggage) {
+        if (closed || !(luggage instanceof Packed packed)) {
+            luggage.close();
+            return;
+        }
+        CompanyTab tab = CompanyTab.valueOf(view);
+        if (packed.sheet() != null) {
+            packed.sheet().page().leadTo(this);
+            Sheet before = sheets.put(tab, packed.sheet());
+            if (before != null) before.content().close();
+        }
+        if (selection == null) brought = packed.answers() == null ? null : packed;
+        else if (packed.reading() && packed.isAbout(selection)) reading.add(tab);
     }
 
     /** What the window shows, for tests; null until the first answers. */
@@ -358,7 +450,7 @@ public final class CompanyWindow implements WorkspacePanel, CompanyPage {
         closed = true;
         waiting.stop();
         watch.close();
-        contents.values().forEach(TabContent::close);
+        sheets.values().forEach(sheet -> sheet.content().close());
         desk.context().connection().stateProperty().removeListener(connected);
     }
 }

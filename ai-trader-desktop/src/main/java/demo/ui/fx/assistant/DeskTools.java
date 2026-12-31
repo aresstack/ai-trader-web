@@ -68,7 +68,7 @@ public final class DeskTools {
                         arguments -> onFx(() -> screenshot(stage, width(arguments.get("max_width")), toolbox.discretion()))))
                 .register(DeskTool.of("desk_state",
                         "The window, the perspectives and the panels of the active perspective with their place and "
-                                + "selection, as JSON.",
+                                + "selection, and the windows of other perspectives beside the main window, as JSON.",
                         arguments -> onFx(() -> DeskToolResult.text(state(stage, perspectives)))))
                 .register(new DeskTool("advisor_say",
                         "Say something as one of the advisors in the assistant window, e.g. as the research "
@@ -236,27 +236,31 @@ public final class DeskTools {
         // The order ticket shows it; every other instrument on screen stands with its window.
         state.selection(WorkspaceState.DEFAULT_GROUP).ifPresent(selection -> describe(active.putObject("pickedInList"), selection));
         ArrayNode panels = active.putArray("panels");
-        for (PanelState panel : state.panels()) {
-            ObjectNode node = panels.addObject();
-            node.put("id", panel.panelId());
-            node.put("kind", panel.kind().id());
-            node.put("label", panel.kind().label());
-            String slot = state.placement(panel.panelId());
-            boolean center = state.inCenter(panel.panelId());
-            node.put("place", center ? "center" : slot);
-            node.put("shown", center ? !panel.minimized() : state.tools().isOpen(panel.panelId()));
-            if (center) {
-                node.put("maximized", panel.maximized());
-                node.put("minimized", panel.minimized());
-                node.put("undocked", panel.undocked());
-                if (panel.bounds() != null) node.put("bounds", panel.bounds().toString());
-            }
-            if (panel.kind().linkable()) node.put("link", ViewTools.link(panel));
-            String narrowed = state.scopeOf(panel).name();
-            if (!narrowed.isEmpty()) node.put("narrowedTo", narrowed);
-            state.subjectOf(panel.panelId()).ifPresent(selection -> describe(node.putObject("selection"), selection));
+        for (PanelState panel : state.panels()) describe(panels.addObject(), state, panel);
+        for (WorkspaceState other : perspectives.alsoOnScreen()) {
+            for (PanelState panel : other.outside()) describe(root.withArray("besideTheMainWindow").addObject().put("perspective", other.name()), other, panel);
         }
         return JSON.writerWithDefaultPrettyPrinter().writeValueAsString(root);
+    }
+
+    private static void describe(ObjectNode node, WorkspaceState state, PanelState panel) {
+        node.put("id", panel.panelId());
+        node.put("kind", panel.kind().id());
+        node.put("label", panel.label());
+        String slot = state.placement(panel.panelId());
+        boolean center = state.inCenter(panel.panelId());
+        node.put("place", center ? "center" : slot);
+        node.put("shown", center ? !panel.minimized() : state.tools().isOpen(panel.panelId()));
+        if (center) {
+            node.put("maximized", panel.maximized());
+            node.put("minimized", panel.minimized());
+            node.put("undocked", panel.undocked());
+            if (panel.bounds() != null) node.put("bounds", panel.bounds().toString());
+        }
+        if (panel.kind().linkable()) node.put("link", ViewTools.link(panel));
+        String narrowed = state.scopeOf(panel).name();
+        if (!narrowed.isEmpty()) node.put("narrowedTo", narrowed);
+        state.subjectOf(panel.panelId()).ifPresent(selection -> describe(node.putObject("selection"), selection));
     }
 
     private static void describe(ObjectNode node, Selection selection) {

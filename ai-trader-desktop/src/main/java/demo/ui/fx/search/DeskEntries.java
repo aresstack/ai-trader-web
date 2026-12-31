@@ -35,6 +35,7 @@ public final class DeskEntries {
             DeskShortcuts.UNDO, List.of("Rückgängig", "Wiederherstellen", "Zurückholen", "Geschlossenes Fenster wieder öffnen"),
             DeskShortcuts.WINDOWS_RESET, List.of("Anordnung zurücksetzen", "Layout zurücksetzen", "Fenster zurücksetzen"),
             DeskShortcuts.WINDOW_MAXIMIZE, List.of("Vollbild", "Maximieren"),
+            DeskShortcuts.TAB_APART, List.of("Reiter herauslösen", "Reiter herausziehen", "Reiter nebeneinander", "Reiter wieder andocken"),
             DeskShortcuts.PERSPECTIVE_NEW, List.of("Neuer Arbeitsbereich", "Neuer Reiter"),
             DeskShortcuts.arrange(Arrangement.COLUMNS), List.of("Kacheln", "Fenster aufräumen"),
             DeskShortcuts.arrange(Arrangement.GRID), List.of("Kacheln", "Gitter", "Fenster aufräumen"));

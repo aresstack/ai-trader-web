@@ -3,6 +3,7 @@ package demo.ui.fx.panel;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.domain.MarketScope;
+import demo.ui.fx.ui.TabStrip;
 import javafx.beans.value.ObservableValue;
 import javafx.collections.ObservableMap;
 import javafx.scene.Node;
@@ -138,6 +139,36 @@ public interface WorkspacePanel extends AutoCloseable {
      */
     default ObservableMap<MarketScope.Part, String> outOfScope() {
         return null;
+    }
+
+    /**
+     * The row of the tabs that {@link PanelState#tabNames()} names, where the window shows it: by it they are taken by the
+     * hand and moved, along the row and from window to window. Null for a window without such tabs.
+     */
+    default TabStrip tabStrip() {
+        return null;
+    }
+
+    /**
+     * A tab leaves for another window of this kind. What it shows goes along as it is instead of being built and read there
+     * once more; the other window gets it with {@link #enter}. That the tab is gone the window is told right after it, with
+     * {@link #apply}.
+     *
+     * @param tab its name, see {@link PanelState#tabNames()}
+     * @return null when there is nothing to take along
+     */
+    default Luggage leave(String tab) {
+        return null;
+    }
+
+    /**
+     * A tab comes from another window of this kind and brings what it showed there. Told before the window hears of the tab
+     * itself: in a new window before its first {@link #selectionChanged}, otherwise before {@link #apply}.
+     *
+     * @param tab its name in this window
+     */
+    default void enter(String tab, Luggage brought) {
+        brought.close();
     }
 
     /**

@@ -11,6 +11,7 @@ import demo.ui.fx.research.finder.CriteriaView;
 import demo.ui.fx.research.finder.FinderDesk;
 import demo.ui.fx.research.finder.ProductFinderView;
 import demo.ui.fx.research.finder.ViewBox;
+import demo.ui.fx.ui.TabStrip;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.beans.value.ObservableValue;
@@ -29,12 +30,14 @@ import java.util.Map;
 
 /**
  * The window for warrants or for certificates. It begins with every product on the share and the filters of the
- * provider's own finder; beside the tabs the user turns to the suggestions for what he expects of the share. Each tab is a search of its own, about its own security; for a
- * warrant that is the share behind it. The tab in front is the window.
+ * provider's own finder; beside the tabs the user turns to the suggestions for what he expects of the share. Each tab is
+ * a search of its own, about its own security; for a warrant that is the share behind it. The tab in front is the window.
+ * One that is taken out into another window goes on there where it was ({@link #leave}).
  */
 final class DerivativeFinderPanel implements WorkspacePanel {
-    /** What one tab has for itself. */
-    private static final class Tab {
+    /** What one tab has for itself, in whichever window it stands. */
+    private static final class Tab implements Luggage {
+        private String from = "", name = "";
         private boolean everything;
         /** The user's own choice while somebody shows the search. */
         private boolean before;
@@ -48,12 +51,13 @@ final class DerivativeFinderPanel implements WorkspacePanel {
             before = everything;
         }
 
-        void close() {
+        @Override public void close() {
             if (criteria != null) criteria.close();
             criteria = null;
         }
     }
 
+    private final String panelId;
     private final FinderKind kind;
     private final FxWorkspace workspace;
     private final FinderDesk desk;
@@ -75,6 +79,7 @@ final class DerivativeFinderPanel implements WorkspacePanel {
     private CriteriaView seen;
 
     DerivativeFinderPanel(PanelState state, FinderKind kind, FinderDesk desk, DesktopContext context, FxWorkspace workspace) {
+        panelId = state.panelId();
         this.kind = kind;
         this.desk = desk;
         this.workspace = workspace;
@@ -112,7 +117,8 @@ final class DerivativeFinderPanel implements WorkspacePanel {
 
     @Override public void apply(PanelState updated) {
         if (!updated.tab().equals(front)) {
-            tab().stand = finder.stand();
+            // One that has left this window has taken along how it stood.
+            if (tabs.containsKey(front)) tab().stand = finder.stand();
             front = updated.tab();
             turned = true;
         }
@@ -136,6 +142,37 @@ final class DerivativeFinderPanel implements WorkspacePanel {
         if (finder.turnTo(instrument, before)) tab().everything = false;
         turned = false;
         show();
+    }
+
+    // ── From window to window ───────────────────────────────────
+
+    @Override public TabStrip tabStrip() {
+        return row.row();
+    }
+
+    /** A search goes along as it is: both views, what is filled in and chosen in them, and the rows that are there. */
+    @Override public Luggage leave(String id) {
+        Tab tab = tabs.remove(id);
+        if (tab == null) return null;
+        if (id.equals(front)) tab.stand = finder.stand();
+        if (seen != null && seen == tab.criteria) seen = null;
+        tab.from = panelId;
+        tab.name = id;
+        return tab;
+    }
+
+    @Override public void enter(String id, Luggage brought) {
+        if (!(brought instanceof Tab tab)) {
+            brought.close();
+            return;
+        }
+        Tab empty = tabs.put(id, tab);
+        if (empty != null) {
+            if (seen != null && seen == empty.criteria) seen = null;
+            empty.close();
+        }
+        desk.moved(kind, tab.from, tab.name, panelId, id);
+        if (id.equals(front)) show();
     }
 
     /** Whoever shows the search begins to, or leaves it to the user again. */

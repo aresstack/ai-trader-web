@@ -34,7 +34,7 @@ import java.util.function.Function;
  * <p>Where it is narrow the names are written shorter, those behind first and the one in front last; what then still
  * has no room is in a list at the end. The tab in front always stays.</p>
  */
-public final class TabRow extends Region {
+public final class TabRow extends TabStrip {
     public static final double HEIGHT = Ui.TOOLBAR_HEIGHT;
     /** The measures of the views in "Unternehmen"; the cross of a tab and the buttons behind the tabs stand closer. */
     private static final double PILL = Ui.CONTROL_HEIGHT, SIDE = Ui.PADDING, GAP = 6, INSIDE = 9, BETWEEN = 3, CLOSE = 16, BUTTON = Ui.CONTROL_HEIGHT;
@@ -69,7 +69,6 @@ public final class TabRow extends Region {
     /** @param name what an advisor calls the choice, e.g. "Reiter" */
     public TabRow(String name) {
         group = AdvisorMay.name(new ToggleGroup(), name);
-        getStyleClass().add("tab-row");
         rest.setId("tab-rest");
         rest.setOnAction(event -> {
             menu.getItems().setAll(others());
@@ -105,7 +104,7 @@ public final class TabRow extends Region {
         return this;
     }
 
-    /** What a right-click on a tab offers besides closing it. */
+    /** What a right-click on a tab offers besides closing and moving it. */
     public TabRow setMore(Function<String, List<MenuItem>> entries) {
         more = entries;
         return this;
@@ -142,9 +141,33 @@ public final class TabRow extends Region {
         return tabs.size() > 1;
     }
 
-    /** What a right-click on a tab offers. */
-    List<MenuItem> entries(String id) {
-        return cells.get(id).entries();
+    @Override public List<String> order() {
+        return tabs.stream().map(Tab::id).toList();
+    }
+
+    @Override public String label(String id) {
+        return cells.get(id).tab.name();
+    }
+
+    @Override protected Region place(String id) {
+        Cell cell = cells.get(id);
+        return cell == null || !cell.isVisible() ? null : cell;
+    }
+
+    @Override protected List<MenuItem> entries(String id) {
+        List<List<MenuItem>> parts = new ArrayList<>(List.of(more.apply(id), moves(id)));
+        if (several()) {
+            MenuItem away = new MenuItem("Reiter schließen"), alone = new MenuItem("Andere schließen");
+            away.setOnAction(event -> closed.accept(id));
+            alone.setOnAction(event -> order().stream().filter(other -> !other.equals(id)).forEach(closed));
+            parts.add(List.of(away, alone));
+        }
+        List<MenuItem> items = new ArrayList<>();
+        for (List<MenuItem> part : parts) {
+            if (!part.isEmpty() && !items.isEmpty()) items.add(new SeparatorMenuItem());
+            items.addAll(part);
+        }
+        return items;
     }
 
     /** The tabs there is no room for. */
@@ -232,13 +255,6 @@ public final class TabRow extends Region {
             addEventHandler(MouseEvent.MOUSE_CLICKED, event -> {
                 if (event.getButton() == MouseButton.MIDDLE && several()) closed.accept(id);
             });
-            setOnContextMenuRequested(event -> {
-                List<MenuItem> items = entries();
-                if (items.isEmpty()) return;
-                menu.getItems().setAll(items);
-                menu.show(this, event.getScreenX(), event.getScreenY());
-                event.consume();
-            });
         }
 
         void show(Tab next) {
@@ -273,18 +289,6 @@ public final class TabRow extends Region {
         double width(String text) {
             double lead = tab.lead() == null ? 0 : tab.lead().prefWidth(-1) + BETWEEN;
             return Math.ceil(INSIDE + lead + Math.min(LONGEST, TextWidths.of(text, name.getFont()) + 1) + (close.isVisible() ? BETWEEN + CLOSE + 2 : INSIDE));
-        }
-
-        private List<MenuItem> entries() {
-            List<MenuItem> items = new ArrayList<>(more.apply(tab.id()));
-            if (!several()) return items;
-            if (!items.isEmpty()) items.add(new SeparatorMenuItem());
-            MenuItem away = new MenuItem("Reiter schließen"), alone = new MenuItem("Andere schließen");
-            String id = tab.id();
-            away.setOnAction(event -> closed.accept(id));
-            alone.setOnAction(event -> tabs.stream().map(Tab::id).filter(other -> !other.equals(id)).forEach(closed));
-            items.addAll(List.of(away, alone));
-            return items;
         }
 
         @Override protected void layoutChildren() {
