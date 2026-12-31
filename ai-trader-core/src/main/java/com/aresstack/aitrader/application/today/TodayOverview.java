@@ -196,6 +196,7 @@ public final class TodayOverview implements AutoCloseable {
             if (!content.visible() && !waiting) continue;
             if (card.needsBroker() && content.visible() && slot != null && slot.at != null && (newest == null || slot.at.isAfter(newest))) newest = slot.at;
             boolean old = slot == null || !slot.fresh || !reachable;
+            if (old && slot != null && slot.at != null && card.needsBroker()) content = dated(content, slot.at, moment.today());
             shown.add(new Shown(card.key(), title(card, content), card.meaning(), card.target(), content, slot == null ? null : slot.at,
                     reachable && (old || content.pending()), old && content.visible(), slot == null ? "" : slot.problem));
         }
@@ -502,6 +503,13 @@ public final class TodayOverview implements AutoCloseable {
         // What stands there stays until the new content is complete, or at least worth more than waiting. Nothing takes its
         // place as long as the new content has nothing to show yet.
         return loaded.pending() && (!loaded.visible() || patient && !slot.fresh);
+    }
+
+    /** What a card called "heute" when it was asked on an earlier day is the news of that day. */
+    private static TodayContent dated(TodayContent content, Instant at, LocalDate today) {
+        TodayLine head = content.head();
+        if (head == null || !"heute".equals(head.lead()) || !day(at).isBefore(today)) return content;
+        return content.head(head.lead(TodayText.ago(day(at), today)));
     }
 
     private static LocalDate day(Instant at) {

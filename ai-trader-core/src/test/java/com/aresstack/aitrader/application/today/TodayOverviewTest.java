@@ -450,4 +450,16 @@ class TodayOverviewTest {
         overview.close();
         assertEquals("x", store.contents().get("a").content().lines().get(0).text());
     }
+
+    @Test
+    void whatWasTodayAtTheLastLoginIsCalledYesterdayTheNextDay() {
+        TodayContent depot = TodayContent.of(List.of()).head(TodayLine.of("value", "Depot").value("1.000,00 €").lead("heute"));
+        store.save(new LinkedHashMap<>(Map.of("a", new TodayStore.Stored(depot, DayPhaseTest.berlin("2026-03-03T16:30:00")))));
+        cards.register(new Fake("a", 1, 1, true, depot));
+        online.set(false);
+        assertEquals("gestern", overview().read(Duration.ofSeconds(2)).cards().get(0).content().head().lead());
+        online.set(true);
+        nanos.addAndGet(Duration.ofMinutes(2).toNanos());
+        assertEquals("heute", overview.read(Duration.ofSeconds(2)).cards().get(0).content().head().lead());
+    }
 }
