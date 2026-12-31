@@ -280,7 +280,7 @@
     "short": "Die Dividendenrendite, die für das nächste Jahr geschätzt wird. Das kleine e steht für erwartet.",
     "example": "Geschätzte Dividende 1,50 €, Kurs 100 €: 1,5 %.",
     "watch": "Beschlossen wird eine Dividende erst auf der Hauptversammlung. Bis dahin ist sie ein Vorschlag oder eine Schätzung.",
-    "show": {"window": "company", "target": "Prognose"},
+    "show": {"window": "company", "target": "Dividendenrendite erwartet"},
     "related": ["Dividendenrendite", "KGVe", "Hauptversammlung"]
   },
   {
