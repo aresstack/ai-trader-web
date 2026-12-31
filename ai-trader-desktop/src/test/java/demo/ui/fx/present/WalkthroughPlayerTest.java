@@ -3,11 +3,16 @@ package demo.ui.fx.present;
 import demo.ui.fx.DemoDesk;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
+import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.shape.Rectangle;
+import javafx.stage.Stage;
+import javafx.stage.StageStyle;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,9 +21,12 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -28,6 +36,7 @@ import static demo.ui.fx.DemoDesk.await;
 import static demo.ui.fx.DemoDesk.onFx;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** A tour through the windows of the assembled application in demo mode: its order, its pace and how the user steers it. */
@@ -194,6 +203,91 @@ class WalkthroughPlayerTest {
         player.end();
         player.await(() -> false);
         await("it goes with the tour", () -> onFx(() -> card.getScene() == null));
+    }
+
+    /** Words beside the frame of the step before would be about something else. */
+    @Test void theFrameComesWithTheWords() throws Exception {
+        Stagehand hands = Stagehand.get();
+        String chart = hands.open("chart", "Demo Bank AG");
+        hands.close("news");
+        List<Optional<Node>> framed = new CopyOnWriteArrayList<>();
+        Walkthrough tour = new Walkthrough("", List.of(
+                Step.of("Das sind die Einstellungen des Charts.", Move.point("chart", "Chart-Einstellungen")),
+                Step.of("Das sind die Indikatoren.", Move.point("chart", "Indikatoren")),
+                Step.of("Hier wähle ich ein halbes Jahr.", Move.set("chart", "Zeitraum", "6 Monate")),
+                Step.of("Und hier stehen die Nachrichten.", Move.open("news"), Move.point("news", "Suchen"))));
+        WalkthroughPlayer player = new WalkthroughPlayer(tour, new Said());
+        player.onChange(now -> {
+            if (now.state() == WalkthroughPlayer.State.SHOWING) framed.add(Stagehand.onFx(() -> Optional.ofNullable(Spotlight.get().target())));
+        });
+        player.start();
+        assertEquals(WalkthroughPlayer.Ending.COMPLETE, player.await(() -> false).ending(), () -> player.problems().toString());
+        assertEquals(Optional.empty(), framed.get(0), "at the beginning there is nothing the words could be mistaken for, so they come at once");
+        assertTrue(framed.get(1).isPresent());
+        assertTrue(framed.get(2).isPresent());
+        assertNotEquals(framed.get(1), framed.get(2), "each step has its own frame when its words begin");
+        assertEquals(Optional.of("6 Monate"), hands.value(chart, "Zeitraum"));
+        assertEquals(Optional.empty(), framed.get(3), "while a window opens its words can be read, and the old frame is gone");
+    }
+
+    /** Looks at every picture that reaches the screen: which words stood there with which frame. */
+    @Test void noPictureMixesTwoSteps() throws Exception {
+        Stagehand.get().open("chart", "Demo Bank AG");
+        Walkthrough tour = new Walkthrough("", List.of(
+                Step.of("Das sind die Einstellungen des Charts.", Move.point("chart", "Chart-Einstellungen")),
+                Step.of("Das sind die Indikatoren.", Move.point("chart", "Indikatoren")),
+                Step.of("Das ist der Zeitraum.", Move.point("chart", "Zeitraum"))));
+        WalkthroughPlayer player = new WalkthroughPlayer(tour, new Said());
+        Map<String, Set<Node>> seen = new LinkedHashMap<>();
+        Runnable look = () -> {
+            Node card = desk.stage().getScene().lookup("#step-card");
+            Node frame = desk.stage().getScene().lookup("#advisor-spotlight");
+            if (card == null || frame == null || !frame.isVisible() || frame.getOpacity() == 0) return;
+            seen.computeIfAbsent(((Label) card.lookup(".step-text")).getText(), words -> new HashSet<>()).add(Spotlight.get().target());
+        };
+        StepCard.show(player);
+        onFx(() -> {
+            desk.stage().getScene().addPostLayoutPulseListener(look);
+            return null;
+        });
+        player.start();
+        assertEquals(WalkthroughPlayer.Ending.COMPLETE, player.await(() -> false).ending(), () -> player.problems().toString());
+        onFx(() -> {
+            desk.stage().getScene().removePostLayoutPulseListener(look);
+            return null;
+        });
+        assertEquals(List.of("Das sind die Einstellungen des Charts.", "Das sind die Indikatoren.", "Das ist der Zeitraum."), List.copyOf(seen.keySet()));
+        seen.forEach((words, frames) -> assertEquals(1, frames.size(), () -> "\"" + words + "\" stood beside " + frames));
+    }
+
+    @Test void theCardGetsNarrowBesideAWindowThatLeavesOnlyAStrip() throws Exception {
+        Walkthrough tour = new Walkthrough("", List.of(Step.of("Hier oben links steht das Menü mit allen Fenstern und den Einstellungen.",
+                Move.point("programm", "Menü")).until(Until.click())));
+        WalkthroughPlayer player = new WalkthroughPlayer(tour, new Said());
+        StepCard.show(player);
+        player.start();
+        await("the card is there", () -> onFx(() -> Spotlight.get().bounds() != null && desk.stage().getScene().getRoot().lookup("#step-card") != null));
+        Region card = onFx(() -> (Region) desk.stage().getScene().getRoot().lookup("#step-card"));
+        await("it is as wide as ever", () -> onFx(card::getWidth) == 320);
+        Stage over = onFx(() -> {
+            Stage stage = new Stage(StageStyle.UNDECORATED);
+            stage.initOwner(desk.stage());
+            stage.setScene(new Scene(new Pane()));
+            stage.setX(desk.stage().getX() + desk.stage().getScene().getX() + 240);
+            stage.setY(desk.stage().getY());
+            stage.setWidth(desk.stage().getWidth() - 480);
+            stage.setHeight(desk.stage().getHeight());
+            stage.show();
+            return stage;
+        });
+        await("it stands beside the window", () -> onFx(() -> card.localToScene(card.getLayoutBounds()).getMaxX() <= 240 && card.getWidth() >= 200));
+        onFx(() -> {
+            over.close();
+            return null;
+        });
+        await("it has its width back", () -> onFx(card::getWidth) == 320);
+        player.end();
+        player.await(() -> false);
     }
 
     /** Framing something at the very edge of a window is no reason to move the window. */

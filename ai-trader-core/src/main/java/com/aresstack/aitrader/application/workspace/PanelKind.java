@@ -138,7 +138,7 @@ public enum PanelKind {
         return switch (this) {
             case CHART, QUOTE, NEWS, TIMEFRAMES, EXCHANGES, TIME_AND_SALES, DEPTH, COMPANY, ANALYSTS,
                  FUNDAMENTAL_CHART, INSIDER_TRADES, QUOTE_SOURCES, STOCK_BRIEFING, WARRANTS, CERTIFICATES, PRODUCT_COMPARISON,
-                 VOLATILITY, STRATEGIES -> true;
+                 VOLATILITY, STRATEGIES, ORDER -> true;
             default -> false;
         };
     }

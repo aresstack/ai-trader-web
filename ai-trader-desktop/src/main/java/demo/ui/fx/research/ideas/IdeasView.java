@@ -17,7 +17,8 @@ import com.aresstack.aitrader.domain.ideas.WatchIdea;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import demo.ui.fx.assistant.Staff;
 import demo.ui.fx.connection.Offline;
-import demo.ui.fx.dnd.InstrumentTransfer;
+import demo.ui.fx.dnd.InstrumentDrag;
+import demo.ui.fx.dnd.InstrumentLoad;
 import demo.ui.fx.panel.ListPick;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.present.Presentable;
@@ -65,8 +66,8 @@ import java.util.function.Predicate;
  * advisors: who is ahead, and what each of them bought for which reason.
  */
 final class IdeasView extends BorderPane implements AutoCloseable {
-    /** Below this width the list and the chosen idea stand one above the other. */
-    private static final double NARROW = 720, LOW = 460;
+    /** From this width on the list and the chosen idea stand beside each other, below it only in a window that is low as well. */
+    private static final double WIDE = 720, LOW = 1.5;
     private static final double LIST_SHARE = 0.44;
     private static final String REMEMBERED = "window", EVERYTHING = "", BY = "von:";
     static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
@@ -154,6 +155,10 @@ final class IdeasView extends BorderPane implements AutoCloseable {
             @Override public String source(String id) {
                 return actions.source(id);
             }
+
+            @Override public void menu(BoardLine line, double x, double y) {
+                actions.menu(line, list, x, y);
+            }
         });
         detail = new IdeaDetail(context.research(), actions, courses, this::today, this::profile, desk::euros, desk::paper, desk::atStop,
                 new MarketProducts(ideas), debates, voice);
@@ -164,8 +169,8 @@ final class IdeasView extends BorderPane implements AutoCloseable {
         });
         depots = new DepotView(this::today, voice, trade -> list.choose(BoardLine.Deal.key(trade)));
         list.chosenProperty().addListener((observable, before, now) -> explain(now));
-        ListPick.in(list, workspace, line -> line.security() == null ? null : InstrumentTransfer.byId(line.security().key(), line.security().name()))
-                .by(BoardLine::key).does((line, chart) -> actions.pick(line.security(), chart));
+        ListPick.in(list, workspace, line -> actions.about(line).orElse(null)).by(BoardLine::key).does(actions::pick);
+        InstrumentDrag.source(list, event -> list.under(event.getTarget()).flatMap(actions::about).map(InstrumentLoad::of));
         right.setCenter(detail);
         split.getItems().addAll(list, right);
         split.setDividerPositions(LIST_SHARE);
@@ -177,6 +182,7 @@ final class IdeasView extends BorderPane implements AutoCloseable {
             scope = shown.scope() == null ? EVERYTHING : shown.scope();
         });
         setTop(toolbar());
+        sceneProperty().addListener(observable -> front());
         follow();
         read();
         if (!desk.wantedProperty().get().isEmpty()) choose(desk.wantedProperty().get());
@@ -246,7 +252,7 @@ final class IdeasView extends BorderPane implements AutoCloseable {
     /** List and detail beside each other where there is room, else one above the other. */
     private void turn() {
         if (getWidth() <= 0 || getHeight() <= 0) return;
-        Orientation fitting = getWidth() < NARROW && getHeight() > LOW ? Orientation.VERTICAL : Orientation.HORIZONTAL;
+        Orientation fitting = getWidth() < WIDE && getWidth() < LOW * getHeight() ? Orientation.VERTICAL : Orientation.HORIZONTAL;
         if (split.getOrientation() == fitting) return;
         split.setOrientation(fitting);
         split.setDividerPositions(fitting == Orientation.VERTICAL ? 0.46 : LIST_SHARE);
@@ -321,15 +327,7 @@ final class IdeasView extends BorderPane implements AutoCloseable {
     /** What belongs to the chosen line, on the right. */
     private void explain(BoardLine line) {
         if (line != null && !line.key().equals(chosen.put(mode.value(), line.key()))) voice.stop();
-        // An advisor who is asked about "this idea" looks here.
-        desk.viewed(switch (line) {
-            case BoardLine.Buy buy -> buy.entry().idea().id();
-            case BoardLine.Past past -> past.entry().idea().id();
-            case BoardLine.Deal deal -> deal.trades().getFirst().entry().idea().id();
-            case BoardLine.Held held -> held.advice().position().label();
-            case null -> "";
-            default -> line.security() == null ? "" : line.security().key();
-        });
+        front();
         if (line instanceof BoardLine.Balance && book != null) {
             IdeaResults counted = counted(book);
             balance.show(title(), entries(book), counted, scope.equals(EVERYTHING) ? book.sources() : List.of());
@@ -347,6 +345,12 @@ final class IdeasView extends BorderPane implements AutoCloseable {
             detail.show(board.idea(entry.idea().id()).<BoardLine>map(BoardLine.Buy::new).orElseGet(() -> new BoardLine.Past(entry)), deal.trades());
         } else detail.show(line);
         if (right.getCenter() != detail) right.setCenter(detail);
+    }
+
+    /** Tells the advisors and the charts what is chosen here, as long as somebody can see it. */
+    private void front() {
+        if (closed || getScene() == null) desk.front().gone(this);
+        else desk.front().show(this, list.chosenProperty().get());
     }
 
     // ---- the idea book
@@ -483,7 +487,7 @@ final class IdeasView extends BorderPane implements AutoCloseable {
 
     @Override public void close() {
         closed = true;
-        desk.viewed("");
+        front();
         closing.forEach(Runnable::run);
         voice.stop();
         detail.close();

@@ -2,7 +2,7 @@
   {
     "window": "chart",
     "purpose": "Zeigt, wie sich ein Kurs bewegt hat, mit Linien, Mustern und deinen eigenen Zeichnungen.",
-    "howto": ["zeitraum-aendern", "trend-in-worten", "indikator-einblenden", "linie-zeichnen", "chance-und-risiko", "muster-anzeigen", "muster-trefferquote", "was-ist-das-im-chart", "eigene-kaeufe-im-chart", "plan-im-chart", "ereignisse-im-chart", "kurse-vergleichen", "index-treiber", "schein-im-chart", "schein-marken", "chart-darstellung", "chart-zoomen", "indikator-ton", "kurs-als-musik"],
+    "howto": ["zeitraum-aendern", "trend-in-worten", "indikator-einblenden", "linie-zeichnen", "chance-und-risiko", "kauf-ueber-marke", "muster-anzeigen", "muster-trefferquote", "was-ist-das-im-chart", "eigene-kaeufe-im-chart", "plan-im-chart", "ereignisse-im-chart", "kurse-vergleichen", "index-treiber", "schein-im-chart", "schein-marken", "chart-darstellung", "chart-zoomen", "indikator-ton", "kurs-als-musik"],
     "lesson": "chart/kerzen",
     "terms": ["Kerze", "Volumen", "Unterstützung", "Trend", "Indikator"]
   },
@@ -25,7 +25,7 @@
     "purpose": "Deine Merkliste: alle Werte, die du im Blick behalten willst, mit ihrem Kurs und dem Grund, heute hinzuschauen.",
     "howto": ["wert-beobachten", "viele-werte-einfuegen", "wunschkurs", "watchlist-anlegen", "watchlist-gruppen", "automatische-listen", "passender-schein", "spalten-wechseln", "index-als-watchlist"],
     "lesson": "programm/watchlist",
-    "terms": ["Watchlist", "Smarte Liste", "Veränderung"]
+    "terms": ["Watchlist", "Wunschkurs", "Smarte Liste", "Veränderung"]
   },
   {
     "window": "exchanges",
@@ -72,7 +72,7 @@
   {
     "window": "indices",
     "purpose": "Alle wichtigen Indizes auf einen Blick, und dahinter die Aktien, die in ihnen stecken.",
-    "howto": ["markt-heute", "index-chart", "index-als-watchlist"],
+    "howto": ["markt-heute", "land-auswaehlen", "index-chart", "index-als-watchlist"],
     "lesson": "usa/us-werte-finden",
     "terms": ["Index", "S&P 500", "Marktbreite"]
   },
@@ -100,7 +100,7 @@
   {
     "window": "world",
     "purpose": "Was gerade in der Welt passiert, welche deiner Werte es trifft, und die Erdkugel mit Börsen, Kursen und Branchen der Länder.",
-    "howto": ["welt-heute", "branche-welt", "boerse-offen", "zeit-vordrehen"],
+    "howto": ["welt-heute", "land-auswaehlen", "branche-welt", "boerse-offen", "zeit-vordrehen"],
     "lesson": "nachrichten/weltlage-kugel",
     "terms": ["Weltlage", "Handelszeiten", "Zoll", "Sanktionen"]
   },
@@ -219,7 +219,7 @@
   {
     "window": "screener",
     "purpose": "Durchsucht einen ganzen Markt nach Aktien, die zu deinen Bedingungen passen.",
-    "howto": ["gefallene-aktien-finden", "us-aktien-finden", "eigene-suche"],
+    "howto": ["gefallene-aktien-finden", "us-aktien-finden", "dividende-suchen", "eigene-suche"],
     "lesson": "usa/us-werte-finden",
     "terms": ["Screener", "Aktienuniversum", "Rücksetzer", "RSI"]
   },
@@ -254,7 +254,7 @@
   {
     "window": "order",
     "purpose": "Hier gibst du einen Kauf oder Verkauf ein und siehst vorher, was er kostet.",
-    "howto": ["order-aufgeben", "limit-setzen", "stopp-setzen", "ziel-und-stopp", "schein-statt-aktie", "schein-in-kursen-der-aktie", "order-kosten", "angefangene-order"],
+    "howto": ["order-aufgeben", "limit-setzen", "kauf-ueber-marke", "stopp-setzen", "ziel-und-stopp", "schein-statt-aktie", "schein-in-kursen-der-aktie", "order-kosten", "angefangene-order"],
     "lesson": "order/market-oder-limit",
     "terms": ["Limit-Order", "Stop-Order", "Ordergültigkeit", "Gebühren"]
   },

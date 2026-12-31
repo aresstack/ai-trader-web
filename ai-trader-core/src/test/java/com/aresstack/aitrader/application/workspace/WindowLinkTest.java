@@ -649,12 +649,10 @@ class WindowLinkTest {
         assertEquals("EOAN", shown(charts.get(1).panelId()));
         assertEquals(RED, panel(of(PanelKind.DEPTH)).colour().orElseThrow());
         assertEquals("BMW", shown(of(PanelKind.DEPTH)));
-        for (PanelKind kind : List.of(PanelKind.QUOTE, PanelKind.COMPANY, PanelKind.NEWS)) {
+        for (PanelKind kind : List.of(PanelKind.QUOTE, PanelKind.COMPANY, PanelKind.NEWS, PanelKind.ORDER)) {
             assertTrue(panel(of(kind)).followsFocus(), kind.name());
             assertNotEquals("-", shown(of(kind)), kind.name());
         }
-        assertEquals("A", panel(of(PanelKind.ORDER)).group(), "the order ticket stays with what was picked in a list");
-        assertEquals("SAP", shown(of(PanelKind.ORDER)));
     }
 
     @Test void theChartOfATemplateIsLinkedLikeTheRest() {
