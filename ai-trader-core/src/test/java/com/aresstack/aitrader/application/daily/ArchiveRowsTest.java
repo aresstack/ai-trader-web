@@ -83,6 +83,15 @@ class ArchiveRowsTest {
     }
 
     @Test
+    void onAHolidayThereIsOneReportForTheWholeDay() {
+        LocalDate newYear = LocalDate.of(2027, 1, 1), king = LocalDate.of(2027, 1, 18);
+        assertEquals(List.of("= Heute", "[Morgen jetzt]"), read("", DailyFixtures.at(newYear, 14, 0)));
+        assertEquals(List.of("= Heute", "Morgen 09:00"), read("", DailyFixtures.at(newYear, 20, 0), report(DailyKind.MORNING, newYear, 9, 0, "a")));
+        // Only New York rests: Frankfurt still closes in the evening.
+        assertEquals(List.of("= Heute", "(Abend ab 17:30)", "Morgen 07:30"), read("", DailyFixtures.at(king, 14, 0), report(DailyKind.MORNING, king, 7, 30, "a")));
+    }
+
+    @Test
     void anotherYearIsNamed() {
         assertEquals(List.of("= Heute", "(Vor New York ab 12:00)", "[Morgen jetzt]", "= Dienstag, 30. Dezember 2025", "Abend 22:15"),
                 read("", DailyFixtures.at(TUESDAY, 8, 0), report(DailyKind.EVENING, LocalDate.of(2025, 12, 30), 22, 15, "a")));

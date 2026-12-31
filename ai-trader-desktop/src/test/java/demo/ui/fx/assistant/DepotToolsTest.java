@@ -173,7 +173,7 @@ class DepotToolsTest {
         depot = new DepotTools.Depot(true, "", depot.portfolio(), null, depot.orders());
         assertTrue(read("positions").lines().findFirst().orElseThrow()
                 .endsWith("Das Guthaben zeigt das Programm nur, wenn dieses Depot gewählt ist statt des Übungskontos."), read("positions"));
-        depot = new DepotTools.Depot(false, "Bitte mit dem Broker verbinden.", null, null, orders(OwnOrderFeed.Status.DISCONNECTED));
-        assertEquals("Depot bei der Bank: Bitte mit dem Broker verbinden.\n\nOrders: keine Orderdaten.", read(""));
+        depot = new DepotTools.Depot(false, "Bitte anmelden.", null, null, orders(OwnOrderFeed.Status.DISCONNECTED));
+        assertEquals("Depot bei der Bank: Bitte anmelden.\n\nOrders: keine Orderdaten.", read(""));
     }
 }

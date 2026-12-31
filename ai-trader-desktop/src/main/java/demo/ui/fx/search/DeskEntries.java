@@ -98,8 +98,8 @@ public final class DeskEntries {
                     WORDS.getOrDefault(action.id(), List.of()), () -> shortcuts.run(action.id())));
         }
         if (connection.state() == State.DISCONNECTED) {
-            entries.add(new ProgramEntry("Befehl", "Mit comdirect verbinden", "Meldet dich an und holt Kurse, Depot und Orders.",
-                    List.of("Anmelden", "Einloggen", "Login", "Verbindung herstellen"), connection::connect));
+            entries.add(new ProgramEntry("Befehl", "Bei comdirect anmelden", "Holt Kurse, Depot und Orders.",
+                    List.of("Anmelden", "Einloggen", "Login", "Verbinden", "Verbindung herstellen"), connection::connect));
         } else if (connection.state() == State.CONNECTED || connection.state() == State.RECONNECTING) {
             entries.add(new ProgramEntry("Befehl", "Verbindung trennen", "Meldet dich bei comdirect ab.",
                     List.of("Abmelden", "Ausloggen", "Logout"), connection::disconnect));

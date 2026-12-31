@@ -156,7 +156,8 @@ public final class PanelRegistry implements AutoCloseable {
         for (Map.Entry<String, WorkspacePanel> entry : panels.entrySet()) {
             String id = entry.getKey();
             PanelState state = states.get(id);
-            if (state == null || id.equals(sourcePanelId)) continue;
+            // A window knows what was chosen in it, except for one with a list that also shows an instrument, such as the news.
+            if (state == null || id.equals(sourcePanelId) && !(state.kind().lists() && state.kind().instrumentBound())) continue;
             // An independent panel listens to its own key only; a linked one to its group.
             boolean meant = group.equals(state.selectionGroup());
             // What was picked in a list comes into focus right after it and is not told twice.

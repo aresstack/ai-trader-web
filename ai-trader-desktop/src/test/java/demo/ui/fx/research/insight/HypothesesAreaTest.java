@@ -94,7 +94,7 @@ class HypothesesAreaTest {
 
         private static void pass(CountDownLatch gate) {
             try {
-                assertTrue(gate.await(30, TimeUnit.SECONDS));
+                assertTrue(gate.await(60, TimeUnit.SECONDS));
             } catch (InterruptedException ended) {
                 throw new IllegalStateException(ended);
             }

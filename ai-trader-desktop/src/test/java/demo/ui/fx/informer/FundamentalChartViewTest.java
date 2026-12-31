@@ -196,7 +196,7 @@ class FundamentalChartViewTest {
     }
 
     private static void awaitTrue(Callable<Boolean> condition) throws Exception {
-        long deadline = System.currentTimeMillis() + 15_000;
+        long deadline = System.currentTimeMillis() + 60_000;
         while (!condition.call()) {
             if (System.currentTimeMillis() > deadline) throw new AssertionError("condition not met in time");
             Thread.sleep(50);

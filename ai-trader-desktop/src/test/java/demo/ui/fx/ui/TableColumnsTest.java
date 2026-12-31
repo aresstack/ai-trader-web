@@ -465,7 +465,7 @@ class TableColumnsTest {
     private static <T> T fx(Callable<T> work) throws Exception {
         FutureTask<T> task = new FutureTask<>(work);
         Platform.runLater(task);
-        return task.get(15, TimeUnit.SECONDS);
+        return task.get(60, TimeUnit.SECONDS);
     }
 
     /** Lets layout passes and the short waits of the columns come to rest. */

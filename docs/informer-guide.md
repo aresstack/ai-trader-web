@@ -42,7 +42,7 @@ Aktie werktags stündlich gelesen ([mehr](architecture/kursalarme.md#was-gemelde
 
 Prognose und Analystenbewertungen zeigt comdirect nur angemeldeten Kunden. Mit Brokerverbindung liest AiTrader sie mit der
 Websitzung des Logins, ohne zweite Anmeldung. Ohne Verbindung bleibt der letzte gespeicherte Stand stehen, und gibt es
-noch keinen, bietet der Reiter den Verbinden-Knopf an.
+noch keinen, bietet der Reiter den Knopf „Anmelden“ an.
 
 ### Wie der Kundenbereich gelesen wird
 

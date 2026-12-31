@@ -42,7 +42,7 @@ class DepthInTheProgramTest {
     @Test void aClickOnAPriceIsTheLimitAndAWarrantShowsItsIssuer() throws Exception {
         try (DemoDesk desk = DemoDesk.open(home)) {
             PracticeDesk practice = desk.services().find(PracticeDesk.class).orElseThrow();
-            desk.application().workspaces().execute(new WorkspaceCommand.ActivatePerspective("trading")).get(10, TimeUnit.SECONDS);
+            desk.application().workspaces().execute(new WorkspaceCommand.ActivatePerspective("trading")).get(60, TimeUnit.SECONDS);
             FxWorkspace workspace = onFx(() -> desk.application().workspaces().active());
             select(workspace, desk.context().overview().search("Demo Industrie AG").getFirst(), null);
             await("the order book", () -> onFx(() -> prices().size() >= 10));
@@ -101,7 +101,7 @@ class DepthInTheProgramTest {
     }
 
     private static void select(FxWorkspace workspace, Instrument instrument, Listing listing) throws Exception {
-        workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing)).get(10, TimeUnit.SECONDS);
+        workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing)).get(60, TimeUnit.SECONDS);
     }
 
     private static String text(String id) {

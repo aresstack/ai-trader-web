@@ -199,6 +199,10 @@ final class DerivativeFinderPanel implements WorkspacePanel {
         return false;
     }
 
+    @Override public boolean asksForInstrument() {
+        return true;
+    }
+
     @Override public void refresh() {
         if (everything()) tab().criteria.refresh();
         else finder.refresh();

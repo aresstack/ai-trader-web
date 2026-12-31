@@ -392,7 +392,7 @@ final class ReportPage extends BorderPane implements Presentable {
                     ReportPage.this.menu(fact, at, screenX, screenY);
                 }
             });
-            PartCard card = new PartCard(report.kind(), section, text, evidence);
+            PartCard card = new PartCard(report.title(section), section, text, evidence);
             text.setOnContextMenuRequested(event -> {
                 menu(section, text.sentenceAt(event.getSceneX(), event.getSceneY())).show(text, event.getScreenX(), event.getScreenY());
                 event.consume();
@@ -551,7 +551,7 @@ final class ReportPage extends BorderPane implements Presentable {
         String facts = sentence.facts().stream().flatMap(id -> report.fact(id).stream()).map(fact -> "- " + DailyText.plain(fact.statement()) + " (" + EvidenceRows.source(fact, DailyDesks.ZONE) + ")")
                 .collect(Collectors.joining("\n"));
         return new AdvisorAttachment(Suggestions.REPORT, text.length() <= 40 ? text : text.substring(0, 38).strip() + "…", "Satz aus dem Bericht „" + report.kind().title() + "“ vom " + report.day()
-                + ", Abschnitt „" + section.title(report.kind()) + "“: " + text + (facts.isEmpty() ? "" : "\nBelege:\n" + facts) + "\nDer ganze Bericht: report_read mit day=" + report.day() + ".");
+                + ", Abschnitt „" + report.title(section) + "“: " + text + (facts.isEmpty() ? "" : "\nBelege:\n" + facts) + "\nDer ganze Bericht: report_read mit day=" + report.day() + ".");
     }
 
     // ── What an advisor can point at ────────────────────────────
